@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { AnswerDensityContext } from "@/components/app/answer-density";
 import { OptionComparisonCard } from "../option-comparison-card";
 import {
   OPTION_ADVICE_NOTE,
@@ -169,6 +170,15 @@ describe("option comparison formatting", () => {
   });
 });
 
+const cardList = () => screen.getByRole("list", { name: "قراردادها" });
+
+const renderCompact = (data: OptionComparison) =>
+  render(
+    <AnswerDensityContext.Provider value="compact">
+      <OptionComparisonCard data={data} />
+    </AnswerDensityContext.Provider>,
+  );
+
 describe("OptionComparisonCard", () => {
   it("shows the asked view with fillable rows, highlights, notes and data time", () => {
     render(<OptionComparisonCard data={comparison()} />);
@@ -203,9 +213,11 @@ describe("OptionComparisonCard", () => {
 
     fireEvent.click(toggle);
 
-    expect(screen.getByText("ضمخا۹۰۲۷")).toBeTruthy();
-    expect(screen.getByText("بدون سفارش")).toBeTruthy();
-    expect(screen.getByText("حجم ناکافی (۳)")).toBeTruthy();
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText("ضمخا۹۰۲۷")).toBeTruthy();
+    expect(table.getByText("بدون سفارش")).toBeTruthy();
+    expect(table.getByText("حجم ناکافی (۳)")).toBeTruthy();
+    expect(within(cardList()).getByText("حجم ناکافی (۳)")).toBeTruthy();
     expect(screen.getByRole("button", { name: /پنهان‌کردن بدون سفارش‌ها/ })).toBeTruthy();
   });
 
@@ -213,15 +225,16 @@ describe("OptionComparisonCard", () => {
     render(<OptionComparisonCard data={comparison()} />);
 
     fireEvent.click(screen.getByRole("tab", { name: /۱۴۰۵\/۱۰\/۲۳/ }));
-    expect(screen.getByText("ضمخا۱۰۵۱")).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText("ضمخا۱۰۵۱")).toBeTruthy();
     expect(screen.queryByText("ضمخا۹۰۲۱")).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "اختیار فروش" }));
     expect(
       screen.getByRole("heading", { name: "مقایسهٔ قیمت فروش از مسیر اختیار فروش — اخابر" }),
     ).toBeTruthy();
-    expect(screen.getByText("طمخا۹۰۲۵")).toBeTruthy();
-    expect(screen.getByText("۷٫۸٪ پایین‌تر")).toBeTruthy();
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText("طمخا۹۰۲۵")).toBeTruthy();
+    expect(table.getByText("۷٫۸٪ پایین‌تر")).toBeTruthy();
     expect(screen.getByText(OPTION_VIEW_NOTE.Put)).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "کاورد کال" })).toBeNull();
   });
@@ -242,13 +255,89 @@ describe("OptionComparisonCard", () => {
 
     render(<OptionComparisonCard data={data} />);
 
-    const requested = screen.getByText("ضمخا۱۰۵۱").closest("tr");
+    const requested = within(screen.getByRole("table")).getByText("ضمخا۱۰۵۱").closest("tr");
     expect(requested?.getAttribute("data-requested")).toBe("true");
+    const card = within(cardList()).getByText("ضمخا۱۰۵۱").closest("li");
+    expect(card?.getAttribute("data-requested")).toBe("true");
   });
 
   it("renders nothing when no view has rows", () => {
     const { container } = render(<OptionComparisonCard data={comparison({ views: [] })} />);
     expect(container.firstChild).toBeNull();
+  });
+});
+
+// Change «option-card-no-sideways-scroll»: phones get one card per contract instead of a sideways-scrolling table.
+describe("OptionComparisonCard contract cards", () => {
+  it("renders both layouts outside the phone workspace, with no fixed minimum width or inner scroll", () => {
+    const { container } = render(<OptionComparisonCard data={comparison()} />);
+
+    expect(container.querySelector("[data-layout='table']")).toBeTruthy();
+    expect(container.querySelector("[data-layout='cards']")).toBeTruthy();
+    expect(container.innerHTML).not.toMatch(/min-w-\[|overflow-x-auto/);
+  });
+
+  it("shows only contract cards in the phone workspace", () => {
+    renderCompact(comparison());
+
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getAllByTestId("option-contract")).toHaveLength(2);
+  });
+
+  it("puts the three compared figures in tiles and every other figure on detail lines", () => {
+    renderCompact(comparison());
+
+    const [first, second] = screen.getAllByTestId("option-contract");
+    const card = within(second);
+    expect(card.getByText("ضمخا۹۰۲۱")).toBeTruthy();
+    expect(card.getByText("نزدیک به قیمت سهم")).toBeTruthy();
+    expect(second.getAttribute("data-nearest-to-money")).toBe("true");
+
+    const [tiles, details] = second.querySelectorAll("dl");
+    expect([...tiles.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual([
+      "عرضه",
+      "هزینهٔ مؤثر",
+      "نسبت به قیمت سهم",
+    ]);
+    expect(within(tiles as HTMLElement).getByText("۱٬۵۴۵")).toBeTruthy();
+    expect(within(tiles as HTMLElement).getByText("۳٫۸٪ بالاتر")).toBeTruthy();
+    expect([...details.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual([
+      "ارزش زمانی:",
+      "نرخ ضمنی سالانه:",
+      "اهرم:",
+      "حجم:",
+    ]);
+    expect(within(details as HTMLElement).getByText("۲٫۷")).toBeTruthy();
+    expect(within(first).getByText("کمترین هزینهٔ مؤثر")).toBeTruthy();
+  });
+
+  it("uses the put figures on the put view", () => {
+    renderCompact(comparison({ requestedView: "Put" }));
+
+    const contract = screen.getByTestId("option-contract");
+    const [tiles, details] = contract.querySelectorAll("dl");
+    expect([...tiles.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual([
+      "عرضه",
+      "قیمت فروش مؤثر",
+      "نسبت به قیمت سهم",
+    ]);
+    expect(within(tiles as HTMLElement).getByText("۷٫۸٪ پایین‌تر")).toBeTruthy();
+    expect([...details.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual([
+      "هزینهٔ پوشش:",
+      "حجم:",
+    ]);
+  });
+
+  it("keeps the four-column table for a stale order book, also on the phone", () => {
+    renderCompact(comparison({ orderBookIsCurrent: false }));
+
+    expect(screen.queryByTestId("option-contract")).toBeNull();
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+      "نماد",
+      "قیمت اعمال",
+      "آخرین معامله",
+      "موقعیت باز",
+    ]);
   });
 });
 

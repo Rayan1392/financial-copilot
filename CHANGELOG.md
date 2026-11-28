@@ -10,6 +10,14 @@
 
 ## [Unreleased]
 
+## [1.41.3] - 2026-11-29
+
+جدول مقایسهٔ اختیار معامله روی گوشی بدون اسکرول افقی نمایش داده می‌شود.
+
+### Fixed
+
+- جدول مقایسهٔ اختیار معامله روی گوشی و صفحه‌های باریک دیگر به اسکرول افقی نیاز ندارد. هر قرارداد در یک کارت جدا نشان داده می‌شود و عددهای اصلی آن درشت‌تر دیده می‌شوند.
+
 ## [1.41.2] - 2026-11-28
 
 نمایش کارت پیشنهادی «اختیار خرید نماد» در صفحهٔ گفت‌وگوی تازه جدا از خودِ پرسش‌های اختیار معامله تنظیم می‌شود.
@@ -696,7 +704,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.2...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.3...develop
+[1.41.3]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.2...v1.41.3
 [1.41.2]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.1...v1.41.2
 [1.41.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.0...v1.41.1
 [1.41.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.40.0...v1.41.0

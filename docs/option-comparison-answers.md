@@ -79,7 +79,11 @@ comparison with rows costs one credit (`OptionComparisonAnswered`, OQ-173).
 ## Channels
 
 - **Web**: `OptionComparisonCard` (desktop chat and `/m`), from the `optionComparison` payload on
-  the assistant response and on persisted messages (`OptionComparison`, versioned).
+  the assistant response and on persisted messages (`OptionComparison`, versioned). Nothing scrolls
+  sideways (change `option-card-no-sideways-scroll`): the layout follows the card's own width
+  (container query) — a table at ≥ 40rem, one card per contract below that and always in the phone
+  workspace (three main figures as tiles, the rest on detail lines). The stale-book view keeps its
+  four-column table at every width. Browser check: `npm run test:option-comparison-browser`.
 - **Telegram and text fallback**: `OptionComparisonTextComposer` — the asked view, nearest expiry,
   at most eight fillable rows nearest to the money.
 - **API**: `GET /api/v1/market/options/comparison?underlying=&view=&expiry=&quantity=` returns the

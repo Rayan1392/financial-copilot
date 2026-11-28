@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { useAnswerDensity } from "@/components/app/answer-density";
 import {
   OPTION_ADVICE_NOTE,
   OPTION_BOOK_NOT_CURRENT_NOTE,
@@ -34,9 +35,14 @@ import { cn } from "@/lib/utils";
 
 /*
  * Feature 168 option comparison card: calls bought for exercise, puts, and covered calls of one underlying, per
- * expiry. The server owns every figure; this file lays them out. One component serves desktop chat and the phone
- * workspace: the table scrolls sideways inside the card on narrow screens. Highlights are text labels, so nothing
- * relies on colour alone, and the card compares without ordering contracts by "quality".
+ * expiry. The server owns every figure; this file lays them out. Highlights are text labels, so nothing relies on
+ * colour alone, and the card compares without ordering contracts by "quality".
+ *
+ * Change «option-card-no-sideways-scroll»: nothing scrolls sideways. The layout follows the card's own width (CSS
+ * container queries), not the viewport, as in the Feature 125 industry comparison:
+ *   ≥ 40rem  the table
+ *   narrower one small card per contract (also the only layout in the phone workspace, compact density)
+ * The stale-book view has four columns only and keeps its table at every width.
  */
 
 interface Column {
@@ -139,6 +145,14 @@ const VIEW_COLUMNS: Record<OptionComparisonView, Column[]> = {
   ],
 };
 
+/** The figures each view compares on; a contract card shows them as large tiles and the rest as detail lines. */
+const MAIN_COLUMN_KEYS: Record<OptionComparisonView, readonly string[]> = {
+  Call: ["ask", "cost", "break-even"],
+  Put: ["ask", "sale", "distance"],
+  CoveredCall: ["bid", "yield-exercised", "yield-exercised-annual"],
+};
+const HEAD_COLUMN_KEYS: readonly string[] = [symbolColumn.key, strikeColumn.key];
+
 const NOT_CURRENT_COLUMNS: Column[] = [
   symbolColumn,
   strikeColumn,
@@ -184,7 +198,169 @@ function Tabs<T extends string>({
   );
 }
 
+function rowStateText(row: OptionComparisonRow, bookIsCurrent: boolean): string {
+  return bookIsCurrent ? OPTION_ROW_STATE_TEXT[row.state] : "";
+}
+
+/** Text labels of a contract: nearest to the share price, server highlights, and why it cannot be filled. */
+function RowBadges({ row, bookIsCurrent }: { row: OptionComparisonRow; bookIsCurrent: boolean }) {
+  const stateText = rowStateText(row, bookIsCurrent);
+  if (!row.isNearestToMoney && row.highlights.length === 0 && !stateText) return null;
+  return (
+    <span className="inline-flex flex-wrap gap-1 align-middle">
+      {row.isNearestToMoney && (
+        <span className="rounded border border-border px-1 text-[10px] text-muted-foreground">
+          نزدیک به قیمت سهم
+        </span>
+      )}
+      {row.highlights.map((code) => (
+        <span
+          key={code}
+          className="rounded border border-foreground/30 px-1 text-[10px] font-medium text-foreground"
+        >
+          {OPTION_HIGHLIGHT_TEXT[code] ?? code}
+        </span>
+      ))}
+      {stateText && (
+        <span className="rounded border border-border px-1 text-[10px]">
+          {stateText}
+          {row.state === "NotFillable" && ` (${formatOptionCount(row.availableVolume)})`}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function OptionTable({
+  columns,
+  rows,
+  bookIsCurrent,
+}: {
+  columns: Column[];
+  rows: OptionComparisonRow[];
+  bookIsCurrent: boolean;
+}) {
+  return (
+    <table className="w-full border-collapse text-start text-xs" data-layout="table">
+      <thead>
+        <tr className="border-b border-border text-muted-foreground">
+          {columns.map((column) => (
+            <th
+              key={column.key}
+              scope="col"
+              className="px-1.5 py-2 text-start align-bottom font-medium"
+            >
+              {column.header}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr
+            key={row.symbol}
+            data-nearest-to-money={row.isNearestToMoney || undefined}
+            data-requested={row.isRequestedContract || undefined}
+            className={cn(
+              "border-b border-border/60 text-foreground/90 last:border-b-0",
+              row.isNearestToMoney && "bg-foreground/[0.04]",
+              row.isRequestedContract &&
+                "outline outline-1 -outline-offset-1 outline-foreground/40",
+              rowStateText(row, bookIsCurrent) && "text-muted-foreground",
+            )}
+          >
+            {columns.map((column, index) => (
+              <td key={column.key} className="px-1.5 py-2 align-top tabular-nums">
+                {column.cell(row)}
+                {index === 0 && (
+                  <span className="mt-1 block empty:hidden">
+                    <RowBadges row={row} bookIsCurrent={bookIsCurrent} />
+                  </span>
+                )}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function ContractCards({
+  columns,
+  view,
+  rows,
+}: {
+  columns: Column[];
+  view: OptionComparisonView;
+  rows: OptionComparisonRow[];
+}) {
+  const main = columns.filter((column) => MAIN_COLUMN_KEYS[view].includes(column.key));
+  const details = columns.filter(
+    (column) => !HEAD_COLUMN_KEYS.includes(column.key) && !main.includes(column),
+  );
+  return (
+    <ul className="space-y-2" data-layout="cards" aria-label="قراردادها">
+      {rows.map((row) => {
+        const unfillable = rowStateText(row, true) !== "";
+        return (
+          <li
+            key={row.symbol}
+            data-testid="option-contract"
+            data-nearest-to-money={row.isNearestToMoney || undefined}
+            data-requested={row.isRequestedContract || undefined}
+            className={cn(
+              "rounded-lg border border-border p-3",
+              row.isNearestToMoney ? "bg-foreground/[0.04]" : "bg-card",
+              row.isRequestedContract && "border-foreground/50 ring-1 ring-foreground/40",
+            )}
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <span className="text-sm font-semibold text-foreground">
+                {symbolColumn.cell(row)}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {strikeColumn.header}{" "}
+                <span className="tabular-nums text-foreground">{strikeColumn.cell(row)}</span>
+              </span>
+            </div>
+            <div className="mt-1.5 empty:hidden">
+              <RowBadges row={row} bookIsCurrent />
+            </div>
+            <dl className="mt-2 grid grid-cols-3 gap-1.5">
+              {main.map((column) => (
+                <div key={column.key} className="min-w-0 rounded-md bg-muted/50 px-2 py-1.5">
+                  <dt className="text-[11px] leading-5 text-foreground/75">{column.header}</dt>
+                  <dd
+                    className={cn(
+                      "text-sm font-medium tabular-nums",
+                      unfillable ? "text-muted-foreground" : "text-foreground",
+                    )}
+                  >
+                    {column.cell(row)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {details.length > 0 && (
+              <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                {details.map((column) => (
+                  <div key={column.key} className="flex min-w-0 gap-1">
+                    <dt className="text-muted-foreground">{column.header}:</dt>
+                    <dd className="tabular-nums text-foreground">{column.cell(row)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function OptionComparisonCard({ data }: { data: OptionComparison }) {
+  const compact = useAnswerDensity() === "compact";
   const titleId = useId();
   const views = optionViewsWithRows(data);
   const [viewChoice, setViewChoice] = useState<OptionComparisonView | null>(() =>
@@ -282,67 +458,21 @@ export function OptionComparisonCard({ data }: { data: OptionComparison }) {
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">{OPTION_NO_FILLABLE_ROWS}</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[34rem] border-collapse text-start text-xs">
-            <thead>
-              <tr className="border-b border-border text-muted-foreground">
-                {columns.map((column) => (
-                  <th key={column.key} scope="col" className="px-2 py-2 text-start font-medium">
-                    {column.header}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const stateText = bookIsCurrent ? OPTION_ROW_STATE_TEXT[row.state] : "";
-                return (
-                  <tr
-                    key={row.symbol}
-                    data-nearest-to-money={row.isNearestToMoney || undefined}
-                    data-requested={row.isRequestedContract || undefined}
-                    className={cn(
-                      "border-b border-border/60 text-foreground/90 last:border-b-0",
-                      row.isNearestToMoney && "bg-foreground/[0.04]",
-                      row.isRequestedContract &&
-                        "outline outline-1 -outline-offset-1 outline-foreground/40",
-                      stateText && "text-muted-foreground",
-                    )}
-                  >
-                    {columns.map((column, index) => (
-                      <td key={column.key} className="px-2 py-2 tabular-nums">
-                        {column.cell(row)}
-                        {index === 0 && (
-                          <span className="ms-2 inline-flex flex-wrap gap-1 align-middle">
-                            {row.isNearestToMoney && (
-                              <span className="rounded border border-border px-1 text-[10px] text-muted-foreground">
-                                نزدیک به قیمت سهم
-                              </span>
-                            )}
-                            {row.highlights.map((code) => (
-                              <span
-                                key={code}
-                                className="rounded border border-foreground/30 px-1 text-[10px] font-medium text-foreground"
-                              >
-                                {OPTION_HIGHLIGHT_TEXT[code] ?? code}
-                              </span>
-                            ))}
-                            {stateText && (
-                              <span className="rounded border border-border px-1 text-[10px]">
-                                {stateText}
-                                {row.state === "NotFillable" &&
-                                  ` (${formatOptionCount(row.availableVolume)})`}
-                              </span>
-                            )}
-                          </span>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="@container mt-3 min-w-0">
+          {!bookIsCurrent ? (
+            <OptionTable columns={columns} rows={rows} bookIsCurrent={false} />
+          ) : compact ? (
+            <ContractCards columns={columns} view={view.view} rows={rows} />
+          ) : (
+            <>
+              <div className="@min-[40rem]:hidden">
+                <ContractCards columns={columns} view={view.view} rows={rows} />
+              </div>
+              <div className="hidden @min-[40rem]:block">
+                <OptionTable columns={columns} rows={rows} bookIsCurrent />
+              </div>
+            </>
+          )}
         </div>
       )}
 

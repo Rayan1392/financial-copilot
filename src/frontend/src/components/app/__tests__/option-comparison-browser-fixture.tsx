@@ -1,9 +1,10 @@
 import { createRoot } from "react-dom/client";
 import type { OptionComparison, OptionComparisonRow } from "@/lib/chat/option-comparison";
+import { AnswerDensityContext } from "../answer-density";
 import { OptionComparisonCard } from "../option-comparison-card";
 import "../../../styles.css";
 
-// Feature 168 browser fixture: ?fixture=calls|stale&theme=dark|light. The figures are modelled on the اخابر
+// Feature 168 browser fixture: ?fixture=calls|stale&theme=dark|light[&density=compact]. The figures are modelled on the اخابر
 // order book of 2026-11-28 with an assumed underlying price of 1,489.
 const call = (
   symbol: string,
@@ -198,6 +199,10 @@ document.documentElement.classList.toggle("light", params.get("theme") === "ligh
 
 createRoot(document.getElementById("root")!).render(
   <main className="mx-auto min-h-screen max-w-3xl bg-background p-3 sm:p-6">
-    <OptionComparisonCard data={data} />
+    <AnswerDensityContext.Provider
+      value={params.get("density") === "compact" ? "compact" : "default"}
+    >
+      <OptionComparisonCard data={data} />
+    </AnswerDensityContext.Provider>
   </main>,
 );

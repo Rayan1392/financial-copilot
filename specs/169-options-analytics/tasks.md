@@ -42,15 +42,37 @@ the `DEven` rule) and before stage 2's reference tests (the reference symbols, O
 - [x] 1.6 Tests: mapper and parser on a recorded SOAP fixture (no credentials); sync integration (insert, idempotent rerun, revision, missing, shrink guard, provider failure).
   `PriceAdjustment169Tests` (19 unit tests) and `PriceAdjustment169PostgreSqlTests` (migration, revisions,
   check constraint, boundary-check SQL, coverage on PostgreSQL), all green on 2026-11-29.
-- [ ] 1.7 **Checkpoint:** release dark; the owner runs the sync and both checks on production and sends the results; record the chosen rule (H1 or H2) in the design and OQ-203.
+- [x] 1.7 **Checkpoint:** release dark; the owner runs the sync and both checks on production and sends the results; record the chosen rule (H1 or H2) in the design and OQ-203.
+  Released dark in v1.41.4. Owner's run 2026-11-29: AdjPrice flows 1/2/4 read 8,805/2,231/1,415 rows, 12,244
+  groups, 0 malformed, 0 unresolved. Instrument states: 78,249 band and 71,581 state rows, 0 malformed (column
+  names confirmed), 1,841 instruments updated. Coverage: 31 underlyings, 30 with ≥ 91 stored days (تابان 58).
+  Boundary check: no event falls on a stored trading day of its instrument → Undecided. Owner confirmed H3 the
+  same day (`DEven` = a non-trading day; ex-date = first trading day after it) and the SQL check agreed (467
+  events since June: 0 traded on `DEven`, both sides matched 317, next base 406). Recorded in the design (H3
+  paragraph) and OQ-203. Stage 2 replaces the H1/H2 check with H3 and per-event verification.
 
 ### 2. Stage 2 — Shared adjusted prices
 
-- [ ] 2.1 Domain `Financial/MarketPrices/Adjustments`: `PriceAdjustmentEvent`, event-set rules (duplicates, chains, conflicts, factor bounds, verification states), `BackwardAdjustment` as of a date; boundary rule from 1.7 as a named constant.
-- [ ] 2.2 Sync fills `ExDate`, status and verification for every event (backfills stage 1 rows).
-- [ ] 2.3 Application `FinancialData/MarketPrices`: `IAdjustedPriceService` / `AdjustedPriceService`, ports `IRawDailyCloseReader`, `IPriceAdjustmentEventStore`; provisional factor; bounded window.
-- [ ] 2.4 Infrastructure readers (provider-agnostic, spec 054); admin `GET …/prices/{symbol}/adjusted` and `GET …/price-adjustments?status=`.
-- [ ] 2.5 Tests: event rules (unit), no-look-ahead properties, reference symbols from OQ-205 fixtures (needs the owner's list).
+- [x] 2.1 Domain `Financial/MarketPrices/Adjustments`: `PriceAdjustmentEvent`, event-set rules (duplicates, chains, conflicts, factor bounds, verification states), `BackwardAdjustment` as of a date; boundary rule from 1.7 as a named constant.
+  `AdjustmentBoundaryRule` (H3, tolerance max(1 rial, 0.1%)), `PriceAdjustmentEventRules.EvaluateInstrument`
+  (candidates and evaluations instead of a mutable `PriceAdjustmentEvent`), `BackwardAdjustment.Adjust`.
+  Chains are also found across dates before one ex-date (تجلی). Events before the stored history are
+  `Unverified` without ex-date (no effect).
+- [x] 2.2 Sync fills `ExDate`, status and verification for every event (backfills stage 1 rows).
+  `EfCorePriceAdjustmentEvaluator` runs after each sync with an applied flow (one save; a failure keeps the
+  earlier statuses and makes the sync 503) and from `POST …/price-adjustments/evaluate`; the first run after
+  deploy backfills the stage 1 rows.
+- [x] 2.3 Application `FinancialData/MarketPrices`: `IAdjustedPriceService` / `AdjustedPriceService`, ports `IRawDailyCloseReader`, `IPriceAdjustmentEventStore`; provisional factor; bounded window.
+  Port named `IRawDailyPriceReader` (it also returns the base price, needed for the provisional factor).
+  Window ≤ 750 trading days; provisional factor only in the last 10 trading days, drops only.
+- [x] 2.4 Infrastructure readers (provider-agnostic, spec 054); admin `GET …/prices/{symbol}/adjusted` and `GET …/price-adjustments?status=`.
+  `EfCoreRawDailyPriceReader` (by instrument code across catalog rows; symbol and company symbol after
+  Persian normalization), `EfCorePriceAdjustmentEventStore` (cross-flow duplicates once). Added
+  `POST /api/v1/admin/market/price-adjustments/evaluate`.
+- [~] 2.5 Tests: event rules (unit), no-look-ahead properties, reference symbols from OQ-205 fixtures (needs the owner's list).
+  `PriceAdjustmentEvaluation169Tests` (rules on production-shaped cases, adjustment, no-look-ahead property over
+  50 generated series, HV invariance, provisional factor, service, evaluator); PostgreSQL test extended.
+  Reference fixtures wait for the tsetmc.com adjusted history of کاشانه, وصنعت, شستا, تجلی, اهرم (OQ-205).
 
 ### 3. Stage 3 — Pricing kernel and Feature 168
 
@@ -62,8 +84,10 @@ the `DEven` rule) and before stage 2's reference tests (the reference symbols, O
   ln(1 + r)). `HistoricalVolatility.OfSeries` keeps 168's rule (a figure from 20 returns); `ForWindow` /
   `ForStandardWindows` need the full window (design 5.5). IV at the no-arbitrage floor returns the lower bound
   0.01 instead of an arbitrary bisection midpoint (see the owner note in the stage summary).
-- [~] 3.3 Feature 168 uses the kernel (remove `BlackScholes` from `OptionComparisonPolicy.cs`) and `IAdjustedPriceService` for its HV closes (replaces `GetUnderlyingDailyClosesAsync` as the HV source).
-  Kernel part done (`BlackScholes` removed; 168's E2E tests green). The adjusted-close switch waits for stage 2.
+- [x] 3.3 Feature 168 uses the kernel (remove `BlackScholes` from `OptionComparisonPolicy.cs`) and `IAdjustedPriceService` for its HV closes (replaces `GetUnderlyingDailyClosesAsync` as the HV source).
+  Kernel part done (`BlackScholes` removed; 168's E2E tests green). Stage 2: `OptionComparisonUseCase` reads
+  the adjusted closes as of the underlying's trading date when the service is wired (always in the host);
+  `GetUnderlyingDailyClosesAsync` stays only as the fallback for hosts without it (tests).
 - [x] 3.4 Tests: reference values, parity, finite differences, IV grid and no-solution cases, HV windows; architecture test that the kernel and adjustment code reference no infrastructure or AI packages.
   `OptionPricingKernel169Tests`; `OptionPricingKernel169ArchitectureTests` covers `Options/Pricing`,
   `Options/RiskFreeRates`, `MarketPrices/Adjustments` and `MarketPrices/TradingStates`.
@@ -107,6 +131,9 @@ the `DEven` rule) and before stage 2's reference tests (the reference symbols, O
   2026-11-29, stages 1, 3 and 4: build 0 warnings; unit 4,853 tests, the only failures outside the baseline are
   BUG-050 and BUG-057, both failing the same way on clean `HEAD` `e30584e3`; architecture 30/30; the Feature
   167/168/169 PostgreSQL integration tests 20/20. The whole integration suite has no baseline yet.
+  Stage 2 (2026-11-29): build 0 warnings; Feature 167/168/169 unit tests 496/496; full unit suite 4,869, outside
+  the baseline only BUG-050 and BUG-057 (three Telegram 133/143 regex timeouts under machine load passed when
+  rerun alone); architecture 30/30; integration 20/20; no pending model changes, no new migration.
 - [x] `dotnet ef migrations has-pending-model-changes --context FinancialIngestionDbContext` reports no pending changes.
 - [ ] Acceptance criteria in `user-story.md` all checked (AC-03 and AC-04 need the owner's production check and reference symbols).
 - [~] Reference docs updated (stages 1, 3 and 4; stage 2 adds the adjusted-price service).

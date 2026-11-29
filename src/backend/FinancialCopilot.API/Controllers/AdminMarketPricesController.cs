@@ -23,8 +23,78 @@ public sealed class AdminMarketPricesController(
     IInstrumentTradingStateSyncService tradingStateSync,
     IRiskFreeRateProvider riskFreeRates,
     SetRiskFreeRateUseCase setRiskFreeRate,
+    IPriceAdjustmentEvaluator evaluator,
+    IPriceAdjustmentEventQueries eventQueries,
+    IAdjustedPriceService adjustedPrices,
+    IRawDailyPriceReader priceInstruments,
     ILogger<AdminMarketPricesController> logger) : ControllerBase
 {
+    /// <summary>
+    /// Re-evaluates every stored adjustment event (ex-date, status, note) against the stored trades. The
+    /// AdjPrice sync does this after each run; this is for an operator after a backfill or a deploy.
+    /// </summary>
+    [HttpPost("market/price-adjustments/evaluate")]
+    public async Task<ActionResult<PriceAdjustmentEvaluationResult>> Evaluate(CancellationToken cancellationToken)
+    {
+        var result = await evaluator.EvaluateAsync(cancellationToken);
+        logger.LogInformation(
+            "Admin {Actor} re-evaluated price adjustment events: {Rows} rows, {Changed} changed.",
+            User.Identity?.Name ?? "unknown", result.RowsEvaluated, result.RowsChanged);
+        return new JsonResult(result, ResponseJson);
+    }
+
+    /// <summary>
+    /// Stored adjustment events, newest source date first, with counts per status. Filter by status
+    /// (for example Mismatch or Conflict, the rows that need attention) and by symbol or instrument code.
+    /// </summary>
+    [HttpGet("market/price-adjustments")]
+    public async Task<ActionResult<PriceAdjustmentEventList>> ListAdjustments(
+        [FromQuery] PriceAdjustmentEventStatus? status,
+        [FromQuery] string? symbol,
+        [FromQuery] long? insCode,
+        [FromQuery] int limit = 50,
+        CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > PriceAdjustmentEventQuery.MaxLimit)
+            return BadRequest(new { error = $"limit must be 1 to {PriceAdjustmentEventQuery.MaxLimit}." });
+
+        var code = insCode;
+        if (code is null && !string.IsNullOrWhiteSpace(symbol))
+        {
+            if (await priceInstruments.FindBySymbolAsync(symbol, cancellationToken) is not { } instrument)
+                return NotFound(new { error = $"Unknown symbol {symbol}." });
+            code = instrument.InsCode;
+        }
+
+        var list = await eventQueries.ListAsync(new PriceAdjustmentEventQuery(status, code, limit), cancellationToken);
+        return new JsonResult(list, ResponseJson);
+    }
+
+    /// <summary>
+    /// Raw and backward-adjusted daily closes of one instrument as of a date (default today in Tehran),
+    /// with the events and provisional factors applied, for auditing a figure.
+    /// </summary>
+    [HttpGet("market/prices/{symbol}/adjusted")]
+    public async Task<ActionResult<AdjustedPriceResult>> AdjustedPrices(
+        string symbol,
+        [FromQuery] DateOnly? asOf,
+        [FromQuery] int days = 120,
+        CancellationToken cancellationToken = default)
+    {
+        if (days is < 1 or > AdjustedPriceService.MaxTradingDays)
+            return BadRequest(new { error = $"days must be 1 to {AdjustedPriceService.MaxTradingDays}." });
+
+        var day = asOf ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3.5));
+        var result = await adjustedPrices.GetDailySeriesAsync(new AdjustedPriceRequest(symbol, null, day, days), cancellationToken);
+        return result.Failure switch
+        {
+            AdjustedPriceFailure.UnknownInstrument => NotFound(new { error = $"Unknown symbol {symbol}." }),
+            AdjustedPriceFailure.NoPriceHistory => NotFound(new { error = $"No stored prices for {symbol} on or before {day:yyyy-MM-dd}." }),
+            _ => new JsonResult(result, ResponseJson)
+        };
+    }
+
+
     /// <summary>Stores today's price band and trading status of option contracts and their underlyings.</summary>
     [HttpPost("tsetmc/instrument-states/sync")]
     public async Task<ActionResult<InstrumentTradingStateSyncResult>> SyncInstrumentStates(CancellationToken cancellationToken)
@@ -107,7 +177,11 @@ public sealed class AdminMarketPricesController(
         };
     }
 
-    /// <summary>Match counts of both readings of the adjustment date against stored daily trades.</summary>
+    /// <summary>
+    /// Match counts of the two first readings of the adjustment date (H1, H2) against stored daily trades.
+    /// Kept as a record of checkpoint 1.7; the rule in force is H3 (<see cref="AdjustmentBoundaryRule"/>) and
+    /// each event's own verification is in the event list.
+    /// </summary>
     [HttpGet("market/price-adjustments/boundary-check")]
     public async Task<ActionResult<AdjustmentBoundaryCheckReport>> BoundaryCheck(CancellationToken cancellationToken) =>
         new JsonResult(await diagnostics.CheckBoundaryAsync(cancellationToken), ResponseJson);

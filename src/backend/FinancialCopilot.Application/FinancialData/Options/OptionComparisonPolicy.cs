@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.FinancialData.MarketPrices;
 using FinancialCopilot.Domain.Financial.Options.Pricing;
 
 namespace FinancialCopilot.Application.FinancialData.Options;
@@ -263,11 +264,14 @@ public static class OptionComparisonPolicy
 /// <remarks>
 /// Feature 169: the risk-free rate is the one in force on the underlying's trading date in the governed
 /// history; the configured rate is used only when the history has no such row (or no provider is wired).
+/// Historical volatility uses the shared adjusted closes as of that date (OQ-199), so a capital increase
+/// or dividend inside the window does not inflate it; without the service the raw closes are used.
 /// </remarks>
 public sealed class OptionComparisonUseCase(
     IOptionMarketSnapshotReader reader,
     OptionAnswersOptions options,
-    IRiskFreeRateProvider? riskFreeRates = null) : IOptionComparisonUseCase
+    IRiskFreeRateProvider? riskFreeRates = null,
+    IAdjustedPriceService? adjustedPrices = null) : IOptionComparisonUseCase
 {
     public const int MaxQuantity = 100_000;
 
@@ -310,10 +314,25 @@ public sealed class OptionComparisonUseCase(
 
         // Feature 168's HV rule: every supplied close (up to the window + 1), a figure from 20 returns on,
         // and a zero volatility gives no theoretical price.
-        var closes = await reader.GetUnderlyingDailyClosesAsync(underlyingSymbol, options.VolatilityWindowDays + 1, cancellationToken);
+        var closes = await DailyClosesAsync(underlyingSymbol, valuationDate, options.VolatilityWindowDays + 1, cancellationToken);
         var estimate = HistoricalVolatility.OfSeries(closes, MinimumVolatilityReturns, options.TradingDaysPerYear);
         return estimate.AnnualizedVolatility is { } volatility && volatility > 0
             ? new OptionTheoreticalInputs(rate, Math.Round((decimal)volatility, 4), estimate.ReturnsUsed)
             : null;
+    }
+
+    private async Task<IReadOnlyList<decimal>> DailyClosesAsync(
+        string underlyingSymbol,
+        DateOnly valuationDate,
+        int days,
+        CancellationToken cancellationToken)
+    {
+        if (adjustedPrices is null)
+            return await reader.GetUnderlyingDailyClosesAsync(underlyingSymbol, days, cancellationToken);
+
+        var adjusted = await adjustedPrices.GetDailySeriesAsync(
+            new AdjustedPriceRequest(underlyingSymbol, null, valuationDate, Math.Min(days, AdjustedPriceService.MaxTradingDays)),
+            cancellationToken);
+        return adjusted.Series?.AdjustedCloses ?? [];
     }
 }

@@ -1,5 +1,7 @@
 using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.FinancialData.MarketPrices;
 using FinancialCopilot.Application.FinancialData.Options;
+using FinancialCopilot.Domain.Financial.MarketPrices.Adjustments;
 using FinancialCopilot.Domain.Financial.Options.Pricing;
 
 namespace FinancialCopilot.UnitTests;
@@ -251,6 +253,43 @@ public sealed class OptionComparison168Tests
         Assert.Equal(0.38m, governed.Comparison!.TheoreticalInputs!.RiskFreeAnnualRate);
         Assert.Equal(0.415m, notYetInForce.Comparison!.TheoreticalInputs!.RiskFreeAnnualRate);
         Assert.Equal(0.38m, governedWithoutSetting.Comparison!.TheoreticalInputs!.RiskFreeAnnualRate);
+    }
+
+    [Fact]
+    public async Task UseCase_TakesHistoricalVolatilityFromTheAdjustedSeries_AsOfTheTradingDate_Feature169()
+    {
+        // AC-09: raw closes halve at a capital increase; the adjusted series does not, so HV does not jump.
+        var snapshot = Snapshot(1489, Share, Now, Call("ض1", 1500, Levels((0, 0, 100, 10))) with { ExpiryDate = Today.AddDays(30) });
+        var smooth = Enumerable.Range(0, 91).Select(index => 1000m * (index % 2 == 0 ? 1.00m : 1.02m)).ToArray();
+        var withJump = smooth.Select((close, index) => index >= 45 ? close / 2 : close).ToArray();
+        var query = new OptionComparisonQuery("اخابر", OptionComparisonView.Call);
+        var adjusted = new FixedAdjustedCloses(smooth);
+        var configured = new OptionAnswersOptions { RiskFreeAnnualRate = 0.415m };
+
+        var raw = await new OptionComparisonUseCase(new FakeReader(snapshot, withJump), configured).ExecuteAsync(query, default);
+        var reference = await new OptionComparisonUseCase(new FakeReader(snapshot, smooth), configured).ExecuteAsync(query, default);
+        var fromAdjusted = await new OptionComparisonUseCase(new FakeReader(snapshot, withJump), configured, null, adjusted)
+            .ExecuteAsync(query, default);
+
+        Assert.Equal(reference.Comparison!.TheoreticalInputs!.HistoricalVolatility, fromAdjusted.Comparison!.TheoreticalInputs!.HistoricalVolatility);
+        Assert.True(raw.Comparison!.TheoreticalInputs!.HistoricalVolatility > fromAdjusted.Comparison.TheoreticalInputs.HistoricalVolatility * 2);
+        Assert.Equal(("اخابر", snapshot.Underlying!.TradingDate, Options.VolatilityWindowDays + 1),
+            (adjusted.Request!.Symbol, adjusted.Request.AsOf, adjusted.Request.TradingDays));
+    }
+
+    private sealed class FixedAdjustedCloses(IReadOnlyList<decimal> closes) : IAdjustedPriceService
+    {
+        public AdjustedPriceRequest? Request { get; private set; }
+
+        public Task<AdjustedPriceResult> GetDailySeriesAsync(AdjustedPriceRequest request, CancellationToken cancellationToken)
+        {
+            Request = request;
+            var points = closes
+                .Select((close, index) => new AdjustedPricePoint(request.AsOf.AddDays(index - closes.Count), close * 2, 0.5m, close))
+                .ToArray();
+            return Task.FromResult(new AdjustedPriceResult(
+                AdjustedPriceFailure.None, 1, request.Symbol, new AdjustedPriceSeries(request.AsOf, points, [], [])));
+        }
     }
 
     private sealed class FixedRates(DateOnly effectiveFrom, decimal rate) : IRiskFreeRateProvider

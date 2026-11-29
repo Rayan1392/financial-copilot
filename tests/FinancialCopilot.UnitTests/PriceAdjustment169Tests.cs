@@ -355,9 +355,16 @@ public sealed class PriceAdjustment169Tests
     private static FinancialIngestionDbContext CreateDb() =>
         new(new DbContextOptionsBuilder<FinancialIngestionDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
+    // Reconciliation only: evaluation has its own tests (PriceAdjustmentEvaluation169Tests).
     private static TsetmcAdjPriceSyncService Sync(FinancialIngestionDbContext db, FakeAdjPriceFeed feed, DateTimeOffset? now = null) =>
         new(db, feed, Options.Create(new TsetmcWebServiceOptions { Enabled = true, UserName = "u", Password = "p" }),
-            new FixedTimeProvider(now ?? Now), NullLogger<TsetmcAdjPriceSyncService>.Instance);
+            new FixedTimeProvider(now ?? Now), NullLogger<TsetmcAdjPriceSyncService>.Instance, new NoEvaluation());
+
+    private sealed class NoEvaluation : IPriceAdjustmentEvaluator
+    {
+        public Task<PriceAdjustmentEvaluationResult> EvaluateAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new PriceAdjustmentEvaluationResult(0, 0, 0, new Dictionary<string, int>(), TimeSpan.Zero));
+    }
 
     private static TsetmcWebServiceClient Client(Func<HttpRequestMessage, HttpResponseMessage> respond) =>
         new(new HttpClient(new StubHandler(respond)) { BaseAddress = new Uri("http://tsetmc.test/service.asmx") },

@@ -138,18 +138,18 @@ series, the daily price band and trading status. Option analytics builds on it.
 
 | Layer | Location | Content |
 |---|---|---|
-| Domain | `Financial/MarketPrices/Adjustments` | Adjustment source rows and states, per-flow reconciliation (`PriceAdjustmentReconciliation`), source-date boundary check (`AdjustmentBoundaryCheck`) |
+| Domain | `Financial/MarketPrices/Adjustments` | Adjustment source rows and states, per-flow reconciliation (`PriceAdjustmentReconciliation`), the date rule and event evaluation (`AdjustmentBoundaryRule`, `PriceAdjustmentEventRules`), backward adjustment as of a date (`BackwardAdjustment`), checkpoint diagnostic (`AdjustmentBoundaryCheck`) |
 | Domain | `Financial/MarketPrices/TradingStates` | Trading status codes, daily price band |
 | Domain | `Financial/Options/Pricing` | Pricing kernel: normal distribution, Black–Scholes–Merton with Greeks, implied volatility solver, historical volatility, conventions |
 | Domain | `Financial/Options/RiskFreeRates` | Governed risk-free rate value |
-| Application | `FinancialData/MarketPrices`, `FinancialData/Options` | Sync and diagnostics ports, risk-free rate provider and store ports, `SetRiskFreeRateUseCase`; Feature 168 calls the kernel |
+| Application | `FinancialData/MarketPrices`, `FinancialData/Options` | Sync, evaluation and diagnostics ports; shared `AdjustedPriceService` with `IRawDailyPriceReader` and `IPriceAdjustmentEventStore`; risk-free rate ports, `SetRiskFreeRateUseCase`; Feature 168 calls the kernel and the adjusted series |
 | Infrastructure | `Financial/Ingestion/Tsetmc`, `Financial/MarketPrices`, `Financial/Options` | TSETMC `AdjPrice`, `StaticThresholds` and `InstrumentsState` adapters and syncs, EF Core diagnostics SQL, rate store |
 | API / Worker | `AdminMarketPricesController`, `TsetmcPollingWorker` | DataAdmin endpoints; switches off by default |
 
 The Domain folders above reference no other project, framework, clock or I/O; an architecture test
 (`OptionPricingKernel169ArchitectureTests`) enforces it, and keeps the option pricing math in the kernel only.
-Raw daily trades are never rewritten: adjusted prices are computed when read (stage 2, pending the
-source-date rule, OQ-203). Details: `docs/tsetmc-webservice-datasource.md`, `specs/169-options-analytics/`.
+Raw daily trades are never rewritten: adjusted prices are computed when read, as of a date, from the
+evaluated events (date rule H3, OQ-203). Details: `docs/tsetmc-webservice-datasource.md`, `specs/169-options-analytics/`.
 
 ## Architectural Flow
 

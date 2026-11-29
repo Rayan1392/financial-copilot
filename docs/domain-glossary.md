@@ -311,8 +311,9 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 ## Market Prices and Option Analytics (Feature 169)
 
 - **Price adjustment event (رویداد تعدیل قیمت):** one row of TSETMC's `AdjPrice` list: an instrument, a source date and the price before and after a capital increase, dividend or other corporate action. Stored with revisions; never deleted.
-- **Source date (`DEven`):** the Gregorian date TSETMC gives an adjustment event, without a time. Whether it is the last trading day before the event or the ex-date is checked on production data (OQ-203, boundary check) before any price is adjusted.
-- **Ex-date (تاریخ اعمال تعدیل):** the first trading day whose prices already reflect the event. Empty until the source-date rule is confirmed.
+- **Source date (`DEven`):** the Gregorian date TSETMC gives an adjustment event, without a time: a day the instrument does not trade (the assembly or suspension day). The unadjusted price is the close of the last trading day before it, the adjusted price the base price of the first trading day after it (OQ-203, rule H3).
+- **Ex-date (تاریخ اعمال تعدیل):** the first trading day whose prices already reflect the event: the instrument's first trading day after the source date. Empty while the instrument has not traded again, and for events before the stored price history.
+- **Provisional factor:** a factor taken from a recent base-price drop that no stored event explains yet; flagged, and replaced when TSETMC lists the event.
 - **Adjustment factor:** adjusted price ÷ unadjusted price of an event (12 significant digits). A factor of 1 changes no price.
 - **Backward adjustment (تعدیل رو به عقب):** multiplying the prices before an event by its factor, so a series is comparable across the event. Raw trade rows are never changed; adjusted prices are computed when read.
 - **As-of date:** the date an adjusted series is computed for; only events known by that date are applied, so no figure looks ahead.

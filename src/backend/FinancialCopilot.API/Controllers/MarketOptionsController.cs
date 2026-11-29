@@ -1,6 +1,8 @@
+using FinancialCopilot.API.Contracts;
 using FinancialCopilot.API.Security;
 using FinancialCopilot.Application.FinancialData.Options;
 using FinancialCopilot.Application.FinancialData.Options.Analytics;
+using FinancialCopilot.Domain.Financial.Options.Analytics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -20,8 +22,75 @@ public sealed class MarketOptionsController(
     OptionAnalyticsOptions? analyticsOptions = null,
     IOptionContractAnalyticsUseCase? contractAnalytics = null,
     IOptionChainAnalyticsUseCase? chainAnalytics = null,
-    IUnderlyingVolatilityUseCase? volatility = null) : ControllerBase
+    IUnderlyingVolatilityUseCase? volatility = null,
+    IOptionScenarioUseCase? scenarios = null) : ControllerBase
 {
+    /// <summary>
+    /// Feature 171: the P&amp;L grid of one position on a listed contract over underlying changes, valuation dates and
+    /// volatility shifts, with fees. Read-only, not charged; 503 while the scenario switch is off.
+    /// </summary>
+    [HttpPost("scenarios")]
+    public async Task<ActionResult<OptionScenarioAnalysis>> PostScenario(
+        [FromBody] OptionScenarioHttpRequest? request,
+        CancellationToken cancellationToken = default)
+    {
+        if (analyticsOptions is not { ScenarioEnabled: true } || scenarios is null)
+            return AnalyticsOff();
+        var stance = OptionStance.Long;
+        if (string.IsNullOrWhiteSpace(request?.Contract))
+            ModelState.AddModelError("contract", "Contract symbol is required.");
+        if (request?.Quantity is < 1 or > MaxQuantity)
+            ModelState.AddModelError("quantity", $"Quantity must be between 1 and {MaxQuantity} contracts.");
+        if (request?.EntryPrice is <= 0)
+            ModelState.AddModelError("entryPrice", "Entry price must be positive.");
+        if (!string.IsNullOrWhiteSpace(request?.Position))
+        {
+            switch (request.Position.Trim().ToLowerInvariant())
+            {
+                case "long": stance = OptionStance.Long; break;
+                case "short": stance = OptionStance.Short; break;
+                case "covered" or "covered_call": stance = OptionStance.Covered; break;
+                default: ModelState.AddModelError("position", "Position must be long, short or covered_call."); break;
+            }
+        }
+
+        if (!ModelState.IsValid)
+            return Unprocessable();
+
+        var outcome = await scenarios.ExecuteAsync(
+            new OptionScenarioQuery(
+                request!.Contract!,
+                stance,
+                request.Quantity ?? 1,
+                request.EntryPrice,
+                request.Moves,
+                request.TargetPrices,
+                request.Days,
+                request.VolatilityShifts),
+            cancellationToken);
+        switch (outcome.Failure)
+        {
+            case OptionScenarioFailure.None:
+                return Ok(outcome.Analysis);
+            case OptionScenarioFailure.NoUnderlyingPrice or OptionScenarioFailure.NoVolatility or OptionScenarioFailure.NoRiskFreeRate:
+                return Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "The stored data is not enough to compute the scenario.",
+                    detail: OptionAnalyticsCodes.Of(outcome.Failure));
+            case OptionScenarioFailure.AxesRejected:
+                ModelState.AddModelError("axes", OptionAnalyticsCodes.Of(outcome.Rejection));
+                return Unprocessable();
+            case OptionScenarioFailure.NoEntryPrice:
+                ModelState.AddModelError("entryPrice", "The contract has no market price today; give the entry price.");
+                return Unprocessable();
+            case OptionScenarioFailure.PositionNotForContract:
+                ModelState.AddModelError("position", "A covered call needs a call contract.");
+                return Unprocessable();
+            default:
+                return NotFound();
+        }
+    }
+
     /// <summary>
     /// Feature 170: every figure of one contract (price basis, theoretical value, IV, Greeks, break-even, leverages,
     /// flags). Not charged; reads stored data only. 503 while the contract analysis switch is off.

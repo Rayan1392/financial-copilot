@@ -337,6 +337,14 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **ATM implied volatility:** the implied volatility of the contract whose strike is nearest to the underlying price, per expiry and side; no interpolation.
 - **Data-quality flag:** a named condition that weakens a figure (halted, status unknown, at the band limit, book not current, one-sided, wide spread, not traded today, short history); always stated with the figures.
 
+## Option Scenarios (Feature 171)
+
+- **Position (موقعیت):** what the user holds on one contract: long (bought), short (written) or covered call (the share bought at today's price plus a short call), a number of contracts and an entry price per share (the user's, else the contract's price basis).
+- **Scenario grid (جدول سناریو):** the P&L of a position, after fees, for every combination of underlying change, valuation date and volatility shift. It shows outcomes of assumed moves, not their likelihood.
+- **Valuation date (تاریخ ارزش‌گذاری):** a day on which the grid values the position: today, a number of calendar days ahead, or expiry. Before expiry the value is the model's; at expiry it is the payoff.
+- **Volatility shift (تغییر نوسان):** points added to the scenario volatility (σ + Δσ, floored at 1%); it changes the values before expiry, not the payoff at expiry.
+- **Days to reach (روزهای لازم):** the minimum number of trading days an underlying change needs if the price moved by the full daily band every day; not a forecast. Unknown when no band is stored.
+
 ## Ambiguity Rules
 
 When the user does not specify comparison type:

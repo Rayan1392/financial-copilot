@@ -1,6 +1,6 @@
 # Design Proposal: Option Scenarios (Feature 171, options analytics P2)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by the owner on 2026-11-29 («Gate A برای 171 تأیید، با پیشنهادهای OQها موافقم»; OQ-209, OQ-210: agent's proposals)
 
 ## Feature Folder   `171-option-scenarios`
 ## Layers / Area    backend, frontend, telegram-gateway (text only) · FinancialData, AI

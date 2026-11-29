@@ -17,6 +17,9 @@ public sealed class OptionAnalyticsOptions
 
     /// <summary>«نوسان ضمنی و تاریخی اخابر»: HV 30/60/90 and ATM IV per expiry of an underlying.</summary>
     public bool VolatilityEnabled { get; init; }
+
+    /// <summary>«اگر اخابر ۱۰٪ بالا برود ضمخا۹۰۲۱ چقدر سود می‌دهد؟»: the scenario grid of a position (Feature 171).</summary>
+    public bool ScenarioEnabled { get; init; }
 }
 
 /// <summary>Stored trading state of instruments (Feature 169 sync), read by the option analytics.</summary>
@@ -42,7 +45,7 @@ public enum OptionAnalyticsKind
     ContractAnalysis,
     Volatility,
 
-    /// <summary>Reserved for Feature 171.</summary>
+    /// <summary>The P&amp;L grid of one option position (Feature 171).</summary>
     Scenario,
 
     /// <summary>Reserved for Feature 172.</summary>
@@ -54,13 +57,15 @@ public enum OptionAnalyticsKind
 /// this JSON is a compatibility contract: bump <see cref="Version"/> and add only optional members. Codes (reasons,
 /// flags, labels) are snake_case names from <see cref="OptionAnalyticsCodes"/>; the clients own the Persian text.
 /// </summary>
+/// <remarks>Version 2 (Feature 171) adds the optional <see cref="Scenario"/>; version 1 payloads still read.</remarks>
 public sealed record OptionAnalytics(
     int Version,
     OptionAnalyticsKind Kind,
     OptionContractAnalysis? Contract = null,
-    OptionVolatilityAnalysis? Volatility = null)
+    OptionVolatilityAnalysis? Volatility = null,
+    OptionScenarioAnalysis? Scenario = null)
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     /// <summary>An answer is charged only when it carries figures (OQ-196).</summary>
     public bool HasFigures() => Kind switch
@@ -69,6 +74,7 @@ public sealed record OptionAnalytics(
         OptionAnalyticsKind.Volatility => Volatility is not null &&
             (Volatility.HistoricalVolatility.Any(window => window.Volatility is not null) ||
              Volatility.AtTheMoney.Any(row => row.ImpliedVolatility.Value is not null)),
+        OptionAnalyticsKind.Scenario => Scenario is { Nodes.Count: > 0 },
         _ => false
     };
 }
@@ -191,13 +197,17 @@ public sealed record OptionVolatilityAnalysis(
     OptionAnalyticsInputs Inputs);
 
 /// <summary>Analytics rows of one chain (one expiry and side); API only.</summary>
+/// <remarks>Its own contract version (<see cref="CurrentVersion"/>), independent of the chat payload's.</remarks>
 public sealed record OptionChainAnalysis(
     int Version,
     string UnderlyingSymbol,
     DateOnly ExpiryDate,
     OptionSide Side,
     IReadOnlyList<DateOnly> AvailableExpiryDates,
-    IReadOnlyList<OptionContractAnalysis> Rows);
+    IReadOnlyList<OptionContractAnalysis> Rows)
+{
+    public const int CurrentVersion = 1;
+}
 
 // ── Use cases ────────────────────────────────────────────────────────────────
 

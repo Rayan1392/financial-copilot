@@ -94,12 +94,17 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             FinancialCopilot.Application.FinancialData.Options.Analytics.UnderlyingVolatilityUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, OptionContractAnalysisCapabilityExecutor>();
         services.AddScoped<IConversationalCapabilityExecutor, OptionVolatilityCapabilityExecutor>();
+        // Feature 171: option scenarios, behind OptionAnalytics:ScenarioEnabled.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionScenarioUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Analytics.OptionScenarioUseCase>();
+        services.AddScoped<IConversationalCapabilityExecutor, OptionScenarioCapabilityExecutor>();
         var optionAnalyticsSection = FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName;
         services.AddSingleton<IChatCapabilityAvailability>(new ChatCapabilityAvailability(
             financialData.ChatProvider, capabilitySources, relativeValuationEnabled, valuationGaugeCardsEnabled,
             optionAnswersEnabled,
             configuration.GetValue<bool>($"{optionAnalyticsSection}:ContractAnalysisEnabled"),
-            configuration.GetValue<bool>($"{optionAnalyticsSection}:VolatilityEnabled")));
+            configuration.GetValue<bool>($"{optionAnalyticsSection}:VolatilityEnabled"),
+            configuration.GetValue<bool>($"{optionAnalyticsSection}:ScenarioEnabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

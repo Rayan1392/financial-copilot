@@ -10,6 +10,14 @@
 
 ## [Unreleased]
 
+## [1.41.5] - 2026-11-29
+
+ادامهٔ آماده‌سازی داده‌های بازار برای امکانات آیندهٔ اختیار معامله.
+
+### Changed
+
+- قیمت‌های تعدیل‌شده (پس از افزایش سرمایه و سود نقدی) برای محاسبه‌های آیندهٔ اختیار معامله آماده شد؛ فعلاً چیزی در برنامه عوض نمی‌شود.
+
 ## [1.41.4] - 2026-11-29
 
 آماده‌سازی داده‌های بازار برای امکانات آیندهٔ اختیار معامله.
@@ -712,7 +720,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.4...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.5...develop
+[1.41.5]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.4...v1.41.5
 [1.41.4]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.3...v1.41.4
 [1.41.3]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.2...v1.41.3
 [1.41.2]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.1...v1.41.2

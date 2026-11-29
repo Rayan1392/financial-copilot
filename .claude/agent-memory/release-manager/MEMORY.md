@@ -3,6 +3,19 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.42.0
+
+- Released on 2026-11-29 (MINOR: one Added item). Login-page live-session banner (`0d202bd9`, another session's
+  work); Changed line for the option comparison label «اهرم» → «اهرم ساده» (option answers are still off on
+  production). Feature 170 (option contract analytics and volatility, `0ce2e998`) shipped dark: switches
+  `OPTION_ANALYTICS_CONTRACT_ANALYSIS_ENABLED` and `OPTION_ANALYTICS_VOLATILITY_ENABLED` default false, no
+  CHANGELOG line until one is turned on (170 task 6.4).
+- No migration. No Telegram gateway change. Two new optional `.env` keys (both default false).
+- Release commit `3aeac353`; prod merge `fb90a4b4`; annotated tag `v1.42.0` (tag object `f5a93c37`). Release
+  check and release-note tests 12/12 passed. Deploy run 46248101238 succeeded in about 13m; `/health` returned
+  `Healthy`; `/releases` lists 1.42.0 first.
+- Open: Feature 170 rollout (instrument-state sync for one session, then the two switches) and AC-12 (owner).
+
 ## Release 1.41.6
 
 - Released on 2026-11-29 (PATCH: one Fixed item). BUG-058: the TSETMC daily trades and daily index syncs refetch

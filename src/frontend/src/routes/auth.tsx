@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, Eye, EyeOff, FileText, Megaphone, Radar, TrendingUp } from "lucide-react";
 import { login } from "@/integrations/financial-copilot/auth";
 import { safeInternalPath } from "@/lib/safe-redirect";
@@ -44,6 +44,18 @@ export function AuthScreen({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showLiveSession, setShowLiveSession] = useState(false);
+
+  useEffect(() => {
+    if (!withIntro) return;
+
+    const startsAt = Date.parse("2026-11-29T09:30:00Z");
+    const endsAt = startsAt + 24 * 60 * 60 * 1000;
+    const updateVisibility = () => setShowLiveSession(Date.now() >= startsAt && Date.now() < endsAt);
+    updateVisibility();
+    const interval = window.setInterval(updateVisibility, 30_000);
+    return () => window.clearInterval(interval);
+  }, [withIntro]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -187,12 +199,36 @@ export function AuthScreen({
           past the feature list. Desktop: intro and features in one column, the form beside them. */}
       <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl content-center gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16 lg:gap-y-8">
         <ProductIntroHeader />
+        {showLiveSession && <LiveSessionBanner />}
         <div className="flex justify-center lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:items-center lg:justify-end">
           {card}
         </div>
         <ProductFeatures />
       </div>
     </div>
+  );
+}
+
+function LiveSessionBanner() {
+  return (
+    <a
+      href="https://tahlilapp.com/tv"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="تماشای لایو ساپیو با حضور کامران عبدی در تحلیل‌اپ TV"
+      className="group relative isolate grid min-h-44 overflow-hidden rounded-2xl border border-cyan-300/20 bg-[#06121e] shadow-lg shadow-cyan-950/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-52 lg:col-start-1 lg:row-start-2"
+    >
+      <img src="/sapio-live-session.png" alt="" className="absolute inset-0 -z-10 size-full object-cover opacity-75 transition-opacity group-hover:opacity-90" />
+      <div className="flex flex-col justify-end bg-gradient-to-t from-[#04101c] via-[#04101c]/65 to-transparent p-5 text-right sm:p-6">
+        <span className="mb-2 inline-flex w-fit items-center gap-2 rounded-full border border-red-300/30 bg-red-950/70 px-3 py-1 text-xs font-semibold text-red-100">
+          <span className="size-2 animate-pulse rounded-full bg-red-400" aria-hidden="true" />
+          جلسهٔ لایو ساپیو
+        </span>
+        <span className="text-lg font-bold text-white sm:text-xl">گفت‌وگو با کامران عبدی</span>
+        <span className="mt-1 text-sm text-slate-200">دوشنبه ۹ آذر، ساعت ۱۲:۳۰</span>
+        <span className="mt-3 w-fit rounded-lg bg-white px-4 py-2 text-sm font-bold text-slate-950 group-hover:bg-cyan-100">تماشای لایو در تحلیل‌اپ TV</span>
+      </div>
+    </a>
   );
 }
 

@@ -10,6 +10,14 @@
 
 ## [Unreleased]
 
+## [1.41.4] - 2026-11-29
+
+آماده‌سازی داده‌های بازار برای امکانات آیندهٔ اختیار معامله.
+
+### Changed
+
+- زیرساخت داده‌های بازار (تعدیل قیمت، دامنهٔ نوسان و وضعیت نماد) برای امکانات آیندهٔ اختیار معامله آماده شد؛ فعلاً چیزی در برنامه عوض نمی‌شود.
+
 ## [1.41.3] - 2026-11-29
 
 جدول مقایسهٔ اختیار معامله روی گوشی بدون اسکرول افقی نمایش داده می‌شود.
@@ -704,7 +712,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.3...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.4...develop
+[1.41.4]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.3...v1.41.4
 [1.41.3]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.2...v1.41.3
 [1.41.2]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.1...v1.41.2
 [1.41.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.0...v1.41.1

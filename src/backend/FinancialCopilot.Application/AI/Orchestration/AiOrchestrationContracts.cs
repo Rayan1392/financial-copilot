@@ -36,7 +36,9 @@ public enum DetectedIntent
     OptionComparison,
     // Feature 170: option contract analytics and underlying volatility (V2).
     OptionContractAnalysis,
-    OptionVolatility
+    OptionVolatility,
+    // Feature 171: option scenarios (V2).
+    OptionScenario
 }
 
 public sealed record IntentDetectionInput(

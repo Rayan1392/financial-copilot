@@ -75,12 +75,20 @@ public static class OptionAnalyticsBillingPolicy
     public const string ContractAnalysisAnsweredStatus = "OptionContractAnalysisAnswered";
     public const string VolatilityAnsweredStatus = "OptionVolatilityAnswered";
 
-    public static string AnsweredStatus(OptionAnalyticsKind kind) =>
-        kind == OptionAnalyticsKind.Volatility ? VolatilityAnsweredStatus : ContractAnalysisAnsweredStatus;
+    /// <summary>Feature 171: an answer with a scenario grid.</summary>
+    public const string ScenarioAnsweredStatus = "OptionScenarioAnswered";
+
+    public static string AnsweredStatus(OptionAnalyticsKind kind) => kind switch
+    {
+        OptionAnalyticsKind.Volatility => VolatilityAnsweredStatus,
+        OptionAnalyticsKind.Scenario => ScenarioAnsweredStatus,
+        _ => ContractAnalysisAnsweredStatus
+    };
 
     public static decimal? FixedCredits(string? completionStatus) =>
         string.Equals(completionStatus, ContractAnalysisAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(completionStatus, VolatilityAnsweredStatus, StringComparison.OrdinalIgnoreCase)
+        string.Equals(completionStatus, VolatilityAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(completionStatus, ScenarioAnsweredStatus, StringComparison.OrdinalIgnoreCase)
             ? CreditsPerAnswer
             : null;
 }

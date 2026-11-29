@@ -762,6 +762,8 @@ export interface ChatCapabilityAvailability {
   /** Feature 170: option contract analysis and underlying volatility answers; absent on an older API. */
   optionContractAnalysis?: boolean;
   optionVolatility?: boolean;
+  /** Feature 171: option scenario (P&L grid) answers; absent on an older API. */
+  optionScenario?: boolean;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })

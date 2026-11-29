@@ -31,7 +31,8 @@ public sealed class OptionAnalytics170E2ETests : IClassFixture<OptionAnalyticsAp
 
         Assert.Equal("option_contract_analysis", root.GetProperty("semanticCapabilityCode").GetString());
         var analytics = root.GetProperty("optionAnalytics");
-        Assert.Equal(1, analytics.GetProperty("version").GetInt32());
+        // Version 2 since Feature 171 added the optional scenario member; version 1 rows still read.
+        Assert.Equal(2, analytics.GetProperty("version").GetInt32());
         var contract = analytics.GetProperty("contract");
         Assert.Equal("ضشارا2", contract.GetProperty("contractSymbol").GetString());
         Assert.Equal("شاراک", contract.GetProperty("underlyingSymbol").GetString());
@@ -244,10 +245,13 @@ public sealed class OptionAnalytics170FlagOffE2ETests : IClassFixture<OptionAnsw
 }
 
 /// <summary>Feature 168's option answers plus both Feature 170 switches, with 95 trading days of شاراک closes.</summary>
-public sealed class OptionAnalyticsApiFactory : OptionAnswersApiFactory
+public class OptionAnalyticsApiFactory : OptionAnswersApiFactory
 {
     private readonly object _historySeedLock = new();
     private bool _historySeeded;
+
+    /// <summary>Feature 171's switch; off here, so Feature 170's tests run with today's scenario setting.</summary>
+    protected virtual bool ScenarioEnabled => false;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -255,6 +259,7 @@ public sealed class OptionAnalyticsApiFactory : OptionAnswersApiFactory
         // Read while services are composed, so they must be host settings.
         builder.UseSetting("OptionAnalytics:ContractAnalysisEnabled", "true");
         builder.UseSetting("OptionAnalytics:VolatilityEnabled", "true");
+        builder.UseSetting("OptionAnalytics:ScenarioEnabled", ScenarioEnabled ? "true" : "false");
     }
 
     public void EnsureAnalyticsSeeded()

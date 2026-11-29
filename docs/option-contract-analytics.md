@@ -76,8 +76,9 @@ one sentence each. An answer with figures costs one credit: `OptionContractAnaly
 ## Channels
 
 - **Web**: `OptionContractAnalysisCard` and `OptionVolatilityCard` (`src/frontend/src/components/app/option-analytics-card.tsx`),
-  from the `optionAnalytics` payload on the assistant response and on persisted messages (`OptionAnalytics`, version 1,
-  kinds `ContractAnalysis` and `Volatility`; `Scenario` and `Screen` are reserved for Features 171 and 172). Nothing
+  from the `optionAnalytics` payload on the assistant response and on persisted messages (`OptionAnalytics`, version 2
+  since Feature 171 added the optional `scenario` member; version 1 rows read the same; kinds `ContractAnalysis`,
+  `Volatility` and `Scenario`; `Screen` is reserved for Feature 172). Nothing
   scrolls sideways: the main figures are two tiles per row below a card width of 34rem and in the phone workspace, four
   above. The volatility chart is HTML bars hidden from screen readers, with the same numbers as a screen-reader summary
   and as text. Browser check: `npm run test:option-analytics-browser`.
@@ -95,16 +96,63 @@ one sentence each. An answer with figures costs one credit: `OptionContractAnaly
 All Persian labels live in `OptionAnalyticsWording` (backend) and `src/frontend/src/lib/chat/option-analytics.ts`
 (web). Neither may contain «بهترین», «مناسب», «پیشنهاد» or «فرصت»; tests check both.
 
+## Scenarios (Feature 171)
+
+The P&L grid of one position on a listed contract (`option_scenario`, spec `specs/171-option-scenarios/`): long or
+short call or put, or a covered call (the share bought at today's price plus a short call), N contracts, at an entry
+price per share that is the user's («با قیمت ۸۰۰») or else the contract's price basis. Stored data only; no provider or
+model call. Domain: `OptionScenarioCalculator` (`Domain/Financial/Options/Analytics/OptionScenario.cs`); use case:
+`OptionScenarioUseCase`.
+
+- **Axes.** Underlying change −30% … +30% in 5% steps plus the requested changes and target prices («به ۳۰۰۰ برسد»
+  becomes a change against today's price); valuation dates today, 7 and 14 days, or the requested day counts instead,
+  and expiry (a day count at or past expiry is dropped); volatility shifts −10, 0, +10 points plus the requested ones.
+  Caps: |change| ≤ 50% and ≤ 21 changes, ≤ 3 day counts, |shift| ≤ 50 points and ≤ 5 shifts; over a cap the API answers
+  422 and the chat answers with the limits, not charged.
+- **Valuation.** Before expiry the Feature 169 Black–Scholes kernel at σ + Δσ (floored at 1%), where σ is the implied
+  volatility at the price basis when solved, else the model's historical volatility (OQ-209); the answer names which.
+  At expiry the payoff: the holder exercises when it pays after the exercise costs.
+- **P&L per share** = sign × (value − entry) − trade fee on the entry − trade fee on the value (before expiry), plus the
+  share leg of a covered call (no fees on it; the answer says so). At expiry the exercise fee on the strike is paid by
+  the writer of a call and the holder of a put, and the transfer tax on the strike by the side that delivers the share
+  (OQ-213, OQ-214). The grid is × contract size × contracts, rounded to whole rial once at the payload boundary.
+- **Summary.** Break-even underlying prices at expiry, the lowest and highest grid result, and the minimum trading days
+  each change needs under today's daily band b = (upper − lower) ÷ (upper + lower): ⌈ln(1 + x) ÷ ln(1 ± b)⌉. The band is
+  today's, else the latest stored in the last 30 days; with none, `daysToReachMissing = band_unknown`.
+- **Chat.** Deterministic rules in the dialogue gate (`OptionScenarioIntentRules`): one contract symbol with a scenario
+  word («سود و زیان»، «سناریو»), or «اگر» or a word for expiry with an axis. Position words («خریدم»، «فروختم»، «کاورد کال»),
+  «N قرارداد», «N روز / هفته», «N٪ بالا/پایین», «نوسان N واحد بالا», «به N برسد», «با قیمت N». A number the rules cannot
+  place, advice wording or two contracts keep today's routes. Follow-ups without a contract («اگر ۲۰ روز بگذرد؟»،
+  «در سررسید؟») use the contract of an active scenario or contract-analysis task and keep its position and entry price.
+  The parameters travel in the MetricSet slot (`kind=scenario;qty=…;contract=…;pos=…;entry=…;moves=…;targets=…;days=…;dvol=…`).
+- **Billing.** One credit (`OptionScenarioAnswered`) only when a grid was produced; unknown or expired contract, no
+  entry price, no volatility, no rate, a covered call on a put, and axes over the caps are not charged.
+- **Web.** `OptionScenarioCard` (`src/frontend/src/components/app/option-scenario-card.tsx`): header, summary tiles,
+  volatility-shift tabs, a recharts payoff chart through `components/ui/chart.tsx` (one line per valuation date, today's
+  price and break-even marked, a screen-reader summary), and the price × date table, which becomes one card per price
+  below a card width of 36rem. Gain and loss are told by sign as well as colour (`--scenario-gain`, `--scenario-loss`
+  in `styles.css`). Browser check: `npm run test:option-scenario-browser`.
+- **Text and Telegram.** `OptionAnalyticsTextComposer`: break-even, extremes, days to reach, P&L at ±20%, ±10%, 0 and the
+  requested changes for today, the requested days and expiry, the requested volatility shifts, fees, inputs and the note.
+- **API.** `POST /api/v1/market/options/scenarios` (policy `MarketSummaryRead`, not charged). Body: `contract`,
+  `position` (`long`, `short`, `covered_call`; default `long`), `quantity` (1–100,000), `entryPrice`, `moves`
+  (fractions), `targetPrices`, `days`, `volatilityShifts` (points), all but `contract` optional. Response:
+  `OptionScenarioAnalysis`, the same object as the chat payload's `scenario`. Errors: 404 unknown contract; 409 no
+  underlying price, volatility or rate (`detail` = `no_underlying_price` …); 422 bad input, axes over a cap
+  (`errors.axes` = `move_out_of_range`, `too_many_moves`, `too_many_dates`, `negative_days`, `shift_out_of_range`,
+  `too_many_shifts`), no entry price, or a covered call on a put; 503 switch off.
+
 ## Configuration (`OptionAnalytics`)
 
 | Key | Default | Meaning |
 |---|---|---|
 | `ContractAnalysisEnabled` | `false` | `option_contract_analysis` and the contract and chain API routes |
 | `VolatilityEnabled` | `false` | `option_volatility` and the volatility API route |
+| `ScenarioEnabled` | `false` | `option_scenario` and the scenario API route (Feature 171) |
 
 Fees, the fallback risk-free rate and `TradingDaysPerYear` are Feature 168's `OptionAnswers` settings. Compose variables:
-`OPTION_ANALYTICS_CONTRACT_ANALYSIS_ENABLED`, `OPTION_ANALYTICS_VOLATILITY_ENABLED`. A change takes effect when the API
-restarts.
+`OPTION_ANALYTICS_CONTRACT_ANALYSIS_ENABLED`, `OPTION_ANALYTICS_VOLATILITY_ENABLED`,
+`OPTION_ANALYTICS_SCENARIO_ENABLED`. A change takes effect when the API restarts.
 
 Rollout: the instrument-state sync on (`TSETMC_INSTRUMENT_STATE_ENABLED`, OQ-208) for one session, then the two
 switches; Feature 167's option syncs must be on. Rollback: turn the switches off; stored answers stay readable.

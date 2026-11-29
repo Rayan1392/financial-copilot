@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useAnswerDensity } from "@/components/app/answer-density";
+import { OptionScenarioCard } from "@/components/app/option-scenario-card";
 import {
   OPTION_ANALYTICS_ATM_TITLE,
   OPTION_ANALYTICS_BASIS_TEXT,
@@ -487,5 +488,6 @@ export function OptionAnalyticsCard({ data }: { data: OptionAnalytics }) {
     return <OptionContractAnalysisCard data={data.contract} />;
   if (data.kind === "Volatility" && data.volatility)
     return <OptionVolatilityCard data={data.volatility} />;
+  if (data.kind === "Scenario" && data.scenario) return <OptionScenarioCard data={data.scenario} />;
   return null;
 }

@@ -25,7 +25,8 @@ public static class AiQueryBillingOperationSelector
                 // Option comparison: one credit per answer with rows (OQ-173).
                 OptionComparisonCapability.Code => DefaultOperationCode,
                 // Option analytics: one credit per answer with figures (OQ-196).
-                OptionAnalyticsCapability.ContractAnalysisCode or OptionAnalyticsCapability.VolatilityCode => DefaultOperationCode,
+                OptionAnalyticsCapability.ContractAnalysisCode or OptionAnalyticsCapability.VolatilityCode or
+                    OptionAnalyticsCapability.ScenarioCode => DefaultOperationCode,
                 _ => DefaultOperationCode
             };
         }

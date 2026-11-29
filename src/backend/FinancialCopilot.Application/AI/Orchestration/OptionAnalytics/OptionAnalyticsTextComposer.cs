@@ -80,10 +80,52 @@ public static class OptionAnalyticsWording
         [OptionAnalyticsFailure.NoUnderlyingPrice] = "قیمت سهم پایهٔ {0} ثبت نشده است؛ ارقام اختیار محاسبه نشد."
     };
 
+    // ── Feature 171: scenarios ──────────────────────────────────────────────
+
+    public const string ScenarioTitle = "سناریوی سود و زیان";
+    public const string ScenarioNote = "این جدول نتیجهٔ حرکت‌های فرضی قیمت، زمان و نوسان است، نه احتمال رخ دادن آن‌ها؛ ارزش پیش از سررسید با مدل حساب شده و در بازار کم‌عمق شاید بستن موقعیت به همین قیمت ممکن نباشد.";
+    public const string ShareLegWithoutFees = "سهمِ کاورد کال بدون کارمزد خرید و فروش سهم حساب شده است.";
+    public const string ScenarioLimits = "سناریو در این حدود محاسبه می‌شود: تغییر قیمت سهم تا ۵۰٪ بالا یا پایین (حداکثر ۲۱ نقطه)، حداکثر ۳ تعداد روز دلخواه پیش از سررسید، و تغییر نوسان تا ۵۰ واحد (حداکثر ۵ مقدار).";
+
+    public static readonly IReadOnlyDictionary<string, string> Positions = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["long_call"] = "خرید اختیار خرید",
+        ["short_call"] = "فروش اختیار خرید",
+        ["long_put"] = "خرید اختیار فروش",
+        ["short_put"] = "فروش اختیار فروش",
+        ["covered_call"] = "کاورد کال (سهم و فروش اختیار خرید)"
+    };
+
+    public static readonly IReadOnlyDictionary<string, string> EntrySources = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["user"] = "قیمتی که نوشتید",
+        ["market_basis"] = "قیمت بازار"
+    };
+
+    public static readonly IReadOnlyDictionary<string, string> VolatilitySources = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["implied_at_basis"] = "نوسان ضمنی قرارداد",
+        ["historical"] = "نوسان تاریخی سهم پایه",
+        ["not_needed"] = "لازم نیست (فقط سررسید)"
+    };
+
+    public static readonly IReadOnlyDictionary<OptionScenarioFailure, string> ScenarioFailures = new Dictionary<OptionScenarioFailure, string>
+    {
+        [OptionScenarioFailure.UnknownContract] = "{0} قرارداد اختیار معاملهٔ فعالی نیست.",
+        [OptionScenarioFailure.ContractExpired] = "قرارداد {0} سررسید شده است.",
+        [OptionScenarioFailure.NoUnderlyingPrice] = "قیمت سهم پایهٔ {0} ثبت نشده است؛ سناریو محاسبه نشد.",
+        [OptionScenarioFailure.NoEntryPrice] = "قرارداد {0} امروز قیمت بازار ندارد؛ قیمت ورود خود را هم بنویسید، مثلاً «{0} را با قیمت ۸۰۰ خریدم، در سررسید چه می‌شود؟».",
+        [OptionScenarioFailure.NoVolatility] = "برای {0} نوسان ضمنی یا تاریخی کافی نیست؛ سناریوی پیش از سررسید محاسبه نشد.",
+        [OptionScenarioFailure.NoRiskFreeRate] = "نرخ بدون ریسک ثبت نشده است؛ سناریوی {0} محاسبه نشد.",
+        [OptionScenarioFailure.PositionNotForContract] = "{0} اختیار فروش است؛ کاورد کال فقط با اختیار خرید ساخته می‌شود.",
+        [OptionScenarioFailure.AxesRejected] = ScenarioLimits
+    };
+
     public static IEnumerable<string> All =>
-        new[] { ContractTitle, VolatilityTitle, Disclaimer }
+        new[] { ContractTitle, VolatilityTitle, Disclaimer, ScenarioTitle, ScenarioNote, ShareLegWithoutFees, ScenarioLimits }
             .Concat(Flags.Values).Concat(Missing.Values).Concat(SolverFailures.Values)
-            .Concat(Basis.Values).Concat(Moneyness.Values).Concat(Failures.Values);
+            .Concat(Basis.Values).Concat(Moneyness.Values).Concat(Failures.Values)
+            .Concat(Positions.Values).Concat(EntrySources.Values).Concat(VolatilitySources.Values).Concat(ScenarioFailures.Values);
 
     public static string Flag(string code) => Flags.GetValueOrDefault(code, code);
 
@@ -106,8 +148,110 @@ public static class OptionAnalyticsTextComposer
     {
         { Kind: OptionAnalyticsKind.ContractAnalysis, Contract: { } contract } => Contract(contract),
         { Kind: OptionAnalyticsKind.Volatility, Volatility: { } volatility } => Volatility(volatility),
+        { Kind: OptionAnalyticsKind.Scenario, Scenario: { } scenario } => Scenario(scenario),
         _ => OptionAnalyticsWording.Disclaimer
     };
+
+    public static string Unavailable(OptionScenarioUnavailable unavailable) =>
+        string.Format(Invariant,
+            OptionAnalyticsWording.ScenarioFailures.GetValueOrDefault(unavailable.Failure, OptionAnalyticsWording.ScenarioFailures[OptionScenarioFailure.UnknownContract]),
+            unavailable.Subject);
+
+    /// <summary>The price points of the text answer: −20%, −10%, 0, +10%, +20% and the requested changes.</summary>
+    public static readonly IReadOnlyList<decimal> TextMoves = [-0.20m, -0.10m, 0m, 0.10m, 0.20m];
+
+    private static readonly decimal[] DefaultReachMoves = [0.10m, -0.10m, 0.30m, -0.30m];
+
+    private static string Scenario(OptionScenarioAnalysis s)
+    {
+        var builder = new StringBuilder();
+        builder.Append(OptionAnalyticsWording.ScenarioTitle).Append(' ').Append(s.ContractSymbol)
+            .Append(" (").Append(OptionAnalyticsWording.Positions.GetValueOrDefault(s.Position, s.Position))
+            .Append(' ').Append(s.UnderlyingSymbol)
+            .Append("، ").Append(s.Quantity.ToString("N0", Invariant)).Append(" قرارداد")
+            .Append("، قیمت اعمال ").Append(Money(s.StrikePrice))
+            .Append("، سررسید ").Append(JalaliDate(s.ExpiryDate)).Append("، ").Append(s.DaysToExpiry.ToString(Invariant)).Append(" روز)")
+            .AppendLine();
+        builder.Append("قیمت سهم پایه: ").Append(Money(s.UnderlyingPrice)).Append(" (").Append(JalaliDateTime(s.UnderlyingObservedAt)).Append(')')
+            .Append(" | قیمت ورود: ").Append(Price(s.EntryPrice))
+            .Append(" (").Append(OptionAnalyticsWording.EntrySources.GetValueOrDefault(s.EntryPriceSource, s.EntryPriceSource)).Append(')')
+            .AppendLine();
+
+        builder.Append("سربه‌سر در سررسید: ")
+            .Append(s.BreakEvens.Count == 0 ? "—" : string.Join(" و ", s.BreakEvens.Select(Money)))
+            .Append(" | کمترین نتیجه در جدول: ").Append(SignedMoney(s.Minimum.ProfitLoss)).Append(" ریال (").Append(NodeLabel(s, s.Minimum)).Append(')')
+            .Append(" | بیشترین نتیجه: ").Append(SignedMoney(s.Maximum.ProfitLoss)).Append(" ریال (").Append(NodeLabel(s, s.Maximum)).Append(')')
+            .AppendLine();
+
+        var reachMoves = s.RequestedMoves.Count > 0 ? s.RequestedMoves.ToArray() : DefaultReachMoves;
+        if (s.DaysToReachMissing is null)
+        {
+            var reach = s.DaysToReach.Where(item => reachMoves.Contains(item.Move)).ToArray();
+            if (reach.Length > 0)
+                builder.Append("کمترین روز معاملاتی لازم با دامنهٔ نوسان امروز: ")
+                    .AppendJoin(" | ", reach.Select(item => MoveLabel(item.Move) + " " + item.TradingDays.ToString(Invariant) + " روز"))
+                    .AppendLine();
+        }
+        else
+        {
+            builder.AppendLine("دامنهٔ نوسان سهم پایه ثبت نشده است؛ تعداد روزهای لازم برای هر حرکت محاسبه نشد.");
+        }
+
+        var expiryOffset = s.DayOffsets[^1];
+        var columns = s.DayOffsets.Where(offset => offset == 0 || offset == expiryOffset || s.RequestedDays.Contains(offset)).Distinct().ToArray();
+        var moves = TextMoves.Concat(s.RequestedMoves).Distinct().Order().Where(move => s.Moves.Contains(move)).ToArray();
+        builder.AppendLine("سود و زیان (ریال، پس از کارمزد، با نوسان امروز):");
+        foreach (var move in moves)
+        {
+            var price = s.Nodes.First(node => node.Move == move).UnderlyingPrice;
+            builder.Append("- قیمت ").Append(Money(price)).Append(" (").Append(MoveLabel(move)).Append("): ");
+            builder.AppendJoin("، ", columns.Select(offset =>
+                ColumnLabel(offset, expiryOffset) + " " + SignedMoney(NodeAt(s, move, offset, 0m).ProfitLoss)));
+            builder.AppendLine();
+        }
+
+        foreach (var shift in s.RequestedVolatilityShifts.Where(shift => shift != 0 && s.VolatilityShifts.Contains(shift)))
+        {
+            builder.Append("با نوسان ").Append(ShiftLabel(shift)).Append("، امروز: ");
+            builder.AppendJoin("، ", moves.Select(move => MoveLabel(move) + " " + SignedMoney(NodeAt(s, move, 0, shift).ProfitLoss)));
+            builder.AppendLine();
+        }
+
+        if (s.Stance == "covered")
+            builder.AppendLine(OptionAnalyticsWording.ShareLegWithoutFees);
+        AppendFlags(builder, s.Flags);
+        builder.Append("نوسان سناریو: ").Append(Percent(s.Volatility)).Append(" (")
+            .Append(OptionAnalyticsWording.VolatilitySources.GetValueOrDefault(s.VolatilitySource, s.VolatilitySource)).Append(')')
+            .Append("، کارمزد معامله ").Append(Percent(s.Inputs.Fees.Trade, 3))
+            .Append("، کارمزد اعمال ").Append(Percent(s.Inputs.Fees.Exercise, 3))
+            .Append("، مالیات نقل‌وانتقال ").Append(Percent(s.Inputs.Fees.TransferTaxFor(s.Inputs.UnderlyingClass), 2))
+            .AppendLine();
+        AppendInputs(builder, s.Inputs);
+        builder.AppendLine(OptionAnalyticsWording.ScenarioNote);
+        builder.Append(OptionAnalyticsWording.Disclaimer);
+        return builder.ToString();
+    }
+
+    private static OptionScenarioNodeView NodeAt(OptionScenarioAnalysis s, decimal move, int offset, decimal shift) =>
+        s.Nodes.First(node => node.Move == move && node.DayOffset == offset && node.VolatilityShift == shift);
+
+    private static string NodeLabel(OptionScenarioAnalysis s, OptionScenarioNodeView node) =>
+        MoveLabel(node.Move) + "، " + ColumnLabel(node.DayOffset, s.DayOffsets[^1]) +
+        (node.VolatilityShift == 0 || node.DayOffset == s.DayOffsets[^1] ? string.Empty : "، نوسان " + ShiftLabel(node.VolatilityShift));
+
+    private static string ShiftLabel(decimal shift) =>
+        (shift > 0 ? "+" : "−") + Math.Abs(shift).ToString("0.##", Invariant) + " واحد";
+
+    private static string ColumnLabel(int offset, int expiryOffset) =>
+        offset == expiryOffset ? "در سررسید" : offset == 0 ? "امروز" : offset.ToString(Invariant) + " روز بعد";
+
+    private static string MoveLabel(decimal move) =>
+        move == 0 ? "بدون تغییر" : Percent(Math.Abs(move), Math.Abs(move) * 100 % 1 == 0 ? 0 : 1) + (move > 0 ? " بالا" : " پایین");
+
+    private static string SignedMoney(decimal value) =>
+        value > 0 ? "+" + Money(value) : value < 0 ? "−" + Money(Math.Abs(value)) : "0";
+
+    private static string Price(decimal value) => value.ToString(value == decimal.Truncate(value) ? "N0" : "N2", Invariant);
 
     public static string Unavailable(OptionAnalyticsUnavailable unavailable) =>
         string.Format(Invariant,

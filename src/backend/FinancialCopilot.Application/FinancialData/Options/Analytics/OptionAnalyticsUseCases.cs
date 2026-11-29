@@ -200,7 +200,7 @@ public sealed class OptionChainAnalyticsUseCase(
             .Select(contract => OptionAnalyticsCalculator.Analyze(contract, context, 1))
             .ToArray();
         return new OptionChainAnalysisOutcome(
-            new OptionChainAnalysis(OptionAnalytics.CurrentVersion, snapshot.UnderlyingSymbol, expiry, query.Side, snapshot.AvailableExpiryDates, rows),
+            new OptionChainAnalysis(OptionChainAnalysis.CurrentVersion, snapshot.UnderlyingSymbol, expiry, query.Side, snapshot.AvailableExpiryDates, rows),
             OptionAnalyticsFailure.None,
             snapshot.AvailableExpiryDates);
     }

@@ -82,6 +82,8 @@ public static class CapabilityExecutionRoutes
     // Feature 170: option contract analytics and underlying volatility (V2, gate routed).
     public const string OptionContractAnalysis = "option_contract_analysis";
     public const string OptionVolatility = "option_volatility";
+    // Feature 171: the P&L grid of one option position (V2, gate routed).
+    public const string OptionScenario = "option_scenario";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -90,7 +92,7 @@ public static class CapabilityExecutionRoutes
         FinancialStatementTable, FinancialStatementPeriodAnalysis, DisclosureListing,
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
-        OptionComparison, OptionContractAnalysis, OptionVolatility
+        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario
     };
 }
 
@@ -319,6 +321,11 @@ public static class InitialConversationalCapabilityCatalog
             [Alias("en", "option volatility"), Alias("fa", "نوسان ضمنی و تاریخی")],
             [Example("en", "volatility اخابر"), Example("fa", "نوسان ضمنی و تاریخی اخابر")],
             [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+        // Feature 171: the P&L grid of one position; the contract, position and axes travel in metricSet.
+        Definition(OptionAnalyticsCapability.ScenarioCode, CapabilityExecutionRoutes.OptionScenario, "summary", "option-scenario",
+            [Alias("en", "option scenario"), Alias("fa", "سناریوی سود و زیان اختیار معامله")],
+            [Example("en", "payoff ضمخا9021"), Example("fa", "سود و زیان ضمخا9021 در سررسید")],
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -366,6 +373,8 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.OptionContractAnalysis => ["canonical_company_identity", "tsetmc_option_contracts", "tsetmc_option_order_book",
             "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
         CapabilityExecutionRoutes.OptionVolatility => ["canonical_company_identity", "tsetmc_option_contracts", "tsetmc_option_order_book",
+            "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
+        CapabilityExecutionRoutes.OptionScenario => ["canonical_company_identity", "tsetmc_option_contracts", "tsetmc_option_order_book",
             "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
         _ => throw new InvalidOperationException($"No governed data requirements exist for route '{route}'.")
     };

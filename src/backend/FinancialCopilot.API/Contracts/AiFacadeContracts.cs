@@ -56,7 +56,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     bool OptionComparisonStarterCard = false,
     // Feature 170: option contract analytics and underlying volatility, each behind its OptionAnalytics switch.
     bool OptionContractAnalysis = false,
-    bool OptionVolatility = false);
+    bool OptionVolatility = false,
+    // Feature 171: option scenarios, behind OptionAnalytics:ScenarioEnabled.
+    bool OptionScenario = false);
 
 public sealed record CapabilityStarterPromptHttpResponse(
     string CapabilityCode,
@@ -557,3 +559,18 @@ public sealed record MonthlyActivityTrendMissingDataPointResponse(
     int Year,
     int Month,
     string ReasonFa);
+
+/// <summary>
+/// Feature 171: a scenario request. <c>position</c> is <c>long</c> (default), <c>short</c> or <c>covered_call</c>; the
+/// call or put comes from the contract. <c>moves</c> are fractions (0.1 = +10%), <c>days</c> calendar days from
+/// today, <c>volatilityShifts</c> points; each is added to the defaults within the caps of the scenario grid.
+/// </summary>
+public sealed record OptionScenarioHttpRequest(
+    string? Contract,
+    string? Position = null,
+    int? Quantity = null,
+    decimal? EntryPrice = null,
+    IReadOnlyList<decimal>? Moves = null,
+    IReadOnlyList<decimal>? TargetPrices = null,
+    IReadOnlyList<int>? Days = null,
+    IReadOnlyList<decimal>? VolatilityShifts = null);

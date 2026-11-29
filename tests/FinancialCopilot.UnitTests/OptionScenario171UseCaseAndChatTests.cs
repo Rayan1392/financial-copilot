@@ -1,0 +1,497 @@
+using System.Text.Json;
+using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.FinancialData.MarketPrices;
+using FinancialCopilot.Application.FinancialData.Options;
+using FinancialCopilot.Application.FinancialData.Options.Analytics;
+using FinancialCopilot.Domain.Financial.MarketPrices.Adjustments;
+using FinancialCopilot.Domain.Financial.MarketPrices.TradingStates;
+using FinancialCopilot.Domain.Financial.Options.Analytics;
+using FinancialCopilot.Domain.Financial.Options.RiskFreeRates;
+
+namespace FinancialCopilot.UnitTests;
+
+/// <summary>Feature 171 tasks 2–4 — the scenario use case over fakes, the intent rules, the text answer and billing.</summary>
+public sealed class OptionScenario171UseCaseAndChatTests
+{
+    private static readonly string[] BannedWords = ["بهترین", "مناسب", "پیشنهاد", "فرصت"];
+    private static readonly DateOnly TradingDate = new(2026, 11, 29);
+    private static readonly DateTimeOffset ObservedAt = new(2026, 11, 29, 9, 0, 0, TimeSpan.Zero);
+    private static readonly Guid UnderlyingId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+    private static readonly Guid CallId = Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+    // ── Use case ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task DefaultGrid_UsesTheMarketBasisAndTheImpliedVolatility()
+    {
+        var outcome = await UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021"), CancellationToken.None);
+
+        Assert.Equal(OptionScenarioFailure.None, outcome.Failure);
+        var s = outcome.Analysis!;
+        Assert.Equal("long", s.Stance);
+        Assert.Equal("long_call", s.Position);
+        Assert.Equal(310m, s.EntryPrice);
+        Assert.Equal("market_basis", s.EntryPriceSource);
+        Assert.Equal("mid", s.MarketBasisKind);
+        Assert.Equal("implied_at_basis", s.VolatilitySource);
+        Assert.Equal(13, s.Moves.Count);
+        Assert.Equal([0, 7, 14, 73], s.DayOffsets);
+        Assert.Equal(TradingDate.AddDays(73), s.ValuationDates[^1]);
+        Assert.Equal([-10m, 0m, 10m], s.VolatilityShifts);
+        Assert.Equal(s.Moves.Count * s.DayOffsets.Count * s.VolatilityShifts.Count, s.Nodes.Count);
+        Assert.Empty(s.RequestedMoves);
+        Assert.Empty(s.RequestedDays);
+        Assert.Null(s.ShareEntryPrice);
+        // Band 9,500–10,500 → b = 1,000 ÷ 20,000.
+        Assert.Equal(0.05m, s.BandWidth);
+        Assert.Null(s.DaysToReachMissing);
+        Assert.NotEmpty(s.DaysToReach);
+        Assert.All(s.Nodes, node => Assert.True(node.ProfitLoss >= s.Minimum.ProfitLoss && node.ProfitLoss <= s.Maximum.ProfitLoss));
+        // A long call loses at most the premium plus the opening fee: 310 × 1,000 × (1 + 0.001).
+        Assert.Equal(-310_310m, s.Minimum.ProfitLoss);
+        Assert.Single(s.BreakEvens);
+        Assert.True(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: s).HasFigures());
+    }
+
+    [Fact]
+    public async Task SameInputs_GiveTheSameJson()
+    {
+        var query = new OptionScenarioQuery("ضمخا9021", OptionStance.Short, 3, 300m, [0.1m], null, [20], [5m]);
+
+        var first = JsonSerializer.Serialize((await UseCase().ExecuteAsync(query, CancellationToken.None)).Analysis);
+        var second = JsonSerializer.Serialize((await UseCase().ExecuteAsync(query, CancellationToken.None)).Analysis);
+
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public async Task RequestedAxes_AreMergedAndTargetsBecomeChanges()
+    {
+        var outcome = await UseCase().ExecuteAsync(
+            new OptionScenarioQuery("ضمخا9021", Moves: [0.12m], TargetPrices: [11_000m], Days: [20, 200], VolatilityShifts: [15m]),
+            CancellationToken.None);
+
+        var s = outcome.Analysis!;
+        Assert.Equal(OptionScenarioFailure.None, outcome.Failure);
+        Assert.Contains(0.12m, s.Moves);
+        Assert.Contains(0.1m, s.Moves);
+        Assert.Equal([0.12m, 0.1m], s.RequestedMoves);
+        // Requested days replace the defaults; a day past expiry is left out.
+        Assert.Equal([0, 20, 73], s.DayOffsets);
+        Assert.Equal([20], s.RequestedDays);
+        Assert.Contains(15m, s.VolatilityShifts);
+        Assert.Equal([15m], s.RequestedVolatilityShifts);
+    }
+
+    [Fact]
+    public async Task UserEntryPrice_IsUsedAndNamed()
+    {
+        var s = (await UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021", OptionStance.Short, 2, 280m), CancellationToken.None)).Analysis!;
+
+        Assert.Equal(280m, s.EntryPrice);
+        Assert.Equal("user", s.EntryPriceSource);
+        Assert.Equal(310m, s.MarketBasisPrice);
+        Assert.Equal("short_call", s.Position);
+        Assert.Equal(2, s.Quantity);
+    }
+
+    [Fact]
+    public async Task NoMarketPrice_WithoutEntryPrice_AsksForIt_AndWithOneUsesHistoricalVolatility()
+    {
+        var stale = Snapshot(orderBookObservedAt: ObservedAt.AddDays(-3), lastTradeDate: TradingDate.AddDays(-1));
+
+        var missing = await UseCase(stale).ExecuteAsync(new OptionScenarioQuery("ضمخا9021"), CancellationToken.None);
+        var given = await UseCase(stale).ExecuteAsync(new OptionScenarioQuery("ضمخا9021", EntryPrice: 300m), CancellationToken.None);
+
+        Assert.Equal(OptionScenarioFailure.NoEntryPrice, missing.Failure);
+        Assert.Null(missing.Analysis);
+        Assert.Equal(OptionScenarioFailure.None, given.Failure);
+        Assert.Equal("historical", given.Analysis!.VolatilitySource);
+        Assert.Equal("none", given.Analysis.MarketBasisKind);
+    }
+
+    [Fact]
+    public async Task CoveredCall_CarriesTheSharePrice_AndIsRefusedForAPut()
+    {
+        var covered = await UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021", OptionStance.Covered), CancellationToken.None);
+        var onPut = await UseCase().ExecuteAsync(new OptionScenarioQuery("طمخا9021", OptionStance.Covered), CancellationToken.None);
+
+        Assert.Equal("covered_call", covered.Analysis!.Position);
+        Assert.Equal(10_000m, covered.Analysis.ShareEntryPrice);
+        Assert.Equal(OptionScenarioFailure.PositionNotForContract, onPut.Failure);
+    }
+
+    [Fact]
+    public async Task PutContract_IsALongPutByDefault()
+    {
+        var s = (await UseCase().ExecuteAsync(new OptionScenarioQuery("طمخا9021"), CancellationToken.None)).Analysis!;
+
+        Assert.Equal("long_put", s.Position);
+        Assert.Equal(OptionSide.Put, s.Side);
+    }
+
+    [Theory]
+    [InlineData(0.6, 0, 0, ScenarioAxesRejection.MoveOutOfRange)]
+    [InlineData(0, 4, 0, ScenarioAxesRejection.TooManyDates)]
+    [InlineData(0, 0, 60, ScenarioAxesRejection.ShiftOutOfRange)]
+    public async Task AxesOverTheCaps_AreRejected(double move, int dayCount, double shift, ScenarioAxesRejection expected)
+    {
+        var query = new OptionScenarioQuery(
+            "ضمخا9021",
+            Moves: move == 0 ? null : [(decimal)move],
+            Days: dayCount == 0 ? null : Enumerable.Range(1, dayCount).ToArray(),
+            VolatilityShifts: shift == 0 ? null : [(decimal)shift]);
+
+        var outcome = await UseCase().ExecuteAsync(query, CancellationToken.None);
+
+        Assert.Equal(OptionScenarioFailure.AxesRejected, outcome.Failure);
+        Assert.Equal(expected, outcome.Rejection);
+        Assert.Null(outcome.Analysis);
+    }
+
+    [Fact]
+    public async Task ATargetFarFromThePrice_IsOutOfRange()
+    {
+        var outcome = await UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021", TargetPrices: [20_000m]), CancellationToken.None);
+
+        Assert.Equal(ScenarioAxesRejection.MoveOutOfRange, outcome.Rejection);
+    }
+
+    [Fact]
+    public async Task UnknownContract_AndMissingUnderlyingPrice_AreFailures()
+    {
+        var unknown = await UseCase().ExecuteAsync(new OptionScenarioQuery("ضخود1234"), CancellationToken.None);
+        var noPrice = await UseCase(Snapshot() with { Underlying = null }).ExecuteAsync(new OptionScenarioQuery("ضمخا9021"), CancellationToken.None);
+
+        Assert.Equal(OptionScenarioFailure.UnknownContract, unknown.Failure);
+        Assert.Equal(OptionScenarioFailure.NoUnderlyingPrice, noPrice.Failure);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100_001)]
+    public async Task QuantitiesOutOfBounds_AreProgrammerErrors(int quantity) =>
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021", Quantity: quantity), CancellationToken.None));
+
+    [Fact]
+    public async Task WithoutTodaysBand_TheLatestStoredBandIsUsed_AndWithoutAnyTheDaysToReachAreMissing()
+    {
+        var noBandToday = new Dictionary<Guid, InstrumentStateOnDate>
+        {
+            [UnderlyingId] = new(InstrumentTradingStatus.Allowed, null),
+            [CallId] = new(InstrumentTradingStatus.Allowed, null)
+        };
+        var stored = new Dictionary<DateOnly, DailyPriceBand>
+        {
+            [TradingDate.AddDays(-5)] = new(9_000m, 11_000m),
+            [TradingDate.AddDays(-2)] = new(9_700m, 10_300m)
+        };
+
+        var fromStore = (await UseCase(states: noBandToday, bands: stored).ExecuteAsync(new("ضمخا9021"), CancellationToken.None)).Analysis!;
+        var none = (await UseCase(states: noBandToday).ExecuteAsync(new("ضمخا9021"), CancellationToken.None)).Analysis!;
+
+        Assert.Equal(0.03m, fromStore.BandWidth);
+        Assert.Null(none.BandWidth);
+        Assert.Equal("band_unknown", none.DaysToReachMissing);
+        Assert.Empty(none.DaysToReach);
+    }
+
+    [Fact]
+    public async Task WithoutAnyRate_TheScenarioIsNotComputed()
+    {
+        var calculator = new OptionAnalyticsCalculator(
+            new FixedSeries(Closes(91)), new FixedStates(AllAllowed()), new OptionAnswersOptions { RiskFreeAnnualRate = null });
+        var useCase = new OptionScenarioUseCase(new FakeReader(Snapshot()), calculator, new FixedStates(AllAllowed()));
+
+        var outcome = await useCase.ExecuteAsync(new OptionScenarioQuery("ضمخا9021"), CancellationToken.None);
+
+        Assert.Equal(OptionScenarioFailure.NoRiskFreeRate, outcome.Failure);
+    }
+
+    // ── Intent rules ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public void ADirectQuestion_CarriesTheChangeAndTheContract()
+    {
+        var request = OptionScenarioIntentRules.TryMatch("اگر اخابر ۱۰٪ بالا برود ضمخا۹۰۲۱ چقدر سود می‌دهد؟");
+
+        Assert.NotNull(request);
+        Assert.Equal(OptionAnalyticsKind.Scenario, request.Kind);
+        Assert.Equal(OptionAnalyticsCapability.ScenarioCode, request.CapabilityCode);
+        Assert.Equal("ضمخا9021", request.SubjectText);
+        Assert.Equal([0.1m], request.Scenario!.Moves);
+    }
+
+    [Theory]
+    [InlineData("سود و زیان ضمخا۹۰۲۱ در سررسید")]
+    [InlineData("سناریوی ضمخا9021")]
+    [InlineData("سود و زیان ضمخا9021")]
+    public void ScenarioWordings_UseTheDefaults(string message)
+    {
+        var request = OptionScenarioIntentRules.TryMatch(message);
+
+        Assert.NotNull(request);
+        Assert.False(request.Scenario!.HasAxes);
+        Assert.Null(request.Scenario.Stance);
+    }
+
+    [Fact]
+    public void PositionEntryDaysAndQuantity_AreRead()
+    {
+        var request = OptionScenarioIntentRules.TryMatch("۵ قرارداد ضمخا۹۰۲۱ را با قیمت ۸۰۰ فروختم، اگر ۲۰ روز بگذرد چه می‌شود؟");
+
+        Assert.NotNull(request);
+        Assert.Equal(5, request.Quantity);
+        Assert.Equal(OptionStance.Short, request.Scenario!.Stance);
+        Assert.Equal(800m, request.Scenario.EntryPrice);
+        Assert.Equal([20], request.Scenario.Days);
+    }
+
+    [Theory]
+    [InlineData("اگر اخابر به ۱۱۰۰۰ برسد ضمخا9021 چه می‌شود", "targets", "11000")]
+    [InlineData("اگر نوسان ضمنی ۱۰ واحد بالا برود ضمخا9021 چه می‌شود", "dvol", "10")]
+    [InlineData("اگر اخابر ۵ درصد پایین بیاید سود ضمخا9021", "moves", "-0.05")]
+    [InlineData("اگر اخابر ۲.۵٪ بالا برود سود ضمخا9021", "moves", "0.025")]
+    [InlineData("اگر دو هفته بگذرد سود ضمخا9021", null, null)]
+    [InlineData("سود کاورد کال ضمخا9021", "pos", "covered")]
+    public void AxisWordings_LandInTheirSlotPart(string message, string? key, string? value)
+    {
+        var request = OptionScenarioIntentRules.TryMatch(message);
+
+        Assert.NotNull(request);
+        if (key is not null)
+            Assert.Contains($"{key}={value}", request.SlotValue, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("تحلیل ضمخا9021")] // Feature 170 keeps its wording.
+    [InlineData("دلتای ضمخا9021")]
+    [InlineData("اختیار خرید ضمخا9021")] // Feature 168 keeps its wording.
+    [InlineData("سود ضمخا9021 بخرم؟")] // advice
+    [InlineData("سود ضمخا9021 یا ضمخا9022")]
+    [InlineData("سود ضمخا9021 و ضمخا9022")]
+    [InlineData("اگر ضمخا9021")] // an if-word without an axis
+    [InlineData("اگر اخابر ۱۰٪ برود ضمخا9021 سود")] // a change without a direction
+    [InlineData("سود ضمخا9021 ۴۲")] // a number the rules cannot place
+    [InlineData("سود اخابر")] // no contract
+    [InlineData("")]
+    public void OtherWordings_AreNotScenarios(string message) =>
+        Assert.Null(OptionScenarioIntentRules.TryMatch(message));
+
+    [Fact]
+    public void Feature170Rules_DoNotTakeScenarioWordings()
+    {
+        Assert.NotNull(OptionAnalyticsIntentRules.TryMatch("تحلیل ضمخا9021"));
+        Assert.Null(OptionComparisonIntentRules.TryMatch("سود و زیان ضمخا9021 در سررسید"));
+    }
+
+    [Theory]
+    [InlineData("اگر ۲۰ روز بگذرد؟")]
+    [InlineData("در سررسید؟")]
+    [InlineData("اگر ۱۰٪ پایین بیاید چه می‌شود؟")]
+    [InlineData("اگر نوسان ۱۰ واحد کم بشه؟")]
+    public void FollowUps_AreRecognized(string message) =>
+        Assert.NotNull(OptionScenarioIntentRules.TryMatchFollowUp(message));
+
+    [Theory]
+    [InlineData("دلتاش چقدره؟")]
+    [InlineData("اگر ضمخا9021 ۱۰٪ بالا برود؟")]
+    [InlineData("قیمت اخابر")]
+    public void OtherMessages_AreNotScenarioFollowUps(string message) =>
+        Assert.Null(OptionScenarioIntentRules.TryMatchFollowUp(message));
+
+    [Fact]
+    public void AFollowUp_KeepsThePositionAndReplacesTheAxes()
+    {
+        var earlier = OptionScenarioSpec.Default with { Stance = OptionStance.Short, EntryPrice = 800m, Moves = [0.1m] };
+        var followUp = OptionScenarioIntentRules.TryMatchFollowUp("اگر ۲۰ روز بگذرد؟")!.Value;
+
+        var merged = earlier.FollowedBy(followUp.Spec);
+
+        Assert.Equal(OptionStance.Short, merged.Stance);
+        Assert.Equal(800m, merged.EntryPrice);
+        Assert.Empty(merged.Moves);
+        Assert.Equal([20], merged.Days);
+        Assert.Null(followUp.Quantity);
+    }
+
+    [Fact]
+    public void SlotValue_RoundTrips()
+    {
+        var spec = new OptionScenarioSpec(OptionStance.Covered, 812.5m, [0.1m, -0.05m], [11_000m], [20], [10m, -5m]);
+        var request = new OptionAnalyticsRequest(OptionAnalyticsKind.Scenario, "اخابر", 4, "ضمخا9021", spec);
+
+        var slot = request.SlotValue;
+
+        Assert.StartsWith("kind=scenario;qty=4;contract=ضمخا9021;", slot);
+        Assert.Equal((4, "ضمخا9021"), OptionAnalyticsRequest.ParseSlot(slot));
+        var parsed = OptionScenarioSpec.Parse(slot);
+        Assert.Equal(spec.Stance, parsed.Stance);
+        Assert.Equal(spec.EntryPrice, parsed.EntryPrice);
+        Assert.Equal(spec.Moves, parsed.Moves);
+        Assert.Equal(spec.TargetPrices, parsed.TargetPrices);
+        Assert.Equal(spec.Days, parsed.Days);
+        Assert.Equal(spec.VolatilityShifts, parsed.VolatilityShifts);
+        Assert.Equal(OptionScenarioSpec.Default.SlotParts, OptionScenarioSpec.Parse("kind=scenario;moves=x;days=-3;pos=sideways").SlotParts);
+    }
+
+    // ── Text answer, billing, availability ───────────────────────────────────
+
+    [Fact]
+    public async Task Text_ShowsTheSummaryTheGridLinesAndTheNote()
+    {
+        var s = (await UseCase().ExecuteAsync(
+            new OptionScenarioQuery("ضمخا9021", OptionStance.Covered, 2, Moves: [0.15m], Days: [20], VolatilityShifts: [10m]),
+            CancellationToken.None)).Analysis!;
+
+        var text = OptionAnalyticsTextComposer.Compose(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: s));
+
+        Assert.StartsWith("سناریوی سود و زیان ضمخا9021 (کاورد کال (سهم و فروش اختیار خرید) اخابر، 2 قرارداد", text);
+        Assert.Contains("سربه‌سر در سررسید: ", text);
+        Assert.Contains("کمترین روز معاملاتی لازم با دامنهٔ نوسان امروز: ", text);
+        Assert.Contains("(15٪ بالا): امروز ", text);
+        Assert.Contains("20 روز بعد ", text);
+        Assert.Contains("با نوسان +10 واحد، امروز: ", text);
+        Assert.Contains(OptionAnalyticsWording.ShareLegWithoutFees, text);
+        Assert.Contains(OptionAnalyticsWording.ScenarioNote, text);
+        Assert.EndsWith(OptionAnalyticsWording.Disclaimer, text);
+        Assert.DoesNotContain(BannedWords, word => text.Contains(word, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void UnavailableText_NamesTheReason()
+    {
+        Assert.Equal(
+            "ضمخا9999 قرارداد اختیار معاملهٔ فعالی نیست.",
+            OptionAnalyticsTextComposer.Unavailable(new OptionScenarioUnavailable("ضمخا9999", OptionScenarioFailure.UnknownContract, ScenarioAxesRejection.None)));
+        Assert.Equal(
+            OptionAnalyticsWording.ScenarioLimits,
+            OptionAnalyticsTextComposer.Unavailable(new OptionScenarioUnavailable("ضمخا9021", OptionScenarioFailure.AxesRejected, ScenarioAxesRejection.TooManyDates)));
+        Assert.Contains("«ضمخا9021 را با قیمت ۸۰۰ خریدم",
+            OptionAnalyticsTextComposer.Unavailable(new OptionScenarioUnavailable("ضمخا9021", OptionScenarioFailure.NoEntryPrice, ScenarioAxesRejection.None)));
+        Assert.All(Enum.GetValues<OptionScenarioFailure>().Where(failure => failure != OptionScenarioFailure.None),
+            failure => Assert.True(OptionAnalyticsWording.ScenarioFailures.ContainsKey(failure), failure.ToString()));
+    }
+
+    [Fact]
+    public void Wording_HasNoRecommendationWords() =>
+        Assert.All(OptionAnalyticsWording.All, text => Assert.DoesNotContain(BannedWords, word => text.Contains(word, StringComparison.Ordinal)));
+
+    [Fact]
+    public void Billing_ChargesOneCreditForAGrid()
+    {
+        Assert.Equal(OptionAnalyticsBillingPolicy.ScenarioAnsweredStatus, OptionAnalyticsBillingPolicy.AnsweredStatus(OptionAnalyticsKind.Scenario));
+        Assert.Equal(1m, OptionAnalyticsBillingPolicy.FixedCredits(OptionAnalyticsBillingPolicy.ScenarioAnsweredStatus));
+        Assert.Equal(AiQueryBillingOperationSelector.DefaultOperationCode, AiQueryBillingOperationSelector.Select(OptionAnalyticsCapability.ScenarioCode, "سود ضمخا9021"));
+    }
+
+    [Fact]
+    public void Availability_FollowsTheScenarioSwitch()
+    {
+        var off = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin);
+        var on = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty, optionScenarioEnabled: true);
+
+        Assert.False(off.Evaluate(CapabilityExecutionRoutes.OptionScenario).IsAvailable);
+        Assert.True(on.Evaluate(CapabilityExecutionRoutes.OptionScenario).IsAvailable);
+        Assert.False(on.Evaluate(CapabilityExecutionRoutes.OptionContractAnalysis).IsAvailable);
+        Assert.Contains(CapabilityExecutionRoutes.OptionScenario, CapabilityExecutionRoutes.All);
+    }
+
+    // ── Fixtures ─────────────────────────────────────────────────────────────
+
+    private static OptionScenarioUseCase UseCase(
+        OptionMarketSnapshot? snapshot = null,
+        IReadOnlyDictionary<Guid, InstrumentStateOnDate>? states = null,
+        IReadOnlyDictionary<DateOnly, DailyPriceBand>? bands = null)
+    {
+        var fixedStates = new FixedStates(states ?? AllAllowed(), bands);
+        var calculator = new OptionAnalyticsCalculator(
+            new FixedSeries(Closes(91)), fixedStates, new OptionAnswersOptions(), new FixedRate(new DateOnly(2026, 11, 1), 0.415m));
+        return new OptionScenarioUseCase(new FakeReader(snapshot ?? Snapshot()), calculator, fixedStates);
+    }
+
+    private static Dictionary<Guid, InstrumentStateOnDate> AllAllowed() => new()
+    {
+        [UnderlyingId] = new(InstrumentTradingStatus.Allowed, new DailyPriceBand(9_500m, 10_500m)),
+        [CallId] = new(InstrumentTradingStatus.Allowed, null)
+    };
+
+    private static OptionMarketSnapshot Snapshot(DateTimeOffset? orderBookObservedAt = null, DateOnly? lastTradeDate = null) =>
+        new(
+            "اخابر",
+            "IRO1MKBT0001",
+            new OptionUnderlyingQuote(10_000m, TradingDate, ObservedAt),
+            [TradingDate.AddDays(73)],
+            [
+                Contract("ضمخا9021", OptionSide.Call, 10_500m, lastTradeDate ?? TradingDate, CallId),
+                Contract("طمخا9021", OptionSide.Put, 10_000m, lastTradeDate ?? TradingDate, null)
+            ],
+            orderBookObservedAt ?? ObservedAt,
+            ObservedAt,
+            UnderlyingId);
+
+    private static OptionMarketContract Contract(string symbol, OptionSide side, decimal strike, DateOnly lastTradeDate, Guid? id)
+    {
+        Assert.True(OptionOrderBookLevel.TryCreate(1, 300m, 10, 1, 320m, 10, 1, out var level));
+        return new OptionMarketContract(symbol, side, strike, TradingDate.AddDays(73), 1_000, 100, 310m, [level!], lastTradeDate, id);
+    }
+
+    private static decimal[] Closes(int count) =>
+        Enumerable.Range(0, count)
+            .Select(index => Math.Round(10_000m * (decimal)Math.Exp(0.02 * Math.Sin(index * 1.7)), 2))
+            .ToArray();
+
+    private sealed class FakeReader(OptionMarketSnapshot snapshot) : IOptionMarketSnapshotReader
+    {
+        public Task<OptionMarketSnapshot?> GetAsync(string underlyingSymbol, DateOnly? expiryDate, int maxExpiries, CancellationToken cancellationToken) =>
+            Task.FromResult<OptionMarketSnapshot?>(snapshot);
+
+        public Task<OptionContractReference?> FindContractAsync(string contractSymbol, CancellationToken cancellationToken) =>
+            Task.FromResult(snapshot.Contracts.FirstOrDefault(contract => contract.Symbol == contractSymbol) is { } found
+                ? new OptionContractReference(found.Symbol, snapshot.UnderlyingSymbol, found.Side, found.ExpiryDate)
+                : null);
+
+        public Task<IReadOnlyList<string>> ListUnderlyingSymbolsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>>([snapshot.UnderlyingSymbol]);
+
+        public Task<IReadOnlyList<decimal>> GetUnderlyingDailyClosesAsync(string underlyingSymbol, int days, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<decimal>>([]);
+    }
+
+    private sealed class FixedSeries(IReadOnlyList<decimal> closes) : IAdjustedPriceService
+    {
+        public Task<AdjustedPriceResult> GetDailySeriesAsync(AdjustedPriceRequest request, CancellationToken cancellationToken)
+        {
+            var taken = closes.Skip(Math.Max(0, closes.Count - request.TradingDays)).ToArray();
+            var points = taken
+                .Select((close, index) => new AdjustedPricePoint(request.AsOf.AddDays(index - taken.Length + 1), close, 1m, close))
+                .ToArray();
+            return Task.FromResult(new AdjustedPriceResult(
+                AdjustedPriceFailure.None, 1, request.Symbol, new AdjustedPriceSeries(request.AsOf, points, [], [])));
+        }
+    }
+
+    private sealed class FixedStates(
+        IReadOnlyDictionary<Guid, InstrumentStateOnDate> states,
+        IReadOnlyDictionary<DateOnly, DailyPriceBand>? bands = null) : IInstrumentTradingStateReader
+    {
+        public Task<IReadOnlyDictionary<Guid, InstrumentStateOnDate>> GetOnDateAsync(
+            IReadOnlyCollection<Guid> instrumentIds, DateOnly tradingDate, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, InstrumentStateOnDate>>(
+                states.Where(pair => instrumentIds.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value));
+
+        public Task<IReadOnlyDictionary<DateOnly, DailyPriceBand>> GetBandsAsync(
+            Guid instrumentId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<DateOnly, DailyPriceBand>>(
+                (bands ?? new Dictionary<DateOnly, DailyPriceBand>())
+                    .Where(pair => pair.Key >= from && pair.Key <= to)
+                    .ToDictionary(pair => pair.Key, pair => pair.Value));
+    }
+
+    private sealed class FixedRate(DateOnly effectiveFrom, decimal rate) : IRiskFreeRateProvider
+    {
+        public Task<RiskFreeRate?> GetEffectiveRateAsync(DateOnly valuationDate, CancellationToken cancellationToken) =>
+            Task.FromResult<RiskFreeRate?>(RiskFreeRate.FromStored(rate, effectiveFrom, "test", null));
+    }
+}

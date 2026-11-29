@@ -719,8 +719,15 @@ public sealed class ConversationDialogueGate(
             CapabilityExecutionRoutes.OptionContractAnalysis, OptionAnalyticsCapability.ContractAnalysisCode).IsAvailable;
         var volatilityOn = capabilityAvailability.EvaluateForV2(
             CapabilityExecutionRoutes.OptionVolatility, OptionAnalyticsCapability.VolatilityCode).IsAvailable;
-        if (!contractOn && !volatilityOn)
+        var scenarioOn = capabilityAvailability.EvaluateForV2(
+            CapabilityExecutionRoutes.OptionScenario, OptionAnalyticsCapability.ScenarioCode).IsAvailable;
+        if (!contractOn && !volatilityOn && !scenarioOn)
             return null;
+
+        // Feature 171: scenario wording («سود و زیان ضمخا9021 در سررسید») is tried before the analysis wordings.
+        if (scenarioOn && OptionScenarioIntentRules.TryMatch(request.Message) is { } scenario &&
+            await WithListedContractAsync(scenario, scenario.SubjectText, cancellationToken) is { } listedScenario)
+            return listedScenario;
 
         if (OptionAnalyticsIntentRules.TryMatch(request.Message) is { } direct)
         {
@@ -730,7 +737,7 @@ public sealed class ConversationDialogueGate(
         }
 
         if (OptionAnalyticsIntentRules.TryMatchFollowUp(request.Message) is not { } followUp)
-            return null;
+            return scenarioOn ? await TryMatchScenarioFollowUpAsync(request, scope, cancellationToken) : null;
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         if (active is null || !(OptionAnalyticsCapability.IsAnalyticsCode(active.ActiveCapability) ||
                                 active.ActiveCapability == OptionComparisonCapability.Code))
@@ -750,6 +757,34 @@ public sealed class ConversationDialogueGate(
         return volatilityOn && !string.IsNullOrWhiteSpace(underlying)
             ? new OptionAnalyticsRequest(FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Volatility, underlying)
             : null;
+    }
+
+    /// <summary>
+    /// Feature 171: a scenario follow-up («اگر ۲۰ روز بگذرد؟»، «در سررسید؟») after a contract-analysis or scenario
+    /// answer, on the contract of the active task. The position (stance, entry price) of an earlier scenario is kept.
+    /// </summary>
+    private async Task<OptionAnalyticsRequest?> TryMatchScenarioFollowUpAsync(
+        AiQueryRequest request, ConversationTaskStateScope scope, CancellationToken cancellationToken)
+    {
+        if (OptionScenarioIntentRules.TryMatchFollowUp(request.Message) is not { } followUp)
+            return null;
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        if (active is null || active.ActiveCapability is not (OptionAnalyticsCapability.ContractAnalysisCode or OptionAnalyticsCapability.ScenarioCode))
+            return null;
+        var slot = active.FindSlot(QuerySlotType.MetricSet)?.Value;
+        var (quantity, contract) = OptionAnalyticsRequest.ParseSlot(slot);
+        if (contract is null)
+            return null;
+        var earlier = active.ActiveCapability == OptionAnalyticsCapability.ScenarioCode ? OptionScenarioSpec.Parse(slot) : OptionScenarioSpec.Default;
+        return await WithListedContractAsync(
+            new OptionAnalyticsRequest(
+                FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Scenario,
+                contract,
+                followUp.Quantity ?? quantity,
+                null,
+                earlier.FollowedBy(followUp.Spec)),
+            contract,
+            cancellationToken);
     }
 
     /// <summary>The request about a listed, unexpired contract, with its underlying as the subject; null otherwise.</summary>

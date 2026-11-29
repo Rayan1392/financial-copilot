@@ -1,0 +1,42 @@
+ok - long/dark/1280px/default: no sideways scroll, table, 3 lines, 1 flags, min contrast 4.98:1
+ok - long/dark/700px/default: no sideways scroll, table, 3 lines, 1 flags, min contrast 4.98:1
+ok - long/dark/390px/default: no sideways scroll, row cards, 3 lines, 1 flags, min contrast 4.98:1
+ok - long/dark/360px/default: no sideways scroll, row cards, 3 lines, 1 flags, min contrast 4.98:1
+ok - long/dark/320px/default: no sideways scroll, row cards, 3 lines, 1 flags, min contrast 4.98:1
+ok - long/dark/390px/compact: no sideways scroll, row cards, 3 lines, 1 flags, min contrast 4.98:1
+ok - long/dark/320px/compact: no sideways scroll, row cards, 3 lines, 1 flags, min contrast 4.98:1
+ok - long/light/1280px/default: no sideways scroll, table, 3 lines, 1 flags, min contrast 5.82:1
+ok - long/light/700px/default: no sideways scroll, table, 3 lines, 1 flags, min contrast 5.82:1
+ok - long/light/390px/default: no sideways scroll, row cards, 3 lines, 1 flags, min contrast 5.82:1
+ok - long/light/360px/default: no sideways scroll, row cards, 3 lines, 1 flags, min contrast 5.82:1
+ok - long/light/320px/default: no sideways scroll, row cards, 3 lines, 1 flags, min contrast 5.82:1
+ok - long/light/390px/compact: no sideways scroll, row cards, 3 lines, 1 flags, min contrast 5.82:1
+ok - long/light/320px/compact: no sideways scroll, row cards, 3 lines, 1 flags, min contrast 5.82:1
+ok - covered/dark/1280px/default: no sideways scroll, table, 3 lines, 0 flags, min contrast 4.98:1
+ok - covered/dark/700px/default: no sideways scroll, table, 3 lines, 0 flags, min contrast 4.98:1
+ok - covered/dark/390px/default: no sideways scroll, row cards, 3 lines, 0 flags, min contrast 4.98:1
+ok - covered/dark/360px/default: no sideways scroll, row cards, 3 lines, 0 flags, min contrast 4.98:1
+ok - covered/dark/320px/default: no sideways scroll, row cards, 3 lines, 0 flags, min contrast 4.98:1
+ok - covered/dark/390px/compact: no sideways scroll, row cards, 3 lines, 0 flags, min contrast 4.98:1
+ok - covered/dark/320px/compact: no sideways scroll, row cards, 3 lines, 0 flags, min contrast 4.98:1
+ok - covered/light/1280px/default: no sideways scroll, table, 3 lines, 0 flags, min contrast 5.82:1
+ok - covered/light/700px/default: no sideways scroll, table, 3 lines, 0 flags, min contrast 5.82:1
+ok - covered/light/390px/default: no sideways scroll, row cards, 3 lines, 0 flags, min contrast 5.82:1
+ok - covered/light/360px/default: no sideways scroll, row cards, 3 lines, 0 flags, min contrast 5.82:1
+ok - covered/light/320px/default: no sideways scroll, row cards, 3 lines, 0 flags, min contrast 5.82:1
+ok - covered/light/390px/compact: no sideways scroll, row cards, 3 lines, 0 flags, min contrast 5.82:1
+ok - covered/light/320px/compact: no sideways scroll, row cards, 3 lines, 0 flags, min contrast 5.82:1
+ok - noband/dark/1280px/default: no sideways scroll, table, 3 lines, 2 flags, min contrast 4.98:1
+ok - noband/dark/700px/default: no sideways scroll, table, 3 lines, 2 flags, min contrast 4.98:1
+ok - noband/dark/390px/default: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 4.98:1
+ok - noband/dark/360px/default: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 4.98:1
+ok - noband/dark/320px/default: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 4.98:1
+ok - noband/dark/390px/compact: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 4.98:1
+ok - noband/dark/320px/compact: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 4.98:1
+ok - noband/light/1280px/default: no sideways scroll, table, 3 lines, 2 flags, min contrast 5.82:1
+ok - noband/light/700px/default: no sideways scroll, table, 3 lines, 2 flags, min contrast 5.82:1
+ok - noband/light/390px/default: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 5.82:1
+ok - noband/light/360px/default: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 5.82:1
+ok - noband/light/320px/default: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 5.82:1
+ok - noband/light/390px/compact: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 5.82:1
+ok - noband/light/320px/compact: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 5.82:1

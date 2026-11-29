@@ -141,6 +141,15 @@
   --gauge-cool-soft: oklch(0.76 0.13 160 / 0.14);
   --gauge-eq-low: oklch(0.76 0.09 225);
   --gauge-eq-high: oklch(0.55 0.11 235);
+
+  /* Option scenario card (Feature 171): profit and loss ink, and one line per valuation date (today … expiry). */
+  --scenario-gain: oklch(0.8 0.14 160);
+  --scenario-loss: oklch(0.76 0.15 22);
+  --scenario-series-1: oklch(0.74 0.14 255);
+  --scenario-series-2: oklch(0.78 0.12 180);
+  --scenario-series-3: oklch(0.76 0.13 300);
+  --scenario-series-4: oklch(0.8 0.13 75);
+  --scenario-series-expiry: oklch(0.92 0.005 270);
 }
 
 @keyframes valuation-gauge-sweep {
@@ -197,6 +206,14 @@
   --gauge-cool-soft: oklch(0.54 0.14 160 / 0.12);
   --gauge-eq-low: oklch(0.84 0.07 225);
   --gauge-eq-high: oklch(0.55 0.12 235);
+
+  --scenario-gain: oklch(0.47 0.12 160);
+  --scenario-loss: oklch(0.5 0.19 25);
+  --scenario-series-1: oklch(0.5 0.17 255);
+  --scenario-series-2: oklch(0.5 0.11 180);
+  --scenario-series-3: oklch(0.5 0.18 300);
+  --scenario-series-4: oklch(0.56 0.15 60);
+  --scenario-series-expiry: oklch(0.3 0.01 270);
 }
 
 @layer base {

@@ -230,6 +230,23 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Features 168, 170 and 171: option answers sit behind their own switches, off by default in both modes.
+            if (route == CapabilityExecutionRoutes.OptionComparison)
+            {
+                Assert.Equal(ChatCapabilityAvailability.OptionComparisonUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.OptionComparisonUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
+            if (route == CapabilityExecutionRoutes.OptionContractAnalysis ||
+                route == CapabilityExecutionRoutes.OptionVolatility ||
+                route == CapabilityExecutionRoutes.OptionScenario)
+            {
+                Assert.Equal(ChatCapabilityAvailability.OptionAnalyticsUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.OptionAnalyticsUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             Assert.True(inNoavaran.IsAvailable, route);
             Assert.Equal(ChatCapabilityAvailability.CyclicalWavesSupportedRoutes.Contains(route), inCyclicalWaves.IsAvailable);
             if (!inCyclicalWaves.IsAvailable)

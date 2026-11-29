@@ -8,32 +8,45 @@ public static class OptionAnalyticsCapability
 {
     public const string ContractAnalysisCode = "option_contract_analysis";
     public const string VolatilityCode = "option_volatility";
+    public const string ScenarioCode = "option_scenario";
 
-    public static bool IsAnalyticsCode(string? code) => code is ContractAnalysisCode or VolatilityCode;
+    public static bool IsAnalyticsCode(string? code) => code is ContractAnalysisCode or VolatilityCode or ScenarioCode;
 
-    public static string CodeFor(OptionAnalyticsKind kind) =>
-        kind == OptionAnalyticsKind.Volatility ? VolatilityCode : ContractAnalysisCode;
+    public static string CodeFor(OptionAnalyticsKind kind) => kind switch
+    {
+        OptionAnalyticsKind.Volatility => VolatilityCode,
+        OptionAnalyticsKind.Scenario => ScenarioCode,
+        _ => ContractAnalysisCode
+    };
 }
 
 /// <summary>
 /// An option analytics question (Feature 170): the kind, the subject as written (a contract or an underlying symbol)
 /// and the quantity. After the dialogue gate looks a contract up, <see cref="SubjectText"/> is its underlying and
-/// <see cref="ContractSymbol"/> the stored contract symbol.
+/// <see cref="ContractSymbol"/> the stored contract symbol. A scenario (Feature 171) also carries its
+/// <see cref="Scenario"/> parameters.
 /// </summary>
 public sealed record OptionAnalyticsRequest(
     OptionAnalyticsKind Kind,
     string SubjectText,
     int Quantity = 1,
-    string? ContractSymbol = null)
+    string? ContractSymbol = null,
+    OptionScenarioSpec? Scenario = null)
 {
     public string CapabilityCode => OptionAnalyticsCapability.CodeFor(Kind);
 
     /// <summary>The request as it travels in the task state (metricSet slot), so a follow-up keeps the contract.</summary>
     public string SlotValue => string.Join(';', new[]
     {
-        "kind=" + (Kind == OptionAnalyticsKind.Volatility ? "volatility" : "contract"),
+        "kind=" + Kind switch
+        {
+            OptionAnalyticsKind.Volatility => "volatility",
+            OptionAnalyticsKind.Scenario => "scenario",
+            _ => "contract"
+        },
         "qty=" + Quantity.ToString(CultureInfo.InvariantCulture),
-        ContractSymbol is { Length: > 0 } contract ? "contract=" + contract : null
+        ContractSymbol is { Length: > 0 } contract ? "contract=" + contract : null,
+        Kind == OptionAnalyticsKind.Scenario && Scenario?.SlotParts is { Length: > 0 } scenario ? scenario : null
     }.Where(part => part is not null));
 
     /// <summary>Reads an analytics slot, or the contract of a Feature 168 slot («contract=…»).</summary>
@@ -84,7 +97,7 @@ public static class OptionAnalyticsIntentRules
     private const int MaxUnderlyingTokens = 3;
     private const int MaxFollowUpTokens = 4;
 
-    private static readonly HashSet<string> AdviceWords = new(StringComparer.Ordinal)
+    internal static readonly HashSet<string> AdviceWords = new(StringComparer.Ordinal)
     {
         "بخرم", "بفروشم", "بخریم", "بفروشیم", "بخر", "بفروش", "توصیه", "سیگنال", "پیشنهاد", "buy", "sell",
         "یا", "vs", "تکنیکال", "بنیادی", "خبر", "خبرم", "هشدار", "وقتی", "هروقت", "زمانی", "اطلاع", "alert", "notify"
@@ -104,7 +117,7 @@ public static class OptionAnalyticsIntentRules
         "نوسان", "نوسانات", "نوسانهای", "volatility", "hv", "تاریخی", "ضمنی", "iv"
     };
 
-    private static readonly HashSet<string> Fillers = new(StringComparer.Ordinal)
+    internal static readonly HashSet<string> Fillers = new(StringComparer.Ordinal)
     {
         "نماد", "سهم", "سهام", "شرکت", "برای", "را", "رو", "از", "به", "در", "با", "روی", "of", "for", "the", "show", "me", "on",
         "نشان", "نمایش", "بده", "بدهید", "بدین", "کن", "کنید", "بگو", "بگید", "ببینم", "میخواهم", "میخوام",

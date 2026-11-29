@@ -731,6 +731,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 OptionComparisonUnavailable optionUnavailable => OptionComparisonTextComposer.Unavailable(optionUnavailable),
                 FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics optionAnalytics => OptionAnalyticsTextComposer.Compose(optionAnalytics),
                 OptionAnalyticsUnavailable analyticsUnavailable => OptionAnalyticsTextComposer.Unavailable(analyticsUnavailable),
+                OptionScenarioUnavailable scenarioUnavailable => OptionAnalyticsTextComposer.Unavailable(scenarioUnavailable),
                 string explanation => explanation,
                 _ => AiDialogueOutcomePolicy.ComposeSystemMessage(new DialogueOutcomeResult(
                     clarification ? DialogueOutcome.ClarificationNeeded : semantic.Execution.Status == CapabilityExecutionStatus.NoData ? DialogueOutcome.NoData : DialogueOutcome.Unsupported,
@@ -740,13 +741,23 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                     false))
             };
             // Feature 170: what an option analytics answer was computed from (no personal data).
-            if (semantic.Execution.Payload is FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics loggedAnalytics)
+            if (semantic.Execution.Payload is FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics { Scenario: null } loggedAnalytics)
                 logger.LogInformation(
                     "Option analytics answered. Capability={Capability} Symbol={Symbol} Basis={Basis} Flags={Flags} CorrelationId={CorrelationId}",
                     semanticFrame.CapabilityCode,
                     loggedAnalytics.Contract?.ContractSymbol ?? loggedAnalytics.Volatility?.UnderlyingSymbol,
                     loggedAnalytics.Contract?.PriceBasis.Kind,
                     string.Join(',', loggedAnalytics.Contract?.Flags ?? loggedAnalytics.Volatility?.Flags ?? []),
+                    request.CorrelationId);
+            // Feature 171: what a scenario answer was computed from (no personal data).
+            if (semantic.Execution.Payload is FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics { Scenario: { } loggedScenario })
+                logger.LogInformation(
+                    "Option scenario answered. Capability={Capability} Symbol={Symbol} Position={Position} GridNodes={GridNodes} Flags={Flags} CorrelationId={CorrelationId}",
+                    semanticFrame.CapabilityCode,
+                    loggedScenario.ContractSymbol,
+                    loggedScenario.Position,
+                    loggedScenario.Nodes.Count,
+                    string.Join(',', loggedScenario.Flags),
                     request.CorrelationId);
             return new AgentExecutedMessage(
                 msg.Request, msg.ConversationId, msg.CreateConversation, msg.Now,
@@ -2221,10 +2232,10 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     {
         using var stepActivity = ActivitySource.StartActivity("Step6.Persistence");
 
-        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility
+        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario
             ? msg.AgentResponseText
             : null;
-        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility
+        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario
             ? msg.GroundedAnswer
             : textAnswer;
 
@@ -2631,6 +2642,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         OptionComparisonCapability.Code => DetectedIntent.OptionComparison,
         OptionAnalyticsCapability.ContractAnalysisCode => DetectedIntent.OptionContractAnalysis,
         OptionAnalyticsCapability.VolatilityCode => DetectedIntent.OptionVolatility,
+        OptionAnalyticsCapability.ScenarioCode => DetectedIntent.OptionScenario,
         "symbol_vs_industry_relative_valuation" or "industry_relative_valuation_ranking" or
             "industry_relative_valuation_summary" or "symbol_pair_within_industry" => DetectedIntent.ComprehensiveAnalysis,
         _ => DetectedIntent.Unknown

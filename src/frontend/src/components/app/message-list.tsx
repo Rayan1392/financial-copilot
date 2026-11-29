@@ -42,6 +42,8 @@ import { FollowSymbolButton } from "@/components/app/follow-symbol-button";
 import { SymbolSnapshotCard } from "@/components/app/symbol-snapshot-card";
 import { ValuationGaugeCards } from "@/components/app/valuation-gauge-cards";
 import { OptionComparisonCard } from "@/components/app/option-comparison-card";
+import { OptionAnalyticsCard } from "@/components/app/option-analytics-card";
+import { hasOptionAnalyticsCard } from "@/lib/chat/option-analytics";
 import { optionViewsWithRows } from "@/lib/chat/option-comparison";
 import { AnswerDensityContext, useAnswerDensity } from "@/components/app/answer-density";
 import { AnalysisOfferCard } from "@/components/app/analysis-settings";
@@ -240,6 +242,11 @@ function AssistantBlock({
     block.optionComparison && optionViewsWithRows(block.optionComparison).length > 0
       ? block.optionComparison
       : null;
+  // Feature 170: the contract analysis or volatility card replaces its text on screen (the text stays for Telegram
+  // and history).
+  const optionAnalytics = hasOptionAnalyticsCard(block.optionAnalytics)
+    ? block.optionAnalytics
+    : null;
   // Change «valuation-gauge-answer-image-share»: a gauge answer can leave the app as a picture of its cards. The picture
   // is wide enough for the side-by-side layout, so it shows every card also when the screen shows one at a time.
   const gaugeImage = valuationGauges
@@ -287,7 +294,8 @@ function AssistantBlock({
     !typedCashFlow &&
     !symbolSnapshot &&
     !valuationGauges &&
-    !optionComparison;
+    !optionComparison &&
+    !optionAnalytics;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
   // comparison renders its full table, also where the screen shows cards.
@@ -334,7 +342,8 @@ function AssistantBlock({
           typedCashFlow ||
           symbolSnapshot ||
           valuationGauges ||
-          optionComparison) && (
+          optionComparison ||
+          optionAnalytics) && (
           <div className="space-y-1">
             {showsMarkdown && (
               <MarkdownMessage content={displayMessage} direction={isRtlMessage ? "rtl" : "ltr"} />
@@ -351,6 +360,7 @@ function AssistantBlock({
             )}
             {valuationGauges && <ValuationGaugeCards data={valuationGauges} />}
             {optionComparison && <OptionComparisonCard data={optionComparison} />}
+            {optionAnalytics && <OptionAnalyticsCard data={optionAnalytics} />}
             {financialStatementAnalysis && (
               <FinancialStatementAnalysisCard data={financialStatementAnalysis} />
             )}

@@ -77,9 +77,29 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IOptionComparisonUseCase,
             FinancialCopilot.Application.FinancialData.Options.OptionComparisonUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, OptionComparisonCapabilityExecutor>();
+        // Feature 170: option contract analytics and underlying volatility; two switches, off by default.
+        services.AddOptions<FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions>()
+            .BindConfiguration(FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<IOptions<FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions>>().Value);
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IInstrumentTradingStateReader,
+            FinancialCopilot.Infrastructure.Financial.Options.EfCoreInstrumentTradingStateReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsCalculator>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionContractAnalyticsUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Analytics.OptionContractAnalyticsUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionChainAnalyticsUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Analytics.OptionChainAnalyticsUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IUnderlyingVolatilityUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Analytics.UnderlyingVolatilityUseCase>();
+        services.AddScoped<IConversationalCapabilityExecutor, OptionContractAnalysisCapabilityExecutor>();
+        services.AddScoped<IConversationalCapabilityExecutor, OptionVolatilityCapabilityExecutor>();
+        var optionAnalyticsSection = FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName;
         services.AddSingleton<IChatCapabilityAvailability>(new ChatCapabilityAvailability(
             financialData.ChatProvider, capabilitySources, relativeValuationEnabled, valuationGaugeCardsEnabled,
-            optionAnswersEnabled));
+            optionAnswersEnabled,
+            configuration.GetValue<bool>($"{optionAnalyticsSection}:ContractAnalysisEnabled"),
+            configuration.GetValue<bool>($"{optionAnalyticsSection}:VolatilityEnabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

@@ -1,5 +1,6 @@
 using FinancialCopilot.API.Security;
 using FinancialCopilot.Application.FinancialData.Options;
+using FinancialCopilot.Application.FinancialData.Options.Analytics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -15,8 +16,90 @@ public sealed class MarketOptionsController(
     IOptionChainReader chainReader,
     CallExerciseRankingUseCase callExerciseRanking,
     IOptionComparisonUseCase comparisonUseCase,
-    IOptionMarketSnapshotReader snapshotReader) : ControllerBase
+    IOptionMarketSnapshotReader snapshotReader,
+    OptionAnalyticsOptions? analyticsOptions = null,
+    IOptionContractAnalyticsUseCase? contractAnalytics = null,
+    IOptionChainAnalyticsUseCase? chainAnalytics = null,
+    IUnderlyingVolatilityUseCase? volatility = null) : ControllerBase
 {
+    /// <summary>
+    /// Feature 170: every figure of one contract (price basis, theoretical value, IV, Greeks, break-even, leverages,
+    /// flags). Not charged; reads stored data only. 503 while the contract analysis switch is off.
+    /// </summary>
+    [HttpGet("contracts/{symbol}/analytics")]
+    public async Task<ActionResult<OptionContractAnalysis>> GetContractAnalytics(
+        [FromRoute] string symbol,
+        [FromQuery] int quantity = 1,
+        CancellationToken cancellationToken = default)
+    {
+        if (analyticsOptions is not { ContractAnalysisEnabled: true } || contractAnalytics is null)
+            return AnalyticsOff();
+        if (string.IsNullOrWhiteSpace(symbol))
+            ModelState.AddModelError(nameof(symbol), "Contract symbol is required.");
+        if (quantity is < 1 or > MaxQuantity)
+            ModelState.AddModelError(nameof(quantity), $"Quantity must be between 1 and {MaxQuantity} contracts.");
+        if (!ModelState.IsValid)
+            return Unprocessable();
+
+        var outcome = await contractAnalytics.ExecuteAsync(new OptionContractAnalysisQuery(symbol, quantity), cancellationToken);
+        return outcome.Failure == OptionAnalyticsFailure.None ? Ok(outcome.Analysis) : AnalyticsFailure(outcome.Failure);
+    }
+
+    /// <summary>Feature 170: the figures of every contract of one expiry (nearest by default) and side of an underlying.</summary>
+    [HttpGet("analytics")]
+    public async Task<ActionResult<OptionChainAnalysis>> GetChainAnalytics(
+        [FromQuery] string? underlying,
+        [FromQuery] DateOnly? expiry,
+        [FromQuery] string? side,
+        CancellationToken cancellationToken = default)
+    {
+        if (analyticsOptions is not { ContractAnalysisEnabled: true } || chainAnalytics is null)
+            return AnalyticsOff();
+        var requestedSide = OptionSide.Call;
+        if (string.IsNullOrWhiteSpace(underlying))
+            ModelState.AddModelError(nameof(underlying), "Underlying symbol is required.");
+        if (!string.IsNullOrWhiteSpace(side) && !Enum.TryParse(side, ignoreCase: true, out requestedSide))
+            ModelState.AddModelError(nameof(side), "Side must be call or put.");
+        if (!ModelState.IsValid)
+            return Unprocessable();
+
+        var outcome = await chainAnalytics.ExecuteAsync(new OptionChainAnalysisQuery(underlying!, expiry, requestedSide), cancellationToken);
+        return outcome.Failure == OptionAnalyticsFailure.None ? Ok(outcome.Analysis) : AnalyticsFailure(outcome.Failure);
+    }
+
+    /// <summary>Feature 170: HV 30/60/90 with their quality and the ATM IV of every listed expiry, calls and puts.</summary>
+    [HttpGet("volatility")]
+    public async Task<ActionResult<OptionVolatilityAnalysis>> GetVolatility(
+        [FromQuery] string? underlying,
+        CancellationToken cancellationToken = default)
+    {
+        if (analyticsOptions is not { VolatilityEnabled: true } || volatility is null)
+            return AnalyticsOff();
+        if (string.IsNullOrWhiteSpace(underlying))
+        {
+            ModelState.AddModelError(nameof(underlying), "Underlying symbol is required.");
+            return Unprocessable();
+        }
+
+        var outcome = await volatility.ExecuteAsync(underlying, cancellationToken);
+        return outcome.Failure == OptionAnalyticsFailure.None ? Ok(outcome.Analysis) : AnalyticsFailure(outcome.Failure);
+    }
+
+    private ActionResult AnalyticsOff() => Problem(
+        statusCode: StatusCodes.Status503ServiceUnavailable,
+        title: "Option analytics are turned off.");
+
+    private ActionResult Unprocessable() =>
+        ValidationProblem(statusCode: StatusCodes.Status422UnprocessableEntity, modelStateDictionary: ModelState);
+
+    private ActionResult AnalyticsFailure(OptionAnalyticsFailure failure) => failure switch
+    {
+        OptionAnalyticsFailure.NoUnderlyingPrice => Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "No price is stored for the underlying symbol, so the option figures cannot be computed."),
+        _ => NotFound()
+    };
+
     /// <summary>
     /// Feature 168: the option comparison of one underlying (calls, puts and covered calls with
     /// fees), the same payload the assistant answer carries. Not charged; reads stored data only.

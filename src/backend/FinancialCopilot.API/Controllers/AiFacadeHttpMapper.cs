@@ -81,7 +81,8 @@ public static class AiFacadeHttpMapper
              GroundedAnalysis: MapGroundedAnalysisHint(result.GroundedAnalysis),
              Sources: MapExternalSources(result.Sources),
              ValuationGaugeCards: result.ValuationGaugeCards,
-             OptionComparison: result.OptionComparison);
+             OptionComparison: result.OptionComparison,
+             OptionAnalytics: result.OptionAnalytics);
 
     internal static string DepthName(AnalysisDepth depth) => depth == AnalysisDepth.Simple ? "simple" : "deep";
 
@@ -362,7 +363,8 @@ public static class AiFacadeHttpMapper
                 SymbolSnapshotResult: payload.SymbolSnapshotResult,
                 Sources: MapExternalSources(payload.ExternalSources),
                 ValuationGaugeCards: payload.ValuationGaugeCards,
-                OptionComparison: payload.OptionComparison);
+                OptionComparison: payload.OptionComparison,
+                OptionAnalytics: payload.OptionAnalytics);
 
     internal static MonthlyProductComparisonHttpResponse? MapMonthlyProductComparisonResult(MonthlyProductComparisonResponse? result)
     {

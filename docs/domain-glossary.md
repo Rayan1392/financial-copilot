@@ -298,7 +298,7 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **Intrinsic value:** for a call, underlying price − strike when positive, otherwise zero.
 - **Time value:** fill price − intrinsic value.
 - **Implied annual rate:** time value ÷ strike × 365 ÷ days to expiry, for an in-the-money call: the yearly price of deferring the strike payment until expiry.
-- **Leverage (option):** underlying price ÷ fill price of the call.
+- **Simple leverage (اهرم ساده):** underlying price ÷ fill price of the call (Feature 168), or ÷ the price basis (Feature 170). Feature 168 labelled it «اهرم» until Feature 170.
 - **Effective sale price:** strike after exercise fee and transfer tax, minus the price paid for the put; what a share is sold for through the put.
 - **Covered call (کاورد کال):** writing a call against a held share. Premium income is the fill bid after the trade fee; yield is quoted for the exercised and the not-exercised case.
 - **Downside cushion:** premium income ÷ underlying price: how far the share can fall before a covered call loses against today's price.
@@ -324,6 +324,18 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **Price band (دامنه نوسان):** the day's lower and upper allowed price of an instrument.
 - **Trading status (وضعیت نماد):** whether an instrument may be traded today: allowed, or allowed but reserved, suspended or blocked, or prohibited (the same four forms). TSETMC codes `A`, `AR`, `AS`, `AG`, `I`, `IR`, `IS`, `IG`.
 - **Contract term change:** a change of strike, contract size or expiry of an option contract, as seen by the contract sync; usually after a corporate action on the underlying.
+
+## Option Contract Analytics (Feature 170)
+
+- **Price basis (مبنای قیمت بازار):** the market price an option's figures use: the mid of the level-1 bid and ask when both exist, the order book is current and the spread is at most 10% of the mid; otherwise the last trade of the underlying's trading date; otherwise none.
+- **Theoretical value (ارزش نظری):** the Black–Scholes–Merton value with the underlying's 90-day historical volatility (or the longest complete window). A model figure, never a target price.
+- **Difference from market (اختلاف ارزش نظری با بازار):** (theoretical value − price basis) ÷ price basis.
+- **Implied volatility range:** the implied volatility at the level-1 bid and at the level-1 ask.
+- **Effective leverage (اهرم مؤثر):** Δ × underlying price ÷ option price: the percentage change of the option for a 1% change of the underlying, near the current price.
+- **Moneyness (وضعیت نسبت به قیمت اعمال):** underlying price ÷ strike; in the money (در سود), at the money within ±2% (در حوالی قیمت اعمال), or out of the money (در زیان), from the holder's side.
+- **Greeks (یونانی‌ها):** delta Δ (option price change per 1 rial of the underlying), gamma Γ (Δ change per 1 rial), theta Θ (value change per calendar day), vega ν (per 1 volatility point), rho ρ (per 1 rate point); shown per share, per contract (× contract size) and for the position (× contracts).
+- **ATM implied volatility:** the implied volatility of the contract whose strike is nearest to the underlying price, per expiry and side; no interpolation.
+- **Data-quality flag:** a named condition that weakens a figure (halted, status unknown, at the band limit, book not current, one-sided, wide spread, not traded today, short history); always stated with the figures.
 
 ## Ambiguity Rules
 

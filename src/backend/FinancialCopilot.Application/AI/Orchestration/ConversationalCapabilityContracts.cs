@@ -79,6 +79,9 @@ public static class CapabilityExecutionRoutes
     public const string UnavailableTopic = "unavailable_topic";
     public const string ValuationGauges = "valuation_gauges";
     public const string OptionComparison = "option_comparison";
+    // Feature 170: option contract analytics and underlying volatility (V2, gate routed).
+    public const string OptionContractAnalysis = "option_contract_analysis";
+    public const string OptionVolatility = "option_volatility";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -87,7 +90,7 @@ public static class CapabilityExecutionRoutes
         FinancialStatementTable, FinancialStatementPeriodAnalysis, DisclosureListing,
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
-        OptionComparison
+        OptionComparison, OptionContractAnalysis, OptionVolatility
     };
 }
 
@@ -306,6 +309,16 @@ public static class InitialConversationalCapabilityCatalog
             [Alias("en", "option comparison"), Alias("fa", "مقایسهٔ اختیار معامله")],
             [Example("en", "call options اخابر"), Example("fa", "اختیار خرید اخابر")],
             [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+        // Feature 170: one contract's figures; the underlying is the symbol, the contract and quantity travel in metricSet.
+        Definition(OptionAnalyticsCapability.ContractAnalysisCode, CapabilityExecutionRoutes.OptionContractAnalysis, "summary", "option-contract-analysis",
+            [Alias("en", "option contract analysis"), Alias("fa", "تحلیل قرارداد اختیار معامله")],
+            [Example("en", "delta ضمخا9021"), Example("fa", "تحلیل ضمخا9021")],
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+        // Feature 170: historical and ATM implied volatility of an underlying with listed options.
+        Definition(OptionAnalyticsCapability.VolatilityCode, CapabilityExecutionRoutes.OptionVolatility, "summary", "option-volatility",
+            [Alias("en", "option volatility"), Alias("fa", "نوسان ضمنی و تاریخی")],
+            [Example("en", "volatility اخابر"), Example("fa", "نوسان ضمنی و تاریخی اخابر")],
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -350,6 +363,10 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.UnavailableTopic => ["unavailable_topic_copy"],
         CapabilityExecutionRoutes.ValuationGauges => ["canonical_company_identity", "cyclicalwaves_v2_gauge_snapshots"],
         CapabilityExecutionRoutes.OptionComparison => ["canonical_company_identity", "tsetmc_option_contracts", "tsetmc_option_order_book"],
+        CapabilityExecutionRoutes.OptionContractAnalysis => ["canonical_company_identity", "tsetmc_option_contracts", "tsetmc_option_order_book",
+            "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
+        CapabilityExecutionRoutes.OptionVolatility => ["canonical_company_identity", "tsetmc_option_contracts", "tsetmc_option_order_book",
+            "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
         _ => throw new InvalidOperationException($"No governed data requirements exist for route '{route}'.")
     };
 

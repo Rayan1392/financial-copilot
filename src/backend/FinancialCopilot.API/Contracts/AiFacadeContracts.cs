@@ -53,7 +53,10 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     bool ValuationGaugeCards,
     bool OptionComparison = false,
     // Change «option-starter-card-switch»: the new-chat option card, behind OptionAnswers:StarterCardEnabled.
-    bool OptionComparisonStarterCard = false);
+    bool OptionComparisonStarterCard = false,
+    // Feature 170: option contract analytics and underlying volatility, each behind its OptionAnalytics switch.
+    bool OptionContractAnalysis = false,
+    bool OptionVolatility = false);
 
 public sealed record CapabilityStarterPromptHttpResponse(
     string CapabilityCode,
@@ -107,7 +110,8 @@ public sealed record AiQueryHttpResponse(
     IReadOnlyList<ExternalSourceHttpResponse>? Sources = null,
     // Feature 159 change «standalone-valuation-gauge-cards»: present only when at least one card is usable.
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
-    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null);
+    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -397,7 +401,8 @@ public sealed record AssistantMessageContentResponse(
     // OQ-113 (a): only on the conversation's latest assistant message, with current prices and balance.
     GroundedAnalysisHttpResponse? GroundedAnalysis = null,
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
-    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null);
+    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,

@@ -33,7 +33,10 @@ public enum DetectedIntent
     // Feature 159 change «standalone-valuation-gauge-cards»: standalone valuation gauge cards (V2).
     ValuationGauges,
     // Feature 168: option comparison answers (V2).
-    OptionComparison
+    OptionComparison,
+    // Feature 170: option contract analytics and underlying volatility (V2).
+    OptionContractAnalysis,
+    OptionVolatility
 }
 
 public sealed record IntentDetectionInput(
@@ -187,7 +190,8 @@ public sealed record AiQueryResponse(
     FinancialCopilot.Application.AI.GroundedAnalysis.GroundedAnalysisHint? GroundedAnalysis = null,
     IReadOnlyList<FinancialCopilot.Application.AI.GroundedAnalysis.ExternalSource>? Sources = null,
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
-    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null);
+    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,

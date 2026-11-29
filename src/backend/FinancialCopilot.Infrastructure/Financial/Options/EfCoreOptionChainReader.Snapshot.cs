@@ -58,12 +58,14 @@ public sealed partial class EfCoreOptionChainReader : IOptionMarketSnapshotReade
             .Select(row => row.Watermark)
             .SingleOrDefaultAsync(cancellationToken);
 
-        var underlyingQuote = underlyingIds
+        var underlyingQuoteRow = underlyingIds
             .Select(id => quotes.GetValueOrDefault(id))
             .OfType<LatestMarketQuoteRow>()
             .OrderByDescending(row => row.AsOf)
-            .Select(row => new OptionUnderlyingQuote(row.LatestPrice, row.TradingDate, row.AsOf))
             .FirstOrDefault();
+        var underlyingQuote = underlyingQuoteRow is null
+            ? null
+            : new OptionUnderlyingQuote(underlyingQuoteRow.LatestPrice, underlyingQuoteRow.TradingDate, underlyingQuoteRow.AsOf);
 
         var marketContracts = selected
             .Select(contract => new OptionMarketContract(
@@ -74,7 +76,10 @@ public sealed partial class EfCoreOptionChainReader : IOptionMarketSnapshotReade
                 contract.ContractSize,
                 contract.OpenInterest,
                 quotes.GetValueOrDefault(contract.TradingInstrumentId)?.LatestPrice,
-                levels[contract.TradingInstrumentId].OrderBy(row => row.Level).Select(ToLevel).OfType<OptionOrderBookLevel>().ToArray()))
+                levels[contract.TradingInstrumentId].OrderBy(row => row.Level).Select(ToLevel).OfType<OptionOrderBookLevel>().ToArray(),
+                // As the option chain (Feature 167): the quote's session is the contract's last trade date.
+                quotes.GetValueOrDefault(contract.TradingInstrumentId)?.TradingDate,
+                contract.TradingInstrumentId))
             .ToArray();
 
         return new OptionMarketSnapshot(
@@ -84,7 +89,8 @@ public sealed partial class EfCoreOptionChainReader : IOptionMarketSnapshotReade
             expiryDates,
             marketContracts,
             orderBookObservedAt,
-            selected.Length == 0 ? null : selected.Max(row => (DateTimeOffset?)row.OpenInterestObservedAt));
+            selected.Length == 0 ? null : selected.Max(row => (DateTimeOffset?)row.OpenInterestObservedAt),
+            underlyingQuoteRow?.TradingInstrumentId ?? underlyingIds.FirstOrDefault());
     }
 
     public async Task<OptionContractReference?> FindContractAsync(string contractSymbol, CancellationToken cancellationToken)

@@ -649,6 +649,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 && semanticFrame.CapabilityCode != SymbolSnapshotCapability.Code
                 && semanticFrame.CapabilityCode != ValuationGaugeCapability.Code
                 && semanticFrame.CapabilityCode != OptionComparisonCapability.Code
+                && !OptionAnalyticsCapability.IsAnalyticsCode(semanticFrame.CapabilityCode)
                 && semanticFrame.CapabilityCode != ChatCapabilityAvailability.PeerComparisonCapabilityCode
                 && semantic.Execution.Status is CapabilityExecutionStatus.ClarificationRequired
                 or CapabilityExecutionStatus.DisambiguationRequired
@@ -728,6 +729,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 ValuationGaugeCardsResult gauges => ValuationGaugeTextComposer.Compose(gauges),
                 FinancialCopilot.Application.FinancialData.Options.OptionComparison optionComparison => OptionComparisonTextComposer.Compose(optionComparison),
                 OptionComparisonUnavailable optionUnavailable => OptionComparisonTextComposer.Unavailable(optionUnavailable),
+                FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics optionAnalytics => OptionAnalyticsTextComposer.Compose(optionAnalytics),
+                OptionAnalyticsUnavailable analyticsUnavailable => OptionAnalyticsTextComposer.Unavailable(analyticsUnavailable),
                 string explanation => explanation,
                 _ => AiDialogueOutcomePolicy.ComposeSystemMessage(new DialogueOutcomeResult(
                     clarification ? DialogueOutcome.ClarificationNeeded : semantic.Execution.Status == CapabilityExecutionStatus.NoData ? DialogueOutcome.NoData : DialogueOutcome.Unsupported,
@@ -736,6 +739,15 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                     null,
                     false))
             };
+            // Feature 170: what an option analytics answer was computed from (no personal data).
+            if (semantic.Execution.Payload is FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics loggedAnalytics)
+                logger.LogInformation(
+                    "Option analytics answered. Capability={Capability} Symbol={Symbol} Basis={Basis} Flags={Flags} CorrelationId={CorrelationId}",
+                    semanticFrame.CapabilityCode,
+                    loggedAnalytics.Contract?.ContractSymbol ?? loggedAnalytics.Volatility?.UnderlyingSymbol,
+                    loggedAnalytics.Contract?.PriceBasis.Kind,
+                    string.Join(',', loggedAnalytics.Contract?.Flags ?? loggedAnalytics.Volatility?.Flags ?? []),
+                    request.CorrelationId);
             return new AgentExecutedMessage(
                 msg.Request, msg.ConversationId, msg.CreateConversation, msg.Now,
                 msg.MemoryContext, null, summary ?? string.Empty,
@@ -758,6 +770,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 SymbolSnapshotResult: semantic.Execution.Payload as SymbolSnapshotResult,
                 ValuationGaugeCards: semantic.Execution.Payload is ValuationGaugeCardsResult { } gaugeCards && gaugeCards.HasDisplayableData() ? gaugeCards : null,
                 OptionComparison: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Options.OptionComparison,
+                OptionAnalytics: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics is { } analyticsPayload && analyticsPayload.HasFigures() ? analyticsPayload : null,
                 IndustryComparison: (semantic.Execution.Payload as IndustryRelativeValuationPayload)?.ReadModel);
         }
 
@@ -1684,6 +1697,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             SymbolSnapshotResult: msg.SymbolSnapshotResult,
             ValuationGaugeCards: msg.ValuationGaugeCards,
             OptionComparison: msg.OptionComparison,
+            OptionAnalytics: msg.OptionAnalytics,
             GroundedAnalysisOffer: analysisOffer);
     }
 
@@ -2207,10 +2221,10 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     {
         using var stepActivity = ActivitySource.StartActivity("Step6.Persistence");
 
-        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison
+        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility
             ? msg.AgentResponseText
             : null;
-        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison
+        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility
             ? msg.GroundedAnswer
             : textAnswer;
 
@@ -2259,6 +2273,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              symbolSnapshotResult: msg.SymbolSnapshotResult,
              valuationGaugeCards: msg.ValuationGaugeCards,
              optionComparison: msg.OptionComparison,
+             optionAnalytics: msg.OptionAnalytics,
              disclosureListingResult: msg.DisclosureListingResult,
              psVisualizationResult: msg.PsVisualizationResult,
              deterministicSuggestedActions: msg.SuggestedActions,
@@ -2302,6 +2317,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              SymbolSnapshotResult: msg.SymbolSnapshotResult,
              ValuationGaugeCards: msg.ValuationGaugeCards,
              OptionComparison: msg.OptionComparison,
+            OptionAnalytics: msg.OptionAnalytics,
              GroundedAnalysis: groundedAnalysisHint,
              Sources: AnswerSources(msg));
     }
@@ -2365,6 +2381,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             SymbolSnapshotResult: msg.SymbolSnapshotResult,
             ValuationGaugeCards: msg.ValuationGaugeCards,
             OptionComparison: msg.OptionComparison,
+            OptionAnalytics: msg.OptionAnalytics,
             DisclosureListingResult: msg.DisclosureListingResult,
             PsVisualizationResult: msg.PsVisualizationResult,
             Outcome: msg.Outcome,
@@ -2612,6 +2629,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         SymbolSnapshotCapability.Code => DetectedIntent.SymbolSnapshot,
         ValuationGaugeCapability.Code => DetectedIntent.ValuationGauges,
         OptionComparisonCapability.Code => DetectedIntent.OptionComparison,
+        OptionAnalyticsCapability.ContractAnalysisCode => DetectedIntent.OptionContractAnalysis,
+        OptionAnalyticsCapability.VolatilityCode => DetectedIntent.OptionVolatility,
         "symbol_vs_industry_relative_valuation" or "industry_relative_valuation_ranking" or
             "industry_relative_valuation_summary" or "symbol_pair_within_industry" => DetectedIntent.ComprehensiveAnalysis,
         _ => DetectedIntent.Unknown

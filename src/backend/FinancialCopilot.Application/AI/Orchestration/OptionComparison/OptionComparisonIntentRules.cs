@@ -307,7 +307,8 @@ public static class OptionComparisonIntentRules
         }
     }
 
-    private static List<string> Tokens(string message)
+    /// <summary>Normalized tokens (Persian digits to ASCII, punctuation to spaces); shared with Feature 170's rules.</summary>
+    internal static List<string> Tokens(string message)
     {
         var digits = new string(message.Select(character => character switch
         {

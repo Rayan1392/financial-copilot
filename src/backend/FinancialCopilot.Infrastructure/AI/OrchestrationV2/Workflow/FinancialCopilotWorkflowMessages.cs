@@ -95,7 +95,8 @@ internal sealed record AgentExecutedMessage(
      GroundedAnalysisOfferTurn? OfferTurn = null,
      IndustryRelativeValuationReadModel? IndustryComparison = null,
      FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
-     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null);
+     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
 
 internal sealed record ResultsComputedMessage(
     AiQueryRequest Request,
@@ -142,7 +143,8 @@ internal sealed record ResultsComputedMessage(
     // Change «sol-deep-analysis-web-search»: set when this turn resolved a 163 offer action (the dialogue gate did not run).
     GroundedAnalysisOfferTurn? OfferTurn = null,
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
-    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null);
+    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
 
 /// <summary>Feature 163: what an answered symbol-grounded fallback adds to the persisted turn.</summary>
 internal sealed record SymbolGroundedFallbackAnswer(
@@ -191,4 +193,5 @@ internal sealed record PersistenceCompletedMessage(
     FinancialCopilot.Application.AI.GroundedAnalysis.GroundedAnalysisHint? GroundedAnalysis = null,
     IReadOnlyList<FinancialCopilot.Application.AI.GroundedAnalysis.ExternalSource>? Sources = null,
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
-    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null);
+    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);

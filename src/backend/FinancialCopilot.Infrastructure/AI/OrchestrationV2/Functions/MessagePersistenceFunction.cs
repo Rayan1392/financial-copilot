@@ -60,7 +60,8 @@ internal sealed class MessagePersistenceFunction(
         IReadOnlyList<FinancialCopilot.Application.AI.GroundedAnalysis.ExternalSource>? externalSources = null,
         bool? groundedAnalysisAvailable = null,
         FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? valuationGaugeCards = null,
-        FinancialCopilot.Application.FinancialData.Options.OptionComparison? optionComparison = null)
+        FinancialCopilot.Application.FinancialData.Options.OptionComparison? optionComparison = null,
+        FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? optionAnalytics = null)
     {
         var planJson = scannerPlan is not null ? JsonSerializer.Serialize(scannerPlan) : null;
         var assistantContent = agentResponseText is { Length: > 0 }
@@ -146,7 +147,8 @@ internal sealed class MessagePersistenceFunction(
                     ExternalSources: externalSources,
                     GroundedAnalysisAvailable: groundedAnalysisAvailable,
                     ValuationGaugeCards: valuationGaugeCards,
-                    OptionComparison: optionComparison)),
+                    OptionComparison: optionComparison,
+                    OptionAnalytics: optionAnalytics)),
             createConversation,
             cancellationToken);
         return persisted with { SuggestedActions = suggestions };

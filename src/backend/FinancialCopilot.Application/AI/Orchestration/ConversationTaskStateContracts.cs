@@ -142,7 +142,11 @@ public sealed class ConversationDialogueGate(
     {
         var scope = new ConversationTaskStateScope(conversationId, request.TenantId, request.ActorId);
         var gaugeRequest = isV2 ? TryMatchValuationGauges(request) : null;
-        var optionRequest = isV2 && gaugeRequest is null ? TryMatchOptionComparison(request) : null;
+        // Feature 170: analytics wordings («تحلیل ضمخا9021», «نوسان اخابر», follow-ups) are tried before Feature 168's rules.
+        var analyticsRequest = isV2 && gaugeRequest is null
+            ? await TryMatchOptionAnalyticsAsync(request, scope, cancellationToken)
+            : null;
+        var optionRequest = isV2 && gaugeRequest is null && analyticsRequest is null ? TryMatchOptionComparison(request) : null;
         // A question that names one option contract («ضمخا9021») is about that contract's underlying:
         // the entity resolver knows companies, not contracts, so the contract is looked up here.
         if (optionRequest?.CompanyText is { } optionText && optionMarket is not null && optionText.Any(char.IsAsciiDigit) &&
@@ -165,6 +169,9 @@ public sealed class ConversationDialogueGate(
         var earlyInterpretation = (gaugeRequest is null || capabilityRegistry is null
                 ? null
                 : ValuationGaugeIntentRules.BuildInterpretation(request.Message, gaugeRequest, capabilityRegistry.Version))
+            ?? (analyticsRequest is null || capabilityRegistry is null
+                ? null
+                : OptionAnalyticsIntentRules.BuildInterpretation(request.Message, analyticsRequest, capabilityRegistry.Version))
             ?? (optionRequest is null || capabilityRegistry is null
                 ? null
                 : OptionComparisonIntentRules.BuildInterpretation(request.Message, optionRequest, capabilityRegistry.Version))
@@ -309,6 +316,18 @@ public sealed class ConversationDialogueGate(
                 .Append(new ResolvedQuerySlot(
                     QuerySlotType.MetricSet,
                     optionRequest.SlotValue,
+                    QueryValueProvenance.UserExplicit,
+                    1m,
+                    QuerySlotValidationState.Valid,
+                    capability))
+                .ToArray();
+        // Option analytics: the contract and quantity travel in the task state, so a follow-up keeps them.
+        if (analyticsRequest is not null && capability == analyticsRequest.CapabilityCode)
+            validatedFrameSlots = validatedFrameSlots
+                .Where(slot => slot.Type != QuerySlotType.MetricSet)
+                .Append(new ResolvedQuerySlot(
+                    QuerySlotType.MetricSet,
+                    analyticsRequest.SlotValue,
                     QueryValueProvenance.UserExplicit,
                     1m,
                     QuerySlotValidationState.Valid,
@@ -685,6 +704,68 @@ public sealed class ConversationDialogueGate(
             ? null
             : OptionComparisonIntentRules.TryMatch(request.Message);
 
+    /// <summary>
+    /// Option analytics (Feature 170, V2), each capability behind its own switch. A contract question needs a listed,
+    /// unexpired contract; a volatility question needs an underlying with listed options; a short follow-up uses the
+    /// contract or underlying of the active option task. Anything else keeps today's routing.
+    /// </summary>
+    private async Task<OptionAnalyticsRequest?> TryMatchOptionAnalyticsAsync(
+        AiQueryRequest request, ConversationTaskStateScope scope, CancellationToken cancellationToken)
+    {
+        if (capabilityRegistry is null || capabilityAvailability is null || optionMarket is null ||
+            request.Context?.InsightEventId is not null)
+            return null;
+        var contractOn = capabilityAvailability.EvaluateForV2(
+            CapabilityExecutionRoutes.OptionContractAnalysis, OptionAnalyticsCapability.ContractAnalysisCode).IsAvailable;
+        var volatilityOn = capabilityAvailability.EvaluateForV2(
+            CapabilityExecutionRoutes.OptionVolatility, OptionAnalyticsCapability.VolatilityCode).IsAvailable;
+        if (!contractOn && !volatilityOn)
+            return null;
+
+        if (OptionAnalyticsIntentRules.TryMatch(request.Message) is { } direct)
+        {
+            if (direct.Kind == FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.ContractAnalysis)
+                return contractOn ? await WithListedContractAsync(direct, direct.SubjectText, cancellationToken) : null;
+            return volatilityOn && await HasListedOptionsAsync(direct.SubjectText, cancellationToken) ? direct : null;
+        }
+
+        if (OptionAnalyticsIntentRules.TryMatchFollowUp(request.Message) is not { } followUp)
+            return null;
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        if (active is null || !(OptionAnalyticsCapability.IsAnalyticsCode(active.ActiveCapability) ||
+                                active.ActiveCapability == OptionComparisonCapability.Code))
+            return null;
+
+        var underlying = active.FindSlot(QuerySlotType.CompanyOrSymbol)?.Value;
+        var (quantity, contract) = OptionAnalyticsRequest.ParseSlot(active.FindSlot(QuerySlotType.MetricSet)?.Value);
+        var wantsContract = followUp == OptionAnalyticsFollowUp.ContractFigure ||
+                            followUp == OptionAnalyticsFollowUp.ImpliedVolatility && contract is not null;
+        if (wantsContract)
+            return contractOn && contract is not null
+                ? await WithListedContractAsync(
+                    new OptionAnalyticsRequest(FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.ContractAnalysis, contract, quantity),
+                    contract,
+                    cancellationToken)
+                : null;
+        return volatilityOn && !string.IsNullOrWhiteSpace(underlying)
+            ? new OptionAnalyticsRequest(FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Volatility, underlying)
+            : null;
+    }
+
+    /// <summary>The request about a listed, unexpired contract, with its underlying as the subject; null otherwise.</summary>
+    private async Task<OptionAnalyticsRequest?> WithListedContractAsync(
+        OptionAnalyticsRequest request, string contractText, CancellationToken cancellationToken) =>
+        await optionMarket!.FindContractAsync(contractText, cancellationToken) is { } contract
+            ? request with { SubjectText = contract.UnderlyingSymbol, ContractSymbol = contract.ContractSymbol }
+            : null;
+
+    private async Task<bool> HasListedOptionsAsync(string subject, CancellationToken cancellationToken)
+    {
+        var wanted = FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(subject);
+        var underlyings = await optionMarket!.ListUnderlyingSymbolsAsync(cancellationToken);
+        return underlyings.Any(symbol => FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(symbol) == wanted);
+    }
+
     private QueryInterpretation? TryInterpretPeerComparison(AiQueryRequest request)
     {
         const string capability = ChatCapabilityAvailability.PeerComparisonCapabilityCode;
@@ -1037,7 +1118,11 @@ public sealed class ConversationDialogueGate(
 
         var scope = new ConversationTaskStateScope(conversationId, request.TenantId, request.ActorId);
         var interpretation = interpreter.Interpret(request.OriginalUserMessage ?? request.Message);
-        var capability = interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode;
+        // Feature 170: option analytics are gate routed; the legacy interpreter reads «تحلیل ضمخا9021» as a company
+        // analysis, so the routed capability is recorded instead, which keeps follow-ups («دلتاش؟») on the contract.
+        var capability = OptionAnalyticsCapability.IsAnalyticsCode(request.SemanticFrame?.CapabilityCode)
+            ? request.SemanticFrame!.CapabilityCode
+            : interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode;
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         var retainedSlots = active?.Slots ?? [];
         if (clarificationRequired)

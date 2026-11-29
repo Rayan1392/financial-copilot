@@ -308,6 +308,10 @@ public static class SemanticBillingCompletionStatus
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.Options.OptionComparison options } when options.HasRows()
             => OptionComparisonBillingPolicy.AnsweredStatus,
+        // Feature 170 (OQ-196): an option analytics answer with figures settles at one credit.
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
+            Payload: FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics analytics } when analytics.HasFigures()
+            => OptionAnalyticsBillingPolicy.AnsweredStatus(analytics.Kind),
         _ => For(result.Status)
     };
 
@@ -457,6 +461,8 @@ public static class SemanticRouteMapping
         DetectedIntent.SymbolSnapshot => SymbolSnapshotCapability.Code,
         DetectedIntent.ValuationGauges => ValuationGaugeCapability.Code,
         DetectedIntent.OptionComparison => OptionComparisonCapability.Code,
+        DetectedIntent.OptionContractAnalysis => OptionAnalyticsCapability.ContractAnalysisCode,
+        DetectedIntent.OptionVolatility => OptionAnalyticsCapability.VolatilityCode,
         _ => "unknown"
     };
 }

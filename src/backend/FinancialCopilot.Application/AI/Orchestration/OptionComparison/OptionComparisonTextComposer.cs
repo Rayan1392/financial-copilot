@@ -169,7 +169,7 @@ public static class OptionComparisonTextComposer
                     .Append(" | ارزش زمانی ").Append(Money(row.TimeValue));
                 if (row.ImpliedAnnualRate is { } rate)
                     builder.Append(" | نرخ ضمنی سالانه ").Append(Percent(rate, 0));
-                builder.Append(" | اهرم ").Append((row.Leverage ?? 0).ToString("0.0", Invariant));
+                builder.Append(" | اهرم ساده ").Append((row.Leverage ?? 0).ToString("0.0", Invariant));
                 break;
             case OptionComparisonView.Put:
                 builder.Append(" | عرضه ").Append(Money(row.FillPrice))

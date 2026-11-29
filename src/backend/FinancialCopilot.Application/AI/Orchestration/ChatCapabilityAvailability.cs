@@ -60,7 +60,7 @@ public interface IChatCapabilityAvailability
 /// </summary>
 public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provider, ChatCapabilitySourceMap sources,
     bool cyclicalWavesV2RelativeValuationEnabled = false, bool valuationGaugeCardsEnabled = false,
-    bool optionAnswersEnabled = false)
+    bool optionAnswersEnabled = false, bool optionContractAnalysisEnabled = false, bool optionVolatilityEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -78,6 +78,9 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     public const string OptionComparisonUnavailableReasonCode = "option_comparison_unavailable";
     public const string OptionComparisonUnavailableMessageFa = "پاسخ‌های اختیار معامله در حال حاضر فعال نیست.";
     public const string OptionComparisonUnavailableMessageEn = "Option answers are not enabled.";
+    public const string OptionAnalyticsUnavailableReasonCode = "option_analytics_unavailable";
+    public const string OptionAnalyticsUnavailableMessageFa = "تحلیل قرارداد و نوسان اختیار معامله در حال حاضر فعال نیست.";
+    public const string OptionAnalyticsUnavailableMessageEn = "Option analytics are not enabled.";
 
     public const string RetiredMessageFa = "این قابلیت به‌دلیل توقف منبع دادهٔ قبلی غیرفعال شده است.";
     public const string UnavailableForProviderMessageFa = "این پرسش با دادهٔ منبع فعال (CyclicalWaves) قابل پاسخ نیست.";
@@ -129,6 +132,12 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         OptionComparisonUnavailableMessageFa,
         OptionComparisonUnavailableMessageEn);
 
+    private static readonly ChatCapabilityAvailabilityOutcome OptionAnalyticsUnavailable = new(
+        ChatCapabilityAvailabilityStatus.UnavailableForProvider,
+        OptionAnalyticsUnavailableReasonCode,
+        OptionAnalyticsUnavailableMessageFa,
+        OptionAnalyticsUnavailableMessageEn);
+
     private static readonly ChatCapabilityAvailabilityOutcome ComprehensiveAnalysisUnavailable = new(
         ChatCapabilityAvailabilityStatus.UnavailableForProvider,
         ComprehensiveAnalysisUnavailableReasonCode,
@@ -160,6 +169,12 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         if (executionRoute == CapabilityExecutionRoutes.OptionComparison)
             return optionAnswersEnabled ? ChatCapabilityAvailabilityOutcome.Available : OptionComparisonUnavailable;
 
+        // Feature 170: option analytics read the same stored data; each behind its own OptionAnalytics switch.
+        if (executionRoute == CapabilityExecutionRoutes.OptionContractAnalysis)
+            return optionContractAnalysisEnabled ? ChatCapabilityAvailabilityOutcome.Available : OptionAnalyticsUnavailable;
+        if (executionRoute == CapabilityExecutionRoutes.OptionVolatility)
+            return optionVolatilityEnabled ? ChatCapabilityAvailabilityOutcome.Available : OptionAnalyticsUnavailable;
+
         // Feature 159: an overridden capability is judged by its own source's matrix.
         return SourceFor(executionRoute) switch
         {
@@ -185,6 +200,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         RetiredReasonCode => persian ? RetiredMessageFa : RetiredMessageEn,
         ValuationGaugesUnavailableReasonCode => persian ? ValuationGaugesUnavailableMessageFa : ValuationGaugesUnavailableMessageEn,
         OptionComparisonUnavailableReasonCode => persian ? OptionComparisonUnavailableMessageFa : OptionComparisonUnavailableMessageEn,
+        OptionAnalyticsUnavailableReasonCode => persian ? OptionAnalyticsUnavailableMessageFa : OptionAnalyticsUnavailableMessageEn,
         UnavailableForProviderReasonCode => persian ? UnavailableForProviderMessageFa : UnavailableForProviderMessageEn,
         ComprehensiveAnalysisUnavailableReasonCode => persian
             ? ComprehensiveAnalysisUnavailableMessageFa

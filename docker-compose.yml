@@ -176,6 +176,9 @@ services:
         # The «اختیار خرید نماد» new-chat card; typed option questions work without it.
         OptionAnswers__StarterCardEnabled: ${OPTION_ANSWERS_STARTER_CARD_ENABLED:-false}
         OptionAnswers__RiskFreeAnnualRate: ${OPTION_ANSWERS_RISK_FREE_ANNUAL_RATE:-0.415}
+        # Feature 170: option contract analytics and underlying volatility answers; each off until turned on.
+        OptionAnalytics__ContractAnalysisEnabled: ${OPTION_ANALYTICS_CONTRACT_ANALYSIS_ENABLED:-false}
+        OptionAnalytics__VolatilityEnabled: ${OPTION_ANALYTICS_VOLATILITY_ENABLED:-false}
         TsetmcWebService__DailyTradeFromDate: ${TSETMC_DAILY_TRADE_FROM_DATE:-20260601}
         TsetmcWebService__DailyIndexFromDate: ${TSETMC_DAILY_INDEX_FROM_DATE:-20260601}
         CyclicalWaves__BaseAddress: ${CYCLICAL_WAVES_BASE_ADDRESS:-https://back1.cyclicalwaves.com/api/}

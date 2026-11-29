@@ -3,6 +3,18 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.42.1
+
+- Released on 2026-11-29 (PATCH: one small Changed item). Feature 171 (option scenario P&L grid, `7a3367a2`)
+  shipped dark: switch `OPTION_ANALYTICS_SCENARIO_ENABLED` default false; the Changed line says nothing changes in
+  the app yet. The `OptionAnalytics` answer payload is now version 2 (Feature 170 answers too).
+- No migration. No Telegram gateway change. One new optional `.env` key (default false).
+- Release commit `b4503e49`; prod merge `d931afdf`; annotated tag `v1.42.1`. Release check and release-note tests
+  passed. Deploy run 46264714631 succeeded in about 14m20s;
+  `/releases` lists 1.42.1 first.
+- Open: Feature 171 AC-11 (owner's production check after the switch is on) and its CHANGELOG line (171 task 6.4);
+  Feature 170 rollout still open (instrument-state sync, then its two switches).
+
 ## Release 1.42.0
 
 - Released on 2026-11-29 (MINOR: one Added item). Login-page live-session banner (`0d202bd9`, another session's

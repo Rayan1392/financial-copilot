@@ -24,7 +24,8 @@ public sealed class TsetmcAdjPriceSyncService(
     ITsetmcAdjPriceWebServiceClient client,
     IOptions<TsetmcWebServiceOptions> options,
     TimeProvider timeProvider,
-    ILogger<TsetmcAdjPriceSyncService> logger) : IPriceAdjustmentSyncService
+    ILogger<TsetmcAdjPriceSyncService> logger,
+    IPriceAdjustmentEvaluator evaluator) : IPriceAdjustmentSyncService
 {
     public const string SyncStatePrefix = "Tsetmc_AdjPrice_Flow";
 
@@ -53,7 +54,25 @@ public sealed class TsetmcAdjPriceSyncService(
             dbContext.ChangeTracker.Clear();
         }
 
-        return new PriceAdjustmentSyncResult(results);
+        if (results.All(result => result.Outcome != PriceAdjustmentFlowOutcome.Succeeded))
+            return new PriceAdjustmentSyncResult(results);
+
+        // Stage 2: evaluate every stored event (ex-date, status) now that the source rows changed. A failed
+        // evaluation keeps the earlier statuses and is reported; the applied flows stay applied.
+        try
+        {
+            var evaluation = await evaluator.EvaluateAsync(cancellationToken);
+            return new PriceAdjustmentSyncResult(results, evaluation);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogError(exception, "Price adjustment evaluation failed after the AdjPrice sync; statuses unchanged.");
+            return new PriceAdjustmentSyncResult(results, null, exception.Message);
+        }
+        finally
+        {
+            dbContext.ChangeTracker.Clear();
+        }
     }
 
     private async Task<PriceAdjustmentFlowSyncResult> SynchronizeFlowAsync(byte flow, CancellationToken cancellationToken)

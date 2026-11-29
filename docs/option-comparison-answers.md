@@ -55,9 +55,10 @@ Per share, with fees, for the requested quantity. Definitions are in
   from the `RiskFreeRates` history (seeded 0.415 from 2026-11-28; an administrator appends a new
   row with `PUT /api/v1/admin/options/risk-free-rate`). `RiskFreeAnnualRate` is used only when the
   history has no rate for that date.
-- **Historical volatility closes** are still the raw daily closes. Switching them to adjusted
-  closes waits for Feature 169 stage 2 (the source-date rule, OQ-203); until then a capital
-  increase inside the window inflates the figure.
+- **Historical volatility closes** (Feature 169 stage 2, OQ-199) are the shared adjusted closes
+  (`IAdjustedPriceService`) as of the underlying's trading date, so a capital increase or dividend
+  inside the window does not inflate the figure. An event TSETMC has not listed yet is covered by a
+  provisional factor for up to 10 trading days.
 
 ## Fees
 

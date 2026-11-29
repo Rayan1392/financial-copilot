@@ -296,6 +296,16 @@ A read-only query over production (`AdjPrice` response joined with `DailyInstrum
 99% matches is coded as a named constant with a test; if neither reaches 99%, the work stops and the owner decides.
 Every stored event then also carries its own verification (below), so a later change on TSETMC's side is visible.
 
+**Decided 2026-11-29 — H3 (owner, confirmed by the production check).** Neither H1 nor H2 holds: `DEven` is a day
+on which the instrument does not trade (the assembly or suspension day). PClosingNoAdj = ClosingPrice of the last
+trading day before `DEven`, PClosing = PriceYesterday of the first trading day after `DEven`, and b = the first
+trading day of the instrument after `DEven`. Production data (467 price-changing events since 2026-06-01): none
+traded on `DEven`; previous close = PClosingNoAdj in 356, next base = PClosing in 406, both in 317 (±1 rial).
+The rest is explained by a few rials of rounding (for example 28,936 vs 28,940), chained events before the next
+trading day, and trading days missing from the stored history; per-event verification uses max(1 rial, 0.1%)
+(the AC-04 tolerance), and those cases become `PartiallyVerified`, `Unverified` or `Mismatch`, not a different
+rule. Until the instrument trades after `DEven`, b is unknown and the provisional factor applies.
+
 **Backward adjustment as of a date A (no look-ahead).**
 
 - Adjusted close(t | A) = RawClose(t) × F(t, A), with F(t, A) = Π f_e over active events e with t < b_e ≤ A.

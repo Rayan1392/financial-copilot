@@ -84,10 +84,37 @@ public sealed class PriceAdjustment169PostgreSqlTests(PostgreSqlIntegrationFixtu
             .OrderBy(row => row.Revision)
             .Select(row => new { row.Revision, row.Status, row.AdjustedPrice, row.Factor })
             .ToListAsync();
+        // Stage 2: the sync evaluates every event under H3. The last close before the source date is the
+        // unadjusted price and the next day's base price the adjusted one, so the event is verified and its
+        // ex-date is the next trading day.
         Assert.Equal(
-            [(1, "Superseded", 1830m), (2, "Superseded", 1831m), (3, "Pending", 1830m)],
+            [(1, "Superseded", 1830m), (2, "Superseded", 1831m), (3, "Verified", 1830m)],
             history.Select(row => (row.Revision, row.Status, row.AdjustedPrice)));
         Assert.Equal(0.851162790698m, history[2].Factor);
+        Assert.Equal(days[21], await db.PriceAdjustmentEvents
+            .Where(row => row.Revision == 3 && row.InsCode == UnderlyingCode).Select(row => row.ExDate).SingleAsync());
+        Assert.Equal("Unverified", await db.PriceAdjustmentEvents
+            .Where(row => row.SourceDate == new DateOnly(2008, 11, 26)).Select(row => row.Status).SingleAsync());
+        Assert.NotNull(revisedBack);
+
+        // The shared adjusted series on PostgreSQL: symbol lookup, raw reader and event store. As of the
+        // source date nothing is adjusted (no look-ahead); from the ex-date on, earlier closes are.
+        var service = new AdjustedPriceService(new EfCoreRawDailyPriceReader(db), new EfCorePriceAdjustmentEventStore(db));
+        var before = await service.GetDailySeriesAsync(new AdjustedPriceRequest("اخابر", null, sourceDate, 30), default);
+        var after = await service.GetDailySeriesAsync(new AdjustedPriceRequest("اخابر", null, days[^1], 30), default);
+        Assert.Equal(AdjustedPriceFailure.None, before.Failure);
+        Assert.Equal(UnderlyingCode, before.InsCode);
+        Assert.All(before.Series!.Points, point => Assert.Equal(point.RawClose, point.AdjustedClose));
+        Assert.Equal(30, after.Series!.Points.Count);
+        Assert.All(after.Series.Points.Where(point => point.TradingDate < days[21]), point => Assert.Equal(1830m, point.AdjustedClose));
+        Assert.All(after.Series.Points.Where(point => point.TradingDate >= days[21]), point => Assert.Equal(1840m, point.AdjustedClose));
+        Assert.Equal(sourceDate, Assert.Single(after.Series.EventsApplied).SourceDate);
+
+        var listed = await new EfCorePriceAdjustmentEventStore(db).ListAsync(
+            new PriceAdjustmentEventQuery(PriceAdjustmentEventStatus.Verified, UnderlyingCode, 10), default);
+        Assert.Equal(1, listed.Matching);
+        Assert.Equal("اخابر", Assert.Single(listed.Events).Symbol);
+        Assert.Equal(2, listed.StatusCounts["Superseded"]);
 
         // The status check constraint backs the domain's states.
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlRawAsync(
@@ -177,7 +204,8 @@ public sealed class PriceAdjustment169PostgreSqlTests(PostgreSqlIntegrationFixtu
 
     private static TsetmcAdjPriceSyncService Sync(FinancialIngestionDbContext db, Feed feed) =>
         new(db, feed, Options.Create(new TsetmcWebServiceOptions { Enabled = true, UserName = "u", Password = "p" }),
-            new FixedTimeProvider(Now), NullLogger<TsetmcAdjPriceSyncService>.Instance);
+            new FixedTimeProvider(Now), NullLogger<TsetmcAdjPriceSyncService>.Instance,
+            new EfCorePriceAdjustmentEvaluator(db, new FixedTimeProvider(Now), NullLogger<EfCorePriceAdjustmentEvaluator>.Instance));
 
     private sealed class Feed : ITsetmcAdjPriceWebServiceClient
     {

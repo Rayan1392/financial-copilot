@@ -350,8 +350,26 @@ a group with the same prices is unchanged; changed prices create a new revision 
 rows; a group the response no longer has is marked `MissingFromSource`. An empty response, or one more
 than 20% smaller than the stored active rows, is refused and nothing changes. A failed flow keeps its
 events and watermark (`Tsetmc_AdjPrice_Flow{n}`); the other flows still run. Raw trade rows are never
-written. Factor = adjusted ÷ unadjusted (12 significant digits). New events are `Pending`: no event is
-applied to any price until the date rule (OQ-203) is confirmed and stage 2 evaluates every event.
+written. Factor = adjusted ÷ unadjusted (12 significant digits). New rows start `Pending`.
+
+**Date rule (OQ-203, H3, decided 2026-11-29).** `DEven` is a day the instrument does not trade (the assembly or
+suspension day). `PClosingNoAdj` is the close of the last trading day before it and `PClosing` the base price
+(PriceYesterday) of the first trading day after it, which is the ex-date.
+
+**Evaluation (stage 2).** After every sync with at least one applied flow, every stored row that is neither
+superseded nor missing is evaluated (`PriceAdjustmentEventRules`, `EfCorePriceAdjustmentEvaluator`): exact
+cross-flow duplicates count once; rows before one ex-date that chain are one event; rows of one date that do
+not chain are `Conflict` unless the trades single one out; both prices matching the trades within max(1 rial,
+0.1%) is `Verified`, one is `PartiallyVerified`, none is `Mismatch`; an event before the stored price history
+is `Unverified` without ex-date; a factor outside [0.01, 20], or above 1 without `Verified`, is `Rejected`.
+`Verified`, `PartiallyVerified` and `Unverified` events with an ex-date are applied. The sync result carries
+the evaluation counts; a failed evaluation keeps the earlier statuses and returns 503.
+
+**Adjusted prices.** `IAdjustedPriceService` returns raw closes adjusted backward as of a date: a close on day t
+is multiplied by every applied event with t < ex-date ≤ as-of, so no figure uses a later event or later data.
+At most 750 trading days per request. Within the last 10 trading days, a base price more than 0.5% below the
+previous close that no event explains gives a flagged provisional factor until the event is stored. Feature
+168's historical volatility reads these closes.
 
 ### Tables
 
@@ -375,15 +393,19 @@ applied to any price until the date rule (OQ-203) is confirmed and stage 2 evalu
 | Method | Route | Description |
 |---|---|---|
 | POST | `/api/v1/admin/tsetmc/adjprice/sync?flow=` | One flow or every configured flow; per-flow counts and outcome. 200 when all applied, 503 with the same body when one failed, 400 for an unknown flow. |
-| GET | `/api/v1/admin/market/price-adjustments/boundary-check` | Read-only: over all active events, how many fit H1 (`DEven` = last day before the event) and H2 (`DEven` = ex-date) within 1 rial, factor-1 events apart, a verdict (needs ≥ 99% and ≥ 30 checked events) and up to 25 mismatches. |
+| GET | `/api/v1/admin/market/price-adjustments/boundary-check` | Read-only record of checkpoint 1.7: how many events fit H1 (`DEven` = last day before the event) and H2 (`DEven` = ex-date). Neither holds on production (H3 is the rule); each event's own verification is in the list below. |
+| GET | `/api/v1/admin/market/price-adjustments?status=&symbol=&insCode=&limit=` | Stored events, newest source date first, with counts per status (`limit` 1–500, default 50). `status=Mismatch` or `Conflict` lists the rows that need attention. |
+| POST | `/api/v1/admin/market/price-adjustments/evaluate` | Re-evaluates every stored event (the sync does this after each run); for use after a deploy or a backfill. |
+| GET | `/api/v1/admin/market/prices/{symbol}/adjusted?asOf=&days=` | Raw and adjusted closes, factor per day, events and provisional factors applied (`days` 1–750, default 120; `asOf` default today in Tehran). |
 | GET | `/api/v1/admin/market/price-history/coverage` | Read-only: per option underlying, stored trading days, first and last date, active events, whether HV 30/60/90 is possible. |
 | POST | `/api/v1/admin/tsetmc/instrument-states/sync` | Band and status of option contracts and underlyings for today; 503 with the body when a flow failed. |
 | GET | `/api/v1/admin/options/risk-free-rate?date=` | Rate in force on a date (default today in Tehran). |
 | PUT | `/api/v1/admin/options/risk-free-rate` | `{ rate, effectiveFrom, source, note }`; appends a row with the caller as `SetBy`. |
 
-Checkpoint 1.7 (owner, production): deploy with the switches off; call the `adjprice` sync once; call the
+Checkpoint 1.7 (owner, production, done 2026-11-29): deploy with the switches off; call the `adjprice` sync once; call the
 boundary check and the coverage report and send the results; call the instrument-state sync once and check
-that `rowsMalformed` is 0.
+that `rowsMalformed` is 0. After the stage 2 deploy: call `price-adjustments/evaluate` once (or the sync),
+then check the counts of `price-adjustments` and a few `prices/{symbol}/adjusted` series against tsetmc.com.
 
 ## Migration Phases (spec 054)
 

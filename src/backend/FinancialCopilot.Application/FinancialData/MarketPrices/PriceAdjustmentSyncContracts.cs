@@ -21,9 +21,16 @@ public interface IPriceAdjustmentSyncService
     Task<PriceAdjustmentSyncResult> SynchronizeAsync(byte? flow, CancellationToken cancellationToken);
 }
 
-public sealed record PriceAdjustmentSyncResult(IReadOnlyList<PriceAdjustmentFlowSyncResult> Flows)
+/// <param name="Flows">One result per flow read.</param>
+/// <param name="Evaluation">Event evaluation run after at least one flow was applied; null when none was or it failed.</param>
+/// <param name="EvaluationError">Why the evaluation failed; the stored events keep their earlier state.</param>
+public sealed record PriceAdjustmentSyncResult(
+    IReadOnlyList<PriceAdjustmentFlowSyncResult> Flows,
+    PriceAdjustmentEvaluationResult? Evaluation = null,
+    string? EvaluationError = null)
 {
-    public bool AllSucceeded => Flows.All(flow => flow.Outcome == PriceAdjustmentFlowOutcome.Succeeded);
+    public bool AllSucceeded =>
+        Flows.All(flow => flow.Outcome == PriceAdjustmentFlowOutcome.Succeeded) && EvaluationError is null;
 }
 
 public enum PriceAdjustmentFlowOutcome

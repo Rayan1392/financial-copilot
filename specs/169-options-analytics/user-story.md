@@ -103,19 +103,20 @@ None.
 
 ## Acceptance Criteria
 
-- [~] AC-01: `AdjPrice` events for flows 1, 2 and 4 are stored in `PriceAdjustmentEvents`; `DailyInstrumentTrades` rows are never modified; a repeated sync with the same response changes nothing.
-  Verified on fixtures and PostgreSQL (2026-11-29); the production run is checkpoint 1.7.
-- [~] AC-02: Duplicate, chained, conflicting, revised, missing and greater-than-one events follow design 5.6 and are listed by the admin endpoint when they need attention.
-  Stage 1 covers duplicates, revisions and missing groups; chains, conflicts, factor bounds and the listing endpoint are stage 2.
-- [ ] AC-03: The boundary check reports H1 and H2 match counts on production; the coded rule is the one with ≥ 99% matches.
+- [x] AC-01: `AdjPrice` events for flows 1, 2 and 4 are stored in `PriceAdjustmentEvents`; `DailyInstrumentTrades` rows are never modified; a repeated sync with the same response changes nothing.
+  Fixtures, PostgreSQL and the owner's production run (2026-11-29: 12,451 rows, 0 malformed).
+- [x] AC-02: Duplicate, chained, conflicting, revised, missing and greater-than-one events follow design 5.6 and are listed by the admin endpoint when they need attention.
+  Stage 1: duplicates, revisions, missing groups. Stage 2: chains (also across dates before one ex-date), conflicts, factor bounds; `GET …/price-adjustments?status=`.
+- [x] AC-03: The boundary check reports H1 and H2 match counts on production; the coded rule is the one with ≥ 99% matches.
+  Neither H1 nor H2 was testable (no trade on any `DEven`); the owner decided H3 and the SQL check agreed (OQ-203, design 5.6). Coded as `AdjustmentBoundaryRule`.
 - [ ] AC-04: The adjusted series of each reference symbol (OQ-205) matches TSETMC's adjusted history within 1 rial or 0.1% on every fixture day.
-- [ ] AC-05: A series as of date A never uses an event with ex-date after A or data dated after A (property tests).
+- [x] AC-05: A series as of date A never uses an event with ex-date after A or data dated after A (property tests).
 - [x] AC-06: Black–Scholes–Merton price and the five Greeks match reference values within 1e-4 (price) and 1e-3 (Greeks); put–call parity and finite-difference checks hold on a grid.
 - [x] AC-07: Implied volatility round trip recovers σ within 1e-4 on the test grid; no figure and a reason when no solution exists.
-- [ ] AC-08: HV 30, 60 and 90 use adjusted closes; a capital increase or cash dividend inside the window does not change HV.
-- [ ] AC-09: Feature 168 uses the kernel and the adjusted series; its outputs are unchanged on fixtures without adjustments (apart from the documented normal-CDF precision), and its 90-day HV no longer jumps across an adjustment.
-- [~] AC-10: Open, low and high, the daily price band and trading status are stored for underlyings and option contracts; an option contract's term change is logged.
-  Implemented and tested; the band and status column names are confirmed by the owner's first production run (checkpoint 1.7).
+- [x] AC-08: HV 30, 60 and 90 use adjusted closes; a capital increase or cash dividend inside the window does not change HV.
+- [x] AC-09: Feature 168 uses the kernel and the adjusted series; its outputs are unchanged on fixtures without adjustments (apart from the documented normal-CDF precision), and its 90-day HV no longer jumps across an adjustment.
+- [x] AC-10: Open, low and high, the daily price band and trading status are stored for underlyings and option contracts; an option contract's term change is logged.
+  Production run 2026-11-29: 0 malformed band/status rows, 1,841 instruments updated (column names confirmed).
 - [x] AC-11: The risk-free rate is read from the dated history; Feature 168 uses the rate effective at its valuation date.
 - [x] AC-12: The kernel and adjustment logic have no dependency on infrastructure or AI packages (architecture test).
 
@@ -126,7 +127,8 @@ None.
 - TSETMC web-service methods for the price band and trading status exist in `TsePublicV2`: confirmed from the WSDL
   on 2026-11-29 (`StaticThresholds(Flow)`, `InstrumentsState(Flow)`). The WSDL does not describe their result
   columns; they are read as `PSGelStaMax`, `PSGelStaMin`, `CEtaval`, `DEven`, `HEven` (TSETMC's documented names).
-  Rows without them are counted as malformed, so the first production run confirms or refutes the names.
+  Rows without them are counted as malformed; the first production run (2026-11-29) had 0 malformed rows, so the
+  names hold.
 - Implied volatility at or below the no-arbitrage floor is reported as the solver's lower bound (0.01) instead of
   the bisection midpoint the old Feature 168 code returned; on the 168 test grid this changed 15 deep
   in-the-money points. The rest of 168's pinned outputs are unchanged apart from one IV rounding step

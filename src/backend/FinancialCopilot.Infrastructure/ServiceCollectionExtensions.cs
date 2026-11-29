@@ -1801,6 +1801,18 @@ public static class ServiceCollectionExtensions
         });
         services.AddScoped<FinancialCopilot.Application.FinancialData.MarketPrices.IPriceAdjustmentDiagnostics,
             FinancialCopilot.Infrastructure.Financial.MarketPrices.EfCorePriceAdjustmentDiagnostics>();
+        // Feature 169 stage 2 — event evaluation and the shared adjusted-price service.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MarketPrices.IPriceAdjustmentEvaluator,
+            FinancialCopilot.Infrastructure.Financial.MarketPrices.EfCorePriceAdjustmentEvaluator>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MarketPrices.IRawDailyPriceReader,
+            FinancialCopilot.Infrastructure.Financial.MarketPrices.EfCoreRawDailyPriceReader>();
+        services.AddScoped<FinancialCopilot.Infrastructure.Financial.MarketPrices.EfCorePriceAdjustmentEventStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MarketPrices.IPriceAdjustmentEventStore>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.MarketPrices.EfCorePriceAdjustmentEventStore>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MarketPrices.IPriceAdjustmentEventQueries>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.MarketPrices.EfCorePriceAdjustmentEventStore>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MarketPrices.IAdjustedPriceService,
+            FinancialCopilot.Application.FinancialData.MarketPrices.AdjustedPriceService>();
         // Feature 169 — daily price band and trading status of option contracts and underlyings.
         services.AddHttpClient<ITsetmcInstrumentStateWebServiceClient, TsetmcWebServiceClient>((provider, client) =>
         {

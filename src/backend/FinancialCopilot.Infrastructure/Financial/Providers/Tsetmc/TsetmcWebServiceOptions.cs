@@ -78,5 +78,17 @@ public sealed class TsetmcWebServiceOptions
     /// <summary>End date for daily index backfill (yyyyMMdd format). Null means today.</summary>
     public string? DailyIndexToDate { get; init; }
 
+    /// <summary>
+    /// BUG-058: how many of the latest stored trading dates the daily trades and daily index syncs
+    /// request again, so a day stored from an incomplete answer is completed by the next run.
+    /// 0 starts at the day after the newest stored date.
+    /// </summary>
+    public int DailyRefetchTradingDays { get; init; } = 3;
+
+    public const int MaxDailyRefetchTradingDays = 30;
+
+    public int EffectiveDailyRefetchTradingDays =>
+        Math.Clamp(DailyRefetchTradingDays, 0, MaxDailyRefetchTradingDays);
+
     public bool Enabled { get; init; } = false;
 }

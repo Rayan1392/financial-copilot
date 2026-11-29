@@ -10,6 +10,14 @@
 
 ## [Unreleased]
 
+## [1.41.6] - 2026-11-29
+
+تکمیل قیمت‌های روزانه‌ای که ناقص دریافت شده بودند.
+
+### Fixed
+
+- اگر قیمت روزانهٔ برخی نمادها در یک روز ناقص دریافت شده باشد، در به‌روزرسانی بعدی کامل می‌شود؛ پیش‌تر آن روز برای همان نمادها خالی می‌ماند.
+
 ## [1.41.5] - 2026-11-29
 
 ادامهٔ آماده‌سازی داده‌های بازار برای امکانات آیندهٔ اختیار معامله.
@@ -720,7 +728,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.5...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.6...develop
+[1.41.6]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.5...v1.41.6
 [1.41.5]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.4...v1.41.5
 [1.41.4]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.3...v1.41.4
 [1.41.3]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.2...v1.41.3

@@ -173,13 +173,13 @@ public sealed class TsetmcDirectFeedSyncService(
         var totalFetched = 0;
         var totalPersisted = 0;
 
-        var lasttradedDate = await dbContext.DailyInstrumentTrades
-            .Where(row => row.ProviderName == _options.ProviderName)
-            .MaxAsync(row => (DateOnly?)row.TradingDate, cancellationToken);
-
-        var fromDate = lasttradedDate.HasValue
-            ? lasttradedDate.Value.AddDays(1)
-            : ParseConfigDate(_options.DailyTradeFromDate, DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30)));
+        var storedFrom = await RefetchStartAsync(
+            dbContext.DailyInstrumentTrades
+                .Where(row => row.ProviderName == _options.ProviderName)
+                .Select(row => row.TradingDate),
+            cancellationToken);
+        var fromDate = storedFrom
+            ?? ParseConfigDate(_options.DailyTradeFromDate, DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30)));
         var toDate = _options.DailyTradeToDate is not null
             ? ParseConfigDate(_options.DailyTradeToDate, DateOnly.FromDateTime(DateTime.UtcNow))
             : DateOnly.FromDateTime(DateTime.UtcNow);
@@ -190,13 +190,19 @@ public sealed class TsetmcDirectFeedSyncService(
 
             logger.LogDebug("TSETMC: fetching daily trades for {Date}.", date);
             var allFlowRecords = new List<TsetmcDailyTradeRecord>();
+            var flowCounts = new List<string>(8);
 
             for (byte flow = 0; flow <= 7; flow++)
             {
                 var records = await client.GetDailyTradesAsync(date, flow, cancellationToken);
                 allFlowRecords.AddRange(records);
+                flowCounts.Add($"{flow}:{records.Count}");
             }
 
+            // BUG-058: per-flow counts make an incomplete day visible in the logs.
+            logger.LogInformation(
+                "TSETMC daily trades for {Date}: {Rows} rows (flow:rows {FlowCounts}).",
+                date, allFlowRecords.Count, string.Join(" ", flowCounts));
             totalFetched += allFlowRecords.Count;
             if (allFlowRecords.Count > 0)
             {
@@ -221,12 +227,13 @@ public sealed class TsetmcDirectFeedSyncService(
         var totalFetched = 0;
         var totalPersisted = 0;
 
-        var lastIndexedDate = await dbContext.DailyIndexSnapshots
-            .Where(row => row.ProviderName == _options.ProviderName)
-            .MaxAsync(row => (DateOnly?)row.TradingDate, cancellationToken);
-        var fromDate = lastIndexedDate.HasValue
-            ? lastIndexedDate.Value.AddDays(1)
-            : ParseConfigDate(_options.DailyIndexFromDate, DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30)));
+        var storedFrom = await RefetchStartAsync(
+            dbContext.DailyIndexSnapshots
+                .Where(row => row.ProviderName == _options.ProviderName)
+                .Select(row => row.TradingDate),
+            cancellationToken);
+        var fromDate = storedFrom
+            ?? ParseConfigDate(_options.DailyIndexFromDate, DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30)));
         var toDate = _options.DailyIndexToDate is not null
             ? ParseConfigDate(_options.DailyIndexToDate, DateOnly.FromDateTime(DateTime.UtcNow))
             : DateOnly.FromDateTime(DateTime.UtcNow);
@@ -420,6 +427,30 @@ public sealed class TsetmcDirectFeedSyncService(
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return persisted;
+    }
+
+    /// <summary>
+    /// BUG-058: the first date to request, given the stored dates. A date stored from an incomplete
+    /// provider answer must be requested again, so the start is the oldest of the latest
+    /// <see cref="TsetmcWebServiceOptions.EffectiveDailyRefetchTradingDays"/> stored dates; rows are
+    /// upserted, so a refetched date adds its missing rows without duplicates. With a window of 0 the
+    /// start is the day after the newest stored date. Null when nothing is stored.
+    /// </summary>
+    private async Task<DateOnly?> RefetchStartAsync(IQueryable<DateOnly> storedDates, CancellationToken cancellationToken)
+    {
+        var window = _options.EffectiveDailyRefetchTradingDays;
+        if (window == 0)
+        {
+            var newest = await storedDates.MaxAsync(date => (DateOnly?)date, cancellationToken);
+            return newest?.AddDays(1);
+        }
+
+        var latest = await storedDates
+            .Distinct()
+            .OrderByDescending(date => date)
+            .Take(window)
+            .ToListAsync(cancellationToken);
+        return latest.Count == 0 ? null : latest.Min();
     }
 
     private async Task<int> PersistDailyTradesAsync(

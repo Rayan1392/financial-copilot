@@ -163,23 +163,28 @@ public sealed class OptionScenario171Tests
     }
 
     [Fact]
-    public void Extremes_AreTheGridsMinimumAndMaximum()
+    public void Extremes_WithoutABand_AreTheCurrentVolatilitysMinimumAndMaximum()
     {
         var result = Run(OptionStance.Long);
-        Assert.Equal(result.Nodes.Min(node => node.ProfitLoss), result.Minimum.ProfitLoss);
-        Assert.Equal(result.Nodes.Max(node => node.ProfitLoss), result.Maximum.ProfitLoss);
+        var current = result.Nodes.Where(node => node.VolatilityShiftPoints == 0).ToArray();
+        Assert.Equal(current.Min(node => node.ProfitLoss), result.Minimum.ProfitLoss);
+        Assert.Equal(current.Max(node => node.ProfitLoss), result.Maximum.ProfitLoss);
+        Assert.All(result.Extremes, item => Assert.Equal(
+            result.Nodes.Where(node => node.VolatilityShiftPoints == item.VolatilityShiftPoints).Max(node => node.ProfitLoss),
+            item.Maximum.ProfitLoss));
         Assert.Equal(13 * 4 * 3, result.Nodes.Count);
     }
 
     [Theory]
-    [InlineData(0.30, 6)]
-    [InlineData(-0.30, 7)]
-    [InlineData(0.10, 2)]
-    [InlineData(0.05, 1)]
+    [InlineData(0.30, 5)]
+    [InlineData(-0.30, 6)]
+    [InlineData(0.10, 1)]
+    [InlineData(0.05, 0)]
     [InlineData(0.0, 0)]
-    public void DaysToReach_UseTheBandWidthOfTheStoredLimits(double move, int expected)
+    public void DaysToReach_AreTheSessionsAfterTodayFromTodaysLimits(double move, int expected)
     {
-        // U = 1,050 and L = 950 → b = 100 ÷ 2,000 = 5%.
+        // U = 1,050 and L = 950 → b = 100 ÷ 2,000 = 5%. +30% = 1,300 ≤ 1,050 × 1.05⁵ (1,340) but > 1,050 × 1.05⁴ (1,276);
+        // −30% = 700 ≥ 950 × 0.95⁶ (698) but < 950 × 0.95⁵ (735); +5% = 1,050 is today's upper limit (change 171 D2).
         var result = Run(OptionStance.Long, moves: [move], band: new DailyPriceBand(950m, 1050m));
         Assert.Equal(0.05, result.BandWidth!.Value, 12);
         Assert.Equal(expected, result.DaysToReach.Single(item => Math.Abs(item.Move - move) < 1e-9).TradingDays);

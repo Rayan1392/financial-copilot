@@ -97,3 +97,103 @@ export function scenario(overrides: Partial<OptionScenarioAnalysis> = {}): Optio
     ...overrides,
   };
 }
+
+/*
+ * Version 3 (change 171 scenario-direct-answer-and-feasibility): the same grid with a 1% band whose today's limits are
+ * 9,900–10,100 (so only "no change" is reachable today, ±20% not by day 20), percent on the total paid
+ * (310 × 1.001 × 2,000 = 620,620), the call's lapse threshold 10,505, the direct answer for +12% and dense curves.
+ */
+export const V3_CAPITAL = 620_620;
+const SESSIONS: Record<number, number> = { 0: 0, 20: 14, 73: 52 };
+const BAND = { lower: 9_900, upper: 10_100, width: 0.01 };
+
+export const v3Range = (offset: number) => ({
+  lowest: Math.ceil(BAND.lower * (1 - BAND.width) ** SESSIONS[offset]),
+  highest: Math.floor(BAND.upper * (1 + BAND.width) ** SESSIONS[offset]),
+});
+
+const floorPercent = (profitLoss: number) =>
+  Math.floor((profitLoss / V3_CAPITAL) * 1000 + 1e-6) / 1000;
+
+export function scenarioV3(
+  overrides: Partial<OptionScenarioAnalysis> = {},
+): OptionScenarioAnalysis {
+  const base = scenario();
+  const nodes = base.nodes.map((item) => {
+    const range = v3Range(item.dayOffset);
+    return {
+      ...item,
+      feasible: item.underlyingPrice >= range.lowest && item.underlyingPrice <= range.highest,
+      profitLossPercent: floorPercent(item.profitLoss),
+    };
+  });
+  const extremes = SHIFTS.map((shift) => {
+    const pool = nodes
+      .filter((item) => item.volatilityShift === shift && item.feasible)
+      .sort((a, b) => a.profitLoss - b.profitLoss);
+    return { volatilityShift: shift, minimum: pool[0], maximum: pool[pool.length - 1] };
+  });
+  const thresholdMove = 10_505.25 / 10_000 - 1;
+  const curveMoves = [
+    ...Array.from({ length: 61 }, (_, index) => Math.round(index - 30) / 100),
+    thresholdMove,
+  ].sort((a, b) => a - b);
+  const curves = SHIFTS.flatMap((shift) =>
+    OFFSETS.map((offset) => ({
+      dayOffset: offset,
+      volatilityShift: shift,
+      profitLoss: curveMoves.map((move) =>
+        scenarioProfitLoss(move, offset, offset === 73 ? 0 : shift),
+      ),
+    })),
+  );
+  const at = (move: number, offset: number) =>
+    nodes.find(
+      (item) => item.move === move && item.dayOffset === offset && item.volatilityShift === 0,
+    )!;
+  const entry = (offset: number) => ({
+    dayOffset: offset,
+    date: base.valuationDates[OFFSETS.indexOf(offset)],
+    profitLoss: at(0.12, offset).profitLoss,
+    profitLossPercent: at(0.12, offset).profitLossPercent!,
+    feasible: at(0.12, offset).feasible!,
+  });
+  const current = extremes.find((item) => item.volatilityShift === 0)!;
+  return {
+    ...base,
+    entryPriceSource: "ask_fill",
+    nodes,
+    minimum: current.minimum,
+    maximum: current.maximum,
+    bandWidth: BAND.width,
+    daysToReach: [
+      { move: -0.3, tradingDays: 36 },
+      { move: -0.1, tradingDays: 10 },
+      { move: 0.1, tradingDays: 9 },
+      { move: 0.12, tradingDays: 11 },
+      { move: 0.3, tradingDays: 26 },
+    ],
+    bandStatus: "current",
+    reach: OFFSETS.map((offset, index) => ({
+      dayOffset: offset,
+      date: base.valuationDates[index],
+      sessions: SESSIONS[offset],
+      ...v3Range(offset),
+    })),
+    extremes,
+    threshold: { price: 10_505, move: 0.0505, direction: "at_or_below", outcome: "full_loss" },
+    capital: { basis: "total_paid", amount: V3_CAPITAL },
+    headline: [
+      {
+        kind: "requested",
+        move: 0.12,
+        underlyingPrice: 11_200,
+        minimumSessions: 11,
+        entries: [entry(20), entry(73)],
+      },
+    ],
+    curveMoves,
+    curves,
+    ...overrides,
+  };
+}

@@ -2,7 +2,10 @@
 // workspace. It asserts that nothing scrolls sideways (the page, anything inside the card, the grid at 320 px), that
 // the grid is a table on wide cards and one card per price on narrow ones, that the payoff chart draws one line per
 // valuation date and has its text alternative, that the volatility tabs change the chart summary, that data-quality
-// flags are text, and text contrast >= 4.5:1; it saves screenshots as evidence.
+// flags are text, and text contrast >= 4.5:1; it saves screenshots as evidence. The version-3 fixtures (change
+// scenario-direct-answer-and-feasibility) also check the direct answer, the full-loss threshold tile and its marker in
+// the grid, starred unreachable cells, a slider at least 44 px high that moves the live readout, and that pointing at
+// the chart moves it too.
 // Run: npm run test:option-scenario-browser
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -113,9 +116,12 @@ const server = await createServer({
 });
 
 const expectations = {
-  long: { flags: 1, bandUnknown: false, shareLeg: false },
-  covered: { flags: 0, bandUnknown: false, shareLeg: true },
-  noband: { flags: 2, bandUnknown: true, shareLeg: false },
+  long: { flags: 1, bandUnknown: false, shareLeg: false, v3: false },
+  covered: { flags: 0, bandUnknown: false, shareLeg: true, v3: false },
+  noband: { flags: 2, bandUnknown: true, shareLeg: false, v3: false },
+  v3: { flags: 1, bandUnknown: false, shareLeg: false, v3: true, infeasible: true },
+  v3short: { flags: 1, bandUnknown: false, shareLeg: false, v3: true, infeasible: true },
+  v3noband: { flags: 1, bandUnknown: true, shareLeg: false, v3: true, infeasible: false },
 };
 const MOVES = 10;
 const DATES = 3;
@@ -174,12 +180,18 @@ try {
       !wide,
       `${label}: row cards shown on narrow cards only`,
     );
+    // Version 3 adds one threshold marker among the price rows.
+    const rowsExpected = MOVES + (expected.v3 ? 1 : 0);
     if (wide)
-      assert.equal(await table.locator("tbody tr").count(), MOVES, `${label}: one row per price`);
+      assert.equal(
+        await table.locator("tbody tr").count(),
+        rowsExpected,
+        `${label}: one row per price`,
+      );
     else
       assert.equal(
         await rowCards.locator(":scope > li").count(),
-        MOVES,
+        rowsExpected,
         `${label}: one card per price`,
       );
 
@@ -212,12 +224,64 @@ try {
       expected.shareLeg,
       `${label}: covered call share-leg note`,
     );
-    const columns = density === "compact" || box.width < 34 * 16 + 40 ? 2 : 4;
+    const tileCount = expected.v3 ? 5 : 4;
+    const narrowTiles = density === "compact" || box.width < 34 * 16 + 40;
+    const columns = narrowTiles ? 2 : !expected.v3 ? 4 : box.width < 52 * 16 + 40 ? 3 : 5;
     const tiles = card.getByTestId("scenario-summary").locator(":scope > div");
+    assert.equal(await tiles.count(), tileCount, `${label}: ${tileCount} summary tiles`);
     const tops = await tiles.evaluateAll((items) =>
       items.map((item) => Math.round(item.getBoundingClientRect().top)),
     );
-    assert.equal(new Set(tops).size, 4 / columns, `${label}: ${columns} summary tiles per row`);
+    assert.equal(
+      new Set(tops).size,
+      Math.ceil(tileCount / columns),
+      `${label}: ${columns} summary tiles per row`,
+    );
+
+    if (expected.v3) {
+      assert.ok(await card.getByTestId("scenario-headline").isVisible(), `${label}: direct answer`);
+      assert.ok(
+        await card.getByTestId("scenario-threshold").isVisible(),
+        `${label}: threshold tile`,
+      );
+      assert.equal(
+        await card.getByTestId(wide ? "scenario-threshold-row" : "scenario-threshold-item").count(),
+        1,
+        `${label}: threshold marker in the grid`,
+      );
+      const starred = await (wide ? table : rowCards).locator('[data-feasible="false"]').count();
+      assert.equal(starred > 0, expected.infeasible, `${label}: unreachable cells starred`);
+      assert.equal(
+        await card.getByTestId("scenario-infeasible-note").count(),
+        expected.infeasible ? 1 : 0,
+        `${label}: unreachable note`,
+      );
+      assert.ok(
+        !(await card.getByTestId("scenario-inputs").textContent()).includes("نوسان مدل"),
+        `${label}: no historical volatility in the footer`,
+      );
+
+      const slider = card.getByTestId("scenario-slider");
+      const sliderBox = await slider.boundingBox();
+      assert.ok(sliderBox.height >= 44, `${label}: slider ${sliderBox.height}px high`);
+      const readout = card.getByTestId("scenario-readout");
+      assert.match(
+        await readout.textContent(),
+        /۱۱٬۲۰۰/u,
+        `${label}: readout starts at the requested price`,
+      );
+      await slider.fill("9000");
+      assert.match(await readout.textContent(), /۹٬۰۰۰/u, `${label}: the slider moves the readout`);
+      const overlay = await card.getByTestId("scenario-chart-overlay").boundingBox();
+      const atSlider = await readout.textContent();
+      await page.mouse.move(overlay.x + overlay.width * 0.8, overlay.y + overlay.height / 2);
+      assert.notEqual(
+        await readout.textContent(),
+        atSlider,
+        `${label}: pointing at the chart moves the readout`,
+      );
+      await slider.fill("11200");
+    }
 
     const contrast = await minContrast(page);
     assert.ok(
@@ -226,12 +290,20 @@ try {
     );
 
     if (density === "default" && (width === 1280 || width === 360)) {
-      await page.screenshot({
-        path: path.join(evidenceDir, `${fixture}-${theme}-${width}.png`),
-        fullPage: true,
-      });
+      // Windows can hold a just-written PNG open for a moment (preview, antivirus): write it with a few short retries.
+      const image = await page.screenshot({ fullPage: true });
+      const target = path.join(evidenceDir, `${fixture}-${theme}-${width}.png`);
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await writeFile(target, image);
+          break;
+        } catch (error) {
+          if (attempt >= 5) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+        }
+      }
     }
-    const line = `ok - ${label}: no sideways scroll, ${wide ? "table" : "row cards"}, ${DATES} lines, ${expected.flags} flags, min contrast ${contrast.ratio.toFixed(2)}:1`;
+    const line = `ok - ${label}: no sideways scroll, ${wide ? "table" : "row cards"}, ${DATES} lines, ${expected.flags} flags${expected.v3 ? ", direct answer, threshold, slider" : ""}, min contrast ${contrast.ratio.toFixed(2)}:1`;
     report.push(line);
     console.log(line);
     await context.close();

@@ -57,7 +57,11 @@ public enum OptionAnalyticsKind
 /// this JSON is a compatibility contract: bump <see cref="Version"/> and add only optional members. Codes (reasons,
 /// flags, labels) are snake_case names from <see cref="OptionAnalyticsCodes"/>; the clients own the Persian text.
 /// </summary>
-/// <remarks>Version 2 (Feature 171) adds the optional <see cref="Scenario"/>; version 1 payloads still read.</remarks>
+/// <remarks>
+/// Version 2 (Feature 171) adds the optional <see cref="Scenario"/>; version 3 (change 171
+/// <c>scenario-direct-answer-and-feasibility</c>) adds optional scenario members (feasibility, percent, threshold,
+/// headline, curves). Older payloads still read.
+/// </remarks>
 public sealed record OptionAnalytics(
     int Version,
     OptionAnalyticsKind Kind,
@@ -65,7 +69,7 @@ public sealed record OptionAnalytics(
     OptionVolatilityAnalysis? Volatility = null,
     OptionScenarioAnalysis? Scenario = null)
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     /// <summary>An answer is charged only when it carries figures (OQ-196).</summary>
     public bool HasFigures() => Kind switch

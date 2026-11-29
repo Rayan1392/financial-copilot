@@ -29,14 +29,14 @@ public sealed class OptionScenario171E2ETests : IClassFixture<OptionScenarioApiF
 
         Assert.Equal("option_scenario", root.GetProperty("semanticCapabilityCode").GetString());
         var analytics = root.GetProperty("optionAnalytics");
-        Assert.Equal(2, analytics.GetProperty("version").GetInt32());
+        Assert.Equal(3, analytics.GetProperty("version").GetInt32());
         Assert.Equal("Scenario", analytics.GetProperty("kind").GetString());
         var scenario = analytics.GetProperty("scenario");
         Assert.Equal("ضشارا2", scenario.GetProperty("contractSymbol").GetString());
         Assert.Equal("long_call", scenario.GetProperty("position").GetString());
-        // bid 170, ask 178 → mid 174
-        Assert.Equal(174m, scenario.GetProperty("entryPrice").GetDecimal());
-        Assert.Equal("market_basis", scenario.GetProperty("entryPriceSource").GetString());
+        // bid 170, ask 178: a buyer enters at the ask (change 171 D1), not at the mid 174.
+        Assert.Equal(178m, scenario.GetProperty("entryPrice").GetDecimal());
+        Assert.Equal("ask_fill", scenario.GetProperty("entryPriceSource").GetString());
         // 11 days to expiry: the default 14-day column is past expiry, so the offsets are 0, 7 and 11.
         Assert.Equal([0, 7, 11], scenario.GetProperty("dayOffsets").EnumerateArray().Select(item => item.GetInt32()));
         Assert.Equal(13, scenario.GetProperty("moves").GetArrayLength());
@@ -44,12 +44,22 @@ public sealed class OptionScenario171E2ETests : IClassFixture<OptionScenarioApiF
         // No trading state is stored for شاراک.
         Assert.Equal("band_unknown", scenario.GetProperty("daysToReachMissing").GetString());
         Assert.Single(scenario.GetProperty("breakEvens").EnumerateArray());
-        // 174 × 1,000 × (1 + 0.001 trading fee) at most
-        Assert.Equal(-174_174m, scenario.GetProperty("minimum").GetProperty("profitLoss").GetDecimal());
+        // 178 × 1,000 × (1 + 0.001 trading fee) at most
+        Assert.Equal(-178_178m, scenario.GetProperty("minimum").GetProperty("profitLoss").GetDecimal());
+        // Version 3 members.
+        Assert.Equal("unknown", scenario.GetProperty("bandStatus").GetString());
+        Assert.Equal("full_loss", scenario.GetProperty("threshold").GetProperty("outcome").GetString());
+        Assert.Equal("total_paid", scenario.GetProperty("capital").GetProperty("basis").GetString());
+        Assert.Equal(178_178m, scenario.GetProperty("capital").GetProperty("amount").GetDecimal());
+        Assert.Equal("no_change", scenario.GetProperty("headline")[0].GetProperty("kind").GetString());
+        Assert.Equal(3 * 3, scenario.GetProperty("curves").GetArrayLength());
+        Assert.Equal(3, scenario.GetProperty("extremes").GetArrayLength());
 
         var text = ValuationGaugeChat.Text(root);
-        Assert.StartsWith("سناریوی سود و زیان ضشارا2 (خرید اختیار خرید شاراک", text);
+        Assert.StartsWith("اگر قیمت شاراک تا سررسید تغییر نکند (", text);
+        Assert.Contains("سناریوی سود و زیان ضشارا2 (خرید اختیار خرید شاراک", text);
         Assert.Contains("دامنهٔ نوسان سهم پایه ثبت نشده است", text);
+        Assert.DoesNotContain("نوسان مدل", text);
 
         Assert.Equal(1m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
         var charge = Assert.Single(_factory.ReadUsageEntries(), entry => entry.IdempotencyKey == $"{key:N}:charge");

@@ -40,3 +40,45 @@ ok - noband/light/360px/default: no sideways scroll, row cards, 3 lines, 2 flags
 ok - noband/light/320px/default: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 5.82:1
 ok - noband/light/390px/compact: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 5.82:1
 ok - noband/light/320px/compact: no sideways scroll, row cards, 3 lines, 2 flags, min contrast 5.82:1
+ok - v3/dark/1280px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3/dark/700px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3/dark/390px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3/dark/360px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3/dark/320px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3/dark/390px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3/dark/320px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3/light/1280px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3/light/700px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3/light/390px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3/light/360px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3/light/320px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3/light/390px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3/light/320px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3short/dark/1280px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3short/dark/700px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3short/dark/390px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3short/dark/360px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3short/dark/320px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3short/dark/390px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3short/dark/320px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3short/light/1280px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3short/light/700px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3short/light/390px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3short/light/360px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3short/light/320px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3short/light/390px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3short/light/320px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3noband/dark/1280px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3noband/dark/700px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3noband/dark/390px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3noband/dark/360px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3noband/dark/320px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3noband/dark/390px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3noband/dark/320px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 4.98:1
+ok - v3noband/light/1280px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3noband/light/700px/default: no sideways scroll, table, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3noband/light/390px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3noband/light/360px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3noband/light/320px/default: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3noband/light/390px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1
+ok - v3noband/light/320px/compact: no sideways scroll, row cards, 3 lines, 1 flags, direct answer, threshold, slider, min contrast 5.82:1

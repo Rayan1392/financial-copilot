@@ -30,8 +30,9 @@ public sealed class OptionScenario171UseCaseAndChatTests
         var s = outcome.Analysis!;
         Assert.Equal("long", s.Stance);
         Assert.Equal("long_call", s.Position);
-        Assert.Equal(310m, s.EntryPrice);
-        Assert.Equal("market_basis", s.EntryPriceSource);
+        // Change 171 D1: a buyer enters at the ask-side fill (level 1 ask 320), not at the mid (310).
+        Assert.Equal(320m, s.EntryPrice);
+        Assert.Equal("ask_fill", s.EntryPriceSource);
         Assert.Equal("mid", s.MarketBasisKind);
         Assert.Equal("implied_at_basis", s.VolatilitySource);
         Assert.Equal(13, s.Moves.Count);
@@ -46,9 +47,10 @@ public sealed class OptionScenario171UseCaseAndChatTests
         Assert.Equal(0.05m, s.BandWidth);
         Assert.Null(s.DaysToReachMissing);
         Assert.NotEmpty(s.DaysToReach);
-        Assert.All(s.Nodes, node => Assert.True(node.ProfitLoss >= s.Minimum.ProfitLoss && node.ProfitLoss <= s.Maximum.ProfitLoss));
-        // A long call loses at most the premium plus the opening fee: 310 × 1,000 × (1 + 0.001).
-        Assert.Equal(-310_310m, s.Minimum.ProfitLoss);
+        Assert.All(s.Nodes.Where(node => node.Feasible && node.VolatilityShift == 0),
+            node => Assert.True(node.ProfitLoss >= s.Minimum.ProfitLoss && node.ProfitLoss <= s.Maximum.ProfitLoss));
+        // A long call loses at most the premium plus the opening fee: 320 × 1,000 × (1 + 0.001).
+        Assert.Equal(-320_320m, s.Minimum.ProfitLoss);
         Assert.Single(s.BreakEvens);
         Assert.True(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: s).HasFigures());
     }
@@ -336,6 +338,176 @@ public sealed class OptionScenario171UseCaseAndChatTests
         Assert.Equal(OptionScenarioSpec.Default.SlotParts, OptionScenarioSpec.Parse("kind=scenario;moves=x;days=-3;pos=sideways").SlotParts);
     }
 
+    // ── Change 171 scenario-direct-answer-and-feasibility ────────────────────
+
+    [Fact]
+    public async Task Headline_ForARequestedRise_ListsExpiryAndTheFeasibleDates_WithRialAndPercent()
+    {
+        var s = (await UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021", Moves: [0.10m]), CancellationToken.None)).Analysis!;
+
+        var line = Assert.Single(s.Headline!);
+        Assert.Equal("requested", line.Kind);
+        Assert.Equal(0.10m, line.Move);
+        Assert.Equal(11_000m, line.UnderlyingPrice);
+        // Spot 10,000, today's upper limit 10,500, b = 5%: 11,000 ≤ 10,500 × 1.05 after one more session.
+        Assert.Equal(1, line.MinimumSessions);
+        Assert.DoesNotContain(line.Entries, entry => entry.DayOffset == 0);
+        Assert.Equal([7, 14, 73], line.Entries.Select(entry => entry.DayOffset));
+        Assert.Equal(TradingDate.AddDays(7), line.Entries[0].Date);
+        Assert.Equal("total_paid", s.Capital!.Basis);
+        Assert.Equal(320_320m, s.Capital.Amount);
+        foreach (var entry in line.Entries)
+        {
+            var node = s.Nodes.Single(item => item.Move == 0.10m && item.DayOffset == entry.DayOffset && item.VolatilityShift == 0);
+            Assert.Equal(node.ProfitLoss, entry.ProfitLoss);
+            Assert.Equal(OptionScenarioPayloadMapper.PercentOf(entry.ProfitLoss, 320_320m), entry.ProfitLossPercent);
+            Assert.True(entry.Feasible);
+        }
+    }
+
+    [Fact]
+    public async Task Headline_ListsANamedDateEvenWhenItIsNotFeasible()
+    {
+        // +30% = 13,000 needs 5 sessions after today (10,500 × 1.05⁵ ≈ 13,401); day 3 (2026-12-02) has 3.
+        var s = (await UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021", Moves: [0.30m], Days: [3]), CancellationToken.None)).Analysis!;
+
+        var line = Assert.Single(s.Headline!);
+        Assert.Equal(5, line.MinimumSessions);
+        var named = line.Entries.Single(entry => entry.DayOffset == 3);
+        Assert.False(named.Feasible);
+        Assert.Equal(73, line.Entries[^1].DayOffset);
+    }
+
+    [Fact]
+    public async Task Headline_WithoutARequestedChange_IsTheExpiryResultWithNoChange()
+    {
+        var s = (await UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021"), CancellationToken.None)).Analysis!;
+
+        var line = Assert.Single(s.Headline!);
+        Assert.Equal("no_change", line.Kind);
+        Assert.Equal(0m, line.Move);
+        Assert.Equal(73, Assert.Single(line.Entries).DayOffset);
+    }
+
+    [Fact]
+    public async Task Payload_CarriesThresholdReachExtremesAndCurves()
+    {
+        var s = (await UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021"), CancellationToken.None)).Analysis!;
+
+        // 10,500 × (1 + 0.0005) = 10,505.25 → 10,505 or less: the call lapses.
+        Assert.Equal(new OptionScenarioThresholdView(10_505m, 0.0505m, "at_or_below", "full_loss"), s.Threshold);
+        Assert.Equal("current", s.BandStatus);
+        Assert.Equal([0, 7, 14, 73], s.Reach!.Select(range => range.DayOffset));
+        Assert.Equal((9_500m, 10_500m), (s.Reach![0].Lowest, s.Reach[0].Highest));
+        Assert.Equal(3, s.Extremes!.Count);
+        Assert.Equal(s.Extremes.Single(item => item.VolatilityShift == 0).Maximum, s.Maximum);
+        Assert.Equal(4 * 3, s.Curves!.Count);
+        Assert.All(s.Curves, curve => Assert.Equal(s.CurveMoves!.Count, curve.ProfitLoss.Count));
+        Assert.All(s.Nodes, node => Assert.NotNull(node.ProfitLossPercent));
+        Assert.Contains(s.Nodes, node => !node.Feasible);
+    }
+
+    [Fact]
+    public async Task BandStatus_NamesAnEarlierDaysBandOrNone()
+    {
+        var noBandToday = new Dictionary<Guid, InstrumentStateOnDate>
+        {
+            [UnderlyingId] = new(InstrumentTradingStatus.Allowed, null),
+            [CallId] = new(InstrumentTradingStatus.Allowed, null)
+        };
+        var stored = new Dictionary<DateOnly, DailyPriceBand> { [TradingDate.AddDays(-2)] = new(9_700m, 10_300m) };
+
+        var earlier = (await UseCase(states: noBandToday, bands: stored).ExecuteAsync(new("ضمخا9021"), CancellationToken.None)).Analysis!;
+        var none = (await UseCase(states: noBandToday).ExecuteAsync(new("ضمخا9021"), CancellationToken.None)).Analysis!;
+
+        Assert.Equal("earlier_day", earlier.BandStatus);
+        Assert.Equal("unknown", none.BandStatus);
+        Assert.Empty(none.Reach!);
+        Assert.All(none.Nodes, node => Assert.True(node.Feasible));
+    }
+
+    [Fact]
+    public async Task Text_StartsWithTheDirectAnswer_AndLeavesOutTheHistoricalVolatility()
+    {
+        var s = (await UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021", Moves: [0.10m]), CancellationToken.None)).Analysis!;
+        var expiry = s.Headline![0].Entries[^1];
+
+        var text = OptionAnalyticsTextComposer.Compose(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: s));
+
+        Assert.StartsWith("اگر اخابر 10٪ بالا برود (11,000 ریال)، 1 قرارداد ضمخا9021 (1,000 سهم) با 320,320 ریال هزینه:", text);
+        var expiryWords = expiry.ProfitLoss > 0 ? "سود" : "زیان";
+        Assert.Contains(FormattableString.Invariant($"در سررسید {Math.Abs(expiry.ProfitLoss):N0} ریال {expiryWords} ({Math.Abs(expiry.ProfitLossPercent) * 100:F1}٪)"), text);
+        Assert.Contains("اگر تا 1405/09/15 برسد ", text);
+        Assert.Contains("رسیدن به این قیمت دست‌کم 1 جلسهٔ معاملاتی طول می‌کشد، پس امروز شدنی نیست.", text);
+        Assert.Contains("اگر قیمت سهم در سررسید 10,505 ریال یا کمتر باشد", text);
+        Assert.Contains("زیان کامل در سررسید: کل 320,320 ریال پرداختی از دست می‌رود.", text);
+        Assert.Contains(OptionAnalyticsWording.SessionsNote, text);
+        Assert.Contains(OptionAnalyticsWording.InfeasibleMark, text);
+        Assert.DoesNotContain("نوسان مدل", text);
+        Assert.DoesNotContain(BannedWords, word => text.Contains(word, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Text_OfAShortPosition_MeasuresThePercentOnThePremiumReceived()
+    {
+        var s = (await UseCase().ExecuteAsync(new OptionScenarioQuery("ضمخا9021", OptionStance.Short, Moves: [0.10m]), CancellationToken.None)).Analysis!;
+
+        var text = OptionAnalyticsTextComposer.Compose(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: s));
+
+        Assert.Equal(new OptionScenarioCapitalView("premium_received", 300_000m), s.Capital);
+        Assert.Equal("bid_fill", s.EntryPriceSource);
+        Assert.Contains("با 300,000 ریال پریمیوم دریافتی:", text);
+        Assert.Contains(OptionAnalyticsWording.OnPremiumReceived, text);
+        Assert.Contains("قرارداد اعمال نمی‌شود و کل پریمیوم برای شما می‌ماند.", text);
+    }
+
+    [Fact]
+    public async Task OwnersQuestion_IsAnsweredDirectly_WithRialPercentAndSessions()
+    {
+        // AC-06: «اگر اخابر ۱۰٪ بالا برود ضمخا۹۰۲۳ چقدر سود می‌دهد؟» — spot 1,533 at the upper limit of a 3% band, strike
+        // 1,200, expiry in 10 days, book bid 375 / ask 376, one contract of 1,000 shares.
+        Assert.True(OptionOrderBookLevel.TryCreate(1, 375m, 10, 1, 376m, 10, 1, out var level));
+        var expiry = TradingDate.AddDays(10);
+        var snapshot = new OptionMarketSnapshot(
+            "اخابر",
+            "IRO1MKBT0001",
+            new OptionUnderlyingQuote(1_533m, TradingDate, ObservedAt),
+            [expiry],
+            [new OptionMarketContract("ضمخا9023", OptionSide.Call, 1_200m, expiry, 1_000, 100, 375.5m, [level!], TradingDate, CallId)],
+            ObservedAt,
+            ObservedAt,
+            UnderlyingId);
+        var states = new Dictionary<Guid, InstrumentStateOnDate>
+        {
+            [UnderlyingId] = new(InstrumentTradingStatus.Allowed, new DailyPriceBand(1_443.7m, 1_533m)),
+            [CallId] = new(InstrumentTradingStatus.Allowed, null)
+        };
+
+        var s = (await UseCase(snapshot, states).ExecuteAsync(
+            new OptionScenarioQuery("ضمخا9023", Moves: [0.10m], Days: [7]), CancellationToken.None)).Analysis!;
+        var text = OptionAnalyticsTextComposer.Compose(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: s));
+
+        Assert.Equal((376m, "ask_fill"), (s.EntryPrice, s.EntryPriceSource));
+        Assert.Equal(new OptionScenarioCapitalView("total_paid", 376_376m), s.Capital);
+        var line = Assert.Single(s.Headline!);
+        // The payload keeps the price the P&L is valued at (1,533 × 1.1); answers show it as whole rial («1,686»).
+        Assert.Equal(1_686.3m, line.UnderlyingPrice);
+        Assert.Equal(4, line.MinimumSessions);
+        Assert.Equal([7, 10], line.Entries.Select(entry => entry.DayOffset));
+        Assert.All(line.Entries, entry => Assert.True(entry.Feasible));
+        Assert.StartsWith("اگر اخابر 10٪ بالا برود (1,686 ریال)، 1 قرارداد ضمخا9023 (1,000 سهم) با 376,376 ریال هزینه:", text);
+        foreach (var entry in line.Entries)
+        {
+            Assert.Equal(decimal.Floor(entry.ProfitLoss), entry.ProfitLoss);
+            Assert.Equal(OptionScenarioPayloadMapper.PercentOf(entry.ProfitLoss, 376_376m), entry.ProfitLossPercent);
+            var words = entry.ProfitLoss > 0 ? "سود" : "زیان";
+            Assert.Contains(FormattableString.Invariant($"{Math.Abs(entry.ProfitLoss):N0} ریال {words} ({Math.Abs(entry.ProfitLossPercent) * 100:F1}٪)"), text);
+        }
+
+        Assert.Contains("رسیدن به این قیمت دست‌کم 4 جلسهٔ معاملاتی طول می‌کشد، پس امروز شدنی نیست.", text);
+        Assert.Contains("اگر قیمت سهم در سررسید 1,200 ریال یا کمتر باشد", text);
+    }
+
     // ── Text answer, billing, availability ───────────────────────────────────
 
     [Fact]
@@ -347,9 +519,10 @@ public sealed class OptionScenario171UseCaseAndChatTests
 
         var text = OptionAnalyticsTextComposer.Compose(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: s));
 
-        Assert.StartsWith("سناریوی سود و زیان ضمخا9021 (کاورد کال (سهم و فروش اختیار خرید) اخابر، 2 قرارداد", text);
+        Assert.StartsWith("اگر اخابر 15٪ بالا برود (11,500 ریال)، 2 قرارداد ضمخا9021 (2,000 سهم) با ", text);
+        Assert.Contains("سناریوی سود و زیان ضمخا9021 (کاورد کال (سهم و فروش اختیار خرید) اخابر، 2 قرارداد", text);
         Assert.Contains("سربه‌سر در سررسید: ", text);
-        Assert.Contains("کمترین روز معاملاتی لازم با دامنهٔ نوسان امروز: ", text);
+        Assert.Contains("کمترین جلسهٔ معاملاتی لازم پس از امروز با دامنهٔ نوسان: ", text);
         Assert.Contains("(15٪ بالا): امروز ", text);
         Assert.Contains("20 روز بعد ", text);
         Assert.Contains("با نوسان +10 واحد، امروز: ", text);

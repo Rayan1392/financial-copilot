@@ -339,11 +339,15 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 
 ## Option Scenarios (Feature 171)
 
-- **Position (موقعیت):** what the user holds on one contract: long (bought), short (written) or covered call (the share bought at today's price plus a short call), a number of contracts and an entry price per share (the user's, else the contract's price basis).
+- **Position (موقعیت):** what the user holds on one contract: long (bought), short (written) or covered call (the share bought at today's price plus a short call), a number of contracts and an entry price per share: the user's, else the whole-rial price a market order would get from the current book (a buyer pays the ask fill rounded up, a seller gets the bid fill rounded down), else the contract's price basis rounded the same way.
 - **Scenario grid (جدول سناریو):** the P&L of a position, after fees, for every combination of underlying change, valuation date and volatility shift. It shows outcomes of assumed moves, not their likelihood.
 - **Valuation date (تاریخ ارزش‌گذاری):** a day on which the grid values the position: today, a number of calendar days ahead, or expiry. Before expiry the value is the model's; at expiry it is the payoff.
 - **Volatility shift (تغییر نوسان):** points added to the scenario volatility (σ + Δσ, floored at 1%); it changes the values before expiry, not the payoff at expiry.
-- **Days to reach (روزهای لازم):** the minimum number of trading days an underlying change needs if the price moved by the full daily band every day; not a forecast. Unknown when no band is stored.
+- **Trading session (جلسهٔ معاملاتی):** Saturday to Wednesday; official holidays are not counted (OQ-217).
+- **Reachable range (بازهٔ شدنی):** the underlying prices the daily band allows by a valuation date: today's limits [L, U] today, and [L(1−b)ⁿ, U(1+b)ⁿ] after n trading sessions; from an older band, today's price × (1 ± b) per session. A grid cell outside it is infeasible (shown dimmed and starred) and is left out of the lowest and highest result. With no stored band every cell counts as feasible and the answer says reach is unknown.
+- **Days to reach (روزهای لازم):** the minimum number of trading sessions after today an underlying price needs to fall inside the reachable range (0 = reachable today); not a forecast. Unknown when no band is stored.
+- **Full-loss threshold (آستانهٔ زیان کامل):** the underlying price at expiry at or beyond which the option is not exercised: a call at or below strike × (1 + exercise fee), rounded down to whole rial; a put at or above strike × (1 − exercise fee − transfer tax), rounded up. For a holder the whole amount paid is lost; a writer keeps the premium; a covered call keeps the share.
+- **Capital basis (مبنای درصد):** what a percent P&L is measured on: the total paid by a holder (premium plus trade fee), the premium received by a writer, the net capital of a covered call (share price − premium + trade fee on the premium). Percent is rounded down to one decimal.
 
 ## Ambiguity Rules
 

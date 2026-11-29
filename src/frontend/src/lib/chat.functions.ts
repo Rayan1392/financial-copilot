@@ -11,6 +11,7 @@ import type { BalanceSheetReportResult } from "@/components/app/balance-sheet-re
 import type { CashFlowReportResult } from "@/components/app/cash-flow-report/cash-flow-report-types";
 import type { ValuationGaugeCardsResult } from "@/lib/chat/valuation-gauges";
 import type { OptionComparison } from "@/lib/chat/option-comparison";
+import type { OptionAnalytics } from "@/lib/chat/option-analytics";
 
 export interface ChatThread {
   id: string;
@@ -48,6 +49,8 @@ export interface AssistantChatBlock {
   valuationGaugeCards?: ValuationGaugeCardsResult | null;
   /** Feature 168: the option comparison of one underlying (live and history). */
   optionComparison?: OptionComparison | null;
+  /** Feature 170: one contract's figures or an underlying's volatility (live and history). */
+  optionAnalytics?: OptionAnalytics | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -473,6 +476,8 @@ export interface AssistantContentResponse {
   valuationGaugeCards?: ValuationGaugeCardsResult | null;
   /** Feature 168: the option comparison of one underlying (live and history). */
   optionComparison?: OptionComparison | null;
+  /** Feature 170: one contract's figures or an underlying's volatility (live and history). */
+  optionAnalytics?: OptionAnalytics | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -754,6 +759,9 @@ export interface ChatCapabilityAvailability {
   optionComparison?: boolean;
   /** Change «option-starter-card-switch»: the new-chat option card (`.env` key); absent on an older API. */
   optionComparisonStarterCard?: boolean;
+  /** Feature 170: option contract analysis and underlying volatility answers; absent on an older API. */
+  optionContractAnalysis?: boolean;
+  optionVolatility?: boolean;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })

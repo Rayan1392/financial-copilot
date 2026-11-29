@@ -75,6 +75,15 @@ public sealed class TelegramAssistantResponseRenderer(
             return Split(EscapeMarkdownV2(optionText.ToString().Trim()));
         }
 
+        // Feature 170: contract analytics or underlying volatility as text; no image.
+        if (response.OptionAnalytics is { } optionAnalytics)
+        {
+            var analyticsText = new StringBuilder(OptionAnalyticsTextComposer.Compose(optionAnalytics)).AppendLine();
+            AppendUsage(analyticsText, response);
+            AppendSuggestedActions(analyticsText, response);
+            return Split(EscapeMarkdownV2(analyticsText.ToString().Trim()));
+        }
+
         // Feature 159 change «standalone-valuation-gauge-cards»: the same typed facts as the web cards, as text.
         if (response.ValuationGaugeCards is { } valuationGauges)
         {

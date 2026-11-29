@@ -84,7 +84,9 @@ public sealed record AssistantMessagePayload(
     // Feature 159 change «standalone-valuation-gauge-cards»: the cards exactly as answered, replayed from history.
     // Null on every other turn and on old payloads; stays readable after the feature flag is turned off.
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
-    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null);
+    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
+    // Feature 170: option analytics answer; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
 
 public sealed record ConversationExchange(
     Guid ConversationId,

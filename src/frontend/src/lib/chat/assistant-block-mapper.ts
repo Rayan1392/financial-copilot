@@ -51,6 +51,7 @@ export function mapAssistantBlock(
     symbolSnapshotResult: content?.symbolSnapshotResult,
     valuationGaugeCards: content?.valuationGaugeCards ?? undefined,
     optionComparison: content?.optionComparison ?? undefined,
+    optionAnalytics: content?.optionAnalytics ?? undefined,
     disclosureListingResult: content?.disclosureListingResult,
     psVisualizationResult: content?.psVisualizationResult,
     financialStatementAnalysisResult,

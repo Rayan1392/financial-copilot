@@ -308,7 +308,8 @@ public sealed class AiFacadeBillingHook(
                 ? null
                 : GroundedAnalysisBillingPolicy.FixedCredits(request.CompletionStatus, groundedAnalysisPricing))
             ?? ValuationGaugeBillingPolicy.FixedCredits(request.CompletionStatus)
-            ?? OptionComparisonBillingPolicy.FixedCredits(request.CompletionStatus);
+            ?? OptionComparisonBillingPolicy.FixedCredits(request.CompletionStatus)
+            ?? OptionAnalyticsBillingPolicy.FixedCredits(request.CompletionStatus);
         if (fixedCredits is { } tierCredits)
         {
             charge = charge with { CreditsCharged = tierCredits };

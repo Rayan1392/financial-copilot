@@ -1,0 +1,247 @@
+using System.Text.Json.Serialization;
+using FinancialCopilot.Domain.Financial.MarketPrices.TradingStates;
+using FinancialCopilot.Domain.Financial.Options.Analytics;
+
+namespace FinancialCopilot.Application.FinancialData.Options.Analytics;
+
+/// <summary>
+/// Switches of the option analytics answers (Feature 170). Both off by default; each hides its chat capability
+/// and its API routes while off. Fees and the fallback rate come from <see cref="OptionAnswersOptions"/>.
+/// </summary>
+public sealed class OptionAnalyticsOptions
+{
+    public const string SectionName = "OptionAnalytics";
+
+    /// <summary>«تحلیل ضمخا۹۰۲۱»: one contract's figures, and the chain analytics route.</summary>
+    public bool ContractAnalysisEnabled { get; init; }
+
+    /// <summary>«نوسان ضمنی و تاریخی اخابر»: HV 30/60/90 and ATM IV per expiry of an underlying.</summary>
+    public bool VolatilityEnabled { get; init; }
+}
+
+/// <summary>Stored trading state of instruments (Feature 169 sync), read by the option analytics.</summary>
+public interface IInstrumentTradingStateReader
+{
+    /// <summary>
+    /// Status and band of each instrument on <paramref name="tradingDate"/>. An instrument without a stored row is
+    /// absent from the result (status unknown).
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, InstrumentStateOnDate>> GetOnDateAsync(
+        IReadOnlyCollection<Guid> instrumentIds, DateOnly tradingDate, CancellationToken cancellationToken);
+
+    /// <summary>Stored price bands of one instrument between two dates (inclusive); days without a band are absent.</summary>
+    Task<IReadOnlyDictionary<DateOnly, DailyPriceBand>> GetBandsAsync(
+        Guid instrumentId, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+}
+
+// ── Payload: persisted with the message and returned by the API ──────────────
+
+[JsonConverter(typeof(JsonStringEnumConverter<OptionAnalyticsKind>))]
+public enum OptionAnalyticsKind
+{
+    ContractAnalysis,
+    Volatility,
+
+    /// <summary>Reserved for Feature 171.</summary>
+    Scenario,
+
+    /// <summary>Reserved for Feature 172.</summary>
+    Screen
+}
+
+/// <summary>
+/// The structured option analytics answer (Feature 170). Persisted with the message and replayed from history, so
+/// this JSON is a compatibility contract: bump <see cref="Version"/> and add only optional members. Codes (reasons,
+/// flags, labels) are snake_case names from <see cref="OptionAnalyticsCodes"/>; the clients own the Persian text.
+/// </summary>
+public sealed record OptionAnalytics(
+    int Version,
+    OptionAnalyticsKind Kind,
+    OptionContractAnalysis? Contract = null,
+    OptionVolatilityAnalysis? Volatility = null)
+{
+    public const int CurrentVersion = 1;
+
+    /// <summary>An answer is charged only when it carries figures (OQ-196).</summary>
+    public bool HasFigures() => Kind switch
+    {
+        OptionAnalyticsKind.ContractAnalysis => Contract is not null,
+        OptionAnalyticsKind.Volatility => Volatility is not null &&
+            (Volatility.HistoricalVolatility.Any(window => window.Volatility is not null) ||
+             Volatility.AtTheMoney.Any(row => row.ImpliedVolatility.Value is not null)),
+        _ => false
+    };
+}
+
+/// <summary>A figure, or the code of the reason it has none (never a zero in its place).</summary>
+/// <param name="Missing">Snake_case reason (for example <c>no_risk_free_rate</c>); null when there is a value.</param>
+/// <param name="SolverFailure">The implied volatility solver's reason (for example <c>below_intrinsic</c>).</param>
+public sealed record OptionFigure(decimal? Value, string? Missing = null, string? SolverFailure = null);
+
+/// <param name="Kind"><c>mid</c>, <c>last_trade</c> or <c>none</c>.</param>
+/// <param name="Book"><c>two_sided</c>, <c>one_sided</c>, <c>empty</c> or <c>not_current</c>.</param>
+public sealed record OptionPriceBasisView(
+    string Kind,
+    decimal? Price,
+    string Book,
+    decimal? Bid,
+    decimal? Ask,
+    decimal? RelativeSpread,
+    bool TradedOnTradingDate);
+
+/// <summary>Greeks in display units: Θ per calendar day, ν per volatility point, ρ per rate point.</summary>
+public sealed record OptionGreeksValues(decimal Delta, decimal Gamma, decimal ThetaPerDay, decimal VegaPerPoint, decimal RhoPerPoint);
+
+/// <param name="VolatilitySource"><c>implied_at_basis</c> or <c>historical</c>.</param>
+public sealed record OptionGreeksView(
+    OptionGreeksValues PerShare,
+    OptionGreeksValues PerContract,
+    OptionGreeksValues Position,
+    decimal Volatility,
+    string VolatilitySource);
+
+/// <param name="Missing">Snake_case HV flag (for example <c>insufficient_history</c>); null with a figure.</param>
+/// <param name="LimitHitShare">Share of limit-hit days over the days with a stored band; null when none is stored.</param>
+/// <param name="LimitHitNote">The share is above 20%: HV is likely biased low.</param>
+public sealed record OptionHistoricalVolatilityView(
+    int WindowReturns,
+    decimal? Volatility,
+    int ReturnsUsed,
+    string? Missing,
+    decimal? LimitHitShare,
+    int DaysWithBand,
+    bool LimitHitNote,
+    int AdjustmentDays,
+    bool ProvisionalAdjustment);
+
+/// <summary>What every answer was computed from (requirement 5).</summary>
+/// <param name="RiskFreeEffectiveFrom">Effective date of the governed rate; null when the configured fallback rate was used.</param>
+/// <param name="ModelVolatilityWindow">HV window the theoretical value used (90, else the longest complete one).</param>
+public sealed record OptionAnalyticsInputs(
+    decimal? RiskFreeAnnualRate,
+    DateOnly? RiskFreeEffectiveFrom,
+    int? ModelVolatilityWindow,
+    decimal? ModelVolatility,
+    string Model,
+    int ModelVersion,
+    OptionFeeRates Fees,
+    OptionUnderlyingClass UnderlyingClass,
+    DateTimeOffset? OrderBookObservedAt);
+
+/// <summary>Every figure of one contract (Feature 170 requirement 2), rounded once here.</summary>
+/// <param name="PriceSource"><c>market_basis</c> or <c>theoretical</c>: the price of break-even, leverages and position value.</param>
+/// <param name="Moneyness"><c>in_the_money</c>, <c>at_the_money</c> or <c>out_of_the_money</c>.</param>
+/// <param name="Flags">Snake_case data-quality flags, in a fixed order.</param>
+public sealed record OptionContractAnalysis(
+    string ContractSymbol,
+    string UnderlyingSymbol,
+    OptionSide Side,
+    decimal StrikePrice,
+    DateOnly ExpiryDate,
+    int DaysToExpiry,
+    int ContractSize,
+    decimal UnderlyingPrice,
+    DateOnly UnderlyingTradingDate,
+    DateTimeOffset UnderlyingObservedAt,
+    OptionPriceBasisView PriceBasis,
+    OptionFigure TheoreticalValue,
+    OptionFigure DifferenceFromMarket,
+    OptionFigure ImpliedVolatility,
+    OptionFigure ImpliedVolatilityAtBid,
+    OptionFigure ImpliedVolatilityAtAsk,
+    OptionGreeksView? Greeks,
+    string? GreeksMissing,
+    decimal IntrinsicValue,
+    OptionFigure TimeValueAtMarket,
+    OptionFigure TimeValueAtTheoretical,
+    string? PriceSource,
+    OptionFigure BreakEven,
+    OptionFigure BreakEvenDistance,
+    OptionFigure SimpleLeverage,
+    OptionFigure EffectiveLeverage,
+    decimal MoneynessRatio,
+    string Moneyness,
+    int Quantity,
+    OptionFigure PositionValue,
+    IReadOnlyList<OptionHistoricalVolatilityView> HistoricalVolatility,
+    IReadOnlyList<string> Flags,
+    OptionAnalyticsInputs Inputs);
+
+/// <summary>ATM implied volatility of one expiry and side: the contract whose strike is nearest the price.</summary>
+public sealed record OptionAtTheMoneyVolatility(
+    DateOnly ExpiryDate,
+    int DaysToExpiry,
+    OptionSide Side,
+    string ContractSymbol,
+    decimal StrikePrice,
+    string BasisKind,
+    OptionFigure ImpliedVolatility,
+    IReadOnlyList<string> Flags);
+
+/// <summary>Volatility of one underlying (Feature 170 requirement 3).</summary>
+/// <param name="Flags">Underlying-level flags (halt, unknown status, band limit, HV window incomplete).</param>
+public sealed record OptionVolatilityAnalysis(
+    string UnderlyingSymbol,
+    decimal UnderlyingPrice,
+    DateOnly UnderlyingTradingDate,
+    DateTimeOffset UnderlyingObservedAt,
+    IReadOnlyList<OptionHistoricalVolatilityView> HistoricalVolatility,
+    IReadOnlyList<OptionAtTheMoneyVolatility> AtTheMoney,
+    IReadOnlyList<string> Flags,
+    OptionAnalyticsInputs Inputs);
+
+/// <summary>Analytics rows of one chain (one expiry and side); API only.</summary>
+public sealed record OptionChainAnalysis(
+    int Version,
+    string UnderlyingSymbol,
+    DateOnly ExpiryDate,
+    OptionSide Side,
+    IReadOnlyList<DateOnly> AvailableExpiryDates,
+    IReadOnlyList<OptionContractAnalysis> Rows);
+
+// ── Use cases ────────────────────────────────────────────────────────────────
+
+public enum OptionAnalyticsFailure
+{
+    None,
+
+    /// <summary>The symbol is not an unexpired listed option contract.</summary>
+    UnknownContract,
+
+    /// <summary>The underlying is unknown or has no unexpired listed option.</summary>
+    NoOptionContracts,
+
+    /// <summary>The requested expiry is not listed; the listed ones are returned.</summary>
+    ExpiryNotListed,
+
+    NoUnderlyingPrice,
+
+    /// <summary>The contract expired before the underlying's trading date.</summary>
+    ContractExpired
+}
+
+public sealed record OptionContractAnalysisQuery(string ContractSymbol, int Quantity = 1);
+
+public sealed record OptionChainAnalysisQuery(string UnderlyingSymbol, DateOnly? ExpiryDate, OptionSide Side);
+
+public sealed record OptionContractAnalysisOutcome(OptionContractAnalysis? Analysis, OptionAnalyticsFailure Failure);
+
+public sealed record OptionChainAnalysisOutcome(
+    OptionChainAnalysis? Analysis, OptionAnalyticsFailure Failure, IReadOnlyList<DateOnly> ListedExpiryDates);
+
+public sealed record OptionVolatilityOutcome(OptionVolatilityAnalysis? Analysis, OptionAnalyticsFailure Failure);
+
+public interface IOptionContractAnalyticsUseCase
+{
+    Task<OptionContractAnalysisOutcome> ExecuteAsync(OptionContractAnalysisQuery query, CancellationToken cancellationToken);
+}
+
+public interface IOptionChainAnalyticsUseCase
+{
+    Task<OptionChainAnalysisOutcome> ExecuteAsync(OptionChainAnalysisQuery query, CancellationToken cancellationToken);
+}
+
+public interface IUnderlyingVolatilityUseCase
+{
+    Task<OptionVolatilityOutcome> ExecuteAsync(string underlyingSymbol, CancellationToken cancellationToken);
+}

@@ -160,6 +160,8 @@ public interface IOptionComparisonUseCase
 // ── Stored market state the comparison is computed from ───────────────────────
 
 /// <summary>One stored contract with its full order book (levels 1 to 5, best first).</summary>
+/// <param name="LastTradeDate">Session of <paramref name="LastPrice"/> (Feature 170 price basis); null when unknown.</param>
+/// <param name="InstrumentId">Stored instrument identity, used to read the contract's trading state (Feature 170).</param>
 public sealed record OptionMarketContract(
     string Symbol,
     OptionSide Side,
@@ -168,8 +170,11 @@ public sealed record OptionMarketContract(
     int ContractSize,
     long OpenInterest,
     decimal? LastPrice,
-    IReadOnlyList<OptionOrderBookLevel> Levels);
+    IReadOnlyList<OptionOrderBookLevel> Levels,
+    DateOnly? LastTradeDate = null,
+    Guid? InstrumentId = null);
 
+/// <param name="UnderlyingInstrumentId">Stored identity of the underlying row the quote came from (Feature 170).</param>
 public sealed record OptionMarketSnapshot(
     string UnderlyingSymbol,
     string UnderlyingIsin,
@@ -177,7 +182,8 @@ public sealed record OptionMarketSnapshot(
     IReadOnlyList<DateOnly> AvailableExpiryDates,
     IReadOnlyList<OptionMarketContract> Contracts,
     DateTimeOffset? OrderBookObservedAt,
-    DateTimeOffset? OpenInterestObservedAt);
+    DateTimeOffset? OpenInterestObservedAt,
+    Guid? UnderlyingInstrumentId = null);
 
 /// <summary>A contract found by its own symbol (for example «ضمخا9021»).</summary>
 public sealed record OptionContractReference(

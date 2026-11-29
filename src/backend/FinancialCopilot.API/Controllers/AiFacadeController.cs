@@ -62,7 +62,11 @@ public sealed class AiFacadeController(
             ValuationGaugeCards: routingScope?.IsActive == true &&
                 capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.ValuationGauges, ValuationGaugeCapability.Code).IsAvailable == true,
             OptionComparison: optionComparison,
-            OptionComparisonStarterCard: optionAnswers?.ShowsStarterCard(optionComparison) == true));
+            OptionComparisonStarterCard: optionAnswers?.ShowsStarterCard(optionComparison) == true,
+            OptionContractAnalysis: routingScope?.IsActive == true &&
+                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionContractAnalysis, OptionAnalyticsCapability.ContractAnalysisCode).IsAvailable == true,
+            OptionVolatility: routingScope?.IsActive == true &&
+                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionVolatility, OptionAnalyticsCapability.VolatilityCode).IsAvailable == true));
     }
 
     [HttpPost("query")]

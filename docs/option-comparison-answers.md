@@ -35,8 +35,9 @@ Per share, with fees, for the requested quantity. Definitions are in
   asked) or `NoOrder`.
 - **Call**: effective purchase cost = strike × (1 + exercise fee) + fill ask × (1 + trade fee);
   break-even distance from the underlying price; intrinsic value; time value; implied annual rate
-  = time value ÷ strike × 365 ÷ days, only for in-the-money calls; leverage = underlying price ÷
-  fill ask; cash now and cash at expiry.
+  = time value ÷ strike × 365 ÷ days, only for in-the-money calls; simple leverage («اهرم ساده»,
+  renamed by Feature 170) = underlying price ÷ fill ask; cash now and cash at expiry. Greeks and
+  effective leverage of one contract are in the Feature 170 answer (`docs/option-contract-analytics.md`).
 - **Put**: effective sale price = strike × (1 − exercise fee − transfer tax) − fill ask × (1 +
   trade fee); distance from the underlying price; protection cost.
 - **Covered call**: premium income = fill bid × (1 − trade fee); yield if exercised and if not

@@ -304,7 +304,7 @@ describe("OptionComparisonCard contract cards", () => {
     expect([...details.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual([
       "ارزش زمانی:",
       "نرخ ضمنی سالانه:",
-      "اهرم:",
+      "اهرم ساده:",
       "حجم:",
     ]);
     expect(within(details as HTMLElement).getByText("۲٫۷")).toBeTruthy();

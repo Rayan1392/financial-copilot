@@ -98,7 +98,7 @@ const VIEW_COLUMNS: Record<OptionComparisonView, Column[]> = {
       header: "نرخ ضمنی سالانه",
       cell: (row) => formatOptionPercent(row.impliedAnnualRate, 0),
     },
-    { key: "leverage", header: "اهرم", cell: (row) => formatOptionRatio(row.leverage) },
+    { key: "leverage", header: "اهرم ساده", cell: (row) => formatOptionRatio(row.leverage) },
     volumeColumn,
   ],
   Put: [

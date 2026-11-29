@@ -216,6 +216,7 @@ Whether production sees the failing address is not known.
     "DailyTradeToDate": null,
     "DailyIndexFromDate": "20200101",
     "DailyIndexToDate": null,
+    "DailyRefetchTradingDays": 3,
     "Enabled": false
   }
 }
@@ -243,6 +244,15 @@ Calls `SynchronizeIntradayTradesAsync` and `SynchronizeIntradayIndicesAsync` (TS
 | Wednesday | 20:00 IRST |
 
 Wednesday has a later cut-off because the exchange session ends later that day. Calls `SynchronizeInstrumentsAsync`, `SynchronizeDailyTradesAsync`, and `SynchronizeDailyIndicesAsync` (TSETMC methods: `Instrument`, `TradeOneDay`, `IndexB2`). Thursday and Friday are market holidays; no calls are made.
+
+**Start date of the daily trades and daily index syncs (BUG-058).** With an empty table the sync starts at
+`DailyTradeFromDate` / `DailyIndexFromDate`. Otherwise it starts at the oldest of the latest
+`DailyRefetchTradingDays` stored trading dates (default 3, allowed 0–30) and runs to today. A date stored from an
+incomplete `TradeOneDay` answer (for example a run before TSETMC finished the day, or a manual sync during the session)
+is therefore completed by the next run; rows are upserted by instrument and date, so a refetched date adds its missing
+rows without duplicates. `0` starts at the day after the newest stored date, which never repairs an incomplete day.
+Older incomplete days are not repaired automatically. Each fetched date is logged as
+`TSETMC daily trades for <date>: <rows> rows (flow:rows 0:… 7:…)`.
 
 ### Worker configuration (`TsetmcPolling` section)
 

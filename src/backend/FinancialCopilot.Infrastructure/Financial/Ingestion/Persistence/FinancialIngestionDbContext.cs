@@ -73,6 +73,10 @@ public sealed class FinancialIngestionDbContext(DbContextOptions<FinancialIngest
     public DbSet<StockMarketSyncStateRow> StockMarketSyncStates => Set<StockMarketSyncStateRow>();
     public DbSet<OptionContractRow> OptionContracts => Set<OptionContractRow>();
     public DbSet<OptionOrderBookLevelRow> OptionOrderBookLevels => Set<OptionOrderBookLevelRow>();
+    public DbSet<PriceAdjustmentEventRow> PriceAdjustmentEvents => Set<PriceAdjustmentEventRow>();
+    public DbSet<InstrumentTradingStateRow> InstrumentTradingStates => Set<InstrumentTradingStateRow>();
+    public DbSet<OptionContractTermChangeRow> OptionContractTermChanges => Set<OptionContractTermChangeRow>();
+    public DbSet<RiskFreeRateRow> RiskFreeRates => Set<RiskFreeRateRow>();
     public DbSet<MarketQuoteMismatchRow> MarketQuoteMismatches => Set<MarketQuoteMismatchRow>();
     public DbSet<WatchlistSymbolRow> WatchlistSymbols => Set<WatchlistSymbolRow>();
 

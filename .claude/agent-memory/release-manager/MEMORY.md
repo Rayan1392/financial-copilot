@@ -3,6 +3,18 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.41.3
+
+- Released on 2026-11-29 (PATCH: one Fixed item). The option comparison card no longer scrolls sideways on phones:
+  table at a card width ≥ 40rem, one card per contract below that and in `/m`; stale-book view keeps its
+  four-column table (change 168 `option-card-no-sideways-scroll`, `0567c54a`). Option answers are still off on
+  production. Release commit `49378504`; prod merge `4efb3df1`; annotated tag `v1.41.3` (tag object `87603fc6`).
+  No migration, no Telegram gateway change.
+- Release check passed (Git Bash; WSL `bash` from PowerShell fails on CRLF with "no '## [Unreleased]' section");
+  release-note tests 12/12. Card Vitest 17/17 and the browser check 28/28 passed before the release.
+- Deploy run 46189408257 succeeded in about 5m. `https://api.sapioai.ir/health` returned `Healthy`;
+  `https://sapioai.ir/releases` shows 1.41.3 first.
+
 ## Release 1.41.2
 
 - Released on 2026-11-28 (PATCH: one small Changed item). The new-chat option starter card is behind its own switch

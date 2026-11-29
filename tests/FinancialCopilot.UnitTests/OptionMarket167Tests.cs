@@ -466,6 +466,54 @@ public sealed class OptionMarket167Tests
     }
 
     [Fact]
+    public async Task DailyTrades_StoreOpenLowAndHigh_AndZeroAsUnknown_Feature169()
+    {
+        await using var db = CreateDb();
+        AddInstrument(db, UnderlyingCode, "اخابر", "IRO1MKBT0001");
+        AddInstrument(db, CallCode, "ضمخا1043", "IRO9MKBT0A01");
+        await db.SaveChangesAsync();
+        var tradingDay = LastTradingDay();
+        var feed = new FakeTradeFeed
+        {
+            DailyTrades = (date, flow) => date == tradingDay && flow == 3
+                ? [
+                    DailyTrade(UnderlyingCode, "اخابر", date) with { PriceFirst = 1470, PriceMin = 1455, PriceMax = 1502 },
+                    DailyTrade(CallCode, "ضمخا1043", date) with { PriceFirst = 0, PriceMin = 0, PriceMax = 0 }
+                ]
+                : []
+        };
+
+        await DirectFeed(db, feed, fromDate: tradingDay).SynchronizeDailyTradesAsync(default);
+
+        var rows = await db.DailyInstrumentTrades.ToListAsync();
+        var underlyingId = InstrumentId(db, UnderlyingCode);
+        Assert.Equal((1470m, 1455m, 1502m), rows.Where(row => row.TradingInstrumentId == underlyingId)
+            .Select(row => (row.PriceFirst, row.PriceMin, row.PriceMax)).Single());
+        Assert.Equal(((decimal?)null, (decimal?)null, (decimal?)null), rows.Where(row => row.TradingInstrumentId != underlyingId)
+            .Select(row => (row.PriceFirst, row.PriceMin, row.PriceMax)).Single());
+    }
+
+    [Fact]
+    public async Task ContractSync_LogsAStrikeOrSizeChange_Feature169()
+    {
+        await using var db = CreateDb();
+        SeedInstruments(db);
+        await db.SaveChangesAsync();
+        var feed = new FakeOptionFeed { Contracts = [Contract(CallCode, "IRO9MKBT0A01", 1400)] };
+        await OptionSync(db, feed).SynchronizeContractsAsync(default);
+        await OptionSync(db, feed).SynchronizeContractsAsync(default);
+        Assert.Empty(db.OptionContractTermChanges);
+
+        feed.Contracts = [Contract(CallCode, "IRO9MKBT0A01", 1250) with { ContractSize = 1120 }];
+        await OptionSync(db, feed, Now.AddDays(1)).SynchronizeContractsAsync(default);
+
+        var change = Assert.Single(db.OptionContractTermChanges);
+        Assert.Equal((1400m, 1250m, 1000, 1120, Now.AddDays(1)),
+            (change.OldStrikePrice, change.NewStrikePrice, change.OldContractSize, change.NewContractSize, change.ObservedAt));
+        Assert.Equal(InstrumentId(db, CallCode), change.TradingInstrumentId);
+    }
+
+    [Fact]
     public async Task StubBackfill_RenamesFromStoredDailyPayloads_NewestFirst_AndASecondRunChangesNothing()
     {
         await using var db = CreateDb();

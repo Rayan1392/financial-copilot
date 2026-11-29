@@ -131,6 +131,26 @@ FinancialCopilot.DataIngestion
 
 They may initially share the deployable backend host and infrastructure project while their contracts and dependencies remain isolated. Separate deployments are a later operational decision, not a Phase 1 prerequisite.
 
+### Market Prices and option analytics (Feature 169)
+
+Market Prices is a module of the Financial Data context: price adjustment events, the adjusted price
+series, the daily price band and trading status. Option analytics builds on it.
+
+| Layer | Location | Content |
+|---|---|---|
+| Domain | `Financial/MarketPrices/Adjustments` | Adjustment source rows and states, per-flow reconciliation (`PriceAdjustmentReconciliation`), source-date boundary check (`AdjustmentBoundaryCheck`) |
+| Domain | `Financial/MarketPrices/TradingStates` | Trading status codes, daily price band |
+| Domain | `Financial/Options/Pricing` | Pricing kernel: normal distribution, Black–Scholes–Merton with Greeks, implied volatility solver, historical volatility, conventions |
+| Domain | `Financial/Options/RiskFreeRates` | Governed risk-free rate value |
+| Application | `FinancialData/MarketPrices`, `FinancialData/Options` | Sync and diagnostics ports, risk-free rate provider and store ports, `SetRiskFreeRateUseCase`; Feature 168 calls the kernel |
+| Infrastructure | `Financial/Ingestion/Tsetmc`, `Financial/MarketPrices`, `Financial/Options` | TSETMC `AdjPrice`, `StaticThresholds` and `InstrumentsState` adapters and syncs, EF Core diagnostics SQL, rate store |
+| API / Worker | `AdminMarketPricesController`, `TsetmcPollingWorker` | DataAdmin endpoints; switches off by default |
+
+The Domain folders above reference no other project, framework, clock or I/O; an architecture test
+(`OptionPricingKernel169ArchitectureTests`) enforces it, and keeps the option pricing math in the kernel only.
+Raw daily trades are never rewritten: adjusted prices are computed when read (stage 2, pending the
+source-date rule, OQ-203). Details: `docs/tsetmc-webservice-datasource.md`, `specs/169-options-analytics/`.
+
 ## Architectural Flow
 
 ```text

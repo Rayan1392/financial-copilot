@@ -45,10 +45,19 @@ Per share, with fees, for the requested quantity. Definitions are in
 - **Highlights**, only when two or more rows are fillable: lowest effective purchase cost and
   lowest implied annual rate (calls), highest effective sale price (puts), highest annualized yield
   if exercised (covered call). Ties go to the larger fillable volume, then the symbol.
-- **Theoretical price and implied volatility**: Black–Scholes (European, no dividends) with the
-  configured risk-free rate and the underlying's historical volatility (daily log returns over
-  `VolatilityWindowDays`, annualized with `TradingDaysPerYear`). Absent when the rate is not
-  configured, fewer than 20 returns exist, or expiry is today.
+- **Theoretical price and implied volatility**: Black–Scholes (European, no dividends) from the
+  shared pricing kernel (`Domain/Financial/Options/Pricing`, Feature 169) with the risk-free rate
+  and the underlying's historical volatility (daily log returns over `VolatilityWindowDays`,
+  annualized with `TradingDaysPerYear`). Absent when no rate is known, fewer than 20 returns
+  exist, or expiry is today. When the fill price sits at or below the no-arbitrage floor, implied
+  volatility is shown as the solver's lower bound (1%) instead of an arbitrary figure (Feature 169).
+- **Risk-free rate** (Feature 169): the governed rate in force on the underlying's trading date,
+  from the `RiskFreeRates` history (seeded 0.415 from 2026-11-28; an administrator appends a new
+  row with `PUT /api/v1/admin/options/risk-free-rate`). `RiskFreeAnnualRate` is used only when the
+  history has no rate for that date.
+- **Historical volatility closes** are still the raw daily closes. Switching them to adjusted
+  closes waits for Feature 169 stage 2 (the source-date rule, OQ-203); until then a capital
+  increase inside the window inflates the figure.
 
 ## Fees
 
@@ -126,7 +135,7 @@ until trackers get a web surface (OQ-186).
 | `TradeFeeRate`, `ExerciseFeeRate`, `ShareTransferTaxRate` | 0.001, 0.0005, 0.005 | Fee rates, each 0 to 0.05 |
 | `AnnualizationFloorDays` | 3 | Minimum days to expiry for annualized figures |
 | `MaxExpiries` | 3 | Expiries per answer when none is asked |
-| `RiskFreeAnnualRate` | none in code; 0.415 in `appsettings.json` and `docker-compose.yml` | Effective annual rate (OQ-178: compounded yearly yield of fixed-income funds) |
+| `RiskFreeAnnualRate` | none in code; 0.415 in `appsettings.json` and `docker-compose.yml` | Fallback effective annual rate (OQ-178: compounded yearly yield of fixed-income funds), used only when `RiskFreeRates` has no rate for the date |
 | `VolatilityWindowDays`, `TradingDaysPerYear` | 90, 240 | Historical volatility inputs |
 
 Compose variables: `OPTION_ANSWERS_ENABLED`, `OPTION_ANSWERS_STARTER_CARD_ENABLED`,

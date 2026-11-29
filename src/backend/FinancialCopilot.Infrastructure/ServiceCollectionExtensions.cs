@@ -1738,7 +1738,14 @@ public static class ServiceCollectionExtensions
         // are no-ops. Set Enabled=true + UserName/Password to activate the real adapter.
         services
             .AddOptions<TsetmcWebServiceOptions>()
-            .BindConfiguration(TsetmcWebServiceOptions.SectionName);
+            .BindConfiguration(TsetmcWebServiceOptions.SectionName)
+            .Validate(
+                options => options.HasValidAdjPriceFlows,
+                "TsetmcWebService:AdjPriceFlows must hold distinct AdjPrice flows (1 TSE, 2 IFB, 3 futures, 4 IFB base market).")
+            .Validate(
+                options => options.HasValidInstrumentStateFlows,
+                "TsetmcWebService:InstrumentStateFlows must hold distinct flows from 0 to 7.")
+            .ValidateOnStart();
         services.AddHttpClient<ITsetmcWebServiceClient, TsetmcWebServiceClient>((provider, client) =>
         {
             var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TsetmcWebServiceOptions>>().Value;
@@ -1777,6 +1784,45 @@ public static class ServiceCollectionExtensions
                 ? provider.GetRequiredService<TsetmcOptionFeedSyncService>()
                 : new NullOptionMarketSyncService();
         });
+        // Feature 169 — TSETMC price-adjustment history (AdjPrice) and its read-only diagnostics.
+        services.AddHttpClient<ITsetmcAdjPriceWebServiceClient, TsetmcWebServiceClient>((provider, client) =>
+        {
+            var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TsetmcWebServiceOptions>>().Value;
+            client.BaseAddress = new Uri(opts.ServiceUrl);
+            client.Timeout = TimeSpan.FromSeconds(opts.TimeoutSeconds);
+        });
+        services.AddScoped<TsetmcAdjPriceSyncService>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MarketPrices.IPriceAdjustmentSyncService>(provider =>
+        {
+            var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TsetmcWebServiceOptions>>().Value;
+            return opts.Enabled && !string.IsNullOrWhiteSpace(opts.UserName)
+                ? provider.GetRequiredService<TsetmcAdjPriceSyncService>()
+                : new NullPriceAdjustmentSyncService();
+        });
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MarketPrices.IPriceAdjustmentDiagnostics,
+            FinancialCopilot.Infrastructure.Financial.MarketPrices.EfCorePriceAdjustmentDiagnostics>();
+        // Feature 169 — daily price band and trading status of option contracts and underlyings.
+        services.AddHttpClient<ITsetmcInstrumentStateWebServiceClient, TsetmcWebServiceClient>((provider, client) =>
+        {
+            var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TsetmcWebServiceOptions>>().Value;
+            client.BaseAddress = new Uri(opts.ServiceUrl);
+            client.Timeout = TimeSpan.FromSeconds(opts.TimeoutSeconds);
+        });
+        services.AddScoped<TsetmcInstrumentStateSyncService>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MarketPrices.IInstrumentTradingStateSyncService>(provider =>
+        {
+            var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TsetmcWebServiceOptions>>().Value;
+            return opts.Enabled && !string.IsNullOrWhiteSpace(opts.UserName)
+                ? provider.GetRequiredService<TsetmcInstrumentStateSyncService>()
+                : new NullInstrumentTradingStateSyncService();
+        });
+        // Feature 169 — governed risk-free rate history.
+        services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateStore>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.SetRiskFreeRateUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IInstrumentStubSymbolBackfill,
             TsetmcInstrumentStubSymbolBackfill>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IOptionChainReader,

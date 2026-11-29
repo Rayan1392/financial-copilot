@@ -11,9 +11,60 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc;
 /// Streamed operations: the response body is read row by row instead of being loaded into an
 /// XmlDocument and a DataSet. Used for large responses (derivative instruments, order book).
 /// </summary>
-public sealed partial class TsetmcWebServiceClient : ITsetmcOptionWebServiceClient
+public sealed partial class TsetmcWebServiceClient :
+    ITsetmcOptionWebServiceClient, ITsetmcAdjPriceWebServiceClient, ITsetmcInstrumentStateWebServiceClient
 {
+    public Task<IReadOnlyList<TsetmcPriceBandRecord>> GetPriceBandsAsync(byte flow, CancellationToken cancellationToken) =>
+        InvokeStreamedAsync("StaticThresholds", BuildEnvelope("StaticThresholds", $"<Flow>{flow}</Flow>"),
+            MapPriceBand, cancellationToken);
+
+    public Task<IReadOnlyList<TsetmcInstrumentStateRecord>> GetInstrumentStatesAsync(byte flow, CancellationToken cancellationToken) =>
+        InvokeStreamedAsync("InstrumentsState", BuildEnvelope("InstrumentsState", $"<Flow>{flow}</Flow>"),
+            MapInstrumentState, cancellationToken);
+
+    internal static TsetmcPriceBandRecord MapPriceBand(IReadOnlyDictionary<string, string> row) =>
+        new(
+            InsCode: Long(row, "InsCode"),
+            Date: OptionalDate(row, "DEven"),
+            Time: OptionalTime(row, "HEven"),
+            UpperLimit: OptionalDecimal(row, "PSGelStaMax"),
+            LowerLimit: OptionalDecimal(row, "PSGelStaMin"));
+
+    internal static TsetmcInstrumentStateRecord MapInstrumentState(IReadOnlyDictionary<string, string> row) =>
+        new(
+            InsCode: Long(row, "InsCode"),
+            Date: OptionalDate(row, "DEven"),
+            Time: OptionalTime(row, "HEven"),
+            StateCode: Text(row, "CEtaval"));
+
+    private static DateOnly? OptionalDate(IReadOnlyDictionary<string, string> row, string column) =>
+        Date(row, column) is var date && date != DateOnly.MinValue ? date : null;
+
+    private static TimeOnly? OptionalTime(IReadOnlyDictionary<string, string> row, string column) =>
+        row.ContainsKey(column) ? Time(row, column) : null;
+
+    private static decimal? OptionalDecimal(IReadOnlyDictionary<string, string> row, string column) =>
+        row.TryGetValue(column, out var value) &&
+        decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
+
     private const string DiffgramNs = "urn:schemas-microsoft-com:xml-diffgram-v1";
+
+    public Task<IReadOnlyList<TsetmcAdjPriceRecord>> GetAdjPriceAsync(byte flow, CancellationToken cancellationToken) =>
+        InvokeStreamedAsync("AdjPrice", BuildEnvelope("AdjPrice", $"<Flow>{flow}</Flow>"), MapAdjPrice, cancellationToken);
+
+    /// <summary>
+    /// Maps an AdjPrice row. Rows are never dropped here: a row without a valid date or code is
+    /// returned so the sync can count it as malformed.
+    /// </summary>
+    internal static TsetmcAdjPriceRecord MapAdjPrice(IReadOnlyDictionary<string, string> row)
+    {
+        var date = Date(row, "DEven");
+        return new TsetmcAdjPriceRecord(
+            InsCode: Long(row, "InsCode"),
+            Date: date == DateOnly.MinValue ? null : date,
+            AdjustedPrice: Decimal(row, "PClosing"),
+            UnadjustedPrice: Decimal(row, "PClosingNoAdj"));
+    }
 
     public Task<IReadOnlyList<TsetmcOptionRecord>> GetOptionContractsAsync(CancellationToken cancellationToken) =>
         InvokeStreamedAsync("Option", BuildEnvelope("Option", string.Empty), MapOption, cancellationToken);

@@ -31,6 +31,41 @@ public sealed class TsetmcWebServiceOptions
     /// <summary>Flow requested from BestLimitsAllIns for the option order book.</summary>
     public byte OptionOrderBookFlow { get; init; } = 3;
 
+    /// <summary>
+    /// Feature 169: flows requested from AdjPrice (price-adjustment history). This method numbers
+    /// its flows differently from Instrument: 1 TSE, 2 IFB, 3 futures, 4 IFB base market.
+    /// Empty means <see cref="DefaultAdjPriceFlows"/>; the default is not put in the property because
+    /// the configuration binder appends configured array items to an initial value.
+    /// </summary>
+    public byte[] AdjPriceFlows { get; init; } = [];
+
+    public static readonly IReadOnlyList<byte> DefaultAdjPriceFlows = [1, 2, 4];
+
+    /// <summary>Flow numbers AdjPrice accepts.</summary>
+    public static readonly IReadOnlySet<byte> ValidAdjPriceFlows = new HashSet<byte> { 1, 2, 3, 4 };
+
+    public IReadOnlyList<byte> EffectiveAdjPriceFlows =>
+        AdjPriceFlows.Length == 0 ? DefaultAdjPriceFlows : AdjPriceFlows;
+
+    /// <summary>
+    /// Feature 169: flows requested from StaticThresholds and InstrumentsState. Empty means
+    /// <see cref="DefaultInstrumentStateFlows"/> (equities, IFB, derivatives, IFB base market).
+    /// </summary>
+    public byte[] InstrumentStateFlows { get; init; } = [];
+
+    public static readonly IReadOnlyList<byte> DefaultInstrumentStateFlows = [1, 2, 3, 4];
+
+    public IReadOnlyList<byte> EffectiveInstrumentStateFlows =>
+        InstrumentStateFlows.Length == 0 ? DefaultInstrumentStateFlows : InstrumentStateFlows;
+
+    public bool HasValidInstrumentStateFlows =>
+        InstrumentStateFlows.All(flow => flow <= 7) &&
+        InstrumentStateFlows.Distinct().Count() == InstrumentStateFlows.Length;
+
+    public bool HasValidAdjPriceFlows =>
+        AdjPriceFlows.All(ValidAdjPriceFlows.Contains) &&
+        AdjPriceFlows.Distinct().Count() == AdjPriceFlows.Length;
+
     /// <summary>Start date for daily trade backfill (yyyyMMdd format, e.g. "20200101").</summary>
     public string DailyTradeFromDate { get; init; } = "20200101";
 

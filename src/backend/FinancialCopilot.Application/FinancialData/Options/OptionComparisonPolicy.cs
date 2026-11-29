@@ -1,3 +1,5 @@
+using FinancialCopilot.Domain.Financial.Options.Pricing;
+
 namespace FinancialCopilot.Application.FinancialData.Options;
 
 /// <summary>Result of walking the order book for a quantity.</summary>
@@ -232,13 +234,18 @@ public static class OptionComparisonPolicy
     {
         if (inputs is null || days < 1) return (null, null);
 
-        var years = days / 365d;
-        var rate = Math.Log(1 + (double)inputs.RiskFreeAnnualRate);
-        var price = BlackScholes.Price(side, (double)spot, (double)strike, years, rate, (double)inputs.HistoricalVolatility);
-        var implied = BlackScholes.ImpliedVolatility(side, (double)spot, (double)strike, years, rate, (double)marketPrice);
+        // Feature 168 prices without a dividend yield (q = 0); the kernel owns the model and its conventions.
+        var right = side == OptionSide.Call ? OptionRight.Call : OptionRight.Put;
+        var years = PricingConventions.YearsFromCalendarDays(days);
+        var rate = PricingConventions.ContinuousRateFromAnnualEffective((double)inputs.RiskFreeAnnualRate);
+        var price = PricingInputs.TryCreate(
+                (double)spot, (double)strike, years, (double)inputs.HistoricalVolatility, rate, 0, out var pricing) == PricingInputsRejection.None
+            ? BlackScholesMerton.Price(right, pricing!)
+            : double.NaN;
+        var implied = ImpliedVolatilitySolver.Solve(right, (double)marketPrice, (double)spot, (double)strike, years, rate);
         return (
             double.IsFinite(price) ? Math.Round((decimal)price, 2) : null,
-            implied is { } value ? Math.Round((decimal)value, 4) : null);
+            implied.Volatility is { } value ? Math.Round((decimal)value, 4) : null);
     }
 
     private sealed record RowContext(
@@ -252,90 +259,20 @@ public static class OptionComparisonPolicy
         OptionTheoreticalInputs? TheoreticalInputs);
 }
 
-/// <summary>
-/// Black–Scholes price of a European option without dividends, and the volatility implied by a
-/// market price. Iranian equity options are exercised at expiry, so the European model applies.
-/// </summary>
-public static class BlackScholes
-{
-    private const double MinVolatility = 0.01;
-    private const double MaxVolatility = 5.0;
-    private const int MaxIterations = 100;
-    private const double PriceTolerance = 1e-4;
-
-    public static double Price(OptionSide side, double spot, double strike, double years, double rate, double volatility)
-    {
-        if (spot <= 0 || strike <= 0 || years <= 0 || volatility <= 0) return double.NaN;
-
-        var root = volatility * Math.Sqrt(years);
-        var d1 = (Math.Log(spot / strike) + (rate + volatility * volatility / 2) * years) / root;
-        var d2 = d1 - root;
-        var discountedStrike = strike * Math.Exp(-rate * years);
-        return side == OptionSide.Call
-            ? spot * NormalCdf(d1) - discountedStrike * NormalCdf(d2)
-            : discountedStrike * NormalCdf(-d2) - spot * NormalCdf(-d1);
-    }
-
-    /// <summary>
-    /// Bisection between 1% and 500%. Null when the market price lies outside what any volatility
-    /// in that range can produce (for example below intrinsic value) or an input is invalid.
-    /// </summary>
-    public static double? ImpliedVolatility(OptionSide side, double spot, double strike, double years, double rate, double marketPrice)
-    {
-        if (spot <= 0 || strike <= 0 || years <= 0 || marketPrice <= 0) return null;
-
-        var low = MinVolatility;
-        var high = MaxVolatility;
-        if (marketPrice < Price(side, spot, strike, years, rate, low) ||
-            marketPrice > Price(side, spot, strike, years, rate, high))
-            return null;
-
-        for (var iteration = 0; iteration < MaxIterations; iteration++)
-        {
-            var middle = (low + high) / 2;
-            var difference = Price(side, spot, strike, years, rate, middle) - marketPrice;
-            if (Math.Abs(difference) < PriceTolerance) return middle;
-            if (difference > 0) high = middle;
-            else low = middle;
-        }
-
-        return (low + high) / 2;
-    }
-
-    /// <summary>
-    /// Annualized volatility of daily log returns. Null with fewer than 20 returns or a
-    /// non-positive close.
-    /// </summary>
-    public static double? HistoricalVolatility(IReadOnlyList<decimal> closesOldestFirst, int tradingDaysPerYear)
-    {
-        if (closesOldestFirst.Count < 21 || closesOldestFirst.Any(close => close <= 0)) return null;
-
-        var returns = new double[closesOldestFirst.Count - 1];
-        for (var index = 1; index < closesOldestFirst.Count; index++)
-            returns[index - 1] = Math.Log((double)closesOldestFirst[index] / (double)closesOldestFirst[index - 1]);
-
-        var mean = returns.Average();
-        var variance = returns.Sum(value => (value - mean) * (value - mean)) / (returns.Length - 1);
-        var volatility = Math.Sqrt(variance * tradingDaysPerYear);
-        return volatility > 0 && double.IsFinite(volatility) ? volatility : null;
-    }
-
-    // Abramowitz and Stegun 7.1.26; absolute error below 1.5e-7.
-    private static double NormalCdf(double x)
-    {
-        var t = 1 / (1 + 0.3275911 * Math.Abs(x) / Math.Sqrt(2));
-        var poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
-        var erf = 1 - poly * Math.Exp(-x * x / 2);
-        return x >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
-    }
-}
-
 /// <summary>Use case: the option comparison of one underlying from the stored market state.</summary>
+/// <remarks>
+/// Feature 169: the risk-free rate is the one in force on the underlying's trading date in the governed
+/// history; the configured rate is used only when the history has no such row (or no provider is wired).
+/// </remarks>
 public sealed class OptionComparisonUseCase(
     IOptionMarketSnapshotReader reader,
-    OptionAnswersOptions options) : IOptionComparisonUseCase
+    OptionAnswersOptions options,
+    IRiskFreeRateProvider? riskFreeRates = null) : IOptionComparisonUseCase
 {
     public const int MaxQuantity = 100_000;
+
+    /// <summary>Fewest daily returns that give a historical volatility (Feature 168).</summary>
+    public const int MinimumVolatilityReturns = 20;
 
     public async Task<OptionComparisonOutcome> ExecuteAsync(OptionComparisonQuery query, CancellationToken cancellationToken)
     {
@@ -350,18 +287,33 @@ public sealed class OptionComparisonUseCase(
         if (snapshot.Underlying is not { LastPrice: > 0 })
             return new OptionComparisonOutcome(null, OptionComparisonFailure.NoUnderlyingPrice, snapshot.AvailableExpiryDates);
 
-        var theoretical = await TheoreticalInputsAsync(snapshot.UnderlyingSymbol, cancellationToken);
+        var theoretical = await TheoreticalInputsAsync(
+            snapshot.UnderlyingSymbol, snapshot.Underlying.TradingDate, cancellationToken);
         var comparison = OptionComparisonPolicy.Build(snapshot, query, options, theoretical);
         return new OptionComparisonOutcome(comparison, OptionComparisonFailure.None, snapshot.AvailableExpiryDates);
     }
 
-    private async Task<OptionTheoreticalInputs?> TheoreticalInputsAsync(string underlyingSymbol, CancellationToken cancellationToken)
+    private async Task<decimal?> RiskFreeAnnualRateAsync(DateOnly valuationDate, CancellationToken cancellationToken)
     {
-        if (options.RiskFreeAnnualRate is not { } rate) return null;
+        if (riskFreeRates is not null &&
+            await riskFreeRates.GetEffectiveRateAsync(valuationDate, cancellationToken) is { } governed)
+            return governed.AnnualEffectiveRate;
+        return options.RiskFreeAnnualRate;
+    }
 
+    private async Task<OptionTheoreticalInputs?> TheoreticalInputsAsync(
+        string underlyingSymbol,
+        DateOnly valuationDate,
+        CancellationToken cancellationToken)
+    {
+        if (await RiskFreeAnnualRateAsync(valuationDate, cancellationToken) is not { } rate) return null;
+
+        // Feature 168's HV rule: every supplied close (up to the window + 1), a figure from 20 returns on,
+        // and a zero volatility gives no theoretical price.
         var closes = await reader.GetUnderlyingDailyClosesAsync(underlyingSymbol, options.VolatilityWindowDays + 1, cancellationToken);
-        return BlackScholes.HistoricalVolatility(closes, options.TradingDaysPerYear) is { } volatility
-            ? new OptionTheoreticalInputs(rate, Math.Round((decimal)volatility, 4), closes.Count - 1)
+        var estimate = HistoricalVolatility.OfSeries(closes, MinimumVolatilityReturns, options.TradingDaysPerYear);
+        return estimate.AnnualizedVolatility is { } volatility && volatility > 0
+            ? new OptionTheoreticalInputs(rate, Math.Round((decimal)volatility, 4), estimate.ReturnsUsed)
             : null;
     }
 }

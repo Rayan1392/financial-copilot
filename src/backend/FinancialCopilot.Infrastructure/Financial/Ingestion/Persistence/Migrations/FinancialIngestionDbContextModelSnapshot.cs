@@ -2637,6 +2637,15 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.Property<decimal>("PriceChange")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal?>("PriceFirst")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PriceMax")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PriceMin")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("PriceYesterday")
                         .HasColumnType("numeric");
 
@@ -4016,6 +4025,54 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                         .HasDatabaseName("IX_InsightEvents_Symbol");
 
                     b.ToTable("InsightEvents", (string)null);
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.InstrumentTradingStateRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("BandDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("LowerLimit")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("StatusCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateOnly?>("StatusSince")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("TradingDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("TradingInstrumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("UpperLimit")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TradingDate");
+
+                    b.HasIndex("TradingInstrumentId", "TradingDate")
+                        .IsUnique();
+
+                    b.ToTable("InstrumentTradingStates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InstrumentTradingStates_Band", "\"LowerLimit\" IS NULL OR \"UpperLimit\" IS NULL OR (\"LowerLimit\" > 0 AND \"UpperLimit\" >= \"LowerLimit\")");
+                        });
                 });
 
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.IntradayIndexSnapshotRow", b =>
@@ -6327,6 +6384,43 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                         });
                 });
 
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.OptionContractTermChangeRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("NewContractSize")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("NewExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("NewStrikePrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OldContractSize")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("OldExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("OldStrikePrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("TradingInstrumentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TradingInstrumentId", "ObservedAt");
+
+                    b.ToTable("OptionContractTermChanges", (string)null);
+                });
+
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.OptionOrderBookLevelRow", b =>
                 {
                     b.Property<Guid>("TradingInstrumentId")
@@ -6364,6 +6458,85 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.ToTable("OptionOrderBookLevels", null, t =>
                         {
                             t.HasCheckConstraint("CK_OptionOrderBookLevels_Level", "\"Level\" BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.PriceAdjustmentEventRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AdjustedPrice")
+                        .HasPrecision(24, 4)
+                        .HasColumnType("numeric(24,4)");
+
+                    b.Property<DateOnly?>("ExDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("Factor")
+                        .HasPrecision(24, 12)
+                        .HasColumnType("numeric(24,12)");
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<short>("Flow")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("GroupOrdinal")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("InsCode")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateOnly>("SourceDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid?>("SupersedesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TradingInstrumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("UnadjustedPrice")
+                        .HasPrecision(24, 4)
+                        .HasColumnType("numeric(24,4)");
+
+                    b.Property<string>("VerificationNote")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TradingInstrumentId", "ExDate");
+
+                    b.HasIndex("Source", "Flow", "InsCode", "SourceDate", "GroupOrdinal", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("PriceAdjustmentEvents", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PriceAdjustmentEvents_Revision", "\"Revision\" >= 1 AND \"GroupOrdinal\" >= 0");
+
+                            t.HasCheckConstraint("CK_PriceAdjustmentEvents_Status", "\"Status\" IN ('Pending', 'Verified', 'PartiallyVerified', 'Unverified', 'Mismatch', 'Conflict', 'Rejected', 'Superseded', 'MissingFromSource')");
                         });
                 });
 
@@ -6670,6 +6843,58 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                         .HasDatabaseName("UIX_RadarSymbolOverrides_Profile_Company");
 
                     b.ToTable("RadarSymbolOverrides", (string)null);
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.RiskFreeRateRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AnnualEffectiveRate")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("SetBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EffectiveFrom", "CreatedAt");
+
+                    b.ToTable("RiskFreeRates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RiskFreeRates_Rate", "\"AnnualEffectiveRate\" >= 0 AND \"AnnualEffectiveRate\" <= 2");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("5b0f4d0e-3c55-4f0e-9a52-169000000001"),
+                            AnnualEffectiveRate = 0.415m,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            EffectiveFrom = new DateOnly(2026, 11, 28),
+                            Note = "Initial value, as configured for Feature 168.",
+                            SetBy = "seed",
+                            Source = "OQ-178 fixed-income fund yield"
+                        });
                 });
 
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.SavedFilterRow", b =>
@@ -7571,6 +7796,15 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.InstrumentTradingStateRow", b =>
+                {
+                    b.HasOne("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.TradingInstrumentRow", null)
+                        .WithMany()
+                        .HasForeignKey("TradingInstrumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.IntradayIndexSnapshotRow", b =>
                 {
                     b.HasOne("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.TradingInstrumentRow", null)
@@ -7750,6 +7984,15 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.OptionContractTermChangeRow", b =>
+                {
+                    b.HasOne("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.TradingInstrumentRow", null)
+                        .WithMany()
+                        .HasForeignKey("TradingInstrumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.OptionOrderBookLevelRow", b =>
                 {
                     b.HasOne("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.TradingInstrumentRow", null)
@@ -7757,6 +8000,14 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                         .HasForeignKey("TradingInstrumentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.PriceAdjustmentEventRow", b =>
+                {
+                    b.HasOne("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.TradingInstrumentRow", null)
+                        .WithMany()
+                        .HasForeignKey("TradingInstrumentId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.RadarEventMatchRow", b =>

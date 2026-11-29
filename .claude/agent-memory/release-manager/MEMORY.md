@@ -3,6 +3,18 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.41.6
+
+- Released on 2026-11-29 (PATCH: one Fixed item). BUG-058: the TSETMC daily trades and daily index syncs refetch
+  the latest three stored trading dates (`TsetmcWebService:DailyRefetchTradingDays`, default 3), so a day stored
+  incompletely (2026-11-28 for part of the market) is completed by the next run (`2dfc1da6`).
+- No migration. No Telegram gateway change. No new required `.env` key.
+- Release commit `8c68f056`; prod merge `51f7f754`; annotated tag `v1.41.6`. Release check and release-note tests
+  12/12 passed. Deploy run 46235716471 succeeded in about 12m30s;
+  `/health` returned `Healthy`; `/releases` lists 1.41.6 first.
+- Open: owner runs `POST /api/v1/admin/tsetmc/dailytrades/sync` (or waits for the 17:00 run) and checks the Feature
+  169 coverage: the 13 underlyings should show `lastTradingDate` 2026-11-28 or later.
+
 ## Release 1.41.5
 
 - Released on 2026-11-29 (PATCH: one honest Changed line, same reason as 1.41.4). Feature 169 stage 2 shipped

@@ -10,9 +10,17 @@
 
 ## [Unreleased]
 
+## [1.42.0] - 2026-11-29
+
+بنر جلسهٔ لایو در صفحهٔ ورود و نام دقیق‌تر ستون اهرم در مقایسهٔ اختیار معامله.
+
 ### Added
 
 - پیش از ورود به ساپیو، بنر جلسهٔ لایو با کامران عبدی و پیوند تماشای آن نمایش داده می‌شود.
+
+### Changed
+
+- در مقایسهٔ اختیار معامله، ستون «اهرم» اکنون «اهرم ساده» نام دارد تا روشن باشد که نسبت سادهٔ قیمت سهم به قیمت قرارداد است.
 
 ## [1.41.6] - 2026-11-29
 
@@ -732,7 +740,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.6...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.42.0...develop
+[1.42.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.6...v1.42.0
 [1.41.6]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.5...v1.41.6
 [1.41.5]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.4...v1.41.5
 [1.41.4]: https://github.com/Rayan1392/financial-copilot/compare/v1.41.3...v1.41.4

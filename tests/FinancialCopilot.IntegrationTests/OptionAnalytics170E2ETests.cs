@@ -31,8 +31,8 @@ public sealed class OptionAnalytics170E2ETests : IClassFixture<OptionAnalyticsAp
 
         Assert.Equal("option_contract_analysis", root.GetProperty("semanticCapabilityCode").GetString());
         var analytics = root.GetProperty("optionAnalytics");
-        // Version 2 since Feature 171 added the optional scenario member; version 1 rows still read.
-        Assert.Equal(2, analytics.GetProperty("version").GetInt32());
+        // Version 3 since change 171 scenario-direct-answer-and-feasibility; older rows still read.
+        Assert.Equal(3, analytics.GetProperty("version").GetInt32());
         var contract = analytics.GetProperty("contract");
         Assert.Equal("ضشارا2", contract.GetProperty("contractSymbol").GetString());
         Assert.Equal("شاراک", contract.GetProperty("underlyingSymbol").GetString());

@@ -131,7 +131,10 @@ export interface OptionVolatilityAnalysis {
   inputs: OptionAnalyticsInputs;
 }
 
-/** One grid node (Feature 171): change and shift as fraction and points, prices in rial, P&L whole rial. */
+/**
+ * One grid node (Feature 171): change and shift as fraction and points, prices in rial, P&L whole rial rounded down.
+ * Version 3 adds `feasible` and `profitLossPercent` (a fraction rounded down to 0.001).
+ */
 export interface OptionScenarioNodeView {
   move: number;
   dayOffset: number;
@@ -140,11 +143,65 @@ export interface OptionScenarioNodeView {
   optionValue: number;
   profitLoss: number;
   exercised: boolean;
+  feasible?: boolean;
+  profitLossPercent?: number | null;
 }
 
+/** Version 3: fewest trading sessions after today (0 = today); version 2: trading days by the band formula. */
 export interface OptionScenarioReachView {
   move: number;
   tradingDays: number;
+}
+
+/** Version 3: the prices the daily band lets the share reach by one valuation date. */
+export interface OptionScenarioReachRangeView {
+  dayOffset: number;
+  date: string;
+  sessions: number;
+  lowest: number;
+  highest: number;
+}
+
+export interface OptionScenarioExtremesView {
+  volatilityShift: number;
+  minimum: OptionScenarioNodeView;
+  maximum: OptionScenarioNodeView;
+}
+
+/** Version 3: the underlying price at expiry beyond which the contract is not exercised. */
+export interface OptionScenarioThresholdView {
+  price: number;
+  move: number;
+  direction: "at_or_below" | "at_or_above" | string;
+  outcome: "full_loss" | "premium_kept" | "not_exercised" | string;
+}
+
+export interface OptionScenarioCapitalView {
+  basis: "total_paid" | "net_capital" | "premium_received" | string;
+  amount: number;
+}
+
+export interface OptionScenarioCurveView {
+  dayOffset: number;
+  volatilityShift: number;
+  profitLoss: number[];
+}
+
+export interface OptionScenarioHeadlineEntryView {
+  dayOffset: number;
+  date: string;
+  profitLoss: number;
+  profitLossPercent: number;
+  feasible: boolean;
+}
+
+/** Version 3: one direct-answer line, chosen by the server (design D5). */
+export interface OptionScenarioHeadlineView {
+  kind: "requested" | "no_change" | string;
+  move: number;
+  underlyingPrice: number;
+  minimumSessions?: number | null;
+  entries: OptionScenarioHeadlineEntryView[];
 }
 
 /** The P&L grid of one position (Feature 171). */
@@ -163,7 +220,7 @@ export interface OptionScenarioAnalysis {
   position: "long_call" | "short_call" | "long_put" | "short_put" | "covered_call" | string;
   quantity: number;
   entryPrice: number;
-  entryPriceSource: "user" | "market_basis" | string;
+  entryPriceSource: "user" | "ask_fill" | "bid_fill" | "market_basis" | string;
   marketBasisKind: string;
   marketBasisPrice?: number | null;
   shareEntryPrice?: number | null;
@@ -185,6 +242,15 @@ export interface OptionScenarioAnalysis {
   daysToReach: OptionScenarioReachView[];
   flags: string[];
   inputs: OptionAnalyticsInputs;
+  /* Version 3 (change 171 scenario-direct-answer-and-feasibility); absent in version-2 payloads. */
+  bandStatus?: "current" | "earlier_day" | "unknown" | string | null;
+  reach?: OptionScenarioReachRangeView[] | null;
+  extremes?: OptionScenarioExtremesView[] | null;
+  threshold?: OptionScenarioThresholdView | null;
+  capital?: OptionScenarioCapitalView | null;
+  headline?: OptionScenarioHeadlineView[] | null;
+  curveMoves?: number[] | null;
+  curves?: OptionScenarioCurveView[] | null;
 }
 
 export interface OptionAnalytics {
@@ -331,8 +397,59 @@ export const OPTION_SCENARIO_POSITION_TEXT: Record<string, string> = {
 
 export const OPTION_SCENARIO_ENTRY_SOURCE_TEXT: Record<string, string> = {
   user: "قیمتی که نوشتید",
+  ask_fill: "سرخط فروش بازار",
+  bid_fill: "سرخط خرید بازار",
   market_basis: "قیمت بازار",
 };
+
+/** The direct answer (change 171 D5); `{0}`… are filled by {@link fillWording}. */
+export const OPTION_SCENARIO_HEADLINE = {
+  up: "اگر {0} {1} بالا برود ({2} ریال)",
+  down: "اگر {0} {1} پایین بیاید ({2} ریال)",
+  noChange: "اگر قیمت {0} تا سررسید تغییر نکند ({1} ریال)",
+  atExpiry: "در سررسید",
+  today: "اگر امروز برسد",
+  byDate: "اگر تا {0} برسد",
+  profit: "سود",
+  loss: "زیان",
+  none: "بدون سود و زیان",
+  onPremiumReceived: "نسبت به پریمیوم دریافتی",
+  notFeasible: "با دامنهٔ نوسان تا این روز شدنی نیست",
+  minimumSessions: "رسیدن به این قیمت دست‌کم {0} جلسهٔ معاملاتی طول می‌کشد، پس امروز شدنی نیست.",
+  feasibleToday: "این قیمت امروز در دامنهٔ نوسان است.",
+  feasibilityUnknown: "دامنهٔ نوسان سهم پایه ثبت نشده است؛ شدنی بودن هر حرکت معلوم نیست.",
+} as const;
+
+/** «۱ قرارداد ضمخا۹۰۲۳ (۱٬۰۰۰ سهم) با ۳۷۶٬۳۷۶ ریال هزینه» per capital basis (OQ-215). */
+export const OPTION_SCENARIO_HEADLINE_POSITION: Record<string, string> = {
+  total_paid: "{0} قرارداد {1} ({2} سهم) با {3} ریال هزینه",
+  net_capital: "{0} قرارداد {1} ({2} سهم) با {3} ریال سرمایهٔ خالص",
+  premium_received: "{0} قرارداد {1} ({2} سهم) با {3} ریال پریمیوم دریافتی",
+};
+
+/** The full-loss threshold (change 171 D6, OQ-219). */
+export const OPTION_SCENARIO_THRESHOLD_LABEL: Record<string, string> = {
+  full_loss: "زیان کامل در سررسید",
+  premium_kept: "کل پریمیوم می‌ماند",
+  not_exercised: "قرارداد اعمال نمی‌شود",
+};
+
+export const OPTION_SCENARIO_THRESHOLD_OUTCOME: Record<string, string> = {
+  full_loss: "کل {0} ریال پرداختی از دست می‌رود.",
+  premium_kept: "قرارداد اعمال نمی‌شود و کل پریمیوم برای شما می‌ماند.",
+  not_exercised: "قرارداد اعمال نمی‌شود؛ سهم نزد شما می‌ماند.",
+};
+
+export const OPTION_SCENARIO_THRESHOLD_SHORT: Record<string, string> = {
+  full_loss: "زیان کامل",
+  premium_kept: "اعمال نمی‌شود",
+  not_exercised: "اعمال نمی‌شود",
+};
+
+export const OPTION_SCENARIO_THRESHOLD_PRICE = {
+  at_or_below: "{0} ریال یا کمتر",
+  at_or_above: "{0} ریال یا بیشتر",
+} as const;
 
 export const OPTION_SCENARIO_VOLATILITY_SOURCE_TEXT: Record<string, string> = {
   implied_at_basis: "نوسان ضمنی قرارداد",
@@ -367,6 +484,23 @@ export const OPTION_SCENARIO_LABEL = {
   exercised: "اعمال می‌شود",
   rial: "ریال",
   expiryUnchanged: "نوسان روی نتیجهٔ سررسید اثری ندارد.",
+  minimumFeasible: "کمترین نتیجهٔ شدنی در جدول",
+  maximumFeasible: "بیشترین نتیجهٔ شدنی در جدول",
+  sessionsToReach: "کمترین جلسهٔ معاملاتی لازم پس از امروز",
+  sessions: "جلسه",
+  reachableToday: "امروز",
+  infeasibleNote:
+    "خانه‌های کم‌رنگ با * را دامنهٔ نوسان تا آن روز اجازه نمی‌دهد؛ جلسه‌ها شنبه تا چهارشنبه شمرده شده‌اند، بدون احتساب تعطیلات رسمی.",
+  bandEarlierDay: "دامنهٔ نوسان امروز ثبت نشده است؛ دامنهٔ آخرین روز ثبت‌شده به کار رفت.",
+  unitToggle: "نمایش جدول",
+  unitRial: "ریال",
+  unitPercent: "درصد",
+  tablePercentTitle: "سود و زیان (درصد، پس از کارمزد)",
+  slider: "قیمت سهم پایه روی نمودار",
+  readoutTitle: "نتیجه در قیمت انتخاب‌شده",
+  readoutHint: "نشانگر را روی نمودار بکشید یا اسلایدر را حرکت دهید.",
+  notFeasibleShort: "شدنی نیست",
+  breakEvenHere: "سربه‌سر",
 } as const;
 
 /** Every user-facing string of the cards, for the wording check. */
@@ -379,6 +513,12 @@ export const OPTION_ANALYTICS_WORDING: readonly string[] = [
   ...Object.values(OPTION_SCENARIO_ENTRY_SOURCE_TEXT),
   ...Object.values(OPTION_SCENARIO_VOLATILITY_SOURCE_TEXT),
   ...Object.values(OPTION_SCENARIO_LABEL),
+  ...Object.values(OPTION_SCENARIO_HEADLINE),
+  ...Object.values(OPTION_SCENARIO_HEADLINE_POSITION),
+  ...Object.values(OPTION_SCENARIO_THRESHOLD_LABEL),
+  ...Object.values(OPTION_SCENARIO_THRESHOLD_OUTCOME),
+  ...Object.values(OPTION_SCENARIO_THRESHOLD_SHORT),
+  ...Object.values(OPTION_SCENARIO_THRESHOLD_PRICE),
   OPTION_ANALYTICS_CONTRACT_TITLE,
   OPTION_ANALYTICS_VOLATILITY_TITLE,
   OPTION_ANALYTICS_DISCLAIMER,
@@ -549,9 +689,14 @@ export function formatSignedMoney(value: number): string {
 /** «۱۰٪ بالا» / «۲٫۵٪ پایین» / «بدون تغییر». */
 export function formatScenarioMove(move: number): string {
   if (move === 0) return OPTION_SCENARIO_LABEL.noChange;
+  return `${scenarioMovePercent(move)} ${move > 0 ? OPTION_SCENARIO_LABEL.up : OPTION_SCENARIO_LABEL.down}`;
+}
+
+/** «۱۰٪» / «۲٫۵٪»: the size of a change, whole percent when it is one. */
+export function scenarioMovePercent(move: number): string {
   const percent = Math.abs(move) * 100;
   const decimals = Math.abs(percent - Math.round(percent)) < 1e-9 ? 0 : 1;
-  return `${formatOptionPercent(Math.abs(move), decimals)} ${move > 0 ? OPTION_SCENARIO_LABEL.up : OPTION_SCENARIO_LABEL.down}`;
+  return formatOptionPercent(Math.abs(move), decimals);
 }
 
 /** «+۱۰ واحد» / «−۵ واحد» / «نوسان امروز». */
@@ -639,6 +784,232 @@ export function scenarioFeesText(inputs: OptionAnalyticsInputs): string {
     `کارمزد اعمال ${formatOptionPercent(inputs.fees.exercise, 3)}`,
     `مالیات نقل‌وانتقال ${formatOptionPercent(tax, 2)}`,
   ].join("، ");
+}
+
+// ── Change 171 scenario-direct-answer-and-feasibility helpers ───────────────────────────────────────────────────
+
+/** Replaces `{0}`, `{1}`… in a wording template. */
+export function fillWording(template: string, ...values: string[]): string {
+  return template.replace(/\{(\d+)\}/g, (_, index: string) => values[Number(index)] ?? "");
+}
+
+/** Absorbs floating-point noise before rounding down, as the server does. */
+const FLOOR_TOLERANCE = 1e-6;
+
+/** Whole rial rounded down (towards −∞), OQ-216; the server rounds grid and curve values the same way. */
+export const floorWholeRial = (value: number) => Math.floor(value + FLOOR_TOLERANCE);
+
+/** P&L ÷ capital rounded down to 0.001 (one decimal of a percent), OQ-216; same rule as the server's PercentOf. */
+export function floorPercent(profitLoss: number, capital: number): number {
+  if (!(capital > 0)) return 0;
+  return Math.floor((profitLoss / capital) * 1000 + FLOOR_TOLERANCE) / 1000;
+}
+
+/** «+۲۹٫۰٪» / «−۱۱٫۷٪» from a fraction the server (or {@link floorPercent}) already rounded down. */
+export function formatSignedPercent(fraction: number): string {
+  if (fraction === 0) return formatOptionPercent(0, 1);
+  return `${fraction > 0 ? "+" : "−"}${formatOptionPercent(Math.abs(fraction), 1)}`;
+}
+
+/** «۱۰۹٬۳۲۴ ریال سود (۲۹٫۰٪)» as the server's text says it. */
+export function scenarioProfitLossWords(
+  profitLoss: number,
+  percent: number,
+  capitalBasis: string | undefined,
+): string {
+  if (profitLoss === 0) return OPTION_SCENARIO_HEADLINE.none;
+  const suffix =
+    capitalBasis === "premium_received" ? ` ${OPTION_SCENARIO_HEADLINE.onPremiumReceived}` : "";
+  const word = profitLoss > 0 ? OPTION_SCENARIO_HEADLINE.profit : OPTION_SCENARIO_HEADLINE.loss;
+  return `${formatOptionMoney(Math.abs(profitLoss))} ریال ${word} (${formatOptionPercent(Math.abs(percent), 1)}${suffix})`;
+}
+
+export interface ScenarioHeadlineEntry {
+  key: number;
+  when: string;
+  profitLoss: number;
+  words: string;
+  feasible: boolean;
+}
+
+export interface ScenarioHeadlineLine {
+  key: string;
+  condition: string;
+  entries: ScenarioHeadlineEntry[];
+  sessionsText: string | null;
+}
+
+/** The direct-answer lines of a version-3 payload, worded; empty for a version-2 payload. */
+export function scenarioHeadline(data: OptionScenarioAnalysis): ScenarioHeadlineLine[] {
+  if (!data.headline?.length || !data.capital) return [];
+  const capital = data.capital;
+  const expiryOffset = data.dayOffsets[data.dayOffsets.length - 1];
+  const position = fillWording(
+    OPTION_SCENARIO_HEADLINE_POSITION[capital.basis] ??
+      OPTION_SCENARIO_HEADLINE_POSITION.total_paid,
+    toPersianNumerals(data.quantity.toLocaleString("en-US")),
+    toPersianNumerals(data.contractSymbol),
+    toPersianNumerals((data.quantity * data.contractSize).toLocaleString("en-US")),
+    formatOptionMoney(capital.amount),
+  );
+  return data.headline.map((line, lineIndex) => {
+    const condition =
+      line.kind === "no_change"
+        ? fillWording(
+            OPTION_SCENARIO_HEADLINE.noChange,
+            data.underlyingSymbol,
+            formatOptionMoney(line.underlyingPrice),
+          )
+        : fillWording(
+            line.move >= 0 ? OPTION_SCENARIO_HEADLINE.up : OPTION_SCENARIO_HEADLINE.down,
+            data.underlyingSymbol,
+            scenarioMovePercent(line.move),
+            formatOptionMoney(line.underlyingPrice),
+          );
+    const entries = [...line.entries]
+      .sort((a, b) =>
+        a.dayOffset === expiryOffset
+          ? -1
+          : b.dayOffset === expiryOffset
+            ? 1
+            : a.dayOffset - b.dayOffset,
+      )
+      .map((entry) => ({
+        key: entry.dayOffset,
+        when:
+          entry.dayOffset === expiryOffset
+            ? OPTION_SCENARIO_HEADLINE.atExpiry
+            : entry.dayOffset === 0
+              ? OPTION_SCENARIO_HEADLINE.today
+              : fillWording(OPTION_SCENARIO_HEADLINE.byDate, formatOptionDate(entry.date)),
+        profitLoss: entry.profitLoss,
+        words: scenarioProfitLossWords(entry.profitLoss, entry.profitLossPercent, capital.basis),
+        feasible: entry.feasible,
+      }));
+    let sessionsText: string | null = null;
+    if (line.kind === "requested") {
+      if (line.minimumSessions == null) sessionsText = OPTION_SCENARIO_HEADLINE.feasibilityUnknown;
+      else if (line.minimumSessions === 0) sessionsText = OPTION_SCENARIO_HEADLINE.feasibleToday;
+      else
+        sessionsText = fillWording(
+          OPTION_SCENARIO_HEADLINE.minimumSessions,
+          toPersianNumerals(String(line.minimumSessions)),
+        );
+    }
+    return {
+      key: `${line.kind}-${lineIndex}`,
+      condition: `${condition}، ${position}:`,
+      entries,
+      sessionsText,
+    };
+  });
+}
+
+/** The extremes of the volatility tab on screen; version 2 has only the shift-0 pair (of the whole grid). */
+export function scenarioExtremes(
+  data: OptionScenarioAnalysis,
+  shift: number,
+): { minimum: OptionScenarioNodeView; maximum: OptionScenarioNodeView } {
+  const ofShift = data.extremes?.find((item) => Math.abs(item.volatilityShift - shift) < 1e-9);
+  return ofShift ?? { minimum: data.minimum, maximum: data.maximum };
+}
+
+/** Feasibility is known when the payload carries a band (version 3 with `current` or `earlier_day`). */
+export const scenarioFeasibilityKnown = (data: OptionScenarioAnalysis) =>
+  data.bandStatus === "current" || data.bandStatus === "earlier_day";
+
+/** «۱٬۲۰۰ ریال یا کمتر». */
+export function scenarioThresholdPrice(threshold: OptionScenarioThresholdView): string {
+  const template =
+    threshold.direction === "at_or_above"
+      ? OPTION_SCENARIO_THRESHOLD_PRICE.at_or_above
+      : OPTION_SCENARIO_THRESHOLD_PRICE.at_or_below;
+  return fillWording(template, formatOptionMoney(threshold.price));
+}
+
+/** «۲۱٫۷٪ پایین‌تر از امروز». */
+export function scenarioThresholdDistance(threshold: OptionScenarioThresholdView): string {
+  if (threshold.move === 0) return "همان قیمت امروز";
+  return `${formatOptionPercent(Math.abs(threshold.move), 1)} ${threshold.move > 0 ? "بالاتر" : "پایین‌تر"} از امروز`;
+}
+
+/** The expiry price is at or beyond the threshold (the contract lapses). */
+export function scenarioBeyondThreshold(
+  threshold: OptionScenarioThresholdView,
+  price: number,
+): boolean {
+  return threshold.direction === "at_or_above"
+    ? price >= threshold.price
+    : price <= threshold.price;
+}
+
+/** The daily band lets the share reach this price by this date; true when no band is known. */
+export function scenarioReachable(
+  data: OptionScenarioAnalysis,
+  dayOffset: number,
+  price: number,
+): boolean {
+  const range = data.reach?.find((item) => item.dayOffset === dayOffset);
+  if (!range) return true;
+  return price >= range.lowest - 0.5 && price <= range.highest + 0.5;
+}
+
+export interface ScenarioCurveRow {
+  move: number;
+  price: number;
+  [series: string]: number;
+}
+
+/** Dense chart rows from the version-3 curves at the given shift (expiry ignores the shift); null for version 2. */
+export function scenarioCurveRows(
+  data: OptionScenarioAnalysis,
+  shift: number,
+): ScenarioCurveRow[] | null {
+  if (!data.curveMoves?.length || !data.curves?.length) return null;
+  const curveOf = (offset: number) =>
+    data.curves!.find(
+      (curve) => curve.dayOffset === offset && Math.abs(curve.volatilityShift - shift) < 1e-9,
+    ) ?? data.curves!.find((curve) => curve.dayOffset === offset && curve.volatilityShift === 0);
+  const curves = data.dayOffsets.map((offset) => [offset, curveOf(offset)] as const);
+  return data.curveMoves.map((move, index) => {
+    const row: ScenarioCurveRow = { move, price: data.underlyingPrice * (1 + move) };
+    for (const [offset, curve] of curves)
+      if (curve) row[scenarioSeriesKey(offset)] = curve.profitLoss[index];
+    return row;
+  });
+}
+
+/**
+ * The P&L at any price between the curve points, by linear interpolation (design D7): exact on the expiry curve, whose
+ * kink at the lapse threshold is one of the points; within about a rial per share before expiry. Rounded down.
+ */
+export function interpolateScenario(
+  rows: ScenarioCurveRow[],
+  price: number,
+  seriesKey: string,
+): number | null {
+  if (rows.length === 0) return null;
+  if (price <= rows[0].price) return rows[0][seriesKey] ?? null;
+  const last = rows[rows.length - 1];
+  if (price >= last.price) return last[seriesKey] ?? null;
+  let upper = rows.findIndex((row) => row.price >= price);
+  if (upper <= 0) upper = 1;
+  const low = rows[upper - 1];
+  const high = rows[upper];
+  const a = low[seriesKey];
+  const b = high[seriesKey];
+  if (a === undefined || b === undefined) return null;
+  const ratio = high.price === low.price ? 0 : (price - low.price) / (high.price - low.price);
+  return floorWholeRial(a + ratio * (b - a));
+}
+
+/** «نرخ بدون ریسک ۴۱٫۵٪ (از ۱۴۰۵/۰۹/۰۷)، مدل …» — the scenario footer has no historical volatility (change 171 D4). */
+export function scenarioInputsText(inputs: OptionAnalyticsInputs): string {
+  let text = `${OPTION_ANALYTICS_LABEL.inputs}: ${OPTION_ANALYTICS_LABEL.riskFreeRate} ${formatOptionPercent(inputs.riskFreeAnnualRate)}`;
+  if (inputs.riskFreeEffectiveFrom)
+    text += ` (از ${formatOptionDate(inputs.riskFreeEffectiveFrom)})`;
+  text += `، ${OPTION_ANALYTICS_LABEL.model} ${toPersianNumerals(String(inputs.modelVersion))}`;
+  return text;
 }
 
 /** The questions a user can type; the cards themselves add no entry points. */

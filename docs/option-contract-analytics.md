@@ -76,8 +76,9 @@ one sentence each. An answer with figures costs one credit: `OptionContractAnaly
 ## Channels
 
 - **Web**: `OptionContractAnalysisCard` and `OptionVolatilityCard` (`src/frontend/src/components/app/option-analytics-card.tsx`),
-  from the `optionAnalytics` payload on the assistant response and on persisted messages (`OptionAnalytics`, version 2
-  since Feature 171 added the optional `scenario` member; version 1 rows read the same; kinds `ContractAnalysis`,
+  from the `optionAnalytics` payload on the assistant response and on persisted messages (`OptionAnalytics`, version 3
+  since the scenario direct-answer change added optional scenario members; version 2 added the optional `scenario`
+  member in Feature 171; older rows read the same; kinds `ContractAnalysis`,
   `Volatility` and `Scenario`; `Screen` is reserved for Feature 172). Nothing
   scrolls sideways: the main figures are two tiles per row below a card width of 34rem and in the phone workspace, four
   above. The volatility chart is HTML bars hidden from screen readers, with the same numbers as a screen-reader summary
@@ -100,7 +101,11 @@ All Persian labels live in `OptionAnalyticsWording` (backend) and `src/frontend/
 
 The P&L grid of one position on a listed contract (`option_scenario`, spec `specs/171-option-scenarios/`): long or
 short call or put, or a covered call (the share bought at today's price plus a short call), N contracts, at an entry
-price per share that is the user's («با قیمت ۸۰۰») or else the contract's price basis. Stored data only; no provider or
+price per share that is the user's («با قیمت ۸۰۰»), else the whole-rial price a market order would get from a current
+five-level book (`OptionComparisonPolicy.Fill`: a buyer pays the ask fill rounded up, a seller gets the bid fill rounded
+down; `entryPriceSource` = `ask_fill` / `bid_fill`), else the contract's price basis rounded the same way
+(`market_basis`). Because the entry is the executable price, "no change, today" shows the spread as a loss. Stored data
+only; no provider or
 model call. Domain: `OptionScenarioCalculator` (`Domain/Financial/Options/Analytics/OptionScenario.cs`); use case:
 `OptionScenarioUseCase`.
 
@@ -116,9 +121,26 @@ model call. Domain: `OptionScenarioCalculator` (`Domain/Financial/Options/Analyt
   share leg of a covered call (no fees on it; the answer says so). At expiry the exercise fee on the strike is paid by
   the writer of a call and the holder of a put, and the transfer tax on the strike by the side that delivers the share
   (OQ-213, OQ-214). The grid is × contract size × contracts, rounded to whole rial once at the payload boundary.
-- **Summary.** Break-even underlying prices at expiry, the lowest and highest grid result, and the minimum trading days
-  each change needs under today's daily band b = (upper − lower) ÷ (upper + lower): ⌈ln(1 + x) ÷ ln(1 ± b)⌉. The band is
-  today's, else the latest stored in the last 30 days; with none, `daysToReachMissing = band_unknown`.
+- **Reachability** (change `scenario-direct-answer-and-feasibility`). Trading sessions are Saturday to Wednesday, without
+  official holidays (OQ-217). With today's band [L, U] and b = (U − L) ÷ (U + L), a valuation date n sessions after today
+  can reach [L(1−b)ⁿ, U(1+b)ⁿ]; today n = 0. A band from an earlier day (latest stored in the last 30 days) uses today's
+  price × (1 ± b) per session and the answer says so (`bandStatus = earlier_day`). Cells outside the range are
+  `feasible = false`; with no band every cell is feasible, `bandStatus = unknown` and
+  `daysToReachMissing = band_unknown`. `reach` lists the range per valuation date (rounded inward to whole rial).
+- **Summary.** Break-even underlying prices at expiry; the lowest and highest result among feasible cells, per volatility
+  shift (`extremes`; `minimum`/`maximum` are the shift-0 pair); the minimum trading sessions after today each change needs
+  to fall inside the reachable range (0 = today); and the full-loss threshold (`threshold`): a call at or below strike ×
+  (1 + exercise fee) rounded down, a put at or above strike × (1 − exercise fee − transfer tax) rounded up, with outcome
+  `full_loss` (holder), `premium_kept` (writer) or `not_exercised` (covered call) (OQ-219).
+- **Percent and rounding.** `capital` is the basis of percent (OQ-215): `total_paid` = premium × (1 + trade fee) × shares
+  for a holder, `premium_received` for a writer, `net_capital` = (share − premium + trade fee × premium) × shares for a
+  covered call. Rial P&L is rounded down to whole rial and percent down to 0.1% (`profitLossPercent` is the fraction
+  floored to 0.001), with a 10⁻⁶ tolerance, in `OptionScenarioPayloadMapper` only (OQ-216).
+- **Direct answer.** `headline` answers the question first: for each requested change or target price the price, the P&L
+  in rial and percent at expiry and at each valuation date where it is reachable (or the date it names), and the minimum
+  sessions; with none requested, one `no_change` line at expiry.
+- **Curves.** `curveMoves` (1% steps over the grid's change range plus the exact threshold and break-even changes) and
+  `curves` (P&L per valuation date and volatility shift) let the web card interpolate any price without a server call.
 - **Chat.** Deterministic rules in the dialogue gate (`OptionScenarioIntentRules`): one contract symbol with a scenario
   word («سود و زیان»، «سناریو»), or «اگر» or a word for expiry with an axis. Position words («خریدم»، «فروختم»، «کاورد کال»),
   «N قرارداد», «N روز / هفته», «N٪ بالا/پایین», «نوسان N واحد بالا», «به N برسد», «با قیمت N». A number the rules cannot
@@ -131,9 +153,15 @@ model call. Domain: `OptionScenarioCalculator` (`Domain/Financial/Options/Analyt
   volatility-shift tabs, a recharts payoff chart through `components/ui/chart.tsx` (one line per valuation date, today's
   price and break-even marked, a screen-reader summary), and the price × date table, which becomes one card per price
   below a card width of 36rem. Gain and loss are told by sign as well as colour (`--scenario-gain`, `--scenario-loss`
-  in `styles.css`). Browser check: `npm run test:option-scenario-browser`.
-- **Text and Telegram.** `OptionAnalyticsTextComposer`: break-even, extremes, days to reach, P&L at ±20%, ±10%, 0 and the
-  requested changes for today, the requested days and expiry, the requested volatility shifts, fees, inputs and the note.
+  in `styles.css`). Version 3 adds: the direct answer first; a threshold tile, a shaded area and line on the chart and a
+  marker row in the table; infeasible cells dimmed and starred with a note; lowest/highest tiles that follow the
+  volatility tab; a «ریال / درصد» toggle that opens in percent; a draggable chart cursor and a slider (≥ 44 px, arrow keys) with a live readout
+  (`aria-live`) interpolated from `curves`; and a footer without the historical volatility. A version-2 payload renders
+  as before. Browser check: `npm run test:option-scenario-browser`.
+- **Text and Telegram.** `OptionAnalyticsTextComposer`: the direct answer first, then break-even, the full-loss
+  threshold, feasible extremes, sessions to reach, P&L at ±20%, ±10%, 0 and the requested changes for today, the
+  requested days and expiry (unreachable values starred), the requested volatility shifts, fees, inputs (without the
+  historical volatility) and the note.
 - **API.** `POST /api/v1/market/options/scenarios` (policy `MarketSummaryRead`, not charged). Body: `contract`,
   `position` (`long`, `short`, `covered_call`; default `long`), `quantity` (1–100,000), `entryPrice`, `moves`
   (fractions), `targetPrices`, `days`, `volatilityShifts` (points), all but `contract` optional. Response:

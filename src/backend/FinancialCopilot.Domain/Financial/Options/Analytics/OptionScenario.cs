@@ -170,7 +170,8 @@ public sealed record ScenarioAxes
 /// <summary>Everything one scenario grid is computed from. The valuation date is an input, never a clock.</summary>
 /// <param name="ContinuousRate">ln(1 + annual rate); required when a valuation date is before expiry.</param>
 /// <param name="Volatility">σ at the valuation date (the IV at the basis, else the model's HV; OQ-209).</param>
-/// <param name="Band">The underlying's latest stored price band; null when none (days-to-reach is then omitted).</param>
+/// <param name="Band">The underlying's latest stored price band; null when none (reach and feasibility are then unknown).</param>
+/// <param name="BandIsCurrent">The band is the valuation date's own; otherwise today's limits are spot × (1 ± b).</param>
 public sealed record OptionScenarioInputs(
     ListedOptionTerms Contract,
     decimal UnderlyingPrice,
@@ -180,7 +181,8 @@ public sealed record OptionScenarioInputs(
     OptionPosition Position,
     OptionTradingCosts Costs,
     ScenarioAxes Axes,
-    DailyPriceBand? Band);
+    DailyPriceBand? Band,
+    bool BandIsCurrent = true);
 
 /// <summary>
 /// One grid node: the position's value and P&amp;L for one underlying change, day offset and volatility shift.
@@ -188,6 +190,7 @@ public sealed record OptionScenarioInputs(
 /// <param name="OptionValue">The option's value per share: BSM before expiry, the payoff at expiry.</param>
 /// <param name="ProfitLoss">The position's P&amp;L in rial, after fees.</param>
 /// <param name="Exercised">At expiry: the holder exercises; before expiry always false.</param>
+/// <param name="Feasible">The daily price band lets the underlying reach this price by this date (true when no band is known).</param>
 public sealed record ScenarioNode(
     double Move,
     int DayOffset,
@@ -195,15 +198,98 @@ public sealed record ScenarioNode(
     double UnderlyingPrice,
     double OptionValue,
     double ProfitLoss,
-    bool Exercised);
+    bool Exercised,
+    bool Feasible = true);
 
-/// <summary>The minimum number of trading days an underlying change needs under the daily price band.</summary>
+/// <summary>
+/// The minimum number of trading sessions after the valuation date an underlying change needs under the daily price band;
+/// 0 when today's band already contains the price (change 171 <c>scenario-direct-answer-and-feasibility</c>, D2).
+/// </summary>
 public sealed record ScenarioMoveReach(double Move, int TradingDays);
+
+/// <summary>Where the daily price band of a scenario came from.</summary>
+public enum ScenarioBandStatus
+{
+    /// <summary>The band of the valuation date.</summary>
+    Current,
+
+    /// <summary>Only an earlier day's band is stored: today's limits are spot × (1 ± b).</summary>
+    EarlierDay,
+
+    /// <summary>No band is stored: reach and feasibility are unknown, every node counts as feasible.</summary>
+    Unknown
+}
+
+/// <summary>The underlying prices the daily band lets the share reach by one valuation date.</summary>
+/// <param name="Sessions">Trading sessions after the valuation date up to and including this date.</param>
+public sealed record ScenarioReachRange(int DayOffset, int Sessions, double Lowest, double Highest)
+{
+    public bool Contains(double price) =>
+        price >= Lowest * (1 - ScenarioReach.Tolerance) && price <= Highest * (1 + ScenarioReach.Tolerance);
+}
+
+/// <summary>The minimum and maximum P&amp;L among the feasible nodes of one volatility shift.</summary>
+public sealed record ScenarioExtremes(double VolatilityShiftPoints, ScenarioNode Minimum, ScenarioNode Maximum);
+
+/// <summary>What happens to a position when the contract lapses unexercised at expiry (OQ-219).</summary>
+public enum ScenarioLapseOutcome
+{
+    /// <summary>Long: the whole amount paid is lost.</summary>
+    FullLoss,
+
+    /// <summary>Short: the writer keeps the whole premium.</summary>
+    PremiumKept,
+
+    /// <summary>Covered call: the call lapses and the share stays with the writer.</summary>
+    NotExercised
+}
+
+/// <summary>
+/// The underlying price at expiry beyond which the contract is not exercised (design D6): a call at or below
+/// <see cref="WholeRialPrice"/>, a put at or above it.
+/// </summary>
+/// <param name="Price">K × (1 + exercise rate) for a call; K × (1 − exercise rate − transfer tax) for a put.</param>
+/// <param name="WholeRialPrice">A call's threshold rounded down, a put's rounded up, to whole rial.</param>
+/// <param name="MoveFromSpot">The whole-rial threshold as a change from today's price.</param>
+public sealed record ScenarioLapseThreshold(
+    OptionRight Right,
+    double Price,
+    decimal WholeRialPrice,
+    double MoveFromSpot,
+    ScenarioLapseOutcome Outcome);
+
+/// <summary>What a percent return is measured on (OQ-215).</summary>
+public enum ScenarioCapitalBasis
+{
+    /// <summary>Long: premium × shares plus the trade fee on it.</summary>
+    TotalPaid,
+
+    /// <summary>Covered call: share price × shares − premium received + the trade fee on the premium.</summary>
+    NetCapital,
+
+    /// <summary>Short: the premium received (the writer's margin is not known).</summary>
+    PremiumReceived
+}
+
+/// <summary>The capital a percent return is measured on, in rial.</summary>
+public sealed record ScenarioCapital(ScenarioCapitalBasis Basis, double Amount)
+{
+    public double PercentOf(double profitLoss) => profitLoss / Amount;
+}
+
+/// <summary>P&amp;L at dense underlying changes for one valuation date and volatility shift (design D7).</summary>
+/// <param name="ProfitLoss">One value per <see cref="OptionScenarioResult.CurveMoves"/> entry, in rial.</param>
+public sealed record ScenarioCurve(int DayOffset, double VolatilityShiftPoints, IReadOnlyList<double> ProfitLoss);
 
 /// <summary>The scenario grid and its summary figures (Feature 171, requirements 5–7).</summary>
 /// <param name="BreakEvens">Underlying prices at expiry where the P&amp;L after fees is zero, ascending.</param>
+/// <param name="Minimum">The lowest feasible P&amp;L at the current volatility (shift 0).</param>
+/// <param name="Maximum">The highest feasible P&amp;L at the current volatility (shift 0).</param>
 /// <param name="BandWidth">The band width b = (U − L) ÷ (U + L); null when no band is stored.</param>
 /// <param name="DaysToReach">Per grid move; empty when no band is stored.</param>
+/// <param name="Reach">Reachable price range per valuation date; empty when no band is stored.</param>
+/// <param name="Extremes">Minimum and maximum among feasible nodes, per volatility shift.</param>
+/// <param name="CurveMoves">Changes of the dense curves: 1% steps over the grid's range plus the lapse threshold and break-evens.</param>
 public sealed record OptionScenarioResult(
     int DaysToExpiry,
     double Volatility,
@@ -212,7 +298,77 @@ public sealed record OptionScenarioResult(
     ScenarioNode Minimum,
     ScenarioNode Maximum,
     double? BandWidth,
-    IReadOnlyList<ScenarioMoveReach> DaysToReach);
+    IReadOnlyList<ScenarioMoveReach> DaysToReach,
+    ScenarioBandStatus BandStatus,
+    IReadOnlyList<ScenarioReachRange> Reach,
+    IReadOnlyList<ScenarioExtremes> Extremes,
+    ScenarioLapseThreshold LapseThreshold,
+    ScenarioCapital Capital,
+    IReadOnlyList<double> CurveMoves,
+    IReadOnlyList<ScenarioCurve> Curves);
+
+/// <summary>Trading sessions of the Tehran exchanges: Saturday to Wednesday; official holidays are not known (OQ-217).</summary>
+public static class TradingSessions
+{
+    public static bool IsSession(DateOnly date) => date.DayOfWeek is not (DayOfWeek.Thursday or DayOfWeek.Friday);
+
+    /// <summary>Sessions after <paramref name="from"/> up to and including <paramref name="to"/>; 0 when <paramref name="to"/> is not later.</summary>
+    public static int Between(DateOnly from, DateOnly to)
+    {
+        var sessions = 0;
+        for (var date = from.AddDays(1); date <= to; date = date.AddDays(1))
+            if (IsSession(date)) sessions++;
+        return sessions;
+    }
+}
+
+/// <summary>
+/// Which underlying prices the daily price band lets the share reach (design D2): today within today's limits
+/// [L, U]; after n more sessions within [L × (1 − b)ⁿ, U × (1 + b)ⁿ].
+/// </summary>
+public sealed class ScenarioReach
+{
+    /// <summary>Relative tolerance so a price on a limit counts as inside it.</summary>
+    public const double Tolerance = 1e-9;
+
+    /// <summary>Upper bound on the sessions searched for a minimum (a ±50% change needs far fewer with any real band).</summary>
+    public const int MaxSessions = 500;
+
+    private readonly double lower;
+    private readonly double upper;
+    private readonly double width;
+
+    private ScenarioReach(double lower, double upper, double width)
+    {
+        this.lower = lower;
+        this.upper = upper;
+        this.width = width;
+    }
+
+    public static ScenarioReach? Create(DailyPriceBand? band, bool bandIsCurrent, double spot)
+    {
+        if (band is null || !(band.UpperLimit > 0) || !(band.LowerLimit > 0) || !(band.UpperLimit > band.LowerLimit)) return null;
+        var width = (double)((band.UpperLimit - band.LowerLimit) / (band.UpperLimit + band.LowerLimit));
+        // Today's limits; a spot outside a stored band widens them so today's own price is always reachable.
+        var (lower, upper) = bandIsCurrent
+            ? ((double)band.LowerLimit, (double)band.UpperLimit)
+            : (spot * (1 - width), spot * (1 + width));
+        return new ScenarioReach(Math.Min(lower, spot), Math.Max(upper, spot), width);
+    }
+
+    public double Width => width;
+
+    public ScenarioReachRange Range(int dayOffset, int sessions) =>
+        new(dayOffset, sessions, lower * Math.Pow(1 - width, sessions), upper * Math.Pow(1 + width, sessions));
+
+    /// <summary>The fewest sessions after today by which the price is reachable; 0 when today's band contains it.</summary>
+    public int MinimumSessions(double price)
+    {
+        for (var sessions = 0; sessions <= MaxSessions; sessions++)
+            if (Range(0, sessions).Contains(price)) return sessions;
+        return MaxSessions;
+    }
+}
 
 /// <summary>
 /// The P&amp;L of one option position (Feature 171) on the Feature 169 kernel: full Black–Scholes–Merton revaluation
@@ -224,6 +380,12 @@ public static class OptionScenarioCalculator
 {
     /// <summary>σ + Δσ is never below 1%.</summary>
     public const double VolatilityFloor = 0.01;
+
+    /// <summary>Absorbs floating-point noise before a threshold is rounded to whole rial.</summary>
+    private const decimal WholeRialTolerance = 0.0000001m;
+
+    /// <summary>Two curve points closer than this (as a change) are one point.</summary>
+    private const double CurveMoveTolerance = 1e-9;
 
     public static OptionScenarioResult Calculate(OptionScenarioInputs inputs)
     {
@@ -241,53 +403,77 @@ public static class OptionScenarioCalculator
 
         var spot = (double)inputs.UnderlyingPrice;
         var payoff = new ExpiryProfitLoss(inputs.Position, (double)contract.Strike, inputs.Costs, contract.ContractSize);
-        var nodes = new List<ScenarioNode>(inputs.Axes.Moves.Count * inputs.Axes.DayOffsets.Count * inputs.Axes.VolatilityShiftPoints.Count);
-        foreach (var shift in inputs.Axes.VolatilityShiftPoints)
+        var reach = ScenarioReach.Create(inputs.Band, inputs.BandIsCurrent, spot);
+        var ranges = reach is null
+            ? new Dictionary<int, ScenarioReachRange>()
+            : inputs.Axes.DayOffsets.ToDictionary(
+                offset => offset,
+                offset => reach.Range(offset, TradingSessions.Between(inputs.ValuationDate, inputs.ValuationDate.AddDays(offset))));
+
+        ScenarioNode NodeAt(double move, int offset, double shift)
         {
-            var sigma = Math.Max(inputs.Volatility + shift / 100.0, VolatilityFloor);
-            foreach (var offset in inputs.Axes.DayOffsets)
-            {
-                foreach (var move in inputs.Axes.Moves)
-                {
-                    var price = spot * (1 + move);
-                    nodes.Add(offset >= days
-                        ? payoff.Node(move, offset, shift, price)
-                        : BeforeExpiry(inputs, payoff, move, offset, shift, price, days - offset, sigma));
-                }
-            }
+            var price = spot * (1 + move);
+            var node = offset >= days
+                ? payoff.Node(move, offset, shift, price)
+                : BeforeExpiry(inputs, payoff, move, offset, shift, price, days - offset, Math.Max(inputs.Volatility + shift / 100.0, VolatilityFloor));
+            return ranges.TryGetValue(offset, out var range) ? node with { Feasible = range.Contains(price) } : node;
         }
 
-        var bandWidth = inputs.Band is { } band && band.UpperLimit > 0 && band.LowerLimit > 0 && band.UpperLimit > band.LowerLimit
-            ? (double)((band.UpperLimit - band.LowerLimit) / (band.UpperLimit + band.LowerLimit))
-            : (double?)null;
-        var reach = bandWidth is { } b
-            ? inputs.Axes.Moves.Select(move => new ScenarioMoveReach(move, TradingDaysToReach(move, b))).ToArray()
-            : [];
+        var nodes = new List<ScenarioNode>(inputs.Axes.Moves.Count * inputs.Axes.DayOffsets.Count * inputs.Axes.VolatilityShiftPoints.Count);
+        foreach (var shift in inputs.Axes.VolatilityShiftPoints)
+            foreach (var offset in inputs.Axes.DayOffsets)
+                foreach (var move in inputs.Axes.Moves)
+                    nodes.Add(NodeAt(move, offset, shift));
+
+        var extremes = inputs.Axes.VolatilityShiftPoints.Select(shift =>
+        {
+            var ofShift = nodes.Where(node => node.VolatilityShiftPoints == shift).ToArray();
+            var feasible = ofShift.Where(node => node.Feasible).ToArray();
+            var pool = feasible.Length > 0 ? feasible : ofShift;
+            return new ScenarioExtremes(shift, pool.MinBy(node => node.ProfitLoss)!, pool.MaxBy(node => node.ProfitLoss)!);
+        }).ToArray();
+        var current = extremes.FirstOrDefault(item => item.VolatilityShiftPoints == 0) ?? extremes[0];
+
+        var daysToReach = reach is null
+            ? []
+            : inputs.Axes.Moves.Select(move => new ScenarioMoveReach(move, reach.MinimumSessions(spot * (1 + move)))).ToArray();
+
+        var breakEvens = payoff.BreakEvens();
+        var threshold = payoff.LapseThreshold(spot);
+        var curveMoves = CurveMoves(inputs.Axes.Moves, spot, breakEvens.Prepend(threshold.Price));
+        var curves = inputs.Axes.VolatilityShiftPoints
+            .SelectMany(shift => inputs.Axes.DayOffsets.Select(offset =>
+                new ScenarioCurve(offset, shift, curveMoves.Select(move => NodeAt(move, offset, shift).ProfitLoss).ToArray())))
+            .ToArray();
 
         return new OptionScenarioResult(
             days,
             inputs.Volatility,
             nodes,
-            payoff.BreakEvens(),
-            nodes.MinBy(node => node.ProfitLoss)!,
-            nodes.MaxBy(node => node.ProfitLoss)!,
-            bandWidth,
-            reach);
+            breakEvens,
+            current.Minimum,
+            current.Maximum,
+            reach?.Width,
+            daysToReach,
+            reach is null ? ScenarioBandStatus.Unknown : inputs.BandIsCurrent ? ScenarioBandStatus.Current : ScenarioBandStatus.EarlierDay,
+            ranges.Values.OrderBy(range => range.DayOffset).ToArray(),
+            extremes,
+            threshold,
+            payoff.Capital(),
+            curveMoves,
+            curves);
     }
 
-    /// <summary>
-    /// Minimum trading days for a change x under a daily band b (design 169 §3): ⌈ln(1 + x) ÷ ln(1 + b)⌉ for a rise,
-    /// ⌈ln(1 + x) ÷ ln(1 − b)⌉ for a fall, 0 for no change.
-    /// </summary>
-    public static int TradingDaysToReach(double move, double bandWidth)
+    /// <summary>Changes of the dense curves: every whole percent inside the grid's range, its two ends, and the given prices inside it.</summary>
+    private static double[] CurveMoves(IReadOnlyList<double> gridMoves, double spot, IEnumerable<double> prices)
     {
-        if (!(bandWidth is > 0 and < 1)) throw new ArgumentOutOfRangeException(nameof(bandWidth));
-        if (!(move > -1)) throw new ArgumentOutOfRangeException(nameof(move));
-        if (Math.Abs(move) < 1e-12) return 0;
-        var sessions = move > 0
-            ? Math.Log(1 + move) / Math.Log(1 + bandWidth)
-            : Math.Log(1 + move) / Math.Log(1 - bandWidth);
-        return (int)Math.Ceiling(sessions - 1e-9);
+        var (low, high) = (gridMoves[0], gridMoves[^1]);
+        var steps = Enumerable.Range((int)Math.Ceiling(low * 100 - 1e-9), (int)Math.Floor(high * 100 + 1e-9) - (int)Math.Ceiling(low * 100 - 1e-9) + 1)
+            .Select(percent => percent / 100.0);
+        // Marks stay exact: the expiry curve kinks at the threshold, and a rounded kink would bend the interpolation.
+        var marks = prices.Select(price => price / spot - 1).Where(move => move > low && move < high);
+        var sorted = steps.Concat(marks).Append(low).Append(high).Order().ToArray();
+        return sorted.Where((move, index) => index == 0 || move - sorted[index - 1] > CurveMoveTolerance).ToArray();
     }
 
     private static ScenarioNode BeforeExpiry(
@@ -324,6 +510,31 @@ public static class OptionScenarioCalculator
         private double Threshold => position.Right == OptionRight.Call
             ? strike * (1 + exercise)
             : strike * (1 - exercise - tax);
+
+        /// <summary>The lapse threshold in whole rial: a call's rounded down, a put's rounded up (design D6).</summary>
+        public ScenarioLapseThreshold LapseThreshold(double spot)
+        {
+            var price = Threshold;
+            var whole = position.Right == OptionRight.Call
+                ? Math.Floor((decimal)price + WholeRialTolerance)
+                : Math.Ceiling((decimal)price - WholeRialTolerance);
+            var outcome = position.Stance switch
+            {
+                OptionStance.Long => ScenarioLapseOutcome.FullLoss,
+                OptionStance.Short => ScenarioLapseOutcome.PremiumKept,
+                _ => ScenarioLapseOutcome.NotExercised
+            };
+            return new ScenarioLapseThreshold(position.Right, price, whole, (double)whole / spot - 1, outcome);
+        }
+
+        /// <summary>The capital a percent return is measured on (OQ-215).</summary>
+        public ScenarioCapital Capital() => position.Stance switch
+        {
+            OptionStance.Long => new(ScenarioCapitalBasis.TotalPaid, position.EntryPremium * (1 + trade) * Shares),
+            OptionStance.Short => new(ScenarioCapitalBasis.PremiumReceived, position.EntryPremium * Shares),
+            _ => new(ScenarioCapitalBasis.NetCapital,
+                (position.ShareEntryPrice!.Value - position.EntryPremium + trade * position.EntryPremium) * Shares)
+        };
 
         public bool Exercised(double price) => position.Right == OptionRight.Call
             ? price - strike - exercise * strike > 0

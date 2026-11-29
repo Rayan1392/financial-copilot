@@ -232,6 +232,9 @@ public sealed class StockMarketDbSyncService(
             row.LastTradedPrice = source.LastTradedPrice;
             row.PriceChange = source.PriceChange;
             row.PriceYesterday = source.PriceYesterday;
+            row.PriceFirst = DailyInstrumentTradeRow.PositivePriceOrNull(source.PriceFirst);
+            row.PriceMin = DailyInstrumentTradeRow.PositivePriceOrNull(source.PriceMin);
+            row.PriceMax = DailyInstrumentTradeRow.PositivePriceOrNull(source.PriceMax);
             row.TotalTransactions = source.TotalTransactions;
             row.Volume = source.VolumeOfTradedShares;
             row.TotalCapital = source.TotalCapital;

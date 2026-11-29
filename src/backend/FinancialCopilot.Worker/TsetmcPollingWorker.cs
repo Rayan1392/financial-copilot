@@ -1,4 +1,5 @@
 using FinancialCopilot.Application.FinancialData.Ingestion;
+using FinancialCopilot.Application.FinancialData.MarketPrices;
 using FinancialCopilot.Application.FinancialData.Options;
 using Microsoft.Extensions.Options;
 
@@ -28,12 +29,28 @@ public sealed class TsetmcPollingOptions
     /// <summary>Minimum gap between option order-book syncs inside the intraday window (seconds).</summary>
     public int OptionOrderBookIntervalSeconds { get; init; } = 60;
 
+    /// <summary>
+    /// Feature 169: read the price-adjustment history (AdjPrice) once a day after the end-of-day
+    /// datasets. Off by default.
+    /// </summary>
+    public bool AdjPriceEnabled { get; init; }
+
+    /// <summary>
+    /// Feature 169: poll the daily price band and trading status of option contracts and their
+    /// underlyings inside the intraday window, and once after the end-of-day datasets. Off by default.
+    /// </summary>
+    public bool InstrumentStateEnabled { get; init; }
+
+    /// <summary>Minimum gap between trading-state syncs inside the intraday window (seconds).</summary>
+    public int InstrumentStateIntervalSeconds { get; init; } = 300;
+
     public const int MinimumIntervalSeconds = 10;
 
     public bool HasValidIntervals =>
         IntradayTickSeconds > 0 && IntradayIntervalSeconds > 0 &&
         OptionContractsIntervalSeconds >= MinimumIntervalSeconds &&
-        OptionOrderBookIntervalSeconds >= MinimumIntervalSeconds;
+        OptionOrderBookIntervalSeconds >= MinimumIntervalSeconds &&
+        InstrumentStateIntervalSeconds >= MinimumIntervalSeconds;
 }
 
 /// <summary>
@@ -50,6 +67,13 @@ public sealed class TsetmcPollingOptions
 ///   — inside the intraday window, each on its own interval and only when its switch is on.
 ///   — contracts once more after the end-of-day instruments sync, so new listings get their terms.
 ///   Each runs in its own scope; a failure is logged and does not delay trades, indices or the other.
+///
+/// Price-adjustment history (AdjPrice) — Feature 169
+///   — once a day after the end-of-day datasets, only when its switch is on.
+///
+/// Price band and trading status of option contracts and underlyings — Feature 169
+///   — inside the intraday window on its own interval, and once after the end-of-day datasets,
+///   only when its switch is on.
 ///
 /// IRST = Iran Standard Time = UTC+03:30.
 /// All schedule evaluation is done in IRST so Daylight Saving does not apply
@@ -75,6 +99,7 @@ public sealed class TsetmcPollingWorker(
         DateTimeOffset nextIntraday = DateTimeOffset.MinValue;
         DateTimeOffset nextOptionContracts = DateTimeOffset.MinValue;
         DateTimeOffset nextOptionOrderBook = DateTimeOffset.MinValue;
+        DateTimeOffset nextInstrumentState = DateTimeOffset.MinValue;
         DateOnly lastEodDate = DateOnly.MinValue;
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(
@@ -111,6 +136,13 @@ public sealed class TsetmcPollingWorker(
                     nextOptionOrderBook = timeProvider.GetUtcNow().AddSeconds(Math.Max(
                         TsetmcPollingOptions.MinimumIntervalSeconds, pollingOptions.Value.OptionOrderBookIntervalSeconds));
                 }
+
+                if (pollingOptions.Value.InstrumentStateEnabled && nextInstrumentState <= utcNow)
+                {
+                    await RunInstrumentStateAsync(stoppingToken);
+                    nextInstrumentState = timeProvider.GetUtcNow().AddSeconds(Math.Max(
+                        TsetmcPollingOptions.MinimumIntervalSeconds, pollingOptions.Value.InstrumentStateIntervalSeconds));
+                }
             }
             else
             {
@@ -118,6 +150,7 @@ public sealed class TsetmcPollingWorker(
                 nextIntraday = DateTimeOffset.MinValue;
                 nextOptionContracts = DateTimeOffset.MinValue;
                 nextOptionOrderBook = DateTimeOffset.MinValue;
+                nextInstrumentState = DateTimeOffset.MinValue;
             }
 
             // ── End-of-day: once per calendar day, after the designated cut-off ─
@@ -126,6 +159,10 @@ public sealed class TsetmcPollingWorker(
                 await RunEodAsync(stoppingToken);
                 if (pollingOptions.Value.OptionContractsEnabled)
                     await RunOptionContractsAsync(stoppingToken);
+                if (pollingOptions.Value.AdjPriceEnabled)
+                    await RunAdjPriceAsync(stoppingToken);
+                if (pollingOptions.Value.InstrumentStateEnabled)
+                    await RunInstrumentStateAsync(stoppingToken);
                 lastEodDate = today;
             }
         }
@@ -215,6 +252,55 @@ public sealed class TsetmcPollingWorker(
 
     private Task RunOptionContractsAsync(CancellationToken ct) =>
         RunOptionDatasetAsync("OptionContracts", svc => svc.SynchronizeContractsAsync(ct), ct);
+
+    /// <summary>
+    /// Feature 169: every configured AdjPrice flow, after the instruments sync so new codes resolve.
+    /// The sync logs each flow's counts and failures itself; a failed flow does not stop the others.
+    /// </summary>
+    private async Task RunAdjPriceAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var svc = scope.ServiceProvider.GetRequiredService<IPriceAdjustmentSyncService>();
+            if (!svc.IsOperational) return;
+            var result = await svc.SynchronizeAsync(null, ct);
+            if (!result.AllSucceeded)
+                logger.LogWarning(
+                    "TSETMC AdjPrice sync finished with failed flows: {Flows}.",
+                    string.Join(", ", result.Flows
+                        .Where(flow => flow.Outcome != PriceAdjustmentFlowOutcome.Succeeded)
+                        .Select(flow => $"{flow.Flow}:{flow.Outcome}")));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "TSETMC polling AdjPrice failed.");
+        }
+    }
+
+    /// <summary>Feature 169: price band and trading status; the sync logs its own counts.</summary>
+    private async Task RunInstrumentStateAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var svc = scope.ServiceProvider.GetRequiredService<IInstrumentTradingStateSyncService>();
+            if (!svc.IsOperational) return;
+            await svc.SynchronizeAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "TSETMC polling instrument states failed.");
+        }
+    }
 
     /// <summary>
     /// Runs one option dataset in its own scope. The sync service logs its own counts; a failure

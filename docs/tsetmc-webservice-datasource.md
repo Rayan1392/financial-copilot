@@ -210,6 +210,8 @@ Whether production sees the failing address is not known.
     "InstrumentFlows": [5, 6, 7, 1, 2, 4, 3],
     "DerivativeInstrumentFlows": [3],
     "OptionOrderBookFlow": 3,
+    "AdjPriceFlows": [],
+    "InstrumentStateFlows": [],
     "DailyTradeFromDate": "20200101",
     "DailyTradeToDate": null,
     "DailyIndexFromDate": "20200101",
@@ -322,6 +324,66 @@ Authenticated users (`MarketSummaryRead` policy, per-actor rate limit).
 | `OptionOrderBookLevels` | (`TradingInstrumentId`, `Level`) | Latest bid and ask price, volume and order count per level; provider time; time of last change. No history. |
 
 Market pulse leaves known option contracts out of its instrument set.
+
+## Adjusted Prices, Price Band and Trading Status (Feature 169)
+
+Spec: `specs/169-options-analytics/`. Everything here ships dark (switches off).
+
+### Methods
+
+| Method | Flows | Content | Used for |
+|---|---|---|---|
+| `AdjPrice(Flow)` | 1 TSE, 2 IFB, 3 futures, 4 IFB base market (numbering differs from `Instrument`) | Whole adjustment history of the flow: `InsCode`, `DEven` (Gregorian `yyyyMMdd`, no time), `PClosing` (adjusted), `PClosingNoAdj` (unadjusted). Flow 1 had 8,805 rows for 648 instruments on 2026-11-29. | `PriceAdjustmentEvents` |
+| `StaticThresholds(Flow)` | `InstrumentStateFlows` (default 1–4) | Daily price band. The WSDL does not list result columns; read as `PSGelStaMax`, `PSGelStaMin`, `DEven`, `HEven`. | `InstrumentTradingStates` |
+| `InstrumentsState(Flow)` | same | Trading status code `CEtaval` (`A` allowed; `AR`/`AS`/`AG` allowed but reserved/suspended/blocked; `I`, `IR`, `IS`, `IG` prohibited), `DEven` of the last change. | `InstrumentTradingStates` |
+
+The column names of the last two are TSETMC's documented names, not yet seen in a live response: a row
+without them is counted as malformed in the sync result, so the first production run shows whether
+they hold. The WSDL also has `ShareChange(Flow)` (capital changes) and `InstrumentsStateChange(DEven,
+InsCode)`; neither is used yet.
+
+### `AdjPrice` sync
+
+Each flow is read in full and reconciled with the stored events of that flow in one save
+(`PriceAdjustmentReconciliation`): rows are grouped by instrument code and date; exact duplicates count once;
+a group with the same prices is unchanged; changed prices create a new revision and supersede the old
+rows; a group the response no longer has is marked `MissingFromSource`. An empty response, or one more
+than 20% smaller than the stored active rows, is refused and nothing changes. A failed flow keeps its
+events and watermark (`Tsetmc_AdjPrice_Flow{n}`); the other flows still run. Raw trade rows are never
+written. Factor = adjusted ÷ unadjusted (12 significant digits). New events are `Pending`: no event is
+applied to any price until the date rule (OQ-203) is confirmed and stage 2 evaluates every event.
+
+### Tables
+
+| Table | Key | Content |
+|---|---|---|
+| `PriceAdjustmentEvents` | `Id`; unique (`Source`, `Flow`, `InsCode`, `SourceDate`, `GroupOrdinal`, `Revision`) | Adjusted and unadjusted price, factor, status, revision chain, instrument link (null until the catalog knows the code), `ExDate` (null until the date rule is coded). Rows are never deleted. |
+| `InstrumentTradingStates` | `Id`; unique (`TradingInstrumentId`, `TradingDate`) | Lower and upper limit, status code and status, provider dates, observation time. Unexpired option contracts and their underlyings only; two-year retention. |
+| `OptionContractTermChanges` | `Id` | Old and new strike, contract size and expiry when the contract sync sees a change. |
+| `RiskFreeRates` | `Id` | Append-only rate history (effective date, annual effective rate 0–2, source, who set it). Seeded with 0.415 from 2026-11-28. |
+| `DailyInstrumentTrades` (+3) | — | `PriceFirst`, `PriceMin`, `PriceMax`, nullable; rows written before Feature 169 stay null. |
+
+### Worker switches (`TsetmcPolling`, all default off)
+
+| Key | Env variable | Runs |
+|---|---|---|
+| `AdjPriceEnabled` | `TSETMC_ADJPRICE_ENABLED` | Once after the end-of-day datasets |
+| `InstrumentStateEnabled`, `InstrumentStateIntervalSeconds` (300) | `TSETMC_INSTRUMENT_STATE_ENABLED`, `TSETMC_INSTRUMENT_STATE_INTERVAL_SECONDS` | Inside the intraday window on its interval, and once after the end-of-day datasets |
+
+### DataAdmin endpoints
+
+| Method | Route | Description |
+|---|---|---|
+| POST | `/api/v1/admin/tsetmc/adjprice/sync?flow=` | One flow or every configured flow; per-flow counts and outcome. 200 when all applied, 503 with the same body when one failed, 400 for an unknown flow. |
+| GET | `/api/v1/admin/market/price-adjustments/boundary-check` | Read-only: over all active events, how many fit H1 (`DEven` = last day before the event) and H2 (`DEven` = ex-date) within 1 rial, factor-1 events apart, a verdict (needs ≥ 99% and ≥ 30 checked events) and up to 25 mismatches. |
+| GET | `/api/v1/admin/market/price-history/coverage` | Read-only: per option underlying, stored trading days, first and last date, active events, whether HV 30/60/90 is possible. |
+| POST | `/api/v1/admin/tsetmc/instrument-states/sync` | Band and status of option contracts and underlyings for today; 503 with the body when a flow failed. |
+| GET | `/api/v1/admin/options/risk-free-rate?date=` | Rate in force on a date (default today in Tehran). |
+| PUT | `/api/v1/admin/options/risk-free-rate` | `{ rate, effectiveFrom, source, note }`; appends a row with the caller as `SetBy`. |
+
+Checkpoint 1.7 (owner, production): deploy with the switches off; call the `adjprice` sync once; call the
+boundary check and the coverage report and send the results; call the instrument-state sync once and check
+that `rowsMalformed` is 0.
 
 ## Migration Phases (spec 054)
 

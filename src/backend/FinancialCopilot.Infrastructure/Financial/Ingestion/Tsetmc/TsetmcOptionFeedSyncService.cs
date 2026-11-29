@@ -10,7 +10,8 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Tsetmc;
 
 /// <summary>
 /// Ingests listed option contracts from TSETMC (Feature 167): contract terms and open interest
-/// from Option(), and the latest order book from BestLimitsAllIns().
+/// from Option(), and the latest order book from BestLimitsAllIns(). A change of strike, contract
+/// size or expiry is also written to <c>OptionContractTermChanges</c> (Feature 169).
 /// <para>
 /// This service never writes <c>TradingInstruments</c>; that table has a single writer
 /// (<see cref="TsetmcDirectFeedSyncService"/>, spec 064). A contract whose own instrument or
@@ -120,6 +121,23 @@ public sealed class TsetmcOptionFeedSyncService(
                         "TSETMC option contract {InsCode}: provider changed the terms (strike {OldStrike} -> {NewStrike}, expiry {OldExpiry} -> {NewExpiry}, size {OldSize} -> {NewSize}).",
                         record.InsCode, row.StrikePrice, terms.StrikePrice, row.ExpiryDate, terms.ExpiryDate,
                         row.ContractSize, terms.ContractSize);
+
+                // Feature 169: the exchange adjusts strike and size after a corporate action of the
+                // underlying; the log keeps the old terms so earlier figures can be explained.
+                if (row.StrikePrice != terms.StrikePrice || row.ContractSize != terms.ContractSize ||
+                    row.ExpiryDate != terms.ExpiryDate)
+                    dbContext.OptionContractTermChanges.Add(new OptionContractTermChangeRow
+                    {
+                        Id = Guid.NewGuid(),
+                        TradingInstrumentId = instrumentId,
+                        ObservedAt = now,
+                        OldStrikePrice = row.StrikePrice,
+                        NewStrikePrice = terms.StrikePrice,
+                        OldContractSize = row.ContractSize,
+                        NewContractSize = terms.ContractSize,
+                        OldExpiryDate = row.ExpiryDate,
+                        NewExpiryDate = terms.ExpiryDate
+                    });
 
                 if (termsChanged || row.OpenInterest != openInterest || row.PreviousOpenInterest != previousOpenInterest)
                     persisted++;

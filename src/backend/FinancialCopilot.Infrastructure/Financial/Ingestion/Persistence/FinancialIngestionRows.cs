@@ -840,11 +840,24 @@ public sealed class DailyInstrumentTradeRow
     public decimal LastTradedPrice { get; set; }
     public decimal PriceChange { get; set; }
     public decimal PriceYesterday { get; set; }
+
+    /// <summary>Opening (first trade) price; null for rows stored before Feature 169 or a day without trades.</summary>
+    public decimal? PriceFirst { get; set; }
+
+    /// <summary>Lowest trade price of the day; null as for <see cref="PriceFirst"/>.</summary>
+    public decimal? PriceMin { get; set; }
+
+    /// <summary>Highest trade price of the day; null as for <see cref="PriceFirst"/>.</summary>
+    public decimal? PriceMax { get; set; }
+
     public decimal TotalTransactions { get; set; }
     public decimal Volume { get; set; }
     public decimal TotalCapital { get; set; }
     public decimal MarketValue { get; set; }
     public DateTimeOffset SourceInsertedAt { get; set; }
+
+    /// <summary>A provider reports 0 when it has no price; stored as unknown.</summary>
+    public static decimal? PositivePriceOrNull(decimal price) => price > 0 ? price : null;
 }
 
 public sealed class IntradayIndexSnapshotRow

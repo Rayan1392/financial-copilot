@@ -303,10 +303,26 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **Covered call (کاورد کال):** writing a call against a held share. Premium income is the fill bid after the trade fee; yield is quoted for the exercised and the not-exercised case.
 - **Downside cushion:** premium income ÷ underlying price: how far the share can fall before a covered call loses against today's price.
 - **Option fees:** trade fee on the premium, exercise fee on the strike, and transfer tax on the strike for the side that delivers a share (none for fund units). Rates are configuration (`OptionAnswers`).
-- **Theoretical price:** Black–Scholes price of a European option from the underlying price, strike, days to expiry, the configured risk-free rate and the underlying's historical volatility. Informational, never a target.
-- **Implied volatility:** the volatility at which the theoretical price equals the fill price.
+- **Theoretical price:** Black–Scholes price of a European option from the underlying price, strike, days to expiry, the governed risk-free rate in force on the underlying's trading date and the underlying's historical volatility. Informational, never a target.
+- **Implied volatility:** the volatility at which the theoretical price equals the fill price. When the fill price is at or below the no-arbitrage floor, it is reported as the solver's lower bound (1%).
 - **Option comparison (Feature 168):** the assistant answer that lists the calls, puts or covered calls of one underlying per expiry with these measures and neutral highlights. It compares and does not rank by quality.
 - **Instrument stub:** an instrument row created from a feed that carries no symbol; its symbol is the numeric instrument code until the daily trade feed or the instruments sync names it.
+
+## Market Prices and Option Analytics (Feature 169)
+
+- **Price adjustment event (رویداد تعدیل قیمت):** one row of TSETMC's `AdjPrice` list: an instrument, a source date and the price before and after a capital increase, dividend or other corporate action. Stored with revisions; never deleted.
+- **Source date (`DEven`):** the Gregorian date TSETMC gives an adjustment event, without a time. Whether it is the last trading day before the event or the ex-date is checked on production data (OQ-203, boundary check) before any price is adjusted.
+- **Ex-date (تاریخ اعمال تعدیل):** the first trading day whose prices already reflect the event. Empty until the source-date rule is confirmed.
+- **Adjustment factor:** adjusted price ÷ unadjusted price of an event (12 significant digits). A factor of 1 changes no price.
+- **Backward adjustment (تعدیل رو به عقب):** multiplying the prices before an event by its factor, so a series is comparable across the event. Raw trade rows are never changed; adjusted prices are computed when read.
+- **As-of date:** the date an adjusted series is computed for; only events known by that date are applied, so no figure looks ahead.
+- **Adjustment event states:** `Pending` (stored, not yet evaluated, never applied), `Verified`, `PartiallyVerified`, `Unverified`, `Mismatch`, `Conflict`, `Rejected` (no usable price), `Superseded` (replaced by a newer revision), `MissingFromSource` (the source no longer lists it).
+- **Pricing kernel:** the Domain code for European option price, Greeks (Δ Γ Θ ν ρ), implied volatility and historical volatility. Time to expiry is calendar days ÷ 365; historical volatility is annualized with √240 trading days; the annual risk-free rate r enters as ln(1 + r).
+- **Historical volatility (HV 30/60/90):** the annualized standard deviation of daily log returns over the last 30, 60 or 90 trading days; a window is computed only when it is full.
+- **Risk-free rate (نرخ بدون ریسک):** the governed annual effective rate, kept as a dated history set by an administrator; the rate in force on a date is the latest one effective on or before it.
+- **Price band (دامنه نوسان):** the day's lower and upper allowed price of an instrument.
+- **Trading status (وضعیت نماد):** whether an instrument may be traded today: allowed, or allowed but reserved, suspended or blocked, or prohibited (the same four forms). TSETMC codes `A`, `AR`, `AS`, `AG`, `I`, `IR`, `IS`, `IG`.
+- **Contract term change:** a change of strike, contract size or expiry of an option contract, as seen by the contract sync; usually after a corporate action on the underlying.
 
 ## Ambiguity Rules
 

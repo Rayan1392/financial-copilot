@@ -474,6 +474,9 @@ public sealed class TsetmcDirectFeedSyncService(
             row.LastTradedPrice = source.LastTradedPrice;
             row.PriceChange = source.PriceChange;
             row.PriceYesterday = source.PriceYesterday;
+            row.PriceFirst = DailyInstrumentTradeRow.PositivePriceOrNull(source.PriceFirst);
+            row.PriceMin = DailyInstrumentTradeRow.PositivePriceOrNull(source.PriceMin);
+            row.PriceMax = DailyInstrumentTradeRow.PositivePriceOrNull(source.PriceMax);
             row.TotalTransactions = source.TotalTransactions;
             row.Volume = source.Volume;
             row.TotalCapital = source.TotalCapital;

@@ -1,5 +1,6 @@
 using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.FinancialData.Options;
+using FinancialCopilot.Domain.Financial.Options.Pricing;
 
 namespace FinancialCopilot.UnitTests;
 
@@ -176,25 +177,33 @@ public sealed class OptionComparison168Tests
     public void BlackScholes_MatchesReferenceValues_AndRecoversTheVolatility()
     {
         // Hull, Options, Futures and Other Derivatives: S=42, K=40, r=10%, sigma=20%, T=0.5 → c=4.76, p=0.81.
-        Assert.Equal(4.7594, BlackScholes.Price(OptionSide.Call, 42, 40, 0.5, 0.10, 0.20), 3);
-        Assert.Equal(0.8086, BlackScholes.Price(OptionSide.Put, 42, 40, 0.5, 0.10, 0.20), 3);
+        // The model itself lives in the Domain pricing kernel since Feature 169.
+        var hull = PricingInputs.Create(42, 40, 0.5, 0.20, 0.10);
+        Assert.Equal(4.7594, BlackScholesMerton.Price(OptionRight.Call, hull), 3);
+        Assert.Equal(0.8086, BlackScholesMerton.Price(OptionRight.Put, hull), 3);
 
-        var price = BlackScholes.Price(OptionSide.Call, 1489, 1500, 30 / 365d, Math.Log(1.415), 0.60);
-        Assert.Equal(0.60, BlackScholes.ImpliedVolatility(OptionSide.Call, 1489, 1500, 30 / 365d, Math.Log(1.415), price)!.Value, 3);
-        Assert.Null(BlackScholes.ImpliedVolatility(OptionSide.Call, 1489, 1000, 30 / 365d, Math.Log(1.415), 100));
-        Assert.Null(BlackScholes.ImpliedVolatility(OptionSide.Call, 1489, 1500, 0, Math.Log(1.415), 100));
+        var price = BlackScholesMerton.Price(OptionRight.Call, PricingInputs.Create(1489, 1500, 30 / 365d, 0.60, Math.Log(1.415)));
+        Assert.Equal(0.60, ImpliedVolatilitySolver.Solve(OptionRight.Call, price, 1489, 1500, 30 / 365d, Math.Log(1.415)).Volatility!.Value, 3);
+        Assert.Null(ImpliedVolatilitySolver.Solve(OptionRight.Call, 100, 1489, 1000, 30 / 365d, Math.Log(1.415)).Volatility);
+        Assert.Null(ImpliedVolatilitySolver.Solve(OptionRight.Call, 100, 1489, 1500, 0, Math.Log(1.415)).Volatility);
     }
 
     [Fact]
-    public void HistoricalVolatility_NeedsTwentyReturns()
+    public async Task HistoricalVolatility_NeedsTwentyReturns()
     {
+        var snapshot = Snapshot(1489, Share, Now, Call("ض1", 1500, Levels((0, 0, 100, 10))) with { ExpiryDate = Today.AddDays(30) });
         var closes = Enumerable.Range(0, 91).Select(index => 1000m * (index % 2 == 0 ? 1.00m : 1.02m)).ToArray();
+        var query = new OptionComparisonQuery("اخابر", OptionComparisonView.Call);
+        var options = new OptionAnswersOptions { RiskFreeAnnualRate = 0.415m };
 
-        var volatility = BlackScholes.HistoricalVolatility(closes, 240);
+        async Task<OptionTheoreticalInputs?> InputsFor(decimal[] series) =>
+            (await new OptionComparisonUseCase(new FakeReader(snapshot, series), options).ExecuteAsync(query, default)).Comparison!.TheoreticalInputs;
 
-        Assert.InRange(volatility!.Value, 0.29, 0.32);
-        Assert.Null(BlackScholes.HistoricalVolatility(closes.Take(20).ToArray(), 240));
-        Assert.Null(BlackScholes.HistoricalVolatility(closes.Select(_ => 0m).ToArray(), 240));
+        Assert.InRange((await InputsFor(closes))!.HistoricalVolatility, 0.29m, 0.32m);
+        Assert.Equal(20, (await InputsFor(closes.Take(21).ToArray()))!.VolatilityWindowDays);
+        Assert.Null(await InputsFor(closes.Take(20).ToArray()));
+        Assert.Null(await InputsFor(closes.Select(_ => 0m).ToArray()));
+        Assert.Null(await InputsFor(closes.Select(_ => 1000m).ToArray()));
     }
 
     [Fact]
@@ -218,6 +227,39 @@ public sealed class OptionComparison168Tests
         Assert.Null(withoutRate.Comparison!.TheoreticalInputs);
         Assert.Null(Rows(withoutRate.Comparison, OptionComparisonView.Call).Single().TheoreticalPrice);
         Assert.Null(fewCloses.Comparison!.TheoreticalInputs);
+    }
+
+    [Fact]
+    public async Task UseCase_UsesTheGovernedRateInForceOnTheTradingDate_AndTheSettingOnlyAsFallback_Feature169()
+    {
+        var snapshot = Snapshot(1489, Share, Now, Call("ض1", 1500, Levels((0, 0, 100, 10))) with { ExpiryDate = Today.AddDays(30) });
+        var closes = Enumerable.Range(0, 91).Select(index => 1000m * (index % 2 == 0 ? 1.00m : 1.02m)).ToArray();
+        var query = new OptionComparisonQuery("اخابر", OptionComparisonView.Call);
+        var configured = new OptionAnswersOptions { RiskFreeAnnualRate = 0.415m };
+        var tradingDate = snapshot.Underlying!.TradingDate;
+
+        var governed = await new OptionComparisonUseCase(new FakeReader(snapshot, closes), configured,
+                new FixedRates(tradingDate, 0.38m))
+            .ExecuteAsync(query, default);
+        var notYetInForce = await new OptionComparisonUseCase(new FakeReader(snapshot, closes), configured,
+                new FixedRates(tradingDate.AddDays(1), 0.38m))
+            .ExecuteAsync(query, default);
+        var governedWithoutSetting = await new OptionComparisonUseCase(new FakeReader(snapshot, closes), Options,
+                new FixedRates(tradingDate, 0.38m))
+            .ExecuteAsync(query, default);
+
+        Assert.Equal(0.38m, governed.Comparison!.TheoreticalInputs!.RiskFreeAnnualRate);
+        Assert.Equal(0.415m, notYetInForce.Comparison!.TheoreticalInputs!.RiskFreeAnnualRate);
+        Assert.Equal(0.38m, governedWithoutSetting.Comparison!.TheoreticalInputs!.RiskFreeAnnualRate);
+    }
+
+    private sealed class FixedRates(DateOnly effectiveFrom, decimal rate) : IRiskFreeRateProvider
+    {
+        public Task<FinancialCopilot.Domain.Financial.Options.RiskFreeRates.RiskFreeRate?> GetEffectiveRateAsync(
+            DateOnly valuationDate, CancellationToken cancellationToken) =>
+            Task.FromResult(valuationDate >= effectiveFrom
+                ? FinancialCopilot.Domain.Financial.Options.RiskFreeRates.RiskFreeRate.FromStored(rate, effectiveFrom, "test", null)
+                : null);
     }
 
     [Fact]

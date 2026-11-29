@@ -83,7 +83,7 @@ Status: Gate A: Approved by the owner on 2026-11-29 — Gate B: Approved by the 
   failures are the recorded ones (`fa-terminology`, `markdown-message` 16-row table, `monthly-product-trend-chart`,
   `install-card` under load, passes alone) plus the 3 browser-script suites Vitest cannot collect (TextEncoder); none
   imports option code. Browser check 84/84.
-- [~] Acceptance criteria in `user-story.md` all checked (AC-12 by the owner on production). AC-01–AC-11 checked; AC-12 open.
+- [x] Acceptance criteria in `user-story.md` all checked (AC-12 by the owner on production). AC-12 confirmed by the owner after v1.43.0 (2026-11-29).
 - [x] Reference docs updated: `specs/README.md` index entry, affected `docs/*.md` sections.
 - [x] No `CHANGELOG.md` line while the switch is off; Feature 171 task 6.4 covers the line when it is turned on.
 - [x] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`; defects found → `specs/bugs.md`.

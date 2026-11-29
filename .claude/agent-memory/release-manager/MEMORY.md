@@ -3,6 +3,19 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.41.4
+
+- Released on 2026-11-29 (PATCH: one honest Changed line; owner chose it because a deploy needs a CHANGELOG
+  version and nothing was user-visible). Feature 169 P0 stages 1, 3, 4 shipped dark (`7471b963`): AdjPrice
+  events, pricing kernel (168 uses it; option answers still off), price band/status, risk-free rate history.
+  All worker switches off (`TSETMC_ADJPRICE_ENABLED`, `TSETMC_INSTRUMENT_STATE_ENABLED`).
+- **Migration ran:** `20261128221928_Feature169OptionsAnalyticsFoundation` (additive: 3 nullable columns on
+  `DailyInstrumentTrades`, tables `PriceAdjustmentEvents`, `InstrumentTradingStates`, `OptionContractTermChanges`,
+  `RiskFreeRates` + seed row). Owner acknowledged no DB backup before tagging. No Telegram gateway change.
+- Release commit `980f4bcf`; prod merge `e829ee6f`; annotated tag `v1.41.4` (tag object `05b240d4`).
+  Release check and release-note tests 12/12 passed. Deploy run 46223625752 succeeded; `/releases` lists 1.41.4.
+- Open: owner's checkpoint 1.7 on production (adjprice sync, boundary check, coverage, instrument-state sync).
+
 ## Release 1.41.3
 
 - Released on 2026-11-29 (PATCH: one Fixed item). The option comparison card no longer scrolls sideways on phones:

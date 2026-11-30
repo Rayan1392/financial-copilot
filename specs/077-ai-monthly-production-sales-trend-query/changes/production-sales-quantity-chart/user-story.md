@@ -131,7 +131,8 @@ Noavaran data. No LLM call for the figures or the text.
 - [x] AC-14 Follow-up buttons in both directions and the symbol menu item, only while the switch is on.
 - [x] AC-15 No existing sales-chart test changes its expectation, except tests that ask the sales chart with a «تولید»
       text and switch on (listed in the report).
-- [ ] AC-16 Owner check on the running app with the switch on: بکابل, کگل, one کیلوگرم company, one service company.
+- [x] AC-16 Owner check on the running app with the switch on: بکابل, کگل, one کیلوگرم company, one service company.
+      (Confirmed by the owner on 2026-11-30 on production, v1.44.0.)
 
 ## Assumptions
 

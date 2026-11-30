@@ -16,8 +16,8 @@ Older detail and the full version table: `release-history.md` (same folder).
 - Release commit `c332442d`; prod merge `c01f5e73`; annotated tag `v1.44.0`. Release check and release-note tests 12/12
   passed. Deploy run 46500396319 succeeded in about 14m15s; api Healthy; `/releases` lists 1.44.0 first;
   `/options-guide` opens.
-- Open: 172 task 2.7 (production backfill dry run), AC-13 and its two switches; 077 change AC-13 (real device), AC-16
-  and its switch; `OPTION_GUIDE_URL` for the Telegram line; BUG-067; a tracked tool settings file on develop
+- Open: 172 task 2.7 (production backfill dry run), AC-13 and its two switches; 077 change AC-13 (real device; its
+  switch is on and AC-16 confirmed by the owner on 2026-11-30); `OPTION_GUIDE_URL` for the Telegram line; BUG-067; a tracked tool settings file on develop
   (`.deepcode/settings.json`, since 2026-06-09, not on prod) needs its credential revoked.
 
 ## Release 1.43.0

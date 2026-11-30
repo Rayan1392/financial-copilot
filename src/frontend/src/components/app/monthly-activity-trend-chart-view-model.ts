@@ -2,22 +2,12 @@ import type {
   MonthlyActivityTrendChartPoint,
   MonthlyActivityTrendResult,
 } from "@/lib/chat.functions";
+import {
+  yearComparisonPalettes,
+  type ChartTheme,
+  type YearComparisonPalette,
+} from "@/components/app/chart-palettes";
 import { formatNumber, toPersianDigits, toPersianNumerals } from "@/lib/format/persian";
-
-export type MonthlyTrendChartTheme = "light" | "dark";
-
-export type MonthlyTrendExportPalette = {
-  currentYear: string;
-  previousYear: string;
-  average: string;
-  foreground: string;
-  mutedForeground: string;
-  grid: string;
-  surface: string;
-  watermark: string;
-  positive: string;
-  negative: string;
-};
 
 export type MonthlyTrendExplanationLine = {
   beforeValue: string;
@@ -68,7 +58,7 @@ export type MonthlyTrendChartCardViewModel = {
   explanationLines: MonthlyTrendExplanationLine[];
   sourceContext: string;
   calculationContext: string;
-  palette: MonthlyTrendExportPalette;
+  palette: YearComparisonPalette;
 };
 
 const jalaliMonthNames = [
@@ -86,44 +76,13 @@ const jalaliMonthNames = [
   "اسفند",
 ] as const;
 
-/**
- * Brand palette (emerald and gold): the current year is strong emerald, the previous year a neutral gray, and the
- * 12-month average gold. A familiar "this year vs last year" convention that keeps the eye on the current year.
- */
-const exportPalettes: Record<MonthlyTrendChartTheme, MonthlyTrendExportPalette> = {
-  dark: {
-    currentYear: "#34d399",
-    previousYear: "#71717a",
-    average: "#fbbf24",
-    foreground: "#ffffff",
-    mutedForeground: "#e4e4e7",
-    grid: "rgba(255,255,255,0.22)",
-    surface: "#24242a",
-    watermark: "rgba(244,244,245,0.22)",
-    positive: "#34d399",
-    negative: "#fb7185",
-  },
-  light: {
-    currentYear: "#047857",
-    previousYear: "#a1a1aa",
-    average: "#b45309",
-    foreground: "#18181b",
-    mutedForeground: "#3f3f46",
-    grid: "rgba(63,63,70,0.28)",
-    surface: "#fafafa",
-    watermark: "rgba(39,39,42,0.18)",
-    positive: "#047857",
-    negative: "#be123c",
-  },
-};
-
 const AVERAGE_LABEL = "میانگین ۱۲ ماهه";
 
 export function createMonthlyTrendChartCardViewModel(
   data: MonthlyActivityTrendResult,
-  theme: MonthlyTrendChartTheme = "dark",
+  theme: ChartTheme = "dark",
 ): MonthlyTrendChartCardViewModel {
-  const palette = exportPalettes[theme];
+  const palette = yearComparisonPalettes[theme];
   const points = data.chartPoints.map((point) => mapPoint(point));
   const currentYear = data.chartPoints.find(
     (point) => point.currentFiscalYear != null,

@@ -232,7 +232,8 @@ public sealed class TelegramChannelMonthlyReportHandler(
             actor.TenantId, actor.ActorId, clock.GetUtcNow(), cancellationToken);
         var symbol = company.Company.TseSymbol ?? company.Company.Ticker ?? recognition.Symbol;
         var response = await orchestration.ExecuteAsync(new AiQueryRequest(
-            $"روند تولید و فروش {symbol}", actor.TenantId, actor.ActorId,
+            // The channel post is the sales chart: the question must never read as a production question (change 077).
+            $"روند فروش ماهانه {symbol}", actor.TenantId, actor.ActorId,
             update.CorrelationId, conversationId, UserId: null, ApiClientId: actor.ApiClientId,
             ExternalUserId: $"telegram-channel:{update.TelegramChatId}", ActorType: actor.ActorType,
             AuthenticationMode: actor.AuthenticationMode), cancellationToken);

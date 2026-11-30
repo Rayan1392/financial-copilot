@@ -21,7 +21,9 @@ public sealed class ReportDiscussionHandler(
     GroundedAnalysisPricing? analysisPricing = null,
     // Change «local-company-data-context»: the company's other statements and monthly activity (FR-1 … FR-4). Null or
     // DataPack:Enabled false = only the active report, as before the change (FR-13).
-    CompanyAnalysisDataPackLoader? dataPack = null)
+    CompanyAnalysisDataPackLoader? dataPack = null,
+    // Change 077 «production-sales-quantity-chart»: a question about the production chart is a request for that chart.
+    IProductionSalesTrendMatcher? productionSalesMatcher = null)
 {
     /// <summary>Same lifetime as every other suggestion selection (ConversationTaskStateService).</summary>
     private static readonly TimeSpan SuggestionLifetime = TimeSpan.FromMinutes(30);
@@ -61,6 +63,9 @@ public sealed class ReportDiscussionHandler(
         if (taskState?.PendingAction is not null) return ReportDiscussionTurn.NotApplicableBecause("pending_clarification");
         if (string.IsNullOrWhiteSpace(selectedSuggestion) && SalesReportIntentRules.IsExplicitDataRequest(request))
             return ReportDiscussionTurn.NotApplicableBecause("explicit_sales_report");
+        if (string.IsNullOrWhiteSpace(selectedSuggestion) && productionSalesMatcher is not null &&
+            await productionSalesMatcher.MatchAsync(request, cancellationToken) is { CompanyText: not null })
+            return ReportDiscussionTurn.NotApplicableBecause("explicit_production_sales_report");
 
         var messages = await messageReader.ListRecentAsync(
             conversationId, request.TenantId, request.ActorId, options.LookbackMessages, cancellationToken);

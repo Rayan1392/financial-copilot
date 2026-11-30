@@ -248,6 +248,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Change 077 «production-sales-quantity-chart»: behind its own switch, off by default in both modes.
+            if (route == CapabilityExecutionRoutes.ProductionSalesTrend)
+            {
+                Assert.Equal(ChatCapabilityAvailability.ProductionSalesTrendUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.ProductionSalesTrendUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             Assert.True(inNoavaran.IsAvailable, route);
             Assert.Equal(ChatCapabilityAvailability.CyclicalWavesSupportedRoutes.Contains(route), inCyclicalWaves.IsAvailable);
             if (!inCyclicalWaves.IsAvailable)

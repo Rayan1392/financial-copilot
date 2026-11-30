@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ChevronRight, ChevronLeft, ShieldCheck } from "lucide-react";
 import type {
   AssistantChatBlock,
@@ -33,6 +34,7 @@ import {
   comparisonImageFileName,
   gaugeImageFileName,
   productMixImageFileName,
+  productionSalesImageFileName,
 } from "@/lib/chat/answer-image";
 import { parseProductRevenueMix } from "@/lib/chat/product-revenue-mix";
 import { parseIndustryComparison } from "@/components/app/industry-comparison/industry-comparison-model";
@@ -42,6 +44,11 @@ import { FollowSymbolButton } from "@/components/app/follow-symbol-button";
 import { SymbolSnapshotCard } from "@/components/app/symbol-snapshot-card";
 import { ValuationGaugeCards } from "@/components/app/valuation-gauge-cards";
 import { OptionComparisonCard } from "@/components/app/option-comparison-card";
+import { ProductionSalesTrendCard } from "@/components/app/production-sales-trend-card";
+import {
+  PRODUCTION_SALES_VIEWS,
+  type ProductionSalesView,
+} from "@/lib/chat/production-sales-trend";
 import { OptionAnalyticsCard } from "@/components/app/option-analytics-card";
 import { hasOptionAnalyticsCard } from "@/lib/chat/option-analytics";
 import { optionViewsWithRows } from "@/lib/chat/option-comparison";
@@ -256,6 +263,20 @@ function AssistantBlock({
         fileName: gaugeImageFileName(valuationGauges.symbol),
       }
     : undefined;
+  // Change 077 «production-sales-quantity-chart»: the card replaces its text on screen. The view is kept here so the
+  // shared picture is the view on screen.
+  const productionSales = block.productionSalesTrend ?? null;
+  const [productionView, setProductionView] = useState<ProductionSalesView>(
+    PRODUCTION_SALES_VIEWS[0].id,
+  );
+  const productionImage = productionSales
+    ? {
+        content: <ProductionSalesTrendCard data={productionSales} view={productionView} />,
+        width: 800,
+        fileName: productionSalesImageFileName(productionSales.companySymbol),
+        variant: productionView,
+      }
+    : undefined;
   const financialStatementAnalysis = block.financialStatementAnalysisResult;
   const dailyTradesSource = "منبع: آمار معاملات روزانه";
   const sourceMatch = message.match(/\s*(منبع: آمار معاملات روزانه)[.。]?\s*$/u);
@@ -295,7 +316,8 @@ function AssistantBlock({
     !symbolSnapshot &&
     !valuationGauges &&
     !optionComparison &&
-    !optionAnalytics;
+    !optionAnalytics &&
+    !productionSales;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
   // comparison renders its full table, also where the screen shows cards.
@@ -313,6 +335,7 @@ function AssistantBlock({
       : null;
   const answerImage =
     gaugeImage ??
+    productionImage ??
     (markdownPicture
       ? {
           ...markdownPicture,
@@ -343,7 +366,8 @@ function AssistantBlock({
           symbolSnapshot ||
           valuationGauges ||
           optionComparison ||
-          optionAnalytics) && (
+          optionAnalytics ||
+          productionSales) && (
           <div className="space-y-1">
             {showsMarkdown && (
               <MarkdownMessage content={displayMessage} direction={isRtlMessage ? "rtl" : "ltr"} />
@@ -361,6 +385,13 @@ function AssistantBlock({
             {valuationGauges && <ValuationGaugeCards data={valuationGauges} />}
             {optionComparison && <OptionComparisonCard data={optionComparison} />}
             {optionAnalytics && <OptionAnalyticsCard data={optionAnalytics} />}
+            {productionSales && (
+              <ProductionSalesTrendCard
+                data={productionSales}
+                view={productionView}
+                onViewChange={setProductionView}
+              />
+            )}
             {financialStatementAnalysis && (
               <FinancialStatementAnalysisCard data={financialStatementAnalysis} />
             )}

@@ -960,7 +960,7 @@ public sealed class Feature148ScriptedAiModelClient : IAiModelClient
 }
 
 /// <summary>Records every entity type the ingestion context materializes, so a test can prove which tables were read.</summary>
-public sealed class Feature148TableReadRecorder : IMaterializationInterceptor
+public sealed class Feature148TableReadRecorder
 {
     private readonly ConcurrentDictionary<string, int> _types = new(StringComparer.Ordinal);
 
@@ -970,9 +970,20 @@ public sealed class Feature148TableReadRecorder : IMaterializationInterceptor
 
     public void Reset() => _types.Clear();
 
+    public void Record(object entity) => _types.AddOrUpdate(entity.GetType().Name, 1, (_, count) => count + 1);
+}
+
+/// <summary>
+/// One instance for all hosts: EF Core builds one internal service provider per materialization interceptor instance and
+/// fails every test of the run after the 20th. The recorder comes from the host of the context.
+/// </summary>
+public sealed class Feature148TableReadInterceptor : IMaterializationInterceptor
+{
+    public static readonly Feature148TableReadInterceptor Instance = new();
+
     public object InitializedInstance(MaterializationInterceptionData materializationData, object entity)
     {
-        _types.AddOrUpdate(entity.GetType().Name, 1, (_, count) => count + 1);
+        materializationData.Context.GetService<Feature148TableReadRecorder>().Record(entity);
         return entity;
     }
 }
@@ -1087,7 +1098,8 @@ public static class Feature148ChatHost
             services.AddDbContext<FinancialIngestionDbContext>(options => options
                 .UseInMemoryDatabase(databaseName)
                 .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning))
-                .AddInterceptors(reads));
+                .AddInterceptors(Feature148TableReadInterceptor.Instance));
+            services.AddSingleton(reads);
             services.RemoveAll<IAiModelClient>();
             services.AddSingleton<IAiModelClient>(fake);
             services.RemoveAll<ISemanticCapabilityExecutionObserver>();

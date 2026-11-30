@@ -99,6 +99,11 @@ public sealed class TelegramAssistantResponseRenderer(
             return Split(EscapeMarkdownV2(gaugeText.ToString().Trim()));
         }
 
+        if (response.ProductionSalesTrendResult is { } productionSales)
+        {
+            return RenderProductionSalesTrend(response, productionSales);
+        }
+
         if (response.MonthlyProductTrendResult is not null)
         {
             return RenderMonthlyProductTrend(response.MonthlyProductTrendResult);
@@ -493,6 +498,37 @@ public sealed class TelegramAssistantResponseRenderer(
                 parts.Count,
                 part,
                 Media: index == 0 ? media : null))
+            .ToArray();
+    }
+
+    /// <summary>Change 077 «production-sales-quantity-chart»: the composed text under a picture of the default view.</summary>
+    private IReadOnlyList<TelegramAssistantRenderedMessage> RenderProductionSalesTrend(
+        AiQueryResponse response,
+        FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult result)
+    {
+        var builder = new StringBuilder(FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendTextComposer.Compose(result))
+            .AppendLine();
+        AppendUsage(builder, response);
+        AppendSuggestedActions(builder, response);
+
+        TelegramAssistantMediaAttachment? media = null;
+        try
+        {
+            media = monthlyTrendChartRenderer.Render(result);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Telegram production and sales image rendering failed for symbol {Symbol}; returning the text only.",
+                result.CompanySymbol);
+        }
+
+        var parts = SplitText(EscapeMarkdownV2(builder.ToString().Trim()),
+            media is null ? TelegramMessageLimit : TelegramPhotoCaptionLimit);
+        return parts
+            .Select((part, index) => new TelegramAssistantRenderedMessage(
+                index + 1, parts.Count, part, Media: index == 0 ? media : null))
             .ToArray();
     }
 

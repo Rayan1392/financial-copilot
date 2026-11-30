@@ -1,0 +1,52 @@
+ok - bakabl/light/1280px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - bakabl/light/1280px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - bakabl/light/360px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - bakabl/light/360px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - bakabl/light/390px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - bakabl/light/390px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - bakabl/light/360px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - bakabl/light/360px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - bakabl/dark/1280px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - bakabl/dark/1280px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.35:1
+ok - bakabl/dark/360px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - bakabl/dark/360px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.30:1
+ok - bakabl/dark/390px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - bakabl/dark/390px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.30:1
+ok - bakabl/dark/360px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - bakabl/dark/360px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.30:1
+ok - large/light/1280px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - large/light/1280px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - large/light/360px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - large/light/360px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - large/light/390px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - large/light/390px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - large/light/360px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - large/light/360px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - large/dark/1280px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - large/dark/1280px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.35:1
+ok - large/dark/360px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - large/dark/360px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.30:1
+ok - large/dark/390px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - large/dark/390px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.30:1
+ok - large/dark/360px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - large/dark/360px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.30:1
+ok - gaps/light/1280px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - gaps/light/1280px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - gaps/light/360px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - gaps/light/360px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - gaps/light/390px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - gaps/light/390px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - gaps/light/360px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.60:1
+ok - gaps/light/360px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.60:1
+ok - gaps/dark/1280px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - gaps/dark/1280px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.35:1
+ok - gaps/dark/360px/default/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - gaps/dark/360px/default/تولید در برابر فروش: no sideways scroll, min contrast 5.30:1
+ok - gaps/dark/390px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - gaps/dark/390px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.30:1
+ok - gaps/dark/360px/compact/مقایسه با سال قبل: no sideways scroll, min contrast 5.30:1
+ok - gaps/dark/360px/compact/تولید در برابر فروش: no sideways scroll, min contrast 5.30:1
+ok - share picture light/year-comparison: 1600×1652
+ok - share picture light/production-vs-sales: 1600×1580
+ok - share picture dark/year-comparison: 1600×1652
+ok - share picture dark/production-vs-sales: 1600×1580

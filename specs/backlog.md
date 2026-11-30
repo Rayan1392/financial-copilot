@@ -64,3 +64,5 @@ Ideas and deferred work that are not yet a spec.
 - Feature 172: an end-to-end PostgreSQL chat test for `option_screen` (question → payload → replay → billing, and switch off); the store, history reader and performance tests exist.
 - Feature 173: links from individual tiles and term popovers of the option cards to their guide sections (only the footer link per card is in scope, OQ-227).
 - Feature 173: gamification of options learning — eight ideas in `specs/173-options-learning-guide/design-proposal.md`, section 11; if wanted, start with the learning path with checkpoints as its own feature (OQ-228).
+- 077 change `production-sales-quantity-chart`: Report Discussion (162) for the production and sales quantity answer. Today «روند تولید و فروش X» can be discussed because the answer is the sales chart; after the change it cannot.
+- 077 change `production-sales-quantity-chart`: the quantity figures in the analysis data pack (162/163), on the symbol card (156), and a starter card for the new answer (OQ-234 left it out).

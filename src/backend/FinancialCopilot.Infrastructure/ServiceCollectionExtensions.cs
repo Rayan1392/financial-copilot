@@ -1505,6 +1505,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFollowUpSuggestionProvider, MonthlySalesQualityRankingFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, QuarterlyFinancialReportFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, FinancialStatementAnalysisFollowUpProvider>();
+        services.AddScoped<ProductionSalesTrendFollowUpAction>();
+        services.AddScoped<IFollowUpSuggestionProvider, ProductionSalesTrendFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, BalanceSheetReportFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, IndustryComparisonFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, SingleSymbolFollowUpProvider>();

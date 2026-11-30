@@ -26,6 +26,19 @@ public sealed class TelegramChannelMonthlyReportHandlerTests
         Assert.Equal(0, fixture.RefreshCalls);
     }
 
+    // Change 077 «production-sales-quantity-chart», AC-09: the channel post stays the sales chart with the switch on.
+    [Fact]
+    public async Task The_internal_question_is_the_sales_chart_question()
+    {
+        using var fixture = new Fixture();
+        fixture.HasFreshSnapshot = true;
+        await fixture.HandleAsync();
+
+        Assert.Equal("روند فروش ماهانه کاوه", fixture.LastQuestion);
+        Assert.Null(ProductionSalesTrendIntentRules.TryMatch(fixture.LastQuestion));
+        Assert.True(MonthlyActivityTrendIntentRules.LooksLikeMonthlyActivityTrendQuery(fixture.LastQuestion));
+    }
+
     [Fact]
     public async Task New_post_requests_one_gauge_refresh_and_a_replay_requests_none()
     {
@@ -258,6 +271,7 @@ public sealed class TelegramChannelMonthlyReportHandlerTests
                 return Task.FromResult(new AiQueryResponse(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
                     default, null, null, null, null, null, null, false, null, null, MonthlyActivityTrendResult: trend));
             });
+            questions = (ServiceStub)(object)orchestration;
             var conversations = Stub<FinancialCopilot.Application.Conversations.IConversationRepository>(method =>
             {
                 Assert.Equal("CreateEmptyAsync", method.Name);
@@ -278,6 +292,9 @@ public sealed class TelegramChannelMonthlyReportHandlerTests
                 Microsoft.Extensions.Options.Options.Create(Options), GaugeRefresh, TimeProvider.System, new RecordingLogger(Logs));
         }
 
+        private readonly ServiceStub questions;
+        public string? LastQuestion => (questions.LastArguments?.FirstOrDefault() as AiQueryRequest)?.Message;
+
         public RecordingCodalGaugeRefreshTrigger GaugeRefresh { get; } = new();
 
         public Task<TelegramAssistantResult> HandleAsync() => Handler.HandleAsync(Update, Actor, default);
@@ -292,7 +309,12 @@ public sealed class TelegramChannelMonthlyReportHandlerTests
     {
         public Func<MethodInfo, object?> InvokeMethod { get; set; } =
             method => throw new InvalidOperationException($"Unexpected call to {method.Name}");
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => InvokeMethod(targetMethod!);
+        public object?[]? LastArguments { get; private set; }
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            LastArguments = args;
+            return InvokeMethod(targetMethod!);
+        }
     }
 
     private static T Stub<T>(Func<MethodInfo, object?>? handler = null) where T : class

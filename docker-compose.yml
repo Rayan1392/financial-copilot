@@ -172,6 +172,8 @@ services:
         TsetmcPolling__InstrumentStateIntervalSeconds: ${TSETMC_INSTRUMENT_STATE_INTERVAL_SECONDS:-300}
         # Feature 172: daily option analytics snapshot after the end-of-day datasets; off by default.
         TsetmcPolling__OptionAnalyticsSnapshotEnabled: ${TSETMC_OPTION_ANALYTICS_SNAPSHOT_ENABLED:-false}
+        # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
+        ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}
         # Feature 168: option comparison answers. Off until an operator turns the switch on. The
         # risk-free rate is the compounded yearly yield of fixed-income funds (OQ-178).
         OptionAnswers__Enabled: ${OPTION_ANSWERS_ENABLED:-false}

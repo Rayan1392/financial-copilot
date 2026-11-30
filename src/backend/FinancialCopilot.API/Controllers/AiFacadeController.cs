@@ -70,7 +70,9 @@ public sealed class AiFacadeController(
             OptionScenario: routingScope?.IsActive == true &&
                 capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionScenario, OptionAnalyticsCapability.ScenarioCode).IsAvailable == true,
             OptionScreen: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionScreen, OptionAnalyticsCapability.ScreenCode).IsAvailable == true));
+                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionScreen, OptionAnalyticsCapability.ScreenCode).IsAvailable == true,
+            ProductionSalesTrend: routingScope?.IsActive == true &&
+                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.ProductionSalesTrend, ProductionSalesTrendCapability.Code).IsAvailable == true));
     }
 
     [HttpPost("query")]

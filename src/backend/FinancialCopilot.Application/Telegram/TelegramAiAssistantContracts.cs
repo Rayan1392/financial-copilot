@@ -117,6 +117,9 @@ public interface ITelegramMonthlyTrendChartRenderer
     // an infrastructure concern and the web/API response contracts are unchanged.
     TelegramAssistantMediaAttachment Render(ProductRevenueMixResponse result) =>
         throw new NotSupportedException("Product revenue mix image rendering is not supported.");
+
+    TelegramAssistantMediaAttachment Render(FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult result) =>
+        throw new NotSupportedException("Production and sales image rendering is not supported.");
 }
 
 public interface ITelegramChannelMonthlyReportHandler

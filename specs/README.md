@@ -398,6 +398,7 @@ This package adds two specs for turning Noavaran Amin monthly production/sales h
 
 Changes to 077:
 
+- [Monthly production and sales quantity chart](077-ai-monthly-production-sales-trend-query/changes/production-sales-quantity-chart/design-proposal.md) ([story](077-ai-monthly-production-sales-trend-query/changes/production-sales-quantity-chart/user-story.md), [tasks](077-ai-monthly-production-sales-trend-query/changes/production-sales-quantity-chart/tasks.md)) — Gate A and Gate B approved 2026-11-30 (OQ-236 a); implemented 2026-11-30, switch off; AC-13 (real device) and AC-16 (owner check) open.
 - [Previous-year bars of the sales chart](077-ai-monthly-production-sales-trend-query/changes/fix-previous-year-bars/design-proposal.md) ([tasks](077-ai-monthly-production-sales-trend-query/changes/fix-previous-year-bars/tasks.md)) — BUG-060, Gate A and Gate B approved 2026-11-30.
 
 ## Implementation Order
@@ -411,6 +412,8 @@ Changes to 077:
 ## Core Rule
 
 The AI must not calculate historical production/sales trends from raw Noavaran line items at query time. It should read one derived trend table, plus company resolution if needed.
+
+Exception (OQ-236, owner, 2026-11-30): the monthly production and sales quantity answer (077 change `production-sales-quantity-chart`) reads the stored product-report line items of one company, at most 25 months, and computes them in the deterministic `ProductionSalesQuantityPolicy`. The LLM does no arithmetic there either.
 
 
 # Telegram Proactive Market Assistant — Spec Pack

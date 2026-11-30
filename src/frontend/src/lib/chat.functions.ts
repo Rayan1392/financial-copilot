@@ -12,6 +12,7 @@ import type { CashFlowReportResult } from "@/components/app/cash-flow-report/cas
 import type { ValuationGaugeCardsResult } from "@/lib/chat/valuation-gauges";
 import type { OptionComparison } from "@/lib/chat/option-comparison";
 import type { OptionAnalytics } from "@/lib/chat/option-analytics";
+import type { ProductionSalesTrend } from "@/lib/chat/production-sales-trend";
 
 export interface ChatThread {
   id: string;
@@ -51,6 +52,8 @@ export interface AssistantChatBlock {
   optionComparison?: OptionComparison | null;
   /** Feature 170: one contract's figures or an underlying's volatility (live and history). */
   optionAnalytics?: OptionAnalytics | null;
+  /** Change 077: monthly production and sales quantities, validated (live and history). */
+  productionSalesTrend?: ProductionSalesTrend | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -478,6 +481,8 @@ export interface AssistantContentResponse {
   optionComparison?: OptionComparison | null;
   /** Feature 170: one contract's figures or an underlying's volatility (live and history). */
   optionAnalytics?: OptionAnalytics | null;
+  /** Change 077: parsed by `parseProductionSalesTrend`; an unknown shape shows the text answer. */
+  productionSalesTrendResult?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -766,6 +771,8 @@ export interface ChatCapabilityAvailability {
   optionScenario?: boolean;
   /** Feature 172: option screen answers; absent on an older API. */
   optionScreen?: boolean;
+  /** Change 077: monthly production and sales quantity answers; absent on an older API. */
+  productionSalesTrend?: boolean;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })

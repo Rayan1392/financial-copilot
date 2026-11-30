@@ -60,7 +60,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     // Feature 171: option scenarios, behind OptionAnalytics:ScenarioEnabled.
     bool OptionScenario = false,
     // Feature 172: option screens, behind OptionAnalytics:ScreenEnabled.
-    bool OptionScreen = false);
+    bool OptionScreen = false,
+    // Change 077: monthly production and sales quantities, behind ProductionSalesTrend:Enabled.
+    bool ProductionSalesTrend = false);
 
 public sealed record CapabilityStarterPromptHttpResponse(
     string CapabilityCode,
@@ -115,7 +117,8 @@ public sealed record AiQueryHttpResponse(
     // Feature 159 change «standalone-valuation-gauge-cards»: present only when at least one card is usable.
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
-    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -406,7 +409,8 @@ public sealed record AssistantMessageContentResponse(
     GroundedAnalysisHttpResponse? GroundedAnalysis = null,
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
-    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,

@@ -260,6 +260,9 @@ Optional context that may be supplied to future orchestration beyond persisted c
 - Product-level sales
 - Product-level production
 - Average selling price
+- Company unit (واحد مبنای شرکت): the one measurement unit of a company's monthly production and sales totals: among its units with a production quantity in the two-year window, the one with the largest absolute sales amount. Units are never converted, and amounts of money are not units
+- Monthly production quantity (مقدار تولید): sum of `ProductionQuantity` over the month's product rows in the company unit. Nulls are not added; all null is missing («—»), not zero. It can count a product that is the raw material of another product of the company
+- Monthly sales quantity (مقدار فروش): the same sum of `SalesQuantity`, returns included. It is a quantity, not the sales amount (مبلغ فروش) of the sales chart
 
 ### Financial Health
 

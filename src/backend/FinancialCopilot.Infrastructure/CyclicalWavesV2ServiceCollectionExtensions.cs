@@ -111,6 +111,15 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionScreenerUseCase,
             FinancialCopilot.Application.FinancialData.Options.Analytics.OptionScreenerUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, OptionScreenCapabilityExecutor>();
+        // Change 077 «production-sales-quantity-chart»: off by default, read-only over the stored product reports.
+        services.AddOptions<FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions>()
+            .BindConfiguration(FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions.SectionName);
+        services.AddScoped<FinancialCopilot.Application.FinancialData.ProductionSales.IProductionSalesQuantityReader,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.NadpcoApi.EfCoreProductionSalesQuantityReader>();
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.ProductionSales.IProductionSalesTrendObserver,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.NadpcoApi.ProductionSalesTrendTelemetry>();
+        services.AddScoped<IProductionSalesTrendMatcher, ProductionSalesTrendMatcher>();
+        services.AddScoped<IConversationalCapabilityExecutor, ProductionSalesTrendCapabilityExecutor>();
         var optionAnalyticsSection = FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName;
         services.AddSingleton<IChatCapabilityAvailability>(new ChatCapabilityAvailability(
             financialData.ChatProvider, capabilitySources, relativeValuationEnabled, valuationGaugeCardsEnabled,
@@ -118,7 +127,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             configuration.GetValue<bool>($"{optionAnalyticsSection}:ContractAnalysisEnabled"),
             configuration.GetValue<bool>($"{optionAnalyticsSection}:VolatilityEnabled"),
             configuration.GetValue<bool>($"{optionAnalyticsSection}:ScenarioEnabled"),
-            configuration.GetValue<bool>($"{optionAnalyticsSection}:ScreenEnabled")));
+            configuration.GetValue<bool>($"{optionAnalyticsSection}:ScreenEnabled"),
+            configuration.GetValue<bool>(
+                $"{FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions.SectionName}:Enabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

@@ -86,7 +86,8 @@ public sealed record AssistantMessagePayload(
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
     // Feature 170: option analytics answer; null on every other turn and on old payloads.
-    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null);
 
 public sealed record ConversationExchange(
     Guid ConversationId,

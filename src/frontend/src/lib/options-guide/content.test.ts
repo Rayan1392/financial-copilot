@@ -7,12 +7,17 @@ import {
   OPTION_ANALYTICS_LABEL,
   OPTION_ANALYTICS_MONEYNESS_TEXT,
   OPTION_ANALYTICS_SIDE_TEXT,
+  OPTION_ANALYTICS_WORDING,
   OPTION_IV_HISTORY,
   OPTION_SCENARIO_LABEL,
   OPTION_SCENARIO_THRESHOLD_LABEL,
   OPTION_SCENARIO_TITLE,
 } from "@/lib/chat/option-analytics";
-import { OPTION_THEORETICAL_NOTE, OPTION_VIEW_TAB } from "@/lib/chat/option-comparison";
+import {
+  OPTION_THEORETICAL_NOTE,
+  OPTION_VIEW_NOTE,
+  OPTION_VIEW_TAB,
+} from "@/lib/chat/option-comparison";
 import {
   OPTION_SCREEN,
   OPTION_SCREEN_FIELDS,
@@ -141,6 +146,21 @@ describe("options guide content", () => {
         expect(section.paragraphs[index], `${section.anchor} rule ${index}`).toBeDefined();
     }
     expect(new Set(OPTIONS_GUIDE_SECTIONS.map((section) => section.title)).size).toBe(21);
+  });
+
+  it("never presents exercise as automatic or as tied to one settlement (OQ-237)", () => {
+    const texts = [
+      ...OPTIONS_GUIDE_WORDING,
+      ...OPTION_ANALYTICS_WORDING,
+      ...Object.values(OPTION_VIEW_NOTE),
+    ];
+    for (const text of texts)
+      for (const claim of ["قرارداد اعمال نمی‌شود", "اعمال می‌شود", "اعمال فقط در سررسید"])
+        expect(text).not.toContain(claim);
+    for (const view of ["Call", "Put"] as const)
+      expect(OPTION_VIEW_NOTE[view]).toContain("درخواست دارنده");
+    for (const term of ["درخواست اعمال", "تسویهٔ نقدی", "تسویهٔ فیزیکی", "نکول"])
+      expect(OPTIONS_GUIDE_GLOSSARY.some((entry) => entry.term === term)).toBe(true);
   });
 
   it("has a text alternative for every diagram a section shows", () => {

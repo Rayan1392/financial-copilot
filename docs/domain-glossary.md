@@ -288,7 +288,11 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **Put (اختیار فروش):** the right to sell the underlying at the strike price. Symbols start with ط.
 - **Underlying (دارایی پایه):** the share the contract is written on.
 - **Strike price (قیمت اعمال):** the price per share at which the option is exercised.
-- **Expiry (سررسید):** the last day the contract exists; a contract past its expiry is not part of a chain.
+- **Expiry (سررسید):** the last day the contract exists, as the provider sends it (`ExpiryDate`); a contract past its expiry is not part of a chain. It is not a cash settlement date, and no settlement date is derived from it.
+- **Exercise request (درخواست اعمال):** the holder's request for cash or physical settlement within the deadline. Exercise is not automatic: without a request even an in-the-money contract may expire unexercised.
+- **Physical settlement (تسویهٔ فیزیکی):** at the contract's physical expiry, on the holder's request, without the writer's consent, for an in-, at- or out-of-the-money contract. Money: strike × contract size × quantity; shares: contract size × quantity.
+- **Cash settlement (تسویهٔ نقدی):** usually one business day before the physical expiry, only in the money, needs the holder's request and the writer's consent. Amount: the in-the-money difference of the settlement price and the strike × contract size × quantity; no share moves. Not modelled: the date and the settlement price have no source here. The date is a separate concept from the physical settlement date and comes from the contract specifications and exchange notices. The premium is not part of either settlement amount.
+- **Writer default (نکول):** the writer not fulfilling a physical settlement; the unfulfilled part and the penalty follow the exchange rules and differ from cash settlement. Not modelled.
 - **Contract size (اندازه قرارداد):** shares covered by one contract.
 - **Open interest (موقعیت‌های باز):** contracts currently open.
 - **Order-book level:** one price step of resting orders, 1 (best) to 5, with bid and ask price, volume and order count. A side without an order is absent, not zero.
@@ -349,7 +353,7 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **Trading session (جلسهٔ معاملاتی):** Saturday to Wednesday; official holidays are not counted (OQ-217).
 - **Reachable range (بازهٔ شدنی):** the underlying prices the daily band allows by a valuation date: today's limits [L, U] today, and [L(1−b)ⁿ, U(1+b)ⁿ] after n trading sessions; from an older band, today's price × (1 ± b) per session. A grid cell outside it is infeasible (shown dimmed and starred) and is left out of the lowest and highest result. With no stored band every cell counts as feasible and the answer says reach is unknown.
 - **Days to reach (روزهای لازم):** the minimum number of trading sessions after today an underlying price needs to fall inside the reachable range (0 = reachable today); not a forecast. Unknown when no band is stored.
-- **Full-loss threshold (آستانهٔ زیان کامل):** the underlying price at expiry at or beyond which the option is not exercised: a call at or below strike × (1 + exercise fee), rounded down to whole rial; a put at or above strike × (1 − exercise fee − transfer tax), rounded up. For a holder the whole amount paid is lost; a writer keeps the premium; a covered call keeps the share.
+- **Full-loss threshold (آستانهٔ زیان کامل):** the underlying price at expiry at or beyond which exercising does not pay the holder, so the model assumes no exercise request: a call at or below strike × (1 + exercise fee), rounded down to whole rial; a put at or above strike × (1 − exercise fee − transfer tax), rounded up. For a holder the whole amount paid is lost; a writer keeps the premium; a covered call keeps the share.
 - **Capital basis (مبنای درصد):** what a percent P&L is measured on: the total paid by a holder (premium plus trade fee), the premium received by a writer, the net capital of a covered call (share price − premium + trade fee on the premium). Percent is rounded down to one decimal.
 
 ## Option Screening and IV History (Feature 172)

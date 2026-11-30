@@ -33,6 +33,7 @@ Per share, with fees, for the requested quantity. Definitions are in
 - **Fill price**: volume-weighted price over order-book levels 1 to 5; ask side for a buyer, bid
   side for a writer. A row is `Fillable`, `NotFillable` (orders exist but fewer contracts than
   asked) or `NoOrder`.
+- The exercise figures assume physical settlement on the holder's request (OQ-237); cash settlement is not modelled.
 - **Call**: effective purchase cost = strike × (1 + exercise fee) + fill ask × (1 + trade fee);
   break-even distance from the underlying price; intrinsic value; time value; implied annual rate
   = time value ÷ strike × 365 ÷ days, only for in-the-money calls; simple leverage («اهرم ساده»,

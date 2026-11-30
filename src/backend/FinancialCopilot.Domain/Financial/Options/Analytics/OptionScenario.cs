@@ -494,7 +494,8 @@ public static class OptionScenarioCalculator
     }
 
     /// <summary>
-    /// The P&amp;L at expiry as a function of the underlying price. The holder exercises when exercising pays after its
+    /// The P&amp;L at expiry as a function of the underlying price. Exercise is not automatic at the exchange; the model
+    /// assumes physical settlement and that the holder requests it (OQ-237) when exercising pays after its
     /// exercise costs (call: S − K − exercise fee; put: K − S − exercise fee − transfer tax); otherwise the contract
     /// lapses and no exercise cost is paid. It is linear on each side of that threshold, which gives the break-evens.
     /// </summary>

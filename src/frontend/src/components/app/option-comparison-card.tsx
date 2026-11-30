@@ -493,7 +493,8 @@ export function OptionComparisonCard({ data }: { data: OptionComparison }) {
         <p>{OPTION_VIEW_NOTE[view.view]}</p>
         {oneContractAtExpiry != null && (
           <p>
-            مبلغ لازم در سررسید برای اعمال یک قرارداد {toPersianDigits(visibleRows[0].symbol)}:{" "}
+            مبلغ لازم در سررسید برای اعمال فیزیکی یک قرارداد{" "}
+            {toPersianDigits(visibleRows[0].symbol)}، با کارمزد اعمال:{" "}
             <span className="text-foreground">{formatOptionMoney(oneContractAtExpiry)}</span> ریال
           </p>
         )}

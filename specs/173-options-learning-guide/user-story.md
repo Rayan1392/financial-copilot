@@ -218,8 +218,10 @@ No change to capabilities, routes, intent rules or credits. Only the text of opt
   - diagrams have text alternatives;
   - there is no serious or critical axe-core finding.
 - [x] AC-08: Apart from the link line and the «بلک–شولز» spelling, the routing, payloads, credits and card contents of
-  Features 168–172 are unchanged (existing tests pass).
-- [ ] AC-09 (owner): the content, and especially its market-rule parts, is read and accepted before release.
+  Features 168–172 are unchanged (existing tests pass). Later exception, 2026-11-30: the exercise and settlement wording
+  of the cards and text answers follows the owner's rules (OQ-237).
+- [x] AC-09 (owner): the content, and especially its market-rule parts, is read and accepted before release. Accepted on
+  2026-11-30.
 
 ## Assumptions
 

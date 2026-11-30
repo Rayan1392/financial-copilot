@@ -116,7 +116,8 @@ model call. Domain: `OptionScenarioCalculator` (`Domain/Financial/Options/Analyt
   422 and the chat answers with the limits, not charged.
 - **Valuation.** Before expiry the Feature 169 Black–Scholes kernel at σ + Δσ (floored at 1%), where σ is the implied
   volatility at the price basis when solved, else the model's historical volatility (OQ-209); the answer names which.
-  At expiry the payoff: the holder exercises when it pays after the exercise costs.
+  At expiry the payoff, with an assumption the card and the text state (OQ-237): physical settlement, and the holder
+  requests exercise when it pays after the exercise costs. Exercise is not automatic. Cash settlement is not modelled.
 - **P&L per share** = sign × (value − entry) − trade fee on the entry − trade fee on the value (before expiry), plus the
   share leg of a covered call (no fees on it; the answer says so). At expiry the exercise fee on the strike is paid by
   the writer of a call and the holder of a put, and the transfer tax on the strike by the side that delivers the share

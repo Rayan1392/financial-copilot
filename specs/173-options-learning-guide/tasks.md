@@ -25,9 +25,12 @@ Status: Gate A: Approved by the owner on 2026-11-30 — Gate B: Approved by the 
   questions. Use hypothetical round-number examples and only the recorded facts of requirement 5.
 - [x] 1.3 Inline SVG diagrams with text alternatives: payoffs of long call, long put, short call and short put; covered
   call; time decay; delta against the underlying price.
-- [~] 1.4 **Checkpoint (owner):** send the content (a Markdown export of the module) for review of the market-rule
+- [x] 1.4 **Checkpoint (owner):** send the content (a Markdown export of the module) for review of the market-rule
   parts. Release waits for the answer (AC-09). Later tasks do not wait. Export ready:
-  `specs/173-options-learning-guide/content-review.md` (12 market-rule paragraphs flagged); owner's answer pending.
+  `specs/173-options-learning-guide/content-review.md` (market-rule paragraphs flagged). On 2026-11-30 the owner
+  approved the corrections of the first review, then sent the settlement rules (OQ-237); the settlement texts of the
+  guide, the cards and the text answers were rewritten from them. The owner accepted the new wording on
+  2026-11-30 («متن جدید تأیید»).
   The placeholder symbols «اخابر» and «ضمخا۹۰۲۱» were accepted by the owner on 2026-11-30.
 
 ### 2. Page
@@ -84,7 +87,7 @@ Status: Gate A: Approved by the owner on 2026-11-30 — Gate B: Approved by the 
 - [x] 6.1 `docs/option-contract-analytics.md` and `docs/option-comparison-answers.md`: the guide line and the setting.
 - [x] 6.2 `specs/README.md` index entry; `specs/backlog.md` (links in tiles and term popovers; gamification ideas
   referenced from the design).
-- [ ] 6.3 `CHANGELOG.md` line under `[Unreleased]` once the content is accepted (AC-09).
+- [x] 6.3 `CHANGELOG.md` line under `[Unreleased]` once the content is accepted (AC-09).
 
 ## Tests
 
@@ -117,9 +120,9 @@ Status: Gate A: Approved by the owner on 2026-11-30 — Gate B: Approved by the 
 - [x] In `src/frontend`: `npm run lint`, `npm run test` and `npm run build` green, and `npm run typecheck` adds no type
   error beyond `specs/test-baseline.md`. Vitest 901 passed, 3 failed tests plus 3 suites, all known (BUG-024, BUG-040,
   BUG-051); typecheck 37 = baseline; lint clean in touched files; build green.
-- [ ] Acceptance criteria in `user-story.md` all checked (AC-09 by the owner).
+- [~] Acceptance criteria in `user-story.md` all checked: AC-09 accepted by the owner on 2026-11-30; AC-04 partly by review only.
 - [x] Reference docs updated: `specs/README.md` index entry, affected `docs/*.md`.
-- [ ] User-visible change: a Persian line under `## [Unreleased]` in `CHANGELOG.md` once the content is accepted.
+- [x] User-visible change: a Persian line under `## [Unreleased]` in `CHANGELOG.md` once the content is accepted.
 - [x] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`; defects found → `specs/bugs.md`.
 
 ## Implementation Order

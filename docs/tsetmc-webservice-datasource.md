@@ -147,6 +147,8 @@ Returns every option contract the exchange lists, about 1,900 rows and 0.9 MB.
 | BeginDate, EndDate | int | `yyyyMMdd` | `BeginDate`, `ExpiryDate` |
 | AFactor, BFactor, CFactor, Delta, MarketSameRiskOP | — | Margin factors and risk figures | not stored |
 
+`EndDate` is stored as sent. `Option` returns no separate cash settlement date; none is derived from `EndDate` (OQ-237).
+
 Side from the ISIN prefix: `IRO9` and `IROA` are calls (symbols start with ض), `IROF` and `IROB`
 are puts (symbols start with ط). Any other row (embedded puts and similar, ISIN `IRS…`, symbols
 starting with ه or ظ) is not a listed call or put and is ignored.

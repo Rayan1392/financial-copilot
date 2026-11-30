@@ -22,6 +22,7 @@ import {
   OPTION_SCENARIO_ENTRY_SOURCE_TEXT,
   OPTION_SCENARIO_HEADLINE,
   OPTION_SCENARIO_LABEL,
+  OPTION_SCENARIO_EXERCISE_NOTE,
   OPTION_SCENARIO_NOTE,
   OPTION_SCENARIO_POSITION_TEXT,
   OPTION_SCENARIO_SHARE_LEG_NOTE,
@@ -1049,6 +1050,7 @@ export function OptionScenarioCard({ data }: { data: OptionScenarioAnalysis }) {
             {OPTION_ANALYTICS_LABEL.dataTime}: {dataTime}
           </p>
         )}
+        <p>{OPTION_SCENARIO_EXERCISE_NOTE}</p>
         <p>{OPTION_SCENARIO_NOTE}</p>
         <p>{OPTION_ANALYTICS_DISCLAIMER}</p>
         <OptionGuideLink kind="scenario" />

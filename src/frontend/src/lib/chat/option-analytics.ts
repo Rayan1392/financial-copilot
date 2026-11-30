@@ -510,6 +510,9 @@ export const OPTION_IV_HISTORY_SIDE_TEXT: Record<OptionAnalyticsSide, string> = 
 export const OPTION_SCENARIO_TITLE = "سناریوی سود و زیان";
 export const OPTION_SCENARIO_NOTE =
   "این جدول نتیجهٔ حرکت‌های فرضی قیمت، زمان و نوسان است، نه احتمال رخ دادن آن‌ها؛ ارزش پیش از سررسید با مدل حساب شده و در بازار کم‌عمق شاید بستن موقعیت به همین قیمت ممکن نباشد.";
+/** Exercise is not automatic: the assumption behind every figure at expiry (OQ-237). */
+export const OPTION_SCENARIO_EXERCISE_NOTE =
+  "نتیجهٔ سررسید با این فرض حساب شده است: تسویه فیزیکی است و دارنده هر جا که اعمال پس از کارمزد به سود او باشد درخواست اعمال می‌دهد. اعمال خودکار نیست؛ بدون درخواست، قرارداد در سود هم ممکن است بدون اعمال منقضی شود. نتیجهٔ تسویهٔ نقدی می‌تواند فرق کند.";
 export const OPTION_SCENARIO_SHARE_LEG_NOTE =
   "سهمِ کاورد کال بدون کارمزد خرید و فروش سهم حساب شده است.";
 export const OPTION_SCENARIO_BAND_UNKNOWN =
@@ -559,19 +562,19 @@ export const OPTION_SCENARIO_HEADLINE_POSITION: Record<string, string> = {
 export const OPTION_SCENARIO_THRESHOLD_LABEL: Record<string, string> = {
   full_loss: "زیان کامل در سررسید",
   premium_kept: "کل پریمیوم می‌ماند",
-  not_exercised: "قرارداد اعمال نمی‌شود",
+  not_exercised: "اعمال برای دارنده سودی ندارد",
 };
 
 export const OPTION_SCENARIO_THRESHOLD_OUTCOME: Record<string, string> = {
   full_loss: "کل {0} ریال پرداختی از دست می‌رود.",
-  premium_kept: "قرارداد اعمال نمی‌شود و کل پریمیوم برای شما می‌ماند.",
-  not_exercised: "قرارداد اعمال نمی‌شود؛ سهم نزد شما می‌ماند.",
+  premium_kept: "اعمال برای دارنده سودی ندارد؛ اگر اعمال نکند، کل پریمیوم برای شما می‌ماند.",
+  not_exercised: "اعمال برای دارنده سودی ندارد؛ اگر اعمال نکند، سهم نزد شما می‌ماند.",
 };
 
 export const OPTION_SCENARIO_THRESHOLD_SHORT: Record<string, string> = {
   full_loss: "زیان کامل",
-  premium_kept: "اعمال نمی‌شود",
-  not_exercised: "اعمال نمی‌شود",
+  premium_kept: "اعمال سودی ندارد",
+  not_exercised: "اعمال سودی ندارد",
 };
 
 export const OPTION_SCENARIO_THRESHOLD_PRICE = {
@@ -609,7 +612,6 @@ export const OPTION_SCENARIO_LABEL = {
   up: "بالا",
   down: "پایین",
   requested: "درخواستی",
-  exercised: "اعمال می‌شود",
   rial: "ریال",
   expiryUnchanged: "نوسان روی نتیجهٔ سررسید اثری ندارد.",
   minimumFeasible: "کمترین نتیجهٔ شدنی در جدول",
@@ -635,6 +637,7 @@ export const OPTION_SCENARIO_LABEL = {
 export const OPTION_ANALYTICS_WORDING: readonly string[] = [
   OPTION_SCENARIO_TITLE,
   OPTION_SCENARIO_NOTE,
+  OPTION_SCENARIO_EXERCISE_NOTE,
   OPTION_SCENARIO_SHARE_LEG_NOTE,
   OPTION_SCENARIO_BAND_UNKNOWN,
   ...Object.values(OPTION_SCENARIO_POSITION_TEXT),

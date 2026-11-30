@@ -85,6 +85,8 @@ public static class OptionAnalyticsWording
 
     public const string ScenarioTitle = "سناریوی سود و زیان";
     public const string ScenarioNote = "این جدول نتیجهٔ حرکت‌های فرضی قیمت، زمان و نوسان است، نه احتمال رخ دادن آن‌ها؛ ارزش پیش از سررسید با مدل حساب شده و در بازار کم‌عمق شاید بستن موقعیت به همین قیمت ممکن نباشد.";
+    /// <summary>Exercise is not automatic: the assumption behind every figure at expiry (OQ-237).</summary>
+    public const string ScenarioExerciseAssumption = "نتیجهٔ سررسید با این فرض حساب شده است: تسویه فیزیکی است و دارنده هر جا که اعمال پس از کارمزد به سود او باشد درخواست اعمال می‌دهد. اعمال خودکار نیست؛ بدون درخواست، قرارداد در سود هم ممکن است بدون اعمال منقضی شود. نتیجهٔ تسویهٔ نقدی می‌تواند فرق کند.";
     public const string ShareLegWithoutFees = "سهمِ کاورد کال بدون کارمزد خرید و فروش سهم حساب شده است.";
     public const string ScenarioLimits = "سناریو در این حدود محاسبه می‌شود: تغییر قیمت سهم تا ۵۰٪ بالا یا پایین (حداکثر ۲۱ نقطه)، حداکثر ۳ تعداد روز دلخواه پیش از سررسید، و تغییر نوسان تا ۵۰ واحد (حداکثر ۵ مقدار).";
 
@@ -149,8 +151,8 @@ public static class OptionAnalyticsWording
     public static readonly IReadOnlyDictionary<string, string> ThresholdOutcomes = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["full_loss"] = "زیان کامل در سررسید: کل {0} ریال پرداختی از دست می‌رود.",
-        ["premium_kept"] = "قرارداد اعمال نمی‌شود و کل پریمیوم برای شما می‌ماند.",
-        ["not_exercised"] = "قرارداد اعمال نمی‌شود؛ سهم نزد شما می‌ماند."
+        ["premium_kept"] = "اعمال برای دارنده سودی ندارد؛ اگر اعمال نکند، کل پریمیوم برای شما می‌ماند.",
+        ["not_exercised"] = "اعمال برای دارنده سودی ندارد؛ اگر اعمال نکند، سهم نزد شما می‌ماند."
     };
 
     public static readonly IReadOnlyDictionary<string, string> VolatilitySources = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -282,7 +284,7 @@ public static class OptionAnalyticsWording
     public static IEnumerable<string> All =>
         new[]
             {
-                ContractTitle, VolatilityTitle, Disclaimer, ScenarioTitle, ScenarioNote, ShareLegWithoutFees, ScenarioLimits,
+                ContractTitle, VolatilityTitle, Disclaimer, ScenarioTitle, ScenarioNote, ScenarioExerciseAssumption, ShareLegWithoutFees, ScenarioLimits,
                 HeadlineUp, HeadlineDown, HeadlineNoChange, AtExpiry, Today, ByDate, Profit, Loss, NoProfitLoss,
                 OnPremiumReceived, NotFeasibleByDate, MinimumSessions, NotFeasibleToday, FeasibleToday, FeasibilityUnknown,
                 BandFromEarlierDay, SessionsNote, InfeasibleMark, ThresholdAtOrBelow, ThresholdAtOrAbove,
@@ -548,6 +550,7 @@ public static class OptionAnalyticsTextComposer
             .AppendLine();
         // Design D4: a scenario is valued with its own volatility, so the 90-day historical line is left out.
         AppendInputs(builder, s.Inputs, includeModelVolatility: false);
+        builder.AppendLine(OptionAnalyticsWording.ScenarioExerciseAssumption);
         builder.AppendLine(OptionAnalyticsWording.ScenarioNote);
         builder.Append(OptionAnalyticsWording.Disclaimer);
         return builder.ToString();

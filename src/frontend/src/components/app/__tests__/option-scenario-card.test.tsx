@@ -8,6 +8,7 @@ import {
   OPTION_ANALYTICS_FLAG_TEXT,
   OPTION_ANALYTICS_WORDING,
   OPTION_SCENARIO_BAND_UNKNOWN,
+  OPTION_SCENARIO_EXERCISE_NOTE,
   OPTION_SCENARIO_NOTE,
   OPTION_SCENARIO_SHARE_LEG_NOTE,
   formatScenarioMove,
@@ -126,6 +127,7 @@ describe("OptionScenarioCard", () => {
     );
     expect(card.textContent).toContain("نوسان سناریو: ۴۰٫۰٪ (نوسان ضمنی قرارداد)");
     expect(card.textContent).toContain(OPTION_SCENARIO_NOTE);
+    expect(card.textContent).toContain(OPTION_SCENARIO_EXERCISE_NOTE);
     expect(card.textContent).toContain(OPTION_ANALYTICS_DISCLAIMER);
     expect(card.textContent).not.toContain(OPTION_SCENARIO_SHARE_LEG_NOTE);
     for (const word of BANNED) expect(card.textContent).not.toContain(word);

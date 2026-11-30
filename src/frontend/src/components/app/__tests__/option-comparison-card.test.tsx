@@ -201,7 +201,7 @@ describe("OptionComparisonCard", () => {
     expect(within(card).getByText(OPTION_ADVICE_NOTE)).toBeTruthy();
     expect(within(card).getByText("کارمزدها: معامله ۰٫۱۰٪، اعمال ۰٫۰۵٪")).toBeTruthy();
     expect(within(card).getByText(/زمان عمق سفارش: ۱۴۰۵\/۰۹\/۰۷/)).toBeTruthy();
-    expect(within(card).getByText(/مبلغ لازم در سررسید برای اعمال یک قرارداد/)).toBeTruthy();
+    expect(within(card).getByText(/مبلغ لازم در سررسید برای اعمال فیزیکی یک قرارداد/)).toBeTruthy();
   });
 
   it("keeps rows without orders collapsed until asked", () => {

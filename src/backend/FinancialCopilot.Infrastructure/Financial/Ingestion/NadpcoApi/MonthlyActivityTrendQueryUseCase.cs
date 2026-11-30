@@ -208,8 +208,7 @@ internal sealed class MonthlyActivityTrendQueryUseCase(
                 }
             }
 
-            var previousYearSales = previousSnap?.SameMonthPreviousYearSalesAmount
-                ?? previousSnap?.MonthlySalesAmount;
+            var previousYearSales = previousSnap?.MonthlySalesAmount;
             var isPreviousYearReported = previousSnap is not null;
 
             points.Add(new MonthlyActivityTrendChartPoint(

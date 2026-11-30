@@ -112,6 +112,26 @@ public sealed class MonthlyActivityTrendStaleComparisonBug076Tests
         Assert.Equal(129_113_133m, mehr.MonthlySalesAmount);
     }
 
+    // BUG-060: the bar of the previous year read that year's own "same month of the previous year" value first, so it
+    // would have shown the sales of two years ago from the first 1406 report on.
+    [Fact]
+    public async Task UseCase_PreviousYearBars_ShowThePreviousYearAndNotTheYearBeforeIt()
+    {
+        await using var db = CreateDb();
+        SeedSnapshots(db, [.. KgoharMonths, (1406, 1, 90_000_000m), (1406, 7, 200_000_000m)]);
+        await db.SaveChangesAsync();
+
+        var result = await CreateUseCase(db).ExecuteAsync(new MonthlyActivityTrendQuery("روند فروش ماهانه کگهر", Symbol));
+
+        Assert.NotNull(result);
+        // The Mehr 1405 snapshot stores the Mehr 1404 sales (74,179,191) as its own previous-year value.
+        var mehr = result.ChartPoints.Single(point => point.FiscalMonthIndex == 7);
+        Assert.Equal(1405, mehr.PreviousFiscalYear);
+        Assert.Equal(12_911.3133m, mehr.PreviousFiscalYearSalesAmount);
+        Assert.Equal(20_000m, mehr.CurrentFiscalYearSalesAmount);
+        Assert.Equal(7_133.069m, result.ChartPoints.Single(point => point.FiscalMonthIndex == 1).PreviousFiscalYearSalesAmount);
+    }
+
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------

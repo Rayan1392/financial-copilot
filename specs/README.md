@@ -396,6 +396,10 @@ This package adds two specs for turning Noavaran Amin monthly production/sales h
 [BUG-048 implementation plan](162-context-aware-financial-report-follow-up/changes/monthly-sales-report-routing-and-suggestions/tasks.md) covers deterministic report routing, product sales-rate suggestions, and analysis defaults for the monthly sales conversation.
 | `078-frontend-monthly-activity-trend-chart` | Render `monthlyActivityTrendResult` in the chat UI as a chart using the existing AI facade payload. |
 
+Changes to 077:
+
+- [Previous-year bars of the sales chart](077-ai-monthly-production-sales-trend-query/changes/fix-previous-year-bars/design-proposal.md) ([tasks](077-ai-monthly-production-sales-trend-query/changes/fix-previous-year-bars/tasks.md)) — BUG-060, Gate A and Gate B approved 2026-11-30.
+
 ## Implementation Order
 
 1. Implement spec 076 first.

@@ -34,5 +34,7 @@ export function guideDestination(action: GuideAction, source: GuideSource) {
       return { to: "/telegram-link" } as const;
     case "support":
       return { to: mobile ? "/m/account/messages" : "/messages" } as const;
+    case "options-guide":
+      return { to: "/options-guide", search: { source } } as const;
   }
 }

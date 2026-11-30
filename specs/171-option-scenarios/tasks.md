@@ -84,7 +84,7 @@ Status: Gate A: Approved by the owner on 2026-11-29 — Gate B: Approved by the 
   switch).
 - [x] 6.2 `docs/domain-glossary.md`: scenario grid, position, valuation date, volatility shift, days to reach.
 - [x] 6.3 `specs/README.md` index entry.
-- [ ] 6.4 `CHANGELOG.md` line under `[Unreleased]` only when the switch is turned on for users.
+- [x] 6.4 `CHANGELOG.md` line under `[Unreleased]` only when the switch is turned on for users. Done in v1.43.0 (2026-11-29).
 
 ## Tests
 
@@ -120,7 +120,7 @@ Status: Gate A: Approved by the owner on 2026-11-29 — Gate B: Approved by the 
   change's files stashed, so they predate it; the three `scripts/*.browser.test.mjs` suites need a browser.
 - [ ] Acceptance criteria in `user-story.md` all checked (AC-11 by the owner on production).
 - [x] Reference docs updated: `specs/README.md` index entry, affected `docs/*.md` and `README.md` sections.
-- [ ] User-visible change: CHANGELOG line when the switch is turned on (task 6.4).
+- [x] User-visible change: CHANGELOG line when the switch is turned on (task 6.4). v1.43.0.
 - [x] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`; defects found → `specs/bugs.md`.
 
 ## Implementation Order

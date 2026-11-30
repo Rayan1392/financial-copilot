@@ -4,13 +4,27 @@ import { guideDestination, guideReturnPath, parseGuideSearch } from "./navigatio
 import { safeInternalPath } from "@/lib/safe-redirect";
 
 describe("market guide navigation", () => {
-  it("contains five groups, fifteen unique examples and fourteen captures", () => {
+  it("contains six groups, sixteen unique examples and fourteen captures", () => {
     const examples = marketGuideGroups.flatMap((group) => group.examples);
-    expect(marketGuideGroups).toHaveLength(5);
-    expect(examples).toHaveLength(15);
-    expect(new Set(examples.map((example) => example.id)).size).toBe(15);
+    expect(marketGuideGroups).toHaveLength(6);
+    expect(examples).toHaveLength(16);
+    expect(new Set(examples.map((example) => example.id)).size).toBe(16);
     expect(examples.filter((example) => example.image)).toHaveLength(14);
-    expect(examples.find((example) => !example.image)?.id).toBe("telegram");
+    expect(examples.filter((example) => !example.image).map((example) => example.id)).toEqual([
+      "options-guide",
+      "telegram",
+    ]);
+  });
+
+  it("opens the options learning guide in the reader's workspace (Feature 173)", () => {
+    expect(guideDestination("options-guide", "desktop")).toEqual({
+      to: "/options-guide",
+      search: { source: "desktop" },
+    });
+    expect(guideDestination("options-guide", "mobile")).toEqual({
+      to: "/options-guide",
+      search: { source: "mobile" },
+    });
   });
 
   it("only preserves known example and workspace IDs across sign-in", () => {

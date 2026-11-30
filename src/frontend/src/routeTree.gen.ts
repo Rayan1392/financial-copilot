@@ -13,6 +13,7 @@ import { Route as VerifyEnrollmentRouteImport } from './routes/verify-enrollment
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReleasesRouteImport } from './routes/releases'
+import { Route as OptionsGuideRouteImport } from './routes/options-guide'
 import { Route as MarketGuideRouteImport } from './routes/market-guide'
 import { Route as MRouteImport } from './routes/m'
 import { Route as LaunchFailedRouteImport } from './routes/launch-failed'
@@ -71,6 +72,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ReleasesRoute = ReleasesRouteImport.update({
   id: '/releases',
   path: '/releases',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OptionsGuideRoute = OptionsGuideRouteImport.update({
+  id: '/options-guide',
+  path: '/options-guide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MarketGuideRoute = MarketGuideRouteImport.update({
@@ -282,6 +288,7 @@ export interface FileRoutesByFullPath {
   '/launch-failed': typeof LaunchFailedRoute
   '/m': typeof MRouteWithChildren
   '/market-guide': typeof MarketGuideRoute
+  '/options-guide': typeof OptionsGuideRoute
   '/releases': typeof ReleasesRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -325,6 +332,7 @@ export interface FileRoutesByTo {
   '/launch': typeof LaunchRoute
   '/launch-failed': typeof LaunchFailedRoute
   '/market-guide': typeof MarketGuideRoute
+  '/options-guide': typeof OptionsGuideRoute
   '/releases': typeof ReleasesRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -371,6 +379,7 @@ export interface FileRoutesById {
   '/launch-failed': typeof LaunchFailedRoute
   '/m': typeof MRouteWithChildren
   '/market-guide': typeof MarketGuideRoute
+  '/options-guide': typeof OptionsGuideRoute
   '/releases': typeof ReleasesRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -417,6 +426,7 @@ export interface FileRouteTypes {
     | '/launch-failed'
     | '/m'
     | '/market-guide'
+    | '/options-guide'
     | '/releases'
     | '/reset-password'
     | '/verify-email'
@@ -460,6 +470,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/launch-failed'
     | '/market-guide'
+    | '/options-guide'
     | '/releases'
     | '/reset-password'
     | '/verify-email'
@@ -505,6 +516,7 @@ export interface FileRouteTypes {
     | '/launch-failed'
     | '/m'
     | '/market-guide'
+    | '/options-guide'
     | '/releases'
     | '/reset-password'
     | '/verify-email'
@@ -551,6 +563,7 @@ export interface RootRouteChildren {
   LaunchFailedRoute: typeof LaunchFailedRoute
   MRoute: typeof MRouteWithChildren
   MarketGuideRoute: typeof MarketGuideRoute
+  OptionsGuideRoute: typeof OptionsGuideRoute
   ReleasesRoute: typeof ReleasesRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
@@ -595,6 +608,13 @@ declare module '@tanstack/react-router' {
       path: '/releases'
       fullPath: '/releases'
       preLoaderRoute: typeof ReleasesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/options-guide': {
+      id: '/options-guide'
+      path: '/options-guide'
+      fullPath: '/options-guide'
+      preLoaderRoute: typeof OptionsGuideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/market-guide': {
@@ -938,6 +958,7 @@ const rootRouteChildren: RootRouteChildren = {
   LaunchFailedRoute: LaunchFailedRoute,
   MRoute: MRouteWithChildren,
   MarketGuideRoute: MarketGuideRoute,
+  OptionsGuideRoute: OptionsGuideRoute,
   ReleasesRoute: ReleasesRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,

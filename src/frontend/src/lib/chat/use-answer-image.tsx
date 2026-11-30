@@ -9,6 +9,8 @@ export type AnswerImageSource = {
   /** Width of the picture in CSS pixels. */
   width: number;
   fileName: string;
+  /** Which of several contents this is; another one is drawn again. */
+  variant?: string;
 };
 
 const currentTheme = () =>
@@ -19,11 +21,11 @@ const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() 
 /**
  * Draws an answer's picture on demand and keeps it for the answer. `getBlob` mounts the off-screen frame, captures it
  * and removes it again, also on failure. Calls made while a draw runs, and later calls in the same theme, get the same
- * picture; a theme change or a failed draw makes the next call draw again. The caller renders `frame`.
+ * picture; a theme or variant change or a failed draw makes the next call draw again. The caller renders `frame`.
  */
 export function useAnswerImage(image: AnswerImageSource | undefined) {
   const [mounted, setMounted] = useState(false);
-  const cache = useRef<{ theme: string; blob: Promise<Blob> } | null>(null);
+  const cache = useRef<{ key: string; blob: Promise<Blob> } | null>(null);
   const node = useRef<HTMLDivElement | null>(null);
   const nodeWaiter = useRef<((element: HTMLDivElement) => void) | null>(null);
 
@@ -39,9 +41,10 @@ export function useAnswerImage(image: AnswerImageSource | undefined) {
     if (element) nodeWaiter.current?.(element);
   }, []);
 
+  const variant = image?.variant ?? "";
   const getBlob = useCallback((): Promise<Blob> => {
-    const theme = currentTheme();
-    if (cache.current?.theme === theme) return cache.current.blob;
+    const key = `${currentTheme()}:${variant}`;
+    if (cache.current?.key === key) return cache.current.blob;
 
     const laidOut = (async () => {
       const element =
@@ -59,13 +62,13 @@ export function useAnswerImage(image: AnswerImageSource | undefined) {
       nodeWaiter.current = null;
       setMounted(false);
     });
-    const entry = { theme, blob };
+    const entry = { key, blob };
     cache.current = entry;
     blob.catch(() => {
       if (cache.current === entry) cache.current = null;
     });
     return blob;
-  }, []);
+  }, [variant]);
 
   /** Starts drawing ahead of the tap, so the picture is ready while the browser still accepts a share. */
   const warmUp = useCallback(() => {

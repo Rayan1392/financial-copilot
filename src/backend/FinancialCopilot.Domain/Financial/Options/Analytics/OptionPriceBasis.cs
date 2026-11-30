@@ -11,6 +11,12 @@ public enum OptionPriceBasisKind
     /// <summary>The last trade price of the underlying's trading date.</summary>
     LastTrade,
 
+    /// <summary>
+    /// The contract's closing price of a past trading date (Feature 172 backfill): no order book of that day exists.
+    /// Never chosen by <see cref="PriceBasisPolicy"/>; a backfilled snapshot row states it.
+    /// </summary>
+    Close,
+
     /// <summary>No market price: neither a usable mid nor a trade on the trading date.</summary>
     None
 }
@@ -45,6 +51,13 @@ public sealed record OptionPriceBasis(
     public bool SpreadAboveLimit => RelativeSpread is { } spread && spread > PriceBasisPolicy.MaximumRelativeSpread;
 
     public bool HasTwoSidedBook => Book == OptionBookCondition.TwoSided;
+
+    /// <summary>The basis of a past trading date: the contract's closing price of a day it traded on, with no book.</summary>
+    public static OptionPriceBasis AtClose(decimal closingPrice)
+    {
+        if (closingPrice <= 0) throw new ArgumentOutOfRangeException(nameof(closingPrice));
+        return new OptionPriceBasis(OptionPriceBasisKind.Close, closingPrice, OptionBookCondition.NotCurrent, null, null, null, true);
+    }
 }
 
 /// <summary>

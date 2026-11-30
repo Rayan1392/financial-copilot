@@ -96,7 +96,8 @@ internal sealed record AgentExecutedMessage(
      IndustryRelativeValuationReadModel? IndustryComparison = null,
      FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
      FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
-    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null);
 
 internal sealed record ResultsComputedMessage(
     AiQueryRequest Request,
@@ -144,7 +145,8 @@ internal sealed record ResultsComputedMessage(
     GroundedAnalysisOfferTurn? OfferTurn = null,
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
-    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null);
 
 /// <summary>Feature 163: what an answered symbol-grounded fallback adds to the persisted turn.</summary>
 internal sealed record SymbolGroundedFallbackAnswer(
@@ -194,4 +196,5 @@ internal sealed record PersistenceCompletedMessage(
     IReadOnlyList<FinancialCopilot.Application.AI.GroundedAnalysis.ExternalSource>? Sources = null,
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
-    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null);

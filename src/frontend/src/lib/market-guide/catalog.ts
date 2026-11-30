@@ -1,4 +1,10 @@
-export type GuideAction = "chat" | "watchlist" | "events" | "telegram" | "support";
+export type GuideAction =
+  | "chat"
+  | "watchlist"
+  | "events"
+  | "telegram"
+  | "support"
+  | "options-guide";
 
 export interface GuideImage {
   alt: string;
@@ -222,6 +228,21 @@ export const marketGuideGroups: readonly GuideGroup[] = [
           previewWidth: 960,
           previewHeight: 647,
         },
+      },
+    ],
+  },
+  {
+    // Feature 173: the options learning guide has its own page; this entry opens it.
+    id: "options",
+    title: "اختیار معامله",
+    examples: [
+      {
+        id: "options-guide",
+        title: "راهنما و آموزش اختیار معامله",
+        description:
+          "اختیار معامله را از پایه یاد بگیرید: اجزای قرارداد، اهرم، نوسان، مدل بلک\u2060–\u2060شولز و یونانی‌ها، با مثال فرضی و پرسش نمونه در هر بخش.",
+        prompt: "اختیار معامله اخابر را نشان بده",
+        action: "options-guide",
       },
     ],
   },

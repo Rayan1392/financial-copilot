@@ -1,6 +1,7 @@
 using FinancialCopilot.Application.FinancialData.Ingestion;
 using FinancialCopilot.Application.FinancialData.MarketPrices;
 using FinancialCopilot.Application.FinancialData.Options;
+using FinancialCopilot.Application.FinancialData.Options.Analytics;
 using Microsoft.Extensions.Options;
 
 namespace FinancialCopilot.Worker;
@@ -44,6 +45,12 @@ public sealed class TsetmcPollingOptions
     /// <summary>Minimum gap between trading-state syncs inside the intraday window (seconds).</summary>
     public int InstrumentStateIntervalSeconds { get; init; } = 300;
 
+    /// <summary>
+    /// Feature 172: compute the daily option analytics snapshot once a day, after every other end-of-day dataset.
+    /// Off by default.
+    /// </summary>
+    public bool OptionAnalyticsSnapshotEnabled { get; init; }
+
     public const int MinimumIntervalSeconds = 10;
 
     public bool HasValidIntervals =>
@@ -74,6 +81,10 @@ public sealed class TsetmcPollingOptions
 /// Price band and trading status of option contracts and underlyings — Feature 169
 ///   — inside the intraday window on its own interval, and once after the end-of-day datasets,
 ///   only when its switch is on.
+///
+/// Daily option analytics snapshot — Feature 172
+///   — once a day, last: it reads the day's trades, contracts, adjustments and trading states.
+///   Only when its switch is on.
 ///
 /// IRST = Iran Standard Time = UTC+03:30.
 /// All schedule evaluation is done in IRST so Daylight Saving does not apply
@@ -163,6 +174,8 @@ public sealed class TsetmcPollingWorker(
                     await RunAdjPriceAsync(stoppingToken);
                 if (pollingOptions.Value.InstrumentStateEnabled)
                     await RunInstrumentStateAsync(stoppingToken);
+                if (pollingOptions.Value.OptionAnalyticsSnapshotEnabled)
+                    await RunOptionAnalyticsSnapshotAsync(stoppingToken);
                 lastEodDate = today;
             }
         }
@@ -279,6 +292,34 @@ public sealed class TsetmcPollingWorker(
         catch (Exception ex)
         {
             logger.LogError(ex, "TSETMC polling AdjPrice failed.");
+        }
+    }
+
+    /// <summary>
+    /// Feature 172: the daily option analytics snapshot of the latest trading date. A failed underlying is counted and
+    /// does not stop the others; a failure of the whole run is logged and swallowed so the loop keeps going.
+    /// </summary>
+    private async Task RunOptionAnalyticsSnapshotAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var useCase = scope.ServiceProvider.GetRequiredService<IOptionDailyAnalyticsSnapshotUseCase>();
+            var result = await useCase.ExecuteAsync(null, ct);
+            var level = result.UnderlyingsFailed > 0 ? LogLevel.Warning : LogLevel.Information;
+            logger.Log(level,
+                "Option analytics snapshot {TradingDate}: {Underlyings} underlyings ({Skipped} skipped, {Failed} failed), {Contracts} contracts, {Inserted} inserted, {Updated} updated, {Unchanged} unchanged, {IvMissing} without IV, {Expired} expired rows removed in {Duration}. Failures: {Failures}",
+                result.TradingDate, result.Underlyings, result.UnderlyingsSkipped, result.UnderlyingsFailed, result.Contracts,
+                result.Inserted, result.Updated, result.Unchanged, result.ImpliedVolatilityMissing, result.RowsExpired, result.Duration,
+                string.Join("; ", result.Failures.Select(failure => failure.UnderlyingSymbol + ": " + failure.Error)));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Option analytics snapshot failed.");
         }
     }
 

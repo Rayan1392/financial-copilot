@@ -147,6 +147,8 @@ Returns every option contract the exchange lists, about 1,900 rows and 0.9 MB.
 | BeginDate, EndDate | int | `yyyyMMdd` | `BeginDate`, `ExpiryDate` |
 | AFactor, BFactor, CFactor, Delta, MarketSameRiskOP | — | Margin factors and risk figures | not stored |
 
+`EndDate` is stored as sent. `Option` returns no separate cash settlement date; none is derived from `EndDate` (OQ-237).
+
 Side from the ISIN prefix: `IRO9` and `IROA` are calls (symbols start with ض), `IROF` and `IROB`
 are puts (symbols start with ط). Any other row (embedded puts and similar, ISIN `IRS…`, symbols
 starting with ه or ظ) is not a listed call or put and is ignored.
@@ -397,6 +399,7 @@ previous close that no event explains gives a flagged provisional factor until t
 |---|---|---|
 | `AdjPriceEnabled` | `TSETMC_ADJPRICE_ENABLED` | Once after the end-of-day datasets |
 | `InstrumentStateEnabled`, `InstrumentStateIntervalSeconds` (300) | `TSETMC_INSTRUMENT_STATE_ENABLED`, `TSETMC_INSTRUMENT_STATE_INTERVAL_SECONDS` | Inside the intraday window on its interval, and once after the end-of-day datasets |
+| `OptionAnalyticsSnapshotEnabled` (Feature 172) | `TSETMC_OPTION_ANALYTICS_SNAPSHOT_ENABLED` | Last in the end-of-day block, after the instrument states: the daily option analytics snapshot (`docs/option-contract-analytics.md`); reads stored data only, no provider call |
 
 ### DataAdmin endpoints
 

@@ -1,5 +1,6 @@
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 
 export type Theme = "dark" | "light";
 
@@ -53,9 +54,10 @@ export function useTheme() {
 
 /**
  * Icon-only toggle. The icon and the label both name the action (the theme you switch to), never the
- * current state, so the sun in dark mode reads unambiguously as "switch to light".
+ * current state, so the sun in dark mode reads unambiguously as "switch to light". `className` can enlarge it where
+ * the page needs 44 px touch targets (the options guide).
  */
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const { theme, toggleTheme } = useTheme();
   const nextLabel = theme === "dark" ? "تغییر به تم روشن" : "تغییر به تم تیره";
   return (
@@ -64,7 +66,10 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={nextLabel}
       title={nextLabel}
-      className="group flex size-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-emerald-soft/60 hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40"
+      className={cn(
+        "group flex size-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-emerald-soft/60 hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40",
+        className,
+      )}
     >
       {theme === "dark" ? (
         <Sun className="size-5 transition-transform group-hover:rotate-12" aria-hidden="true" />

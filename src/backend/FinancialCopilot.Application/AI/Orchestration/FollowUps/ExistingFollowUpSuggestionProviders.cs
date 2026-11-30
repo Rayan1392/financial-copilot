@@ -48,7 +48,10 @@ public sealed class ProductRevenueMixFollowUpProvider(
 }
 
 /// <summary>Feature 137: a monthly sales trend with current-year sales.</summary>
-public sealed class MonthlySalesProductFollowUpProvider(IMonthlySalesProductFollowUpSuggestionService service) : IFollowUpSuggestionProvider
+/// <remarks>Change 077 «production-sales-quantity-chart»: the production chart comes first while its switch is on.</remarks>
+public sealed class MonthlySalesProductFollowUpProvider(
+    IMonthlySalesProductFollowUpSuggestionService service,
+    ProductionSalesTrendFollowUpAction? productionSales = null) : IFollowUpSuggestionProvider
 {
     public int Order => 40;
     public bool CanHandle(FollowUpSuggestionContext context) =>
@@ -56,8 +59,15 @@ public sealed class MonthlySalesProductFollowUpProvider(IMonthlySalesProductFoll
         context.MonthlyActivityTrend is not null &&
         context.MonthlyActivityTrend.ChartPoints.Any(point => point.CurrentFiscalYearSalesAmount.HasValue) &&
         context.IsAnsweredOrPartial;
-    public Task<IReadOnlyCollection<SuggestedAction>> BuildAsync(FollowUpSuggestionContext context, CancellationToken cancellationToken) =>
-        service.BuildAsync(context.MonthlyActivityTrend!, cancellationToken);
+    public async Task<IReadOnlyCollection<SuggestedAction>> BuildAsync(
+        FollowUpSuggestionContext context, CancellationToken cancellationToken)
+    {
+        var actions = await service.BuildAsync(context.MonthlyActivityTrend!, cancellationToken);
+        return productionSales is not null &&
+               await productionSales.TryCreateAsync(context, context.MonthlyActivityTrend!.CompanySymbol, cancellationToken) is { } production
+            ? actions.Prepend(production).Take(FollowUpSuggestionPipeline.MaximumPresentedActions).ToArray()
+            : actions;
+    }
 }
 
 /// <summary>Feature 138: a resolved, usable typed product trend (result-driven, never phrasing).</summary>

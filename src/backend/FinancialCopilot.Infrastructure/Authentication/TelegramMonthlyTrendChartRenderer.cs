@@ -91,6 +91,26 @@ public sealed class TelegramMonthlyTrendChartRenderer : ITelegramMonthlyTrendCha
             ChartRenderVersion);
     }
 
+    public TelegramAssistantMediaAttachment Render(FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (result.Pairs.Count == 0)
+            throw new InvalidOperationException("Production and sales months are required for Telegram image rendering.");
+
+        var (background, height, content) = TelegramProductionSalesChartRenderer.Draw(result);
+        var bytes = MonthlyTrendBrowserText.Render(background, Width, height, content);
+        if (bytes.Length == 0 || bytes.Length > MaximumPhotoBytes)
+            throw new InvalidOperationException($"Telegram production PNG size {bytes.Length} is outside the allowed range.");
+
+        return new TelegramAssistantMediaAttachment(
+            "photo", "image/png", $"production-sales-{SanitizeFileName(result.CompanySymbol)}.png",
+            Convert.ToBase64String(bytes), Convert.ToHexStringLower(SHA256.HashData(bytes)),
+            TelegramProductionSalesChartRenderer.RenderVersion);
+    }
+
+    internal static SKTypeface LoadRegularTypeface() => LoadTypeface(RegularFontResource);
+    internal static SKTypeface LoadBoldTypeface() => LoadTypeface(BoldFontResource);
+
     public TelegramAssistantMediaAttachment Render(ProductRevenueMixResponse result)
     {
         ArgumentNullException.ThrowIfNull(result);

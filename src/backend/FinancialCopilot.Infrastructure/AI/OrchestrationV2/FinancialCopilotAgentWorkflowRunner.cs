@@ -173,7 +173,8 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                     semantic.Execution.Payload as MonthlySalesQualityRankingResponse,
                     semantic.Execution.Payload as FinancialStatementTableResult,
                     semantic.Execution.Payload as FinancialStatementAnalysisResponse,
-                    (semantic.Execution.Payload as IndustryRelativeValuationPayload)?.ReadModel), cancellationToken);
+                    (semantic.Execution.Payload as IndustryRelativeValuationPayload)?.ReadModel,
+                    semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult), cancellationToken);
             var persisted = await persistenceFunction.PersistAsync(
                 conversationId, request, SemanticIntent(semanticFrame.CapabilityCode), clarification,
                 semanticClarificationMessage, semanticText, scannerPayload?.Plan, scannerPayload?.Table,
@@ -191,7 +192,8 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 psVisualizationResult: semantic.Execution.Payload as PsVisualizationResult,
                 symbolSnapshotResult: semantic.Execution.Payload as SymbolSnapshotResult,
                 deterministicSuggestedActions: followUps.Actions,
-                deterministicSuggestionsApplied: followUps.Applied);
+                deterministicSuggestionsApplied: followUps.Applied,
+                productionSalesTrendResult: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult);
             await dialogueGate.RecordOutcomeAsync(request, conversationId, clarification, semantic.Execution.ReasonCode, cancellationToken);
             return new AiQueryResponse(
                 conversationId, persisted.UserMessageId, persisted.AssistantMessageId,
@@ -212,6 +214,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 LanguageGuardApplied: semanticDialogueOutcome.LanguageGuardApplied,
                 SuggestedActions: persisted.SuggestedActions,
                 SymbolSnapshotResult: semantic.Execution.Payload as SymbolSnapshotResult,
+                ProductionSalesTrendResult: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult,
                 SemanticCapabilityCode: semanticFrame.CapabilityCode,
                 SemanticRegistryVersion: semanticFrame.RegistryVersion);
         }
@@ -541,6 +544,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
         "monthly_activity_trend" => DetectedIntent.MonthlyActivityTrend,
         "product_revenue_mix" => DetectedIntent.ProductRevenueMix,
         SymbolSnapshotCapability.Code => DetectedIntent.SymbolSnapshot,
+        ProductionSalesTrendCapability.Code => DetectedIntent.ProductionSalesTrend,
         "product_sales_value" => DetectedIntent.MonthlyProductTrend,
         "product_sales_trend" => DetectedIntent.MonthlyProductTrend,
         "financial_statement_table" => DetectedIntent.FinancialStatementTableLookup,

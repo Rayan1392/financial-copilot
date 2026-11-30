@@ -6421,6 +6421,165 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.ToTable("OptionContractTermChanges", (string)null);
                 });
 
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.OptionDailyAnalyticsRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Ask")
+                        .HasColumnType("numeric");
+
+                    b.Property<long?>("AskDepth")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal?>("Bid")
+                        .HasColumnType("numeric");
+
+                    b.Property<long?>("BidDepth")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ContractSize")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Delta")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("DifferenceFromMarket")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("EffectiveLeverage")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateOnly>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Flags")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<decimal?>("Gamma")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("GreeksMissing")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal?>("HistoricalVolatility30")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("HistoricalVolatility60")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("HistoricalVolatility90")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("ImpliedVolatility")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("ImpliedVolatilityAsk")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("ImpliedVolatilityBid")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("ImpliedVolatilityMissing")
+                        .HasMaxLength(96)
+                        .HasColumnType("character varying(96)");
+
+                    b.Property<int>("ModelVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("OpenInterest")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal?>("Price")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("PriceBasisKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<decimal?>("RelativeSpread")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("RhoPerPoint")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateOnly?>("RiskFreeEffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("RiskFreeRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<decimal>("StrikePrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("TheoreticalMissing")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal?>("TheoreticalValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("ThetaPerDay")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("TradeValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateOnly>("TradingDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("TradingInstrumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UnderlyingInstrumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("UnderlyingPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("VegaPerPoint")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Volume")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TradingDate");
+
+                    b.HasIndex("TradingInstrumentId", "TradingDate")
+                        .IsUnique();
+
+                    b.HasIndex("UnderlyingInstrumentId", "TradingDate");
+
+                    b.ToTable("OptionDailyAnalytics", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OptionDailyAnalytics_Side", "\"Side\" IN ('Call', 'Put')");
+
+                            t.HasCheckConstraint("CK_OptionDailyAnalytics_Source", "\"Source\" IN ('EndOfDay', 'Backfill')");
+
+                            t.HasCheckConstraint("CK_OptionDailyAnalytics_Terms", "\"StrikePrice\" > 0 AND \"ContractSize\" > 0 AND \"UnderlyingPrice\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.OptionOrderBookLevelRow", b =>
                 {
                     b.Property<Guid>("TradingInstrumentId")
@@ -7990,6 +8149,21 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                         .WithMany()
                         .HasForeignKey("TradingInstrumentId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.OptionDailyAnalyticsRow", b =>
+                {
+                    b.HasOne("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.TradingInstrumentRow", null)
+                        .WithMany()
+                        .HasForeignKey("TradingInstrumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.TradingInstrumentRow", null)
+                        .WithMany()
+                        .HasForeignKey("UnderlyingInstrumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

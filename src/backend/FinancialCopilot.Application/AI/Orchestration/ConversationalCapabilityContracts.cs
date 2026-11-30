@@ -84,6 +84,10 @@ public static class CapabilityExecutionRoutes
     public const string OptionVolatility = "option_volatility";
     // Feature 171: the P&L grid of one option position (V2, gate routed).
     public const string OptionScenario = "option_scenario";
+    // Feature 172: contracts filtered and ordered from the daily snapshot (V2, gate routed).
+    public const string OptionScreen = "option_screen";
+    // Change 077 «production-sales-quantity-chart»: monthly production and sales quantities (V2, gate routed).
+    public const string ProductionSalesTrend = "production_sales_trend";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -92,7 +96,7 @@ public static class CapabilityExecutionRoutes
         FinancialStatementTable, FinancialStatementPeriodAnalysis, DisclosureListing,
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
-        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario
+        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, ProductionSalesTrend
     };
 }
 
@@ -326,6 +330,17 @@ public static class InitialConversationalCapabilityCatalog
             [Alias("en", "option scenario"), Alias("fa", "سناریوی سود و زیان اختیار معامله")],
             [Example("en", "payoff ضمخا9021"), Example("fa", "سود و زیان ضمخا9021 در سررسید")],
             [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+        // Feature 172: a screen of listed contracts; the underlying is optional (the whole market without one), the
+        // filters and order travel in metricSet.
+        Definition(OptionAnalyticsCapability.ScreenCode, CapabilityExecutionRoutes.OptionScreen, "summary", "option-screen",
+            [Alias("en", "option screen"), Alias("fa", "غربال اختیار معامله")],
+            [Example("en", "call options with spread below 5%"), Example("fa", "اختیار خریدهای اخابر با اسپرد کمتر از ۵٪")],
+            [], [Slot("symbol", "symbol", false), Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+        // Change 077 «production-sales-quantity-chart»: explicit production questions; the window travels in metricSet.
+        Definition(ProductionSalesTrendCapability.Code, CapabilityExecutionRoutes.ProductionSalesTrend, "timeseries", "production-sales-trend",
+            [Alias("en", "monthly production and sales quantities"), Alias("fa", "تولید و فروش ماهانه")],
+            [Example("en", "production trend کگل"), Example("fa", "روند تولید و فروش کگل")],
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -352,6 +367,7 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.SymbolLookup => ["canonical_company_identity", "normalized_financial_metrics"],
         CapabilityExecutionRoutes.ComprehensiveAnalysis => ["canonical_company_identity", "comprehensive_analysis_posts", "normalized_financial_metrics"],
         CapabilityExecutionRoutes.MonthlyActivityTrend => ["canonical_company_identity", "monthly_activity_reports"],
+        CapabilityExecutionRoutes.ProductionSalesTrend => ["canonical_company_identity", "monthly_activity_reports", "monthly_product_sales"],
         CapabilityExecutionRoutes.MonthlyProductComparison => ["canonical_company_identity", "monthly_product_sales"],
         CapabilityExecutionRoutes.ProductRevenueMix => ["canonical_company_identity", "monthly_product_sales"],
         CapabilityExecutionRoutes.ProductSalesValue => ["canonical_company_identity", "monthly_product_sales"],
@@ -376,6 +392,8 @@ public static class InitialConversationalCapabilityCatalog
             "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
         CapabilityExecutionRoutes.OptionScenario => ["canonical_company_identity", "tsetmc_option_contracts", "tsetmc_option_order_book",
             "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
+        CapabilityExecutionRoutes.OptionScreen => ["tsetmc_option_contracts", "tsetmc_option_order_book", "option_daily_analytics",
+            "instrument_trading_states"],
         _ => throw new InvalidOperationException($"No governed data requirements exist for route '{route}'.")
     };
 

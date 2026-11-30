@@ -13,8 +13,9 @@ public sealed class ConversationalCapabilityRegistryTests
         // 23 since the Feature 150 change added the gate-routed unavailable_topic capability; 24 since the Feature 159
         // change «standalone-valuation-gauge-cards» added the gate-routed valuation_gauges capability; 25 since Feature 168
         // added the gate-routed option_comparison capability; 27 since Feature 170 added option_contract_analysis and
-        // option_volatility; 28 since Feature 171 added option_scenario.
-        Assert.Equal(28, registry.GetAll().Count);
+        // option_volatility; 28 since Feature 171 added option_scenario; 29 since Feature 172 added option_screen; 30 since
+        // the 077 change production-sales-quantity-chart added production_sales_trend.
+        Assert.Equal(30, registry.GetAll().Count);
         Assert.DoesNotContain(registry.GetAll(), definition => definition.Code is "unknown" or "clarification");
         Assert.All(registry.GetAll(), definition =>
         {

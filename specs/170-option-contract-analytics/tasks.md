@@ -90,7 +90,7 @@ Status: Gate A: Approved by the owner on 2026-11-29 — Gate B: Approved by the 
 - [x] 6.2 `docs/domain-glossary.md`: price basis, theoretical value, difference, effective leverage, simple leverage,
   moneyness, Greeks (units).
 - [x] 6.3 `docs/option-comparison-answers.md` (label change), `specs/README.md` index entry.
-- [~] 6.4 `CHANGELOG.md` line under `[Unreleased]` only when a switch is turned on for users (released dark otherwise).
+- [x] 6.4 `CHANGELOG.md` line under `[Unreleased]` only when a switch is turned on for users (released dark otherwise). Done in v1.43.0 (2026-11-29).
   Not due: both switches stay off.
 
 ## Tests
@@ -118,7 +118,7 @@ Status: Gate A: Approved by the owner on 2026-11-29 — Gate B: Approved by the 
 - [ ] In `src/frontend`: `npm run lint`, `npm run test` and `npm run build` green, and `npm run typecheck` adds no type error beyond `specs/test-baseline.md`.
 - [ ] Acceptance criteria in `user-story.md` all checked (AC-12 by the owner on production).
 - [ ] Reference docs updated: `specs/README.md` index entry, affected `docs/*.md` and `README.md` sections.
-- [ ] User-visible change: CHANGELOG line when a switch is turned on (task 6.4).
+- [x] User-visible change: CHANGELOG line when a switch is turned on (task 6.4). v1.43.0.
 - [ ] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`; defects found → `specs/bugs.md`.
 
 ## Rollout (owner, after release)

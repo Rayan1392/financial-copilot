@@ -38,7 +38,11 @@ public enum DetectedIntent
     OptionContractAnalysis,
     OptionVolatility,
     // Feature 171: option scenarios (V2).
-    OptionScenario
+    OptionScenario,
+    // Feature 172: option screens (V2).
+    OptionScreen,
+    // Change 077 «production-sales-quantity-chart»: monthly production and sales quantities (V2).
+    ProductionSalesTrend
 }
 
 public sealed record IntentDetectionInput(
@@ -193,7 +197,8 @@ public sealed record AiQueryResponse(
     IReadOnlyList<FinancialCopilot.Application.AI.GroundedAnalysis.ExternalSource>? Sources = null,
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
-    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,

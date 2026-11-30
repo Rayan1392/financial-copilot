@@ -18,7 +18,8 @@ public sealed record FollowUpSuggestionContext(
     MonthlySalesQualityRankingResponse? MonthlySalesQualityRanking = null,
     FinancialStatementTableResult? FinancialStatementTable = null,
     FinancialStatementAnalysisResponse? FinancialStatementAnalysis = null,
-    IndustryRelativeValuationReadModel? IndustryComparison = null)
+    IndustryRelativeValuationReadModel? IndustryComparison = null,
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrend = null)
 {
     public bool IsAnsweredOrPartial => Outcome is DialogueOutcome.Answered or DialogueOutcome.PartialAnswer;
 }

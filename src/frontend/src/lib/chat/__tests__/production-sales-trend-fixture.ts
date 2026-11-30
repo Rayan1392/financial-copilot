@@ -1,0 +1,355 @@
+// Output of ProductionSalesQuantityPolicy for the AC-01 fixture, as the API serializes it.
+export const bakablProductionSales = {
+  schemaVersion: 1,
+  companySymbol: "بکابل",
+  companyName: "سیم و کابل ابهر",
+  unit: "تن",
+  latestYear: 1405,
+  latestMonth: 7,
+  lastMonths: null,
+  months: [
+    {
+      year: 1404,
+      month: 1,
+      production: 416,
+      sales: 378,
+    },
+    {
+      year: 1404,
+      month: 2,
+      production: 1192,
+      sales: 961,
+    },
+    {
+      year: 1404,
+      month: 3,
+      production: 1312,
+      sales: 600,
+    },
+    {
+      year: 1404,
+      month: 4,
+      production: 1443,
+      sales: 1588,
+    },
+    {
+      year: 1404,
+      month: 5,
+      production: 1440,
+      sales: 1069,
+    },
+    {
+      year: 1404,
+      month: 6,
+      production: 1443,
+      sales: 1400,
+    },
+    {
+      year: 1404,
+      month: 7,
+      production: 1554,
+      sales: 1586,
+    },
+    {
+      year: 1404,
+      month: 8,
+      production: 1567,
+      sales: 1457,
+    },
+    {
+      year: 1404,
+      month: 9,
+      production: 1556,
+      sales: 1523,
+    },
+    {
+      year: 1404,
+      month: 10,
+      production: 1583,
+      sales: 1439,
+    },
+    {
+      year: 1404,
+      month: 11,
+      production: 1493,
+      sales: 1573,
+    },
+    {
+      year: 1404,
+      month: 12,
+      production: 1037,
+      sales: 1288,
+    },
+    {
+      year: 1405,
+      month: 1,
+      production: 397,
+      sales: 358,
+    },
+    {
+      year: 1405,
+      month: 2,
+      production: 1216,
+      sales: 1405,
+    },
+    {
+      year: 1405,
+      month: 3,
+      production: 1241,
+      sales: 1194,
+    },
+    {
+      year: 1405,
+      month: 4,
+      production: 968,
+      sales: 1057,
+    },
+    {
+      year: 1405,
+      month: 5,
+      production: 887,
+      sales: 741,
+    },
+    {
+      year: 1405,
+      month: 6,
+      production: 1012,
+      sales: 1106,
+    },
+    {
+      year: 1405,
+      month: 7,
+      production: 1106,
+      sales: 937,
+    },
+  ],
+  pairs: [
+    {
+      current: {
+        year: 1405,
+        month: 1,
+        production: 397,
+        sales: 358,
+      },
+      previous: {
+        year: 1404,
+        month: 1,
+        production: 416,
+        sales: 378,
+      },
+      currentReported: true,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 2,
+        production: 1216,
+        sales: 1405,
+      },
+      previous: {
+        year: 1404,
+        month: 2,
+        production: 1192,
+        sales: 961,
+      },
+      currentReported: true,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 3,
+        production: 1241,
+        sales: 1194,
+      },
+      previous: {
+        year: 1404,
+        month: 3,
+        production: 1312,
+        sales: 600,
+      },
+      currentReported: true,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 4,
+        production: 968,
+        sales: 1057,
+      },
+      previous: {
+        year: 1404,
+        month: 4,
+        production: 1443,
+        sales: 1588,
+      },
+      currentReported: true,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 5,
+        production: 887,
+        sales: 741,
+      },
+      previous: {
+        year: 1404,
+        month: 5,
+        production: 1440,
+        sales: 1069,
+      },
+      currentReported: true,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 6,
+        production: 1012,
+        sales: 1106,
+      },
+      previous: {
+        year: 1404,
+        month: 6,
+        production: 1443,
+        sales: 1400,
+      },
+      currentReported: true,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 7,
+        production: 1106,
+        sales: 937,
+      },
+      previous: {
+        year: 1404,
+        month: 7,
+        production: 1554,
+        sales: 1586,
+      },
+      currentReported: true,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 8,
+        production: null,
+        sales: null,
+      },
+      previous: {
+        year: 1404,
+        month: 8,
+        production: 1567,
+        sales: 1457,
+      },
+      currentReported: false,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 9,
+        production: null,
+        sales: null,
+      },
+      previous: {
+        year: 1404,
+        month: 9,
+        production: 1556,
+        sales: 1523,
+      },
+      currentReported: false,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 10,
+        production: null,
+        sales: null,
+      },
+      previous: {
+        year: 1404,
+        month: 10,
+        production: 1583,
+        sales: 1439,
+      },
+      currentReported: false,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 11,
+        production: null,
+        sales: null,
+      },
+      previous: {
+        year: 1404,
+        month: 11,
+        production: 1493,
+        sales: 1573,
+      },
+      currentReported: false,
+    },
+    {
+      current: {
+        year: 1405,
+        month: 12,
+        production: null,
+        sales: null,
+      },
+      previous: {
+        year: 1404,
+        month: 12,
+        production: 1037,
+        sales: 1288,
+      },
+      currentReported: false,
+    },
+  ],
+  latestProduction: {
+    value: 1106,
+    previousMonth: 1012,
+    previousMonthChangePercent: 9.288537549407,
+    sameMonthPreviousYear: 1554,
+    sameMonthPreviousYearChangePercent: -28.828828828828,
+  },
+  latestSales: {
+    value: 937,
+    previousMonth: 1106,
+    previousMonthChangePercent: -15.280289330922,
+    sameMonthPreviousYear: 1586,
+    sameMonthPreviousYearChangePercent: -40.920554854981,
+  },
+  cumulative: {
+    from: {
+      year: 1405,
+      month: 1,
+    },
+    to: {
+      year: 1405,
+      month: 7,
+    },
+    production: {
+      current: 6827,
+      previous: 8800,
+      changePercent: -22.420454545454,
+    },
+    sales: {
+      current: 6798,
+      previous: 7582,
+      changePercent: -10.340279609601,
+    },
+    currentSalesToProductionPercent: 99.575216053903,
+    previousSalesToProductionPercent: 86.15909090909,
+  },
+  excludedUnits: [
+    {
+      unit: "تعداد",
+      sharePercent: 0.18648585286,
+    },
+  ],
+  notice: null,
+  notes: [
+    "فقط مقدارهای با واحد «تن» جمع شده‌اند. ردیف‌های با واحد «تعداد» با سهم ۰٫۱۹٪ از مبلغ فروش در جمع نیامده‌اند.",
+    "تولید، جمع همهٔ محصولات با این واحد است و ممکن است محصولی را هم بشمارد که مادهٔ اولیهٔ محصول دیگر شرکت است.",
+  ],
+};

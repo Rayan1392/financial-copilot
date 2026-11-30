@@ -461,9 +461,11 @@ public static class SemanticRouteMapping
         DetectedIntent.SymbolSnapshot => SymbolSnapshotCapability.Code,
         DetectedIntent.ValuationGauges => ValuationGaugeCapability.Code,
         DetectedIntent.OptionComparison => OptionComparisonCapability.Code,
+        DetectedIntent.ProductionSalesTrend => ProductionSalesTrendCapability.Code,
         DetectedIntent.OptionContractAnalysis => OptionAnalyticsCapability.ContractAnalysisCode,
         DetectedIntent.OptionVolatility => OptionAnalyticsCapability.VolatilityCode,
         DetectedIntent.OptionScenario => OptionAnalyticsCapability.ScenarioCode,
+        DetectedIntent.OptionScreen => OptionAnalyticsCapability.ScreenCode,
         _ => "unknown"
     };
 }

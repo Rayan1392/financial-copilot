@@ -6,6 +6,7 @@
 export interface SymbolPrompt {
   id:
     | "monthly-sales"
+    | "production-sales"
     | "quarterly-report"
     | "balance-sheet"
     | "industry-comparison"
@@ -25,6 +26,8 @@ export interface SymbolPromptOptions {
    * sends the same phrase a user can type.
    */
   optionCalls?: boolean;
+  /** Change 077: offered only when the API says production and sales quantity answers are available. */
+  productionSales?: boolean;
 }
 
 export function symbolAnalysisPrompts(
@@ -34,6 +37,9 @@ export function symbolAnalysisPrompts(
   const ticker = symbol.trim();
   return [
     { id: "monthly-sales", text: `روند فروش ماهانه ${ticker} را نشان بده` },
+    ...(options.productionSales
+      ? [{ id: "production-sales" as const, text: `روند تولید و فروش ${ticker}` }]
+      : []),
     { id: "quarterly-report", text: `گزارش فصلی ${ticker}` },
     // Technical analysis is not answered yet, so the menu offers the balance sheet (Feature 154) instead.
     { id: "balance-sheet", text: `ترازنامه ${ticker}` },

@@ -170,17 +170,25 @@ services:
         # Feature 169: price band and trading status of option contracts and underlyings; off by default.
         TsetmcPolling__InstrumentStateEnabled: ${TSETMC_INSTRUMENT_STATE_ENABLED:-false}
         TsetmcPolling__InstrumentStateIntervalSeconds: ${TSETMC_INSTRUMENT_STATE_INTERVAL_SECONDS:-300}
+        # Feature 172: daily option analytics snapshot after the end-of-day datasets; off by default.
+        TsetmcPolling__OptionAnalyticsSnapshotEnabled: ${TSETMC_OPTION_ANALYTICS_SNAPSHOT_ENABLED:-false}
+        # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
+        ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}
         # Feature 168: option comparison answers. Off until an operator turns the switch on. The
         # risk-free rate is the compounded yearly yield of fixed-income funds (OQ-178).
         OptionAnswers__Enabled: ${OPTION_ANSWERS_ENABLED:-false}
         # The «اختیار خرید نماد» new-chat card; typed option questions work without it.
         OptionAnswers__StarterCardEnabled: ${OPTION_ANSWERS_STARTER_CARD_ENABLED:-false}
         OptionAnswers__RiskFreeAnnualRate: ${OPTION_ANSWERS_RISK_FREE_ANNUAL_RATE:-0.415}
+        # Feature 173: public options guide address, the last line of option text answers; empty = no line.
+        OptionAnswers__GuideUrl: ${OPTION_GUIDE_URL:-}
         # Feature 170: option contract analytics and underlying volatility answers; each off until turned on.
         OptionAnalytics__ContractAnalysisEnabled: ${OPTION_ANALYTICS_CONTRACT_ANALYSIS_ENABLED:-false}
         OptionAnalytics__VolatilityEnabled: ${OPTION_ANALYTICS_VOLATILITY_ENABLED:-false}
         # Feature 171: option scenarios (P&L grid of a position); off until turned on.
         OptionAnalytics__ScenarioEnabled: ${OPTION_ANALYTICS_SCENARIO_ENABLED:-false}
+        # Feature 172: option screens from the daily snapshot; off until turned on.
+        OptionAnalytics__ScreenEnabled: ${OPTION_ANALYTICS_SCREEN_ENABLED:-false}
         TsetmcWebService__DailyTradeFromDate: ${TSETMC_DAILY_TRADE_FROM_DATE:-20260601}
         TsetmcWebService__DailyIndexFromDate: ${TSETMC_DAILY_INDEX_FROM_DATE:-20260601}
         CyclicalWaves__BaseAddress: ${CYCLICAL_WAVES_BASE_ADDRESS:-https://back1.cyclicalwaves.com/api/}

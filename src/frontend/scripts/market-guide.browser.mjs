@@ -55,7 +55,7 @@ try {
     .getByRole("button");
   let exampleCount = 0;
   let imageCount = 0;
-  assert.equal(await topics.count(), 5);
+  assert.equal(await topics.count(), 6);
   for (const topic of await topics.all()) {
     await topic.click();
     for (const example of await examples.all()) {
@@ -69,7 +69,7 @@ try {
       }
     }
   }
-  assert.equal(exampleCount, 15);
+  assert.equal(exampleCount, 16);
   assert.equal(imageCount, 14);
   assert.equal(
     requests.slice(apiCount).some(({ path }) => !path.startsWith("/api/auth/")),

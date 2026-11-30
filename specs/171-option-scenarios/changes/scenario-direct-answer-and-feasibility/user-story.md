@@ -151,7 +151,7 @@ scroll at 320px; contrast ≥ 4.5:1 in both themes. New Persian wording lives in
 - [x] AC-10: At 320, 360 and 390px and 1280px, dark and light: no sideways scroll, dimmed cells still readable (contrast
   ≥ 4.5:1 for text), the slider is at least 44px tall to touch.
 - [x] AC-11: A stored version-2 scenario payload renders without errors as before.
-- [ ] AC-12 (owner, production; with Feature 171's AC-11): with the switch on, the owner's question shows the headline and
+- [x] AC-12 (confirmed by the owner on production after v1.43.0, 2026-11-29) (owner, production; with Feature 171's AC-11): with the switch on, the owner's question shows the headline and
   the interactive chart.
 
 ## Assumptions

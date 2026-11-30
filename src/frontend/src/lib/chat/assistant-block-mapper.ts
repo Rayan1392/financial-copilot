@@ -1,3 +1,4 @@
+import { parseProductionSalesTrend } from "@/lib/chat/production-sales-trend";
 import type {
   AssistantChatBlock,
   AssistantContentResponse,
@@ -52,6 +53,8 @@ export function mapAssistantBlock(
     valuationGaugeCards: content?.valuationGaugeCards ?? undefined,
     optionComparison: content?.optionComparison ?? undefined,
     optionAnalytics: content?.optionAnalytics ?? undefined,
+    productionSalesTrend:
+      parseProductionSalesTrend(content?.productionSalesTrendResult) ?? undefined,
     disclosureListingResult: content?.disclosureListingResult,
     psVisualizationResult: content?.psVisualizationResult,
     financialStatementAnalysisResult,

@@ -1,6 +1,7 @@
 using FinancialCopilot.Application.FinancialData.MarketPrices;
 using FinancialCopilot.Domain.Financial.Options.Analytics;
 using FinancialCopilot.Domain.Financial.Options.Pricing;
+using FinancialCopilot.Domain.Financial.Options.RiskFreeRates;
 using FinancialCopilot.Domain.Financial.MarketPrices.TradingStates;
 using FinancialCopilot.Domain.Financial.Services;
 
@@ -36,7 +37,11 @@ public sealed class OptionAnalyticsCalculator(
 {
     private static readonly InstrumentStateOnDate UnknownState = new(null, null);
 
-    internal async Task<OptionAnalyticsContext> LoadAsync(OptionMarketSnapshot snapshot, CancellationToken cancellationToken)
+    /// <param name="earliestRate">
+    /// Feature 172 backfill (OQ-211): the first governed rate, used for a trading date before any rate was in force.
+    /// </param>
+    internal async Task<OptionAnalyticsContext> LoadAsync(
+        OptionMarketSnapshot snapshot, CancellationToken cancellationToken, RiskFreeRate? earliestRate = null)
     {
         var underlying = snapshot.Underlying ?? throw new InvalidOperationException("Analytics need an underlying quote.");
         var tradingDate = underlying.TradingDate;
@@ -48,6 +53,11 @@ public sealed class OptionAnalyticsCalculator(
         {
             rate = governed.AnnualEffectiveRate;
             rateFrom = governed.EffectiveFrom;
+        }
+        else if (earliestRate is not null)
+        {
+            rate = earliestRate.AnnualEffectiveRate;
+            rateFrom = earliestRate.EffectiveFrom;
         }
 
         // The longest window (90 returns) needs 91 closes; bounded well under the 120-day limit of the spec.
@@ -120,9 +130,11 @@ public sealed class OptionAnalyticsCalculator(
             new OptionTradingCosts(context.Fees.Trade, context.Fees.Exercise, context.Fees.TransferTaxFor(context.UnderlyingClass)),
             quantity));
 
-    internal static OptionContractAnalysis Analyze(OptionMarketContract contract, OptionAnalyticsContext context, int quantity)
+    /// <param name="basisOverride">Feature 172 backfill: the closing-price basis of a past date, which has no book.</param>
+    internal static OptionContractAnalysis Analyze(
+        OptionMarketContract contract, OptionAnalyticsContext context, int quantity, OptionPriceBasis? basisOverride = null)
     {
-        var basis = Basis(contract, context);
+        var basis = basisOverride ?? Basis(contract, context);
         var result = Calculate(contract, basis, context, quantity);
         var contractState = contract.InstrumentId is { } id
             ? context.ContractStates.GetValueOrDefault(id) ?? UnknownState
@@ -212,7 +224,8 @@ public sealed class OptionChainAnalyticsUseCase(
 /// </summary>
 public sealed class UnderlyingVolatilityUseCase(
     IOptionMarketSnapshotReader reader,
-    OptionAnalyticsCalculator calculator) : IUnderlyingVolatilityUseCase
+    OptionAnalyticsCalculator calculator,
+    IOptionDailyAnalyticsStore? snapshots = null) : IUnderlyingVolatilityUseCase
 {
     /// <summary>Every listed expiry is read; the exchange lists far fewer than this.</summary>
     public const int MaxExpiries = 12;
@@ -243,8 +256,30 @@ public sealed class UnderlyingVolatilityUseCase(
                 OptionAnalyticsPayloadMapper.HistoricalVolatility(context),
                 rows,
                 flags.Select(OptionAnalyticsCodes.Of).ToArray(),
-                OptionAnalyticsPayloadMapper.Inputs(context, null)),
+                OptionAnalyticsPayloadMapper.Inputs(context, null),
+                await ImpliedVolatilityHistoryAsync(snapshot.UnderlyingSymbol, cancellationToken)),
             OptionAnalyticsFailure.None);
+    }
+
+    /// <summary>
+    /// Feature 172: the implied volatility of calls and of puts against the underlying own snapshot history. Null
+    /// while the underlying has no daily snapshot, so the answer stays as it was before the snapshot job ran.
+    /// </summary>
+    private async Task<IReadOnlyList<OptionImpliedVolatilityHistoryView>?> ImpliedVolatilityHistoryAsync(
+        string underlyingSymbol, CancellationToken cancellationToken)
+    {
+        if (snapshots is null) return null;
+        var window = await snapshots.ReadImpliedVolatilityWindowAsync(
+            underlyingSymbol, ImpliedVolatilityHistory.WindowTradingDays, cancellationToken);
+        if (window.WindowFrom is null) return null;
+        return new[] { OptionSide.Call, OptionSide.Put }
+            .Select(side => OptionAnalyticsPayloadMapper.VolatilityHistory(
+                side,
+                ImpliedVolatilityHistory.Summarize(
+                    ImpliedVolatilityHistory.DailySeries(window.Observations.Where(item => item.Side == side).Select(item => item.Observation)),
+                    window.WindowFrom,
+                    window.WindowTo)))
+            .ToArray();
     }
 
     /// <summary>The strike nearest the price; on a tie the lower strike, then the symbol, so the choice is stable.</summary>

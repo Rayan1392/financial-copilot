@@ -97,6 +97,10 @@ public sealed class OptionAnalytics170ChatTests
         Assert.NotEmpty(all);
         Assert.All(all, text => Assert.DoesNotContain(BannedWords, word => text.Contains(word, StringComparison.Ordinal)));
         Assert.All(OptionComparisonWording.All, text => Assert.DoesNotContain(BannedWords, word => text.Contains(word, StringComparison.Ordinal)));
+        // OQ-237: exercise needs a request and is never presented as automatic.
+        Assert.All(OptionAnalyticsWording.All.Concat(OptionComparisonWording.All), text => Assert.DoesNotContain("قرارداد اعمال نمی‌شود", text));
+        Assert.Contains("درخواست دارنده", OptionComparisonWording.CallNote);
+        Assert.Contains("درخواست دارنده", OptionComparisonWording.PutNote);
     }
 
     [Fact]

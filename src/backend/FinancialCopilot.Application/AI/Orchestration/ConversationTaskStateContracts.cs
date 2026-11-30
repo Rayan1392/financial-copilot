@@ -124,7 +124,8 @@ public sealed class ConversationDialogueGate(
     IConversationalCapabilityRegistry? capabilityRegistry = null,
     IChatCapabilityAvailability? capabilityAvailability = null,
     Feature161CashFlowRoutingScope? feature161 = null,
-    FinancialCopilot.Application.FinancialData.Options.IOptionMarketSnapshotReader? optionMarket = null) : IConversationDialogueGate
+    FinancialCopilot.Application.FinancialData.Options.IOptionMarketSnapshotReader? optionMarket = null,
+    IProductionSalesTrendMatcher? productionSalesMatcher = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -166,6 +167,11 @@ public sealed class ConversationDialogueGate(
                         : optionRequest.View
             };
         }
+        // Change 077 «production-sales-quantity-chart»: a «تولید» question, tried before the sales trend rules below.
+        var productionRequest = isV2 && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
+                                productionSalesMatcher is not null && capabilityRegistry is not null
+            ? await productionSalesMatcher.MatchAsync(request, cancellationToken)
+            : null;
         var earlyInterpretation = (gaugeRequest is null || capabilityRegistry is null
                 ? null
                 : ValuationGaugeIntentRules.BuildInterpretation(request.Message, gaugeRequest, capabilityRegistry.Version))
@@ -175,6 +181,9 @@ public sealed class ConversationDialogueGate(
             ?? (optionRequest is null || capabilityRegistry is null
                 ? null
                 : OptionComparisonIntentRules.BuildInterpretation(request.Message, optionRequest, capabilityRegistry.Version))
+            ?? (productionRequest is null || capabilityRegistry is null
+                ? null
+                : ProductionSalesTrendIntentRules.BuildInterpretation(request.Message, productionRequest, capabilityRegistry.Version))
             ?? (isV2 ? TryInterpretPeerComparison(request) : null)
             ?? (isV2 && SalesReportIntentRules.IsExplicitDataRequest(request) ? interpreter.Interpret(request.Message) : null)
             ?? await TryInterpretSymbolSnapshotAsync(request, scope, cancellationToken)
@@ -328,6 +337,18 @@ public sealed class ConversationDialogueGate(
                 .Append(new ResolvedQuerySlot(
                     QuerySlotType.MetricSet,
                     analyticsRequest.SlotValue,
+                    QueryValueProvenance.UserExplicit,
+                    1m,
+                    QuerySlotValidationState.Valid,
+                    capability))
+                .ToArray();
+        // Production and sales quantities: the asked window travels in the task state, so a clarified symbol keeps it.
+        if (productionRequest is not null && capability == ProductionSalesTrendCapability.Code)
+            validatedFrameSlots = validatedFrameSlots
+                .Where(slot => slot.Type != QuerySlotType.MetricSet)
+                .Append(new ResolvedQuerySlot(
+                    QuerySlotType.MetricSet,
+                    productionRequest.SlotValue,
                     QueryValueProvenance.UserExplicit,
                     1m,
                     QuerySlotValidationState.Valid,
@@ -721,13 +742,22 @@ public sealed class ConversationDialogueGate(
             CapabilityExecutionRoutes.OptionVolatility, OptionAnalyticsCapability.VolatilityCode).IsAvailable;
         var scenarioOn = capabilityAvailability.EvaluateForV2(
             CapabilityExecutionRoutes.OptionScenario, OptionAnalyticsCapability.ScenarioCode).IsAvailable;
-        if (!contractOn && !volatilityOn && !scenarioOn)
+        var screenOn = capabilityAvailability.EvaluateForV2(
+            CapabilityExecutionRoutes.OptionScreen, OptionAnalyticsCapability.ScreenCode).IsAvailable;
+        if (!contractOn && !volatilityOn && !scenarioOn && !screenOn)
             return null;
 
         // Feature 171: scenario wording («سود و زیان ضمخا9021 در سررسید») is tried before the analysis wordings.
         if (scenarioOn && OptionScenarioIntentRules.TryMatch(request.Message) is { } scenario &&
             await WithListedContractAsync(scenario, scenario.SubjectText, cancellationToken) is { } listedScenario)
             return listedScenario;
+
+        // Feature 172: a screen carries a filter, an order or a screen word and names no contract, so it is tried
+        // before the analysis and Feature 168 wordings. A named underlying must have listed options; otherwise the
+        // message keeps today's routing.
+        if (screenOn && OptionScreenIntentRules.TryMatch(request.Message) is { } screen &&
+            (screen.SubjectText.Length == 0 || await HasListedOptionsAsync(screen.SubjectText, cancellationToken)))
+            return screen;
 
         if (OptionAnalyticsIntentRules.TryMatch(request.Message) is { } direct)
         {
@@ -1155,7 +1185,9 @@ public sealed class ConversationDialogueGate(
         var interpretation = interpreter.Interpret(request.OriginalUserMessage ?? request.Message);
         // Feature 170: option analytics are gate routed; the legacy interpreter reads «تحلیل ضمخا9021» as a company
         // analysis, so the routed capability is recorded instead, which keeps follow-ups («دلتاش؟») on the contract.
-        var capability = OptionAnalyticsCapability.IsAnalyticsCode(request.SemanticFrame?.CapabilityCode)
+        // Change 077: a production question is gate routed too; the legacy interpreter reads it as the sales trend.
+        var capability = OptionAnalyticsCapability.IsAnalyticsCode(request.SemanticFrame?.CapabilityCode) ||
+                         request.SemanticFrame?.CapabilityCode == ProductionSalesTrendCapability.Code
             ? request.SemanticFrame!.CapabilityCode
             : interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode;
         var active = await stateService.GetActiveAsync(scope, cancellationToken);

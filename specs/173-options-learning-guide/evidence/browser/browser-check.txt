@@ -1,0 +1,54 @@
+ok - guide/dark/320px: no sideways scroll, min contrast 5.18:1
+ok - guide/dark/375px: no sideways scroll, min contrast 5.18:1
+ok - guide/dark/390px: no sideways scroll, min contrast 5.18:1
+ok - guide/dark/414px: no sideways scroll, min contrast 5.18:1
+ok - guide/dark/430px: no sideways scroll, min contrast 5.18:1
+ok - guide/dark/768px: no sideways scroll, min contrast 5.18:1
+ok - guide/dark/1024px: no sideways scroll, min contrast 5.18:1
+ok - guide/dark/1280px: no sideways scroll, min contrast 5.18:1
+ok - guide/dark/1440px: no sideways scroll, min contrast 5.18:1
+ok - guide/dark/1920px: no sideways scroll, min contrast 5.18:1
+ok - guide/light/320px: no sideways scroll, min contrast 4.51:1
+ok - guide/light/375px: no sideways scroll, min contrast 4.51:1
+ok - guide/light/390px: no sideways scroll, min contrast 4.51:1
+ok - guide/light/414px: no sideways scroll, min contrast 4.51:1
+ok - guide/light/430px: no sideways scroll, min contrast 4.51:1
+ok - guide/light/768px: no sideways scroll, min contrast 4.51:1
+ok - guide/light/1024px: no sideways scroll, min contrast 4.51:1
+ok - guide/light/1280px: no sideways scroll, min contrast 4.51:1
+ok - guide/light/1440px: no sideways scroll, min contrast 4.51:1
+ok - guide/light/1920px: no sideways scroll, min contrast 4.51:1
+ok - anchor/#black-scholes: opens at the section and focuses its heading
+ok - anchor/#glossary: opens at the section and focuses its heading
+ok - anchor/#faq: opens at the section and focuses its heading
+ok - anchor/#writer-risks: opens at the section and focuses its heading
+ok - flow/guest-copy-and-sign-in: copied, signed in, returned to #scenarios, opened as a draft in /chat
+ok - flow/phone-draft: opened as a draft in /m
+ok - flow/back-direct-mobile: went to /m
+ok - flow/back-direct-desktop: went to /chat
+ok - flow/market-guide-desktop: opened the guide with source=desktop and came back through history
+ok - flow/market-guide-mobile: opened the guide with source=mobile and came back through history
+ok - card/option-comparison/dark/default: last footer line, #buying-through-options, contrast 5.18:1
+ok - card/option-comparison/dark/compact: last footer line, #buying-through-options, contrast 5.18:1
+ok - card/option-comparison/light/default: last footer line, #buying-through-options, contrast 6.89:1
+ok - card/option-comparison/light/compact: last footer line, #buying-through-options, contrast 6.89:1
+ok - card/option-analytics/dark/default: last footer line, #black-scholes, contrast 5.18:1
+ok - card/option-analytics/dark/compact: last footer line, #black-scholes, contrast 5.18:1
+ok - card/option-analytics/light/default: last footer line, #black-scholes, contrast 6.89:1
+ok - card/option-analytics/light/compact: last footer line, #black-scholes, contrast 6.89:1
+ok - card/option-analytics?fixture=volatility/dark/default: last footer line, #implied-volatility, contrast 5.18:1
+ok - card/option-analytics?fixture=volatility/dark/compact: last footer line, #implied-volatility, contrast 5.18:1
+ok - card/option-analytics?fixture=volatility/light/default: last footer line, #implied-volatility, contrast 6.89:1
+ok - card/option-analytics?fixture=volatility/light/compact: last footer line, #implied-volatility, contrast 6.89:1
+ok - card/option-scenario/dark/default: last footer line, #scenarios, contrast 5.18:1
+ok - card/option-scenario/dark/compact: last footer line, #scenarios, contrast 5.18:1
+ok - card/option-scenario/light/default: last footer line, #scenarios, contrast 6.89:1
+ok - card/option-scenario/light/compact: last footer line, #scenarios, contrast 6.89:1
+ok - card/option-scenario?fixture=v3/dark/default: last footer line, #scenarios, contrast 5.18:1
+ok - card/option-scenario?fixture=v3/dark/compact: last footer line, #scenarios, contrast 5.18:1
+ok - card/option-scenario?fixture=v3/light/default: last footer line, #scenarios, contrast 6.89:1
+ok - card/option-scenario?fixture=v3/light/compact: last footer line, #scenarios, contrast 6.89:1
+ok - card/option-screen?fixture=full/dark/default: last footer line, #screening, contrast 5.18:1
+ok - card/option-screen?fixture=full/dark/compact: last footer line, #screening, contrast 5.18:1
+ok - card/option-screen?fixture=full/light/default: last footer line, #screening, contrast 6.89:1
+ok - card/option-screen?fixture=full/light/compact: last footer line, #screening, contrast 6.89:1

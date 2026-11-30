@@ -27,7 +27,7 @@ export function SymbolActionsMenu({
   trigger: ReactNode;
 }) {
   const { ask, askAbout } = useOpenNewChat("/chat");
-  const { valuationGaugeCards } = useChatCapabilityAvailability();
+  const { valuationGaugeCards, productionSalesTrend } = useChatCapabilityAvailability();
   const optionCalls = useHasListedOptions(symbol);
   return (
     <DropdownMenu dir="rtl">
@@ -42,14 +42,16 @@ export function SymbolActionsMenu({
           )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {symbolAnalysisPrompts(symbol, { valuationGauges: valuationGaugeCards, optionCalls }).map(
-          (prompt) => (
-            <DropdownMenuItem key={prompt.id} onSelect={() => ask(prompt.text)}>
-              <Sparkles className="size-3.5 text-emerald" aria-hidden="true" />
-              {prompt.text}
-            </DropdownMenuItem>
-          ),
-        )}
+        {symbolAnalysisPrompts(symbol, {
+          valuationGauges: valuationGaugeCards,
+          optionCalls,
+          productionSales: productionSalesTrend,
+        }).map((prompt) => (
+          <DropdownMenuItem key={prompt.id} onSelect={() => ask(prompt.text)}>
+            <Sparkles className="size-3.5 text-emerald" aria-hidden="true" />
+            {prompt.text}
+          </DropdownMenuItem>
+        ))}
         <DropdownMenuItem onSelect={() => askAbout(symbol)}>
           <MessageSquarePlus className="size-3.5 text-muted-foreground" aria-hidden="true" />
           پرسش دیگری درباره <bdi>{symbol}</bdi>…

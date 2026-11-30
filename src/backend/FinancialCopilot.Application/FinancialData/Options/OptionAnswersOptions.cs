@@ -49,7 +49,30 @@ public sealed class OptionAnswersOptions
     /// <summary>Trading days per year used to annualize daily volatility.</summary>
     public int TradingDaysPerYear { get; init; } = 240;
 
+    /// <summary>
+    /// Feature 173: public address of the options guide (for example <c>https://sapioai.ir/options-guide</c>), added as
+    /// the last line of option text answers. Empty (the default) adds no line. When set: absolute https, at most 200
+    /// characters, no query or fragment.
+    /// </summary>
+    public string GuideUrl { get; init; } = string.Empty;
+
+    public const int GuideUrlMaxLength = 200;
+
     public OptionFeeRates Fees => new(TradeFeeRate, ExerciseFeeRate, ShareTransferTaxRate);
+
+    /// <summary>Empty, or an absolute https address without query or fragment of at most 200 characters.</summary>
+    public static bool IsValidGuideUrl(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return true;
+        if (value.Length > GuideUrlMaxLength || value != value.Trim())
+            return false;
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri)
+               && uri.Scheme == Uri.UriSchemeHttps
+               && string.IsNullOrEmpty(uri.Query)
+               && string.IsNullOrEmpty(uri.Fragment)
+               && !string.IsNullOrEmpty(uri.Host);
+    }
 
     public bool IsValid(out string error)
     {
@@ -67,6 +90,8 @@ public sealed class OptionAnswersOptions
             error = "VolatilityWindowDays must be between 20 and 500";
         else if (TradingDaysPerYear is < 200 or > 366)
             error = "TradingDaysPerYear must be between 200 and 366";
+        else if (!IsValidGuideUrl(GuideUrl))
+            error = "GuideUrl must be empty or an absolute https address of at most 200 characters without query or fragment";
         return error.Length == 0;
     }
 }

@@ -31,6 +31,7 @@ export interface SymbolSheetSubject {
 
 const PROMPT_ICONS: Record<SymbolPrompt["id"], MobileIcon> = {
   "monthly-sales": MonthlySalesIcon,
+  "production-sales": MonthlySalesIcon,
   "quarterly-report": QuarterlyReportIcon,
   "balance-sheet": BalanceSheetIcon,
   "industry-comparison": IndustryComparisonIcon,
@@ -55,7 +56,7 @@ export function SymbolSheet({
   onAskOther: (symbol: string) => void;
 }) {
   const { unfollow, followBySymbol } = useFollowActions();
-  const { valuationGaugeCards } = useChatCapabilityAvailability();
+  const { valuationGaugeCards, productionSalesTrend } = useChatCapabilityAvailability();
   const symbol = subject?.symbol ?? "";
   const optionCalls = useHasListedOptions(symbol);
   const title = subject?.companyName ? `${symbol} · ${subject.companyName}` : symbol;
@@ -83,6 +84,7 @@ export function SymbolSheet({
             {symbolAnalysisPrompts(symbol, {
               valuationGauges: valuationGaugeCards,
               optionCalls,
+              productionSales: productionSalesTrend,
             }).map((prompt) => (
               <SheetAction
                 key={prompt.id}

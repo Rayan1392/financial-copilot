@@ -201,7 +201,7 @@ describe("OptionComparisonCard", () => {
     expect(within(card).getByText(OPTION_ADVICE_NOTE)).toBeTruthy();
     expect(within(card).getByText("کارمزدها: معامله ۰٫۱۰٪، اعمال ۰٫۰۵٪")).toBeTruthy();
     expect(within(card).getByText(/زمان عمق سفارش: ۱۴۰۵\/۰۹\/۰۷/)).toBeTruthy();
-    expect(within(card).getByText(/مبلغ لازم در سررسید برای اعمال یک قرارداد/)).toBeTruthy();
+    expect(within(card).getByText(/مبلغ لازم در سررسید برای اعمال فیزیکی یک قرارداد/)).toBeTruthy();
   });
 
   it("keeps rows without orders collapsed until asked", () => {
@@ -361,5 +361,22 @@ describe("option entry points", () => {
         (prompt) => prompt.id === "option-calls",
       )?.text,
     ).toBe("اختیار خرید اخابر");
+  });
+});
+
+describe("options guide link (Feature 173)", () => {
+  it("ends the footer with the guide link to the buying-through-options section", () => {
+    render(<OptionComparisonCard data={comparison()} />);
+    const link = screen.getByTestId("option-guide-link");
+    expect(link.textContent).toBe("راهنما و آموزش اختیار معامله");
+    expect(link.getAttribute("href")).toBe("/options-guide?source=desktop#buying-through-options");
+    expect(link.closest("footer")?.lastElementChild?.contains(link)).toBe(true);
+  });
+
+  it("opens the guide in the phone workspace from the compact card", () => {
+    renderCompact(comparison());
+    expect(screen.getByTestId("option-guide-link").getAttribute("href")).toBe(
+      "/options-guide?source=mobile#buying-through-options",
+    );
   });
 });

@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { useAnswerDensity } from "@/components/app/answer-density";
+import { OptionGuideLink } from "@/components/app/option-guide-link";
 import {
   OPTION_ADVICE_NOTE,
   OPTION_BOOK_NOT_CURRENT_NOTE,
@@ -492,7 +493,8 @@ export function OptionComparisonCard({ data }: { data: OptionComparison }) {
         <p>{OPTION_VIEW_NOTE[view.view]}</p>
         {oneContractAtExpiry != null && (
           <p>
-            مبلغ لازم در سررسید برای اعمال یک قرارداد {toPersianDigits(visibleRows[0].symbol)}:{" "}
+            مبلغ لازم در سررسید برای اعمال فیزیکی یک قرارداد{" "}
+            {toPersianDigits(visibleRows[0].symbol)}، با کارمزد اعمال:{" "}
             <span className="text-foreground">{formatOptionMoney(oneContractAtExpiry)}</span> ریال
           </p>
         )}
@@ -510,6 +512,7 @@ export function OptionComparisonCard({ data }: { data: OptionComparison }) {
         <p>{optionFeesText(data, view.view)}</p>
         {dataTime && <p>زمان عمق سفارش: {dataTime}</p>}
         <p>{OPTION_ADVICE_NOTE}</p>
+        <OptionGuideLink kind="comparison" />
       </footer>
     </section>
   );

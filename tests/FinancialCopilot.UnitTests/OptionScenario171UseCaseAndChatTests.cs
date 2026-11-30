@@ -441,6 +441,7 @@ public sealed class OptionScenario171UseCaseAndChatTests
         Assert.Contains("رسیدن به این قیمت دست‌کم 1 جلسهٔ معاملاتی طول می‌کشد، پس امروز شدنی نیست.", text);
         Assert.Contains("اگر قیمت سهم در سررسید 10,505 ریال یا کمتر باشد", text);
         Assert.Contains("زیان کامل در سررسید: کل 320,320 ریال پرداختی از دست می‌رود.", text);
+        Assert.Contains("اعمال خودکار نیست؛ بدون درخواست، قرارداد در سود هم ممکن است بدون اعمال منقضی شود.", text);
         Assert.Contains(OptionAnalyticsWording.SessionsNote, text);
         Assert.Contains(OptionAnalyticsWording.InfeasibleMark, text);
         Assert.DoesNotContain("نوسان مدل", text);
@@ -458,7 +459,7 @@ public sealed class OptionScenario171UseCaseAndChatTests
         Assert.Equal("bid_fill", s.EntryPriceSource);
         Assert.Contains("با 300,000 ریال پریمیوم دریافتی:", text);
         Assert.Contains(OptionAnalyticsWording.OnPremiumReceived, text);
-        Assert.Contains("قرارداد اعمال نمی‌شود و کل پریمیوم برای شما می‌ماند.", text);
+        Assert.Contains("اعمال برای دارنده سودی ندارد؛ اگر اعمال نکند، کل پریمیوم برای شما می‌ماند.", text);
     }
 
     [Fact]

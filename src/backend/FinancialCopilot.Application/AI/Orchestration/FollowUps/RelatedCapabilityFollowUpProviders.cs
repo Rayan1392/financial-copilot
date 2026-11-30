@@ -38,7 +38,14 @@ public sealed class RelatedFollowUpActionFactory(IConversationalCapabilityRegist
             return null;
         }
 
-        var idInput = string.Join('\n', relevanceReason, capabilityCode, registry.Version, Canonical(symbol), message);
+        return Build(capabilityCode, registry.Version, message, symbol, relevanceReason);
+    }
+
+    /// <summary>The action itself; the caller has checked that the text routes to the capability.</summary>
+    internal static SuggestedAction Build(
+        string capabilityCode, int registryVersion, string message, string symbol, string relevanceReason)
+    {
+        var idInput = string.Join('\n', relevanceReason, capabilityCode, registryVersion, Canonical(symbol), message);
         var id = "related:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(idInput))).ToLowerInvariant()[..32];
         return new SuggestedAction(
             id,
@@ -48,7 +55,7 @@ public sealed class RelatedFollowUpActionFactory(IConversationalCapabilityRegist
             capabilityCode,
             new Dictionary<string, string>(StringComparer.Ordinal) { ["symbol"] = symbol },
             relevanceReason,
-            registry.Version);
+            registryVersion);
     }
 
     public static string Canonical(string? value) =>
@@ -64,6 +71,8 @@ public static class RelatedFollowUpTexts
     public static string CashFlowStatement(string symbol) => $"\u062c\u0631\u06cc\u0627\u0646 \u0648\u062c\u0648\u0647 \u0646\u0642\u062f {symbol}";
     public static string QuarterlyReport(string symbol) => $"گزارش فصلی {symbol}";
     public static string MonthlySalesTrend(string symbol) => $"روند فروش ماهانه {symbol} را نشان بده";
+    public static string MonthlySalesChart(string symbol) => $"روند فروش ماهانه {symbol}";
+    public static string ProductionSalesTrend(string symbol) => $"روند تولید و فروش {symbol}";
     public static string BalanceSheet(string symbol) => $"ترازنامه {symbol}";
     public static string ConsolidatedBalanceSheet(string symbol) => $"ترازنامه تلفیقی {symbol}";
     public static string ComprehensiveAnalysis(string symbol) => $"تحلیل جامع {symbol}";

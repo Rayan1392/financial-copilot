@@ -116,7 +116,8 @@ model call. Domain: `OptionScenarioCalculator` (`Domain/Financial/Options/Analyt
   422 and the chat answers with the limits, not charged.
 - **Valuation.** Before expiry the Feature 169 Black–Scholes kernel at σ + Δσ (floored at 1%), where σ is the implied
   volatility at the price basis when solved, else the model's historical volatility (OQ-209); the answer names which.
-  At expiry the payoff: the holder exercises when it pays after the exercise costs.
+  At expiry the payoff, with an assumption the card and the text state (OQ-237): physical settlement, and the holder
+  requests exercise when it pays after the exercise costs. Exercise is not automatic. Cash settlement is not modelled.
 - **P&L per share** = sign × (value − entry) − trade fee on the entry − trade fee on the value (before expiry), plus the
   share leg of a covered call (no fees on it; the answer says so). At expiry the exercise fee on the strike is paid by
   the writer of a call and the holder of a put, and the transfer tax on the strike by the side that delivers the share
@@ -170,6 +171,74 @@ model call. Domain: `OptionScenarioCalculator` (`Domain/Financial/Options/Analyt
   (`errors.axes` = `move_out_of_range`, `too_many_moves`, `too_many_dates`, `negative_days`, `shift_out_of_range`,
   `too_many_shifts`), no entry price, or a covered call on a put; 503 switch off.
 
+## Daily snapshot, IV history and screener (Feature 172)
+
+Spec: `specs/172-option-screening-and-iv-history/`. Ships dark: all three switches are off by default.
+
+- **Daily snapshot.** `OptionDailyAnalyticsSnapshotUseCase` stores one row per contract and trading date in
+  `OptionDailyAnalytics`. It computes the row through `OptionAnalyticsCalculator`, the same way the contract answer
+  does. It works one underlying at a time; a failed underlying is counted and logged, and the others still run. A rerun
+  with unchanged inputs changes nothing; changed inputs update the end-of-day row. Rows older than 3 years are deleted
+  in batches of 5,000 per run. The worker runs the snapshot last in the end-of-day block, after the instrument states,
+  when `TsetmcPolling:OptionAnalyticsSnapshotEnabled` is on. A failed run logs a warning and does not stop the worker.
+- **Backfill (OQ-220).** `OptionDailyAnalyticsBackfillUseCase` computes past days from stored closing prices. These rows
+  use basis `close` and `Source = Backfill`, and they have no open interest or book.
+  - It never replaces an end-of-day row.
+  - It skips dates before the underlying's last applied adjustment ex-date. It also skips contracts whose terms changed
+    after the date.
+  - When no rate is in force on a date, it uses the earliest stored risk-free rate.
+  - A dry run is the default and writes nothing.
+  - Each call handles at most `maxDates` trading dates (default 10, maximum 60) and returns `nextFrom` for the next call.
+- **IV history.** The volatility answer (payload version 4) adds `impliedVolatilityHistory` per side, read from the
+  stored snapshot.
+  - The day's value comes from the nearest expiry at least 14 days away, with a strike within 10% of the price.
+  - The window is the last 240 snapshot days. At least 60 values are needed, or the answer says the history is too
+    short.
+  - Rank = (latest − min) ÷ (max − min); a flat range has no rank. Percentile = the share of values strictly below the
+    latest.
+  - The answer states the window, the number of values, how many were backfilled, and the basis.
+- **Screener (OQ-221, OQ-222).** `OptionScreenerUseCase` filters the latest end-of-day snapshot. It joins the current
+  level-1 books, the open interest and the trading states, and it solves no volatility.
+  - Universe: contracts that have not expired and are not halted, with a current or one-sided book or a trade on the
+    snapshot date.
+  - Filters: side, days to expiry, moneyness, |Δ|, open interest, trade value, relative spread, depth, IV, IV ÷ HV and
+    the difference from market. Each filter is bounded.
+  - Sort: by default open interest, descending. A row missing the sort figure goes last; ties break by symbol.
+  - Limit: 1–50 (default 20). The chat asks for 50; the text and Telegram answers list 10 rows.
+  - The answer states the snapshot date, the order-book and open-interest times, and the filters applied. The wording
+    stays neutral: no «بهترین», «مناسب», «پیشنهاد» or «فرصت».
+- **Chat.** Route `option_screen` (gate-routed, 1 credit, only when rows are returned; status `OptionScreenAnswered`). A
+  named underlying must have listed options. With no rows, the answer repeats the filters; with invalid filters, it
+  lists the filter catalogue. Model-proposed filters (`ScreenModelFiltersEnabled`) are not implemented yet
+  (`specs/backlog.md`).
+- **API.**
+  - `GET /api/v1/market/options/screener`. Query parameters: `underlying`, `side`, `minDaysToExpiry`, `maxDaysToExpiry`,
+    `moneyness` (CSV), `minAbsoluteDelta`, `maxAbsoluteDelta`, `minOpenInterest`, `minTradeValue`, `maxRelativeSpread`,
+    `minDepth`, `minImpliedVolatility`, `maxImpliedVolatility`, `minImpliedToHistorical`, `maxImpliedToHistorical`,
+    `minDifference`, `maxDifference`, `sort`, `direction`, `limit`. Response: `OptionAnalytics` version 4, kind
+    `screen`. Errors: 422 for invalid filters; 404 when no snapshot is stored yet (`no_snapshot`) or the underlying has
+    no listed option (`no_option_contracts`); 503 when the switch is off.
+  - DataAdmin: `POST /api/v1/admin/options/analytics/snapshot?date=` runs the snapshot. A past date goes through the
+    backfill.
+  - DataAdmin: `POST /api/v1/admin/options/analytics/backfill?from=&to=&underlying=&dryRun=true&maxDates=10`. It returns
+    422 for bad bounds.
+
+Rollout (owner):
+1. Release with every switch off.
+2. Run a backfill dry run on production and send the coverage report (task 2.7).
+3. After the coverage is reviewed, run the real backfill call by call until `nextFrom` is null.
+4. Turn on `TSETMC_OPTION_ANALYTICS_SNAPSHOT_ENABLED` and watch one end-of-day run.
+5. Turn on `OPTION_ANALYTICS_SCREEN_ENABLED`.
+
+Rollback: turn the switches off. The table and stored answers stay.
+
+## Options guide link (Feature 173)
+
+Every contract analysis, volatility, scenario and screen answer ends with a link to the matching section of the public
+options guide `/options-guide`. Cards link to the sections `black-scholes`, `implied-volatility`, `scenarios` and
+`screening`. Telegram and no-data texts get a line built from `OptionAnswers:GuideUrl`. See
+`docs/option-comparison-answers.md`, "Options guide link".
+
 ## Configuration (`OptionAnalytics`)
 
 | Key | Default | Meaning |
@@ -177,10 +246,12 @@ model call. Domain: `OptionScenarioCalculator` (`Domain/Financial/Options/Analyt
 | `ContractAnalysisEnabled` | `false` | `option_contract_analysis` and the contract and chain API routes |
 | `VolatilityEnabled` | `false` | `option_volatility` and the volatility API route |
 | `ScenarioEnabled` | `false` | `option_scenario` and the scenario API route (Feature 171) |
+| `ScreenEnabled` | `false` | `option_screen` and the screener API route (Feature 172) |
+| `ScreenModelFiltersEnabled` | `false` | Reserved for model-proposed screen filters; not implemented yet |
 
 Fees, the fallback risk-free rate and `TradingDaysPerYear` are Feature 168's `OptionAnswers` settings. Compose variables:
 `OPTION_ANALYTICS_CONTRACT_ANALYSIS_ENABLED`, `OPTION_ANALYTICS_VOLATILITY_ENABLED`,
-`OPTION_ANALYTICS_SCENARIO_ENABLED`. A change takes effect when the API restarts.
+`OPTION_ANALYTICS_SCENARIO_ENABLED`, `OPTION_ANALYTICS_SCREEN_ENABLED`. A change takes effect when the API restarts.
 
 Rollout: the instrument-state sync on (`TSETMC_INSTRUMENT_STATE_ENABLED`, OQ-208) for one session, then the two
 switches; Feature 167's option syncs must be on. Rollback: turn the switches off; stored answers stay readable.

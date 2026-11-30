@@ -3,6 +3,20 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.43.0
+
+- Released on 2026-11-29 (MINOR: six Added items). The owner chose to announce the option features with this release
+  and turn their switches on in the server `.env` right after the deploy: option comparison answers, starter card and
+  symbol-menu item (Features 167/168), contract analysis and volatility (170), P&L scenarios (171) with change
+  `scenario-direct-answer-and-feasibility` (`3a8f1c00`; `OptionAnalytics` payload now version 3).
+- No migration. No Telegram gateway change. No new `.env` key.
+- Release commit `be2c05d1`; prod merge `a4a81e19`; annotated tag `v1.43.0`. Release check and release-note tests
+  passed. Deploy run 46287136011 succeeded in about 12 minutes; `/releases` lists 1.43.0 first.
+- Open: the owner turns the switches on (order: TSETMC option contracts, order book, AdjPrice, instrument state →
+  `OPTION_ANSWERS_ENABLED`, starter card → after one session of state data, the three `OPTION_ANALYTICS_*`); until
+  then the 1.43.0 lines describe features that are still off. Owner checks: 167 AC-13, 168 AC-23, 170 AC-12,
+  171 AC-11, change AC-12. TSETMC host 403 on one of two addresses still unverified from production.
+
 ## Release 1.42.1
 
 - Released on 2026-11-29 (PATCH: one small Changed item). Feature 171 (option scenario P&L grid, `7a3367a2`)
@@ -100,8 +114,8 @@ Older detail and the full version table: `release-history.md` (same folder).
   `docs/release/release-process.md`. Until then the `[1.0.0]`, `[1.1.0]` and `[0.x]` compare links 404.
 - The historical `v1.3.0` remains on `19b207a` (mapping table: `v0.3.0`). Do not move or delete published tags
   without the owner's explicit authorization and the documented workflow disable/enable sequence.
-- Options ship dark since 1.41.0 (Features 167/168/169): add a user-facing CHANGELOG line when
-  `OPTION_ANSWERS_ENABLED` is turned on in production. Older open items per release: `release-history.md`.
+- Options were announced in 1.43.0 (Added lines for 167/168/170/171); the owner turns the switches on after that
+  deploy. Feature 172 is not built yet. Older open items per release: `release-history.md`.
 - "Which version is live" must use the CHANGELOG / latest successful deploy run, not the highest-sorting tag.
 - Telegram gateway items (link-failure messages, `/unlink`) were released in 1.8.0; the gateway is deployed
   separately from `deploy-prod.yml`.

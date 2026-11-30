@@ -502,6 +502,10 @@ public sealed class OptionComparison168Tests
 
     private const string Share = "IRO1MKBT0001";
 
+    /// <summary>Feature 173: a small answered comparison for other tests (the Telegram guide line).</summary>
+    internal static OptionComparison SampleComparison() =>
+        Build(1489, Share, Call("ضمخا9019", 800, Levels((0, 0, 730, 5))), Call("ضمخا9021", 1000, Levels((0, 0, 544, 10))));
+
     private static OptionComparison Build(decimal price, string isin, params OptionMarketContract[] contracts) =>
         Build(price, isin, 1, null, OptionComparisonView.Call, Now, contracts);
 

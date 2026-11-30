@@ -70,7 +70,7 @@ flag off. Groups 1 to 4 are delivery step 1.
 
 - [x] 8.1 `docs/domain-glossary.md`: fill price, time value, intrinsic value, implied annual rate, leverage, effective sale price, covered call, premium income, downside cushion, discount alert.
 - [x] 8.2 A short `docs/` page for the capability: questions, views, measures with formulas, fees and their source, flags, freshness rule, alert.
-- [~] 8.3 `specs/README.md` entry done; no `CHANGELOG.md` line while the flag is off; `CHANGELOG.md` line under `[Unreleased]` when the flag is turned on for users; deferred items to `specs/backlog.md`.
+- [x] 8.3 (CHANGELOG lines released in v1.43.0, 2026-11-29) `specs/README.md` entry done; no `CHANGELOG.md` line while the flag is off; `CHANGELOG.md` line under `[Unreleased]` when the flag is turned on for users; deferred items to `specs/backlog.md`.
 
 ## Tests
 
@@ -100,5 +100,5 @@ flag off. Groups 1 to 4 are delivery step 1.
 - [ ] In `src/frontend`: `npm run lint`, `npm run test` and `npm run build` green, and `npm run typecheck` adds no type error beyond `specs/test-baseline.md`.
 - [ ] Acceptance criteria in `user-story.md` all checked (AC-23 by the owner).
 - [ ] Reference docs updated: `specs/README.md` index entry, affected `docs/*.md` and `README.md` sections.
-- [ ] User-visible change: a Persian, user-facing line under `## [Unreleased]` in `CHANGELOG.md`.
+- [x] User-visible change: a Persian, user-facing line under `## [Unreleased]` in `CHANGELOG.md`. v1.43.0.
 - [ ] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`; defects found → `specs/bugs.md`.

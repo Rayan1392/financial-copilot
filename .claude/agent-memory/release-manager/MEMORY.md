@@ -3,6 +3,23 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.44.0
+
+- Released on 2026-11-30 (MINOR: four Added items). Live at once: options learning guide (Feature 173), exercise and
+  settlement wording (OQ-237), previous-year bars of the sales chart (BUG-060). Shipped off, but announced at the
+  owner's request: option screens and IV history (Feature 172) and the production and sales quantity chart (077
+  change `production-sales-quantity-chart`); their lines say they become active gradually or need 60 days of data.
+- Migration `20261129205003_Feature172OptionDailyAnalytics` (new table `OptionDailyAnalytics`, additive); the owner
+  acknowledged it before the tag; the deploy took no backup. No Telegram gateway change. New optional `.env` keys:
+  `TSETMC_OPTION_ANALYTICS_SNAPSHOT_ENABLED`, `OPTION_ANALYTICS_SCREEN_ENABLED`, `PRODUCTION_SALES_TREND_ENABLED`
+  (default false), `OPTION_GUIDE_URL` (default empty).
+- Release commit `c332442d`; prod merge `c01f5e73`; annotated tag `v1.44.0`. Release check and release-note tests 12/12
+  passed. Deploy run 46500396319 succeeded in about 14m15s; api Healthy; `/releases` lists 1.44.0 first;
+  `/options-guide` opens.
+- Open: 172 task 2.7 (production backfill dry run), AC-13 and its two switches; 077 change AC-13 (real device), AC-16
+  and its switch; `OPTION_GUIDE_URL` for the Telegram line; BUG-067; a tracked tool settings file on develop
+  (`.deepcode/settings.json`, since 2026-06-09, not on prod) needs its credential revoked.
+
 ## Release 1.43.0
 
 - Released on 2026-11-29 (MINOR: six Added items). The owner chose to announce the option features with this release

@@ -1,7 +1,10 @@
 import { useId, type ReactNode } from "react";
-import { AlertTriangle } from "lucide-react";
+import { History } from "lucide-react";
 import { useAnswerDensity } from "@/components/app/answer-density";
+import { OptionGuideLink } from "@/components/app/option-guide-link";
+import { FigureText, Flags, TermHelp } from "@/components/app/option-analytics-parts";
 import { OptionScenarioCard } from "@/components/app/option-scenario-card";
+import { OptionScreenCard } from "@/components/app/option-screen-card";
 import {
   OPTION_ANALYTICS_ATM_TITLE,
   OPTION_ANALYTICS_BASIS_TEXT,
@@ -18,7 +21,10 @@ import {
   OPTION_ANALYTICS_SIDE_TEXT,
   OPTION_ANALYTICS_THEORETICAL_PRICE_NOTE,
   OPTION_ANALYTICS_VOLATILITY_TITLE,
+  OPTION_IV_HISTORY,
+  OPTION_IV_HISTORY_SIDE_TEXT,
   figureValue,
+  fillWording,
   formatAnalyticsDate,
   formatAnalyticsDistance,
   formatAnalyticsMoney,
@@ -27,16 +33,14 @@ import {
   formatGreek,
   optionAnalyticsFeesText,
   optionAnalyticsInputsText,
-  optionFigureReason,
-  optionFlagText,
   optionMissingText,
   volatilityBars,
   volatilityChartSummary,
   type OptionAnalytics,
   type OptionContractAnalysis,
-  type OptionFigure,
   type OptionGreeksValues,
   type OptionHistoricalVolatilityView,
+  type OptionImpliedVolatilityHistoryView,
   type OptionVolatilityAnalysis,
 } from "@/lib/chat/option-analytics";
 import { formatOptionDateTime } from "@/lib/chat/option-comparison";
@@ -57,54 +61,6 @@ const GREEK_KEYS: (keyof OptionGreeksValues)[] = [
   "vegaPerPoint",
   "rhoPerPoint",
 ];
-
-function Flags({ flags }: { flags: string[] }) {
-  if (flags.length === 0) return null;
-  return (
-    <ul
-      role="status"
-      aria-label="هشدارهای داده"
-      data-testid="option-analytics-flags"
-      className="mt-3 space-y-1 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-6 text-foreground"
-    >
-      {flags.map((flag) => (
-        <li key={flag} data-flag={flag} className="flex items-start gap-1.5">
-          <AlertTriangle
-            aria-hidden="true"
-            className="mt-1 size-3.5 shrink-0 text-muted-foreground"
-          />
-          <span>{optionFlagText(flag)}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** A figure with its value, or «—» and the reason the server gave. */
-function FigureText({
-  figure,
-  format,
-}: {
-  figure: OptionFigure | null | undefined;
-  format: (value: number) => string;
-}) {
-  const value = figureValue(figure);
-  if (value !== null) return <>{format(value)}</>;
-  const reason = optionFigureReason(figure);
-  return (
-    <span>
-      —
-      {reason && (
-        <span
-          data-testid="figure-reason"
-          className="block text-[11px] font-normal leading-5 text-muted-foreground"
-        >
-          {reason}
-        </span>
-      )}
-    </span>
-  );
-}
 
 function Tile({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) {
   return (
@@ -366,6 +322,7 @@ export function OptionContractAnalysisCard({ data }: { data: OptionContractAnaly
           </p>
         )}
         <p>{OPTION_ANALYTICS_DISCLAIMER}</p>
+        <OptionGuideLink kind="contractAnalysis" />
       </footer>
     </section>
   );
@@ -405,6 +362,253 @@ function VolatilityChart({ data }: { data: OptionVolatilityAnalysis }) {
         ))}
       </ul>
     </figure>
+  );
+}
+
+/** Track with a marker: where the latest value sits between the window's minimum (start) and maximum (end). */
+function RankRangeBar({ rank }: { rank: number }) {
+  const share = Math.min(1, Math.max(0, rank));
+  return (
+    <div
+      aria-hidden="true"
+      className="relative mt-2 h-2 rounded-full bg-muted"
+      data-testid="iv-rank-bar"
+    >
+      <span
+        className="absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full border-2 border-card bg-foreground"
+        style={{ insetInlineStart: `calc(${share * 100}% - ${share * 0.875}rem)` }}
+      />
+    </div>
+  );
+}
+
+/** Fill from the start: the share of the window's days below the latest value. */
+function PercentileBar({ percentile }: { percentile: number }) {
+  const share = Math.min(1, Math.max(0, percentile));
+  return (
+    <div
+      aria-hidden="true"
+      className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
+      data-testid="iv-percentile-bar"
+    >
+      <span
+        className="block h-full rounded-full bg-foreground/55"
+        style={{ width: `${Math.max(share * 100, share > 0 ? 2 : 0)}%` }}
+      />
+    </div>
+  );
+}
+
+function HistoryMeasure({
+  label,
+  help,
+  value,
+  children,
+}: {
+  label: string;
+  help: string;
+  value: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <div className="mt-3">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="flex items-center gap-0.5 font-medium text-foreground">
+          {label}
+          <TermHelp
+            term={label}
+            help={help}
+            buttonLabel={fillWording(OPTION_IV_HISTORY.helpButton, label)}
+          />
+        </span>
+        {value && (
+          <span className="text-sm font-semibold tabular-nums text-foreground">{value}</span>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function ImpliedVolatilityHistorySide({ view }: { view: OptionImpliedVolatilityHistoryView }) {
+  const sideName = OPTION_IV_HISTORY_SIDE_TEXT[view.side] ?? view.side;
+  const rank = figureValue(view.rank);
+  const percentile = figureValue(view.percentile);
+  const enough = view.observations >= view.minimumObservations;
+  return (
+    <div
+      className="min-w-0 rounded-lg bg-muted/40 px-3 py-2.5"
+      data-testid="iv-history-side"
+      data-side={view.side}
+    >
+      <h5 className="text-xs font-semibold text-foreground">{sideName}</h5>
+      {view.observations === 0 ? (
+        <p className="mt-1 text-xs leading-6 text-muted-foreground" data-testid="iv-history-none">
+          {OPTION_IV_HISTORY.none}
+        </p>
+      ) : (
+        <>
+          {view.latest != null && view.latestDate && (
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs leading-6 text-muted-foreground">
+              <span>{OPTION_IV_HISTORY.latestLabel}</span>
+              <span className="text-base font-semibold tabular-nums text-foreground">
+                {formatAnalyticsPercent(view.latest)}
+              </span>
+              <span>
+                {fillWording(
+                  OPTION_IV_HISTORY.latestOf,
+                  formatAnalyticsDate(view.latestDate),
+                  toPersianDigits(view.latestContractSymbol ?? "—"),
+                )}
+              </span>
+            </p>
+          )}
+          {!enough ? (
+            <p
+              className="mt-2 text-xs leading-6 text-foreground"
+              data-testid="iv-history-insufficient"
+            >
+              {fillWording(
+                OPTION_IV_HISTORY.insufficient,
+                toPersianDigits(view.observations),
+                toPersianDigits(view.minimumObservations),
+              )}
+            </p>
+          ) : (
+            <>
+              <HistoryMeasure
+                label={OPTION_IV_HISTORY.rankLabel}
+                help={OPTION_IV_HISTORY.rankHelp}
+                value={rank !== null ? formatAnalyticsPercent(rank, 0) : null}
+              >
+                {rank !== null && view.minimum != null && view.maximum != null ? (
+                  <>
+                    <RankRangeBar rank={rank} />
+                    <div
+                      aria-hidden="true"
+                      className="mt-1 flex justify-between gap-2 text-[11px] leading-5 text-muted-foreground"
+                    >
+                      <span>
+                        {OPTION_IV_HISTORY.minimum}{" "}
+                        <span className="tabular-nums text-foreground">
+                          {formatAnalyticsPercent(view.minimum)}
+                        </span>
+                      </span>
+                      <span>
+                        {OPTION_IV_HISTORY.maximum}{" "}
+                        <span className="tabular-nums text-foreground">
+                          {formatAnalyticsPercent(view.maximum)}
+                        </span>
+                      </span>
+                    </div>
+                    <p
+                      className="mt-1 text-xs leading-6 text-muted-foreground"
+                      data-testid="iv-rank-text"
+                    >
+                      {fillWording(
+                        OPTION_IV_HISTORY.rank,
+                        formatAnalyticsPercent(view.minimum),
+                        formatAnalyticsPercent(view.maximum),
+                        formatAnalyticsPercent(rank, 0),
+                      )}
+                    </p>
+                  </>
+                ) : (
+                  <p
+                    className="mt-1 text-xs leading-6 text-muted-foreground"
+                    data-testid="iv-rank-text"
+                  >
+                    {OPTION_IV_HISTORY.flatRange}
+                  </p>
+                )}
+              </HistoryMeasure>
+              <HistoryMeasure
+                label={OPTION_IV_HISTORY.percentileLabel}
+                help={OPTION_IV_HISTORY.percentileHelp}
+                value={percentile !== null ? formatAnalyticsPercent(percentile, 0) : null}
+              >
+                {percentile !== null ? (
+                  <>
+                    <PercentileBar percentile={percentile} />
+                    <p
+                      className="mt-1 text-xs leading-6 text-muted-foreground"
+                      data-testid="iv-percentile-text"
+                    >
+                      {fillWording(
+                        OPTION_IV_HISTORY.percentile,
+                        formatAnalyticsPercent(percentile, 0),
+                      )}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-1 text-xs leading-6 text-muted-foreground">
+                    — {optionMissingText(view.percentile.missing)}
+                  </p>
+                )}
+              </HistoryMeasure>
+            </>
+          )}
+          {view.windowFrom && view.windowTo && (
+            <p
+              className="mt-2 text-[11px] leading-5 text-muted-foreground"
+              data-testid="iv-history-window"
+            >
+              {fillWording(
+                OPTION_IV_HISTORY.window,
+                toPersianDigits(view.observations),
+                formatAnalyticsDate(view.windowFrom),
+                formatAnalyticsDate(view.windowTo),
+                toPersianDigits(view.windowTradingDays),
+              )}
+            </p>
+          )}
+          {view.backfilledObservations > 0 && view.backfilledThrough && (
+            <p
+              className="mt-1 flex items-start gap-1.5 text-[11px] leading-5 text-foreground"
+              data-testid="iv-history-backfilled"
+            >
+              <History
+                aria-hidden="true"
+                className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+              />
+              <span>
+                {fillWording(
+                  OPTION_IV_HISTORY.backfilled,
+                  toPersianDigits(view.backfilledObservations),
+                  formatAnalyticsDate(view.backfilledThrough),
+                )}
+              </span>
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Feature 172: per side, the latest implied volatility against the window's range (rank) and days (percentile). */
+function ImpliedVolatilityHistory({
+  history,
+}: {
+  history: OptionImpliedVolatilityHistoryView[] | null | undefined;
+}) {
+  const compact = useAnswerDensity() === "compact";
+  const titleId = useId();
+  if (!history || history.length === 0) return null;
+  return (
+    <section aria-labelledby={titleId} className="mt-3" data-testid="iv-history">
+      <h4 id={titleId} className="text-xs font-medium text-foreground">
+        {OPTION_IV_HISTORY.title}
+      </h4>
+      <div className={cn("mt-1.5 grid gap-1.5", !compact && "@min-[34rem]:grid-cols-2")}>
+        {history.map((view) => (
+          <ImpliedVolatilityHistorySide key={view.side} view={view} />
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">
+        {OPTION_IV_HISTORY.basis} {OPTION_IV_HISTORY.neutral}
+      </p>
+    </section>
   );
 }
 
@@ -469,6 +673,8 @@ export function OptionVolatilityCard({ data }: { data: OptionVolatilityAnalysis 
         </div>
       )}
 
+      <ImpliedVolatilityHistory history={data.impliedVolatilityHistory} />
+
       <footer className="mt-4 space-y-1.5 border-t border-border pt-3 text-xs leading-6 text-muted-foreground">
         <p>{optionAnalyticsInputsText(data.inputs)}</p>
         {dataTime && (
@@ -477,6 +683,7 @@ export function OptionVolatilityCard({ data }: { data: OptionVolatilityAnalysis 
           </p>
         )}
         <p>{OPTION_ANALYTICS_DISCLAIMER}</p>
+        <OptionGuideLink kind="volatility" />
       </footer>
     </section>
   );
@@ -489,5 +696,6 @@ export function OptionAnalyticsCard({ data }: { data: OptionAnalytics }) {
   if (data.kind === "Volatility" && data.volatility)
     return <OptionVolatilityCard data={data.volatility} />;
   if (data.kind === "Scenario" && data.scenario) return <OptionScenarioCard data={data.scenario} />;
+  if (data.kind === "Screen" && data.screen) return <OptionScreenCard data={data.screen} />;
   return null;
 }

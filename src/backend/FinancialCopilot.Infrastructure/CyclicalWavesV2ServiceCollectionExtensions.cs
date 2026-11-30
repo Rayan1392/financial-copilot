@@ -66,7 +66,7 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         // Feature 168: option comparison answers; off by default, read-only over Feature 167 data.
         services.AddOptions<FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions>()
             .BindConfiguration(FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName)
-            .Validate(options => options.IsValid(out _), "OptionAnswers settings are invalid: fee rates 0-0.05, AnnualizationFloorDays 0-365, MaxExpiries 1-12, RiskFreeAnnualRate 0-5, VolatilityWindowDays 20-500, TradingDaysPerYear 200-366.")
+            .Validate(options => options.IsValid(out _), "OptionAnswers settings are invalid: fee rates 0-0.05, AnnualizationFloorDays 0-365, MaxExpiries 1-12, RiskFreeAnnualRate 0-5, VolatilityWindowDays 20-500, TradingDaysPerYear 200-366, GuideUrl empty or absolute https (no query or fragment, at most 200 characters).")
             .ValidateOnStart();
         var optionAnswersEnabled = configuration.GetValue<bool>(
             $"{FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName}:Enabled");
@@ -98,13 +98,27 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionScenarioUseCase,
             FinancialCopilot.Application.FinancialData.Options.Analytics.OptionScenarioUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, OptionScenarioCapabilityExecutor>();
+        // Feature 172: the daily option analytics snapshot, its backfill and the stored history behind them.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionDailyAnalyticsStore,
+            FinancialCopilot.Infrastructure.Financial.Options.EfCoreOptionDailyAnalyticsStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionAnalyticsHistoryReader,
+            FinancialCopilot.Infrastructure.Financial.Options.EfCoreOptionAnalyticsHistoryReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionDailyAnalyticsBackfillUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Analytics.OptionDailyAnalyticsBackfillUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionDailyAnalyticsSnapshotUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Analytics.OptionDailyAnalyticsSnapshotUseCase>();
+        // Feature 172: option screens from the daily snapshot, behind OptionAnalytics:ScreenEnabled.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionScreenerUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Analytics.OptionScreenerUseCase>();
+        services.AddScoped<IConversationalCapabilityExecutor, OptionScreenCapabilityExecutor>();
         var optionAnalyticsSection = FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName;
         services.AddSingleton<IChatCapabilityAvailability>(new ChatCapabilityAvailability(
             financialData.ChatProvider, capabilitySources, relativeValuationEnabled, valuationGaugeCardsEnabled,
             optionAnswersEnabled,
             configuration.GetValue<bool>($"{optionAnalyticsSection}:ContractAnalysisEnabled"),
             configuration.GetValue<bool>($"{optionAnalyticsSection}:VolatilityEnabled"),
-            configuration.GetValue<bool>($"{optionAnalyticsSection}:ScenarioEnabled")));
+            configuration.GetValue<bool>($"{optionAnalyticsSection}:ScenarioEnabled"),
+            configuration.GetValue<bool>($"{optionAnalyticsSection}:ScreenEnabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

@@ -140,6 +140,28 @@ internal static class OptionAnalyticsPayloadMapper
             context.OrderBookObservedAt);
     }
 
+    /// <summary>Feature 172: rank and percentile rounded to four decimals; a missing one carries its reason code.</summary>
+    public static OptionImpliedVolatilityHistoryView VolatilityHistory(OptionSide side, ImpliedVolatilityHistorySummary summary) => new(
+        side,
+        summary.Latest?.ImpliedVolatility,
+        summary.Latest?.TradingDate,
+        summary.Latest?.ContractSymbol,
+        summary.Minimum,
+        summary.Maximum,
+        summary.Rank is { } rank
+            ? new OptionFigure(Math.Round(rank, OptionAnalyticsRounding.Ratio, MidpointRounding.AwayFromZero))
+            : new OptionFigure(null, OptionAnalyticsCodes.Of(summary.RankGap)),
+        summary.Percentile is { } percentile
+            ? new OptionFigure(Math.Round(percentile, OptionAnalyticsRounding.Ratio, MidpointRounding.AwayFromZero))
+            : new OptionFigure(null, OptionAnalyticsCodes.Of(summary.PercentileGap)),
+        summary.Observations,
+        ImpliedVolatilityHistory.MinimumObservations,
+        ImpliedVolatilityHistory.WindowTradingDays,
+        summary.WindowFrom,
+        summary.WindowTo,
+        summary.BackfilledObservations,
+        summary.BackfilledThrough);
+
     public static OptionFigure Implied(ImpliedVolatilityFigure figure) =>
         figure.Value is { } value
             ? new OptionFigure(Round(value, OptionAnalyticsRounding.Volatility))

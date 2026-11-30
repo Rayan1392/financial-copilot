@@ -464,6 +464,7 @@ public static class SemanticRouteMapping
         DetectedIntent.OptionContractAnalysis => OptionAnalyticsCapability.ContractAnalysisCode,
         DetectedIntent.OptionVolatility => OptionAnalyticsCapability.VolatilityCode,
         DetectedIntent.OptionScenario => OptionAnalyticsCapability.ScenarioCode,
+        DetectedIntent.OptionScreen => OptionAnalyticsCapability.ScreenCode,
         _ => "unknown"
     };
 }

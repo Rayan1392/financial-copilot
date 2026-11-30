@@ -426,3 +426,25 @@ describe("OptionAnalyticsCard", () => {
     expect(screen.getByTestId("option-volatility-card")).toBeTruthy();
   });
 });
+
+describe("options guide link (Feature 173)", () => {
+  const footerLink = (card: HTMLElement) => {
+    const link = within(card).getByTestId("option-guide-link");
+    expect(link.closest("footer")?.lastElementChild?.contains(link)).toBe(true);
+    return link.getAttribute("href");
+  };
+
+  it("links the contract analysis card to the Black–Scholes section", () => {
+    renderWith(<OptionContractAnalysisCard data={contract()} />);
+    expect(footerLink(screen.getByTestId("option-contract-analysis-card"))).toBe(
+      "/options-guide?source=desktop#black-scholes",
+    );
+  });
+
+  it("links the volatility card to the implied volatility section, also without IV history", () => {
+    renderWith(<OptionVolatilityCard data={volatility()} />, "compact");
+    expect(footerLink(screen.getByTestId("option-volatility-card"))).toBe(
+      "/options-guide?source=mobile#implied-volatility",
+    );
+  });
+});

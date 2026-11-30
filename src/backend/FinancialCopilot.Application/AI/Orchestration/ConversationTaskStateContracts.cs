@@ -721,13 +721,22 @@ public sealed class ConversationDialogueGate(
             CapabilityExecutionRoutes.OptionVolatility, OptionAnalyticsCapability.VolatilityCode).IsAvailable;
         var scenarioOn = capabilityAvailability.EvaluateForV2(
             CapabilityExecutionRoutes.OptionScenario, OptionAnalyticsCapability.ScenarioCode).IsAvailable;
-        if (!contractOn && !volatilityOn && !scenarioOn)
+        var screenOn = capabilityAvailability.EvaluateForV2(
+            CapabilityExecutionRoutes.OptionScreen, OptionAnalyticsCapability.ScreenCode).IsAvailable;
+        if (!contractOn && !volatilityOn && !scenarioOn && !screenOn)
             return null;
 
         // Feature 171: scenario wording («سود و زیان ضمخا9021 در سررسید») is tried before the analysis wordings.
         if (scenarioOn && OptionScenarioIntentRules.TryMatch(request.Message) is { } scenario &&
             await WithListedContractAsync(scenario, scenario.SubjectText, cancellationToken) is { } listedScenario)
             return listedScenario;
+
+        // Feature 172: a screen carries a filter, an order or a screen word and names no contract, so it is tried
+        // before the analysis and Feature 168 wordings. A named underlying must have listed options; otherwise the
+        // message keeps today's routing.
+        if (screenOn && OptionScreenIntentRules.TryMatch(request.Message) is { } screen &&
+            (screen.SubjectText.Length == 0 || await HasListedOptionsAsync(screen.SubjectText, cancellationToken)))
+            return screen;
 
         if (OptionAnalyticsIntentRules.TryMatch(request.Message) is { } direct)
         {

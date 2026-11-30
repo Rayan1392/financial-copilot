@@ -32,7 +32,7 @@ public static class OptionComparisonWording
         "عمق سفارش به‌روز نیست؛ فقط آخرین قیمت معامله و موقعیت‌های باز نمایش داده می‌شود.";
     public const string UnknownUnderlyingClassNote =
         "نوع دارایی پایه مشخص نشد؛ مالیات نقل‌وانتقال مانند سهم محاسبه شده است.";
-    public const string TheoreticalNote = "قیمت تئوریک با مدل بلک‌شولز محاسبه شده و قیمت هدف نیست.";
+    public const string TheoreticalNote = "قیمت تئوریک با مدل بلک–شولز محاسبه شده و قیمت هدف نیست.";
 
     public static IReadOnlyList<string> All { get; } =
     [

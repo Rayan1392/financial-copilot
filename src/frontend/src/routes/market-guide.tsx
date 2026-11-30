@@ -42,6 +42,7 @@ const workflowLabels = {
   events: "باز کردن رویدادهای دیده‌بان",
   telegram: "باز کردن اتصال تلگرام",
   support: "باز کردن پیام‌ها",
+  "options-guide": "باز کردن راهنمای اختیار معامله",
 };
 
 function MarketGuideRoute() {

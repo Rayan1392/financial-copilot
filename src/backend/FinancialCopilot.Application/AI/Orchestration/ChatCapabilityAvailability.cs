@@ -61,7 +61,7 @@ public interface IChatCapabilityAvailability
 public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provider, ChatCapabilitySourceMap sources,
     bool cyclicalWavesV2RelativeValuationEnabled = false, bool valuationGaugeCardsEnabled = false,
     bool optionAnswersEnabled = false, bool optionContractAnalysisEnabled = false, bool optionVolatilityEnabled = false,
-    bool optionScenarioEnabled = false)
+    bool optionScenarioEnabled = false, bool optionScreenEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -178,6 +178,9 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         // Feature 171: option scenarios, behind OptionAnalytics:ScenarioEnabled.
         if (executionRoute == CapabilityExecutionRoutes.OptionScenario)
             return optionScenarioEnabled ? ChatCapabilityAvailabilityOutcome.Available : OptionAnalyticsUnavailable;
+        // Feature 172: option screens, behind OptionAnalytics:ScreenEnabled.
+        if (executionRoute == CapabilityExecutionRoutes.OptionScreen)
+            return optionScreenEnabled ? ChatCapabilityAvailabilityOutcome.Available : OptionAnalyticsUnavailable;
 
         // Feature 159: an overridden capability is judged by its own source's matrix.
         return SourceFor(executionRoute) switch

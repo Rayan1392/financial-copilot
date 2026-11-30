@@ -3,6 +3,7 @@ using FinancialCopilot.API.Security;
 using FinancialCopilot.Application.FinancialData.Options;
 using FinancialCopilot.Application.FinancialData.Options.Analytics;
 using FinancialCopilot.Domain.Financial.Options.Analytics;
+using FinancialCopilot.Domain.Financial.Options.Pricing;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -23,8 +24,82 @@ public sealed class MarketOptionsController(
     IOptionContractAnalyticsUseCase? contractAnalytics = null,
     IOptionChainAnalyticsUseCase? chainAnalytics = null,
     IUnderlyingVolatilityUseCase? volatility = null,
-    IOptionScenarioUseCase? scenarios = null) : ControllerBase
+    IOptionScenarioUseCase? scenarios = null,
+    IOptionScreenerUseCase? screener = null) : ControllerBase
 {
+    /// <summary>
+    /// Feature 172: listed contracts filtered and ordered from the latest daily snapshot, with the current book and open
+    /// interest. The same versioned payload as the assistant answer. Read-only, not charged; 503 while the screen switch
+    /// is off, 422 for a filter outside its bounds, 404 without a snapshot or for an underlying without options.
+    /// Ratios, volatilities, spreads and differences are fractions (0.05 = 5%).
+    /// </summary>
+    [HttpGet("screener")]
+    public async Task<ActionResult<OptionAnalytics>> GetScreen(
+        [FromQuery] OptionScreenHttpQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        if (analyticsOptions is not { ScreenEnabled: true } || screener is null)
+            return AnalyticsOff();
+
+        OptionRight? right = null;
+        if (!string.IsNullOrWhiteSpace(query.Side))
+        {
+            if (Enum.TryParse<OptionRight>(query.Side, ignoreCase: true, out var parsedSide)) right = parsedSide;
+            else ModelState.AddModelError(nameof(query.Side), "Side must be call or put.");
+        }
+
+        var moneyness = new List<OptionMoneyness>();
+        foreach (var code in (query.Moneyness ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (Enum.TryParse<OptionMoneyness>(code.Replace("_", string.Empty), ignoreCase: true, out var state)) moneyness.Add(state);
+            else ModelState.AddModelError(nameof(query.Moneyness), "Moneyness must be in_the_money, at_the_money or out_of_the_money.");
+        }
+
+        OptionScreenSortKey? sortKey = null;
+        if (!string.IsNullOrWhiteSpace(query.Sort))
+        {
+            if (Enum.TryParse<OptionScreenSortKey>(query.Sort.Replace("_", string.Empty), ignoreCase: true, out var key)) sortKey = key;
+            else ModelState.AddModelError(nameof(query.Sort), "Unknown sort key.");
+        }
+
+        OptionScreenSortDirection? direction = null;
+        if (!string.IsNullOrWhiteSpace(query.Direction))
+        {
+            if (Enum.TryParse<OptionScreenSortDirection>(query.Direction, ignoreCase: true, out var parsedDirection)) direction = parsedDirection;
+            else ModelState.AddModelError(nameof(query.Direction), "Direction must be ascending or descending.");
+        }
+
+        if (!ModelState.IsValid)
+            return Unprocessable();
+
+        var rejections = OptionScreenCriteria.TryCreate(
+            new OptionScreenRequestValues(
+                right, query.MinDaysToExpiry, query.MaxDaysToExpiry, moneyness,
+                query.MinAbsoluteDelta, query.MaxAbsoluteDelta, query.MinOpenInterest, query.MinTradeValue,
+                query.MaxRelativeSpread, query.MinDepth, query.MinImpliedVolatility, query.MaxImpliedVolatility,
+                query.MinImpliedToHistorical, query.MaxImpliedToHistorical, query.MinDifference, query.MaxDifference,
+                sortKey, direction, query.Limit),
+            out var criteria);
+        if (criteria is null)
+        {
+            foreach (var rejection in rejections)
+                ModelState.AddModelError(OptionAnalyticsCodes.Of(rejection.Field), OptionAnalyticsCodes.Of(rejection.Reason));
+            return Unprocessable();
+        }
+
+        var outcome = await screener.ExecuteAsync(
+            new OptionScreenQuery(criteria, string.IsNullOrWhiteSpace(query.Underlying) ? null : query.Underlying.Trim()),
+            cancellationToken);
+        return outcome.Analysis is { } analysis
+            ? Ok(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Screen, Screen: analysis))
+            : Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: outcome.Failure == OptionScreenFailure.NoOptionContracts
+                    ? "No listed option contracts are stored for the underlying."
+                    : "No daily option analytics snapshot is stored yet.",
+                detail: OptionAnalyticsCodes.Of(outcome.Failure));
+    }
+
     /// <summary>
     /// Feature 171: the P&amp;L grid of one position on a listed contract over underlying changes, valuation dates and
     /// volatility shifts, with fees. Read-only, not charged; 503 while the scenario switch is off.

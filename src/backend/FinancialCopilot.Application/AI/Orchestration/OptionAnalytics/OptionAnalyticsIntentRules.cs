@@ -10,12 +10,16 @@ public static class OptionAnalyticsCapability
     public const string VolatilityCode = "option_volatility";
     public const string ScenarioCode = "option_scenario";
 
-    public static bool IsAnalyticsCode(string? code) => code is ContractAnalysisCode or VolatilityCode or ScenarioCode;
+    /// <summary>Feature 172: contracts filtered and ordered across underlyings.</summary>
+    public const string ScreenCode = "option_screen";
+
+    public static bool IsAnalyticsCode(string? code) => code is ContractAnalysisCode or VolatilityCode or ScenarioCode or ScreenCode;
 
     public static string CodeFor(OptionAnalyticsKind kind) => kind switch
     {
         OptionAnalyticsKind.Volatility => VolatilityCode,
         OptionAnalyticsKind.Scenario => ScenarioCode,
+        OptionAnalyticsKind.Screen => ScreenCode,
         _ => ContractAnalysisCode
     };
 }
@@ -24,14 +28,16 @@ public static class OptionAnalyticsCapability
 /// An option analytics question (Feature 170): the kind, the subject as written (a contract or an underlying symbol)
 /// and the quantity. After the dialogue gate looks a contract up, <see cref="SubjectText"/> is its underlying and
 /// <see cref="ContractSymbol"/> the stored contract symbol. A scenario (Feature 171) also carries its
-/// <see cref="Scenario"/> parameters.
+/// <see cref="Scenario"/> parameters. A screen (Feature 172) carries its <see cref="Screen"/> filters, and its subject
+/// is the underlying it is limited to, or empty for the whole market.
 /// </summary>
 public sealed record OptionAnalyticsRequest(
     OptionAnalyticsKind Kind,
     string SubjectText,
     int Quantity = 1,
     string? ContractSymbol = null,
-    OptionScenarioSpec? Scenario = null)
+    OptionScenarioSpec? Scenario = null,
+    OptionScreenSpec? Screen = null)
 {
     public string CapabilityCode => OptionAnalyticsCapability.CodeFor(Kind);
 
@@ -42,11 +48,13 @@ public sealed record OptionAnalyticsRequest(
         {
             OptionAnalyticsKind.Volatility => "volatility",
             OptionAnalyticsKind.Scenario => "scenario",
+            OptionAnalyticsKind.Screen => "screen",
             _ => "contract"
         },
         "qty=" + Quantity.ToString(CultureInfo.InvariantCulture),
         ContractSymbol is { Length: > 0 } contract ? "contract=" + contract : null,
-        Kind == OptionAnalyticsKind.Scenario && Scenario?.SlotParts is { Length: > 0 } scenario ? scenario : null
+        Kind == OptionAnalyticsKind.Scenario && Scenario?.SlotParts is { Length: > 0 } scenario ? scenario : null,
+        Kind == OptionAnalyticsKind.Screen && Screen?.SlotParts is { Length: > 0 } screen ? screen : null
     }.Where(part => part is not null));
 
     /// <summary>Reads an analytics slot, or the contract of a Feature 168 slot («contract=…»).</summary>
@@ -234,7 +242,8 @@ public static class OptionAnalyticsIntentRules
             QueryNormalization.Normalize(message),
             "fa",
             [new CapabilityCandidate(request.CapabilityCode, registryVersion, confidence, [evidence])],
-            [new EntityMention(request.SubjectText, 0, request.SubjectText.Length)],
+            // A screen of the whole market names no underlying.
+            request.SubjectText.Length == 0 ? [] : [new EntityMention(request.SubjectText, 0, request.SubjectText.Length)],
             [],
             null,
             null,

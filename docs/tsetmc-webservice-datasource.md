@@ -397,6 +397,7 @@ previous close that no event explains gives a flagged provisional factor until t
 |---|---|---|
 | `AdjPriceEnabled` | `TSETMC_ADJPRICE_ENABLED` | Once after the end-of-day datasets |
 | `InstrumentStateEnabled`, `InstrumentStateIntervalSeconds` (300) | `TSETMC_INSTRUMENT_STATE_ENABLED`, `TSETMC_INSTRUMENT_STATE_INTERVAL_SECONDS` | Inside the intraday window on its interval, and once after the end-of-day datasets |
+| `OptionAnalyticsSnapshotEnabled` (Feature 172) | `TSETMC_OPTION_ANALYTICS_SNAPSHOT_ENABLED` | Last in the end-of-day block, after the instrument states: the daily option analytics snapshot (`docs/option-contract-analytics.md`); reads stored data only, no provider call |
 
 ### DataAdmin endpoints
 

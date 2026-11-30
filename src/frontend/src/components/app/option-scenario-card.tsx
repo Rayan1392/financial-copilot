@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { useAnswerDensity } from "@/components/app/answer-density";
+import { OptionGuideLink } from "@/components/app/option-guide-link";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import {
   OPTION_ANALYTICS_DISCLAIMER,
@@ -1050,6 +1051,7 @@ export function OptionScenarioCard({ data }: { data: OptionScenarioAnalysis }) {
         )}
         <p>{OPTION_SCENARIO_NOTE}</p>
         <p>{OPTION_ANALYTICS_DISCLAIMER}</p>
+        <OptionGuideLink kind="scenario" />
       </footer>
     </section>
   );

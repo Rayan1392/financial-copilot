@@ -1,6 +1,6 @@
 # Design Proposal: Option Screening and IV History (Feature 172, options analytics P3)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by the owner on 2026-11-29 («Gate A فیچر ۱۷۲ تأیید، با پیشنهادهای OQها موافقم»; OQ-211, OQ-212: agent's proposals), with the frontend requirements in `ux-requirements.md`
 
 ## Feature Folder   `172-option-screening-and-iv-history`
 ## Layers / Area    database, backend, frontend, telegram-gateway (text only) · FinancialData, AI, Scanner
@@ -109,3 +109,13 @@ answer image share.
 4. Screener use case, API, performance test.
 5. Chat capability, payload kind `Screen`, text composer, billing, E2E tests.
 6. Card (Vitest, browser check), docs, README index; CHANGELOG line when the switch is turned on.
+
+## 9. Found while planning (2026-11-29, after Gate A)
+
+- **Backfill coverage is narrower than section 3 assumed.** `Option()` returns no expired contract (Feature 167 live
+  check, 2026-11-28), so contracts that expired before the first contract sync have no stored strike or expiry and
+  cannot be backfilled. Stored strikes are also the current ones: after a corporate action of the underlying, earlier
+  days cannot be computed from them. The option daily history start is also unverified (the repository setting is
+  `20260804`, not 2026-06-01). Handling: OQ-220.
+- **Details section 2 left open:** the daily value behind IV rank (OQ-221), default sort and direction (OQ-222).
+- The plan for these and the other fixed details is in `user-story.md` and `tasks.md`, for Gate B.

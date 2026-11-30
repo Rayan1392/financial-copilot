@@ -128,6 +128,31 @@ Today the rule can only be created through `POST /api/v1/trackers/me`; there is 
 path and no dedicated notification text; the owner decided on 2026-11-28 to keep it API-only
 until trackers get a web surface (OQ-186).
 
+## Options guide link (Feature 173)
+
+Spec: `specs/173-options-learning-guide/`. Every option answer points to the public guide `/options-guide`
+(«راهنما و آموزش اختیار معامله»).
+
+- **Cards.** On the web and the phone, the last footer line of every option card links to the guide section that
+  matches the card:
+
+  | Card | Section |
+  |---|---|
+  | Comparison | `buying-through-options` |
+  | Contract analysis | `black-scholes` |
+  | Volatility | `implied-volatility` |
+  | Scenario | `scenarios` |
+  | Screen | `screening` |
+
+- **Telegram.** With `OptionAnswers:GuideUrl` set, `TelegramAssistantResponseRenderer` adds the line «راهنما و آموزش
+  اختیار معامله: ‹address›#‹section›». It comes after the composed comparison or analytics text and before usage and
+  suggested actions. The address is bare (no MarkdownV2 link syntax) and is escaped with the rest of the text.
+- **No-data and clarifying option answers.** These texts are the answer on both web and Telegram. The workflow adds the
+  same line to them, without a section.
+- **One owner.** `OptionGuideLine` (`Application/AI/Orchestration/`) builds the line and holds the section names. The
+  frontend pins the same list in `src/frontend/src/lib/options-guide/navigation.ts`, and a test on each side holds them
+  equal.
+
 ## Configuration (`OptionAnswers`)
 
 | Key | Default | Meaning |
@@ -139,9 +164,10 @@ until trackers get a web surface (OQ-186).
 | `MaxExpiries` | 3 | Expiries per answer when none is asked |
 | `RiskFreeAnnualRate` | none in code; 0.415 in `appsettings.json` and `docker-compose.yml` | Fallback effective annual rate (OQ-178: compounded yearly yield of fixed-income funds), used only when `RiskFreeRates` has no rate for the date |
 | `VolatilityWindowDays`, `TradingDaysPerYear` | 90, 240 | Historical volatility inputs |
+| `GuideUrl` | empty | Feature 173: public address of the options guide (`https://sapioai.ir/options-guide` on production). Added as the last line of every option text answer; empty adds none. Must be absolute https, no query or fragment, at most 200 characters, or the API does not start |
 
 Compose variables: `OPTION_ANSWERS_ENABLED`, `OPTION_ANSWERS_STARTER_CARD_ENABLED`,
-`OPTION_ANSWERS_RISK_FREE_ANNUAL_RATE`. A change takes effect when the API restarts.
+`OPTION_ANSWERS_RISK_FREE_ANNUAL_RATE`, `OPTION_GUIDE_URL`. A change takes effect when the API restarts.
 
 Rollout: Feature 167 polling switches on and one session checked; then `OptionAnswers:Enabled`.
 Rollback: turn `OptionAnswers:Enabled` off; stored answers stay readable.

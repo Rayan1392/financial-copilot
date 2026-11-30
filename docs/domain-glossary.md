@@ -349,6 +349,14 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **Full-loss threshold (آستانهٔ زیان کامل):** the underlying price at expiry at or beyond which the option is not exercised: a call at or below strike × (1 + exercise fee), rounded down to whole rial; a put at or above strike × (1 − exercise fee − transfer tax), rounded up. For a holder the whole amount paid is lost; a writer keeps the premium; a covered call keeps the share.
 - **Capital basis (مبنای درصد):** what a percent P&L is measured on: the total paid by a holder (premium plus trade fee), the premium received by a writer, the net capital of a covered call (share price − premium + trade fee on the premium). Percent is rounded down to one decimal.
 
+## Option Screening and IV History (Feature 172)
+
+- **Daily option snapshot (تصویر روزانهٔ اختیار):** one stored row per option contract and trading date with the figures of Feature 170, computed after the close. An end-of-day row uses that day's price basis. A backfilled row (بازسازی‌شده) uses the day's closing price and has no book or open interest.
+- **IV series contract:** the contract that gives a day's implied volatility for an underlying and side: the nearest expiry at least 14 days away, with a strike within 10% of the underlying price.
+- **IV rank (رتبهٔ نوسان ضمنی):** where the latest implied volatility sits between the lowest and highest of the window: (latest − min) ÷ (max − min), from 0% to 100%. The window is the last 240 snapshot days and needs at least 60 values; a flat range has no rank.
+- **IV percentile (صدک نوسان ضمنی):** the share of the window's values that are strictly below the latest.
+- **Option screen (غربال اختیار معامله):** a list of contracts from the latest snapshot that pass the user's filters, sorted by one figure (by default open interest, descending). It describes contracts; it does not recommend them.
+
 ## Ambiguity Rules
 
 When the user does not specify comparison type:

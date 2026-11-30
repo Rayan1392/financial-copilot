@@ -129,6 +129,30 @@ export interface OptionVolatilityAnalysis {
   atTheMoney: OptionAtTheMoneyVolatility[];
   flags: string[];
   inputs: OptionAnalyticsInputs;
+  /* Version 4 (Feature 172): calls first, then puts; absent before version 4 and without a daily snapshot. */
+  impliedVolatilityHistory?: OptionImpliedVolatilityHistoryView[] | null;
+}
+
+/**
+ * Feature 172: an underlying's implied volatility against its own past, for one side. Rank and percentile are fractions
+ * (0–1) the server computed; `missing` is `insufficient_history`, `flat_range` or `no_history`.
+ */
+export interface OptionImpliedVolatilityHistoryView {
+  side: OptionAnalyticsSide;
+  latest?: number | null;
+  latestDate?: string | null;
+  latestContractSymbol?: string | null;
+  minimum?: number | null;
+  maximum?: number | null;
+  rank: OptionFigure;
+  percentile: OptionFigure;
+  observations: number;
+  minimumObservations: number;
+  windowTradingDays: number;
+  windowFrom?: string | null;
+  windowTo?: string | null;
+  backfilledObservations: number;
+  backfilledThrough?: string | null;
 }
 
 /**
@@ -259,6 +283,77 @@ export interface OptionAnalytics {
   contract?: OptionContractAnalysis | null;
   volatility?: OptionVolatilityAnalysis | null;
   scenario?: OptionScenarioAnalysis | null;
+  /* Version 4 (Feature 172). */
+  screen?: OptionScreenAnalysis | null;
+}
+
+// ── Screen payload (Feature 172; the server's OptionScreenAnalysis) ───────────────────────────────────────────────
+
+/** One applied filter; fractions (0.05 = 5%). `values` only for `side` (call, put) and `moneyness`. */
+export interface OptionScreenFilterView {
+  field: string;
+  minimum?: number | null;
+  maximum?: number | null;
+  values?: string[] | null;
+}
+
+/**
+ * One contract of a screen. Market price, theoretical value, difference, volatilities, Greeks, leverage, volume and
+ * trade value come from the daily snapshot; bid, ask, spread, depth and open interest are the current ones.
+ */
+export interface OptionScreenRow {
+  contractSymbol: string;
+  underlyingSymbol: string;
+  side: OptionAnalyticsSide;
+  strikePrice: number;
+  expiryDate: string;
+  daysToExpiry: number;
+  contractSize: number;
+  underlyingPrice: number;
+  moneyness: "in_the_money" | "at_the_money" | "out_of_the_money" | string;
+  basisKind: "mid" | "last_trade" | "close" | "none" | string;
+  marketPrice: OptionFigure;
+  theoreticalValue: OptionFigure;
+  differenceFromMarket: OptionFigure;
+  impliedVolatility: OptionFigure;
+  historicalVolatility90?: number | null;
+  impliedToHistorical: OptionFigure;
+  /* Per share, in display units. */
+  greeks?: OptionGreeksValues | null;
+  greeksMissing?: string | null;
+  effectiveLeverage: OptionFigure;
+  thetaToPrice: OptionFigure;
+  book: "two_sided" | "one_sided" | "empty" | "not_current" | string;
+  bid?: number | null;
+  ask?: number | null;
+  relativeSpread: OptionFigure;
+  bidDepth?: number | null;
+  askDepth?: number | null;
+  openInterest?: number | null;
+  volume?: number | null;
+  tradeValue?: number | null;
+  flags: string[];
+}
+
+export interface OptionScreenAnalysis {
+  /* Null for the whole market. */
+  underlyingSymbol?: string | null;
+  filters: OptionScreenFilterView[];
+  sortKey: string;
+  sortDirection: "ascending" | "descending" | string;
+  sortIsDefault: boolean;
+  limit: number;
+  totalMatches: number;
+  universeSize: number;
+  rows: OptionScreenRow[];
+  snapshotDate: string;
+  snapshotComputedAt: string;
+  asOfDate: string;
+  orderBookIsCurrent: boolean;
+  orderBookObservedAt?: string | null;
+  openInterestObservedAt?: string | null;
+  model: string;
+  modelVersion: number;
 }
 
 // ── Wording (the server's OptionAnalyticsWording says the same) ───────────────────────────────────────────────────
@@ -266,7 +361,7 @@ export interface OptionAnalytics {
 export const OPTION_ANALYTICS_CONTRACT_TITLE = "تحلیل قرارداد";
 export const OPTION_ANALYTICS_VOLATILITY_TITLE = "نوسان";
 export const OPTION_ANALYTICS_DISCLAIMER =
-  "این ارقام با مدل بلک–شولز از دادهٔ بازار محاسبه شده‌اند؛ ارزش نظری قیمت هدف نیست و پیش‌بینی قطعی یا توصیهٔ سرمایه‌گذاری نیست.";
+  "این ارقام با مدل بلک\u2060–\u2060شولز از دادهٔ بازار محاسبه شده‌اند؛ ارزش نظری قیمت هدف نیست و پیش‌بینی قطعی یا توصیهٔ سرمایه‌گذاری نیست.";
 export const OPTION_ANALYTICS_THEORETICAL_PRICE_NOTE =
   "سربه‌سر و اهرم با ارزش نظری حساب شده‌اند، چون قیمت بازار امروز نیست.";
 export const OPTION_ANALYTICS_LIMIT_HIT_NOTE =
@@ -317,6 +412,7 @@ export const OPTION_ANALYTICS_SOLVER_TEXT: Record<string, string> = {
 export const OPTION_ANALYTICS_BASIS_TEXT: Record<string, string> = {
   mid: "میانگین سرخط خرید و فروش",
   last_trade: "آخرین معاملهٔ امروز",
+  close: "قیمت پایانی",
   none: "قیمت بازار ندارد",
 };
 
@@ -371,11 +467,43 @@ export const OPTION_ANALYTICS_LABEL = {
   inputs: "ورودی‌ها",
   riskFreeRate: "نرخ بدون ریسک",
   modelVolatility: "نوسان مدل",
-  model: "مدل بلک–شولز بدون سود نقدی، نسخهٔ",
+  model: "مدل بلک\u2060–\u2060شولز بدون سود نقدی، نسخهٔ",
   fees: "کارمزدها",
   dataTime: "زمان عمق سفارش",
   historical: "تاریخی",
 } as const;
+
+// ── IV history wording (Feature 172; the server's OptionAnalyticsWording.History* says the same) ────────────────────
+
+export const OPTION_IV_HISTORY = {
+  title: "نوسان ضمنی در برابر گذشتهٔ خودش",
+  latest: "{0}: نوسان ضمنی آخرین روز {1} ({2}، قرارداد {3})",
+  latestLabel: "نوسان ضمنی آخرین روز",
+  latestOf: "{0}، قرارداد {1}",
+  rank: "کمینه و بیشینهٔ بازه {0} تا {1}؛ جایگاه آخرین مقدار میان این دو {2} است (۰٪ یعنی کمینه، ۱۰۰٪ یعنی بیشینه)",
+  percentile: "در {0} روزهای بازه نوسان ضمنی کمتر از آخرین مقدار بوده است",
+  flatRange: "کمینه و بیشینهٔ بازه برابرند؛ جایگاه در بازه معنا ندارد",
+  window: "{0} روز داده از {1} تا {2} (بازهٔ حداکثر {3} روز معاملاتی)",
+  insufficient: "تنها {0} روز داده هست؛ برای مقایسه با گذشته دست‌کم {1} روز لازم است",
+  none: "هنوز تاریخچه‌ای از نوسان ضمنی ثبت نشده است",
+  backfilled: "{0} روز از این داده‌ها تا {1} از قیمت پایانی همان روز بازسازی شده است",
+  basis: "مقدار هر روز: نوسان ضمنی قرارداد نزدیک به قیمت سهم در نزدیک‌ترین سررسیدِ دست‌کم ۱۴ روزه.",
+  neutral: "بالا یا پایین بودن این دو عدد به‌تنهایی نشانهٔ خرید یا فروش نیست.",
+  rankLabel: "جایگاه در بازه",
+  percentileLabel: "صدک",
+  minimum: "کمینه",
+  maximum: "بیشینه",
+  helpButton: "توضیح {0}",
+  rankHelp:
+    "جایگاه آخرین نوسان ضمنی میان کمترین و بیشترین مقدار بازه: ۰٪ یعنی برابر کمینه و ۱۰۰٪ یعنی برابر بیشینه. فقط به همین دو مقدار بستگی دارد.",
+  percentileHelp:
+    "سهم روزهای بازه که نوسان ضمنی‌شان کمتر از آخرین مقدار بوده است. به همهٔ روزهای بازه بستگی دارد، نه فقط به کمینه و بیشینه.",
+} as const;
+
+export const OPTION_IV_HISTORY_SIDE_TEXT: Record<OptionAnalyticsSide, string> = {
+  Call: "اختیار خرید",
+  Put: "اختیار فروش",
+};
 
 // ── Scenario wording (Feature 171; the server's OptionAnalyticsWording says the same) ─────────────────────────────
 
@@ -536,6 +664,8 @@ export const OPTION_ANALYTICS_WORDING: readonly string[] = [
   ...Object.values(OPTION_ANALYTICS_SIDE_TEXT),
   ...Object.values(OPTION_ANALYTICS_GREEK_LABEL),
   ...Object.values(OPTION_ANALYTICS_LABEL),
+  ...Object.values(OPTION_IV_HISTORY),
+  ...Object.values(OPTION_IV_HISTORY_SIDE_TEXT),
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -551,6 +681,7 @@ export function hasOptionAnalyticsCard(
   if (data.kind === "ContractAnalysis") return Boolean(data.contract);
   if (data.kind === "Volatility") return Boolean(data.volatility);
   if (data.kind === "Scenario") return Boolean(data.scenario && data.scenario.nodes.length > 0);
+  if (data.kind === "Screen") return Boolean(data.screen && data.screen.rows.length > 0);
   return false;
 }
 

@@ -363,3 +363,20 @@ describe("option entry points", () => {
     ).toBe("اختیار خرید اخابر");
   });
 });
+
+describe("options guide link (Feature 173)", () => {
+  it("ends the footer with the guide link to the buying-through-options section", () => {
+    render(<OptionComparisonCard data={comparison()} />);
+    const link = screen.getByTestId("option-guide-link");
+    expect(link.textContent).toBe("راهنما و آموزش اختیار معامله");
+    expect(link.getAttribute("href")).toBe("/options-guide?source=desktop#buying-through-options");
+    expect(link.closest("footer")?.lastElementChild?.contains(link)).toBe(true);
+  });
+
+  it("opens the guide in the phone workspace from the compact card", () => {
+    renderCompact(comparison());
+    expect(screen.getByTestId("option-guide-link").getAttribute("href")).toBe(
+      "/options-guide?source=mobile#buying-through-options",
+    );
+  });
+});

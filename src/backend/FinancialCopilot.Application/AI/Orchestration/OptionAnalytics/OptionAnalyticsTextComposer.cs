@@ -61,6 +61,7 @@ public static class OptionAnalyticsWording
     {
         ["mid"] = "میانگین سرخط خرید و فروش",
         ["last_trade"] = "آخرین معاملهٔ امروز",
+        ["close"] = "قیمت پایانی",
         ["none"] = "قیمت بازار ندارد"
     };
 
@@ -171,18 +172,132 @@ public static class OptionAnalyticsWording
         [OptionScenarioFailure.AxesRejected] = ScenarioLimits
     };
 
+    // ── Feature 172: IV history ─────────────────────────────────────────────
+
+    public const string HistoryTitle = "نوسان ضمنی در برابر گذشتهٔ خودش";
+
+    /// <summary>{0} side, {1} latest IV, {2} date, {3} contract.</summary>
+    public const string HistoryLatest = "{0}: نوسان ضمنی آخرین روز {1} ({2}، قرارداد {3})";
+
+    /// <summary>{0} minimum, {1} maximum, {2} position in the range.</summary>
+    public const string HistoryRank = "کمینه و بیشینهٔ بازه {0} تا {1}؛ جایگاه آخرین مقدار میان این دو {2} است (۰٪ یعنی کمینه، ۱۰۰٪ یعنی بیشینه)";
+
+    /// <summary>{0} share of days.</summary>
+    public const string HistoryPercentile = "در {0} روزهای بازه نوسان ضمنی کمتر از آخرین مقدار بوده است";
+
+    public const string HistoryFlatRange = "کمینه و بیشینهٔ بازه برابرند؛ جایگاه در بازه معنا ندارد";
+
+    /// <summary>{0} count, {1} from, {2} to, {3} window.</summary>
+    public const string HistoryWindow = "{0} روز داده از {1} تا {2} (بازهٔ حداکثر {3} روز معاملاتی)";
+
+    /// <summary>{0} count, {1} minimum.</summary>
+    public const string HistoryInsufficient = "تنها {0} روز داده هست؛ برای مقایسه با گذشته دست‌کم {1} روز لازم است";
+
+    public const string HistoryNone = "هنوز تاریخچه‌ای از نوسان ضمنی ثبت نشده است";
+
+    /// <summary>{0} count, {1} date.</summary>
+    public const string HistoryBackfilled = "{0} روز از این داده‌ها تا {1} از قیمت پایانی همان روز بازسازی شده است";
+
+    public const string HistoryBasis = "مقدار هر روز: نوسان ضمنی قرارداد نزدیک به قیمت سهم در نزدیک‌ترین سررسیدِ دست‌کم ۱۴ روزه.";
+
+    // ── Feature 172: screen ─────────────────────────────────────────────────
+
+    public const string ScreenTitle = "غربال اختیار معامله";
+    public const string ScreenWholeMarket = "همهٔ بازار";
+    public const string ScreenNoFilters = "بدون فیلتر";
+    public const string ScreenNote = "این فهرست فقط نتیجهٔ فیلتر و ترتیبی است که خواستید؛ نشانهٔ خرید یا فروش نیست.";
+
+    /// <summary>{0} total matches, {1} universe size.</summary>
+    public const string ScreenCounts = "{0} قرارداد از {1} قرارداد قابل معامله با فیلترها جور است.";
+
+    /// <summary>{0} rows shown, {1} total.</summary>
+    public const string ScreenFirstRows = "{0} ردیف نخست از {1} ردیف:";
+
+    /// <summary>{0} Jalali date, {1} computed at.</summary>
+    public const string ScreenSnapshotTime = "قیمت، ارزش نظری، نوسان و یونانی‌ها: پایان روز {0} (محاسبه {1})";
+
+    /// <summary>{0} observed at.</summary>
+    public const string ScreenBookTime = "سرخط، اسپرد و عمق: {0}";
+
+    public const string ScreenBookNotCurrent = "سرخط، اسپرد و عمق: به‌روز نیست";
+
+    /// <summary>{0} observed at.</summary>
+    public const string ScreenOpenInterestTime = "موقعیت باز: {0}";
+
+    public const string ScreenDefaultSort = " (پیش‌فرض)";
+
+    public static readonly IReadOnlyDictionary<string, string> ScreenFields = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["side"] = "نوع",
+        ["days_to_expiry"] = "روز تا سررسید",
+        ["moneyness"] = "وضعیت",
+        ["delta"] = "قدر مطلق دلتا",
+        ["open_interest"] = "موقعیت باز",
+        ["trade_value"] = "ارزش معاملات (ریال)",
+        ["relative_spread"] = "اسپرد نسبی",
+        ["depth"] = "حجم سرخط هر دو سمت",
+        ["implied_volatility"] = "نوسان ضمنی",
+        ["implied_to_historical"] = "نسبت نوسان ضمنی به تاریخی ۹۰ روزه",
+        ["difference"] = "اختلاف ارزش نظری با بازار"
+    };
+
+    public static readonly IReadOnlyDictionary<string, string> ScreenSortKeys = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["open_interest"] = "موقعیت باز",
+        ["difference"] = "اختلاف ارزش نظری با بازار",
+        ["implied_to_historical"] = "نسبت نوسان ضمنی به تاریخی",
+        ["effective_leverage"] = "اهرم مؤثر",
+        ["theta_to_price"] = "نسبت تتا به قیمت",
+        ["relative_spread"] = "اسپرد نسبی",
+        ["days_to_expiry"] = "روز تا سررسید"
+    };
+
+    public static readonly IReadOnlyDictionary<string, string> ScreenDirections = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["descending"] = "از زیاد به کم",
+        ["ascending"] = "از کم به زیاد"
+    };
+
+    public static readonly IReadOnlyDictionary<string, string> Sides = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["call"] = "اختیار خرید",
+        ["put"] = "اختیار فروش"
+    };
+
+    public const string ScreenCatalogue =
+        "فیلترهای قابل استفاده: نوع (خرید یا فروش)، روز تا سررسید، در سود یا زیان یا حوالی قیمت اعمال، قدر مطلق دلتا (۰ تا ۱)، " +
+        "حداقل موقعیت باز، حداقل ارزش معاملات، حداکثر اسپرد (درصد)، حداقل حجم سرخط، بازهٔ نوسان ضمنی (درصد)، " +
+        "بازهٔ نسبت نوسان ضمنی به تاریخی و بازهٔ اختلاف ارزش نظری با بازار (درصد). ترتیب: موقعیت باز، اختلاف ارزش نظری، " +
+        "نسبت نوسان ضمنی به تاریخی، اهرم مؤثر، نسبت تتا به قیمت، اسپرد یا روز تا سررسید. " +
+        "مثال: «اختیار خریدهای اخابر با اسپرد کمتر از ۵٪ و دلتای بالای ۰٫۵».";
+
+    public static readonly IReadOnlyDictionary<OptionScreenUnavailableReason, string> ScreenFailures = new Dictionary<OptionScreenUnavailableReason, string>
+    {
+        [OptionScreenUnavailableReason.NoSnapshot] = "محاسبهٔ روزانهٔ اختیارها هنوز انجام نشده است؛ غربال پس از نخستین محاسبهٔ پایان روز در دسترس است.",
+        [OptionScreenUnavailableReason.NoOptionContracts] = "برای {0} قرارداد اختیار معاملهٔ فعالی ثبت نشده است.",
+        [OptionScreenUnavailableReason.NoMatches] = "هیچ قراردادی با این فیلترها جور نیست. فیلترها را بازتر کنید، مثلاً اسپرد یا روز تا سررسید را بیشتر بگیرید.",
+        [OptionScreenUnavailableReason.InvalidFilters] = "این فیلتر یا ترتیب را نمی‌توانم بخوانم یا مقدارش خارج از بازهٔ مجاز است."
+    };
+
     public static IEnumerable<string> All =>
         new[]
             {
                 ContractTitle, VolatilityTitle, Disclaimer, ScenarioTitle, ScenarioNote, ShareLegWithoutFees, ScenarioLimits,
                 HeadlineUp, HeadlineDown, HeadlineNoChange, AtExpiry, Today, ByDate, Profit, Loss, NoProfitLoss,
                 OnPremiumReceived, NotFeasibleByDate, MinimumSessions, NotFeasibleToday, FeasibleToday, FeasibilityUnknown,
-                BandFromEarlierDay, SessionsNote, InfeasibleMark, ThresholdAtOrBelow, ThresholdAtOrAbove
+                BandFromEarlierDay, SessionsNote, InfeasibleMark, ThresholdAtOrBelow, ThresholdAtOrAbove,
+                HistoryTitle, HistoryLatest, HistoryRank, HistoryPercentile, HistoryFlatRange, HistoryWindow,
+                HistoryInsufficient, HistoryNone, HistoryBackfilled, HistoryBasis,
+                ScreenTitle, ScreenWholeMarket, ScreenNoFilters, ScreenNote, ScreenCounts, ScreenFirstRows,
+                ScreenSnapshotTime, ScreenBookTime, ScreenBookNotCurrent, ScreenOpenInterestTime, ScreenDefaultSort,
+                ScreenCatalogue
             }
             .Concat(Flags.Values).Concat(Missing.Values).Concat(SolverFailures.Values)
             .Concat(Basis.Values).Concat(Moneyness.Values).Concat(Failures.Values)
             .Concat(Positions.Values).Concat(EntrySources.Values).Concat(VolatilitySources.Values).Concat(ScenarioFailures.Values)
-            .Concat(HeadlinePosition.Values).Concat(ThresholdOutcomes.Values);
+            .Concat(HeadlinePosition.Values).Concat(ThresholdOutcomes.Values)
+            .Concat(ScreenFields.Values).Concat(ScreenSortKeys.Values).Concat(ScreenDirections.Values).Concat(Sides.Values)
+            .Concat(ScreenFailures.Values);
 
     public static string Flag(string code) => Flags.GetValueOrDefault(code, code);
 
@@ -206,8 +321,144 @@ public static class OptionAnalyticsTextComposer
         { Kind: OptionAnalyticsKind.ContractAnalysis, Contract: { } contract } => Contract(contract),
         { Kind: OptionAnalyticsKind.Volatility, Volatility: { } volatility } => Volatility(volatility),
         { Kind: OptionAnalyticsKind.Scenario, Scenario: { } scenario } => Scenario(scenario),
+        { Kind: OptionAnalyticsKind.Screen, Screen: { } screen } => Screen(screen),
         _ => OptionAnalyticsWording.Disclaimer
     };
+
+    /// <summary>Rows listed in the text answer and Telegram (requirement 22); the card shows more.</summary>
+    public const int ScreenTextRows = 10;
+
+    public static string Unavailable(OptionScreenUnavailable unavailable)
+    {
+        var builder = new StringBuilder();
+        builder.Append(string.Format(Invariant,
+            OptionAnalyticsWording.ScreenFailures.GetValueOrDefault(unavailable.Reason, OptionAnalyticsWording.ScreenFailures[OptionScreenUnavailableReason.InvalidFilters]),
+            unavailable.Underlying ?? string.Empty));
+        if (unavailable.Reason == OptionScreenUnavailableReason.NoMatches && unavailable.Analysis is { } analysis)
+            builder.AppendLine().Append("فیلترها: ").Append(FilterLine(analysis.Filters));
+        if (unavailable.Reason == OptionScreenUnavailableReason.InvalidFilters)
+            builder.AppendLine().Append(OptionAnalyticsWording.ScreenCatalogue);
+        return builder.ToString();
+    }
+
+    private static string Screen(OptionScreenAnalysis s)
+    {
+        var builder = new StringBuilder();
+        builder.Append(OptionAnalyticsWording.ScreenTitle).Append(" — ").Append(s.UnderlyingSymbol ?? OptionAnalyticsWording.ScreenWholeMarket).AppendLine();
+        builder.Append("فیلترها: ").AppendLine(FilterLine(s.Filters));
+        builder.Append("ترتیب: ").Append(OptionAnalyticsWording.ScreenSortKeys.GetValueOrDefault(s.SortKey, s.SortKey))
+            .Append("، ").Append(OptionAnalyticsWording.ScreenDirections.GetValueOrDefault(s.SortDirection, s.SortDirection))
+            .AppendLine(s.SortIsDefault ? OptionAnalyticsWording.ScreenDefaultSort : string.Empty);
+        builder.AppendLine(string.Format(Invariant, OptionAnalyticsWording.ScreenCounts, s.TotalMatches.ToString("N0", Invariant), s.UniverseSize.ToString("N0", Invariant)));
+        builder.AppendLine(string.Format(Invariant, OptionAnalyticsWording.ScreenSnapshotTime, JalaliDate(s.SnapshotDate), JalaliDateTime(s.SnapshotComputedAt)));
+        builder.AppendLine(s.OrderBookIsCurrent && s.OrderBookObservedAt is { } book
+            ? string.Format(Invariant, OptionAnalyticsWording.ScreenBookTime, JalaliDateTime(book))
+            : OptionAnalyticsWording.ScreenBookNotCurrent);
+        if (s.OpenInterestObservedAt is { } openInterest)
+            builder.AppendLine(string.Format(Invariant, OptionAnalyticsWording.ScreenOpenInterestTime, JalaliDateTime(openInterest)));
+
+        var rows = s.Rows.Take(ScreenTextRows).ToArray();
+        builder.AppendLine(string.Format(Invariant, OptionAnalyticsWording.ScreenFirstRows, rows.Length.ToString(Invariant), s.Rows.Count.ToString(Invariant)));
+        var number = 0;
+        foreach (var row in rows)
+        {
+            number++;
+            builder.Append(number.ToString(Invariant)).Append(". ").Append(row.ContractSymbol)
+                .Append(" (").Append(row.Side == OptionSide.Put ? "فروش " : "خرید ").Append(row.UnderlyingSymbol)
+                .Append("، اعمال ").Append(Money(row.StrikePrice)).Append("، ").Append(row.DaysToExpiry.ToString(Invariant)).Append(" روز")
+                .Append("، ").Append(OptionAnalyticsWording.Moneyness.GetValueOrDefault(row.Moneyness, row.Moneyness)).Append(')')
+                .AppendLine();
+            builder.Append("   قیمت ").Append(Figure(row.MarketPrice, Money))
+                .Append(" | ارزش نظری ").Append(Figure(row.TheoreticalValue, Money))
+                .Append(" | اختلاف ").Append(Figure(row.DifferenceFromMarket, SignedPercent))
+                .Append(" | نوسان ضمنی ").Append(Figure(row.ImpliedVolatility, value => Percent(value)))
+                .Append(" | ضمنی به تاریخی ").Append(Figure(row.ImpliedToHistorical, value => Number(value, "0.00")))
+                .Append(" | دلتا ").Append(row.Greeks is { } greeks ? Number(greeks.Delta, "0.00") : "—")
+                .AppendLine();
+            builder.Append("   اسپرد ").Append(Figure(row.RelativeSpread, value => Percent(value)))
+                .Append(" | سرخط ").Append(row.Bid is { } bid ? Money(bid) : "—").Append(" / ").Append(row.Ask is { } ask ? Money(ask) : "—")
+                .Append(" | موقعیت باز ").Append(row.OpenInterest is { } open ? open.ToString("N0", Invariant) : "—")
+                .Append(" | ارزش معاملات ").Append(row.TradeValue is { } value2 ? Money(value2) : "—")
+                .AppendLine();
+        }
+
+        builder.AppendLine(OptionAnalyticsWording.ScreenNote);
+        builder.Append(OptionAnalyticsWording.Disclaimer);
+        return builder.ToString();
+    }
+
+    private static string FilterLine(IReadOnlyList<OptionScreenFilterView> filters) =>
+        filters.Count == 0
+            ? OptionAnalyticsWording.ScreenNoFilters
+            : string.Join("، ", filters.Select(FilterText));
+
+    private static string FilterText(OptionScreenFilterView filter)
+    {
+        var label = OptionAnalyticsWording.ScreenFields.GetValueOrDefault(filter.Field, filter.Field);
+        if (filter.Values is { Count: > 0 } values)
+            return label + " " + string.Join(" یا ", values.Select(value =>
+                OptionAnalyticsWording.Sides.GetValueOrDefault(value) ?? OptionAnalyticsWording.Moneyness.GetValueOrDefault(value, value)));
+        Func<decimal, string> format = filter.Field switch
+        {
+            "relative_spread" or "implied_volatility" or "difference" => value => Percent(value),
+            "delta" or "implied_to_historical" => value => Number(value, "0.##"),
+            _ => value => value.ToString("N0", Invariant)
+        };
+        return (filter.Minimum, filter.Maximum) switch
+        {
+            ({ } low, { } high) => label + " " + format(low) + " تا " + format(high),
+            ({ } low, null) => label + " دست‌کم " + format(low),
+            (null, { } high) => label + " حداکثر " + format(high),
+            _ => label
+        };
+    }
+
+    private static void AppendHistory(StringBuilder builder, IReadOnlyList<OptionImpliedVolatilityHistoryView>? history)
+    {
+        if (history is not { Count: > 0 }) return;
+        builder.AppendLine(OptionAnalyticsWording.HistoryTitle + ":");
+        foreach (var side in history)
+        {
+            var sideName = side.Side == OptionSide.Put ? "اختیار فروش" : "اختیار خرید";
+            if (side.Observations == 0)
+            {
+                builder.Append("- ").Append(sideName).Append(": ").AppendLine(OptionAnalyticsWording.HistoryNone);
+                continue;
+            }
+
+            builder.Append("- ");
+            if (side.Latest is { } latest && side.LatestDate is { } date)
+                builder.Append(string.Format(Invariant, OptionAnalyticsWording.HistoryLatest, sideName, Percent(latest), JalaliDate(date), side.LatestContractSymbol ?? "—"));
+            else
+                builder.Append(sideName);
+            builder.AppendLine();
+
+            if (side.Observations < side.MinimumObservations)
+            {
+                builder.Append("  ").AppendLine(string.Format(Invariant, OptionAnalyticsWording.HistoryInsufficient,
+                    side.Observations.ToString(Invariant), side.MinimumObservations.ToString(Invariant)));
+            }
+            else
+            {
+                if (side.Rank.Value is { } rank && side.Minimum is { } minimum && side.Maximum is { } maximum)
+                    builder.Append("  ").AppendLine(string.Format(Invariant, OptionAnalyticsWording.HistoryRank,
+                        Percent(minimum), Percent(maximum), Percent(rank, 0)));
+                else
+                    builder.Append("  ").AppendLine(OptionAnalyticsWording.HistoryFlatRange);
+                if (side.Percentile.Value is { } percentile)
+                    builder.Append("  ").AppendLine(string.Format(Invariant, OptionAnalyticsWording.HistoryPercentile, Percent(percentile, 0)));
+            }
+
+            if (side.WindowFrom is { } from && side.WindowTo is { } to)
+                builder.Append("  ").AppendLine(string.Format(Invariant, OptionAnalyticsWording.HistoryWindow,
+                    side.Observations.ToString(Invariant), JalaliDate(from), JalaliDate(to), side.WindowTradingDays.ToString(Invariant)));
+            if (side.BackfilledObservations > 0 && side.BackfilledThrough is { } through)
+                builder.Append("  ").AppendLine(string.Format(Invariant, OptionAnalyticsWording.HistoryBackfilled,
+                    side.BackfilledObservations.ToString(Invariant), JalaliDate(through)));
+        }
+
+        builder.AppendLine(OptionAnalyticsWording.HistoryBasis);
+    }
 
     public static string Unavailable(OptionScenarioUnavailable unavailable) =>
         string.Format(Invariant,
@@ -494,6 +745,7 @@ public static class OptionAnalyticsTextComposer
             }
         }
 
+        AppendHistory(builder, v.ImpliedVolatilityHistory);
         AppendFlags(builder, v.Flags);
         AppendInputs(builder, v.Inputs);
         builder.Append(OptionAnalyticsWording.Disclaimer);

@@ -110,7 +110,8 @@ export const OPTION_BOOK_NOT_CURRENT_NOTE =
   "عمق سفارش به‌روز نیست؛ فقط آخرین قیمت معامله و موقعیت‌های باز نمایش داده می‌شود.";
 export const OPTION_UNKNOWN_CLASS_NOTE =
   "نوع دارایی پایه مشخص نشد؛ مالیات نقل‌وانتقال مانند سهم محاسبه شده است.";
-export const OPTION_THEORETICAL_NOTE = "قیمت تئوریک با مدل بلک‌شولز محاسبه شده و قیمت هدف نیست.";
+export const OPTION_THEORETICAL_NOTE =
+  "قیمت تئوریک با مدل بلک\u2060–\u2060شولز محاسبه شده و قیمت هدف نیست.";
 export const OPTION_SHOW_EMPTY_ROWS = "نمایش بدون سفارش‌ها";
 export const OPTION_HIDE_EMPTY_ROWS = "پنهان‌کردن بدون سفارش‌ها";
 export const OPTION_NO_FILLABLE_ROWS =

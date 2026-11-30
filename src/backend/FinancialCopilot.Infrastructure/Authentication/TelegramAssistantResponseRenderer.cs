@@ -13,8 +13,12 @@ namespace FinancialCopilot.Infrastructure.Authentication;
 public sealed class TelegramAssistantResponseRenderer(
     ITelegramMonthlyTrendChartRenderer monthlyTrendChartRenderer,
     ILogger<TelegramAssistantResponseRenderer> logger,
-    IOptions<ComprehensiveAnalysisPresentationOptions>? comprehensiveAnalysisPresentation = null) : ITelegramAssistantResponseRenderer
+    IOptions<ComprehensiveAnalysisPresentationOptions>? comprehensiveAnalysisPresentation = null,
+    // Feature 173: the options guide address added as the last line of option answers; null or empty adds none.
+    IOptions<FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions>? optionAnswers = null) : ITelegramAssistantResponseRenderer
 {
+    private string? OptionGuideUrl => optionAnswers?.Value.GuideUrl;
+
     private const int TelegramMessageLimit = 3900;
     private const int TelegramPhotoCaptionLimit = 1024;
     private const int MonthlyProductComparisonRowLimit = 20;
@@ -69,7 +73,8 @@ public sealed class TelegramAssistantResponseRenderer(
         // Feature 168: the option comparison as text (asked view, nearest expiry); no image.
         if (response.OptionComparison is { } optionComparison)
         {
-            var optionText = new StringBuilder(OptionComparisonTextComposer.Compose(optionComparison)).AppendLine();
+            var optionText = new StringBuilder(OptionGuideLine.Append(
+                OptionComparisonTextComposer.Compose(optionComparison), OptionGuideUrl, OptionGuideLine.ComparisonAnchor)).AppendLine();
             AppendUsage(optionText, response);
             AppendSuggestedActions(optionText, response);
             return Split(EscapeMarkdownV2(optionText.ToString().Trim()));
@@ -78,7 +83,8 @@ public sealed class TelegramAssistantResponseRenderer(
         // Feature 170: contract analytics or underlying volatility as text; no image.
         if (response.OptionAnalytics is { } optionAnalytics)
         {
-            var analyticsText = new StringBuilder(OptionAnalyticsTextComposer.Compose(optionAnalytics)).AppendLine();
+            var analyticsText = new StringBuilder(OptionGuideLine.Append(
+                OptionAnalyticsTextComposer.Compose(optionAnalytics), OptionGuideUrl, OptionGuideLine.AnchorFor(optionAnalytics.Kind))).AppendLine();
             AppendUsage(analyticsText, response);
             AppendSuggestedActions(analyticsText, response);
             return Split(EscapeMarkdownV2(analyticsText.ToString().Trim()));

@@ -20,6 +20,19 @@ public sealed class OptionAnalyticsOptions
 
     /// <summary>«اگر اخابر ۱۰٪ بالا برود ضمخا۹۰۲۱ چقدر سود می‌دهد؟»: the scenario grid of a position (Feature 171).</summary>
     public bool ScenarioEnabled { get; init; }
+
+    /// <summary>
+    /// «اختیار خریدهای اخابر با اسپرد کمتر از ۵٪ و دلتای بالای ۰٫۵»: the screener (Feature 172), its chat capability and
+    /// its API route. Needs the daily snapshot job (<c>TsetmcPolling:OptionAnalyticsSnapshotEnabled</c>).
+    /// </summary>
+    public bool ScreenEnabled { get; init; }
+
+    /// <summary>
+    /// Lets a model propose the filters of a screen question the deterministic rules could not read. The proposal is
+    /// checked against the filter catalogue before anything runs, and no figure comes from the model. Off by default
+    /// and separate from <see cref="ScreenEnabled"/>, because it adds a model call to such questions.
+    /// </summary>
+    public bool ScreenModelFiltersEnabled { get; init; }
 }
 
 /// <summary>Stored trading state of instruments (Feature 169 sync), read by the option analytics.</summary>
@@ -48,7 +61,7 @@ public enum OptionAnalyticsKind
     /// <summary>The P&amp;L grid of one option position (Feature 171).</summary>
     Scenario,
 
-    /// <summary>Reserved for Feature 172.</summary>
+    /// <summary>Contracts filtered and ordered across underlyings (Feature 172).</summary>
     Screen
 }
 
@@ -60,16 +73,18 @@ public enum OptionAnalyticsKind
 /// <remarks>
 /// Version 2 (Feature 171) adds the optional <see cref="Scenario"/>; version 3 (change 171
 /// <c>scenario-direct-answer-and-feasibility</c>) adds optional scenario members (feasibility, percent, threshold,
-/// headline, curves). Older payloads still read.
+/// headline, curves); version 4 (Feature 172) adds the optional <see cref="Screen"/> and the optional implied
+/// volatility history of <see cref="OptionVolatilityAnalysis"/>. Older payloads still read.
 /// </remarks>
 public sealed record OptionAnalytics(
     int Version,
     OptionAnalyticsKind Kind,
     OptionContractAnalysis? Contract = null,
     OptionVolatilityAnalysis? Volatility = null,
-    OptionScenarioAnalysis? Scenario = null)
+    OptionScenarioAnalysis? Scenario = null,
+    OptionScreenAnalysis? Screen = null)
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     /// <summary>An answer is charged only when it carries figures (OQ-196).</summary>
     public bool HasFigures() => Kind switch
@@ -79,6 +94,7 @@ public sealed record OptionAnalytics(
             (Volatility.HistoricalVolatility.Any(window => window.Volatility is not null) ||
              Volatility.AtTheMoney.Any(row => row.ImpliedVolatility.Value is not null)),
         OptionAnalyticsKind.Scenario => Scenario is { Nodes.Count: > 0 },
+        OptionAnalyticsKind.Screen => Screen is { Rows.Count: > 0 },
         _ => false
     };
 }
@@ -188,8 +204,39 @@ public sealed record OptionAtTheMoneyVolatility(
     OptionFigure ImpliedVolatility,
     IReadOnlyList<string> Flags);
 
+/// <summary>
+/// The implied volatility of an underlying against its own past, for calls or for puts (Feature 172; OQ-212,
+/// OQ-221). The value of a day is the implied volatility of one contract of the daily snapshot: the nearest expiry at
+/// least 14 days away, the strike nearest the price and within 10% of it.
+/// </summary>
+/// <param name="Latest">The most recent value of the window, with its date and contract; null when there is none.</param>
+/// <param name="Rank">(latest − min) ÷ (max − min), 0–1; missing: <c>insufficient_history</c>, <c>flat_range</c> or <c>no_history</c>.</param>
+/// <param name="Percentile">Share of the window values strictly below the latest, 0–1; missing as for the rank.</param>
+/// <param name="Observations">Days of the window that have a value.</param>
+/// <param name="BackfilledObservations">Of those, the days computed later from closing prices.</param>
+/// <param name="BackfilledThrough">Latest date whose value is computed from closing prices; null when none is.</param>
+public sealed record OptionImpliedVolatilityHistoryView(
+    OptionSide Side,
+    decimal? Latest,
+    DateOnly? LatestDate,
+    string? LatestContractSymbol,
+    decimal? Minimum,
+    decimal? Maximum,
+    OptionFigure Rank,
+    OptionFigure Percentile,
+    int Observations,
+    int MinimumObservations,
+    int WindowTradingDays,
+    DateOnly? WindowFrom,
+    DateOnly? WindowTo,
+    int BackfilledObservations,
+    DateOnly? BackfilledThrough);
+
 /// <summary>Volatility of one underlying (Feature 170 requirement 3).</summary>
 /// <param name="Flags">Underlying-level flags (halt, unknown status, band limit, HV window incomplete).</param>
+/// <param name="ImpliedVolatilityHistory">
+/// Feature 172: calls first, then puts; null while the underlying has no daily snapshot (and in payloads before version 4).
+/// </param>
 public sealed record OptionVolatilityAnalysis(
     string UnderlyingSymbol,
     decimal UnderlyingPrice,
@@ -198,7 +245,8 @@ public sealed record OptionVolatilityAnalysis(
     IReadOnlyList<OptionHistoricalVolatilityView> HistoricalVolatility,
     IReadOnlyList<OptionAtTheMoneyVolatility> AtTheMoney,
     IReadOnlyList<string> Flags,
-    OptionAnalyticsInputs Inputs);
+    OptionAnalyticsInputs Inputs,
+    IReadOnlyList<OptionImpliedVolatilityHistoryView>? ImpliedVolatilityHistory = null);
 
 /// <summary>Analytics rows of one chain (one expiry and side); API only.</summary>
 /// <remarks>Its own contract version (<see cref="CurrentVersion"/>), independent of the chat payload's.</remarks>

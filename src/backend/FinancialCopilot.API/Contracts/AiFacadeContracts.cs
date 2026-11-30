@@ -58,7 +58,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     bool OptionContractAnalysis = false,
     bool OptionVolatility = false,
     // Feature 171: option scenarios, behind OptionAnalytics:ScenarioEnabled.
-    bool OptionScenario = false);
+    bool OptionScenario = false,
+    // Feature 172: option screens, behind OptionAnalytics:ScreenEnabled.
+    bool OptionScreen = false);
 
 public sealed record CapabilityStarterPromptHttpResponse(
     string CapabilityCode,
@@ -574,3 +576,34 @@ public sealed record OptionScenarioHttpRequest(
     IReadOnlyList<decimal>? TargetPrices = null,
     IReadOnlyList<int>? Days = null,
     IReadOnlyList<decimal>? VolatilityShifts = null);
+
+/// <summary>
+/// Feature 172: the query of <c>GET /api/v1/market/options/screener</c>. Every filter is optional. <c>side</c> is
+/// <c>call</c> or <c>put</c>; <c>moneyness</c> a comma list of <c>in_the_money</c>, <c>at_the_money</c>,
+/// <c>out_of_the_money</c>; spreads, volatilities and differences are fractions (0.05 = 5%); <c>sort</c> one of
+/// <c>open_interest</c> (default), <c>difference</c>, <c>implied_to_historical</c>, <c>effective_leverage</c>,
+/// <c>theta_to_price</c>, <c>relative_spread</c>, <c>days_to_expiry</c>; <c>limit</c> 1–50 (default 20).
+/// </summary>
+public sealed class OptionScreenHttpQuery
+{
+    public string? Underlying { get; init; }
+    public string? Side { get; init; }
+    public int? MinDaysToExpiry { get; init; }
+    public int? MaxDaysToExpiry { get; init; }
+    public string? Moneyness { get; init; }
+    public decimal? MinAbsoluteDelta { get; init; }
+    public decimal? MaxAbsoluteDelta { get; init; }
+    public long? MinOpenInterest { get; init; }
+    public decimal? MinTradeValue { get; init; }
+    public decimal? MaxRelativeSpread { get; init; }
+    public long? MinDepth { get; init; }
+    public decimal? MinImpliedVolatility { get; init; }
+    public decimal? MaxImpliedVolatility { get; init; }
+    public decimal? MinImpliedToHistorical { get; init; }
+    public decimal? MaxImpliedToHistorical { get; init; }
+    public decimal? MinDifference { get; init; }
+    public decimal? MaxDifference { get; init; }
+    public string? Sort { get; init; }
+    public string? Direction { get; init; }
+    public int? Limit { get; init; }
+}

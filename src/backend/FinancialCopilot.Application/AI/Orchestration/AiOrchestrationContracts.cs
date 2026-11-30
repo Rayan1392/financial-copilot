@@ -38,7 +38,9 @@ public enum DetectedIntent
     OptionContractAnalysis,
     OptionVolatility,
     // Feature 171: option scenarios (V2).
-    OptionScenario
+    OptionScenario,
+    // Feature 172: option screens (V2).
+    OptionScreen
 }
 
 public sealed record IntentDetectionInput(

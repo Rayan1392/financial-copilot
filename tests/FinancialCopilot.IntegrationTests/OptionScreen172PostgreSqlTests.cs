@@ -5,6 +5,7 @@ using FinancialCopilot.Domain.Financial.Options.Analytics;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Options;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace FinancialCopilot.IntegrationTests;
 
@@ -221,10 +222,15 @@ public sealed class OptionScreen172PostgreSqlTests(PostgreSqlIntegrationFixture 
             await new EfCoreOptionDailyAnalyticsStore(db).SaveEndOfDayAsync(batch, Now, default);
 
         OptionScreenCriteria.TryCreate(new OptionScreenRequestValues(MaximumRelativeSpread: 0.1m, Limit: 50), out var criteria);
+        // The fixture turns connection pooling off, so each of the screener's queries would pay for a new connection
+        // (about 70 ms through Docker Desktop). Production uses Npgsql's default pool; measure the same way.
+        var pooled = new DbContextOptionsBuilder<FinancialIngestionDbContext>()
+            .UseNpgsql(new NpgsqlConnectionStringBuilder(database.ConnectionString) { Pooling = true }.ConnectionString)
+            .Options;
         var timings = new List<double>();
         for (var run = 0; run < 21; run++)
         {
-            await using var scope = database.CreateContext();
+            await using var scope = new FinancialIngestionDbContext(pooled);
             var useCase = new OptionScreenerUseCase(
                 new EfCoreOptionDailyAnalyticsStore(scope), new EfCoreOptionChainReader(scope, new FixedTimeProvider(Now)), new FixedTimeProvider(Now));
             var watch = Stopwatch.StartNew();

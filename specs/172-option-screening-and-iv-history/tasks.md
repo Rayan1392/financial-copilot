@@ -54,9 +54,12 @@ Status: Gate A: Approved by the owner on 2026-11-29 — Gate B: Approved by the 
 - [x] 4.1 `OptionScreenerUseCase`: latest snapshot joined with current books, quotes, open interest and trading states;
   no IV solving; `OptionScreenAnalysis` payload (rows, filters, sort, total, both data times, flags).
 - [x] 4.2 `GET /api/v1/market/options/screener` with a versioned contract, 422 and 503.
-- [~] 4.3 PostgreSQL performance test over a full-market data set (AC-06). Written
-  (`OptionScreen172PostgreSqlTests.Screener_OverTheWholeMarket_HasP95Under500Ms`, 2,000 contracts) and built; not run
-  here (no Docker). The owner runs it with Docker.
+- [x] 4.3 PostgreSQL performance test over a full-market data set (AC-06):
+  `OptionScreen172PostgreSqlTests.Screener_OverTheWholeMarket_HasP95Under500Ms`, 2,000 contracts. Run on 2026-11-30
+  with Docker. The first run failed (p95 775 ms): the fixture turns connection pooling off, and the screener's seven
+  queries each opened a new connection (about 70 ms through Docker Desktop). The test now uses Npgsql's default pool,
+  as production does; the 500 ms limit is unchanged. Measured with the pool: p95 105-238 ms, including with 960,000
+  history rows added (one-off measurement, not part of the test). One local machine, sequential requests.
 
 ### 5. Chat (V2 path)
 
@@ -119,7 +122,8 @@ Status: Gate A: Approved by the owner on 2026-11-29 — Gate B: Approved by the 
   banned words, billing. Validation of model proposals not written (5.3 part deferred).
 - [~] Integration (PostgreSQL): migration, unique key, upsert rules, retention, APIs, performance; E2E question →
   payload → replay → billing; switch off. Store, retention, screen and IV-window reads, history reader and
-  performance written in `OptionScreen172PostgreSqlTests.cs` and built, not run (no Docker). E2E chat test not written.
+  performance in `OptionScreen172PostgreSqlTests.cs`: 6/6 in three runs on 2026-11-30, on a fully migrated database.
+  Migration `Down` and the APIs against PostgreSQL not tested. E2E chat test not written.
 - [x] Architecture: new Domain types have no dependencies; screener and snapshot reference no AI packages.
   Existing layer rules, 33/33 pass.
 - [x] Frontend (Vitest): cards, every state, sorting, show more, expansion, versions 1–3 payloads.
@@ -128,8 +132,9 @@ Status: Gate A: Approved by the owner on 2026-11-29 — Gate B: Approved by the 
 ## Definition Of Done
 
 - [~] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside
-  `specs/test-baseline.md`. Unit: 28 failures of 5,108, all baseline or BUG-050; architecture 33/33; integration
-  not run (no Docker).
+  `specs/test-baseline.md`. Unit: 28 failures of 5,108, all baseline or BUG-050; architecture 33/33; integration:
+  the 22 non-live PostgreSQL classes ran on 2026-11-30, 107 of 113 pass; the 6 failures also fail on `d1b1c1a0`, the
+  commit before this feature. The other integration tests were not run.
 - [x] `dotnet ef migrations has-pending-model-changes --context FinancialIngestionDbContext` reports none.
 - [~] In `src/frontend`: `npm run lint`, `npm run test` and `npm run build` green, and `npm run typecheck` adds no type
   error beyond `specs/test-baseline.md`. Build green; typecheck 37 errors, same as the baseline; lint clean in changed

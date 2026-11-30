@@ -194,7 +194,7 @@ outbound call.
   the total match count; halted and expired contracts are excluded.
 - [ ] AC-05: Each filter, sort key, direction and tie-breaker is deterministic; invalid input gives 422 or a
   clarifying answer.
-- [ ] AC-06: Screener p95 < 500 ms over the full market (performance test on PostgreSQL).
+- [x] AC-06: Screener p95 < 500 ms over the full market (performance test on PostgreSQL).
 - [ ] AC-07: The capability answers the example questions, is hidden while its switch is off, charges one credit only
   when rows were returned, and existing option and non-option routes are unchanged.
 - [ ] AC-08: Snapshot data and current book data are labelled with their own times; missing figures show a reason,

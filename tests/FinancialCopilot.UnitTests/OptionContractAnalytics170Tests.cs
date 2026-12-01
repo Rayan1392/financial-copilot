@@ -276,6 +276,44 @@ public sealed class OptionContractAnalytics170Tests
         Assert.Equal(10_000 / 812.2182129296152, result.SimpleLeverage.Value!.Value, 1e-6);
     }
 
+    /// <summary>
+    /// BUG-070, OQ-240: a theoretical value below 1 rial does not stand in for a missing market price. At expiry the
+    /// theoretical value is the payoff, so the boundary is exact.
+    /// </summary>
+    [Theory]
+    [InlineData(9_999.01, false)]
+    [InlineData(9_999, true)]
+    public void Calculator_NoMarketPrice_UsesTheTheoreticalValueAsThePriceOnlyFromOneRial(double strike, bool usable)
+    {
+        var inputs = Inputs(OptionRight.Call, PriceBasisPolicy.Choose(null, null, true, null, null, TradingDate));
+
+        var result = ContractAnalyticsCalculator.Calculate(
+            inputs with { Contract = inputs.Contract with { Strike = (decimal)strike, ExpiryDate = TradingDate } });
+
+        Assert.NotNull(result.TheoreticalValue.Value);
+        Assert.Equal(usable ? AnalyticsPriceSource.Theoretical : null, result.PriceSource);
+        foreach (var figure in new[] { result.BreakEven, result.BreakEvenDistance, result.SimpleLeverage, result.PositionValue })
+            Assert.Equal(usable ? ContractFigureGap.None : ContractFigureGap.NoPrice, figure.Gap);
+    }
+
+    /// <summary>BUG-070: no leverage may outgrow the payload's decimal, whatever the strike and expiry.</summary>
+    [Fact]
+    public void Calculator_NoMarketPrice_NeverGivesALeverageAboveTheSharePrice()
+    {
+        var basis = PriceBasisPolicy.Choose(null, null, true, null, null, TradingDate);
+        foreach (var right in new[] { OptionRight.Call, OptionRight.Put })
+        foreach (var strike in new[] { 1_000m, 8_000m, 11_000m, 13_000m, 20_000m, 40_000m })
+        foreach (var days in new[] { 1, 3, 10, 30 })
+        {
+            var inputs = Inputs(right, basis);
+            var result = ContractAnalyticsCalculator.Calculate(
+                inputs with { Contract = inputs.Contract with { Strike = strike, ExpiryDate = TradingDate.AddDays(days) } });
+
+            Assert.NotNull(result.TheoreticalValue.Value);
+            Assert.True((result.SimpleLeverage.Value ?? 0) <= 10_000, $"{right} {strike} {days}");
+        }
+    }
+
     [Fact]
     public void Calculator_NoRate_LeavesOutTheModelFiguresWithTheReason()
     {

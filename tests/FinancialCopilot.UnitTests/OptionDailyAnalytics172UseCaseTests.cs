@@ -68,6 +68,42 @@ public sealed class OptionDailyAnalytics172UseCaseTests
         Assert.Equal(2, store.EndOfDay.Count);
     }
 
+    /// <summary>
+    /// BUG-070: far from the money near expiry, with no book and no trade, the theoretical value is almost zero and the
+    /// leverage at it did not fit a decimal; the whole underlying lost its rows.
+    /// </summary>
+    [Theory]
+    [InlineData(OptionSide.Call, 11_000)]
+    [InlineData(OptionSide.Call, 13_000)]
+    [InlineData(OptionSide.Call, 18_000)]
+    [InlineData(OptionSide.Call, 40_000)]
+    [InlineData(OptionSide.Put, 8_000)]
+    [InlineData(OptionSide.Put, 5_000)]
+    [InlineData(OptionSide.Put, 1_000)]
+    public async Task Snapshot_StoresAnUnderlying_WithAContractWhoseTheoreticalValueIsAlmostZero(OptionSide side, int strike)
+    {
+        var farId = Guid.NewGuid();
+        var market = Market();
+        var far = Contract("ضمخا9999", side, strike, farId) with
+        {
+            ExpiryDate = TradingDate.AddDays(1), Levels = [], LastPrice = null, LastTradeDate = null
+        };
+        var store = new RecordingStore();
+
+        var result = await Snapshot(
+                new FakeReader(new() { ["اخابر"] = market with { Contracts = [.. market.Contracts, far] } }),
+                new FakeHistory { Latest = TradingDate },
+                store)
+            .ExecuteAsync(null, CancellationToken.None);
+
+        Assert.Empty(result.Failures);
+        Assert.Equal(3, result.Contracts);
+        var row = store.EndOfDay.Single(item => item.ContractInstrumentId == farId);
+        Assert.NotNull(row.TheoreticalValue);
+        Assert.Null(row.Price);
+        Assert.Null(row.EffectiveLeverage);
+    }
+
     [Fact]
     public async Task Snapshot_OfAPastDate_IsABackfillOfThatOneDate()
     {

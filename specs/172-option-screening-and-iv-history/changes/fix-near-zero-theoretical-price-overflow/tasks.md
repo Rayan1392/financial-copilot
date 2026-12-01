@@ -15,4 +15,8 @@ Status: Gate B: Approved by the owner on 2026-12-01 («Gate A و B تأیید، 
   Unit: the 28 known failures only (5,240 run). Architecture 33/33. Option integration tests green after correcting two
   stale expectations (BUG-072, also red on clean v1.44.0).
 - [x] 5. CHANGELOG `Fixed` line and PATCH release.
-- [ ] 6. AC-05 (owner, production): snapshot rerun without overflow; the اخابر screen answers.
+- [x] 6. AC-05 (owner, production): snapshot rerun without overflow; the اخابر screen answers.
+  Snapshot rerun by the owner on v1.44.1 (trading date 2026-11-30): 31 underlyings, 0 failed, 1 skipped, 1,938 contracts,
+  686 inserted, 1,252 unchanged. Without implied volatility: 1,316 = 1,236 with no market price + 77 below the
+  discounted intrinsic value + 3 above the volatility range; 622 of the 702 priced contracts are solved. The owner
+  confirmed on 2026-12-01 that both اخابر questions reach the screen in production.

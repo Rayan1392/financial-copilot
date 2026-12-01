@@ -364,6 +364,21 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **IV percentile (صدک نوسان ضمنی):** the share of the window's values that are strictly below the latest.
 - **Option screen (غربال اختیار معامله):** a list of contracts from the latest snapshot that pass the user's filters, sorted by one figure (by default open interest, descending). It describes contracts; it does not recommend them.
 
+## Option Practice (Feature 174)
+
+Own bounded context. Virtual rial and simulated orders for learning; it reads the option tables through an
+anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
+
+- **Practice account (حساب تمرین):** one per user, with a virtual balance, pending orders and open positions. Aggregate root; every amount is whole rial.
+- **Cycle (دوره):** the time between two resets. A reset closes the positions without valuing them and starts the next cycle with the full balance.
+- **Practice order:** a limit order to buy a contract or to sell what is held, filled completely or not at all. It has one **trading date (روز بررسی)**: today when placed before 12:00 Tehran of a Saturday to Wednesday, otherwise the next such day.
+- **Session check / end-of-day check:** the two times an order is judged: on the first order book fetched after it, then on the trading date's end-of-day row.
+- **Reserve:** the cash a pending buy sets aside (limit × size × contracts plus the trade fee). **Free cash (موجودی آزاد)** is cash minus reserves.
+- **Practice position:** contracts held of one contract, with their total cost. Contracts bought on a trading date can be sold from the next one.
+- **Exercise request (درخواست اعمال):** filed by the holder until 12:00 of the expiry date; without it the position lapses (ends at zero).
+- **Daily record:** cash and positions value of an account after a processed date; unique per account and date.
+- **Not current (با قیمت روزهای قبل):** a position valued at an older market price because the date had none.
+
 ## Ambiguity Rules
 
 When the user does not specify comparison type:

@@ -5,6 +5,7 @@ using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Providers.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Semantics.Persistence;
 using FinancialCopilot.Infrastructure.Memory.Persistence;
+using FinancialCopilot.Infrastructure.OptionPractice.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCopilot.API;
@@ -23,6 +24,7 @@ internal static class DatabaseMigrationExtensions
         await MigrateAsync<FinancialIngestionDbContext>(services);
         await MigrateAsync<ConversationDbContext>(services);
         await MigrateAsync<MemoryDbContext>(services);
+        await MigrateAsync<OptionPracticeDbContext>(services);
     }
 
     private static async Task MigrateAsync<TDbContext>(IServiceProvider services)

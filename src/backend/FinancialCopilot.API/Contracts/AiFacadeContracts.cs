@@ -62,7 +62,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     // Feature 172: option screens, behind OptionAnalytics:ScreenEnabled.
     bool OptionScreen = false,
     // Change 077: monthly production and sales quantities, behind ProductionSalesTrend:Enabled.
-    bool ProductionSalesTrend = false);
+    bool ProductionSalesTrend = false,
+    // Feature 174: the option practice page, behind OptionPractice:Enabled.
+    bool OptionPractice = false);
 
 public sealed record CapabilityStarterPromptHttpResponse(
     string CapabilityCode,

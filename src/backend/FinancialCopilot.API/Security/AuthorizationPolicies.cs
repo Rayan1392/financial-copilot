@@ -16,6 +16,8 @@ public static class AuthorizationPolicies
     public const string RadarWriteSelf = "RadarWriteSelf";
     public const string NotificationReadSelf = "NotificationReadSelf";
     public const string NotificationManageSelf = "NotificationManageSelf";
+    public const string OptionPracticeReadSelf = "OptionPracticeReadSelf";
+    public const string OptionPracticeWriteSelf = "OptionPracticeWriteSelf";
     public const string MarketSummaryRead = "MarketSummaryRead";
     public const string TelegramLinkManageSelf = "TelegramLinkManageSelf";
     public const string TelegramMembershipReadSelf = "TelegramMembershipReadSelf";

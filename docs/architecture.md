@@ -151,6 +151,20 @@ The Domain folders above reference no other project, framework, clock or I/O; an
 Raw daily trades are never rewritten: adjusted prices are computed when read, as of a date, from the
 evaluated events (date rule H3, OQ-203). Details: `docs/tsetmc-webservice-datasource.md`, `specs/169-options-analytics/`.
 
+### Option Practice (Feature 174)
+
+Own bounded context with its own `OptionPracticeDbContext` and migrations; no foreign key to another context.
+
+| Layer | Location | Content |
+|---|---|---|
+| Domain | `OptionPractice` | `PracticeAccount` root (orders, positions, ledger), fill policy, settlement through the Feature 171 position figures |
+| Application | `OptionPractice` | User use cases, session check, end-of-day run, ports for accounts, market figures and runs |
+| Infrastructure | `OptionPractice` | Own tables, repository with optimistic concurrency, read-only market reader over the option tables |
+| API / Worker | `OptionPracticeController`, `AdminOptionPracticeController`, `TsetmcPollingWorker` | Switches off by default; the worker calls the two runs after a successful order-book sync and daily snapshot |
+
+`OptionPractice174ArchitectureTests` enforces the direction: no AI package, and from other contexts only the option
+figures it reuses. Details: `docs/option-practice.md`.
+
 ## Architectural Flow
 
 ```text

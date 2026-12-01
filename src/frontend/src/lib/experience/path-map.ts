@@ -23,6 +23,7 @@ function splitHref(href: string): { pathname: string; suffix: string } {
 function autoMobilePathname(pathname: string): string | null {
   if (pathname === "/chat") return "/m";
   if (pathname === "/followed-symbols") return "/m/watchlist";
+  if (pathname === "/option-practice") return "/m/option-practice";
   if (pathname === "/messages" || /^\/messages\/[^/]+$/.test(pathname))
     return `/m/account${pathname}`;
   const thread = pathname.match(/^\/c\/(.+)$/);
@@ -60,6 +61,7 @@ export function toDesktopPath(href: string): string {
   const thread = pathname.match(/^\/m\/c\/(.+)$/);
   if (thread && THREAD_ID.test(thread[1])) return `/c/${thread[1]}${suffix}`;
   if (pathname === "/m/watchlist") return `/followed-symbols${suffix}`;
+  if (pathname === "/m/option-practice") return `/option-practice${suffix}`;
   if (pathname === "/m/account/messages" || /^\/m\/account\/messages\/[^/]+$/.test(pathname))
     return pathname.slice("/m/account".length) + suffix;
   if (pathname === "/m/account" || pathname === "/m/account/profile") return "/profile";

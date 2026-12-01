@@ -9,6 +9,9 @@ public static class RateLimitPolicies
     public const string AuthenticatedActor = "AuthenticatedActor";
     public const string InAppMessageWrite = "InAppMessageWrite";
 
+    /// <summary>Feature 174: its own budget, with the same limit as message writes.</summary>
+    public const string OptionPracticeWrite = "OptionPracticeWrite";
+
     public static RateLimitPartition<string> MessageWrite(HttpContext context)
     {
         var tenant = context.User.FindFirstValue(FinancialCopilotClaimTypes.TenantId);

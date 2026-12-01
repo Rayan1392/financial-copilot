@@ -16,6 +16,8 @@ public static class FinancialCopilotPermissions
     public const string NotificationManageSelf = "notification.manage.self";
     public const string PortfolioReadSelf = "portfolio.read.self";
     public const string PortfolioWriteSelf = "portfolio.write.self";
+    public const string OptionPracticeReadSelf = "option-practice.read.self";
+    public const string OptionPracticeWriteSelf = "option-practice.write.self";
     public const string AiPortfolioAnalysisExecute = "ai.portfolio-analysis.execute";
     public const string AiDeepResearchExecute = "ai.deep-research.execute";
     public const string ConversationReadSelf = "conversation.read.self";
@@ -63,6 +65,8 @@ public static class FinancialCopilotPermissions
         NotificationManageSelf,
         PortfolioReadSelf,
         PortfolioWriteSelf,
+        OptionPracticeReadSelf,
+        OptionPracticeWriteSelf,
         AiPortfolioAnalysisExecute,
         AiDeepResearchExecute,
         ConversationReadSelf,
@@ -136,6 +140,8 @@ public static class FinancialCopilotPermissions
         UsageReadSelf,
         MemoryManageSelf,
         TelegramLinkManageSelf,
-        TelegramMembershipReadSelf
+        TelegramMembershipReadSelf,
+        OptionPracticeReadSelf,
+        OptionPracticeWriteSelf
     ];
 }

@@ -771,6 +771,8 @@ export interface ChatCapabilityAvailability {
   optionScenario?: boolean;
   /** Feature 172: option screen answers; absent on an older API. */
   optionScreen?: boolean;
+  /** Feature 174: the option practice and its entry points; absent on an older API. */
+  optionPractice?: boolean;
   /** Change 077: monthly production and sales quantity answers; absent on an older API. */
   productionSalesTrend?: boolean;
 }

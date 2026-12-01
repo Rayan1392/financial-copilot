@@ -244,6 +244,20 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IFinancialStatementValueSearchProvider, ConfiguredFinancialStatementValueSearchProvider>();
         services.AddDbContext<ConversationDbContext>(options => options.UseNpgsql(connectionString));
         services.AddDbContext<MemoryDbContext>(options => options.UseNpgsql(connectionString));
+        // Feature 174: the option practice; every switch is off by default.
+        services.AddDbContext<FinancialCopilot.Infrastructure.OptionPractice.Persistence.OptionPracticeDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddOptions<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>()
+            .BindConfiguration(FinancialCopilot.Application.OptionPractice.OptionPracticeOptions.SectionName)
+            .Validate(options => options.IsValid(), "OptionPractice:StartingBalance must be a whole rial amount from 1,000,000 to 100,000,000,000.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider.GetRequiredService<IOptions<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>>().Value);
+        services.AddScoped<FinancialCopilot.Application.OptionPractice.IPracticeAccountRepository, FinancialCopilot.Infrastructure.OptionPractice.EfCorePracticeAccountRepository>();
+        services.AddScoped<FinancialCopilot.Application.OptionPractice.IPracticeMarketReader, FinancialCopilot.Infrastructure.OptionPractice.EfCorePracticeMarketReader>();
+        services.AddScoped<FinancialCopilot.Application.OptionPractice.IOptionPracticeUseCases, FinancialCopilot.Application.OptionPractice.OptionPracticeUseCases>();
+        services.AddScoped<FinancialCopilot.Application.OptionPractice.IRunPracticeEndOfDayUseCase, FinancialCopilot.Application.OptionPractice.RunPracticeEndOfDayUseCase>();
+        services.AddScoped<FinancialCopilot.Application.OptionPractice.IRunPracticeSessionCheckUseCase, FinancialCopilot.Application.OptionPractice.RunPracticeSessionCheckUseCase>();
+        services.AddScoped<FinancialCopilot.Application.OptionPractice.IGetPracticeAdminSummaryUseCase, FinancialCopilot.Application.OptionPractice.GetPracticeAdminSummaryUseCase>();
+        services.AddScoped<FinancialCopilot.Application.OptionPractice.IPracticeRunLog, FinancialCopilot.Infrastructure.OptionPractice.EfCorePracticeRunLog>();
 
         services
             .AddIdentityCore<FinancialCopilotUser>(options =>

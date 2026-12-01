@@ -102,6 +102,26 @@ The separately reported effect of exchange-rate changes on cash and cash equival
 
 A monthly report mostly relevant to production companies. Contains production volume, sales volume, sales amount, and product-level breakdowns.
 
+### Monthly Activity Signal (سیگنال گزارش ماهانه)
+
+A large change found in one company's single-month production and sales report (Feature 175): company sales amount, production quantity or sales quantity of a major product, or a new product. It is computed once per accepted report revision, the same for every user. A change is a ratio to the average of the previous 12 months; a rise to 2x and a fall to 1/2 are equally large. Level `Big` is sent in both alert modes, level `Important` only in the wider one.
+
+### Market Median (میانهٔ بازار)
+
+The median, over all evaluated companies of a Jalali month, of sales amount divided by the company's own 12-month average. Company sales amount is measured relative to it, which removes inflation and common seasonality. Until thirty reports of a month exist, the previous month's median is used.
+
+### Non-Product Line (ردیف غیرمحصولی)
+
+A line of a monthly report that is not a product: service income («… درآمد ارائه خدمات», which holds «سود سرمایه گذاریها»), sales returns («… برگشت از فروش»), investment profit and other income. Left out of every figure of Feature 175. Export lines and toll manufacturing («کارمزدی») are products.
+
+### Alert Mode (حالت هشدار)
+
+A user's choice of which reports are announced: «جهش‌ها و افت‌های بزرگ» (`BigMoves`: sales amount at 2x or 1/2, production at 3x or 1/3, a new product with 10% of the month's sales) or «همهٔ تغییرات مهم» (`AllImportantChanges`: from 1.5x, sales quantity included, a new product with 2%).
+
+### Spending Cap (سقف مصرف ماهانه)
+
+The most credits a user's monthly activity alerts may use in one Jalali month. At the cap, messages stop until the next month and the user is told once, free of charge.
+
 ### Period
 
 A financial or reporting interval.

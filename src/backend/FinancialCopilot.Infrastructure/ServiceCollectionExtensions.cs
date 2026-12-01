@@ -1936,6 +1936,21 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INotificationRecipientResolver, NotificationRecipientResolver>();
         services.AddScoped<INotificationUseCases, NotificationUseCases>();
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
+        // Feature 175: monthly production and sales alerts; both switches are off by default.
+        services.AddOptions<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.MonthlyActivityAlertOptions>()
+            .BindConfiguration(FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.MonthlyActivityAlertOptions.SectionName)
+            .Validate(options => options.IsValid(), "MonthlyActivityAlerts: a threshold, bound or AppUrl is out of range.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider.GetRequiredService<IOptions<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.MonthlyActivityAlertOptions>>().Value);
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityReportReader, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.EfCoreMonthlyActivityReportReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityEvaluationStore, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.EfCoreMonthlyActivityEvaluationStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertSubscriptionRepository, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.EfCoreMonthlyActivityAlertSubscriptionRepository>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertAudienceReader, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.EfCoreMonthlyActivityAlertAudienceReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertDeliveryStore, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.EfCoreMonthlyActivityAlertDeliveryStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IAlertCreditGateway, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.BillingAlertCreditGateway>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertRunner, FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.MonthlyActivityAlertRunner>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertSettingsUseCases, FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.MonthlyActivityAlertSettingsUseCases>();
+        services.AddSingleton<INotificationTextRenderer, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.MonthlyActivityAlertTextRenderer>();
         services.AddScoped<INotificationOperations, NotificationOperations>();
         services.AddScoped<AlertHistoryUseCases>();
         services.AddScoped<IAlertHistoryUseCases>(provider => provider.GetRequiredService<AlertHistoryUseCases>());

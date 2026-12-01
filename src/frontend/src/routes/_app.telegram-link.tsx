@@ -11,6 +11,7 @@ import {
   type TelegramLinkView,
 } from "@/integrations/financial-copilot/telegram-link";
 import { CodalAlertSettings } from "@/components/app/codal-alert-settings";
+import { MonthlyActivityAlertSettings } from "@/components/app/monthly-activity-alert-settings";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -201,7 +202,10 @@ function TelegramLinkPage() {
         </section>
 
         {link ? (
-          <CodalAlertSettings />
+          <>
+            <CodalAlertSettings />
+            <MonthlyActivityAlertSettings />
+          </>
         ) : (
           <p className="mt-6 rounded-xl border border-dashed border-hairline px-4 py-3 text-sm leading-7 text-muted-foreground">
             پس از اتصال تلگرام، تنظیم هشدار اطلاعیه‌های کدال در همین صفحه فعال می‌شود.

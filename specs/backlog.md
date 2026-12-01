@@ -67,3 +67,8 @@ Ideas and deferred work that are not yet a spec.
 - Feature 174: show «if sold now» and the theoretical value beside an open position (left out of slice 1: it needs a quote per position on every load; the sell form shows both for the one being sold).
 - 077 change `production-sales-quantity-chart`: Report Discussion (162) for the production and sales quantity answer. Today «روند تولید و فروش X» can be discussed because the answer is the sales chart; after the change it cannot.
 - 077 change `production-sales-quantity-chart`: the quantity figures in the analysis data pack (162/163), on the symbol card (156), and a starter card for the new answer (OQ-234 left it out).
+- Feature 175: a rule that measures each company against its own volatility instead of fixed ratios (design section 12; needs more than 20 months of history).
+- Feature 175: Persian text for the other notification types. `INotificationTextRenderer` exists now; Codal, tracker and radar messages still use the generic English rendering.
+- Feature 175: an admin action to evaluate a chosen range of past months with a dry run (plan task 5.3; replaced in slice 1 by the automatic three-month backfill).
+- Feature 175: replace the fixed ±30% rule of `MonthlySalesAnomalyDetector` (it fires on about two thirds of reports; OQ-259).
+- Feature 175: a correction is compared with the previous revision's signals, not with what each user was actually sent; a user who subscribed between two revisions gets the correction as a first message.

@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import { SapioMark } from "@/components/app/sapio-mark";
 import { ThemeToggle } from "@/components/app/theme-toggle";
@@ -73,7 +74,14 @@ type AnchorClick = (
 
 const AnchorClickContext = createContext<AnchorClick>(() => () => {});
 
-export function OptionsGuidePage({ source }: { source?: OptionsGuideSource }) {
+export function OptionsGuidePage({
+  source,
+  ending,
+}: {
+  source?: OptionsGuideSource;
+  /** What the route adds after the last paragraph. */
+  ending?: ReactNode;
+}) {
   const router = useRouter();
   const hash = useLocation({ select: (location) => location.hash });
   const [indexOpen, setIndexOpen] = useState(false);
@@ -233,6 +241,7 @@ export function OptionsGuidePage({ source }: { source?: OptionsGuideSource }) {
               <p className="rounded-2xl border border-border bg-surface p-4 text-sm leading-7 text-muted-foreground">
                 {T.closing}
               </p>
+              {ending}
             </div>
           </div>
         </div>

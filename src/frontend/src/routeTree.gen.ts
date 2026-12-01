@@ -26,12 +26,14 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as MIndexRouteImport } from './routes/m.index'
 import { Route as MWatchlistRouteImport } from './routes/m.watchlist'
+import { Route as MOptionPracticeRouteImport } from './routes/m.option-practice'
 import { Route as MMarketRouteImport } from './routes/m.market'
 import { Route as MHistoryRouteImport } from './routes/m.history'
 import { Route as AdminGetCompanyIdRouteImport } from './routes/admin_.getCompanyId'
 import { Route as AppTopUpRouteImport } from './routes/_app.top-up'
 import { Route as AppTelegramLinkRouteImport } from './routes/_app.telegram-link'
 import { Route as AppProfileRouteImport } from './routes/_app.profile'
+import { Route as AppOptionPracticeRouteImport } from './routes/_app.option-practice'
 import { Route as AppMessagesRouteImport } from './routes/_app.messages'
 import { Route as AppGetCompanyIdRouteImport } from './routes/_app.getCompanyId'
 import { Route as AppFollowedSymbolsRouteImport } from './routes/_app.followed-symbols'
@@ -138,6 +140,11 @@ const MWatchlistRoute = MWatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => MRoute,
 } as any)
+const MOptionPracticeRoute = MOptionPracticeRouteImport.update({
+  id: '/option-practice',
+  path: '/option-practice',
+  getParentRoute: () => MRoute,
+} as any)
 const MMarketRoute = MMarketRouteImport.update({
   id: '/market',
   path: '/market',
@@ -166,6 +173,11 @@ const AppTelegramLinkRoute = AppTelegramLinkRouteImport.update({
 const AppProfileRoute = AppProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOptionPracticeRoute = AppOptionPracticeRouteImport.update({
+  id: '/option-practice',
+  path: '/option-practice',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMessagesRoute = AppMessagesRouteImport.update({
@@ -298,12 +310,14 @@ export interface FileRoutesByFullPath {
   '/followed-symbols': typeof AppFollowedSymbolsRoute
   '/getCompanyId': typeof AppGetCompanyIdRoute
   '/messages': typeof AppMessagesRoute
+  '/option-practice': typeof AppOptionPracticeRoute
   '/profile': typeof AppProfileRoute
   '/telegram-link': typeof AppTelegramLinkRoute
   '/top-up': typeof AppTopUpRoute
   '/admin/getCompanyId': typeof AdminGetCompanyIdRoute
   '/m/history': typeof MHistoryRoute
   '/m/market': typeof MMarketRoute
+  '/m/option-practice': typeof MOptionPracticeRoute
   '/m/watchlist': typeof MWatchlistRoute
   '/m/': typeof MIndexRoute
   '/c/$threadId': typeof AppCThreadIdRoute
@@ -342,12 +356,14 @@ export interface FileRoutesByTo {
   '/followed-symbols': typeof AppFollowedSymbolsRoute
   '/getCompanyId': typeof AppGetCompanyIdRoute
   '/messages': typeof AppMessagesRoute
+  '/option-practice': typeof AppOptionPracticeRoute
   '/profile': typeof AppProfileRoute
   '/telegram-link': typeof AppTelegramLinkRoute
   '/top-up': typeof AppTopUpRoute
   '/admin/getCompanyId': typeof AdminGetCompanyIdRoute
   '/m/history': typeof MHistoryRoute
   '/m/market': typeof MMarketRoute
+  '/m/option-practice': typeof MOptionPracticeRoute
   '/m/watchlist': typeof MWatchlistRoute
   '/m': typeof MIndexRoute
   '/c/$threadId': typeof AppCThreadIdRoute
@@ -389,12 +405,14 @@ export interface FileRoutesById {
   '/_app/followed-symbols': typeof AppFollowedSymbolsRoute
   '/_app/getCompanyId': typeof AppGetCompanyIdRoute
   '/_app/messages': typeof AppMessagesRoute
+  '/_app/option-practice': typeof AppOptionPracticeRoute
   '/_app/profile': typeof AppProfileRoute
   '/_app/telegram-link': typeof AppTelegramLinkRoute
   '/_app/top-up': typeof AppTopUpRoute
   '/admin_/getCompanyId': typeof AdminGetCompanyIdRoute
   '/m/history': typeof MHistoryRoute
   '/m/market': typeof MMarketRoute
+  '/m/option-practice': typeof MOptionPracticeRoute
   '/m/watchlist': typeof MWatchlistRoute
   '/m/': typeof MIndexRoute
   '/_app/c/$threadId': typeof AppCThreadIdRoute
@@ -436,12 +454,14 @@ export interface FileRouteTypes {
     | '/followed-symbols'
     | '/getCompanyId'
     | '/messages'
+    | '/option-practice'
     | '/profile'
     | '/telegram-link'
     | '/top-up'
     | '/admin/getCompanyId'
     | '/m/history'
     | '/m/market'
+    | '/m/option-practice'
     | '/m/watchlist'
     | '/m/'
     | '/c/$threadId'
@@ -480,12 +500,14 @@ export interface FileRouteTypes {
     | '/followed-symbols'
     | '/getCompanyId'
     | '/messages'
+    | '/option-practice'
     | '/profile'
     | '/telegram-link'
     | '/top-up'
     | '/admin/getCompanyId'
     | '/m/history'
     | '/m/market'
+    | '/m/option-practice'
     | '/m/watchlist'
     | '/m'
     | '/c/$threadId'
@@ -526,12 +548,14 @@ export interface FileRouteTypes {
     | '/_app/followed-symbols'
     | '/_app/getCompanyId'
     | '/_app/messages'
+    | '/_app/option-practice'
     | '/_app/profile'
     | '/_app/telegram-link'
     | '/_app/top-up'
     | '/admin_/getCompanyId'
     | '/m/history'
     | '/m/market'
+    | '/m/option-practice'
     | '/m/watchlist'
     | '/m/'
     | '/_app/c/$threadId'
@@ -701,6 +725,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MWatchlistRouteImport
       parentRoute: typeof MRoute
     }
+    '/m/option-practice': {
+      id: '/m/option-practice'
+      path: '/option-practice'
+      fullPath: '/m/option-practice'
+      preLoaderRoute: typeof MOptionPracticeRouteImport
+      parentRoute: typeof MRoute
+    }
     '/m/market': {
       id: '/m/market'
       path: '/market'
@@ -741,6 +772,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof AppProfileRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/option-practice': {
+      id: '/_app/option-practice'
+      path: '/option-practice'
+      fullPath: '/option-practice'
+      preLoaderRoute: typeof AppOptionPracticeRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/messages': {
@@ -899,6 +937,7 @@ interface AppRouteChildren {
   AppFollowedSymbolsRoute: typeof AppFollowedSymbolsRoute
   AppGetCompanyIdRoute: typeof AppGetCompanyIdRoute
   AppMessagesRoute: typeof AppMessagesRoute
+  AppOptionPracticeRoute: typeof AppOptionPracticeRoute
   AppProfileRoute: typeof AppProfileRoute
   AppTelegramLinkRoute: typeof AppTelegramLinkRoute
   AppTopUpRoute: typeof AppTopUpRoute
@@ -912,6 +951,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppFollowedSymbolsRoute: AppFollowedSymbolsRoute,
   AppGetCompanyIdRoute: AppGetCompanyIdRoute,
   AppMessagesRoute: AppMessagesRoute,
+  AppOptionPracticeRoute: AppOptionPracticeRoute,
   AppProfileRoute: AppProfileRoute,
   AppTelegramLinkRoute: AppTelegramLinkRoute,
   AppTopUpRoute: AppTopUpRoute,
@@ -924,6 +964,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 interface MRouteChildren {
   MHistoryRoute: typeof MHistoryRoute
   MMarketRoute: typeof MMarketRoute
+  MOptionPracticeRoute: typeof MOptionPracticeRoute
   MWatchlistRoute: typeof MWatchlistRoute
   MIndexRoute: typeof MIndexRoute
   MAccountMessagesRoute: typeof MAccountMessagesRoute
@@ -936,6 +977,7 @@ interface MRouteChildren {
 const MRouteChildren: MRouteChildren = {
   MHistoryRoute: MHistoryRoute,
   MMarketRoute: MMarketRoute,
+  MOptionPracticeRoute: MOptionPracticeRoute,
   MWatchlistRoute: MWatchlistRoute,
   MIndexRoute: MIndexRoute,
   MAccountMessagesRoute: MAccountMessagesRoute,

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { OptionPracticeGuideLink } from "@/components/app/option-practice/option-practice-guide-link";
 import { OptionsGuidePage } from "@/components/app/options-guide/options-guide-page";
 import { OPTIONS_GUIDE_TITLE, parseOptionsGuideSearch } from "@/lib/options-guide/navigation";
 
@@ -11,5 +12,5 @@ export const Route = createFileRoute("/options-guide")({
 
 function OptionsGuideRoute() {
   const { source } = Route.useSearch();
-  return <OptionsGuidePage source={source} />;
+  return <OptionsGuidePage source={source} ending={<OptionPracticeGuideLink source={source} />} />;
 }

@@ -14,6 +14,7 @@ export function useChatCapabilityAvailability(): {
   /** The new-chat option card; typed option questions and the symbol menu follow `optionComparison` only. */
   optionComparisonStarterCard: boolean;
   productionSalesTrend: boolean;
+  optionPractice: boolean;
 } {
   const { data } = useQuery({
     queryKey: CHAT_CAPABILITY_AVAILABILITY_QUERY_KEY,
@@ -28,5 +29,6 @@ export function useChatCapabilityAvailability(): {
     optionComparison: data?.optionComparison === true,
     optionComparisonStarterCard: data?.optionComparisonStarterCard === true,
     productionSalesTrend: data?.productionSalesTrend === true,
+    optionPractice: data?.optionPractice === true,
   };
 }

@@ -172,6 +172,16 @@ services:
         TsetmcPolling__InstrumentStateIntervalSeconds: ${TSETMC_INSTRUMENT_STATE_INTERVAL_SECONDS:-300}
         # Feature 172: daily option analytics snapshot after the end-of-day datasets; off by default.
         TsetmcPolling__OptionAnalyticsSnapshotEnabled: ${TSETMC_OPTION_ANALYTICS_SNAPSHOT_ENABLED:-false}
+        # Feature 174: option practice with virtual money: page and API, the run after the daily snapshot, the session
+        # check after an order-book sync; off by default.
+        OptionPractice__Enabled: ${OPTION_PRACTICE_ENABLED:-false}
+        OptionPractice__EndOfDayEnabled: ${OPTION_PRACTICE_END_OF_DAY_ENABLED:-false}
+        OptionPractice__SessionFillEnabled: ${OPTION_PRACTICE_SESSION_FILL_ENABLED:-false}
+        # Feature 175: monthly production and sales alerts. Enabled evaluates new reports and opens the settings API;
+        # DeliveryEnabled also queues Telegram messages and charges credits. Both off by default.
+        MonthlyActivityAlerts__Enabled: ${MONTHLY_ACTIVITY_ALERTS_ENABLED:-false}
+        MonthlyActivityAlerts__DeliveryEnabled: ${MONTHLY_ACTIVITY_ALERTS_DELIVERY_ENABLED:-false}
+        MonthlyActivityAlerts__AppUrl: ${MONTHLY_ACTIVITY_ALERTS_APP_URL:-}
         # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
         ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}
         # Feature 168: option comparison answers. Off until an operator turns the switch on. The

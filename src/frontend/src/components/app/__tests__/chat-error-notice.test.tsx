@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { ChatErrorNotice } from "../chat-error-notice";
 import { GENERIC_CHAT_ERROR_TEXT, INSUFFICIENT_CREDIT_TEXT } from "@/lib/chat/chat-errors";
+import { formatSubscriptionCooldownDeniedMessage } from "@/lib/subscription-cooldown";
 
 function inRouter(ui: ReactNode) {
   const router = createRouter({
@@ -40,6 +41,19 @@ describe("ChatErrorNotice", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(GENERIC_CHAT_ERROR_TEXT);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("links to the plans when the subscription ended", async () => {
+    const message = formatSubscriptionCooldownDeniedMessage(null, 25);
+    inRouter(<ChatErrorNotice failure={{ code: "cooldown", message }} />);
+    await screen.findByTestId("router-ready");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("https://");
+    expect(screen.getByRole("link", { name: "مشاهده طرح‌ها و خرید" })).toHaveAttribute(
+      "href",
+      "https://tahlilapp.com/sapio#pricing",
+    );
   });
 
   it("renders nothing without a failure", async () => {

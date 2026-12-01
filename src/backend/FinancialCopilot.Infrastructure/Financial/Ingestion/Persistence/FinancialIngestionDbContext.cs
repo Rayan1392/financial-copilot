@@ -89,6 +89,15 @@ public sealed class FinancialIngestionDbContext(DbContextOptions<FinancialIngest
 
     public DbSet<CodalAlertSubscriptionRow> CodalAlertSubscriptions => Set<CodalAlertSubscriptionRow>();
 
+    // Feature 175: monthly production and sales alerts.
+    public DbSet<MonthlyActivityEvaluationRow> MonthlyActivityEvaluations => Set<MonthlyActivityEvaluationRow>();
+
+    public DbSet<MonthlyActivitySignalRow> MonthlyActivitySignals => Set<MonthlyActivitySignalRow>();
+
+    public DbSet<MonthlyActivityAlertSubscriptionRow> MonthlyActivityAlertSubscriptions => Set<MonthlyActivityAlertSubscriptionRow>();
+
+    public DbSet<MonthlyActivityAlertDeliveryRow> MonthlyActivityAlertDeliveries => Set<MonthlyActivityAlertDeliveryRow>();
+
     public DbSet<NotificationIntentRow> NotificationIntents => Set<NotificationIntentRow>();
 
     public DbSet<NotificationPreferenceRow> NotificationPreferences => Set<NotificationPreferenceRow>();

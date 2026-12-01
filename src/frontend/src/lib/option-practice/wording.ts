@@ -1,0 +1,157 @@
+/**
+ * Feature 174: the Persian texts of the option practice. One owner, so the fixed label and the banned words are
+ * checked by test. The practice never advises: it only says what happened and why.
+ */
+export const PRACTICE_TITLE = "تمرین اختیار معامله";
+export const PRACTICE_LABEL = "شبیه‌سازی آموزشی؛ پول و سفارش واقعی نیست";
+
+/** What the user types to erase their practice; the API checks the same word. */
+export const ERASE_WORD = "حذف";
+
+export const PRACTICE_TEXT = {
+  intro:
+    "با موجودی مجازی، خرید و فروش اختیار معامله را روی داده‌های واقعی بازار تمرین کنید. سفارش‌ها و موجودی فقط در همین صفحه معنا دارند.",
+  start: "شروع تمرین",
+  off: "تمرین اختیار معامله فعلاً در دسترس نیست.",
+  loadFailed: "دریافت اطلاعات تمرین ناموفق بود.",
+  retry: "تلاش دوباره",
+  stale: "به‌روزرسانی ناموفق بود؛ آخرین اطلاعات دریافت‌شده نشان داده شده است.",
+  loading: "در حال دریافت…",
+  notProcessed: "هنوز هیچ روزی پردازش نشده است.",
+  mayNotFill:
+    "سفارش یک بار در ساعت بازار و یک بار پس از پایان روز بررسی می‌شود؛ ممکن است انجام نشود",
+  mayNotFillCloseOnly: "سفارش یک بار پس از پایان روز بررسی می‌شود؛ ممکن است انجام نشود",
+  endOfDayOff:
+    "بررسی روزانه فعلاً خاموش است. سفارش‌ها و قراردادها تا روشن شدن آن بدون تغییر می‌مانند.",
+  noPositions: "قراردادی ندارید.",
+  noPending: "سفارش بازی ندارید.",
+  noHistory: "هنوز چیزی ثبت نشده است.",
+  notCurrent: "قیمت این روز موجود نبود؛ آخرین قیمت نشان داده شده است.",
+  noPrice: "هنوز قیمتی برای این قرارداد ثبت نشده است.",
+  noSeller: "در آخرین دفتر فروشنده‌ای نیست",
+  noBuyer: "در آخرین دفتر خریداری نیست",
+  bookIsPast: "سفارش با این قیمت‌ها انجام نمی‌شود؛ با دفترهای بعدی بررسی می‌شود.",
+  notRecentlyQuoted:
+    "دارایی پایه در پنج روز معاملاتی اخیر قیمتی نداشته است و خرید این قرارداد ممکن نیست.",
+  nothingSellable:
+    "اکنون قراردادی برای فروش آزاد نیست. قراردادی که امروز خریده شده از روز معاملاتی بعد قابل فروش است.",
+  cancelClosed: "تا پردازش این روز، لغو سفارش ممکن نیست.",
+  lapses:
+    "اگر تا ساعت ۱۲ روز سررسید درخواست اعمال ثبت نکنید و قرارداد را نفروشید، بدون ارزش پایان می‌یابد.",
+  exerciseRequested: "درخواست اعمال ثبت شده است.",
+  exerciseClosed: "مهلت ثبت یا پس گرفتن درخواست اعمال تمام شده است.",
+  awaitingExpiry: "قرارداد سررسید شده و در انتظار پردازش است.",
+  lossUnknown: "قیمتی از دارایی پایه نداریم و نتیجهٔ اعمال قابل محاسبه نیست.",
+  resetExplain:
+    "شروع دوباره سفارش‌های باز را لغو می‌کند، قراردادها را بدون ارزش می‌بندد و موجودی را به مقدار اول برمی‌گرداند. هر ۳۰ روز یک بار ممکن است.",
+  resetWaiting: "سفارشی در انتظار پردازش روز است. شروع دوباره پس از آن ممکن می‌شود.",
+  eraseExplain: "همهٔ داده‌های تمرین شما برای همیشه پاک می‌شود. برای ادامه واژهٔ «حذف» را بنویسید.",
+  partlyNotCurrent: "قرارداد با قیمت روزهای قبل محاسبه شده است.",
+} as const;
+
+/** What the simulation leaves out; always on the page (design D3, D5, D10). */
+export const PRACTICE_LIMITS: readonly string[] = [
+  "سفارش یا کامل انجام می‌شود یا انجام نمی‌شود، و فقط با سطر اول دفتر سفارش سنجیده می‌شود.",
+  "صف سفارش، عمق بازار، تأخیر، سفارش دیگران و اثر سفارش شما بر بازار در نظر گرفته نمی‌شود.",
+  "فروش تعهدی، وجه تضمین و مالیات بر سود شبیه‌سازی نمی‌شود.",
+  "اعمال با فرض تسویهٔ فیزیکی با درخواست دارنده حساب می‌شود؛ سهم با قیمت همان روز فروخته‌شده به شمار می‌آید و تاریخ واقعی تسویه و نکول طرف مقابل در نظر گرفته نمی‌شود.",
+  "تصمیم با پول واقعی دشوارتر است؛ نتیجهٔ این تمرین معیار معاملهٔ واقعی نیست.",
+];
+
+const OUTCOME: Record<string, string> = {
+  filled: "انجام شد",
+  no_seller: "انجام نشد: فروشنده نبود",
+  no_buyer: "انجام نشد: خریدار نبود",
+  beyond_limit: "انجام نشد: قیمت فروشنده بالاتر از سقف شما بود",
+  depth_too_small: "انجام نشد: حجم طرف مقابل کمتر از سفارش بود",
+  halted: "انجام نشد: نماد متوقف بود",
+  no_data: "انجام نشد: داده‌ای برای بررسی نبود",
+  contract_changed: "انجام نشد: مشخصات قرارداد تغییر کرد",
+  expired: "انجام نشد: قرارداد به سررسید رسید",
+  cancelled: "لغو شد",
+  reset: "با شروع دوباره لغو شد",
+};
+const SELL_BEYOND_LIMIT = "انجام نشد: قیمت خریدار پایین‌تر از کف شما بود";
+
+const EVENT: Record<string, string> = {
+  opened: "خرید",
+  added: "خرید بیشتر",
+  sold: "فروش",
+  terms_changed: "مشخصات قرارداد تعدیل شد",
+  exercise_requested: "درخواست اعمال ثبت شد",
+  exercise_withdrawn: "درخواست اعمال پس گرفته شد",
+  exercised: "اعمال و تسویه شد",
+  lapsed: "بدون درخواست اعمال، در سررسید بی‌ارزش پایان یافت",
+  lapsed_insufficient_cash: "موجودی آزاد برای اعمال کافی نبود و قرارداد بی‌ارزش پایان یافت",
+  closed_without_data: "بسته‌شده به دلیل نبود داده؛ بهای پرداخت‌شده برگشت",
+  reset: "با شروع دوباره بسته شد",
+};
+
+const LEDGER: Record<string, string> = {
+  start: "موجودی شروع",
+  buy: "خرید",
+  sell: "فروش",
+  fee: "کارمزد معامله",
+  exercise_paid: "پرداخت برای اعمال",
+  exercise_received: "دریافت از اعمال",
+  exercise_fee: "کارمزد اعمال",
+  transfer_tax: "مالیات نقل‌وانتقال",
+  refund: "برگشت بهای پرداخت‌شده",
+  reset: "بستن دوره",
+};
+
+const FAILURE: Record<string, string> = {
+  quantity_out_of_range: "تعداد باید بین ۱ تا ۱٬۰۰۰ قرارداد باشد.",
+  price_out_of_range: "قیمت باید عدد صحیح و دست‌کم ۱ ریال باشد.",
+  reason_too_long: "دلیل باید حداکثر ۵۰۰ نویسه باشد.",
+  contract_expired: "این قرارداد سررسید شده است.",
+  expires_on_trading_date: "این قرارداد در روز بررسی سفارش سررسید می‌شود و خرید آن ممکن نیست.",
+  underlying_not_quoted: PRACTICE_TEXT.notRecentlyQuoted,
+  too_many_orders: "حداکثر ۲۰ سفارش باز و ۲۰ قرارداد باز ممکن است.",
+  order_already_pending: "برای این قرارداد یک سفارش باز از همین نوع دارید.",
+  insufficient_cash: "موجودی آزاد برای این سفارش کافی نیست.",
+  no_open_position: "این قرارداد دیگر باز نیست.",
+  not_sellable: "این تعداد اکنون قابل فروش نیست.",
+  order_not_found: "این سفارش پیدا نشد.",
+  order_decided: "این سفارش پیش از لغو بررسی شده است.",
+  awaiting_judgement: "تا پردازش روز، این تغییر ممکن نیست.",
+  exercise_closed: PRACTICE_TEXT.exerciseClosed,
+  loss_not_accepted: "اعمال این قرارداد با قیمت کنونی سودی ندارد.",
+  reset_too_soon: "از شروع دوبارهٔ قبلی هنوز ۳۰ روز نگذشته است.",
+  confirmation_needed: "برای پاک کردن، واژهٔ «حذف» را بنویسید.",
+  unknown_contract: "قراردادی با این نماد پیدا نشد.",
+  not_started: "ابتدا تمرین را شروع کنید.",
+  try_again: "هم‌زمان تغییر دیگری ثبت شد. دوباره تلاش کنید.",
+  too_many_requests: "تعداد درخواست‌ها زیاد است. یک دقیقه بعد دوباره تلاش کنید.",
+  idempotency_key_reused: "این سفارش قبلاً با محتوای دیگری ثبت شده است.",
+  option_practice_off: PRACTICE_TEXT.off,
+};
+
+const UNKNOWN_FAILURE = "انجام نشد. دوباره تلاش کنید.";
+
+export function outcomeText(code: string | null, action: "buy" | "sell" = "buy"): string {
+  if (code === "beyond_limit" && action === "sell") return SELL_BEYOND_LIMIT;
+  return (code && OUTCOME[code]) || "نامشخص";
+}
+
+export function eventText(kind: string): string {
+  return EVENT[kind] ?? "رویداد";
+}
+
+export function ledgerText(kind: string): string {
+  return LEDGER[kind] ?? "تغییر موجودی";
+}
+
+export function failureText(code: string): string {
+  return FAILURE[code] ?? UNKNOWN_FAILURE;
+}
+
+/** Every text of the module, for the wording test. */
+export const ALL_PRACTICE_TEXTS: readonly string[] = [
+  PRACTICE_TITLE,
+  PRACTICE_LABEL,
+  SELL_BEYOND_LIMIT,
+  UNKNOWN_FAILURE,
+  ...PRACTICE_LIMITS,
+  ...[PRACTICE_TEXT, OUTCOME, EVENT, LEDGER, FAILURE].flatMap((texts) => Object.values(texts)),
+];

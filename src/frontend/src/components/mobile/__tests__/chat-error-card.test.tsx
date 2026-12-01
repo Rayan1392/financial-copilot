@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ChatErrorCard, INDETERMINATE_TEXT, NOT_FOUND_TEXT } from "../chat-error-card";
 import { renderInRouter } from "./test-router";
 import { INSUFFICIENT_CREDIT_TEXT } from "@/lib/chat/chat-errors";
+import { formatSubscriptionCooldownDeniedMessage } from "@/lib/subscription-cooldown";
 
 const network = { code: "network" as const, message: "Failed to fetch" };
 
@@ -68,6 +69,22 @@ describe("ChatErrorCard (spec AC-06a, AC-06b, AC-07)", () => {
     );
     expect(container.querySelector('a[href*="tahlilapp.com"]')).toBeNull();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("ended subscription: the text without a raw address, and a link to the plans", async () => {
+    const message = formatSubscriptionCooldownDeniedMessage(null, 25);
+    await renderInRouter(
+      <ChatErrorCard
+        failure={{ code: "cooldown", message }}
+        recovery={{ kind: "definite", code: "cooldown" }}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("https://");
+    expect(screen.getByRole("link", { name: "مشاهده طرح‌ها و خرید" })).toHaveAttribute(
+      "href",
+      "https://tahlilapp.com/sapio#pricing",
+    );
   });
 
   it("renders nothing once the answer was found", async () => {

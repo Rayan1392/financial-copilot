@@ -138,6 +138,15 @@ public static class ServiceCollectionExtensions
                 options,
                 AuthorizationPolicies.NotificationManageSelf,
                 FinancialCopilotPermissions.NotificationManageSelf);
+            // Feature 174: practice accounts belong to people; an API client has none.
+            AddWebUserPermissionPolicy(
+                options,
+                AuthorizationPolicies.OptionPracticeReadSelf,
+                FinancialCopilotPermissions.OptionPracticeReadSelf);
+            AddWebUserPermissionPolicy(
+                options,
+                AuthorizationPolicies.OptionPracticeWriteSelf,
+                FinancialCopilotPermissions.OptionPracticeWriteSelf);
             options.AddPolicy(AuthorizationPolicies.TelegramLinkManageSelf, policy =>
             {
                 policy.RequireAuthenticatedUser();
@@ -383,6 +392,12 @@ public static class ServiceCollectionExtensions
     }
 
     private static void AddWebAdminPermissionPolicy(
+        AuthorizationOptions options,
+        string policyName,
+        string permission) =>
+        AddWebUserPermissionPolicy(options, policyName, permission);
+
+    private static void AddWebUserPermissionPolicy(
         AuthorizationOptions options,
         string policyName,
         string permission)

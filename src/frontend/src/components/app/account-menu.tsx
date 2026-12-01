@@ -1,7 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ChevronDown, LogOut, Mail, Send, Settings, UserRound, Wallet } from "lucide-react";
+import {
+  ChevronDown,
+  GraduationCap,
+  LogOut,
+  Mail,
+  Send,
+  Settings,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +24,7 @@ import {
   getStoredAuthenticatedUser,
   subscribeToAuthChanges,
 } from "@/integrations/financial-copilot/auth";
+import { PRACTICE_TITLE } from "@/lib/option-practice/wording";
 import { officialDisplayName } from "@/lib/profile-display-name";
 import { OWN_PROFILE_QUERY_KEY } from "@/lib/workspace/query-keys";
 import { useUnreadMessages } from "./in-app-message-queries";
@@ -31,12 +41,15 @@ export function AccountMenu({
   variant,
   creditSummary,
   showAdmin,
+  showPractice,
   onSignOut,
 }: {
   variant: "full" | "rail";
   /** Already formatted remaining-credit text, e.g. «۶۶۴ از ۲٬۶۰۰»; omitted while unknown. */
   creditSummary?: string | null;
   showAdmin: boolean;
+  /** Feature 174: the option practice is switched on. */
+  showPractice?: boolean;
   onSignOut: () => void;
 }) {
   const [email, setEmail] = useState<string | null>(null);
@@ -171,6 +184,14 @@ export function AccountMenu({
             اتصال تلگرام
           </Link>
         </DropdownMenuItem>
+        {showPractice && (
+          <DropdownMenuItem asChild className={ITEM_CLASS}>
+            <Link to="/option-practice">
+              <GraduationCap className="size-4 text-muted-foreground" aria-hidden="true" />
+              {PRACTICE_TITLE}
+            </Link>
+          </DropdownMenuItem>
+        )}
         {showAdmin && (
           <DropdownMenuItem asChild className={ITEM_CLASS}>
             <Link to="/admin">

@@ -14,6 +14,7 @@ import {
   DownloadIcon,
   MarketGuideIcon,
   MessagesIcon,
+  OptionPracticeIcon,
   SecurityIcon,
   SignOutIcon,
   TelegramIcon,
@@ -28,7 +29,9 @@ import { useExperienceSwitch } from "@/lib/experience/use-experience-switch";
 import { useInstallState } from "@/lib/pwa/install";
 import { markExplicitSignOut } from "@/lib/session-end";
 import { cn } from "@/lib/utils";
+import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
 import { MARKET_GUIDE_TITLE } from "@/lib/market-guide/catalog";
+import { PRACTICE_TITLE } from "@/lib/option-practice/wording";
 
 export const Route = createFileRoute("/m/account/")({
   head: () => ({ meta: [{ title: "حساب کاربری — ساپیو" }] }),
@@ -47,6 +50,7 @@ function MobileAccount() {
   const qc = useQueryClient();
   const { data: profile } = useOwnProfile();
   const unread = useUnreadMessages();
+  const { optionPractice } = useChatCapabilityAvailability();
   const account = useQuery({
     queryKey: ["account-summary"],
     queryFn: getAccountSummary,
@@ -131,6 +135,15 @@ function MobileAccount() {
               {chevron}
             </Link>
           </li>
+          {optionPractice && (
+            <li>
+              <Link to="/m/option-practice" className={ROW}>
+                <IconTile icon={OptionPracticeIcon} />
+                <span className="flex-1">{PRACTICE_TITLE}</span>
+                {chevron}
+              </Link>
+            </li>
+          )}
           <li>
             <button
               type="button"

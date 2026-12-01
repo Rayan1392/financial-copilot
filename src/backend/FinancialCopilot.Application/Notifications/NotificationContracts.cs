@@ -45,6 +45,17 @@ public sealed record NotificationIntentDto(
     string? DecisionReason = null,
     DateTimeOffset? DeliveredAtUtc = null);
 
+/// <summary>
+/// Text of a notification for the event types a feature owns. The dispatcher asks the renderers before it
+/// falls back to its generic rendering; a renderer that returns null also leaves the generic text in place.
+/// </summary>
+public interface INotificationTextRenderer
+{
+    bool CanRender(string eventType);
+
+    string? Render(string eventType, string entityKey, string payloadJson);
+}
+
 public interface INotificationIntentPublisher
 {
     Task<NotificationIntentDto> EnqueueAsync(

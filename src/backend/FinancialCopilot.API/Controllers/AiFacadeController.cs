@@ -36,7 +36,9 @@ public sealed class AiFacadeController(
     IChatCapabilityAvailability? capabilityAvailability = null,
     Feature154RoutingScope? routingScope = null,
     // Change «option-starter-card-switch»: whether the new-chat option card is offered.
-    FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions? optionAnswers = null) : ControllerBase
+    FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions? optionAnswers = null,
+    // Feature 174: whether the entry points of the practice page are shown.
+    FinancialCopilot.Application.OptionPractice.OptionPracticeOptions? optionPractice = null) : ControllerBase
 {
     [HttpGet("capabilities/guidance")]
     public ActionResult<IReadOnlyCollection<CapabilityStarterPromptHttpResponse>> GetCapabilityGuidance(
@@ -72,7 +74,8 @@ public sealed class AiFacadeController(
             OptionScreen: routingScope?.IsActive == true &&
                 capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionScreen, OptionAnalyticsCapability.ScreenCode).IsAvailable == true,
             ProductionSalesTrend: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.ProductionSalesTrend, ProductionSalesTrendCapability.Code).IsAvailable == true));
+                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.ProductionSalesTrend, ProductionSalesTrendCapability.Code).IsAvailable == true,
+            OptionPractice: optionPractice?.Enabled == true));
     }
 
     [HttpPost("query")]

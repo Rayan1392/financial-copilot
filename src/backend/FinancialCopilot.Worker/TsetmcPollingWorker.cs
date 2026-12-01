@@ -2,6 +2,7 @@ using FinancialCopilot.Application.FinancialData.Ingestion;
 using FinancialCopilot.Application.FinancialData.MarketPrices;
 using FinancialCopilot.Application.FinancialData.Options;
 using FinancialCopilot.Application.FinancialData.Options.Analytics;
+using FinancialCopilot.Application.OptionPractice;
 using Microsoft.Extensions.Options;
 
 namespace FinancialCopilot.Worker;
@@ -86,6 +87,12 @@ public sealed class TsetmcPollingOptions
 ///   — once a day, last: it reads the day's trades, contracts, adjustments and trading states.
 ///   Only when its switch is on.
 ///
+/// Option practice session check — Feature 174
+///   — right after an order-book sync that succeeded, only when its switch is on.
+///
+/// Option practice end-of-day run — Feature 174
+///   — right after a snapshot that returned a trading date, only when its switch is on.
+///
 /// IRST = Iran Standard Time = UTC+03:30.
 /// All schedule evaluation is done in IRST so Daylight Saving does not apply
 /// (Iran does not observe DST since 2005).
@@ -94,7 +101,8 @@ public sealed class TsetmcPollingWorker(
     IServiceScopeFactory scopeFactory,
     IOptions<TsetmcPollingOptions> pollingOptions,
     TimeProvider timeProvider,
-    ILogger<TsetmcPollingWorker> logger) : BackgroundService
+    ILogger<TsetmcPollingWorker> logger,
+    OptionPracticeOptions? practiceOptions = null) : BackgroundService
 {
     // Iran Standard Time offset — fixed, no DST.
     private static readonly TimeSpan IrstOffset = TimeSpan.FromHours(3.5);
@@ -143,7 +151,12 @@ public sealed class TsetmcPollingWorker(
 
                 if (pollingOptions.Value.OptionOrderBookEnabled && nextOptionOrderBook <= utcNow)
                 {
-                    await RunOptionDatasetAsync("OptionOrderBook", svc => svc.SynchronizeOrderBookAsync(stoppingToken), stoppingToken);
+                    // Taken before the sync: every book it stores is newer than an order created before this moment.
+                    var syncStartedAt = timeProvider.GetUtcNow();
+                    var synchronized = await RunOptionDatasetAsync(
+                        "OptionOrderBook", svc => svc.SynchronizeOrderBookAsync(stoppingToken), stoppingToken);
+                    if (synchronized && practiceOptions is { ChecksSession: true })
+                        await RunPracticeSessionCheckAsync(syncStartedAt, stoppingToken);
                     nextOptionOrderBook = timeProvider.GetUtcNow().AddSeconds(Math.Max(
                         TsetmcPollingOptions.MinimumIntervalSeconds, pollingOptions.Value.OptionOrderBookIntervalSeconds));
                 }
@@ -175,7 +188,11 @@ public sealed class TsetmcPollingWorker(
                 if (pollingOptions.Value.InstrumentStateEnabled)
                     await RunInstrumentStateAsync(stoppingToken);
                 if (pollingOptions.Value.OptionAnalyticsSnapshotEnabled)
-                    await RunOptionAnalyticsSnapshotAsync(stoppingToken);
+                {
+                    var snapshotDate = await RunOptionAnalyticsSnapshotAsync(stoppingToken);
+                    if (practiceOptions is { EndOfDayEnabled: true } && snapshotDate is { } practiceDate)
+                        await RunPracticeEndOfDayAsync(practiceDate, stoppingToken);
+                }
                 lastEodDate = today;
             }
         }
@@ -299,7 +316,8 @@ public sealed class TsetmcPollingWorker(
     /// Feature 172: the daily option analytics snapshot of the latest trading date. A failed underlying is counted and
     /// does not stop the others; a failure of the whole run is logged and swallowed so the loop keeps going.
     /// </summary>
-    private async Task RunOptionAnalyticsSnapshotAsync(CancellationToken ct)
+    /// <returns>The trading date of the snapshot; null when it failed or there was no data.</returns>
+    private async Task<DateOnly?> RunOptionAnalyticsSnapshotAsync(CancellationToken ct)
     {
         try
         {
@@ -312,6 +330,7 @@ public sealed class TsetmcPollingWorker(
                 result.TradingDate, result.Underlyings, result.UnderlyingsSkipped, result.UnderlyingsFailed, result.Contracts,
                 result.Inserted, result.Updated, result.Unchanged, result.ImpliedVolatilityMissing, result.RowsExpired, result.Duration,
                 string.Join("; ", result.Failures.Select(failure => failure.UnderlyingSymbol + ": " + failure.Error)));
+            return result.TradingDate;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -320,6 +339,70 @@ public sealed class TsetmcPollingWorker(
         catch (Exception ex)
         {
             logger.LogError(ex, "Option analytics snapshot failed.");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Feature 174: the pending practice orders against the books that have just been synchronized. Bounded in orders and
+    /// time by the use case; a failure is logged and swallowed so the loop keeps going.
+    /// </summary>
+    private async Task RunPracticeSessionCheckAsync(DateTimeOffset syncStartedAt, CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var useCase = scope.ServiceProvider.GetRequiredService<IRunPracticeSessionCheckUseCase>();
+            var result = await useCase.ExecuteAsync(syncStartedAt, ct);
+            if (result.IsEmpty) return;
+            logger.Log(result.AccountsFailed > 0 || result.TimedOut ? LogLevel.Warning : LogLevel.Information,
+                "Option practice session check: {Contracts} contracts, {Processed} accounts, {Skipped} skipped, {Failed} failed, orders {Orders}, timed out {TimedOut}, in {Duration}. Failures: {Failures}",
+                result.ContractsChecked, result.AccountsProcessed, result.AccountsSkipped, result.AccountsFailed,
+                Reasons(result.Orders), result.TimedOut, result.Duration, Failures(result.Failures));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Option practice session check failed.");
+        }
+    }
+
+    private static string Reasons<TOutcome>(IReadOnlyDictionary<TOutcome, int> orders) where TOutcome : notnull =>
+        orders.Count == 0 ? "none" : string.Join(", ", orders.Select(item => item.Key + "=" + item.Value));
+
+    private static string Failures(IReadOnlyList<PracticeAccountFailure> failures) =>
+        string.Join("; ", failures.Select(failure => failure.AccountId + ": " + failure.Error));
+
+    /// <summary>
+    /// Feature 174: the practice accounts of the snapshot's date. A failed account is counted and left for the next run;
+    /// a failure of the whole run is logged and swallowed so the loop keeps going.
+    /// </summary>
+    private async Task RunPracticeEndOfDayAsync(DateOnly date, CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var useCase = scope.ServiceProvider.GetRequiredService<IRunPracticeEndOfDayUseCase>();
+            var result = await useCase.ExecuteAsync(date, ct);
+            logger.Log(result.AccountsFailed > 0 || result.TimedOut ? LogLevel.Warning : LogLevel.Information,
+                "Option practice end-of-day {Date}: {Processed} accounts, {Failed} failed, orders {Orders}, {Expiries} closed without a sale, {Cleaned} old rows removed, timed out {TimedOut}, in {Duration}. Failures: {Failures}",
+                result.Date, result.AccountsProcessed, result.AccountsFailed, Reasons(result.Orders), result.Expiries, result.RowsCleaned,
+                result.TimedOut, result.Duration, Failures(result.Failures));
+            if (result.IsBehind)
+                logger.LogWarning(
+                    "Option practice is behind: newest processed date {Date}, newest option snapshot {Snapshot}.",
+                    result.Date, result.NewestSnapshotDate);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Option practice end-of-day run failed.");
         }
     }
 
@@ -347,7 +430,8 @@ public sealed class TsetmcPollingWorker(
     /// Runs one option dataset in its own scope. The sync service logs its own counts; a failure
     /// (including the provider's 403 page) is logged here and swallowed so the loop keeps going.
     /// </summary>
-    private async Task RunOptionDatasetAsync(
+    /// <returns>True when the sync ran and did not fail.</returns>
+    private async Task<bool> RunOptionDatasetAsync(
         string dataset,
         Func<IOptionMarketSyncService, Task> action,
         CancellationToken ct)
@@ -356,8 +440,9 @@ public sealed class TsetmcPollingWorker(
         {
             using var scope = scopeFactory.CreateScope();
             var svc = scope.ServiceProvider.GetRequiredService<IOptionMarketSyncService>();
-            if (!svc.IsOperational) return;
+            if (!svc.IsOperational) return false;
             await action(svc);
+            return true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -366,6 +451,7 @@ public sealed class TsetmcPollingWorker(
         catch (Exception ex)
         {
             logger.LogError(ex, "TSETMC polling {Dataset} failed.", dataset);
+            return false;
         }
     }
 

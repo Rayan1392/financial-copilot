@@ -112,6 +112,7 @@ describe("path mapping (spec §7.2)", () => {
   it("maps the three auto-redirect paths, preserving search and hash", () => {
     expect(toMobileAutoPath("/chat")).toBe("/m");
     expect(toMobileAutoPath("/chat/")).toBe("/m");
+    expect(toMobileAutoPath("/option-practice")).toBe("/m/option-practice");
     expect(toMobileAutoPath("/c/abc?x=1#end")).toBe("/m/c/abc?x=1#end");
     expect(toMobileAutoPath("/followed-symbols#symbol-search")).toBe("/m/watchlist#symbol-search");
   });
@@ -157,6 +158,7 @@ describe("path mapping (spec §7.2)", () => {
     expect(toMobilePath("/disclosures")).toBe("/m");
     expect(toDesktopPath("/m/c/abc?x=1")).toBe("/c/abc?x=1");
     expect(toDesktopPath("/m/watchlist")).toBe("/followed-symbols");
+    expect(toDesktopPath("/m/option-practice?x=1")).toBe("/option-practice?x=1");
     expect(toDesktopPath("/m/account")).toBe("/profile");
     expect(toDesktopPath("/m/account/profile")).toBe("/profile");
     expect(toDesktopPath("/m/history")).toBe("/chat");

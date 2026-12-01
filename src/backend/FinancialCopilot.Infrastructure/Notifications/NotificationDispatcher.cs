@@ -19,8 +19,10 @@ public sealed class NotificationDispatcher(
     ITelegramNotificationTransport telegram,
     IOptions<NotificationDispatcherOptions> options,
     TimeProvider timeProvider,
-    ILogger<NotificationDispatcher> logger) : INotificationDispatcher
+    ILogger<NotificationDispatcher> logger,
+    IEnumerable<INotificationTextRenderer>? textRenderers = null) : INotificationDispatcher
 {
+    private readonly INotificationTextRenderer[] _textRenderers = textRenderers?.ToArray() ?? [];
     private static readonly Meter Meter = new("FinancialCopilot.Notifications", "1.0.0");
     private static readonly Counter<long> Decisions = Meter.CreateCounter<long>("notification.decisions");
     private static readonly Counter<long> Deliveries = Meter.CreateCounter<long>("notification.deliveries");
@@ -512,7 +514,15 @@ public sealed class NotificationDispatcher(
             row.DigestTime, row.CooldownMinutes, row.Version, row.ConcurrencyToken,
             row.CreatedAtUtc, row.UpdatedAtUtc);
 
-    private static string Render(NotificationIntentRow row)
+    /// <summary>A feature's own text for its event types; otherwise the generic rendering below.</summary>
+    private string Render(NotificationIntentRow row)
+    {
+        var renderer = Array.Find(_textRenderers, candidate => candidate.CanRender(row.EventType));
+        var text = renderer?.Render(row.EventType, row.EntityKey, row.PayloadJson);
+        return string.IsNullOrWhiteSpace(text) ? RenderGeneric(row) : text;
+    }
+
+    private static string RenderGeneric(NotificationIntentRow row)
     {
         var result = new StringBuilder();
         result.AppendLine($"{row.EventType} — {row.EntityKey}");

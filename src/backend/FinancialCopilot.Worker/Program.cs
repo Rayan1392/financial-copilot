@@ -127,6 +127,7 @@ builder.Services.AddHostedService<ConditionalTrackerEvaluationWorker>();
 builder.Services.AddHostedService<RadarEvaluationWorker>();
 builder.Services.AddHostedService<MarketMicrostructureDetectionWorker>();
 builder.Services.AddHostedService<MarketInsightGenerationWorker>();
+builder.Services.AddHostedService<MonthlyActivityAlertWorker>();
 builder.Services.AddHostedService<MarketPulseWorker>();
 builder.Services.AddHostedService<MarketReportWorker>();
 builder.Services.AddHostedService<StockMarketDbPollingWorker>();

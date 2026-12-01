@@ -2,6 +2,7 @@ using FinancialCopilot.Application.AI.GroundedAnalysis;
 using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.AI.ReportDiscussion;
 using FinancialCopilot.Billing.Pricing;
+using FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts;
 
 namespace FinancialCopilot.Infrastructure.Billing;
 
@@ -15,6 +16,10 @@ internal static class DefaultPricingPolicy
         "v1",
         new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
         {
+            // Feature 175: one delivered monthly production and sales alert, by the size of the user's scope.
+            [BillingAlertCreditGateway.SmallListOperationCode] = BillingAlertCreditGateway.OperationCredits[BillingAlertCreditGateway.SmallListOperationCode],
+            [BillingAlertCreditGateway.MediumListOperationCode] = BillingAlertCreditGateway.OperationCredits[BillingAlertCreditGateway.MediumListOperationCode],
+            [BillingAlertCreditGateway.WideOperationCode] = BillingAlertCreditGateway.OperationCredits[BillingAlertCreditGateway.WideOperationCode],
             // A usable valuation gauge answer settles with a ValuationGaugesAnswered.* status at one credit per card
             // (ValuationGaugeBillingPolicy), never at this price.
             ["AiQuery.Scanner"] = 1m,

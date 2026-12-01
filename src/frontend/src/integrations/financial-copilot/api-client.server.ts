@@ -18,6 +18,8 @@ export class FinancialCopilotApiError extends Error {
     message: string,
     public readonly status: number,
     public readonly problemCode: string | null,
+    /** The problem document as the API sent it, for members beyond the code. */
+    public readonly problem: Readonly<Record<string, unknown>> | null = null,
   ) {
     super(message);
     this.name = "FinancialCopilotApiError";
@@ -74,6 +76,7 @@ export async function financialCopilotServerApi<T>(
         `FinancialCopilot API request failed (${response.status}).`,
       response.status,
       problemCode,
+      problem,
     );
   }
 
@@ -84,9 +87,11 @@ function apiUrl(path: string) {
   // TanStack Start runs through Wrangler/workerd in production. That runtime
   // does not reliably expose Docker variables through process.env, so keep
   // the runtime override but fall back to the build-time Vite value.
-  const processEnv = (globalThis as typeof globalThis & {
-    process?: { env?: Record<string, string | undefined> };
-  }).process?.env;
+  const processEnv = (
+    globalThis as typeof globalThis & {
+      process?: { env?: Record<string, string | undefined> };
+    }
+  ).process?.env;
   const baseUrl =
     processEnv?.FINANCIAL_COPILOT_API_BASE_URL ??
     processEnv?.VITE_FINANCIAL_COPILOT_INTERNAL_API_BASE_URL ??

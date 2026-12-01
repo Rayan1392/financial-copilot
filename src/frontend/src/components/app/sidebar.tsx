@@ -24,6 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
 import { useConversations, useDeleteConversation, useUsage } from "@/lib/workspace/queries";
 import {
   getStoredAuthenticatedUser,
@@ -98,6 +99,7 @@ export function ConversationSidebar({
           : formatNumber(credit?.remaining ?? 0),
       )
     : null;
+  const { optionPractice } = useChatCapabilityAvailability();
   const [showAdmin, setShowAdmin] = useState(false);
   useEffect(() => {
     const updateAccess = () => {
@@ -321,6 +323,7 @@ export function ConversationSidebar({
             variant="rail"
             creditSummary={creditSummary}
             showAdmin={showAdmin}
+            showPractice={optionPractice}
             onSignOut={() => void signOut()}
           />
         </div>
@@ -496,6 +499,7 @@ export function ConversationSidebar({
           variant="full"
           creditSummary={creditSummary}
           showAdmin={showAdmin}
+          showPractice={optionPractice}
           onSignOut={() => void signOut()}
         />
       </div>

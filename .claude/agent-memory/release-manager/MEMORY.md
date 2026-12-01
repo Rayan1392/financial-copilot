@@ -3,6 +3,17 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.44.1
+
+- Released on 2026-12-01 (PATCH: one Fixed item, BUG-070 hotfix `04603f1a`): a theoretical option value below 1 rial
+  (OQ-240) is no longer used as a price, so the daily option analytics snapshot and contract analysis do not overflow.
+  Feature 172 change `fix-near-zero-theoretical-price-overflow`.
+- No migration. No Telegram gateway change. No new `.env` key.
+- Release commit `4c30133f`; prod merge `c9fdb348` (built with merge-tree/commit-tree); annotated tag `v1.44.1` (tag
+  object `fbcfe20a`). Release check and release-note tests 12/12 passed. Deploy run 46571319723 succeeded in 9m35s;
+  API `/health` returned `Healthy`; `/releases` lists 1.44.1 first.
+- Open: AC-05 of that change (owner reruns the snapshot POST and asks the اخابر screen).
+
 ## Release 1.44.0
 
 - Released on 2026-11-30 (MINOR: four Added items). Live at once: options learning guide (Feature 173), exercise and
@@ -110,13 +121,15 @@ Older detail and the full version table: `release-history.md` (same folder).
 
 ## Lessons and repository quirks
 
+- Git Bash `sed -i` strips CRLF from `CHANGELOG.md`; convert it back before committing, or edit with Python.
 - Check `git log v<last>..origin/prod` before a release; prod may carry untagged merges (1.14.0, 1.15.0, 1.16.0).
 - Do the prod merge in a temporary worktree under the scratchpad. If the path is too long, build the merge with
   `git merge-tree --write-tree` + `git commit-tree` and push `<sha>:refs/heads/prod`.
 - The owner runs git from Windows PowerShell 5.1: one command per line, no `&&`, explicit absolute paths (an empty
   `$TMP` once put a worktree at `C:/prod-release`).
-- prod tracks files develop lacks (`docker-compose.override.yml`, its `.bak-20261103`, `.deepcode/settings.json`,
-  a DDD `SKILL.md`). Merges stay clean; releases do not touch them.
+- prod tracks files develop lacks (`docker-compose.override.yml`, its `.bak-20261103`); develop tracks files prod lacks
+  (`.deepcode/settings.json`, `.roo/skills/implementing-domain-driven-design/SKILL.md`). Merges stay clean; releases
+  do not touch them. Checked on 2026-12-01: `git diff --name-status develop <merge>` lists exactly these four.
 - prod carries owner commit `1e68bd6` with an older copy of this file; a develop->prod merge may conflict on it
   (take the newer content).
 - `src/frontend/node_modules` exists only in the main worktree; junction it temporarily to run the changelog
@@ -132,7 +145,7 @@ Older detail and the full version table: `release-history.md` (same folder).
 - The historical `v1.3.0` remains on `19b207a` (mapping table: `v0.3.0`). Do not move or delete published tags
   without the owner's explicit authorization and the documented workflow disable/enable sequence.
 - Options were announced in 1.43.0 (Added lines for 167/168/170/171); the owner turns the switches on after that
-  deploy. Feature 172 is not built yet. Older open items per release: `release-history.md`.
+  deploy. Feature 172 shipped in 1.44.0. Older open items per release: `release-history.md`.
 - "Which version is live" must use the CHANGELOG / latest successful deploy run, not the highest-sorting tag.
 - Telegram gateway items (link-failure messages, `/unlink`) were released in 1.8.0; the gateway is deployed
   separately from `deploy-prod.yml`.

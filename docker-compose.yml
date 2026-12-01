@@ -164,6 +164,7 @@ services:
         TsetmcPolling__OptionContractsEnabled: ${TSETMC_OPTION_CONTRACTS_ENABLED:-false}
         TsetmcPolling__OptionContractsIntervalSeconds: ${TSETMC_OPTION_CONTRACTS_INTERVAL_SECONDS:-300}
         TsetmcPolling__OptionOrderBookEnabled: ${TSETMC_OPTION_ORDER_BOOK_ENABLED:-false}
+        TsetmcPolling__FinalReadEnabled: ${TSETMC_FINAL_READ_ENABLED:-true}
         TsetmcPolling__OptionOrderBookIntervalSeconds: ${TSETMC_OPTION_ORDER_BOOK_INTERVAL_SECONDS:-60}
         # Feature 169: daily price-adjustment history (AdjPrice, flows 1, 2, 4); off until an operator turns it on.
         TsetmcPolling__AdjPriceEnabled: ${TSETMC_ADJPRICE_ENABLED:-false}
@@ -181,6 +182,7 @@ services:
         # DeliveryEnabled also queues Telegram messages and charges credits. Both off by default.
         MonthlyActivityAlerts__Enabled: ${MONTHLY_ACTIVITY_ALERTS_ENABLED:-false}
         MonthlyActivityAlerts__DeliveryEnabled: ${MONTHLY_ACTIVITY_ALERTS_DELIVERY_ENABLED:-false}
+        MonthlyActivityAlerts__InAppEnabled: ${MONTHLY_ACTIVITY_ALERTS_IN_APP_ENABLED:-false}
         MonthlyActivityAlerts__AppUrl: ${MONTHLY_ACTIVITY_ALERTS_APP_URL:-}
         # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
         ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}

@@ -211,7 +211,7 @@ internal sealed class EfCoreInAppMessageStore(
     {
         var query = Conversations.AsNoTracking().Where(row => row.TenantId == actor.TenantId);
         return audience == MessageAudience.Staff
-            ? query.Where(row => row.RepliesEnabled)
+            ? query.Where(row => row.RepliesEnabled && row.SystemThreadKey == null)
             : query.Where(row => row.RecipientUserId == actor.ActorId);
     }
 
@@ -222,7 +222,8 @@ internal sealed class EfCoreInAppMessageStore(
                 row.Messages.Any(message => message.FromStaff && message.ReadAtUtc == null), null, null, null,
                 row.RepliesEnabled && row.Messages.Any(message => message.Sequence == 1 && !message.FromStaff)
                     ? (row.PendingSinceUtc != null ? "waitingForSupport" : "answered")
-                    : null));
+                    : null,
+                row.SystemThreadKey != null));
 
         return from row in query
                join user in auth.Users on row.RecipientUserId equals user.Id

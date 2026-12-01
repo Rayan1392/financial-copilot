@@ -206,6 +206,9 @@ public sealed class OptionPractice174WorkerTests
             OrderBookAt = Clock.GetUtcNow();
             return Throws ? throw new InvalidOperationException("test failure") : Task.FromResult<OptionMarketSyncResult>(null!);
         }
+
+        public Task<OptionMarketSyncResult> SynchronizeFinalOrderBookAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     /// <summary>One tick later at every reading, so an order of readings can be asserted.</summary>

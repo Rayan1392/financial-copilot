@@ -10,6 +10,12 @@ namespace FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts;
 /// </summary>
 public static class MonthlyActivityAlertMessageComposer
 {
+    /// <summary>
+    /// Longest product title printed in full. Provider titles are unbounded; with at most five products this keeps
+    /// a message well under the 2,000 characters of an in-app message body.
+    /// </summary>
+    public const int MaxProductTitleLength = 80;
+
     public const string Disclaimer = "این پیام فقط اطلاع‌رسانی بر پایه‌ی گزارش ماهانه‌ی شرکت است و توصیه‌ی خرید یا فروش نیست.";
 
     private static readonly string[] MonthNames =
@@ -87,6 +93,10 @@ public static class MonthlyActivityAlertMessageComposer
     private static string ProductLine(MonthlyActivitySignal signal)
     {
         var title = signal.ProductTitle ?? "محصول";
+        if (title.Length > MaxProductTitleLength)
+        {
+            title = title[..(MaxProductTitleLength - 1)].TrimEnd() + "…";
+        }
         if (signal.Kind == MonthlyActivitySignalKind.NewProduct)
         {
             return $"محصول جدید: {title} با سهم {Percent(signal.Ratio)} از فروش این ماه";

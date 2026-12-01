@@ -13,6 +13,12 @@ public interface IOptionMarketSyncService
 
     /// <summary>Replaces the stored order book of every known option contract with the provider's current one.</summary>
     Task<OptionMarketSyncResult> SynchronizeOrderBookAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The same after the close, with a guard: the provider may clear its book then, and that must not erase the day's. An
+    /// answer with levels for fewer than half of the contracts that have stored levels fails and changes nothing.
+    /// </summary>
+    Task<OptionMarketSyncResult> SynchronizeFinalOrderBookAsync(CancellationToken cancellationToken);
 }
 
 /// <param name="Dataset">Dataset name as it appears in the sync-state monitor.</param>

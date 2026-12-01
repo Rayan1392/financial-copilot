@@ -79,6 +79,7 @@ public sealed class FinancialIngestionDbContext(DbContextOptions<FinancialIngest
     public DbSet<RiskFreeRateRow> RiskFreeRates => Set<RiskFreeRateRow>();
     public DbSet<OptionDailyAnalyticsRow> OptionDailyAnalytics => Set<OptionDailyAnalyticsRow>();
     public DbSet<MarketQuoteMismatchRow> MarketQuoteMismatches => Set<MarketQuoteMismatchRow>();
+    public DbSet<MarketWatchShadowComparisonRow> MarketWatchShadowComparisons => Set<MarketWatchShadowComparisonRow>();
     public DbSet<WatchlistSymbolRow> WatchlistSymbols => Set<WatchlistSymbolRow>();
 
     public DbSet<MarketPulseSnapshotRow> MarketPulseSnapshots => Set<MarketPulseSnapshotRow>();

@@ -3,6 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.ConditionalTrackers;
+using FinancialCopilot.Application.FinancialData.Options;
+using FinancialCopilot.Domain.Financial.ConditionalTrackers;
+using FinancialCopilot.Infrastructure.Financial.ConditionalTrackers;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -241,6 +244,67 @@ public sealed class ConditionalTrackerEndpointTests : IClassFixture<FollowedSymb
         var trigger = Assert.Single(db.AlertRuleTriggers);
         Assert.Equal("DerivedMetrics", trigger.SourceProvider);
         Assert.Single(db.NotificationIntents.Where(row => row.EventType == "ConditionalTrackerTriggered"));
+    }
+
+    // Feature 168, change «option-volume-columns» (BUG-078): the alert says what its price is for, and its choice is unchanged.
+    [Fact]
+    public async Task OptionDiscountAlert_CarriesTheTopVolume_AndATrueNote()
+    {
+        SeedQuote(1000m, DateTimeOffset.Parse("2026-07-10T08:00:00Z"));
+        using var client = UserClient();
+        using var create = await client.PostAsJsonAsync(
+            "/api/v1/trackers/me",
+            new
+            {
+                externalCompanyId = "100",
+                ruleType = "OptionDiscount",
+                metricOrEventCode = AlertRuleGovernance.OptionDiscountCode,
+                @operator = "GreaterThanOrEqual",
+                threshold = 1m,
+                unit = "Percent",
+                recurrence = "Recurring",
+                cooldownMinutes = 0,
+                resetPolicy = "CrossBack",
+                sessionPolicy = "Any",
+                confirmImmediately = true,
+                idempotencyKey = "option-discount"
+            },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var processor = ActivatorUtilities.CreateInstance<ConditionalTrackerEvaluationProcessor>(
+                scope.ServiceProvider, new DiscountedOptions(), new OptionAnswersOptions { Enabled = true });
+            Assert.Equal(1, (await processor.EvaluateDueAsync(10, CancellationToken.None)).Triggered);
+        }
+
+        using var assertionScope = _factory.Services.CreateScope();
+        var db = assertionScope.ServiceProvider.GetRequiredService<FinancialIngestionDbContext>();
+        var evidence = Assert.Single(db.AlertRuleTriggers).EvidenceJson;
+        Assert.Contains("\"topVolume\":281", evidence, StringComparison.Ordinal);
+        Assert.Contains("\"availableVolume\":618", evidence, StringComparison.Ordinal);
+        Assert.Contains("The price is for one contract", evidence, StringComparison.Ordinal);
+        Assert.DoesNotContain("shown volume", evidence, StringComparison.Ordinal);
+    }
+
+    private sealed class DiscountedOptions : IOptionComparisonUseCase
+    {
+        public Task<OptionComparisonOutcome> ExecuteAsync(OptionComparisonQuery query, CancellationToken cancellationToken)
+        {
+            var observedAt = DateTimeOffset.Parse("2026-07-10T08:00:00Z");
+            var today = new DateOnly(2026, 7, 10);
+            Assert.True(OptionOrderBookLevel.TryCreate(1, 0, 0, 0, 90, 281, 1, out var first));
+            Assert.True(OptionOrderBookLevel.TryCreate(2, 0, 0, 0, 91, 337, 1, out var second));
+            return Task.FromResult(new OptionComparisonOutcome(
+                OptionComparisonPolicy.Build(
+                    new OptionMarketSnapshot(
+                        query.UnderlyingSymbol, "IRO1BMLT0001", new OptionUnderlyingQuote(1000, today, observedAt), [today.AddDays(30)],
+                        [new OptionMarketContract("ض1", OptionSide.Call, 800, today.AddDays(30), 1000, 1, 90, [first!, second!])],
+                        observedAt, observedAt),
+                    query, new OptionAnswersOptions(), null),
+                OptionComparisonFailure.None, [today.AddDays(30)]));
+        }
     }
 
     private static object FinancialMetricRule(string idempotencyKey) => new

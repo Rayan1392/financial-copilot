@@ -809,6 +809,15 @@ public sealed class TradingInstrumentRow
     public bool IsActive { get; set; }
     public DateTimeOffset SourceChangedAt { get; set; }
     public DateTimeOffset LastSynchronizedAt { get; set; }
+
+    /// <summary>
+    /// Feature 177: number of issued shares or units, from the TSETMC market watch. Null for option and futures
+    /// contracts and until the first read. Not the registered capital (that needs the par value).
+    /// </summary>
+    public decimal? TotalShares { get; set; }
+
+    /// <summary>When <see cref="TotalShares"/> was first seen with its present value.</summary>
+    public DateTimeOffset? TotalSharesObservedAt { get; set; }
 }
 
 public sealed class IntradayTradeSnapshotRow

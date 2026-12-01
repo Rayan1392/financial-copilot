@@ -159,6 +159,39 @@ describe("in-app messages", () => {
     await waitFor(() => expect(mocks.read).toHaveBeenCalledExactlyOnceWith("thread", ["entry"]));
   });
 
+  it("labels a system thread as an automatic alert and offers no reply box", async () => {
+    mocks.detail.mockResolvedValue({
+      conversation: {
+        ...conversation,
+        conversationId: "alerts",
+        repliesEnabled: false,
+        system: true,
+      },
+      revision: 1,
+      messages: {
+        items: [
+          {
+            id: "alert-1",
+            fromStaff: true,
+            body: "نماد big — گزارش تولید و فروش",
+            sentAtUtc: now,
+            readAtUtc: null,
+          },
+        ],
+        nextCursor: null,
+      },
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MessageConversation id="alerts" />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("هشدار خودکار")).toBeInTheDocument();
+    expect(screen.queryByText("تیم ساپیو")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
   it("clears the old conversation after a session change", async () => {
     const client = new QueryClient();
     render(

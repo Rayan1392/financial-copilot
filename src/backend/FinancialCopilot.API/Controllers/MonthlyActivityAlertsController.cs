@@ -78,5 +78,6 @@ public sealed class MonthlyActivityAlertsController(
             value.EstimateMonths,
             value.Estimates
                 .Select(item => new MonthlyActivityAlertModeEstimateResponse(item.Mode.ToString(), item.MessagesPerMonth, item.CreditsPerMonth))
-                .ToArray());
+                .ToArray(),
+            value.InAppDelivery);
 }

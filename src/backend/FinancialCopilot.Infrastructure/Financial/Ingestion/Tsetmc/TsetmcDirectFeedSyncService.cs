@@ -109,10 +109,44 @@ public sealed class TsetmcDirectFeedSyncService(
             persisted = await SaveInstrumentSyncAsync(candidates, started, coverage, cancellationToken);
         }
 
+        await LogShareCountDifferencesAsync(candidates, cancellationToken);
+
         return new TsetmcSyncResult("Instruments", fetched.Count, persisted, timeProvider.GetUtcNow() - started)
         {
             InstrumentCoverage = coverage with { RejectedInstruments = byCode.Count - persisted }
         };
+    }
+
+    /// <summary>
+    /// Feature 177 (D8): the share count stored from the market watch against the web service's own value
+    /// (ZTitad). Log only: it checks that both mean the same thing, and writes nothing.
+    /// </summary>
+    private async Task LogShareCountDifferencesAsync(
+        IReadOnlyCollection<TsetmcInstrumentRecord> records, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var stored = await dbContext.TradingInstruments.AsNoTracking()
+                .Where(row => row.TotalShares != null)
+                .Select(row => new { row.InstrumentCode, row.Symbol, row.TotalShares })
+                .ToListAsync(cancellationToken);
+            if (stored.Count == 0) return;
+
+            var received = records.Where(record => record.TotalShares > 0)
+                .GroupBy(record => record.InsCode)
+                .ToDictionary(group => group.Key, group => group.First().TotalShares);
+            var compared = stored.Where(row => received.ContainsKey(row.InstrumentCode)).ToList();
+            var different = compared.Where(row => received[row.InstrumentCode] != row.TotalShares).ToList();
+            logger.LogInformation(
+                "TSETMC share count check: {Compared} instruments compared with the market watch value, {Different} differ. Sample: {Sample}",
+                compared.Count, different.Count,
+                string.Join("; ", different.Take(10).Select(row =>
+                    $"{row.Symbol} web service {received[row.InstrumentCode]} stored {row.TotalShares}")));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "TSETMC share count check failed.");
+        }
     }
 
     private async Task<int> SaveInstrumentSyncAsync(

@@ -1,0 +1,28 @@
+{
+  "messageId": "example-answer",
+  "role": "Assistant",
+  "content": "فروش ماهانه فولاد",
+  "assistantContent": {
+    "version": 2,
+    "intent": "SymbolLookup",
+    "textAnswer": "فروش ماهانه فولاد",
+    "symbolLookupTable": {
+      "columns": [{"identifier": "sales", "displayName": "فروش"}],
+      "rows": [{"symbolCode": "فولاد", "cells": {"sales": {"formattedValue": "۱٬۲۳۴ میلیارد تومان", "value": 1234}}}]
+    },
+    "monthlyActivityTrendResult": {
+      "companySymbol": "فولاد",
+      "unitLabelFa": "میلیارد تومان",
+      "sourceProviderName": "CyclicalWaves",
+      "chartPoints": [{"fiscalMonthNameFa": "آبان", "currentFiscalYearSalesAmount": 1234}]
+    },
+    "groundedAnalysis": {
+      "available": true,
+      "pricingVersion": "test-prices",
+      "defaultDepth": "simple",
+      "defaultWebSearch": false,
+      "prices": [{"depth": "simple", "webSearch": false, "credits": 12.5}]
+    },
+    "optionalFutureBlock": {"content": "unknown"}
+  }
+}

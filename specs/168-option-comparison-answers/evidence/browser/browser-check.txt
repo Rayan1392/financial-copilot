@@ -1,20 +1,68 @@
+ok - calls/dark/1440px/default: table, no sideways scroll, min contrast 4.80:1
+ok - calls/dark/1366px/default: table, no sideways scroll, min contrast 4.80:1
 ok - calls/dark/1280px/default: table, no sideways scroll, min contrast 4.80:1
-ok - calls/dark/700px/default: contract cards, no sideways scroll, min contrast 4.80:1
+ok - calls/dark/1024px/default: table, no sideways scroll, min contrast 4.80:1
+ok - calls/dark/768px/default: contract cards, no sideways scroll, min contrast 4.80:1
+ok - calls/dark/640px/default: contract cards, no sideways scroll, min contrast 4.80:1
+ok - calls/dark/412px/default: contract cards, no sideways scroll, min contrast 4.80:1
 ok - calls/dark/390px/default: contract cards, no sideways scroll, min contrast 4.80:1
 ok - calls/dark/360px/default: contract cards, no sideways scroll, min contrast 4.80:1
 ok - calls/dark/320px/default: contract cards, no sideways scroll, min contrast 4.80:1
+ok - calls/light/1440px/default: table, no sideways scroll, min contrast 6.59:1
+ok - calls/light/1366px/default: table, no sideways scroll, min contrast 6.59:1
 ok - calls/light/1280px/default: table, no sideways scroll, min contrast 6.59:1
-ok - calls/light/700px/default: contract cards, no sideways scroll, min contrast 6.59:1
+ok - calls/light/1024px/default: table, no sideways scroll, min contrast 6.59:1
+ok - calls/light/768px/default: contract cards, no sideways scroll, min contrast 6.59:1
+ok - calls/light/640px/default: contract cards, no sideways scroll, min contrast 6.59:1
+ok - calls/light/412px/default: contract cards, no sideways scroll, min contrast 6.59:1
 ok - calls/light/390px/default: contract cards, no sideways scroll, min contrast 6.59:1
 ok - calls/light/360px/default: contract cards, no sideways scroll, min contrast 6.59:1
 ok - calls/light/320px/default: contract cards, no sideways scroll, min contrast 6.59:1
+ok - wide/dark/1440px/default: table, no sideways scroll, min contrast 4.80:1
+ok - wide/dark/1366px/default: table, no sideways scroll, min contrast 4.80:1
+ok - wide/dark/1280px/default: table, no sideways scroll, min contrast 4.80:1
+ok - wide/dark/1024px/default: table, no sideways scroll, min contrast 4.80:1
+ok - wide/light/1440px/default: table, no sideways scroll, min contrast 6.59:1
+ok - wide/light/1366px/default: table, no sideways scroll, min contrast 6.59:1
+ok - wide/light/1280px/default: table, no sideways scroll, min contrast 6.59:1
+ok - wide/light/1024px/default: table, no sideways scroll, min contrast 6.59:1
+ok - v1/dark/1440px/default: table, no sideways scroll, min contrast 4.80:1
+ok - v1/dark/1366px/default: table, no sideways scroll, min contrast 4.80:1
+ok - v1/dark/1280px/default: table, no sideways scroll, min contrast 4.80:1
+ok - v1/dark/1024px/default: table, no sideways scroll, min contrast 4.80:1
+ok - v1/dark/768px/default: contract cards, no sideways scroll, min contrast 4.80:1
+ok - v1/dark/640px/default: contract cards, no sideways scroll, min contrast 4.80:1
+ok - v1/dark/412px/default: contract cards, no sideways scroll, min contrast 4.80:1
+ok - v1/dark/390px/default: contract cards, no sideways scroll, min contrast 4.80:1
+ok - v1/dark/360px/default: contract cards, no sideways scroll, min contrast 4.80:1
+ok - v1/dark/320px/default: contract cards, no sideways scroll, min contrast 4.80:1
+ok - v1/light/1440px/default: table, no sideways scroll, min contrast 6.59:1
+ok - v1/light/1366px/default: table, no sideways scroll, min contrast 6.59:1
+ok - v1/light/1280px/default: table, no sideways scroll, min contrast 6.59:1
+ok - v1/light/1024px/default: table, no sideways scroll, min contrast 6.59:1
+ok - v1/light/768px/default: contract cards, no sideways scroll, min contrast 6.59:1
+ok - v1/light/640px/default: contract cards, no sideways scroll, min contrast 6.59:1
+ok - v1/light/412px/default: contract cards, no sideways scroll, min contrast 6.59:1
+ok - v1/light/390px/default: contract cards, no sideways scroll, min contrast 6.59:1
+ok - v1/light/360px/default: contract cards, no sideways scroll, min contrast 6.59:1
+ok - v1/light/320px/default: contract cards, no sideways scroll, min contrast 6.59:1
+ok - stale/dark/1440px/default: table, no sideways scroll, min contrast 4.80:1
+ok - stale/dark/1366px/default: table, no sideways scroll, min contrast 4.80:1
 ok - stale/dark/1280px/default: table, no sideways scroll, min contrast 4.80:1
-ok - stale/dark/700px/default: table, no sideways scroll, min contrast 4.80:1
+ok - stale/dark/1024px/default: table, no sideways scroll, min contrast 4.80:1
+ok - stale/dark/768px/default: table, no sideways scroll, min contrast 4.80:1
+ok - stale/dark/640px/default: table, no sideways scroll, min contrast 4.80:1
+ok - stale/dark/412px/default: table, no sideways scroll, min contrast 4.80:1
 ok - stale/dark/390px/default: table, no sideways scroll, min contrast 4.80:1
 ok - stale/dark/360px/default: table, no sideways scroll, min contrast 4.80:1
 ok - stale/dark/320px/default: table, no sideways scroll, min contrast 4.80:1
+ok - stale/light/1440px/default: table, no sideways scroll, min contrast 6.59:1
+ok - stale/light/1366px/default: table, no sideways scroll, min contrast 6.59:1
 ok - stale/light/1280px/default: table, no sideways scroll, min contrast 6.59:1
-ok - stale/light/700px/default: table, no sideways scroll, min contrast 6.59:1
+ok - stale/light/1024px/default: table, no sideways scroll, min contrast 6.59:1
+ok - stale/light/768px/default: table, no sideways scroll, min contrast 6.59:1
+ok - stale/light/640px/default: table, no sideways scroll, min contrast 6.59:1
+ok - stale/light/412px/default: table, no sideways scroll, min contrast 6.59:1
 ok - stale/light/390px/default: table, no sideways scroll, min contrast 6.59:1
 ok - stale/light/360px/default: table, no sideways scroll, min contrast 6.59:1
 ok - stale/light/320px/default: table, no sideways scroll, min contrast 6.59:1

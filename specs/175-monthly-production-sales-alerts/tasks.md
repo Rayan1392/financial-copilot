@@ -141,14 +141,18 @@ Status: Gate B: Approved by the owner on 2026-12-01 («Gate B مورد تایی�
 - [x] Unit (73 pass, `MonthlyActivityAlerts175Tests`): classifier titles; signal policy against hand-computed cases and edge cases (zero base, missing months,
   five and six earlier months, rename, falls); median policy; tier boundaries 9, 10, 20, 21; cap; correction policy;
   message text.
-- [~] Integration (PostgreSQL, 7 pass, `MonthlyActivityAlerts175PostgreSqlTests`): idempotent evaluation and
+- [x] Integration (PostgreSQL, 9 pass, `MonthlyActivityAlerts175PostgreSqlTests`): idempotent evaluation and
   backfill; fan-out with scope and mode; delivered → charged; suppressed → not charged; unpaid; cap and no-credit
   notices; correction; switches; settings with version conflict and validation.
   Added 2026-12-01: `MonthlyActivityAlerts175BacktestParityTests` (AC-01: the stored signals of a month equal the
   backtest script's on a 36-company fixture with every kind, level and direction) and
   `MonthlyActivityAlerts175BillingPostgreSqlTests` (6 pass: the affordability check holds nothing, a delivery is
   charged once per key at 1, 2 and 5 credits, a charge without credits changes nothing).
-  Not written: two concurrent runs; a muted company; HTTP-level endpoint tests (authorization, 404 when off).
+  Added 2026-12-01 (second round): two runs at once on two connections (every evaluation, delivery, intent, cap
+  notice and charge exists once); a muted company through the real `NotificationDispatcher` (suppressed, not
+  charged); `MonthlyActivityAlerts175EndpointTests` (6 pass, HTTP: 401 without credentials, 404 while off, 400 for
+  an unknown scope, mode or cap, 409 for a stale version, read–save–read, `no-store`).
+  Not written: a second user at HTTP level (the route is `/me` only).
 - [x] Architecture (4 tests; the whole project, 41, passes): `MonthlyActivityAlerts175ArchitectureTests` — the Domain folder has no infrastructure, clock or
   IO dependency; Application depends on ports only; the dispatcher does not reference this feature's types.
 - [x] Frontend (Vitest, 6 pass): the settings block — load, save, estimate, tier line, hidden on 404, disabled without link.

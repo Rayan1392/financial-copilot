@@ -41,7 +41,8 @@ such day. It is judged at most twice, all or nothing, against level 1 only.
    08:45 and the sync start. At most 500 orders and 20 seconds per sync.
 2. **End-of-day check** — on the trading date's end-of-day row of `OptionDailyAnalytics`. Backfilled rows and rows
    computed outside their window are never used (this excludes the BUG-073 case). An order without a usable row waits for
-   the next date with data.
+   the next date with data. Its book is that of the final read of the session (12:35, BUG-079), or of the last session read
+   when the final read failed. The session check never runs on a final read.
 
 A buy fills at the ask when ask ≤ limit and the ask depth covers the order; a sell fills at the bid in the same way. An
 order that is not filled keeps one reason. Nothing can be cancelled, and no reset is accepted, between 12:00 of a date it

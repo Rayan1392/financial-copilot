@@ -42,6 +42,9 @@ export interface OptionComparisonRow {
   downsideCushion?: number | null;
   theoreticalPrice?: number | null;
   impliedVolatility?: number | null;
+  /** Version 2: order volume of the level where the fill starts, and the volume traded in the session. */
+  topVolume?: number | null;
+  tradedVolume?: number | null;
 }
 
 export interface OptionComparisonExpiry {
@@ -103,7 +106,22 @@ export const OPTION_VIEW_NOTE: Record<OptionComparisonView, string> = {
     "برای این موقعیت باید سهم را در اختیار داشته باشید. اگر قیمت سهم از قیمت اعمال بالاتر برود و دارندهٔ اختیار درخواست اعمال فیزیکی بدهد، سهم شما به قیمت اعمال فروخته می‌شود و موافقت شما لازم نیست.",
 };
 
-export const OPTION_VOLUME_NOTE = "قیمت‌ها فقط برای حجم نمایش‌داده‌شده در سفارش‌های فعلی معتبرند.";
+export const OPTION_VOLUME_NOTE =
+  "قیمت هر ردیف برای تعداد قرارداد خواسته‌شده و از سفارش‌های همان زمان حساب شده است؛ برای تعداد بیشتر از حجم سطر اول، قیمت میانگین چند سطر است.";
+/** An answer saved as version 1 shows no top-level volume, so its note does not speak of it. */
+export const OPTION_VOLUME_NOTE_VERSION_1 =
+  "قیمت هر ردیف برای تعداد قرارداد خواسته‌شده و از سفارش‌های همان زمان حساب شده است.";
+export const OPTION_TOP_VOLUME_HEADER: Record<OptionComparisonView, string> = {
+  Call: "حجم عرضه (سطر اول)",
+  Put: "حجم عرضه (سطر اول)",
+  CoveredCall: "حجم تقاضا (سطر اول)",
+};
+export const OPTION_TOTAL_VOLUME_HEADER: Record<OptionComparisonView, string> = {
+  Call: "جمع حجم عرضه (تا ۵ سطر)",
+  Put: "جمع حجم عرضه (تا ۵ سطر)",
+  CoveredCall: "جمع حجم تقاضا (تا ۵ سطر)",
+};
+export const OPTION_TRADED_VOLUME_HEADER = "حجم معاملات";
 export const OPTION_ADVICE_NOTE =
   "این مقایسه بر پایهٔ دادهٔ بازار است؛ پیش‌بینی قطعی و توصیهٔ سرمایه‌گذاری نیست.";
 export const OPTION_BOOK_NOT_CURRENT_NOTE =
@@ -130,7 +148,11 @@ export const OPTION_COMPARISON_WORDING: readonly string[] = [
   ...Object.values(OPTION_HIGHLIGHT_TEXT),
   ...Object.values(OPTION_VIEW_NOTE),
   ...Object.values(OPTION_ROW_STATE_TEXT),
+  ...Object.values(OPTION_TOP_VOLUME_HEADER),
+  ...Object.values(OPTION_TOTAL_VOLUME_HEADER),
+  OPTION_TRADED_VOLUME_HEADER,
   OPTION_VOLUME_NOTE,
+  OPTION_VOLUME_NOTE_VERSION_1,
   OPTION_ADVICE_NOTE,
   OPTION_BOOK_NOT_CURRENT_NOTE,
   OPTION_UNKNOWN_CLASS_NOTE,

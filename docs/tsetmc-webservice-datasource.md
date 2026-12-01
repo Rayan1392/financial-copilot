@@ -238,6 +238,20 @@ The `TsetmcPollingWorker` hosted service drives all TSETMC data collection autom
 
 Calls `SynchronizeIntradayTradesAsync` and `SynchronizeIntradayIndicesAsync` (TSETMC methods: `TradeLastDay`, `IndexB1LastDayLastData`).
 
+### Final read of the session (BUG-079)
+
+| Days | Window | Cadence |
+|------|--------|---------|
+| Saturday – Wednesday | `FinalReadTehran` (12:35) – 13:00 | Once per dataset; at most three attempts, 60 seconds apart |
+
+The last read of the session starts at or before 12:30:00, so it is up to 90 seconds older than the close. Intraday trades,
+intraday indices and, with `OptionOrderBookEnabled`, the option order book are therefore read once more. After the close an
+answer without rows is a failed attempt, and an order book with levels for fewer than half of the contracts that have
+stored levels is refused: nothing is written or removed and the watermark stays. A dataset without a final read keeps the
+last session read and one warning is logged. The practice session check (Feature 174) is not called. The state is in memory:
+a restart inside the window reads again, a restart after it does not. Records after 12:30 are cancelled trades for
+ordinary shares and options (OQ-271); the daily row of 17:00 still does not replace the intraday quote.
+
 ### End-of-day data (instruments + daily trades + daily indices)
 
 | Days | Fire-once after |
@@ -273,6 +287,8 @@ Older incomplete days are not repaired automatically. Each fetched date is logge
 | `Enabled` | `false` | Master switch for the worker |
 | `IntradayTickSeconds` | `30` | How often the loop wakes to check the schedule window |
 | `IntradayIntervalSeconds` | `60` | Minimum gap between consecutive intraday sync calls |
+| `FinalReadEnabled` | `true` | The read after the close; `TSETMC_FINAL_READ_ENABLED=false` in `.env` stops it |
+| `FinalReadTehran` | `12:35` | Its start, 12:31 to 12:59; anything else fails start-up validation |
 
 ### Option market data (Feature 167)
 
@@ -419,6 +435,106 @@ Checkpoint 1.7 (owner, production, done 2026-11-29): deploy with the switches of
 boundary check and the coverage report and send the results; call the instrument-state sync once and check
 that `rowsMalformed` is 0. After the stage 2 deploy: call `price-adjustments/evaluate` once (or the sync),
 then check the counts of `price-adjustments` and a few `prices/{symbol}/adjusted` series against tsetmc.com.
+
+## Market Watch (Feature 177)
+
+Spec: `specs/177-tsetmc-market-watch-feed/`. A second, public TSETMC source read **beside** the web service. Slice 1 ships dark
+(switches off) and stores no price, order-book level or price band: it compares, and it stores the share count.
+
+The endpoint is the data service of the old site's market watch page. It is unofficial: no contract, no credentials, and its
+format can change without notice. Field names below are those of the page's own script.
+
+### Calls
+
+| Call | Answer |
+|---|---|
+| `MarketWatchInit.aspx?h=0&r=0` | Full read: every instrument (26 fields) and every order-book level. About 1.4 MB, cached by the provider for up to 99 seconds. |
+| `MarketWatchPlus.aspx?h=<time>&r=<refid>` | Delta read: instruments whose figures changed (10 fields) and changed order-book levels. |
+| `MarketWatchPlus.aspx?i=<InsCode>` | One instrument. The only answer with a date (`yyyyMMdd`, field 4). |
+
+Text format: sections split by `@`, rows by `;`, fields by `,`. Sections: 0 message counters, 1 market summary (full read only),
+2 prices, 3 order-book levels, 4 `refid`.
+
+| Row | Fields |
+|---|---|
+| Price, full (26) | `inscode, iid, l18, l30, heven, pf, pc, pl, tno, tvol, tval, pmin, pmax, py, eps, bvol, visitcount, flow, cs, tmax, tmin, z, yval, predtran, buyop, cgrvalcot` |
+| Price, delta (10) | `inscode, heven, pf, pc, pl, tno, tvol, tval, pmin, pmax` |
+| Order-book level (8) | `inscode, level 1..5, zo (sell orders), zd (buy orders), pd (bid), po (ask), qd (bid volume), qo (ask volume)` |
+
+| Market watch | Web service | Stored as |
+|---|---|---|
+| `heven` | `HEven` | `TradingTime` |
+| `pc`, `pl`, `py` | `PClosing`, `PDrCotVal`, `PriceYesterday` | `ClosingPrice`, `LastTradedPrice`, `PriceYesterday`; `PriceChange = pl − py` |
+| `tno`, `tvol`, `tval` | `ZTotTran`, `QTotTran5J`, `QTotCap` | `TotalTransactions`, `Volume`, `TotalCapital` |
+| `tmax`, `tmin` | `PSGelStaMax`, `PSGelStaMin` | price band (full read only) |
+| `z` | `ZTitad` of `Instrument` | `TradingInstruments.TotalShares`; for options and futures `z` is the contract size and is not stored |
+
+Not in the market watch: daily history, indices, trading status, option terms, adjusted prices. These stay on the web service.
+
+### Session rules
+
+- The cursor (`heven`, `refid`, newest row per instrument) lives in memory, one per worker process. A restart starts with a full read.
+- A full read is made on the first read of a day, after a failed or refused read, when the last accepted read is older than
+  `ReinitAfterSeconds`, and every `FullReadIntervalSeconds`. Otherwise a delta read with `h` rounded down to 5 and `r` to 25.
+- The rows carry no date. After each full read the instrument with the newest `heven` is asked for its date. The full answer may be
+  cached, so the date answer may be newer but not older; otherwise the read is refused. When the date is not today in Tehran the
+  session stops for the day.
+- An answer is refused whole when it does not have five sections, `refid` is not a number, more than 1% of its rows are unreadable,
+  or a full read has fewer than `MinimumFullReadInstruments` instruments. A single unreadable row, a traded row with `pmin > pmax`
+  and a traded row outside its band are skipped and counted.
+- No retry inside a read; the next poll is the retry. Time limits: 30 s full, 10 s delta. Answers above `MaxResponseBytes` fail.
+
+### Worker (`TsetmcMarketWatchWorker`)
+
+Its own background service, so the market watch cannot delay `TsetmcPollingWorker`.
+
+- Saturday to Wednesday, 09:00 to `TsetmcMarketWatchWorker:SessionEndTehran` (default 12:45): one read per `PollIntervalSeconds`.
+- Until 12:30, while the web service is polling: a shadow comparison every `ShadowCompareIntervalSeconds`.
+- Thursday and Friday: one full read with its date check after 09:00 (at most three attempts), and one comparison row.
+- With only `TotalSharesEnabled` on, only full reads are made.
+
+### Shadow comparison
+
+`MarketWatchShadowComparisons`, one row per comparison, kept `ShadowRetentionDays` (30). Per instrument the web service's newest
+row of today is compared with the session: same time gives `Matched` (`Equal` or `Different`); otherwise `MarketWatchNewer` or
+`WebServiceNewer`; instruments on one side only are counted. Stored option order-book levels and today's price bands are compared too.
+`SampleDifferences` holds at most 20 differences. Queries: `docs/sql-queries/177-market-watch-shadow.sql`.
+
+### Share count
+
+`TradingInstruments.TotalShares` and `TotalSharesObservedAt`, written after every full read when `TotalSharesEnabled` is on: for
+stored instruments that are not option or futures contracts, when the value is a positive whole number and differs from the stored
+one. A change of an existing value is logged. The end-of-day `Instrument` sync logs how many stored values differ from the web
+service's `ZTitad` ("TSETMC share count check"); it writes nothing. Registered capital is not available: neither source has the par value.
+
+### Configuration (all default off)
+
+```json
+"TsetmcMarketWatch": {
+  "Enabled": false,
+  "ShadowEnabled": false,
+  "TotalSharesEnabled": false,
+  "BaseUrl": "https://old.tsetmc.com/tsev2/data/",
+  "PollIntervalSeconds": 10,
+  "FullReadIntervalSeconds": 600,
+  "ReinitAfterSeconds": 120,
+  "ShadowCompareIntervalSeconds": 60
+},
+"TsetmcMarketWatchWorker": { "SessionEndTehran": "12:45" }
+```
+
+Start-up refuses: an interval below 10 seconds, a base URL that is not absolute `https` ending in `/`, `ShadowEnabled` or
+`TotalSharesEnabled` without `Enabled`, and a session end outside 12:30–18:00.
+
+### Runbook
+
+1. Deploy with the switches off; the migration `Feature177MarketWatch` adds two columns and one table.
+2. Shadow: set `TsetmcMarketWatch__Enabled=true` and `TsetmcMarketWatch__ShadowEnabled=true` in the worker's environment and restart
+   the worker. Check the log for "Market watch shadow comparison" and for warnings "Market watch ... read Failed/Refused".
+3. Share count: add `TsetmcMarketWatch__TotalSharesEnabled=true`. Check a few symbols with the query file.
+4. Stop: set `Enabled=false` and restart the worker. Nothing else depends on the market watch in this slice.
+
+Sync state: dataset `Tsetmc_MarketWatch` (physical source `TsetmcMarketWatch`), shown in the admin data activity list.
 
 ## Migration Phases (spec 054)
 

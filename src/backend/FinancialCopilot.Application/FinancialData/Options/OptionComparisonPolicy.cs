@@ -47,6 +47,16 @@ public static class OptionComparisonPolicy
     }
 
     /// <summary>
+    /// Order volume at the price where <see cref="Fill"/> starts: the first level with an order on the side. Null without one.
+    /// </summary>
+    public static long? TopVolume(IReadOnlyList<OptionOrderBookLevel> levels, bool askSide) =>
+        levels
+            .OrderBy(level => level.Level)
+            .Select(level => askSide ? (Price: level.AskPrice, Volume: level.AskVolume) : (Price: level.BidPrice, Volume: level.BidVolume))
+            .FirstOrDefault(order => order.Price is not null && order.Volume > 0)
+            .Volume;
+
+    /// <summary>
     /// The order book is current when its last successful sync is not older than the trading
     /// session of the underlying's latest quote. On a closed day the last session's book counts.
     /// </summary>
@@ -117,14 +127,17 @@ public static class OptionComparisonPolicy
     private static OptionComparisonRow BuildRow(
         OptionMarketContract contract, OptionComparisonView view, int days, bool nearestToMoney, RowContext context)
     {
+        var askSide = view != OptionComparisonView.CoveredCall;
         var fill = context.BookIsCurrent
-            ? Fill(contract.Levels, context.Quantity, askSide: view != OptionComparisonView.CoveredCall)
+            ? Fill(contract.Levels, context.Quantity, askSide)
             : new OptionFill(OptionRowState.NoOrder, null, 0);
         var row = new OptionComparisonRow(
             contract.Symbol, contract.StrikePrice, contract.ContractSize, contract.OpenInterest,
             fill.State, fill.Price, fill.AvailableVolume, contract.LastPrice, nearestToMoney,
             context.RequestedContract is { } requested && string.Equals(requested, contract.Symbol, StringComparison.Ordinal),
-            []);
+            [],
+            TopVolume: context.BookIsCurrent ? TopVolume(contract.Levels, askSide) : null,
+            TradedVolume: contract.TradedVolume);
         if (fill.Price is not { } price || price <= 0)
             return row;
 

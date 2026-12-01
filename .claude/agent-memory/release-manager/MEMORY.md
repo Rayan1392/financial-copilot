@@ -3,6 +3,24 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.45.0
+
+- Released on 2026-12-01 (MINOR: two Added items, one Fixed item). Option practice with virtual money (Feature 174)
+  opens to every signed-in user: the owner keeps the three `OPTION_PRACTICE_*` keys on. Monthly production and sales
+  alerts (Feature 175) shipped off; its line says so. Subscription-ended message without the free-credit promise, with
+  a link to the plans (BUG-076, 139 change `replace-free-credit-cooldown-promise`).
+- Migrations, both additive, both acknowledged by the owner before the tag; the deploy took no backup:
+  `20261201075935_Feature174OptionPractice` (seven tables, own context) and
+  `20261201100521_Feature175MonthlyActivityAlerts` (four tables). No Telegram gateway change. New `.env` keys, default
+  false: `OPTION_PRACTICE_ENABLED`, `OPTION_PRACTICE_END_OF_DAY_ENABLED`, `OPTION_PRACTICE_SESSION_FILL_ENABLED`,
+  `MONTHLY_ACTIVITY_ALERTS_ENABLED`, `MONTHLY_ACTIVITY_ALERTS_DELIVERY_ENABLED` (and optional `..._APP_URL`).
+- Release commit `5b4a13f9`; prod merge `7a652bb3`; annotated tag `v1.45.0`. Deploy run 46637447481 succeeded in
+  11m54s (api, worker and frontend image `7a652bb`); api Healthy; `/releases` lists 1.45.0 first; `/option-practice`
+  answers 200 and its API 401 without a sign-in.
+- Open: 174 AC-14 (ten trading days), AC-12 (real phone and screen reader), second coverage query; 175 AC-20, production
+  backtest, HTTP and concurrency tests. `MONTHLY_ACTIVITY_ALERTS_*` stay off until the owner's checks. The local full
+  integration suite was not run on the combined commit.
+
 ## Release 1.44.1
 
 - Released on 2026-12-01 (PATCH: one Fixed item, BUG-070 hotfix `04603f1a`): a theoretical option value below 1 rial

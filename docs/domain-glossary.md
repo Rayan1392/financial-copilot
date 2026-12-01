@@ -122,6 +122,14 @@ A user's choice of which reports are announced: «جهش‌ها و افت‌ها
 
 The most credits a user's monthly activity alerts may use in one Jalali month. At the cap, messages stop until the next month and the user is told once, free of charge.
 
+### Alert Delivery (ارسال هشدار)
+
+One monthly activity alert sent to one user for one report: a company, a period and a reason (the first message, or a correction). Feature 175, slice 1: a queued Telegram message, charged after it is delivered. Slice 2 (`MonthlyActivityAlerts:InAppEnabled`): a message in the user's «پیام‌ها» inbox, charged when written; the Telegram copy, if the user has a link, is a free addition whose delivery is not checked.
+
+### System Thread (رشتهٔ سیستمی)
+
+A conversation in «پیام‌ها» written by Sapio itself, not by a staff member or the user: one per tenant, recipient and thread key, replies off, never shown to the staff queue. The monthly activity alert thread is the first user of this mechanism.
+
 ### Period
 
 A financial or reporting interval.
@@ -332,6 +340,8 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **Option fees:** trade fee on the premium, exercise fee on the strike, and transfer tax on the strike for the side that delivers a share (none for fund units). Rates are configuration (`OptionAnswers`).
 - **Theoretical price:** Black–Scholes price of a European option from the underlying price, strike, days to expiry, the governed risk-free rate in force on the underlying's trading date and the underlying's historical volatility. Informational, never a target.
 - **Implied volatility:** the volatility at which the theoretical price equals the fill price. When the fill price is at or below the no-arbitrage floor, it is reported as the solver's lower bound (1%).
+- **Top-level order volume (حجم سطر اول):** contracts offered (ask, for calls and puts) or asked for (bid, for covered calls) at the price where a fill starts: the best level of the side with an order. Not the sum of the levels, which only limits a fill.
+- **Traded volume (حجم معاملات):** contracts traded in one session. In the option comparison it is the daily row of the underlying's session, else the newest intraday row of it; the running total can fall when the exchange cancels trades.
 - **Option comparison (Feature 168):** the assistant answer that lists the calls, puts or covered calls of one underlying per expiry with these measures and neutral highlights. It compares and does not rank by quality.
 - **Instrument stub:** an instrument row created from a feed that carries no symbol; its symbol is the numeric instrument code until the daily trade feed or the instruments sync names it.
 
@@ -398,6 +408,17 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
 - **Exercise request (درخواست اعمال):** filed by the holder until 12:00 of the expiry date; without it the position lapses (ends at zero).
 - **Daily record:** cash and positions value of an account after a processed date; unique per account and date.
 - **Not current (با قیمت روزهای قبل):** a position valued at an older market price because the date had none.
+
+## Market Watch and Share Count (Feature 177)
+
+- **Market watch (دیده‌بان بازار)**: the public TSETMC page data read beside the web service. A second transport for the same
+  TSETMC market data, not a second provider of different data.
+- **Full read / delta read**: every instrument and order-book level, or only what changed since the session's cursor.
+- **Shadow comparison**: a comparison of the market watch with what the web service stored. It changes no market data.
+- **Total shares (تعداد سهام)**: number of issued shares of a company, or issued units of a fund, as TSETMC reports it
+  (`TradingInstruments.TotalShares`). Not defined for option and futures contracts.
+- **Registered capital (سرمایه ثبتی)**: total shares × par value. Not stored: no source used here gives the par value. Do not call
+  total shares "capital".
 
 ## Ambiguity Rules
 

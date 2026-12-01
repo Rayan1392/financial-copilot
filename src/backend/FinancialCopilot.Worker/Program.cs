@@ -114,6 +114,14 @@ builder.Services
     .BindConfiguration(TsetmcPollingOptions.SectionName)
     .Validate(options => options.HasValidIntervals,
         "TsetmcPolling intervals must be positive; option intervals must be at least 10 seconds.")
+    .Validate(options => options.HasValidFinalRead,
+        "TsetmcPolling:FinalReadTehran must be between 12:31 and 12:59.")
+    .ValidateOnStart();
+builder.Services
+    .AddOptions<TsetmcMarketWatchWorkerOptions>()
+    .BindConfiguration(TsetmcMarketWatchWorkerOptions.SectionName)
+    .Validate(options => options.HasValidSessionEnd,
+        "TsetmcMarketWatchWorker:SessionEndTehran must be HH:mm between 12:30 and 18:00.")
     .ValidateOnStart();
 builder.Services
     .AddOptions<ComprehensiveAnalysisBlogOptions>()
@@ -134,6 +142,7 @@ builder.Services.AddHostedService<StockMarketDbPollingWorker>();
 builder.Services.AddHostedService<NadpcoScheduledSyncWorker>();
 builder.Services.AddHostedService<MetricAliasLearningWorker>();
 builder.Services.AddHostedService<TsetmcPollingWorker>();
+builder.Services.AddHostedService<TsetmcMarketWatchWorker>();
 // Feature 148 retired the legacy CyclicalWaves integration: ComprehensiveAnalysisDailySyncWorker,
 // CyclicalWavesDataAcquisitionWorker remains unhosted. This calculation worker
 // is restored only when configured to consume the independent v2 data.

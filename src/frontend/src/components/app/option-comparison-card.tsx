@@ -10,11 +10,15 @@ import {
   OPTION_ROW_STATE_TEXT,
   OPTION_SHOW_EMPTY_ROWS,
   OPTION_THEORETICAL_NOTE,
+  OPTION_TOP_VOLUME_HEADER,
+  OPTION_TOTAL_VOLUME_HEADER,
+  OPTION_TRADED_VOLUME_HEADER,
   OPTION_UNKNOWN_CLASS_NOTE,
   OPTION_VIEW_NOTE,
   OPTION_VIEW_TAB,
   OPTION_VIEW_TITLE,
   OPTION_VOLUME_NOTE,
+  OPTION_VOLUME_NOTE_VERSION_1,
   formatOptionCount,
   formatOptionDate,
   formatOptionDateTime,
@@ -41,7 +45,7 @@ import { cn } from "@/lib/utils";
  *
  * Change «option-card-no-sideways-scroll»: nothing scrolls sideways. The layout follows the card's own width (CSS
  * container queries), not the viewport, as in the Feature 125 industry comparison:
- *   ≥ 40rem  the table
+ *   ≥ 46rem  the table (its 12 columns fit up to seven-digit strikes; a desktop chat gives it 46.6rem)
  *   narrower one small card per contract (also the only layout in the phone workspace, compact density)
  * The stale-book view has four columns only and keeps its table at every width.
  */
@@ -62,11 +66,28 @@ const strikeColumn: Column = {
   header: "قیمت اعمال",
   cell: (row) => formatOptionMoney(row.strikePrice),
 };
-const volumeColumn: Column = {
-  key: "volume",
-  header: "حجم",
-  cell: (row) => formatOptionCount(row.availableVolume),
-};
+/** A version 1 answer carries only the sum of its order levels; it keeps that figure under its true name. */
+const volumeColumns = (view: OptionComparisonView, version: number): Column[] =>
+  version < 2
+    ? [
+        {
+          key: "total-volume",
+          header: OPTION_TOTAL_VOLUME_HEADER[view],
+          cell: (row) => formatOptionCount(row.availableVolume),
+        },
+      ]
+    : [
+        {
+          key: "top-volume",
+          header: OPTION_TOP_VOLUME_HEADER[view],
+          cell: (row) => formatOptionCount(row.topVolume),
+        },
+        {
+          key: "traded-volume",
+          header: OPTION_TRADED_VOLUME_HEADER,
+          cell: (row) => formatOptionCount(row.tradedVolume),
+        },
+      ];
 const theoreticalColumn: Column = {
   key: "theoretical",
   header: "قیمت تئوریک",
@@ -100,7 +121,6 @@ const VIEW_COLUMNS: Record<OptionComparisonView, Column[]> = {
       cell: (row) => formatOptionPercent(row.impliedAnnualRate, 0),
     },
     { key: "leverage", header: "اهرم ساده", cell: (row) => formatOptionRatio(row.leverage) },
-    volumeColumn,
   ],
   Put: [
     symbolColumn,
@@ -121,7 +141,6 @@ const VIEW_COLUMNS: Record<OptionComparisonView, Column[]> = {
       header: "هزینهٔ پوشش",
       cell: (row) => formatOptionPercent(row.protectionCost),
     },
-    volumeColumn,
   ],
   CoveredCall: [
     symbolColumn,
@@ -142,7 +161,6 @@ const VIEW_COLUMNS: Record<OptionComparisonView, Column[]> = {
       header: "بازده بدون اعمال",
       cell: (row) => formatOptionPercent(row.yieldIfNotExercised),
     },
-    volumeColumn,
   ],
 };
 
@@ -249,7 +267,7 @@ function OptionTable({
             <th
               key={column.key}
               scope="col"
-              className="px-1.5 py-2 text-start align-bottom font-medium"
+              className="px-1 py-2 text-start align-bottom font-medium"
             >
               {column.header}
             </th>
@@ -271,7 +289,7 @@ function OptionTable({
             )}
           >
             {columns.map((column, index) => (
-              <td key={column.key} className="px-1.5 py-2 align-top tabular-nums">
+              <td key={column.key} className="px-1 py-2 align-top tabular-nums">
                 {column.cell(row)}
                 {index === 0 && (
                   <span className="mt-1 block empty:hidden">
@@ -385,6 +403,7 @@ export function OptionComparisonCard({ data }: { data: OptionComparison }) {
   const columns = bookIsCurrent
     ? [
         ...VIEW_COLUMNS[view.view],
+        ...volumeColumns(view.view, data.version),
         ...(hasTheoretical ? [theoreticalColumn, impliedVolatilityColumn] : []),
       ]
     : NOT_CURRENT_COLUMNS;
@@ -466,10 +485,10 @@ export function OptionComparisonCard({ data }: { data: OptionComparison }) {
             <ContractCards columns={columns} view={view.view} rows={rows} />
           ) : (
             <>
-              <div className="@min-[40rem]:hidden">
+              <div className="@min-[46rem]:hidden">
                 <ContractCards columns={columns} view={view.view} rows={rows} />
               </div>
-              <div className="hidden @min-[40rem]:block">
+              <div className="hidden @min-[46rem]:block">
                 <OptionTable columns={columns} rows={rows} bookIsCurrent />
               </div>
             </>
@@ -498,7 +517,7 @@ export function OptionComparisonCard({ data }: { data: OptionComparison }) {
             <span className="text-foreground">{formatOptionMoney(oneContractAtExpiry)}</span> ریال
           </p>
         )}
-        <p>{OPTION_VOLUME_NOTE}</p>
+        <p>{data.version < 2 ? OPTION_VOLUME_NOTE_VERSION_1 : OPTION_VOLUME_NOTE}</p>
         {data.underlyingClass === "Unknown" && view.view !== "Call" && (
           <p>{OPTION_UNKNOWN_CLASS_NOTE}</p>
         )}

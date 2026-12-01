@@ -12,6 +12,8 @@ export type ConversationSummary = {
   recipientLabel: string | null;
   recipientUserId: string | null;
   supportStatus?: "waitingForSupport" | "answered" | null;
+  /** Feature 175, slice 2: a message from Sapio itself (currently the production/sales alert thread). */
+  system?: boolean;
 };
 export type ConversationMessage = {
   id: string;

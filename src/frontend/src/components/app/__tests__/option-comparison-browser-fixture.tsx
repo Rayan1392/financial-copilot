@@ -4,7 +4,7 @@ import { AnswerDensityContext } from "../answer-density";
 import { OptionComparisonCard } from "../option-comparison-card";
 import "../../../styles.css";
 
-// Feature 168 browser fixture: ?fixture=calls|stale&theme=dark|light[&density=compact]. The figures are modelled on the اخابر
+// Feature 168 browser fixture: ?fixture=calls|v1|wide|stale&theme=dark|light[&density=compact]. The figures are modelled on the اخابر
 // order book of 2026-11-28 with an assumed underlying price of 1,489.
 const call = (
   symbol: string,
@@ -38,12 +38,14 @@ const call = (
     cashAtExpiry: fillable ? strike * 1.0005 * 1000 : null,
     theoreticalPrice: fillable ? Math.round(ask * 0.93) : null,
     impliedVolatility: fillable ? 0.62 : null,
+    topVolume: volume > 0 ? Math.ceil(volume / 2) : null,
+    tradedVolume: volume > 0 ? volume * 87 : null,
     ...extra,
   };
 };
 
 const calls: OptionComparison = {
-  version: 1,
+  version: 2,
   underlyingSymbol: "اخابر",
   underlyingClass: "Share",
   underlyingPrice: 1489,
@@ -104,6 +106,8 @@ const calls: OptionComparison = {
               state: "Fillable",
               fillPrice: 20,
               availableVolume: 30,
+              topVolume: 20,
+              tradedVolume: 4,
               lastPrice: 1,
               isNearestToMoney: true,
               isRequestedContract: false,
@@ -121,6 +125,8 @@ const calls: OptionComparison = {
               state: "Fillable",
               fillPrice: 60,
               availableVolume: 12,
+              topVolume: 12,
+              tradedVolume: 0,
               lastPrice: 55,
               isNearestToMoney: false,
               isRequestedContract: false,
@@ -149,6 +155,8 @@ const calls: OptionComparison = {
               state: "Fillable",
               fillPrice: 110,
               availableVolume: 41,
+              topVolume: 31,
+              tradedVolume: 21375,
               lastPrice: 116,
               isNearestToMoney: true,
               isRequestedContract: false,
@@ -168,6 +176,7 @@ const calls: OptionComparison = {
               state: "Fillable",
               fillPrice: 56,
               availableVolume: 10,
+              topVolume: 10,
               lastPrice: 65,
               isNearestToMoney: false,
               isRequestedContract: false,
@@ -193,12 +202,40 @@ const stale: OptionComparison = {
   theoreticalInputs: null,
 };
 
+// The widest figures the table must hold: a fund unit priced in seven digits, its premium in six.
+const WIDE_MONEY = {
+  strikePrice: 1000000,
+  fillPrice: 235607,
+  effectivePurchaseCost: 1236343,
+  timeValue: 200607,
+  theoreticalPrice: 234900,
+} as const;
+const wide: OptionComparison = {
+  ...calls,
+  views: calls.views.map((view) => ({
+    ...view,
+    expiries: view.expiries.map((expiry) => ({
+      ...expiry,
+      rows: expiry.rows.map((row) => ({
+        ...row,
+        ...Object.fromEntries(
+          Object.entries(WIDE_MONEY).filter(([key]) => row[key as keyof typeof WIDE_MONEY] != null),
+        ),
+        breakEvenDistance: row.breakEvenDistance == null ? null : -1.234,
+        impliedAnnualRate: row.impliedAnnualRate == null ? null : 12.34,
+      })),
+    })),
+  })),
+};
+
 const params = new URLSearchParams(window.location.search);
-const data = params.get("fixture") === "stale" ? stale : calls;
+const data =
+  { calls, stale, wide, v1: { ...calls, version: 1 } }[params.get("fixture") ?? "calls"] ?? calls;
 document.documentElement.classList.toggle("light", params.get("theme") === "light");
 
 createRoot(document.getElementById("root")!).render(
-  <main className="mx-auto min-h-screen max-w-3xl bg-background p-3 sm:p-6">
+  // The room of the chat's answer column: 56rem with its padding and the assistant's mark beside the card.
+  <main className="mx-auto min-h-screen max-w-4xl bg-background p-3 md:p-8 md:ps-[4.75rem]">
     <AnswerDensityContext.Provider
       value={params.get("density") === "compact" ? "compact" : "default"}
     >

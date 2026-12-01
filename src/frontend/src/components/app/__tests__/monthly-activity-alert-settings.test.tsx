@@ -117,6 +117,18 @@ describe("MonthlyActivityAlertSettings", () => {
     expect(screen.getByRole("switch")).toBeDisabled();
   });
 
+  it("with in-app delivery on, can be turned on without Telegram and says where the alert arrives and when it is charged", async () => {
+    get.mockResolvedValue({ ...base, telegramLinked: false, inAppDelivery: true });
+    renderSettings();
+
+    expect(await screen.findByText(/در بخش «پیام‌ها»ی برنامه برایتان می‌آید/)).toBeInTheDocument();
+    expect(screen.queryByText(/ابتدا حساب تلگرام خود را وصل کنید/)).not.toBeInTheDocument();
+    expect(screen.getByText(/تلگرام وصل نیست؛ پیام فقط در «پیام‌ها» می‌آید/)).toBeInTheDocument();
+    expect(screen.getByRole("switch")).not.toBeDisabled();
+    const text = screen.getByRole("region").textContent ?? "";
+    expect(text).toContain("هنگام ثبت پیام در «پیام‌ها» کسر می‌شود؛ ارسال در تلگرام رایگان است.");
+  });
+
   it("tells the user when the setting changed elsewhere", async () => {
     update.mockRejectedValue(new FinancialCopilotApiError("conflict", 409));
     renderSettings();

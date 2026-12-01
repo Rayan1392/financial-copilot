@@ -249,6 +249,10 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("SystemThreadKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -262,6 +266,10 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
 
                     b.HasIndex("TenantId", "PendingSinceUtc", "Id")
                         .HasFilter("\"PendingSinceUtc\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "RecipientUserId", "SystemThreadKey")
+                        .IsUnique()
+                        .HasFilter("\"SystemThreadKey\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "RecipientUserId", "LatestActivityUtc", "Id")
                         .IsDescending(false, false, true, true);
@@ -356,6 +364,13 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("NativeFamilyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("NativeSecurityStamp")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<Guid?>("ReplacedByTokenId")
                         .HasColumnType("uuid");
 
@@ -378,6 +393,9 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("NativeFamilyId")
+                        .HasFilter("\"NativeFamilyId\" IS NOT NULL");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();

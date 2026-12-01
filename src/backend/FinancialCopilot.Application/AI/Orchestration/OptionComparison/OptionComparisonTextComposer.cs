@@ -26,7 +26,17 @@ public static class OptionComparisonWording
         "اعمال فیزیکی اختیار فروش یعنی تحویل سهم در سررسید و بدون داشتن سهم ممکن نیست؛ خودکار نیست و درخواست دارنده را می‌خواهد.";
     public const string CoveredCallNote =
         "برای این موقعیت باید سهم را در اختیار داشته باشید. اگر قیمت سهم از قیمت اعمال بالاتر برود و دارندهٔ اختیار درخواست اعمال فیزیکی بدهد، سهم شما به قیمت اعمال فروخته می‌شود و موافقت شما لازم نیست.";
-    public const string VolumeNote = "قیمت‌ها فقط برای حجم نمایش‌داده‌شده در سفارش‌های فعلی معتبرند.";
+    public const string VolumeNote =
+        "قیمت هر ردیف برای تعداد قرارداد خواسته‌شده و از سفارش‌های همان زمان حساب شده است؛ برای تعداد بیشتر از حجم سطر اول، قیمت میانگین چند سطر است.";
+
+    /// <summary>An answer saved as version 1 shows no top-level volume, so its note does not speak of it.</summary>
+    public const string VolumeNoteVersion1 =
+        "قیمت هر ردیف برای تعداد قرارداد خواسته‌شده و از سفارش‌های همان زمان حساب شده است.";
+    public const string AskTopVolume = "حجم عرضه (سطر اول)";
+    public const string BidTopVolume = "حجم تقاضا (سطر اول)";
+    public const string AskTotalVolume = "جمع حجم عرضه (تا ۵ سطر)";
+    public const string BidTotalVolume = "جمع حجم تقاضا (تا ۵ سطر)";
+    public const string TradedVolume = "حجم معاملات";
     public const string AdviceNote = "این مقایسه بر پایهٔ دادهٔ بازار است؛ پیش‌بینی قطعی و توصیهٔ سرمایه‌گذاری نیست.";
     public const string OrderBookNotCurrent =
         "عمق سفارش به‌روز نیست؛ فقط آخرین قیمت معامله و موقعیت‌های باز نمایش داده می‌شود.";
@@ -38,7 +48,8 @@ public static class OptionComparisonWording
     [
         CallTitle, PutTitle, CoveredCallTitle, LowestEffectivePurchaseCost, LowestImpliedAnnualRate,
         HighestEffectiveSalePrice, HighestAnnualizedYieldIfExercised, CallNote, PutNote, CoveredCallNote,
-        VolumeNote, AdviceNote, OrderBookNotCurrent, UnknownUnderlyingClassNote, TheoreticalNote
+        VolumeNote, VolumeNoteVersion1, AskTopVolume, BidTopVolume, AskTotalVolume, BidTotalVolume, TradedVolume,
+        AdviceNote, OrderBookNotCurrent, UnknownUnderlyingClassNote, TheoreticalNote
     ];
 
     public static string Title(OptionComparisonView view) => view switch
@@ -115,7 +126,7 @@ public static class OptionComparisonTextComposer
             if (fillable.Length == 0)
                 builder.Append("در این سررسید سفارشی با حجم کافی برای این تعداد قرارداد وجود ندارد.").AppendLine();
             foreach (var row in NearestToMoney(fillable, comparison.UnderlyingPrice))
-                builder.Append("• ").Append(RowText(row, view.View)).AppendLine();
+                builder.Append("• ").Append(RowText(row, view.View, comparison.Version)).AppendLine();
 
             foreach (var row in expiry.Rows.Where(row => row.Highlights.Count > 0))
             foreach (var highlight in row.Highlights)
@@ -128,7 +139,8 @@ public static class OptionComparisonTextComposer
 
         builder.AppendLine();
         builder.Append(OptionComparisonWording.ViewNote(view.View)).AppendLine();
-        builder.Append(OptionComparisonWording.VolumeNote).AppendLine();
+        builder.Append(comparison.Version < 2 ? OptionComparisonWording.VolumeNoteVersion1 : OptionComparisonWording.VolumeNote)
+            .AppendLine();
         if (comparison.UnderlyingClass == OptionUnderlyingClass.Unknown && view.View != OptionComparisonView.Call)
             builder.Append(OptionComparisonWording.UnknownUnderlyingClassNote).AppendLine();
         if (comparison.TheoreticalInputs is { } inputs && comparison.OrderBookIsCurrent)
@@ -156,7 +168,7 @@ public static class OptionComparisonTextComposer
         _ => $"برای {unavailable.Symbol} قرارداد اختیار معاملهٔ فعالی ثبت نشده است."
     };
 
-    private static string RowText(OptionComparisonRow row, OptionComparisonView view)
+    private static string RowText(OptionComparisonRow row, OptionComparisonView view, int version)
     {
         var builder = new StringBuilder();
         builder.Append(row.Symbol).Append(" | اعمال ").Append(Money(row.StrikePrice));
@@ -188,8 +200,25 @@ public static class OptionComparisonTextComposer
 
         if (row.TheoreticalPrice is { } theoretical)
             builder.Append(" | تئوریک ").Append(Money(theoretical));
-        builder.Append(" | حجم ").Append(row.AvailableVolume.ToString("N0", Invariant));
+        AppendVolumes(builder, row, askSide: view != OptionComparisonView.CoveredCall, version);
         return builder.ToString();
+    }
+
+    private static void AppendVolumes(StringBuilder builder, OptionComparisonRow row, bool askSide, int version)
+    {
+        void Append(string label, long volume) =>
+            builder.Append(" | ").Append(label).Append(' ').Append(volume.ToString("N0", Invariant));
+
+        if (version < 2)
+        {
+            Append(askSide ? OptionComparisonWording.AskTotalVolume : OptionComparisonWording.BidTotalVolume, row.AvailableVolume);
+            return;
+        }
+
+        if (row.TopVolume is { } top)
+            Append(askSide ? OptionComparisonWording.AskTopVolume : OptionComparisonWording.BidTopVolume, top);
+        if (row.TradedVolume is { } traded)
+            Append(OptionComparisonWording.TradedVolume, traded);
     }
 
     private static IEnumerable<OptionComparisonRow> NearestToMoney(IEnumerable<OptionComparisonRow> rows, decimal underlyingPrice) =>

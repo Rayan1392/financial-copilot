@@ -96,6 +96,8 @@ export function MonthlyActivityAlertSettings() {
     capNumber >= MONTHLY_ACTIVITY_ALERT_CAP.min &&
     capNumber <= MONTHLY_ACTIVITY_ALERT_CAP.max;
   const busy = save.isPending;
+  const inAppDelivery = current?.inAppDelivery ?? false;
+  const needsTelegram = !inAppDelivery;
 
   return (
     <section
@@ -111,7 +113,10 @@ export function MonthlyActivityAlertSettings() {
       </h2>
       <p className="mt-1 text-sm leading-7 text-muted-foreground">
         وقتی گزارش ماهانهٔ یک شرکت تغییر بزرگی در مبلغ فروش یا مقدار تولید نشان بدهد، یا محصول جدیدی
-        در آن دیده شود، یک پیام در تلگرام برایتان فرستاده می‌شود.
+        در آن دیده شود،{" "}
+        {inAppDelivery
+          ? "یک پیام در بخش «پیام‌ها»ی برنامه برایتان می‌آید؛ اگر تلگرام را وصل کرده باشید همان پیام در تلگرام هم فرستاده می‌شود."
+          : "یک پیام در تلگرام برایتان فرستاده می‌شود."}
       </p>
 
       {failure && (
@@ -138,7 +143,7 @@ export function MonthlyActivityAlertSettings() {
         </p>
       ) : (
         <div className="mt-4 space-y-5">
-          {!current.telegramLinked && (
+          {needsTelegram && !current.telegramLinked && (
             <p className="rounded-xl border border-dashed border-hairline px-4 py-3 text-sm leading-7 text-muted-foreground">
               این هشدار در تلگرام فرستاده می‌شود. ابتدا حساب تلگرام خود را وصل کنید.
             </p>
@@ -148,11 +153,17 @@ export function MonthlyActivityAlertSettings() {
             هشدار فعال باشد
             <Switch
               checked={current.enabled}
-              disabled={busy || !current.telegramLinked}
+              disabled={busy || (needsTelegram && !current.telegramLinked)}
               onCheckedChange={(enabled) => change({ enabled })}
               aria-label="هشدار گزارش تولید و فروش ماهانه فعال باشد"
             />
           </label>
+          {inAppDelivery && !current.telegramLinked && (
+            <p className="text-xs leading-6 text-muted-foreground">
+              تلگرام وصل نیست؛ پیام فقط در «پیام‌ها» می‌آید. برای دریافت در تلگرام هم، حساب تلگرام
+              خود را وصل کنید.
+            </p>
+          )}
 
           <fieldset disabled={busy} className="space-y-2">
             <legend className="text-sm font-medium">برای کدام شرکت‌ها</legend>
@@ -244,7 +255,10 @@ export function MonthlyActivityAlertSettings() {
             <strong className="font-semibold text-foreground">
               {formatNumber(current.creditsPerMessage)} اعتبار
             </strong>{" "}
-            است و فقط پس از رسیدن پیام کسر می‌شود.
+            است و{" "}
+            {inAppDelivery
+              ? "هنگام ثبت پیام در «پیام‌ها» کسر می‌شود؛ ارسال در تلگرام رایگان است."
+              : "فقط پس از رسیدن پیام کسر می‌شود."}
           </p>
         </div>
       )}

@@ -9,6 +9,13 @@ internal sealed class InAppConversationRow
     public Guid RecipientUserId { get; set; }
     public required string Subject { get; set; }
     public bool RepliesEnabled { get; set; }
+
+    /// <summary>
+    /// Feature 175, slice 2: set only for a system thread (one per tenant, recipient and key), never for a
+    /// support conversation. <see cref="RepliesEnabled"/> is always false when this is set.
+    /// </summary>
+    public string? SystemThreadKey { get; set; }
+
     public long Revision { get; set; }
     public DateTimeOffset LatestActivityUtc { get; set; }
     public DateTimeOffset? PendingSinceUtc { get; set; }
@@ -41,9 +48,12 @@ internal static class InAppMessageMapping
             entity.HasKey(row => row.Id);
             entity.HasAlternateKey(row => new { row.Id, row.TenantId });
             entity.Property(row => row.Subject).HasMaxLength(120);
+            entity.Property(row => row.SystemThreadKey).HasMaxLength(64);
             entity.HasOne<UserTenantRow>().WithMany()
                 .HasForeignKey(row => new { UserId = row.RecipientUserId, row.TenantId })
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(row => new { row.TenantId, row.RecipientUserId, row.SystemThreadKey })
+                .IsUnique().HasFilter("\"SystemThreadKey\" IS NOT NULL");
             entity.HasIndex(row => new { row.TenantId, row.RecipientUserId, row.LatestActivityUtc, row.Id })
                 .IsDescending(false, false, true, true);
             entity.HasIndex(row => new { row.TenantId, row.PendingSinceUtc, row.Id })

@@ -14,6 +14,12 @@ public sealed class MonthlyActivityAlertOptions
     /// <summary>Off: reports are evaluated and stored, but no message is queued and nothing is charged.</summary>
     public bool DeliveryEnabled { get; set; }
 
+    /// <summary>
+    /// On: each alert is written to the user's in-app inbox and charged there; the Telegram copy is free.
+    /// Off: Telegram only, charged after delivery (slice 1). Needs <see cref="DeliveryEnabled"/>.
+    /// </summary>
+    public bool InAppEnabled { get; set; }
+
     public int IntervalSeconds { get; set; } = 300;
 
     /// <summary>How far back a report's synchronisation time may lie to count as new.</summary>
@@ -59,6 +65,7 @@ public sealed class MonthlyActivityAlertOptions
 
     public bool IsValid() =>
         ToThresholds().IsValid()
+        && (!InAppEnabled || DeliveryEnabled)
         && IntervalSeconds is >= 30 and <= 86_400
         && LookbackDays is >= 1 and <= 60
         && MaxReportsPerRun is >= 1 and <= 5_000
@@ -204,7 +211,7 @@ public enum AlertDeliveryStatus
     /// <summary>The message ended without being delivered; nothing was charged.</summary>
     NotDelivered,
 
-    /// <summary>Delivered, but the credits were gone by then (accepted gap of OQ-261).</summary>
+    /// <summary>Delivered or written to the inbox, but the credits were gone by then (accepted gap of OQ-261).</summary>
     Unpaid
 }
 
@@ -233,6 +240,10 @@ public sealed record UnsettledAlertDelivery(AlertDelivery Delivery, AlertMessage
 
 public interface IMonthlyActivityAlertDeliveryStore
 {
+    /// <summary>The delivery of this actor, company, period and reason, if one was created before.</summary>
+    Task<AlertDelivery?> FindAsync(
+        AlertActor actor, string externalCompanyId, DateOnly periodEnd, string reason, CancellationToken cancellationToken);
+
     /// <summary>The delivery of this actor, company, period and reason; created from <paramref name="candidate"/> if absent.</summary>
     Task<AlertDelivery> GetOrCreateAsync(AlertDelivery candidate, CancellationToken cancellationToken);
 
@@ -241,6 +252,7 @@ public interface IMonthlyActivityAlertDeliveryStore
     /// <summary>Credits of pending and charged deliveries of the spending month.</summary>
     Task<int> SumSpentAsync(AlertActor actor, ReportMonth spendingMonth, CancellationToken cancellationToken);
 
+    /// <summary>Pending deliveries whose Telegram message was queued: the ones charged after delivery (slice 1).</summary>
     Task<IReadOnlyList<UnsettledAlertDelivery>> GetUnsettledAsync(int take, CancellationToken cancellationToken);
 
     Task SettleAsync(Guid deliveryId, AlertDeliveryStatus status, DateTimeOffset settledAtUtc, CancellationToken cancellationToken);
@@ -259,6 +271,28 @@ public interface IAlertCreditGateway
 
     /// <summary>Charges once per <paramref name="idempotencyKey"/>; repeating the call charges nothing more.</summary>
     Task<AlertChargeResult> ChargeAsync(AlertActor actor, int credits, string idempotencyKey, CancellationToken cancellationToken);
+}
+
+public enum AlertInboxResult
+{
+    /// <summary>The message is in the user's inbox, now or from an earlier attempt with the same key.</summary>
+    Written,
+
+    /// <summary>The user cannot receive it (not a user, disabled, locked) or the text does not fit; nothing was written.</summary>
+    NotDeliverable
+}
+
+/// <summary>The user's in-app inbox, as this feature needs it. The adapter owns the thread and its subject.</summary>
+public interface IAlertInboxPublisher
+{
+    /// <summary>Writes once per <paramref name="idempotencyKey"/>; repeating the call writes nothing more.</summary>
+    Task<AlertInboxResult> PublishAsync(AlertActor recipient, string text, Guid idempotencyKey, CancellationToken cancellationToken);
+}
+
+/// <summary>The user's mute of single companies (the notification symbol preference).</summary>
+public interface IAlertMuteReader
+{
+    Task<bool> IsMutedAsync(AlertActor actor, string externalCompanyId, CancellationToken cancellationToken);
 }
 
 public static class MonthlyActivityAlertEventTypes
@@ -281,7 +315,9 @@ public sealed record MonthlyActivityRunResult(
     int NoCreditStops,
     int Charged,
     int NotDelivered,
-    int Unpaid);
+    int Unpaid,
+    int InboxWritten = 0,
+    int InboxNotDeliverable = 0);
 
 public interface IMonthlyActivityAlertRunner
 {
@@ -303,7 +339,8 @@ public sealed record MonthlyActivityAlertSettings(
     int CreditsUsedThisMonth,
     bool TelegramLinked,
     int EstimateMonths,
-    IReadOnlyList<MonthlyActivityAlertModeEstimate> Estimates);
+    IReadOnlyList<MonthlyActivityAlertModeEstimate> Estimates,
+    bool InAppDelivery = false);
 
 public sealed record UpdateMonthlyActivityAlertSettings(
     bool Enabled,

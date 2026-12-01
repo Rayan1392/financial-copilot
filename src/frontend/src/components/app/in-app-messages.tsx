@@ -398,7 +398,7 @@ function ScopedConversation({
       </p>
     );
   if (query.isError || !conversation) return <MessageError retry={() => void query.refetch()} />;
-  const { subject, recipientLabel, recipientUserId, repliesEnabled, supportStatus } =
+  const { subject, recipientLabel, recipientUserId, repliesEnabled, supportStatus, system } =
     conversation.conversation;
 
   function submit() {
@@ -437,7 +437,15 @@ function ScopedConversation({
         {entries.map((entry) => (
           <li key={entry.id} className="rounded-xl border border-border bg-card p-4">
             <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <strong>{entry.fromStaff ? "تیم ساپیو" : staff ? "کاربر" : "شما"}</strong>
+              <strong>
+                {entry.fromStaff
+                  ? system
+                    ? "هشدار خودکار"
+                    : "تیم ساپیو"
+                  : staff
+                    ? "کاربر"
+                    : "شما"}
+              </strong>
               <time dateTime={entry.sentAtUtc}>{dateText(entry.sentAtUtc)}</time>
             </div>
             <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-relaxed">

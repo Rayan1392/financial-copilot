@@ -5,6 +5,7 @@ import {
   INSUFFICIENT_CREDIT_TEXT,
   type ChatFailure,
 } from "@/lib/chat/chat-errors";
+import { TAHLILAPP_PLANS_LABEL, TAHLILAPP_PLANS_URL } from "@/lib/external-links";
 import { recoveryActions, type SendRecovery } from "@/lib/chat/send-recovery";
 
 export const INDETERMINATE_TEXT =
@@ -33,7 +34,8 @@ const ACTION =
 
 /**
  * Failed-send card (spec AC-06a/b, AC-07). It never offers a retry of the original request: a same-key resend
- * currently re-runs the AI (decision D-A1). Purchase guidance stays text-only (D-Q6).
+ * currently re-runs the AI (decision D-A1). Purchase guidance stays text-only (D-Q6),
+ * except for an ended subscription, which links to the TahlilApp plans (change 139).
  */
 export function ChatErrorCard({
   failure,
@@ -59,8 +61,9 @@ export function ChatErrorCard({
     );
   }
   const actions = recoveryActions(recovery);
+  const viewPlans = recovery.kind === "definite" && failure.code === "cooldown";
   const hasActions =
-    actions.history || actions.viewCredit || actions.editAndResend || actions.recheck;
+    viewPlans || actions.history || actions.viewCredit || actions.editAndResend || actions.recheck;
   return (
     <div
       role="alert"
@@ -69,6 +72,16 @@ export function ChatErrorCard({
       <p className="text-m-title leading-7 text-foreground">{messageFor(failure, recovery)}</p>
       {hasActions && (
         <div className="mt-2 flex flex-wrap gap-2">
+          {viewPlans && (
+            <a
+              href={TAHLILAPP_PLANS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${ACTION} bg-surface text-foreground ring-1 ring-hairline`}
+            >
+              {TAHLILAPP_PLANS_LABEL}
+            </a>
+          )}
           {actions.history && (
             <Link
               to="/m/history"

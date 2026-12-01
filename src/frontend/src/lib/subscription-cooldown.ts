@@ -1,41 +1,11 @@
 const subscriptionCooldownPrefix = "اشتراک شما به پایان رسیده است";
 
+/** Plain text: the error notices show it as it is and add the link to the plans themselves. */
 export function formatSubscriptionCooldownDeniedMessage(
-  cooldownUntilUtc: string | null | undefined,
-  freePlanCredits: number | null | undefined,
+  _cooldownUntilUtc: string | null | undefined,
+  _freePlanCredits: number | null | undefined,
 ): string {
-  const credits = Number.isFinite(freePlanCredits) && (freePlanCredits ?? 0) >= 0
-    ? new Intl.NumberFormat("fa-IR").format(freePlanCredits!)
-    : null;
-  const instant = cooldownUntilUtc ? new Date(cooldownUntilUtc) : null;
-  const hasValidInstant = instant !== null && Number.isFinite(instant.getTime());
-
-  if (!hasValidInstant) {
-    return credits === null
-      ? `${subscriptionCooldownPrefix} و در حال حاضر نمی‌توانید پرسشی ارسال کنید. زمان فعال شدن طرح رایگان شما در دسترس نیست.`
-      : `${subscriptionCooldownPrefix} و در حال حاضر نمی‌توانید پرسشی ارسال کنید. طرح رایگان شما با ${credits} اعتبار پس از پایان دوره محدودیت فعال می‌شود.`;
-  }
-
-  try {
-    const date = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-      timeZone: "Asia/Tehran",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    }).format(instant!);
-    const time = new Intl.DateTimeFormat("fa-IR", {
-      timeZone: "Asia/Tehran",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).format(instant!);
-    const allowance = credits === null ? "" : ` با ${credits} اعتبار`;
-    return `${subscriptionCooldownPrefix} و در حال حاضر نمی‌توانید پرسشی ارسال کنید. طرح رایگان شما در ${date} ساعت ${time}${allowance} فعال می‌شود.`;
-  } catch {
-    return credits === null
-      ? `${subscriptionCooldownPrefix} و در حال حاضر نمی‌توانید پرسشی ارسال کنید. زمان فعال شدن طرح رایگان شما در دسترس نیست.`
-      : `${subscriptionCooldownPrefix} و در حال حاضر نمی‌توانید پرسشی ارسال کنید. طرح رایگان شما با ${credits} اعتبار پس از پایان دوره محدودیت فعال می‌شود.`;
-  }
+  return `${subscriptionCooldownPrefix} و در حال حاضر نمی‌توانید پرسشی ارسال کنید. برای خرید اشتراک یا تهیه اعتبار اضافه، طرح‌ها را ببینید.`;
 }
 
 export function isSubscriptionCooldownMessage(message: string): boolean {

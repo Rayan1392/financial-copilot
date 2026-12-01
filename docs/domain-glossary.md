@@ -418,7 +418,11 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
 - **Total shares (تعداد سهام)**: number of issued shares of a company, or issued units of a fund, as TSETMC reports it
   (`TradingInstruments.TotalShares`). Not defined for option and futures contracts.
 - **Registered capital (سرمایه ثبتی)**: total shares × par value. Not stored: no source used here gives the par value. Do not call
-  total shares "capital".
+  total shares "capital". The one place that states it is the share basis note of the quarterly report, calculated from total shares
+  and the configured nominal value (`QuarterlyFinancialReports:ShareNominalValueRials`, 1000 Rials).
+- **Comparable EPS share basis (مبنای EPS مقایسه‌ای)**: the one share count, in thousand shares, on which every column of the
+  quarterly report calculates EPS: item 153 of the newest selected statement, or the market's total shares when that is larger or the
+  statement has no usable count (switch `QuarterlyFinancialReports:MarketShareBasis:Enabled`). Money rows are never adjusted.
 
 ## Ambiguity Rules
 

@@ -81,6 +81,9 @@ services:
         ConnectionStrings__Redis: redis:6379
         Database__ApplyMigrationsOnStartup: "true"
         QuarterlyFinancialReports__BankingIndustryGroupId: ${QuarterlyFinancialReports__BankingIndustryGroupId:-c96520f9-1d2e-444a-ab46-5bdffd3797d2}
+        # Feature 144: EPS of the quarterly report on the TSETMC share count when it is larger than the statement's.
+        QuarterlyFinancialReports__MarketShareBasis__Enabled: ${QUARTERLY_MARKET_SHARE_BASIS_ENABLED:-false}
+        QuarterlyFinancialReports__ShareNominalValueRials: ${SHARE_NOMINAL_VALUE_RIALS:-1000}
         DataSyncMessaging__Enabled: "true"
         DataSyncMessaging__HostName: rabbitmq
         DataSyncMessaging__UserName: ${RABBITMQ_USER:-financial_copilot}

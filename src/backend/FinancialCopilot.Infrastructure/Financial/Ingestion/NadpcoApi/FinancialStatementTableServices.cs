@@ -609,6 +609,7 @@ internal sealed class FinancialStatementTableQueryUseCase(
                 builder.AppendLine($" | {(comparison?.RelativeChangePercent is decimal change ? change.ToString("#,##0.##", culture) + "%" : comparison?.AbsoluteChange?.ToString("#,##0.##", culture) ?? "-")} | ");
             }
         }
+        if (result.ShareBasisNoteFa is not null) builder.AppendLine(result.ShareBasisNoteFa);
         foreach (var period in result.PeriodsNewestFirst)
         {
             var eps = result.Rows.FirstOrDefault(row => row.RowId == "source_160")?.Cells.GetValueOrDefault(period.Label);
@@ -628,7 +629,10 @@ internal sealed class FinancialStatementTableQueryUseCase(
                 ? $"؛ EPS تجمعی منبع {rawCurrent.ToString("#,##0.##", culture)}" +
                   (evidence.RawPreviousValue is decimal rawPrevious ? $" منهای {rawPrevious.ToString("#,##0.##", culture)}" : "")
                 : "";
-            builder.AppendLine($"مبنای EPS مقایسه‌ای: {period.Label}: سود قابل انتساب {profit} میلیون ریال ÷ {shares} هزار سهم؛ {reference}؛ مقدار مشتق‌شده {value} ریال با گردکردن به نزدیک‌ترین ریال و نیم‌به‌بالا؛ سهام گزارش‌شده پایان دوره است و میانگین وزنی محسوب نمی‌شود{raw}.");
+            var fromMarket = evidence.MarketTotalShares is not null;
+            var basisSource = fromMarket ? "مبنای سهام: تعداد سهام بازار (TSETMC)" : reference;
+            var basisKind = fromMarket ? "تعداد سهام جاری بازار است" : "سهام گزارش‌شده پایان دوره است";
+            builder.AppendLine($"مبنای EPS مقایسه‌ای: {period.Label}: سود قابل انتساب {profit} میلیون ریال ÷ {shares} هزار سهم؛ {basisSource}؛ مقدار مشتق‌شده {value} ریال با گردکردن به نزدیک‌ترین ریال و نیم‌به‌بالا؛ {basisKind} و میانگین وزنی محسوب نمی‌شود{raw}.");
         }
         return builder.ToString().TrimEnd();
     }

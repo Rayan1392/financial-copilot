@@ -167,6 +167,12 @@ export function QuarterlyReportMobile({
         <ComparisonTable model={model} changes={changes} order={order} />
       )}
 
+      {model.shareBasisNote ? (
+        <p className="rounded-xl bg-surface p-3 text-m-sub leading-6 text-foreground ring-1 ring-hairline">
+          {model.shareBasisNote}
+        </p>
+      ) : null}
+
       {model.provenanceNotes?.length ? (
         <details className="rounded-xl bg-surface p-3 text-m-sub leading-6 text-muted-foreground ring-1 ring-hairline">
           <summary className="min-h-6 cursor-pointer font-semibold text-foreground">

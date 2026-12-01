@@ -1,5 +1,17 @@
 # Owned Identity Operations
 
+## Native Android password sessions
+
+Feature 176 adds a separate native session transport on `/api/auth/mobile/v1`. It uses the same account, tenant, permissions, and Identity security stamp as the web client. Apply the `Feature176NativeAndroidSessions` migration before using the endpoints. `Authentication__NativeAndroid__Enabled=true` enables this transport in the API process. The default is disabled.
+
+| Method and path | Behavior |
+| --- | --- |
+| `POST /api/auth/mobile/v1/login` | Uses the existing email/password and verification policy. Returns a short-lived access token, a native refresh token with expiry, and the actor identity. |
+| `POST /api/auth/mobile/v1/refresh` | Takes the native `refreshToken` in a JSON body and rotates it transactionally. A replay of a rotated token revokes the associated native session family. |
+| `POST /api/auth/mobile/v1/logout` | Takes the native `refreshToken` in a JSON body, revokes that family, and returns `204` on repeat requests. |
+
+The web endpoints continue using their existing refresh cookie. Native refresh digests occupy a separate hash domain, including during application rollback. The Auth schema change is additive. For an application rollback, disable the native flag and leave the additive schema in place to preserve existing web sessions and native token-family data. As with web logout, an already-issued access token can remain valid until expiry under the existing JWT policy. See [the Android guide](../src/android/README.md).
+
 ## Configuration
 
 The web application authenticates through ASP.NET Core Identity. JWT signing secrets must be

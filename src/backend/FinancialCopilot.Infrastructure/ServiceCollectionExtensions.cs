@@ -277,7 +277,9 @@ public static class ServiceCollectionExtensions
                 options.RefreshTokenDays > 0,
                 "Owned Identity tenant and token lifetime settings must be valid; access tokens must be 1-60 minutes.")
             .ValidateOnStart();
-        services.AddScoped<IOwnedIdentityService, OwnedIdentityService>();
+        services.AddScoped<OwnedIdentityService>();
+        services.AddScoped<IOwnedIdentityService>(provider => provider.GetRequiredService<OwnedIdentityService>());
+        services.AddScoped<INativeAndroidIdentityService>(provider => provider.GetRequiredService<OwnedIdentityService>());
         services
             .AddOptions<AuthEmailOptions>()
             .Bind(configuration.GetSection(AuthEmailOptions.SectionName))
@@ -369,6 +371,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAdminManagementService, EfCoreAdminManagementService>();
         services.AddScoped<IAdminUserQueries, EfCoreAdminUserQueries>();
         services.AddScoped<IInAppMessageStore, EfCoreInAppMessageStore>();
+        services.AddScoped<FinancialCopilot.Application.InAppMessages.ISystemMessagePublisher, EfCoreSystemMessageStore>();
         services.AddScoped<InAppMessageUseCases>();
         services.AddScoped<IAdminChatHistoryQueries, EfCoreAdminChatHistoryQueries>();
         services.AddScoped<IAdminConversationLogQueries, EfCoreAdminConversationLogQueries>();
@@ -1982,6 +1985,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertAudienceReader, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.EfCoreMonthlyActivityAlertAudienceReader>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertDeliveryStore, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.EfCoreMonthlyActivityAlertDeliveryStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IAlertCreditGateway, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.BillingAlertCreditGateway>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IAlertMuteReader, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.EfCoreAlertMuteReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IAlertInboxPublisher, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.InboxAlertPublisher>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertRunner, FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.MonthlyActivityAlertRunner>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertSettingsUseCases, FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.MonthlyActivityAlertSettingsUseCases>();
         services.AddSingleton<INotificationTextRenderer, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.MonthlyActivityAlertTextRenderer>();

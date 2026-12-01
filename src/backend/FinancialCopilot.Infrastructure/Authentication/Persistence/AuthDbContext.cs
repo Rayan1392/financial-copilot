@@ -99,7 +99,9 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
             entity.HasKey(row => row.Id);
             entity.HasIndex(row => row.TokenHash).IsUnique();
             entity.HasIndex(row => new { row.UserId, row.ExpiresAt });
+            entity.HasIndex(row => row.NativeFamilyId).HasFilter("\"NativeFamilyId\" IS NOT NULL");
             entity.Property(row => row.TokenHash).HasMaxLength(64).IsRequired();
+            entity.Property(row => row.NativeSecurityStamp).HasMaxLength(256);
             entity.Property(row => row.RevocationReason).HasMaxLength(250);
             entity.Property(row => row.AuthenticationMethod).HasMaxLength(32);
             entity.HasOne<FinancialCopilotUser>().WithMany().HasForeignKey(row => row.UserId);

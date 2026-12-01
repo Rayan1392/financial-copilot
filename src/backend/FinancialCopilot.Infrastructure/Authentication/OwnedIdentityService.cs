@@ -28,7 +28,7 @@ public sealed class OwnedIdentityService(
     IConfiguration configuration,
     TimeProvider timeProvider,
     ITahlilAppEntitlementRefresher tahlilAppEntitlementRefresher,
-    ILogger<OwnedIdentityService> logger) : IOwnedIdentityService
+    ILogger<OwnedIdentityService> logger) : IOwnedIdentityService, INativeAndroidIdentityService
 {
     private const string UserRole = "User";
     private const string DataAdminRole = "DataAdmin";
@@ -103,9 +103,22 @@ public sealed class OwnedIdentityService(
         await IssueEmailTokenAndSendAsync(user, VerificationPurpose, cancellationToken);
     }
 
-    public async Task<OwnedIdentitySession> LoginAsync(
+    public Task<OwnedIdentitySession> LoginAsync(
         string email,
         string password,
+        CancellationToken cancellationToken) =>
+        LoginAsync(email, password, null, cancellationToken);
+
+    public Task<OwnedIdentitySession> LoginNativeAsync(
+        string email,
+        string password,
+        CancellationToken cancellationToken) =>
+        LoginAsync(email, password, Guid.NewGuid(), cancellationToken);
+
+    private async Task<OwnedIdentitySession> LoginAsync(
+        string email,
+        string password,
+        Guid? nativeFamilyId,
         CancellationToken cancellationToken)
     {
         await EnsureBaselineAsync(cancellationToken);
@@ -140,7 +153,8 @@ public sealed class OwnedIdentityService(
             PasswordAuthenticationMethod,
             cancellationToken,
             recordSuccessfulAuthentication: true,
-            loginProviderCode: UserOperationalMetadataCodes.Native);
+            loginProviderCode: UserOperationalMetadataCodes.Native,
+            nativeFamilyId: nativeFamilyId);
     }
 
     public Task PrepareBaselineAsync(CancellationToken cancellationToken) =>
@@ -184,7 +198,7 @@ public sealed class OwnedIdentityService(
         var now = timeProvider.GetUtcNow();
         var tokenHash = Hash(refreshToken);
         var current = await dbContext.RefreshTokens
-            .SingleOrDefaultAsync(token => token.TokenHash == tokenHash, cancellationToken);
+            .SingleOrDefaultAsync(token => token.TokenHash == tokenHash && token.NativeFamilyId == null, cancellationToken);
 
         if (current is null)
         {
@@ -195,7 +209,7 @@ public sealed class OwnedIdentityService(
         {
             if (current.ReplacedByTokenId is not null)
             {
-                await RevokeTokenFamilyAsync(current.UserId, "Refresh token replay detected.", cancellationToken);
+                await RevokeTokenFamilyAsync(current.UserId, "Refresh token replay detected.", cancellationToken, webOnly: true);
             }
 
             throw InvalidRefreshToken();
@@ -243,7 +257,7 @@ public sealed class OwnedIdentityService(
     {
         var tokenHash = Hash(refreshToken);
         var token = await dbContext.RefreshTokens
-            .SingleOrDefaultAsync(candidate => candidate.TokenHash == tokenHash, cancellationToken);
+            .SingleOrDefaultAsync(candidate => candidate.TokenHash == tokenHash && candidate.NativeFamilyId == null, cancellationToken);
         if (token is null || token.RevokedAt is not null)
         {
             return;
@@ -252,6 +266,95 @@ public sealed class OwnedIdentityService(
         token.RevokedAt = timeProvider.GetUtcNow();
         token.RevocationReason = reason;
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<OwnedIdentitySession> RefreshNativeAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        var tokenHash = HashNativeRefreshToken(refreshToken);
+        var familyId = await FindNativeFamilyAsync(tokenHash, cancellationToken)
+            ?? throw InvalidRefreshToken();
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await LockNativeFamilyAsync(familyId, cancellationToken);
+        var current = await dbContext.RefreshTokens.SingleOrDefaultAsync(
+            row => row.TokenHash == tokenHash && row.NativeFamilyId == familyId, cancellationToken)
+            ?? throw InvalidRefreshToken();
+        var now = timeProvider.GetUtcNow();
+
+        if (current.RevokedAt is not null)
+        {
+            if (current.ReplacedByTokenId.HasValue)
+            {
+                await RevokeNativeFamilyAsync(familyId, "Native refresh token replay detected.", cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            throw InvalidRefreshToken();
+        }
+
+        if (current.ExpiresAt <= now)
+        {
+            throw InvalidRefreshToken();
+        }
+
+        var user = await users.FindByIdAsync(current.UserId.ToString()) ?? throw InvalidRefreshToken();
+        if (!user.IsEnabled || await users.IsLockedOutAsync(user) ||
+            (user.EmailVerificationRequired && !user.EmailConfirmed) ||
+            !string.Equals(current.NativeSecurityStamp, user.SecurityStamp, StringComparison.Ordinal) ||
+            !await dbContext.UserTenants.AnyAsync(
+                membership => membership.UserId == current.UserId && membership.TenantId == current.TenantId,
+                cancellationToken))
+        {
+            throw InvalidRefreshToken();
+        }
+
+        var replacement = await CreateSessionAsync(
+            user, current.TenantId, current.AuthenticationMethod ?? PasswordAuthenticationMethod,
+            cancellationToken, nativeFamilyId: familyId);
+        var replacementHash = HashNativeRefreshToken(replacement.RefreshToken);
+        current.RevokedAt = now;
+        current.RevocationReason = "Native refresh token rotated.";
+        current.ReplacedByTokenId = await dbContext.RefreshTokens
+            .Where(row => row.TokenHash == replacementHash)
+            .Select(row => row.Id)
+            .SingleAsync(cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return replacement;
+    }
+
+    public async Task RevokeNativeAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        var familyId = await FindNativeFamilyAsync(HashNativeRefreshToken(refreshToken), cancellationToken);
+        if (!familyId.HasValue)
+        {
+            return;
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await LockNativeFamilyAsync(familyId.Value, cancellationToken);
+        await RevokeNativeFamilyAsync(familyId.Value, "Native user logged out.", cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private Task<Guid?> FindNativeFamilyAsync(string tokenHash, CancellationToken cancellationToken) =>
+        dbContext.RefreshTokens
+            .Where(row => row.TokenHash == tokenHash && row.NativeFamilyId != null)
+            .Select(row => row.NativeFamilyId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    // Rotation, replay revocation, and logout must serialize even when they present different family tokens.
+    private Task LockNativeFamilyAsync(Guid familyId, CancellationToken cancellationToken) =>
+        dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({familyId.ToString()}, 176))", cancellationToken);
+
+    private Task RevokeNativeFamilyAsync(Guid familyId, string reason, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        return dbContext.RefreshTokens
+            .Where(row => row.NativeFamilyId == familyId && row.RevokedAt == null)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(row => row.RevokedAt, now)
+                .SetProperty(row => row.RevocationReason, reason), cancellationToken);
     }
 
     public async Task VerifyEmailAsync(string token, CancellationToken cancellationToken)
@@ -769,7 +872,8 @@ public sealed class OwnedIdentityService(
         string authenticationMethod,
         CancellationToken cancellationToken,
         bool recordSuccessfulAuthentication = false,
-        string? loginProviderCode = null)
+        string? loginProviderCode = null,
+        Guid? nativeFamilyId = null)
     {
         await billingProvisioner.EnsureProvisionedAsync(tenantId, user.Id, cancellationToken);
 
@@ -787,10 +891,12 @@ public sealed class OwnedIdentityService(
             Id = Guid.NewGuid(),
             UserId = user.Id,
             TenantId = tenantId,
-            TokenHash = Hash(refreshToken),
+            TokenHash = nativeFamilyId.HasValue ? HashNativeRefreshToken(refreshToken) : Hash(refreshToken),
             CreatedAt = now,
             ExpiresAt = refreshExpiresAt,
-            AuthenticationMethod = authenticationMethod
+            AuthenticationMethod = authenticationMethod,
+            NativeFamilyId = nativeFamilyId,
+            NativeSecurityStamp = nativeFamilyId.HasValue ? user.SecurityStamp : null
         });
         UserOperationalMetadataRow? loginMetadata = null;
         if (recordSuccessfulAuthentication)
@@ -1003,11 +1109,12 @@ public sealed class OwnedIdentityService(
         }
     }
 
-    private async Task RevokeTokenFamilyAsync(Guid userId, string reason, CancellationToken cancellationToken)
+    private async Task RevokeTokenFamilyAsync(
+        Guid userId, string reason, CancellationToken cancellationToken, bool webOnly = false)
     {
         var now = timeProvider.GetUtcNow();
         var activeTokens = await dbContext.RefreshTokens
-            .Where(token => token.UserId == userId && token.RevokedAt == null)
+            .Where(token => token.UserId == userId && token.RevokedAt == null && (!webOnly || token.NativeFamilyId == null))
             .ToArrayAsync(cancellationToken);
         foreach (var token in activeTokens)
         {
@@ -1024,6 +1131,13 @@ public sealed class OwnedIdentityService(
 
     private static string Hash(string rawToken) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
+
+    // The marker is invalid UTF-8, so the legacy string-based web hasher cannot represent this input.
+    private static string HashNativeRefreshToken(string rawToken)
+    {
+        byte[] scopedToken = [0xFF, .. Encoding.UTF8.GetBytes(rawToken)];
+        return Convert.ToHexString(SHA256.HashData(scopedToken));
+    }
 
     private static OwnedIdentityException InvalidCredentials() =>
         new("invalid-credentials", "The supplied credentials are invalid.", 401);

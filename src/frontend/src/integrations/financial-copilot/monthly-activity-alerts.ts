@@ -25,6 +25,8 @@ export type MonthlyActivityAlertSettings = {
   /** Months of stored reports the estimate was averaged over; zero when there is no history yet. */
   estimateMonths: number;
   estimates: MonthlyActivityAlertModeEstimate[];
+  /** Feature 175, slice 2: on, the alert also arrives in «پیام‌ها» and a Telegram link is not required. */
+  inAppDelivery?: boolean;
 };
 
 export type MonthlyActivityAlertChange = Pick<

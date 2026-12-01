@@ -460,6 +460,14 @@ public sealed class EfCoreMonthlyActivityAlertAudienceReader(
 
 public sealed class EfCoreMonthlyActivityAlertDeliveryStore(FinancialIngestionDbContext dbContext) : IMonthlyActivityAlertDeliveryStore
 {
+    public async Task<AlertDelivery?> FindAsync(
+        AlertActor actor, string externalCompanyId, DateOnly periodEnd, string reason, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        var row = await FindRowAsync(actor, externalCompanyId, periodEnd, reason, cancellationToken);
+        return row is null ? null : ToDomain(row);
+    }
+
     public async Task<AlertDelivery> GetOrCreateAsync(AlertDelivery candidate, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(candidate);
@@ -561,11 +569,15 @@ public sealed class EfCoreMonthlyActivityAlertDeliveryStore(FinancialIngestionDb
         };
 
     private Task<MonthlyActivityAlertDeliveryRow?> FindAsync(AlertDelivery candidate, CancellationToken cancellationToken) =>
+        FindRowAsync(candidate.Actor, candidate.ExternalCompanyId, candidate.PeriodEnd, candidate.Reason, cancellationToken);
+
+    private Task<MonthlyActivityAlertDeliveryRow?> FindRowAsync(
+        AlertActor actor, string externalCompanyId, DateOnly periodEnd, string reason, CancellationToken cancellationToken) =>
         dbContext.MonthlyActivityAlertDeliveries.AsNoTracking().SingleOrDefaultAsync(
-            row => row.TenantId == candidate.Actor.TenantId && row.ActorId == candidate.Actor.ActorId
-                   && row.ActorType == candidate.Actor.ActorType
-                   && row.ExternalCompanyId == candidate.ExternalCompanyId
-                   && row.PeriodEnd == candidate.PeriodEnd && row.Reason == candidate.Reason,
+            row => row.TenantId == actor.TenantId && row.ActorId == actor.ActorId
+                   && row.ActorType == actor.ActorType
+                   && row.ExternalCompanyId == externalCompanyId
+                   && row.PeriodEnd == periodEnd && row.Reason == reason,
             cancellationToken);
 
     private static AlertDelivery ToDomain(MonthlyActivityAlertDeliveryRow row) =>
@@ -573,4 +585,24 @@ public sealed class EfCoreMonthlyActivityAlertDeliveryStore(FinancialIngestionDb
             row.PeriodEnd, row.Reason, (MonthlyActivitySignalLevel)row.Level, row.Credits,
             new ReportMonth(row.SpendingMonthOrdinal / 12, row.SpendingMonthOrdinal % 12 + 1),
             Enum.Parse<AlertDeliveryStatus>(row.Status), row.NotificationIntentId, row.CreatedAtUtc);
+}
+
+/// <summary>
+/// The user's mute of a company, read from the notification symbol preference. Used on the inbox path, where
+/// no dispatcher stands between the alert and the user (Feature 175, slice 2).
+/// </summary>
+public sealed class EfCoreAlertMuteReader(FinancialIngestionDbContext dbContext) : IAlertMuteReader
+{
+    public Task<bool> IsMutedAsync(AlertActor actor, string externalCompanyId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        return (
+            from preference in dbContext.NotificationPreferences.AsNoTracking()
+            join symbol in dbContext.NotificationSymbolPreferences.AsNoTracking()
+                on preference.Id equals symbol.PreferenceId
+            where preference.TenantId == actor.TenantId && preference.ActorId == actor.ActorId
+                  && preference.ActorType == actor.ActorType
+                  && symbol.ExternalCompanyId == externalCompanyId && symbol.Muted
+            select symbol.Id).AnyAsync(cancellationToken);
+    }
 }

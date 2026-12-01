@@ -19,7 +19,7 @@ public sealed record MessageSummary(int UnreadCount);
 public sealed record ConversationSummary(
     Guid ConversationId, string Subject, bool RepliesEnabled, DateTimeOffset LatestActivityUtc,
     bool Unread, DateTimeOffset? PendingSinceUtc, Guid? RecipientUserId = null, string? RecipientLabel = null,
-    string? SupportStatus = null);
+    string? SupportStatus = null, bool System = false);
 public sealed record ConversationMessage(Guid Id, bool FromStaff, string Body, DateTimeOffset SentAtUtc, DateTimeOffset? ReadAtUtc);
 public sealed record ConversationDetail(
     ConversationSummary Conversation, long Revision, MessagePage<ConversationMessage> Messages);

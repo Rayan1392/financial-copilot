@@ -481,6 +481,7 @@ public class OwnedIdentityApiFactory : AuthenticationApiFactory
                 ["Authentication:Smtp:SenderAddress"] = "noreply@example.test",
                 // The shipped Zoho user name requires a password; this fixture uses an unauthenticated fake.
                 ["Authentication:Smtp:UserName"] = "",
+                ["Authentication:Smtp:Password"] = "",
                 ["RateLimiting:PublicAuthentication:PermitLimit"] = "1000",
                 ["Feature141:Enabled"] = "false"
             });

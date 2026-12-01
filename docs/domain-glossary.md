@@ -122,6 +122,14 @@ A user's choice of which reports are announced: «جهش‌ها و افت‌ها
 
 The most credits a user's monthly activity alerts may use in one Jalali month. At the cap, messages stop until the next month and the user is told once, free of charge.
 
+### Alert Delivery (ارسال هشدار)
+
+One monthly activity alert sent to one user for one report: a company, a period and a reason (the first message, or a correction). Feature 175, slice 1: a queued Telegram message, charged after it is delivered. Slice 2 (`MonthlyActivityAlerts:InAppEnabled`): a message in the user's «پیام‌ها» inbox, charged when written; the Telegram copy, if the user has a link, is a free addition whose delivery is not checked.
+
+### System Thread (رشتهٔ سیستمی)
+
+A conversation in «پیام‌ها» written by Sapio itself, not by a staff member or the user: one per tenant, recipient and thread key, replies off, never shown to the staff queue. The monthly activity alert thread is the first user of this mechanism.
+
 ### Period
 
 A financial or reporting interval.

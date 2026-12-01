@@ -329,3 +329,9 @@ The app is installable (manifest scope `/`, start URL `/m`). The service worker 
 responses. Update, header verification and kill-switch steps are in
 [docs/deployment/pwa-service-worker.md](docs/deployment/pwa-service-worker.md). Specs, decisions and the
 implementation report: [specs/153-mobile-pwa-workspace/](specs/153-mobile-pwa-workspace/).
+
+## Native Android Client (Feature 176)
+
+The Kotlin/Compose project is in [`src/android`](src/android/README.md). It uses the shared Sapio
+API and a separate native session transport for owned accounts. See the [Feature 176 plan](specs/176-native-android-app/tasks.md)
+for the status of TahlilApp sign-in and private beta verification.

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using FinancialCopilot.Application.Notifications;
 using FinancialCopilot.Domain.Financial.Insights;
@@ -9,6 +10,10 @@ namespace FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts;
 /// Feature 175, one bounded pass: evaluate newly received reports once for everybody, queue one message per
 /// subscribed user and report, then charge the messages that were delivered. Every step has a unique key, so a
 /// pass that stops half-way is simply run again.
+/// <para>
+/// With <see cref="MonthlyActivityAlertOptions.InAppEnabled"/> the message is written to the user's in-app inbox
+/// and charged there; the Telegram message is a free copy whose delivery is not followed (slice 2).
+/// </para>
 /// </summary>
 public sealed class MonthlyActivityAlertRunner(
     IMonthlyActivityReportReader reports,
@@ -19,7 +24,9 @@ public sealed class MonthlyActivityAlertRunner(
     IAlertCreditGateway credits,
     INotificationIntentPublisher notifications,
     MonthlyActivityAlertOptions options,
-    TimeProvider timeProvider) : IMonthlyActivityAlertRunner
+    TimeProvider timeProvider,
+    IAlertInboxPublisher? inbox = null,
+    IAlertMuteReader? mutes = null) : IMonthlyActivityAlertRunner
 {
     public const string FirstMessageReason = "initial";
 
@@ -31,6 +38,12 @@ public sealed class MonthlyActivityAlertRunner(
         if (!options.Enabled)
         {
             return counts.ToResult();
+        }
+
+        if (options.InAppEnabled && (inbox is null || mutes is null))
+        {
+            throw new InvalidOperationException(
+                "MonthlyActivityAlerts:InAppEnabled needs the inbox publisher and the mute reader to be registered.");
         }
 
         await EvaluateAsync(counts, cancellationToken);
@@ -203,6 +216,78 @@ public sealed class MonthlyActivityAlertRunner(
 
         var actor = new AlertActor(subscription.TenantId, subscription.ActorId, subscription.ActorType);
         var now = timeProvider.GetUtcNow();
+
+        // A delivery left by a pass that stopped half-way is continued, not judged again: its credits are
+        // already counted in the month's spending, so the cap would otherwise turn against it.
+        var delivery = await deliveries.FindAsync(
+            actor, evaluation.ExternalCompanyId, evaluation.PeriodEnd, reason, cancellationToken);
+        if (delivery is null)
+        {
+            delivery = await DecideDeliveryAsync(evaluation, reason, member, actor, now, counts, cancellationToken);
+            if (delivery is null)
+            {
+                return;
+            }
+        }
+
+        var text = MonthlyActivityAlertMessageComposer.ComposeAlert(
+            evaluation, reason != FirstMessageReason, options.MaxProductsInMessage, options.AppUrl);
+
+        if (delivery.Status != AlertDeliveryStatus.Pending)
+        {
+            // Settled in the inbox by an earlier pass that stopped before the free Telegram copy was queued.
+            if (options.InAppEnabled && delivery.NotificationIntentId is null
+                && delivery.Status is AlertDeliveryStatus.Charged or AlertDeliveryStatus.Unpaid)
+            {
+                await QueueTelegramMessageAsync(evaluation, reason, delivery, text, now, counts, cancellationToken);
+            }
+
+            return;
+        }
+
+        if (delivery.NotificationIntentId is not null)
+        {
+            // Queued for Telegram by slice 1; settled after delivery.
+            return;
+        }
+
+        if (!options.InAppEnabled)
+        {
+            await QueueTelegramMessageAsync(evaluation, reason, delivery, text, now, counts, cancellationToken);
+            return;
+        }
+
+        // Slice 2: the inbox message is the delivery. It is charged when written; the Telegram copy is free.
+        if (await inbox!.PublishAsync(actor, text, delivery.Id, cancellationToken) == AlertInboxResult.NotDeliverable)
+        {
+            await deliveries.SettleAsync(delivery.Id, AlertDeliveryStatus.NotDelivered, timeProvider.GetUtcNow(), cancellationToken);
+            counts.InboxNotDeliverable++;
+            return;
+        }
+
+        counts.InboxWritten++;
+        await ChargeAndSettleAsync(delivery, counts, cancellationToken);
+        await QueueTelegramMessageAsync(evaluation, reason, delivery, text, now, counts, cancellationToken);
+    }
+
+    /// <summary>Mute, spending cap and credits, in that order. Null when no message is to be prepared.</summary>
+    private async Task<AlertDelivery?> DecideDeliveryAsync(
+        StoredMonthlyActivityEvaluation evaluation,
+        string reason,
+        AlertAudienceMember member,
+        AlertActor actor,
+        DateTimeOffset now,
+        Counts counts,
+        CancellationToken cancellationToken)
+    {
+        var subscription = member.Subscription;
+
+        // On the Telegram-only path the dispatcher applies the mute; the inbox has no dispatcher in front of it.
+        if (options.InAppEnabled && await mutes!.IsMutedAsync(actor, evaluation.ExternalCompanyId, cancellationToken))
+        {
+            return null;
+        }
+
         var spendingMonth = ReportMonthCalendar.SpendingMonthOf(now);
         var price = AlertPriceTierPolicy.CreditsPerMessage(subscription.Scope, member.FollowedCompanies);
         var candidate = new AlertDelivery(
@@ -224,7 +309,7 @@ public sealed class MonthlyActivityAlertRunner(
                     cancellationToken);
             }
 
-            return;
+            return null;
         }
 
         if (!await credits.CanAffordAsync(actor, price, cancellationToken))
@@ -241,17 +326,22 @@ public sealed class MonthlyActivityAlertRunner(
                     cancellationToken);
             }
 
-            return;
+            return null;
         }
 
-        var delivery = await deliveries.GetOrCreateAsync(candidate, cancellationToken);
-        if (delivery.NotificationIntentId is not null)
-        {
-            return;
-        }
+        return await deliveries.GetOrCreateAsync(candidate, cancellationToken);
+    }
 
-        var text = MonthlyActivityAlertMessageComposer.ComposeAlert(
-            evaluation, reason != FirstMessageReason, options.MaxProductsInMessage, options.AppUrl);
+    private async Task QueueTelegramMessageAsync(
+        StoredMonthlyActivityEvaluation evaluation,
+        string reason,
+        AlertDelivery delivery,
+        string text,
+        DateTimeOffset now,
+        Counts counts,
+        CancellationToken cancellationToken)
+    {
+        var actor = delivery.Actor;
         var intent = await notifications.EnqueueAsync(
             new NotificationIntentRequest(
                 new NotificationActor(actor.TenantId, actor.ActorId, actor.ActorType),
@@ -279,11 +369,39 @@ public sealed class MonthlyActivityAlertRunner(
         counts.Queued++;
     }
 
-    private Task QueueNoticeAsync(
+    /// <summary>Charges the delivery once (the key is the delivery) and records the outcome.</summary>
+    private async Task ChargeAndSettleAsync(AlertDelivery delivery, Counts counts, CancellationToken cancellationToken)
+    {
+        var charge = await credits.ChargeAsync(
+            delivery.Actor, delivery.Credits, $"monthly-activity-alert:{delivery.Id:N}", cancellationToken);
+        if (charge != AlertChargeResult.Charged)
+        {
+            await deliveries.SettleAsync(delivery.Id, AlertDeliveryStatus.Unpaid, timeProvider.GetUtcNow(), cancellationToken);
+            counts.Unpaid++;
+            return;
+        }
+
+        await deliveries.SettleAsync(delivery.Id, AlertDeliveryStatus.Charged, timeProvider.GetUtcNow(), cancellationToken);
+        counts.Charged++;
+        var subscription = await subscriptions.FindAsync(delivery.Actor, cancellationToken);
+        if (subscription is { NoCreditNoticeSent: true })
+        {
+            var version = subscription.Version;
+            subscription.RecordCharge();
+            await subscriptions.SaveAsync(subscription, version, cancellationToken);
+        }
+    }
+
+    private async Task QueueNoticeAsync(
         AlertActor actor, string eventType, string text, string deduplicationKey, CancellationToken cancellationToken)
     {
+        if (options.InAppEnabled)
+        {
+            await inbox!.PublishAsync(actor, text, DeterministicId(deduplicationKey), cancellationToken);
+        }
+
         var now = timeProvider.GetUtcNow();
-        return notifications.EnqueueAsync(
+        await notifications.EnqueueAsync(
             new NotificationIntentRequest(
                 new NotificationActor(actor.TenantId, actor.ActorId, actor.ActorType),
                 NotificationChannel.Telegram,
@@ -297,6 +415,32 @@ public sealed class MonthlyActivityAlertRunner(
                 deduplicationKey,
                 Category: MonthlyActivityAlertEventTypes.Category),
             cancellationToken);
+    }
+
+    /// <summary>
+    /// The same text key always gives the same id, so a repeated notice is written once. Two FNV-1a 64-bit
+    /// hashes make sixteen bytes; no cryptographic namespace is pulled into this layer for it (architecture test).
+    /// </summary>
+    private static Guid DeterministicId(string key)
+    {
+        var bytes = Encoding.UTF8.GetBytes(key);
+        var buffer = new byte[16];
+        BitConverter.TryWriteBytes(buffer.AsSpan(0, 8), Fnv1A64(bytes, 0xcbf29ce484222325UL));
+        BitConverter.TryWriteBytes(buffer.AsSpan(8, 8), Fnv1A64(bytes, 0x9e3779b97f4a7c15UL));
+        return new Guid(buffer);
+    }
+
+    private static ulong Fnv1A64(byte[] bytes, ulong seed)
+    {
+        const ulong prime = 1_099_511_628_211UL;
+        var hash = seed;
+        foreach (var value in bytes)
+        {
+            hash ^= value;
+            hash *= prime;
+        }
+
+        return hash;
     }
 
     // ── 3. Settlement ────────────────────────────────────────────────────────
@@ -318,34 +462,18 @@ public sealed class MonthlyActivityAlertRunner(
                     continue;
             }
 
-            var charge = await credits.ChargeAsync(
-                delivery.Actor, delivery.Credits, $"monthly-activity-alert:{delivery.Id:N}", cancellationToken);
-            if (charge == AlertChargeResult.Charged)
-            {
-                await deliveries.SettleAsync(delivery.Id, AlertDeliveryStatus.Charged, timeProvider.GetUtcNow(), cancellationToken);
-                counts.Charged++;
-                var subscription = await subscriptions.FindAsync(delivery.Actor, cancellationToken);
-                if (subscription is { NoCreditNoticeSent: true })
-                {
-                    var version = subscription.Version;
-                    subscription.RecordCharge();
-                    await subscriptions.SaveAsync(subscription, version, cancellationToken);
-                }
-            }
-            else
-            {
-                await deliveries.SettleAsync(delivery.Id, AlertDeliveryStatus.Unpaid, timeProvider.GetUtcNow(), cancellationToken);
-                counts.Unpaid++;
-            }
+            await ChargeAndSettleAsync(delivery, counts, cancellationToken);
         }
     }
 
     private sealed class Counts
     {
         public int Evaluated, Backfilled, WithSignals, FannedOut, Queued, CapStops, NoCreditStops, Charged, NotDelivered, Unpaid;
+        public int InboxWritten, InboxNotDeliverable;
 
         public MonthlyActivityRunResult ToResult() =>
-            new(Evaluated, Backfilled, WithSignals, FannedOut, Queued, CapStops, NoCreditStops, Charged, NotDelivered, Unpaid);
+            new(Evaluated, Backfilled, WithSignals, FannedOut, Queued, CapStops, NoCreditStops, Charged, NotDelivered, Unpaid,
+                InboxWritten, InboxNotDeliverable);
     }
 }
 
@@ -413,7 +541,8 @@ public sealed class MonthlyActivityAlertSettingsUseCases(
                     MonthlyActivityAlertMode.BigMoves, Round(volume.BigReportsPerMonth), Round(volume.BigReportsPerMonth * price)),
                 new MonthlyActivityAlertModeEstimate(
                     MonthlyActivityAlertMode.AllImportantChanges, Round(volume.AllReportsPerMonth), Round(volume.AllReportsPerMonth * price))
-            ]);
+            ],
+            InAppDelivery: options.DeliveryEnabled && options.InAppEnabled);
     }
 
     private static decimal Round(decimal value) => Math.Round(value, 1, MidpointRounding.AwayFromZero);

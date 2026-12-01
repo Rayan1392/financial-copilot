@@ -182,6 +182,7 @@ services:
         # DeliveryEnabled also queues Telegram messages and charges credits. Both off by default.
         MonthlyActivityAlerts__Enabled: ${MONTHLY_ACTIVITY_ALERTS_ENABLED:-false}
         MonthlyActivityAlerts__DeliveryEnabled: ${MONTHLY_ACTIVITY_ALERTS_DELIVERY_ENABLED:-false}
+        MonthlyActivityAlerts__InAppEnabled: ${MONTHLY_ACTIVITY_ALERTS_IN_APP_ENABLED:-false}
         MonthlyActivityAlerts__AppUrl: ${MONTHLY_ACTIVITY_ALERTS_APP_URL:-}
         # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
         ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}

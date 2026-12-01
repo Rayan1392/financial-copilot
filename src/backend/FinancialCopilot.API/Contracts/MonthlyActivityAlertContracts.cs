@@ -13,7 +13,8 @@ public sealed record MonthlyActivityAlertSettingsResponse(
     int CreditsUsedThisMonth,
     bool TelegramLinked,
     int EstimateMonths,
-    IReadOnlyList<MonthlyActivityAlertModeEstimateResponse> Estimates);
+    IReadOnlyList<MonthlyActivityAlertModeEstimateResponse> Estimates,
+    bool InAppDelivery = false);
 
 public sealed record UpdateMonthlyActivityAlertSettingsRequest(
     bool Enabled,

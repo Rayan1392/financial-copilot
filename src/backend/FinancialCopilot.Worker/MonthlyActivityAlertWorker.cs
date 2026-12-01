@@ -45,10 +45,12 @@ public sealed class MonthlyActivityAlertWorker(
                 logger.LogInformation(
                     "Monthly activity alerts: evaluated {Evaluated} (backfilled {Backfilled}, with signals {WithSignals}); "
                     + "fanned out {FannedOut}, queued {Queued}, cap stops {CapStops}, no-credit stops {NoCreditStops}; "
-                    + "charged {Charged}, not delivered {NotDelivered}, unpaid {Unpaid}.",
+                    + "charged {Charged}, not delivered {NotDelivered}, unpaid {Unpaid}; "
+                    + "inbox written {InboxWritten}, inbox not deliverable {InboxNotDeliverable}.",
                     result.ReportsEvaluated, result.ReportsBackfilled, result.ReportsWithSignals,
                     result.EvaluationsFannedOut, result.MessagesQueued, result.CapStops, result.NoCreditStops,
-                    result.Charged, result.NotDelivered, result.Unpaid);
+                    result.Charged, result.NotDelivered, result.Unpaid,
+                    result.InboxWritten, result.InboxNotDeliverable);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

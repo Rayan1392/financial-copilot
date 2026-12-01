@@ -14,6 +14,13 @@ public sealed record OwnedIdentityProfile(
     IReadOnlyCollection<string> Roles,
     IReadOnlyCollection<string> Permissions);
 
+public interface INativeAndroidIdentityService
+{
+    Task<OwnedIdentitySession> LoginNativeAsync(string email, string password, CancellationToken cancellationToken);
+    Task<OwnedIdentitySession> RefreshNativeAsync(string refreshToken, CancellationToken cancellationToken);
+    Task RevokeNativeAsync(string refreshToken, CancellationToken cancellationToken);
+}
+
 /// <summary>Account facts for the authenticated caller (Design §10 account-state model).</summary>
 public sealed record OwnedAccountSnapshot(
     string? Email,

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts;
+using FinancialCopilot.Application.InAppMessages;
 using FinancialCopilot.Application.Notifications;
 using FinancialCopilot.Billing;
 using FinancialCopilot.Billing.Contracts;
@@ -129,5 +130,29 @@ public sealed class MonthlyActivityAlertTextRenderer : INotificationTextRenderer
         {
             return null;
         }
+    }
+}
+
+/// <summary>
+/// Feature 175, slice 2: an alert or free notice as a message in the user's inbox (Feature 165), in one thread
+/// per user. Only a <c>User</c> actor has an inbox; any other actor type is not deliverable.
+/// </summary>
+public sealed class InboxAlertPublisher(ISystemMessagePublisher inbox) : IAlertInboxPublisher
+{
+    public const string ThreadKey = "monthly-activity-alerts";
+    public const string Subject = "هشدار گزارش تولید و فروش ماهانه";
+
+    public async Task<AlertInboxResult> PublishAsync(
+        AlertActor recipient, string text, Guid idempotencyKey, CancellationToken cancellationToken)
+    {
+        if (!recipient.ActorType.Equals("User", StringComparison.OrdinalIgnoreCase))
+        {
+            return AlertInboxResult.NotDeliverable;
+        }
+
+        var result = await inbox.PublishAsync(
+            new SystemThreadMessage(recipient.TenantId, recipient.ActorId, ThreadKey, Subject, text, idempotencyKey),
+            cancellationToken);
+        return result == SystemMessageResult.Written ? AlertInboxResult.Written : AlertInboxResult.NotDeliverable;
     }
 }

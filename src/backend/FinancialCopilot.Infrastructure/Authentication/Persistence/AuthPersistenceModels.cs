@@ -69,6 +69,10 @@ public sealed class RefreshTokenRow
     public Guid? ReplacedByTokenId { get; set; }
     public string? RevocationReason { get; set; }
 
+    // A null family identifies the existing web transport, including rows issued before the mobile API.
+    public Guid? NativeFamilyId { get; set; }
+    public string? NativeSecurityStamp { get; set; }
+
     /// <summary>Authentication method (<c>amr</c>) of the originating session; null for legacy rows (treated as password).</summary>
     public string? AuthenticationMethod { get; set; }
 }

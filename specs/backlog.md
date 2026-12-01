@@ -72,3 +72,5 @@ Ideas and deferred work that are not yet a spec.
 - Feature 175: an admin action to evaluate a chosen range of past months with a dry run (plan task 5.3; replaced in slice 1 by the automatic three-month backfill).
 - Feature 175: replace the fixed ±30% rule of `MonthlySalesAnomalyDetector` (it fires on about two thirds of reports; OQ-259).
 - Feature 175: a correction is compared with the previous revision's signals, not with what each user was actually sent; a user who subscribed between two revisions gets the correction as a first message.
+- Feature 175 slice 2: link the alert message to the «روند تولید و فروش» answer for that company (needs an address that opens the chat with a question already asked, and a link inside an in-app message body; OQ-280).
+- Feature 175 slice 2: remove alert messages from «پیام‌ها» older than some age, or cap the thread's length; decide with Feature 165's retention rule (OQ-282).

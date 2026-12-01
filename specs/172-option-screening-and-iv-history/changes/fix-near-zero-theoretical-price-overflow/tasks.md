@@ -14,5 +14,5 @@ Status: Gate B: Approved by the owner on 2026-12-01 («Gate A و B تأیید، 
 - [x] 4. Full unit, architecture and affected integration tests; no failure outside `specs/test-baseline.md`.
   Unit: the 28 known failures only (5,240 run). Architecture 33/33. Option integration tests green after correcting two
   stale expectations (BUG-072, also red on clean v1.44.0).
-- [ ] 5. CHANGELOG `Fixed` line and PATCH release.
+- [x] 5. CHANGELOG `Fixed` line and PATCH release.
 - [ ] 6. AC-05 (owner, production): snapshot rerun without overflow; the اخابر screen answers.

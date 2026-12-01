@@ -131,7 +131,8 @@ controllers, contracts), about 15 new frontend files, one migration. Changed: `T
 ## Rollout (owner)
 
 1. Deploy (one additive migration, no backup is taken by the deploy). Switches stay off.
-2. Turn on the end-of-day run, then the page, for the test account's ten trading days; then the session check.
+2. Turn on the end-of-day run, then the page, for the test account's ten trading days; then the session check. The page
+   switch opens the page to every signed-in user; accepted by the owner on 2026-12-01 instead of an account list.
 3. OQ-242 confirmed → CHANGELOG line → release to users.
 
 ## Checkpoint 1.1 (2026-12-01)

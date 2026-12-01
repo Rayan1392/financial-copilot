@@ -27,7 +27,9 @@ All three act after a restart of api and worker. Turning the page off keeps the 
 end-of-day run off leaves orders and positions as they are, and the page says so. `OptionPractice:StartingBalance` is the
 balance of a new account (1,000,000,000 rial).
 
-Order of turning on: end-of-day run, then the page for a test account, then the session check (OQ-242 before users).
+Order of turning on: end-of-day run, then the page, then the session check. The page switch opens the page to every
+signed-in user, also during the ten-day check with a test account (accepted by the owner on 2026-12-01): there is no
+account list. So OQ-242 has to be settled before the page is turned on.
 
 ## How an order is judged
 

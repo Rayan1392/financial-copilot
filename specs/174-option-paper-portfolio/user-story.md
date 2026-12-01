@@ -219,7 +219,8 @@ Persian digits, both themes. Banned words of Features 168–173 stay banned; not
   the banned words are absent. (Checked by tests, axe and a browser; a real phone and a real screen reader are open.)
 - [x] AC-13: an end-of-day run over 2,000 accounts with 5 positions each finishes within 2 minutes on the test database.
 - [ ] AC-14 (owner, production): ten trading days with a test account before the page is opened to users; OQ-242
-  confirmed.
+  confirmed. Accepted by the owner on 2026-12-01 («همین را می پذیرم»): the page switch has no account list, so during the
+  ten days the page and its entry points are visible to every signed-in user. OQ-242 is not answered by this.
 
 ## Assumptions
 

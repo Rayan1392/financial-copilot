@@ -29,7 +29,7 @@ public sealed class OptionScenario171E2ETests : IClassFixture<OptionScenarioApiF
 
         Assert.Equal("option_scenario", root.GetProperty("semanticCapabilityCode").GetString());
         var analytics = root.GetProperty("optionAnalytics");
-        Assert.Equal(3, analytics.GetProperty("version").GetInt32());
+        Assert.Equal(4, analytics.GetProperty("version").GetInt32());
         Assert.Equal("Scenario", analytics.GetProperty("kind").GetString());
         var scenario = analytics.GetProperty("scenario");
         Assert.Equal("ضشارا2", scenario.GetProperty("contractSymbol").GetString());

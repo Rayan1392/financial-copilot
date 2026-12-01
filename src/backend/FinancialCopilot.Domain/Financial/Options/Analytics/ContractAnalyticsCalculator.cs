@@ -153,6 +153,12 @@ public static class ContractAnalyticsCalculator
 
     public const int MaxQuantity = 100_000;
 
+    /// <summary>
+    /// The smallest theoretical value, in rial, that stands in for a missing market price (BUG-070). Below one rial no
+    /// order can be placed, and dividing by it gives meaningless or unrepresentable leverages.
+    /// </summary>
+    public const double MinimumModelPrice = 1d;
+
     public static ContractAnalytics Calculate(ContractAnalyticsInputs inputs)
     {
         ArgumentNullException.ThrowIfNull(inputs);
@@ -190,7 +196,7 @@ public static class ContractAnalyticsCalculator
 
         var (price, source) = basisPrice is { } observed && observed > 0
             ? (observed, AnalyticsPriceSource.MarketBasis)
-            : theoretical.Value is { } model && model > 0
+            : theoretical.Value is { } model && model >= MinimumModelPrice
                 ? (model, AnalyticsPriceSource.Theoretical)
                 : ((double?)null, (AnalyticsPriceSource?)null);
 

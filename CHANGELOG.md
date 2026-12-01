@@ -10,6 +10,14 @@
 
 ## [Unreleased]
 
+## [1.44.1] - 2026-12-01
+
+رفع خطای محاسبهٔ روزانه، تحلیل قرارداد و غربال اختیار معامله.
+
+### Fixed
+
+- اختیار معامله: محاسبهٔ روزانه و تحلیل قرارداد برای سهم‌هایی مثل اخابر و شستا که قرارداد بی‌معاملهٔ دور از قیمت سهم داشتند خطا می‌داد و غربال این سهم‌ها خالی می‌ماند. حالا اهرم و سربه‌سر چنین قراردادی با «قیمتی برای محاسبه نیست» می‌آید و بقیهٔ قراردادهای سهم کامل محاسبه می‌شوند.
+
 ## [1.44.0] - 2026-11-30
 
 راهنمای آموزشی اختیار معامله، غربال قراردادها و تاریخچهٔ نوسان ضمنی، و نمودار مقدار تولید و فروش ماهانهٔ شرکت‌ها.
@@ -780,7 +788,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.44.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.44.1...develop
+[1.44.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.44.0...v1.44.1
 [1.44.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.43.0...v1.44.0
 [1.43.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.42.1...v1.43.0
 [1.42.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.42.0...v1.42.1

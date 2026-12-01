@@ -75,7 +75,7 @@ Paths below are relative to `src/backend/FinancialCopilot.<Layer>` and `src/fron
 
 - [x] 7.1 `specs/README.md` (index entry and the OQ-236 rule text), `docs/architecture.md`, `docs/domain-glossary.md`
       («مقدار تولید», «مقدار فروش», «واحد مبنای شرکت»).
-- [ ] 7.2 `CHANGELOG.md` `[Unreleased]`: Persian line, only if the owner releases it switched on.
+- [x] 7.2 `CHANGELOG.md` `[Unreleased]`: Persian line, only if the owner releases it switched on.
 
 ## Tests
 
@@ -93,7 +93,8 @@ the API. 3. Check AC-16. Rollback: set it to false and restart. There is no data
       and the clean-HEAD record.
 - [x] No pending model changes (no migration expected).
 - [~] `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no error.
-- [~] Acceptance criteria checked. AC-16 and real-device sharing (AC-13) stay open until the owner confirms them.
+- [~] Acceptance criteria checked. AC-16 confirmed by the owner on 2026-11-30 (production,
+      v1.44.0, switch on). Real-device sharing (AC-13) stays open until the owner confirms it.
 - [x] Reference docs, open questions, backlog and bugs updated.
 
 ## Verification record (2026-11-30, uncommitted tree on HEAD 219c29e7)

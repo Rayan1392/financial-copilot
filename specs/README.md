@@ -398,7 +398,7 @@ This package adds two specs for turning Noavaran Amin monthly production/sales h
 
 Changes to 077:
 
-- [Monthly production and sales quantity chart](077-ai-monthly-production-sales-trend-query/changes/production-sales-quantity-chart/design-proposal.md) ([story](077-ai-monthly-production-sales-trend-query/changes/production-sales-quantity-chart/user-story.md), [tasks](077-ai-monthly-production-sales-trend-query/changes/production-sales-quantity-chart/tasks.md)) — Gate A and Gate B approved 2026-11-30 (OQ-236 a); implemented 2026-11-30, switch off; AC-13 (real device) and AC-16 (owner check) open.
+- [Monthly production and sales quantity chart](077-ai-monthly-production-sales-trend-query/changes/production-sales-quantity-chart/design-proposal.md) ([story](077-ai-monthly-production-sales-trend-query/changes/production-sales-quantity-chart/user-story.md), [tasks](077-ai-monthly-production-sales-trend-query/changes/production-sales-quantity-chart/tasks.md)) — Gate A and Gate B approved 2026-11-30 (OQ-236 a); released in v1.44.0 (2026-11-30), switch on in production; AC-16 confirmed by the owner; AC-13 (real device) open.
 - [Previous-year bars of the sales chart](077-ai-monthly-production-sales-trend-query/changes/fix-previous-year-bars/design-proposal.md) ([tasks](077-ai-monthly-production-sales-trend-query/changes/fix-previous-year-bars/tasks.md)) — BUG-060, Gate A and Gate B approved 2026-11-30.
 
 ## Implementation Order

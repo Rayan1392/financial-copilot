@@ -117,19 +117,19 @@ One extra bounded read per report, only with the switch on. No write. No secret.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: with the switch off, existing Feature 144 tests pass unchanged and no share count is read.
-- [ ] AC-02: a larger market value becomes the basis of every column; money rows are unchanged; for the Feature 144 fixture the
+- [x] AC-01: with the switch off, existing Feature 144 tests pass unchanged and no share count is read.
+- [x] AC-02: a larger market value becomes the basis of every column; money rows are unchanged; for the Feature 144 fixture the
   FY1404 Q4 EPS is 79 on a market value of 60,000,000 (99 on the statement's 47,616,343).
-- [ ] AC-03: an equal or smaller market value, an `EndingPeriod`, a missing value or `market` < 1 give today's output.
-- [ ] AC-04: a newest report without a usable item 153 is calculated on the market value; a newest period without a report stays
+- [x] AC-03: an equal or smaller market value, an `EndingPeriod`, a missing value or `market` < 1 give today's output.
+- [~] AC-04: a newest report without a usable item 153 is calculated on the market value; a newest period without a report stays
   unavailable.
-- [ ] AC-05: the main instrument is chosen and a rights instrument ignored; no match and disagreeing rows give no result; a failing
+- [x] AC-05: the main instrument is chosen and a rights instrument ignored; no match and disagreeing rows give no result; a failing
   or slow read keeps the statement basis and the report is still returned.
-- [ ] AC-06: the note and capital text are as in requirements 8 and 9; there is no note on the statement basis; changing the nominal
+- [x] AC-06: the note and capital text are as in requirements 8 and 9; there is no note on the statement basis; changing the nominal
   value changes the capital only.
-- [ ] AC-07: the note is visible without expanding anything in the text answer, the web and mobile table (general and banking) and
+- [x] AC-07: the note is visible without expanding anything in the text answer, the web and mobile table (general and banking) and
   the shared picture, once; a report without it looks and draws as today.
-- [ ] AC-08: start-up fails for a nominal value of zero or less.
+- [x] AC-08: start-up fails for a nominal value of zero or less.
 - [ ] AC-09 (owner, production): the coverage query reports how many companies have a share count and lists those where the market
   value would apply.
 - [ ] AC-10 (owner, production, switch on): three companies read correctly, among them one with a recent capital increase.

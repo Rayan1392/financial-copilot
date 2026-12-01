@@ -29,7 +29,7 @@ balance of a new account (1,000,000,000 rial).
 
 Order of turning on: end-of-day run, then the page, then the session check. The page switch opens the page to every
 signed-in user, also during the ten-day check with a test account (accepted by the owner on 2026-12-01): there is no
-account list. So OQ-242 has to be settled before the page is turned on.
+account list. The owner settled OQ-242 on 2026-12-01 with the release of 1.45.0.
 
 ## How an order is judged
 

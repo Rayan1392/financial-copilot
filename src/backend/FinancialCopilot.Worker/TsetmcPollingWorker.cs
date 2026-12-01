@@ -52,6 +52,18 @@ public sealed class TsetmcPollingOptions
     /// </summary>
     public bool OptionAnalyticsSnapshotEnabled { get; init; }
 
+    /// <summary>
+    /// BUG-079: read trades, indices and, with its switch on, the option order book once more after the close. On by
+    /// default; the switch is there to stop it.
+    /// </summary>
+    public bool FinalReadEnabled { get; init; } = true;
+
+    /// <summary>When the read after the close starts (Tehran): 12:31 to 12:59.</summary>
+    public TimeOnly FinalReadTehran { get; init; } = new(12, 35);
+
+    public bool HasValidFinalRead =>
+        FinalReadTehran >= FinalSessionRead.Earliest && FinalReadTehran <= FinalSessionRead.Latest;
+
     public const int MinimumIntervalSeconds = 10;
 
     public bool HasValidIntervals =>
@@ -66,6 +78,11 @@ public sealed class TsetmcPollingOptions
 ///
 /// Intraday trades + intraday indices
 ///   — Saturday through Wednesday, 09:00–12:30 IRST, every <see cref="TsetmcPollingOptions.IntradayIntervalSeconds"/> seconds.
+///
+/// Final read of the session — BUG-079
+///   — Saturday through Wednesday, from <see cref="TsetmcPollingOptions.FinalReadTehran"/> until 13:00: intraday trades,
+///   intraday indices and the option order book, each until it succeeded once and at most three times. The practice
+///   session check does not follow it.
 ///
 /// Daily trades + daily indices (end-of-day snapshots)
 ///   — Saturday through Tuesday: fired once at 17:00 IRST.
@@ -111,92 +128,114 @@ public sealed class TsetmcPollingWorker(
     private static readonly TimeOnly EodWeekday = new(17, 0);   // Sat–Tue
     private static readonly TimeOnly EodWednesday = new(20, 0); // Wed
 
+    private readonly FinalSessionRead _finalTrades = new("IntradayTrades", pollingOptions.Value.FinalReadTehran);
+    private readonly FinalSessionRead _finalIndices = new("IntradayIndices", pollingOptions.Value.FinalReadTehran);
+    private readonly FinalSessionRead _finalOrderBook = new("OptionOrderBook", pollingOptions.Value.FinalReadTehran);
+
+    private DateTimeOffset _nextIntraday = DateTimeOffset.MinValue;
+    private DateTimeOffset _nextOptionContracts = DateTimeOffset.MinValue;
+    private DateTimeOffset _nextOptionOrderBook = DateTimeOffset.MinValue;
+    private DateTimeOffset _nextInstrumentState = DateTimeOffset.MinValue;
+    private DateOnly _lastEodDate = DateOnly.MinValue;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!pollingOptions.Value.Enabled) return;
-
-        DateTimeOffset nextIntraday = DateTimeOffset.MinValue;
-        DateTimeOffset nextOptionContracts = DateTimeOffset.MinValue;
-        DateTimeOffset nextOptionOrderBook = DateTimeOffset.MinValue;
-        DateTimeOffset nextInstrumentState = DateTimeOffset.MinValue;
-        DateOnly lastEodDate = DateOnly.MinValue;
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(
             Math.Max(10, pollingOptions.Value.IntradayTickSeconds)));
 
         do
         {
-            var utcNow = timeProvider.GetUtcNow();
-            var irstNow = utcNow.ToOffset(IrstOffset);
-            var today = DateOnly.FromDateTime(irstNow.DateTime);
-            var timeNow = TimeOnly.FromDateTime(irstNow.DateTime);
-            var dow = irstNow.DayOfWeek; // Saturday=6, Sunday=0..Friday=5 in .NET DayOfWeek
-
-            // ── Intraday: Sat(6)–Wed(3), 09:00–12:30 ──────────────────────────
-            if (IsIranTradingDay(dow) && timeNow >= IntradayOpen && timeNow <= IntradayClose)
-            {
-                if (nextIntraday <= utcNow)
-                {
-                    await RunIntradayAsync(stoppingToken);
-                    nextIntraday = timeProvider.GetUtcNow().AddSeconds(
-                        Math.Max(10, pollingOptions.Value.IntradayIntervalSeconds));
-                }
-
-                if (pollingOptions.Value.OptionContractsEnabled && nextOptionContracts <= utcNow)
-                {
-                    await RunOptionContractsAsync(stoppingToken);
-                    nextOptionContracts = timeProvider.GetUtcNow().AddSeconds(Math.Max(
-                        TsetmcPollingOptions.MinimumIntervalSeconds, pollingOptions.Value.OptionContractsIntervalSeconds));
-                }
-
-                if (pollingOptions.Value.OptionOrderBookEnabled && nextOptionOrderBook <= utcNow)
-                {
-                    // Taken before the sync: every book it stores is newer than an order created before this moment.
-                    var syncStartedAt = timeProvider.GetUtcNow();
-                    var synchronized = await RunOptionDatasetAsync(
-                        "OptionOrderBook", svc => svc.SynchronizeOrderBookAsync(stoppingToken), stoppingToken);
-                    if (synchronized && practiceOptions is { ChecksSession: true })
-                        await RunPracticeSessionCheckAsync(syncStartedAt, stoppingToken);
-                    nextOptionOrderBook = timeProvider.GetUtcNow().AddSeconds(Math.Max(
-                        TsetmcPollingOptions.MinimumIntervalSeconds, pollingOptions.Value.OptionOrderBookIntervalSeconds));
-                }
-
-                if (pollingOptions.Value.InstrumentStateEnabled && nextInstrumentState <= utcNow)
-                {
-                    await RunInstrumentStateAsync(stoppingToken);
-                    nextInstrumentState = timeProvider.GetUtcNow().AddSeconds(Math.Max(
-                        TsetmcPollingOptions.MinimumIntervalSeconds, pollingOptions.Value.InstrumentStateIntervalSeconds));
-                }
-            }
-            else
-            {
-                // Reset so the next session starts immediately when the window opens.
-                nextIntraday = DateTimeOffset.MinValue;
-                nextOptionContracts = DateTimeOffset.MinValue;
-                nextOptionOrderBook = DateTimeOffset.MinValue;
-                nextInstrumentState = DateTimeOffset.MinValue;
-            }
-
-            // ── End-of-day: once per calendar day, after the designated cut-off ─
-            if (IsEodWindow(dow, timeNow) && lastEodDate != today)
-            {
-                await RunEodAsync(stoppingToken);
-                if (pollingOptions.Value.OptionContractsEnabled)
-                    await RunOptionContractsAsync(stoppingToken);
-                if (pollingOptions.Value.AdjPriceEnabled)
-                    await RunAdjPriceAsync(stoppingToken);
-                if (pollingOptions.Value.InstrumentStateEnabled)
-                    await RunInstrumentStateAsync(stoppingToken);
-                if (pollingOptions.Value.OptionAnalyticsSnapshotEnabled)
-                {
-                    var snapshotDate = await RunOptionAnalyticsSnapshotAsync(stoppingToken);
-                    if (practiceOptions is { EndOfDayEnabled: true } && snapshotDate is { } practiceDate)
-                        await RunPracticeEndOfDayAsync(practiceDate, stoppingToken);
-                }
-                lastEodDate = today;
-            }
+            await RunTickAsync(stoppingToken);
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    /// <summary>One wake-up of the loop: every dataset that is due at this moment of the market calendar.</summary>
+    internal async Task RunTickAsync(CancellationToken stoppingToken)
+    {
+        var utcNow = timeProvider.GetUtcNow();
+        var irstNow = utcNow.ToOffset(IrstOffset);
+        var today = DateOnly.FromDateTime(irstNow.DateTime);
+        var timeNow = TimeOnly.FromDateTime(irstNow.DateTime);
+        var dow = irstNow.DayOfWeek; // Saturday=6, Sunday=0..Friday=5 in .NET DayOfWeek
+
+        // ── Intraday: Sat(6)–Wed(3), 09:00–12:30 ──────────────────────────
+        if (IsIranTradingDay(dow) && timeNow >= IntradayOpen && timeNow <= IntradayClose)
+        {
+            if (_nextIntraday <= utcNow)
+            {
+                await RunIntradayAsync(stoppingToken);
+                _nextIntraday = timeProvider.GetUtcNow().AddSeconds(
+                    Math.Max(10, pollingOptions.Value.IntradayIntervalSeconds));
+            }
+
+            if (pollingOptions.Value.OptionContractsEnabled && _nextOptionContracts <= utcNow)
+            {
+                await RunOptionContractsAsync(stoppingToken);
+                _nextOptionContracts = timeProvider.GetUtcNow().AddSeconds(Math.Max(
+                    TsetmcPollingOptions.MinimumIntervalSeconds, pollingOptions.Value.OptionContractsIntervalSeconds));
+            }
+
+            if (pollingOptions.Value.OptionOrderBookEnabled && _nextOptionOrderBook <= utcNow)
+            {
+                // Taken before the sync: every book it stores is newer than an order created before this moment.
+                var syncStartedAt = timeProvider.GetUtcNow();
+                var synchronized = await RunOptionDatasetAsync(
+                    "OptionOrderBook", svc => svc.SynchronizeOrderBookAsync(stoppingToken), stoppingToken);
+                if (synchronized == DatasetOutcome.Succeeded && practiceOptions is { ChecksSession: true })
+                    await RunPracticeSessionCheckAsync(syncStartedAt, stoppingToken);
+                _nextOptionOrderBook = timeProvider.GetUtcNow().AddSeconds(Math.Max(
+                    TsetmcPollingOptions.MinimumIntervalSeconds, pollingOptions.Value.OptionOrderBookIntervalSeconds));
+            }
+
+            if (pollingOptions.Value.InstrumentStateEnabled && _nextInstrumentState <= utcNow)
+            {
+                await RunInstrumentStateAsync(stoppingToken);
+                _nextInstrumentState = timeProvider.GetUtcNow().AddSeconds(Math.Max(
+                    TsetmcPollingOptions.MinimumIntervalSeconds, pollingOptions.Value.InstrumentStateIntervalSeconds));
+            }
+        }
+        else
+        {
+            // Reset so the next session starts immediately when the window opens.
+            _nextIntraday = DateTimeOffset.MinValue;
+            _nextOptionContracts = DateTimeOffset.MinValue;
+            _nextOptionOrderBook = DateTimeOffset.MinValue;
+            _nextInstrumentState = DateTimeOffset.MinValue;
+        }
+
+        // ── Final read of the session: Sat–Wed, after the close, until 13:00 ──
+        if (pollingOptions.Value.FinalReadEnabled && IsIranTradingDay(dow))
+        {
+            await RunFinalReadAsync(_finalTrades, ct => RunIntradayTradesAsync(ct, rowsRequired: true), stoppingToken);
+            await RunFinalReadAsync(_finalIndices, ct => RunIntradayIndicesAsync(ct, rowsRequired: true), stoppingToken);
+            if (pollingOptions.Value.OptionOrderBookEnabled)
+                await RunFinalReadAsync(
+                    _finalOrderBook,
+                    ct => RunOptionDatasetAsync("OptionOrderBook", svc => svc.SynchronizeFinalOrderBookAsync(ct), ct),
+                    stoppingToken);
+        }
+
+        // ── End-of-day: once per calendar day, after the designated cut-off ─
+        if (IsEodWindow(dow, timeNow) && _lastEodDate != today)
+        {
+            await RunEodAsync(stoppingToken);
+            if (pollingOptions.Value.OptionContractsEnabled)
+                await RunOptionContractsAsync(stoppingToken);
+            if (pollingOptions.Value.AdjPriceEnabled)
+                await RunAdjPriceAsync(stoppingToken);
+            if (pollingOptions.Value.InstrumentStateEnabled)
+                await RunInstrumentStateAsync(stoppingToken);
+            if (pollingOptions.Value.OptionAnalyticsSnapshotEnabled)
+            {
+                var snapshotDate = await RunOptionAnalyticsSnapshotAsync(stoppingToken);
+                if (practiceOptions is { EndOfDayEnabled: true } && snapshotDate is { } practiceDate)
+                    await RunPracticeEndOfDayAsync(practiceDate, stoppingToken);
+            }
+            _lastEodDate = today;
+        }
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
@@ -223,30 +262,69 @@ public sealed class TsetmcPollingWorker(
 
     private async Task RunIntradayAsync(CancellationToken ct)
     {
-        await RunDatasetAsync("IntradayTrades", async svc =>
+        await RunIntradayTradesAsync(ct);
+        await RunIntradayIndicesAsync(ct);
+    }
+
+    /// <summary>
+    /// One attempt of the read after the close when it is due, and one warning when the day is left without it. The clock is
+    /// read per dataset: the one before may have taken its time.
+    /// </summary>
+    private async Task RunFinalReadAsync(FinalSessionRead read, Func<CancellationToken, Task<DatasetOutcome>> sync, CancellationToken ct)
+    {
+        var started = timeProvider.GetUtcNow();
+        var local = started.ToOffset(IrstOffset);
+        var today = DateOnly.FromDateTime(local.DateTime);
+        if (read.IsDue(today, TimeOnly.FromDateTime(local.DateTime), started))
         {
-            if (!svc.IsOperational) return;
+            var outcome = await sync(ct);
+            var finished = timeProvider.GetUtcNow();
+            read.Report(outcome, finished);
+            if (outcome != DatasetOutcome.NotOperational)
+                logger.LogInformation(
+                    "TSETMC final read of {Dataset}: attempt {Attempt} of {Attempts} {Outcome} in {Duration}.",
+                    read.Dataset, read.Attempts, FinalSessionRead.MaximumAttempts, outcome, finished - started);
+        }
+
+        var time = TimeOnly.FromDateTime(timeProvider.GetUtcNow().ToOffset(IrstOffset).DateTime);
+        if (read.TakeMissed(today, time))
+            logger.LogWarning(
+                "TSETMC final read of {Dataset} is missing for {Date} after {Attempts} attempts; the last session read stays.",
+                read.Dataset, today, read.Attempts);
+    }
+
+    /// <param name="rowsRequired">True after the close: an answer without rows is not a read of it.</param>
+    private Task<DatasetOutcome> RunIntradayTradesAsync(CancellationToken ct, bool rowsRequired = false) =>
+        RunDatasetAsync("IntradayTrades", async svc =>
+        {
             var r = await svc.SynchronizeIntradayTradesAsync(ct);
+            if (rowsRequired) RequireRows(r);
             logger.LogInformation(
                 "TSETMC intraday trades synced: {Fetched} fetched, {Persisted} persisted in {Duration}.",
                 r.RowsFetched, r.RowsPersisted, r.Duration);
         }, ct);
 
-        await RunDatasetAsync("IntradayIndices", async svc =>
+    /// <param name="rowsRequired">True after the close: an answer without rows is not a read of it.</param>
+    private Task<DatasetOutcome> RunIntradayIndicesAsync(CancellationToken ct, bool rowsRequired = false) =>
+        RunDatasetAsync("IntradayIndices", async svc =>
         {
-            if (!svc.IsOperational) return;
             var r = await svc.SynchronizeIntradayIndicesAsync(ct);
+            if (rowsRequired) RequireRows(r);
             logger.LogInformation(
                 "TSETMC intraday indices synced: {Fetched} fetched, {Persisted} persisted in {Duration}.",
                 r.RowsFetched, r.RowsPersisted, r.Duration);
         }, ct);
+
+    private static void RequireRows(TsetmcSyncResult result)
+    {
+        if (result.RowsFetched == 0)
+            throw new InvalidOperationException($"TSETMC returned no {result.Dataset} rows after the close.");
     }
 
     private async Task RunEodAsync(CancellationToken ct)
     {
         await RunDatasetAsync("Instruments", async svc =>
         {
-            if (!svc.IsOperational) return;
             var r = await svc.SynchronizeInstrumentsAsync(ct);
             if (r.InstrumentCoverage is { IsComplete: false } coverage)
             {
@@ -263,7 +341,6 @@ public sealed class TsetmcPollingWorker(
 
         await RunDatasetAsync("DailyTrades", async svc =>
         {
-            if (!svc.IsOperational) return;
             var r = await svc.SynchronizeDailyTradesAsync(ct);
             logger.LogInformation(
                 "TSETMC daily trades synced: {Fetched} fetched, {Persisted} persisted in {Duration}.",
@@ -272,7 +349,6 @@ public sealed class TsetmcPollingWorker(
 
         await RunDatasetAsync("DailyIndices", async svc =>
         {
-            if (!svc.IsOperational) return;
             var r = await svc.SynchronizeDailyIndicesAsync(ct);
             logger.LogInformation(
                 "TSETMC daily indices synced: {Fetched} fetched, {Persisted} persisted in {Duration}.",
@@ -430,8 +506,7 @@ public sealed class TsetmcPollingWorker(
     /// Runs one option dataset in its own scope. The sync service logs its own counts; a failure
     /// (including the provider's 403 page) is logged here and swallowed so the loop keeps going.
     /// </summary>
-    /// <returns>True when the sync ran and did not fail.</returns>
-    private async Task<bool> RunOptionDatasetAsync(
+    private async Task<DatasetOutcome> RunOptionDatasetAsync(
         string dataset,
         Func<IOptionMarketSyncService, Task> action,
         CancellationToken ct)
@@ -440,9 +515,9 @@ public sealed class TsetmcPollingWorker(
         {
             using var scope = scopeFactory.CreateScope();
             var svc = scope.ServiceProvider.GetRequiredService<IOptionMarketSyncService>();
-            if (!svc.IsOperational) return false;
+            if (!svc.IsOperational) return DatasetOutcome.NotOperational;
             await action(svc);
-            return true;
+            return DatasetOutcome.Succeeded;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -451,11 +526,11 @@ public sealed class TsetmcPollingWorker(
         catch (Exception ex)
         {
             logger.LogError(ex, "TSETMC polling {Dataset} failed.", dataset);
-            return false;
+            return DatasetOutcome.Failed;
         }
     }
 
-    private async Task RunDatasetAsync(
+    private async Task<DatasetOutcome> RunDatasetAsync(
         string dataset,
         Func<ITsetmcDirectFeedSyncService, Task> action,
         CancellationToken ct)
@@ -464,7 +539,9 @@ public sealed class TsetmcPollingWorker(
         {
             using var scope = scopeFactory.CreateScope();
             var svc = scope.ServiceProvider.GetRequiredService<ITsetmcDirectFeedSyncService>();
+            if (!svc.IsOperational) return DatasetOutcome.NotOperational;
             await action(svc);
+            return DatasetOutcome.Succeeded;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -473,6 +550,7 @@ public sealed class TsetmcPollingWorker(
         catch (Exception ex)
         {
             logger.LogError(ex, "TSETMC polling {Dataset} failed.", dataset);
+            return DatasetOutcome.Failed;
         }
     }
 }

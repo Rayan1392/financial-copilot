@@ -84,12 +84,12 @@ No new wait without a limit: the existing client timeouts apply. State is in mem
 
 ## Acceptance Criteria
 
-- [ ] AC-01: one read per dataset at 12:35; none at 12:34; none again after success; none on Thursday and Friday; again the next day.
-- [ ] AC-02: a failing dataset is attempted three times at most, 60 seconds apart, not after 13:00; the others are read; one warning.
-- [ ] AC-03: no practice session check follows; the session check during the session is unchanged.
-- [ ] AC-04: a refused book answer changes no row and no watermark.
-- [ ] AC-05: switched off, the worker calls what it calls today; a wrong time refuses to start.
-- [ ] AC-06: after a final read the latest quote and the book are those of that read, and the daily row still does not replace the quote.
+- [x] AC-01: one read per dataset at 12:35; none at 12:34; none again after success; none on Thursday and Friday; again the next day.
+- [x] AC-02: a failing dataset is attempted three times at most, 60 seconds apart, not after 13:00; the others are read; one warning.
+- [x] AC-03: no practice session check follows; the session check during the session is unchanged.
+- [x] AC-04: a refused book answer changes no row and no watermark.
+- [x] AC-05: switched off, the worker calls what it calls today; a wrong time refuses to start.
+- [x] AC-06: after a final read the latest quote and the book are those of that read, and the daily row still does not replace the quote.
 - [ ] AC-07 (owner, production): on three days after 12:40 the comparison equals the source for five contracts (price, level 1).
 
 ## Assumptions

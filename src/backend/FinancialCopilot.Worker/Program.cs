@@ -114,6 +114,8 @@ builder.Services
     .BindConfiguration(TsetmcPollingOptions.SectionName)
     .Validate(options => options.HasValidIntervals,
         "TsetmcPolling intervals must be positive; option intervals must be at least 10 seconds.")
+    .Validate(options => options.HasValidFinalRead,
+        "TsetmcPolling:FinalReadTehran must be between 12:31 and 12:59.")
     .ValidateOnStart();
 builder.Services
     .AddOptions<ComprehensiveAnalysisBlogOptions>()

@@ -238,6 +238,20 @@ The `TsetmcPollingWorker` hosted service drives all TSETMC data collection autom
 
 Calls `SynchronizeIntradayTradesAsync` and `SynchronizeIntradayIndicesAsync` (TSETMC methods: `TradeLastDay`, `IndexB1LastDayLastData`).
 
+### Final read of the session (BUG-079)
+
+| Days | Window | Cadence |
+|------|--------|---------|
+| Saturday – Wednesday | `FinalReadTehran` (12:35) – 13:00 | Once per dataset; at most three attempts, 60 seconds apart |
+
+The last read of the session starts at or before 12:30:00, so it is up to 90 seconds older than the close. Intraday trades,
+intraday indices and, with `OptionOrderBookEnabled`, the option order book are therefore read once more. After the close an
+answer without rows is a failed attempt, and an order book with levels for fewer than half of the contracts that have
+stored levels is refused: nothing is written or removed and the watermark stays. A dataset without a final read keeps the
+last session read and one warning is logged. The practice session check (Feature 174) is not called. The state is in memory:
+a restart inside the window reads again, a restart after it does not. Records after 12:30 are cancelled trades for
+ordinary shares and options (OQ-271); the daily row of 17:00 still does not replace the intraday quote.
+
 ### End-of-day data (instruments + daily trades + daily indices)
 
 | Days | Fire-once after |
@@ -273,6 +287,8 @@ Older incomplete days are not repaired automatically. Each fetched date is logge
 | `Enabled` | `false` | Master switch for the worker |
 | `IntradayTickSeconds` | `30` | How often the loop wakes to check the schedule window |
 | `IntradayIntervalSeconds` | `60` | Minimum gap between consecutive intraday sync calls |
+| `FinalReadEnabled` | `true` | The read after the close; `TSETMC_FINAL_READ_ENABLED=false` in `.env` stops it |
+| `FinalReadTehran` | `12:35` | Its start, 12:31 to 12:59; anything else fails start-up validation |
 
 ### Option market data (Feature 167)
 

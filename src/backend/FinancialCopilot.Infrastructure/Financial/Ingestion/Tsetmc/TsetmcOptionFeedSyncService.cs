@@ -45,7 +45,12 @@ public sealed class TsetmcOptionFeedSyncService(
         RunAsync(ContractsDataset, SynchronizeContractsCoreAsync, cancellationToken);
 
     public Task<OptionMarketSyncResult> SynchronizeOrderBookAsync(CancellationToken cancellationToken) =>
-        RunAsync(OrderBookDataset, SynchronizeOrderBookCoreAsync, cancellationToken);
+        RunAsync(
+            OrderBookDataset, (started, ct) => SynchronizeOrderBookCoreAsync(started, refuseHalfEmpty: false, ct), cancellationToken);
+
+    public Task<OptionMarketSyncResult> SynchronizeFinalOrderBookAsync(CancellationToken cancellationToken) =>
+        RunAsync(
+            OrderBookDataset, (started, ct) => SynchronizeOrderBookCoreAsync(started, refuseHalfEmpty: true, ct), cancellationToken);
 
     private async Task<OptionMarketSyncResult> SynchronizeContractsCoreAsync(
         DateTimeOffset started,
@@ -173,6 +178,7 @@ public sealed class TsetmcOptionFeedSyncService(
 
     private async Task<OptionMarketSyncResult> SynchronizeOrderBookCoreAsync(
         DateTimeOffset started,
+        bool refuseHalfEmpty,
         CancellationToken cancellationToken)
     {
         var records = await client.GetBestLimitsAsync(_options.OptionOrderBookFlow, cancellationToken);
@@ -243,6 +249,16 @@ public sealed class TsetmcOptionFeedSyncService(
             row.ProviderTime = record.Time;
             row.ObservedAt = now;
             persisted++;
+        }
+
+        if (refuseHalfEmpty)
+        {
+            var stored = existing.Keys.Select(key => key.TradingInstrumentId).ToHashSet();
+            var answered = seen.Select(key => key.Item1).Where(stored.Contains).Distinct().Count();
+            if (answered * 2 < stored.Count)
+                throw new FinancialProviderException(
+                    FinancialProviderErrorCode.InvalidResponse,
+                    $"TSETMC BestLimitsAllIns has levels for {answered} of the {stored.Count} contracts with a stored book; refused after the close.");
         }
 
         // The response is the whole book: a stored level the provider no longer reports is gone.
@@ -339,5 +355,8 @@ public sealed class NullOptionMarketSyncService : IOptionMarketSyncService
         throw new InvalidOperationException("TsetmcWebService is not operational.");
 
     public Task<OptionMarketSyncResult> SynchronizeOrderBookAsync(CancellationToken cancellationToken) =>
+        throw new InvalidOperationException("TsetmcWebService is not operational.");
+
+    public Task<OptionMarketSyncResult> SynchronizeFinalOrderBookAsync(CancellationToken cancellationToken) =>
         throw new InvalidOperationException("TsetmcWebService is not operational.");
 }

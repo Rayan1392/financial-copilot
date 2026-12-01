@@ -332,6 +332,8 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **Option fees:** trade fee on the premium, exercise fee on the strike, and transfer tax on the strike for the side that delivers a share (none for fund units). Rates are configuration (`OptionAnswers`).
 - **Theoretical price:** Black–Scholes price of a European option from the underlying price, strike, days to expiry, the governed risk-free rate in force on the underlying's trading date and the underlying's historical volatility. Informational, never a target.
 - **Implied volatility:** the volatility at which the theoretical price equals the fill price. When the fill price is at or below the no-arbitrage floor, it is reported as the solver's lower bound (1%).
+- **Top-level order volume (حجم سطر اول):** contracts offered (ask, for calls and puts) or asked for (bid, for covered calls) at the price where a fill starts: the best level of the side with an order. Not the sum of the levels, which only limits a fill.
+- **Traded volume (حجم معاملات):** contracts traded in one session. In the option comparison it is the daily row of the underlying's session, else the newest intraday row of it; the running total can fall when the exchange cancels trades.
 - **Option comparison (Feature 168):** the assistant answer that lists the calls, puts or covered calls of one underlying per expiry with these measures and neutral highlights. It compares and does not rank by quality.
 - **Instrument stub:** an instrument row created from a feed that carries no symbol; its symbol is the numeric instrument code until the daily trade feed or the instruments sync names it.
 

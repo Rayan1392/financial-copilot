@@ -299,7 +299,8 @@ public sealed class ConditionalTrackerEvaluationProcessor(
                 underlyingPrice = comparison.UnderlyingPrice,
                 discountPercent,
                 availableVolume = best.Row.AvailableVolume,
-                note = "Price holds only for the shown volume; exercising means paying the strike at expiry. Not investment advice."
+                topVolume = best.Row.TopVolume,
+                note = "The price is for one contract, from the orders of that time; exercising means paying the strike at expiry. Not investment advice."
             },
             TimeSpan.FromMinutes(20));
     }

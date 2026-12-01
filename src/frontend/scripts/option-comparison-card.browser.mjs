@@ -1,6 +1,6 @@
 // Feature 168 browser check: the option comparison card at desktop and phone widths, in both themes. It asserts that
 // nothing scrolls sideways, neither the page nor anything inside the card (change «option-card-no-sideways-scroll»:
-// a table at a card width >= 40rem, one card per contract below that and in the phone workspace, the stale-book
+// a table at a card width >= 46rem, one card per contract below that and in the phone workspace, the stale-book
 // table at every width), that tabs switch the view and expiry, that rows without orders stay collapsed until asked,
 // and text contrast >= 4.5:1; it saves screenshots as evidence.
 // Run: npm run test:option-comparison-browser
@@ -115,10 +115,12 @@ try {
   browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
 
   const cases = [];
-  for (const fixture of ["calls", "stale"])
+  // `wide` guards the table only; its figures are a few pixels too wide for the tiles of the narrowest cards (BUG-080).
+  for (const fixture of ["calls", "wide", "v1", "stale"])
     for (const theme of ["dark", "light"])
-      for (const width of [1280, 700, 390, 360, 320])
-        cases.push({ fixture, theme, width, density: "default" });
+      for (const width of [1440, 1366, 1280, 1024, 768, 640, 412, 390, 360, 320])
+        if (fixture !== "wide" || width >= 1024)
+          cases.push({ fixture, theme, width, density: "default" });
   for (const fixture of ["calls", "stale"])
     for (const theme of ["dark", "light"])
       for (const width of [1280, 390]) cases.push({ fixture, theme, width, density: "compact" });
@@ -151,7 +153,7 @@ try {
       `${label}: something scrolls or sticks out inside the card`,
     );
 
-    const expectCards = fixture === "calls" && (density === "compact" || width <= 700);
+    const expectCards = fixture !== "stale" && (density === "compact" || width < 1024);
     const rowsLocator = () =>
       expectCards
         ? card.getByTestId("option-contract").filter({ visible: true })
@@ -174,7 +176,26 @@ try {
       `${label}: text contrast ${contrast.ratio.toFixed(2)}:1 at «${contrast.text}»`,
     );
 
-    if (fixture === "calls") {
+    if (fixture !== "stale") {
+      // Change «option-volume-columns»: two named volumes; a version 1 answer keeps its sum under its true name.
+      const volumes =
+        fixture === "v1"
+          ? { "جمع حجم عرضه (تا ۵ سطر)": 1, "حجم عرضه (سطر اول)": 0, "حجم معاملات": 0 }
+          : { "جمع حجم عرضه (تا ۵ سطر)": 0, "حجم عرضه (سطر اول)": 1, "حجم معاملات": 1 };
+      for (const [header, shown] of Object.entries(volumes))
+        assert.equal(
+          await card.locator("th, dt").filter({ visible: true, hasText: header }).count(),
+          shown * (expectCards ? 9 : 1),
+          `${label}: «${header}»`,
+        );
+      assert.equal(
+        await card
+          .locator("th, dt")
+          .filter({ visible: true, hasText: /^حجم:?$/ })
+          .count(),
+        0,
+        `${label}: «حجم» alone`,
+      );
       // Fillable rows only until the collapsed group is opened.
       assert.equal(await rowsLocator().count(), 9, `${label}: fillable call rows`);
       await card.getByRole("button", { name: /نمایش بدون سفارش‌ها/ }).click();

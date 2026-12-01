@@ -67,6 +67,10 @@ public sealed partial class EfCoreOptionChainReader : IOptionMarketSnapshotReade
             ? null
             : new OptionUnderlyingQuote(underlyingQuoteRow.LatestPrice, underlyingQuoteRow.TradingDate, underlyingQuoteRow.AsOf);
 
+        var tradedVolumes = underlyingQuote is null
+            ? []
+            : await TradedVolumesAsync(contractIds, underlyingQuote.TradingDate, cancellationToken);
+
         var marketContracts = selected
             .Select(contract => new OptionMarketContract(
                 symbols.GetValueOrDefault(contract.TradingInstrumentId) ?? string.Empty,
@@ -79,7 +83,8 @@ public sealed partial class EfCoreOptionChainReader : IOptionMarketSnapshotReade
                 levels[contract.TradingInstrumentId].OrderBy(row => row.Level).Select(ToLevel).OfType<OptionOrderBookLevel>().ToArray(),
                 // As the option chain (Feature 167): the quote's session is the contract's last trade date.
                 quotes.GetValueOrDefault(contract.TradingInstrumentId)?.TradingDate,
-                contract.TradingInstrumentId))
+                contract.TradingInstrumentId,
+                tradedVolumes.TryGetValue(contract.TradingInstrumentId, out var volume) ? volume : null))
             .ToArray();
 
         return new OptionMarketSnapshot(
@@ -170,6 +175,43 @@ public sealed partial class EfCoreOptionChainReader : IOptionMarketSnapshotReade
             .Select(group => group.First().ClosingPrice)
             .Reverse()
             .ToArray();
+    }
+
+    /// <summary>
+    /// Contracts traded in one session: the daily row when there is one, else the newest intraday row. The intraday figure is
+    /// a running total that falls when the exchange cancels trades, so the newest row counts and not the largest. A contract
+    /// without a row of that session is absent. At most one intraday row per contract, on the (instrument, received) index.
+    /// </summary>
+    private async Task<Dictionary<Guid, long>> TradedVolumesAsync(
+        Guid[] contractIds, DateOnly session, CancellationToken cancellationToken)
+    {
+        // A row of the session cannot have been received before it; the bound keeps the index scan inside the session.
+        var sessionStart = new DateTimeOffset(session.ToDateTime(TimeOnly.MinValue), MarketOffset).ToUniversalTime();
+        // A scalar subquery per contract: a join with Take(1) becomes ROW_NUMBER over the whole market's session.
+        var intraday = await dbContext.TradingInstruments.AsNoTracking()
+            .Where(instrument => contractIds.Contains(instrument.Id))
+            .Select(instrument => new
+            {
+                instrument.Id,
+                Volume = dbContext.IntradayTradeSnapshots
+                    .Where(row => row.TradingInstrumentId == instrument.Id && row.ReceivedAt >= sessionStart && row.TradingDate == session)
+                    .OrderByDescending(row => row.ReceivedAt)
+                    .ThenByDescending(row => row.TradingTime)
+                    .Select(row => (decimal?)row.Volume)
+                    .FirstOrDefault()
+            })
+            .ToListAsync(cancellationToken);
+        var daily = await dbContext.DailyInstrumentTrades.AsNoTracking()
+            .Where(row => contractIds.Contains(row.TradingInstrumentId) && row.TradingDate == session)
+            .Select(row => new { row.TradingInstrumentId, row.SourceInsertedAt, row.Volume })
+            .ToListAsync(cancellationToken);
+
+        var volumes = intraday
+            .Where(row => row.Volume is not null)
+            .ToDictionary(row => row.Id, row => (long)row.Volume!.Value);
+        foreach (var row in daily.OrderBy(row => row.SourceInsertedAt))
+            volumes[row.TradingInstrumentId] = (long)row.Volume;
+        return volumes;
     }
 
     private DateOnly Today() => DateOnly.FromDateTime(timeProvider.GetUtcNow().ToOffset(MarketOffset).DateTime);

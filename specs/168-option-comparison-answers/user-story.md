@@ -32,6 +32,7 @@ with fakes before that; they show real data only after the Feature 167 polling s
 - `docs/tsetmc-webservice-datasource.md`
 - Model capability: Feature 159 valuation gauge cards (`ValuationGaugeIntentRules`, `ValuationGaugeCapabilityExecutor`, `ValuationGaugeBillingPolicy`, `valuation-gauge-cards.tsx`)
 - Data model: `FinancialIngestionDbContext` (`OptionContracts`, `OptionOrderBookLevels`, `LatestMarketQuotes`, `DailyInstrumentTrades`); conditional tracker rules (`AlertRule`, `AlertRuleGovernance`)
+- Change `changes/option-volume-columns` (BUG-078): replaces the «حجم» column and its note
 - Open questions: OQ-177, OQ-178, OQ-179 in `specs/open-questions.md`
 
 ## Standards Source Of Truth

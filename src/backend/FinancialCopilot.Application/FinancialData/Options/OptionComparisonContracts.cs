@@ -76,7 +76,11 @@ public sealed record OptionComparisonRow(
     decimal? DownsideCushion = null,
     // Theoretical (Black–Scholes) price and the volatility implied by the fill price.
     decimal? TheoreticalPrice = null,
-    decimal? ImpliedVolatility = null);
+    decimal? ImpliedVolatility = null,
+    // Version 2: order volume of the level where the fill starts, and the volume traded in the session of the underlying's
+    // price. AvailableVolume stays the sum of the levels: the limit of a fill and the tie-break of the highlights.
+    long? TopVolume = null,
+    long? TradedVolume = null);
 
 public sealed record OptionComparisonExpiry(
     DateOnly ExpiryDate,
@@ -115,7 +119,8 @@ public sealed record OptionComparison(
     DateTimeOffset? OpenInterestObservedAt,
     OptionTheoreticalInputs? TheoreticalInputs = null)
 {
-    public const int CurrentVersion = 1;
+    /// <summary>2: rows carry <see cref="OptionComparisonRow.TopVolume"/> and <see cref="OptionComparisonRow.TradedVolume"/>.</summary>
+    public const int CurrentVersion = 2;
 
     /// <summary>True when at least one row of any view exists; an answer without rows is not charged.</summary>
     public bool HasRows() => Views.Any(view => view.Expiries.Any(expiry => expiry.Rows.Count > 0));
@@ -162,6 +167,7 @@ public interface IOptionComparisonUseCase
 /// <summary>One stored contract with its full order book (levels 1 to 5, best first).</summary>
 /// <param name="LastTradeDate">Session of <paramref name="LastPrice"/> (Feature 170 price basis); null when unknown.</param>
 /// <param name="InstrumentId">Stored instrument identity, used to read the contract's trading state (Feature 170).</param>
+/// <param name="TradedVolume">Contracts traded in the session of the underlying's quote; null when none is stored.</param>
 public sealed record OptionMarketContract(
     string Symbol,
     OptionSide Side,
@@ -172,7 +178,8 @@ public sealed record OptionMarketContract(
     decimal? LastPrice,
     IReadOnlyList<OptionOrderBookLevel> Levels,
     DateOnly? LastTradeDate = null,
-    Guid? InstrumentId = null);
+    Guid? InstrumentId = null,
+    long? TradedVolume = null);
 
 /// <param name="UnderlyingInstrumentId">Stored identity of the underlying row the quote came from (Feature 170).</param>
 public sealed record OptionMarketSnapshot(

@@ -7,6 +7,8 @@ import {
   OPTION_BOOK_NOT_CURRENT_NOTE,
   OPTION_COMPARISON_WORDING,
   OPTION_VIEW_NOTE,
+  OPTION_VOLUME_NOTE,
+  OPTION_VOLUME_NOTE_VERSION_1,
   formatOptionDate,
   formatOptionDistance,
   formatOptionMoney,
@@ -305,7 +307,7 @@ describe("OptionComparisonCard contract cards", () => {
       "ارزش زمانی:",
       "نرخ ضمنی سالانه:",
       "اهرم ساده:",
-      "حجم:",
+      "جمع حجم عرضه (تا ۵ سطر):",
     ]);
     expect(within(details as HTMLElement).getByText("۲٫۷")).toBeTruthy();
     expect(within(first).getByText("کمترین هزینهٔ مؤثر")).toBeTruthy();
@@ -324,7 +326,7 @@ describe("OptionComparisonCard contract cards", () => {
     expect(within(tiles as HTMLElement).getByText("۷٫۸٪ پایین‌تر")).toBeTruthy();
     expect([...details.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual([
       "هزینهٔ پوشش:",
-      "حجم:",
+      "جمع حجم عرضه (تا ۵ سطر):",
     ]);
   });
 
@@ -378,5 +380,78 @@ describe("options guide link (Feature 173)", () => {
     expect(screen.getByTestId("option-guide-link").getAttribute("href")).toBe(
       "/options-guide?source=mobile#buying-through-options",
     );
+  });
+});
+
+// Change «option-volume-columns» (BUG-078): order volume at the price and traded volume are two named figures.
+describe("OptionComparisonCard volumes", () => {
+  const version2 = (overrides: Partial<OptionComparison> = {}) => {
+    const data = comparison({ version: 2, ...overrides });
+    const volumes: Record<string, Partial<OptionComparisonRow>> = {
+      ضمخا9019: { availableVolume: 618, topVolume: 281, tradedVolume: 21375 },
+      ضمخا9021: { availableVolume: 10, topVolume: 10, tradedVolume: 0 },
+      ضمخا9028: { availableVolume: 3, topVolume: 3, tradedVolume: null },
+    };
+    data.views[0].expiries[0].rows.forEach((item) => Object.assign(item, volumes[item.symbol]));
+    return data;
+  };
+  const headers = () => screen.getAllByRole("columnheader").map((cell) => cell.textContent);
+  const cells = (index: number) =>
+    within(screen.getAllByRole("row")[index + 1])
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+
+  it("names both figures, and keeps a known zero apart from an unknown value", () => {
+    render(<OptionComparisonCard data={version2()} />);
+    fireEvent.click(screen.getByRole("button", { name: /نمایش بدون سفارش‌ها/ }));
+
+    expect(headers().slice(-2)).toEqual(["حجم عرضه (سطر اول)", "حجم معاملات"]);
+    expect(cells(0).slice(-2)).toEqual(["۲۸۱", "۲۱٬۳۷۵"]);
+    expect(cells(1).slice(-2)).toEqual(["۱۰", "۰"]);
+    expect(cells(3).slice(-2)).toEqual(["۳", "—"]);
+    expect(screen.getByText(OPTION_VOLUME_NOTE)).toBeTruthy();
+  });
+
+  it("names the bid side on the covered-call view", () => {
+    const data = version2({ requestedView: "CoveredCall" });
+    data.views[2].expiries = [
+      {
+        expiryDate: "2026-12-09",
+        daysToExpiry: 11,
+        rows: [row({ symbol: "ضمخا9026", topVolume: 200, tradedVolume: 5 })],
+      },
+    ];
+    render(<OptionComparisonCard data={data} />);
+
+    expect(headers().slice(-2)).toEqual(["حجم تقاضا (سطر اول)", "حجم معاملات"]);
+    expect(cells(0).slice(-2)).toEqual(["۲۰۰", "۵"]);
+  });
+
+  it("shows both figures on the contract cards of the phone workspace", () => {
+    renderCompact(version2());
+
+    const details = screen.getAllByTestId("option-contract")[0].querySelectorAll("dl")[1];
+    expect([...details.children].slice(-2).map((item) => item.textContent)).toEqual([
+      "حجم عرضه (سطر اول):۲۸۱",
+      "حجم معاملات:۲۱٬۳۷۵",
+    ]);
+  });
+
+  it("keeps the sum of a version 1 answer under its true name, without a traded column", () => {
+    render(<OptionComparisonCard data={comparison()} />);
+
+    expect(headers()).toContain("جمع حجم عرضه (تا ۵ سطر)");
+    expect(headers()).not.toContain("حجم معاملات");
+    expect(screen.getByText(OPTION_VOLUME_NOTE_VERSION_1)).toBeTruthy();
+    expect(screen.queryByText(OPTION_VOLUME_NOTE)).toBeNull();
+  });
+
+  it("never uses «حجم» alone and leaves the stale-book table as it was", () => {
+    const { unmount } = render(<OptionComparisonCard data={version2()} />);
+    expect(headers()).not.toContain("حجم");
+    unmount();
+
+    render(<OptionComparisonCard data={version2({ orderBookIsCurrent: false })} />);
+    expect(headers()).toEqual(["نماد", "قیمت اعمال", "آخرین معامله", "موقعیت باز"]);
   });
 });

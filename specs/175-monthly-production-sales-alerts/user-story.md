@@ -185,12 +185,13 @@ RTL, same components as the Codal alert settings. Telegram: one new message text
 - [x] AC-06 With fewer than 30 evaluations of the month, the previous month's median is used and recorded.
 - [x] AC-07 A user in «جهش‌ها و افت‌های بزرگ» gets no message for a report whose highest level is the lower one;
   a user in «همه‌ی تغییرات مهم» does.
-- [~] AC-08 Scope: a followed-symbols user gets messages only for followed, unmuted companies; an all-companies user
+- [x] AC-08 Scope: a followed-symbols user gets messages only for followed, unmuted companies; an all-companies user
   for every company.
-  Open: scope is tested; a muted company is not.
+  A muted company is tested with the real dispatcher on PostgreSQL: the message is prepared, suppressed as
+  `SymbolMuted`, never charged, and its credits leave the month's spending.
 - [x] AC-09 Tiers: 9 followed → 1 credit; 10 and 20 followed → 2; 21 followed → 5; all companies → 5.
-- [~] AC-10 One message and one charge per user and report; repeating the run, or two runs at once, changes neither.
-  Open: repeating the run is tested; two runs at once are not.
+- [x] AC-10 One message and one charge per user and report; repeating the run, or two runs at once, changes neither.
+  Two runs at once are tested on PostgreSQL with two connections, for evaluation, fan-out, the cap notice and settlement.
 - [x] AC-11 Delivered → charged once (amended, OQ-261). Suppressed, expired or dead-lettered → nothing charged. Delivered with no credits left → recorded as unpaid, no retry.
   Proven on the billing tables with the real reservation, finalization and pricing services
   (`MonthlyActivityAlerts175BillingPostgreSqlTests`); only the account lookup is a stand-in there.
@@ -205,10 +206,11 @@ RTL, same components as the Codal alert settings. Telegram: one new message text
 - [x] AC-16 `GET` returns the estimate per mode; it equals the count over the last three evaluated months for the
   user's scope.
 - [~] AC-17 `PUT` rejects another user's data, an out-of-range cap and a stale version.
-  Open: cap range and stale version are tested at the use case; another user's data and the HTTP layer are not.
-- [~] AC-18 With the master switch off: no evaluation, no intent, no reservation, endpoints return 404, the block is
+  Cap range (400), stale version (409) and an unknown scope or mode (400) are tested through HTTP.
+  Open: the route is `/me` only, so another user's data cannot be addressed; there is no test with a second user.
+- [x] AC-18 With the master switch off: no evaluation, no intent, no reservation, endpoints return 404, the block is
   hidden. With only delivery off: evaluations and signals are stored, nothing is queued or charged.
-  Open: both switches are tested at the runner; the 404 of the endpoints and the hidden block are tested only in the frontend.
+  Both switches are tested at the runner, the 404 of both endpoints through HTTP, the hidden block in the frontend.
 - [x] AC-19 The settings block saves, shows the estimate and the current tier, and is disabled without a Telegram link.
 - [ ] AC-20 Owner check on production, delivery off: one month of stored signals read against the reports.
 

@@ -1,12 +1,16 @@
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts;
 using FinancialCopilot.Application.FinancialData.Providers;
+using FinancialCopilot.Application.Notifications;
+using FinancialCopilot.Domain.Financial.Insights;
 using FinancialCopilot.Domain.Financial.MonthlyActivityAlerts;
+using FinancialCopilot.Domain.Notifications;
 using FinancialCopilot.Infrastructure.Financial.Ingestion;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts;
 using FinancialCopilot.Infrastructure.Notifications;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinancialCopilot.IntegrationTests;
 
@@ -262,7 +266,132 @@ public sealed class MonthlyActivityAlerts175PostgreSqlTests(PostgreSqlIntegratio
         Assert.Equal((1m, 5m), (estimates[MonthlyActivityAlertMode.AllImportantChanges].MessagesPerMonth, estimates[MonthlyActivityAlertMode.AllImportantChanges].CreditsPerMonth));
     }
 
+    [SkippableFact]
+    public async Task TwoRunsAtTheSameTime_EvaluateQueueAndChargeEverythingOnce()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var seed = database.CreateContext();
+        SeedMarket(seed);
+        SeedCompany(seed, "a", currentAmount: 2500m);
+        SeedCompany(seed, "b", currentAmount: 2600m);
+        SeedCompany(seed, "c", currentAmount: 1600m);
+        var everything = Subscribe(seed, MonthlyActivityAlertScope.AllCompanies, MonthlyActivityAlertMode.AllImportantChanges, cap: 5000);
+        var followsA = Subscribe(seed, MonthlyActivityAlertScope.FollowedSymbols, MonthlyActivityAlertMode.BigMoves, "a");
+        // All companies at 5 credits with a cap of 7: one message, then the cap notice — which must not be doubled.
+        var capped = Subscribe(seed, MonthlyActivityAlertScope.AllCompanies, MonthlyActivityAlertMode.BigMoves, cap: 7);
+        await seed.SaveChangesAsync();
+        var credits = new CountingCredits();
+
+        // Two worker instances, each with its own connection, as after a deployment overlap.
+        await using var first = database.CreateContext();
+        await using var second = database.CreateContext();
+        var passes = await Task.WhenAll(
+            Task.Run(() => Runner(first, credits).RunAsync(default)),
+            Task.Run(() => Runner(second, credits).RunAsync(default)));
+
+        await using var verify = database.CreateContext();
+        Assert.Equal(43, passes.Sum(pass => pass.ReportsEvaluated));
+        Assert.Equal(43, passes.Sum(pass => pass.ReportsBackfilled));
+        var evaluations = await verify.MonthlyActivityEvaluations.AsNoTracking().ToListAsync();
+        Assert.Equal(86, evaluations.Count);
+        Assert.Equal(86, evaluations.Select(row => (row.ExternalCompanyId, row.PeriodEnd)).Distinct().Count());
+        Assert.DoesNotContain(evaluations, row => row.FanOutCompletedAtUtc == null);
+
+        // «everything»: a, b, c. «followsA»: a. «capped»: one of the two big reports.
+        var deliveries = await verify.MonthlyActivityAlertDeliveries.AsNoTracking().ToListAsync();
+        Assert.Equal(5, deliveries.Count);
+        Assert.Equal(3, deliveries.Count(row => row.ActorId == everything));
+        Assert.Equal("a", Assert.Single(deliveries, row => row.ActorId == followsA).ExternalCompanyId);
+        Assert.Single(deliveries, row => row.ActorId == capped);
+        Assert.All(deliveries, row => Assert.NotNull(row.NotificationIntentId));
+
+        var intents = await verify.NotificationIntents.AsNoTracking().ToListAsync();
+        var alerts = intents.Where(row => row.EventType == MonthlyActivityAlertEventTypes.Alert).ToList();
+        Assert.Equal(
+            deliveries.Select(row => row.NotificationIntentId!.Value).Order(),
+            alerts.Select(row => row.Id).Order());
+        Assert.Single(intents, row => row.EventType == MonthlyActivityAlertEventTypes.CapReached && row.ActorId == capped);
+        Assert.Equal(6, intents.Count);
+
+        // Every message arrives; both instances settle at the same time.
+        await verify.NotificationIntents.Where(row => row.EventType == MonthlyActivityAlertEventTypes.Alert)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, "Delivered"));
+        await Task.WhenAll(
+            Task.Run(() => Runner(first, credits).RunAsync(default)),
+            Task.Run(() => Runner(second, credits).RunAsync(default)));
+
+        Assert.Equal(
+            deliveries.Select(row => $"monthly-activity-alert:{row.Id:N}").Order(StringComparer.Ordinal),
+            credits.Charges.Select(charge => charge.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(3 * 5 + 1 + 5, credits.Charges.Sum(charge => charge.Credits));
+        Assert.All(
+            await verify.MonthlyActivityAlertDeliveries.AsNoTracking().ToListAsync(),
+            row => Assert.Equal("Charged", row.Status));
+    }
+
+    [SkippableFact]
+    public async Task AMessageAboutAMutedCompany_IsSuppressedByTheDispatcher_AndNeverCharged()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateContext();
+        SeedMarket(db);
+        SeedCompany(db, "muted", currentAmount: 2500m);
+        SeedCompany(db, "heard", currentAmount: 2600m);
+        var actor = Subscribe(db, MonthlyActivityAlertScope.AllCompanies, MonthlyActivityAlertMode.BigMoves);
+        var preferenceId = Guid.NewGuid();
+        db.NotificationPreferences.Add(new NotificationPreferenceRow
+        {
+            Id = preferenceId, TenantId = Tenant, ActorId = actor, ActorType = "User", TimeZoneId = "UTC",
+            DeliveryMode = nameof(NotificationDeliveryMode.Immediate), MinimumSeverity = nameof(InsightSeverity.Notice),
+            DailyCap = 20, DigestTime = new TimeOnly(18, 0), CooldownMinutes = 0, Version = 1,
+            ConcurrencyToken = Guid.NewGuid(), CreatedAtUtc = Now, UpdatedAtUtc = Now
+        });
+        // The mute is keyed by the external company id, which is the entity key of the alert.
+        db.NotificationSymbolPreferences.Add(new NotificationSymbolPreferenceRow
+        {
+            Id = Guid.NewGuid(), PreferenceId = preferenceId, ExternalCompanyId = "muted", Muted = true
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var credits = new CountingCredits();
+
+        var queued = await Runner(db, credits).RunAsync(default);
+        db.ChangeTracker.Clear();
+        var transport = new RecordingTransport();
+        var dispatched = await Dispatcher(db, transport).DispatchDueAsync(100, default);
+        db.ChangeTracker.Clear();
+        var settled = await Runner(db, credits).RunAsync(default);
+
+        // The message is prepared (the subscription does not know about mutes) and stopped at delivery.
+        Assert.Equal(2, queued.MessagesQueued);
+        Assert.Equal((1, 1), (dispatched.Delivered, dispatched.Suppressed));
+        Assert.Contains("نماد heard", Assert.Single(transport.Sent));
+        var intents = await db.NotificationIntents.AsNoTracking().ToDictionaryAsync(row => row.EntityKey);
+        Assert.Equal(("Suppressed", nameof(NotificationSuppressionReason.SymbolMuted)), (intents["muted"].Status, intents["muted"].DecisionReason));
+        Assert.Equal("Delivered", intents["heard"].Status);
+
+        Assert.Equal((1, 1, 0), (settled.Charged, settled.NotDelivered, settled.Unpaid));
+        var statuses = await db.MonthlyActivityAlertDeliveries.AsNoTracking()
+            .ToDictionaryAsync(row => row.ExternalCompanyId, row => row.Status);
+        Assert.Equal(("NotDelivered", "Charged"), (statuses["muted"], statuses["heard"]));
+        Assert.Equal(5, Assert.Single(credits.Charges).Credits);
+        // A message that was not delivered frees its share of the monthly cap.
+        Assert.Equal(5, await new EfCoreMonthlyActivityAlertDeliveryStore(db).SumSpentAsync(
+            new AlertActor(Tenant, actor, "User"), ReportMonthCalendar.SpendingMonthOf(Now), default));
+    }
+
     // ── Arrangement ──────────────────────────────────────────────────────────
+
+    private static NotificationDispatcher Dispatcher(FinancialIngestionDbContext db, ITelegramNotificationTransport transport) =>
+        new(db, new Entitled(), new Recipient(), transport,
+            Microsoft.Extensions.Options.Options.Create(new NotificationDispatcherOptions
+            {
+                BatchSize = 100, LeaseSeconds = 90, MaximumAttempts = 5, InitialBackoffSeconds = 1,
+                MaximumBackoffSeconds = 30, DigestMaximumItems = 25, MessagePartLength = 3800,
+                TransportErrorRetentionDays = 30, DeliveryAuditRetentionDays = 730
+            }),
+            new FixedTime(Now.AddMinutes(1)), NullLogger<NotificationDispatcher>.Instance,
+            [new MonthlyActivityAlertTextRenderer()]);
 
     private static MonthlyActivityAlertOptions Options(bool enabled, bool delivery) => new()
     {
@@ -408,14 +537,43 @@ public sealed class MonthlyActivityAlerts175PostgreSqlTests(PostgreSqlIntegratio
         public Task<bool> CanAffordAsync(AlertActor actor, int credits, CancellationToken cancellationToken) =>
             Task.FromResult(CanAfford);
 
+        /// <summary>Idempotent by key, like the billing gateway; locked because two runs may settle together.</summary>
         public Task<AlertChargeResult> ChargeAsync(AlertActor actor, int credits, string idempotencyKey, CancellationToken cancellationToken)
         {
-            if (ChargeResult == AlertChargeResult.Charged && Charges.All(charge => charge.Key != idempotencyKey))
+            lock (Charges)
             {
-                Charges.Add((actor, credits, idempotencyKey));
+                if (ChargeResult == AlertChargeResult.Charged && Charges.All(charge => charge.Key != idempotencyKey))
+                {
+                    Charges.Add((actor, credits, idempotencyKey));
+                }
             }
 
             return Task.FromResult(ChargeResult);
+        }
+    }
+
+    private sealed class Entitled : INotificationEntitlementPolicy
+    {
+        public Task ValidateManageAsync(CurrentActor actor, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<bool> CanDeliverAsync(NotificationActor actor, CancellationToken cancellationToken) => Task.FromResult(true);
+    }
+
+    private sealed class Recipient : INotificationRecipientResolver
+    {
+        public Task<TelegramNotificationRecipient?> ResolveTelegramAsync(NotificationActor actor, CancellationToken cancellationToken) =>
+            Task.FromResult<TelegramNotificationRecipient?>(new TelegramNotificationRecipient(123456));
+    }
+
+    private sealed class RecordingTransport : ITelegramNotificationTransport
+    {
+        public List<string> Sent { get; } = [];
+
+        public Task<NotificationTransportResult> SendAsync(
+            long chatId, string text, string deliveryPartIdempotencyKey, CancellationToken cancellationToken)
+        {
+            Sent.Add(text);
+            return Task.FromResult(new NotificationTransportResult(NotificationTransportOutcome.Delivered, "1", null, null));
         }
     }
 

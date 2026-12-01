@@ -4552,6 +4552,82 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.ToTable("MarketReports", (string)null);
                 });
 
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.MarketWatchShadowComparisonRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BandsCompared")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BandsDifferent")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BookLevelsCompared")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BookLevelsDifferent")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ComparedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Different")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Equal")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InstrumentsRead")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MarketWatchNewer")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Matched")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OnlyMarketWatch")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OnlyMarketWatchNotTraded")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OnlyWebService")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("ProviderDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ReadDurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReadKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("RowsSkipped")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SampleDifferences")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateOnly>("TradingDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("WebServiceNewer")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComparedAt");
+
+                    b.ToTable("MarketWatchShadowComparisons", (string)null);
+                });
+
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.MetricRecalculationRequestRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7507,6 +7583,12 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.Property<string>("Symbol")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<decimal?>("TotalShares")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset?>("TotalSharesObservedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 

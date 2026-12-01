@@ -401,6 +401,17 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
 - **Daily record:** cash and positions value of an account after a processed date; unique per account and date.
 - **Not current (با قیمت روزهای قبل):** a position valued at an older market price because the date had none.
 
+## Market Watch and Share Count (Feature 177)
+
+- **Market watch (دیده‌بان بازار)**: the public TSETMC page data read beside the web service. A second transport for the same
+  TSETMC market data, not a second provider of different data.
+- **Full read / delta read**: every instrument and order-book level, or only what changed since the session's cursor.
+- **Shadow comparison**: a comparison of the market watch with what the web service stored. It changes no market data.
+- **Total shares (تعداد سهام)**: number of issued shares of a company, or issued units of a fund, as TSETMC reports it
+  (`TradingInstruments.TotalShares`). Not defined for option and futures contracts.
+- **Registered capital (سرمایه ثبتی)**: total shares × par value. Not stored: no source used here gives the par value. Do not call
+  total shares "capital".
+
 ## Ambiguity Rules
 
 When the user does not specify comparison type:

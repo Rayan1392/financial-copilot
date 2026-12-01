@@ -1785,6 +1785,40 @@ public static class ServiceCollectionExtensions
         });
         services.AddScoped<ITsetmcValidationService, TsetmcValidationService>();
 
+        // Feature 177 — public TSETMC market watch beside the web service: shadow comparison and share count.
+        // No credentials; everything is off by default. The session state is the in-memory cursor of the process.
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.MarketWatch.TsetmcMarketWatchOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.MarketWatch.TsetmcMarketWatchOptions.SectionName)
+            .Validate(options => options.HasValidIntervals,
+                "TsetmcMarketWatch intervals must be at least 10 seconds, FullReadIntervalSeconds and ReinitAfterSeconds not below PollIntervalSeconds, and limits positive.")
+            .Validate(options => options.HasValidBaseUrl,
+                "TsetmcMarketWatch:BaseUrl must be an absolute https URL that ends with '/'.")
+            .Validate(options => options.HasConsistentSwitches,
+                "TsetmcMarketWatch:ShadowEnabled and TotalSharesEnabled need TsetmcMarketWatch:Enabled.")
+            .ValidateOnStart();
+        services
+            .AddHttpClient<FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.MarketWatch.ITsetmcMarketWatchClient,
+                FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.MarketWatch.TsetmcMarketWatchClient>((provider, client) =>
+            {
+                var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                    FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.MarketWatch.TsetmcMarketWatchOptions>>().Value;
+                client.BaseAddress = new Uri(opts.BaseUrl);
+                // Each call sets its own, shorter limit; this is the outer bound.
+                client.Timeout = TimeSpan.FromSeconds(Math.Max(opts.FullReadTimeoutSeconds, opts.DeltaReadTimeoutSeconds) + 5);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; market-data-client)");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                UseCookies = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            });
+        services.AddSingleton<FinancialCopilot.Infrastructure.Financial.Ingestion.Tsetmc.MarketWatch.MarketWatchSessionState>();
+        services.AddScoped<FinancialCopilot.Infrastructure.Financial.Ingestion.Tsetmc.MarketWatch.InstrumentShareCountWriter>();
+        services.AddScoped<IMarketWatchSession, FinancialCopilot.Infrastructure.Financial.Ingestion.Tsetmc.MarketWatch.MarketWatchSession>();
+        services.AddScoped<IMarketWatchShadowComparer, FinancialCopilot.Infrastructure.Financial.Ingestion.Tsetmc.MarketWatch.MarketWatchShadowComparer>();
+
         // Feature 167 — listed option contracts: terms, open interest, order book, chain and ranking.
         services.AddHttpClient<ITsetmcOptionWebServiceClient, TsetmcWebServiceClient>((provider, client) =>
         {

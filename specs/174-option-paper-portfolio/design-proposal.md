@@ -304,6 +304,17 @@ SELECT "TradingDate", count(*) AS contracts,
 FROM "OptionDailyAnalytics" WHERE "Source" = 'EndOfDay' GROUP BY 1 ORDER BY 1 DESC LIMIT 10;
 ```
 
+Result sent by the owner on 2026-12-01 (still the only end-of-day date):
+
+| TradingDate | contracts | buy ≥1 | buy ≥10 | buy ≥100 | sell ≥1 | sell ≥10 | sell ≥100 | median ask depth | median bid depth |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-30 | 1938 | 970 (50%) | 746 (38%) | 444 (23%) | 1551 (80%) | 1277 (66%) | 792 (41%) | 65 | 100 |
+
+Reading: of the contracts that have the needed side, the depth covers 10 contracts for 77% (buy) and 82% (sell), and 100
+contracts for 46% and 51%. The limit for small orders is a missing quote, above all the ask; from about 65 to 100
+contracts the depth is the limit for half of them. No change to D3 is proposed from one date; to be repeated after some
+more sessions. Not measured: the limit price, the session check, orders above 100 (the form accepts up to 1,000).
+
 BUG-073 is fixed or the time rule of D3 is verified by test before slice 1 is released.
 
 ## 13. Acceptance criteria (draft; finalised after Gate A)

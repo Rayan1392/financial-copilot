@@ -28,8 +28,11 @@ Older detail and the full version table: `release-history.md` (same folder).
   object `41e33e77`). Release check and release-note tests 12/12 passed. Deploy run 46810633897 succeeded in 11m21s;
   api Healthy, frontend 200, worker steady; `/releases` lists 1.46.0 first. The run logged previous `IMAGE_TAG`
   `7a652bb` (1.45.0), not 1.45.1, because the owner had replaced the server `.env` with an older copy (see 1.46.1).
-- Open: 144 AC-09 (coverage query) and AC-10 on the server, OQ-283; `Notifications__Dispatcher__Enabled` state on the
-  server unknown (count the queued intents before turning it on).
+- Done 2026-12-02 (owner, recorded in `d17e76de`): 144 AC-09 (market count applies to 72 companies) and 177 AC-10 (six share
+  counts equal the source's page); 177 AC-09 day 1 of 3 at 99.993%. Market watch runs with `ShadowEnabled` on.
+- Open: 144 AC-10 (the quarterly report itself for three companies, one with a recent capital increase); 177 AC-09 two more
+  trading days plus a Thursday or Friday date check; OQ-283; `Notifications__Dispatcher__Enabled` state on the server unknown
+  (count the queued intents before turning it on).
 
 ## Release 1.45.1
 

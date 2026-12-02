@@ -1,34 +1,36 @@
-import { GitCompare, Construction } from "lucide-react";
+import { Construction, GitCompare } from "lucide-react";
+import { PageHeader } from "./data-ops-ui";
+
+// Change 055 data-operations-redesign: placeholder page, in Persian.
+
+const plannedMeasures = ["پوشش منابع", "تعارض‌ها", "دوره‌های ناقص", "دادهٔ کهنه"];
 
 export function ReconciliationPage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold flex items-center gap-2">
-          <GitCompare className="size-5" /> Reconciliation
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Source coverage by dataset/year/company, conflicts, missing periods, and stale data.
-        </p>
-      </div>
+    <div dir="rtl" className="space-y-6">
+      <PageHeader
+        icon={GitCompare}
+        title="تطبیق داده‌ها"
+        description="پوشش هر منبع به تفکیک مجموعه‌داده، سال و شرکت؛ تعارض‌ها، دوره‌های ناقص و دادهٔ کهنه."
+      />
 
-      <div className="rounded-xl border border-dashed border-border bg-surface/30 p-12 flex flex-col items-center justify-center text-center gap-4">
-        <div className="rounded-2xl bg-muted p-4">
-          <Construction className="size-8 text-muted-foreground" />
+      <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center">
+        <div className="rounded-2xl bg-slate-100 p-4 text-slate-500">
+          <Construction aria-hidden="true" className="size-8" />
         </div>
         <div>
-          <h2 className="text-sm font-semibold">Coming in a future release</h2>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Reconciliation queries require dedicated backend read models that aggregate coverage,
-            conflict detection, and staleness signals across all ingestion sources. These will be
-            added once the direct TSETMC feed (spec 054 Phase 3) introduces shadow-mode comparison.
+          <h2 className="text-sm font-bold text-slate-800">در نسخه‌های بعدی</h2>
+          <p className="mt-1 max-w-md text-xs leading-6 text-slate-500">
+            این گزارش‌ها به مدل‌های خواندنی تازه‌ای در سرور نیاز دارند که پوشش، تعارض و کهنگی داده
+            را از همهٔ منابع جمع کنند. پس از آن‌که رابط مستقیم TSETMC (فاز ۳ مشخصهٔ ۰۵۴) مقایسهٔ
+            موازی را بیاورد اضافه می‌شوند.
           </p>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 w-full max-w-lg">
-          {["Source Coverage", "Conflicts", "Missing Periods", "Stale Data"].map((label) => (
-            <div key={label} className="rounded-lg border border-dashed border-border p-3 text-center">
-              <p className="text-xs text-muted-foreground">{label}</p>
-              <p className="text-lg font-bold text-muted-foreground/40 mt-1">—</p>
+        <div className="mt-2 grid w-full max-w-lg grid-cols-2 gap-3 sm:grid-cols-4">
+          {plannedMeasures.map((label) => (
+            <div key={label} className="rounded-xl border border-dashed border-slate-300 p-3">
+              <p className="text-xs text-slate-500">{label}</p>
+              <p className="mt-1 text-lg font-bold text-slate-300">—</p>
             </div>
           ))}
         </div>

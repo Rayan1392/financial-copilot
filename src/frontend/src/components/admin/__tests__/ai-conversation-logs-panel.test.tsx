@@ -409,33 +409,62 @@ describe("Shared Customer 360", () => {
 
 describe("Admin Users directory usage filters", () => {
   it("keeps the initial directory request unchanged and applies a period-specific zero filter", async () => {
-    api.userDirectory.mockResolvedValue({ items: [], nextCursor: null, hasMore: false, asOfUtc: now.toISOString() });
-    render(<AdminPage user={{
-      userId: "admin", email: "admin@example.test", tenantId: "t", roles: [], permissions: ["admin.users.read"],
-    }} />);
+    api.userDirectory.mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+      asOfUtc: now.toISOString(),
+    });
+    render(
+      <AdminPage
+        user={{
+          userId: "admin",
+          email: "admin@example.test",
+          tenantId: "t",
+          roles: [],
+          permissions: ["admin.users.read"],
+        }}
+      />,
+    );
 
+    // The filter panel starts closed (change 037 admin-sidebar-and-user-filters).
+    fireEvent.click(screen.getByRole("button", { name: /^فیلترها/ }));
     const toggle = screen.getByRole("checkbox", { name: "نمایش پرسش‌های ثبت‌شده" });
     await waitFor(() => expect(toggle).toBeEnabled());
-    expect(api.userDirectory).toHaveBeenLastCalledWith({ pageSize: 10, cursor: null, status: "any" });
+    expect(api.userDirectory).toHaveBeenLastCalledWith({
+      pageSize: 10,
+      cursor: null,
+      status: "any",
+    });
     fireEvent.click(toggle);
-    await waitFor(() => expect(api.userDirectory).toHaveBeenLastCalledWith(expect.objectContaining({
-      includeUsage: true,
-      questionFromUtc: "2026-10-03T20:30:00.000Z",
-      questionToUtc: "2026-11-02T20:30:00.000Z",
-    })));
+    await waitFor(() =>
+      expect(api.userDirectory).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          includeUsage: true,
+          questionFromUtc: "2026-10-03T20:30:00.000Z",
+          questionToUtc: "2026-11-02T20:30:00.000Z",
+        }),
+      ),
+    );
 
-    fireEvent.change(screen.getByRole("combobox", { name: "بازهٔ پرسش‌ها" }), { target: { value: "7" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "بازهٔ پرسش‌ها" }), {
+      target: { value: "7" },
+    });
     fireEvent.click(screen.getByRole("checkbox", { name: "بدون پرسش ثبت‌شده در بازهٔ انتخابی" }));
+    expect(screen.queryByRole("combobox", { name: "طرح فعلی" })).not.toBeInTheDocument();
     const apply = screen.getByRole("button", { name: "اعمال فیلترها" });
     await waitFor(() => expect(apply).toBeEnabled());
     fireEvent.click(apply);
-    await waitFor(() => expect(api.userDirectory).toHaveBeenLastCalledWith(expect.objectContaining({
-      cursor: null,
-      questionFromUtc: "2026-10-26T20:30:00.000Z",
-      questionToUtc: "2026-11-02T20:30:00.000Z",
-      maxQuestions: 0,
-    })));
-    expect(screen.queryByRole("combobox", { name: "طرح فعلی" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.userDirectory).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          cursor: null,
+          questionFromUtc: "2026-10-26T20:30:00.000Z",
+          questionToUtc: "2026-11-02T20:30:00.000Z",
+          maxQuestions: 0,
+        }),
+      ),
+    );
   });
 });
 

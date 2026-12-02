@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Activity,
   Building2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   CreditCard,
   Database,
+  Factory,
+  History as HistoryIcon,
   Layers3,
   LoaderCircle,
   MessagesSquare,
@@ -17,6 +19,7 @@ import {
   Search,
   Shield,
   ShieldCheck,
+  SlidersHorizontal,
   TrendingUp,
   Users,
   X,
@@ -34,6 +37,12 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import {
+  AdminSidebar,
+  SidebarGroupHeading,
+  SidebarItemContent,
+} from "@/components/admin/admin-sidebar";
+import { sidebarItemClass } from "@/components/admin/admin-sidebar-styles";
 import { AdminCustomerChatHistory } from "@/components/admin/admin-customer-chat-history";
 import { AdminMessageComposer, AdminMessageQueue } from "@/components/admin/admin-in-app-messages";
 import { Loading, Message, Panel } from "@/components/admin/admin-ui";
@@ -161,41 +170,53 @@ function permissionCopy(code: string) {
   );
 }
 
+type AdminNavGroup = "people" | "access" | "finance";
+const adminNavGroups: { id: AdminNavGroup; label: string }[] = [
+  { id: "people", label: "کاربران و پشتیبانی" },
+  { id: "access", label: "دسترسی و سازمان" },
+  { id: "finance", label: "مالی و ممیزی" },
+];
 export function AdminPage({ user }: { user: AuthUser }) {
   const navigation = [
     hasPermission(user, adminPermissions.usersRead) && {
       value: "users" as const,
+      group: "people" as const,
       label: "کاربران",
       description: "جست‌وجو و مدیریت حساب‌ها",
       icon: Users,
     },
     hasPermission(user, adminPermissions.usersRead) && {
       value: "user-analytics" as const,
+      group: "people" as const,
       label: "آمار کاربران",
       description: "منابع جذب و اشتراک‌ها",
       icon: TrendingUp,
     },
     hasPermission(user, adminPermissions.usersRead) && {
       value: "ai-logs" as const,
+      group: "people" as const,
       label: "تاریخچه پرسش و پاسخ کاربران",
       description: "پرسش‌ها و پاسخ‌های ثبت‌شده",
-      icon: MessagesSquare,
+      icon: HistoryIcon,
     },
     hasPermission(user, adminPermissions.usersRead) &&
       hasPermission(user, adminPermissions.messagesSupport) && {
         value: "messages" as const,
+        group: "people" as const,
         label: "پیام‌های کاربران",
         description: "پیگیری پاسخ‌های پشتیبانی",
         icon: MessagesSquare,
       },
     hasPermission(user, adminPermissions.rolesRead) && {
       value: "roles" as const,
+      group: "access" as const,
       label: "نقش‌ها و مجوزها",
       description: "دسترسی‌های پنل",
       icon: ShieldCheck,
     },
     hasPermission(user, adminPermissions.tenantsRead) && {
       value: "tenants" as const,
+      group: "access" as const,
       label: "مستاجران",
       description: "سازمان‌ها و اعضا",
       icon: Building2,
@@ -204,6 +225,7 @@ export function AdminPage({ user }: { user: AuthUser }) {
       hasPermission(user, adminPermissions.subscriptionsRead) ||
       hasPermission(user, adminPermissions.usageLedgerRead)) && {
       value: "billing" as const,
+      group: "finance" as const,
       label: "اشتراک و اعتبار",
       description: "طرح‌ها، اشتراک‌ها و دفترکل",
       icon: CreditCard,
@@ -211,12 +233,14 @@ export function AdminPage({ user }: { user: AuthUser }) {
     (hasPermission(user, adminPermissions.securityAuditRead) ||
       hasPermission(user, adminPermissions.billingAuditRead)) && {
       value: "audits" as const,
+      group: "finance" as const,
       label: "رویدادهای ممیزی",
       description: "تغییرات ثبت‌شده در سامانه",
       icon: ClipboardList,
     },
   ].filter(Boolean) as {
     value: AdminTab;
+    group: AdminNavGroup;
     label: string;
     description: string;
     icon: typeof Users;
@@ -240,7 +264,7 @@ export function AdminPage({ user }: { user: AuthUser }) {
       to: "/admin/getCompanyId" as const,
       label: "دریافت تولید و فروش ماهانه",
       description: "گزارش ماهانهٔ شرکت‌ها",
-      icon: Search,
+      icon: Factory,
     },
   ].filter(Boolean) as {
     to: "/admin/data" | "/admin/fund-portfolio" | "/admin/getCompanyId";
@@ -254,108 +278,70 @@ export function AdminPage({ user }: { user: AuthUser }) {
   const openCustomer: OpenCustomer = (identity, trigger, onUserChanged) =>
     setCustomerSelection({ identity, trigger, onUserChanged });
   const activeItem = navigation.find((item) => item.value === tab) ?? navigation[0];
+  const navGroups = adminNavGroups
+    .map((group) => ({ ...group, items: navigation.filter((item) => item.group === group.id) }))
+    .filter((group) => group.items.length > 0);
 
   return (
-    <div dir="rtl" className="light scheme-light min-h-screen bg-slate-50 text-slate-900">
-      <div className="min-h-screen lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
-        <aside className="flex min-w-0 flex-col bg-[#111c2f] px-4 py-4 text-white lg:sticky lg:top-0 lg:h-screen lg:px-5 lg:py-6">
-          <div className="flex items-center gap-3 px-2 pb-5 lg:pb-9">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-400 text-[#10243a] shadow-lg shadow-emerald-950/30">
-              <Activity className="size-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold tracking-tight">Financial Copilot</p>
-              <p className="mt-1 text-xs text-slate-400">کنسول مدیریت</p>
-            </div>
-          </div>
-
-          <div className="mb-3 hidden px-3 text-[11px] font-semibold tracking-wider text-slate-500 lg:block">
-            فضای مدیریت
-          </div>
+    <div
+      dir="rtl"
+      className="light scheme-light min-h-screen bg-slate-50 text-slate-900 lg:min-h-0 lg:flex-1"
+    >
+      <div className="min-h-screen lg:grid lg:h-full lg:min-h-0 lg:grid-cols-[280px_minmax(0,1fr)]">
+        {/* BUG-094: on lg the panel fills the screen under the app header; only the sidebar menu and the content scroll. */}
+        <AdminSidebar subtitle="کنسول مدیریت" email={user.email}>
           <nav
             aria-label="منوی پنل مدیریت"
-            className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible"
+            className="flex gap-1 overflow-x-auto pb-1 lg:block lg:overflow-visible lg:pb-0"
           >
-            {navigation.map(({ value, label, description, icon: Icon }) => {
-              const isActive = tab === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  aria-current={isActive ? "page" : undefined}
-                  onClick={() => setTab(value)}
-                  title={`${label}: ${description}`}
-                  // min-w-max keeps the scrollable tab row whole below lg; on desktop the item stays inside the sidebar.
-                  className={`group flex min-w-max items-center gap-3 rounded-xl px-3 py-2.5 text-right transition-colors lg:w-full lg:min-w-0 lg:px-3.5 ${
-                    isActive
-                      ? "bg-emerald-400/15 text-emerald-200 ring-1 ring-inset ring-emerald-300/15"
-                      : "text-slate-300 hover:bg-white/5 hover:text-white"
-                  }`}
-                >
-                  <Icon
-                    className={`size-[18px] shrink-0 ${isActive ? "text-emerald-300" : "text-slate-400 group-hover:text-slate-200"}`}
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-sm font-medium">{label}</span>
-                    <span
-                      className={`mt-0.5 hidden text-[11px] lg:block lg:truncate ${isActive ? "text-emerald-100/65" : "text-slate-500"}`}
-                    >
-                      {description}
-                    </span>
-                  </span>
-                  {isActive && (
-                    <span className="mr-auto hidden size-1.5 rounded-full bg-emerald-300 lg:block" />
-                  )}
-                </button>
-              );
-            })}
+            {navGroups.map((group, index) => (
+              // Below lg the groups dissolve into one horizontal row; on desktop each has its own heading.
+              <div key={group.id} className="contents lg:block">
+                <SidebarGroupHeading first={index === 0}>{group.label}</SidebarGroupHeading>
+                <div className="contents lg:flex lg:flex-col lg:gap-0.5">
+                  {group.items.map(({ value, label, description, icon: Icon }) => {
+                    const isActive = tab === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={() => setTab(value)}
+                        title={description}
+                        className={sidebarItemClass(isActive)}
+                      >
+                        <SidebarItemContent icon={Icon} label={label} active={isActive} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
 
           {dataLinks.length > 0 && (
             <>
-              <div className="mb-3 mt-6 hidden px-3 text-[11px] font-semibold tracking-wider text-slate-500 lg:block">
-                مدیریت داده
-              </div>
+              <SidebarGroupHeading first={navGroups.length === 0}>مدیریت داده</SidebarGroupHeading>
               <nav
                 aria-label="مدیریت داده"
-                className="mt-1 flex gap-1 overflow-x-auto pb-1 lg:mt-0 lg:flex-col lg:overflow-visible"
+                className="mt-1 flex gap-1 overflow-x-auto pb-1 lg:mt-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0"
               >
                 {dataLinks.map(({ to, label, description, icon: Icon }) => (
                   <Link
                     key={to}
                     to={to}
-                    title={`${label}: ${description}`}
-                    className="group flex min-w-max items-center gap-3 rounded-xl px-3 py-2.5 text-right text-slate-300 transition-colors hover:bg-white/5 hover:text-white lg:w-full lg:min-w-0 lg:px-3.5"
+                    title={`${description} (صفحهٔ جداگانه)`}
+                    className={sidebarItemClass(false)}
                   >
-                    <Icon className="size-[18px] shrink-0 text-slate-400 group-hover:text-slate-200" />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-sm font-medium">{label}</span>
-                      <span className="mt-0.5 hidden text-[11px] text-slate-500 lg:block lg:truncate">
-                        {description}
-                      </span>
-                    </span>
+                    <SidebarItemContent icon={Icon} label={label} external />
                   </Link>
                 ))}
               </nav>
             </>
           )}
+        </AdminSidebar>
 
-          <div className="mt-auto hidden rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 lg:block">
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-xs font-bold text-slate-100">
-                {user.email.slice(0, 1).toLocaleUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-100">مدیر پنل</p>
-                <p className="mt-1 truncate text-[11px] text-slate-400" dir="ltr">
-                  {user.email}
-                </p>
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        <div className="min-w-0">
+        <div className="min-w-0 lg:overflow-y-auto">
           <header className="border-b border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur sm:px-7 lg:px-10">
             <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
               <div>
@@ -689,26 +675,170 @@ function AdminPagination({
   );
 }
 
+type UserFilterDraft = {
+  status: string;
+  source: string;
+  provider: string;
+  externalId: string;
+  registeredFrom: string;
+  registeredTo: string;
+  lastLoginFrom: string;
+  lastLoginTo: string;
+  includeUsage: boolean;
+  usagePeriod: string;
+  questionFrom: string;
+  questionTo: string;
+  minimumQuestions: string;
+  maximumQuestions: string;
+  zeroQuestions: boolean;
+  currentPlan: string;
+  questionSort: string;
+};
+
+const emptyUserFilters: UserFilterDraft = {
+  status: "any",
+  source: "",
+  provider: "",
+  externalId: "",
+  registeredFrom: "",
+  registeredTo: "",
+  lastLoginFrom: "",
+  lastLoginTo: "",
+  includeUsage: false,
+  usagePeriod: "30",
+  questionFrom: "",
+  questionTo: "",
+  minimumQuestions: "",
+  maximumQuestions: "",
+  zeroQuestions: false,
+  currentPlan: "",
+  questionSort: "",
+};
+
+const userStatusLabels: Record<string, string> = {
+  enabled: "فعال",
+  disabled: "غیرفعال",
+  locked: "قفل‌شده",
+};
+const userSourceLabels: Record<string, string> = {
+  native: "Native",
+  tahlilapp: "تحلیل‌اپ",
+  unknown: "نامشخص",
+};
+// Persian text names TahlilApp «تحلیل‌اپ» (docs/ui-copy-glossary-fa.md), as the filter options do.
+const userProviderLabels: Record<string, string> = { tahlilapp: "تحلیل‌اپ", telegram: "Telegram" };
+const usagePeriodLabels: Record<string, string> = {
+  "30": "۳۰ روز اخیر",
+  "7": "۷ روز اخیر",
+  "90": "۹۰ روز اخیر",
+  custom: "بازهٔ دلخواه",
+};
+
+function formatFilterDateTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" });
+}
+
+function formatFilterRange(from: string, to: string) {
+  return [from && `از ${formatFilterDateTime(from)}`, to && `تا ${formatFilterDateTime(to)}`]
+    .filter(Boolean)
+    .join(" ");
+}
+
+type UserFilterChip = { key: string; label: string; clear: Partial<UserFilterDraft> };
+
+/** One removable chip per applied panel filter; the search text has its own field and is not a chip. */
+function userFilterChips(applied: UserFilterDraft): UserFilterChip[] {
+  const chips: UserFilterChip[] = [];
+  if (applied.status !== "any")
+    chips.push({
+      key: "status",
+      label: `وضعیت: ${userStatusLabels[applied.status] ?? applied.status}`,
+      clear: { status: "any" },
+    });
+  if (applied.source)
+    chips.push({
+      key: "source",
+      label: `منبع جذب: ${userSourceLabels[applied.source] ?? applied.source}`,
+      clear: { source: "" },
+    });
+  if (applied.provider)
+    chips.push({
+      key: "provider",
+      label: `حساب متصل: ${userProviderLabels[applied.provider] ?? applied.provider}`,
+      clear: { provider: "" },
+    });
+  if (applied.externalId.trim())
+    chips.push({
+      key: "externalId",
+      label: `شناسه تحلیل‌اپ: ${applied.externalId.trim()}`,
+      clear: { externalId: "" },
+    });
+  if (applied.registeredFrom || applied.registeredTo)
+    chips.push({
+      key: "registered",
+      label: `ثبت‌نام ${formatFilterRange(applied.registeredFrom, applied.registeredTo)}`,
+      clear: { registeredFrom: "", registeredTo: "" },
+    });
+  if (applied.lastLoginFrom || applied.lastLoginTo)
+    chips.push({
+      key: "lastLogin",
+      label: `آخرین ورود ${formatFilterRange(applied.lastLoginFrom, applied.lastLoginTo)}`,
+      clear: { lastLoginFrom: "", lastLoginTo: "" },
+    });
+  if (applied.includeUsage) {
+    const details = [usagePeriodLabels[applied.usagePeriod] ?? applied.usagePeriod];
+    if (applied.zeroQuestions) details.push("بدون پرسش");
+    else {
+      if (applied.minimumQuestions !== "")
+        details.push(`حداقل ${Number(applied.minimumQuestions).toLocaleString("fa-IR")}`);
+      if (applied.maximumQuestions !== "")
+        details.push(`حداکثر ${Number(applied.maximumQuestions).toLocaleString("fa-IR")}`);
+    }
+    if (applied.currentPlan) details.push(`طرح ${applied.currentPlan}`);
+    chips.push({
+      key: "usage",
+      label: `پرسش‌ها: ${details.join("، ")}`,
+      clear: { includeUsage: false },
+    });
+  }
+  return chips;
+}
+
+const filterInputClass = "h-10 rounded-xl border-slate-200 bg-white";
+const filterSelectClass =
+  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50";
+
+function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2.5 text-xs font-bold text-slate-700">{title}</legend>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>
+    </fieldset>
+  );
+}
+
+function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+      {label}
+      {children}
+    </label>
+  );
+}
+
 function UsersPanel({ user, openCustomer }: { user: AuthUser; openCustomer: OpenCustomer }) {
   const { ask, dialog: actionDialog } = useAdminDialog();
   const [search, setSearch] = useState("");
-  const [externalId, setExternalId] = useState("");
-  const [statusFilter, setStatusFilter] = useState("any");
-  const [sourceFilter, setSourceFilter] = useState("");
-  const [providerFilter, setProviderFilter] = useState("");
-  const [registeredFrom, setRegisteredFrom] = useState("");
-  const [registeredTo, setRegisteredTo] = useState("");
-  const [lastLoginFrom, setLastLoginFrom] = useState("");
-  const [lastLoginTo, setLastLoginTo] = useState("");
-  const [includeUsage, setIncludeUsage] = useState(false);
-  const [usagePeriod, setUsagePeriod] = useState("30");
-  const [questionFrom, setQuestionFrom] = useState("");
-  const [questionTo, setQuestionTo] = useState("");
-  const [minimumQuestions, setMinimumQuestions] = useState("");
-  const [maximumQuestions, setMaximumQuestions] = useState("");
-  const [zeroQuestions, setZeroQuestions] = useState(false);
-  const [currentPlan, setCurrentPlan] = useState("");
-  const [questionSort, setQuestionSort] = useState("");
+  const [filters, setFilters] = useState<UserFilterDraft>(emptyUserFilters);
+  // The filters of the last successful apply; the chips and the count describe these, not unsaved edits.
+  const [appliedDraft, setAppliedDraft] = useState<UserFilterDraft>(emptyUserFilters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersPanelId = useId();
+  const setFilter = <K extends keyof UserFilterDraft>(key: K, value: UserFilterDraft[K]) =>
+    setFilters((current) => ({ ...current, [key]: value }));
   const [appliedFilters, setAppliedFilters] = useState<AdminUserDirectoryQuery>({ status: "any" });
   const [directory, setDirectory] = useState<AdminUserDirectoryPage | null>(null);
   const [pageCursors, setPageCursors] = useState<(string | null)[]>([null]);
@@ -760,43 +890,57 @@ function UsersPanel({ user, openCustomer }: { user: AuthUser; openCustomer: Open
     void load(null);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- load the initial admin snapshot once
 
-  function applyFilters(withUsage = includeUsage) {
-    const filters: AdminUserDirectoryQuery = {
+  const activeChips = userFilterChips(appliedDraft);
+
+  /** Applies `next` from page 1; returns false when the question range is invalid and nothing was requested. */
+  function applyFilters(next: UserFilterDraft = filters) {
+    setFilters(next);
+    const query: AdminUserDirectoryQuery = {
       search: search.trim() || undefined,
-      status: statusFilter as AdminUserDirectoryQuery["status"],
-      acquisitionSource: (sourceFilter || undefined) as AdminUserDirectoryQuery["acquisitionSource"],
-      linkedProvider: (providerFilter || undefined) as AdminUserDirectoryQuery["linkedProvider"],
-      externalProvider: externalId.trim() ? "tahlilapp" : undefined,
-      externalUserId: externalId.trim() || undefined,
-      registeredFromUtc: dateFilter(registeredFrom),
-      registeredToUtc: dateFilter(registeredTo),
-      lastLoginFromUtc: dateFilter(lastLoginFrom),
-      lastLoginToUtc: dateFilter(lastLoginTo),
+      status: next.status as AdminUserDirectoryQuery["status"],
+      acquisitionSource: (next.source || undefined) as AdminUserDirectoryQuery["acquisitionSource"],
+      linkedProvider: (next.provider || undefined) as AdminUserDirectoryQuery["linkedProvider"],
+      externalProvider: next.externalId.trim() ? "tahlilapp" : undefined,
+      externalUserId: next.externalId.trim() || undefined,
+      registeredFromUtc: dateFilter(next.registeredFrom),
+      registeredToUtc: dateFilter(next.registeredTo),
+      lastLoginFromUtc: dateFilter(next.lastLoginFrom),
+      lastLoginToUtc: dateFilter(next.lastLoginTo),
     };
-    if (withUsage) {
-      const days = usagePeriod === "custom"
-        ? { from: questionFrom, to: questionTo }
-        : lastTehranDays(Number(usagePeriod));
+    if (next.includeUsage) {
+      const days =
+        next.usagePeriod === "custom"
+          ? { from: next.questionFrom, to: next.questionTo }
+          : lastTehranDays(Number(next.usagePeriod));
       const { fromUtc, toUtc } = tehranDayRangeToUtc(days.from, days.to);
       if (!fromUtc || !toUtc || days.from > days.to) {
         setError("تاریخ شروع و پایان بازهٔ پرسش‌ها را به ترتیب انتخاب کنید.");
-        return;
+        return false;
       }
-      Object.assign(filters, {
+      Object.assign(query, {
         includeUsage: true,
         questionFromUtc: fromUtc,
         questionToUtc: toUtc,
-        minQuestions: !zeroQuestions && minimumQuestions !== "" ? Number(minimumQuestions) : undefined,
-        maxQuestions: zeroQuestions ? 0 : maximumQuestions !== "" ? Number(maximumQuestions) : undefined,
-        currentPlanCode: canReadSubscriptions ? currentPlan || undefined : undefined,
-        sort: questionSort || undefined,
+        minQuestions:
+          !next.zeroQuestions && next.minimumQuestions !== ""
+            ? Number(next.minimumQuestions)
+            : undefined,
+        maxQuestions: next.zeroQuestions
+          ? 0
+          : next.maximumQuestions !== ""
+            ? Number(next.maximumQuestions)
+            : undefined,
+        currentPlanCode: canReadSubscriptions ? next.currentPlan || undefined : undefined,
+        sort: next.questionSort || undefined,
       });
     }
-    setAppliedFilters(filters);
+    setAppliedDraft(next);
+    setAppliedFilters(query);
     setPageCursors([null]);
     setPageIndex(0);
     setSelectedUsers(new Map());
-    void load(null, filters);
+    void load(null, query);
+    return true;
   }
 
   function toggleCurrentPageSelection(checked: boolean) {
@@ -861,164 +1005,305 @@ function UsersPanel({ user, openCustomer }: { user: AuthUser; openCustomer: Open
         <Message error={error} success={success} />
         <Panel title="مدیریت یکپارچه کاربران">
           <form
-            className="grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+            className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
-              applyFilters();
+              if (applyFilters()) setFiltersOpen(false);
             }}
           >
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="ایمیل یا شناسه کاربر"
-              className="rounded-xl border-slate-200 bg-white"
-            />
-            <Input
-              value={externalId}
-              onChange={(e) => setExternalId(e.target.value)}
-              placeholder="شناسه خارجی تحلیل‌اپ"
-              className="rounded-xl border-slate-200 bg-white"
-            />
-            <select
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="any">همه وضعیت‌ها</option>
-              <option value="enabled">فعال</option>
-              <option value="disabled">غیرفعال</option>
-              <option value="locked">قفل‌شده</option>
-            </select>
-            <select
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm"
-              value={sourceFilter}
-              onChange={(e) => setSourceFilter(e.target.value)}
-            >
-              <option value="">همه منابع جذب</option>
-              <option value="native">Native</option>
-              <option value="tahlilapp">TahlilApp</option>
-              <option value="unknown">نامشخص</option>
-            </select>
-            <select
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm"
-              value={providerFilter}
-              onChange={(e) => setProviderFilter(e.target.value)}
-            >
-              <option value="">همه اتصال‌ها</option>
-              <option value="tahlilapp">TahlilApp</option>
-              <option value="telegram">Telegram</option>
-            </select>
-            <Button type="submit" className="rounded-xl" disabled={loading}>
-              <RefreshCw className="ml-2 size-4" /> اعمال فیلترها
-            </Button>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              ثبت‌نام از
-              <Input
-                type="datetime-local"
-                value={registeredFrom}
-                onChange={(e) => setRegisteredFrom(e.target.value)}
-                className="rounded-xl border-slate-200 bg-white"
-              />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              ثبت‌نام تا
-              <Input
-                type="datetime-local"
-                value={registeredTo}
-                onChange={(e) => setRegisteredTo(e.target.value)}
-                className="rounded-xl border-slate-200 bg-white"
-              />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              آخرین ورود از
-              <Input
-                type="datetime-local"
-                value={lastLoginFrom}
-                onChange={(e) => setLastLoginFrom(e.target.value)}
-                className="rounded-xl border-slate-200 bg-white"
-              />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              آخرین ورود تا
-              <Input
-                type="datetime-local"
-                value={lastLoginTo}
-                onChange={(e) => setLastLoginTo(e.target.value)}
-                className="rounded-xl border-slate-200 bg-white"
-              />
-            </label>
-            <label className="flex items-center gap-2 text-sm md:col-span-2 xl:col-span-3">
-              <input
-                type="checkbox"
-                className="size-4 accent-emerald-600"
-                checked={includeUsage}
-                disabled={loading}
-                onChange={(event) => {
-                  const enabled = event.target.checked;
-                  setIncludeUsage(enabled);
-                  applyFilters(enabled);
-                }}
-              />
-              نمایش پرسش‌های ثبت‌شده
-            </label>
-            {includeUsage && (
-              <>
-                <label className="grid gap-1 text-xs text-muted-foreground">
-                  بازهٔ پرسش‌ها
-                  <select className="h-10 rounded-xl border bg-white px-3 text-sm" value={usagePeriod}
-                    onChange={(event) => setUsagePeriod(event.target.value)}>
-                    <option value="30">۳۰ روز اخیر</option>
-                    <option value="7">۷ روز اخیر</option>
-                    <option value="90">۹۰ روز اخیر</option>
-                    <option value="custom">بازهٔ دلخواه</option>
-                  </select>
-                </label>
-                {usagePeriod === "custom" && (
-                  <>
-                    <JalaliDateFilter label="از تاریخ" ariaLabel="شروع بازهٔ پرسش‌ها"
-                      value={questionFrom} onChange={setQuestionFrom} />
-                    <JalaliDateFilter label="تا تاریخ" ariaLabel="پایان بازهٔ پرسش‌ها"
-                      value={questionTo} onChange={setQuestionTo} />
-                  </>
-                )}
-                <label className="grid gap-1 text-xs text-muted-foreground">
-                  حداقل تعداد پرسش
-                  <Input type="number" min={0} disabled={zeroQuestions} value={minimumQuestions}
-                    onChange={(event) => setMinimumQuestions(event.target.value)} />
-                </label>
-                <label className="grid gap-1 text-xs text-muted-foreground">
-                  حداکثر تعداد پرسش
-                  <Input type="number" min={0} disabled={zeroQuestions} value={maximumQuestions}
-                    onChange={(event) => setMaximumQuestions(event.target.value)} />
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={zeroQuestions} onChange={(event) => setZeroQuestions(event.target.checked)} />
-                  بدون پرسش ثبت‌شده در بازهٔ انتخابی
-                </label>
-                {canReadSubscriptions && (
-                  <label className="grid gap-1 text-xs text-muted-foreground">
-                    طرح فعلی
-                    <select className="h-10 rounded-xl border bg-white px-3 text-sm" value={currentPlan}
-                      onChange={(event) => setCurrentPlan(event.target.value)}>
-                      <option value="">همه طرح‌ها</option>
-                      {["Free", "Plus", "Pro", "Max"].map((plan) => <option key={plan}>{plan}</option>)}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                />
+                <Input
+                  type="search"
+                  aria-label="جست‌وجوی کاربر"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="ایمیل یا شناسه کاربر"
+                  className={`${filterInputClass} ps-9`}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-expanded={filtersOpen}
+                  aria-controls={filtersPanelId}
+                  onClick={() => setFiltersOpen((open) => !open)}
+                  className="h-10 flex-1 rounded-xl border-slate-200 bg-white sm:flex-none"
+                >
+                  <SlidersHorizontal aria-hidden="true" className="size-4" />
+                  فیلترها
+                  {activeChips.length > 0 && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-bold text-white"
+                      >
+                        {activeChips.length.toLocaleString("fa-IR")}
+                      </span>
+                      <span className="sr-only">
+                        ({activeChips.length.toLocaleString("fa-IR")} فیلتر فعال)
+                      </span>
+                    </>
+                  )}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`size-4 text-slate-500 transition-transform duration-200 motion-reduce:transition-none ${filtersOpen ? "rotate-180" : ""}`}
+                  />
+                </Button>
+                <Button
+                  type="submit"
+                  className="h-10 flex-1 rounded-xl sm:flex-none"
+                  disabled={loading}
+                >
+                  جست‌وجو
+                </Button>
+              </div>
+            </div>
+
+            {activeChips.length > 0 && (
+              <div
+                role="group"
+                aria-label="فیلترهای فعال"
+                className="flex flex-wrap items-center gap-2"
+              >
+                {activeChips.map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    disabled={loading}
+                    aria-label={`حذف فیلتر ${chip.label}`}
+                    onClick={() => applyFilters({ ...appliedDraft, ...chip.clear })}
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 py-1 ps-3 pe-2 text-xs font-medium text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:opacity-50"
+                  >
+                    <span className="truncate">{chip.label}</span>
+                    <X aria-hidden="true" className="size-3.5 shrink-0" />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => applyFilters(emptyUserFilters)}
+                  className="rounded-md px-1.5 py-1 text-xs font-medium text-slate-500 underline-offset-4 hover:text-slate-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:opacity-50"
+                >
+                  پاک کردن همه
+                </button>
+              </div>
+            )}
+
+            {filtersOpen && (
+              <div
+                id={filtersPanelId}
+                role="region"
+                aria-label="فیلترهای کاربران"
+                className="space-y-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 duration-200 animate-in fade-in-0 slide-in-from-top-1 motion-reduce:animate-none sm:p-5"
+              >
+                <FilterGroup title="حساب">
+                  <FilterField label="وضعیت حساب">
+                    <select
+                      className={filterSelectClass}
+                      value={filters.status}
+                      onChange={(e) => setFilter("status", e.target.value)}
+                    >
+                      <option value="any">همه وضعیت‌ها</option>
+                      <option value="enabled">فعال</option>
+                      <option value="disabled">غیرفعال</option>
+                      <option value="locked">قفل‌شده</option>
                     </select>
+                  </FilterField>
+                  <FilterField label="منبع جذب">
+                    <select
+                      className={filterSelectClass}
+                      value={filters.source}
+                      onChange={(e) => setFilter("source", e.target.value)}
+                    >
+                      <option value="">همه منابع جذب</option>
+                      <option value="native">Native</option>
+                      <option value="tahlilapp">تحلیل‌اپ</option>
+                      <option value="unknown">نامشخص</option>
+                    </select>
+                  </FilterField>
+                  <FilterField label="حساب متصل">
+                    <select
+                      className={filterSelectClass}
+                      value={filters.provider}
+                      onChange={(e) => setFilter("provider", e.target.value)}
+                    >
+                      <option value="">همه اتصال‌ها</option>
+                      <option value="tahlilapp">تحلیل‌اپ</option>
+                      <option value="telegram">Telegram</option>
+                    </select>
+                  </FilterField>
+                  <FilterField label="شناسه خارجی تحلیل‌اپ">
+                    <Input
+                      value={filters.externalId}
+                      onChange={(e) => setFilter("externalId", e.target.value)}
+                      dir="ltr"
+                      className={filterInputClass}
+                    />
+                  </FilterField>
+                </FilterGroup>
+
+                <FilterGroup title="تاریخ‌ها">
+                  <FilterField label="ثبت‌نام از">
+                    <Input
+                      type="datetime-local"
+                      value={filters.registeredFrom}
+                      onChange={(e) => setFilter("registeredFrom", e.target.value)}
+                      className={filterInputClass}
+                    />
+                  </FilterField>
+                  <FilterField label="ثبت‌نام تا">
+                    <Input
+                      type="datetime-local"
+                      value={filters.registeredTo}
+                      onChange={(e) => setFilter("registeredTo", e.target.value)}
+                      className={filterInputClass}
+                    />
+                  </FilterField>
+                  <FilterField label="آخرین ورود از">
+                    <Input
+                      type="datetime-local"
+                      value={filters.lastLoginFrom}
+                      onChange={(e) => setFilter("lastLoginFrom", e.target.value)}
+                      className={filterInputClass}
+                    />
+                  </FilterField>
+                  <FilterField label="آخرین ورود تا">
+                    <Input
+                      type="datetime-local"
+                      value={filters.lastLoginTo}
+                      onChange={(e) => setFilter("lastLoginTo", e.target.value)}
+                      className={filterInputClass}
+                    />
+                  </FilterField>
+                </FilterGroup>
+
+                <FilterGroup title="پرسش‌ها">
+                  <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2 xl:col-span-4">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-emerald-600"
+                      checked={filters.includeUsage}
+                      disabled={loading}
+                      onChange={(event) =>
+                        applyFilters({ ...filters, includeUsage: event.target.checked })
+                      }
+                    />
+                    نمایش پرسش‌های ثبت‌شده
                   </label>
-                )}
-                <label className="grid gap-1 text-xs text-muted-foreground">
-                  مرتب‌سازی
-                  <select className="h-10 rounded-xl border bg-white px-3 text-sm" value={questionSort}
-                    onChange={(event) => setQuestionSort(event.target.value)}>
-                    <option value="">تازه‌ترین ثبت‌نام</option>
-                    <option value="questionCount-desc,userId-asc">بیشترین تعداد پرسش</option>
-                    <option value="questionCount-asc,userId-asc">کمترین تعداد پرسش</option>
-                  </select>
-                </label>
-                <p className="text-xs text-muted-foreground md:col-span-2 xl:col-span-3">
-                  شمارش بر اساس گفت‌وگوهای موجود است. ارسال دوباره و برخی دکمه‌های تلگرام ممکن است شمرده شوند.
-                  گفت‌وگوهای حذف‌شده و درخواست‌هایی که پیش از ثبت ناموفق بوده‌اند در شمارش دیده نمی‌شوند.
-                </p>
-              </>
+                  {filters.includeUsage && (
+                    <>
+                      <FilterField label="بازهٔ پرسش‌ها">
+                        <select
+                          className={filterSelectClass}
+                          value={filters.usagePeriod}
+                          onChange={(event) => setFilter("usagePeriod", event.target.value)}
+                        >
+                          <option value="30">۳۰ روز اخیر</option>
+                          <option value="7">۷ روز اخیر</option>
+                          <option value="90">۹۰ روز اخیر</option>
+                          <option value="custom">بازهٔ دلخواه</option>
+                        </select>
+                      </FilterField>
+                      {filters.usagePeriod === "custom" && (
+                        <>
+                          <JalaliDateFilter
+                            label="از تاریخ"
+                            ariaLabel="شروع بازهٔ پرسش‌ها"
+                            value={filters.questionFrom}
+                            onChange={(value) => setFilter("questionFrom", value)}
+                          />
+                          <JalaliDateFilter
+                            label="تا تاریخ"
+                            ariaLabel="پایان بازهٔ پرسش‌ها"
+                            value={filters.questionTo}
+                            onChange={(value) => setFilter("questionTo", value)}
+                          />
+                        </>
+                      )}
+                      <FilterField label="حداقل تعداد پرسش">
+                        <Input
+                          type="number"
+                          min={0}
+                          disabled={filters.zeroQuestions}
+                          value={filters.minimumQuestions}
+                          onChange={(event) => setFilter("minimumQuestions", event.target.value)}
+                          className={filterInputClass}
+                        />
+                      </FilterField>
+                      <FilterField label="حداکثر تعداد پرسش">
+                        <Input
+                          type="number"
+                          min={0}
+                          disabled={filters.zeroQuestions}
+                          value={filters.maximumQuestions}
+                          onChange={(event) => setFilter("maximumQuestions", event.target.value)}
+                          className={filterInputClass}
+                        />
+                      </FilterField>
+                      {canReadSubscriptions && (
+                        <FilterField label="طرح فعلی">
+                          <select
+                            className={filterSelectClass}
+                            value={filters.currentPlan}
+                            onChange={(event) => setFilter("currentPlan", event.target.value)}
+                          >
+                            <option value="">همه طرح‌ها</option>
+                            {["Free", "Plus", "Pro", "Max"].map((plan) => (
+                              <option key={plan}>{plan}</option>
+                            ))}
+                          </select>
+                        </FilterField>
+                      )}
+                      <FilterField label="مرتب‌سازی">
+                        <select
+                          className={filterSelectClass}
+                          value={filters.questionSort}
+                          onChange={(event) => setFilter("questionSort", event.target.value)}
+                        >
+                          <option value="">تازه‌ترین ثبت‌نام</option>
+                          <option value="questionCount-desc,userId-asc">بیشترین تعداد پرسش</option>
+                          <option value="questionCount-asc,userId-asc">کمترین تعداد پرسش</option>
+                        </select>
+                      </FilterField>
+                      <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-slate-700">
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-emerald-600"
+                          checked={filters.zeroQuestions}
+                          onChange={(event) => setFilter("zeroQuestions", event.target.checked)}
+                        />
+                        بدون پرسش ثبت‌شده در بازهٔ انتخابی
+                      </label>
+                      <p className="text-xs leading-6 text-slate-500 sm:col-span-2 xl:col-span-4">
+                        شمارش بر اساس گفت‌وگوهای موجود است. ارسال دوباره و برخی دکمه‌های تلگرام ممکن
+                        است شمرده شوند. گفت‌وگوهای حذف‌شده و درخواست‌هایی که پیش از ثبت ناموفق
+                        بوده‌اند در شمارش دیده نمی‌شوند.
+                      </p>
+                    </>
+                  )}
+                </FilterGroup>
+
+                <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="rounded-xl"
+                    disabled={loading}
+                    onClick={() => applyFilters(emptyUserFilters)}
+                  >
+                    پاک کردن فیلترها
+                  </Button>
+                  <Button type="submit" className="rounded-xl" disabled={loading}>
+                    <RefreshCw aria-hidden="true" className="size-4" /> اعمال فیلترها
+                  </Button>
+                </div>
+              </div>
             )}
           </form>
           <Loading active={loading} />
@@ -1079,7 +1364,9 @@ function UsersPanel({ user, openCustomer }: { user: AuthUser; openCustomer: Open
                   {showingUsage && <TableHead>پرسش‌های ثبت‌شده در بازه</TableHead>}
                   {showingUsage && <TableHead>آخرین پرسش ثبت‌شده</TableHead>}
                   {showingUsage && canReadSubscriptions && <TableHead>طرح فعلی</TableHead>}
-                  {showingUsage && canReadCredits && <TableHead>اعتبار کسرشده پیش از بازپرداخت</TableHead>}
+                  {showingUsage && canReadCredits && (
+                    <TableHead>اعتبار کسرشده پیش از بازپرداخت</TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1150,7 +1437,11 @@ function UsersPanel({ user, openCustomer }: { user: AuthUser; openCustomer: Open
                     <TableCell>{item.linkedProviderCodes.join("، ") || "-"}</TableCell>
                     <TableCell>{dateLabel(item.registeredAtUtc)}</TableCell>
                     <TableCell>{dateLabel(item.lastSuccessfulLoginAtUtc)}</TableCell>
-                    {showingUsage && <TableCell>{item.recordedUsage?.questionCount.toLocaleString("fa-IR") ?? "—"}</TableCell>}
+                    {showingUsage && (
+                      <TableCell>
+                        {item.recordedUsage?.questionCount.toLocaleString("fa-IR") ?? "—"}
+                      </TableCell>
+                    )}
                     {showingUsage && (
                       <TableCell>
                         {item.recordedUsage?.lastQuestionAtUtc
@@ -1158,9 +1449,14 @@ function UsersPanel({ user, openCustomer }: { user: AuthUser; openCustomer: Open
                           : "—"}
                       </TableCell>
                     )}
-                    {showingUsage && canReadSubscriptions && <TableCell>{item.recordedUsage?.currentPlanCode ?? "—"}</TableCell>}
+                    {showingUsage && canReadSubscriptions && (
+                      <TableCell>{item.recordedUsage?.currentPlanCode ?? "—"}</TableCell>
+                    )}
                     {showingUsage && canReadCredits && (
-                      <TableCell>{item.recordedUsage?.creditsChargedBeforeRefunds?.toLocaleString("fa-IR") ?? "—"}</TableCell>
+                      <TableCell>
+                        {item.recordedUsage?.creditsChargedBeforeRefunds?.toLocaleString("fa-IR") ??
+                          "—"}
+                      </TableCell>
                     )}
                   </TableRow>
                 ))}

@@ -30,6 +30,17 @@ public sealed class TelegramAssistantResponseRenderer(
         string locale) =>
         WithGroundedAnalysis(WithEntityCorrection(RenderCore(response, locale), response), response.GroundedAnalysis);
 
+    /// <summary>Feature 178 slices 1 and 2: the correction line first, then how the question was understood.</summary>
+    private static string? UnderstandingNotice(AiQueryResponse response)
+    {
+        var lines = new List<string>();
+        if (response.EntityCorrection is { } correction)
+            lines.Add(AiDialogueOutcomePolicy.ComposeEntityCorrectionNotice(correction, response.ReplyLanguage));
+        if (response.QuestionRewrite is { } rewrite)
+            lines.Add(AiDialogueOutcomePolicy.ComposeQuestionRewriteNotice(rewrite, response.ReplyLanguage));
+        return lines.Count == 0 ? null : string.Join("\n", lines);
+    }
+
     /// <summary>
     /// Feature 178: when the answer's symbol was read from a mistyped word, the first part says so before the
     /// answer. A first part with no room for the line is preceded by one more part.
@@ -38,9 +49,9 @@ public sealed class TelegramAssistantResponseRenderer(
         IReadOnlyList<TelegramAssistantRenderedMessage> messages,
         AiQueryResponse response)
     {
-        if (response.EntityCorrection is not { } correction || messages.Count == 0) return messages;
+        if (UnderstandingNotice(response) is not { } line || messages.Count == 0) return messages;
 
-        var notice = EscapeMarkdownV2(AiDialogueOutcomePolicy.ComposeEntityCorrectionNotice(correction, response.ReplyLanguage));
+        var notice = EscapeMarkdownV2(line);
         var first = messages[0];
         var limit = first.Media is null ? TelegramMessageLimit + 150 : TelegramPhotoCaptionLimit;
         if (notice.Length + 2 + first.Text.Length <= limit)

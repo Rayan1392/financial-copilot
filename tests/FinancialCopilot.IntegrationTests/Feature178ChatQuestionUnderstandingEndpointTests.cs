@@ -166,7 +166,7 @@ public sealed class Feature178InterpretingModel : IAiModelClient
 
     public Task<AiModelResult> CompleteAsync(AiModelRequest request, CancellationToken cancellationToken)
     {
-        var json = request.StructuredOutput?.SchemaName == "QueryInterpretationProposal_v2"
+        var json = request.StructuredOutput?.SchemaName is "QueryInterpretationProposal_v2" or "QueryInterpretationProposal_v3"
             ? JsonSerializer.Serialize(new
             {
                 capabilityCodes = new[]

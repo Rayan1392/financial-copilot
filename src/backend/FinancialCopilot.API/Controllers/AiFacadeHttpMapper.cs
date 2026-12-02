@@ -84,7 +84,8 @@ public static class AiFacadeHttpMapper
              OptionComparison: result.OptionComparison,
              OptionAnalytics: result.OptionAnalytics,
              ProductionSalesTrendResult: result.ProductionSalesTrendResult,
-             EntityCorrection: MapEntityCorrection(result.EntityCorrection));
+             EntityCorrection: MapEntityCorrection(result.EntityCorrection),
+             QuestionRewrite: MapQuestionRewrite(result.QuestionRewrite));
 
     internal static string DepthName(AnalysisDepth depth) => depth == AnalysisDepth.Simple ? "simple" : "deep";
 
@@ -368,7 +369,8 @@ public static class AiFacadeHttpMapper
                 OptionComparison: payload.OptionComparison,
                 OptionAnalytics: payload.OptionAnalytics,
                 ProductionSalesTrendResult: payload.ProductionSalesTrendResult,
-                EntityCorrection: MapEntityCorrection(payload.EntityCorrection));
+                EntityCorrection: MapEntityCorrection(payload.EntityCorrection),
+                QuestionRewrite: MapQuestionRewrite(payload.QuestionRewrite));
 
     internal static MonthlyProductComparisonHttpResponse? MapMonthlyProductComparisonResult(MonthlyProductComparisonResponse? result)
     {
@@ -417,6 +419,10 @@ public static class AiFacadeHttpMapper
             result.BlockingReason,
             result.Message);
     }
+
+    internal static QuestionRewriteHttpResponse? MapQuestionRewrite(
+        FinancialCopilot.Application.AI.Orchestration.QuestionRewrite? rewrite) =>
+        rewrite is null ? null : new(rewrite.Original, rewrite.Rewritten);
 
     internal static EntityCorrectionHttpResponse? MapEntityCorrection(
         FinancialCopilot.Application.AI.Orchestration.EntityCorrection? correction) =>

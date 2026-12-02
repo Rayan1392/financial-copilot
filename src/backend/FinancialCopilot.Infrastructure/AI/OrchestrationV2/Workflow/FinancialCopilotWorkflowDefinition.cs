@@ -1679,6 +1679,25 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 symbolFrame.CapabilityCode,
                 outcome.Outcome,
                 msg.Request.CorrelationId);
+        // Feature 178 slice 2: one line per second attempt (outcome, where the rewritten question went). The rewrite is
+        // question text; no user identity is logged.
+        if (msg.Request.SecondAttemptOutcome is { } secondAttemptOutcome)
+            logger.LogInformation(
+                "Question rewrite. Outcome={Outcome} Rewritten={Rewritten} Capability={Capability} DialogueOutcome={DialogueOutcome} NoticeShown={NoticeShown} CorrelationId={CorrelationId}",
+                secondAttemptOutcome,
+                msg.Request.QuestionRewrite?.Rewritten,
+                msg.Request.SemanticFrame?.CapabilityCode,
+                outcome.Outcome,
+                msg.Request.QuestionRewrite is not null && QuestionRewrite.IsShownFor(outcome.Outcome),
+                msg.Request.CorrelationId);
+        // Feature 178 slice 2: a corrected symbol from the model that was not used (requirement 6).
+        if (msg.Request.SemanticFrame?.Interpretation.Evidence
+                .Where(item => item.Category == SymbolGroundingArbitration.IgnoredModelCorrectionEvidenceCategory)
+                .Select(item => item.Value)
+                .ToArray() is { Length: > 0 } ignoredCorrections)
+            logger.LogInformation(
+                "Model symbol correction ignored. Corrections={Corrections} CorrelationId={CorrelationId}",
+                string.Join(";", ignoredCorrections), msg.Request.CorrelationId);
         if (outcome.Outcome is DialogueOutcome.ClarificationNeeded or DialogueOutcome.DisambiguationNeeded)
         {
             clarificationRequired = true;
@@ -2466,7 +2485,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             FinancialStatementValueSearchResult: msg.FinancialStatementValueSearchResult,
             GroundedAnalysis: msg.GroundedAnalysis,
             Sources: msg.Sources,
-            EntityCorrection: msg.Request.SemanticFrame?.EntityCorrection);
+            EntityCorrection: msg.Request.SemanticFrame?.EntityCorrection,
+            QuestionRewrite: msg.Request.QuestionRewrite is { } rewrite && QuestionRewrite.IsShownFor(msg.Outcome) ? rewrite : null);
     }
 
     private static string? EffectiveSemanticCapabilityCode(AiQueryRequest request) =>

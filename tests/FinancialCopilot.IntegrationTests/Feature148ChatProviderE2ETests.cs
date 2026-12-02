@@ -534,7 +534,8 @@ public sealed class Feature148ProviderIsolationE2ETests(
 
         var root = await Feature148Chat.AskAsync(cyclicalWaves, "تولید گندله کگل چقدر بوده؟");
 
-        Assert.Contains("QueryInterpretationProposal_v2", cyclicalWaves.Fake.StructuredOutputSchemas);
+        // Feature 178 slice 2: the proposal contract is v3 while QuestionUnderstanding:PromptV3Enabled is on (the default).
+        Assert.Contains("QueryInterpretationProposal_v3", cyclicalWaves.Fake.StructuredOutputSchemas);
         Assert.DoesNotContain(cyclicalWaves.Reads.EntityTypes, type => !type.StartsWith("CyclicalWavesV2", StringComparison.Ordinal));
         Feature148Chat.NoOutboundCalls(cyclicalWaves.Http);
         Assert.False(root.GetProperty("clarificationRequired").GetBoolean());
@@ -930,7 +931,7 @@ public sealed class Feature148ScriptedAiModelClient : IAiModelClient
 
         var json = schema switch
         {
-            "QueryInterpretationProposal_v2" => turn?.Proposal ?? "{}",
+            "QueryInterpretationProposal_v2" or "QueryInterpretationProposal_v3" => turn?.Proposal ?? "{}",
             "ScannerParseOutput" => turn?.ScannerParse ?? "{}",
             "SymbolLookupParseOutput" => turn?.LookupParse ?? "{}",
             _ => "{}"

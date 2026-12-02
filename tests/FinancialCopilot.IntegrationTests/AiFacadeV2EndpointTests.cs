@@ -3902,7 +3902,7 @@ public sealed class V2MonthlySalesRoutingFakeAiModelClient : IAiModelClient
 
         var json = request.StructuredOutput?.SchemaName switch
         {
-            "QueryInterpretationProposal_v2" when IsIndustryComparison(request) => BuildIndustryComparisonProposal(request),
+            "QueryInterpretationProposal_v2" or "QueryInterpretationProposal_v3" when IsIndustryComparison(request) => BuildIndustryComparisonProposal(request),
             "SymbolLookupParseOutput" => BuildSymbolLookupParseJson(request),
             _ => "{}"
         };

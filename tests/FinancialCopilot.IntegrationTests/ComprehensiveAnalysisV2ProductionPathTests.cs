@@ -306,7 +306,7 @@ public sealed class ProposalAiModelClient : IAiModelClient
             return Task.FromResult(new AiModelResult(LegacyAgentSymbol is null ? "outer agent should not be needed" : "legacy agent answer", null, [], usage));
         }
 
-        var json = request.StructuredOutput?.SchemaName == "QueryInterpretationProposal_v2"
+        var json = request.StructuredOutput?.SchemaName is "QueryInterpretationProposal_v2" or "QueryInterpretationProposal_v3"
             ? CountAndGet()
             : "{}";
         return Task.FromResult(new AiModelResult(null, json, [], usage));

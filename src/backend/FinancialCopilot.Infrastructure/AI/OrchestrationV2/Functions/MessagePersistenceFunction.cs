@@ -153,7 +153,8 @@ internal sealed class MessagePersistenceFunction(
                     OptionComparison: optionComparison,
                     OptionAnalytics: optionAnalytics,
                     ProductionSalesTrendResult: productionSalesTrendResult,
-                    EntityCorrection: request.SemanticFrame?.EntityCorrection)),
+                    EntityCorrection: request.SemanticFrame?.EntityCorrection,
+                    QuestionRewrite: request.QuestionRewrite is { } rewrite && QuestionRewrite.IsShownFor(outcome) ? rewrite : null)),
             createConversation,
             cancellationToken);
         return persisted with { SuggestedActions = suggestions };

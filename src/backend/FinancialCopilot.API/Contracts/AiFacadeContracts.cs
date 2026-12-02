@@ -134,7 +134,9 @@ public sealed record AiQueryHttpResponse(
     FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
     FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null,
     // Feature 178: the mistyped symbol this answer's company was read from; absent when nothing was corrected.
-    EntityCorrectionHttpResponse? EntityCorrection = null);
+    EntityCorrectionHttpResponse? EntityCorrection = null,
+    // Feature 178 slice 2: the rewritten question this answer was computed for.
+    QuestionRewriteHttpResponse? QuestionRewrite = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -210,6 +212,8 @@ public sealed record MonthlyProductComparisonHttpItem(
 public sealed record MonthlyProductComparisonHttpEvidence(Guid ReportId, Guid RowId, string ProviderName, string ExternalReportId, string Period);
 
 public sealed record EntityCorrectionHttpResponse(string Typed, string Symbol, string CompanyName);
+
+public sealed record QuestionRewriteHttpResponse(string Original, string Rewritten);
 
 public sealed record SuggestedActionHttpResponse(
     string Id,
@@ -430,7 +434,9 @@ public sealed record AssistantMessageContentResponse(
     FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
     FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null,
     // Feature 178: the mistyped symbol this answer's company was read from; absent when nothing was corrected.
-    EntityCorrectionHttpResponse? EntityCorrection = null);
+    EntityCorrectionHttpResponse? EntityCorrection = null,
+    // Feature 178 slice 2: the rewritten question this answer was computed for.
+    QuestionRewriteHttpResponse? QuestionRewrite = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,

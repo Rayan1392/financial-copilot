@@ -89,7 +89,9 @@ public sealed record AssistantMessagePayload(
     FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
     FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null,
     // Feature 178: the mistyped symbol this answer's company was read from; null on every other turn and on old payloads.
-    EntityCorrection? EntityCorrection = null);
+    EntityCorrection? EntityCorrection = null,
+    // Feature 178 slice 2: the rewritten question this answer was computed for; null on every other turn.
+    QuestionRewrite? QuestionRewrite = null);
 
 public sealed record ConversationExchange(
     Guid ConversationId,

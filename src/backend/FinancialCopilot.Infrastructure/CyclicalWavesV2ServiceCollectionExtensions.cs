@@ -123,6 +123,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             FinancialCopilot.Infrastructure.Financial.Ingestion.NadpcoApi.ProductionSalesTrendTelemetry>();
         services.AddScoped<IProductionSalesTrendMatcher, ProductionSalesTrendMatcher>();
         services.AddScoped<IConversationalCapabilityExecutor, ProductionSalesTrendCapabilityExecutor>();
+        // Feature 179: the monthly fund portfolio card; off by default, read-only over the imported disclosures.
+        services.AddScoped<IFundPortfolioMatcher, FundPortfolioMatcher>();
+        services.AddScoped<IConversationalCapabilityExecutor, FundPortfolioCapabilityExecutor>();
         var optionAnalyticsSection = FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName;
         services.AddSingleton<IChatCapabilityAvailability>(new ChatCapabilityAvailability(
             financialData.ChatProvider, capabilitySources, relativeValuationEnabled, valuationGaugeCardsEnabled,
@@ -132,7 +135,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             configuration.GetValue<bool>($"{optionAnalyticsSection}:ScenarioEnabled"),
             configuration.GetValue<bool>($"{optionAnalyticsSection}:ScreenEnabled"),
             configuration.GetValue<bool>(
-                $"{FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions.SectionName}:Enabled")));
+                $"{FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions.SectionName}:Enabled"),
+            configuration.GetValue<bool>(
+                $"{FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioAnswersOptions.SectionName}:Enabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

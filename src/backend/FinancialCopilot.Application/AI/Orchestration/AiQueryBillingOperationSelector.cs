@@ -27,6 +27,8 @@ public static class AiQueryBillingOperationSelector
                 // Option analytics: one credit per answer with figures (OQ-196).
                 OptionAnalyticsCapability.ContractAnalysisCode or OptionAnalyticsCapability.VolatilityCode or
                     OptionAnalyticsCapability.ScenarioCode or OptionAnalyticsCapability.ScreenCode => DefaultOperationCode,
+                // Feature 179: one credit per fund card with rows (OQ-307).
+                FundPortfolioCapability.Code => DefaultOperationCode,
                 _ => DefaultOperationCode
             };
         }

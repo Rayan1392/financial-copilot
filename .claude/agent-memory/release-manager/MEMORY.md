@@ -3,6 +3,21 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.48.0
+
+- Released on 2026-12-02 (MINOR: one Added, one Fixed). Feature 179: fund portfolio card in chat, read from monthly
+  reports a data admin imports at `/admin/fund-portfolio`; BUG-091: the admin sidebar «مدیریت داده» group (data overview,
+  «پرتفوی صندوق‌ها», «دریافت تولید و فروش ماهانه»), lost in the admin redesign.
+- Two migrations ran on API start (owner acknowledged, no backup): `FixFundPortfolioAnalyticsTables` (BUG-067) and
+  `AddFundPortfolioAnswers`. No Telegram gateway change. New `.env` key: `FundPortfolioAnswers__Enabled` (default false;
+  owner turns it on after the deploy with `docker compose up -d api`). `.env.example` carries it on.
+- Develop pushed as a fast-forward from the feature branch (main worktree had another session's uncommitted files, so
+  local `develop` there stayed at `ac6794a0`); release commit `37f2e196`; prod merge `bf52c5a4`; annotated tag `v1.48.0`.
+  Release check and release-note tests 12/12. Deploy run 46930376144 succeeded (about 12.5 minutes; previous
+  `IMAGE_TAG` `9d08ccc`); api Healthy, frontend 200, worker steady; `/releases` lists 1.48.0 first.
+- Open: Feature 179 Checkpoint A (owner imports the Ahrom and Atlas workbooks, AC-01–AC-09), AC-08 keyboard/360 px,
+  AC-14 device, AC-16 Telegram; BUG-091 owner check of the sidebar.
+
 ## Release 1.46.1
 
 - Released on 2026-12-02 (PATCH: one Fixed item). BUG-081: the monthly alert is set on a new page «هشدارها» (`/alerts`,

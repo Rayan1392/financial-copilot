@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   Activity,
   Building2,
@@ -6,9 +7,11 @@ import {
   ChevronRight,
   ClipboardList,
   CreditCard,
+  Database,
   Layers3,
   LoaderCircle,
   MessagesSquare,
+  PieChart,
   Plus,
   RefreshCw,
   Search,
@@ -218,6 +221,33 @@ export function AdminPage({ user }: { user: AuthUser }) {
     description: string;
     icon: typeof Users;
   }[];
+  // BUG-091: the data pages live on their own routes; the redesigned sidebar lost their links.
+  const dataLinks = [
+    hasPermission(user, adminPermissions.dataSyncManage) && {
+      to: "/admin/data" as const,
+      label: "نمای کلی داده‌ها",
+      description: "همگام‌سازی، پایش و تطبیق",
+      icon: Database,
+    },
+    hasPermission(user, adminPermissions.dataSyncManage) && {
+      to: "/admin/fund-portfolio" as const,
+      label: "پرتفوی صندوق‌ها",
+      description: "ورود گزارش ماهانهٔ صندوق‌ها",
+      icon: PieChart,
+    },
+    (hasPermission(user, adminPermissions.noavaranMonthlyBackfillExecute) ||
+      hasPermission(user, adminPermissions.dataSyncManage)) && {
+      to: "/admin/getCompanyId" as const,
+      label: "دریافت تولید و فروش ماهانه",
+      description: "گزارش ماهانهٔ شرکت‌ها",
+      icon: Search,
+    },
+  ].filter(Boolean) as {
+    to: "/admin/data" | "/admin/fund-portfolio" | "/admin/getCompanyId";
+    label: string;
+    description: string;
+    icon: typeof Users;
+  }[];
   const [tab, setTab] = useState<AdminTab>(navigation[0]?.value ?? "users");
   const [customerSelection, setCustomerSelection] = useState<CustomerSelection | null>(null);
   const creditAttempts = useRef<CreditAttempts>(new Map());
@@ -280,6 +310,35 @@ export function AdminPage({ user }: { user: AuthUser }) {
               );
             })}
           </nav>
+
+          {dataLinks.length > 0 && (
+            <>
+              <div className="mb-3 mt-6 hidden px-3 text-[11px] font-semibold tracking-wider text-slate-500 lg:block">
+                مدیریت داده
+              </div>
+              <nav
+                aria-label="مدیریت داده"
+                className="mt-1 flex gap-1 overflow-x-auto pb-1 lg:mt-0 lg:flex-col lg:overflow-visible"
+              >
+                {dataLinks.map(({ to, label, description, icon: Icon }) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    title={`${label}: ${description}`}
+                    className="group flex min-w-max items-center gap-3 rounded-xl px-3 py-2.5 text-right text-slate-300 transition-colors hover:bg-white/5 hover:text-white lg:w-full lg:min-w-0 lg:px-3.5"
+                  >
+                    <Icon className="size-[18px] shrink-0 text-slate-400 group-hover:text-slate-200" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-sm font-medium">{label}</span>
+                      <span className="mt-0.5 hidden text-[11px] text-slate-500 lg:block lg:truncate">
+                        {description}
+                      </span>
+                    </span>
+                  </Link>
+                ))}
+              </nav>
+            </>
+          )}
 
           <div className="mt-auto hidden rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 lg:block">
             <div className="flex items-center gap-3">

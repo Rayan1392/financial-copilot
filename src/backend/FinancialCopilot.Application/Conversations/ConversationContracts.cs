@@ -91,7 +91,9 @@ public sealed record AssistantMessagePayload(
     // Feature 178: the mistyped symbol this answer's company was read from; null on every other turn and on old payloads.
     EntityCorrection? EntityCorrection = null,
     // Feature 178 slice 2: the rewritten question this answer was computed for; null on every other turn.
-    QuestionRewrite? QuestionRewrite = null);
+    QuestionRewrite? QuestionRewrite = null,
+    // Feature 179: the fund portfolio card as answered; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null);
 
 public sealed record ConversationExchange(
     Guid ConversationId,

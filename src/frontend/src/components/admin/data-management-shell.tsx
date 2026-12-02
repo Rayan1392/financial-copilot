@@ -8,6 +8,7 @@ import {
   GitCompare,
   ArrowLeft,
   Waves,
+  PieChart,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,7 @@ const navItems: NavItem[] = [
   { label: "رابط فعلی نواوران", to: "/admin/data/noavaran", icon: BarChart2 },
   { label: "پل StockMarketDB", to: "/admin/data/stockmarket", icon: Database, badge: "پل" },
   { label: "CyclicalWaves v2", to: "/admin/data/cyclicalwaves-v2", icon: Waves },
+  { label: "پرتفوی صندوق‌ها", to: "/admin/fund-portfolio", icon: PieChart },
   { label: "پایش زنده", to: "/admin/data/monitor", icon: Activity },
   { label: "تطبیق داده‌ها", to: "/admin/data/reconciliation", icon: GitCompare },
 ];

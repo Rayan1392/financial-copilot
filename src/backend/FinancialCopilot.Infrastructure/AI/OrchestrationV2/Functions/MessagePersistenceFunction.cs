@@ -62,7 +62,8 @@ internal sealed class MessagePersistenceFunction(
         FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? valuationGaugeCards = null,
         FinancialCopilot.Application.FinancialData.Options.OptionComparison? optionComparison = null,
         FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? optionAnalytics = null,
-        FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? productionSalesTrendResult = null)
+        FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? productionSalesTrendResult = null,
+        FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? fundPortfolioCard = null)
     {
         var planJson = scannerPlan is not null ? JsonSerializer.Serialize(scannerPlan) : null;
         var assistantContent = agentResponseText is { Length: > 0 }
@@ -154,7 +155,8 @@ internal sealed class MessagePersistenceFunction(
                     OptionAnalytics: optionAnalytics,
                     ProductionSalesTrendResult: productionSalesTrendResult,
                     EntityCorrection: request.SemanticFrame?.EntityCorrection,
-                    QuestionRewrite: request.QuestionRewrite is { } rewrite && QuestionRewrite.IsShownFor(outcome) ? rewrite : null)),
+                    QuestionRewrite: request.QuestionRewrite is { } rewrite && QuestionRewrite.IsShownFor(outcome) ? rewrite : null,
+                    FundPortfolioCard: fundPortfolioCard)),
             createConversation,
             cancellationToken);
         return persisted with { SuggestedActions = suggestions };

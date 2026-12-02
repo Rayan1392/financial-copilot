@@ -1,0 +1,46 @@
+﻿using FinancialCopilot.API.Security;
+using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace FinancialCopilot.API.Controllers;
+
+public sealed record FundIdentityBody(Guid? TradingInstrumentId, string? OfficialName, IReadOnlyList<string>? Aliases);
+
+/// <summary>Feature 179: funds of the monthly disclosure import, their identity (symbol, names users type) and reports.</summary>
+[ApiController]
+[Route("api/v1/admin")]
+[Authorize(Policy = AuthorizationPolicies.DataAdmin)]
+[EnableRateLimiting(RateLimitPolicies.AuthenticatedActor)]
+public sealed class FundAdminController(IFundAdminUseCases funds) : ControllerBase
+{
+    [HttpGet("funds")]
+    public async Task<ActionResult<IReadOnlyList<FundAdminSummary>>> List(CancellationToken cancellationToken) =>
+        FundAdminProblems.Json(await funds.ListFundsAsync(cancellationToken));
+
+    [HttpGet("funds/{fundId:guid}")]
+    public async Task<ActionResult<FundAdminDetail>> Get(Guid fundId, CancellationToken cancellationToken)
+    {
+        var detail = await funds.GetFundAsync(fundId, cancellationToken);
+        return detail is null ? FundAdminProblems.Refuse(this, FundImportFailure.FundNotFound, "صندوق پیدا نشد.") : FundAdminProblems.Json(detail);
+    }
+
+    [HttpPut("funds/{fundId:guid}")]
+    public async Task<ActionResult<FundIdentity>> Update(Guid fundId, [FromBody] FundIdentityBody body, CancellationToken cancellationToken)
+    {
+        var result = await funds.UpdateIdentityAsync(new FundIdentityUpdate(fundId, body.TradingInstrumentId, body.OfficialName, body.Aliases ?? []), cancellationToken);
+        return result.Failure == FundImportFailure.None ? FundAdminProblems.Json(result.Fund) : FundAdminProblems.Refuse(this, result.Failure, result.Message);
+    }
+
+    [HttpGet("fund-portfolio-instruments")]
+    public async Task<ActionResult<IReadOnlyList<FundInstrumentRef>>> Search(
+        [FromQuery] string? query,
+        [FromQuery] string? kind,
+        [FromQuery] int limit = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var searchKind = string.Equals(kind, "fund", StringComparison.OrdinalIgnoreCase) ? FundInstrumentSearchKind.Fund : FundInstrumentSearchKind.Security;
+        return FundAdminProblems.Json(await funds.SearchInstrumentsAsync(query ?? string.Empty, searchKind, limit, cancellationToken));
+    }
+}

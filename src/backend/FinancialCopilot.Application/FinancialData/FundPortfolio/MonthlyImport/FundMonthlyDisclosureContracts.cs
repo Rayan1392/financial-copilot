@@ -1,0 +1,102 @@
+using FinancialCopilot.Domain.Financial.FundPortfolio;
+
+namespace FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
+
+/// <summary>Feature 179: parser profile of the monthly portfolio disclosure template («گزارش افشای پرتفوی ماهانه»).</summary>
+public static class FundMonthlyDisclosureProfile
+{
+    public const string Version = "iran-fund-monthly-disclosure-v2";
+    public const string ProviderName = "MonthlyDisclosure";
+    public const long MaxFileBytes = 10 * 1024 * 1024;
+}
+
+/// <summary>Reads one monthly disclosure workbook. Throws <see cref="InvalidDataException"/> for an unsafe or unreadable file.</summary>
+public interface IFundMonthlyDisclosureReader
+{
+    FundMonthlyDisclosure Read(byte[] workbook, string originalFileName);
+}
+
+public enum FundDisclosureIssueSeverity
+{
+    Info,
+    Warning,
+    Error,
+    /// <summary>The report cannot be confirmed (no equity header, no period).</summary>
+    Blocking
+}
+
+public sealed record FundDisclosureIssue(
+    FundDisclosureIssueSeverity Severity,
+    string Code,
+    string Message,
+    string? SheetName = null,
+    string? Address = null,
+    string? RawValue = null);
+
+public enum FundTotalAssetsSource
+{
+    FormulaDenominator,
+    ValueOverWeight
+}
+
+public sealed record FundDisclosureSheet(int Index, string Name, string Role);
+
+/// <summary>
+/// One line of the equity, fund-unit or fixed-income section. Sold quantity is positive whatever sign the file uses.
+/// Weight is a fraction of total assets (0.1489 = 14.89%).
+/// </summary>
+public sealed record FundDisclosureLine(
+    FundDisclosureSection Section,
+    FundEquitySecurityType Kind,
+    string RawName,
+    string NormalizedName,
+    string SheetName,
+    int SheetIndex,
+    int SourceRow,
+    decimal BeginningQuantity,
+    decimal? BeginningCost,
+    decimal? BeginningValue,
+    decimal PurchasedQuantity,
+    decimal? PurchaseCost,
+    decimal SoldQuantity,
+    decimal? SaleProceeds,
+    decimal EndingQuantity,
+    decimal? EndingPrice,
+    decimal? EndingCost,
+    decimal? EndingValue,
+    decimal? EndingWeight)
+{
+    public FundHoldingChangeKind Change => FundHoldingChange.Classify(BeginningQuantity, EndingQuantity);
+    public bool IsBonusShares => FundHoldingChange.IsBonusShares(PurchasedQuantity, PurchaseCost ?? 0m);
+    public decimal ReconciliationDifference =>
+        FundHoldingChange.ReconciliationDifference(BeginningQuantity, PurchasedQuantity, SoldQuantity, EndingQuantity);
+}
+
+/// <summary>One bank deposit row (several rows may name the same bank).</summary>
+public sealed record FundDisclosureDeposit(
+    string RawName,
+    string NormalizedName,
+    string SheetName,
+    int SheetIndex,
+    int SourceRow,
+    decimal? Beginning,
+    decimal? Increase,
+    decimal? Decrease,
+    decimal? Ending,
+    decimal? EndingWeight);
+
+public sealed record FundMonthlyDisclosure(
+    string? FundNameInReport,
+    string? PeriodEndJalali,
+    DateOnly? PeriodEndDate,
+    string? PeriodStartJalali,
+    DateOnly? PeriodStartDate,
+    decimal? TotalAssets,
+    FundTotalAssetsSource? TotalAssetsSource,
+    IReadOnlyList<FundDisclosureSheet> Sheets,
+    IReadOnlyList<FundDisclosureLine> Lines,
+    IReadOnlyList<FundDisclosureDeposit> Deposits,
+    IReadOnlyList<FundDisclosureIssue> Issues)
+{
+    public bool IsBlocked => Issues.Any(issue => issue.Severity == FundDisclosureIssueSeverity.Blocking);
+}

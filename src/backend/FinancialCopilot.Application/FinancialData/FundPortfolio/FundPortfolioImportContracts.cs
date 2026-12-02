@@ -3,7 +3,9 @@ namespace FinancialCopilot.Application.FinancialData.FundPortfolio;
 public enum FundPortfolioImportTriggerType { ManualUpload, BulkBackfill, ScheduledDiscovery, Reprocess }
 public enum FundPortfolioImportRunStatus { Queued, Running, Completed, CompletedWithErrors, Cancelled, Failed }
 public enum FundPortfolioImportItemStatus { Queued, Running, Imported, Duplicate, CorrectedRevision, Partial, NeedsReview, RetryableFailure, Poisoned, Cancelled, Failed }
-public enum FundPortfolioMappingReviewType { AmbiguousFundIdentity, UnresolvedSecurity, UnknownSheet, HeaderLayoutMismatch, InvalidDate, UnitAmbiguity, ReportPeriodConflict, ReconciliationFailure }
+public enum FundPortfolioMappingReviewType { AmbiguousFundIdentity, UnresolvedSecurity, UnknownSheet, HeaderLayoutMismatch, InvalidDate, UnitAmbiguity, ReportPeriodConflict, ReconciliationFailure,
+    /// <summary>Feature 179: a security name of the monthly disclosure mapped by the admin to an instrument or to another line.</summary>
+    SecurityNameMapping }
 public enum FundPortfolioMappingReviewStatus { Pending, Approved, Rejected }
 
 public sealed record StartFundPortfolioImportRunRequest(

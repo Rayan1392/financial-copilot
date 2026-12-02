@@ -1,4 +1,4 @@
-using FinancialCopilot.Domain.Financial.FundPortfolio;
+﻿using FinancialCopilot.Domain.Financial.FundPortfolio;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -17,6 +17,11 @@ public sealed class InvestmentFundRow
     public bool IsActive { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
+    /// <summary>Feature 179: the fund's own unit instrument (ISIN «IRT…») in the market catalog.</summary>
+    public Guid? TradingInstrumentId { get; set; }
+    public string? OfficialName { get; set; }
+    /// <summary>Feature 179: JSON array of normalized names users may type for this fund («اهرم», «موج», …).</summary>
+    public string AliasesJson { get; set; } = "[]";
 }
 
 public sealed class FundPortfolioReportRow
@@ -44,6 +49,12 @@ public sealed class FundPortfolioReportRow
     public string? CorrelationId { get; set; }
     public string? SourceObjectId { get; set; }
     public Guid? SupersedesReportId { get; set; }
+    /// <summary>Feature 179: total assets in rial, from the weight formula denominator or value ÷ weight.</summary>
+    public decimal? TotalAssetsAmount { get; set; }
+    public string? TotalAssetsSource { get; set; }
+    /// <summary>Feature 179: false once a newer revision of the same fund and month replaced it.</summary>
+    public bool IsActive { get; set; } = true;
+    public string? ImportedByActorId { get; set; }
 }
 
 public sealed class FundPortfolioReportSheetRow
@@ -106,6 +117,10 @@ public sealed class InvestmentFundRowConfiguration : IEntityTypeConfiguration<In
         builder.Property(x => x.ProviderName).HasMaxLength(128).IsRequired();
         builder.HasIndex(x => new { x.ProviderName, x.ExternalFundId }).IsUnique().HasFilter("\"ExternalFundId\" IS NOT NULL");
         builder.HasIndex(x => new { x.ProviderName, x.NormalizedFundName });
+        builder.Property(x => x.OfficialName).HasMaxLength(512);
+        builder.Property(x => x.AliasesJson).HasMaxLength(4000).IsRequired().HasDefaultValue("[]");
+        builder.HasIndex(x => x.FundSymbol, "UX_InvestmentFunds_FundSymbol").IsUnique()
+            .HasFilter("\"FundSymbol\" IS NOT NULL AND \"ProviderName\" = 'MonthlyDisclosure'"); // Feature 179 funds only; v1 rows untouched
     }
 }
 
@@ -127,6 +142,11 @@ public sealed class FundPortfolioReportRowConfiguration : IEntityTypeConfigurati
         builder.HasIndex(x => new { x.ProviderName, x.FileSha256 }).IsUnique();
         builder.HasIndex(x => new { x.FundId, x.PeriodEndDate });
         builder.HasIndex(x => x.ParseStatus); builder.HasIndex(x => x.ProviderName);
+        builder.Property(x => x.TotalAssetsSource).HasMaxLength(32);
+        builder.Property(x => x.ImportedByActorId).HasMaxLength(256);
+        // IsActive: existing rows get true from the migration's column default; no model default (a bool default hides false on insert).
+        builder.HasIndex(x => new { x.FundId, x.PeriodEndDate }, "UX_FundPortfolioReports_ActiveMonth").IsUnique()
+            .HasFilter("\"IsActive\" AND \"PeriodEndDate\" IS NOT NULL AND \"ProviderName\" = 'MonthlyDisclosure'"); // Feature 179 reports only
     }
 }
 

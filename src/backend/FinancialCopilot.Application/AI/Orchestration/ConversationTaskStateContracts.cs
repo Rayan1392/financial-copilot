@@ -169,7 +169,8 @@ public sealed class ConversationDialogueGate(
     ISymbolCatalog? symbolCatalog = null,
     CanonicalEntityResolutionOptions? entityResolutionOptions = null,
     QuestionUnderstandingOptions? understandingOptions = null,
-    IQuestionRewriteProvider? questionRewriteProvider = null) : IConversationDialogueGate
+    IQuestionRewriteProvider? questionRewriteProvider = null,
+    IFundPortfolioMatcher? fundPortfolioMatcher = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -231,6 +232,11 @@ public sealed class ConversationDialogueGate(
                                 productionSalesMatcher is not null && capabilityRegistry is not null
             ? await productionSalesMatcher.MatchAsync(request, cancellationToken)
             : null;
+        // Feature 179: a fund portfolio question, after the option rules and before the symbol snapshot («اهرم» alone).
+        var fundRequest = isV2 && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
+                          productionRequest is null && fundPortfolioMatcher is not null && capabilityRegistry is not null
+            ? await fundPortfolioMatcher.MatchAsync(request, cancellationToken)
+            : null;
         // c9103364: an explicit sales-report request is interpreted without the model, so its company mentions are
         // the interpreter's own (UserExplicit) spans rather than model-proposed ones.
         QueryInterpretation? salesReportInterpretation = null;
@@ -246,6 +252,9 @@ public sealed class ConversationDialogueGate(
             ?? (productionRequest is null || capabilityRegistry is null
                 ? null
                 : ProductionSalesTrendIntentRules.BuildInterpretation(request.Message, productionRequest, capabilityRegistry.Version))
+            ?? (fundRequest is null || capabilityRegistry is null
+                ? null
+                : FundPortfolioIntentRules.BuildInterpretation(request.Message, fundRequest, capabilityRegistry.Version))
             ?? (isV2 ? TryInterpretPeerComparison(request) : null)
             ?? (isV2 && SalesReportIntentRules.IsExplicitDataRequest(request)
                 ? salesReportInterpretation = interpreter.Interpret(request.Message, grounding)
@@ -447,6 +456,18 @@ public sealed class ConversationDialogueGate(
                 .Append(new ResolvedQuerySlot(
                     QuerySlotType.MetricSet,
                     productionRequest.SlotValue,
+                    QueryValueProvenance.UserExplicit,
+                    1m,
+                    QuerySlotValidationState.Valid,
+                    capability))
+                .ToArray();
+        // Feature 179: the fund and month travel in the task state; they are the conversation's active fund (requirement 24).
+        if (fundRequest is not null && capability == FundPortfolioCapability.Code)
+            validatedFrameSlots = validatedFrameSlots
+                .Where(slot => slot.Type != QuerySlotType.MetricSet)
+                .Append(new ResolvedQuerySlot(
+                    QuerySlotType.MetricSet,
+                    fundRequest.SlotValue,
                     QueryValueProvenance.UserExplicit,
                     1m,
                     QuerySlotValidationState.Valid,

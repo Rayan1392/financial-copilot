@@ -61,7 +61,8 @@ public interface IChatCapabilityAvailability
 public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provider, ChatCapabilitySourceMap sources,
     bool cyclicalWavesV2RelativeValuationEnabled = false, bool valuationGaugeCardsEnabled = false,
     bool optionAnswersEnabled = false, bool optionContractAnalysisEnabled = false, bool optionVolatilityEnabled = false,
-    bool optionScenarioEnabled = false, bool optionScreenEnabled = false, bool productionSalesTrendEnabled = false)
+    bool optionScenarioEnabled = false, bool optionScreenEnabled = false, bool productionSalesTrendEnabled = false,
+    bool fundPortfolioEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -86,6 +87,10 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     public const string ProductionSalesTrendUnavailableReasonCode = "production_sales_trend_unavailable";
     public const string ProductionSalesTrendUnavailableMessageFa = "نمودار مقدار تولید و فروش ماهانه در حال حاضر فعال نیست.";
     public const string ProductionSalesTrendUnavailableMessageEn = "The monthly production and sales quantity chart is not enabled.";
+
+    public const string FundPortfolioUnavailableReasonCode = "fund_portfolio_unavailable";
+    public const string FundPortfolioUnavailableMessageFa = "پرتفوی ماهانهٔ صندوق‌ها در حال حاضر فعال نیست.";
+    public const string FundPortfolioUnavailableMessageEn = "Monthly fund portfolios are not enabled.";
 
     public const string RetiredMessageFa = "این قابلیت به‌دلیل توقف منبع دادهٔ قبلی غیرفعال شده است.";
     public const string UnavailableForProviderMessageFa = "این پرسش با دادهٔ منبع فعال (CyclicalWaves) قابل پاسخ نیست.";
@@ -149,6 +154,12 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         ProductionSalesTrendUnavailableMessageFa,
         ProductionSalesTrendUnavailableMessageEn);
 
+    private static readonly ChatCapabilityAvailabilityOutcome FundPortfolioUnavailable = new(
+        ChatCapabilityAvailabilityStatus.UnavailableForProvider,
+        FundPortfolioUnavailableReasonCode,
+        FundPortfolioUnavailableMessageFa,
+        FundPortfolioUnavailableMessageEn);
+
     private static readonly ChatCapabilityAvailabilityOutcome ComprehensiveAnalysisUnavailable = new(
         ChatCapabilityAvailabilityStatus.UnavailableForProvider,
         ComprehensiveAnalysisUnavailableReasonCode,
@@ -198,6 +209,11 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
                 ? ChatCapabilityAvailabilityOutcome.Available
                 : ProductionSalesTrendUnavailable;
 
+        // Feature 179: the fund card reads the stored monthly disclosures, whatever the chat provider; behind
+        // FundPortfolioAnswers:Enabled.
+        if (executionRoute == CapabilityExecutionRoutes.FundPortfolio)
+            return fundPortfolioEnabled ? ChatCapabilityAvailabilityOutcome.Available : FundPortfolioUnavailable;
+
         // Feature 159: an overridden capability is judged by its own source's matrix.
         return SourceFor(executionRoute) switch
         {
@@ -225,6 +241,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         OptionComparisonUnavailableReasonCode => persian ? OptionComparisonUnavailableMessageFa : OptionComparisonUnavailableMessageEn,
         OptionAnalyticsUnavailableReasonCode => persian ? OptionAnalyticsUnavailableMessageFa : OptionAnalyticsUnavailableMessageEn,
         ProductionSalesTrendUnavailableReasonCode => persian ? ProductionSalesTrendUnavailableMessageFa : ProductionSalesTrendUnavailableMessageEn,
+        FundPortfolioUnavailableReasonCode => persian ? FundPortfolioUnavailableMessageFa : FundPortfolioUnavailableMessageEn,
         UnavailableForProviderReasonCode => persian ? UnavailableForProviderMessageFa : UnavailableForProviderMessageEn,
         ComprehensiveAnalysisUnavailableReasonCode => persian
             ? ComprehensiveAnalysisUnavailableMessageFa

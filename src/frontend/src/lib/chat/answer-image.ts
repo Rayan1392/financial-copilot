@@ -68,6 +68,14 @@ export function gaugeImageFileName(symbol: string): string {
   return `گیج-ارزش‌گذاری-${safeFileSymbol(symbol)}-${exportDate().replaceAll("/", "-")}.png`;
 }
 
+/** Feature 179: file name of a shared fund card picture: the fund and the report's month end («1405-08-30»). */
+export function fundPortfolioImageFileName(fund: string, periodEndJalali: string | null): string {
+  const month = periodEndJalali
+    ? periodEndJalali.replaceAll("/", "-")
+    : exportDate().replaceAll("/", "-");
+  return `پرتفوی-صندوق-${safeFileSymbol(fund)}-${month}.png`;
+}
+
 /** File name of a shared production and sales picture: the symbol and today's Jalali date. */
 export function productionSalesImageFileName(symbol: string): string {
   return `تولید-و-فروش-${safeFileSymbol(symbol)}-${exportDate().replaceAll("/", "-")}.png`;

@@ -127,6 +127,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPreviewFundPortfolioImportUseCase, PreviewFundPortfolioImportUseCase>();
         services.AddScoped<IConfirmFundPortfolioImportUseCase, ConfirmFundPortfolioImportUseCase>();
         services.AddScoped<IFundAdminUseCases, FundAdminUseCases>();
+        // Feature 179 slice 2: the fund card, computed on read; the same store class serves both roles.
+        services.AddScoped<IFundPortfolioCardStore>(provider => (EfCoreFundPortfolioImportStore)provider.GetRequiredService<IFundPortfolioImportStore>());
+        services.AddScoped<IFundAliasCatalog, EfCoreFundAliasCatalog>();
+        services.AddScoped<IGetFundPortfolioCardUseCase, GetFundPortfolioCardUseCase>();
         services.AddScoped<IInvestmentFundRepository, EfCoreInvestmentFundRepository>();
         services.AddScoped<IFundPortfolioReportRepository, EfCoreFundPortfolioReportRepository>();
         services.AddSingleton<IFundPortfolioIngestionTelemetrySink, LoggingFundPortfolioIngestionTelemetry>();

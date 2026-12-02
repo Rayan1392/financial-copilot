@@ -42,7 +42,9 @@ public enum DetectedIntent
     // Feature 172: option screens (V2).
     OptionScreen,
     // Change 077 «production-sales-quantity-chart»: monthly production and sales quantities (V2).
-    ProductionSalesTrend
+    ProductionSalesTrend,
+    // Feature 179: the monthly portfolio card of one fund (V2).
+    FundPortfolio
 }
 
 public sealed record IntentDetectionInput(
@@ -200,7 +202,9 @@ public sealed record AiQueryResponse(
     FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
     FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null,
     // Feature 178: the mistyped symbol this answer's company was read from.
-    EntityCorrection? EntityCorrection = null);
+    EntityCorrection? EntityCorrection = null,
+    // Feature 179: the fund portfolio card; null on every other turn.
+    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,

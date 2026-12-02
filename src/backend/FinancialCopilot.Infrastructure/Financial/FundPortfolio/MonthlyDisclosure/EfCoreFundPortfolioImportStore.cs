@@ -12,7 +12,7 @@ namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclos
 /// Feature 179: persistence of the monthly import in the fund tables of specs 100/102 (FinancialProviderDbContext).
 /// Only funds and reports of provider «MonthlyDisclosure» are read or written; the v1 rows are left alone.
 /// </summary>
-public sealed class EfCoreFundPortfolioImportStore(FinancialProviderDbContext db) : IFundPortfolioImportStore
+public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbContext db) : IFundPortfolioImportStore
 {
     private const string Provider = FundMonthlyDisclosureProfile.ProviderName;
     private const string XlsxMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

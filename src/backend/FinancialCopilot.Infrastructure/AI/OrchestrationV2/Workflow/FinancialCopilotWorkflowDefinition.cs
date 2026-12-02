@@ -747,6 +747,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 OptionAnalyticsUnavailable analyticsUnavailable => OptionGuideLine.Append(OptionAnalyticsTextComposer.Unavailable(analyticsUnavailable), OptionGuideUrl),
                 OptionScenarioUnavailable scenarioUnavailable => OptionGuideLine.Append(OptionAnalyticsTextComposer.Unavailable(scenarioUnavailable), OptionGuideUrl),
                 OptionScreenUnavailable screenUnavailable => OptionGuideLine.Append(OptionAnalyticsTextComposer.Unavailable(screenUnavailable), OptionGuideUrl),
+                FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard fundCard => FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioTextComposer.Compose(fundCard),
                 FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult productionSales =>
                     FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendTextComposer.Compose(productionSales),
                 FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendUnavailable productionUnavailable =>
@@ -814,7 +815,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 OptionComparison: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Options.OptionComparison,
                 OptionAnalytics: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics is { } analyticsPayload && analyticsPayload.HasFigures() ? analyticsPayload : null,
                 IndustryComparison: (semantic.Execution.Payload as IndustryRelativeValuationPayload)?.ReadModel,
-                ProductionSalesTrendResult: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult);
+                ProductionSalesTrendResult: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult,
+                FundPortfolioCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard);
         }
 
         if (request.SemanticFrame is null && request.SemanticRoutingDisposition is "Unsupported" or "Clarification")
@@ -1767,7 +1769,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             OptionComparison: msg.OptionComparison,
             OptionAnalytics: msg.OptionAnalytics,
             GroundedAnalysisOffer: analysisOffer,
-            ProductionSalesTrendResult: msg.ProductionSalesTrendResult);
+            ProductionSalesTrendResult: msg.ProductionSalesTrendResult,
+            FundPortfolioCard: msg.FundPortfolioCard);
     }
 
     /// <summary>
@@ -2290,10 +2293,10 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     {
         using var stepActivity = ActivitySource.StartActivity("Step6.Persistence");
 
-        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.ProductionSalesTrend
+        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio
             ? msg.AgentResponseText
             : null;
-        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.ProductionSalesTrend
+        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio
             ? msg.GroundedAnswer
             : textAnswer;
 
@@ -2344,6 +2347,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              optionComparison: msg.OptionComparison,
              optionAnalytics: msg.OptionAnalytics,
              productionSalesTrendResult: msg.ProductionSalesTrendResult,
+             fundPortfolioCard: msg.FundPortfolioCard,
              disclosureListingResult: msg.DisclosureListingResult,
              psVisualizationResult: msg.PsVisualizationResult,
              deterministicSuggestedActions: msg.SuggestedActions,
@@ -2389,6 +2393,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              OptionComparison: msg.OptionComparison,
             OptionAnalytics: msg.OptionAnalytics,
              ProductionSalesTrendResult: msg.ProductionSalesTrendResult,
+             FundPortfolioCard: msg.FundPortfolioCard,
              GroundedAnalysis: groundedAnalysisHint,
              Sources: AnswerSources(msg));
     }
@@ -2454,6 +2459,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             OptionComparison: msg.OptionComparison,
             OptionAnalytics: msg.OptionAnalytics,
             ProductionSalesTrendResult: msg.ProductionSalesTrendResult,
+            FundPortfolioCard: msg.FundPortfolioCard,
             DisclosureListingResult: msg.DisclosureListingResult,
             PsVisualizationResult: msg.PsVisualizationResult,
             Outcome: msg.Outcome,
@@ -2703,6 +2709,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         ValuationGaugeCapability.Code => DetectedIntent.ValuationGauges,
         OptionComparisonCapability.Code => DetectedIntent.OptionComparison,
         ProductionSalesTrendCapability.Code => DetectedIntent.ProductionSalesTrend,
+        FundPortfolioCapability.Code => DetectedIntent.FundPortfolio,
         OptionAnalyticsCapability.ContractAnalysisCode => DetectedIntent.OptionContractAnalysis,
         OptionAnalyticsCapability.VolatilityCode => DetectedIntent.OptionVolatility,
         OptionAnalyticsCapability.ScenarioCode => DetectedIntent.OptionScenario,

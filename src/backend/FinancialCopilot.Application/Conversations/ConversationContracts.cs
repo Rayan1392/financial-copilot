@@ -89,7 +89,9 @@ public sealed record AssistantMessagePayload(
     FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
     FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null,
     // Feature 178: the mistyped symbol this answer's company was read from; null on every other turn and on old payloads.
-    EntityCorrection? EntityCorrection = null);
+    EntityCorrection? EntityCorrection = null,
+    // Feature 179: the fund portfolio card as answered; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null);
 
 public sealed record ConversationExchange(
     Guid ConversationId,

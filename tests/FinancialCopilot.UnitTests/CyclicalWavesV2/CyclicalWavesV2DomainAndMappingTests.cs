@@ -256,6 +256,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Feature 179: the fund card is behind FundPortfolioAnswers:Enabled, off by default in both modes.
+            if (route == CapabilityExecutionRoutes.FundPortfolio)
+            {
+                Assert.Equal(ChatCapabilityAvailability.FundPortfolioUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.FundPortfolioUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             Assert.True(inNoavaran.IsAvailable, route);
             Assert.Equal(ChatCapabilityAvailability.CyclicalWavesSupportedRoutes.Contains(route), inCyclicalWaves.IsAvailable);
             if (!inCyclicalWaves.IsAvailable)

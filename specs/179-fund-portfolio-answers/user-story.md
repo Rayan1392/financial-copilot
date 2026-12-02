@@ -214,7 +214,7 @@ Persian, RTL, phone first. The mockup was reviewed at Gate A: https://claude.ai/
 1. Header with month chips.
 2. Summary tiles.
 3. Asset-mix bar with a legend in text.
-4. Changes: four counters that act as filters (ورود / خروج / افزایش / کاهش), then the new entries, the full exits, and the largest purchases and sales.
+4. Changes: four counters that act as filters (ورود / خروج / افزایش / کاهش), then the new entries, the full exits, and the largest purchases and sales. *Redesigned by `changes/changes-board`: entries and exits board, purchases and sales on one scale, details on click.*
 5. Top ten holdings, with «نمایش همهٔ N نماد» to show the rest.
 6. Footer with the source line and image share.
 

@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+## [1.48.0] - 2026-12-02
+
+پرتفوی ماهانهٔ صندوق‌ها در گفتگو و بازگشت بخش «مدیریت داده» به منوی پنل ادمین.
+
 ### Added
 
 - «پرتفوی صندوق»: با نوشتن نام یک صندوق، مثلاً «پرتفوی اهرم» یا «صندوق اطلس»، کارتی می‌بینید با دارایی‌های صندوق در پایان ماه، ترکیب دارایی‌ها، نمادهای تازه واردشده و خارج‌شده، بیشترین خرید و فروش ماه و ماه‌های دیگر ثبت‌شده. داده از گزارش ماهانهٔ پرتفوی صندوق است، نه وضعیت لحظه‌ای. هر کارت یک اعتبار دارد و رفتن به ماه دیگر در همان کارت رایگان است.
@@ -861,7 +865,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.47.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.48.0...develop
+[1.48.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.47.0...v1.48.0
 [1.47.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.46.1...v1.47.0
 [1.46.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.46.0...v1.46.1
 [1.46.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.45.1...v1.46.0

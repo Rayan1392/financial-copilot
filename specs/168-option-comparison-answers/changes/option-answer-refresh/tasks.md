@@ -1,6 +1,8 @@
 # Tasks: Refresh of option answer cards without a charge
 
 Status: Gate B: Approved by the owner on 2026-12-02 («Gate B تأیید», after the written plan was presented). Gate A: Approved by the owner on 2026-12-02
+Implementation: closed on 2026-12-02 at the owner's word («اگه کار دیگه نداری تسک رو ببند»). All three steps are committed
+(`6b96ab29`, `effe1a64`, `65e377d9`); not released. Left with the owner: AC-14. Follow-ups are in `specs/backlog.md`.
 
 ## Feature Folder
 
@@ -41,7 +43,7 @@ Status: Gate B: Approved by the owner on 2026-12-02 («Gate B تأیید», afte
 - [x] 1.10 PostgreSQL measurement of the read (NFR) and the E2E test of task group 4.
 - [x] 1.11 Docs: `docs/domain-glossary.md` (option answer refresh), `specs/README.md` index entry, 168 `user-story.md` pointer,
   `CHANGELOG.md` under `## [Unreleased]` (`Added`, Persian), the two configuration keys in the configuration reference.
-- [~] 1.12 **Checkpoint:** step 1 is reported with its test results (see "Result of step 1"); AC-14 waits for the owner.
+- [x] 1.12 **Checkpoint:** step 1 is reported with its test results (see "Result of step 1"); AC-14 waits for the owner.
 
 ### 2. Step 2 — contract analysis, volatility and screen
 
@@ -82,7 +84,8 @@ Status: Gate B: Approved by the owner on 2026-12-02 («Gate B تأیید», afte
 - [x] `dotnet ef migrations has-pending-model-changes` reports none for the conversations and the financial DbContexts.
 - [x] In `src/frontend`: lint, test and build green; typecheck adds nothing beyond the baseline. Lint was run on the files of this
   change, not on the whole tree.
-- [~] Acceptance criteria of the step checked; AC-14 by the owner. AC-01 to AC-11 are checked for the comparison card; AC-14 is open.
+- [~] Acceptance criteria of the step checked; AC-14 by the owner. AC-01 to AC-13 are checked (AC-12 in step 2, AC-13 in step 3);
+  AC-14 is open with the owner.
 - [x] Docs and CHANGELOG updated; questions, deferred work and defects recorded.
 
 ## Expected Files

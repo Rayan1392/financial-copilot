@@ -218,7 +218,7 @@ public sealed class FundPortfolioImportUseCases179Tests
 
         public void Add(FundInstrumentRef instrument) => all.Add(instrument);
 
-        public Task<IReadOnlyDictionary<string, FundInstrumentRef>> MatchExactAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyDictionary<string, FundInstrumentRef>> MatchAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<string, FundInstrumentRef>>(all
                 .Where(item => normalizedNames.Contains(FundSecurityName.Normalize(item.Name)))
                 .ToDictionary(item => FundSecurityName.Normalize(item.Name)));

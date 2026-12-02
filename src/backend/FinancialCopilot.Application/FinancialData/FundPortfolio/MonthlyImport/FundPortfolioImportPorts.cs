@@ -16,8 +16,8 @@ public enum FundInstrumentSearchKind
 /// <summary>Feature 179: the market catalog seen from the fund import (TradingInstruments, Companies).</summary>
 public interface IFundSecurityCatalog
 {
-    /// <summary>Exact match of normalized names (<see cref="FundSecurityName.Normalize"/>) against company and instrument names.</summary>
-    Task<IReadOnlyDictionary<string, FundInstrumentRef>> MatchExactAsync(
+    /// <summary>The instrument of each normalized name that fits exactly one security (<see cref="FundSecurityMatchIndex"/>).</summary>
+    Task<IReadOnlyDictionary<string, FundInstrumentRef>> MatchAsync(
         IReadOnlyCollection<string> normalizedNames,
         CancellationToken cancellationToken);
 

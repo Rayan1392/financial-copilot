@@ -303,7 +303,7 @@ public sealed class FundPortfolioCard179Tests
 
     private sealed class Catalog : IFundSecurityCatalog
     {
-        public Task<IReadOnlyDictionary<string, FundInstrumentRef>> MatchExactAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyDictionary<string, FundInstrumentRef>> MatchAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<string, FundInstrumentRef>>(new Dictionary<string, FundInstrumentRef>());
 
         public Task<IReadOnlyList<FundInstrumentRef>> SearchAsync(string query, FundInstrumentSearchKind kind, int limit, CancellationToken cancellationToken) =>

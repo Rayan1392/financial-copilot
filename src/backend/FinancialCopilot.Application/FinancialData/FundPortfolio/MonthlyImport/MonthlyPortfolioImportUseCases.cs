@@ -104,7 +104,7 @@ public sealed record FundImportConfirmResult(
 
 /// <summary>
 /// Feature 179: resolves the lines of a disclosure to a matching key. Order: the admin's saved mapping,
-/// then an exact name match in the market catalog, else the line stays unresolved under its own name.
+/// then the market catalog (<see cref="FundSecurityMatchIndex"/>), else the line stays unresolved under its own name.
 /// </summary>
 public static class FundLineResolution
 {
@@ -123,7 +123,7 @@ public static class FundLineResolution
         var rest = names.Where(name => !mappings.ContainsKey(name)).ToArray();
         if (rest.Length > 0)
         {
-            var matched = await catalog.MatchExactAsync(rest, cancellationToken);
+            var matched = await catalog.MatchAsync(rest, cancellationToken);
             foreach (var (name, instrument) in matched) instruments[name] = instrument.TradingInstrumentId;
         }
 

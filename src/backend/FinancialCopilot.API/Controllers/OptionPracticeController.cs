@@ -170,7 +170,10 @@ public sealed class OptionPracticeController(
                 : Failure(outcome.Failure, outcome.Rejection);
         });
 
-    /// <summary>One page of <c>orders</c>, <c>events</c>, <c>ledger</c> or <c>records</c>, newest first, at most 50 items.</summary>
+    /// <summary>
+    /// One page of <c>orders</c>, <c>trades</c> (filled orders), <c>events</c>, <c>ledger</c> or <c>records</c>, newest first, at
+    /// most 50 items.
+    /// </summary>
     [HttpGet("history")]
     [Authorize(Policy = AuthorizationPolicies.OptionPracticeReadSelf)]
     public async Task<ActionResult<OptionPracticeHistoryResponse>> History(
@@ -183,6 +186,7 @@ public sealed class OptionPracticeController(
             "events" => PracticeHistoryKind.Events,
             "ledger" => PracticeHistoryKind.Ledger,
             "records" => PracticeHistoryKind.Records,
+            "trades" => PracticeHistoryKind.Trades,
             _ => null
         };
         if (wanted is null || cursor is { Length: > 64 }) return Failure(StatusCodes.Status400BadRequest, "bad_history_request");

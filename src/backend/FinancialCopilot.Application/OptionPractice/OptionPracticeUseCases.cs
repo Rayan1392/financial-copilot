@@ -165,8 +165,11 @@ public sealed class OptionPracticeUseCases(
         var page = new PracticeHistoryPage(kind, [], [], [], [], null);
         switch (kind)
         {
-            case PracticeHistoryKind.Orders when PracticeHistoryCursor.TryRead(cursor, out PracticeCursor? after):
-                var orders = await accounts.ListDecidedOrdersAsync(account.Id, after, take + 1, cancellationToken);
+            case PracticeHistoryKind.Orders or PracticeHistoryKind.Trades
+                when PracticeHistoryCursor.TryRead(cursor, out PracticeCursor? after):
+                var orders = kind == PracticeHistoryKind.Trades
+                    ? await accounts.ListFilledOrdersAsync(account.Id, after, take + 1, cancellationToken)
+                    : await accounts.ListDecidedOrdersAsync(account.Id, after, take + 1, cancellationToken);
                 return page with
                 {
                     Orders = [.. orders.Take(take)],
@@ -256,6 +259,10 @@ public sealed class OptionPracticeUseCases(
         var awaiting = account.PendingOrders.Where(order => account.IsAwaitingJudgement(order, now, dates))
             .Select(order => order.Id).ToHashSet();
         var records = await accounts.ListDailyRecordsAsync(account.Id, null, RecentRecords, cancellationToken);
+        var held = account.OpenPositions.Select(position => position.Contract.InstrumentId).Distinct().ToArray();
+        var latestPrices = held.Length == 0
+            ? new Dictionary<Guid, PracticeLatestPrice>()
+            : await market.ListLatestPricesAsync(held, cancellationToken);
         return new PracticeAccountView(
             account,
             now.Date,
@@ -267,7 +274,11 @@ public sealed class OptionPracticeUseCases(
                 .Select(position => position.Id).ToHashSet(),
             awaiting.Count == 0 && !(account.NextResetAt > now.Instant),
             options.ChecksSession,
-            options.EndOfDayEnabled);
+            options.EndOfDayEnabled)
+        {
+            LatestPrices = latestPrices,
+            TradeFeeRate = answersOptions.PracticeFees().Trade
+        };
     }
 }
 

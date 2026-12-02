@@ -99,6 +99,10 @@ public interface IPracticeAccountRepository
     Task<IReadOnlyList<PracticeOrder>> ListDecidedOrdersAsync(
         Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken);
 
+    /// <summary>Filled orders only, in the order and with the cursor of <see cref="ListDecidedOrdersAsync"/>.</summary>
+    Task<IReadOnlyList<PracticeOrder>> ListFilledOrdersAsync(
+        Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<PracticeEventItem>> ListEventsAsync(
         Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken);
 
@@ -142,6 +146,12 @@ public sealed record PracticeContractFigures(decimal? TheoreticalValue, decimal?
 {
     public static readonly PracticeContractFigures None = new(null, null, null);
 }
+
+/// <summary>
+/// Change 174 broker-style-terminal (OQ-267): the newest stored trade price of a contract and its session. Shown beside the
+/// end-of-day value as an estimate; it never enters a balance, a total or a record.
+/// </summary>
+public sealed record PracticeLatestPrice(decimal Price, DateOnly TradingDate);
 
 /// <summary>Stored market data in the terms of the practice. Never calls a provider.</summary>
 public interface IPracticeMarketReader
@@ -189,6 +199,12 @@ public interface IPracticeMarketReader
     /// </summary>
     Task<IReadOnlyDictionary<string, PracticeContractFigures>?> GetChainFiguresAsync(
         string underlyingSymbol, DateOnly expiry, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The newest stored trade price of each of these contracts, in one query; a contract without a positive price is absent.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, PracticeLatestPrice>> ListLatestPricesAsync(
+        IReadOnlyCollection<Guid> contractInstrumentIds, CancellationToken cancellationToken);
 }
 
 public enum PracticeRunKind
@@ -247,7 +263,14 @@ public sealed record PracticeAccountView(
     IReadOnlySet<Guid> ExerciseClosed,
     bool ResetAllowed,
     bool SessionFillEnabled,
-    bool EndOfDayEnabled);
+    bool EndOfDayEnabled)
+{
+    /// <summary>Latest trade prices of the open positions' contracts by instrument (OQ-267); a missing one is absent.</summary>
+    public IReadOnlyDictionary<Guid, PracticeLatestPrice> LatestPrices { get; init; } = new Dictionary<Guid, PracticeLatestPrice>();
+
+    /// <summary>The trade fee rate, so the estimate with the latest price can take off the fee a sale would pay (OQ-267).</summary>
+    public decimal TradeFeeRate { get; init; }
+}
 
 /// <param name="TradingDate">The date an order placed now is judged on.</param>
 /// <param name="BreakEvenAtZero">Break-even at expiry is this plus <paramref name="BreakEvenPerRial"/> × premium.</param>
@@ -297,7 +320,10 @@ public enum PracticeHistoryKind
     Orders,
     Events,
     Ledger,
-    Records
+    Records,
+
+    /// <summary>Change 174 broker-style-terminal: filled orders only; the page is in <c>Orders</c>.</summary>
+    Trades
 }
 
 /// <summary>One page of one list; only the list of <paramref name="Kind"/> is filled.</summary>

@@ -258,6 +258,7 @@ public sealed class OptionPractice174RunTests
         Assert.Equal([today.Id], view.AwaitingJudgement);
         Assert.DoesNotContain(tomorrow.Id, view.AwaitingJudgement);
         Assert.Equal((false, Tuesday, Wednesday), (view.ResetAllowed, view.Today, view.OrderTradingDate));
+        Assert.Equal(new OptionAnswersOptions().Fees.Trade, view.TradeFeeRate);
         Assert.Null(await test.UseCases().GetAsync(account.TenantId, Guid.NewGuid(), default));
     }
 
@@ -376,6 +377,10 @@ public sealed class OptionPractice174RunTests
         public Task<IReadOnlyDictionary<string, PracticeContractFigures>?> GetChainFiguresAsync(
             string underlyingSymbol, DateOnly expiry, CancellationToken cancellationToken) =>
             throw new NotSupportedException("The runs never read the chain.");
+
+        public Task<IReadOnlyDictionary<Guid, PracticeLatestPrice>> ListLatestPricesAsync(
+            IReadOnlyCollection<Guid> contractInstrumentIds, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The runs never read the latest prices.");
     }
 
     private sealed class FakeAccounts(PracticeAccount[] accounts) : IPracticeAccountRepository
@@ -409,6 +414,10 @@ public sealed class OptionPractice174RunTests
             Task.FromResult(Of(accountId).SelectMany(account => account.Orders).FirstOrDefault(order => order.Id == orderId));
 
         public Task<IReadOnlyList<PracticeOrder>> ListDecidedOrdersAsync(
+            Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PracticeOrder>>([]);
+
+        public Task<IReadOnlyList<PracticeOrder>> ListFilledOrdersAsync(
             Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<PracticeOrder>>([]);
 

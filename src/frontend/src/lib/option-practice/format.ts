@@ -9,6 +9,13 @@ export const rial = (amount: number) => `${formatNumber(amount)} ریال`;
 
 export const sideText = (side: "call" | "put") => (side === "call" ? "اختیار خرید" : "اختیار فروش");
 
+/**
+ * Change 174 broker-style-terminal (OQ-266, amends D10 of 174): the colour of a profit, a loss or a price change, which
+ * always keeps its sign too. Only the colour differs: same size and weight, no animation. Zero has none.
+ */
+export const toneClass = (value: number) =>
+  value > 0 ? "gain-text" : value < 0 ? "loss-text" : undefined;
+
 const CLOCK = new Intl.DateTimeFormat("fa-IR", {
   timeZone: "Asia/Tehran",
   hour: "2-digit",

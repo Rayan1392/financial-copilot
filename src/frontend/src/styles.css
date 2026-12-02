@@ -380,6 +380,23 @@
   color: oklch(0.45 0.12 160);
 }
 
+/* Change 174 broker-style-terminal (OQ-266): profit, loss and price changes of the option practice, always with their
+   sign. Measured against background, surface, card, muted and the chain's shaded cells (surface + emerald/10): gain
+   7.29:1 or more in the dark theme and 5.30:1 in the light one, loss 5.85:1 and 5.17:1. The dark theme's destructive
+   would fall to 4.18:1 on the shaded cells. */
+.gain-text {
+  color: var(--emerald);
+}
+.light .gain-text {
+  color: oklch(0.45 0.12 160);
+}
+.loss-text {
+  color: oklch(0.7 0.17 22);
+}
+.light .loss-text {
+  color: oklch(0.5 0.2 22);
+}
+
 /* Gold as text on the mobile surfaces: the light theme's gold is too light for 4.5:1. */
 .mobile-gold-text {
   color: var(--gold);

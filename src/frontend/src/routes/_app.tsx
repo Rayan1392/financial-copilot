@@ -4,14 +4,16 @@ import { ConversationSidebar } from "@/components/app/sidebar";
 import { ContextPanel } from "@/components/app/context-panel";
 import { ChatHeader } from "@/components/app/chat-header";
 import { ExperienceBanner } from "@/components/app/experience-banner";
-import { useSidebarPreferences } from "@/components/app/use-sidebar-preferences";
+import { useAppColumns } from "@/components/app/use-app-columns";
+import { useTerminalLayout } from "@/lib/route-layout";
 import { clientMobileRedirectTarget } from "@/lib/experience/client";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ location }) => {
     if (typeof window === "undefined") return;
     // Keep the requested path so login returns to it; /auth sanitizes the value with safeInternalPath.
-    if (!(await isAuthenticated())) throw redirect({ to: "/auth", search: { redirect: location.href } });
+    if (!(await isAuthenticated()))
+      throw redirect({ to: "/auth", search: { redirect: location.href } });
     const mobileTarget = clientMobileRedirectTarget(location.href);
     if (mobileTarget) throw redirect({ href: mobileTarget, replace: true });
   },
@@ -19,7 +21,8 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-  const { historyCollapsed, marketCollapsed, toggleHistory, toggleMarket } = useSidebarPreferences();
+  const { historyCollapsed, toggleHistory, showMarket, marketCollapsed, toggleMarket } =
+    useAppColumns(useTerminalLayout());
 
   return (
     <div dir="rtl" className="flex h-screen w-full overflow-hidden bg-background text-foreground">
@@ -31,7 +34,7 @@ function AppLayout() {
           <Outlet />
         </div>
       </main>
-      <ContextPanel collapsed={marketCollapsed} onToggle={toggleMarket} />
+      {showMarket && <ContextPanel collapsed={marketCollapsed} onToggle={toggleMarket} />}
     </div>
   );
 }

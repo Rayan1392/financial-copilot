@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   PracticeAccount,
+  PracticeChain,
   PracticeOrder,
   PracticePosition,
   PracticeQuote,
@@ -12,9 +13,12 @@ import { tradeFee } from "@/lib/option-practice/cost";
 import { daysBetween } from "@/lib/option-practice/format";
 import {
   ALL_PRACTICE_TEXTS,
+  PANEL_TEXT,
   PRACTICE_LABEL,
   PRACTICE_LIMITS,
   PRACTICE_TEXT,
+  TERMINAL_TEXT,
+  TICKET_TEXT,
   eventText,
   failureText,
   ledgerText,
@@ -70,6 +74,7 @@ const account: PracticeAccount = {
   resetAllowed: true,
   sessionCheckOn: true,
   endOfDayOn: true,
+  tradeFeeRate: 0.001,
 };
 
 const quote: PracticeQuote = {
@@ -138,6 +143,45 @@ const position: PracticePosition = {
   value: 276_000,
   exerciseRequested: false,
   exerciseClosed: false,
+  latestPrice: null,
+  latestTradingDate: null,
+};
+
+const chain: PracticeChain = {
+  underlyingSymbol: "اخابر",
+  underlyingPrice: 1_480,
+  underlyingTradingDate: "2026-12-01",
+  underlyingChangePercent: null,
+  expiry: "2027-01-30",
+  expiries: ["2027-01-30"],
+  atTheMoneyStrike: 1_400,
+  rows: [
+    {
+      strike: 1_400,
+      call: {
+        symbol: "ضمخا9025",
+        side: "call",
+        strike: 1_400,
+        contractSize: 1_000,
+        lastPrice: 138,
+        lastChangePercent: null,
+        closingPrice: null,
+        closingChangePercent: null,
+        sessionDate: "2026-12-01",
+        bid: null,
+        bidDepth: null,
+        ask: 140,
+        askDepth: 10,
+        openInterest: null,
+        theoreticalValue: null,
+        impliedVolatility: null,
+      },
+      put: null,
+    },
+  ],
+  orderBookObservedAt: null,
+  figuresAvailable: true,
+  computedAt: "2026-12-01T08:01:00Z",
 };
 
 const started = (change: Partial<PracticeAccount> = {}) =>
@@ -151,6 +195,7 @@ const held = (change: Partial<PracticePosition> = {}, rest: Partial<PracticeAcco
     ...rest,
   });
 
+/** The phone route (`/m/option-practice`); every behaviour of slice 1 holds on it (AC-13). */
 function open() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -169,14 +214,40 @@ function authChanged(client: QueryClient) {
   });
 }
 
-async function fillForm(quantity: string, limit: string) {
-  fireEvent.change(await screen.findByLabelText("نماد قرارداد"), { target: { value: "ضمخا9025" } });
-  fireEvent.click(screen.getByRole("button", { name: "نمایش قرارداد" }));
-  fireEvent.change(await screen.findByLabelText("تعداد قرارداد"), { target: { value: quantity } });
-  fireEvent.change(screen.getByLabelText("سقف قیمت هر سهم (ریال)"), { target: { value: limit } });
+/** The ticket opened from the chain's buy button, in its bottom sheet. */
+async function buyTicket() {
+  fireEvent.click(await screen.findByRole("button", { name: "خرید ضمخا9025" }, { timeout: 5_000 }));
+  return within(await screen.findByRole("dialog", { name: `${TICKET_TEXT.buyTitle} ضمخا9025` }));
 }
 
-const figure = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
+async function fillForm(quantity: string, limit: string) {
+  const ticket = await buyTicket();
+  fireEvent.change(await ticket.findByLabelText(TICKET_TEXT.quantity), {
+    target: { value: quantity },
+  });
+  fireEvent.change(ticket.getByLabelText(TICKET_TEXT.buyLimit), { target: { value: limit } });
+  return ticket;
+}
+
+/** Opens a tab of the phone page, then the given parts inside it. */
+async function show(tab: RegExp, ...parts: string[]) {
+  fireEvent.click(await screen.findByRole("tab", { name: tab }));
+  for (const part of parts) fireEvent.click(await screen.findByRole("button", { name: part }));
+}
+
+const positionsTab = /^موقعیت‌ها/;
+const ordersTab = /^سفارش‌ها/;
+const moreTab = new RegExp(`^${PANEL_TEXT.more}$`);
+
+/** The first position's card on the positions tab. */
+async function positionCard() {
+  await show(positionsTab);
+  const list = await screen.findByRole("list", { name: PANEL_TEXT.positions });
+  return within(within(list).getAllByRole("listitem")[0]);
+}
+
+const figure = (label: string, scope: Pick<typeof screen, "getByText"> = screen) =>
+  scope.getByText(label).nextElementSibling?.textContent;
 
 const button = (name: string) => screen.findByRole("button", { name });
 
@@ -185,11 +256,16 @@ beforeEach(() => {
   api.getPracticeQuote.mockResolvedValue({ ok: true, value: quote });
   api.getPracticeUnderlyings.mockResolvedValue({
     ok: true,
-    value: { symbols: [], suggested: null },
+    value: { symbols: ["اخابر"], suggested: "اخابر" },
   });
+  api.getPracticeChain.mockResolvedValue({ ok: true, value: chain });
   auth.user = { tenantId: "t", userId: "u" };
   auth.listeners.clear();
+  // A phone's width: the chain, the positions and the history are cards (D4).
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(375);
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("option practice page", () => {
   it.each([
@@ -209,7 +285,8 @@ describe("option practice page", () => {
     api.startPractice.mockResolvedValue({ ok: true, value: account });
     open();
     fireEvent.click(await screen.findByRole("button", { name: "شروع تمرین" }));
-    expect((await screen.findAllByText("۱٬۰۰۰٬۰۰۰٬۰۰۰ ریال")).length).toBe(2);
+    await screen.findByText("موجودی مجازی");
+    expect(figure(TERMINAL_TEXT.freeCash)).toBe("۱٬۰۰۰٬۰۰۰٬۰۰۰ ریال");
   });
 
   it("loads again when a token refresh drops the first answer", async () => {
@@ -225,7 +302,10 @@ describe("option practice page", () => {
     const client = open();
     await fillForm("2", "150");
     authChanged(client);
-    expect((screen.getByLabelText("تعداد قرارداد") as HTMLInputElement).value).toBe("2");
+    // The cleared quote is read again; the draft is the page's, not the quote's.
+    expect(((await screen.findByLabelText(TICKET_TEXT.quantity)) as HTMLInputElement).value).toBe(
+      "2",
+    );
   });
 
   it("never shows one person's practice to the next one", async () => {
@@ -250,11 +330,11 @@ describe("option practice page", () => {
     api.getPractice.mockResolvedValue({ ok: true, value: account });
     api.placePracticeOrder.mockResolvedValue({ ok: true, value: order });
     open();
-    await fillForm("۲", "۱۵۰");
-    expect(figure("بیشترین زیان ممکن (با کارمزد)")).toBe("۳۰۰٬۳۰۰ ریال");
-    expect(figure("سربه‌سر در سررسید (دارایی پایه بالاتر از)")).toBe("۱٬۵۵۰ ریال");
-    fireEvent.click(screen.getByRole("button", { name: "ثبت سفارش مجازی" }));
-    expect((await screen.findByRole("status")).textContent).toContain("۱۴۰۵/۰۹/۱۰");
+    const ticket = await fillForm("۲", "۱۵۰");
+    expect(figure(TICKET_TEXT.largestLoss, ticket)).toBe("۳۰۰٬۳۰۰ ریال");
+    expect(figure(TICKET_TEXT.breakEvenCall, ticket)).toBe("۱٬۵۵۰ ریال");
+    fireEvent.click(ticket.getByRole("button", { name: TICKET_TEXT.submit }));
+    expect((await ticket.findByRole("status")).textContent).toContain("۱۴۰۵/۰۹/۱۰");
     expect(api.placePracticeOrder.mock.calls[0][0].data).toMatchObject({
       contractSymbol: "ضمخا9025",
       quantity: 2,
@@ -266,14 +346,14 @@ describe("option practice page", () => {
     api.getPractice.mockResolvedValue({ ok: true, value: account });
     api.placePracticeOrder.mockRejectedValue(new Error("lost"));
     open();
-    await fillForm("2", "150");
-    const submit = screen.getByRole("button", { name: "ثبت سفارش مجازی" });
+    const ticket = await fillForm("2", "150");
+    const submit = ticket.getByRole("button", { name: TICKET_TEXT.submit });
     fireEvent.click(submit);
-    await screen.findByRole("alert");
+    await ticket.findByRole("alert");
     fireEvent.click(submit);
     await waitFor(() => expect(api.placePracticeOrder).toHaveBeenCalledTimes(2));
-    await screen.findByRole("alert");
-    fireEvent.change(screen.getByLabelText("تعداد قرارداد"), { target: { value: "3" } });
+    await ticket.findByRole("alert");
+    fireEvent.change(ticket.getByLabelText(TICKET_TEXT.quantity), { target: { value: "3" } });
     fireEvent.click(submit);
     await waitFor(() => expect(api.placePracticeOrder).toHaveBeenCalledTimes(3));
     const keys = api.placePracticeOrder.mock.calls.map((call) => call[0].data.idempotencyKey);
@@ -282,37 +362,34 @@ describe("option practice page", () => {
   });
 
   it("says why an order was refused and why an order was not filled", async () => {
-    api.getPractice.mockResolvedValue({
+    started();
+    api.getPracticeHistory.mockResolvedValue({
       ok: true,
       value: {
-        ...account,
-        decidedOrders: [
-          { ...order, status: "unfilled", outcome: "no_seller", decidedOn: "2026-12-01" },
-        ] satisfies PracticeOrder[],
+        kind: "orders",
+        orders: [{ ...order, status: "unfilled", outcome: "no_seller", decidedOn: "2026-12-01" }],
+        events: [],
+        ledger: [],
+        records: [],
+        next: null,
       },
     });
     api.placePracticeOrder.mockResolvedValue({ ok: false, code: "insufficient_cash" });
     open();
+    await show(ordersTab, PANEL_TEXT.results);
     expect(await screen.findByText(/فروشنده نبود/)).toBeTruthy();
-    await fillForm("2", "150");
-    fireEvent.click(screen.getByRole("button", { name: "ثبت سفارش مجازی" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(failureText("insufficient_cash"));
+    await show(/^زنجیره$/);
+    const ticket = await fillForm("2", "150");
+    fireEvent.click(ticket.getByRole("button", { name: TICKET_TEXT.submit }));
+    expect((await ticket.findByRole("alert")).textContent).toBe(failureText("insufficient_cash"));
   });
 
   it("shows a position with its loss and the date of an old price", async () => {
-    api.getPractice.mockResolvedValue({
-      ok: true,
-      value: {
-        ...account,
-        lastProcessedDate: "2026-12-02",
-        positionsValue: 276_000,
-        positions: [position],
-      },
-    });
+    started({ lastProcessedDate: "2026-12-02", positionsValue: 276_000, positions: [position] });
     open();
-    await screen.findByText("سود یا زیان");
-    expect(figure("سود یا زیان")).toBe("−۴٬۲۸۰ ریال");
-    expect(screen.getByText(/آخرین قیمت نشان داده شده است/).textContent).toContain("۱۴۰۵/۰۹/۱۰");
+    const card = await positionCard();
+    expect(figure(PANEL_TEXT.profit, card)).toBe("−۴٬۲۸۰ ریال");
+    expect(card.getByText(/آخرین قیمت نشان داده شده است/).textContent).toContain("۱۴۰۵/۰۹/۱۰");
   });
 
   it.each([
@@ -333,18 +410,18 @@ describe("option practice page", () => {
   });
 });
 
-describe("order form", () => {
+describe("order ticket", () => {
   it("names the figures, the reference date and the missing side of the book", async () => {
     started();
     open();
-    await fillForm("2", "150");
-    expect(figure("بیشترین قیمت خریدار")).toBe(PRACTICE_TEXT.noBuyer);
-    expect(figure("کمترین قیمت فروشنده")).toBe("۱۴۰ ریال (۱۰ قرارداد)");
-    expect(figure("ارزش نظری (رقم مدل)")).toBe("۱۳۲ ریال");
-    expect(figure("نوسان ضمنی سالانه")).toBe("۴۱٫۲٪");
-    expect(figure("دلتا")).toBe("۰٫۶۳");
-    expect(screen.getByText(/روز بررسی: ۱۴۰۵\/۰۹\/۱۱/)).toBeTruthy();
-    expect(screen.getByText(PRACTICE_TEXT.mayNotFill)).toBeTruthy();
+    const ticket = await fillForm("2", "150");
+    expect(figure("بیشترین قیمت خریدار", ticket)).toBe(PRACTICE_TEXT.noBuyer);
+    expect(figure("کمترین قیمت فروشنده", ticket)).toBe("۱۴۰ ریال (۱۰ قرارداد)");
+    expect(figure("ارزش نظری (رقم مدل)", ticket)).toBe("۱۳۲ ریال");
+    expect(figure("نوسان ضمنی سالانه", ticket)).toBe("۴۱٫۲٪");
+    expect(figure("دلتا", ticket)).toBe("۰٫۶۳");
+    expect(ticket.getByText(/روز بررسی: ۱۴۰۵\/۰۹\/۱۱/)).toBeTruthy();
+    expect(ticket.getByText(PRACTICE_TEXT.mayNotFill)).toBeTruthy();
   });
 
   it("promises no session check while it is off and leaves out missing model figures", async () => {
@@ -361,11 +438,11 @@ describe("order form", () => {
       },
     });
     open();
-    await fillForm("2", "150");
-    expect(screen.getByText(PRACTICE_TEXT.mayNotFillCloseOnly)).toBeTruthy();
-    expect(screen.queryByText("دلتا")).toBeNull();
-    expect(screen.getByText("سربه‌سر در سررسید (دارایی پایه پایین‌تر از)")).toBeTruthy();
-    expect(screen.getByText(PRACTICE_TEXT.notRecentlyQuoted)).toBeTruthy();
+    const ticket = await fillForm("2", "150");
+    expect(ticket.getByText(PRACTICE_TEXT.mayNotFillCloseOnly)).toBeTruthy();
+    expect(ticket.queryByText("دلتا")).toBeNull();
+    expect(ticket.getByText(TICKET_TEXT.breakEvenPut)).toBeTruthy();
+    expect(ticket.getByText(PRACTICE_TEXT.notRecentlyQuoted)).toBeTruthy();
   });
 
   it.each([
@@ -376,10 +453,26 @@ describe("order form", () => {
   ])("refuses %s contracts at %s before asking the API", async (quantity, limit, code) => {
     started();
     open();
-    await fillForm(quantity, limit);
-    fireEvent.click(await button("ثبت سفارش مجازی"));
-    expect((await screen.findByRole("alert")).textContent).toBe(failureText(code));
+    const ticket = await fillForm(quantity, limit);
+    fireEvent.click(ticket.getByRole("button", { name: TICKET_TEXT.submit }));
+    expect((await ticket.findByRole("alert")).textContent).toBe(failureText(code));
     expect(api.placePracticeOrder).not.toHaveBeenCalled();
+  });
+
+  it("closes the ticket with the sheet's close button", async () => {
+    started();
+    open();
+    const ticket = await fillForm("2", "150");
+    expect(ticket.getByText(PRACTICE_TEXT.mayNotFill)).toBeTruthy();
+    fireEvent.click(ticket.getByRole("button", { name: "بستن" }));
+    // vaul keeps the closed content for its closing transition (which jsdom never ends); the draft without a reason is
+    // dropped as in the ticket's own tests.
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { hidden: true })?.getAttribute("data-state")).not.toBe(
+        "open",
+      ),
+    );
+    expect(screen.queryByLabelText(TICKET_TEXT.quantity)).toBeNull();
   });
 
   it("rounds the fee up to whole rial without a floating point step", () => {
@@ -394,6 +487,7 @@ describe("orders", () => {
     started({ pendingOrders: [order] });
     api.cancelPracticeOrder.mockResolvedValue({ ok: true, value: order });
     open();
+    await show(ordersTab);
     fireEvent.click(await button("لغو سفارش خرید ضمخا9025"));
     expect((await screen.findByRole("status")).textContent).toBe("سفارش لغو شد.");
     expect(api.cancelPracticeOrder).toHaveBeenCalledWith({ data: { orderId: "o" } });
@@ -413,6 +507,7 @@ describe("orders", () => {
       ],
     });
     open();
+    await show(ordersTab);
     const line = await screen.findByText(/بررسی در ساعت بازار/);
     expect(line.textContent).toContain("۱۰:۱۵");
     expect(line.textContent).toContain(outcomeText("beyond_limit", "sell"));
@@ -428,17 +523,25 @@ describe("orders", () => {
 });
 
 describe("positions", () => {
+  async function sellTicket() {
+    const card = await positionCard();
+    fireEvent.click(card.getByRole("button", { name: `${PANEL_TEXT.close} ضمخا9025` }));
+    return within(await screen.findByRole("dialog", { name: `${TICKET_TEXT.sellTitle} ضمخا9025` }));
+  }
+
   it("sells part of a position and shows the least it brings", async () => {
     held();
     api.placePracticeOrder.mockResolvedValue({ ok: true, value: { ...order, action: "sell" } });
     open();
-    fireEvent.click(await button("فروش"));
-    fireEvent.change(screen.getByLabelText("تعداد برای فروش"), { target: { value: "۱" } });
-    fireEvent.change(screen.getByLabelText("کف قیمت هر سهم (ریال)"), { target: { value: "130" } });
-    await screen.findByText("کمترین دریافتی در صورت انجام (پس از کارمزد)");
-    expect(figure("کمترین دریافتی در صورت انجام (پس از کارمزد)")).toBe("۱۲۹٬۸۷۰ ریال");
-    fireEvent.click(await button("ثبت سفارش فروش مجازی"));
-    expect((await screen.findByRole("status")).textContent).toContain("سفارش فروش ثبت شد");
+    const ticket = await sellTicket();
+    const quantity = ticket.getByLabelText(TICKET_TEXT.sellQuantity) as HTMLInputElement;
+    expect(quantity.value).toBe("2");
+    fireEvent.change(quantity, { target: { value: "۱" } });
+    fireEvent.change(ticket.getByLabelText(TICKET_TEXT.sellLimit), { target: { value: "130" } });
+    await ticket.findByText(TICKET_TEXT.leastReceived);
+    expect(figure(TICKET_TEXT.leastReceived, ticket)).toBe("۱۲۹٬۸۷۰ ریال");
+    fireEvent.click(ticket.getByRole("button", { name: TICKET_TEXT.submit }));
+    expect((await ticket.findByRole("status")).textContent).toContain("سفارش فروش ثبت شد");
     expect(api.placePracticeOrder.mock.calls[0][0].data).toMatchObject({
       action: "sell",
       contractSymbol: "ضمخا9025",
@@ -450,19 +553,20 @@ describe("positions", () => {
   it("refuses to offer more than can be sold", async () => {
     held();
     open();
-    fireEvent.click(await button("فروش"));
-    fireEvent.change(screen.getByLabelText("تعداد برای فروش"), { target: { value: "3" } });
-    fireEvent.change(screen.getByLabelText("کف قیمت هر سهم (ریال)"), { target: { value: "130" } });
-    fireEvent.click(await button("ثبت سفارش فروش مجازی"));
-    expect((await screen.findByRole("alert")).textContent).toBe(failureText("not_sellable"));
+    const ticket = await sellTicket();
+    fireEvent.change(ticket.getByLabelText(TICKET_TEXT.sellQuantity), { target: { value: "3" } });
+    fireEvent.change(ticket.getByLabelText(TICKET_TEXT.sellLimit), { target: { value: "130" } });
+    fireEvent.click(ticket.getByRole("button", { name: TICKET_TEXT.submit }));
+    expect((await ticket.findByRole("alert")).textContent).toBe(failureText("not_sellable"));
     expect(api.placePracticeOrder).not.toHaveBeenCalled();
   });
 
   it("offers no sale of contracts bought today", async () => {
     held({ sellableQuantity: 0 });
     open();
-    expect(await screen.findByText(PRACTICE_TEXT.nothingSellable)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "فروش" })).toBeNull();
+    const card = await positionCard();
+    expect(card.getByText(PRACTICE_TEXT.nothingSellable)).toBeTruthy();
+    expect(card.queryByRole("button", { name: /بستن موقعیت/ })).toBeNull();
   });
 
   it.each([
@@ -472,8 +576,8 @@ describe("positions", () => {
   ])("reminds of the lapse within seven days (expiry %s: %s)", async (expiry, shown) => {
     held({ expiry });
     open();
-    await screen.findByText("سود یا زیان");
-    expect(screen.queryByText(PRACTICE_TEXT.lapses) !== null).toBe(shown);
+    const card = await positionCard();
+    expect(card.queryByText(PRACTICE_TEXT.lapses) !== null).toBe(shown);
   });
 
   it("asks before a request to exercise that loses, then sends it as accepted", async () => {
@@ -482,6 +586,7 @@ describe("positions", () => {
       .mockResolvedValueOnce({ ok: false, code: "loss_not_accepted", estimate: -120_000 })
       .mockResolvedValue({ ok: true, value: { positionId: "p", exerciseRequested: true } });
     open();
+    await positionCard();
     fireEvent.click(await button("ثبت درخواست اعمال"));
     const question = await screen.findByRole("group", { name: "نتیجهٔ برآوردی اعمال" });
     expect(question.textContent).toContain("−۱۲۰٬۰۰۰ ریال");
@@ -498,6 +603,7 @@ describe("positions", () => {
     held();
     api.requestPracticeExercise.mockResolvedValue({ ok: false, code: "loss_not_accepted" });
     open();
+    await positionCard();
     fireEvent.click(await button("ثبت درخواست اعمال"));
     expect((await screen.findByRole("alert")).textContent).toBe(PRACTICE_TEXT.lossUnknown);
     fireEvent.click(await button("انصراف"));
@@ -512,6 +618,7 @@ describe("positions", () => {
       value: { positionId: "p", exerciseRequested: false, estimate: null },
     });
     open();
+    await positionCard();
     const withdraw = await button("پس گرفتن درخواست اعمال");
     held({ exerciseRequested: true, exerciseClosed: true });
     fireEvent.click(withdraw);
@@ -525,9 +632,10 @@ describe("positions", () => {
   it("leaves an expired position to the daily run", async () => {
     held({ expiry: "2026-11-30" });
     open();
-    expect(await screen.findByText(PRACTICE_TEXT.awaitingExpiry)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "فروش" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /اعمال/ })).toBeNull();
+    const card = await positionCard();
+    expect(card.getByText(PRACTICE_TEXT.awaitingExpiry)).toBeTruthy();
+    expect(card.queryByRole("button", { name: /بستن موقعیت/ })).toBeNull();
+    expect(card.queryByRole("button", { name: /اعمال/ })).toBeNull();
   });
 });
 
@@ -545,8 +653,8 @@ describe("balance", () => {
     });
     open();
     await screen.findByText("موجودی مجازی");
-    expect(figure("جمع در آخرین روز پردازش‌شده")).toBe("۹۹۹٬۹۹۵٬۷۲۰ ریال");
-    expect(figure("تغییر نسبت به روز پردازش‌شدهٔ قبل")).toBe("−۴٬۰۰۰ ریال");
+    expect(figure(TERMINAL_TEXT.total)).toBe("۹۹۹٬۹۹۵٬۷۲۰ ریال");
+    expect(figure(TERMINAL_TEXT.change)).toBe("−۴٬۰۰۰ ریال");
     expect(screen.getByText(/قرارداد با قیمت روزهای قبل/).textContent).toContain("۱");
   });
 
@@ -554,7 +662,7 @@ describe("balance", () => {
     started({ records: [{ ...record, date: "2026-12-01", positionsValue: 276_000 }] });
     open();
     await screen.findByText("موجودی مجازی");
-    expect(screen.queryByText(/تغییر نسبت/)).toBeNull();
+    expect(screen.queryByText(TERMINAL_TEXT.change)).toBeNull();
   });
 
   it("keeps the last answer and says it is old when a refresh fails", async () => {
@@ -567,11 +675,12 @@ describe("balance", () => {
     expect(screen.getByText("موجودی مجازی")).toBeTruthy();
   });
 
-  it("names every limit of the simulation", async () => {
+  it("names every limit of the simulation, one click away", async () => {
     started();
     open();
-    await screen.findByText("موجودی مجازی");
-    for (const text of PRACTICE_LIMITS) expect(screen.getByText(text)).toBeTruthy();
+    fireEvent.click(await button(PANEL_TEXT.settings));
+    const dialog = within(await screen.findByRole("dialog"));
+    for (const text of PRACTICE_LIMITS) expect(dialog.getByText(text)).toBeTruthy();
   });
 
   it("leaves the title to the phone's top bar", async () => {
@@ -615,9 +724,10 @@ describe("history", () => {
         value: { ...empty, kind: "events", events: [{ ...event, id: "f", kind: "lapsed" }] },
       });
     open();
-    const tab = await button("قراردادها");
+    await show(moreTab);
+    const part = await button(PANEL_TEXT.events);
     expect(api.getPracticeHistory).not.toHaveBeenCalled();
-    fireEvent.click(tab);
+    fireEvent.click(part);
     expect((await screen.findByText(/پس از تعدیل/)).textContent).toContain("۷۰۰ ریال");
     fireEvent.click(await button("نمایش بیشتر"));
     expect(await screen.findByText(new RegExp(eventText("lapsed")))).toBeTruthy();
@@ -630,12 +740,12 @@ describe("history", () => {
 
   it.each([
     [
-      "سفارش‌ها",
+      [ordersTab, PANEL_TEXT.results],
       { orders: [{ ...order, status: "cancelled", outcome: "cancelled", reason: "دلیل من" }] },
       /دلیل من/,
     ],
     [
-      "گردش موجودی",
+      [moreTab, PANEL_TEXT.ledger],
       {
         ledger: [
           { sequence: 1, cycle: 1, date: "2026-12-01", kind: "fee", amount: -280, balanceAfter: 5 },
@@ -644,7 +754,7 @@ describe("history", () => {
       /کارمزد معامله/,
     ],
     [
-      "روزها",
+      [moreTab, PANEL_TEXT.records],
       {
         records: [
           { date: "2026-12-01", cycle: 1, cash: 10, positionsValue: 5, positionsNotCurrent: 2 },
@@ -652,11 +762,11 @@ describe("history", () => {
       },
       /۱۵ ریال/,
     ],
-  ])("shows %s", async (tab, page, text) => {
+  ] as const)("shows %s", async ([tab, part], page, text) => {
     started();
     api.getPracticeHistory.mockResolvedValue({ ok: true, value: { ...empty, ...page } });
     open();
-    fireEvent.click(await button(tab));
+    await show(tab, part);
     expect(await screen.findByText(text)).toBeTruthy();
     expect(screen.getByText("دورهٔ ۱")).toBeTruthy();
   });
@@ -666,21 +776,27 @@ describe("history", () => {
     api.getPracticeHistory.mockResolvedValueOnce({ ok: false, code: "option_practice_off" });
     api.getPracticeHistory.mockResolvedValue({ ok: true, value: { ...empty, kind: "ledger" } });
     open();
-    fireEvent.click(await button("گردش موجودی"));
+    await show(moreTab, PANEL_TEXT.ledger);
     fireEvent.click(await button("تلاش دوباره"));
     expect(await screen.findByText(PRACTICE_TEXT.noHistory)).toBeTruthy();
   });
 });
 
 describe("settings", () => {
+  async function settings() {
+    fireEvent.click(await button(PANEL_TEXT.settings));
+    return within(await screen.findByRole("dialog"));
+  }
+
   it("asks before a reset and sends the cycle the user saw", async () => {
     started({ cycle: 3 });
     api.resetPractice.mockResolvedValue({ ok: true, value: account });
     open();
-    fireEvent.click(await button("شروع دوباره"));
+    const dialog = await settings();
+    fireEvent.click(dialog.getByRole("button", { name: "شروع دوباره" }));
     expect(api.resetPractice).not.toHaveBeenCalled();
-    fireEvent.click(await button("بله، دوباره شروع شود"));
-    expect((await screen.findByRole("status")).textContent).toBe("دورهٔ تازه شروع شد.");
+    fireEvent.click(await dialog.findByRole("button", { name: "بله، دوباره شروع شود" }));
+    expect((await dialog.findByRole("status")).textContent).toBe("دورهٔ تازه شروع شد.");
     expect(api.resetPractice).toHaveBeenCalledWith({ data: { cycle: 3 } });
   });
 
@@ -690,19 +806,21 @@ describe("settings", () => {
   ])("says why a reset is not possible (next: %s)", async (nextResetAt, text) => {
     started({ resetAllowed: false, nextResetAt });
     open();
-    expect(await screen.findByText(text)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "شروع دوباره" })).toBeNull();
+    const dialog = await settings();
+    expect(dialog.getByText(text)).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: "شروع دوباره" })).toBeNull();
   });
 
   it("erases only after the word is typed, then shows the start", async () => {
     started();
     api.erasePractice.mockResolvedValue({ ok: true, value: true });
     open();
-    const erase = await button("پاک کردن همیشگی");
+    const dialog = await settings();
+    const erase = dialog.getByRole("button", { name: "پاک کردن همیشگی" });
     fireEvent.click(erase);
-    expect((await screen.findByRole("alert")).textContent).toBe(failureText("confirmation_needed"));
+    expect((await dialog.findByRole("alert")).textContent).toBe(failureText("confirmation_needed"));
     expect(api.erasePractice).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("واژهٔ «حذف»"), { target: { value: " حذف " } });
+    fireEvent.change(dialog.getByLabelText("واژهٔ «حذف»"), { target: { value: " حذف " } });
     api.getPractice.mockResolvedValue({ ok: false, code: "not_started" });
     fireEvent.click(erase);
     expect(await button("شروع تمرین")).toBeTruthy();

@@ -432,7 +432,7 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
 - **Cycle (دوره):** the time between two resets. A reset closes the positions without valuing them and starts the next cycle with the full balance.
 - **Practice order:** a limit order to buy a contract or to sell what is held, filled completely or not at all. It has one **trading date (روز بررسی)**: today when placed before 12:00 Tehran of a Saturday to Wednesday, otherwise the next such day.
 - **Session check / end-of-day check:** the two times an order is judged: on the first order book fetched after it, then on the trading date's end-of-day row.
-- **Reserve:** the cash a pending buy sets aside (limit × size × contracts plus the trade fee). **Free cash (موجودی آزاد)** is cash minus reserves.
+- **Reserve:** the cash a pending buy sets aside (limit × size × contracts plus the trade fee); shown as «قفل‌شده در سفارش‌ها». **Free cash** is cash minus reserves; shown as «قدرت خرید» (until change `underlying-search-plain-balance-words`, «موجودی آزاد»).
 - **Practice position:** contracts held of one contract, with their total cost. Contracts bought on a trading date can be sold from the next one.
 - **Exercise request (درخواست اعمال):** filed by the holder until 12:00 of the expiry date; without it the position lapses (ends at zero).
 - **Daily record:** cash and positions value of an account after a processed date; unique per account and date.

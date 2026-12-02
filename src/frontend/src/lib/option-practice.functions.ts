@@ -222,6 +222,8 @@ const underlyingsSchema = z.object({
   symbols: z.array(z.string().min(1).max(64)).max(1_000),
   /** The one with the largest option trade value in the newest end-of-day snapshot. */
   suggested: z.string().nullable(),
+  /** The company's name of each symbol, by symbol; absent from an API older than the search. */
+  names: z.record(z.string(), z.string().max(300)).default({}),
 });
 
 export type PracticeChainContract = z.infer<typeof chainContractSchema>;

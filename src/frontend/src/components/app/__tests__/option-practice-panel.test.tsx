@@ -422,7 +422,7 @@ describe("orders tab", () => {
     await panel();
     fireEvent.click(tab(/^سفارش‌ها/));
     const orders = screen.getByRole("tabpanel", { name: /^سفارش‌ها/ });
-    expect(within(orders).getByText(/کنار گذاشته برای این سفارش/).textContent).toContain(
+    expect(within(orders).getByText(/قفل‌شده برای این سفارش/).textContent).toContain(
       "۳۰۰٬۳۰۰ ریال",
     );
     expect(within(orders).getByText(/روند دارایی پایه/)).toBeTruthy();

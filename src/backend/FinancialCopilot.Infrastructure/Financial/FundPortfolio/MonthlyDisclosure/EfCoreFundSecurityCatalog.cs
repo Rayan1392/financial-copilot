@@ -7,25 +7,21 @@ using Microsoft.Extensions.Caching.Memory;
 namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
 
 /// <summary>
-/// Feature 179: the market catalog (TradingInstruments, Companies) as the fund import sees it. Read only. The active
-/// instruments are loaded once and kept for ten minutes; names are compared after <see cref="FundSecurityName.Normalize"/>.
-/// A name that fits more than one instrument is not matched: the admin chooses.
+/// Feature 179: the market catalog (TradingInstruments, Companies) as the fund import sees it. Read only. The rows are
+/// loaded once and kept for ten minutes. Matching follows <see cref="FundSecurityMatchIndex"/> (BUG-092): a name that fits
+/// more than one security is not matched, and the admin chooses. The picker searches the active rows only.
 /// </summary>
 public sealed class EfCoreFundSecurityCatalog(FinancialIngestionDbContext db, IMemoryCache cache) : IFundSecurityCatalog
 {
     private const string CacheKey = "fund-portfolio-179:security-catalog";
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(10);
 
-    public async Task<IReadOnlyDictionary<string, FundInstrumentRef>> MatchExactAsync(
+    public async Task<IReadOnlyDictionary<string, FundInstrumentRef>> MatchAsync(
         IReadOnlyCollection<string> normalizedNames,
         CancellationToken cancellationToken)
     {
         var index = await LoadAsync(cancellationToken);
-        var result = new Dictionary<string, FundInstrumentRef>(StringComparer.Ordinal);
-        foreach (var name in normalizedNames.Distinct(StringComparer.Ordinal))
-            if (index.ByName.TryGetValue(name, out var candidates) && candidates.Count == 1)
-                result[name] = candidates[0];
-        return result;
+        return index.Matcher.Match(normalizedNames);
     }
 
     public async Task<IReadOnlyList<FundInstrumentRef>> SearchAsync(
@@ -72,45 +68,40 @@ public sealed class EfCoreFundSecurityCatalog(FinancialIngestionDbContext db, IM
 
     private sealed record CatalogItem(FundInstrumentRef Instrument, string Symbol, string Name, string CompanyName);
 
-    private sealed record CatalogIndex(IReadOnlyList<CatalogItem> All, IReadOnlyDictionary<string, List<FundInstrumentRef>> ByName);
+    private sealed record CatalogIndex(IReadOnlyList<CatalogItem> All, FundSecurityMatchIndex Matcher);
 
     private async Task<CatalogIndex> LoadAsync(CancellationToken cancellationToken)
     {
         if (cache.TryGetValue(CacheKey, out CatalogIndex? cached) && cached is not null) return cached;
 
+        // Active rows, plus the inactive ordinary-share rows (ISIN IRO...) that BUG-092 matches as a last step.
         var rows = await (
                 from instrument in db.TradingInstruments.AsNoTracking()
-                where instrument.IsActive
+                where instrument.IsActive || instrument.InstrumentIsin.StartsWith("IRO")
                 join company in db.Companies.AsNoTracking() on instrument.NormalizedCompanyId equals company.Id into companies
                 from company in companies.DefaultIfEmpty()
-                select new { instrument.Id, instrument.Symbol, instrument.Name, instrument.InstrumentIsin, CompanyName = company == null ? null : company.Name })
+                select new
+                {
+                    instrument.Id, instrument.Symbol, instrument.Name, instrument.InstrumentIsin, instrument.MarketCode, instrument.IsActive,
+                    CompanyName = company == null ? null : company.Name
+                })
             .ToListAsync(cancellationToken);
 
-        var items = rows
+        var entries = rows
             .GroupBy(row => row.Id)
             .Select(group => group.First())
-            .Select(row => new CatalogItem(
-                new FundInstrumentRef(row.Id, row.Symbol, row.Name, row.InstrumentIsin),
-                FundSecurityName.Normalize(row.Symbol), FundSecurityName.Normalize(row.Name), FundSecurityName.Normalize(row.CompanyName)))
+            .Select(row => new FundCatalogEntry(
+                new FundInstrumentRef(row.Id, row.Symbol, row.Name, row.InstrumentIsin), row.CompanyName, row.MarketCode, row.IsActive))
             .ToArray();
 
-        var byName = new Dictionary<string, List<FundInstrumentRef>>(StringComparer.Ordinal);
-        void Add(string key, FundInstrumentRef instrument)
-        {
-            if (key.Length == 0) return;
-            if (!byName.TryGetValue(key, out var list)) byName[key] = list = [];
-            if (!list.Contains(instrument)) list.Add(instrument);
-        }
+        var items = entries
+            .Where(entry => entry.IsActive)
+            .Select(entry => new CatalogItem(
+                entry.Instrument, FundSecurityName.Normalize(entry.Instrument.Symbol), FundSecurityName.Normalize(entry.Instrument.Name),
+                FundSecurityName.Normalize(entry.CompanyName)))
+            .ToArray();
 
-        foreach (var item in items)
-        {
-            Add(item.Name, item.Instrument);
-            // A company name stands for its ordinary share only (ISIN IRO…), never for its rights or other lines.
-            if (item.Instrument.Isin.StartsWith("IRO", StringComparison.OrdinalIgnoreCase) && !string.Equals(item.CompanyName, item.Name, StringComparison.Ordinal))
-                Add(item.CompanyName, item.Instrument);
-        }
-
-        var index = new CatalogIndex(items, byName);
+        var index = new CatalogIndex(items, new FundSecurityMatchIndex(entries));
         cache.Set(CacheKey, index, CacheLifetime);
         return index;
     }

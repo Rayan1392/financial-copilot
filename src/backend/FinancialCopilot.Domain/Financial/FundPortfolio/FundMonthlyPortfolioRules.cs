@@ -93,6 +93,32 @@ public sealed record FundSecurityName
         var collapsed = string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
         return collapsed.Replace(" .", ".", StringComparison.Ordinal).Replace(". ", ".", StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// BUG-092: the looser key used when the normalized names differ only in spacing or legal form: «البرزدارو» and
+    /// «البرز دارو», «شرکت آهن و فولاد ارفع» and «آهن و فولاد ارفع», «گروه مپنا (سهامی عام)» and «گروه مپنا». It drops
+    /// parentheses, the word «شرکت», «سهامی» with the «عام» or «خاص» after it, every space, and reads «ئ» as «ی»
+    /// («داروئی» = «دارویی»).
+    /// </summary>
+    public static string CompactKey(string? value)
+    {
+        var words = Normalize(value).Replace('(', ' ').Replace(')', ' ').Replace('ئ', 'ی')
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var builder = new StringBuilder();
+        for (var index = 0; index < words.Length; index++)
+        {
+            if (words[index] == "شرکت") continue;
+            if (words[index] == "سهامی" && index + 1 < words.Length && words[index + 1] is "عام" or "خاص")
+            {
+                index++;
+                continue;
+            }
+
+            builder.Append(words[index]);
+        }
+
+        return builder.ToString();
+    }
 }
 
 /// <summary>Feature 179: which section of the monthly disclosure a line was read from.</summary>

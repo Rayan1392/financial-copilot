@@ -9,10 +9,12 @@ import type {
 } from "@/lib/option-practice.functions";
 import { CHAIN_TEXT, failureText } from "@/lib/option-practice/wording";
 import {
+  SEARCH_MAX_SUGGESTIONS,
   defaultUnderlying,
   inTheMoney,
   readColumns,
   sameSymbol,
+  suggestUnderlyings,
 } from "@/lib/option-practice/chain";
 import { PracticeChainSection } from "../option-practice/practice-chain";
 
@@ -111,6 +113,21 @@ const strikeRows = (table: HTMLElement) =>
     .getAllByRole("row")
     .filter((row) => within(row).queryByRole("rowheader") !== null);
 
+/** The one box of the underlying (change underlying-search-plain-balance-words). */
+const underlyingBox = () => screen.getByRole("combobox", { name: CHAIN_TEXT.underlying });
+
+/** The suggestions shown under the box; the selects of expiry and display have options too. */
+const suggestions = () =>
+  within(screen.getByRole("listbox", { name: CHAIN_TEXT.suggestions })).getAllByRole("option");
+
+/** Types into the box and clicks the suggestion of `symbol`. */
+async function chooseUnderlying(typed: string, symbol: string) {
+  const box = underlyingBox();
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: typed } });
+  fireEvent.click(await screen.findByRole("option", { name: new RegExp(`^${symbol}`) }));
+}
+
 /** Call side: symbol, actions, last, change, bid, ask, theoretical; the put side mirrored after the strike. */
 const ACTIONS_TEXT = `${CHAIN_TEXT.buy}${CHAIN_TEXT.sell}`;
 
@@ -119,7 +136,12 @@ beforeEach(() => {
   localStorage.clear();
   api.getPracticeUnderlyings.mockResolvedValue({
     ok: true,
-    value: { symbols: ["اخابر", "فملي"], suggested: "فملي" },
+    value: {
+      symbols: ["اخابر", "فملي"],
+      suggested: "فملي",
+      // Stored names keep the Arabic Yeh.
+      names: { اخابر: "مخابرات ايران", فملي: "ملي صنايع مس ايران" },
+    },
   });
   api.getPracticeChain.mockResolvedValue({ ok: true, value: chain });
 });
@@ -210,9 +232,8 @@ describe("practice chain", () => {
     });
     try {
       renderChain();
-      fireEvent.change(await screen.findByLabelText(CHAIN_TEXT.underlying), {
-        target: { value: "اخابر" },
-      });
+      await screen.findByRole("table");
+      await chooseUnderlying("اخ", "اخابر");
       await waitFor(() =>
         expect(api.getPracticeChain).toHaveBeenLastCalledWith({ data: { underlying: "اخابر" } }),
       );
@@ -225,7 +246,8 @@ describe("practice chain", () => {
   it("asks for another expiry and remembers the chosen underlying on the device", async () => {
     renderChain();
     await screen.findByRole("table");
-    fireEvent.change(screen.getByLabelText(CHAIN_TEXT.underlying), { target: { value: "اخابر" } });
+    await chooseUnderlying("اخابر", "اخابر");
+    expect(underlyingBox()).toHaveProperty("value", "اخابر");
     expect(localStorage.getItem("option-practice:underlying")).toBe("اخابر");
     await waitFor(() =>
       expect(screen.getByLabelText(CHAIN_TEXT.expiry)).not.toHaveProperty("disabled", true),
@@ -334,17 +356,69 @@ describe("practice chain", () => {
     expect(readColumns()).toEqual(["openInterest"]);
   });
 
-  it("finds an underlying typed with Persian letters, and a contract by its full symbol", async () => {
+  it("shows the chosen underlying and suggests nothing below two letters", async () => {
     renderChain();
     await screen.findByRole("table");
-    const search = screen.getByLabelText(CHAIN_TEXT.search);
-    fireEvent.change(search, { target: { value: "اخابر" } });
-    fireEvent.submit(search.closest("form")!);
+    const box = underlyingBox();
+    expect(box).toHaveProperty("value", "فملي");
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "ف" } });
+    expect(box.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("listbox", { name: CHAIN_TEXT.suggestions })).toBeNull();
+    expect(screen.queryByText(CHAIN_TEXT.noSuggestion)).toBeNull();
+
+    fireEvent.change(box, { target: { value: "فم" } });
+    expect(box.getAttribute("aria-expanded")).toBe("true");
+    const options = suggestions();
+    expect(options.map((option) => option.textContent)).toEqual(["فمليملي صنايع مس ايران"]);
+    // No request per letter: the list is the one already read.
+    expect(api.getPracticeUnderlyings).toHaveBeenCalledTimes(1);
+    expect(api.getPracticeQuote).not.toHaveBeenCalled();
+  });
+
+  it("finds an underlying by its company name typed with Persian letters", async () => {
+    renderChain();
+    await screen.findByRole("table");
+    await chooseUnderlying("مخابرات ای", "اخابر");
+    await waitFor(() =>
+      expect(api.getPracticeChain).toHaveBeenLastCalledWith({ data: { underlying: "اخابر" } }),
+    );
+    expect(underlyingBox()).toHaveProperty("value", "اخابر");
+    expect(underlyingBox().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("is used by keyboard: arrows move, Enter chooses, Escape gives the chosen one back", async () => {
+    renderChain();
+    await screen.findByRole("table");
+    const box = underlyingBox();
+    fireEvent.focus(box);
+    // «ای» is in both company names; the symbol order breaks the tie.
+    fireEvent.change(box, { target: { value: "اي" } });
+    expect(suggestions()).toHaveLength(2);
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    const second = suggestions()[1];
+    expect(box.getAttribute("aria-activedescendant")).toBe(second.id);
+    expect(second.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(box.getAttribute("aria-activedescendant")).toBe(suggestions()[0].id);
+
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(box).toHaveProperty("value", "فملي");
+    expect(box.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.change(box, { target: { value: "اخا" } });
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() =>
       expect(api.getPracticeChain).toHaveBeenLastCalledWith({ data: { underlying: "اخابر" } }),
     );
     expect(api.getPracticeQuote).not.toHaveBeenCalled();
+  });
 
+  it("opens a contract's chain and ticket by its full symbol", async () => {
+    renderChain();
+    await screen.findByRole("table");
     api.getPracticeQuote.mockResolvedValue({
       ok: true,
       value: {
@@ -371,8 +445,12 @@ describe("practice chain", () => {
         delta: null,
       },
     });
-    fireEvent.change(search, { target: { value: "ضمخا9002" } });
-    fireEvent.submit(search.closest("form")!);
+    const box = underlyingBox();
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "ضمخا9002" } });
+    // Not an underlying: no suggestion, and the box says how to look for a contract.
+    expect(screen.getByText(CHAIN_TEXT.noSuggestion).getAttribute("role")).toBe("status");
+    fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() =>
       expect(api.getPracticeChain).toHaveBeenLastCalledWith({
         data: { underlying: "فملي", expiry: "2027-01-06" },
@@ -383,14 +461,35 @@ describe("practice chain", () => {
     expect(await screen.findByRole("region", { name: /خرید مجازی ضمخا9002/ })).toBeTruthy();
   });
 
-  it("says when a searched symbol is not listed", async () => {
+  it("says when a searched symbol is not listed, after its button", async () => {
     api.getPracticeQuote.mockResolvedValue({ ok: false, code: "unknown_contract" });
     renderChain();
     await screen.findByRole("table");
-    const search = screen.getByLabelText(CHAIN_TEXT.search);
-    fireEvent.change(search, { target: { value: "نیست" } });
-    fireEvent.submit(search.closest("form")!);
+    const box = underlyingBox();
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "نیست" } });
+    fireEvent.click(screen.getByRole("button", { name: CHAIN_TEXT.searchGo }));
     expect((await screen.findByRole("alert")).textContent).toBe(CHAIN_TEXT.searchMissing);
+  });
+
+  it("ranks symbols before names, starts before the middle, and suggests at most eight", () => {
+    const names = { خودرو: "ایران خودرو", ودی: "بانک دی", دیران: "ایران دارو" };
+    expect(suggestUnderlyings("خو", ["ودی", "خودرو"], names).map((item) => item.symbol)).toEqual([
+      "خودرو",
+    ]);
+    // Two names starting with the text: the symbol order breaks the tie.
+    expect(
+      suggestUnderlyings("ایران", ["خودرو", "دیران"], names).map((item) => item.symbol),
+    ).toEqual(["خودرو", "دیران"]);
+    // A symbol starting with the text before a symbol holding it.
+    expect(suggestUnderlyings("دی", ["ودی", "دیران"], names)).toEqual([
+      { symbol: "دیران", name: "ایران دارو" },
+      { symbol: "ودی", name: "بانک دی" },
+    ]);
+    // Spaces do not count as letters.
+    expect(suggestUnderlyings(" د ", ["دیران"], names)).toEqual([]);
+    const many = Array.from({ length: 12 }, (_, index) => `شستا${index}`);
+    expect(suggestUnderlyings("شس", many, {})).toHaveLength(SEARCH_MAX_SUGGESTIONS);
   });
 
   describe("below 640px (D4)", () => {

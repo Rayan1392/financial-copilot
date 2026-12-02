@@ -46,6 +46,7 @@ import {
 } from "./practice-queries";
 import { OpenTicket } from "./practice-ticket";
 import { useTicketController, type TicketController } from "./practice-ticket-state";
+import { UnderlyingSearch } from "./practice-underlying-search";
 import { BUTTON, INPUT, SECONDARY, Section } from "./practice-ui";
 import { CARD_WIDTH } from "./practice-width";
 
@@ -193,10 +194,13 @@ export function PracticeChainSection({
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-3 text-sm">
-            <Selectors
+            <UnderlyingSearch
               symbols={listed.symbols}
+              names={listed.names}
               underlying={underlying}
-              onUnderlying={(symbol) => choose(symbol)}
+              onFound={choose}
+            />
+            <Selectors
               expiries={expiries?.expiries ?? []}
               expiry={expiry ?? expiries?.expiry ?? null}
               onExpiry={(next) => {
@@ -207,7 +211,6 @@ export function PracticeChainSection({
               onDisplay={show}
               today={today}
             />
-            <Search symbols={listed.symbols} onFound={choose} />
             <Columns chosen={columns} onToggle={toggleColumn} />
           </div>
           <div className={fill ? "flex min-h-0 flex-1 gap-3" : "space-y-3"}>
@@ -256,9 +259,6 @@ export function PracticeChainSection({
 }
 
 function Selectors({
-  symbols,
-  underlying,
-  onUnderlying,
   expiries,
   expiry,
   onExpiry,
@@ -266,9 +266,6 @@ function Selectors({
   onDisplay,
   today,
 }: {
-  symbols: readonly string[];
-  underlying: string;
-  onUnderlying: (symbol: string) => void;
   expiries: readonly string[];
   expiry: string | null;
   onExpiry: (expiry: string) => void;
@@ -276,26 +273,10 @@ function Selectors({
   onDisplay: (display: ChainDisplay) => void;
   today: string;
 }) {
-  const underlyingId = useId();
   const expiryId = useId();
   const displayId = useId();
   return (
     <>
-      <label htmlFor={underlyingId} className="flex min-w-0 flex-col gap-1">
-        <span>{CHAIN_TEXT.underlying}</span>
-        <select
-          id={underlyingId}
-          className={INPUT}
-          value={underlying}
-          onChange={(event) => onUnderlying(event.target.value)}
-        >
-          {symbols.map((symbol) => (
-            <option key={symbol} value={symbol}>
-              {symbol}
-            </option>
-          ))}
-        </select>
-      </label>
       <label htmlFor={expiryId} className="flex min-w-0 flex-col gap-1">
         <span>{CHAIN_TEXT.expiry}</span>
         <select
@@ -326,103 +307,6 @@ function Selectors({
         </select>
       </label>
     </>
-  );
-}
-
-/** Requirement 13: an underlying by its symbol, or a contract by its full symbol (its chain and expiry open). */
-function Search({
-  symbols,
-  onFound,
-}: {
-  symbols: readonly string[];
-  onFound: (
-    underlying: string,
-    expiry: string | null,
-    contract: { symbol: string; side: "call" | "put" } | null,
-  ) => void;
-}) {
-  const quote = useServerFn(getPracticeQuote);
-  const inputId = useId();
-  const listId = useId();
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    const wanted = text.trim();
-    if (wanted.length === 0 || busy) return;
-    setProblem(null);
-    const underlying = symbols.find((symbol) => sameSymbol(symbol, wanted));
-    if (underlying) {
-      onFound(underlying, null, null);
-      setText("");
-      return;
-    }
-    if (wanted.length > 64) {
-      setProblem(CHAIN_TEXT.searchMissing);
-      return;
-    }
-    setBusy(true);
-    try {
-      const result = await quote({ data: { contract: wanted } });
-      if (result.ok) {
-        const found = result.value;
-        onFound(
-          symbols.find((symbol) => sameSymbol(symbol, found.underlyingSymbol)) ??
-            found.underlyingSymbol,
-          found.expiry,
-          { symbol: found.contractSymbol, side: found.side },
-        );
-        setText("");
-      } else {
-        setProblem(
-          result.code === "unknown_contract" ? CHAIN_TEXT.searchMissing : failureText(result.code),
-        );
-      }
-    } catch {
-      setProblem(CHAIN_TEXT.loadFailed);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      role="search"
-      className="flex min-w-0 flex-col gap-1"
-      onSubmit={(event) => void submit(event)}
-    >
-      <label htmlFor={inputId}>{CHAIN_TEXT.search}</label>
-      <div className="flex gap-2">
-        <input
-          id={inputId}
-          className={`${INPUT} sm:w-60`}
-          list={listId}
-          value={text}
-          placeholder={CHAIN_TEXT.searchHint}
-          autoComplete="off"
-          maxLength={80}
-          onChange={(event) => {
-            setText(event.target.value);
-            setProblem(null);
-          }}
-        />
-        <datalist id={listId}>
-          {symbols.map((symbol) => (
-            <option key={symbol} value={symbol} />
-          ))}
-        </datalist>
-        <button type="submit" className={SECONDARY} disabled={busy}>
-          {CHAIN_TEXT.searchGo}
-        </button>
-      </div>
-      {problem && (
-        <p role="alert" className="text-xs text-destructive">
-          {problem}
-        </p>
-      )}
-    </form>
   );
 }
 

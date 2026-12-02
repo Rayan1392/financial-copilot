@@ -177,31 +177,31 @@ notice. Telegram: the line prepended to the first message part, escaped. D9 butt
 
 ## Acceptance Criteria
 
-- [ ] AC-01 The interpretation prompt contains every enabled capability's code, Persian alias and examples; it is
+- [x] AC-01 The interpretation prompt contains every enabled capability's code, Persian alias and examples; it is
   byte-identical across calls for one registry version; its capability section is under the budget.
-- [ ] AC-02 With grounding, the prompt's facts section lists the exact symbols and up to three candidates per typo
+- [x] AC-02 With grounding, the prompt's facts section lists the exact symbols and up to three candidates per typo
   word, at most 6 lines; without grounding it is absent.
-- [ ] AC-03 A v3 proposal with `correctedText` that is a catalog candidate and agrees with slice 1's accepted
+- [x] AC-03 A v3 proposal with `correctedText` that is a catalog candidate and agrees with slice 1's accepted
   correction resolves as in slice 1; one that slice 1 would ask about puts that symbol first in the buttons and does
   not correct; a `correctedText` outside the candidates or the catalog is ignored.
-- [ ] AC-04 A question that ends "capability not recognized" on the first try and has a fake rewrite to a supported
+- [~] AC-04 A question that ends "capability not recognized" on the first try and has a fake rewrite to a supported
   wording is answered on the rewritten frame, with the rewrite notice on web and Telegram, and charged as that
-  capability.
-- [ ] AC-05 A rewrite that adds a symbol, drops a catalog symbol, is empty, equals the question or has low confidence
+  capability. (Notice and answer done; the charge is the tariff of the user's wording, as for every model-understood turn today — OQ-316.)
+- [x] AC-05 A rewrite that adds a symbol, drops a catalog symbol, is empty, equals the question or has low confidence
   is discarded; the user gets the first reply and is charged nothing.
-- [ ] AC-06 The second attempt never runs twice in one turn, never on a pending question or button reply, and never
+- [x] AC-06 The second attempt never runs twice in one turn, never on a pending question or button reply, and never
   after a first-try model time-out.
-- [ ] AC-07 A rewrite time-out or provider error ends the turn with the first reply within the time limit plus 1 s.
-- [ ] AC-08 Each switch turns its part off: prompt v2 is sent, no model correction is used, no rewrite call is made,
+- [x] AC-07 A rewrite time-out or provider error ends the turn with the first reply within the time limit plus 1 s.
+- [x] AC-08 Each switch turns its part off: prompt v2 is sent, no model correction is used, no rewrite call is made,
   the agent path behaves as today.
 - [ ] AC-09 (D9) «عملکرد کحافظ» with fake tools (lookup clarification + analysis posts) shows the analysis card with
   its source and no English text; with lookup clarification only, shows a Persian reply with up to three buttons.
 - [ ] AC-10 (D9) No reply stored or shown on the agent path contains a tool's internal clarification text (test over
   the known English texts of `LlmSymbolLookupParser` and `LlmScannerQueryParser`).
-- [ ] AC-11 Old stored payloads without `questionRewrite` render unchanged.
-- [ ] AC-12 The owner runs the live evaluation script (`scripts/ai/178-slice2-live-eval.*`) over the 14 colloquial
+- [x] AC-11 Old stored payloads without `questionRewrite` render unchanged.
+- [~] AC-12 The owner runs the live evaluation script (`scripts/ai/178-slice2-live-eval.*`) over the 14 colloquial
   cases of slice 1, «عملکرد کحافظ» and the owner's export of failed questions (slice 1 task 0.2), and accepts the
-  result. The agent never runs it.
+  result. The agent never runs it. (Script ready: `scripts/ai/178-slice2-live-eval.ps1`; waits for the owner.)
 
 ## Assumptions
 

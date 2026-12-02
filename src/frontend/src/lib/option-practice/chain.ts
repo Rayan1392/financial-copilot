@@ -91,6 +91,44 @@ export function inTheMoney(side: "call" | "put", strike: number, underlyingPrice
   return side === "call" ? strike < underlyingPrice : strike > underlyingPrice;
 }
 
+/** Change 174 underlying-search-plain-balance-words: what the search needs before it suggests anything. */
+export const SEARCH_MIN_LETTERS = 2;
+export const SEARCH_MAX_SUGGESTIONS = 8;
+
+export interface UnderlyingSuggestion {
+  symbol: string;
+  name: string | null;
+}
+
+/**
+ * The listed underlyings whose symbol or company name holds the typed text, in either letter form and without spaces;
+ * nothing below `SEARCH_MIN_LETTERS` letters. A symbol starting with the text comes first, then a name starting with it,
+ * then a symbol and a name holding it; at most `SEARCH_MAX_SUGGESTIONS`.
+ */
+export function suggestUnderlyings(
+  text: string,
+  symbols: readonly string[],
+  names: Readonly<Record<string, string>>,
+): UnderlyingSuggestion[] {
+  const wanted = symbolKey(text);
+  if (wanted.length < SEARCH_MIN_LETTERS) return [];
+  const rank = (symbol: string) => {
+    const key = symbolKey(symbol);
+    const name = names[symbol] ? symbolKey(names[symbol]) : "";
+    if (key.startsWith(wanted)) return 0;
+    if (name.startsWith(wanted)) return 1;
+    if (key.includes(wanted)) return 2;
+    if (name.includes(wanted)) return 3;
+    return null;
+  };
+  return symbols
+    .map((symbol) => ({ symbol, rank: rank(symbol) }))
+    .filter((item): item is { symbol: string; rank: number } => item.rank !== null)
+    .sort((a, b) => a.rank - b.rank || symbolKey(a.symbol).localeCompare(symbolKey(b.symbol), "fa"))
+    .slice(0, SEARCH_MAX_SUGGESTIONS)
+    .map(({ symbol }) => ({ symbol, name: names[symbol] ?? null }));
+}
+
 /** OQ-270: the device's last choice, else an open position's underlying, else the suggested one, else the first. */
 export function defaultUnderlying(
   symbols: readonly string[],

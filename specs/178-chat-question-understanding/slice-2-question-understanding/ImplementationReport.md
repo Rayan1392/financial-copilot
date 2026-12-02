@@ -89,7 +89,18 @@ Full run, `dotnet test src/backend/FinancialCopilot.sln -c Release`, 2026-12-02 
 
 Frontend (`src/frontend`): `npm run build` green; `npm run typecheck` 37 errors, the baseline count, none in a changed
 file; ESLint clean on the changed files (with `endOfLine: auto`, the CRLF tree); the new and the slice 1 notice tests
-8/8.
+8/8. The full Vitest run alone: 1,149 passed, 24 failed in 21 files, none of them a file of this change. Rerun alone,
+`changelog.test.ts` passes; the rest that still fail are the ones slice 1's report already listed
+(`markdown-message.test.tsx` quarterly digits, «بیش از یک محصول…» in `monthly-product-trend-chart.test.tsx`, whose
+block has no `questionRewrite`, `fa-terminology` on `profile-editor.tsx` and a fixture, the browser `.mjs` scripts),
+plus option-practice, admin and mobile tests of other sessions' work under load.
+
+## Released before this report was finished
+
+Commit `80d8574a` ("1.47.0", 2026-12-02 18:54, not made by this session) took the whole working tree, including
+every slice 2 file, and was released as `v1.47.0` (merged into `prod`). The CHANGELOG line of slice 2 is in 1.47.0.
+The same commit also added `bash.exe.stackdump` and two Excel files under `docs/`, which do not belong to this
+feature. This report and the final ticks were written after that commit and are not committed.
 
 ## Evidence
 

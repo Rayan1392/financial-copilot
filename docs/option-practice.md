@@ -35,15 +35,17 @@ account list. The owner settled OQ-242 on 2026-12-01 with the release of 1.45.0.
 ## The page
 
 The desktop route `/option-practice` is a terminal: the shell hides its market column for it (`staticData.layout =
-"terminal"`, `use-app-columns.ts`). From top to bottom: the label, a balance strip (free and reserved cash, positions'
-value, the last processed day's total and its change, the judging date, and «تنظیمات و محدودیت‌ها», a dialog with reset,
+"terminal"`, `use-app-columns.ts`). From top to bottom: the label, a balance strip (free cash as «قدرت خرید», reserved
+cash as «قفل‌شده در سفارش‌ها», positions' value, the last processed day's total and its change, the judging date, and «تنظیمات و محدودیت‌ها», a dialog with reset,
 erase and the limits), then the chain above a lower panel, split by a divider the user can move, and the order ticket in
 its own column on the left.
 
 - **Chain** — calls and puts of one underlying and expiry on the two sides of the strike, the strike nearest the price
   marked and scrolled to, a line at the underlying's price, contracts in the money shaded and named in words, the user's
-  positions as badges. When both sides do not fit, one side is shown. Search takes an underlying or a full contract
-  symbol (Arabic and Persian letter forms compare equal). The device keeps the underlying, the side shown and the
+  positions as badges. When both sides do not fit, one side is shown. One «نماد پایه» box shows the chosen underlying;
+  from two typed letters it lists up to eight listed underlyings whose symbol or company name holds the text (symbols
+  first, Arabic and Persian letter forms equal), filtered in the browser from the list already read; Enter or
+  «جست‌وجو» on a full contract symbol opens its chain and ticket (change `underlying-search-plain-balance-words`). The device keeps the underlying, the side shown and the
   optional columns in `localStorage` (`option-practice:underlying`, `:display`, `:columns`); a broken stored value is
   ignored.
 - **Ticket** — opened by a chain button or «بستن موقعیت»; the same contract and action keep the draft, a closed draft is
@@ -67,7 +69,7 @@ its own column on the left.
 
 | Endpoint | Answer |
 |---|---|
-| `GET …/me/underlyings` | underlyings with an unexpired listed option, and the suggested one: the largest option trade value in the newest end-of-day snapshot (OQ-270). The page prefers the device's last choice, then an open position's underlying. |
+| `GET …/me/underlyings` | underlyings with an unexpired listed option, and the suggested one: the largest option trade value in the newest end-of-day snapshot (OQ-270). The page prefers the device's last choice, then an open position's underlying. `names`: the company's name of each symbol (else the instrument's), keyed by the symbol; a symbol without a name is left out. |
 | `GET …/me/chain?underlying=&expiry=` | the chain of one underlying and expiry (`yyyy-MM-dd`, the nearest when absent): the underlying's price and session, the expiries, each strike with both sides (terms, last and closing with their changes, level 1, open interest, theoretical value, IV), the time of the book and of the figures. 400 `bad_chain_request`, 404 `unknown_underlying` or `unknown_expiry`, 503 `chain_unavailable` after the wait limit. |
 | `GET …/me` | each position also has `latestPrice` and `latestTradingDate`; the account has `tradeFeeRate`. |
 | `GET …/me/history?kind=trades` | filled orders only, with the cursor of `kind=orders`. |

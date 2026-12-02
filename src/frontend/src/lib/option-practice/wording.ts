@@ -82,7 +82,7 @@ const EVENT: Record<string, string> = {
   exercise_withdrawn: "درخواست اعمال پس گرفته شد",
   exercised: "اعمال و تسویه شد",
   lapsed: "بدون درخواست اعمال، در سررسید بی‌ارزش پایان یافت",
-  lapsed_insufficient_cash: "موجودی آزاد برای اعمال کافی نبود و قرارداد بی‌ارزش پایان یافت",
+  lapsed_insufficient_cash: "پول کافی برای اعمال نبود و قرارداد بی‌ارزش پایان یافت",
   closed_without_data: "بسته‌شده به دلیل نبود داده؛ بهای پرداخت‌شده برگشت",
   reset: "با شروع دوباره بسته شد",
 };
@@ -109,7 +109,7 @@ const FAILURE: Record<string, string> = {
   underlying_not_quoted: PRACTICE_TEXT.notRecentlyQuoted,
   too_many_orders: "حداکثر ۲۰ سفارش باز و ۲۰ قرارداد باز ممکن است.",
   order_already_pending: "برای این قرارداد یک سفارش باز از همین نوع دارید.",
-  insufficient_cash: "موجودی آزاد برای این سفارش کافی نیست.",
+  insufficient_cash: "قدرت خرید برای این سفارش کافی نیست.",
   no_open_position: "این قرارداد دیگر باز نیست.",
   not_sellable: "این تعداد اکنون قابل فروش نیست.",
   order_not_found: "این سفارش پیدا نشد.",
@@ -154,9 +154,11 @@ export const CHAIN_TEXT = {
   displayBoth: "خرید و فروش",
   displayCalls: "فقط اختیار خرید",
   displayPuts: "فقط اختیار فروش",
-  search: "جست‌وجوی نماد",
-  searchHint: "نماد پایه یا نماد کامل قرارداد",
+  searchHint: "دست‌کم دو حرف از نماد یا نام شرکت، یا نماد کامل قرارداد",
   searchGo: "جست‌وجو",
+  suggestions: "نمادهای پایهٔ پیدا شده",
+  noSuggestion:
+    "نماد پایه‌ای که اختیار فعال داشته باشد با این نوشته پیدا نشد. برای نماد کامل قرارداد «جست‌وجو» را بزنید.",
   searchMissing: "نماد پایه یا قراردادی با این نام فهرست نشده است.",
   columns: "ستون‌های بیشتر",
   columnClosing: "قیمت پایانی و تغییر آن",
@@ -195,7 +197,7 @@ export const TICKET_TEXT = {
   sellQuantity: "تعداد برای فروش",
   fewer: "یک قرارداد کمتر",
   more: "یک قرارداد بیشتر",
-  shareOfCash: "از تعدادی که موجودی آزاد اجازه می‌دهد",
+  shareOfCash: "از تعدادی که قدرت خرید اجازه می‌دهد",
   shareOfSellable: "از تعداد قابل فروش",
   needPrice: "برای پر کردن تعداد از موجودی، ابتدا قیمت را بنویسید.",
   buyLimit: "سقف قیمت هر سهم (ریال)",
@@ -219,8 +221,8 @@ export const TICKET_TEXT = {
 
 /** Change 174 broker-style-terminal: texts of the page frame. */
 export const TERMINAL_TEXT = {
-  freeCash: "موجودی آزاد",
-  reserved: "کنار گذاشته",
+  freeCash: "قدرت خرید",
+  reserved: "قفل‌شده در سفارش‌ها",
   positionsValue: "ارزش قراردادها",
   total: "جمع آخرین روز پردازش‌شده",
   judgingDate: "روز بررسی سفارش",

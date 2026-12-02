@@ -114,6 +114,22 @@ A monthly report mostly relevant to production companies. Contains production vo
 
 A large change found in one company's single-month production and sales report (Feature 175): company sales amount, production quantity or sales quantity of a major product, or a new product. It is computed once per accepted report revision, the same for every user. A change is a ratio to the average of the previous 12 months; a rise to 2x and a fall to 1/2 are equally large. Level `Big` is sent in both alert modes, level `Important` only in the wider one.
 
+### Monthly Portfolio Disclosure (صورت وضعیت پرتفوی ماهانهٔ صندوق)
+
+The monthly Excel workbook an investment fund publishes on Codal (Feature 179): for each holding, the share count and cost at the start of the month, the purchases and sales during the month, and the count, value and weight at the month end; plus fund units, fixed-income securities and bank deposits. A data admin imports it by hand. Only one report per fund and month is active; a newer import of the same month replaces it as a new revision. It is a monthly disclosure, not the fund's live position.
+
+### Fund Alias (نام دیگر صندوق)
+
+A name users type for a fund in chat, such as «اهرم» or «مفید اطلس» (Feature 179). The fund's symbol and official name are aliases too. Aliases are normalized the way holding names are (ي/ك, ZWNJ, spaces) and are unique across funds.
+
+### New Entry and Full Exit (ورود و خروج کامل)
+
+Changes of one holding within a monthly portfolio disclosure (Feature 179). A **new entry** is a holding with no shares at the start of the month and some at the end. A **full exit** is a holding with shares at the start and none at the end. A holding held at both ends is an **increase**, a **decrease** or **unchanged** by its share count.
+
+### Bonus Shares (سهام جایزه)
+
+Shares a fund receives from a capital increase out of the company's reserves. In a monthly portfolio disclosure they appear as a purchase with zero cost (OQ-310). They are not counted in the fund's purchases of the month. A partly paid line («۵۰٪ تادیه») is shown under its main symbol once a data admin links it.
+
 ### Market Median (میانهٔ بازار)
 
 The median, over all evaluated companies of a Jalali month, of sales amount divided by the company's own 12-month average. Company sales amount is measured relative to it, which removes inflation and common seasonality. Until thirty reports of a month exist, the previous month's median is used.

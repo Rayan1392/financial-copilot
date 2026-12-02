@@ -244,30 +244,42 @@ The card follows a few rules:
 
 Slice 1:
 
-- [ ] AC-01: Previewing the Ahrom workbook shows:
+- [x] AC-01: Previewing the Ahrom workbook shows:
   - fund «صندوق سرمایه گذاری اهرمی کاریزما», period 1405/08/30;
   - 112 equity rows, of which 104 are held at month end, 1 option row, 9 deposit rows and 1 fixed-income row;
   - total assets 480,985,188,738,522 rial from the formula denominator.
-- [ ] AC-02: The same preview classifies 6 new entries, 8 full exits, 41 increases, 47 decreases and 10 unchanged. All 112 rows reconcile, and «صنعتی مینو» is flagged as bonus shares.
-- [ ] AC-03: No cell with an Excel error is stored as zero (unit test with a crafted workbook).
-- [ ] AC-04: Confirming stores one active report with its lines, deposits, allocation and raw file. Re-sending the same file answers «قبلاً ثبت شده» and leaves the database unchanged.
-- [ ] AC-05: A changed file for the same fund and month is refused without «جایگزینی». With it, the report gets revision 2 and the old one becomes `Superseded` with its rows kept.
-- [ ] AC-06: A symbol chosen for an unresolved name at confirm is used automatically in the next preview of any fund.
-- [ ] AC-07: Importing a following month whose beginning quantities differ from the stored previous month raises one issue per differing symbol. When they agree, no issue is raised.
-- [ ] AC-08: The admin pages work at 360 px and on desktop.
+- [x] AC-02: The same preview classifies 6 new entries, 8 full exits, 41 increases, 47 decreases and 10 unchanged. All 112 rows reconcile, and «صنعتی مینو» is flagged as bonus shares.
+- [x] AC-03: No cell with an Excel error is stored as zero (unit test with a crafted workbook).
+- [x] AC-04: Confirming stores one active report with its lines, deposits, allocation and raw file. Re-sending the same file answers «قبلاً ثبت شده» and leaves the database unchanged.
+- [x] AC-05: A changed file for the same fund and month is refused without «جایگزینی». With it, the report gets revision 2 and the old one becomes `Superseded` with its rows kept.
+- [x] AC-06: A symbol chosen for an unresolved name at confirm is used automatically in the next preview of any fund.
+- [x] AC-07: Importing a following month whose beginning quantities differ from the stored previous month raises one issue per differing symbol. When they agree, no issue is raised.
+- [~] AC-08: The admin pages work at 360 px and on desktop.
   - The import is completed with keyboard only.
-  - Unauthorized users get 403 from every admin endpoint.
-- [ ] AC-09: The parser is verified on one more fund's workbook supplied by the owner (OQ-311). Any template difference is fixed or recorded.
+  - Unauthorized users get 403 from every admin endpoint. (403/401 tests green; keyboard and 360 px are checked by the owner at Checkpoint A.)
+- [x] AC-09: The parser is verified on one more fund's workbook supplied by the owner (OQ-311). Any template difference is fixed or recorded. (Atlas, Aban 1405: Persian digits, a two-row header, positive sale quantities and commodity certificates in the equity sheet are handled and tested.)
 
 Slice 2:
 
-- [ ] AC-10: «پرتفوی اهرم», «صندوق اهرم» and «اهرم» (when the fund has a report) return the card for Aban 1405. «اهرم مؤثر ضمخا9021», «قیمت اهرم» and «اهرم ساده کال فولاد» do not.
-- [ ] AC-11: The card shows the AC-01/AC-02 figures, with amounts in میلیارد تومان: total assets ۴۸٬۰۹۹, purchases ۴٬۶۴۱ (bonus shares excluded), sales ۴٬۲۸۲, top-ten weight ۴۴٫۷٪.
-- [ ] AC-12: A named month that is not on file answers with the months on file. A fund with no report answers with one sentence. Neither is charged.
-- [ ] AC-13: A card with rows charges one credit. Switching months inside the card charges nothing.
-- [ ] AC-14: The card has no sideways scroll at 360 px, in light and dark, and can be shared as an image.
-- [ ] AC-15: With `FundPortfolioAnswers:Enabled=false`, no message matches. The card is not offered, and existing answers (option, snapshot, gauge) are unchanged (routing regression tests green).
-- [ ] AC-16: The Telegram reply for the same question is the text answer.
+- [x] AC-10: «پرتفوی اهرم», «صندوق اهرم» and «اهرم» (when the fund has a report) return the card for Aban 1405. «اهرم مؤثر ضمخا9021», «قیمت اهرم» and «اهرم ساده کال فولاد» do not.
+- [x] AC-11: The card shows the AC-01/AC-02 figures, with amounts in میلیارد تومان: total assets ۴۸٬۰۹۹, purchases ۴٬۶۴۱ (bonus shares excluded), sales ۴٬۲۸۲, top-ten weight ۴۴٫۷٪.
+- [x] AC-12: A named month that is not on file answers with the months on file. A fund with no report answers with one sentence. Neither is charged.
+- [x] AC-13: A card with rows charges one credit. Switching months inside the card charges nothing.
+- [~] AC-14: The card has no sideways scroll at 360 px, in light and dark, and can be shared as an image. (360 px and picture tests green; device check by the owner.)
+- [x] AC-15: With `FundPortfolioAnswers:Enabled=false`, no message matches. The card is not offered, and existing answers (option, snapshot, gauge) are unchanged (routing regression tests green).
+- [~] AC-16: The Telegram reply for the same question is the text answer. (Uses the default text path; check by the owner.)
+
+## Deviations
+
+Recorded at implementation (2026-12-02); none changes what the owner sees.
+
+- **Mapping type.** Name → symbol mappings use a new `FundPortfolioMappingReviewType.SecurityNameMapping` value instead of reusing `UnresolvedSecurity`, so they do not mix with the review queue of the v1 path. A link of a «۵۰٪ تادیه» line to its main name (OQ-310) is stored the same way.
+- **Commodity certificates.** Certificates listed in the equity sheet (Atlas) get `FundEquitySecurityType.CommodityCertificate`, which already existed, and count as «سایر» in the asset mix, not as shares.
+- **Filtered unique indexes.** The unique indexes on `FundSymbol` and on (`FundId`, `PeriodEndDate`) where `IsActive` also filter on `ProviderName = 'MonthlyDisclosure'`, so rows of the v1 upload path cannot collide with them.
+- **Allocation and section totals.** `FundAssetAllocationSnapshots` and `FundEquitySectionTotals` are not written. The card computes the asset mix from the stored lines, and a section total that differs from the sum of its rows is stored as a `SECTION_TOTAL_MISMATCH` issue on the report.
+- **Cell reader.** The extracted reader of task 3.1 is `XlsxWorkbookPackage`.
+- **Card endpoint.** The month switch is `GET api/ai/v1/funds/{fundId}/portfolio?periodEnd=` under the AI facade policy (signed-in users), next to the chat API. It answers 503 while `FundPortfolioAnswers:Enabled` is false and 404 with `fund_not_found`, `no_report` or `month_not_on_file`.
+- **Telegram.** `TelegramAssistantResponseRenderer.cs` is unchanged: Telegram sends the composed text answer by its default path.
 
 ## Assumptions
 

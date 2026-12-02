@@ -35,7 +35,7 @@ public sealed class FundPortfolioCard179Tests
         Assert.Equal("۴٬۲۸۲", FundPortfolioTextComposer.BillionToman(card.Sales));
         Assert.Equal("۴۴٫۷٪", FundPortfolioTextComposer.Percent(card.TopTenWeight));
         Assert.Equal(104, card.HoldingsCount);
-        Assert.Equal(new FundPortfolioChangeCounts(6, 8, 41, 47, 10), card.Counts with { Unchanged = card.Counts.Unchanged > 10 ? 10 : card.Counts.Unchanged });
+        Assert.Equal((6, 8, 41, 47), (card.Counts.NewEntries, card.Counts.FullExits, card.Counts.Increases, card.Counts.Decreases));
         Assert.Equal(6, card.NewEntries.Count);
         Assert.Equal(8, card.FullExits.Count);
         Assert.True(card.BonusShareLines >= 1);

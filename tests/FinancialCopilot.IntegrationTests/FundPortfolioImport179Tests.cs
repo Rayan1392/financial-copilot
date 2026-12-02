@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
+using FinancialCopilot.Domain.Financial.FundPortfolio;
 using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Providers.Persistence;
@@ -46,6 +47,25 @@ public sealed class FundPortfolioImport179EndpointTests(AdminDataOperationsApiFa
     {
         Content = method == "GET" ? null : new StringContent("{}", System.Text.Encoding.UTF8, "application/json")
     };
+
+    // Feature 179 slice 2: the month switch of the chat card needs a signed-in user and is closed while the switch is off.
+
+    [Fact]
+    public async Task CardMonth_WithoutCredentials_IsUnauthorized()
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync($"/api/ai/v1/funds/{Guid.NewGuid()}/portfolio?periodEnd=2026-11-21");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CardMonth_WhileSwitchedOff_IsServiceUnavailable()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", factory.CreateWebAppToken(includeTenant: true));
+        using var response = await client.GetAsync($"/api/ai/v1/funds/{Guid.NewGuid()}/portfolio?periodEnd=2026-11-21");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
 }
 
 /// <summary>
@@ -168,6 +188,42 @@ public sealed class FundPortfolioImport179PostgreSqlTests(FundPortfolioImport179
         Assert.Equal(0, await harness.Db.FundPortfolioReports.CountAsync());
         Assert.Equal(0, await harness.Db.FundEquityPeriodActivities.CountAsync());
         Assert.Equal(0, await harness.Db.FundPortfolioReportSheets.CountAsync());
+    }
+
+    [SkippableFact]
+    public async Task Card_ReadsTheStoredReport_WithTheFiguresOfTheWorkbook()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var harness = await HarnessAsync(database);
+        var (preview, confirm, store) = UseCases(harness);
+        var previewed = await preview.ExecuteAsync(File.ReadAllBytes(Fixture), "ahrom.xlsx", "", "admin", CancellationToken.None);
+        var imported = await confirm.ExecuteAsync(new FundImportConfirmRequest(previewed.Preview!.PreviewId, null,
+            new FundImportNewFund(harness.FundInstrument, null, ["اهرم مفید"]), [], false, "admin", "corr"), CancellationToken.None);
+        var useCase = new GetFundPortfolioCardUseCase(store, new EfCoreFundSecurityCatalog(harness.Catalog, new MemoryCache(new MemoryCacheOptions())));
+
+        var latest = await useCase.ExecuteAsync(imported.FundId!.Value, null, null, CancellationToken.None);
+        var aban = await useCase.ExecuteAsync(imported.FundId.Value, null, new FundPortfolioMonthQuery(8, 1405), CancellationToken.None);
+        var mehr = await useCase.ExecuteAsync(imported.FundId.Value, null, new FundPortfolioMonthQuery(7, 1405), CancellationToken.None);
+        var unknown = await useCase.ExecuteAsync(Guid.NewGuid(), null, null, CancellationToken.None);
+        var aliases = await new EfCoreFundAliasCatalog(harness.Db, new MemoryCache(new MemoryCacheOptions())).GetAsync(CancellationToken.None);
+
+        // AC-11 through the database: the same figures as the workbook.
+        var card = Assert.IsType<FundPortfolioCard>(latest.Card);
+        Assert.Equal("۴۸٬۰۹۹", FundPortfolioTextComposer.BillionToman(card.TotalAssets!.Value));
+        Assert.Equal("۴٬۶۴۱", FundPortfolioTextComposer.BillionToman(card.Purchases));
+        Assert.Equal("۴٬۲۸۲", FundPortfolioTextComposer.BillionToman(card.Sales));
+        Assert.Equal("۴۴٫۷٪", FundPortfolioTextComposer.Percent(card.TopTenWeight));
+        Assert.Equal(104, card.HoldingsCount);
+        Assert.Equal((6, 8, 41, 47), (card.Counts.NewEntries, card.Counts.FullExits, card.Counts.Increases, card.Counts.Decreases));
+        Assert.Equal("none", card.PreviousMonth.Status);
+        Assert.Equal("1405/08/30", Assert.Single(card.Months).PeriodEndJalali);
+        Assert.Contains(card.Holdings, holding => holding.Symbol == "فولاد");
+        Assert.Equal(card.ReportId, aban.Card?.ReportId);
+        Assert.Equal(FundPortfolioCardFailure.MonthNotOnFile, mehr.Failure);
+        Assert.Equal(FundPortfolioCardFailure.FundNotFound, unknown.Failure);
+        var alias = Assert.Single(aliases);
+        Assert.Equal(imported.FundId, alias.FundId);
+        Assert.Contains(FundSecurityName.Normalize("اهرم مفید"), alias.Aliases);
     }
 
     private static byte[] WithZipComment(byte[] zip)

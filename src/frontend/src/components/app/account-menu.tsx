@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
+  Bell,
   ChevronDown,
   GraduationCap,
   LogOut,
@@ -28,6 +29,7 @@ import { PRACTICE_TITLE } from "@/lib/option-practice/wording";
 import { officialDisplayName } from "@/lib/profile-display-name";
 import { OWN_PROFILE_QUERY_KEY } from "@/lib/workspace/query-keys";
 import { useUnreadMessages } from "./in-app-message-queries";
+import { ALERTS_TITLE, useMonthlyActivityAlertAvailable } from "./monthly-activity-alert-queries";
 
 const ITEM_CLASS =
   "flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] focus:bg-emerald-soft/50 focus:text-foreground";
@@ -54,6 +56,7 @@ export function AccountMenu({
 }) {
   const [email, setEmail] = useState<string | null>(null);
   const unread = useUnreadMessages();
+  const showAlerts = useMonthlyActivityAlertAvailable();
   useEffect(() => {
     const update = () => setEmail(getStoredAuthenticatedUser()?.email ?? null);
     update();
@@ -178,6 +181,14 @@ export function AccountMenu({
             )}
           </Link>
         </DropdownMenuItem>
+        {showAlerts && (
+          <DropdownMenuItem asChild className={ITEM_CLASS}>
+            <Link to="/alerts">
+              <Bell className="size-4 text-muted-foreground" aria-hidden="true" />
+              {ALERTS_TITLE}
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild className={ITEM_CLASS}>
           <Link to="/telegram-link">
             <Send className="size-4 text-muted-foreground" aria-hidden="true" />

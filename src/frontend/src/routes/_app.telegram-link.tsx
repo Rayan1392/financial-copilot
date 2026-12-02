@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { BellRing, Bot, CheckCircle2, ExternalLink, Sparkles } from "lucide-react";
@@ -11,7 +11,10 @@ import {
   type TelegramLinkView,
 } from "@/integrations/financial-copilot/telegram-link";
 import { CodalAlertSettings } from "@/components/app/codal-alert-settings";
-import { MonthlyActivityAlertSettings } from "@/components/app/monthly-activity-alert-settings";
+import {
+  ALERTS_TITLE,
+  useMonthlyActivityAlertAvailable,
+} from "@/components/app/monthly-activity-alert-queries";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -202,15 +205,13 @@ function TelegramLinkPage() {
         </section>
 
         {link ? (
-          <>
-            <CodalAlertSettings />
-            <MonthlyActivityAlertSettings />
-          </>
+          <CodalAlertSettings />
         ) : (
           <p className="mt-6 rounded-xl border border-dashed border-hairline px-4 py-3 text-sm leading-7 text-muted-foreground">
             پس از اتصال تلگرام، تنظیم هشدار اطلاعیه‌های کدال در همین صفحه فعال می‌شود.
           </p>
         )}
+        <MonthlyAlertPointer />
       </div>
 
       <AlertDialog open={confirmUnlink} onOpenChange={(open) => !loading && setConfirmUnlink(open)}>
@@ -238,6 +239,23 @@ function TelegramLinkPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/**
+ * BUG-081: the monthly activity alert is set on «هشدارها», with or without Telegram. This page only points there,
+ * and only while the alert is on.
+ */
+function MonthlyAlertPointer() {
+  if (!useMonthlyActivityAlertAvailable()) return null;
+  return (
+    <p className="mt-6 border-t border-hairline pt-5 text-sm leading-7 text-muted-foreground">
+      تنظیم هشدار گزارش تولید و فروش ماهانه در صفحهٔ{" "}
+      <Link to="/alerts" className="text-emerald underline">
+        «{ALERTS_TITLE}»
+      </Link>{" "}
+      است.
+    </p>
   );
 }
 

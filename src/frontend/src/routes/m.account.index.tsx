@@ -2,12 +2,17 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useUnreadMessages } from "@/components/app/in-app-message-queries";
+import {
+  ALERTS_TITLE,
+  useMonthlyActivityAlertAvailable,
+} from "@/components/app/monthly-activity-alert-queries";
 import { MobileScreen } from "@/components/mobile/mobile-screen";
 import { AccountInitial } from "@/components/mobile/account-initial";
 import { AdminPanelLink } from "@/components/mobile/admin-panel-link";
 import { CreditSummary } from "@/components/mobile/credit-summary";
 import { IconTile } from "@/components/mobile/icon-tile";
 import {
+  AlertsIcon,
   ChevronIcon,
   DarkThemeIcon,
   DesktopIcon,
@@ -50,6 +55,7 @@ function MobileAccount() {
   const qc = useQueryClient();
   const { data: profile } = useOwnProfile();
   const unread = useUnreadMessages();
+  const alerts = useMonthlyActivityAlertAvailable();
   const { optionPractice } = useChatCapabilityAvailability();
   const account = useQuery({
     queryKey: ["account-summary"],
@@ -121,6 +127,15 @@ function MobileAccount() {
               {chevron}
             </Link>
           </li>
+          {alerts && (
+            <li>
+              <Link to="/m/account/alerts" className={ROW}>
+                <IconTile icon={AlertsIcon} />
+                <span className="flex-1">{ALERTS_TITLE}</span>
+                {chevron}
+              </Link>
+            </li>
+          )}
           <li>
             <Link to="/telegram-link" className={ROW}>
               <IconTile icon={TelegramIcon} />

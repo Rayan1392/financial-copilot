@@ -1,10 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Factory } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { FinancialCopilotApiError } from "@/integrations/financial-copilot/api-client";
 import {
-  getMyMonthlyActivityAlert,
   MONTHLY_ACTIVITY_ALERT_CAP,
   updateMyMonthlyActivityAlert,
   type MonthlyActivityAlertChange,
@@ -13,8 +13,11 @@ import {
   type MonthlyActivityAlertSettings as Settings,
 } from "@/integrations/financial-copilot/monthly-activity-alerts";
 import { formatNumber } from "@/lib/format/persian";
-
-const SETTINGS_KEY = ["monthly-activity-alert"] as const;
+import {
+  isMonthlyActivityAlertOff,
+  MONTHLY_ACTIVITY_ALERT_QUERY_KEY as SETTINGS_KEY,
+  useMonthlyActivityAlertSettings,
+} from "./monthly-activity-alert-queries";
 
 const SCOPES: { value: MonthlyActivityAlertScope; label: string }[] = [
   { value: "FollowedSymbols", label: "نمادهای دنبال‌شدهٔ من" },
@@ -40,13 +43,14 @@ const MODES: { value: MonthlyActivityAlertMode; label: string; detail: string }[
  * Feature 175: the user's alert for monthly production and sales reports — on or off, which companies, which
  * changes, and a monthly spending cap. Hidden while the feature is off on the server (404).
  */
-export function MonthlyActivityAlertSettings() {
+export function MonthlyActivityAlertSettings({
+  className = "mt-6 border-t border-hairline pt-5",
+}: {
+  /** Frame of the section; the «هشدارها» page shows it as a card instead of a divided block. */
+  className?: string;
+} = {}) {
   const qc = useQueryClient();
-  const settings = useQuery({
-    queryKey: SETTINGS_KEY,
-    queryFn: getMyMonthlyActivityAlert,
-    retry: false,
-  });
+  const settings = useMonthlyActivityAlertSettings();
   const [cap, setCap] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -72,11 +76,7 @@ export function MonthlyActivityAlertSettings() {
     },
   });
 
-  if (settings.isError) {
-    const hidden =
-      settings.error instanceof FinancialCopilotApiError && settings.error.status === 404;
-    if (hidden) return null;
-  }
+  if (settings.isError && isMonthlyActivityAlertOff(settings.error)) return null;
 
   const change = (patch: Partial<MonthlyActivityAlertChange>) => {
     if (!current) return;
@@ -100,10 +100,7 @@ export function MonthlyActivityAlertSettings() {
   const needsTelegram = !inAppDelivery;
 
   return (
-    <section
-      aria-labelledby="monthly-activity-alert-heading"
-      className="mt-6 border-t border-hairline pt-5"
-    >
+    <section aria-labelledby="monthly-activity-alert-heading" className={className}>
       <h2
         id="monthly-activity-alert-heading"
         className="flex items-center gap-2 text-base font-semibold"
@@ -145,7 +142,11 @@ export function MonthlyActivityAlertSettings() {
         <div className="mt-4 space-y-5">
           {needsTelegram && !current.telegramLinked && (
             <p className="rounded-xl border border-dashed border-hairline px-4 py-3 text-sm leading-7 text-muted-foreground">
-              این هشدار در تلگرام فرستاده می‌شود. ابتدا حساب تلگرام خود را وصل کنید.
+              این هشدار در تلگرام فرستاده می‌شود. ابتدا{" "}
+              <Link to="/telegram-link" className="text-emerald underline">
+                حساب تلگرام خود را وصل کنید
+              </Link>
+              .
             </p>
           )}
 

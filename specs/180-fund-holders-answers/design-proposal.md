@@ -1,6 +1,6 @@
 # Design Proposal: Fund Holders Answers («کدام صندوق‌ها X دارند؟»)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-03, with the proposals of OQ-321 – OQ-325
 
 ## Feature Folder
 

@@ -44,6 +44,8 @@ Implementation agents must use [implementation-checklist.md](./implementation-ch
 
 ## Admin Analytics
 
+- `037-frontend-admin-panel`
+  - [Admin sidebar and user filters](037-frontend-admin-panel/changes/admin-sidebar-and-user-filters/tasks.md) — **Gate A and Gate B approved 2026-12-02.** BUG-092: the desktop sidebar fits the screen (fixed header and account card, scrolling grouped menu, one-line items); the user directory search gets a collapsible filter panel (closed by default), labelled groups and removable active-filter chips. Frontend only; open: OQ-317 (Jalali dates), AC-07 owner check.
 - `155-admin-unanswered-question-demand-report`: proposed, read-only admin report of customer questions the assistant does not answer. It separates customer, internal, and automation channels, assigns each turn a coverage bucket (including soft non-answers and misroutes), groups gaps into roadmap themes ranked by distinct users, and shows example questions (audited) and the weekly trend. Reference SQL (classifier v1) is in `queries.sql`; it was validated against a production snapshot on 2026-11-09.
 
 ## Chat Experience

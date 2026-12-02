@@ -21,8 +21,14 @@ function AdminRoute() {
 
   useEffect(() => {
     getAuthenticatedUser().then((user) => {
-      if (!user) { setState({ status: "unauthenticated" }); return; }
-      if (!canAccessAdmin(user)) { setState({ status: "denied", user }); return; }
+      if (!user) {
+        setState({ status: "unauthenticated" });
+        return;
+      }
+      if (!canAccessAdmin(user)) {
+        setState({ status: "denied", user });
+        return;
+      }
       setState({ status: "ready", user });
     });
   }, []);
@@ -52,7 +58,8 @@ function AdminRoute() {
           </div>
           <h1 className="text-lg font-bold text-foreground mb-2">دسترسی مجاز نیست</h1>
           <p className="text-sm text-muted-foreground mb-6">
-            حساب کاربری شما دسترسی به پنل مدیریت ندارد. برای دریافت دسترسی با مدیر سیستم تماس بگیرید.
+            حساب کاربری شما دسترسی به پنل مدیریت ندارد. برای دریافت دسترسی با مدیر سیستم تماس
+            بگیرید.
           </p>
           <button
             onClick={() => navigate({ to: "/chat" })}
@@ -66,7 +73,8 @@ function AdminRoute() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-background">
+    // On desktop the admin panel fills the screen under the header and scrolls inside (BUG-092).
+    <div className="min-h-screen overflow-x-hidden bg-background lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
       <ChatHeader />
       <AdminPage user={state.user} />
     </div>

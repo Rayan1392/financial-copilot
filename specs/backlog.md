@@ -88,3 +88,4 @@ Ideas and deferred work that are not yet a spec.
 - Feature 178: the registry aliases tagged "fa" of `product_sales_value` and `product_sales_trend` are English; aliases take part in recognition, so changing them needs its own check.
 - Feature 178: product-name typos («کنسانتر» for «کنسانتره») are not corrected.
 - Feature 178: relax or tighten the correction margin after the replay on production questions (`evidence/catalog-closeness.md`); symbols of three letters are never corrected.
+- Admin panel (037): the welcome card «سلام، …» above every admin tab repeats the header and takes space; fold it into the header or remove it (raised in change `admin-sidebar-and-user-filters`, 2026-12-02).

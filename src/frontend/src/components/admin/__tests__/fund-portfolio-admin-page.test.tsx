@@ -1,0 +1,252 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FinancialCopilotApiError } from "@/integrations/financial-copilot/api-client";
+import {
+  fundPortfolioAdminApi,
+  type FundImportPreview,
+} from "@/integrations/financial-copilot/fund-portfolio-admin-client";
+import { guessMainName, initialChoices } from "@/lib/fund-portfolio/import-choices";
+import { FundPortfolioAdminPage } from "../fund-portfolio-admin-page";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <a href="#">{children}</a>,
+}));
+
+vi.mock("@/integrations/financial-copilot/fund-portfolio-admin-client", () => ({
+  fundPortfolioAdminApi: {
+    preview: vi.fn(),
+    confirm: vi.fn(),
+    funds: vi.fn(),
+    fund: vi.fn(),
+    updateFund: vi.fn(),
+    searchInstruments: vi.fn(),
+  },
+}));
+
+const fund = {
+  fundId: "fund-1",
+  nameInReports: "صندوق سرمایه گذاری اهرمی کاریزما",
+  officialName: "اهرمی کاریزما",
+  symbol: "اهرم",
+  tradingInstrumentId: "inst-1",
+  aliases: ["اهرم"],
+};
+
+function preview(overrides: Partial<FundImportPreview> = {}): FundImportPreview {
+  return {
+    previewId: "preview-1",
+    expiresAtUtc: "2026-12-02T11:00:00Z",
+    originalFileName: "ahrom.xlsx",
+    sizeBytes: 160_151,
+    fileSha256: "ABC",
+    fundNameInReport: "صندوق سرمایه گذاری اهرمی کاریزما",
+    periodEndJalali: "1405/08/30",
+    periodEndDate: "2026-11-21",
+    totalAssets: 480_985_188_738_522,
+    totalAssetsSource: "FormulaDenominator",
+    proposedFund: fund,
+    alreadyImported: null,
+    existingMonth: null,
+    previousMonthOnFile: false,
+    sections: {
+      equityRows: 112,
+      heldAtMonthEnd: 104,
+      shares: 108,
+      rights: 3,
+      options: 1,
+      commodityCertificates: 0,
+      fundUnits: 0,
+      fixedIncome: 1,
+      deposits: 9,
+    },
+    changes: { newEntries: 6, fullExits: 8, increases: 41, decreases: 47, unchanged: 10 },
+    checks: [
+      {
+        code: "ROW_RECONCILIATION",
+        status: "ok",
+        message: "اول دوره + خرید − فروش = پایان دوره در همهٔ 113 ردیف",
+        count: 113,
+      },
+      {
+        code: "BONUS_SHARES",
+        status: "warning",
+        message: "خرید با بهای صفر: صنعتی مینو",
+        count: 1,
+      },
+    ],
+    issues: [],
+    unresolved: [
+      {
+        rawName: "بیمه زندگی کاریزما",
+        normalizedName: "بیمه زندگی کاریزما",
+        kind: "OrdinaryEquity",
+        change: "NewEntry",
+        endingWeight: 0.003,
+        endingValue: 1_560_000_000_000,
+      },
+      {
+        rawName: "بیمه زندگی کاریزما50%تادیه",
+        normalizedName: "بیمه زندگی کاریزما50%تادیه",
+        kind: "OrdinaryEquity",
+        change: "FullExit",
+        endingWeight: null,
+        endingValue: null,
+      },
+    ],
+    sheets: ["سهام", "سپرده"],
+    canConfirm: true,
+    ...overrides,
+  };
+}
+
+function chooseFile() {
+  const input = screen.getByTestId("fund-portfolio-file");
+  fireEvent.change(input, { target: { files: [new File(["x"], "ahrom.xlsx")] } });
+}
+
+describe("FundPortfolioAdminPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(fundPortfolioAdminApi.funds).mockResolvedValue([
+      {
+        fund,
+        monthsOnFile: 1,
+        lastPeriodEnd: "2026-11-21",
+        lastPeriodEndJalali: "1405/08/30",
+        unresolvedLinesInLastReport: 2,
+      },
+    ]);
+  });
+
+  it("shows the preview with its checks and the names that need a symbol", async () => {
+    vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(preview());
+    render(<FundPortfolioAdminPage />);
+    chooseFile();
+
+    expect(await screen.findByTestId("fund-portfolio-preview")).toBeInTheDocument();
+    expect(screen.getByText(/۴۸٬۰۹۹ میلیارد تومان/)).toBeInTheDocument();
+    expect(screen.getByText(/خرید با بهای صفر/)).toBeInTheDocument();
+    expect(screen.getByText("نام‌های بدون نماد (۲)")).toBeInTheDocument();
+    // The partly paid line starts as a link to its main name.
+    expect(screen.getByLabelText("نام اصلی بیمه زندگی کاریزما50%تادیه")).toHaveValue(
+      "بیمه زندگی کاریزما",
+    );
+    expect(screen.getByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" })).toBeEnabled();
+  });
+
+  it("sends the fund and the link choice, then shows the outcome", async () => {
+    vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(preview());
+    vi.mocked(fundPortfolioAdminApi.confirm).mockResolvedValue({
+      outcome: "Imported",
+      reportId: "report-1",
+      fundId: "fund-1",
+      revision: 1,
+      lineCount: 113,
+      unresolvedCount: 1,
+      message: null,
+    });
+    render(<FundPortfolioAdminPage />);
+    chooseFile();
+    fireEvent.click(await screen.findByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" }));
+
+    await waitFor(() => expect(fundPortfolioAdminApi.confirm).toHaveBeenCalled());
+    expect(fundPortfolioAdminApi.confirm).toHaveBeenCalledWith("preview-1", {
+      fundId: "fund-1",
+      newFund: null,
+      mappings: [
+        {
+          rawName: "بیمه زندگی کاریزما50%تادیه",
+          tradingInstrumentId: null,
+          linkedName: "بیمه زندگی کاریزما",
+        },
+      ],
+      replaceExisting: false,
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("گزارش ثبت شد: ۱۱۳ ردیف");
+  });
+
+  it("asks for a replace when the month already exists", async () => {
+    vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(preview());
+    vi.mocked(fundPortfolioAdminApi.confirm)
+      .mockRejectedValueOnce(
+        new FinancialCopilotApiError(
+          "گزارش این ماه ثبت شده است.",
+          409,
+          undefined,
+          undefined,
+          "MONTH_EXISTS",
+        ),
+      )
+      .mockResolvedValueOnce({
+        outcome: "Replaced",
+        reportId: "r2",
+        fundId: "fund-1",
+        revision: 2,
+        lineCount: 113,
+        unresolvedCount: 0,
+        message: null,
+      });
+    render(<FundPortfolioAdminPage />);
+    chooseFile();
+    fireEvent.click(await screen.findByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" }));
+
+    const replace = await screen.findByRole("button", { name: "جایگزینی گزارش آبان ۱۴۰۵" });
+    fireEvent.click(replace);
+    await waitFor(() =>
+      expect(fundPortfolioAdminApi.confirm).toHaveBeenLastCalledWith(
+        "preview-1",
+        expect.objectContaining({ replaceExisting: true }),
+      ),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("گزارش جایگزین شد");
+  });
+
+  it("does not let a blocked file be confirmed", async () => {
+    vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(
+      preview({
+        canConfirm: false,
+        unresolved: [],
+        checks: [
+          {
+            code: "PERIOD_NOT_FOUND",
+            status: "error",
+            message: "تاریخ «برای ماه منتهی به …» پیدا نشد.",
+            count: null,
+          },
+        ],
+      }),
+    );
+    render(<FundPortfolioAdminPage />);
+    chooseFile();
+
+    expect(await screen.findByText(/پیدا نشد\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /ثبت گزارش/ })).toBeDisabled();
+  });
+
+  it("shows the reader's refusal of a file that is not a workbook", async () => {
+    vi.mocked(fundPortfolioAdminApi.preview).mockRejectedValue(
+      new FinancialCopilotApiError("The file is not a readable .xlsx workbook.", 400),
+    );
+    render(<FundPortfolioAdminPage />);
+    chooseFile();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("not a readable");
+  });
+});
+
+describe("import choices", () => {
+  it("guesses the main name of a partly paid line", () => {
+    expect(guessMainName("بیمه زندگی کاریزما50%تادیه")).toBe("بیمه زندگی کاریزما");
+    expect(guessMainName("فولاد (۵۰٪ تادیه)")).toBe("فولاد");
+    expect(guessMainName("فولاد مبارکه")).toBe("فولاد مبارکه");
+  });
+
+  it("starts partly paid lines as links and others as symbol pickers", () => {
+    const choices = initialChoices(preview().unresolved);
+    expect(choices["بیمه زندگی کاریزما"]).toEqual({ mode: "symbol", instrument: null });
+    expect(choices["بیمه زندگی کاریزما50%تادیه"]).toEqual({
+      mode: "link",
+      linkedName: "بیمه زندگی کاریزما",
+    });
+  });
+});

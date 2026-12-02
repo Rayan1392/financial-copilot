@@ -134,9 +134,117 @@ describe("FundPortfolioCard", () => {
     fireEvent.click(decrease);
     expect(decrease).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("کاهش (۱)")).toBeInTheDocument();
-    expect(screen.queryByText("بیشترین خرید ماه")).toBeNull();
+    expect(screen.queryByText("بیشترین خرید و فروش ماه")).toBeNull();
     fireEvent.click(decrease);
-    expect(screen.getByText("بیشترین خرید ماه")).toBeInTheDocument();
+    expect(screen.getByText("بیشترین خرید و فروش ماه")).toBeInTheDocument();
+  });
+
+  describe("changes board (change changes-board)", () => {
+    const exits = Array.from({ length: 8 }, (_, index) =>
+      holding(30 + index, {
+        name: `خروج ${index}`,
+        symbol: `خروج${index}`,
+        change: "FullExit",
+        endingQuantity: 0,
+        endingWeight: null,
+        endingValue: null,
+        saleAmount: (8 - index) * 1e12,
+      }),
+    );
+
+    it("shows entries and exits side by side with their counts and large symbol buttons (AC-01)", () => {
+      render(<FundPortfolioCard data={card()} />);
+
+      expect(screen.getByText("ورود به پرتفوی")).toBeInTheDocument();
+      expect(screen.getByText("۶ نماد")).toBeInTheDocument();
+      expect(screen.getByText("۸ نماد")).toBeInTheDocument();
+      const exit = screen.getByRole("button", { name: /^خروج۱، خروج کامل، ۱۰۰$/ });
+      expect(exit).toHaveAttribute("aria-expanded", "false");
+      expect(within(exit).getByText("خروج۱").className).toContain("text-[17px]");
+      // The unresolved entry keeps its report name and tag inside the board.
+      expect(screen.getByRole("button", { name: /^بیمه زندگی کاریزما، ورود، / })).toHaveTextContent(
+        "نام گزارش",
+      );
+    });
+
+    it("draws the purchases and sales on one scale (AC-02)", () => {
+      render(<FundPortfolioCard data={card()} />);
+
+      const bars = within(screen.getByTestId("fund-portfolio-flow")).getAllByTestId(
+        "fund-portfolio-flow-bar",
+      );
+      // Purchase 2e12, sale 3e12: the sale has the full bar, the purchase two thirds of it.
+      const widths = bars.map((bar) => parseFloat(bar.style.width));
+      expect(widths[0]).toBeCloseTo(66.67, 1);
+      expect(widths[1]).toBe(100);
+    });
+
+    it("opens the details of a symbol and closes them by click, button or Esc (AC-03)", () => {
+      render(<FundPortfolioCard data={card()} />);
+
+      const exit = screen.getByRole("button", { name: /^خروج۱،/ });
+      fireEvent.click(exit);
+      const details = screen.getByRole("region", { name: "جزئیات خروج۱" });
+      expect(exit).toHaveAttribute("aria-expanded", "true");
+      expect(details).toHaveTextContent("خروج کامل");
+      expect(details).toHaveTextContent("خروج یک");
+      expect(details).toHaveTextContent("۱٬۰۰۰ ← ۰");
+      expect(details).toHaveTextContent("۱۰۰ میلیارد تومان");
+
+      fireEvent.click(exit);
+      expect(screen.queryByTestId("fund-portfolio-details")).toBeNull();
+
+      fireEvent.click(exit);
+      fireEvent.click(screen.getByRole("button", { name: "بستن جزئیات" }));
+      expect(screen.queryByTestId("fund-portfolio-details")).toBeNull();
+
+      fireEvent.click(exit);
+      fireEvent.keyDown(screen.getByTestId("fund-portfolio-details"), { key: "Escape" });
+      expect(screen.queryByTestId("fund-portfolio-details")).toBeNull();
+    });
+
+    it("opens one panel at a time, and a filter closes it", () => {
+      render(<FundPortfolioCard data={card()} />);
+
+      fireEvent.click(screen.getByRole("button", { name: /^خروج۱،/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^نماد3، فروش،/ }));
+      expect(screen.getAllByTestId("fund-portfolio-details")).toHaveLength(1);
+      expect(screen.getByRole("region", { name: "جزئیات نماد3" })).toHaveTextContent("افزایش");
+
+      fireEvent.click(screen.getByRole("button", { name: /۴۷\s*کاهش/ }));
+      expect(screen.queryByTestId("fund-portfolio-details")).toBeNull();
+    });
+
+    it("shows six symbols of a long column and «همه (n)» turns on its filter (AC-04)", () => {
+      render(<FundPortfolioCard data={card({ fullExits: exits })} />);
+
+      expect(screen.getAllByRole("button", { name: /، خروج کامل، / })).toHaveLength(6);
+      fireEvent.click(screen.getByRole("button", { name: "همه (۸)" }));
+      expect(screen.getByRole("button", { name: /۸\s*خروج/ })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(screen.getByText("خروج کامل (۸)")).toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /، خروج کامل، / })).toHaveLength(8);
+    });
+
+    it("says so when a column is empty", () => {
+      render(<FundPortfolioCard data={card({ newEntries: [] })} />);
+
+      expect(screen.getByText("این ماه نماد تازه‌ای وارد نشد.")).toBeInTheDocument();
+    });
+
+    it("the picture lists every exit, with no buttons and no details (AC-05)", () => {
+      const picture = render(
+        <AnswerPictureContext.Provider value={true}>
+          <FundPortfolioCard data={card({ fullExits: exits })} />
+        </AnswerPictureContext.Provider>,
+      );
+      const root = within(picture.container);
+      expect(root.queryAllByRole("button")).toHaveLength(0);
+      expect(root.getByText("خروج7")).toBeInTheDocument();
+      expect(root.queryByTestId("fund-portfolio-details")).toBeNull();
+    });
   });
 
   it("marks a change with sign, colour and a word for screen readers", () => {

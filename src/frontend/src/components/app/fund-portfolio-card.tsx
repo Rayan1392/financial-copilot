@@ -1,5 +1,6 @@
 import { useContext, useState } from "react";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
+import { FundPortfolioChanges, UnresolvedTag } from "@/components/app/fund-portfolio-changes";
 import { FundPortfolioMonthLoaderContext } from "@/components/app/fund-portfolio-month-context";
 import {
   FUND_CHANGE_WORD,
@@ -20,25 +21,13 @@ import { cn } from "@/lib/utils";
 
 /*
  * Feature 179: the monthly portfolio card of one fund. Sections in the order of the story: header with month chips,
- * summary tiles, asset mix, changes (four counters that filter), top holdings, source line. The server owns every
+ * summary tiles, asset mix, changes (`FundPortfolioChanges`: counters that filter, entries and exits board, purchases
+ * and sales on one scale, details on click), top holdings, source line. The server owns every
  * figure. Nothing scrolls sideways: rows wrap and names truncate within the card's width (360 px phones included).
  * Changes carry a sign, a colour and a word for screen readers, so nothing relies on colour alone. No advice wording.
  */
 
 const TOP_HOLDINGS = 10;
-
-type ChangeFilter = "NewEntry" | "FullExit" | "Increase" | "Decrease";
-
-const FILTERS: ReadonlyArray<{
-  id: ChangeFilter;
-  label: string;
-  count: (card: FundPortfolioCardData) => number;
-}> = [
-  { id: "NewEntry", label: "ورود", count: (card) => card.counts.newEntries },
-  { id: "FullExit", label: "خروج", count: (card) => card.counts.fullExits },
-  { id: "Increase", label: "افزایش", count: (card) => card.counts.increases },
-  { id: "Decrease", label: "کاهش", count: (card) => card.counts.decreases },
-];
 
 const MIX: ReadonlyArray<{
   key: keyof FundPortfolioCardData["mix"];
@@ -63,7 +52,6 @@ export function FundPortfolioCard({
 }) {
   const picture = useIsAnswerPicture();
   const loadMonth = useContext(FundPortfolioMonthLoaderContext);
-  const [filter, setFilter] = useState<ChangeFilter | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [loading, setLoading] = useState<string | null>(null);
   const [monthError, setMonthError] = useState<string | null>(null);
@@ -77,7 +65,6 @@ export function FundPortfolioCard({
     const result = await loadMonth(data.fundId, periodEnd);
     setLoading(null);
     if (result.ok) {
-      setFilter(null);
       setShowAll(false);
       onDataChange(result.card);
     } else {
@@ -162,59 +149,8 @@ export function FundPortfolioCard({
 
       <AssetMix mix={data.mix} />
 
-      <div className="space-y-2">
-        <h4 className="text-xs font-semibold text-foreground">تغییرات نسبت به ابتدای ماه</h4>
-        <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="فیلتر تغییرات">
-          {FILTERS.map((item) => {
-            const active = filter === item.id;
-            const content = (
-              <>
-                <span className="block text-sm font-semibold tabular-nums font-fanum text-foreground">
-                  {persianCount(item.count(data))}
-                </span>
-                <span className="block text-[11px] text-muted-foreground">{item.label}</span>
-              </>
-            );
-            return picture ? (
-              <div key={item.id} className="rounded-lg py-1.5 text-center ring-1 ring-hairline">
-                {content}
-              </div>
-            ) : (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setFilter(active ? null : item.id)}
-                className={cn(
-                  "min-h-11 rounded-lg py-1.5 text-center ring-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40",
-                  active ? "bg-emerald/10 ring-emerald/40" : "ring-hairline",
-                )}
-              >
-                {content}
-              </button>
-            );
-          })}
-        </div>
-        {filter ? (
-          <HoldingList
-            title={`${FUND_CHANGE_WORD[filter]} (${persianCount(filtered(data, filter).length)})`}
-            items={filtered(data, filter)}
-            figure={filter === "FullExit" ? "sale" : "weight"}
-          />
-        ) : (
-          <div className="space-y-3">
-            <HoldingList title="ورود به پرتفوی" items={data.newEntries} figure="weight" />
-            <HoldingList title="خروج کامل" items={data.fullExits} figure="sale" />
-            <HoldingList title="بیشترین خرید ماه" items={data.topPurchases} figure="purchase" />
-            <HoldingList title="بیشترین فروش ماه" items={data.topSales} figure="sale" />
-          </div>
-        )}
-        {data.bonusShareLines > 0 && (
-          <p className="text-[11px] leading-5 text-muted-foreground">
-            سهام جایزهٔ افزایش سرمایه (خرید با بهای صفر) در خرید ماه شمرده نشده است.
-          </p>
-        )}
-      </div>
+      {/* A new month (another report) starts the changes section afresh: no filter, no open details. */}
+      <FundPortfolioChanges key={data.reportId} data={data} picture={picture} />
 
       <div className="space-y-2">
         <h4 className="text-xs font-semibold text-foreground">
@@ -257,12 +193,6 @@ export function FundPortfolioCard({
   );
 }
 
-function filtered(card: FundPortfolioCardData, change: ChangeFilter): FundPortfolioHolding[] {
-  if (change === "FullExit") return card.fullExits;
-  if (change === "NewEntry") return card.newEntries;
-  return card.holdings.filter((holding) => holding.change === change);
-}
-
 function Tile({ label, value, unit }: { label: string; value: string; unit?: string }) {
   return (
     <div className="min-w-0 rounded-lg px-2.5 py-2 ring-1 ring-hairline">
@@ -292,39 +222,6 @@ function AssetMix({ mix }: { mix: FundPortfolioCardData["mix"] }) {
             {part.label}{" "}
             <span className="tabular-nums font-fanum text-foreground">
               {fundWeight(mix[part.key])}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function HoldingList({
-  title,
-  items,
-  figure,
-}: {
-  title: string;
-  items: FundPortfolioHolding[];
-  figure: "weight" | "sale" | "purchase";
-}) {
-  if (items.length === 0) return null;
-  return (
-    <div className="space-y-1">
-      <p className="text-[11px] font-medium text-muted-foreground">{title}</p>
-      <ul className="flex flex-wrap gap-1.5">
-        {items.map((item) => (
-          <li
-            key={item.key}
-            className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted/50 px-2 py-1 text-xs"
-          >
-            <span className="truncate text-foreground">{holdingName(item)}</span>
-            {!item.isResolved && <UnresolvedTag />}
-            <span className="shrink-0 tabular-nums font-fanum text-muted-foreground">
-              {figure === "weight"
-                ? fundWeight(item.endingWeight)
-                : `${fundAmount(figure === "sale" ? item.saleAmount : item.purchaseAmount)} میلیارد تومان`}
             </span>
           </li>
         ))}
@@ -367,13 +264,5 @@ function HoldingRow({ holding }: { holding: FundPortfolioHolding }) {
         {fundWeight(holding.endingWeight)}
       </span>
     </li>
-  );
-}
-
-function UnresolvedTag() {
-  return (
-    <span className="shrink-0 rounded bg-gold/15 px-1 text-[10px] text-muted-foreground">
-      نام گزارش
-    </span>
   );
 }

@@ -91,23 +91,36 @@ card has a «به‌روزرسانی» button that asks the server for the same 
   (`OptionAnswerRefreshController`, `OptionAnswerRefreshUseCase`). The server rebuilds the question
   from the saved payload (`OptionAnswerRefreshRequest`: underlying, view, quantity, the marked
   contract, and the asked expiry from `RequestedExpiryDate`, payload version 3) and runs
-  `IOptionComparisonUseCase`. Clients send only the identity of the message.
+  `IOptionComparisonUseCase`. Since step 2 it also rebuilds a contract analysis (contract and
+  quantity), a volatility answer (underlying) and a screen (underlying, every filter as applied,
+  sort key unless it was the default, direction and size, checked again by
+  `OptionScreenCriteria.TryCreate`) and runs the Feature 170 and 172 use cases. Clients send only
+  the identity of the message.
 - **No side effect**: no message, usage row or credit hold is written; no model or market data
   provider is called; the saved message stays as it was answered. It is not an assistant turn.
 - **Owner only**: tenant, actor and conversation are checked together, and the message must be an
   assistant message of that conversation; anything else is 404.
-- **Outcomes**: 200 `{ optionComparison }`; 409 with the code in `detail` (`no_option_answer`,
-  `no_option_contracts`, `expiry_not_listed`, `no_underlying_price`); 503 `switched_off`; 429 from
-  the shared per-user rate limit.
+- **Outcomes**: 200 `{ optionComparison }` or `{ optionAnalytics }` (current version); 409 with the
+  code in `detail` (`no_option_answer`, `no_option_contracts`, `expiry_not_listed`,
+  `no_underlying_price`); 503 `switched_off` while the refresh or the card's own capability
+  (`OptionAnswers:Enabled`, `OptionAnalytics:ContractAnalysisEnabled`, `VolatilityEnabled`,
+  `ScreenEnabled`) is off; 429 from the shared per-user rate limit. A contract that expired or is no
+  longer listed answers `no_option_contracts`; a screen whose saved filters no longer pass the
+  screener's bounds answers `no_option_answer`; a screen that no contract passes now is a 200 with
+  no rows.
 - **Card**: the refreshed payload lives in the open page, per message, until a reload or sign-out.
   A status line names every outcome but a plain success; the figures on screen stay unless the
   refresh succeeded. One request at a time, a gap of `RefreshMinimumGapSeconds` after every answer,
   and the client stops waiting after 10 seconds. Read-only views (admin conversation logs) and
-  answer pictures have no button. Browser check: `npm run test:option-answer-refresh-browser`.
+  answer pictures have no button. A card shows the button only while its own capability is on.
+  The time beside the button is the order book's for the comparison and contract analysis cards and
+  the underlying price's for the volatility card; the screen keeps its own group of data times.
+  The screen's own order, expanded rows and «show all» stay through a refresh. Browser check:
+  `npm run test:option-answer-refresh-browser`.
 - **Freshness**: the worker stores the order book about once a minute in the session, so a refresh
   more often than that returns the same data and the card says «دادهٔ تازه‌تری ثبت نشده است.»
-- Contract analysis, volatility, screen and scenario cards get the same button in later steps of
-  the change; until then their messages answer `no_option_answer`.
+- The scenario card gets the same button in step 3 of the change; until then its messages answer
+  `no_option_answer`.
 
 ## Outcomes without a comparison (not charged)
 

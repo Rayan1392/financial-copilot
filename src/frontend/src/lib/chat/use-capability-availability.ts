@@ -13,6 +13,10 @@ export function useChatCapabilityAvailability(): {
   optionComparison: boolean;
   /** The new-chat option card; typed option questions and the symbol menu follow `optionComparison` only. */
   optionComparisonStarterCard: boolean;
+  /** Features 170 and 172: the option analytics cards a refresh may be offered on. */
+  optionContractAnalysis: boolean;
+  optionVolatility: boolean;
+  optionScreen: boolean;
   productionSalesTrend: boolean;
   optionPractice: boolean;
   /** Change 168 «option-answer-refresh»: option cards offer «به‌روزرسانی», and the seconds between two refreshes. */
@@ -31,6 +35,9 @@ export function useChatCapabilityAvailability(): {
     valuationGaugeCards: data?.valuationGaugeCards === true,
     optionComparison: data?.optionComparison === true,
     optionComparisonStarterCard: data?.optionComparisonStarterCard === true,
+    optionContractAnalysis: data?.optionContractAnalysis === true,
+    optionVolatility: data?.optionVolatility === true,
+    optionScreen: data?.optionScreen === true,
     productionSalesTrend: data?.productionSalesTrend === true,
     optionPractice: data?.optionPractice === true,
     // Without a positive gap from the API there is no button: an older API has no refresh route.

@@ -150,7 +150,12 @@ function newClient() {
 const scope = (overrides: Partial<OptionAnswerRefreshScope> = {}): OptionAnswerRefreshScope => ({
   refresh: (messageId) => api.refreshOptionAnswer({ data: { threadId: THREAD, messageId } }),
   gapSeconds: GAP_SECONDS,
-  capabilities: { optionComparison: true },
+  capabilities: {
+    optionComparison: true,
+    optionContractAnalysis: true,
+    optionVolatility: true,
+    optionScreen: true,
+  },
   ...overrides,
 });
 
@@ -306,7 +311,7 @@ describe("option answer refresh: comparison card", () => {
     render(
       <InConversation
         client={newClient()}
-        value={scope({ capabilities: { optionComparison: false } })}
+        value={scope({ capabilities: { ...scope().capabilities, optionComparison: false } })}
       >
         <OptionComparisonCard data={comparison()} />
       </InConversation>,
@@ -437,7 +442,8 @@ describe("option answer refresh: comparison card", () => {
     expect(button()).toHaveAttribute("aria-busy", "true");
 
     await act(async () => vi.advanceTimersByTime(200));
-    expect(screen.getByText(OPTION_REFRESH_NOTICE_TEXT.failed)).toBeVisible();
+    // The timed-out answer settles a few promise steps after the clock passes the limit.
+    expect(await screen.findByText(OPTION_REFRESH_NOTICE_TEXT.failed)).toBeVisible();
     expect(screen.getAllByText(formatOptionMoney(544)).length).toBeGreaterThan(0);
   });
 

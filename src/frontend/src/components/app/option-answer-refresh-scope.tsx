@@ -19,8 +19,14 @@ export function OptionAnswerRefreshScopeProvider({
   threadId: string;
   children: ReactNode;
 }) {
-  const { optionAnswerRefresh, optionAnswerRefreshGapSeconds, optionComparison } =
-    useChatCapabilityAvailability();
+  const {
+    optionAnswerRefresh,
+    optionAnswerRefreshGapSeconds,
+    optionComparison,
+    optionContractAnalysis,
+    optionVolatility,
+    optionScreen,
+  } = useChatCapabilityAvailability();
   const refreshAnswer = useServerFn(refreshOptionAnswer);
   const scope = useMemo<OptionAnswerRefreshScope | null>(
     () =>
@@ -28,10 +34,24 @@ export function OptionAnswerRefreshScopeProvider({
         ? {
             refresh: (messageId) => refreshAnswer({ data: { threadId, messageId } }),
             gapSeconds: optionAnswerRefreshGapSeconds,
-            capabilities: { optionComparison },
+            capabilities: {
+              optionComparison,
+              optionContractAnalysis,
+              optionVolatility,
+              optionScreen,
+            },
           }
         : null,
-    [optionAnswerRefresh, optionAnswerRefreshGapSeconds, optionComparison, refreshAnswer, threadId],
+    [
+      optionAnswerRefresh,
+      optionAnswerRefreshGapSeconds,
+      optionComparison,
+      optionContractAnalysis,
+      optionVolatility,
+      optionScreen,
+      refreshAnswer,
+      threadId,
+    ],
   );
   return (
     <OptionAnswerRefreshScopeContext.Provider value={scope}>

@@ -27,7 +27,12 @@ vi.mock("@/components/app/option-answer-refresh-scope", () => ({
         value={{
           refresh: scope.refresh,
           gapSeconds: 15,
-          capabilities: { optionComparison: true },
+          capabilities: {
+            optionComparison: true,
+            optionContractAnalysis: true,
+            optionVolatility: true,
+            optionScreen: true,
+          },
         }}
       >
         {children}
@@ -155,7 +160,12 @@ describe("option answer refresh: where the button is", () => {
         value={{
           refresh: scope.refresh,
           gapSeconds: 15,
-          capabilities: { optionComparison: true },
+          capabilities: {
+            optionComparison: true,
+            optionContractAnalysis: true,
+            optionVolatility: true,
+            optionScreen: true,
+          },
         }}
       >
         <ReadOnlyAssistantAnswer block={block} />

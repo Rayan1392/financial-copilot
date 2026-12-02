@@ -9,7 +9,11 @@ import type { OptionAnswerRefreshResult } from "@/lib/chat/option-answer-refresh
  */
 
 /** The option capabilities a card can belong to; a card is refreshable only while its own is available. */
-export type OptionAnswerCapability = "optionComparison";
+export type OptionAnswerCapability =
+  | "optionComparison"
+  | "optionContractAnalysis"
+  | "optionVolatility"
+  | "optionScreen";
 
 export interface OptionAnswerRefreshScope {
   /** Asks the server for the option answer of one message with the data stored now. It never rejects. */

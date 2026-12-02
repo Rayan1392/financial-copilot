@@ -45,13 +45,13 @@ Status: Gate B: Approved by the owner on 2026-12-02 («Gate B تأیید», afte
 
 ### 2. Step 2 — contract analysis, volatility and screen
 
-- [ ] 2.1 Failing tests first: rebuild of the three kinds; a round trip of every screen filter field, sort key and direction (AC-12).
-- [ ] 2.2 Rebuild rules and use case branches for `ContractAnalysis`, `Volatility` and `Screen`; their switches
+- [x] 2.1 Failing tests first: rebuild of the three kinds; a round trip of every screen filter field, sort key and direction (AC-12).
+- [x] 2.2 Rebuild rules and use case branches for `ContractAnalysis`, `Volatility` and `Screen`; their switches
   (`OptionAnalyticsOptions`) give 503. A screen whose saved filters no longer pass `OptionScreenCriteria.TryCreate` is
   `no_option_answer`.
-- [ ] 2.3 `option-analytics-card.tsx` (contract analysis and volatility) and `option-screen-card.tsx`: the shared control; each card
+- [x] 2.3 `option-analytics-card.tsx` (contract analysis and volatility) and `option-screen-card.tsx`: the shared control; each card
   names its own data time (order book for contract analysis and screen, underlying price time for volatility).
-- [ ] 2.4 Tests and browser fixtures of the three cards; CHANGELOG line.
+- [x] 2.4 Tests and browser fixtures of the three cards; CHANGELOG line.
 
 ### 3. Step 3 — scenario
 
@@ -70,7 +70,8 @@ Status: Gate B: Approved by the owner on 2026-12-02 («Gate B تأیید», afte
   rows and message rows unchanged; other user, other tenant, user message, unknown id; duration.
 - [x] Architecture tests green; the new use case references no Billing, model or provider type (AC-11).
 - [x] Vitest: control states, each outcome line, gap, single flight, read-only, switch off, older API, tab state, wording list.
-- [~] Browser: AC-09 for each card of the step. Done for the comparison card (step 1).
+- [~] Browser: AC-09 for each card of the step. Done for the comparison card (step 1) and the contract analysis, volatility and
+  screen cards (step 2); the scenario card waits for step 3.
 - [x] No live provider call and no live model call in any test.
 
 ## Definition Of Done
@@ -163,3 +164,51 @@ tests, docs. Steps 2 and 3 are not started.
 - When only the price of the underlying is newer and the order book is not, the card shows the new price but the data time beside
   the button (the order book's) does not change and no line says so.
 - The production value of `TsetmcPolling:OptionOrderBookIntervalSeconds` was not checked.
+
+## Result of step 2 (2026-12-02)
+
+Done: the rebuild rules and use case branches for contract analysis, volatility and screen; the button on the three cards (desktop
+chat and `/m`); tests, browser check, docs, CHANGELOG line. AC-12 is checked. Step 3 (scenario) is not started; a scenario message
+still answers `no_option_answer`.
+
+**Deviations from the plan**
+
+- **Task 2.1:** the tests were written right after the code, not before it. The round trip covers every filter field (a test fails
+  if a new `OptionScreenField` is not written by the screener), every sort key with both directions, the default order with and
+  without a direction, and both sides.
+- **Outcome of a contract that expired or is no longer listed:** requirement 6 has no code of its own for it, so it answers
+  `no_option_contracts` («برای این نماد دیگر قرارداد فعالی فهرست نیست.»). A separate code was written first and taken out again,
+  so the API contract of step 1 did not change.
+- **Screen without a snapshot** (`NoSnapshot`, only before the first daily job): `no_option_answer`.
+- **Task 2.3, screen:** the control names no data time; the card keeps its own group of three data times (snapshot, order book, open
+  interest) right under it, so the order book time is not written twice. The volatility card names the underlying price time beside
+  the button and keeps «زمان عمق سفارش» in its footer; the contract analysis card moves «زمان عمق سفارش» beside the button as the
+  comparison card does.
+- **Whether data is newer** is decided on every time a card shows (contract analysis and volatility: order book and underlying;
+  screen: snapshot, order book and open interest), not only on the time written beside the button.
+- **Test of step 1 repaired:** «stops waiting after ten seconds» failed two runs out of three (the timed-out answer settles a few
+  promise steps after the clock); it now waits for the line. Five runs in a row passed.
+- **Not in the plan's file list:** `option-analytics-fixture.ts` (the contract and volatility payloads of the card test, shared with
+  the refresh tests and the browser fixture); `use-capability-availability.ts` exposes the three card switches the API already sent.
+
+**Tests**
+
+- Backend, clean worktree at `6b96ab29` plus this step: solution build green, no warning. Unit 5,678 of 5,680; the two failures
+  (`Feature141DeveloperUatAuthorizationTests`) are in `specs/test-baseline.md` and fail at clean `HEAD` too. This change's unit tests
+  80 of 80. Integration: `OptionAnswerRefresh*` 13 of 13 (5 new end to end on the in-memory host: contract analysis with a newer
+  book and the same quantity and nothing written, volatility, screen with the same filters and order after a snapshot, scenario
+  refused, availability), including the PostgreSQL test. Architecture 41 of 41. The whole integration suite was not run for this
+  step.
+- Frontend: 1,159 of 1,162; the three failures (`fa-terminology`, `markdown-message`, `monthly-product-trend-chart`) and the three
+  browser suites without tests are the known ones of step 1. This step's tests: `option-answer-refresh-analytics.test.tsx`. Lint
+  clean on the files of this change. Type errors: none in the files of this change; the tree has 38 against the baseline's 37, the
+  extra one in another session's work in progress. Build green.
+- `test:option-answer-refresh-browser`: 108 cases (42 comparison, 66 for the three new cards: 1440 to 320 px, both themes, compact,
+  newer, same and failed answers). The first run stopped once on a screen case at 360 px (the button's box was not readable for one
+  moment); the button was there at that width when probed, and the next whole run passed.
+
+**Open**
+
+- AC-14 (owner) now covers the three cards too: a refreshed card against the source site during the session.
+- A screen refresh reads the same daily snapshot until the next nightly job; only book, spread, depth and open interest change in the
+  session.

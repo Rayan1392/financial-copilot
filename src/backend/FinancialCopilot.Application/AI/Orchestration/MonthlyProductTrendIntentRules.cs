@@ -64,22 +64,23 @@ public static class MonthlyProductTrendIntentRules
         "\u0631\u0634\u062f", "\u0628\u06cc\u0634\u062a\u0631", "\u06a9\u0645\u062a\u0631", "\u0627\u0632", "\u062f\u0631\u0635\u062f"
     };
 
-    public static bool LooksLikeMonthlyProductTrendQuery(string? query)
+    /// <param name="companyPhrases">Feature 178: company mentions the symbol catalog found in the message, if known.</param>
+    public static bool LooksLikeMonthlyProductTrendQuery(string? query, IReadOnlyList<string>? companyPhrases = null)
     {
         if (string.IsNullOrWhiteSpace(query)) return false;
         var text = NormalizeQuery(query);
         if (ProductRevenueMixIntentRules.LooksLikeProductRevenueMixQuery(text) ||
             MonthlyProductComparisonIntentRules.LooksLikeMonthlyProductComparisonQuery(text)) return false;
-        var parsed = BuildQuery(query);
+        var parsed = BuildQuery(query, companyPhrases);
         return TrendTerms.Concat(UnicodeTrendTerms).Any(text.Contains) &&
                parsed.ProductText.Length > 0 && HasProductEvidence(parsed.ProductText);
     }
 
-    public static MonthlyProductTrendQuery BuildQuery(string query)
+    public static MonthlyProductTrendQuery BuildQuery(string query, IReadOnlyList<string>? companyPhrases = null)
     {
         var hasUnsupportedWindow = HasUnsupportedWindow(query);
         query = NormalizeForSlotExtraction(query);
-        var parsed = ExtractProductAndCompany(query);
+        var parsed = ExtractProductAndCompany(query, companyPhrases);
         return new(
             parsed.Company ?? string.Empty,
             parsed.Product ?? string.Empty,
@@ -91,7 +92,7 @@ public static class MonthlyProductTrendIntentRules
             UnsupportedTimeWindow: hasUnsupportedWindow);
     }
 
-    public static (string? Product, string? Company) ExtractProductAndCompany(string query)
+    public static (string? Product, string? Company) ExtractProductAndCompany(string query, IReadOnlyList<string>? companyPhrases = null)
     {
         query = NormalizeQuery(query);
         var tokens = Regex.Matches(query, @"[\u0600-\u06ffA-Za-z][\u0600-\u06ffA-Za-z0-9_\u200c-]*")
@@ -100,7 +101,13 @@ public static class MonthlyProductTrendIntentRules
             .ToList();
         if (tokens.Count < 2) return (null, null);
 
-        var companyIndex = -1;
+        // Feature 178: a company the symbol catalog found in the message is the company wherever it stands, so a
+        // trailing request word («… رو میخوام») is never taken for it. Without one, the positional rules apply.
+        var grounded = FindCompanyPhrase(tokens, companyPhrases);
+        var companyIndex = grounded?.Start ?? -1;
+        var companyLength = grounded?.Length ?? 1;
+        string Company() => string.Join(' ', tokens.Skip(companyIndex).Take(companyLength));
+        if (companyIndex < 0)
         for (var index = 0; index < tokens.Count - 1; index++)
         {
             if (tokens[index] is "\u0646\u0645\u0627\u062f" or "\u0634\u0631\u06a9\u062a" or "\u0633\u0647\u0645")
@@ -115,7 +122,7 @@ public static class MonthlyProductTrendIntentRules
         if (companyIndex < 0)
         for (var index = tokens.Count - 1; index >= 0; index--)
         {
-            if (!StopWords.Contains(tokens[index]) && !UnicodeStopWords.Contains(tokens[index]) && !CommandStopWords.Contains(tokens[index]) && !UnicodeCommandStopWords.Contains(tokens[index]) && !Regex.IsMatch(tokens[index], @"^\d+$"))
+            if (!StopWords.Contains(tokens[index]) && !UnicodeStopWords.Contains(tokens[index]) && !CommandStopWords.Contains(tokens[index]) && !UnicodeCommandStopWords.Contains(tokens[index]) && !PersianRequestWords.Contains(tokens[index]) && !Regex.IsMatch(tokens[index], @"^\d+$"))
             {
                 companyIndex = index;
                 break;
@@ -127,13 +134,50 @@ public static class MonthlyProductTrendIntentRules
         {
             var title = tokens.Skip(3).Take(companyIndex - 3).ToList();
             if (title[^1] is "نماد" or "شرکت" or "سهم") title.RemoveAt(title.Count - 1);
-            if (title.Count > 0) return (string.Join(' ', title), tokens[companyIndex]);
+            if (title.Count > 0) return (string.Join(' ', title), Company());
         }
 
-        var productTokens = tokens.Take(companyIndex)
-            .Where(token => !StopWords.Contains(token) && !UnicodeStopWords.Contains(token) && !CommandStopWords.Contains(token) && !UnicodeCommandStopWords.Contains(token) && !Regex.IsMatch(token, @"^\d+$"))
+        // With a catalog company, the product stands between the trend phrase and the company
+        // («روند فروش کاتد فملی»); words before the phrase («ممنون میشم روند فروش …») are not a product.
+        var productStart = grounded is null ? 0 : IndexAfterLastTrendWord(tokens, companyIndex);
+        var productTokens = tokens.Skip(productStart).Take(companyIndex - productStart)
+            .Where(token => !StopWords.Contains(token) && !UnicodeStopWords.Contains(token) && !CommandStopWords.Contains(token) && !UnicodeCommandStopWords.Contains(token) && !PersianRequestWords.Contains(token) && !Regex.IsMatch(token, @"^\d+$"))
             .ToArray();
-        return productTokens.Length == 0 ? (null, null) : (string.Join(' ', productTokens), tokens[companyIndex]);
+        return productTokens.Length == 0 ? (null, null) : (string.Join(' ', productTokens), Company());
+    }
+
+    private static readonly HashSet<string> TrendPhraseWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "trend", "monthly", "sale", "sales", "production", "rate", "روند", "فروش", "تولید", "نرخ", "ماهانه"
+    };
+
+    private static int IndexAfterLastTrendWord(IReadOnlyList<string> tokens, int before)
+    {
+        for (var index = before - 1; index >= 0; index--)
+            if (TrendPhraseWords.Contains(tokens[index])) return index + 1;
+        return 0;
+    }
+
+    /// <summary>Where a catalog company phrase stands in the tokens; the last one when the message names several.</summary>
+    private static (int Start, int Length)? FindCompanyPhrase(IReadOnlyList<string> tokens, IReadOnlyList<string>? companyPhrases)
+    {
+        if (companyPhrases is null || companyPhrases.Count == 0) return null;
+        var keys = tokens.Select(SymbolCatalogSnapshot.NormalizeIdentity).ToArray();
+        (int Start, int Length)? found = null;
+        foreach (var phrase in companyPhrases)
+        {
+            var words = phrase.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(SymbolCatalogSnapshot.NormalizeIdentity)
+                .ToArray();
+            if (words.Length == 0) continue;
+            for (var start = 0; start + words.Length <= keys.Length; start++)
+            {
+                if (!words.SequenceEqual(keys.Skip(start).Take(words.Length), StringComparer.OrdinalIgnoreCase)) continue;
+                if (found is null || start >= found.Value.Start) found = (start, words.Length);
+            }
+        }
+
+        return found;
     }
 
     /// <summary>

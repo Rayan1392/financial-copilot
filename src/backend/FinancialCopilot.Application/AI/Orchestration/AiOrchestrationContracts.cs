@@ -198,7 +198,9 @@ public sealed record AiQueryResponse(
     FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult? ValuationGaugeCards = null,
     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
     FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
-    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null);
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null,
+    // Feature 178: the mistyped symbol this answer's company was read from.
+    EntityCorrection? EntityCorrection = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,

@@ -5,6 +5,12 @@ namespace FinancialCopilot.Application.AI.Orchestration;
 public interface ICapabilityInterpreter
 {
     QueryInterpretation Interpret(string message);
+
+    /// <summary>
+    /// Feature 178: interprets with the company mentions the symbol catalog found in the message, so a company is
+    /// recognized by what it is and not by where it stands in the sentence.
+    /// </summary>
+    QueryInterpretation Interpret(string message, SymbolGrounding? grounding) => Interpret(message);
 }
 
 public sealed class DeterministicCapabilityInterpreter(
@@ -94,8 +100,11 @@ public sealed class DeterministicCapabilityInterpreter(
         NonEntityWords.UnionWith(["industry", "group", "صنعت", "گروه", "با", "در", "داخل", "compare", "rank", "ranking", "pair", "دو", "نمادها", "symbol", "symbols", "its", "relative", "valuation"]);
     }
 
-    public QueryInterpretation Interpret(string message)
+    public QueryInterpretation Interpret(string message) => Interpret(message, null);
+
+    public QueryInterpretation Interpret(string message, SymbolGrounding? grounding)
     {
+        var companyPhrases = grounding?.CompanyPhrases;
         var started = Stopwatch.GetTimestamp();
         var original = message ?? string.Empty;
         // Feature 154 (V2): recognition runs on the alias-canonical text; the interpretation keeps the original text.
@@ -199,8 +208,8 @@ public sealed class DeterministicCapabilityInterpreter(
             normalized.Contains("\u0641\u0631\u0648\u0634", StringComparison.Ordinal) &&
             normalized.Contains("\u0645\u062d\u0635\u0648\u0644", StringComparison.Ordinal);
         var monthlyProductTrendQuery = !isProductRevenueComposition &&
-            MonthlyProductTrendIntentRules.LooksLikeMonthlyProductTrendQuery(original)
-                ? MonthlyProductTrendIntentRules.BuildQuery(original)
+            MonthlyProductTrendIntentRules.LooksLikeMonthlyProductTrendQuery(original, companyPhrases)
+                ? MonthlyProductTrendIntentRules.BuildQuery(original, companyPhrases)
                 : null;
         // Feature 154 (V2): statement-table reports with possessive suffixes («ترازنامه‌اش») are never product mentions.
         var productMention = isProductRevenueComposition || _feature154 && (quarterlyReport || balanceSheetReport)
@@ -472,16 +481,26 @@ public sealed class DeterministicCapabilityInterpreter(
         evidence.Add(new InterpretationEvidence(code, matched, QueryValueProvenance.UserExplicit));
     }
 
+    /// <summary>True for a word that is vocabulary of the question itself and can never name a company.</summary>
+    public static bool IsNonEntityWord(string token) =>
+        NonEntityWords.Contains(token) || FinancialAndPeriodEntityExclusions.Contains(token) ||
+        token is "\u062e\u0648\u062f" or "\u062f\u0631" or "\u0628\u0627" ||
+        QueryNormalization.IsEntityDistractor(token) || PersianRequestWords.Contains(token);
+
+    /// <summary>
+    /// The one test for "this normalized word may be a company mention": used for entity extraction and for
+    /// grounding the message against the symbol catalog (Feature 178).
+    /// </summary>
+    public static bool IsEntityCandidateToken(string token) =>
+        token.Length >= 2 && !IsNonEntityWord(token) && !token.All(char.IsDigit) && token.Any(char.IsLetter);
+
     private static IReadOnlyList<EntityMention> ExtractEntities(string original, string normalized)
     {
         var result = new List<EntityMention>();
         var tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         foreach (var token in tokens)
         {
-            if (token.Length < 2 || NonEntityWords.Contains(token) || FinancialAndPeriodEntityExclusions.Contains(token) ||
-                token is "\u062e\u0648\u062f" or "\u062f\u0631" or "\u0628\u0627" || QueryNormalization.IsEntityDistractor(token) || token.All(char.IsDigit))
-                continue;
-            if (!token.Any(character => char.IsLetter(character))) continue;
+            if (!IsEntityCandidateToken(token)) continue;
             var tokenForMarker = QueryNormalization.Normalize(token);
             var mention = tokenForMarker.StartsWith("\u0645\u062d\u0635\u0648\u0644\u0627\u062a ", StringComparison.OrdinalIgnoreCase)
                 ? tokenForMarker["\u0645\u062d\u0635\u0648\u0644\u0627\u062a ".Length..].Trim()

@@ -92,6 +92,46 @@ public interface IConversationTaskStateTelemetrySink
     void Record(ConversationTaskStateTransition transition, ConversationTaskStateScope scope);
 }
 
+/// <summary>
+/// Feature 178: what the frame tells the reply about a mistyped symbol. Each fact is reported only while the
+/// frame's company slot still shows it; a company taken from the conversation or another resolver hides it.
+/// </summary>
+public static class EntityFrameFacts
+{
+    public static IReadOnlyList<EntityResolutionCandidate>? Candidates(
+        EntityResolutionResult entity,
+        IReadOnlyDictionary<QuerySlotType, ResolvedQuerySlot> slots) =>
+        entity is EntityResolutionResult.Ambiguous { IsTypoCandidates: true } typo &&
+        CompanySlot(slots)?.ValidationState == QuerySlotValidationState.Ambiguous
+            ? typo.Candidates
+            : null;
+
+    public static string? TypedMention(
+        EntityResolutionResult entity,
+        IReadOnlyDictionary<QuerySlotType, ResolvedQuerySlot> slots) =>
+        entity switch
+        {
+            EntityResolutionResult.Ambiguous { IsTypoCandidates: true } typo
+                when CompanySlot(slots)?.ValidationState == QuerySlotValidationState.Ambiguous => typo.TypedMention,
+            EntityResolutionResult.NotFound notFound
+                when CompanySlot(slots) is { ValidationState: QuerySlotValidationState.Invalid, Detail: DialogueOutcomeReasonCodes.EntityNotFound } =>
+                notFound.NormalizedMention,
+            _ => null
+        };
+
+    public static EntityCorrection? Correction(
+        EntityResolutionResult entity,
+        IReadOnlyDictionary<QuerySlotType, ResolvedQuerySlot> slots) =>
+        entity is EntityResolutionResult.Resolved { Evidence: { MatchKind: EntityResolutionMatchKinds.TypoCorrected, TypedMention: { } typed } } corrected &&
+        CompanySlot(slots) is { ValidationState: QuerySlotValidationState.Valid, CanonicalEntity: { } slotEntity } &&
+        slotEntity.CanonicalId == corrected.Entity.CanonicalId
+            ? new EntityCorrection(typed, corrected.Entity.DisplaySymbol, corrected.Entity.CompanyName)
+            : null;
+
+    private static ResolvedQuerySlot? CompanySlot(IReadOnlyDictionary<QuerySlotType, ResolvedQuerySlot> slots) =>
+        slots.TryGetValue(QuerySlotType.CompanyOrSymbol, out var slot) ? slot : null;
+}
+
 public sealed record ConversationDialogueGateResult(AiQueryRequest Request, ConversationTaskStateTransition? Transition, IReadOnlyCollection<ConversationTaskSlot> Slots);
 public interface IConversationDialogueGate
 {
@@ -125,7 +165,9 @@ public sealed class ConversationDialogueGate(
     IChatCapabilityAvailability? capabilityAvailability = null,
     Feature161CashFlowRoutingScope? feature161 = null,
     FinancialCopilot.Application.FinancialData.Options.IOptionMarketSnapshotReader? optionMarket = null,
-    IProductionSalesTrendMatcher? productionSalesMatcher = null) : IConversationDialogueGate
+    IProductionSalesTrendMatcher? productionSalesMatcher = null,
+    ISymbolCatalog? symbolCatalog = null,
+    CanonicalEntityResolutionOptions? entityResolutionOptions = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -142,6 +184,14 @@ public sealed class ConversationDialogueGate(
         CancellationToken cancellationToken)
     {
         var scope = new ConversationTaskStateScope(conversationId, request.TenantId, request.ActorId);
+        // Feature 178: the company mentions the symbol catalog finds in the message, computed once per turn.
+        var grounding = isV2 && symbolCatalog is not null
+            ? SymbolMentionGrounder.Ground(
+                request.Message,
+                await symbolCatalog.GetSnapshotAsync(cancellationToken),
+                entityResolutionOptions ?? new CanonicalEntityResolutionOptions(),
+                _scope.IsActive)
+            : null;
         var gaugeRequest = isV2 ? TryMatchValuationGauges(request) : null;
         // Feature 170: analytics wordings («تحلیل ضمخا9021», «نوسان اخابر», follow-ups) are tried before Feature 168's rules.
         var analyticsRequest = isV2 && gaugeRequest is null
@@ -189,7 +239,7 @@ public sealed class ConversationDialogueGate(
                 : ProductionSalesTrendIntentRules.BuildInterpretation(request.Message, productionRequest, capabilityRegistry.Version))
             ?? (isV2 ? TryInterpretPeerComparison(request) : null)
             ?? (isV2 && SalesReportIntentRules.IsExplicitDataRequest(request)
-                ? salesReportInterpretation = interpreter.Interpret(request.Message)
+                ? salesReportInterpretation = interpreter.Interpret(request.Message, grounding)
                 : null)
             ?? await TryInterpretSymbolSnapshotAsync(request, scope, cancellationToken)
             ?? await TryInterpretTechnicalAnalysisAsync(request, scope, cancellationToken);
@@ -201,8 +251,8 @@ public sealed class ConversationDialogueGate(
             return assistantHelp;
         var hybridResult = hybridInterpreter is null || earlyInterpretation is not null
             ? null
-            : await hybridInterpreter.InterpretAsync(request.Message, request.TenantId, request.CorrelationId, cancellationToken);
-        var interpretation = earlyInterpretation ?? hybridResult?.Interpretation ?? interpreter.Interpret(request.Message);
+            : await hybridInterpreter.InterpretAsync(request.Message, request.TenantId, request.CorrelationId, cancellationToken, grounding);
+        var interpretation = earlyInterpretation ?? hybridResult?.Interpretation ?? interpreter.Interpret(request.Message, grounding);
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         var detectedCapability = request.Context?.InsightEventId is not null
             ? "personalized_insight_explanation"
@@ -643,7 +693,10 @@ public sealed class ConversationDialogueGate(
                 interpretation,
                 hybridResult?.LegacyCapability ?? interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode,
                 hybridResult?.LegacyConfidence ?? interpretation.CapabilityCandidates.FirstOrDefault()?.Confidence,
-                hybridResult?.SemanticStatus ?? "Completed");
+                hybridResult?.SemanticStatus ?? "Completed",
+                EntityCandidates: EntityFrameFacts.Candidates(entity, frameSlotsByType),
+                TypedEntityMention: EntityFrameFacts.TypedMention(entity, frameSlotsByType),
+                EntityCorrection: EntityFrameFacts.Correction(entity, frameSlotsByType));
         var routing = frame is null ? null : rolloutCoordinator.Decide(frame.CapabilityCode, request.ActorId.ToString("N"));
         var modelUnsupported = hybridResult?.ModelProposalUsed == true && hybridResult.SemanticStatus == "Unsupported";
         var unresolvedSlots = validatedFrameSlots.Any(slot => slot.ValidationState is

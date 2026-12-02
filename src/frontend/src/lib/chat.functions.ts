@@ -33,6 +33,13 @@ export interface ChatMessage {
   created_at: string;
 }
 
+/** Feature 178: the mistyped symbol an answer's company was read from. */
+export interface EntityCorrection {
+  typed: string;
+  symbol: string;
+  companyName: string;
+}
+
 export interface AssistantChatBlock {
   message: string;
   intent: string;
@@ -40,6 +47,7 @@ export interface AssistantChatBlock {
   outcomeReasonCode?: string;
   replyLanguage?: string;
   languageGuardApplied?: boolean;
+  entityCorrection?: EntityCorrection | null;
   confidence?: number;
   creditsUsed: number;
   suggestedQuestions: string[];
@@ -515,6 +523,7 @@ export interface AssistantContentResponse {
   providerFallbackOccurred?: boolean;
   workflowCorrelationId?: string;
   suggestedActions?: SuggestedAction[];
+  entityCorrection?: EntityCorrection | null;
   groundedAnalysis?: GroundedAnalysisHint | null;
   sources?: ExternalSource[] | null;
 }

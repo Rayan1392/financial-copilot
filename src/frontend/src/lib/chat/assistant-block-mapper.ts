@@ -35,6 +35,7 @@ export function mapAssistantBlock(
     outcomeReasonCode: content?.outcomeReasonCode,
     replyLanguage: content?.replyLanguage,
     languageGuardApplied: content?.languageGuardApplied,
+    entityCorrection: content?.entityCorrection,
     confidence: content?.confidenceScore?.score ?? explanation?.confidence?.score,
     creditsUsed: content?.usage?.creditsCharged ?? 0,
     suggestedQuestions: explanation?.suggestedFollowUpQuestions ?? [],

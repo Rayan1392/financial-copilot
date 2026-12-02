@@ -837,7 +837,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IQueryInterpretationProposalProvider, LlmQueryInterpretationProposalProvider>();
         services.AddSingleton<HybridCapabilityInterpreter>();
         services.AddSingleton<CapabilityRegistryProjection>();
-        services.AddOptions<CanonicalEntityResolutionOptions>();
+        // Feature 178: entity-resolution settings and the in-memory symbol catalog. Defaults live in code.
+        services.AddOptions<CanonicalEntityResolutionOptions>()
+            .BindConfiguration(CanonicalEntityResolutionOptions.SectionName)
+            .Validate(options => options.IsValid(out _), "CanonicalEntityResolution settings are invalid: MaxCandidates 1-10, FuzzyCandidateThreshold 0.5-1, MaxTypoCandidates 1-5, CatalogRefreshMinutes 0-1440, CatalogMaxStaleMinutes between the refresh interval and 10080.")
+            .ValidateOnStart();
+        // TryAdd: CyclicalWaves chat mode registers its own loader (its tickers, never the Companies table).
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.ISymbolCatalogLoader, FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.EfCoreSymbolCatalogLoader>(services);
+        services.AddSingleton<ISymbolCatalog, FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.CachedSymbolCatalog>();
         services.AddScoped<CanonicalEntityResolutionOptions>(provider =>
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<CanonicalEntityResolutionOptions>>().Value);
         services.Configure<ConversationTaskStateOptions>(configuration.GetSection(ConversationTaskStateOptions.SectionName));

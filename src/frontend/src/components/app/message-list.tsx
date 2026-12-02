@@ -369,6 +369,18 @@ function AssistantBlock({
         className={`flex-1 space-y-5 min-w-0 ${isRtlMessage ? "text-right" : "text-left"}`}
         dir={isRtlMessage ? "rtl" : "ltr"}
       >
+        {/* Feature 178: the answer's symbol was read from a mistyped word; say so before the answer. */}
+        {block.entityCorrection && (
+          <p
+            className="text-xs leading-relaxed text-muted-foreground"
+            data-testid="entity-correction-notice"
+          >
+            {isRtlMessage
+              ? `«${block.entityCorrection.typed}» را «${block.entityCorrection.symbol}» در نظر گرفتم.`
+              : `I read "${block.entityCorrection.typed}" as "${block.entityCorrection.symbol}".`}
+          </p>
+        )}
+
         {block.monthlyActivityTrendResult && (
           <MonthlyTrendSummaryCards data={block.monthlyActivityTrendResult} />
         )}

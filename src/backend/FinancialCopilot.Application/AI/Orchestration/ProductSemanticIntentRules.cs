@@ -120,6 +120,7 @@ public static class ProductSemanticIntentRules
             .Select(match => match.Value)
             .Where(token => token.Length > 1 &&
                             !token.All(char.IsDigit) &&
+                            !PersianRequestWords.Contains(token) &&
                             !ValueQuestionWords.Contains(token) &&
                             !CandidateStopWords.Contains(token) &&
                             !ProductMarkers.Contains(token, StringComparer.OrdinalIgnoreCase) &&

@@ -74,6 +74,14 @@ A tradable stock ticker in the Iranian capital market.
 
 The legal entity behind one or more symbols.
 
+### Symbol Catalog (فهرست نمادها)
+
+The in-memory list of the companies a chat question can name: each company's symbols, names and provider tier, read from `Companies` and refreshed on an interval (Feature 178). A word of a question is a company mention when the catalog knows it, wherever it stands in the sentence. Owner: `ISymbolCatalog`; matching: `SymbolCatalogMatcher`.
+
+### Symbol Correction (اصلاح نماد)
+
+Reading a mistyped symbol as the symbol it is one typing slip away from («ثبهسار» → «ثبهساز»): same length, one substitution between confusable letters or one swap of neighbouring letters, exactly one such symbol, and no other symbol one edit away (Feature 178, `SymbolCorrectionPolicy`). The answer says what was assumed. A typo that does not meet the rule is answered with "did you mean" candidates instead.
+
 ### Industry
 
 The sector or industry classification of a company.

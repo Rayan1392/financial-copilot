@@ -150,6 +150,10 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             services.AddScoped<CyclicalWavesV2CanonicalEntityResolver>();
             services.Replace(ServiceDescriptor.Scoped<ICanonicalQueryEntityResolver>(provider =>
                 provider.GetRequiredService<CyclicalWavesV2CanonicalEntityResolver>()));
+            // Feature 178: in this mode the symbol catalog is built from the CyclicalWaves tickers.
+            services.Replace(ServiceDescriptor.Singleton<
+                FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.ISymbolCatalogLoader,
+                CyclicalWavesV2SymbolCatalogLoader>());
             services.Replace(ServiceDescriptor.Scoped<ISymbolMetricLookupService, CyclicalWavesV2SymbolMetricLookupService>());
             services.Replace(ServiceDescriptor.Scoped<IQuarterlyFinancialReportsQueryUseCase, CyclicalWavesV2QuarterlyIncomeStatementUseCase>());
             services.Replace(ServiceDescriptor.Scoped<IFinancialStatementTableQueryUseCase, CyclicalWavesV2FinancialStatementTableQueryUseCase>());

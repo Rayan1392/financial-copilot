@@ -21,24 +21,44 @@ public static class EntityResolutionMatchKinds
     public const string ExactCompanyName = "exact_company_name";
     public const string ApprovedAlias = "approved_alias";
 
+    /// <summary>A symbol close to the typed word, offered to the user; never chosen on its own.</summary>
+    public const string FuzzyCandidate = "fuzzy_candidate";
+
+    /// <summary>Feature 178: a mistyped symbol replaced under <see cref="SymbolCorrectionPolicy"/>.</summary>
+    public const string TypoCorrected = "typo_corrected";
+
     public static bool IsExact(string matchKind) => matchKind is ExactTicker or ExactCompanyName or ApprovedAlias;
 }
 
+/// <param name="TypedMention">Set only for <see cref="EntityResolutionMatchKinds.TypoCorrected"/>: the word as the user typed it.</param>
 public sealed record EntityResolutionEvidence(
     string MatchKind,
     decimal Confidence,
-    QueryValueProvenance Provenance = QueryValueProvenance.UserExplicit);
+    QueryValueProvenance Provenance = QueryValueProvenance.UserExplicit,
+    string? TypedMention = null);
 
+/// <param name="MatchedKey">For a similarity candidate: the normalized catalog key the typed word was compared with.</param>
 public sealed record EntityResolutionCandidate(
     CanonicalQueryEntity Entity,
     decimal Confidence,
-    string MatchKind);
+    string MatchKind,
+    string? MatchedKey = null);
+
+/// <summary>Feature 178: what a mistyped symbol was replaced with, shown to the user with the answer.</summary>
+public sealed record EntityCorrection(string Typed, string Symbol, string CompanyName);
 
 public abstract record EntityResolutionResult
 {
     public sealed record Resolved(CanonicalQueryEntity Entity, EntityResolutionEvidence Evidence) : EntityResolutionResult;
 
-    public sealed record Ambiguous(IReadOnlyList<EntityResolutionCandidate> Candidates) : EntityResolutionResult;
+    /// <param name="TypedMention">For similarity candidates: the word they are candidates for.</param>
+    public sealed record Ambiguous(IReadOnlyList<EntityResolutionCandidate> Candidates, string? TypedMention = null) : EntityResolutionResult
+    {
+        /// <summary>True when the candidates are symbols close to a typed word, not companies sharing a name.</summary>
+        public bool IsTypoCandidates =>
+            TypedMention is not null && Candidates.Count > 0 &&
+            Candidates.All(candidate => candidate.MatchKind == EntityResolutionMatchKinds.FuzzyCandidate);
+    }
 
     public sealed record NotFound(string NormalizedMention) : EntityResolutionResult;
 
@@ -261,6 +281,32 @@ public sealed class CapabilitySlotValidator(IConversationalCapabilityRegistry re
 public sealed record CanonicalEntityResolutionOptions(bool Enabled = false, int MaxCandidates = 5, decimal FuzzyCandidateThreshold = 0.72m)
 {
     public CanonicalEntityResolutionOptions() : this(false, 5, 0.72m) { }
+
+    public const string SectionName = "CanonicalEntityResolution";
+
+    /// <summary>Feature 178: how many "did you mean" symbols a mistyped word is answered with.</summary>
+    public int MaxTypoCandidates { get; init; } = 3;
+
+    /// <summary>Feature 178: replace a mistyped symbol without asking when <see cref="SymbolCorrectionPolicy"/> accepts it.</summary>
+    public bool AutoCorrectEnabled { get; init; } = true;
+
+    /// <summary>Feature 178: age after which the symbol catalog is reloaded. 0 reloads it on every call (no caching).</summary>
+    public int CatalogRefreshMinutes { get; init; } = 15;
+
+    /// <summary>Feature 178: age after which a catalog that could not be reloaded is no longer served.</summary>
+    public int CatalogMaxStaleMinutes { get; init; } = 360;
+
+    public bool IsValid(out string? error)
+    {
+        error = MaxCandidates is < 1 or > 10 ? "MaxCandidates must be 1-10."
+            : FuzzyCandidateThreshold is < 0.5m or > 1m ? "FuzzyCandidateThreshold must be 0.5-1."
+            : MaxTypoCandidates is < 1 or > 5 ? "MaxTypoCandidates must be 1-5."
+            : CatalogRefreshMinutes is < 0 or > 1440 ? "CatalogRefreshMinutes must be 0-1440."
+            : CatalogMaxStaleMinutes < CatalogRefreshMinutes || CatalogMaxStaleMinutes > 10080
+                ? "CatalogMaxStaleMinutes must be between CatalogRefreshMinutes and 10080."
+            : null;
+        return error is null;
+    }
 }
 
 public interface ICanonicalCompanyRouteAdapter

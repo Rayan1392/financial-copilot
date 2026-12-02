@@ -17,7 +17,12 @@ public sealed record ValidatedQueryFrame(
     decimal? LegacyConfidence = null,
     string SemanticStatus = "Completed",
     string? SemanticProvider = null,
-    string? SemanticModel = null);
+    string? SemanticModel = null,
+    // Feature 178: symbols close to a typed word (offered as "did you mean"), the word itself, and the
+    // replacement made when the correction policy accepted one.
+    IReadOnlyList<EntityResolutionCandidate>? EntityCandidates = null,
+    string? TypedEntityMention = null,
+    EntityCorrection? EntityCorrection = null);
 
 public sealed record QueryExecutionContext(
     Guid TenantId,

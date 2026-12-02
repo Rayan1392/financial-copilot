@@ -210,6 +210,9 @@ public class AuthenticationApiFactory : WebApplicationFactory<Program>
                 ["Authentication:JwtBearer:Audience"] = Audience,
                 ["Authentication:JwtBearer:SigningKey"] = SigningKey,
                 ["Authentication:JwtBearer:RequireHttpsMetadata"] = "false",
+                // Feature 178: tests add companies while the host is running; the symbol catalog is read without
+                // caching here so a company is resolvable as soon as it is saved. The cache has its own unit tests.
+                ["CanonicalEntityResolution:CatalogRefreshMinutes"] = "0",
                 // appsettings.json enables TahlilApp against the real api.tahlilapp.com. No test may reach it: a host
                 // that tests TahlilApp sets its own fake BaseUrl (later configuration wins).
                 ["Authentication:TahlilApp:BaseUrl"] = "https://tahlilapp.invalid/api/",

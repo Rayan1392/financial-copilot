@@ -566,7 +566,8 @@ public sealed class V2MonthlySalesRoutingEndpointTests : IClassFixture<V2Monthly
         // entity_not_found turn answered with the company-catalog message.
         Assert.Equal("ClarificationNeeded", root.GetProperty("outcome").GetString());
         Assert.Equal("entity_not_found", root.GetProperty("outcomeReasonCode").GetString());
-        Assert.Equal("\u0646\u0645\u0627\u062f \u06cc\u0627 \u0634\u0631\u06a9\u062a \u062f\u0631\u062e\u0648\u0627\u0633\u062a\u200c\u0634\u062f\u0647 \u062f\u0631 \u0641\u0647\u0631\u0633\u062a \u0634\u0631\u06a9\u062a\u200c\u0647\u0627\u06cc \u0645\u0639\u062a\u0628\u0631 \u067e\u06cc\u062f\u0627 \u0646\u0634\u062f.", textAnswer);
+        // Feature 178: the reply names the word that was not found.
+        Assert.Equal("نماد «ناموجود» را در فهرست نمادها پیدا نکردم.", textAnswer);
         Assert.DoesNotContain("Found metric data for 0 symbol(s). 1 unresolved.", textAnswer);
         Assert.DoesNotContain("Clarification needed", textAnswer);
     }

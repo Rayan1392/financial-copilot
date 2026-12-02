@@ -191,6 +191,30 @@ public static class AiDialogueOutcomePolicy
         return new DialogueOutcomeResult(outcome, reason, language, null, false);
     }
 
+    /// <summary>
+    /// Feature 178: the reply to a symbol that is not in the catalog. It names the typed word, and asks "did you
+    /// mean" when close symbols are offered with it. Null when the frame has no such word.
+    /// </summary>
+    public static string? ComposeUnresolvedSymbol(ValidatedQueryFrame? frame, string language)
+    {
+        if (frame?.TypedEntityMention is not { Length: > 0 } typed)
+            return null;
+        var hasCandidates = frame.EntityCandidates is { Count: > 0 };
+        return language == "fa"
+            ? hasCandidates
+                ? $"نماد «{typed}» را پیدا نکردم. منظورتان یکی از این نمادهاست؟"
+                : $"نماد «{typed}» را در فهرست نمادها پیدا نکردم."
+            : hasCandidates
+                ? $"I could not find the symbol \"{typed}\". Did you mean one of these?"
+                : $"I could not find the symbol \"{typed}\" in the symbol list.";
+    }
+
+    /// <summary>Feature 178: the line shown with an answer whose symbol was a corrected typing slip.</summary>
+    public static string ComposeEntityCorrectionNotice(EntityCorrection correction, string language) =>
+        language == "fa"
+            ? $"«{correction.Typed}» را «{correction.Symbol}» در نظر گرفتم."
+            : $"I read \"{correction.Typed}\" as \"{correction.Symbol}\".";
+
     public static string ComposeSystemMessage(
         DialogueOutcomeResult outcome,
         string? safeDetail = null)

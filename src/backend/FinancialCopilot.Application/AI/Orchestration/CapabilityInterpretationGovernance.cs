@@ -354,11 +354,13 @@ public sealed class HybridCapabilityInterpreter(
     private readonly Feature161CashFlowRoutingScope _cashFlowScope = feature161 ?? new(false, Feature154RoutingScope.V2);
     private bool _feature161 => _cashFlowScope.IsActive;
 
+    /// <param name="grounding">Feature 178: the company mentions the symbol catalog found in the message.</param>
     public async Task<HybridInterpretationResult> InterpretAsync(
         string message,
         Guid tenantId,
         string correlationId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SymbolGrounding? grounding = null)
     {
         var totalStart = Stopwatch.GetTimestamp();
         // Governed report tables are recognized deterministically so both V2 paths produce identical results
@@ -369,7 +371,7 @@ public sealed class HybridCapabilityInterpreter(
                   _feature161 && FinancialStatementTableIntentRules.LooksLikeCashFlowReportQuery(message)
                 : FinancialStatementTableIntentRules.LooksLikeQuarterlyReportTableQuery(message))
         {
-            var tableInterpretation = deterministicInterpreter.Interpret(message);
+            var tableInterpretation = deterministicInterpreter.Interpret(message, grounding);
             latencySink?.Record(new SemanticRoutingLatencySample(
                 correlationId,
                 LegacyInterpretationMs: Stopwatch.GetElapsedTime(totalStart).TotalMilliseconds,
@@ -387,7 +389,7 @@ public sealed class HybridCapabilityInterpreter(
         var invalidStructuredOutput = false;
         string? providerFailureCode = null;
         var deterministicStart = Stopwatch.GetTimestamp();
-        var deterministicTask = Task.Run(() => deterministicInterpreter.Interpret(message), CancellationToken.None);
+        var deterministicTask = Task.Run(() => deterministicInterpreter.Interpret(message, grounding), CancellationToken.None);
         var modelStart = Stopwatch.GetTimestamp();
         var proposalTask = ProposeWithTimeoutAsync(message, tenantId, correlationId, cancellationToken);
         QueryInterpretation deterministic;
@@ -448,6 +450,23 @@ public sealed class HybridCapabilityInterpreter(
                 .Where(entity => entity.Start >= 0)
                 .Take(20)
                 .ToArray();
+            // Feature 178: what the symbol catalog knows outranks how the model typed a span.
+            var proposedEntities = modelEntities;
+            modelEntities = SymbolGroundingArbitration.ApplyCatalogFacts(modelEntities, grounding);
+            if (SymbolGroundingArbitration.ProductSpanWasACompany(proposedCandidates, proposedEntities, modelEntities, grounding, registry))
+                return new HybridInterpretationResult(
+                    deterministic with
+                    {
+                        Evidence = deterministic.Evidence
+                            .Append(new InterpretationEvidence(
+                                SymbolGroundingArbitration.VetoEvidenceCategory,
+                                proposedCandidates[0].CapabilityCode,
+                                QueryValueProvenance.PolicyDefaulted))
+                            .ToArray()
+                    },
+                    null, false, SymbolGroundingArbitration.VetoStatus,
+                    deterministic.CapabilityCandidates.FirstOrDefault()?.CapabilityCode,
+                    deterministic.CapabilityCandidates.FirstOrDefault()?.Confidence);
             var semantic = deterministic with
             {
                 CapabilityCandidates = proposedCandidates,
@@ -570,6 +589,67 @@ public sealed class HybridCapabilityInterpreter(
         AiExecutionStatus.TimedOut => "Timeout",
         _ => "ProviderError"
     };
+}
+
+/// <summary>
+/// Feature 178 (requirement 8): the model proposes spans, the symbol catalog knows which words are companies.
+/// </summary>
+public static class SymbolGroundingArbitration
+{
+    public const string VetoEvidenceCategory = "grounding-veto";
+    public const string VetoStatus = "GroundingVeto";
+
+    /// <summary>
+    /// A model span that is exactly a catalog company becomes a company mention. A catalog company the model
+    /// left out of its spans is added, and so is a word that looks like a mistyped symbol when the message names
+    /// no known company: the resolver then sees every company the message can mean.
+    /// </summary>
+    public static EntityMention[] ApplyCatalogFacts(EntityMention[] modelEntities, SymbolGrounding? grounding)
+    {
+        if (grounding is null || grounding.Mentions.Count == 0)
+            return modelEntities;
+        var known = grounding.Mentions
+            .Where(mention => mention.Exact)
+            .Select(mention => SymbolCatalogSnapshot.NormalizeIdentity(mention.Text))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var retyped = modelEntities
+            .Select(entity => known.Contains(SymbolCatalogSnapshot.NormalizeIdentity(entity.Text))
+                ? entity with { EntityType = "company", Scope = null }
+                : entity)
+            .ToList();
+        var present = retyped
+            .Select(entity => SymbolCatalogSnapshot.NormalizeIdentity(entity.Text))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        retyped.AddRange(grounding.Mentions
+            .Where(mention => mention.Exact || !grounding.HasExactCompany)
+            .Where(mention => !present.Contains(SymbolCatalogSnapshot.NormalizeIdentity(mention.Text)))
+            .Select(mention => new EntityMention(
+                mention.Text, mention.Start, mention.Length, QueryValueProvenance.UserExplicit, "company")));
+        return retyped.Take(20).ToArray();
+    }
+
+    /// <summary>
+    /// True when the model chose a capability that needs a product, typed a span as the product, and that span is
+    /// a catalog company, so no product span is left once companies are typed as companies: what it took for the
+    /// product was the company. A proposal that names no product at all is not vetoed; the missing product is
+    /// asked for as before.
+    /// </summary>
+    public static bool ProductSpanWasACompany(
+        IReadOnlyList<CapabilityCandidate> proposedCandidates,
+        IReadOnlyList<EntityMention> proposedEntities,
+        IReadOnlyList<EntityMention> groundedEntities,
+        SymbolGrounding? grounding,
+        IConversationalCapabilityRegistry registry) =>
+        grounding is { HasExactCompany: true } &&
+        proposedCandidates.Count > 0 &&
+        registry.Find(proposedCandidates[0].CapabilityCode) is { } definition &&
+        definition.RequiredSlots.Any(slot => slot.Name == "product") &&
+        proposedEntities.Any(IsProduct) &&
+        !groundedEntities.Any(IsProduct);
+
+    private static bool IsProduct(EntityMention entity) =>
+        string.Equals(entity.EntityType, "product", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(entity.Scope, "product", StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed record SemanticArbitrationResult(

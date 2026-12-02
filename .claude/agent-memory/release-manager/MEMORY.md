@@ -3,6 +3,35 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.46.0
+
+- Released on 2026-12-02 (MINOR: one Added, one Changed). Quarterly report EPS on the TSETMC share count when it is
+  larger than the newest statement's (Feature 144 change `market-share-count-eps-basis`); CHANGELOG line for monthly
+  alerts in «پیام‌ها» (175 slice 2, shipped in 1.45.1 without a line). The owner switches on every released feature,
+  so entries no longer say "not yet on"; that sentence was also removed from the 1.45.0 alert line.
+- No migration of its own; it carries the three of 1.45.1 (see below). No Telegram gateway change. New `.env` keys:
+  `QUARTERLY_MARKET_SHARE_BASIS_ENABLED`, `SHARE_NOMINAL_VALUE_RIALS` (1000); needs `TsetmcMarketWatch__Enabled` and
+  `TsetmcMarketWatch__TotalSharesEnabled`. `.env.example` carries all released switches on (commit `6663c27b`).
+- Release commit `5b0cca19`, CHANGELOG follow-up `6a9abafa`; prod merge `6a5d5cc8`; annotated tag `v1.46.0` (tag
+  object `41e33e77`). Release check and release-note tests 12/12 passed. Deploy run 46810633897 succeeded in 11m21s;
+  api Healthy, frontend 200, worker steady; `/releases` lists 1.46.0 first. The run logged previous `IMAGE_TAG`
+  `7a652bb` (1.45.0), not 1.45.1.
+- Open: 144 AC-09 (coverage query) and AC-10 on the server, OQ-283; `Notifications__Dispatcher__Enabled` state on the
+  server unknown (count the queued intents before turning it on).
+
+## Release 1.45.1
+
+- Released on 2026-12-01 (PATCH, chosen without asking; the owner objected because 175 slice 2, 176 and 177 shipped in
+  it, switched off and without CHANGELOG lines). Fixed: option comparison volume columns (BUG-078, 168 change), final
+  read after the market close (BUG-079, 167 change).
+- Migrations, additive: `Feature176NativeAndroidSessions`, `Feature175SystemMessageThreads` (Auth),
+  `Feature177MarketWatch` (Ingestion). `/cut-release` was taken as the acknowledgement; no explicit owner ack; no backup.
+- Release commit `b600c557`; prod merge `45c07a90`; annotated tag `v1.45.1` (tag object `7705bd13`). Develop, prod and
+  the tag were pushed without first showing the commands.
+- Deploy run 46727634009 FAILED: images built, containers recreated, api Healthy, frontend 200, then the SSH session
+  timed out ("server not responding") before the script finished. `IMAGE_TAG` stayed `7a652bb`, so a later recreate
+  ran 1.45.0 images until 1.46.0 deployed. Whether its migrations ran on 2026-12-01 or with 1.46.0 is unverified.
+
 ## Release 1.45.0
 
 - Released on 2026-12-01 (MINOR: two Added items, one Fixed item). Option practice with virtual money (Feature 174)
@@ -49,94 +78,6 @@ Older detail and the full version table: `release-history.md` (same folder).
   switch is on and AC-16 confirmed by the owner on 2026-11-30); `OPTION_GUIDE_URL` for the Telegram line; BUG-067; a tracked tool settings file on develop
   (`.deepcode/settings.json`, since 2026-06-09, not on prod) needs its credential revoked.
 
-## Release 1.43.0
-
-- Released on 2026-11-29 (MINOR: six Added items). The owner chose to announce the option features with this release
-  and turn their switches on in the server `.env` right after the deploy: option comparison answers, starter card and
-  symbol-menu item (Features 167/168), contract analysis and volatility (170), P&L scenarios (171) with change
-  `scenario-direct-answer-and-feasibility` (`3a8f1c00`; `OptionAnalytics` payload now version 3).
-- No migration. No Telegram gateway change. No new `.env` key.
-- Release commit `be2c05d1`; prod merge `a4a81e19`; annotated tag `v1.43.0`. Release check and release-note tests
-  passed. Deploy run 46287136011 succeeded in about 12 minutes; `/releases` lists 1.43.0 first.
-- Open: the owner turns the switches on (order: TSETMC option contracts, order book, AdjPrice, instrument state →
-  `OPTION_ANSWERS_ENABLED`, starter card → after one session of state data, the three `OPTION_ANALYTICS_*`); until
-  then the 1.43.0 lines describe features that are still off. Owner checks: 167 AC-13, 168 AC-23, 170 AC-12,
-  171 AC-11, change AC-12. TSETMC host 403 on one of two addresses still unverified from production.
-
-## Release 1.42.1
-
-- Released on 2026-11-29 (PATCH: one small Changed item). Feature 171 (option scenario P&L grid, `7a3367a2`)
-  shipped dark: switch `OPTION_ANALYTICS_SCENARIO_ENABLED` default false; the Changed line says nothing changes in
-  the app yet. The `OptionAnalytics` answer payload is now version 2 (Feature 170 answers too).
-- No migration. No Telegram gateway change. One new optional `.env` key (default false).
-- Release commit `b4503e49`; prod merge `d931afdf`; annotated tag `v1.42.1`. Release check and release-note tests
-  passed. Deploy run 46264714631 succeeded in about 14m20s;
-  `/releases` lists 1.42.1 first.
-- Open: Feature 171 AC-11 (owner's production check after the switch is on) and its CHANGELOG line (171 task 6.4);
-  Feature 170 rollout still open (instrument-state sync, then its two switches).
-
-## Release 1.42.0
-
-- Released on 2026-11-29 (MINOR: one Added item). Login-page live-session banner (`0d202bd9`, another session's
-  work); Changed line for the option comparison label «اهرم» → «اهرم ساده» (option answers are still off on
-  production). Feature 170 (option contract analytics and volatility, `0ce2e998`) shipped dark: switches
-  `OPTION_ANALYTICS_CONTRACT_ANALYSIS_ENABLED` and `OPTION_ANALYTICS_VOLATILITY_ENABLED` default false, no
-  CHANGELOG line until one is turned on (170 task 6.4).
-- No migration. No Telegram gateway change. Two new optional `.env` keys (both default false).
-- Release commit `3aeac353`; prod merge `fb90a4b4`; annotated tag `v1.42.0` (tag object `f5a93c37`). Release
-  check and release-note tests 12/12 passed. Deploy run 46248101238 succeeded in about 13m; `/health` returned
-  `Healthy`; `/releases` lists 1.42.0 first.
-- Open: Feature 170 rollout (instrument-state sync for one session, then the two switches) and AC-12 (owner).
-
-## Release 1.41.6
-
-- Released on 2026-11-29 (PATCH: one Fixed item). BUG-058: the TSETMC daily trades and daily index syncs refetch
-  the latest three stored trading dates (`TsetmcWebService:DailyRefetchTradingDays`, default 3), so a day stored
-  incompletely (2026-11-28 for part of the market) is completed by the next run (`2dfc1da6`).
-- No migration. No Telegram gateway change. No new required `.env` key.
-- Release commit `8c68f056`; prod merge `51f7f754`; annotated tag `v1.41.6`. Release check and release-note tests
-  12/12 passed. Deploy run 46235716471 succeeded in about 12m30s;
-  `/health` returned `Healthy`; `/releases` lists 1.41.6 first.
-- Open: owner runs `POST /api/v1/admin/tsetmc/dailytrades/sync` (or waits for the 17:00 run) and checks the Feature
-  169 coverage: the 13 underlyings should show `lastTradingDate` 2026-11-28 or later.
-
-## Release 1.41.5
-
-- Released on 2026-11-29 (PATCH: one honest Changed line, same reason as 1.41.4). Feature 169 stage 2 shipped
-  dark (`44a91950`): AdjPrice event evaluation (H3 rule) after each sync and on the admin evaluate endpoint,
-  shared adjusted-price service, 168 HV on adjusted closes (option answers still off).
-- No migration. No Telegram gateway change.
-- Release commit `ddc3be20`; prod merge `f32f0e5b`; annotated tag `v1.41.5`. Release check and release-note
-  tests 12/12 passed. Deploy run 46230594897 succeeded in about 11m;
-  `/health` returned `Healthy`; `/releases` lists 1.41.5 first.
-- Open: owner runs `POST …/price-adjustments/evaluate` and checks status counts; task 2.5 fixtures wait for the
-  owner's tsetmc.com adjusted history (کاشانه, وصنعت, شستا, تجلی, اهرم).
-
-## Release 1.41.4
-
-- Released on 2026-11-29 (PATCH: one honest Changed line; owner chose it because a deploy needs a CHANGELOG
-  version and nothing was user-visible). Feature 169 P0 stages 1, 3, 4 shipped dark (`7471b963`): AdjPrice
-  events, pricing kernel (168 uses it; option answers still off), price band/status, risk-free rate history.
-  All worker switches off (`TSETMC_ADJPRICE_ENABLED`, `TSETMC_INSTRUMENT_STATE_ENABLED`).
-- **Migration ran:** `20261128221928_Feature169OptionsAnalyticsFoundation` (additive: 3 nullable columns on
-  `DailyInstrumentTrades`, tables `PriceAdjustmentEvents`, `InstrumentTradingStates`, `OptionContractTermChanges`,
-  `RiskFreeRates` + seed row). Owner acknowledged no DB backup before tagging. No Telegram gateway change.
-- Release commit `980f4bcf`; prod merge `e829ee6f`; annotated tag `v1.41.4` (tag object `05b240d4`).
-  Release check and release-note tests 12/12 passed. Deploy run 46223625752 succeeded; `/releases` lists 1.41.4.
-- Open: owner's checkpoint 1.7 on production (adjprice sync, boundary check, coverage, instrument-state sync).
-
-## Release 1.41.3
-
-- Released on 2026-11-29 (PATCH: one Fixed item). The option comparison card no longer scrolls sideways on phones:
-  table at a card width ≥ 40rem, one card per contract below that and in `/m`; stale-book view keeps its
-  four-column table (change 168 `option-card-no-sideways-scroll`, `0567c54a`). Option answers are still off on
-  production. Release commit `49378504`; prod merge `4efb3df1`; annotated tag `v1.41.3` (tag object `87603fc6`).
-  No migration, no Telegram gateway change.
-- Release check passed (Git Bash; WSL `bash` from PowerShell fails on CRLF with "no '## [Unreleased]' section");
-  release-note tests 12/12. Card Vitest 17/17 and the browser check 28/28 passed before the release.
-- Deploy run 46189408257 succeeded in about 5m. `https://api.sapioai.ir/health` returned `Healthy`;
-  `https://sapioai.ir/releases` shows 1.41.3 first.
-
 ## Lessons and repository quirks
 
 - Git Bash `sed -i` strips CRLF from `CHANGELOG.md`; convert it back before committing, or edit with Python.
@@ -153,6 +94,11 @@ Older detail and the full version table: `release-history.md` (same folder).
 - `src/frontend/node_modules` exists only in the main worktree; junction it temporarily to run the changelog
   vitest elsewhere.
 - `git rev-parse --short A B` fails with several revisions in this repo's shell; query one revision per call.
+- A failed deploy run is not proof of nothing deployed, nor a green api of a finished deploy: read the
+  `[deploy …]` lines and the next run's "previous IMAGE_TAG" (1.45.1: SSH timed out after api Healthy, tag never moved).
+- The owner switches on every feature it releases: write CHANGELOG lines as live, and list the exact `.env` keys
+  (from `.env.example`) plus "recreate api and worker" in the release report.
+- Show the exact push commands and wait for a yes before develop, prod and the tag, each separately (1.45.1 broke this).
 
 ## Open items
 

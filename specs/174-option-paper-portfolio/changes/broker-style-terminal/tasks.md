@@ -14,7 +14,7 @@ Status: Gate A: Approved by the owner on 2026-12-01 («Gate A تأیید، با 
 - [x] No open question blocks this spec (OQ-266 to OQ-270 answered with Gate A).
 - [x] The owner accepts, with Gate B, the correction in design D5: the chain's figures do not read the analytics switch, as in
   the released quote form.
-- [ ] The tree carries Feature 176 and 077 work of other sessions, including `ServiceCollectionExtensions.cs`: edit and
+- [x] The tree carries Feature 176 and 077 work of other sessions, including `ServiceCollectionExtensions.cs`: edit and
   stage own hunks only, build and test in a clean worktree.
 
 ## Implementation Tasks
@@ -184,24 +184,52 @@ Status: Gate A: Approved by the owner on 2026-12-01 («Gate A تأیید، با 
 - [x] PostgreSQL: chain against stored rows with Arabic letter forms, trades page with its cursor, latest prices in one query.
   *(`Chain_ReadsBothSidesWithTheirSessionPrices_AndTheSuggestedUnderlying`, `Trades_PageOnlyFilledOrders_NewestFirst_WithTheOrdersCursor`,
   `Account_CarriesTheNewestTradePriceOfEachPosition_FromOneQuery`; over HTTP in `WholePath_OverHttp_FromTheStartToTheValuedPosition`.)*
-- [ ] API: authorization, API client refused, 503, 404, 400, no-store, no field of another user.
-- [ ] Architecture: the practice reaches market data only through its port; no AI package.
-- [ ] Vitest: the 802-line slice 1 suite keeps every behaviour (AC-13); chain, ticket, panel, sums, refresh, storage errors, wording.
-- [ ] Browser: ten widths in both themes, sideways scroll of page, chain and panel, keyboard-only order, axe, cold server render of the page.
+- [x] API: authorization, API client refused, 503, 404, 400, no-store, no field of another user.
+  *(`OptionPractice174EndpointTests`: `SwitchedOff_EveryUserRouteAnswers503`, `AnonymousAndApiClient_AreRefusedEverywhere`,
+  `EveryRoute_ActsOnTheCallersOwnAccount_AndIsNeverCached`, `Chain_Failures_CarryTheirStatusAndCode`,
+  `Chain_RefusesAnOverlongSymbolBeforeTheUseCase`, `InvalidRequests_AreRefusedBeforeTheUseCase`; the chain and the
+  underlyings are among the routes of each.)*
+- [x] Architecture: the practice reaches market data only through its port; no AI package.
+  *(`OptionPractice174ArchitectureTests`, over every file under `OptionPractice`, the chain's included:
+  `Application_UsesOnlyItsDomainAndTheFeeRates`, `NoPartOfTheFeature_ReferencesAnAiOrProviderPackage`; 41 of 41 on
+  2026-12-02.)*
+- [x] Vitest: the 802-line slice 1 suite keeps every behaviour (AC-13); chain, ticket, panel, sums, refresh, storage errors, wording.
+  *(The slice 1 suite runs on the phone layout, 62 cases; `option-practice-chain`, `-ticket`, `-panel`, `-terminal`,
+  `-entry-points` and `app-columns` tests; 135 practice tests green.)*
+- [x] Browser: ten widths in both themes, sideways scroll of page, chain and panel, keyboard-only order, axe, cold server render of the page.
   *Partly: group 3 checked at 1440, 1366 and 1280 in both themes with sample rows (no sideways scroll, 5 to 7 chain rows
   in view, no console errors); sample rows removed afterwards. Group 4: 1920, 1440, 1366, 1280 in both themes, axe on the
   chain and the open ticket (no violation), keyboard: refused sale, ticket open and Escape. Group 6: 320, 375, 414, 640,
-  768 and 1024 (see group 6); the cold server render is still to check.*
-- [ ] No live provider call and no live model call in any test.
+  768 and 1024 (see group 6). Ten widths in all: 320, 375, 414, 640, 768, 1024, 1280, 1366, 1440, 1920. Keyboard-only
+  order placed and cancelled in group 5. Cold server render on 2026-12-02: a freshly started dev server answers
+  `/option-practice` and `/m/option-practice` with 200, the page's title and no error.*
+- [x] No live provider call and no live model call in any test.
+  *(The architecture test forbids provider and AI packages in the feature; the API tests use the in-memory test server;
+  the frontend tests mock `option-practice.functions`.)*
 
 ## Definition Of Done
 
-- [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release`: no failure outside `specs/test-baseline.md`;
+- [x] `dotnet test src/backend/FinancialCopilot.sln --configuration Release`: no failure outside `specs/test-baseline.md`;
   PostgreSQL tests run with Docker on.
-- [ ] `dotnet ef migrations has-pending-model-changes --context OptionPracticeDbContext` reports none; no migration was added.
-- [ ] In `src/frontend`: lint, test and build green; typecheck adds nothing beyond the baseline.
-- [ ] Acceptance criteria checked; AC-14 by the owner.
-- [ ] Reference docs and CHANGELOG updated; new questions, deferred work and defects recorded.
+  *2026-12-02 at `ab05fe73`, in a clean worktree, Docker on: architecture 41 of 41; unit 5,756 of 5,760; integration
+  1,347 passed, 159 skipped, 2 failed. Of the failures, the two `Feature141DeveloperUatAuthorizationTests` are in the
+  baseline; the other four (`TelegramChannelMonthlyReportHandlerTests.New_post_requests_one_gauge_refresh_and_a_replay_requests_none`,
+  `TsetmcMarketWatch177WorkerTests.ProviderDateNotToday_IsRecordedEvenAfterTheWebServiceClose`,
+  `TelegramFinancialStatement143EndToEndTests.Gateway_post_with_auto_backfill_disabled_is_claimed_without_provider_requests`,
+  `OptionVolumeColumns168PostgreSqlTests.TheLargestUnderlying_IsReadFromTheIndex_InsideAWholeMarket`) belong to other
+  features and pass alone 4 of 4: load-dependent, added to BUG-084.*
+- [x] `dotnet ef migrations has-pending-model-changes --context OptionPracticeDbContext` reports none; no migration was added.
+  *2026-12-02: "No changes have been made to the model since the last migration."; no migration file in 62397fc2,
+  51daea71 or ab05fe73.*
+- [x] In `src/frontend`: lint, test and build green; typecheck adds nothing beyond the baseline.
+  *Lint of the changed files clean, build green, no type error in a file of this change. Full Vitest: 1,160 of 1,163 and
+  three browser scripts collected as suites; all six fail the same way on `effe1a64` (before this change) and are
+  recorded: BUG-040 (`markdown-message`, `monthly-product-trend-chart`), BUG-051 (`fa-terminology`, the scripts), BUG-027.*
+- [~] Acceptance criteria checked; AC-14 by the owner.
+  *AC-01 to AC-13 checked by tests and in the browser (ticked in `user-story.md`); AC-14 (a real phone and a 1366px
+  laptop in the session) is the owner's.*
+- [x] Reference docs and CHANGELOG updated; new questions, deferred work and defects recorded.
+  *Group 7; no new question or deferred item; the load-dependent failures added to BUG-084.*
 
 ## Implementation Order
 

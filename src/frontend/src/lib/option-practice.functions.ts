@@ -155,6 +155,76 @@ export interface PracticeExercise {
   estimate: number | null;
 }
 
+// Change 174 broker-style-terminal: the shared two-sided chain. A missing figure is null, never 0.
+
+const price = z.number().nullable();
+const depth = z.number().int().nullable();
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+const chainContractSchema = z.object({
+  symbol: z.string().min(1).max(64),
+  side: z.enum(["call", "put"]),
+  strike: z.number().positive(),
+  contractSize: z.number().int().positive(),
+  lastPrice: price,
+  /** (last − yesterday's price) ÷ yesterday's price of `sessionDate`, in percent. */
+  lastChangePercent: price,
+  closingPrice: price,
+  closingChangePercent: price,
+  /** Session of the stored prices: the contract's last trade. */
+  sessionDate: isoDate.nullable(),
+  bid: price,
+  bidDepth: depth,
+  ask: price,
+  askDepth: depth,
+  openInterest: depth,
+  theoreticalValue: price,
+  /** A fraction: 0.42 is 42%. */
+  impliedVolatility: price,
+});
+
+const chainSchema = z.object({
+  underlyingSymbol: z.string().min(1),
+  underlyingPrice: price,
+  underlyingTradingDate: isoDate.nullable(),
+  underlyingChangePercent: price,
+  expiry: isoDate,
+  expiries: z.array(isoDate).max(64),
+  /** The listed strike nearest the underlying's price; the table opens there. */
+  atTheMoneyStrike: price,
+  rows: z
+    .array(
+      z.object({
+        strike: z.number().positive(),
+        call: chainContractSchema.nullable(),
+        put: chainContractSchema.nullable(),
+      }),
+    )
+    .max(2_000),
+  /** Time of the stored order books. */
+  orderBookObservedAt: z.string().nullable(),
+  /** False: the model figures failed or were slow and are left out. */
+  figuresAvailable: z.boolean(),
+  /** When the shared chain was read on the server. */
+  computedAt: z.string(),
+});
+
+const underlyingsSchema = z.object({
+  symbols: z.array(z.string().min(1).max(64)).max(1_000),
+  /** The one with the largest option trade value in the newest end-of-day snapshot. */
+  suggested: z.string().nullable(),
+});
+
+export type PracticeChainContract = z.infer<typeof chainContractSchema>;
+export type PracticeChain = z.infer<typeof chainSchema>;
+export type PracticeChainRow = PracticeChain["rows"][number];
+export type PracticeUnderlyings = z.infer<typeof underlyingsSchema>;
+
+export const practiceChainInput = z.object({
+  underlying: z.string().trim().min(1).max(64),
+  expiry: isoDate.optional(),
+});
+
 /**
  * A refusal with its stable code: only an error's message would survive the trip to the browser. `estimate` is the loss
  * a request to exercise would mean, when that is the reason of the refusal.
@@ -223,6 +293,33 @@ export const getPracticeQuote = createServerFn({ method: "GET" })
       financialCopilotServerApi<PracticeQuote>(
         context,
         `${BASE}/quote?contract=${encodeURIComponent(data.contract)}`,
+      ),
+    ),
+  );
+
+/** Underlyings with a listed option. The answer is checked before it reaches the page. */
+export const getPracticeUnderlyings = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .handler(async ({ context }) =>
+    coded(async () =>
+      underlyingsSchema.parse(
+        await financialCopilotServerApi<unknown>(context, `${BASE}/underlyings`),
+      ),
+    ),
+  );
+
+/** The chain of an underlying and expiry (the nearest when absent). The answer is checked before it reaches the page. */
+export const getPracticeChain = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((data) => practiceChainInput.parse(data))
+  .handler(async ({ context, data }) =>
+    coded(async () =>
+      chainSchema.parse(
+        await financialCopilotServerApi<unknown>(
+          context,
+          `${BASE}/chain?underlying=${encodeURIComponent(data.underlying)}` +
+            (data.expiry ? `&expiry=${data.expiry}` : ""),
+        ),
       ),
     ),
   );

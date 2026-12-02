@@ -11,6 +11,15 @@ import type { PracticeNotice } from "./practice-ui";
 export const PRACTICE_QUERY_KEY = ["option-practice"] as const;
 
 /**
+ * Change 174 broker-style-terminal: shared market data of the page. It belongs to no account, so writes never
+ * invalidate it; it lives under its own root and is cleared with the rest on an auth change.
+ */
+export const PRACTICE_MARKET_KEY = ["option-practice-market"] as const;
+export const practiceUnderlyingsKey = () => [...PRACTICE_MARKET_KEY, "underlyings"] as const;
+export const practiceChainKey = (underlying: string, expiry: string | null) =>
+  [...PRACTICE_MARKET_KEY, "chain", underlying, expiry] as const;
+
+/**
  * The key of the signed-in person's practice. Every token refresh clears the whole query cache (`AuthSync`), and a
  * query cleared while it loads never answers, so each auth change must render the page again.
  */

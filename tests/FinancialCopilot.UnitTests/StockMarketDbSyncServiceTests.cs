@@ -414,6 +414,36 @@ public sealed class StockMarketDbSyncServiceTests
     }
 
     [Fact]
+    public async Task LaterDailyTrade_ReplacesEarlierSessionIntradayQuote()
+    {
+        // BUG-082: an intraday quote of an earlier session must not freeze the projection.
+        await using var db = CreateDb();
+        await SeedLinkedInstrumentAsync(db);
+        var executor = new FakeExecutor
+        {
+            IntradayTrades =
+            [
+                new(Guid.NewGuid(), InstrumentRef, new DateOnly(2026, 6, 1), 5, 100, 1000,
+                    110, 10, 110, 10, 100, 110, 100, 100, new TimeOnly(12, 30), Now)
+            ],
+            DailyTrades =
+            [
+                new(Guid.NewGuid(), InstrumentRef, new DateOnly(2026, 6, 3), 90, 90, 5, 100, 1000,
+                    -10, 90, 100, 100, 100, 5000, Now.AddDays(2))
+            ]
+        };
+        var service = Service(db, executor);
+
+        await service.SynchronizeAsync(StockMarketDataset.IntradayTrades, true, CancellationToken.None);
+        await service.SynchronizeAsync(StockMarketDataset.DailyTrades, true, CancellationToken.None);
+
+        var quote = await db.LatestMarketQuotes.SingleAsync();
+        Assert.Equal(90, quote.LatestPrice);
+        Assert.Equal("Daily", quote.SourceKind);
+        Assert.Equal(new DateOnly(2026, 6, 3), quote.TradingDate);
+    }
+
+    [Fact]
     public async Task IntradayIndex_LastObservationBecomesDailyClose()
     {
         await using var db = CreateDb();

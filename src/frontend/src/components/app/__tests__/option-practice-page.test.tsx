@@ -33,6 +33,8 @@ const api = vi.hoisted(() => ({
   getPracticeHistory: vi.fn(),
   resetPractice: vi.fn(),
   erasePractice: vi.fn(),
+  getPracticeUnderlyings: vi.fn(),
+  getPracticeChain: vi.fn(),
 }));
 
 const auth = vi.hoisted(() => ({
@@ -181,6 +183,10 @@ const button = (name: string) => screen.findByRole("button", { name });
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   api.getPracticeQuote.mockResolvedValue({ ok: true, value: quote });
+  api.getPracticeUnderlyings.mockResolvedValue({
+    ok: true,
+    value: { symbols: [], suggested: null },
+  });
   auth.user = { tenantId: "t", userId: "u" };
   auth.listeners.clear();
 });

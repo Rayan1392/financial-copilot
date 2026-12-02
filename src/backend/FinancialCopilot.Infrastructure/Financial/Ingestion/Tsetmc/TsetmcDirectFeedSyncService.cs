@@ -763,18 +763,8 @@ public sealed class TsetmcDirectFeedSyncService(
         Guid instrumentId, decimal price, decimal change, decimal yesterday,
         string sourceKind, DateOnly tradingDate, DateTimeOffset asOf)
     {
-        if (quotes.TryGetValue(instrumentId, out var row))
-        {
-            // Intraday always beats Daily — regardless of which trading date each carries.
-            // A Daily record for a previous session must never overwrite a live Intraday quote
-            // even if the Daily record's AsOf timestamp is later (e.g. end-of-day batch arrives
-            // after the intraday snapshot was written).
-            if (row.SourceKind == "Intraday" && sourceKind == "Daily") return;
-
-            // For two records of the same kind, keep the newer AsOf — but allow an Intraday to
-            // replace a Daily for the same trading day regardless of timestamps.
-            if (row.AsOf > asOf && !(row.SourceKind == "Daily" && sourceKind == "Intraday")) return;
-        }
+        quotes.TryGetValue(instrumentId, out var row);
+        if (!LatestMarketQuoteReplacement.ShouldReplace(row, sourceKind, tradingDate, asOf)) return;
         if (row is null)
         {
             row = new LatestMarketQuoteRow { Id = Guid.NewGuid(), ProviderName = _options.ProviderName, TradingInstrumentId = instrumentId };

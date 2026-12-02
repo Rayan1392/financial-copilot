@@ -366,6 +366,16 @@ public sealed class OptionPractice174RunTests
             return Task.FromResult<IReadOnlyDictionary<Guid, PracticeBook>>(
                 Books.Where(book => contractInstrumentIds.Contains(book.ContractInstrumentId)).ToDictionary(book => book.ContractInstrumentId));
         }
+
+        public Task<PracticeUnderlyings> ListUnderlyingsAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The runs never read the chain.");
+
+        public Task<PracticeChainMarket?> GetChainAsync(string underlyingSymbol, DateOnly? expiry, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The runs never read the chain.");
+
+        public Task<IReadOnlyDictionary<string, PracticeContractFigures>?> GetChainFiguresAsync(
+            string underlyingSymbol, DateOnly expiry, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The runs never read the chain.");
     }
 
     private sealed class FakeAccounts(PracticeAccount[] accounts) : IPracticeAccountRepository

@@ -1076,6 +1076,20 @@ public class Feature148CyclicalWavesChatApiFactory : AiFacadeApiFactory
 /// <summary>Feature 148 E2E host wiring and seed, shared by the Chat API and Telegram factories.</summary>
 public static class Feature148ChatHost
 {
+    /// <summary>
+    /// appsettings.json maps capabilities to CyclicalWaves for the NoavaranAmin base provider. Overrides are invalid
+    /// while CyclicalWaves is the base provider, so a CyclicalWaves host leaves every capability unmapped (an empty
+    /// value is "unmapped", as docker compose writes it). A later host setting can still map one capability.
+    /// </summary>
+    public static void ClearCapabilitySourcesForCyclicalWaves(IWebHostBuilder builder, string chatProvider)
+    {
+        if (!string.Equals(chatProvider, "CyclicalWaves", StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var route in ChatCapabilitySourceMap.OverridableRoutes)
+        {
+            builder.UseSetting($"FinancialData:CapabilitySources:{route}", string.Empty);
+        }
+    }
+
     public static void Configure(IWebHostBuilder builder, string chatProvider, string semanticDefaultMode, string databaseName,
         IAiModelClient fake, Feature148TableReadRecorder reads, Feature148OutboundHttpRecorder http, Feature128ExecutorProbe probe)
     {
@@ -1090,6 +1104,7 @@ public static class Feature148ChatHost
         }));
         // Read while services are composed, so it must be a host setting.
         builder.UseSetting("FinancialData:ChatProvider", chatProvider);
+        ClearCapabilitySourcesForCyclicalWaves(builder, chatProvider);
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<FinancialIngestionDbContext>();

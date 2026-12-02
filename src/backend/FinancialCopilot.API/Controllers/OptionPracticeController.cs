@@ -19,7 +19,9 @@ namespace FinancialCopilot.API.Controllers;
 public sealed class OptionPracticeController(
     ICurrentActorContext actorContext,
     OptionPracticeOptions options,
-    IOptionPracticeUseCases practice) : ControllerBase
+    IOptionPracticeUseCases practice,
+    IGetPracticeUnderlyingsUseCase underlyings,
+    IGetPracticeChainUseCase chains) : ControllerBase
 {
     /// <summary>What the user types to erase their practice data.</summary>
     public const string EraseConfirmation = "حذف";
@@ -59,6 +61,54 @@ public sealed class OptionPracticeController(
         return await practice.QuoteAsync(contract, cancellationToken) is { } view
             ? Ok(OptionPracticeQuoteResponse.From(view))
             : Failure(StatusCodes.Status404NotFound, "unknown_contract");
+    }
+
+    /// <summary>Change 174 broker-style-terminal: underlyings with a listed option, and the suggested one.</summary>
+    [HttpGet("underlyings")]
+    [Authorize(Policy = AuthorizationPolicies.OptionPracticeReadSelf)]
+    public async Task<ActionResult<OptionPracticeUnderlyingsResponse>> Underlyings(CancellationToken cancellationToken)
+    {
+        if (Off() is { } off) return off;
+        return Ok(OptionPracticeUnderlyingsResponse.From(await underlyings.ExecuteAsync(cancellationToken)));
+    }
+
+    /// <summary>
+    /// Change 174 broker-style-terminal: the two-sided chain of an underlying and expiry (<c>yyyy-MM-dd</c>; the nearest
+    /// when absent). The same for every user and computed at most once per key every few seconds.
+    /// </summary>
+    [HttpGet("chain")]
+    [Authorize(Policy = AuthorizationPolicies.OptionPracticeReadSelf)]
+    public async Task<ActionResult<OptionPracticeChainResponse>> Chain(
+        [FromQuery] string? underlying, [FromQuery] string? expiry, CancellationToken cancellationToken)
+    {
+        if (Off() is { } off) return off;
+        DateOnly? wanted = null;
+        if (string.IsNullOrWhiteSpace(underlying) || underlying.Length > 64 ||
+            (!string.IsNullOrEmpty(expiry) && !TryReadDate(expiry, out wanted)))
+            return Failure(StatusCodes.Status400BadRequest, "bad_chain_request");
+        try
+        {
+            var outcome = await chains.ExecuteAsync(underlying, wanted, cancellationToken);
+            return outcome.Failure switch
+            {
+                PracticeChainFailure.None => Ok(OptionPracticeChainResponse.From(outcome.Chain!)),
+                PracticeChainFailure.UnknownExpiry => Failure(StatusCodes.Status404NotFound, "unknown_expiry"),
+                _ => Failure(StatusCodes.Status404NotFound, "unknown_underlying")
+            };
+        }
+        catch (TimeoutException)
+        {
+            return Failure(StatusCodes.Status503ServiceUnavailable, "chain_unavailable");
+        }
+
+        static bool TryReadDate(string text, out DateOnly? date)
+        {
+            var read = DateOnly.TryParseExact(
+                text, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None,
+                out var value);
+            date = read ? value : null;
+            return read;
+        }
     }
 
     /// <summary>Places a limit order. 201 with the order; 422 with a reason code when it is refused.</summary>

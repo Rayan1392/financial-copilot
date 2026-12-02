@@ -248,7 +248,10 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<FinancialCopilot.Infrastructure.OptionPractice.Persistence.OptionPracticeDbContext>(options => options.UseNpgsql(connectionString));
         services.AddOptions<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>()
             .BindConfiguration(FinancialCopilot.Application.OptionPractice.OptionPracticeOptions.SectionName)
-            .Validate(options => options.IsValid(), "OptionPractice:StartingBalance must be a whole rial amount from 1,000,000 to 100,000,000,000.")
+            .Validate(
+                options => options.IsValid(),
+                "OptionPractice:StartingBalance must be a whole rial amount from 1,000,000 to 100,000,000,000; the chain settings must be " +
+                "ChainCacheSeconds 1–300, ChainCacheEntries 1–1000, ChainWaitSeconds 1–60 and ChainFiguresSeconds below ChainWaitSeconds.")
             .ValidateOnStart();
         services.AddSingleton(provider => provider.GetRequiredService<IOptions<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>>().Value);
         services.AddScoped<FinancialCopilot.Application.OptionPractice.IPracticeAccountRepository, FinancialCopilot.Infrastructure.OptionPractice.EfCorePracticeAccountRepository>();
@@ -258,6 +261,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.OptionPractice.IRunPracticeSessionCheckUseCase, FinancialCopilot.Application.OptionPractice.RunPracticeSessionCheckUseCase>();
         services.AddScoped<FinancialCopilot.Application.OptionPractice.IGetPracticeAdminSummaryUseCase, FinancialCopilot.Application.OptionPractice.GetPracticeAdminSummaryUseCase>();
         services.AddScoped<FinancialCopilot.Application.OptionPractice.IPracticeRunLog, FinancialCopilot.Infrastructure.OptionPractice.EfCorePracticeRunLog>();
+        // Change 174 broker-style-terminal: one shared chain per underlying and expiry, computed in a scope of its own.
+        services.AddScoped<FinancialCopilot.Application.OptionPractice.PracticeChainBuilder>();
+        services.AddScoped<FinancialCopilot.Application.OptionPractice.IGetPracticeUnderlyingsUseCase, FinancialCopilot.Application.OptionPractice.GetPracticeUnderlyingsUseCase>();
+        services.AddSingleton<FinancialCopilot.Application.OptionPractice.IPracticeChainComputer, FinancialCopilot.Infrastructure.OptionPractice.ScopedPracticeChainComputer>();
+        services.AddSingleton<FinancialCopilot.Application.OptionPractice.CachedPracticeChainUseCase>();
+        services.AddSingleton<FinancialCopilot.Application.OptionPractice.IGetPracticeChainUseCase>(
+            provider => provider.GetRequiredService<FinancialCopilot.Application.OptionPractice.CachedPracticeChainUseCase>());
 
         services
             .AddIdentityCore<FinancialCopilotUser>(options =>

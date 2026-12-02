@@ -103,6 +103,56 @@ public sealed record OptionPracticeQuoteResponse(
     }
 }
 
+/// <summary>Change 174 broker-style-terminal: underlyings with an unexpired listed option.</summary>
+/// <param name="Suggested">The one with the largest option trade value in the newest end-of-day snapshot; null without one.</param>
+public sealed record OptionPracticeUnderlyingsResponse(IReadOnlyList<string> Symbols, string? Suggested)
+{
+    public static OptionPracticeUnderlyingsResponse From(PracticeUnderlyings underlyings) =>
+        new(underlyings.Symbols, underlyings.Suggested);
+}
+
+/// <summary>One contract of the chain. A missing figure is null, never zero.</summary>
+/// <param name="LastChangePercent">(last − yesterday's price) ÷ yesterday's price of <paramref name="SessionDate"/>, in percent.</param>
+/// <param name="ClosingChangePercent">The same for the closing price.</param>
+/// <param name="SessionDate">The session of the stored prices (the contract's last trade).</param>
+/// <param name="ImpliedVolatility">A fraction (0.42 = 42%).</param>
+public sealed record OptionPracticeChainContractResponse(
+    string Symbol, string Side, decimal Strike, int ContractSize, decimal? LastPrice, decimal? LastChangePercent,
+    decimal? ClosingPrice, decimal? ClosingChangePercent, DateOnly? SessionDate, decimal? Bid, long? BidDepth, decimal? Ask,
+    long? AskDepth, long? OpenInterest, decimal? TheoreticalValue, decimal? ImpliedVolatility)
+{
+    public static OptionPracticeChainContractResponse? From(PracticeChainContract? contract) => contract is null
+        ? null
+        : new OptionPracticeChainContractResponse(
+            contract.Symbol, contract.Side == PracticeOptionSide.Call ? "call" : "put", contract.Strike, contract.Size,
+            contract.Session?.Last, contract.Session?.LastChangePercent, contract.Session?.Closing,
+            contract.Session?.ClosingChangePercent, contract.Session?.Date, contract.Level.Bid, contract.Level.BidDepth,
+            contract.Level.Ask, contract.Level.AskDepth, contract.OpenInterest, contract.Figures.TheoreticalValue,
+            contract.Figures.ImpliedVolatility);
+}
+
+/// <summary>A strike with its call and its put; either may be null. A strike may come twice after an adjustment.</summary>
+public sealed record OptionPracticeChainRowResponse(
+    decimal Strike, OptionPracticeChainContractResponse? Call, OptionPracticeChainContractResponse? Put);
+
+/// <summary>Change 174 broker-style-terminal: the two-sided chain of one underlying and expiry, shared by every user.</summary>
+/// <param name="AtTheMoneyStrike">The listed strike nearest the underlying's price; the page opens there.</param>
+/// <param name="OrderBookObservedAt">Time of the stored order books.</param>
+/// <param name="FiguresAvailable">False: the model figures failed or were slow and are left out.</param>
+/// <param name="ComputedAt">When the shared chain was read.</param>
+public sealed record OptionPracticeChainResponse(
+    string UnderlyingSymbol, decimal? UnderlyingPrice, DateOnly? UnderlyingTradingDate, decimal? UnderlyingChangePercent,
+    DateOnly Expiry, IReadOnlyList<DateOnly> Expiries, decimal? AtTheMoneyStrike, IReadOnlyList<OptionPracticeChainRowResponse> Rows,
+    DateTimeOffset? OrderBookObservedAt, bool FiguresAvailable, DateTimeOffset ComputedAt)
+{
+    public static OptionPracticeChainResponse From(PracticeChain chain) => new(
+        chain.UnderlyingSymbol, chain.UnderlyingPrice, chain.UnderlyingTradingDate, chain.UnderlyingChangePercent, chain.Expiry,
+        chain.Expiries, chain.AtTheMoneyStrike,
+        chain.Rows.Select(row => new OptionPracticeChainRowResponse(
+            row.Strike, OptionPracticeChainContractResponse.From(row.Call), OptionPracticeChainContractResponse.From(row.Put))).ToArray(),
+        chain.OrderBookObservedAt, chain.FiguresAvailable, chain.ComputedAt);
+}
+
 public sealed class PlaceOptionPracticeOrderRequest
 {
     /// <summary><c>buy</c> or <c>sell</c>.</summary>

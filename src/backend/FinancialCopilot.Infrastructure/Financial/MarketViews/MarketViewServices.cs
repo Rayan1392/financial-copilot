@@ -292,28 +292,68 @@ public sealed class MarketSummaryService(
             .Concat(tickerLinkedQuotes)
             .ToListAsync(cancellationToken);
         var staleBefore = timeProvider.GetUtcNow().AddMinutes(-_options.StaleAfterMinutes);
-        var movers = quoteRows
+        var latestQuotes = quoteRows
             .GroupBy(row => row.CompanyId)
             .Select(group => group.OrderByDescending(row => row.quote.AsOf).First())
-            .Select(row => new MarketMover(
-                row.TseSymbol!,
-                row.Name,
-                row.quote.LatestPrice,
-                row.quote.PriceChangePercentage,
-                row.quote.AsOf,
-                row.quote.AsOf < staleBefore,
-                row.quote.TradingDate == default ? null : row.quote.TradingDate))
             .ToArray();
-        var timestamps = indices.Select(row => row.AsOf).Concat(movers.Select(row => row.AsOf)).ToArray();
+        var tradedBeforeSession = await InstrumentsTradedBeforeLatestSessionAsync(latestQuotes
+            .Select(row => (row.quote.TradingInstrumentId, row.quote.TradingDate))
+            .ToArray(), cancellationToken);
+        var candidates = latestQuotes
+            .Select(row => new MarketMoverCandidate(
+                new MarketMover(
+                    row.TseSymbol!,
+                    row.Name,
+                    row.quote.LatestPrice,
+                    row.quote.PriceChangePercentage,
+                    row.quote.AsOf,
+                    row.quote.AsOf < staleBefore,
+                    row.quote.TradingDate == default ? null : row.quote.TradingDate),
+                row.quote.TradingDate,
+                tradedBeforeSession.Contains(row.quote.TradingInstrumentId)))
+            .ToArray();
+        var movers = MarketMoverRanking.Rank(candidates, _options.TopMoverCount);
+        var timestamps = indices.Select(row => row.AsOf)
+            .Concat(movers.Gainers.Concat(movers.Losers).Select(row => row.AsOf))
+            .ToArray();
         var summary = new MarketSummary(
             indices,
-            movers.Where(row => row.ChangePercent > 0).OrderByDescending(row => row.ChangePercent).Take(_options.TopMoverCount).ToArray(),
-            movers.Where(row => row.ChangePercent < 0).OrderBy(row => row.ChangePercent).Take(_options.TopMoverCount).ToArray(),
+            movers.Gainers,
+            movers.Losers,
             timestamps.Length == 0 ? null : timestamps.Max(),
             RealMoneyFlow: null,
             TrendingIndustries: null,
             Insight: null);
         await cache.SetSummaryAsync(summary, cancellationToken);
         return summary;
+    }
+
+    /// <summary>
+    /// Instruments of the latest session that had a traded day before it. Only the latest session is ranked, so
+    /// only its instruments are asked about; the query uses the (TradingInstrumentId, TradingDate) index.
+    /// </summary>
+    private async Task<HashSet<Guid>> InstrumentsTradedBeforeLatestSessionAsync(
+        IReadOnlyCollection<(Guid InstrumentId, DateOnly TradingDate)> quotes,
+        CancellationToken cancellationToken)
+    {
+        if (quotes.Count == 0)
+        {
+            return [];
+        }
+
+        var latestSession = quotes.Max(quote => quote.TradingDate);
+        var instrumentIds = quotes
+            .Where(quote => quote.TradingDate == latestSession)
+            .Select(quote => quote.InstrumentId)
+            .Distinct()
+            .ToList();
+        var traded = await dbContext.DailyInstrumentTrades.AsNoTracking()
+            .Where(trade => instrumentIds.Contains(trade.TradingInstrumentId) &&
+                trade.TradingDate < latestSession &&
+                trade.Volume > 0)
+            .Select(trade => trade.TradingInstrumentId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return traded.ToHashSet();
     }
 }

@@ -8,6 +8,7 @@ import {
   PRACTICE_TITLE,
   failureText,
 } from "@/lib/option-practice/wording";
+import { PracticeChainSection } from "./practice-chain";
 import { History, NotCurrent } from "./practice-history";
 import { OrderForm } from "./practice-order-form";
 import { DecidedOrders, PendingOrders } from "./practice-orders";
@@ -117,6 +118,10 @@ function Content({
         </p>
       )}
       <Balance account={account} />
+      <PracticeChainSection
+        today={account.today}
+        heldUnderlyings={account.positions.map((position) => position.underlyingSymbol)}
+      />
       <Positions account={account} />
       <PendingOrders orders={account.pendingOrders} />
       <OrderForm sessionCheckOn={account.sessionCheckOn} />

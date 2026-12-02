@@ -161,6 +161,7 @@ public class V2ComprehensiveAnalysisApiFactory : AiFacadeApiFactory
         }));
         // The Chat provider is read while services are composed, so it must be a host setting, not late app configuration.
         builder.UseSetting("FinancialData:ChatProvider", ChatProvider);
+        Feature148ChatHost.ClearCapabilitySourcesForCyclicalWaves(builder, ChatProvider);
         builder.ConfigureTestServices(services =>
         {
             ReplaceIngestionDbContext(services, _dbName);
@@ -352,9 +353,10 @@ public sealed class RecordingLegacyAnalysisParser : IComprehensiveAnalysisQueryP
 }
 
 /// <summary>
-/// Production configuration as committed in appsettings.json / docker-compose.yml:
-/// SemanticRouting:DefaultMode = Shadow and no comprehensive_analysis override, so the semantic frame
-/// is computed in shadow only and the LEGACY V2 route (LLM tool selection) executes.
+/// The production configuration before Feature 162: SemanticRouting:DefaultMode = Shadow and no comprehensive_analysis
+/// override, so the semantic frame is computed in shadow only and the LEGACY V2 route (LLM tool selection) executes.
+/// appsettings.json now maps comprehensive_analysis to CyclicalWaves (Feature 162), so this host clears that mapping
+/// to keep characterizing the legacy NoavaranAmin route.
 /// </summary>
 public sealed class V2ComprehensiveAnalysisProductionConfigApiFactory : V2ComprehensiveAnalysisApiFactory
 {
@@ -362,6 +364,12 @@ public sealed class V2ComprehensiveAnalysisProductionConfigApiFactory : V2Compre
     protected override string ChatProvider => "NoavaranAmin";
     protected override bool SemanticPrimary => false;
     protected override TimeSpan AnalysisAge => TimeSpan.FromDays(45);
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.UseSetting($"FinancialData:CapabilitySources:{CapabilityExecutionRoutes.ComprehensiveAnalysis}", string.Empty);
+    }
 }
 
 public sealed class V2ComprehensiveAnalysisSemanticPrimaryStaleApiFactory : V2ComprehensiveAnalysisApiFactory
@@ -370,10 +378,10 @@ public sealed class V2ComprehensiveAnalysisSemanticPrimaryStaleApiFactory : V2Co
 }
 
 /// <summary>
-/// Characterization of the production incident «تحلیل بنیادی فولاد؟» →
-/// «نام نماد یا شرکت به‌طور قطعی مشخص نشد» with 0 credits. These tests pin CURRENT behavior with a
-/// valid, uniquely resolvable symbol and a stored (but older than 30 days) analysis. They document a
-/// defect; flip the assertions when the fix lands.
+/// The production incident «تحلیل بنیادی فولاد؟» → «نام نماد یا شرکت به‌طور قطعی مشخص نشد» (a valid, uniquely
+/// resolvable symbol reported as unresolved and charged 1 credit by the legacy route). Feature 159 (C2) closed it:
+/// while comprehensive analysis is sourced from NoavaranAmin it is explicitly unavailable, free, and no analysis
+/// table is read; Feature 162 then sources it from CyclicalWaves.
 /// </summary>
 public sealed class V2ComprehensiveAnalysisProductionIncidentEvidenceTests
     : IClassFixture<V2ComprehensiveAnalysisProductionConfigApiFactory>
@@ -389,7 +397,7 @@ public sealed class V2ComprehensiveAnalysisProductionIncidentEvidenceTests
     }
 
     [Fact]
-    public async Task ShadowDefaultMode_RunsLegacyRoute_AndReportsValidSymbolAsUnresolved()
+    public async Task ShadowDefaultMode_NoavaranAminSource_AnswersUnavailableInsteadOfUnresolvedSymbol()
     {
         using var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", AuthenticationApiFactory.ApiKey);
@@ -399,12 +407,11 @@ public sealed class V2ComprehensiveAnalysisProductionIncidentEvidenceTests
 
         // The semantic route did NOT execute: the executor probe was never invoked.
         Assert.Null(_factory.ExecutorProbe.LastInvocation);
-        // The legacy agent called the comprehensive-analysis tool with the correct symbol...
-        // ...and the canonical resolver was not involved at all, yet the user sees the symbol-disambiguation text.
-        Assert.Contains("نام نماد یا شرکت به‌طور قطعی مشخص نشد", root.GetProperty("textAnswer").GetString());
-        Assert.True(root.GetProperty("clarificationRequired").GetBoolean(), root.ToString());
-        // Legacy route finalizes the reservation as Completed, so unlike the semantic disambiguation path it charges 1 credit.
-        Assert.Equal(1m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
+        var text = root.GetProperty("textAnswer").GetString();
+        Assert.Equal(ChatCapabilityAvailability.ComprehensiveAnalysisUnavailableMessageFa, text);
+        // The incident's misleading symbol-disambiguation text and its 1-credit charge are gone.
+        Assert.DoesNotContain("نام نماد یا شرکت به‌طور قطعی مشخص نشد", text);
+        Assert.Equal(0m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
     }
 }
 

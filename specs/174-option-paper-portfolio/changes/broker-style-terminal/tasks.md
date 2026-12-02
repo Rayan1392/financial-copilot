@@ -1,6 +1,6 @@
 # Tasks: Broker-style terminal for the option practice
 
-Status: Gate A: Approved by the owner on 2026-12-01 («Gate A تأیید، با پیشنهادها موافقم») — plan proposed, Gate B not approved
+Status: Gate A: Approved by the owner on 2026-12-01 («Gate A تأیید، با پیشنهادها موافقم»); Gate B: Approved by the owner on 2026-12-02 («گیت B ... مورد تایید هست»)
 
 ## Feature Folder
 
@@ -8,11 +8,11 @@ Status: Gate A: Approved by the owner on 2026-12-01 («Gate A تأیید، با 
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
-- [ ] The owner accepts starting while 174 AC-12 (real phone, screen reader) and AC-14 (ten trading days) are open: the
+- [x] This file's `Status:` line records Gate B approval by the owner.
+- [x] The owner accepts starting while 174 AC-12 (real phone, screen reader) and AC-14 (ten trading days) are open: the
   order, fill and valuation code they check is not changed here.
-- [ ] No open question blocks this spec (OQ-266 to OQ-270 answered with Gate A).
-- [ ] The owner accepts, with Gate B, the correction in design D5: the chain's figures do not read the analytics switch, as in
+- [x] No open question blocks this spec (OQ-266 to OQ-270 answered with Gate A).
+- [x] The owner accepts, with Gate B, the correction in design D5: the chain's figures do not read the analytics switch, as in
   the released quote form.
 - [ ] The tree carries Feature 176 and 077 work of other sessions, including `ServiceCollectionExtensions.cs`: edit and
   stage own hunks only, build and test in a clean worktree.
@@ -21,13 +21,26 @@ Status: Gate A: Approved by the owner on 2026-12-01 («Gate A تأیید، با 
 
 ### 1. Tracer bullet: the chain, read-only
 
-- [ ] 1.1 Port `IPracticeMarketReader`: `ListUnderlyingsAsync`, `GetChainAsync`, `ListLatestPricesAsync`; implementation over
+- [x] 1.1 Port `IPracticeMarketReader`: `ListUnderlyingsAsync`, `GetChainAsync`, `ListLatestPricesAsync`; implementation over
   the option snapshot reader, the stored session rows and the chain analytics of both sides (sequential, one DbContext).
-- [ ] 1.2 Application: `GetPracticeUnderlyings`, `GetPracticeChain` (figures bounded by 5 seconds, duplicates of a strike), 15-second
+  *`ListLatestPricesAsync` moves to task 2.1, its only user. The chain figures are a separate port method
+  (`GetChainFiguresAsync`) so the use case can bound them. Session prices: the daily row of the latest quote's date, else the
+  newest intraday row of that date, one query of scalar subqueries. Checked on test rows only: the local database has no
+  option data (see 1.5).*
+- [x] 1.2 Application: `GetPracticeUnderlyings`, `GetPracticeChain` (figures bounded by 5 seconds, duplicates of a strike), 15-second
   bounded cache with one computation per key; timeouts and limits in `OptionPracticeOptions`, validated at startup.
-- [ ] 1.3 API: `underlyings`, `chain`, contracts, problem codes.
-- [ ] 1.4 Frontend: server functions with payload validation, query keys, a plain two-sided table on the page.
-- [ ] 1.5 Measure the largest underlying (contracts, milliseconds, queries) on the test database; record it here.
+  *`PracticeChainBuilder` (scoped) and `CachedPracticeChainUseCase` (singleton); the shared computation runs in its own
+  service scope (`ScopedPracticeChainComputer`, Infrastructure), which also logs the cost. A computation past the wait limit
+  answers 503 `chain_unavailable`.*
+- [x] 1.3 API: `underlyings`, `chain`, contracts, problem codes.
+- [x] 1.4 Frontend: server functions with payload validation, query keys, a plain two-sided table on the page.
+- [~] 1.5 Measure the largest underlying (contracts, milliseconds, queries) on the test database; record it here.
+  *2026-12-02: the local database has no option contracts (newest intraday row 2026-11-18), so the measurement is on
+  synthetic rows in the PostgreSQL test container (`Chain_OfALargeUnderlying_IsReadWithinASecond`): one expiry of 401
+  contracts, 60 intraday and 20 daily rows each, after ANALYZE, pooled connections. Market part without figures: 10 queries,
+  about 330 ms in the database; 289–438 ms warm end to end on a loaded machine (first read 5.9 s with query compilation).
+  The Feature 168 snapshot reader is most of it; the session-price query took 61 ms. Not measured: the figures (two chain
+  analytics) on real data. Open: one run against a database with current option data (owner).*
 
 ### 2. Account answer and history
 
@@ -67,9 +80,10 @@ Status: Gate A: Approved by the owner on 2026-12-01 («Gate A تأیید، با 
 
 ## Tests
 
-- [ ] Application with fakes: both sides, duplicate strike, missing price, missing yesterday's price, figures failing and slow, unknown
-  underlying and expiry, suggested underlying.
-- [ ] Cache: one computation for 50 callers, a cancelled first caller, a failed computation, expiry after 15 seconds, the entry limit.
+- [x] Application with fakes: both sides, duplicate strike, missing price, missing yesterday's price, figures failing and slow, unknown
+  underlying and expiry, suggested underlying. *(`OptionPracticeChainTests`; the suggested underlying is a query, tested on
+  PostgreSQL.)*
+- [x] Cache: one computation for 50 callers, a cancelled first caller, a failed computation, expiry after 15 seconds, the entry limit.
 - [ ] PostgreSQL: chain against stored rows with Arabic letter forms, trades page with its cursor, latest prices in one query.
 - [ ] API: authorization, API client refused, 503, 404, 400, no-store, no field of another user.
 - [ ] Architecture: the practice reaches market data only through its port; no AI package.

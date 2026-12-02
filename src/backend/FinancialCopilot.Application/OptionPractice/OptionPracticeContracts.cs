@@ -22,8 +22,26 @@ public sealed class OptionPracticeOptions
     /// <summary>Virtual rial of a new account (OQ-247).</summary>
     public decimal StartingBalance { get; init; } = 1_000_000_000m;
 
+    // Change 174 broker-style-terminal: the shared option chain of the page.
+
+    /// <summary>How long one computed chain is shared by every user.</summary>
+    public int ChainCacheSeconds { get; init; } = 15;
+
+    /// <summary>Chains kept at once (one per underlying and expiry).</summary>
+    public int ChainCacheEntries { get; init; } = 100;
+
+    /// <summary>The longest a caller waits for a chain, and the longest one computation may run.</summary>
+    public int ChainWaitSeconds { get; init; } = 10;
+
+    /// <summary>The model figures are left out of a chain when they take longer than this.</summary>
+    public int ChainFiguresSeconds { get; init; } = 5;
+
     public bool IsValid() =>
-        StartingBalance is >= 1_000_000m and <= 100_000_000_000m && StartingBalance == decimal.Truncate(StartingBalance);
+        StartingBalance is >= 1_000_000m and <= 100_000_000_000m && StartingBalance == decimal.Truncate(StartingBalance) &&
+        ChainCacheSeconds is >= 1 and <= 300 &&
+        ChainCacheEntries is >= 1 and <= 1_000 &&
+        ChainWaitSeconds is >= 1 and <= 60 &&
+        ChainFiguresSeconds >= 1 && ChainFiguresSeconds < ChainWaitSeconds;
 }
 
 /// <summary>Tehran wall-clock time of an instant. Iran has had no daylight saving time since 2022.</summary>
@@ -153,6 +171,24 @@ public interface IPracticeMarketReader
     /// <summary>The stored books of these contracts; one without a stored level 1 is absent.</summary>
     Task<IReadOnlyDictionary<Guid, PracticeBook>> GetBooksAsync(
         IReadOnlyCollection<Guid> contractInstrumentIds, DateOnly date, CancellationToken cancellationToken);
+
+    // Change 174 broker-style-terminal.
+
+    /// <summary>Underlyings with an unexpired listed option, and the one with the largest option trade value.</summary>
+    Task<PracticeUnderlyings> ListUnderlyingsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Contracts of one expiry (the nearest when <paramref name="expiry"/> is null) with their stored books and session
+    /// prices; null when the underlying is unknown or has no unexpired listed option.
+    /// </summary>
+    Task<PracticeChainMarket?> GetChainAsync(string underlyingSymbol, DateOnly? expiry, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The figures of the quote (Feature 170) for every contract of the expiry, by normalised symbol; null when they could
+    /// not be computed. Cancellation is passed on.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, PracticeContractFigures>?> GetChainFiguresAsync(
+        string underlyingSymbol, DateOnly expiry, CancellationToken cancellationToken);
 }
 
 public enum PracticeRunKind

@@ -36,8 +36,13 @@ public sealed class OptionPractice174EndpointTests
         (HttpMethod.Delete, $"{Me}/positions/{Id}/exercise-request", null),
         (HttpMethod.Get, Me + "/history?kind=orders", null),
         (HttpMethod.Post, Me + "/reset", new { cycle = 1 }),
-        (HttpMethod.Delete, Me, new { confirmation = "حذف" })
+        (HttpMethod.Delete, Me, new { confirmation = "حذف" }),
+        (HttpMethod.Get, Me + "/underlyings", null),
+        (HttpMethod.Get, Me + "/chain?underlying=" + Uri.EscapeDataString("اخابر"), null)
     ];
+
+    /// <summary>Routes that read shared market data and belong to no account: the quote, the underlyings, the chain.</summary>
+    private const int SharedRoutes = 3;
 
     [Fact]
     public async Task SwitchedOff_EveryUserRouteAnswers503()
@@ -83,8 +88,8 @@ public sealed class OptionPractice174EndpointTests
 
         Assert.All(factory.Practice.Actors, actor =>
             Assert.Equal((AuthenticationApiFactory.TenantId, AuthenticationApiFactory.UserId), actor));
-        // Every route except the quote, which belongs to nobody.
-        Assert.Equal(Routes.Length - 1, factory.Practice.Actors.Count);
+        // Every route except those of shared market data, which belong to nobody.
+        Assert.Equal(Routes.Length - SharedRoutes, factory.Practice.Actors.Count);
     }
 
     [Fact]
@@ -181,6 +186,69 @@ public sealed class OptionPractice174EndpointTests
         using var erase = await SendAsync(client, (HttpMethod.Delete, Me, new { confirmation = "delete" }));
         Assert.Equal((HttpStatusCode.UnprocessableEntity, "confirmation_needed"), (erase.StatusCode, await CodeAsync(erase)));
         Assert.Empty(factory.Practice.Actors);
+    }
+
+    [Fact]
+    public async Task Chain_AnswersTheSharedChain_WithMissingFiguresAsNull()
+    {
+        using var factory = new Factory(enabled: true);
+        using var client = User(factory);
+
+        var chain = await client.GetFromJsonAsync<JsonElement>(Me + "/chain?underlying=" + Uri.EscapeDataString("اخابر") + "&expiry=2026-12-09");
+
+        Assert.Equal(("اخابر", "2026-12-09", 1400m, false), (chain.GetProperty("underlyingSymbol").GetString(),
+            chain.GetProperty("expiry").GetString(), chain.GetProperty("atTheMoneyStrike").GetDecimal(),
+            chain.GetProperty("figuresAvailable").GetBoolean()));
+        var row = chain.GetProperty("rows")[0];
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("put").ValueKind);
+        var call = row.GetProperty("call");
+        Assert.Equal(("ضمخا9001", "call", 100m, 5.26m, 101m), (call.GetProperty("symbol").GetString(), call.GetProperty("side").GetString(),
+            call.GetProperty("lastPrice").GetDecimal(), call.GetProperty("lastChangePercent").GetDecimal(), call.GetProperty("ask").GetDecimal()));
+        Assert.Equal(JsonValueKind.Null, call.GetProperty("theoreticalValue").ValueKind);
+        Assert.Equal(JsonValueKind.Null, call.GetProperty("closingPrice").ValueKind);
+        Assert.Equal(("اخابر", (DateOnly?)new DateOnly(2026, 12, 9)), factory.Chains.Asked[^1]);
+    }
+
+    [Theory]
+    [InlineData("", "", HttpStatusCode.BadRequest, "bad_chain_request")]
+    [InlineData("x", "2026-13-01", HttpStatusCode.BadRequest, "bad_chain_request")]
+    [InlineData("x", "1405/09/18", HttpStatusCode.BadRequest, "bad_chain_request")]
+    [InlineData("ناشناخته", "", HttpStatusCode.NotFound, "unknown_underlying")]
+    [InlineData("اخابر", "2027-01-01", HttpStatusCode.NotFound, "unknown_expiry")]
+    [InlineData("کند", "", HttpStatusCode.ServiceUnavailable, "chain_unavailable")]
+    public async Task Chain_Failures_CarryTheirStatusAndCode(string underlying, string expiry, HttpStatusCode status, string code)
+    {
+        using var factory = new Factory(enabled: true);
+        using var client = User(factory);
+
+        using var response = await client.GetAsync(
+            $"{Me}/chain?underlying={Uri.EscapeDataString(underlying)}&expiry={Uri.EscapeDataString(expiry)}");
+
+        Assert.Equal((status, code), (response.StatusCode, await CodeAsync(response)));
+    }
+
+    [Fact]
+    public async Task Chain_RefusesAnOverlongSymbolBeforeTheUseCase()
+    {
+        using var factory = new Factory(enabled: true);
+        using var client = User(factory);
+
+        using var response = await client.GetAsync($"{Me}/chain?underlying={Uri.EscapeDataString(new string('ا', 65))}");
+
+        Assert.Equal((HttpStatusCode.BadRequest, "bad_chain_request"), (response.StatusCode, await CodeAsync(response)));
+        Assert.Empty(factory.Chains.Asked);
+    }
+
+    [Fact]
+    public async Task Underlyings_ListTheSymbolsAndTheSuggestedOne()
+    {
+        using var factory = new Factory(enabled: true);
+        using var client = User(factory);
+
+        var answer = await client.GetFromJsonAsync<JsonElement>(Me + "/underlyings");
+
+        Assert.Equal(["اخابر", "فملی"], answer.GetProperty("symbols").EnumerateArray().Select(item => item.GetString()));
+        Assert.Equal("فملی", answer.GetProperty("suggested").GetString());
     }
 
     [Fact]
@@ -325,6 +393,7 @@ public sealed class OptionPractice174EndpointTests
     private sealed class Factory(bool enabled) : AuthenticationApiFactory
     {
         public FakePractice Practice { get; } = new();
+        public FakeChains Chains { get; } = new();
         public LineLog Log { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -343,6 +412,10 @@ public sealed class OptionPractice174EndpointTests
                 services.AddSingleton<IRunPracticeEndOfDayUseCase>(new FakeRun());
                 services.RemoveAll<IGetPracticeAdminSummaryUseCase>();
                 services.AddSingleton<IGetPracticeAdminSummaryUseCase>(new FakeSummary());
+                services.RemoveAll<IGetPracticeChainUseCase>();
+                services.AddSingleton<IGetPracticeChainUseCase>(Chains);
+                services.RemoveAll<IGetPracticeUnderlyingsUseCase>();
+                services.AddSingleton<IGetPracticeUnderlyingsUseCase>(new FakeUnderlyings());
             });
         }
     }
@@ -384,6 +457,36 @@ public sealed class OptionPractice174EndpointTests
 
         public void Dispose()
         {
+        }
+    }
+
+    private sealed class FakeUnderlyings : IGetPracticeUnderlyingsUseCase
+    {
+        public Task<PracticeUnderlyings> ExecuteAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new PracticeUnderlyings(["اخابر", "فملی"], "فملی"));
+    }
+
+    private sealed class FakeChains : IGetPracticeChainUseCase
+    {
+        public List<(string Underlying, DateOnly? Expiry)> Asked { get; } = [];
+
+        public Task<PracticeChainOutcome> ExecuteAsync(string underlyingSymbol, DateOnly? expiry, CancellationToken cancellationToken)
+        {
+            var key = PracticeChainKey.Of(underlyingSymbol, expiry);
+            lock (Asked) Asked.Add((key.Underlying, key.Expiry));
+            if (key.Underlying == "کند") throw new TimeoutException("test");
+            if (key.Underlying != "اخابر") return Task.FromResult(new PracticeChainOutcome(null, PracticeChainFailure.UnknownUnderlying));
+            var listed = new DateOnly(2026, 12, 9);
+            if (expiry is { } wanted && wanted != listed)
+                return Task.FromResult(new PracticeChainOutcome(null, PracticeChainFailure.UnknownExpiry));
+            var call = new PracticeChainContract(
+                Guid.NewGuid(), "ضمخا9001", PracticeOptionSide.Call, 1_400m, 1_000, new PracticeLevel(99m, 10, 101m, 12),
+                new PracticeSessionPrices(new DateOnly(2026, 12, 1), 100m, null, 95m), 40);
+            return Task.FromResult(new PracticeChainOutcome(
+                new PracticeChain(
+                    "اخابر", 1_480m, new DateOnly(2026, 12, 1), null, listed, [listed], [new PracticeChainRow(1_400m, call, null)], 1_400m,
+                    DateTimeOffset.Parse("2026-12-01T08:00:00Z"), false, DateTimeOffset.Parse("2026-12-01T08:01:00Z")),
+                PracticeChainFailure.None));
         }
     }
 

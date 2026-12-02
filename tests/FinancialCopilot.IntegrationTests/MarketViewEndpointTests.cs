@@ -228,6 +228,10 @@ public class MarketViewApiFactory : AiFacadeApiFactory
                 Company("gain-company", "GAIN", "Gain Co"),
                 Company("loss-company", "LOSS", "Loss Co"),
                 Company("noquote-company", "NOQUOTE", "No Quote Co"));
+            // Top movers come only from the listed-company universe (NoavaranEligibleCompanies).
+            db.NoavaranEligibleCompanies.AddRange(
+                EligibleCompany("GAIN", "Gain Co"),
+                EligibleCompany("LOSS", "Loss Co"));
             db.LatestMarketQuotes.AddRange(
                 Quote(gain.Id, 105m, 5m),
                 Quote(loss.Id, 95m, -5m));
@@ -312,6 +316,20 @@ public class MarketViewApiFactory : AiFacadeApiFactory
             Name = name,
             LastSynchronizedAt = DateTimeOffset.Parse("2026-06-01T12:30:00Z")
         };
+
+    private static NoavaranEligibleCompanyRow EligibleCompany(string symbol, string name)
+    {
+        var id = Guid.NewGuid();
+        return new NoavaranEligibleCompanyRow
+        {
+            Id = id,
+            ProviderName = "NoavaranCurrentApi",
+            ExternalCompanyId = id.ToString("N"),
+            Name = name,
+            CompanySymbol = symbol,
+            TseSymbol = symbol
+        };
+    }
 
     private static LatestMarketQuoteRow Quote(Guid instrumentId, decimal price, decimal change) =>
         new()

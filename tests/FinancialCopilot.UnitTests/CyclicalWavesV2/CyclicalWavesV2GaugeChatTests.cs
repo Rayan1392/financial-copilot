@@ -46,6 +46,9 @@ public sealed class CyclicalWavesV2GaugeChatTests : IAsyncLifetime
     [InlineData("کدام نمادها در وضعیت P/E زیر حداقل تاریخی قرار دارند؟", true)]
     [InlineData("کدام نمادها در وضعیت P/S زیر میانگین تاریخی قرار دارند؟", true)]
     [InlineData("P/E فولاد چقدر است؟", false)]
+    // A threshold screen is the scanner's question, not a gauge question.
+    [InlineData("سهام با P/E زیر ۵", false)]
+    [InlineData("سهام با P/S زیر ۱", false)]
     public void IntentRules_RecognizeGaugeRequestsWithoutChangingPlainMetricLookups(string query, bool expected) =>
         Assert.Equal(expected, CyclicalWavesV2GaugeIntentRules.LooksLikeQuery(query));
 

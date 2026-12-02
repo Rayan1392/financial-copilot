@@ -125,7 +125,32 @@ const FAILURE: Record<string, string> = {
   too_many_requests: "تعداد درخواست‌ها زیاد است. یک دقیقه بعد دوباره تلاش کنید.",
   idempotency_key_reused: "این سفارش قبلاً با محتوای دیگری ثبت شده است.",
   option_practice_off: PRACTICE_TEXT.off,
+  unknown_underlying: "برای این نماد اختیار معامله‌ای فهرست نشده است.",
+  unknown_expiry: "این سررسید برای نماد انتخاب‌شده فهرست نشده است.",
+  chain_unavailable: "دریافت زنجیره بیش از حد طول کشید. کمی بعد دوباره تلاش کنید.",
 };
+
+/** Change 174 broker-style-terminal: texts of the chain. Nothing is called live; the book's time is always shown. */
+export const CHAIN_TEXT = {
+  title: "زنجیرهٔ اختیار معامله",
+  underlying: "نماد پایه",
+  expiry: "سررسید",
+  calls: "اختیار خرید",
+  puts: "اختیار فروش",
+  strike: "قیمت اعمال",
+  symbol: "نماد",
+  last: "آخرین معامله",
+  lastChange: "تغییر آخرین",
+  bid: "خریدار",
+  ask: "فروشنده",
+  theoretical: "ارزش نظری",
+  caption: "اختیار خرید در سمت راست و اختیار فروش در سمت چپ قیمت اعمال",
+  noUnderlyings: "اکنون نمادی با اختیار معاملهٔ فهرست‌شده نیست.",
+  loadFailed: "دریافت زنجیره ناموفق بود.",
+  figuresMissing: "ارزش نظری اکنون در دسترس نیست و نشان داده نشده است.",
+  noBook: "زمان دفتر سفارش ثبت نشده است.",
+  atTheMoney: "نزدیک‌ترین قیمت اعمال به قیمت دارایی پایه",
+} as const;
 
 const UNKNOWN_FAILURE = "انجام نشد. دوباره تلاش کنید.";
 
@@ -153,5 +178,7 @@ export const ALL_PRACTICE_TEXTS: readonly string[] = [
   SELL_BEYOND_LIMIT,
   UNKNOWN_FAILURE,
   ...PRACTICE_LIMITS,
-  ...[PRACTICE_TEXT, OUTCOME, EVENT, LEDGER, FAILURE].flatMap((texts) => Object.values(texts)),
+  ...[PRACTICE_TEXT, OUTCOME, EVENT, LEDGER, FAILURE, CHAIN_TEXT].flatMap((texts) =>
+    Object.values(texts),
+  ),
 ];

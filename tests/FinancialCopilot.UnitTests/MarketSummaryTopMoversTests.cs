@@ -88,6 +88,61 @@ public sealed class MarketSummaryTopMoversTests
         Assert.Equal(3.5m, mover.ChangePercent);
     }
 
+    [Fact]
+    public async Task OnlyCompaniesTradedInTheLatestSessionAreRanked()
+    {
+        // BUG-082: شسم stayed first for days on its last (first-day) change while it did not trade.
+        await using var db = CreateDb();
+        var halted = Instrument(db, "شسم", Company(db, "شسم", "تولید سموم علف کش"), isActive: true);
+        var gainer = Instrument(db, "کفپارس", Company(db, "کفپارس", "فرآورده های نسوز پارس"), isActive: true);
+        var loser = Instrument(db, "دلر", Company(db, "دلر", "داروسازی اکسیر"), isActive: true);
+        Quote(db, halted, 14_000m, Now.AddDays(-5));
+        Quote(db, gainer, 3m);
+        Quote(db, loser, -2m);
+        TradedOn(db, halted, Now.AddDays(-30));
+        TradedOn(db, gainer, Now.AddDays(-1));
+        TradedOn(db, loser, Now.AddDays(-1));
+        await db.SaveChangesAsync();
+
+        var summary = await CreateService(db).GetAsync(CancellationToken.None);
+
+        Assert.Equal(["کفپارس"], summary.TopGainers.Select(mover => mover.Symbol));
+        Assert.Equal(["دلر"], summary.TopLosers.Select(mover => mover.Symbol));
+    }
+
+    [Fact]
+    public async Task ACompanyOnItsFirstTradingDayIsNotRanked()
+    {
+        // OQ-286 = A: the previous price of a new listing is the nominal value, not a real daily move.
+        await using var db = CreateDb();
+        var listing = Instrument(db, "شسم", Company(db, "شسم", "تولید سموم علف کش"), isActive: true);
+        var gainer = Instrument(db, "کفپارس", Company(db, "کفپارس", "فرآورده های نسوز پارس"), isActive: true);
+        Quote(db, listing, 14_000m);
+        Quote(db, gainer, 3m);
+        TradedOn(db, listing, Now); // today's own trade is not an earlier traded day
+        TradedOn(db, gainer, Now.AddDays(-1));
+        await db.SaveChangesAsync();
+
+        var summary = await CreateService(db).GetAsync(CancellationToken.None);
+
+        Assert.Equal(["کفپارس"], summary.TopGainers.Select(mover => mover.Symbol));
+    }
+
+    private static void TradedOn(FinancialIngestionDbContext db, Guid instrumentId, DateTimeOffset day) =>
+        db.DailyInstrumentTrades.Add(new DailyInstrumentTradeRow
+        {
+            Id = Guid.NewGuid(),
+            ProviderName = "TsetmcWebService",
+            ExternalTradeId = Guid.NewGuid(),
+            TradingInstrumentId = instrumentId,
+            TradingDate = DateOnly.FromDateTime(day.UtcDateTime),
+            ClosingPrice = 1_000m,
+            LastTradedPrice = 1_000m,
+            PriceYesterday = 1_000m,
+            Volume = 10_000m,
+            SourceInsertedAt = day
+        });
+
     private static Guid Company(FinancialIngestionDbContext db, string symbol, string name)
     {
         var id = Guid.NewGuid();

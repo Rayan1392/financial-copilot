@@ -148,8 +148,10 @@ None.
   gets none; an unchanged value does not touch the row; a changed value is logged.
 - [x] AC-08: the migration applies and reverts on PostgreSQL; `has-pending-model-changes` reports none.
 - [ ] AC-09 (owner, production): on three trading days the comparison shows at least 99.5% of matched rows equal, and the date check
-  holds on a Thursday or Friday (OQ-277).
-- [ ] AC-10 (owner, production): for five symbols the stored share count equals the source's page.
+  holds on a Thursday or Friday (OQ-277). Day 1 of 3, 2026-12-02: 99.993% (152,979 of 152,989 matched rows, 160 comparisons from
+  09:24 Tehran); the date check had no mismatch on that trading day. Thursday or Friday not yet seen.
+- [x] AC-10 (owner, production): for five symbols the stored share count equals the source's page. Confirmed by the owner on
+  2026-12-02 for six: فملي, سصفها, تپسي, شصفها, درپاد, رپويا.
 
 ## Assumptions
 

@@ -130,9 +130,12 @@ One extra bounded read per report, only with the switch on. No write. No secret.
 - [x] AC-07: the note is visible without expanding anything in the text answer, the web and mobile table (general and banking) and
   the shared picture, once; a report without it looks and draws as today.
 - [x] AC-08: start-up fails for a nominal value of zero or less.
-- [ ] AC-09 (owner, production): the coverage query reports how many companies have a share count and lists those where the market
-  value would apply.
-- [ ] AC-10 (owner, production, switch on): three companies read correctly, among them one with a recent capital increase.
+- [x] AC-09 (owner, production): the coverage query reports how many companies have a share count and lists those where the market
+  value would apply. Run on 2026-12-02: the market count applies to 72 companies; the largest ratios شصفها 51, سصفها 21.3,
+  رپويا 14, تپسي 8.1, درپاد 6.
+- [ ] AC-10 (owner, production, switch on): three companies read correctly, among them one with a recent capital increase. On
+  2026-12-02 the owner confirmed that the stored share counts of the five companies above equal the source's page; the quarterly
+  report itself is not yet checked.
 
 ## Assumptions
 

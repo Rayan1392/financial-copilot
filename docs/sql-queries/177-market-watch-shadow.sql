@@ -62,7 +62,8 @@ FROM "TradingInstruments"
 WHERE "IsActive";
 
 -- 7. Share count of chosen symbols, to compare with the source's page (AC-10).
+-- Symbols are stored as the source writes them, with Arabic ي and ك (فملي, not فملی). Inactive rows are old instruments.
 SELECT "Symbol", "Name", "InstrumentCode", "TotalShares", "TotalSharesObservedAt"
 FROM "TradingInstruments"
-WHERE "Symbol" IN ('فولاد', 'خودرو', 'شستا', 'فملی', 'اهرم')
+WHERE "IsActive" AND "Symbol" IN ('فولاد', 'خودرو', 'شستا', 'فملي', 'اهرم')
 ORDER BY "Symbol";

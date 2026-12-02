@@ -167,8 +167,13 @@ Status: Gate A: Approved by the owner on 2026-12-01 («Gate A تأیید، با 
 
 ### 7. Documentation
 
-- [ ] 7.1 `docs/option-practice.md` (page, endpoints, cache), 174 `design-proposal.md` D10 amendment, `specs/README.md`; `CHANGELOG.md` under
+- [x] 7.1 `docs/option-practice.md` (page, endpoints, cache), 174 `design-proposal.md` D10 amendment, `specs/README.md`; `CHANGELOG.md` under
   `## [Unreleased]`: a `Changed` line.
+  *`docs/option-practice.md`: new section "The page" (terminal, chain, ticket, lower panel, colours, narrow widths,
+  refresh), the chain endpoints with their failures, and the shared chain with its four `OptionPractice:Chain*` settings
+  (validated at startup); the jsdom note on vaul under "Limits to know". D10 of 174 carries the OQ-266 amendment (colour
+  with the sign, same size and weight, nothing for zero). `specs/README.md`: the change's state. `CHANGELOG.md`: one
+  `Changed` line in Persian for users, without a switch note (the page is already open to every signed-in user).*
 
 ## Tests
 

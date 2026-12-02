@@ -3,6 +3,18 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.46.1
+
+- Released on 2026-12-02 (PATCH: one Fixed item). BUG-081: the monthly alert is set on a new page «هشدارها» (`/alerts`,
+  phone `/m/account/alerts`) from the account menu, without a Telegram link (175 change `alert-settings-entry`).
+- No migration, no Telegram gateway change, no new `.env` key.
+- Fix `d20192aa`; release commit `cdf43f1b`; prod merge `0ac7dbb8`; annotated tag `v1.46.1` (tag object `c2e374c3`).
+  Release check and release-note tests 12/12. Deploy run 46817087712 succeeded (about 9 minutes); api Healthy, frontend
+  200, worker steady; `/releases` lists 1.46.1 first; `/alerts` answers 200. Its log again said previous `IMAGE_TAG`
+  `7a652bb`: the owner had replaced the whole server `.env` with an older copy while turning keys on (confirmed by the
+  owner 2026-12-02). The deploy set it to `0ac7dbb` again.
+- Open: BUG-081 AC-07 (owner: a user without Telegram turns the alert on from the menu).
+
 ## Release 1.46.0
 
 - Released on 2026-12-02 (MINOR: one Added, one Changed). Quarterly report EPS on the TSETMC share count when it is
@@ -15,7 +27,7 @@ Older detail and the full version table: `release-history.md` (same folder).
 - Release commit `5b0cca19`, CHANGELOG follow-up `6a9abafa`; prod merge `6a5d5cc8`; annotated tag `v1.46.0` (tag
   object `41e33e77`). Release check and release-note tests 12/12 passed. Deploy run 46810633897 succeeded in 11m21s;
   api Healthy, frontend 200, worker steady; `/releases` lists 1.46.0 first. The run logged previous `IMAGE_TAG`
-  `7a652bb` (1.45.0), not 1.45.1.
+  `7a652bb` (1.45.0), not 1.45.1, because the owner had replaced the server `.env` with an older copy (see 1.46.1).
 - Open: 144 AC-09 (coverage query) and AC-10 on the server, OQ-283; `Notifications__Dispatcher__Enabled` state on the
   server unknown (count the queued intents before turning it on).
 
@@ -28,9 +40,12 @@ Older detail and the full version table: `release-history.md` (same folder).
   `Feature177MarketWatch` (Ingestion). `/cut-release` was taken as the acknowledgement; no explicit owner ack; no backup.
 - Release commit `b600c557`; prod merge `45c07a90`; annotated tag `v1.45.1` (tag object `7705bd13`). Develop, prod and
   the tag were pushed without first showing the commands.
-- Deploy run 46727634009 FAILED: images built, containers recreated, api Healthy, frontend 200, then the SSH session
-  timed out ("server not responding") before the script finished. `IMAGE_TAG` stayed `7a652bb`, so a later recreate
-  ran 1.45.0 images until 1.46.0 deployed. Whether its migrations ran on 2026-12-01 or with 1.46.0 is unverified.
+- Deploy run 46727634009 FAILED: images built, `IMAGE_TAG` set to `45c07a9`, containers recreated, api Healthy,
+  frontend 200, then the SSH session timed out ("server not responding") before the script finished, so 1.45.1 was
+  running. Corrected 2026-12-02: the tag was not left at `7a652bb` by the failed run; the owner later replaced the whole
+  server `.env` with an older copy (IMAGE_TAG `7a652bb`) while turning keys on, so any recreate after that ran 1.45.0
+  images until 1.46.0 deployed. The migrations most likely ran at the 1.45.1 api start on 2026-12-01 (inferred: migrations run
+  on start and the api reached Healthy; not checked in the database).
 
 ## Release 1.45.0
 
@@ -95,7 +110,10 @@ Older detail and the full version table: `release-history.md` (same folder).
   vitest elsewhere.
 - `git rev-parse --short A B` fails with several revisions in this repo's shell; query one revision per call.
 - A failed deploy run is not proof of nothing deployed, nor a green api of a finished deploy: read the
-  `[deploy …]` lines and the next run's "previous IMAGE_TAG" (1.45.1: SSH timed out after api Healthy, tag never moved).
+  `[deploy …]` lines and the next run's "previous IMAGE_TAG" (1.45.1: SSH timed out after api Healthy).
+- The deploy writes `IMAGE_TAG` into the server `.env`. Replacing the whole `.env` with an older copy silently pins an
+  older image for the next `docker compose up`. Tell the owner to edit only the needed lines and check
+  `grep IMAGE_TAG .env` after each change (happened 2026-12-01/02).
 - The owner switches on every feature it releases: write CHANGELOG lines as live, and list the exact `.env` keys
   (from `.env.example`) plus "recreate api and worker" in the release report.
 - Show the exact push commands and wait for a yes before develop, prod and the tag, each separately (1.45.1 broke this).

@@ -83,7 +83,9 @@ public static class AiFacadeHttpMapper
              ValuationGaugeCards: result.ValuationGaugeCards,
              OptionComparison: result.OptionComparison,
              OptionAnalytics: result.OptionAnalytics,
-             ProductionSalesTrendResult: result.ProductionSalesTrendResult);
+             ProductionSalesTrendResult: result.ProductionSalesTrendResult,
+             EntityCorrection: MapEntityCorrection(result.EntityCorrection),
+             QuestionRewrite: MapQuestionRewrite(result.QuestionRewrite));
 
     internal static string DepthName(AnalysisDepth depth) => depth == AnalysisDepth.Simple ? "simple" : "deep";
 
@@ -366,7 +368,9 @@ public static class AiFacadeHttpMapper
                 ValuationGaugeCards: payload.ValuationGaugeCards,
                 OptionComparison: payload.OptionComparison,
                 OptionAnalytics: payload.OptionAnalytics,
-                ProductionSalesTrendResult: payload.ProductionSalesTrendResult);
+                ProductionSalesTrendResult: payload.ProductionSalesTrendResult,
+                EntityCorrection: MapEntityCorrection(payload.EntityCorrection),
+                QuestionRewrite: MapQuestionRewrite(payload.QuestionRewrite));
 
     internal static MonthlyProductComparisonHttpResponse? MapMonthlyProductComparisonResult(MonthlyProductComparisonResponse? result)
     {
@@ -415,6 +419,14 @@ public static class AiFacadeHttpMapper
             result.BlockingReason,
             result.Message);
     }
+
+    internal static QuestionRewriteHttpResponse? MapQuestionRewrite(
+        FinancialCopilot.Application.AI.Orchestration.QuestionRewrite? rewrite) =>
+        rewrite is null ? null : new(rewrite.Original, rewrite.Rewritten);
+
+    internal static EntityCorrectionHttpResponse? MapEntityCorrection(
+        FinancialCopilot.Application.AI.Orchestration.EntityCorrection? correction) =>
+        correction is null ? null : new(correction.Typed, correction.Symbol, correction.CompanyName);
 
     internal static IReadOnlyCollection<SuggestedActionHttpResponse>? MapSuggestedActions(
         IReadOnlyCollection<SuggestedAction>? actions) =>

@@ -87,7 +87,11 @@ public sealed record AssistantMessagePayload(
     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
     // Feature 170: option analytics answer; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null,
-    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null);
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null,
+    // Feature 178: the mistyped symbol this answer's company was read from; null on every other turn and on old payloads.
+    EntityCorrection? EntityCorrection = null,
+    // Feature 178 slice 2: the rewritten question this answer was computed for; null on every other turn.
+    QuestionRewrite? QuestionRewrite = null);
 
 public sealed record ConversationExchange(
     Guid ConversationId,
@@ -166,4 +170,15 @@ public interface IMessageRepository
     Task<IReadOnlyCollection<MessageRecord>> ListByConversationAsync(
         Guid conversationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One message of a conversation, or null when the conversation has no such message. The caller checks who owns the
+    /// conversation. The default reads the whole conversation; the stored repository reads the one row.
+    /// </summary>
+    async Task<MessageRecord?> FindAsync(
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken) =>
+        (await ListByConversationAsync(conversationId, cancellationToken))
+        .FirstOrDefault(message => message.MessageId == messageId);
 }

@@ -49,8 +49,11 @@ public sealed class CodalDbGrowthMetricScannerTests : IClassFixture<CodalDbGrowt
         using var client = _factory.CreateSalesGrowthClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", AuthenticationApiFactory.ApiKey);
 
+        // Feature 116 (specs/116-ai-sales-growth-symbol-scanner) routes any "sales ... growth" wording to the
+        // monthly-sales scanner before the LLM parser runs, so this message avoids that vocabulary; the fake
+        // parser still names the vendor-precomputed SALES_GROWTH_RATE metric this test protects.
         using var response = await client.PostAsJsonAsync(
-            "/api/ai/v1/query", new { message = "sales growth rate above 10" }, CancellationToken.None);
+            "/api/ai/v1/query", new { message = "vendor revenue growth ratio above 10" }, CancellationToken.None);
         using var document = await ReadJsonAsync(response);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

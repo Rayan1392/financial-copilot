@@ -92,6 +92,46 @@ public interface IConversationTaskStateTelemetrySink
     void Record(ConversationTaskStateTransition transition, ConversationTaskStateScope scope);
 }
 
+/// <summary>
+/// Feature 178: what the frame tells the reply about a mistyped symbol. Each fact is reported only while the
+/// frame's company slot still shows it; a company taken from the conversation or another resolver hides it.
+/// </summary>
+public static class EntityFrameFacts
+{
+    public static IReadOnlyList<EntityResolutionCandidate>? Candidates(
+        EntityResolutionResult entity,
+        IReadOnlyDictionary<QuerySlotType, ResolvedQuerySlot> slots) =>
+        entity is EntityResolutionResult.Ambiguous { IsTypoCandidates: true } typo &&
+        CompanySlot(slots)?.ValidationState == QuerySlotValidationState.Ambiguous
+            ? typo.Candidates
+            : null;
+
+    public static string? TypedMention(
+        EntityResolutionResult entity,
+        IReadOnlyDictionary<QuerySlotType, ResolvedQuerySlot> slots) =>
+        entity switch
+        {
+            EntityResolutionResult.Ambiguous { IsTypoCandidates: true } typo
+                when CompanySlot(slots)?.ValidationState == QuerySlotValidationState.Ambiguous => typo.TypedMention,
+            EntityResolutionResult.NotFound notFound
+                when CompanySlot(slots) is { ValidationState: QuerySlotValidationState.Invalid, Detail: DialogueOutcomeReasonCodes.EntityNotFound } =>
+                notFound.NormalizedMention,
+            _ => null
+        };
+
+    public static EntityCorrection? Correction(
+        EntityResolutionResult entity,
+        IReadOnlyDictionary<QuerySlotType, ResolvedQuerySlot> slots) =>
+        entity is EntityResolutionResult.Resolved { Evidence: { MatchKind: EntityResolutionMatchKinds.TypoCorrected, TypedMention: { } typed } } corrected &&
+        CompanySlot(slots) is { ValidationState: QuerySlotValidationState.Valid, CanonicalEntity: { } slotEntity } &&
+        slotEntity.CanonicalId == corrected.Entity.CanonicalId
+            ? new EntityCorrection(typed, corrected.Entity.DisplaySymbol, corrected.Entity.CompanyName)
+            : null;
+
+    private static ResolvedQuerySlot? CompanySlot(IReadOnlyDictionary<QuerySlotType, ResolvedQuerySlot> slots) =>
+        slots.TryGetValue(QuerySlotType.CompanyOrSymbol, out var slot) ? slot : null;
+}
+
 public sealed record ConversationDialogueGateResult(AiQueryRequest Request, ConversationTaskStateTransition? Transition, IReadOnlyCollection<ConversationTaskSlot> Slots);
 public interface IConversationDialogueGate
 {
@@ -125,7 +165,11 @@ public sealed class ConversationDialogueGate(
     IChatCapabilityAvailability? capabilityAvailability = null,
     Feature161CashFlowRoutingScope? feature161 = null,
     FinancialCopilot.Application.FinancialData.Options.IOptionMarketSnapshotReader? optionMarket = null,
-    IProductionSalesTrendMatcher? productionSalesMatcher = null) : IConversationDialogueGate
+    IProductionSalesTrendMatcher? productionSalesMatcher = null,
+    ISymbolCatalog? symbolCatalog = null,
+    CanonicalEntityResolutionOptions? entityResolutionOptions = null,
+    QuestionUnderstandingOptions? understandingOptions = null,
+    IQuestionRewriteProvider? questionRewriteProvider = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -138,10 +182,25 @@ public sealed class ConversationDialogueGate(
     public Task<ConversationDialogueGateResult> PrepareForV2Async(AiQueryRequest request, Guid conversationId, CancellationToken cancellationToken) =>
         PrepareAsync(request, conversationId, isV2: true, cancellationToken);
 
+    /// <param name="secondAttempt">
+    /// Feature 178 slice 2: the turn runs on a rewritten question. The model is not asked again (the rewrite was the
+    /// one extra call, OQ-302) and no further rewrite is tried.
+    /// </param>
     private async Task<ConversationDialogueGateResult> PrepareAsync(AiQueryRequest request, Guid conversationId, bool isV2,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool secondAttempt = false)
     {
         var scope = new ConversationTaskStateScope(conversationId, request.TenantId, request.ActorId);
+        // Feature 178: the company mentions the symbol catalog finds in the message, computed once per turn.
+        var resolutionOptions = entityResolutionOptions ?? new CanonicalEntityResolutionOptions();
+        var snapshot = isV2 && symbolCatalog is not null ? await symbolCatalog.GetSnapshotAsync(cancellationToken) : null;
+        var grounding = snapshot is null
+            ? null
+            : SymbolMentionGrounder.Ground(request.Message, snapshot, resolutionOptions, _scope.IsActive);
+        // Feature 178 slice 2: what the catalog knows about this message, for the model (requirement 3).
+        var promptFacts = snapshot is null
+            ? null
+            : SymbolPromptFacts.Build(grounding, snapshot, resolutionOptions, _scope.IsActive,
+                understandingOptions?.ModelCorrectionEnabled ?? false);
         var gaugeRequest = isV2 ? TryMatchValuationGauges(request) : null;
         // Feature 170: analytics wordings («تحلیل ضمخا9021», «نوسان اخابر», follow-ups) are tried before Feature 168's rules.
         var analyticsRequest = isV2 && gaugeRequest is null
@@ -172,6 +231,9 @@ public sealed class ConversationDialogueGate(
                                 productionSalesMatcher is not null && capabilityRegistry is not null
             ? await productionSalesMatcher.MatchAsync(request, cancellationToken)
             : null;
+        // c9103364: an explicit sales-report request is interpreted without the model, so its company mentions are
+        // the interpreter's own (UserExplicit) spans rather than model-proposed ones.
+        QueryInterpretation? salesReportInterpretation = null;
         var earlyInterpretation = (gaugeRequest is null || capabilityRegistry is null
                 ? null
                 : ValuationGaugeIntentRules.BuildInterpretation(request.Message, gaugeRequest, capabilityRegistry.Version))
@@ -185,7 +247,9 @@ public sealed class ConversationDialogueGate(
                 ? null
                 : ProductionSalesTrendIntentRules.BuildInterpretation(request.Message, productionRequest, capabilityRegistry.Version))
             ?? (isV2 ? TryInterpretPeerComparison(request) : null)
-            ?? (isV2 && SalesReportIntentRules.IsExplicitDataRequest(request) ? interpreter.Interpret(request.Message) : null)
+            ?? (isV2 && SalesReportIntentRules.IsExplicitDataRequest(request)
+                ? salesReportInterpretation = interpreter.Interpret(request.Message, grounding)
+                : null)
             ?? await TryInterpretSymbolSnapshotAsync(request, scope, cancellationToken)
             ?? await TryInterpretTechnicalAnalysisAsync(request, scope, cancellationToken);
         if (earlyInterpretation is null &&
@@ -194,10 +258,10 @@ public sealed class ConversationDialogueGate(
         if (earlyInterpretation is null &&
             await TryPrepareAssistantHelpAsync(request, scope, cancellationToken) is { } assistantHelp)
             return assistantHelp;
-        var hybridResult = hybridInterpreter is null || earlyInterpretation is not null
+        var hybridResult = hybridInterpreter is null || earlyInterpretation is not null || secondAttempt
             ? null
-            : await hybridInterpreter.InterpretAsync(request.Message, request.TenantId, request.CorrelationId, cancellationToken);
-        var interpretation = earlyInterpretation ?? hybridResult?.Interpretation ?? interpreter.Interpret(request.Message);
+            : await hybridInterpreter.InterpretAsync(request.Message, request.TenantId, request.CorrelationId, cancellationToken, grounding, promptFacts);
+        var interpretation = earlyInterpretation ?? hybridResult?.Interpretation ?? interpreter.Interpret(request.Message, grounding);
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         var detectedCapability = request.Context?.InsightEventId is not null
             ? "personalized_insight_explanation"
@@ -264,6 +328,33 @@ public sealed class ConversationDialogueGate(
             if (quarterlyEntity is EntityResolutionResult.Resolved or EntityResolutionResult.Ambiguous)
                 entity = quarterlyEntity;
         }
+        // Feature 178 slice 2 (requirements 7–10): one rewrite when the question was not understood. It runs before
+        // any task state is written, so only the turn that is finally answered changes the conversation's state.
+        if (isV2 && !secondAttempt && snapshot is not null &&
+            SecondAttemptApplies(request, earlyInterpretation, hybridResult, capability, entity, active))
+        {
+            var (rewrite, outcome) = await TryRewriteQuestionAsync(request, promptFacts, snapshot, resolutionOptions, cancellationToken);
+            if (rewrite is not null)
+                return await PrepareAsync(
+                    request with
+                    {
+                        Message = rewrite.Rewritten,
+                        OriginalUserMessage = request.OriginalUserMessage ?? request.Message,
+                        QuestionRewrite = rewrite,
+                        SecondAttemptOutcome = outcome
+                    },
+                    conversationId, isV2, cancellationToken, secondAttempt: true);
+            request = request with { SecondAttemptOutcome = outcome };
+        }
+        // Feature 178 slice 2 (requirement 6): the model's symbol for an ambiguous typed word becomes the first button.
+        if (entity is EntityResolutionResult.Ambiguous { TypedMention: { } typedWord } ambiguousTypo &&
+            SymbolGroundingArbitration.PreferredSymbol(interpretation, typedWord) is { } preferredSymbol)
+            entity = ambiguousTypo with
+            {
+                Candidates = ambiguousTypo.Candidates
+                    .OrderByDescending(item => SymbolCatalogSnapshot.NormalizeIdentity(item.Entity.DisplaySymbol) == preferredSymbol)
+                    .ToArray()
+            };
         latencySink?.Record(new SemanticRoutingLatencySample(
             request.CorrelationId,
             EntityResolutionMs: Stopwatch.GetElapsedTime(entityStart).TotalMilliseconds));
@@ -424,7 +515,9 @@ public sealed class ConversationDialogueGate(
             }
         }
         if (pendingCompanyAction is null &&
-            await TryBuildMultipleCompanyClarificationAsync(capability, interpretation, cancellationToken) is { } multipleCompanies)
+            await TryBuildMultipleCompanyClarificationAsync(capability, interpretation,
+                salesReportInterpretation is not null && ReferenceEquals(interpretation, salesReportInterpretation),
+                cancellationToken) is { } multipleCompanies)
         {
             validatedFrameSlots = validatedFrameSlots
                 .Where(slot => slot.Type != QuerySlotType.CompanyOrSymbol)
@@ -605,6 +698,11 @@ public sealed class ConversationDialogueGate(
             if (frameSlotsByType.TryGetValue(slot.Type, out var current) &&
                 current.ValidationState is QuerySlotValidationState.Ambiguous or QuerySlotValidationState.Invalid or QuerySlotValidationState.Unsupported)
                 continue;
+            // What this turn states explicitly («فروش YTD چقدر بوده؟» → MONTHLY_SALES_YTD) is never replaced by the
+            // earlier turn's value; the earlier task only fills what this turn leaves missing (the company here).
+            if (current is { ValidationState: QuerySlotValidationState.Valid, Provenance: QueryValueProvenance.UserExplicit } &&
+                !string.IsNullOrWhiteSpace(current.Value))
+                continue;
             frameSlotsByType[slot.Type] = frameSlotsByType.TryGetValue(slot.Type, out var preserved)
                 ? preserved with
                 {
@@ -631,7 +729,10 @@ public sealed class ConversationDialogueGate(
                 interpretation,
                 hybridResult?.LegacyCapability ?? interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode,
                 hybridResult?.LegacyConfidence ?? interpretation.CapabilityCandidates.FirstOrDefault()?.Confidence,
-                hybridResult?.SemanticStatus ?? "Completed");
+                hybridResult?.SemanticStatus ?? "Completed",
+                EntityCandidates: EntityFrameFacts.Candidates(entity, frameSlotsByType),
+                TypedEntityMention: EntityFrameFacts.TypedMention(entity, frameSlotsByType),
+                EntityCorrection: EntityFrameFacts.Correction(entity, frameSlotsByType));
         var routing = frame is null ? null : rolloutCoordinator.Decide(frame.CapabilityCode, request.ActorId.ToString("N"));
         var modelUnsupported = hybridResult?.ModelProposalUsed == true && hybridResult.SemanticStatus == "Unsupported";
         var unresolvedSlots = validatedFrameSlots.Any(slot => slot.ValidationState is
@@ -873,6 +974,65 @@ public sealed class ConversationDialogueGate(
     }
 
     /// <summary>
+    /// Feature 178 slice 2 (requirement 7): the question was not understood (no capability) or names a company the
+    /// catalog does not know and has no close symbol for. Never during a pending question, on a button reply, after an
+    /// early matcher recognized the question, or when the model could not be asked on the first try.
+    /// </summary>
+    private bool SecondAttemptApplies(
+        AiQueryRequest request,
+        QueryInterpretation? earlyInterpretation,
+        HybridInterpretationResult? hybridResult,
+        string? capability,
+        EntityResolutionResult entity,
+        ConversationTaskState? active) =>
+        questionRewriteProvider is not null &&
+        understandingOptions is { SecondAttemptEnabled: true } &&
+        request.QuestionRewrite is null &&
+        string.IsNullOrWhiteSpace(request.SuggestedActionId) &&
+        request.Context?.InsightEventId is null &&
+        earlyInterpretation is null &&
+        active?.PendingAction is null &&
+        hybridResult is not { ModelProposalUsed: false, SemanticStatus: "Timeout" or "ProviderError" or "InvalidStructuredOutput" or "Unavailable" } &&
+        (capability is null || entity is EntityResolutionResult.NotFound);
+
+    /// <summary>One rewrite call within its time limit, validated (requirement 8). No retry.</summary>
+    private async Task<(QuestionRewrite? Rewrite, string Outcome)> TryRewriteQuestionAsync(
+        AiQueryRequest request,
+        SymbolPromptFacts? facts,
+        SymbolCatalogSnapshot snapshot,
+        CanonicalEntityResolutionOptions resolutionOptions,
+        CancellationToken cancellationToken)
+    {
+        var options = understandingOptions!;
+        QuestionRewriteProposal? proposal;
+        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+        {
+            timeout.CancelAfter(options.RewriteTimeoutMilliseconds);
+            try
+            {
+                proposal = await questionRewriteProvider!.RewriteAsync(
+                    new QuestionRewriteRequest(request.Message, request.TenantId, request.CorrelationId, facts), timeout.Token);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return (null, SecondAttemptOutcomes.TimedOut);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return (null, SecondAttemptOutcomes.ProviderError);
+            }
+        }
+
+        if (proposal is null)
+            return (null, SecondAttemptOutcomes.NoProposal);
+        var rejected = QuestionRewriteValidator.Reject(
+            request.Message, proposal, facts, snapshot, resolutionOptions, _scope.IsActive, options.RewriteMinimumConfidence);
+        return rejected is null
+            ? (new QuestionRewrite(request.OriginalUserMessage ?? request.Message, proposal.RewrittenQuestion.Trim()), SecondAttemptOutcomes.Rewritten)
+            : (null, SecondAttemptOutcomes.Discarded(rejected));
+    }
+
+    /// <summary>
     /// The company of a topic question: an exact ticker first; otherwise the deterministic interpreter's mention in the
     /// message without its topic words (Noavaran rows often carry the symbol in TseSymbol/CompanySymbol, not Ticker).
     /// </summary>
@@ -1089,6 +1249,7 @@ public sealed class ConversationDialogueGate(
     private async Task<PendingDialogueAction?> TryBuildMultipleCompanyClarificationAsync(
         string? capability,
         QueryInterpretation interpretation,
+        bool countInterpreterMentions,
         CancellationToken cancellationToken)
     {
         if (!_scope.IsActive || capability is null || IsIndustryRelativeValuationCapability(capability) ||
@@ -1100,7 +1261,8 @@ public sealed class ConversationDialogueGate(
             return null;
 
         var mentions = interpretation.EntityMentions
-            .Where(mention => mention.Provenance == QueryValueProvenance.ModelProposed &&
+            .Where(mention => (mention.Provenance == QueryValueProvenance.ModelProposed ||
+                               countInterpreterMentions && mention.Provenance == QueryValueProvenance.UserExplicit) &&
                               SemanticRoutingTelemetryFactory.IsCompanyMention(mention) &&
                               !QueryNormalization.IsEntityDistractor(mention.Text) &&
                               !PersianReportingPeriodNormalizer.IsMonthName(QueryNormalization.Normalize(mention.Text)))
@@ -1199,6 +1361,21 @@ public sealed class ConversationDialogueGate(
             if (active?.PendingAction is not null &&
                 string.Equals(active.PendingAction.ReasonCode, clarificationReason, StringComparison.Ordinal))
                 return;
+            // «فروش YTD چقدر بوده؟» without a company: keep what this turn stated (the metric) with the pending
+            // question, so the company-only reply («چادرملو») completes the same lookup.
+            if (request.SemanticFrame is { } askedFrame)
+            {
+                var statedSlots = askedFrame.Slots
+                    .Where(slot => slot is { ValidationState: QuerySlotValidationState.Valid, Provenance: QueryValueProvenance.UserExplicit } &&
+                                   !string.IsNullOrWhiteSpace(slot.Value))
+                    .Select(slot => new ConversationTaskSlot(slot.Type, slot.Value!, slot.CanonicalEntity?.CanonicalId,
+                        slot.Provenance, slot.Confidence, null, 0))
+                    .ToArray();
+                retainedSlots = retainedSlots
+                    .Where(slot => statedSlots.All(stated => stated.Type != slot.Type))
+                    .Concat(statedSlots)
+                    .ToArray();
+            }
             var productReason = clarificationReason is "product_not_found" or "product_ambiguous";
             var entityReason = clarificationReason is DialogueOutcomeReasonCodes.EntityAmbiguous or DialogueOutcomeReasonCodes.EntityNotFound;
             var expected = productReason

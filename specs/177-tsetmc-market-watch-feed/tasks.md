@@ -111,9 +111,12 @@ No test calls the real provider; the evidence samples are the fixtures.
 
 ## Verification by the owner after release (not part of the build)
 
-- [ ] V1 Turn on `Enabled` and `ShadowEnabled` in production; first day: reachability and read counts in the log.
-- [ ] V2 AC-09: three trading days and one Thursday or Friday with the query of 6.3.
-- [ ] V3 Turn on `TotalSharesEnabled`; AC-10 for five symbols.
+- [x] V1 Turn on `Enabled` and `ShadowEnabled` in production; first day: reachability and read counts in the log. Done 2026-12-02:
+  the server reaches the source; first comparison 05:54 UTC (09:24 Tehran), one about every 70 seconds until 12:30.
+- [~] V2 AC-09: three trading days and one Thursday or Friday with the query of 6.3. Day 1 (2026-12-02): 99.993% equal; order book
+  levels differ in 46% (levels shifted by one, read at different moments; not part of AC-09); price bands 0 different.
+- [x] V3 Turn on `TotalSharesEnabled`; AC-10 for five symbols. Done 2026-12-02 (owner): six symbols equal the source's page;
+  1,651 active instruments carry a share count.
 
 ## Risks and blockers
 

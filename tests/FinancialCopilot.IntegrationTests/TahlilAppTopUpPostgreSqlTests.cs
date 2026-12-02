@@ -136,10 +136,12 @@ public sealed class TahlilAppTopUpPostgreSqlTests(PostgreSqlIntegrationFixture f
         var outcomes = await Task.WhenAll(first, second);
         Assert.Single(outcomes, outcome => outcome.Result?.Status == "granted");
         Assert.Single(outcomes, outcome => outcome.Error?.Code == "topup-identity-conflict");
+        // Either request may win the race (BUG-074): the first committed delivery is granted, the other conflicts.
+        var winnerCredits = outcomes[0].Result?.Status == "granted" ? firstRequest.CreditsPurchased : secondRequest.CreditsPurchased;
 
         await using var verify = database.CreateBillingContext();
-        Assert.Equal(509m, await verify.WalletProjections.Where(row => row.CustomerAccountId == seed.AccountId).Select(row => row.Balance).SingleAsync());
-        Assert.Single(await verify.TahlilAppTopUpPurchases.ToListAsync());
+        Assert.Equal(9m + winnerCredits, await verify.WalletProjections.Where(row => row.CustomerAccountId == seed.AccountId).Select(row => row.Balance).SingleAsync());
+        Assert.Equal(winnerCredits, Assert.Single(await verify.TahlilAppTopUpPurchases.ToListAsync()).CreditsPurchased);
         Assert.Single(await verify.TopUpCreditSources.ToListAsync());
         Assert.Single(await verify.UsageLedgerEntries.Where(row => row.OperationCode == "Billing.TahlilAppCreditTopUpGrant").ToListAsync());
         Assert.Single(await verify.AdminAudits.Where(row => row.ActionCode == "billing.tahlilapp-topup.identity-conflict").ToListAsync());

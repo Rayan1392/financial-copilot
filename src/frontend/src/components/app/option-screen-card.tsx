@@ -8,6 +8,13 @@ import {
   CircleHelp,
 } from "lucide-react";
 import { useAnswerDensity } from "@/components/app/answer-density";
+import { useIsAnswerPicture } from "@/components/app/answer-picture";
+import {
+  OptionAnswerRefreshBoundary,
+  OptionAnswerRefreshControl,
+  OptionAnswerRefreshStatus,
+  type OptionAnswerRefreshView,
+} from "@/components/app/option-answer-refresh";
 import { OptionGuideLink } from "@/components/app/option-guide-link";
 import { FigureText, Flags, TermHelp } from "@/components/app/option-analytics-parts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -23,6 +30,7 @@ import {
   formatGreek,
   optionFigureReason,
   optionMissingText,
+  optionScreenDataTime,
   type OptionGreeksValues,
   type OptionScreenAnalysis,
   type OptionScreenRow,
@@ -634,8 +642,36 @@ function TermsGlossary() {
 
 // ── The card ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Change «option-answer-refresh»: in a conversation of the viewer the screen can be run again without a charge, with
+ * the filters, order and size it shows. The rows the person reordered, expanded or showed all of stay so; the times of
+ * the data stand in the card's own group of data times, so the control names none.
+ */
 export function OptionScreenCard({ data }: { data: OptionScreenAnalysis }) {
+  return (
+    <OptionAnswerRefreshBoundary
+      saved={data}
+      capability="optionScreen"
+      pick={(payload) =>
+        payload.optionAnalytics?.kind === "Screen" ? payload.optionAnalytics.screen : null
+      }
+      dataTimeOf={optionScreenDataTime}
+    >
+      {(shown, refresh) => <OptionScreenCardView data={shown} refresh={refresh} />}
+    </OptionAnswerRefreshBoundary>
+  );
+}
+
+function OptionScreenCardView({
+  data,
+  refresh: offeredRefresh,
+}: {
+  data: OptionScreenAnalysis;
+  refresh: OptionAnswerRefreshView | null;
+}) {
   const compact = useAnswerDensity() === "compact";
+  // A picture of the answer is a record of what is on screen; it carries no control.
+  const refresh = useIsAnswerPicture() ? null : offeredRefresh;
   const titleId = useId();
   const baseId = useId();
   const [sort, setSort] = useState<SortState | null>(null);
@@ -703,6 +739,13 @@ export function OptionScreenCard({ data }: { data: OptionScreenAnalysis }) {
           )}
         </p>
       </header>
+
+      {refresh && (
+        <div className="mt-2">
+          <OptionAnswerRefreshControl refresh={refresh} dataTime={null} />
+          <OptionAnswerRefreshStatus refresh={refresh} />
+        </div>
+      )}
 
       <ul
         aria-label={OPTION_SCREEN_LABEL.filters}

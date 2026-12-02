@@ -66,7 +66,7 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         // Feature 168: option comparison answers; off by default, read-only over Feature 167 data.
         services.AddOptions<FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions>()
             .BindConfiguration(FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName)
-            .Validate(options => options.IsValid(out _), "OptionAnswers settings are invalid: fee rates 0-0.05, AnnualizationFloorDays 0-365, MaxExpiries 1-12, RiskFreeAnnualRate 0-5, VolatilityWindowDays 20-500, TradingDaysPerYear 200-366, GuideUrl empty or absolute https (no query or fragment, at most 200 characters).")
+            .Validate(options => options.IsValid(out _), "OptionAnswers settings are invalid: fee rates 0-0.05, AnnualizationFloorDays 0-365, MaxExpiries 1-12, RiskFreeAnnualRate 0-5, VolatilityWindowDays 20-500, TradingDaysPerYear 200-366, GuideUrl empty or absolute https (no query or fragment, at most 200 characters), RefreshMinimumGapSeconds 5-300.")
             .ValidateOnStart();
         var optionAnswersEnabled = configuration.GetValue<bool>(
             $"{FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName}:Enabled");
@@ -77,6 +77,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IOptionComparisonUseCase,
             FinancialCopilot.Application.FinancialData.Options.OptionComparisonUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, OptionComparisonCapabilityExecutor>();
+        // Change 168 «option-answer-refresh»: a saved option answer computed again from stored data; never charged.
+        services.AddScoped<FinancialCopilot.Application.AI.OptionAnswerRefresh.IOptionAnswerRefreshUseCase,
+            FinancialCopilot.Application.AI.OptionAnswerRefresh.OptionAnswerRefreshUseCase>();
         // Feature 170: option contract analytics and underlying volatility; two switches, off by default.
         services.AddOptions<FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions>()
             .BindConfiguration(FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName)
@@ -147,6 +150,10 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             services.AddScoped<CyclicalWavesV2CanonicalEntityResolver>();
             services.Replace(ServiceDescriptor.Scoped<ICanonicalQueryEntityResolver>(provider =>
                 provider.GetRequiredService<CyclicalWavesV2CanonicalEntityResolver>()));
+            // Feature 178: in this mode the symbol catalog is built from the CyclicalWaves tickers.
+            services.Replace(ServiceDescriptor.Singleton<
+                FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.ISymbolCatalogLoader,
+                CyclicalWavesV2SymbolCatalogLoader>());
             services.Replace(ServiceDescriptor.Scoped<ISymbolMetricLookupService, CyclicalWavesV2SymbolMetricLookupService>());
             services.Replace(ServiceDescriptor.Scoped<IQuarterlyFinancialReportsQueryUseCase, CyclicalWavesV2QuarterlyIncomeStatementUseCase>());
             services.Replace(ServiceDescriptor.Scoped<IFinancialStatementTableQueryUseCase, CyclicalWavesV2FinancialStatementTableQueryUseCase>());

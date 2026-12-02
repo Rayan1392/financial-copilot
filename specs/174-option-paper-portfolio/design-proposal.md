@@ -196,6 +196,11 @@ Neutral, as Features 168–173: the four banned words stay banned («بهتری�
 never celebrated (no confetti, no rank, no "you beat the market"), and profit and loss use the same layout. A standing
 sentence says what the simulation leaves out: depth, queues, delays, margin, taxes on gains, feelings about real money.
 
+*Amended on 2026-12-01 by OQ-266 (change `broker-style-terminal`, Gate A): profit, loss and price changes are green and
+red **with** their sign, as on a broker's panel, never colour alone; both have the same size and weight, zero has no
+colour, and nothing moves or celebrates. The colours meet 4.5:1 on every surface of both themes (`.gain-text`,
+`.loss-text` in `styles.css`; measured 5.17:1 or more). The rest of D10 stands.*
+
 ## 6. Data model (draft; new `OptionPracticeDbContext`, additive, rial as `numeric(20,0)`)
 
 | Table | Content | Key constraints |

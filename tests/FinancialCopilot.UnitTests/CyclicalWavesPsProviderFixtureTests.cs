@@ -125,8 +125,11 @@ public sealed class CyclicalWavesPsProviderFixtureTests
     private static string ReadFixture(string fileName) =>
         File.ReadAllText(Path.Combine(FixtureDirectory, fileName));
 
+    // The manifest hashes were taken over the committed (LF) files. A Windows checkout with core.autocrlf=true
+    // rewrites them with CRLF, so the hash is taken over LF-normalized content; any other edit still fails.
     private static string CalculateSha256(string value) =>
-        Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+        Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value.ReplaceLineEndings("\n"))))
+            .ToLowerInvariant();
 
     private sealed record CircleChartDataFixture(
         [property: JsonPropertyName("a")] long A,

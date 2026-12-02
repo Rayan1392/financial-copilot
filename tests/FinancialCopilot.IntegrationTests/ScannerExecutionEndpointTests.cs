@@ -55,7 +55,7 @@ public sealed class ScannerExecutionEndpointTests : IClassFixture<ScannerExecuti
     }
 
     [Fact]
-    public async Task AiQuery_DefaultColumns_IncludePriceAndConditionMetric()
+    public async Task AiQuery_DefaultColumns_AreIdentityAndConditionMetricOnly()
     {
         using var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", AuthenticationApiFactory.ApiKey);
@@ -73,22 +73,48 @@ public sealed class ScannerExecutionEndpointTests : IClassFixture<ScannerExecuti
             .Select(c => c.GetProperty("identifier").GetString()!)
             .ToList();
 
-        Assert.Contains("SYMBOL", columns, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains("LATEST_PRICE", columns, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains("MARKET_CAP", columns, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains("DAILY_CHANGE_PCT", columns, StringComparer.OrdinalIgnoreCase);
+        // specs/008-scanner-execution-engine (column policy, 56ad0272): a valuation filter shows only the
+        // identity columns and its condition metric; quote columns are never automatic defaults.
+        Assert.Equal(["SYMBOL", "COMPANY", "PE_TTM"], columns);
+        Assert.DoesNotContain("LATEST_PRICE", columns, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("MARKET_CAP", columns, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DAILY_CHANGE_PCT", columns, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AiQuery_PriceFilterCondition_AddsLatestPriceColumn()
+    {
+        using var client = _factory.CreatePriceConditionClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", AuthenticationApiFactory.ApiKey);
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/ai/v1/query",
+            new { message = "P/E below 6 and latest price above 0" },
+            CancellationToken.None);
+        using var document = await ReadJsonAsync(response);
+
+        var columns = document.RootElement
+            .GetProperty("scannerTable")
+            .GetProperty("columns")
+            .EnumerateArray()
+            .Select(c => c.GetProperty("identifier").GetString()!)
+            .ToList();
+
         Assert.Contains("PE_TTM", columns, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("LATEST_PRICE", columns, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
     public async Task AiQuery_LiveSymbol_HasLivePriceFreshnessInCell()
     {
-        using var client = _factory.CreateClient();
+        // Quote columns appear only when price is requested or filtered (specs/008-scanner-execution-engine);
+        // a price filter that every seeded quote passes keeps the same matching rows.
+        using var client = _factory.CreatePriceConditionClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", AuthenticationApiFactory.ApiKey);
 
         using var response = await client.PostAsJsonAsync(
             "/api/ai/v1/query",
-            new { message = "P/E below 6" },
+            new { message = "P/E below 6 and latest price above 0" },
             CancellationToken.None);
         using var document = await ReadJsonAsync(response);
 
@@ -106,18 +132,20 @@ public sealed class ScannerExecutionEndpointTests : IClassFixture<ScannerExecuti
             .GetProperty("LATEST_PRICE");
 
         Assert.Equal("Live", priceCell.GetProperty("freshnessStatus").GetString());
-        Assert.True(priceCell.GetProperty("value").GetDecimal() > 0);
+        Assert.Equal(15_000m, priceCell.GetProperty("value").GetDecimal());
     }
 
     [Fact]
     public async Task AiQuery_FallbackSymbol_HasPreviousTradingDayFreshnessInCell()
     {
-        using var client = _factory.CreateClient();
+        // Quote columns appear only when price is requested or filtered (specs/008-scanner-execution-engine);
+        // a price filter that every seeded quote passes keeps the same matching rows.
+        using var client = _factory.CreatePriceConditionClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", AuthenticationApiFactory.ApiKey);
 
         using var response = await client.PostAsJsonAsync(
             "/api/ai/v1/query",
-            new { message = "P/E below 6" },
+            new { message = "P/E below 6 and latest price above 0" },
             CancellationToken.None);
         using var document = await ReadJsonAsync(response);
 
@@ -332,6 +360,18 @@ public class ScannerExecutionApiFactory : AiFacadeApiFactory
         }).CreateClient();
     }
 
+    public HttpClient CreatePriceConditionClient()
+    {
+        return WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IAiModelClient>();
+                services.AddSingleton<IAiModelClient>(_ => new PriceConditionFakeAiModelClient());
+            });
+        }).CreateClient();
+    }
+
     private static void SeedTestData(FinancialIngestionDbContext db)
     {
         var companyLiveId = Guid.Parse("10000000-0000-0000-0000-000000000001");
@@ -408,7 +448,12 @@ public class ScannerExecutionApiFactory : AiFacadeApiFactory
             // MARKET_CAP
             MakeDerivedMetric("company-live", "MARKET_CAP", 5_000_000_000m, periodStart, periodEnd, now),
             MakeDerivedMetric("company-stale-fallback", "MARKET_CAP", 2_000_000_000m, periodStart, periodEnd, now),
-            MakeDerivedMetric("company-highpe", "MARKET_CAP", 800_000_000m, periodStart, periodEnd, now));
+            MakeDerivedMetric("company-highpe", "MARKET_CAP", 800_000_000m, periodStart, periodEnd, now),
+
+            // LATEST_PRICE stored observations: scanner filters read DerivedMetrics, while the displayed price
+            // cell prefers the market quote (15,000 / 8,000) over these stored values.
+            MakeDerivedMetric("company-live", "LATEST_PRICE", 14_500m, periodStart, periodEnd, now),
+            MakeDerivedMetric("company-stale-fallback", "LATEST_PRICE", 7_900m, periodStart, periodEnd, now));
     }
 
     private static TradingInstrumentRow SeedInstrument(FinancialIngestionDbContext db, Guid normalizedCompanyId, string symbol)
@@ -502,6 +547,48 @@ internal sealed class DualConditionFakeAiModelClient : IAiModelClient
                 """{"detectedLanguage":"en","conditions":[{"userTerminology":"net profit growth yoy","language":"en","operator":"GreaterThan","threshold":50.0,"periodHint":null,"growthComparison":"YearOverYear","inferredDefault":false,"inferredReason":null},{"userTerminology":"P/E","language":"en","operator":"LessThan","threshold":6.0,"periodHint":null,"growthComparison":null,"inferredDefault":false,"inferredReason":null}],"requestedColumns":[],"clarificationRequired":false,"clarificationMessage":null}""",
             "ScannerExplanationOutput" =>
                 """{"explanationText":"Found matching symbols meeting dual screening criteria.","suggestedFollowUpQuestions":["Show high dividend yield stocks","Filter by revenue growth above 30%","Find value stocks with PE below 5"]}""",
+            _ => "{}"
+        };
+
+        return Task.FromResult(new AiModelResult(
+            Text: null,
+            StructuredJson: json,
+            ToolCalls: [],
+            Usage: new AiExecutionUsageFacts(
+                request.CorrelationId, Descriptor.ProviderKey, Descriptor.ModelKey,
+                AiExecutionStatus.Completed, TimeSpan.Zero, AttemptNumber: 0,
+                InputTokens: 15, OutputTokens: 8)));
+    }
+
+    public IAsyncEnumerable<AiStreamingChunk> StreamAsync(AiModelRequest request, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<AiEmbeddingResult> CreateEmbeddingsAsync(AiEmbeddingRequest request, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<AiProviderHealthResult> CheckHealthAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(new AiProviderHealthResult(
+            Descriptor.ProviderKey, Descriptor.ModelKey, Available: true, DateTimeOffset.UtcNow, "OK"));
+}
+
+/// <summary>P/E below 6 and latest price above 0 (a quote-column filter condition).</summary>
+internal sealed class PriceConditionFakeAiModelClient : IAiModelClient
+{
+    public AiModelProviderDescriptor Descriptor { get; } = new(
+        "PriceConditionFake", "fake-v1", AiProviderHostingMode.Fake,
+        AiModelCapability.ChatCompletion | AiModelCapability.StructuredOutput |
+        AiModelCapability.UsageReporting | AiModelCapability.HealthCheck,
+        Enabled: true, Priority: 1);
+
+    public Task<AiModelResult> CompleteAsync(AiModelRequest request, CancellationToken cancellationToken)
+    {
+        var json = request.StructuredOutput?.SchemaName switch
+        {
+            "IntentDetectionOutput" => "{\"intent\":\"Scanner\",\"confidence\":0.97}",
+            "ScannerParseOutput" =>
+                """{"detectedLanguage":"en","conditions":[{"userTerminology":"P/E","language":"en","operator":"LessThan","threshold":6.0,"periodHint":null,"growthComparison":null,"inferredDefault":false,"inferredReason":null},{"userTerminology":"latest price","language":"en","operator":"GreaterThan","threshold":0.0,"periodHint":null,"growthComparison":null,"inferredDefault":false,"inferredReason":null}],"requestedColumns":[],"clarificationRequired":false,"clarificationMessage":null}""",
+            "ScannerExplanationOutput" =>
+                """{"explanationText":"Found symbols with P/E below 6.","suggestedFollowUpQuestions":["Show high dividend yield stocks","Filter by revenue growth above 30%","Find value stocks with PE below 5"]}""",
             _ => "{}"
         };
 

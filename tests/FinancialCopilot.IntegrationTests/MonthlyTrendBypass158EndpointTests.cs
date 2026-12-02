@@ -189,18 +189,24 @@ public sealed class MonthlyTrendBypass158EndpointTests : IClassFixture<MonthlyTr
     {
         public const string TextAnswer =
             "### روند فروش ماهانه - شرکت دارا (دارا)\nآخرین دوره گزارش: 1405/04 | واحد: میلیارد تومان\n\n**خلاصه آخرین ماه:** فروش 100 میلیارد تومان\n**تغییر نسبت به ماه قبل:** دادهٔ ماه قبل موجود نیست.\n**میانگین ۱۲ ماهه:** 100 میلیارد تومان (+0.0٪ نسبت به میانگین)\n\n**نکات تحلیلی:**\n- داده سال قبل برای مقایسه یکسان‌ماهه موجود نیست.\n- فروش این ماه نسبت به میانگین ۱۲ ماهه +0.0٪ بالاتر است (میانگین با 1 دوره موجود محاسبه شده است).\n\n*داده‌های ناقص: 12 دوره موجود نیست.*\n\n*منبع: نوآوران امین | محاسبه: 1405/07/09*";
-        public const decimal CreditsCharged = 1m;
+        // Owner-approved «financial-query-credit-pricing» (specs/161-ai-cash-flow-statement-report/changes/, e6c0d02b):
+        // a completed monthly sales trend costs two credits.
+        public const decimal CreditsCharged = 2m;
         public const string TrendHash = "B674C8309073F3781022C4FE779FA90905451CEE9EBF19CD42650F7F43CB569D";
-        public const string ActionsHash = "4F53CDA18C2BAA0C0354BB5F9A3ECBE5ED12AB4D8E11BA873C2F11161202B945";
+        // Feature 162 (c6e26715) adds one «روند فروش ماهانه دارا را تفسیر کن» DiscussReport follow-up; it was «[]».
+        public const string ActionsHash = "942FDBAA053C0DF3838A4AB48754277BD7418FAC4129F20F4EB1732B5153ACD6";
     }
 
     private static class SuccessGolden
     {
         public const string TextAnswer =
             "### روند فروش ماهانه - شرکت دارا (دارا)\nآخرین دوره گزارش: 1405/04 | واحد: میلیارد تومان\n\n**خلاصه آخرین ماه:** فروش 100 میلیارد تومان\n**تغییر نسبت به ماه قبل:** دادهٔ ماه قبل موجود نیست.\n**میانگین ۱۲ ماهه:** 100 میلیارد تومان (+0.0٪ نسبت به میانگین)\n\n**نکات تحلیلی:**\n- داده سال قبل برای مقایسه یکسان‌ماهه موجود نیست.\n- فروش این ماه نسبت به میانگین ۱۲ ماهه +0.0٪ بالاتر است (میانگین با 1 دوره موجود محاسبه شده است).\n\n*داده‌های ناقص: 12 دوره موجود نیست.*\n\n*منبع: نوآوران امین | محاسبه: 1405/07/09*";
-        public const decimal CreditsCharged = 1m;
+        // Owner-approved «financial-query-credit-pricing» (specs/161-ai-cash-flow-statement-report/changes/, e6c0d02b):
+        // a completed monthly sales trend costs two credits.
+        public const decimal CreditsCharged = 2m;
         public const string TrendHash = "B674C8309073F3781022C4FE779FA90905451CEE9EBF19CD42650F7F43CB569D";
-        public const string ActionsHash = "4F53CDA18C2BAA0C0354BB5F9A3ECBE5ED12AB4D8E11BA873C2F11161202B945";
+        // Feature 162 (c6e26715) adds one «روند فروش ماهانه دارا را تفسیر کن» DiscussReport follow-up; it was «[]».
+        public const string ActionsHash = "942FDBAA053C0DF3838A4AB48754277BD7418FAC4129F20F4EB1732B5153ACD6";
         public const JsonValueKind GaugeKind = JsonValueKind.Null;
     }
 }

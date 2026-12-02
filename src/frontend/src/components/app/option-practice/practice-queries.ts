@@ -5,10 +5,57 @@ import {
   subscribeToAuthChanges,
 } from "@/integrations/financial-copilot/auth";
 import type { PracticeResult } from "@/lib/option-practice.functions";
+import { MARKET_REFRESH_MS, isMarketRefreshTime } from "@/lib/option-practice/market-hours";
 import { failureText } from "@/lib/option-practice/wording";
 import type { PracticeNotice } from "./practice-ui";
 
 export const PRACTICE_QUERY_KEY = ["option-practice"] as const;
+
+/**
+ * Change 174 broker-style-terminal: shared market data of the page. It belongs to no account, so writes never
+ * invalidate it; it lives under its own root and is cleared with the rest on an auth change.
+ */
+export const PRACTICE_MARKET_KEY = ["option-practice-market"] as const;
+export const practiceUnderlyingsKey = () => [...PRACTICE_MARKET_KEY, "underlyings"] as const;
+export const practiceChainKey = (underlying: string, expiry: string | null) =>
+  [...PRACTICE_MARKET_KEY, "chain", underlying, expiry] as const;
+/** The quote of an open ticket: under the account's root, so an order placed loads it again. */
+export const practiceTicketQuoteKey = (contract: string) =>
+  [...PRACTICE_QUERY_KEY, "ticket-quote", contract] as const;
+
+/**
+ * A refusal with its stable code, thrown by a query so that a failed refresh keeps the last data (requirement 12) while
+ * the error says why.
+ */
+export class PracticeRefusal extends Error {
+  constructor(readonly code: string) {
+    super(code);
+    this.name = "PracticeRefusal";
+  }
+}
+
+/** The text of a failed read: the refusal's own text, else the given one. */
+export const refusalText = (error: unknown, otherwise: string) =>
+  error instanceof PracticeRefusal ? failureText(error.code) : otherwise;
+
+/**
+ * Requirement 12: read again every minute, only while the tab is visible and the market is open (`market-hours.ts`).
+ * Within the 60 requests a minute of the API: the chain and an open ticket make two a minute.
+ */
+export function useMarketRefresh(refetch: () => unknown, enabled = true) {
+  const latest = useRef(refetch);
+  useEffect(() => {
+    latest.current = refetch;
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible" && isMarketRefreshTime(new Date()))
+        void latest.current();
+    }, MARKET_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [enabled]);
+}
 
 /**
  * The key of the signed-in person's practice. Every token refresh clears the whole query cache (`AuthSync`), and a

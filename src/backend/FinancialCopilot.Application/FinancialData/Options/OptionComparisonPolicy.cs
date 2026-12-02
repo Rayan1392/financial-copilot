@@ -100,7 +100,8 @@ public static class OptionComparisonPolicy
             bookIsCurrent,
             snapshot.OrderBookObservedAt,
             snapshot.OpenInterestObservedAt,
-            theoreticalInputs);
+            theoreticalInputs,
+            query.ExpiryDate);
     }
 
     private static OptionComparisonExpiry[] BuildExpiries(

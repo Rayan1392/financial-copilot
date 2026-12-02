@@ -551,8 +551,10 @@ public sealed class SubscriptionCreditLifecycleTests
         Assert.Equal(260m, (await verify.WalletProjections.SingleAsync(row => row.CustomerAccountId == accountId)).Balance);
     }
 
+    // Feature 152 (specs/152-tahlilapp-unlimited-subscription/spec.md, "Overlapping windows"): future Plus-to-Pro
+    // transfers are not performed. The remaining Plus credits stay on their own source and expire with it.
     [Fact]
-    public async Task PlusToPro_TransfersRemainingCreditsAndDuplicateUpgradeDoesNotGrantAgain()
+    public async Task PlusToPro_KeepsRemainingPlusCreditsOnTheirSourceAndDuplicateUpgradeDoesNotGrantAgain()
     {
         await using var db = CreateDbContext();
         await SeedPlansAsync(db);
@@ -589,19 +591,21 @@ public sealed class SubscriptionCreditLifecycleTests
 
         Assert.Equal("Pro", account.SubscriptionPlanCode);
         Assert.Equal(2660m, afterUpgradeBalance);
-        Assert.Equal(beforeLedgerCount + 3, await db.UsageLedgerEntries.CountAsync());
+        Assert.Equal(afterUpgradeBalance, (await db.WalletProjections.SingleAsync(row => row.CustomerAccountId == account.Id)).Balance);
+        Assert.Equal(beforeLedgerCount + 1, await db.UsageLedgerEntries.CountAsync());
         var periods = await db.SubscriptionCreditPeriods.Where(row => row.CustomerAccountId == account.Id)
             .OrderBy(row => row.CreatedAtUtc).ToListAsync();
-        Assert.Equal(SubscriptionCreditLifecycleService.TransferredStatus, periods[0].Status);
-        Assert.Equal(0m, periods[0].RemainingCredits);
-        Assert.Equal(2660m, periods[1].GrantedCredits);
-        Assert.Equal(2660m, periods[1].RemainingCredits);
+        Assert.Equal(2, periods.Count);
+        Assert.Equal("Plus", periods[0].PlanCode);
+        Assert.Equal(SubscriptionCreditLifecycleService.ActiveStatus, periods[0].Status);
+        Assert.Equal(60m, periods[0].RemainingCredits);
+        Assert.Equal("Pro", periods[1].PlanCode);
+        Assert.Equal(2600m, periods[1].GrantedCredits);
+        Assert.Equal(2600m, periods[1].RemainingCredits);
         Assert.Equal(upgradeAt, periods[1].StartsAtUtc);
         Assert.Equal(InitialAt.AddDays(90), periods[1].ExpiresAtUtc);
-        Assert.Equal(-60m, await db.UsageLedgerEntries.Where(row => row.OperationCode == "Billing.SubscriptionCreditTransferOut")
-            .SumAsync(row => row.CreditsCharged));
-        Assert.Equal(60m, await db.UsageLedgerEntries.Where(row => row.OperationCode == "Billing.SubscriptionCreditTransferIn")
-            .SumAsync(row => row.CreditsCharged));
+        Assert.False(await db.UsageLedgerEntries.AnyAsync(row =>
+            row.OperationCode == "Billing.SubscriptionCreditTransferOut" || row.OperationCode == "Billing.SubscriptionCreditTransferIn"));
         Assert.Single(await db.UsageLedgerEntries.Where(row => row.OperationCode == "Billing.SubscriptionCreditGrant" && row.CreditsCharged == 2600m).ToListAsync());
     }
 
@@ -628,8 +632,10 @@ public sealed class SubscriptionCreditLifecycleTests
             .SumAsync(row => row.CreditsCharged));
     }
 
+    // Feature 152 (spec.md, "Overlapping windows"): overlapping Plus and Pro grants are summed, each stays on its own
+    // source and expiry, and no Plus-to-Pro transfer is performed.
     [Fact]
-    public async Task ConcurrentPlusAndPro_TransfersOnlyRemainingPlusCredits_AndIsIdempotent()
+    public async Task ConcurrentPlusAndPro_SumsIndependentSourcesWithoutTransfer_AndIsIdempotent()
     {
         await using var db = CreateDbContext();
         await SeedPlansAsync(db);
@@ -663,13 +669,14 @@ public sealed class SubscriptionCreditLifecycleTests
         Assert.Equal(2, await db.ExternalPlanSubscriptions.CountAsync());
         var plus = await db.SubscriptionCreditPeriods.SingleAsync(row => row.CustomerAccountId == account.Id && row.PlanCode == "Plus");
         var pro = await db.SubscriptionCreditPeriods.SingleAsync(row => row.CustomerAccountId == account.Id && row.PlanCode == "Pro");
-        Assert.Equal(SubscriptionCreditLifecycleService.TransferredStatus, plus.Status);
-        Assert.Equal(0m, plus.RemainingCredits);
-        Assert.Equal(2760m, pro.GrantedCredits);
-        Assert.Equal(-160m, await db.UsageLedgerEntries.Where(row => row.OperationCode == "Billing.SubscriptionCreditTransferOut")
-            .SumAsync(row => row.CreditsCharged));
-        Assert.Equal(160m, await db.UsageLedgerEntries.Where(row => row.OperationCode == "Billing.SubscriptionCreditTransferIn")
-            .SumAsync(row => row.CreditsCharged));
+        Assert.Equal(SubscriptionCreditLifecycleService.ActiveStatus, plus.Status);
+        Assert.Equal(160m, plus.RemainingCredits);
+        Assert.Equal(InitialAt.AddDays(30), plus.ExpiresAtUtc);
+        Assert.Equal(2600m, pro.GrantedCredits);
+        Assert.Equal(2600m, pro.RemainingCredits);
+        Assert.Equal(InitialAt.AddDays(45), pro.ExpiresAtUtc);
+        Assert.False(await db.UsageLedgerEntries.AnyAsync(row =>
+            row.OperationCode == "Billing.SubscriptionCreditTransferOut" || row.OperationCode == "Billing.SubscriptionCreditTransferIn"));
         Assert.Equal(2, await db.UsageLedgerEntries.CountAsync(row => row.OperationCode == "Billing.SubscriptionCreditGrant"));
     }
 
@@ -689,7 +696,9 @@ public sealed class SubscriptionCreditLifecycleTests
         var sync = new ExternalSubscriptionSynchronizer(db, new OwnedIdentityBillingProvisioner(db, time), time);
         await sync.SynchronizeAsync(account.TenantId, account.UserId!.Value,
             Decide(subscriptions, InitialAt), 1, CancellationToken.None);
-        Assert.Equal("Pro", account.SubscriptionPlanCode);
+        // Feature 152 overlap rule: the latest-expiring active window (Plus, day 20) is the effective plan;
+        // Pro-over-Plus applies only to an exact expiry tie.
+        Assert.Equal("Plus", account.SubscriptionPlanCode);
 
         time.Set(InitialAt.AddDays(2));
         await sync.SynchronizeAsync(account.TenantId, account.UserId.Value,
@@ -783,7 +792,11 @@ public sealed class SubscriptionCreditLifecycleTests
         Assert.Equal("Pro", account.SubscriptionPlanCode);
         Assert.Equal(InitialAt.AddDays(20), account.SubscriptionEffectiveTo);
         Assert.Empty(await db.PaidExpiryCooldowns.ToListAsync());
-        Assert.Equal(2860m, wallet.Balance);
+        // Feature 152: the Plus grant is not carried into Pro; its unused 260 credits expired with the Plus window.
+        Assert.Equal(2600m, wallet.Balance);
+        var plusPeriod = await db.SubscriptionCreditPeriods.SingleAsync(row => row.CustomerAccountId == account.Id && row.PlanCode == "Plus");
+        Assert.Equal(260m, plusPeriod.GrantedCredits);
+        Assert.Equal(ExpiredStatus, plusPeriod.Status);
     }
 
     [Fact]

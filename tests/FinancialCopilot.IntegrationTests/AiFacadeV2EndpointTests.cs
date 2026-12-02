@@ -562,9 +562,12 @@ public sealed class V2MonthlySalesRoutingEndpointTests : IClassFixture<V2Monthly
         Assert.Equal(JsonValueKind.Null, root.GetProperty("symbolLookupTable").ValueKind);
 
         var textAnswer = root.GetProperty("textAnswer").GetString();
-        Assert.Equal("DisambiguationNeeded", root.GetProperty("outcome").GetString());
+        // Semantic route (bba705a7, 1b08986a / Feature 141): an unknown company is a ClarificationNeeded
+        // entity_not_found turn answered with the company-catalog message.
+        Assert.Equal("ClarificationNeeded", root.GetProperty("outcome").GetString());
         Assert.Equal("entity_not_found", root.GetProperty("outcomeReasonCode").GetString());
-        Assert.Contains("\u0646\u0645\u0627\u062f \u062f\u0642\u06cc\u0642", textAnswer);
+        // Feature 178: the reply names the word that was not found.
+        Assert.Equal("نماد «ناموجود» را در فهرست نمادها پیدا نکردم.", textAnswer);
         Assert.DoesNotContain("Found metric data for 0 symbol(s). 1 unresolved.", textAnswer);
         Assert.DoesNotContain("Clarification needed", textAnswer);
     }
@@ -753,7 +756,8 @@ public sealed class V2MonthlySalesRoutingEndpointTests : IClassFixture<V2Monthly
         Assert.Contains("فروش", textAnswer);
         Assert.Contains("محصولات گرم", textAnswer);
         Assert.Contains("فولاد", textAnswer);
-        Assert.Contains("۱۴۰۵/۰۳", textAnswer);
+        // Commit 7c28937e (Feature 141) names the month: «در خرداد ۱۴۰۵», not «۱۴۰۵/۰۳».
+        Assert.Contains("خرداد ۱۴۰۵", textAnswer);
         Assert.Contains("میلیارد تومان", textAnswer);
         Assert.DoesNotContain("Product sales", textAnswer, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("million rial", textAnswer, StringComparison.OrdinalIgnoreCase);
@@ -924,37 +928,11 @@ public class V2MonthlySalesRoutingApiFactory : AiFacadeApiFactory
     private static void SeedLookupData(FinancialIngestionDbContext db)
     {
         var now = DateTimeOffset.Parse("2026-06-10T08:00:00Z");
+        // Feature 158: the V2 monthly path reads the company from the Noavaran current-API eligible universe.
         db.Companies.AddRange(
-            new NormalizedCompanyRow
-            {
-                Id = Guid.Parse("52000000-0000-0000-0000-000000000001"),
-                Name = "\u0645\u0639\u062f\u0646\u06cc \u0648 \u0635\u0646\u0639\u062a\u06cc \u0686\u0627\u062f\u0631\u0645\u0644\u0648",
-                ProviderName = "CyclicalWaves",
-                ExternalCompanyId = "3",
-                CompanySymbol = "\u06a9\u0686\u0627\u062f",
-                TseSymbol = "\u06a9\u0686\u0627\u062f",
-                LastSynchronizedAt = now
-            },
-            new NormalizedCompanyRow
-            {
-                Id = Guid.Parse("52000000-0000-0000-0000-000000000002"),
-                Name = "\u0645\u0639\u062f\u0646\u06cc \u0648 \u0635\u0646\u0639\u062a\u06cc \u06af\u0644 \u06af\u0647\u0631",
-                ProviderName = "CyclicalWaves",
-                ExternalCompanyId = "5",
-                CompanySymbol = "\u06a9\u06af\u0644",
-                TseSymbol = "\u06a9\u06af\u0644",
-                LastSynchronizedAt = now
-            },
-            new NormalizedCompanyRow
-            {
-                Id = Guid.Parse("52000000-0000-0000-0000-000000000003"),
-                Name = "\u0641\u0648\u0644\u0627\u062f \u0645\u0628\u0627\u0631\u06a9\u0647 \u0627\u06cc\u0631\u0627\u0646",
-                ProviderName = "CyclicalWaves",
-                ExternalCompanyId = "7",
-                CompanySymbol = "\u0641\u0648\u0644\u0627\u062f",
-                TseSymbol = "\u0641\u0648\u0644\u0627\u062f",
-                LastSynchronizedAt = now
-            });
+            NoavaranCompany("52000000-0000-0000-0000-000000000001", "معدنی و صنعتی چادرملو", "3", "کچاد", now),
+            NoavaranCompany("52000000-0000-0000-0000-000000000002", "معدنی و صنعتی گل گهر", "5", "کگل", now),
+            NoavaranCompany("52000000-0000-0000-0000-000000000003", "فولاد مبارکه ایران", "7", "فولاد", now));
 
         db.DerivedMetrics.AddRange(
             MonthlyMetric("MONTHLY_SALES", "monthly-sales-source-v1", 90_879_722_000_000m, now),
@@ -970,6 +948,21 @@ public class V2MonthlySalesRoutingApiFactory : AiFacadeApiFactory
         SeedProductTrendData(db, "5", "\u06a9\u06af\u0644", "\u06af\u0646\u062f\u0644\u0647", now);
         SeedProductTrendData(db, "7", "\u0641\u0648\u0644\u0627\u062f", "\u0645\u062d\u0635\u0648\u0644\u0627\u062a \u06af\u0631\u0645", now);
     }
+
+    private static NormalizedCompanyRow NoavaranCompany(string id, string name, string externalCompanyId, string symbol, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.Parse(id),
+            Name = name,
+            ProviderName = "NoavaranCurrentApi",
+            ExternalCompanyId = externalCompanyId,
+            Ticker = symbol,
+            CompanySymbol = symbol,
+            TseSymbol = symbol,
+            MarketId = FinancialCopilot.Infrastructure.Financial.Ingestion.NadpcoApi.NoavaranCompanyScope.BourseMarketId,
+            PrecedencyRight = 0,
+            LastSynchronizedAt = now
+        };
 
     private static void SeedProductTrendData(
         FinancialIngestionDbContext db,
@@ -1197,7 +1190,7 @@ public sealed class Feature128ShadowLegacyEndpointTests : IClassFixture<V2Featur
     }
 
     [Fact]
-    public async Task Feature128_Shadow_ExecutesLegacyProductTrendWithCanonicalIdentity()
+    public async Task Feature128_Shadow_ExecutesProductTrendWithCanonicalIdentity()
     {
         _factory.ExecutorProbe.Reset();
         _factory.DiagnosticSink.Reset();
@@ -1242,7 +1235,9 @@ public sealed class Feature128ShadowLegacyEndpointTests : IClassFixture<V2Featur
         Assert.Equal(SemanticRoutingMode.Shadow, diagnostic.RolloutMode);
         Assert.Equal("product_sales_trend", diagnostic.LegacyCapability);
         Assert.Equal("product_sales_trend", diagnostic.ActualExecutedCapability);
-        Assert.Equal("Legacy", diagnostic.ExecutionSource);
+        // Since Feature 141 (1b08986a) every rollout mode except Legacy/Rollback executes the semantic frame;
+        // Shadow and canary only add the legacy comparison.
+        Assert.Equal("Semantic", diagnostic.ExecutionSource);
         Assert.Equal("product_sales_trend", diagnostic.ExecutorCapability);
         Assert.Equal("فولاد", diagnostic.ExecutorCompany);
         Assert.Equal("محصولات گرم", diagnostic.ExecutorProduct);
@@ -1276,7 +1271,9 @@ public sealed class Feature128ShadowLegacyEndpointTests : IClassFixture<V2Featur
         AssertCanonicalProductFrame(invocation.Frame);
         var diagnostic = Assert.IsType<SemanticRoutingDiagnostic>(_factory.DiagnosticSink.LastDiagnostic);
         Assert.Equal(SemanticRoutingMode.Shadow, diagnostic.RolloutMode);
-        Assert.Equal("Legacy", diagnostic.ExecutionSource);
+        // Since Feature 141 (1b08986a) every rollout mode except Legacy/Rollback executes the semantic frame;
+        // Shadow and canary only add the legacy comparison.
+        Assert.Equal("Semantic", diagnostic.ExecutionSource);
         Assert.Equal(invocation.Frame.Slots.Single(slot => slot.Type == QuerySlotType.CompanyOrSymbol).CanonicalEntity!.CanonicalId,
             diagnostic.ExecutorCompanyId);
         Assert.Equal(invocation.Frame.Slots.Single(slot => slot.Type == QuerySlotType.Product).CanonicalProduct!.ProductKey,
@@ -1345,7 +1342,9 @@ public sealed class Feature128TimeoutFallbackEndpointTests : IClassFixture<V2Fea
         var diagnostic = _factory.DiagnosticSink.LastDiagnostic
             ?? throw new Xunit.Sdk.XunitException("No timeout-fallback routing diagnostic was recorded.");
         Assert.Equal("product_sales_value", diagnostic.ActualExecutedCapability);
-        Assert.Equal("Legacy", diagnostic.ExecutionSource);
+        // Since Feature 141 (1b08986a) every rollout mode except Legacy/Rollback executes the semantic frame;
+        // Shadow and canary only add the legacy comparison.
+        Assert.Equal("Semantic", diagnostic.ExecutionSource);
         Assert.Equal("Timeout", diagnostic.SemanticStatus);
         Assert.Equal("product_sales_value", diagnostic.ExecutorCapability);
         Assert.NotNull(diagnostic.ExecutorCompanyId);
@@ -1766,7 +1765,9 @@ public sealed class V2MonthlyActivityTrendEndpointTests : IClassFixture<V2Monthl
 
         var chartPoints = trend.GetProperty("chartPoints").EnumerateArray().ToList();
         Assert.Equal(12, chartPoints.Count);
-        Assert.Equal(0.095m, chartPoints[0].GetProperty("average12MonthSalesAmount").GetDecimal());
+        // Spec 076 bug-001 (c57c662d): the 12-month average is recomputed from the snapshots behind the chart, not
+        // read from the persisted field: 1403/04-12 (840..920) + 1404/01-03 (910, 940, 1000) = 10,770 / 12 = 897.5.
+        Assert.Equal(0.08975m, chartPoints[0].GetProperty("average12MonthSalesAmount").GetDecimal());
         Assert.Equal(JsonValueKind.Null, chartPoints[3].GetProperty("currentFiscalYearSalesAmount").ValueKind);
 
         var textAnswer = root.GetProperty("textAnswer").GetString();
@@ -1785,8 +1786,10 @@ public sealed class V2MonthlyActivityTrendEndpointTests : IClassFixture<V2Monthl
         Assert.Equal("AiQuery.MonthlySalesTrend", usageEntries[^1].OperationCode);
         Assert.Equal(2m, usageEntries[^1].CreditsCharged);
 
-        var action = Assert.Single(root.GetProperty("suggestedActions").EnumerateArray());
-        Assert.Equal("RunRelatedCapability", action.GetProperty("kind").GetString());
+        // Feature 162 (c6e26715) adds a «… را تفسیر کن» DiscussReport follow-up next to the product follow-up.
+        var actions = root.GetProperty("suggestedActions").EnumerateArray().ToArray();
+        Assert.Single(actions, item => item.GetProperty("kind").GetString() == "DiscussReport");
+        var action = Assert.Single(actions, item => item.GetProperty("kind").GetString() == "RunRelatedCapability");
         Assert.Equal("monthly_product_trend", action.GetProperty("capabilityCode").GetString());
         Assert.Equal("روند نرخ فروش آهن اسفنجی کهمدا", action.GetProperty("message").GetString());
         Assert.Equal("روند فروش آهن اسفنجی", action.GetProperty("label").GetString());
@@ -2102,12 +2105,13 @@ public sealed class V2FinancialStatementAnalysisEndpointTests : IClassFixture<V2
         Assert.False(root.GetProperty("clarificationRequired").GetBoolean());
         Assert.Equal(0, _factory.Fake.OuterToolSelectionCalls);
 
-        var table = root.GetProperty("financialStatementTableResult");
-        Assert.Equal("غالبر", table.GetProperty("source").GetProperty("companySymbol").GetString());
-        Assert.Equal("IncomeStatement", table.GetProperty("source").GetProperty("statementType").GetString());
-        Assert.Equal("نوآوران امین", table.GetProperty("source").GetProperty("providerName").GetString());
-        Assert.True(table.GetProperty("lineItems").GetArrayLength() >= 5);
-        Assert.Contains("| ردیف | شرح | مبلغ |", root.GetProperty("textAnswer").GetString());
+        // Feature 154 PD-21 / Feature 144: an ordinary «صورت سود و زیان X» report request opens the quarterly
+        // income-statement table (quarterlyResult), not the Feature 083 single-period line-item table.
+        var quarterly = root.GetProperty("financialStatementTableResult").GetProperty("quarterlyResult");
+        Assert.Equal("غالبر", quarterly.GetProperty("companySymbol").GetString());
+        Assert.Equal("IncomeStatement", quarterly.GetProperty("statementType").GetString());
+        Assert.True(quarterly.GetProperty("rows").GetArrayLength() >= 5);
+        Assert.Contains("جدول گزارش فصلی", root.GetProperty("textAnswer").GetString());
     }
 
     [Fact]
@@ -2279,16 +2283,16 @@ public sealed class V2FinancialStatementAnalysisEndpointTests : IClassFixture<V2
         using var document = await ReadJsonAsync(response);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var quarterly = document.RootElement.GetProperty("financialStatementTableResult")
-            .GetProperty("quarterlyResult");
-        Assert.Equal("Unavailable", quarterly.GetProperty("status").GetString());
-        Assert.Equal("company_not_found", quarterly.GetProperty("reason").GetString());
-        Assert.Equal((int)CompanyResolutionStatus.NotFound,
-            quarterly.GetProperty("companyResolutionStatus").GetInt32());
-        Assert.Equal((int)QuarterlyFinancialReportOutcome.CompanyNotFound,
-            quarterly.GetProperty("outcome").GetInt32());
+        // Semantic route (bba705a7, 1b08986a / Feature 141): the dialogue gate stops an unknown company before the
+        // table use case runs, as a ClarificationNeeded entity_not_found turn without a table payload.
+        var root = document.RootElement;
+        Assert.Equal("FinancialStatementTableLookup", root.GetProperty("intent").GetString());
+        Assert.Equal("ClarificationNeeded", root.GetProperty("outcome").GetString());
+        Assert.Equal("entity_not_found", root.GetProperty("outcomeReasonCode").GetString());
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("financialStatementTableResult").ValueKind);
+        // A non-answer may still record a zero-credit ledger entry (token accounting); it must charge nothing.
         Assert.DoesNotContain(_factory.ReadUsageEntries(),
-            entry => entry.IdempotencyKey == $"{billingOperationId:N}:charge");
+            entry => entry.IdempotencyKey == $"{billingOperationId:N}:charge" && entry.CreditsCharged > 0m);
     }
 
     [Fact]
@@ -2311,8 +2315,9 @@ public sealed class V2FinancialStatementAnalysisEndpointTests : IClassFixture<V2
             quarterly.GetProperty("companyResolutionStatus").GetInt32());
         Assert.Equal((int)QuarterlyFinancialReportOutcome.CompanyFoundNoPersistedReports,
             quarterly.GetProperty("outcome").GetInt32());
+        // A non-answer may still record a zero-credit ledger entry (token accounting); it must charge nothing.
         Assert.DoesNotContain(_factory.ReadUsageEntries(),
-            entry => entry.IdempotencyKey == $"{billingOperationId:N}:charge");
+            entry => entry.IdempotencyKey == $"{billingOperationId:N}:charge" && entry.CreditsCharged > 0m);
     }
 
     [Theory]
@@ -2389,8 +2394,11 @@ internal sealed class QuarterlyFinancialReports144RepositoryFake : IQuarterlyFin
                 160 or 317 => 100m,
                 _ => null
             };
+            // Since 729d5e3d (Feature 144 EPS share basis) the share row counts only when its catalog title
+            // declares «هزار سهم».
+            var title = mapping.SourceItemId == 153 ? "تعداد سهام شرکت (هزار سهم)" : null;
             return new QuarterlySourceObservation(Guid.NewGuid(), Guid.Parse(mapping.CatalogId),
-                mapping.SourceItemId, null, unit, value);
+                mapping.SourceItemId, title, unit, value);
         }).Concat(new QuarterlySourceObservation[]
         {
             new(Guid.NewGuid(), Guid.NewGuid(), 304, null, "million_rial", 100m),
@@ -2432,7 +2440,10 @@ public sealed class V2FinancialStatementAnalysisApiFactory : AiFacadeApiFactory
                 ["AiOrchestration:Mode"] = "MicrosoftAgentFrameworkV2",
                 ["NoavaranCurrentApi:ProviderName"] = "NadpcoApi",
                 // Feature 081 change «period-analysis-feature-flag»: production switches 081 off; these tests cover it on.
-                ["FinancialStatementPeriodAnalysis:Enabled"] = "true"
+                ["FinancialStatementPeriodAnalysis:Enabled"] = "true",
+                // Feature 161 owns cash-flow reports when its switch is on (appsettings.Development.json turns it on);
+                // these tests cover the Feature 083 cash-flow table that answers while it is off (appsettings.json).
+                ["CashFlowReport:Enabled"] = "false"
             });
         });
 
@@ -3891,7 +3902,7 @@ public sealed class V2MonthlySalesRoutingFakeAiModelClient : IAiModelClient
 
         var json = request.StructuredOutput?.SchemaName switch
         {
-            "QueryInterpretationProposal_v2" when IsIndustryComparison(request) => BuildIndustryComparisonProposal(request),
+            "QueryInterpretationProposal_v2" or "QueryInterpretationProposal_v3" when IsIndustryComparison(request) => BuildIndustryComparisonProposal(request),
             "SymbolLookupParseOutput" => BuildSymbolLookupParseJson(request),
             _ => "{}"
         };

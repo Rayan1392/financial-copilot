@@ -215,6 +215,18 @@ public sealed class MessageRepository(ConversationDbContext dbContext) : IMessag
         return rows.Select(MapRecord).ToList();
     }
 
+    public async Task<MessageRecord?> FindAsync(
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        var row = await dbContext.Messages
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == messageId && m.ConversationId == conversationId, cancellationToken);
+
+        return row is null ? null : MapRecord(row);
+    }
+
     private static MessageRecord MapRecord(MessageRow row) =>
         new(
             row.Id,

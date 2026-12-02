@@ -41,7 +41,8 @@ public sealed class SchemaNavigatorTests
         Assert.Equal("IncomeStatement", binding.Reference.StatementType);
         Assert.Equal(161, binding.Reference.SourceItemId);
         Assert.Equal("IRRPerShare", binding.Reference.NormalizedUnit);
-        Assert.False(binding.QueryAuthorized);
+        // The catalog's direct-source access is product-owner approved (Feature141-full-chat-activation).
+        Assert.True(binding.QueryAuthorized);
 
         var dimensionMismatch = CanonicalSourceItemBindingResolver.Resolve(measure with
             { Dimension = BusinessMeasureDimension.CurrencyAmount }, context.FinancialValueReferences!);
@@ -57,7 +58,7 @@ public sealed class SchemaNavigatorTests
     }
 
     [Fact]
-    public async Task ExactApprovedSourceTitles_ResolveIdentityWithoutCreatingAliasesOrAuthorization()
+    public async Task ExactApprovedSourceTitles_ResolveIdentityWithoutCreatingAliases()
     {
         var (provider, catalogVersion, catalogHash) = CreateHierarchyProvider();
         var references = await provider.GetFinancialSourceReferencesAsync(catalogVersion, catalogHash, CancellationToken.None);
@@ -65,7 +66,7 @@ public sealed class SchemaNavigatorTests
 
         var cases = new[]
         {
-            ("سود خالص", "IncomeStatement", 143, "MillionIRR", "MonetaryStatementItem"),
+            ("سود خالص", "IncomeStatement", 143, "MillionIRR", "CurrencyAmount"),
             ("سود عملیاتی هر سهم", "IncomeStatement", 161, "IRRPerShare", "CurrencyPerShare"),
             ("جمع کل دارایی‌ها", "BalanceSheet", 138, "MillionIRR", "MonetaryStatementItem"),
             ("جریان وجه نقد عملیاتی", "CashFlow", 1, "MillionIRR", "MonetaryStatementItem")
@@ -82,16 +83,19 @@ public sealed class SchemaNavigatorTests
                 FinancialSourceItemTitleResolver.NormalizeTitle(result.Reference.TitleFa!));
             Assert.Equal(unit, result.Reference.NormalizedUnit);
             Assert.Equal(dimensionEvidence, result.DimensionEvidence);
-            Assert.Equal("not-authorized", result.AuthorizationStatus);
-            Assert.False(result.QueryAuthorized);
+            // Direct-source access is product-owner approved in the catalog (Feature141-full-chat-activation).
+            Assert.Equal("approved-direct-source-identity", result.AuthorizationStatus);
+            Assert.True(result.QueryAuthorized);
         }
 
         var operatingPerShare = FinancialSourceItemTitleResolver.Resolve(
             new("سود عملیاتی هر سهم", "NoavaranCurrentApi", "IncomeStatement"), references);
         Assert.Equal("operatingProfitPerShare", Assert.Single(operatingPerShare.Reference!.CanonicalConceptBindings!,
             binding => binding.Status == "approved").CanonicalConceptId);
+        // netProfit/143 is bound under the 2026-10-29 capability directive (Feature 141 tasks.md, owner countersign open).
         var netProfit = FinancialSourceItemTitleResolver.Resolve(new("سود خالص", "NoavaranCurrentApi", "IncomeStatement"), references);
-        Assert.Empty(netProfit.Reference!.CanonicalConceptBindings ?? []);
+        Assert.Equal("netProfit", Assert.Single(netProfit.Reference!.CanonicalConceptBindings!,
+            binding => binding.Status == "approved").CanonicalConceptId);
     }
 
     [Fact]

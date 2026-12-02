@@ -9,6 +9,7 @@ using FinancialCopilot.Application.Scanner;
 using FinancialCopilot.Domain.Financial.MissingAnswer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -1158,6 +1159,14 @@ public sealed class AdminDataOperationsApiFactory : AuthenticationApiFactory
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
+        // The class shares one host and one test actor across ~66 tests, which together send more than
+        // the production 60-per-minute AuthenticatedActor budget (test-only override; rate limiting has
+        // its own tests in AuthenticationEndpointTests).
+        builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["RateLimiting:AuthenticatedActor:PermitLimit"] = "1000"
+            }));
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IDataSyncActivityMonitor>();

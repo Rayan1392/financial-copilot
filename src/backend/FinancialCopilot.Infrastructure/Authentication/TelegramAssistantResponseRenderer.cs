@@ -28,7 +28,42 @@ public sealed class TelegramAssistantResponseRenderer(
     public IReadOnlyList<TelegramAssistantRenderedMessage> Render(
         AiQueryResponse response,
         string locale) =>
-        WithGroundedAnalysis(RenderCore(response, locale), response.GroundedAnalysis);
+        WithGroundedAnalysis(WithEntityCorrection(RenderCore(response, locale), response), response.GroundedAnalysis);
+
+    /// <summary>Feature 178 slices 1 and 2: the correction line first, then how the question was understood.</summary>
+    private static string? UnderstandingNotice(AiQueryResponse response)
+    {
+        var lines = new List<string>();
+        if (response.EntityCorrection is { } correction)
+            lines.Add(AiDialogueOutcomePolicy.ComposeEntityCorrectionNotice(correction, response.ReplyLanguage));
+        if (response.QuestionRewrite is { } rewrite)
+            lines.Add(AiDialogueOutcomePolicy.ComposeQuestionRewriteNotice(rewrite, response.ReplyLanguage));
+        return lines.Count == 0 ? null : string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// Feature 178: when the answer's symbol was read from a mistyped word, the first part says so before the
+    /// answer. A first part with no room for the line is preceded by one more part.
+    /// </summary>
+    private static IReadOnlyList<TelegramAssistantRenderedMessage> WithEntityCorrection(
+        IReadOnlyList<TelegramAssistantRenderedMessage> messages,
+        AiQueryResponse response)
+    {
+        if (UnderstandingNotice(response) is not { } line || messages.Count == 0) return messages;
+
+        var notice = EscapeMarkdownV2(line);
+        var first = messages[0];
+        var limit = first.Media is null ? TelegramMessageLimit + 150 : TelegramPhotoCaptionLimit;
+        if (notice.Length + 2 + first.Text.Length <= limit)
+            return [first with { Text = $"{notice}\n\n{first.Text}" }, .. messages.Skip(1)];
+
+        var total = messages.Count + 1;
+        return
+        [
+            new TelegramAssistantRenderedMessage(1, total, notice),
+            .. messages.Select(message => message with { PartNumber = message.PartNumber + 1, TotalParts = total })
+        ];
+    }
 
     /// <summary>
     /// Change «sol-deep-analysis-web-search» (T13): the price line under a discussable report, or a 163 offer's note and

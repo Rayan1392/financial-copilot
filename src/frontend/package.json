@@ -24,6 +24,7 @@
     "test:valuation-gauges-browser": "node scripts/valuation-gauge-cards.browser.mjs",
     "test:production-sales-browser": "node scripts/production-sales-trend-card.browser.mjs",
     "test:option-comparison-browser": "node scripts/option-comparison-card.browser.mjs",
+    "test:option-answer-refresh-browser": "node scripts/option-answer-refresh.browser.mjs",
     "test:option-analytics-browser": "node scripts/option-analytics-card.browser.mjs",
     "test:option-scenario-browser": "node scripts/option-scenario-card.browser.mjs",
     "test:option-screen-browser": "node scripts/option-screen-card.browser.mjs",

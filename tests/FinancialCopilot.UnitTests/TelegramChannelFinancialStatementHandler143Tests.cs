@@ -140,7 +140,8 @@ public sealed class TelegramChannelFinancialStatementHandler143Tests
         Assert.Equal(2, f.Calls.Count(x => x.StatementType == ManualNoavaranFinancialStatementType.IncomeStatement));
         var income = f.Financial.FinancialStatements.Single(x => x.ExternalStatementId == "partial-income");
         var lines = f.Financial.FinancialStatementLineItems.Where(x => x.FinancialStatementId == income.Id).ToArray();
-        Assert.Equal(15, lines.Length);
+        // The fuller refetch persists every approved Feature 144 direct row (14 since 453861ac dropped item 279).
+        Assert.Equal(QuarterlyFinancialReportsNormalizer.ApprovedMappings.Count, lines.Length);
         Assert.Contains(lines, x => x.Value == 0);
         Assert.False(await f.Handler.ReconcilePendingAsync(checkpoint.Id, default));
     }

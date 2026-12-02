@@ -331,6 +331,10 @@ public class ValuationGaugeCardsApiFactory : Feature148CyclicalWavesChatApiFacto
         base.ConfigureWebHost(builder);
         // Read while services are composed, so they must be host settings.
         builder.UseSetting("ValuationGaugeCards:Enabled", CardsEnabled ? "true" : "false");
+        // No test here is about read budgets; the production 1.5–2 s budgets made cards TemporarilyUnavailable (0 credits)
+        // on a loaded machine. Use the largest allowed budget so outcomes do not depend on machine load.
+        builder.UseSetting("ValuationGaugeCards:ReadTimeoutMilliseconds", "30000");
+        builder.UseSetting("ValuationGaugeCards:QuoteTimeoutMilliseconds", "30000");
         if (GaugeSource is not null)
             builder.UseSetting("FinancialData:CapabilitySources:valuation_gauges", GaugeSource);
     }

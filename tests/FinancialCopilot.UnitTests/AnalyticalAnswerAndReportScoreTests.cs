@@ -123,7 +123,8 @@ public sealed class AnalyticalAnswerAndReportScoreTests
             new FinancialCopilot.Application.AI.GroundedAnalysis.AnalysisChoice(
                 FinancialCopilot.Application.AI.GroundedAnalysis.AnalysisDepth.Deep, false));
         Assert.DoesNotContain("Do not convert units", prompt, StringComparison.Ordinal);
-        Assert.Contains(GroundedAnalysis.UnitRules, prompt, StringComparison.Ordinal);
+        // Change «local-company-data-context» (136a131a): the fallback prompt names its data block <company_data>.
+        Assert.Contains(GroundedAnalysis.ForCompanyData(GroundedAnalysis.UnitRules), prompt, StringComparison.Ordinal);
         Assert.Contains(GroundedAnalysis.HiddenReportRule, prompt, StringComparison.Ordinal);
         Assert.DoesNotContain(GroundedAnalysis.ShownReportRule, prompt, StringComparison.Ordinal);
         Assert.Contains(GroundedAnalysis.ScoreRules, prompt, StringComparison.Ordinal);

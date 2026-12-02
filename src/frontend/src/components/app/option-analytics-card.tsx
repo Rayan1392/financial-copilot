@@ -1,6 +1,13 @@
 import { useId, type ReactNode } from "react";
 import { History } from "lucide-react";
 import { useAnswerDensity } from "@/components/app/answer-density";
+import { useIsAnswerPicture } from "@/components/app/answer-picture";
+import {
+  OptionAnswerRefreshBoundary,
+  OptionAnswerRefreshControl,
+  OptionAnswerRefreshStatus,
+  type OptionAnswerRefreshView,
+} from "@/components/app/option-answer-refresh";
 import { OptionGuideLink } from "@/components/app/option-guide-link";
 import { FigureText, Flags, TermHelp } from "@/components/app/option-analytics-parts";
 import { OptionScenarioCard } from "@/components/app/option-scenario-card";
@@ -33,7 +40,9 @@ import {
   formatGreek,
   optionAnalyticsFeesText,
   optionAnalyticsInputsText,
+  optionContractAnalysisDataTime,
   optionMissingText,
+  optionVolatilityDataTime,
   volatilityBars,
   volatilityChartSummary,
   type OptionAnalytics,
@@ -185,8 +194,61 @@ function Greeks({ data }: { data: OptionContractAnalysis }) {
   );
 }
 
+/**
+ * The control and status line of change 168 «option-answer-refresh», under a card's header; nothing in a picture of
+ * the answer, which is a record of what is on screen.
+ */
+function RefreshRow({
+  refresh,
+  dataTime,
+}: {
+  refresh: OptionAnswerRefreshView | null;
+  dataTime: string | null;
+}) {
+  if (!refresh) return null;
+  return (
+    <div className="mt-2">
+      <OptionAnswerRefreshControl refresh={refresh} dataTime={dataTime} />
+      <OptionAnswerRefreshStatus refresh={refresh} />
+    </div>
+  );
+}
+
+/** The refresh a card may offer: none in a picture of the answer. */
+function useOfferedRefresh(offered: OptionAnswerRefreshView | null) {
+  return useIsAnswerPicture() ? null : offered;
+}
+
+/**
+ * Change «option-answer-refresh»: in a conversation of the viewer the card can be brought up to date without a charge
+ * for the same contract and quantity. The time beside the button is that of the order book.
+ */
 export function OptionContractAnalysisCard({ data }: { data: OptionContractAnalysis }) {
+  return (
+    <OptionAnswerRefreshBoundary
+      saved={data}
+      capability="optionContractAnalysis"
+      pick={(payload) =>
+        payload.optionAnalytics?.kind === "ContractAnalysis"
+          ? payload.optionAnalytics.contract
+          : null
+      }
+      dataTimeOf={optionContractAnalysisDataTime}
+    >
+      {(shown, refresh) => <OptionContractAnalysisCardView data={shown} refresh={refresh} />}
+    </OptionAnswerRefreshBoundary>
+  );
+}
+
+function OptionContractAnalysisCardView({
+  data,
+  refresh: offeredRefresh,
+}: {
+  data: OptionContractAnalysis;
+  refresh: OptionAnswerRefreshView | null;
+}) {
   const compact = useAnswerDensity() === "compact";
+  const refresh = useOfferedRefresh(offeredRefresh);
   const titleId = useId();
   const basis = data.priceBasis;
   const bidIv = figureValue(data.impliedVolatilityAtBid);
@@ -223,6 +285,8 @@ export function OptionContractAnalysisCard({ data }: { data: OptionContractAnaly
           )
         </p>
       </header>
+
+      <RefreshRow refresh={refresh} dataTime={dataTime} />
 
       <Flags flags={data.flags} />
 
@@ -316,7 +380,8 @@ export function OptionContractAnalysisCard({ data }: { data: OptionContractAnaly
       <footer className="mt-4 space-y-1.5 border-t border-border pt-3 text-xs leading-6 text-muted-foreground">
         <p>{optionAnalyticsInputsText(data.inputs)}</p>
         <p>{optionAnalyticsFeesText(data.inputs, data.side)}</p>
-        {dataTime && (
+        {/* With the refresh control the time of the order book stands beside the button. */}
+        {dataTime && !refresh && (
           <p>
             {OPTION_ANALYTICS_LABEL.dataTime}: {dataTime}
           </p>
@@ -612,9 +677,38 @@ function ImpliedVolatilityHistory({
   );
 }
 
+/**
+ * Change «option-answer-refresh»: the same underlying asked again without a charge. The time beside the button is that
+ * of the underlying's price, from which the historical volatility is computed; the order book time stays in the footer.
+ */
 export function OptionVolatilityCard({ data }: { data: OptionVolatilityAnalysis }) {
+  return (
+    <OptionAnswerRefreshBoundary
+      saved={data}
+      capability="optionVolatility"
+      pick={(payload) =>
+        payload.optionAnalytics?.kind === "Volatility" ? payload.optionAnalytics.volatility : null
+      }
+      dataTimeOf={optionVolatilityDataTime}
+    >
+      {(shown, refresh) => <OptionVolatilityCardView data={shown} refresh={refresh} />}
+    </OptionAnswerRefreshBoundary>
+  );
+}
+
+function OptionVolatilityCardView({
+  data,
+  refresh: offeredRefresh,
+}: {
+  data: OptionVolatilityAnalysis;
+  refresh: OptionAnswerRefreshView | null;
+}) {
+  const refresh = useOfferedRefresh(offeredRefresh);
   const titleId = useId();
   const dataTime = formatOptionDateTime(data.inputs.orderBookObservedAt);
+  const underlyingTime =
+    formatOptionDateTime(data.underlyingObservedAt) ??
+    formatAnalyticsDate(data.underlyingTradingDate);
   return (
     <section
       aria-labelledby={titleId}
@@ -630,12 +724,11 @@ export function OptionVolatilityCard({ data }: { data: OptionVolatilityAnalysis 
           <span className="tabular-nums text-foreground">
             {formatAnalyticsMoney(data.underlyingPrice)}
           </span>{" "}
-          ریال (
-          {formatOptionDateTime(data.underlyingObservedAt) ??
-            formatAnalyticsDate(data.underlyingTradingDate)}
-          )
+          ریال ({underlyingTime})
         </p>
       </header>
+
+      <RefreshRow refresh={refresh} dataTime={underlyingTime} />
 
       <Flags flags={data.flags} />
       <HistoricalWindows windows={data.historicalVolatility} />

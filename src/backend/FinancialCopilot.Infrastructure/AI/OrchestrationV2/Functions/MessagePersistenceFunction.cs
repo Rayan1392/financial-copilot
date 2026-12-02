@@ -92,7 +92,9 @@ internal sealed class MessagePersistenceFunction(
                 CorrelationId: request.CorrelationId,
                 Channel: request.ExternalUserId?.StartsWith("telegram:", StringComparison.Ordinal) == true ? "telegram" : "web-ai",
                 Symbol: guidanceSubject.Symbol,
-                AttemptedCapability: guidanceSubject.AttemptedCapability));
+                AttemptedCapability: guidanceSubject.AttemptedCapability,
+                EntityCandidates: request.SemanticFrame?.EntityCandidates?.ToArray(),
+                TypedEntityMention: request.SemanticFrame?.TypedEntityMention));
 
         var persisted = await repository.PersistExchangeAsync(
             new ConversationExchange(
@@ -150,7 +152,9 @@ internal sealed class MessagePersistenceFunction(
                     ValuationGaugeCards: valuationGaugeCards,
                     OptionComparison: optionComparison,
                     OptionAnalytics: optionAnalytics,
-                    ProductionSalesTrendResult: productionSalesTrendResult)),
+                    ProductionSalesTrendResult: productionSalesTrendResult,
+                    EntityCorrection: request.SemanticFrame?.EntityCorrection,
+                    QuestionRewrite: request.QuestionRewrite is { } rewrite && QuestionRewrite.IsShownFor(outcome) ? rewrite : null)),
             createConversation,
             cancellationToken);
         return persisted with { SuggestedActions = suggestions };

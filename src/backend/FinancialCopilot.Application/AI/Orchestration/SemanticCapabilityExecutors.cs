@@ -495,6 +495,9 @@ public sealed class FinancialStatementTableCapabilityExecutor(
             return BalanceSheetOutcome(frame, result, report);
         if (result?.CashFlowReport is { } cashFlowReport)
             return CashFlowOutcome(frame, result, cashFlowReport);
+        // BUG-083: a quarterly table without a usable report is a non-answer (zero-charge); the typed result stays the payload.
+        if (result?.QuarterlyResult is { Status: "Unavailable" })
+            return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData, DialogueOutcomeReasonCodes.SupportedButNoRows, result);
         return result is null ? NoData(frame) : Success(frame, result);
     }
 

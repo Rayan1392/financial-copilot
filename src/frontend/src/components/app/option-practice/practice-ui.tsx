@@ -1,4 +1,5 @@
 import { formatNumber } from "@/lib/format/persian";
+import { toneClass } from "@/lib/option-practice/format";
 import type { ReactNode } from "react";
 
 /** Feature 174: what the sections of the practice page share. */
@@ -10,13 +11,27 @@ export const INPUT =
   "min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 export const ROW = "min-w-0 space-y-1 rounded-lg border border-border px-3 py-2 text-sm leading-7";
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * `className` replaces the vertical spacing, for a section laid out by its parent; `titleHidden` keeps the heading for
+ * screen readers only, where the page already names the section (Change 174 broker-style-terminal).
+ */
+export function Section({
+  title,
+  children,
+  className = "space-y-3",
+  titleHidden = false,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+  titleHidden?: boolean;
+}) {
   return (
     <section
       aria-label={title}
-      className="min-w-0 space-y-3 rounded-2xl border border-border bg-surface p-4"
+      className={`min-w-0 rounded-2xl border border-border bg-surface p-4 ${className}`}
     >
-      <h2 className="text-base font-bold">{title}</h2>
+      <h2 className={titleHidden ? "sr-only" : "text-base font-bold"}>{title}</h2>
       {children}
     </section>
   );
@@ -40,17 +55,20 @@ export function Figure({ label, children }: { label: string; children: ReactNode
   );
 }
 
-/** Profit and loss look the same: a sign, never a colour or a celebration. */
+/**
+ * Profit and loss: the sign and a colour (OQ-266, amends D10 of 174), with the same size and weight for both and never an
+ * animation or a celebration. The sign alone carries the meaning; the colour only repeats it.
+ */
 export function Signed({ amount }: { amount: number }) {
   const sign = amount > 0 ? "+" : amount < 0 ? "−" : "";
   return (
-    <>
+    <span className={toneClass(amount)}>
       <bdi dir="ltr">
         {sign}
         {formatNumber(Math.abs(amount))}
       </bdi>{" "}
       ریال
-    </>
+    </span>
   );
 }
 

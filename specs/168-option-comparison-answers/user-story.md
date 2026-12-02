@@ -33,6 +33,7 @@ with fakes before that; they show real data only after the Feature 167 polling s
 - Model capability: Feature 159 valuation gauge cards (`ValuationGaugeIntentRules`, `ValuationGaugeCapabilityExecutor`, `ValuationGaugeBillingPolicy`, `valuation-gauge-cards.tsx`)
 - Data model: `FinancialIngestionDbContext` (`OptionContracts`, `OptionOrderBookLevels`, `LatestMarketQuotes`, `DailyInstrumentTrades`); conditional tracker rules (`AlertRule`, `AlertRuleGovernance`)
 - Change `changes/option-volume-columns` (BUG-078): replaces the «حجم» column and its note
+- Change `changes/option-answer-refresh`: a free «به‌روزرسانی» of the saved answer on the card (payload version 3)
 - Open questions: OQ-177, OQ-178, OQ-179 in `specs/open-questions.md`
 
 ## Standards Source Of Truth

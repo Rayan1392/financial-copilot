@@ -3,6 +3,7 @@ using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -154,6 +155,14 @@ public sealed class SalesGrowthScannerApiFactory : AiFacadeApiFactory
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
+        // These deterministic fixtures pin the coverage policy they assert against: the SalesGrowthScannerOptions
+        // default of 70%. appsettings.json lowered the production value to 10% in cdc425d0, below which five
+        // seeded companies cannot fall (one company is 20%), so the below-policy scenario needs the default.
+        builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["SalesGrowthScanner:MinimumCommonPeriodCoveragePercent"] = "70"
+            }));
         builder.ConfigureTestServices(services => ReplaceIngestionDbContext(services, ingestionDatabaseName));
     }
 
@@ -165,10 +174,18 @@ public sealed class SalesGrowthScannerApiFactory : AiFacadeApiFactory
         var companies = new[] { ("aaa", "AAA"), ("bbb", "BBB"), ("ccc", "CCC"), ("ddd", "DDD"), ("eee", "EEE") };
         foreach (var (id, symbol) in companies)
         {
+            var companyId = Guid.NewGuid();
             db.Companies.Add(new NormalizedCompanyRow
             {
-                Id = Guid.NewGuid(), ExternalCompanyId = id, CompanySymbol = symbol,
+                Id = companyId, ExternalCompanyId = id, CompanySymbol = symbol,
                 Name = $"{symbol} Corp", ProviderName = "deterministic-test", LastSynchronizedAt = DateTimeOffset.UtcNow
+            });
+            // Since cdc425d0 (117/118) the sales-growth scanner reads its universe from the
+            // NoavaranEligibleCompanies view, so every seeded company is also an eligible company.
+            db.NoavaranEligibleCompanies.Add(new NoavaranEligibleCompanyRow
+            {
+                Id = companyId, ExternalCompanyId = id, CompanySymbol = symbol,
+                Name = $"{symbol} Corp", ProviderName = "deterministic-test"
             });
             SeedCompanySnapshots(db, id, symbol);
             db.DerivedMetrics.Add(new DerivedMetricRow

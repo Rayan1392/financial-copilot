@@ -88,7 +88,9 @@ public static class CyclicalWavesV2GaugeIntentRules
         if (!hasPe && !hasPs) return false;
 
         var explicitGauge = ContainsAny(query, "گیج", "gauge", "عقربه");
-        var historicalComparison = ContainsAny(query, "تاریخی", "تاریخچه", "محدوده", "میانگین", "حداقل", "حداکثر", "جایگاه", "کجا", "زیر");
+        // A bare «زیر» is a screening threshold («P/E زیر ۵»), not a gauge question; «زیر حداقل/میانگین تاریخی» is
+        // still a gauge question through its own words.
+        var historicalComparison = ContainsAny(query, "تاریخی", "تاریخچه", "محدوده", "میانگین", "حداقل", "حداکثر", "جایگاه", "کجا");
         return explicitGauge || historicalComparison;
     }
 

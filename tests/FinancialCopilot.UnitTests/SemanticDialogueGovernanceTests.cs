@@ -46,7 +46,11 @@ public sealed class SemanticDialogueGovernanceTests
 
         Assert.All(results, result => Assert.True(result.Passed, string.Join("; ", result.Failures)));
         var covered = cases.SelectMany(item => item.RequiredExecutors).Distinct(StringComparer.Ordinal).ToArray();
-        Assert.All(registry.GetEnabled(),
+        // registered_financial_source (Feature 141) has no deterministic route: only the model reaches it through the
+        // query_registered_financial_source tool, so this deterministic offline dataset cannot select it. Its
+        // regression coverage is the Feature 141 planner, compiler and chat tests.
+        string[] modelToolOnly = ["registered_financial_source"];
+        Assert.All(registry.GetEnabled().Where(definition => !modelToolOnly.Contains(definition.Code)),
             definition => Assert.Contains(definition.Code, covered));
         Assert.Contains(cases, item => item.Channel == "telegram");
         Assert.Contains(cases, item => item.SecurityCase);

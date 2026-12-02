@@ -1,5 +1,12 @@
 import { useId, useState, type ReactNode } from "react";
 import { useAnswerDensity } from "@/components/app/answer-density";
+import { useIsAnswerPicture } from "@/components/app/answer-picture";
+import {
+  OptionAnswerRefreshBoundary,
+  OptionAnswerRefreshControl,
+  OptionAnswerRefreshStatus,
+  type OptionAnswerRefreshView,
+} from "@/components/app/option-answer-refresh";
 import { OptionGuideLink } from "@/components/app/option-guide-link";
 import {
   OPTION_ADVICE_NOTE,
@@ -29,6 +36,7 @@ import {
   initialOptionExpiry,
   initialOptionView,
   isEmptyOptionRow,
+  optionComparisonDataTime,
   optionFeesText,
   optionViewsWithRows,
   type OptionComparison,
@@ -378,8 +386,34 @@ function ContractCards({
   );
 }
 
+/**
+ * Change «option-answer-refresh»: in a conversation of the viewer the card can be brought up to date without a charge.
+ * It then draws the refreshed payload; the tabs and the «بدون سفارش» choice are the card's own state and stay.
+ */
 export function OptionComparisonCard({ data }: { data: OptionComparison }) {
+  return (
+    <OptionAnswerRefreshBoundary
+      saved={data}
+      capability="optionComparison"
+      pick={(payload) => payload.optionComparison}
+      dataTimeOf={optionComparisonDataTime}
+    >
+      {(shown, refresh) => <OptionComparisonCardView data={shown} refresh={refresh} />}
+    </OptionAnswerRefreshBoundary>
+  );
+}
+
+function OptionComparisonCardView({
+  data,
+  refresh: offeredRefresh,
+}: {
+  data: OptionComparison;
+  refresh: OptionAnswerRefreshView | null;
+}) {
   const compact = useAnswerDensity() === "compact";
+  // A picture of the answer is a record of what is on screen; it carries no control.
+  const picture = useIsAnswerPicture();
+  const refresh = picture ? null : offeredRefresh;
   const titleId = useId();
   const views = optionViewsWithRows(data);
   const [viewChoice, setViewChoice] = useState<OptionComparisonView | null>(() =>
@@ -432,6 +466,13 @@ export function OptionComparisonCard({ data }: { data: OptionComparison }) {
           {formatOptionDate(data.underlyingTradingDate)})
         </p>
       </header>
+
+      {refresh && (
+        <div className="mt-2">
+          <OptionAnswerRefreshControl refresh={refresh} dataTime={dataTime} />
+          <OptionAnswerRefreshStatus refresh={refresh} />
+        </div>
+      )}
 
       <div className="mt-3 flex flex-col gap-2">
         {views.length > 1 && (
@@ -529,7 +570,8 @@ export function OptionComparisonCard({ data }: { data: OptionComparison }) {
           </p>
         )}
         <p>{optionFeesText(data, view.view)}</p>
-        {dataTime && <p>زمان عمق سفارش: {dataTime}</p>}
+        {/* With the refresh control the time of the data stands beside the button. */}
+        {dataTime && !refresh && <p>زمان عمق سفارش: {dataTime}</p>}
         <p>{OPTION_ADVICE_NOTE}</p>
         <OptionGuideLink kind="comparison" />
       </footer>

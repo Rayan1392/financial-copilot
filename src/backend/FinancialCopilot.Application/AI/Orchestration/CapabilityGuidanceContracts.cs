@@ -27,7 +27,9 @@ public sealed record CapabilityGuidanceRequest(
     string? CorrelationId = null,
     string Channel = "web-ai",
     string? Symbol = null,
-    string? AttemptedCapability = null);
+    string? AttemptedCapability = null,
+    // Feature 178: the word the entity candidates are "did you mean" symbols for.
+    string? TypedEntityMention = null);
 
 /// <summary>
 /// The symbol a non-answered question was about, and the capability that was tried, so the guidance can offer
@@ -83,8 +85,10 @@ public sealed class CapabilityGuidanceService(
         var enabled = Enabled(request.ActorAvailableCapabilities).ToArray();
         var target = request.Interpretation?.CapabilityCandidates.FirstOrDefault()?.CapabilityCode;
         var candidates = request.EntityCandidates?.Take(MaximumActions).Select(candidate => Action(
-            $"entity:{candidate.Entity.CanonicalId:N}", SuggestedActionKind.ChooseEntity, candidate.Entity.DisplaySymbol,
-            candidate.Entity.DisplaySymbol, target ?? "comprehensive_analysis", new Dictionary<string, string> { ["symbol"] = candidate.Entity.DisplaySymbol }, "entity_ambiguity", request.ReplyLanguage)).ToList() ?? [];
+            $"entity:{candidate.Entity.CanonicalId:N}", SuggestedActionKind.ChooseEntity,
+            CandidateLabel(candidate.Entity, request.TypedEntityMention),
+            CandidateMessage(request.Message, request.TypedEntityMention, candidate.Entity.DisplaySymbol),
+            target ?? "comprehensive_analysis", new Dictionary<string, string> { ["symbol"] = candidate.Entity.DisplaySymbol }, "entity_ambiguity", request.ReplyLanguage)).ToList() ?? [];
         if (candidates.Count > 0) return RecordPresented(candidates, request);
 
         if (request.Outcome is DialogueOutcome.ClarificationNeeded or DialogueOutcome.DisambiguationNeeded && target is not null && enabled.Any(item => item.Code == target))
@@ -133,6 +137,29 @@ public sealed class CapabilityGuidanceService(
     }
 
     private const string ExampleSymbol = "فولاد";
+
+    // Feature 178: a "did you mean" button shows the symbol with its company name and sends the user's own
+    // question with the symbol in place of the mistyped word. Without a typed word, the symbol alone (Feature 121).
+    private static string CandidateLabel(CanonicalQueryEntity entity, string? typedMention) =>
+        typedMention is null || string.IsNullOrWhiteSpace(entity.CompanyName) ||
+        string.Equals(entity.CompanyName, entity.DisplaySymbol, StringComparison.Ordinal)
+            ? entity.DisplaySymbol
+            : $"{entity.DisplaySymbol} — {entity.CompanyName}";
+
+    private static string CandidateMessage(string message, string? typedMention, string symbol)
+    {
+        if (string.IsNullOrWhiteSpace(typedMention))
+            return symbol;
+        var typed = SymbolCatalogSnapshot.NormalizeIdentity(typedMention);
+        foreach (System.Text.RegularExpressions.Match word in
+                 System.Text.RegularExpressions.Regex.Matches(message, @"[\p{L}\p{Nd}\p{Cf}]+"))
+        {
+            if (string.Equals(SymbolCatalogSnapshot.NormalizeIdentity(word.Value), typed, StringComparison.OrdinalIgnoreCase))
+                return string.Concat(message.AsSpan(0, word.Index), symbol, message.AsSpan(word.Index + word.Length));
+        }
+
+        return symbol;
+    }
 
     private static readonly (string Code, string English, string Persian)[] FollowUpTemplates =
     [

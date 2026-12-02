@@ -22,7 +22,11 @@ public sealed class SemanticDialogueDashboardEndpointTests : IClassFixture<Backf
             .Select(item => item.CapabilityCode)
             .ToArray();
 
-        Assert.Equal(registry.GetEnabled().Select(item => item.Code).OrderBy(item => item, StringComparer.Ordinal),
+        // Gate-routed capabilities (GateRoutedOnly: Feature 121 assistant_help in 2644e0c1, symbol snapshot,
+        // unavailable topic, ...) are hidden from GetEnabled() but still run through one production executor.
+        var gateRouted = executors.Where(code => registry.Find(code) is { Enabled: true, GateRoutedOnly: true });
+        Assert.Equal(registry.GetEnabled().Select(item => item.Code).Concat(gateRouted)
+                .Distinct(StringComparer.Ordinal).OrderBy(item => item, StringComparer.Ordinal),
             executors.OrderBy(item => item, StringComparer.Ordinal));
         Assert.Equal(executors.Length, executors.Distinct(StringComparer.Ordinal).Count());
     }

@@ -26,6 +26,7 @@ public sealed class DisclosureFeedEndToEnd112Tests : IClassFixture<Authenticatio
             {
                 services.RemoveAll<IDisclosureListingUseCase>();
                 services.AddSingleton<IDisclosureListingUseCase, ScenarioDisclosureListingUseCase>();
+                DisclosurePageAccessTestDoubles.Replace(services, disclosuresPageEnabled: true);
             });
         });
     }

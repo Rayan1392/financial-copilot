@@ -61,8 +61,9 @@ public sealed class ExplainableAnswerEndpointTests : IClassFixture<ScannerExecut
     [Fact]
     public async Task AiQuery_ExplainableAnswer_ConfidenceScoreIsBackendComputed()
     {
-        // With clean seeded data (all metrics present, LIVE=Live price, FALLBACK=PreviousTradingDay,
-        // no warnings, explicit conditions) the deterministic score must equal 1.0.
+        // The score is the backend policy applied to the returned factors, never a model value. The factors depend on
+        // the shared scanner fixture (rows, warnings, and no LATEST_PRICE column without a price filter), so the test
+        // checks the formula rather than one fixed number.
         using var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", AuthenticationApiFactory.ApiKey);
 
@@ -77,7 +78,15 @@ public sealed class ExplainableAnswerEndpointTests : IClassFixture<ScannerExecut
             .GetProperty("confidence");
 
         var score = confidence.GetProperty("score").GetDouble();
-        Assert.Equal(1.0, score);
+        var factors = confidence.GetProperty("factors");
+        var expected = Math.Clamp(Math.Round((
+            factors.GetProperty("interpretationCertainty").GetDouble() * 0.40 +
+            factors.GetProperty("evidenceCompleteness").GetDouble() * 0.35 +
+            factors.GetProperty("sourceFreshness").GetDouble() * 0.25) *
+            (1.0 - factors.GetProperty("warningPenalty").GetDouble()), 2), 0.0, 1.0);
+        Assert.Equal(expected, score, 2);
+        Assert.Equal(1.0, factors.GetProperty("interpretationCertainty").GetDouble());
+        Assert.Equal(1.0, factors.GetProperty("evidenceCompleteness").GetDouble());
         Assert.Equal("v1", confidence.GetProperty("policyVersion").GetString());
     }
 

@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using FinancialCopilot.Application.FinancialData.Providers;
 using FinancialCopilot.Application.Telegram;
+using FinancialCopilot.Infrastructure.Authentication;
 using FinancialCopilot.Infrastructure.Authentication.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Providers.NadpcoApi;
@@ -44,6 +45,15 @@ public sealed class TelegramFinancialStatement143EndToEndTests
 
         await gateway.PrimaryResponses.WaitForAsync(2);
         await gateway.StopAsync();
+
+        // Since 83dde8bb (specs/143-telegram-financial-statement-report-trigger/design.md) the delivery only stores
+        // a durable Feature143:Scheduled checkpoint; a duplicate delivery while scheduled cannot fetch early.
+        Assert.Empty(api.Noavaran.RequestedCategories);
+        Assert.Equal("Feature143:Scheduled", await api.ReadCheckpointStatusAsync());
+        Assert.Equal(0, await api.ProcessScheduledCheckpointsAsync());
+        Assert.Empty(api.Noavaran.RequestedCategories);
+        api.Clock.Advance(TimeSpan.FromMinutes(Feature143ApiFactory.InitialDelayMinutes + 1));
+        Assert.Equal(1, await api.ProcessScheduledCheckpointsAsync());
 
         using (var mapped = JsonDocument.Parse(gateway.PrimaryResponses.RequestBodies.First()))
         {
@@ -92,6 +102,9 @@ public sealed class TelegramFinancialStatement143EndToEndTests
 
         await gateway.PrimaryResponses.WaitForAsync(1);
         await gateway.StopAsync();
+        Assert.Equal("Feature143:Scheduled", await api.ReadCheckpointStatusAsync());
+        api.Clock.Advance(TimeSpan.FromMinutes(Feature143ApiFactory.InitialDelayMinutes + 1));
+        Assert.Equal(1, await api.ProcessScheduledCheckpointsAsync());
 
         Assert.Equal(4, api.Noavaran.RequestedCategories.Count);
         using var scope = api.Services.CreateScope();
@@ -159,6 +172,10 @@ public sealed class TelegramFinancialStatement143EndToEndTests
 
         await gateway.PrimaryResponses.WaitForAsync(1);
         await telegram.SecondPollStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("Feature143:Scheduled", await api.ReadCheckpointStatusAsync());
+        Assert.Empty(api.Noavaran.RequestedCategories);
+        api.Clock.Advance(TimeSpan.FromMinutes(Feature143ApiFactory.InitialDelayMinutes + 1));
+        Assert.Equal(1, await api.ProcessScheduledCheckpointsAsync());
         using (var scope = api.Services.CreateScope())
         {
             var auth = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
@@ -210,6 +227,7 @@ public sealed class TelegramFinancialStatement143EndToEndTests
 
 internal sealed class Feature143ApiFactory : AuthenticationApiFactory
 {
+    public const int InitialDelayMinutes = 5;
     private readonly SqliteConnection authConnection = new("Data Source=:memory:");
     private readonly SqliteConnection financialConnection = new("Data Source=:memory:");
     private readonly string providerDatabaseName = $"feature143-provider-{Guid.NewGuid():N}";
@@ -217,6 +235,7 @@ internal sealed class Feature143ApiFactory : AuthenticationApiFactory
     private readonly string allowedChannelId;
     private readonly bool failFirstIncomeStatement;
     public ControlledNoavaranProvider Noavaran { get; } = new();
+    public AdjustableTimeProvider Clock { get; } = new();
 
     public Feature143ApiFactory(bool autoBackfillEnabled, string allowedChannelId, bool failFirstIncomeStatement = false)
     {
@@ -234,6 +253,7 @@ internal sealed class Feature143ApiFactory : AuthenticationApiFactory
             new Dictionary<string, string?>
             {
                 ["ChannelFinancialStatements:AutoBackfillEnabled"] = autoBackfillEnabled.ToString(),
+                ["ChannelFinancialStatements:InitialDelayMinutes"] = InitialDelayMinutes.ToString(),
                 ["ChannelMonthlyReports:AllowedChannelIds:0"] = allowedChannelId,
                 ["NadpcoApi:BaseAddress"] = "https://noavaran.test/",
                 ["NadpcoApi:UserName"] = "integration-test",
@@ -255,6 +275,9 @@ internal sealed class Feature143ApiFactory : AuthenticationApiFactory
             services.RemoveAll<DbContextOptions<FinancialProviderDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<FinancialProviderDbContext>>();
             services.AddDbContext<FinancialProviderDbContext>(options => options.UseInMemoryDatabase(providerDatabaseName));
+
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
 
             Noavaran.FailFirstIncomeStatement = failFirstIncomeStatement;
             services.AddSingleton(Noavaran);
@@ -294,6 +317,37 @@ internal sealed class Feature143ApiFactory : AuthenticationApiFactory
         scope.ServiceProvider.GetRequiredService<FinancialProviderDbContext>().Database.EnsureCreated();
     }
 
+    public async Task<string> ReadCheckpointStatusAsync()
+    {
+        using var scope = Services.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<AuthDbContext>().TelegramProcessedUpdates.SingleAsync()).Status;
+    }
+
+    /// <summary>
+    /// The per-checkpoint step of <c>TelegramFinancialStatementReconciliationWorker</c> (hosted services are removed
+    /// from test hosts): each Feature143:Scheduled checkpoint is handed to the handler, which starts the fetch only
+    /// once the initial delay has elapsed on its clock. Returns how many fetches started.
+    /// </summary>
+    public async Task<int> ProcessScheduledCheckpointsAsync()
+    {
+        Guid[] scheduled;
+        using (var scope = Services.CreateScope())
+        {
+            scheduled = await scope.ServiceProvider.GetRequiredService<AuthDbContext>().TelegramProcessedUpdates
+                .Where(row => row.Status == "Feature143:Scheduled").Select(row => row.Id).ToArrayAsync();
+        }
+
+        var started = 0;
+        foreach (var checkpointId in scheduled)
+        {
+            using var scope = Services.CreateScope();
+            var handler = scope.ServiceProvider.GetRequiredService<TelegramChannelFinancialStatementHandler>();
+            if (await handler.ProcessScheduledAsync(checkpointId, CancellationToken.None)) started++;
+        }
+
+        return started;
+    }
+
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
@@ -303,6 +357,16 @@ internal sealed class Feature143ApiFactory : AuthenticationApiFactory
             financialConnection.Dispose();
         }
     }
+}
+
+/// <summary>The system clock moved forward by an explicit offset, so tests can let the Feature 143 delay elapse.</summary>
+internal sealed class AdjustableTimeProvider : TimeProvider
+{
+    private long offsetTicks;
+
+    public void Advance(TimeSpan by) => Interlocked.Add(ref offsetTicks, by.Ticks);
+
+    public override DateTimeOffset GetUtcNow() => System.GetUtcNow().AddTicks(Interlocked.Read(ref offsetTicks));
 }
 
 internal sealed class GatewayHarness : IAsyncDisposable
@@ -323,7 +387,9 @@ internal sealed class GatewayHarness : IAsyncDisposable
             PrimaryApiKey = AuthenticationApiFactory.ApiKey,
             PollIntervalSeconds = 1,
             LongPollTimeoutSeconds = 5,
-            RequestTimeoutSeconds = 15,
+            // Generous for a cold test process: the first request JIT-compiles and builds the SQLite models while
+            // other fixtures start in parallel; a 15-second client timeout intermittently cut the request body read.
+            RequestTimeoutSeconds = 60,
             DeleteWebhookOnStart = false,
             OffsetFilePath = Path.Combine(stateDirectory, "offset.txt"),
             IdempotencyFilePath = Path.Combine(stateDirectory, "idempotency.json")
@@ -413,7 +479,7 @@ internal sealed class PrimaryApiResponseObserver
 
     public Task WaitForAsync(int count) =>
         waiters.GetOrAdd(count, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously))
-            .Task.WaitAsync(TimeSpan.FromSeconds(20));
+            .Task.WaitAsync(TimeSpan.FromSeconds(70));
 
     public void RecordResponse(string requestBody)
     {

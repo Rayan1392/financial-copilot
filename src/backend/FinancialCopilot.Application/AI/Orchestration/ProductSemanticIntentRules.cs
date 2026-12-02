@@ -55,13 +55,21 @@ public static class ProductSemanticIntentRules
 
     // Measure, period, unit and question words of a product value question. What remains of
     // «مبلغ فروش گندله کگهر در تیر ۱۴۰۵ چقدر بود؟» is «گندله کگهر»: the product, then the company.
+    private static readonly string[] UnmarkedValueQuestionCues = ["چقدر", "چه قدر", "چه مقدار", "چند", "مبلغ"];
+    private const string LatestSalesPrefix = "آخرین فروش";
+    private static readonly string[] CompanySearchCues = ["پیدا کن", "پیدا کنید", "جستجو کن"];
+
     private static readonly HashSet<string> ValueQuestionWords = new(StringComparer.OrdinalIgnoreCase)
     {
         "مبلغ", "ارزش", "ریالی", "فروش", "فروخته", "فروخت", "درآمد", "خالص", "ناخالص", "کل", "کلی", "مجموع",
         "در", "طی", "ماه", "سال", "دوره", "آخرین", "اخیر", "گذشته", "جاری", "گزارش", "شده",
         "چقدر", "چه", "قدر", "چند", "است", "بود", "بوده", "هست", "شد", "شرکت", "نماد", "سهم",
         "را", "رو", "از", "به", "و", "با", "برای", "میلیارد", "میلیون", "تومان", "ریال",
-        "لطفا", "لطفاً", "بگو", "بگید", "بده", "بدید", "نشان", "نمایش", "کن", "کنید", "ها", "های", "بر", "اساس"
+        "لطفا", "لطفاً", "بگو", "بگید", "بده", "بدید", "نشان", "نمایش", "کن", "کنید", "ها", "های", "بر", "اساس",
+        // Company-wide measure qualifiers («متوسط فروش 12 ماهه کچاد») are never product words.
+        "متوسط", "میانگین", "ماهه",
+        // Period relations («فروش ماه مشابه دوره قبل کچاد چقدر بوده؟») are never product words.
+        "مشابه", "قبل", "قبلی", "پیش", "ماهانه", "امسال", "پارسال"
     };
 
     // A ranking across companies is never one company's product value.
@@ -103,10 +111,16 @@ public static class ProductSemanticIntentRules
     public static string? ExtractUnmarkedProductMention(string? text)
     {
         if (string.IsNullOrWhiteSpace(text) || Regex.IsMatch(text, "[A-Za-z]")) return null;
+        // A company's latest-sales question (Spec 057) without a value cue («آخرین فروش گل گهر؟») names a two-word
+        // company, not a product and a company; a search («نمادی را پیدا کن با درآمد 3300508») names no company.
+        if (text.TrimStart().StartsWith(LatestSalesPrefix, StringComparison.Ordinal) &&
+            !ContainsAny(text, UnmarkedValueQuestionCues)) return null;
+        if (ContainsAny(text, CompanySearchCues)) return null;
         var remaining = Regex.Matches(text, @"[\p{L}\p{Nd}][\p{L}\p{Nd}_-]*")
             .Select(match => match.Value)
             .Where(token => token.Length > 1 &&
                             !token.All(char.IsDigit) &&
+                            !PersianRequestWords.Contains(token) &&
                             !ValueQuestionWords.Contains(token) &&
                             !CandidateStopWords.Contains(token) &&
                             !ProductMarkers.Contains(token, StringComparer.OrdinalIgnoreCase) &&

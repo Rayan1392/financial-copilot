@@ -560,8 +560,11 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         // for information that the trend parser can resolve directly.
         // Change 077 «production-sales-quantity-chart»: the same wordings can be a production question; the dialogue gate
         // decided that, so its frame is executed and the direct sales-trend route below does not take the turn.
+        // Feature 178: a mistyped symbol with close candidates is the frame's to answer ("did you mean"), also for a
+        // sales-trend wording; the direct route below would only report that it has no data for the typed word.
         if (request.SemanticFrame is { } semanticFrame &&
             (semanticFrame.CapabilityCode == ProductionSalesTrendCapability.Code ||
+             semanticFrame.EntityCandidates is { Count: > 0 } ||
              !MonthlyActivityTrendIntentRules.LooksLikeMonthlyActivityTrendQuery(request.Message)))
         {
             if (!PeriodAnalysisEnabled &&
@@ -651,7 +654,10 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 stepActivity?.SetTag("workflow.intent", "SymbolSnapshot");
             // A snapshot with no data is a complete answer, so the registered financial source never replaces it.
             // Feature 159: a capability answered by another provider has no cross-provider fallback.
+            // Feature 178 (OQ-303): a mistyped symbol with close candidates is answered at once with "did you mean";
+            // the registered financial source resolves companies through the same catalog and cannot find it either.
             var canUseFeature141 = directFeature141 is null && !policyBlocked && !IsCyclicalWavesMode
+                && semanticFrame.EntityCandidates is not { Count: > 0 }
                 && !IsSourceOverridden(semanticFrame.CapabilityCode)
                 && semanticFrame.CapabilityCode != SymbolSnapshotCapability.Code
                 && semanticFrame.CapabilityCode != ValuationGaugeCapability.Code
@@ -1104,7 +1110,9 @@ internal sealed class FinancialCopilotWorkflowDefinition(
 
         if (isMonthlyActivityTrend)
         {
-            var symbol = MonthlyActivityTrendIntentRules.ExtractCompanySymbol(request.Message);
+            // Feature 178: when the dialogue gate read the company from a mistyped symbol, that symbol is the company.
+            var symbol = request.SemanticFrame?.EntityCorrection?.Symbol
+                ?? MonthlyActivityTrendIntentRules.ExtractCompanySymbol(request.Message);
             if (symbol is null)
             {
                 stepActivity?.SetTag("workflow.intent", "MonthlyActivityTrend");
@@ -1306,8 +1314,14 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             UsageAccountingResult? statementTableUsage = null;
             if (msg.Reservation is not null)
             {
+                // BUG-083: a quarterly table with no usable report (status "Unavailable") or no result at all is a
+                // non-answer and settles zero-charge, like every other supported request without rows.
+                var statementTableCompletion = financialStatementTableResult is null ||
+                    financialStatementTableResult.QuarterlyResult is { Status: "Unavailable" }
+                    ? SemanticBillingCompletionStatus.NoData
+                    : "Completed";
                 statementTableUsage = await billingFunctions.FinalizeAsync(
-                    msg.Reservation, "Completed", false, CancellationToken.None);
+                    msg.Reservation, statementTableCompletion, false, CancellationToken.None);
             }
 
             stepActivity?.SetTag("workflow.intent", "FinancialStatementTableLookup");
@@ -1649,10 +1663,45 @@ internal sealed class FinancialCopilotWorkflowDefinition(
 
         outcomeTelemetry.Record(msg.Request, outcome,
             msg.Request.ExternalUserId?.StartsWith("telegram:", StringComparison.Ordinal) == true ? "telegram" : "web-ai", msg.Now);
+        // Feature 178: a symbol that is not in the catalog is named in the reply.
+        var unresolvedSymbolText = outcome.ReasonCode is DialogueOutcomeReasonCodes.EntityAmbiguous or DialogueOutcomeReasonCodes.EntityNotFound
+            ? AiDialogueOutcomePolicy.ComposeUnresolvedSymbol(msg.Request.SemanticFrame, outcome.ReplyLanguage)
+            : null;
+        // Feature 178: one line per turn in which a symbol was corrected, offered as "did you mean", or not found.
+        // The typed word is question text; no user identity is logged.
+        if (msg.Request.SemanticFrame is { } symbolFrame &&
+            (symbolFrame.EntityCorrection is not null || unresolvedSymbolText is not null))
+            logger.LogInformation(
+                "Symbol understanding. Typed={Typed} CorrectedTo={CorrectedTo} CandidateCount={CandidateCount} Capability={Capability} Outcome={Outcome} CorrelationId={CorrelationId}",
+                symbolFrame.EntityCorrection?.Typed ?? symbolFrame.TypedEntityMention,
+                symbolFrame.EntityCorrection?.Symbol,
+                symbolFrame.EntityCandidates?.Count ?? 0,
+                symbolFrame.CapabilityCode,
+                outcome.Outcome,
+                msg.Request.CorrelationId);
+        // Feature 178 slice 2: one line per second attempt (outcome, where the rewritten question went). The rewrite is
+        // question text; no user identity is logged.
+        if (msg.Request.SecondAttemptOutcome is { } secondAttemptOutcome)
+            logger.LogInformation(
+                "Question rewrite. Outcome={Outcome} Rewritten={Rewritten} Capability={Capability} DialogueOutcome={DialogueOutcome} NoticeShown={NoticeShown} CorrelationId={CorrelationId}",
+                secondAttemptOutcome,
+                msg.Request.QuestionRewrite?.Rewritten,
+                msg.Request.SemanticFrame?.CapabilityCode,
+                outcome.Outcome,
+                msg.Request.QuestionRewrite is not null && QuestionRewrite.IsShownFor(outcome.Outcome),
+                msg.Request.CorrelationId);
+        // Feature 178 slice 2: a corrected symbol from the model that was not used (requirement 6).
+        if (msg.Request.SemanticFrame?.Interpretation.Evidence
+                .Where(item => item.Category == SymbolGroundingArbitration.IgnoredModelCorrectionEvidenceCategory)
+                .Select(item => item.Value)
+                .ToArray() is { Length: > 0 } ignoredCorrections)
+            logger.LogInformation(
+                "Model symbol correction ignored. Corrections={Corrections} CorrelationId={CorrelationId}",
+                string.Join(";", ignoredCorrections), msg.Request.CorrelationId);
         if (outcome.Outcome is DialogueOutcome.ClarificationNeeded or DialogueOutcome.DisambiguationNeeded)
         {
             clarificationRequired = true;
-            clarificationMessage = AiDialogueOutcomePolicy.ComposeSystemMessage(outcome, outcome.SafeDetail);
+            clarificationMessage = unresolvedSymbolText ?? AiDialogueOutcomePolicy.ComposeSystemMessage(outcome, outcome.SafeDetail);
             outcome = outcome with { SafeDetail = clarificationMessage };
         }
 
@@ -1675,7 +1724,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         var groundedAnswer = outcome.Outcome == DialogueOutcome.Answered || noValueLookup
             ? GroundAgentProse(
                 detectedIntent, msg.ScannerResult, msg.LookupResult, noValueLookup ? null : msg.AgentResponseText, consistencyContext)
-            : AiDialogueOutcomePolicy.ComposeSystemMessage(
+            : unresolvedSymbolText ?? AiDialogueOutcomePolicy.ComposeSystemMessage(
                 outcome,
                 detectedIntent == DetectedIntent.Unknown ? null : msg.AgentResponseText);
 
@@ -2435,7 +2484,9 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             SemanticRegistryVersion: EffectiveSemanticRegistryVersion(msg.Request),
             FinancialStatementValueSearchResult: msg.FinancialStatementValueSearchResult,
             GroundedAnalysis: msg.GroundedAnalysis,
-            Sources: msg.Sources);
+            Sources: msg.Sources,
+            EntityCorrection: msg.Request.SemanticFrame?.EntityCorrection,
+            QuestionRewrite: msg.Request.QuestionRewrite is { } rewrite && QuestionRewrite.IsShownFor(msg.Outcome) ? rewrite : null);
     }
 
     private static string? EffectiveSemanticCapabilityCode(AiQueryRequest request) =>

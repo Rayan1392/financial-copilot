@@ -22,8 +22,26 @@ public sealed class OptionPracticeOptions
     /// <summary>Virtual rial of a new account (OQ-247).</summary>
     public decimal StartingBalance { get; init; } = 1_000_000_000m;
 
+    // Change 174 broker-style-terminal: the shared option chain of the page.
+
+    /// <summary>How long one computed chain is shared by every user.</summary>
+    public int ChainCacheSeconds { get; init; } = 15;
+
+    /// <summary>Chains kept at once (one per underlying and expiry).</summary>
+    public int ChainCacheEntries { get; init; } = 100;
+
+    /// <summary>The longest a caller waits for a chain, and the longest one computation may run.</summary>
+    public int ChainWaitSeconds { get; init; } = 10;
+
+    /// <summary>The model figures are left out of a chain when they take longer than this.</summary>
+    public int ChainFiguresSeconds { get; init; } = 5;
+
     public bool IsValid() =>
-        StartingBalance is >= 1_000_000m and <= 100_000_000_000m && StartingBalance == decimal.Truncate(StartingBalance);
+        StartingBalance is >= 1_000_000m and <= 100_000_000_000m && StartingBalance == decimal.Truncate(StartingBalance) &&
+        ChainCacheSeconds is >= 1 and <= 300 &&
+        ChainCacheEntries is >= 1 and <= 1_000 &&
+        ChainWaitSeconds is >= 1 and <= 60 &&
+        ChainFiguresSeconds >= 1 && ChainFiguresSeconds < ChainWaitSeconds;
 }
 
 /// <summary>Tehran wall-clock time of an instant. Iran has had no daylight saving time since 2022.</summary>
@@ -81,6 +99,10 @@ public interface IPracticeAccountRepository
     Task<IReadOnlyList<PracticeOrder>> ListDecidedOrdersAsync(
         Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken);
 
+    /// <summary>Filled orders only, in the order and with the cursor of <see cref="ListDecidedOrdersAsync"/>.</summary>
+    Task<IReadOnlyList<PracticeOrder>> ListFilledOrdersAsync(
+        Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<PracticeEventItem>> ListEventsAsync(
         Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken);
 
@@ -125,6 +147,12 @@ public sealed record PracticeContractFigures(decimal? TheoreticalValue, decimal?
     public static readonly PracticeContractFigures None = new(null, null, null);
 }
 
+/// <summary>
+/// Change 174 broker-style-terminal (OQ-267): the newest stored trade price of a contract and its session. Shown beside the
+/// end-of-day value as an estimate; it never enters a balance, a total or a record.
+/// </summary>
+public sealed record PracticeLatestPrice(decimal Price, DateOnly TradingDate);
+
 /// <summary>Stored market data in the terms of the practice. Never calls a provider.</summary>
 public interface IPracticeMarketReader
 {
@@ -153,6 +181,30 @@ public interface IPracticeMarketReader
     /// <summary>The stored books of these contracts; one without a stored level 1 is absent.</summary>
     Task<IReadOnlyDictionary<Guid, PracticeBook>> GetBooksAsync(
         IReadOnlyCollection<Guid> contractInstrumentIds, DateOnly date, CancellationToken cancellationToken);
+
+    // Change 174 broker-style-terminal.
+
+    /// <summary>Underlyings with an unexpired listed option, and the one with the largest option trade value.</summary>
+    Task<PracticeUnderlyings> ListUnderlyingsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Contracts of one expiry (the nearest when <paramref name="expiry"/> is null) with their stored books and session
+    /// prices; null when the underlying is unknown or has no unexpired listed option.
+    /// </summary>
+    Task<PracticeChainMarket?> GetChainAsync(string underlyingSymbol, DateOnly? expiry, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The figures of the quote (Feature 170) for every contract of the expiry, by normalised symbol; null when they could
+    /// not be computed. Cancellation is passed on.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, PracticeContractFigures>?> GetChainFiguresAsync(
+        string underlyingSymbol, DateOnly expiry, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The newest stored trade price of each of these contracts, in one query; a contract without a positive price is absent.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, PracticeLatestPrice>> ListLatestPricesAsync(
+        IReadOnlyCollection<Guid> contractInstrumentIds, CancellationToken cancellationToken);
 }
 
 public enum PracticeRunKind
@@ -211,7 +263,14 @@ public sealed record PracticeAccountView(
     IReadOnlySet<Guid> ExerciseClosed,
     bool ResetAllowed,
     bool SessionFillEnabled,
-    bool EndOfDayEnabled);
+    bool EndOfDayEnabled)
+{
+    /// <summary>Latest trade prices of the open positions' contracts by instrument (OQ-267); a missing one is absent.</summary>
+    public IReadOnlyDictionary<Guid, PracticeLatestPrice> LatestPrices { get; init; } = new Dictionary<Guid, PracticeLatestPrice>();
+
+    /// <summary>The trade fee rate, so the estimate with the latest price can take off the fee a sale would pay (OQ-267).</summary>
+    public decimal TradeFeeRate { get; init; }
+}
 
 /// <param name="TradingDate">The date an order placed now is judged on.</param>
 /// <param name="BreakEvenAtZero">Break-even at expiry is this plus <paramref name="BreakEvenPerRial"/> × premium.</param>
@@ -261,7 +320,10 @@ public enum PracticeHistoryKind
     Orders,
     Events,
     Ledger,
-    Records
+    Records,
+
+    /// <summary>Change 174 broker-style-terminal: filled orders only; the page is in <c>Orders</c>.</summary>
+    Trades
 }
 
 /// <summary>One page of one list; only the list of <paramref name="Kind"/> is filled.</summary>

@@ -5,6 +5,12 @@ namespace FinancialCopilot.Application.AI.Orchestration;
 public interface ICapabilityInterpreter
 {
     QueryInterpretation Interpret(string message);
+
+    /// <summary>
+    /// Feature 178: interprets with the company mentions the symbol catalog found in the message, so a company is
+    /// recognized by what it is and not by where it stands in the sentence.
+    /// </summary>
+    QueryInterpretation Interpret(string message, SymbolGrounding? grounding) => Interpret(message);
 }
 
 public sealed class DeterministicCapabilityInterpreter(
@@ -26,6 +32,10 @@ public sealed class DeterministicCapabilityInterpreter(
     /// <summary>Evidence value marking a V2 governed report table (Feature 144 quarterly or Feature 154 balance sheet).</summary>
     public const string Feature154GovernedReportEvidence = "feature154-v2-governed-report";
     public const string Feature161GovernedReportEvidence = "feature161-v2-governed-report";
+    /// <summary>Evidence value for a governed product-revenue-mix phrase («کگل بیشتر از چه محصولی درآمد دارد؟»).</summary>
+    public const string ProductRevenueCompositionEvidence = "product-revenue-composition";
+    /// <summary>Evidence value for an explicit Feature 129 product-sales comparison.</summary>
+    public const string MonthlyProductComparisonEvidence = "monthly-product-comparison";
 
     private static readonly HashSet<string> FinancialAndPeriodEntityExclusions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -36,6 +46,10 @@ public sealed class DeterministicCapabilityInterpreter(
     };
     private static readonly string[] ScreeningWords = ["screen", "filter", "stocks", "سهام", "فیلتر", "شرط"];
     private static readonly string[] TrendWords = ["trend", "chart", "graph", "روند", "چارت", "نمودار"];
+    private static readonly string[] MonthlySalesAverageWords = ["متوسط فروش", "میانگین فروش"];
+    // «رکیب» at a word start is a misspelled «ترکیب» (ProductSemanticIntentRules lists it as a composition marker).
+    private static readonly System.Text.RegularExpressions.Regex MisspelledCompositionWord = new(
+        @"(?<!\p{L})رکیب", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     private static readonly string[] AnalysisWords = ["analysis", "analyze", "review", "تحلیل", "بررسی", "ارزیابی", "وضعیت"];
     // Valuation-opinion phrasing («فولاد ارزنده است؟») is a stock-analysis request, but only when a symbol is present.
     private static readonly string[] ValuationOpinionWords = ["undervalued", "overvalued", "ارزنده"];
@@ -78,12 +92,19 @@ public sealed class DeterministicCapabilityInterpreter(
         NonEntityWords.UnionWith(["ارزنده", "undervalued", "overvalued"]);
         // Feature 159: «تحلیل جامع فولاد» names one entity, فولاد; «جامع» only qualifies the analysis.
         NonEntityWords.UnionWith(["جامع"]);
+        // «وضعیت گیج P/E فولاد چگونه است؟» names one entity, فولاد; the status/question words are glue.
+        NonEntityWords.UnionWith(["وضعیت", "چگونه", "چطور", "چطوره"]);
+        // «متوسط فروش 12 ماهه کچاد»: the measure qualifiers are not entities.
+        NonEntityWords.UnionWith(["متوسط", "میانگین", "ماهه"]);
         NonEntityWords.UnionWith(["گزارش", "گزارشات", "گزارشهای", "گزارش‌های", "های", "ها", "فصلی"]);
         NonEntityWords.UnionWith(["industry", "group", "صنعت", "گروه", "با", "در", "داخل", "compare", "rank", "ranking", "pair", "دو", "نمادها", "symbol", "symbols", "its", "relative", "valuation"]);
     }
 
-    public QueryInterpretation Interpret(string message)
+    public QueryInterpretation Interpret(string message) => Interpret(message, null);
+
+    public QueryInterpretation Interpret(string message, SymbolGrounding? grounding)
     {
+        var companyPhrases = grounding?.CompanyPhrases;
         var started = Stopwatch.GetTimestamp();
         var original = message ?? string.Empty;
         // Feature 154 (V2): recognition runs on the alias-canonical text; the interpretation keeps the original text.
@@ -155,14 +176,16 @@ public sealed class DeterministicCapabilityInterpreter(
                 ? cashFlowReport.Request!.CompanyQuery
                 : balanceSheetReport
                 ? FinancialStatementTableIntentRules.BuildV2Query(original, _feature161).CompanyQuery
-                : FinancialStatementTableIntentRules.BuildV2QuarterlyQuery(original).CompanyQuery;
+                : FinancialStatementTableIntentRules.QuarterlyCompanyEntityMention(
+                    FinancialStatementTableIntentRules.BuildV2QuarterlyQuery(original).CompanyQuery);
             entities = string.IsNullOrWhiteSpace(tableCompany)
                 ? []
                 : [new EntityMention(tableCompany, Math.Max(original.IndexOf(tableCompany, StringComparison.OrdinalIgnoreCase), 0),
                     tableCompany.Length, QueryValueProvenance.UserExplicit, "company")];
         }
         else if (FinancialStatementTableIntentRules.LooksLikeQuarterlyReportTableQuery(original) &&
-            FinancialStatementTableIntentRules.BuildQuarterlyQuery(original).CompanyQuery is { } quarterlyCompany &&
+            FinancialStatementTableIntentRules.QuarterlyCompanyEntityMention(
+                FinancialStatementTableIntentRules.BuildQuarterlyQuery(original).CompanyQuery) is { } quarterlyCompany &&
             !string.IsNullOrWhiteSpace(quarterlyCompany))
         {
             var companyStart = original.IndexOf(quarterlyCompany, StringComparison.OrdinalIgnoreCase);
@@ -176,16 +199,17 @@ public sealed class DeterministicCapabilityInterpreter(
                     "company")
             ];
         }
+        var isProductRevenueCompositionPhrase = ProductRevenueMixIntentRules.LooksLikeProductRevenueMixQuery(original, isV2: _feature154);
         var isProductRevenueComposition =
-            ProductRevenueMixIntentRules.LooksLikeProductRevenueMixQuery(original, isV2: _feature154) ||
+            isProductRevenueCompositionPhrase ||
             ProductSemanticIntentRules.LooksLikeProductRevenueComposition(original) ||
             ProductSemanticIntentRules.LooksLikeProductRevenueComposition(normalized) ||
             normalized.Contains("\u062a\u0631\u06a9\u06cc\u0628", StringComparison.Ordinal) &&
             normalized.Contains("\u0641\u0631\u0648\u0634", StringComparison.Ordinal) &&
             normalized.Contains("\u0645\u062d\u0635\u0648\u0644", StringComparison.Ordinal);
         var monthlyProductTrendQuery = !isProductRevenueComposition &&
-            MonthlyProductTrendIntentRules.LooksLikeMonthlyProductTrendQuery(original)
-                ? MonthlyProductTrendIntentRules.BuildQuery(original)
+            MonthlyProductTrendIntentRules.LooksLikeMonthlyProductTrendQuery(original, companyPhrases)
+                ? MonthlyProductTrendIntentRules.BuildQuery(original, companyPhrases)
                 : null;
         // Feature 154 (V2): statement-table reports with possessive suffixes («ترازنامه‌اش») are never product mentions.
         var productMention = isProductRevenueComposition || _feature154 && (quarterlyReport || balanceSheetReport)
@@ -256,7 +280,7 @@ public sealed class DeterministicCapabilityInterpreter(
                 entities[entityIndex] = entities[entityIndex] with { Text = cleaned, Length = cleaned.Length };
             }
             scores["product_revenue_mix"] = Math.Max(scores.GetValueOrDefault("product_revenue_mix"), 0.99m);
-            evidence.Add(new InterpretationEvidence("product_revenue_mix", "product-revenue-composition", QueryValueProvenance.UserExplicit));
+            evidence.Add(new InterpretationEvidence("product_revenue_mix", ProductRevenueCompositionEvidence, QueryValueProvenance.UserExplicit));
         }
         entities.RemoveAll(entity => entity.Text.Contains("\u062e\u0648\u062f", StringComparison.Ordinal) ||
                                      entity.EntityType is not "product" &&
@@ -278,8 +302,11 @@ public sealed class DeterministicCapabilityInterpreter(
                 entities[entityIndex] = entities[entityIndex] with { Text = cleaned, Length = cleaned.Length };
             }
         }
+        // «متوسط فروش 12 ماهه کچاد» is the company-wide monthly-sales average (AVG_12M_MONTHLY_SALES), not a
+        // 12-month financial-statement value, even though «12 ماهه» is also a statement-period clue.
         if (QueryNormalization.TryParseFinancialStatementClues(original, out _, out _) &&
             ContainsAny(normalized, MetricWords) &&
+            !ContainsAny(normalized, MonthlySalesAverageWords) &&
             !ContainsAny(normalized, ["below", "above", "under", "over", "زیر", "بالای", "کمتر از", "بیشتر از", "growth"]))
         {
             scores["financial_statement_value_search"] = Math.Max(scores.GetValueOrDefault("financial_statement_value_search"), 0.94m);
@@ -343,6 +370,31 @@ public sealed class DeterministicCapabilityInterpreter(
 
         if (scores.TryGetValue("ps_gauge_visualization", out var gaugeScore) && ContainsAny(normalized, ["p/s", "ps"]))
             scores["ps_gauge_visualization"] = Math.Max(gaugeScore, 0.98m);
+
+        // Feature 129: an explicit product-sales comparison («فروش محصولات کچاد بین 1403/03 و 1403/02 را مقایسه کن»)
+        // is the comparison capability, not the revenue mix its «محصول» word suggests. Its company is the one the
+        // comparison rule reads, so period and conjunction words («بین») never become company mentions.
+        if (!isProductRevenueCompositionPhrase && MonthlyProductComparisonIntentRules.LooksLikeMonthlyProductComparisonQuery(original))
+        {
+            scores["monthly_product_comparison"] = Math.Max(scores.GetValueOrDefault("monthly_product_comparison"), 0.99m);
+            evidence.Add(new InterpretationEvidence("monthly_product_comparison", MonthlyProductComparisonEvidence, QueryValueProvenance.UserExplicit));
+            var comparisonCompany = MonthlyProductComparisonIntentRules.BuildQuery(original).CompanyText;
+            if (!string.IsNullOrWhiteSpace(comparisonCompany) &&
+                !comparisonCompany.Equals(original.Trim(), StringComparison.Ordinal))
+            {
+                var companyStart = normalized.IndexOf(comparisonCompany, StringComparison.OrdinalIgnoreCase);
+                // «محصولات کچاد» is the company-wide product decomposition, never a product identity.
+                entities.Clear();
+                entities.Add(new EntityMention(
+                    comparisonCompany, Math.Max(companyStart, 0), comparisonCompany.Length,
+                    QueryValueProvenance.UserExplicit, "company"));
+            }
+        }
+
+        // A misspelled composition word («رکیب فروش محصولات کچاد») is not a recognized capability. The V2 workflow
+        // answers it as Unsupported (capability_not_recognized) instead of guessing the revenue mix or a metric.
+        if (_feature154 && !isProductRevenueCompositionPhrase && MisspelledCompositionWord.IsMatch(normalized))
+            scores.Clear();
 
         var candidates = scores
             .Where(item => registry.Find(item.Key)?.Enabled == true)
@@ -429,16 +481,26 @@ public sealed class DeterministicCapabilityInterpreter(
         evidence.Add(new InterpretationEvidence(code, matched, QueryValueProvenance.UserExplicit));
     }
 
+    /// <summary>True for a word that is vocabulary of the question itself and can never name a company.</summary>
+    public static bool IsNonEntityWord(string token) =>
+        NonEntityWords.Contains(token) || FinancialAndPeriodEntityExclusions.Contains(token) ||
+        token is "\u062e\u0648\u062f" or "\u062f\u0631" or "\u0628\u0627" ||
+        QueryNormalization.IsEntityDistractor(token) || PersianRequestWords.Contains(token);
+
+    /// <summary>
+    /// The one test for "this normalized word may be a company mention": used for entity extraction and for
+    /// grounding the message against the symbol catalog (Feature 178).
+    /// </summary>
+    public static bool IsEntityCandidateToken(string token) =>
+        token.Length >= 2 && !IsNonEntityWord(token) && !token.All(char.IsDigit) && token.Any(char.IsLetter);
+
     private static IReadOnlyList<EntityMention> ExtractEntities(string original, string normalized)
     {
         var result = new List<EntityMention>();
         var tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         foreach (var token in tokens)
         {
-            if (token.Length < 2 || NonEntityWords.Contains(token) || FinancialAndPeriodEntityExclusions.Contains(token) ||
-                token is "\u062e\u0648\u062f" or "\u062f\u0631" or "\u0628\u0627" || QueryNormalization.IsEntityDistractor(token) || token.All(char.IsDigit))
-                continue;
-            if (!token.Any(character => char.IsLetter(character))) continue;
+            if (!IsEntityCandidateToken(token)) continue;
             var tokenForMarker = QueryNormalization.Normalize(token);
             var mention = tokenForMarker.StartsWith("\u0645\u062d\u0635\u0648\u0644\u0627\u062a ", StringComparison.OrdinalIgnoreCase)
                 ? tokenForMarker["\u0645\u062d\u0635\u0648\u0644\u0627\u062a ".Length..].Trim()

@@ -29,3 +29,6 @@ backups/
 
 # Local Claude worktrees
 /.claude/worktrees/
+
+# Feature 178 slice 2: results of the owner's live evaluation (scripts/ai/178-slice2-live-eval.ps1)
+scripts/ai/*.result-*.csv

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -11,6 +12,7 @@ using FinancialCopilot.Infrastructure.Financial.Options;
 using FinancialCopilot.Infrastructure.OptionPractice;
 using FinancialCopilot.Infrastructure.OptionPractice.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
@@ -332,6 +334,66 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
         Assert.Null(await test.UseCases(TuesdayMorning).GetAsync(Guid.NewGuid(), actor, default));
     }
 
+    // ── Change 174 broker-style-terminal: latest prices and the trades list ──
+
+    [SkippableFact]
+    public async Task Trades_PageOnlyFilledOrders_NewestFirst_WithTheOrdersCursor()
+    {
+        await using var test = await Scenario.CreateAsync(fixture);
+        var (tenant, actor) = await test.OrderedAsync();
+        var (_, stranger) = await test.OrderedAsync(tenant);
+        // Two filled orders decided at the same moment: the cursor's identity part must keep both.
+        var filled = await test.AddDecidedOrdersAsync(actor,
+        [
+            ("Filled", 1), ("Unfilled", 2), ("Filled", 3), ("Cancelled", 4), ("Filled", 5), ("Filled", 5), ("Unfilled", 6),
+            ("Filled", 7), ("Cancelled", 8), ("Filled", 9), ("Unfilled", 10)
+        ]);
+        await test.AddDecidedOrdersAsync(stranger, [("Filled", 11)]);
+
+        var (seen, cursor, pages) = (new List<Guid>(), (string?)null, 0);
+        do
+        {
+            var page = (await test.UseCases(TuesdayEvening).HistoryAsync(tenant, actor, PracticeHistoryKind.Trades, cursor, 2, default))!;
+            Assert.Equal(PracticeHistoryKind.Trades, page.Kind);
+            Assert.All(page.Orders, order => Assert.Equal(PracticeOrderStatus.Filled, order.Status));
+            Assert.Empty(page.Events);
+            seen.AddRange(page.Orders.Select(order => order.Id));
+            (cursor, pages) = (page.Next, pages + 1);
+        }
+        while (cursor is not null);
+
+        Assert.Equal(filled.OrderByDescending(item => item.At).ThenByDescending(item => item.Id).Select(item => item.Id), seen);
+        Assert.Equal(3, pages);
+        Assert.Equal(11, (await test.UseCases(TuesdayEvening).HistoryAsync(tenant, actor, PracticeHistoryKind.Orders, null, 50, default))!.Orders.Count);
+        Assert.Null(await test.UseCases(TuesdayEvening).HistoryAsync(tenant, actor, PracticeHistoryKind.Trades, "2026-12-01", 2, default));
+    }
+
+    [SkippableFact]
+    public async Task Account_CarriesTheNewestTradePriceOfEachPosition_FromOneQuery()
+    {
+        await using var test = await Scenario.CreateAsync(fixture);
+        var (tenant, actor) = await test.OrderedAsync();
+        await test.AddRowAsync(Tuesday, ask: 140m, askDepth: 10, price: 138m, computedAt: TuesdayEvening);
+        await test.Run(TuesdayEvening).ExecuteAsync(Tuesday, default);
+        var before = (await test.UseCases(TuesdayEvening).GetAsync(tenant, actor, default))!;
+        var held = Assert.Single(before.Account.OpenPositions);
+        Assert.Empty(before.LatestPrices);
+
+        // Two sources: the newest positive price counts; a zero from a provider is no price.
+        await test.AddQuoteAsync(held.Contract.InstrumentId, 151m, Tuesday, TuesdayEvening, "TsetmcWebService");
+        await test.AddQuoteAsync(held.Contract.InstrumentId, 156m, Wednesday, TuesdayEvening.AddHours(17), "Sample");
+        await test.AddQuoteAsync(held.Contract.InstrumentId, 0m, Wednesday, TuesdayEvening.AddHours(18), "Zero");
+
+        var view = (await test.UseCases(TuesdayEvening.AddHours(19)).GetAsync(tenant, actor, default))!;
+        Assert.Equal(new PracticeLatestPrice(156m, Wednesday), view.LatestPrices[held.Contract.InstrumentId]);
+
+        var commands = new CommandCounter();
+        var prices = await test.MarketReader(TuesdayEvening, commands)
+            .ListLatestPricesAsync([held.Contract.InstrumentId, test.Other, Guid.NewGuid()], default);
+        Assert.Equal([held.Contract.InstrumentId], prices.Keys);
+        Assert.Equal(1, commands.Count);
+    }
+
     [SkippableFact]
     public async Task Reset_StartsTheNextCycle_AndRetentionRemovesTheClosedOneLater()
     {
@@ -544,6 +606,19 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
         Assert.Equal((0m, 1_000_000_000m - 280_280m, 276_000m, "2026-12-01"),
             (done.GetProperty("reserved").GetDecimal(), done.GetProperty("cash").GetDecimal(),
              done.GetProperty("positionsValue").GetDecimal(), done.GetProperty("lastProcessedDate").GetString()));
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null),
+            (position.GetProperty("latestPrice").ValueKind, position.GetProperty("latestTradingDate").ValueKind));
+
+        // Change 174 broker-style-terminal: the newest trade price beside the end-of-day value, and the trades list.
+        await test.AddQuoteAsync(test.Call, 152m, Tuesday, TuesdayEvening, "TsetmcWebService");
+        var latest = (await user.GetFromJsonAsync<JsonElement>(me)).GetProperty("positions")[0];
+        Assert.Equal((152m, "2026-12-01"),
+            (latest.GetProperty("latestPrice").GetDecimal(), latest.GetProperty("latestTradingDate").GetString()));
+        Assert.Equal(0.001m, (await user.GetFromJsonAsync<JsonElement>(me)).GetProperty("tradeFeeRate").GetDecimal());
+        var trades = await user.GetFromJsonAsync<JsonElement>(me + "/history?kind=trades");
+        Assert.Equal(("trades", "filled"),
+            (trades.GetProperty("kind").GetString(),
+             Assert.Single(trades.GetProperty("orders").EnumerateArray()).GetProperty("outcome").GetString()));
     }
 
     private static HttpClient Client(Factory factory, bool dataAdmin)
@@ -572,6 +647,95 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
                 services.AddDbContext<FinancialIngestionDbContext>(options => options.UseNpgsql(connectionString));
             });
         }
+    }
+
+    // ── Change 174 broker-style-terminal: the chain over stored rows ─────────
+
+    [SkippableFact]
+    public async Task Chain_ReadsBothSidesWithTheirSessionPrices_AndTheSuggestedUnderlying()
+    {
+        await using var test = await Scenario.CreateAsync(fixture);
+        await test.SeedChainAsync();
+        var reader = test.MarketReader(TuesdayEvening);
+
+        // Stored with the Arabic Kaf, asked for with the Persian one.
+        var other = await reader.GetChainAsync("کاوه", null, default);
+        Assert.NotNull(other);
+        Assert.Equal("كاوه", other.UnderlyingSymbol);
+
+        var chain = await reader.GetChainAsync("اخابر", null, default);
+        Assert.NotNull(chain);
+        Assert.Equal((1_480m, Tuesday, Tuesday.AddDays(60)), (chain.UnderlyingPrice, chain.UnderlyingTradingDate, chain.Expiry));
+        Assert.Equal(new PracticeSessionPrices(Tuesday, 1_480m, 1_470m, 1_400m), chain.UnderlyingSession);
+
+        var call = Assert.Single(chain.Contracts, contract => contract.Side == PracticeOptionSide.Call);
+        Assert.Equal((Symbol, 1_400m, 1_000, 100L), (call.Symbol, call.Strike, call.Size, call.OpenInterest));
+        // The daily row wins over an intraday row of the same session.
+        Assert.Equal(new PracticeSessionPrices(Tuesday, 150m, 148m, 140m), call.Session);
+        Assert.Equal(new PracticeLevel(139m, 4, 141m, 6), call.Level);
+
+        var put = Assert.Single(chain.Contracts, contract => contract.Side == PracticeOptionSide.Put);
+        Assert.Equal("طمخاي9025", put.Symbol);
+        // Only intraday rows: the newest one; a price the provider stored as 0 is unknown.
+        Assert.Equal(new PracticeSessionPrices(Tuesday, 60m, null, 50m), put.Session);
+        Assert.Equal(new PracticeLevel(null, null, null, null), put.Level);
+
+        Assert.Null(await reader.GetChainAsync("ناشناخته", null, default));
+        var unlisted = await reader.GetChainAsync("اخابر", Tuesday.AddDays(61), default);
+        Assert.NotNull(unlisted);
+        Assert.Empty(unlisted.Contracts);
+
+        var underlyings = await reader.ListUnderlyingsAsync(default);
+        Assert.Equal(["اخابر", "كاوه"], underlyings.Symbols.Order(StringComparer.Ordinal));
+        // «خودرو» traded the most, but its only contract has expired.
+        Assert.Equal("كاوه", underlyings.Suggested);
+    }
+
+    [SkippableFact]
+    public async Task Chain_ThroughTheApi_IsComputedOnceForEveryUser()
+    {
+        await using var test = await Scenario.CreateAsync(fixture);
+        await test.SeedChainAsync();
+        using var factory = new Factory(test.ConnectionString, TuesdayEvening);
+        using var first = Client(factory, dataAdmin: false);
+        using var second = Client(factory, dataAdmin: false);
+
+        var one = await first.GetFromJsonAsync<JsonElement>("/api/v1/option-practice/me/chain?underlying=" + Uri.EscapeDataString("اخابر"));
+        var two = await second.GetFromJsonAsync<JsonElement>("/api/v1/option-practice/me/chain?underlying=" + Uri.EscapeDataString("اخابر"));
+
+        Assert.Equal(one.GetProperty("computedAt").GetString(), two.GetProperty("computedAt").GetString());
+        Assert.Equal(1_400m, one.GetProperty("atTheMoneyStrike").GetDecimal());
+        var row = Assert.Single(one.GetProperty("rows").EnumerateArray());
+        Assert.Equal((Symbol, "طمخاي9025"), (row.GetProperty("call").GetProperty("symbol").GetString(),
+            row.GetProperty("put").GetProperty("symbol").GetString()));
+        Assert.Equal(7.14m, row.GetProperty("call").GetProperty("lastChangePercent").GetDecimal());
+        Assert.Equal(5.71m, one.GetProperty("underlyingChangePercent").GetDecimal());
+    }
+
+    /// <summary>
+    /// Task 1.5 on synthetic volume: one expiry of 401 contracts, each with 60 intraday and 20 daily rows, read four times
+    /// over pooled connections as in production, after ANALYZE. The first read compiles the queries. Prints the cost; the
+    /// bound is loose so a busy machine does not fail it.
+    /// </summary>
+    [SkippableFact]
+    public async Task Chain_OfALargeUnderlying_IsReadWithinASecond()
+    {
+        await using var test = await Scenario.CreateAsync(fixture);
+        await test.SeedLargeChainAsync(contracts: 400, intradayRows: 60, dailyRows: 20);
+        var timings = new List<double>();
+        var reader = test.PooledMarketReader(TuesdayEvening);
+        for (var run = 0; run < 4; run++)
+        {
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            var chain = await reader.GetChainAsync("اخابر", Tuesday.AddDays(60), default);
+            timings.Add(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            Assert.Equal(401, chain!.Contracts.Count);
+            Assert.All(chain.Contracts.Where(contract => contract.Symbol.StartsWith("ضحجم", StringComparison.Ordinal)),
+                contract => Assert.NotNull(contract.Session));
+        }
+
+        output.WriteLine($"Chain of 401 contracts: {string.Join(", ", timings.Select(ms => $"{ms:0} ms"))}");
+        Assert.True(timings.Skip(1).Min() < 1_000, $"Too slow: {string.Join(", ", timings)}");
     }
 
     private static PlacePracticeOrderCommand Order(Guid tenant, Guid actor, string key) =>
@@ -739,6 +903,190 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
             }
         }
 
+        public EfCorePracticeMarketReader MarketReader(DateTimeOffset now) => Market(new FixedTimeProvider(now));
+
+        public Guid Call => _call;
+        public Guid Other => _other;
+
+        /// <summary>A reader whose queries are counted.</summary>
+        public EfCorePracticeMarketReader MarketReader(DateTimeOffset now, CommandCounter commands)
+        {
+            var db = Track(new FinancialIngestionDbContext(new DbContextOptionsBuilder<FinancialIngestionDbContext>()
+                .UseNpgsql(_database.ConnectionString).AddInterceptors(commands).Options));
+            var clock = new FixedTimeProvider(now);
+            return new EfCorePracticeMarketReader(
+                db, new EfCoreOptionChainReader(db, clock), new NoFigures(), new NoChainFigures(), new EfCoreInstrumentTradingStateReader(db),
+                NullLogger<EfCorePracticeMarketReader>.Instance);
+        }
+
+        public async Task AddQuoteAsync(Guid instrument, decimal price, DateOnly date, DateTimeOffset asOf, string provider)
+        {
+            await using var db = _database.CreateContext();
+            db.LatestMarketQuotes.Add(new LatestMarketQuoteRow
+            {
+                Id = Guid.NewGuid(), ProviderName = provider, TradingInstrumentId = instrument, LatestPrice = price,
+                SourceKind = "intraday", TradingDate = date, AsOf = asOf
+            });
+            await db.SaveChangesAsync();
+        }
+
+        /// <summary>
+        /// Decided orders written as rows, copies of the actor's first order, decided <c>Minute</c> minutes after Tuesday
+        /// evening; returns the filled ones.
+        /// </summary>
+        public async Task<IReadOnlyList<(Guid Id, DateTimeOffset At)>> AddDecidedOrdersAsync(
+            Guid actor, (string Status, int Minute)[] orders)
+        {
+            await using var db = Practice();
+            var account = await db.Accounts.SingleAsync(row => row.ActorId == actor);
+            var template = await db.Orders.AsNoTracking().OrderBy(row => row.CreatedAt).FirstAsync(row => row.AccountId == account.Id);
+            var filled = new List<(Guid, DateTimeOffset)>();
+            foreach (var (status, minute) in orders)
+            {
+                var row = (PracticeOrderRow)db.Entry(template).CurrentValues.ToObject();
+                var at = TuesdayEvening.AddMinutes(minute);
+                row.Id = Guid.NewGuid();
+                row.IdempotencyKey = "decided-" + row.Id.ToString("N");
+                row.Status = status;
+                row.Outcome = status == "Unfilled" ? nameof(PracticeOrderOutcome.NoSeller) : status;
+                row.Reserve = 0m;
+                (row.DecidedAt, row.DecidedOn) = (at, Tuesday);
+                (row.FillPrice, row.Fee) = status == "Filled" ? (140m, 280m) : ((decimal?)null, (decimal?)null);
+                db.Orders.Add(row);
+                if (status == "Filled") filled.Add((row.Id, at));
+            }
+
+            await db.SaveChangesAsync();
+            return filled;
+        }
+
+        /// <summary>Over pooled connections, as in production: the fixture opens a new connection per query.</summary>
+        public EfCorePracticeMarketReader PooledMarketReader(DateTimeOffset now)
+        {
+            var db = Track(new FinancialIngestionDbContext(new DbContextOptionsBuilder<FinancialIngestionDbContext>()
+                .UseNpgsql(new NpgsqlConnectionStringBuilder(_database.ConnectionString) { Pooling = true, MaxPoolSize = 20 }.ConnectionString)
+                .Options));
+            var clock = new FixedTimeProvider(now);
+            return new EfCorePracticeMarketReader(
+                db, new EfCoreOptionChainReader(db, clock), new NoFigures(), new NoChainFigures(), new EfCoreInstrumentTradingStateReader(db),
+                NullLogger<EfCorePracticeMarketReader>.Instance);
+        }
+
+        /// <summary>Contracts of the usual underlying and expiry with a quote, a level and session rows of past days.</summary>
+        public async Task SeedLargeChainAsync(int contracts, int intradayRows, int dailyRows)
+        {
+            await using var db = _database.CreateContext();
+            db.ChangeTracker.AutoDetectChangesEnabled = false;
+            for (var index = 0; index < contracts; index++)
+            {
+                var id = AddInstrument(db, 5000 + index, "ضحجم" + index, $"IRO9BIG{index:00000}");
+                db.OptionContracts.Add(new OptionContractRow
+                {
+                    Id = Guid.NewGuid(), TradingInstrumentId = id, UnderlyingInstrumentId = _underlying, Side = index % 2 == 0 ? "Call" : "Put",
+                    StrikePrice = 1_000m + 10 * (index / 2), ExpiryDate = Tuesday.AddDays(60), BeginDate = Tuesday.AddDays(-60),
+                    ContractSize = 1000, OpenInterest = index, PreviousOpenInterest = index, OpenInterestObservedAt = TuesdayMorning,
+                    FirstSeenAt = TuesdayMorning, LastSynchronizedAt = TuesdayMorning
+                });
+                db.LatestMarketQuotes.Add(new LatestMarketQuoteRow
+                {
+                    Id = Guid.NewGuid(), ProviderName = "TsetmcWebService", TradingInstrumentId = id, LatestPrice = 100m + index,
+                    SourceKind = "intraday", TradingDate = Tuesday, AsOf = TuesdayMorning
+                });
+                db.OptionOrderBookLevels.Add(new OptionOrderBookLevelRow
+                {
+                    TradingInstrumentId = id, Level = 1, BidPrice = 99m, BidVolume = 5, AskPrice = 101m, AskVolume = 5,
+                    ObservedAt = TuesdayMorning, ProviderTime = new TimeOnly(10, 0)
+                });
+                for (var row = 0; row < intradayRows; row++)
+                    db.IntradayTradeSnapshots.Add(new IntradayTradeSnapshotRow
+                    {
+                        Id = Guid.NewGuid(), ProviderName = "TsetmcWebService", ExternalSnapshotId = Guid.NewGuid(), TradingInstrumentId = id,
+                        TradingDate = Tuesday.AddDays(-(row / 6)), LastTradedPrice = 100m, ClosingPrice = 99m, PriceYesterday = 95m,
+                        ReceivedAt = TuesdayMorning.AddDays(-(row / 6)).AddMinutes(-(row % 6) * 10)
+                    });
+                for (var row = 1; row <= dailyRows; row++)
+                    db.DailyInstrumentTrades.Add(new DailyInstrumentTradeRow
+                    {
+                        Id = Guid.NewGuid(), ProviderName = "TsetmcWebService", ExternalTradeId = Guid.NewGuid(), TradingInstrumentId = id,
+                        TradingDate = Tuesday.AddDays(-row), LastTradedPrice = 100m, ClosingPrice = 99m, PriceYesterday = 95m,
+                        SourceInsertedAt = TuesdayEvening.AddDays(-row)
+                    });
+            }
+
+            db.ChangeTracker.DetectChanges();
+            await db.SaveChangesAsync();
+            // As a production database: the planner has statistics of the tables.
+            await db.Database.ExecuteSqlRawAsync("ANALYZE");
+        }
+
+        /// <summary>
+        /// A put beside the usual call, session rows of both and of the underlying, and two more underlyings with option
+        /// trade values: «كاوه» (Arabic Kaf, listed) and «خودرو» (the largest value, its only contract expired).
+        /// </summary>
+        public async Task SeedChainAsync()
+        {
+            await using var db = _database.CreateContext();
+            var put = AddInstrument(db, 2003, "طمخاي9025", "IRO9MKBT0C01");
+            var kaveh = AddInstrument(db, 1002, "كاوه", "IRO1KAVH0001");
+            var kavehCall = AddInstrument(db, 2004, "ضكاوه9025", "IRO9KAVH0A01");
+            var khodro = AddInstrument(db, 1003, "خودرو", "IRO1IKCO0001");
+            var khodroCall = AddInstrument(db, 2005, "ضخود9001", "IRO9IKCO0A01");
+            db.OptionContracts.AddRange(
+                Contract(put, _underlying, "Put", Tuesday.AddDays(60)),
+                Contract(kavehCall, kaveh, "Call", Tuesday.AddDays(30)),
+                Contract(khodroCall, khodro, "Call", Tuesday.AddDays(-1)));
+            db.LatestMarketQuotes.AddRange(
+                Quote(_call, 150m), Quote(put, 60m), Quote(kaveh, 900m));
+            db.DailyInstrumentTrades.AddRange(
+                Daily(_underlying, 1_480m, 1_470m, 1_400m),
+                Daily(_call, 150m, 148m, 140m));
+            db.IntradayTradeSnapshots.AddRange(
+                Intraday(_call, 151m, 149m, 140m, TuesdayMorning.AddHours(1)),
+                Intraday(put, 55m, 54m, 50m, TuesdayMorning),
+                Intraday(put, 60m, 0m, 50m, TuesdayMorning.AddHours(1)));
+            db.OptionOrderBookLevels.Add(new OptionOrderBookLevelRow
+            {
+                TradingInstrumentId = _call, Level = 1, BidPrice = 139m, BidVolume = 4, AskPrice = 141m, AskVolume = 6,
+                ObservedAt = TuesdayMorning, ProviderTime = new TimeOnly(10, 0)
+            });
+            db.OptionDailyAnalytics.AddRange(
+                Snapshot(_call, _underlying, 1_000_000m), Snapshot(kavehCall, kaveh, 5_000_000m), Snapshot(khodroCall, khodro, 9_000_000m));
+            await db.SaveChangesAsync();
+
+            static OptionContractRow Contract(Guid id, Guid underlying, string side, DateOnly expiry) => new()
+            {
+                Id = Guid.NewGuid(), TradingInstrumentId = id, UnderlyingInstrumentId = underlying, Side = side, StrikePrice = 1_400m,
+                ExpiryDate = expiry, BeginDate = Tuesday.AddDays(-60), ContractSize = 1000, OpenInterest = 50, PreviousOpenInterest = 40,
+                OpenInterestObservedAt = TuesdayMorning, FirstSeenAt = TuesdayMorning, LastSynchronizedAt = TuesdayMorning
+            };
+
+            static LatestMarketQuoteRow Quote(Guid id, decimal price) => new()
+            {
+                Id = Guid.NewGuid(), ProviderName = "TsetmcWebService", TradingInstrumentId = id, LatestPrice = price,
+                SourceKind = "intraday", TradingDate = Tuesday, AsOf = TuesdayMorning
+            };
+
+            static DailyInstrumentTradeRow Daily(Guid id, decimal last, decimal closing, decimal yesterday) => new()
+            {
+                Id = Guid.NewGuid(), ProviderName = "TsetmcWebService", ExternalTradeId = Guid.NewGuid(), TradingInstrumentId = id,
+                TradingDate = Tuesday, LastTradedPrice = last, ClosingPrice = closing, PriceYesterday = yesterday,
+                SourceInsertedAt = TuesdayEvening
+            };
+
+            static IntradayTradeSnapshotRow Intraday(Guid id, decimal last, decimal closing, decimal yesterday, DateTimeOffset received) => new()
+            {
+                Id = Guid.NewGuid(), ProviderName = "TsetmcWebService", ExternalSnapshotId = Guid.NewGuid(), TradingInstrumentId = id,
+                TradingDate = Tuesday, LastTradedPrice = last, ClosingPrice = closing, PriceYesterday = yesterday, ReceivedAt = received
+            };
+
+            static OptionDailyAnalyticsRow Snapshot(Guid contract, Guid underlying, decimal tradeValue) => new()
+            {
+                Id = Guid.NewGuid(), TradingInstrumentId = contract, UnderlyingInstrumentId = underlying, TradingDate = Tuesday, Side = "Call",
+                StrikePrice = 1_400m, ContractSize = 1_000, ExpiryDate = Tuesday.AddDays(60), UnderlyingPrice = 1_480m, PriceBasisKind = "none",
+                TradeValue = tradeValue, Flags = "", ModelVersion = 1, Source = "EndOfDay", ComputedAt = TuesdayEvening
+            };
+        }
+
         public async ValueTask DisposeAsync()
         {
             foreach (var context in _contexts) await context.DisposeAsync();
@@ -749,7 +1097,7 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
         {
             var db = Track(_database.CreateContext());
             return new EfCorePracticeMarketReader(
-                db, new EfCoreOptionChainReader(db, clock), new NoFigures(), new EfCoreInstrumentTradingStateReader(db),
+                db, new EfCoreOptionChainReader(db, clock), new NoFigures(), new NoChainFigures(), new EfCoreInstrumentTradingStateReader(db),
                 NullLogger<EfCorePracticeMarketReader>.Instance);
         }
 
@@ -773,10 +1121,30 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
 
     private static readonly PracticeFees Fees = new(0.001m, 0.0005m, 0.005m);
 
+    /// <summary>Counts the commands a context sends.</summary>
+    private sealed class CommandCounter : DbCommandInterceptor
+    {
+        private int _count;
+        public int Count => Volatile.Read(ref _count);
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _count);
+            return ValueTask.FromResult(result);
+        }
+    }
+
     private sealed class NoFigures : IOptionContractAnalyticsUseCase
     {
         public Task<OptionContractAnalysisOutcome> ExecuteAsync(OptionContractAnalysisQuery query, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("The figures fail; the order form must not.");
+    }
+
+    private sealed class NoChainFigures : IOptionChainAnalyticsUseCase
+    {
+        public Task<OptionChainAnalysisOutcome> ExecuteAsync(OptionChainAnalysisQuery query, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The figures fail; the chain must not.");
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

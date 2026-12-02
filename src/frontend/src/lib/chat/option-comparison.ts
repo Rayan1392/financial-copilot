@@ -78,6 +78,13 @@ export interface OptionComparison {
     historicalVolatility: number;
     volatilityWindowDays: number;
   } | null;
+  /** Version 3: the expiry the question named; the server uses it to ask the saved answer again. */
+  requestedExpiryDate?: string | null;
+}
+
+/** Changes when a comparison is computed from newer market data: the order book or the underlying's price. */
+export function optionComparisonDataTime(data: OptionComparison): string {
+  return `${data.orderBookObservedAt ?? ""}|${data.underlyingObservedAt}|${data.openInterestObservedAt ?? ""}`;
 }
 
 export const OPTION_VIEW_TITLE: Record<OptionComparisonView, string> = {

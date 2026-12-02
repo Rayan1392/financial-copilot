@@ -4,16 +4,17 @@ import { cancelPracticeOrder, type PracticeOrder } from "@/lib/option-practice.f
 import { day, moment, rial, sideText } from "@/lib/option-practice/format";
 import { PRACTICE_TEXT, outcomeText } from "@/lib/option-practice/wording";
 import { usePracticeWrite } from "./practice-queries";
-import { Notice, ROW, SECONDARY, Section } from "./practice-ui";
+import { Notice, ROW, SECONDARY } from "./practice-ui";
 
-export function PendingOrders({ orders }: { orders: PracticeOrder[] }) {
+/** The pending orders with their reserve and cancel buttons (the orders tab, requirement 24). */
+export function PendingOrderList({ orders }: { orders: PracticeOrder[] }) {
   const cancel = useServerFn(cancelPracticeOrder);
   const { mutation, notice } = usePracticeWrite<string, PracticeOrder>(
     (orderId) => cancel({ data: { orderId } }),
     () => "سفارش لغو شد.",
   );
   return (
-    <Section title="سفارش‌های باز">
+    <>
       {orders.length === 0 ? (
         <p className="text-sm text-muted-foreground">{PRACTICE_TEXT.noPending}</p>
       ) : (
@@ -39,21 +40,7 @@ export function PendingOrders({ orders }: { orders: PracticeOrder[] }) {
         </ul>
       )}
       <Notice notice={notice} />
-    </Section>
-  );
-}
-
-export function DecidedOrders({ orders }: { orders: PracticeOrder[] }) {
-  return orders.length === 0 ? null : (
-    <Section title="آخرین نتیجه‌ها">
-      <ul className="space-y-2">
-        {orders.map((order) => (
-          <li key={order.id} className={ROW}>
-            <OrderLines order={order} />
-          </li>
-        ))}
-      </ul>
-    </Section>
+    </>
   );
 }
 
@@ -72,6 +59,9 @@ export function OrderLines({ order }: { order: PracticeOrder }) {
       <p>
         {buying ? "سقف" : "کف"} {rial(order.limitPrice)}؛ روز بررسی: {day(order.tradingDate)}
       </p>
+      {order.status === "pending" && order.reserve > 0 && (
+        <p className="text-muted-foreground">کنار گذاشته برای این سفارش: {rial(order.reserve)}</p>
+      )}
       {order.sessionCheckedAt && (
         <p className="text-muted-foreground">
           بررسی در ساعت بازار ({moment(order.sessionCheckedAt)}):{" "}

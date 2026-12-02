@@ -97,11 +97,25 @@ public sealed class EfCorePracticeAccountRepository(OptionPracticeDbContext dbCo
             ? PracticeRows.ToDomain(row)
             : null;
 
-    public async Task<IReadOnlyList<PracticeOrder>> ListDecidedOrdersAsync(
-        Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PracticeOrder>> ListDecidedOrdersAsync(
+        Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken) =>
+        ListOrdersAsync(
+            dbContext.Orders.AsNoTracking().Where(row => row.AccountId == accountId && row.Status != PracticeOrderRow.Pending),
+            after, take, cancellationToken);
+
+    public Task<IReadOnlyList<PracticeOrder>> ListFilledOrdersAsync(
+        Guid accountId, PracticeCursor? after, int take, CancellationToken cancellationToken) =>
+        ListOrdersAsync(
+            dbContext.Orders.AsNoTracking().Where(row => row.AccountId == accountId && row.Status == FilledStatus),
+            after, take, cancellationToken);
+
+    // As PracticeRows writes the status.
+    private const string FilledStatus = nameof(PracticeOrderStatus.Filled);
+
+    /// <summary>Newest decision first, on the (account, decided) index; the cursor is the last item seen.</summary>
+    private static async Task<IReadOnlyList<PracticeOrder>> ListOrdersAsync(
+        IQueryable<PracticeOrderRow> orders, PracticeCursor? after, int take, CancellationToken cancellationToken)
     {
-        var orders = dbContext.Orders.AsNoTracking()
-            .Where(row => row.AccountId == accountId && row.Status != PracticeOrderRow.Pending);
         if (after is { } cursor)
             orders = orders.Where(row =>
                 row.DecidedAt < cursor.At || (row.DecidedAt == cursor.At && row.Id.CompareTo(cursor.Id) < 0));

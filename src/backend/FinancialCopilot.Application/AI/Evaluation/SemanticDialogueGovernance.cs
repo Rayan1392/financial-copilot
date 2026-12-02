@@ -583,6 +583,7 @@ public static class SemanticEvaluationDatasetCatalog
         Case("product-value-fa", "\u0641\u0648\u0644\u0627\u062f \u0645\u062d\u0635\u0648\u0644\u0627\u062a \u06af\u0631\u0645\u0634 \u0686\u0642\u062f\u0631 \u0641\u0631\u0648\u062e\u062a\u0647\u061f", "fa", "product_sales_value", ["product_sales_value"], ["product_revenue_mix", "product_sales_trend"]),
         Case("product-trend-fa", "\u0631\u0648\u0646\u062f \u0641\u0631\u0648\u0634 \u0645\u062d\u0635\u0648\u0644\u0627\u062a \u06af\u0631\u0645 \u0641\u0648\u0644\u0627\u062f\u061f", "fa", "product_sales_trend", ["product_sales_trend"], ["product_revenue_mix", "product_sales_value"]),
         Case("product-fa", "ترکیب فروش محصولات فولاد", "fa", "product_revenue_mix", ["product_revenue_mix"], ["symbol_metric_lookup"]),
+        Case("product-comparison-fa", "فروش محصولات فولاد بین 1403/03 و 1403/02 را مقایسه کن", "fa", "monthly_product_comparison", ["monthly_product_comparison"], ["product_revenue_mix"]),
         Case("statement-table-fa", "جدول صورت سود و زیان فولاد", "fa", "financial_statement_table", ["financial_statement_table"], ["financial_statement_period_analysis"]),
         Case("statement-analysis-fa", "صورت مالی فولاد را تحلیل کن", "fa", "financial_statement_period_analysis", ["financial_statement_period_analysis"], ["comprehensive_analysis"]),
         Case("disclosure-fa", "آخرین اطلاعیه‌های فولاد", "fa", "disclosure_listing", ["disclosure_listing"], []),

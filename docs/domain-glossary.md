@@ -74,6 +74,18 @@ A tradable stock ticker in the Iranian capital market.
 
 The legal entity behind one or more symbols.
 
+### Symbol Catalog (فهرست نمادها)
+
+The in-memory list of the companies a chat question can name: each company's symbols, names and provider tier, read from `Companies` and refreshed on an interval (Feature 178). A word of a question is a company mention when the catalog knows it, wherever it stands in the sentence. Owner: `ISymbolCatalog`; matching: `SymbolCatalogMatcher`.
+
+### Symbol Correction (اصلاح نماد)
+
+Reading a mistyped symbol as the symbol it is one typing slip away from («ثبهسار» → «ثبهساز»): same length, one substitution between confusable letters or one swap of neighbouring letters, exactly one such symbol, and no other symbol one edit away (Feature 178, `SymbolCorrectionPolicy`). The answer says what was assumed. A typo that does not meet the rule is answered with "did you mean" candidates instead. When the model names one of those candidates, it becomes the first button; the model never corrects on its own (Feature 178 slice 2, OQ-314).
+
+### Question Rewrite (بازنویسی پرسش)
+
+One retry of a chat question that was not understood (no capability recognized, or a company the catalog does not know and has no close symbol for): the model rewrites it once into the wording of a supported capability («فولاد چه خبر؟» → «روند فروش فولاد»), and the rewrite is used only when it keeps the question's symbols and adds none (Feature 178 slice 2, `IQuestionRewriteProvider`, `QuestionRewriteValidator`). An answer computed for a rewrite says how the question was understood («پرسش را این‌طور فهمیدم: «…»»). Never twice in one turn, never on a pending question or a button reply.
+
 ### Industry
 
 The sector or industry classification of a company.
@@ -343,6 +355,7 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **Top-level order volume (حجم سطر اول):** contracts offered (ask, for calls and puts) or asked for (bid, for covered calls) at the price where a fill starts: the best level of the side with an order. Not the sum of the levels, which only limits a fill.
 - **Traded volume (حجم معاملات):** contracts traded in one session. In the option comparison it is the daily row of the underlying's session, else the newest intraday row of it; the running total can fall when the exchange cancels trades.
 - **Option comparison (Feature 168):** the assistant answer that lists the calls, puts or covered calls of one underlying per expiry with these measures and neutral highlights. It compares and does not rank by quality.
+- **Option answer refresh (به‌روزرسانی):** a saved option answer computed again from the data stored now, for the owner of the message. It is free, is not an assistant turn and changes nothing that is saved; the refreshed figures live in the open page only. The server rebuilds the question from the saved payload.
 - **Instrument stub:** an instrument row created from a feed that carries no symbol; its symbol is the numeric instrument code until the daily trade feed or the instruments sync names it.
 
 ## Market Prices and Option Analytics (Feature 169)

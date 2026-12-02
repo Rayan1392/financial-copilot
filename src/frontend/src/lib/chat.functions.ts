@@ -12,6 +12,11 @@ import type { CashFlowReportResult } from "@/components/app/cash-flow-report/cas
 import type { ValuationGaugeCardsResult } from "@/lib/chat/valuation-gauges";
 import type { OptionComparison } from "@/lib/chat/option-comparison";
 import type { OptionAnalytics } from "@/lib/chat/option-analytics";
+import {
+  optionRefreshFailureCode,
+  type OptionAnswerPayload,
+  type OptionAnswerRefreshResult,
+} from "@/lib/chat/option-answer-refresh";
 import type { ProductionSalesTrend } from "@/lib/chat/production-sales-trend";
 
 export interface ChatThread {
@@ -28,6 +33,19 @@ export interface ChatMessage {
   created_at: string;
 }
 
+/** Feature 178: the mistyped symbol an answer's company was read from. */
+export interface EntityCorrection {
+  typed: string;
+  symbol: string;
+  companyName: string;
+}
+
+/** Feature 178 slice 2: the rewritten question an answer was computed for. */
+export interface QuestionRewrite {
+  original: string;
+  rewritten: string;
+}
+
 export interface AssistantChatBlock {
   message: string;
   intent: string;
@@ -35,6 +53,8 @@ export interface AssistantChatBlock {
   outcomeReasonCode?: string;
   replyLanguage?: string;
   languageGuardApplied?: boolean;
+  entityCorrection?: EntityCorrection | null;
+  questionRewrite?: QuestionRewrite | null;
   confidence?: number;
   creditsUsed: number;
   suggestedQuestions: string[];
@@ -510,6 +530,8 @@ export interface AssistantContentResponse {
   providerFallbackOccurred?: boolean;
   workflowCorrelationId?: string;
   suggestedActions?: SuggestedAction[];
+  entityCorrection?: EntityCorrection | null;
+  questionRewrite?: QuestionRewrite | null;
   groundedAnalysis?: GroundedAnalysisHint | null;
   sources?: ExternalSource[] | null;
 }
@@ -780,6 +802,9 @@ export interface ChatCapabilityAvailability {
   optionPractice?: boolean;
   /** Change 077: monthly production and sales quantity answers; absent on an older API. */
   productionSalesTrend?: boolean;
+  /** Change 168 «option-answer-refresh»: the refresh button of option cards and its gap; absent on an older API. */
+  optionAnswerRefresh?: boolean;
+  optionAnswerRefreshGapSeconds?: number;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })
@@ -797,6 +822,33 @@ export const getOptionUnderlyings = createServerFn({ method: "GET" })
   .handler(async ({ context }) =>
     financialCopilotServerApi<string[]>(context, "/api/v1/market/options/underlyings"),
   );
+
+/**
+ * Change 168 «option-answer-refresh»: the option payload of one saved answer computed from the data stored now. Not
+ * charged and not a turn. A refusal the card can name comes back as a code; anything else is «failed».
+ */
+export const refreshOptionAnswer = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((d) =>
+    z.object({ threadId: z.string().uuid(), messageId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ context, data }): Promise<OptionAnswerRefreshResult> => {
+    try {
+      const payload = await financialCopilotServerApi<OptionAnswerPayload>(
+        context,
+        `/api/ai/v1/conversations/${data.threadId}/messages/${data.messageId}/option-refresh`,
+      );
+      return {
+        ok: true,
+        optionComparison: payload.optionComparison ?? null,
+        optionAnalytics: payload.optionAnalytics ?? null,
+      };
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError)
+        return { ok: false, code: optionRefreshFailureCode(error.status, error.problem?.detail) };
+      return { ok: false, code: "failed" };
+    }
+  });
 
 function mapThread(row: ConversationSummaryResponse): ChatThread {
   return {

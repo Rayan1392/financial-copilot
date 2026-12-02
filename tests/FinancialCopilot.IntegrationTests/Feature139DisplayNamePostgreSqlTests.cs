@@ -19,7 +19,9 @@ public sealed class Feature139DisplayNamePostgreSqlTests(PostgreSqlIntegrationFi
     {
         await using var database = await fixture.CreateBillingDatabaseAsync();
         await using var auth = database.CreateAuthContext();
-        var previousMigration = auth.Database.GetMigrations().Last(name => !name.EndsWith(Migration, StringComparison.Ordinal));
+        // The migration right before this one: later Auth migrations exist, so "the last other migration" is not it.
+        var migrations = auth.Database.GetMigrations().ToList();
+        var previousMigration = migrations[migrations.FindIndex(name => name.EndsWith(Migration, StringComparison.Ordinal)) - 1];
         await auth.Database.MigrateAsync(previousMigration);
 
         var tenantId = Guid.NewGuid();

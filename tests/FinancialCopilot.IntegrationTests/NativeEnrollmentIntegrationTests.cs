@@ -31,7 +31,9 @@ public sealed class NativeEnrollmentIntegrationTests(NativeEnrollmentApiFactory 
     {
         var launched = await LaunchUserAsync(factory);
         var initialBilling = await ReadCreditStateAsync(factory, launched.UserId);
-        Assert.Equal(25m, initialBilling.Balance);
+        // One-time Free allowance is 250 (specs/013-billing-and-credits-domain/subscription-credit-periods.md,
+        // "Current correction (2026-11-02)"); it was 25 when this test was written.
+        Assert.Equal(250m, initialBilling.Balance);
         Assert.Equal(1, initialBilling.GrantCount);
         var email = NewEmail();
         var usersBefore = await CountUsersAsync(factory);

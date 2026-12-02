@@ -3,6 +3,7 @@ using FinancialCopilot.Application.FinancialData.Options.Analytics;
 using FinancialCopilot.Application.OptionPractice;
 using FinancialCopilot.Domain.Financial.MarketPrices.TradingStates;
 using FinancialCopilot.Domain.Financial.Options.Analytics;
+using FinancialCopilot.Domain.Financial.Services;
 using FinancialCopilot.Domain.OptionPractice;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,7 @@ public sealed class EfCorePracticeMarketReader(
     FinancialIngestionDbContext dbContext,
     IOptionMarketSnapshotReader snapshots,
     IOptionContractAnalyticsUseCase analytics,
+    IOptionChainAnalyticsUseCase chainAnalytics,
     IInstrumentTradingStateReader tradingStates,
     ILogger<EfCorePracticeMarketReader> logger) : IPracticeMarketReader
 {
@@ -137,6 +139,183 @@ public sealed class EfCorePracticeMarketReader(
             PracticeClock.MomentOf(row.Level.ObservedAt), row.Level.ProviderTime,
             quotedOn.TryGetValue(row.Contract.UnderlyingInstrumentId, out var quoted) ? quoted : null,
             IsHalted(states, row.Contract.TradingInstrumentId) || IsHalted(states, row.Contract.UnderlyingInstrumentId)));
+    }
+
+    // ── Change 174 broker-style-terminal: the chain of the page ──────────────────
+
+    /// <summary>Ranked candidates read for the suggested underlying; the first one that still has a listed option wins.</summary>
+    private const int SuggestionCandidates = 20;
+
+    public async Task<PracticeUnderlyings> ListUnderlyingsAsync(CancellationToken cancellationToken)
+    {
+        var symbols = await snapshots.ListUnderlyingSymbolsAsync(cancellationToken);
+        if (symbols.Count == 0 || await FindNewestSnapshotDateAsync(cancellationToken) is not { } newest)
+            return new PracticeUnderlyings(symbols, null);
+
+        var ranked = await dbContext.OptionDailyAnalytics.AsNoTracking()
+            .Where(row => row.TradingDate == newest && row.Source == OptionDailyAnalyticsRow.EndOfDaySource && row.TradeValue > 0)
+            .GroupBy(row => row.UnderlyingInstrumentId)
+            .Select(group => new { Id = group.Key, Value = group.Sum(row => row.TradeValue) })
+            .OrderByDescending(item => item.Value)
+            .Take(SuggestionCandidates)
+            .Select(item => item.Id)
+            .ToListAsync(cancellationToken);
+        var names = await (
+                from instrument in dbContext.TradingInstruments.AsNoTracking()
+                join company in dbContext.Companies.AsNoTracking()
+                    on instrument.NormalizedCompanyId equals company.Id into companyRows
+                from company in companyRows.DefaultIfEmpty()
+                where ranked.Contains(instrument.Id)
+                select new { instrument.Id, instrument.Symbol, TseSymbol = company == null ? null : company.TseSymbol })
+            .ToListAsync(cancellationToken);
+        // Named as the listed symbols are: the company's exchange symbol when there is one (as the snapshot reader).
+        var listed = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var symbol in symbols) listed.TryAdd(PersianSymbolNormalizer.Normalize(symbol), symbol);
+        var suggested = ranked
+            .Select(id => names.FirstOrDefault(name => name.Id == id))
+            .Where(name => name is not null)
+            .Select(name => listed.GetValueOrDefault(
+                PersianSymbolNormalizer.Normalize(string.IsNullOrWhiteSpace(name!.TseSymbol) ? name.Symbol : name.TseSymbol)))
+            .FirstOrDefault(symbol => symbol is not null);
+        return new PracticeUnderlyings(symbols, suggested);
+    }
+
+    public async Task<PracticeChainMarket?> GetChainAsync(
+        string underlyingSymbol, DateOnly? expiry, CancellationToken cancellationToken)
+    {
+        if (await snapshots.GetAsync(underlyingSymbol, expiry, 1, cancellationToken) is not { } snapshot) return null;
+        var contracts = snapshot.Contracts.Where(contract => contract.InstrumentId is not null).ToArray();
+        var chosen = expiry ?? (contracts.Length > 0 ? contracts.Min(contract => contract.ExpiryDate) : snapshot.AvailableExpiryDates[0]);
+        var ids = contracts.Select(contract => contract.InstrumentId!.Value).ToList();
+        if (snapshot.UnderlyingInstrumentId is { } underlyingId) ids.Add(underlyingId);
+        var sessions = await SessionPricesAsync(ids, cancellationToken);
+
+        return new PracticeChainMarket(
+            snapshot.UnderlyingSymbol,
+            snapshot.Underlying is { LastPrice: > 0 } underlying ? underlying.LastPrice : null,
+            snapshot.Underlying?.TradingDate,
+            snapshot.UnderlyingInstrumentId is { } id ? sessions.GetValueOrDefault(id) : null,
+            chosen,
+            snapshot.AvailableExpiryDates,
+            contracts.Select(contract =>
+            {
+                var level1 = contract.Levels.FirstOrDefault(level => level.Level == OptionOrderBookLevel.MinLevel);
+                return new PracticeChainContract(
+                    contract.InstrumentId!.Value,
+                    contract.Symbol,
+                    contract.Side == OptionSide.Call ? PracticeOptionSide.Call : PracticeOptionSide.Put,
+                    contract.StrikePrice,
+                    contract.ContractSize,
+                    new PracticeLevel(level1?.BidPrice, level1?.BidVolume, level1?.AskPrice, level1?.AskVolume),
+                    sessions.GetValueOrDefault(contract.InstrumentId!.Value),
+                    contract.OpenInterest);
+            }).ToArray(),
+            snapshot.OrderBookObservedAt);
+    }
+
+    public async Task<IReadOnlyDictionary<string, PracticeContractFigures>?> GetChainFiguresAsync(
+        string underlyingSymbol, DateOnly expiry, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var figures = new Dictionary<string, PracticeContractFigures>(StringComparer.Ordinal);
+            // One side after the other: both use this unit of work's single database context.
+            foreach (var side in (OptionSide[])[OptionSide.Call, OptionSide.Put])
+            {
+                var outcome = await chainAnalytics.ExecuteAsync(
+                    new OptionChainAnalysisQuery(underlyingSymbol, expiry, side), cancellationToken);
+                if (outcome.Analysis is null) return null;
+                foreach (var row in outcome.Analysis.Rows)
+                    figures[PersianSymbolNormalizer.Normalize(row.ContractSymbol)] = new PracticeContractFigures(
+                        row.TheoreticalValue.Value, row.ImpliedVolatility.Value, row.Greeks?.PerShare.Delta);
+            }
+
+            return figures;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(
+                exception, "Option practice could not compute the chain figures of {Underlying} {Expiry}.", underlyingSymbol, expiry);
+            return null;
+        }
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, PracticeLatestPrice>> ListLatestPricesAsync(
+        IReadOnlyCollection<Guid> contractInstrumentIds, CancellationToken cancellationToken)
+    {
+        var ids = contractInstrumentIds.Distinct().ToArray();
+        if (ids.Length == 0) return new Dictionary<Guid, PracticeLatestPrice>();
+        // A few quote rows per contract (one per source) for at most the account's open positions; the newest one counts.
+        var rows = await dbContext.LatestMarketQuotes.AsNoTracking()
+            .Where(row => ids.Contains(row.TradingInstrumentId) && row.LatestPrice > 0)
+            .Select(row => new { row.TradingInstrumentId, row.LatestPrice, row.TradingDate, row.AsOf })
+            .ToListAsync(cancellationToken);
+        // A quote stored before its session was recorded has no date (the column's default); a price is never shown without one.
+        return rows
+            .Where(row => row.TradingDate != DateOnly.MinValue)
+            .GroupBy(row => row.TradingInstrumentId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(row => row.AsOf).Select(row => new PracticeLatestPrice(row.LatestPrice, row.TradingDate)).First());
+    }
+
+    /// <summary>
+    /// The stored session row of each instrument's latest quote: the daily row of that date when there is one, else the
+    /// newest intraday row of that date. Scalar subqueries per quote row on the (instrument, date) and (instrument,
+    /// received) indexes; one query for the whole chain.
+    /// </summary>
+    private async Task<Dictionary<Guid, PracticeSessionPrices>> SessionPricesAsync(
+        IReadOnlyCollection<Guid> instrumentIds, CancellationToken cancellationToken)
+    {
+        var ids = instrumentIds.Distinct().ToArray();
+        var rows = await dbContext.LatestMarketQuotes.AsNoTracking()
+            .Where(quote => ids.Contains(quote.TradingInstrumentId))
+            .Select(quote => new
+            {
+                quote.TradingInstrumentId,
+                quote.TradingDate,
+                quote.AsOf,
+                DailyLast = dbContext.DailyInstrumentTrades
+                    .Where(row => row.TradingInstrumentId == quote.TradingInstrumentId && row.TradingDate == quote.TradingDate)
+                    .OrderByDescending(row => row.SourceInsertedAt).ThenByDescending(row => row.Id)
+                    .Select(row => (decimal?)row.LastTradedPrice).FirstOrDefault(),
+                DailyClosing = dbContext.DailyInstrumentTrades
+                    .Where(row => row.TradingInstrumentId == quote.TradingInstrumentId && row.TradingDate == quote.TradingDate)
+                    .OrderByDescending(row => row.SourceInsertedAt).ThenByDescending(row => row.Id)
+                    .Select(row => (decimal?)row.ClosingPrice).FirstOrDefault(),
+                DailyYesterday = dbContext.DailyInstrumentTrades
+                    .Where(row => row.TradingInstrumentId == quote.TradingInstrumentId && row.TradingDate == quote.TradingDate)
+                    .OrderByDescending(row => row.SourceInsertedAt).ThenByDescending(row => row.Id)
+                    .Select(row => (decimal?)row.PriceYesterday).FirstOrDefault(),
+                IntradayLast = dbContext.IntradayTradeSnapshots
+                    .Where(row => row.TradingInstrumentId == quote.TradingInstrumentId && row.TradingDate == quote.TradingDate)
+                    .OrderByDescending(row => row.ReceivedAt).ThenByDescending(row => row.Id)
+                    .Select(row => (decimal?)row.LastTradedPrice).FirstOrDefault(),
+                IntradayClosing = dbContext.IntradayTradeSnapshots
+                    .Where(row => row.TradingInstrumentId == quote.TradingInstrumentId && row.TradingDate == quote.TradingDate)
+                    .OrderByDescending(row => row.ReceivedAt).ThenByDescending(row => row.Id)
+                    .Select(row => (decimal?)row.ClosingPrice).FirstOrDefault(),
+                IntradayYesterday = dbContext.IntradayTradeSnapshots
+                    .Where(row => row.TradingInstrumentId == quote.TradingInstrumentId && row.TradingDate == quote.TradingDate)
+                    .OrderByDescending(row => row.ReceivedAt).ThenByDescending(row => row.Id)
+                    .Select(row => (decimal?)row.PriceYesterday).FirstOrDefault()
+            })
+            .ToListAsync(cancellationToken);
+
+        var prices = new Dictionary<Guid, PracticeSessionPrices>();
+        foreach (var row in rows.GroupBy(row => row.TradingInstrumentId).Select(group => group.MaxBy(row => row.AsOf)!))
+        {
+            if (row.DailyLast is not null || row.DailyClosing is not null)
+                prices[row.TradingInstrumentId] = Prices(row.TradingDate, row.DailyLast, row.DailyClosing, row.DailyYesterday);
+            else if (row.IntradayLast is not null || row.IntradayClosing is not null)
+                prices[row.TradingInstrumentId] = Prices(row.TradingDate, row.IntradayLast, row.IntradayClosing, row.IntradayYesterday);
+        }
+
+        return prices;
+
+        // A provider stores 0 for a price it does not have.
+        static PracticeSessionPrices Prices(DateOnly date, decimal? last, decimal? closing, decimal? yesterday) =>
+            new(date, last is > 0 ? last : null, closing is > 0 ? closing : null, yesterday is > 0 ? yesterday : null);
     }
 
     /// <summary>As the flags of the stored rows: an unknown state is not a halt.</summary>

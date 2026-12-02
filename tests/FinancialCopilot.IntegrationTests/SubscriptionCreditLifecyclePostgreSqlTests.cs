@@ -50,8 +50,11 @@ public sealed class SubscriptionCreditLifecyclePostgreSqlTests(PostgreSqlIntegra
         Assert.Empty(await verify.PaidExpiryCooldowns.Where(row => row.CustomerAccountId == account.Id).ToListAsync());
     }
 
+    // Feature 152 (specs/152-tahlilapp-unlimited-subscription/spec.md, "Overlapping windows"): future Plus-to-Pro
+    // transfers are not performed; the remaining Plus credits stay on their own source. Concurrent events must still
+    // create exactly one Pro period and one Pro grant (BUG-061).
     [SkippableFact]
-    public async Task ConcurrentPlusToProEventsAcrossIndependentConnections_TransferCreditsExactlyOnce()
+    public async Task ConcurrentPlusToProEventsAcrossIndependentConnections_GrantProExactlyOnceWithoutTransfer()
     {
         await using var database = await fixture.CreateBillingDatabaseAsync();
         var tenantId = Guid.NewGuid();
@@ -134,8 +137,11 @@ public sealed class SubscriptionCreditLifecyclePostgreSqlTests(PostgreSqlIntegra
         var walletAfter = await verify.WalletProjections.SingleAsync(row => row.CustomerAccountId == accountId);
         Assert.Equal(2660m, walletAfter.Balance);
         Assert.Single(await verify.SubscriptionCreditPeriods.Where(row => row.CustomerAccountId == accountId && row.PlanCode == "Pro").ToListAsync());
-        Assert.Equal(-60m, await verify.UsageLedgerEntries.Where(row => row.CustomerAccountId == accountId && row.OperationCode == "Billing.SubscriptionCreditTransferOut").SumAsync(row => row.CreditsCharged));
-        Assert.Equal(60m, await verify.UsageLedgerEntries.Where(row => row.CustomerAccountId == accountId && row.OperationCode == "Billing.SubscriptionCreditTransferIn").SumAsync(row => row.CreditsCharged));
+        var plusAfter = await verify.SubscriptionCreditPeriods.SingleAsync(row => row.CustomerAccountId == accountId && row.PlanCode == "Plus");
+        Assert.Equal(SubscriptionCreditLifecycleService.ActiveStatus, plusAfter.Status);
+        Assert.Equal(60m, plusAfter.RemainingCredits);
+        Assert.False(await verify.UsageLedgerEntries.AnyAsync(row => row.CustomerAccountId == accountId &&
+            (row.OperationCode == "Billing.SubscriptionCreditTransferOut" || row.OperationCode == "Billing.SubscriptionCreditTransferIn")));
         Assert.Single(await verify.UsageLedgerEntries.Where(row => row.CustomerAccountId == accountId && row.OperationCode == "Billing.SubscriptionCreditGrant" && row.CreditsCharged == 2600m).ToListAsync());
     }
 

@@ -59,7 +59,7 @@ The measure tells the card which list to show first; the card always carries the
 ### 2. Window
 
 - At most the last **6** report months on file. A longer request is capped at 6, and the answer says so.
-- Default without a named window: **holders and top holders: the latest month**; **entries, exits, buyers, sellers, overview: the last 3 months** (OQ-317).
+- Default without a named window: **holders and top holders: the latest month**; **entries, exits, buyers, sellers, overview: the last 3 months** (OQ-321).
 - Months follow the Jalali month of `PeriodEndDate`. «این ماه» means the latest month on file, not today's month.
 - A fund that has not filed the latest month is shown with its own latest month («آخرین گزارش: مهر»).
 
@@ -67,7 +67,7 @@ The measure tells the card which list to show first; the card always carries the
 
 - The question's company (resolver output) maps to its ordinary-share instruments: `TradingInstruments` with `NormalizedCompanyId = company` and ISIN `IRO…` (all boards and IRO1/IRO3 lines of the issuer).
 - Fund lines count when their `TradingInstrumentId` is one of them, or when the line is unresolved and an admin mapping points its normalized name to one of them.
-- Rights (حق تقدم) and other lines of the issuer are not counted in slice 1 (OQ-320).
+- Rights (حق تقدم) and other lines of the issuer are not counted in slice 1 (OQ-324).
 
 ### 4. Routing (Feature 178)
 
@@ -110,7 +110,7 @@ Same visual language as the redesigned changes board (179 change `changes-board`
 ### 8. Slices
 
 - **Slice 1** (this proposal): everything above.
-- **Slice 2** (later, own plan): questions without a share («صندوق‌ها این ماه بیشتر چه خریدند؟»، «پرطرفدارترین سهم بین صندوق‌ها»), filters by fund type («صندوق‌های اهرمی»، needs a fund category source), two shares compared (OQ-318, OQ-319).
+- **Slice 2** (later, own plan): questions without a share («صندوق‌ها این ماه بیشتر چه خریدند؟»، «پرطرفدارترین سهم بین صندوق‌ها»), filters by fund type («صندوق‌های اهرمی»، needs a fund category source), two shares compared (OQ-322, OQ-323).
 
 ## Alternatives Considered
 
@@ -130,8 +130,8 @@ Same visual language as the redesigned changes board (179 change `changes-board`
 
 | Id | Question | Proposal |
 |---|---|---|
-| OQ-317 | Default window when the question names none. | Holders: latest month; movements and overview: last 3 months; never more than 6. |
-| OQ-318 | Questions without a share (market-wide fund flows). | Slice 2. |
-| OQ-319 | Filters by fund type (equity, leveraged, mixed, fixed income). | Slice 2, after a fund category source is chosen. |
-| OQ-320 | Rights (حق تقدم) of the share. | Not counted in slice 1; mentioned in the details when a fund holds them. |
-| OQ-321 | Click on a fund. | Inline details plus «پرتفوی کامل این صندوق» (charged as a normal question). |
+| OQ-321 | Default window when the question names none. | Holders: latest month; movements and overview: last 3 months; never more than 6. |
+| OQ-322 | Questions without a share (market-wide fund flows). | Slice 2. |
+| OQ-323 | Filters by fund type (equity, leveraged, mixed, fixed income). | Slice 2, after a fund category source is chosen. |
+| OQ-324 | Rights (حق تقدم) of the share. | Not counted in slice 1; mentioned in the details when a fund holds them. |
+| OQ-325 | Click on a fund. | Inline details plus «پرتفوی کامل این صندوق» (charged as a normal question). |

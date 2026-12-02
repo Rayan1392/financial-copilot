@@ -23,7 +23,8 @@ public sealed class EfCoreAdminChatHistoryQueries(
         "ComprehensiveAnalysisResult", "FinancialStatementAnalysisResult", "FinancialStatementTableResult",
         "ProductRevenueMixResult", "MonthlyActivityTrendResult", "MonthlySalesQualityRankingResult",
         "DisclosureListingResult", "PsVisualizationResult", "MonthlyProductComparisonResult",
-        "FinancialStatementValueSearchResult", "MonthlyProductTrendResult", "ProductionSalesTrendResult"
+        "FinancialStatementValueSearchResult", "MonthlyProductTrendResult", "ProductionSalesTrendResult",
+        "FundPortfolioCard"
     };
 
     public async Task<AdminChatHistoryPage> GetPageAsync(

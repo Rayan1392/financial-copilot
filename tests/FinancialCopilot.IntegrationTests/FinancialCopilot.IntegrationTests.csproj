@@ -35,4 +35,11 @@
     <Compile Include="..\..\tools\SemanticCatalog\EvaluationConfigurationLoader.cs" Link="TestSupport\EvaluationConfigurationLoader.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Feature 179: the real monthly disclosure workbook, kept once in the unit test fixtures. -->
+    <Content Include="..\FinancialCopilot.UnitTests\Fixtures\FundPortfolio\ahrom-1405-08.xlsx" Link="Fixtures\FundPortfolio\ahrom-1405-08.xlsx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>

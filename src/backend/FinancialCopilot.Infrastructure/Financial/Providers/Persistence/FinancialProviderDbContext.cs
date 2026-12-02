@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using FinancialCopilot.Infrastructure.Financial.FundPortfolio;
 
 namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence;
@@ -34,6 +34,8 @@ public sealed class FinancialProviderDbContext(DbContextOptions<FinancialProvide
     public DbSet<FundPortfolioValuationQualitySnapshotRow> FundPortfolioValuationQualitySnapshots => Set<FundPortfolioValuationQualitySnapshotRow>();
     public DbSet<FundPortfolioAnalyticsSnapshotRow> FundPortfolioAnalyticsSnapshots => Set<FundPortfolioAnalyticsSnapshotRow>();
     public DbSet<FundPortfolioSignalRow> FundPortfolioSignals => Set<FundPortfolioSignalRow>();
+    public DbSet<FundPortfolioWorkbookFileRow> FundPortfolioWorkbookFiles => Set<FundPortfolioWorkbookFileRow>();
+    public DbSet<FundPortfolioImportPreviewRow> FundPortfolioImportPreviews => Set<FundPortfolioImportPreviewRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(

@@ -68,7 +68,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     // Change 168 «option-answer-refresh»: the «به‌روزرسانی» button of option cards (OptionAnswers:RefreshEnabled) and
     // the seconds a card waits between two refreshes.
     bool OptionAnswerRefresh = false,
-    int OptionAnswerRefreshGapSeconds = 0);
+    int OptionAnswerRefreshGapSeconds = 0,
+    // Feature 179: the fund portfolio card, behind FundPortfolioAnswers:Enabled.
+    bool FundPortfolio = false);
 
 /// <summary>
 /// Change 168 «option-answer-refresh»: the option payload of a message computed from the data stored now; the member
@@ -136,7 +138,9 @@ public sealed record AiQueryHttpResponse(
     // Feature 178: the mistyped symbol this answer's company was read from; absent when nothing was corrected.
     EntityCorrectionHttpResponse? EntityCorrection = null,
     // Feature 178 slice 2: the rewritten question this answer was computed for.
-    QuestionRewriteHttpResponse? QuestionRewrite = null);
+    QuestionRewriteHttpResponse? QuestionRewrite = null,
+    // Feature 179: the fund portfolio card; absent on every other answer.
+    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -436,7 +440,9 @@ public sealed record AssistantMessageContentResponse(
     // Feature 178: the mistyped symbol this answer's company was read from; absent when nothing was corrected.
     EntityCorrectionHttpResponse? EntityCorrection = null,
     // Feature 178 slice 2: the rewritten question this answer was computed for.
-    QuestionRewriteHttpResponse? QuestionRewrite = null);
+    QuestionRewriteHttpResponse? QuestionRewrite = null,
+    // Feature 179: the fund portfolio card; absent on every other answer.
+    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,

@@ -193,7 +193,8 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 symbolSnapshotResult: semantic.Execution.Payload as SymbolSnapshotResult,
                 deterministicSuggestedActions: followUps.Actions,
                 deterministicSuggestionsApplied: followUps.Applied,
-                productionSalesTrendResult: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult);
+                productionSalesTrendResult: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult,
+                fundPortfolioCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard);
             await dialogueGate.RecordOutcomeAsync(request, conversationId, clarification, semantic.Execution.ReasonCode, cancellationToken);
             return new AiQueryResponse(
                 conversationId, persisted.UserMessageId, persisted.AssistantMessageId,
@@ -215,6 +216,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 SuggestedActions: persisted.SuggestedActions,
                 SymbolSnapshotResult: semantic.Execution.Payload as SymbolSnapshotResult,
                 ProductionSalesTrendResult: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult,
+                FundPortfolioCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard,
                 SemanticCapabilityCode: semanticFrame.CapabilityCode,
                 SemanticRegistryVersion: semanticFrame.RegistryVersion);
         }
@@ -545,6 +547,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
         "product_revenue_mix" => DetectedIntent.ProductRevenueMix,
         SymbolSnapshotCapability.Code => DetectedIntent.SymbolSnapshot,
         ProductionSalesTrendCapability.Code => DetectedIntent.ProductionSalesTrend,
+        FundPortfolioCapability.Code => DetectedIntent.FundPortfolio,
         "product_sales_value" => DetectedIntent.MonthlyProductTrend,
         "product_sales_trend" => DetectedIntent.MonthlyProductTrend,
         "financial_statement_table" => DetectedIntent.FinancialStatementTableLookup,

@@ -1,0 +1,197 @@
+import { financialCopilotApi } from "./api-client";
+
+// Feature 179 — manual import of monthly fund portfolio disclosures (admin, DataAdmin policy).
+
+export type FundIdentity = {
+  fundId: string;
+  nameInReports: string;
+  officialName: string | null;
+  symbol: string | null;
+  tradingInstrumentId: string | null;
+  aliases: string[];
+};
+
+export type StoredFundReportRef = {
+  reportId: string;
+  fundId: string;
+  periodEndDate: string;
+  periodEndJalali: string | null;
+  revision: number;
+  isActive: boolean;
+  fileSha256: string;
+};
+
+export type FundImportCheck = {
+  code: string;
+  status: "ok" | "warning" | "info" | "error";
+  message: string;
+  count: number | null;
+};
+
+export type FundDisclosureIssue = {
+  severity: "Info" | "Warning" | "Error" | "Blocking";
+  code: string;
+  message: string;
+  sheetName: string | null;
+  address: string | null;
+  rawValue: string | null;
+};
+
+export type FundHoldingChangeKind =
+  | "NewEntry"
+  | "FullExit"
+  | "Increase"
+  | "Decrease"
+  | "Unchanged"
+  | "NotHeld";
+
+export type FundSecurityKind =
+  | "OrdinaryEquity"
+  | "PreemptiveRight"
+  | "InvestmentFundUnit"
+  | "Unresolved"
+  | "Option"
+  | "FixedIncomeSecurity"
+  | "CommodityCertificate";
+
+export type FundImportUnresolvedLine = {
+  rawName: string;
+  normalizedName: string;
+  kind: FundSecurityKind;
+  change: FundHoldingChangeKind;
+  endingWeight: number | null;
+  endingValue: number | null;
+};
+
+export type FundImportPreview = {
+  previewId: string;
+  expiresAtUtc: string;
+  originalFileName: string;
+  sizeBytes: number;
+  fileSha256: string;
+  fundNameInReport: string | null;
+  periodEndJalali: string | null;
+  periodEndDate: string | null;
+  totalAssets: number | null;
+  totalAssetsSource: "FormulaDenominator" | "ValueOverWeight" | null;
+  proposedFund: FundIdentity | null;
+  alreadyImported: StoredFundReportRef | null;
+  existingMonth: StoredFundReportRef | null;
+  previousMonthOnFile: boolean;
+  sections: {
+    equityRows: number;
+    heldAtMonthEnd: number;
+    shares: number;
+    rights: number;
+    options: number;
+    commodityCertificates: number;
+    fundUnits: number;
+    fixedIncome: number;
+    deposits: number;
+  };
+  changes: {
+    newEntries: number;
+    fullExits: number;
+    increases: number;
+    decreases: number;
+    unchanged: number;
+  };
+  checks: FundImportCheck[];
+  issues: FundDisclosureIssue[];
+  unresolved: FundImportUnresolvedLine[];
+  sheets: string[];
+  canConfirm: boolean;
+};
+
+export type FundImportMappingChoice = {
+  rawName: string;
+  tradingInstrumentId: string | null;
+  linkedName: string | null;
+};
+
+export type FundImportConfirmBody = {
+  fundId: string | null;
+  newFund: { tradingInstrumentId: string; officialName: string | null; aliases: string[] } | null;
+  mappings: FundImportMappingChoice[];
+  replaceExisting: boolean;
+};
+
+export type FundImportConfirmResult = {
+  outcome: "Imported" | "AlreadyImported" | "Replaced" | null;
+  reportId: string | null;
+  fundId: string | null;
+  revision: number | null;
+  lineCount: number;
+  unresolvedCount: number;
+  message: string | null;
+};
+
+export type FundAdminSummary = {
+  fund: FundIdentity;
+  monthsOnFile: number;
+  lastPeriodEnd: string | null;
+  lastPeriodEndJalali: string | null;
+  unresolvedLinesInLastReport: number;
+};
+
+export type FundAdminReport = {
+  reportId: string;
+  periodEndDate: string;
+  periodEndJalali: string | null;
+  revision: number;
+  isActive: boolean;
+  originalFileName: string;
+  importedByActorId: string | null;
+  importedAtUtc: string;
+  lineCount: number;
+  issueCount: number;
+  unresolvedCount: number;
+};
+
+export type FundAdminDetail = { summary: FundAdminSummary; reports: FundAdminReport[] };
+
+export type FundInstrumentRef = {
+  tradingInstrumentId: string;
+  symbol: string;
+  name: string;
+  isin: string;
+};
+
+export type FundInstrumentSearchKind = "fund" | "security";
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const fundPortfolioAdminApi = {
+  preview: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return financialCopilotApi<FundImportPreview>("/api/v1/admin/fund-portfolio-imports/preview", {
+      method: "POST",
+      body: form,
+    });
+  },
+  confirm: (previewId: string, body: FundImportConfirmBody) =>
+    financialCopilotApi<FundImportConfirmResult>(
+      `/api/v1/admin/fund-portfolio-imports/${encodeURIComponent(previewId)}/confirm`,
+      json("POST", body),
+    ),
+  funds: () => financialCopilotApi<FundAdminSummary[]>("/api/v1/admin/funds"),
+  fund: (fundId: string) =>
+    financialCopilotApi<FundAdminDetail>(`/api/v1/admin/funds/${encodeURIComponent(fundId)}`),
+  updateFund: (
+    fundId: string,
+    body: { tradingInstrumentId: string | null; officialName: string | null; aliases: string[] },
+  ) =>
+    financialCopilotApi<FundIdentity>(
+      `/api/v1/admin/funds/${encodeURIComponent(fundId)}`,
+      json("PUT", body),
+    ),
+  searchInstruments: (query: string, kind: FundInstrumentSearchKind, limit = 10) =>
+    financialCopilotApi<FundInstrumentRef[]>(
+      `/api/v1/admin/fund-portfolio-instruments?query=${encodeURIComponent(query)}&kind=${kind}&limit=${limit}`,
+    ),
+};

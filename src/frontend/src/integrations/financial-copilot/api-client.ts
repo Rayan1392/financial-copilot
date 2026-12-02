@@ -6,6 +6,8 @@ export class FinancialCopilotApiError extends Error {
     public readonly status: number,
     public readonly type?: string,
     public readonly correlationId?: string,
+    /** Stable refusal code of the problem details, when the endpoint sends one (for example `MONTH_EXISTS`). */
+    public readonly code?: string,
   ) {
     super(message);
   }
@@ -29,6 +31,7 @@ export async function financialCopilotApi<T>(path: string, init: RequestInit = {
       response.status,
       problem?.type,
       problem?.correlationId,
+      typeof problem?.code === "string" ? problem.code : undefined,
     );
   }
   return response.status === 204 ? (undefined as T) : response.json();

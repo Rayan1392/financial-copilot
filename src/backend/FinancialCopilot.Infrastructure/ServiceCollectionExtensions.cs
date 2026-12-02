@@ -1,4 +1,6 @@
-﻿using System.Net.Http.Headers;
+﻿using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
+using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
+using System.Net.Http.Headers;
 using FinancialCopilot.Application.FinancialData.BalanceSheetReport;
 using FinancialCopilot.Application.FinancialData.CashFlowReport;
 using FinancialCopilot.Billing.Contracts;
@@ -117,6 +119,18 @@ public static class ServiceCollectionExtensions
                 "Fund portfolio raw storage options must define a positive file limit and root path.")
             .ValidateOnStart();
         services.AddScoped<IFundPortfolioRawWorkbookStore, FileSystemFundPortfolioRawWorkbookStore>();
+        // Feature 179: monthly disclosure import (preview → confirm), workbook kept in the database.
+        services.AddSingleton<IFundMonthlyDisclosureReader, MonthlyDisclosureWorkbookReader>();
+        services.AddScoped<IFundSecurityCatalog, EfCoreFundSecurityCatalog>();
+        services.AddScoped<IFundPortfolioImportStore, EfCoreFundPortfolioImportStore>();
+        services.AddSingleton<IFundPortfolioChangeNotifier, MemoryCacheFundPortfolioChangeNotifier>();
+        services.AddScoped<IPreviewFundPortfolioImportUseCase, PreviewFundPortfolioImportUseCase>();
+        services.AddScoped<IConfirmFundPortfolioImportUseCase, ConfirmFundPortfolioImportUseCase>();
+        services.AddScoped<IFundAdminUseCases, FundAdminUseCases>();
+        // Feature 179 slice 2: the fund card, computed on read; the same store class serves both roles.
+        services.AddScoped<IFundPortfolioCardStore>(provider => (EfCoreFundPortfolioImportStore)provider.GetRequiredService<IFundPortfolioImportStore>());
+        services.AddScoped<IFundAliasCatalog, EfCoreFundAliasCatalog>();
+        services.AddScoped<IGetFundPortfolioCardUseCase, GetFundPortfolioCardUseCase>();
         services.AddScoped<IInvestmentFundRepository, EfCoreInvestmentFundRepository>();
         services.AddScoped<IFundPortfolioReportRepository, EfCoreFundPortfolioReportRepository>();
         services.AddSingleton<IFundPortfolioIngestionTelemetrySink, LoggingFundPortfolioIngestionTelemetry>();

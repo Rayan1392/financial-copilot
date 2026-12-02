@@ -88,6 +88,8 @@ public static class CapabilityExecutionRoutes
     public const string OptionScreen = "option_screen";
     // Change 077 «production-sales-quantity-chart»: monthly production and sales quantities (V2, gate routed).
     public const string ProductionSalesTrend = "production_sales_trend";
+    // Feature 179: the monthly portfolio card of one fund (V2, gate routed).
+    public const string FundPortfolio = "fund_portfolio";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -96,7 +98,8 @@ public static class CapabilityExecutionRoutes
         FinancialStatementTable, FinancialStatementPeriodAnalysis, DisclosureListing,
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
-        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, ProductionSalesTrend
+        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, ProductionSalesTrend,
+        FundPortfolio
     };
 }
 
@@ -341,6 +344,11 @@ public static class InitialConversationalCapabilityCatalog
             [Alias("en", "monthly production and sales quantities"), Alias("fa", "تولید و فروش ماهانه")],
             [Example("en", "production trend کگل"), Example("fa", "روند تولید و فروش کگل")],
             [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+        // Feature 179: a fund named after «صندوق» or a portfolio word, or alone; the fund and month travel in metricSet.
+        Definition(FundPortfolioCapability.Code, CapabilityExecutionRoutes.FundPortfolio, "summary", "fund-portfolio",
+            [Alias("en", "monthly fund portfolio"), Alias("fa", "پرتفوی ماهانهٔ صندوق")],
+            [Example("en", "portfolio of fund اهرم"), Example("fa", "پرتفوی صندوق اهرم")],
+            [], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -394,6 +402,7 @@ public static class InitialConversationalCapabilityCatalog
             "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
         CapabilityExecutionRoutes.OptionScreen => ["tsetmc_option_contracts", "tsetmc_option_order_book", "option_daily_analytics",
             "instrument_trading_states"],
+        CapabilityExecutionRoutes.FundPortfolio => ["fund_monthly_portfolio_reports"],
         _ => throw new InvalidOperationException($"No governed data requirements exist for route '{route}'.")
     };
 

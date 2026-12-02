@@ -17,7 +17,7 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.4")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1088,6 +1088,100 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                     b.ToTable("FundInvestmentIncomeSummaries", (string)null);
                 });
 
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundPortfolioAnalyticsSnapshotRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CalculationVersion")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<decimal?>("CommodityWeight")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("ConfidenceScore")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("DepositWeight")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("DerivativeWeight")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("EquityWeight")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("EvidenceJson")
+                        .IsRequired()
+                        .HasMaxLength(50000)
+                        .HasColumnType("character varying(50000)");
+
+                    b.Property<int>("FullExitCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("FundId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("HerfindahlIndex")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("InputCompletenessJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int>("LiquidityRiskStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("NetEquityDeploymentAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("NewPositionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("PeriodEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("PreviousComparableReportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("PurchaseAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RiskPosture")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("SaleAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Top10Concentration")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Top5Concentration")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("TurnoverRatio")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("ValuationQualityStatus")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId");
+
+                    b.HasIndex("FundId", "PeriodEndDate", "CalculationVersion")
+                        .IsUnique();
+
+                    b.ToTable("FundPortfolioAnalyticsSnapshots", (string)null);
+                });
+
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundPortfolioExtractionIssueRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1274,6 +1368,60 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                     b.HasIndex("Status", "NextAttemptAtUtc", "LeaseUntilUtc");
 
                     b.ToTable("FundPortfolioImportItems", (string)null);
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundPortfolioImportPreviewRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("ConfirmedOutcome")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("ConfirmedReportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FileSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("ParserProfileVersion")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("FileSha256");
+
+                    b.ToTable("FundPortfolioImportPreviews", (string)null);
                 });
 
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundPortfolioImportRunRow", b =>
@@ -1463,6 +1611,13 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                     b.Property<DateTimeOffset>("ImportedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("ImportedByActorId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("OriginalFileName")
                         .IsRequired()
                         .HasMaxLength(512)
@@ -1519,6 +1674,13 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                     b.Property<Guid?>("SupersedesReportId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("TotalAssetsAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("TotalAssetsSource")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ParseStatus");
@@ -1534,6 +1696,10 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
 
                     b.HasIndex("FundId", "ProviderName", "PeriodEndDate", "ReportType", "SourceRevision")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "FundId", "PeriodEndDate" }, "UX_FundPortfolioReports_ActiveMonth")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" AND \"PeriodEndDate\" IS NOT NULL AND \"ProviderName\" = 'MonthlyDisclosure'");
 
                     b.ToTable("FundPortfolioReports", (string)null);
                 });
@@ -1620,6 +1786,65 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                     b.HasIndex("ReportId", "CreatedAtUtc");
 
                     b.ToTable("FundPortfolioReportStatusHistory", (string)null);
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundPortfolioSignalRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("ConfidenceScore")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("DeduplicationKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("EvidenceJson")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
+
+                    b.Property<string>("ExternalCompanyId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<decimal>("ImportanceScore")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("IndustryCode")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<decimal?>("Magnitude")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int>("SignalType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeduplicationKey")
+                        .IsUnique();
+
+                    b.HasIndex("SnapshotId", "SignalType");
+
+                    b.ToTable("FundPortfolioSignals", (string)null);
                 });
 
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundPortfolioSourceTraceRow", b =>
@@ -1712,6 +1937,37 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                         .IsUnique();
 
                     b.ToTable("FundPortfolioValuationQualitySnapshots", (string)null);
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundPortfolioWorkbookFileRow", b =>
+                {
+                    b.Property<string>("FileSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("FileSha256");
+
+                    b.ToTable("FundPortfolioWorkbookFiles", (string)null);
                 });
 
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundSecurityIncomeAttributionRow", b =>
@@ -1899,6 +2155,13 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AliasesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1924,6 +2187,10 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
 
+                    b.Property<string>("OfficialName")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
                     b.Property<string>("ProviderName")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -1931,6 +2198,9 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
 
                     b.Property<string>("RegistrationNumber")
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("TradingInstrumentId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -1942,6 +2212,10 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                         .HasFilter("\"ExternalFundId\" IS NOT NULL");
 
                     b.HasIndex("ProviderName", "NormalizedFundName");
+
+                    b.HasIndex(new[] { "FundSymbol" }, "UX_InvestmentFunds_FundSymbol")
+                        .IsUnique()
+                        .HasFilter("\"FundSymbol\" IS NOT NULL AND \"ProviderName\" = 'MonthlyDisclosure'");
 
                     b.ToTable("InvestmentFunds", (string)null);
                 });
@@ -1990,6 +2264,15 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                         .IsUnique();
 
                     b.ToTable("ProviderRawPayloads", (string)null);
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundPortfolioImportPreviewRow", b =>
+                {
+                    b.HasOne("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundPortfolioWorkbookFileRow", null)
+                        .WithMany()
+                        .HasForeignKey("FileSha256")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -41,13 +41,7 @@ public sealed class XlsxFundPortfolioWorkbookParser(
         if (input.Length > limits.MaxFileBytes) throw new InvalidDataException("Workbook exceeds the configured size limit.");
         input.Position = 0;
         using var archive = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: false);
-        var uncompressed = archive.Entries.Sum(entry => entry.Length);
-        if (uncompressed > limits.MaxUncompressedBytes || (input.Length > 0 && uncompressed / (double)input.Length > 100))
-            throw new InvalidDataException("Workbook compression or expanded size exceeds the configured limit.");
-        if (archive.Entries.Any(entry => entry.FullName.Contains("vbaProject", StringComparison.OrdinalIgnoreCase)
-            || entry.FullName.Contains("embeddings/", StringComparison.OrdinalIgnoreCase)
-            || entry.FullName.Contains("externalLinks/", StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidDataException("Macros, embedded objects, and external links are not accepted.");
+        XlsxWorkbookPackage.GuardArchive(archive, input.Length, limits);
 
         var sharedStrings = ReadSharedStrings(archive);
         var sheetRefs = ReadSheets(archive);
@@ -318,31 +312,11 @@ public sealed class XlsxFundPortfolioWorkbookParser(
     private static readonly string[] ReportTitleLabels = ["\u0639\u0646\u0648\u0627\u0646 \u06af\u0632\u0627\u0631\u0634", "\u0645\u0648\u0636\u0648\u0639", "\u062a\u06cc\u062a\u0631", "\u06af\u0632\u0627\u0631\u0634"];
     private static readonly string[] PeriodEndLabels = ["\u0645\u0646\u062a\u0647\u06cc \u0628\u0647", "\u062f\u0648\u0631\u0647 \u0645\u0646\u062a\u0647\u06cc \u0628\u0647", "\u062a\u0627\u0631\u06cc\u062e \u06af\u0632\u0627\u0631\u0634", "\u062f\u0648\u0631\u0647 \u0645\u0627\u0644\u06cc", "\u062a\u0627\u0631\u06cc\u062e", "\u062f\u0648\u0631\u0647"];
 
-    private static string? ReadCellValue(XElement cell, IReadOnlyList<string> sharedStrings)
-    {
-        var value = cell.Element(SpreadsheetNamespace + "v")?.Value;
-        if (cell.Attribute("t")?.Value == "s" && int.TryParse(value, out var index) && index >= 0 && index < sharedStrings.Count) return sharedStrings[index];
-        if (cell.Attribute("t")?.Value == "inlineStr") return cell.Element(SpreadsheetNamespace + "is")?.Value;
-        return value;
-    }
+    private static string? ReadCellValue(XElement cell, IReadOnlyList<string> sharedStrings) => XlsxWorkbookPackage.ReadCellValue(cell, sharedStrings);
 
-    private static List<string> ReadSharedStrings(ZipArchive archive)
-    {
-        var entry = archive.GetEntry("xl/sharedStrings.xml");
-        if (entry is null) return [];
-        using var stream = entry.Open(); var document = XDocument.Load(stream);
-        return document.Descendants(SpreadsheetNamespace + "si").Select(item => string.Concat(item.Descendants(SpreadsheetNamespace + "t").Select(text => text.Value))).ToList();
-    }
+    private static List<string> ReadSharedStrings(ZipArchive archive) => XlsxWorkbookPackage.ReadSharedStrings(archive);
 
-    private static List<(string Name, string Path, int Index)> ReadSheets(ZipArchive archive)
-    {
-        using var workbook = (archive.GetEntry("xl/workbook.xml") ?? throw new InvalidDataException("Workbook metadata is missing.")).Open();
-        var document = XDocument.Load(workbook);
-        using var relationships = (archive.GetEntry("xl/_rels/workbook.xml.rels") ?? throw new InvalidDataException("Workbook relationships are missing.")).Open();
-        var relDocument = XDocument.Load(relationships);
-        var rels = relDocument.Descendants(PackageRelationshipNamespace + "Relationship").ToDictionary(x => (string)x.Attribute("Id")!, x => "xl/" + ((string)x.Attribute("Target")!).TrimStart('/'));
-        return document.Descendants(SpreadsheetNamespace + "sheet").Select((sheet, index) => ((string)sheet.Attribute("name")!, rels[(string)sheet.Attribute(RelationshipNamespace + "id")!], index)).ToList();
-    }
+    private static List<(string Name, string Path, int Index)> ReadSheets(ZipArchive archive) => XlsxWorkbookPackage.ReadSheets(archive);
 
     private static string? FindUsedRange(IReadOnlyList<FundWorkbookCellEvidence> cells) => cells.Count == 0 ? null : $"{cells.First().SourceAddress}:{cells.Last().SourceAddress}";
     private static string Fingerprint(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)))[..16];
@@ -351,7 +325,5 @@ public sealed class XlsxFundPortfolioWorkbookParser(
     { Id = Guid.NewGuid(), ReportId = reportId, Severity = severity, IssueCode = code, SourceAddress = address, RawValue = raw, Message = message, ParserProfileVersion = profile, CreatedAtUtc = DateTimeOffset.UtcNow };
 
     private static readonly XNamespace SpreadsheetNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-    private static readonly XNamespace RelationshipNamespace = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-    private static readonly XNamespace PackageRelationshipNamespace = "http://schemas.openxmlformats.org/package/2006/relationships";
     private static readonly System.Text.RegularExpressions.Regex JalaliDateRegex = new(@"1[34]\d{2}[-/]\d{1,2}[-/]\d{1,2}", System.Text.RegularExpressions.RegexOptions.Compiled);
 }

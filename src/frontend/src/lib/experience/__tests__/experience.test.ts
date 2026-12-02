@@ -166,6 +166,12 @@ describe("path mapping (spec §7.2)", () => {
     expect(toDesktopPath("/m")).toBe("/chat");
   });
 
+  it("maps the alerts page both ways (BUG-081)", () => {
+    expect(toMobileAutoPath("/alerts")).toBe("/m/account/alerts");
+    expect(toMobilePath("/alerts?x=1")).toBe("/m/account/alerts?x=1");
+    expect(toDesktopPath("/m/account/alerts#cap")).toBe("/alerts#cap");
+  });
+
   it("recognizes mobile paths", () => {
     expect(isMobilePath("/m")).toBe(true);
     expect(isMobilePath("/m/history/")).toBe(true);

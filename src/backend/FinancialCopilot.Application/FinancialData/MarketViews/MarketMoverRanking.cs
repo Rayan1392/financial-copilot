@@ -16,7 +16,7 @@ public sealed record RankedMarketMovers(
 /// <summary>
 /// Ranks top gainers and losers of the latest trading session (BUG-082). A company whose newest quote belongs to an
 /// older session did not trade in the latest one and is not ranked; neither is a company on its first trading day
-/// (OQ-286). When no candidate has any earlier traded day, trade history is missing rather than every company being
+/// (OQ-289). When no candidate has any earlier traded day, trade history is missing rather than every company being
 /// new, so the first-trading-day rule is not applied.
 /// </summary>
 public static class MarketMoverRanking

@@ -34,6 +34,10 @@ Telegram link; the dispatcher and plan capability only affect the free Telegram 
 the same section (`ImportantRatio`, `BigAmountRatio`, `BigQuantityRatio`, `MinimumMarketReports`, …) and are
 validated at startup; a bad value stops the host.
 
+Users set the alert on «هشدارها» (`/alerts`, phone `/m/account/alerts`), reached from the account menu and the
+phone's account page. The entry appears only while the settings API answers (404 while `Enabled` is off);
+«اتصال تلگرام» only links to it (BUG-081, change `alert-settings-entry`).
+
 ## Turning it on
 
 1. Deploy; the migration `Feature175MonthlyActivityAlerts` adds four tables and changes none. Slice 2 adds one

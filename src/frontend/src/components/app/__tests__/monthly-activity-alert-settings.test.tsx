@@ -1,4 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FinancialCopilotApiError } from "@/integrations/financial-copilot/api-client";
@@ -33,13 +39,25 @@ vi.mock("@/integrations/financial-copilot/monthly-activity-alerts", async (impor
   updateMyMonthlyActivityAlert: (change: unknown) => update(change),
 }));
 
-function renderSettings() {
+// The block links to «اتصال تلگرام», so it is rendered inside a router.
+async function renderSettings() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <div data-testid="host">
+          <MonthlyActivityAlertSettings />
+        </div>
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  render(
     <QueryClientProvider client={client}>
-      <MonthlyActivityAlertSettings />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { container: await screen.findByTestId("host") };
 }
 
 describe("MonthlyActivityAlertSettings", () => {
@@ -50,7 +68,7 @@ describe("MonthlyActivityAlertSettings", () => {
   });
 
   it("shows the two modes with their estimate, the price of a message and this month's spending", async () => {
-    renderSettings();
+    await renderSettings();
 
     expect(await screen.findByText("جهش‌ها و افت‌های بزرگ")).toBeInTheDocument();
     expect(screen.getByText("همهٔ تغییرات مهم")).toBeInTheDocument();
@@ -64,7 +82,7 @@ describe("MonthlyActivityAlertSettings", () => {
 
   it("saves a change with the version it read, and takes the default cap when the scope changes", async () => {
     update.mockResolvedValue({ ...base, enabled: true, version: 4 });
-    renderSettings();
+    await renderSettings();
 
     fireEvent.click(await screen.findByRole("switch"));
     await waitFor(() =>
@@ -92,7 +110,7 @@ describe("MonthlyActivityAlertSettings", () => {
 
   it("saves the cap only when it is a whole number in range", async () => {
     update.mockResolvedValue({ ...base, monthlyCreditCap: 60, version: 4 });
-    renderSettings();
+    await renderSettings();
     const input = await screen.findByLabelText("سقف مصرف ماهانه (اعتبار)");
     const button = screen.getByRole("button", { name: "ذخیرهٔ سقف" });
 
@@ -111,18 +129,19 @@ describe("MonthlyActivityAlertSettings", () => {
 
   it("cannot be turned on without a linked Telegram account", async () => {
     get.mockResolvedValue({ ...base, telegramLinked: false });
-    renderSettings();
+    await renderSettings();
 
-    expect(await screen.findByText(/ابتدا حساب تلگرام خود را وصل کنید/)).toBeInTheDocument();
+    const link = await screen.findByRole("link", { name: "حساب تلگرام خود را وصل کنید" });
+    expect(link).toHaveAttribute("href", "/telegram-link");
     expect(screen.getByRole("switch")).toBeDisabled();
   });
 
   it("with in-app delivery on, can be turned on without Telegram and says where the alert arrives and when it is charged", async () => {
     get.mockResolvedValue({ ...base, telegramLinked: false, inAppDelivery: true });
-    renderSettings();
+    await renderSettings();
 
     expect(await screen.findByText(/در بخش «پیام‌ها»ی برنامه برایتان می‌آید/)).toBeInTheDocument();
-    expect(screen.queryByText(/ابتدا حساب تلگرام خود را وصل کنید/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "حساب تلگرام خود را وصل کنید" })).toBeNull();
     expect(screen.getByText(/تلگرام وصل نیست؛ پیام فقط در «پیام‌ها» می‌آید/)).toBeInTheDocument();
     expect(screen.getByRole("switch")).not.toBeDisabled();
     const text = screen.getByRole("region").textContent ?? "";
@@ -131,7 +150,7 @@ describe("MonthlyActivityAlertSettings", () => {
 
   it("tells the user when the setting changed elsewhere", async () => {
     update.mockRejectedValue(new FinancialCopilotApiError("conflict", 409));
-    renderSettings();
+    await renderSettings();
 
     fireEvent.click(await screen.findByRole("switch"));
 
@@ -140,7 +159,7 @@ describe("MonthlyActivityAlertSettings", () => {
 
   it("renders nothing while the feature is off on the server", async () => {
     get.mockRejectedValue(new FinancialCopilotApiError("not found", 404));
-    const { container } = renderSettings();
+    const { container } = await renderSettings();
 
     await waitFor(() => expect(get).toHaveBeenCalled());
     await waitFor(() => expect(container).toBeEmptyDOMElement());

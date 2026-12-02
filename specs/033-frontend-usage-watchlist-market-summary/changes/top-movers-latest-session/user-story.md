@@ -24,7 +24,7 @@ None
 ## References
 
 - `specs/bugs.md` BUG-082 (owner screenshot 2026-12-02)
-- `specs/open-questions.md` OQ-286 (answered: A)
+- `specs/open-questions.md` OQ-289 (answered: A)
 - `specs/033-frontend-usage-watchlist-market-summary/user-story.md` (`GET /api/v1/market/summary` returns top movers)
 - Code: `MarketSummaryService` (`src/backend/FinancialCopilot.Infrastructure/Financial/MarketViews/MarketViewServices.cs`),
   `UpsertLatestQuote` in `StockMarketDbSyncService` and `TsetmcDirectFeedSyncService`
@@ -56,7 +56,7 @@ were not the day's losers. Two causes:
 ## Scope
 
 - A. The summary ranks only quotes of the latest trading session present among listed companies' quotes, and leaves
-  out a company on its first trading day (OQ-286 = A).
+  out a company on its first trading day (OQ-289 = A).
 - B. The latest-quote projection keeps the quote of the newest trading session. Within one session the existing order
   stays: an intraday quote is not replaced by a daily one; a daily one is replaced by an intraday one; for the same
   kind the newer `AsOf` wins. A quote of an older session never replaces one of a newer session.

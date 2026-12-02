@@ -1,6 +1,6 @@
 # Tasks: Top movers from the latest session only (BUG-082)
 
-Status: Gate B: Approved by Kamran on 2026-12-02 (Gate A and Gate B approved together, parts A and B, OQ-286 = A)
+Status: Gate B: Approved by Kamran on 2026-12-02 (Gate A and Gate B approved together, parts A and B, OQ-289 = A)
 
 ## Feature Folder
 
@@ -11,7 +11,7 @@ Status: Gate B: Approved by Kamran on 2026-12-02 (Gate A and Gate B approved tog
 - [x] This file's `Status:` line records Gate B approval by the owner.
 - [x] The features in `Depends On` are done (none).
 - [x] Read `user-story.md`, the references it lists, and the relevant `docs/` files.
-- [x] No open question in `specs/open-questions.md` blocks this spec (OQ-286 answered).
+- [x] No open question in `specs/open-questions.md` blocks this spec (OQ-289 answered).
 
 ## Implementation Tasks
 

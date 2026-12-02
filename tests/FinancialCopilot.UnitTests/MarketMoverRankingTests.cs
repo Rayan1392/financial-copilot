@@ -2,7 +2,7 @@ using FinancialCopilot.Application.FinancialData.MarketViews;
 
 namespace FinancialCopilot.UnitTests;
 
-/// <summary>BUG-082: top movers come from the latest session only, without first-day listings (OQ-286 = A).</summary>
+/// <summary>BUG-082: top movers come from the latest session only, without first-day listings (OQ-289 = A).</summary>
 public sealed class MarketMoverRankingTests
 {
     private static readonly DateOnly Today = new(2026, 12, 2);

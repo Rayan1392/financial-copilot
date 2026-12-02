@@ -39,12 +39,14 @@ import { Route as AppGetCompanyIdRouteImport } from './routes/_app.getCompanyId'
 import { Route as AppFollowedSymbolsRouteImport } from './routes/_app.followed-symbols'
 import { Route as AppDisclosuresRouteImport } from './routes/_app.disclosures'
 import { Route as AppChatRouteImport } from './routes/_app.chat'
+import { Route as AppAlertsRouteImport } from './routes/_app.alerts'
 import { Route as MAccountIndexRouteImport } from './routes/m.account.index'
 import { Route as AdminDataIndexRouteImport } from './routes/admin_.data.index'
 import { Route as TelegramLinkConfirmRouteImport } from './routes/telegram.link.confirm'
 import { Route as MCThreadIdRouteImport } from './routes/m.c.$threadId'
 import { Route as MAccountProfileRouteImport } from './routes/m.account.profile'
 import { Route as MAccountMessagesRouteImport } from './routes/m.account.messages'
+import { Route as MAccountAlertsRouteImport } from './routes/m.account.alerts'
 import { Route as AdminDataStockmarketRouteImport } from './routes/admin_.data.stockmarket'
 import { Route as AdminDataReconciliationRouteImport } from './routes/admin_.data.reconciliation'
 import { Route as AdminDataNoavaranRouteImport } from './routes/admin_.data.noavaran'
@@ -205,6 +207,11 @@ const AppChatRoute = AppChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAlertsRoute = AppAlertsRouteImport.update({
+  id: '/alerts',
+  path: '/alerts',
+  getParentRoute: () => AppRoute,
+} as any)
 const MAccountIndexRoute = MAccountIndexRouteImport.update({
   id: '/account/',
   path: '/account/',
@@ -233,6 +240,11 @@ const MAccountProfileRoute = MAccountProfileRouteImport.update({
 const MAccountMessagesRoute = MAccountMessagesRouteImport.update({
   id: '/account/messages',
   path: '/account/messages',
+  getParentRoute: () => MRoute,
+} as any)
+const MAccountAlertsRoute = MAccountAlertsRouteImport.update({
+  id: '/account/alerts',
+  path: '/account/alerts',
   getParentRoute: () => MRoute,
 } as any)
 const AdminDataStockmarketRoute = AdminDataStockmarketRouteImport.update({
@@ -305,6 +317,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
+  '/alerts': typeof AppAlertsRoute
   '/chat': typeof AppChatRoute
   '/disclosures': typeof AppDisclosuresRoute
   '/followed-symbols': typeof AppFollowedSymbolsRoute
@@ -329,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/admin/data/noavaran': typeof AdminDataNoavaranRoute
   '/admin/data/reconciliation': typeof AdminDataReconciliationRoute
   '/admin/data/stockmarket': typeof AdminDataStockmarketRoute
+  '/m/account/alerts': typeof MAccountAlertsRoute
   '/m/account/messages': typeof MAccountMessagesRoute
   '/m/account/profile': typeof MAccountProfileRoute
   '/m/c/$threadId': typeof MCThreadIdRoute
@@ -351,6 +365,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
+  '/alerts': typeof AppAlertsRoute
   '/chat': typeof AppChatRoute
   '/disclosures': typeof AppDisclosuresRoute
   '/followed-symbols': typeof AppFollowedSymbolsRoute
@@ -375,6 +390,7 @@ export interface FileRoutesByTo {
   '/admin/data/noavaran': typeof AdminDataNoavaranRoute
   '/admin/data/reconciliation': typeof AdminDataReconciliationRoute
   '/admin/data/stockmarket': typeof AdminDataStockmarketRoute
+  '/m/account/alerts': typeof MAccountAlertsRoute
   '/m/account/messages': typeof MAccountMessagesRoute
   '/m/account/profile': typeof MAccountProfileRoute
   '/m/c/$threadId': typeof MCThreadIdRoute
@@ -400,6 +416,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
+  '/_app/alerts': typeof AppAlertsRoute
   '/_app/chat': typeof AppChatRoute
   '/_app/disclosures': typeof AppDisclosuresRoute
   '/_app/followed-symbols': typeof AppFollowedSymbolsRoute
@@ -424,6 +441,7 @@ export interface FileRoutesById {
   '/admin_/data/noavaran': typeof AdminDataNoavaranRoute
   '/admin_/data/reconciliation': typeof AdminDataReconciliationRoute
   '/admin_/data/stockmarket': typeof AdminDataStockmarketRoute
+  '/m/account/alerts': typeof MAccountAlertsRoute
   '/m/account/messages': typeof MAccountMessagesRoute
   '/m/account/profile': typeof MAccountProfileRoute
   '/m/c/$threadId': typeof MCThreadIdRoute
@@ -449,6 +467,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/verify-enrollment'
+    | '/alerts'
     | '/chat'
     | '/disclosures'
     | '/followed-symbols'
@@ -473,6 +492,7 @@ export interface FileRouteTypes {
     | '/admin/data/noavaran'
     | '/admin/data/reconciliation'
     | '/admin/data/stockmarket'
+    | '/m/account/alerts'
     | '/m/account/messages'
     | '/m/account/profile'
     | '/m/c/$threadId'
@@ -495,6 +515,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/verify-enrollment'
+    | '/alerts'
     | '/chat'
     | '/disclosures'
     | '/followed-symbols'
@@ -519,6 +540,7 @@ export interface FileRouteTypes {
     | '/admin/data/noavaran'
     | '/admin/data/reconciliation'
     | '/admin/data/stockmarket'
+    | '/m/account/alerts'
     | '/m/account/messages'
     | '/m/account/profile'
     | '/m/c/$threadId'
@@ -543,6 +565,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/verify-enrollment'
+    | '/_app/alerts'
     | '/_app/chat'
     | '/_app/disclosures'
     | '/_app/followed-symbols'
@@ -567,6 +590,7 @@ export interface FileRouteTypes {
     | '/admin_/data/noavaran'
     | '/admin_/data/reconciliation'
     | '/admin_/data/stockmarket'
+    | '/m/account/alerts'
     | '/m/account/messages'
     | '/m/account/profile'
     | '/m/c/$threadId'
@@ -816,6 +840,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppChatRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/alerts': {
+      id: '/_app/alerts'
+      path: '/alerts'
+      fullPath: '/alerts'
+      preLoaderRoute: typeof AppAlertsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/m/account/': {
       id: '/m/account/'
       path: '/account'
@@ -856,6 +887,13 @@ declare module '@tanstack/react-router' {
       path: '/account/messages'
       fullPath: '/m/account/messages'
       preLoaderRoute: typeof MAccountMessagesRouteImport
+      parentRoute: typeof MRoute
+    }
+    '/m/account/alerts': {
+      id: '/m/account/alerts'
+      path: '/account/alerts'
+      fullPath: '/m/account/alerts'
+      preLoaderRoute: typeof MAccountAlertsRouteImport
       parentRoute: typeof MRoute
     }
     '/admin_/data/stockmarket': {
@@ -932,6 +970,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppAlertsRoute: typeof AppAlertsRoute
   AppChatRoute: typeof AppChatRoute
   AppDisclosuresRoute: typeof AppDisclosuresRoute
   AppFollowedSymbolsRoute: typeof AppFollowedSymbolsRoute
@@ -946,6 +985,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAlertsRoute: AppAlertsRoute,
   AppChatRoute: AppChatRoute,
   AppDisclosuresRoute: AppDisclosuresRoute,
   AppFollowedSymbolsRoute: AppFollowedSymbolsRoute,
@@ -967,6 +1007,7 @@ interface MRouteChildren {
   MOptionPracticeRoute: typeof MOptionPracticeRoute
   MWatchlistRoute: typeof MWatchlistRoute
   MIndexRoute: typeof MIndexRoute
+  MAccountAlertsRoute: typeof MAccountAlertsRoute
   MAccountMessagesRoute: typeof MAccountMessagesRoute
   MAccountProfileRoute: typeof MAccountProfileRoute
   MCThreadIdRoute: typeof MCThreadIdRoute
@@ -980,6 +1021,7 @@ const MRouteChildren: MRouteChildren = {
   MOptionPracticeRoute: MOptionPracticeRoute,
   MWatchlistRoute: MWatchlistRoute,
   MIndexRoute: MIndexRoute,
+  MAccountAlertsRoute: MAccountAlertsRoute,
   MAccountMessagesRoute: MAccountMessagesRoute,
   MAccountProfileRoute: MAccountProfileRoute,
   MCThreadIdRoute: MCThreadIdRoute,

@@ -113,7 +113,7 @@ public sealed class MarketSummaryTopMoversTests
     [Fact]
     public async Task ACompanyOnItsFirstTradingDayIsNotRanked()
     {
-        // OQ-286 = A: the previous price of a new listing is the nominal value, not a real daily move.
+        // OQ-289 = A: the previous price of a new listing is the nominal value, not a real daily move.
         await using var db = CreateDb();
         var listing = Instrument(db, "شسم", Company(db, "شسم", "تولید سموم علف کش"), isActive: true);
         var gainer = Instrument(db, "کفپارس", Company(db, "کفپارس", "فرآورده های نسوز پارس"), isActive: true);

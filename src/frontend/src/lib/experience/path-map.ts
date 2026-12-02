@@ -26,6 +26,7 @@ function autoMobilePathname(pathname: string): string | null {
   if (pathname === "/option-practice") return "/m/option-practice";
   if (pathname === "/messages" || /^\/messages\/[^/]+$/.test(pathname))
     return `/m/account${pathname}`;
+  if (pathname === "/alerts") return "/m/account/alerts";
   const thread = pathname.match(/^\/c\/(.+)$/);
   if (thread && THREAD_ID.test(thread[1])) return `/m/c/${thread[1]}`;
   return null;
@@ -64,6 +65,7 @@ export function toDesktopPath(href: string): string {
   if (pathname === "/m/option-practice") return `/option-practice${suffix}`;
   if (pathname === "/m/account/messages" || /^\/m\/account\/messages\/[^/]+$/.test(pathname))
     return pathname.slice("/m/account".length) + suffix;
+  if (pathname === "/m/account/alerts") return `/alerts${suffix}`;
   if (pathname === "/m/account" || pathname === "/m/account/profile") return "/profile";
   return "/chat";
 }

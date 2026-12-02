@@ -10,6 +10,14 @@
 
 ## [Unreleased]
 
+## [1.46.1] - 2026-12-02
+
+تنظیم هشدار گزارش ماهانه بدون اتصال تلگرام.
+
+### Fixed
+
+- تنظیم هشدار گزارش تولید و فروش ماهانه حالا از گزینهٔ «هشدارها» در منوی حساب باز می‌شود و بدون اتصال تلگرام هم کار می‌کند.
+
 ## [1.46.0] - 2026-12-02
 
 سود هر سهم در گزارش فصلی با تعداد سهام پس از افزایش سرمایه، و هشدار گزارش ماهانه در «پیام‌ها».
@@ -822,7 +830,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.46.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.46.1...develop
+[1.46.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.46.0...v1.46.1
 [1.46.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.45.1...v1.46.0
 [1.45.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.45.0...v1.45.1
 [1.45.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.44.1...v1.45.0

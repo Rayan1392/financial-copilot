@@ -3,6 +3,20 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.49.0
+
+- Released on 2026-12-03 (MINOR: notable Changed items). Feature 179 change `changes-board` (entries/exits board on the
+  fund card, purchases and sales on one scale, details on click); Feature 174 underlying search and plain balance words;
+  BUG-092 fund import name matching; BUG-093 admin mapping choices kept across an expired preview; Feature 178
+  bare-symbol-typo hotfix (`018911a1`, owner's commit; its integration test and full test run were still open).
+- First pushed 2026-12-02 (develop `bd550749`, prod `6873965a`) with the tag withheld by the owner; on 2026-12-03 the card
+  redesign joined the same 1.49.0 section (never tagged, so no new number). Final: develop `51b29ced`, prod merge
+  `c0433fcf`, annotated tag `v1.49.0`. Deploy run 46969570211 succeeded; `/releases` lists 1.49.0 first.
+- No migrations, no Telegram gateway change, no new `.env` key.
+- Open: BUG-092 AC-05 (new Ahrom preview count), BUG-093 AC-05 (mapping > 30 minutes), changes-board AC-07 (phone and
+  desktop), Feature 178 hotfix integration test. Change 037 work in another worktree also used BUG-092 and OQ-317…320
+  (uncommitted); it must renumber before merging.
+
 ## Release 1.48.0
 
 - Released on 2026-12-02 (MINOR: one Added, one Fixed). Feature 179: fund portfolio card in chat, read from monthly

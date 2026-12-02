@@ -1,0 +1,234 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { AnswerPictureContext } from "@/components/app/answer-picture";
+import { FundPortfolioCard } from "@/components/app/fund-portfolio-card";
+import { FundPortfolioMonthLoaderContext } from "@/components/app/fund-portfolio-month-context";
+import { mapAssistantBlock } from "@/lib/chat/assistant-block-mapper";
+import {
+  fundShareChange,
+  parseFundPortfolioCard,
+  type FundPortfolioCard as FundPortfolioCardData,
+  type FundPortfolioHolding,
+} from "@/lib/chat/fund-portfolio";
+
+// Feature 179 T7: the fund portfolio card (requirement 18, UI part of the story, AC-11, AC-14).
+
+function holding(
+  index: number,
+  overrides: Partial<FundPortfolioHolding> = {},
+): FundPortfolioHolding {
+  return {
+    key: `i:${index}`,
+    name: `شرکت ${index}`,
+    symbol: `نماد${index}`,
+    isResolved: true,
+    kind: "OrdinaryEquity",
+    change: "Increase",
+    beginningQuantity: 1_000,
+    endingQuantity: 1_200,
+    quantityChangePercent: 20,
+    endingWeight: 0.1 - index * 0.005,
+    endingValue: 48_000_000_000_000 - index * 1e12,
+    purchaseAmount: 0,
+    saleAmount: 0,
+    bonusShares: false,
+    ...overrides,
+  };
+}
+
+const holdings = Array.from({ length: 12 }, (_, index) => holding(index));
+holdings[3] = holding(3, { change: "Decrease", quantityChangePercent: -12.5, endingQuantity: 875 });
+holdings[11] = holding(11, {
+  name: "بیمه زندگی کاریزما",
+  symbol: null,
+  isResolved: false,
+  change: "NewEntry",
+  beginningQuantity: 0,
+  quantityChangePercent: null,
+});
+
+function card(overrides: Partial<FundPortfolioCardData> = {}): FundPortfolioCardData {
+  return {
+    fundId: "11111111-1111-1111-1111-111111111111",
+    reportId: "r-aban",
+    fundName: "صندوق سرمایه گذاری اهرمی کاریزما",
+    symbol: "اهرم",
+    officialName: "اهرمی کاریزما",
+    periodEndDate: "2026-11-21",
+    periodEndJalali: "1405/08/30",
+    periodStartJalali: "1405/07/30",
+    importedAtUtc: "2026-12-02T10:00:00Z",
+    months: [{ periodEndDate: "2026-11-21", periodEndJalali: "1405/08/30" }],
+    totalAssets: 480_985_188_738_522,
+    mix: {
+      equity: 0.82,
+      options: 0.01,
+      fundUnits: 0,
+      fixedIncome: 0.02,
+      deposits: 0.1,
+      other: 0.05,
+    },
+    holdingsCount: 104,
+    topTenWeight: 0.447,
+    purchases: 46_410_000_000_000,
+    sales: 42_820_000_000_000,
+    bonusShareLines: 1,
+    counts: { newEntries: 6, fullExits: 8, increases: 41, decreases: 47, unchanged: 10 },
+    newEntries: [holdings[11]],
+    fullExits: [
+      holding(20, {
+        name: "خروج یک",
+        symbol: "خروج۱",
+        change: "FullExit",
+        endingQuantity: 0,
+        endingWeight: null,
+        saleAmount: 1e12,
+      }),
+    ],
+    topPurchases: [holding(1, { purchaseAmount: 2e12 })],
+    topSales: [holding(3, { saleAmount: 3e12 })],
+    holdings,
+    unresolvedCount: 1,
+    previousMonth: { status: "none", mismatches: 0 },
+    ...overrides,
+  };
+}
+
+const twoMonths = card({
+  months: [
+    { periodEndDate: "2026-11-21", periodEndJalali: "1405/08/30" },
+    { periodEndDate: "2026-10-22", periodEndJalali: "1405/07/30" },
+  ],
+});
+
+describe("FundPortfolioCard", () => {
+  it("shows the summary figures in میلیارد تومان with Persian digits (AC-11)", () => {
+    render(<FundPortfolioCard data={card()} />);
+
+    const root = screen.getByTestId("fund-portfolio-card");
+    expect(root).toHaveTextContent("پرتفوی صندوق اهرم — آبان ۱۴۰۵");
+    expect(root).toHaveTextContent("۴۸٬۰۹۹");
+    expect(root).toHaveTextContent("۴٬۶۴۱ / ۴٬۲۸۲");
+    expect(root).toHaveTextContent("۴۴٫۷٪");
+    expect(root).toHaveTextContent("گزارش ماهانهٔ صندوق، منتهی به ۱۴۰۵/۰۸/۳۰؛ وضعیت لحظه‌ای نیست");
+    expect(root).toHaveTextContent("سهام جایزهٔ افزایش سرمایه");
+    // One month only: no month chips.
+    expect(screen.queryByRole("group", { name: "ماه گزارش" })).toBeNull();
+  });
+
+  it("shows the top ten, then every holding on request", () => {
+    render(<FundPortfolioCard data={card()} />);
+
+    const rows = (title: string) => screen.getByText(title).nextElementSibling!.children.length;
+    expect(rows("ده نماد اول")).toBe(10);
+    fireEvent.click(screen.getByRole("button", { name: "نمایش همهٔ ۱۲ نماد" }));
+    expect(rows("همهٔ نمادها (۱۲)")).toBe(12);
+    // An unresolved line keeps its report name and the «نام گزارش» tag.
+    expect(screen.getAllByText("نام گزارش").length).toBeGreaterThan(0);
+  });
+
+  it("uses the counters as filters", () => {
+    render(<FundPortfolioCard data={card()} />);
+
+    const decrease = screen.getByRole("button", { name: /۴۷\s*کاهش/ });
+    fireEvent.click(decrease);
+    expect(decrease).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("کاهش (۱)")).toBeInTheDocument();
+    expect(screen.queryByText("بیشترین خرید ماه")).toBeNull();
+    fireEvent.click(decrease);
+    expect(screen.getByText("بیشترین خرید ماه")).toBeInTheDocument();
+  });
+
+  it("marks a change with sign, colour and a word for screen readers", () => {
+    render(<FundPortfolioCard data={card()} />);
+
+    expect(fundShareChange(-12.5)).toBe("−۱۲٫۵٪");
+    expect(fundShareChange(20)).toBe("+۲۰٫۰٪");
+    const change = screen.getAllByText("−۱۲٫۵٪")[0];
+    expect(change.className).toContain("text-rose");
+    expect(change).toHaveTextContent("کاهش تعداد سهم");
+  });
+
+  it("loads another month through the loader and hands the card to the message (requirement 20)", async () => {
+    const mehr = card({
+      periodEndDate: "2026-10-22",
+      periodEndJalali: "1405/07/30",
+      months: twoMonths.months,
+    });
+    const loader = vi.fn().mockResolvedValue({ ok: true, card: mehr });
+    const onDataChange = vi.fn();
+    render(
+      <FundPortfolioMonthLoaderContext.Provider value={loader}>
+        <FundPortfolioCard data={twoMonths} onDataChange={onDataChange} />
+      </FundPortfolioMonthLoaderContext.Provider>,
+    );
+
+    const chips = within(screen.getByRole("group", { name: "ماه گزارش" }));
+    expect(chips.getByRole("button", { name: "آبان ۱۴۰۵" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(chips.getByRole("button", { name: "مهر ۱۴۰۵" }));
+
+    await waitFor(() => expect(onDataChange).toHaveBeenCalledWith(mehr));
+    expect(loader).toHaveBeenCalledWith(twoMonths.fundId, "2026-10-22");
+  });
+
+  it("says so when a month cannot be loaded", async () => {
+    const loader = vi.fn().mockResolvedValue({ ok: false, code: "failed" });
+    render(
+      <FundPortfolioMonthLoaderContext.Provider value={loader}>
+        <FundPortfolioCard data={twoMonths} onDataChange={vi.fn()} />
+      </FundPortfolioMonthLoaderContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "مهر ۱۴۰۵" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("بارگذاری این ماه انجام نشد");
+  });
+
+  it("names the months without buttons when no loader is given (read-only views)", () => {
+    render(<FundPortfolioCard data={twoMonths} onDataChange={vi.fn()} />);
+
+    const chips = within(screen.getByRole("group", { name: "ماه گزارش" }));
+    expect(chips.queryAllByRole("button")).toHaveLength(0);
+    expect(chips.getByText("مهر ۱۴۰۵")).toBeInTheDocument();
+  });
+
+  it("does not scroll sideways at 360 px and the picture shows every holding without controls (AC-14)", () => {
+    const { container } = render(
+      <div style={{ width: 360 }}>
+        <FundPortfolioCard data={twoMonths} />
+      </div>,
+    );
+    expect(container.innerHTML).not.toMatch(
+      /min-w-\[|overflow-x-auto|overflow-x-scroll|whitespace-nowrap|w-\[\d{3,}/,
+    );
+
+    const picture = render(
+      <AnswerPictureContext.Provider value={true}>
+        <FundPortfolioCard data={twoMonths} onDataChange={vi.fn()} />
+      </AnswerPictureContext.Provider>,
+    );
+    const root = within(picture.container);
+    expect(root.queryAllByRole("button")).toHaveLength(0);
+    expect(root.getByText("همهٔ نمادها (۱۲)")).toBeInTheDocument();
+  });
+});
+
+describe("fund portfolio payload", () => {
+  it("parses a valid card and maps it onto the chat block", () => {
+    const block = mapAssistantBlock(
+      { textAnswer: "پرتفوی صندوق اهرم", fundPortfolioCard: card() } as never,
+      "",
+    );
+    expect(block.fundPortfolio?.symbol).toBe("اهرم");
+  });
+
+  it("rejects an unknown shape, so the text answer is shown", () => {
+    expect(parseFundPortfolioCard(null)).toBeNull();
+    expect(parseFundPortfolioCard({ ...card(), holdings: [{ key: 1 }] })).toBeNull();
+    expect(
+      parseFundPortfolioCard({ ...card(), previousMonth: { status: "later", mismatches: 0 } }),
+    ).toBeNull();
+  });
+});

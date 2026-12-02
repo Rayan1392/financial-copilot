@@ -32,6 +32,7 @@ import { MonthlyTrendSummaryCards } from "@/components/app/monthly-trend-summary
 import { AnswerActions } from "@/components/app/answer-actions";
 import {
   comparisonImageFileName,
+  fundPortfolioImageFileName,
   gaugeImageFileName,
   productMixImageFileName,
   productionSalesImageFileName,
@@ -47,6 +48,12 @@ import { OptionComparisonCard } from "@/components/app/option-comparison-card";
 import { OptionAnswerMessageContext } from "@/components/app/option-answer-refresh-context";
 import { OptionAnswerRefreshScopeProvider } from "@/components/app/option-answer-refresh-scope";
 import { ProductionSalesTrendCard } from "@/components/app/production-sales-trend-card";
+import { FundPortfolioCard } from "@/components/app/fund-portfolio-card";
+import { FundPortfolioMonthScopeProvider } from "@/components/app/fund-portfolio-month-scope";
+import {
+  fundDisplayName,
+  type FundPortfolioCard as FundPortfolioCardData,
+} from "@/lib/chat/fund-portfolio";
 import {
   PRODUCTION_SALES_VIEWS,
   type ProductionSalesView,
@@ -168,7 +175,9 @@ export function MessageList({
   );
   // Change 168 «option-answer-refresh»: only a conversation of the viewer gives its option cards a refresh.
   return threadId ? (
-    <OptionAnswerRefreshScopeProvider threadId={threadId}>{list}</OptionAnswerRefreshScopeProvider>
+    <OptionAnswerRefreshScopeProvider threadId={threadId}>
+      <FundPortfolioMonthScopeProvider>{list}</FundPortfolioMonthScopeProvider>
+    </OptionAnswerRefreshScopeProvider>
   ) : (
     list
   );
@@ -293,6 +302,22 @@ function AssistantBlock({
         variant: productionView,
       }
     : undefined;
+  // Feature 179: the fund card replaces its text on screen. The month on screen is kept here, so the shared picture is
+  // the month the reader chose.
+  const [fundPortfolio, setFundPortfolio] = useState<FundPortfolioCardData | null>(
+    block.fundPortfolio ?? null,
+  );
+  const fundImage = fundPortfolio
+    ? {
+        content: <FundPortfolioCard data={fundPortfolio} />,
+        width: 560,
+        fileName: fundPortfolioImageFileName(
+          fundDisplayName(fundPortfolio),
+          fundPortfolio.periodEndJalali,
+        ),
+        variant: fundPortfolio.periodEndDate,
+      }
+    : undefined;
   const financialStatementAnalysis = block.financialStatementAnalysisResult;
   const dailyTradesSource = "منبع: آمار معاملات روزانه";
   const sourceMatch = message.match(/\s*(منبع: آمار معاملات روزانه)[.。]?\s*$/u);
@@ -333,7 +358,8 @@ function AssistantBlock({
     !valuationGauges &&
     !optionComparison &&
     !optionAnalytics &&
-    !productionSales;
+    !productionSales &&
+    !fundPortfolio;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
   // comparison renders its full table, also where the screen shows cards.
@@ -352,6 +378,7 @@ function AssistantBlock({
   const answerImage =
     gaugeImage ??
     productionImage ??
+    fundImage ??
     (markdownPicture
       ? {
           ...markdownPicture,
@@ -395,7 +422,8 @@ function AssistantBlock({
           valuationGauges ||
           optionComparison ||
           optionAnalytics ||
-          productionSales) && (
+          productionSales ||
+          fundPortfolio) && (
           <div className="space-y-1">
             {showsMarkdown && (
               <MarkdownMessage content={displayMessage} direction={isRtlMessage ? "rtl" : "ltr"} />
@@ -419,6 +447,9 @@ function AssistantBlock({
                 view={productionView}
                 onViewChange={setProductionView}
               />
+            )}
+            {fundPortfolio && (
+              <FundPortfolioCard data={fundPortfolio} onDataChange={setFundPortfolio} />
             )}
             {financialStatementAnalysis && (
               <FinancialStatementAnalysisCard data={financialStatementAnalysis} />

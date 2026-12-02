@@ -18,6 +18,11 @@ import {
   type OptionAnswerRefreshResult,
 } from "@/lib/chat/option-answer-refresh";
 import type { ProductionSalesTrend } from "@/lib/chat/production-sales-trend";
+import {
+  parseFundPortfolioCard,
+  type FundPortfolioCard,
+  type FundPortfolioMonthResult,
+} from "@/lib/chat/fund-portfolio";
 
 export interface ChatThread {
   id: string;
@@ -67,6 +72,8 @@ export interface AssistantChatBlock {
   optionAnalytics?: OptionAnalytics | null;
   /** Change 077: monthly production and sales quantities, validated (live and history). */
   productionSalesTrend?: ProductionSalesTrend | null;
+  /** Feature 179: the monthly portfolio card of one fund, validated (live and history). */
+  fundPortfolio?: FundPortfolioCard | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -496,6 +503,8 @@ export interface AssistantContentResponse {
   optionAnalytics?: OptionAnalytics | null;
   /** Change 077: parsed by `parseProductionSalesTrend`; an unknown shape shows the text answer. */
   productionSalesTrendResult?: unknown;
+  /** Feature 179: parsed by `parseFundPortfolioCard`; an unknown shape shows the text answer. */
+  fundPortfolioCard?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -797,6 +806,8 @@ export interface ChatCapabilityAvailability {
   /** Change 168 «option-answer-refresh»: the refresh button of option cards and its gap; absent on an older API. */
   optionAnswerRefresh?: boolean;
   optionAnswerRefreshGapSeconds?: number;
+  /** Feature 179: the fund portfolio card and its month switch; absent on an older API. */
+  fundPortfolio?: boolean;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })
@@ -838,6 +849,36 @@ export const refreshOptionAnswer = createServerFn({ method: "POST" })
     } catch (error) {
       if (error instanceof FinancialCopilotApiError)
         return { ok: false, code: optionRefreshFailureCode(error.status, error.problem?.detail) };
+      return { ok: false, code: "failed" };
+    }
+  });
+
+/**
+ * Feature 179: another month of a fund card, for the month chips inside the card. Not charged and not a turn. It never
+ * rejects: a missing month is «not_found», a switched-off answer «switched_off», anything else «failed».
+ */
+export const loadFundPortfolioMonth = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((d) =>
+    z
+      .object({ fundId: z.string().uuid(), periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })
+      .parse(d),
+  )
+  .handler(async ({ context, data }): Promise<FundPortfolioMonthResult> => {
+    try {
+      const payload = await financialCopilotServerApi<unknown>(
+        context,
+        `/api/ai/v1/funds/${data.fundId}/portfolio?periodEnd=${data.periodEnd}`,
+      );
+      const card = parseFundPortfolioCard(payload);
+      return card ? { ok: true, card } : { ok: false, code: "failed" };
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError)
+        return {
+          ok: false,
+          code:
+            error.status === 404 ? "not_found" : error.status === 503 ? "switched_off" : "failed",
+        };
       return { ok: false, code: "failed" };
     }
   });

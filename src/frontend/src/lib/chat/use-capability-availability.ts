@@ -18,6 +18,8 @@ export function useChatCapabilityAvailability(): {
   /** Change 168 «option-answer-refresh»: option cards offer «به‌روزرسانی», and the seconds between two refreshes. */
   optionAnswerRefresh: boolean;
   optionAnswerRefreshGapSeconds: number;
+  /** Feature 179: the fund card's month chips load other months. */
+  fundPortfolio: boolean;
 } {
   const { data } = useQuery({
     queryKey: CHAT_CAPABILITY_AVAILABILITY_QUERY_KEY,
@@ -37,5 +39,6 @@ export function useChatCapabilityAvailability(): {
     optionAnswerRefresh:
       data?.optionAnswerRefresh === true && (data.optionAnswerRefreshGapSeconds ?? 0) > 0,
     optionAnswerRefreshGapSeconds: data?.optionAnswerRefreshGapSeconds ?? 0,
+    fundPortfolio: data?.fundPortfolio === true,
   };
 }

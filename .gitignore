@@ -32,3 +32,8 @@ backups/
 
 # Feature 178 slice 2: results of the owner's live evaluation (scripts/ai/178-slice2-live-eval.ps1)
 scripts/ai/*.result-*.csv
+
+# Local files that must not be committed: shell crash dumps and the owner's portfolio spreadsheets
+*.stackdump
+/docs/1405-08 پرتفوی آبان اهرم.xlsx
+/docs/صورت پرتفوی ماهیانه صندوق اطلس 140508.xlsx

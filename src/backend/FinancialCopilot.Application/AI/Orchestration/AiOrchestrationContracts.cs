@@ -90,7 +90,11 @@ public sealed record AiQueryRequest(
     // Server-derived, so it is excluded from the request fingerprint.
     FinancialCopilot.Application.AI.ReportDiscussion.ReportDiscussionMarker? ReportDiscussionHandBack = null,
     // Change «sol-deep-analysis-web-search» (FR-4): the caller's depth and web choice. No amount is ever accepted.
-    FinancialCopilot.Application.AI.GroundedAnalysis.AnalysisOptionsRequest? AnalysisOptions = null);
+    FinancialCopilot.Application.AI.GroundedAnalysis.AnalysisOptionsRequest? AnalysisOptions = null,
+    // Feature 178 slice 2: set by the dialogue gate when the turn runs on a rewritten question (Message is then the
+    // rewrite and OriginalUserMessage the user's text), and the second attempt's outcome for the log. Server-derived.
+    QuestionRewrite? QuestionRewrite = null,
+    string? SecondAttemptOutcome = null);
 
 public static class AiQueryRequestFingerprint
 {
@@ -203,6 +207,8 @@ public sealed record AiQueryResponse(
     FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrendResult = null,
     // Feature 178: the mistyped symbol this answer's company was read from.
     EntityCorrection? EntityCorrection = null,
+    // Feature 178 slice 2: the rewritten question this answer was computed for.
+    QuestionRewrite? QuestionRewrite = null,
     // Feature 179: the fund portfolio card; null on every other turn.
     FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null);
 

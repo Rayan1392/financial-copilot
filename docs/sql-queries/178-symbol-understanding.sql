@@ -43,3 +43,31 @@ WHERE m."Role" = 'Assistant'
 GROUP BY 1, 2
 ORDER BY times DESC, typed
 LIMIT 200;
+
+-- Feature 178 slice 2 — answers computed for a rewritten question ("QuestionRewrite" in the payload).
+-- Only answered (or no-data) turns store the rewrite; a discarded, timed-out or failed rewrite is not stored. Those,
+-- and the rewrite call's tokens, are in the application log line "Question rewrite. Outcome=…" (one per attempt).
+
+-- Q3. Rewritten answers per day, last 30 days, by outcome.
+SELECT (m."CreatedAt" AT TIME ZONE 'Asia/Tehran')::date        AS day,
+       (m."AssistantPayloadJson"::jsonb ->> 'Outcome')::int    AS outcome,
+       m."AssistantPayloadJson"::jsonb ->> 'SemanticCapabilityCode' AS capability,
+       count(*)                                                AS rewritten_answers
+FROM "Messages" m
+WHERE m."Role" = 'Assistant'
+  AND m."CreatedAt" >= now() - interval '30 days'
+  AND m."AssistantPayloadJson"::jsonb ->> 'QuestionRewrite' IS NOT NULL
+GROUP BY 1, 2, 3
+ORDER BY day DESC, rewritten_answers DESC;
+
+-- Q4. The rewrites themselves, most frequent first (review for rewrites that changed the meaning).
+SELECT m."AssistantPayloadJson"::jsonb -> 'QuestionRewrite' ->> 'Original'  AS asked,
+       m."AssistantPayloadJson"::jsonb -> 'QuestionRewrite' ->> 'Rewritten' AS understood_as,
+       count(*)                                                            AS times
+FROM "Messages" m
+WHERE m."Role" = 'Assistant'
+  AND m."CreatedAt" >= now() - interval '30 days'
+  AND m."AssistantPayloadJson"::jsonb ->> 'QuestionRewrite' IS NOT NULL
+GROUP BY 1, 2
+ORDER BY times DESC, asked
+LIMIT 200;

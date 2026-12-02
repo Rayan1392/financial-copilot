@@ -1,5 +1,7 @@
-// Change 168 «option-answer-refresh» browser check (AC-09): the «به‌روزرسانی» control of the option comparison card at
-// desktop and phone widths, in both themes, in the table and the contract-card layouts. It asserts that nothing scrolls
+// Change 168 «option-answer-refresh» browser check (AC-09, AC-12): the «به‌روزرسانی» control of the option comparison
+// card, since step 2 of the contract analysis, volatility and screen cards and since step 3 of the scenario card, at
+// desktop and phone widths, in both
+// themes, in the table and the contract-card layouts. It asserts that nothing scrolls
 // sideways before, during and after a refresh, that the button is reached and pressed by keyboard, has its name and a
 // 44 px touch target where the layout is a phone's, that the refreshed figures and data time replace the old ones, that
 // each outcome shows its line, and text contrast >= 4.5:1; it saves screenshots as evidence.
@@ -38,8 +40,16 @@ const NOTICE = {
   limited: "کمی بعد دوباره امتحان کنید.",
 };
 
-async function minContrast(page) {
-  return page.evaluate(() => {
+const CARD_TEST_ID = {
+  comparison: "option-comparison-card",
+  contract: "option-contract-analysis-card",
+  volatility: "option-volatility-card",
+  screen: "option-screen-card",
+  scenario: "option-scenario-card",
+};
+
+async function minContrast(page, testId) {
+  return page.evaluate((testId) => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
     const context = canvas.getContext("2d", { willReadFrequently: true });
@@ -69,10 +79,9 @@ async function minContrast(page) {
           return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
         })
         .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-    const targets = [
-      ...document.querySelectorAll("[data-testid='option-comparison-card'] *"),
-    ].filter((element) =>
-      [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim()),
+    const targets = [...document.querySelectorAll(`[data-testid='${testId}'] *`)].filter(
+      (element) =>
+        [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim()),
     );
     let worst = { ratio: Infinity, text: "" };
     for (const element of targets) {
@@ -83,7 +92,7 @@ async function minContrast(page) {
       if (ratio < worst.ratio) worst = { ratio, text: element.textContent.trim().slice(0, 30) };
     }
     return worst;
-  });
+  }, testId);
 }
 
 // Elements inside the card that scroll sideways or stick out of it; empty when everything fits.
@@ -125,29 +134,82 @@ try {
 
   const widths = [1440, 1366, 1024, 768, 640, 412, 390, 360, 320];
   const cases = [];
+  const comparison = { card: "comparison" };
   for (const theme of ["dark", "light"])
     for (const width of widths)
-      cases.push({ fixture: "calls", theme, width, density: "default", answer: "newer" });
+      cases.push({
+        ...comparison,
+        fixture: "calls",
+        theme,
+        width,
+        density: "default",
+        answer: "newer",
+      });
   // The widest figures of the table, and a book that was not current when the answer was saved.
   for (const theme of ["dark", "light"]) {
-    cases.push({ fixture: "wide", theme, width: 1440, density: "default", answer: "newer" });
-    cases.push({ fixture: "stale", theme, width: 360, density: "default", answer: "newer" });
-    cases.push({ fixture: "calls", theme, width: 390, density: "compact", answer: "newer" });
-    cases.push({ fixture: "calls", theme, width: 1280, density: "compact", answer: "newer" });
+    cases.push({
+      ...comparison,
+      fixture: "wide",
+      theme,
+      width: 1440,
+      density: "default",
+      answer: "newer",
+    });
+    cases.push({
+      ...comparison,
+      fixture: "stale",
+      theme,
+      width: 360,
+      density: "default",
+      answer: "newer",
+    });
+    cases.push({
+      ...comparison,
+      fixture: "calls",
+      theme,
+      width: 390,
+      density: "compact",
+      answer: "newer",
+    });
+    cases.push({
+      ...comparison,
+      fixture: "calls",
+      theme,
+      width: 1280,
+      density: "compact",
+      answer: "newer",
+    });
     for (const answer of ["same", "failed", "limited", "slow"])
       for (const width of [1440, 320])
-        cases.push({ fixture: "calls", theme, width, density: "default", answer });
+        cases.push({ ...comparison, fixture: "calls", theme, width, density: "default", answer });
   }
+  // Step 2: the three analytics cards; step 3: the scenario card.
+  for (const card of ["contract", "volatility", "screen", "scenario"])
+    for (const theme of ["dark", "light"]) {
+      for (const width of [1440, 1024, 768, 412, 360, 320])
+        cases.push({ card, fixture: "default", theme, width, density: "default", answer: "newer" });
+      cases.push({
+        card,
+        fixture: "default",
+        theme,
+        width: 390,
+        density: "compact",
+        answer: "newer",
+      });
+      for (const answer of ["same", "failed"])
+        for (const width of [1440, 320])
+          cases.push({ card, fixture: "default", theme, width, density: "default", answer });
+    }
 
-  for (const { fixture, theme, width, density, answer } of cases) {
-    const label = `${fixture}/${theme}/${width}px/${density}/${answer}`;
+  for (const { card: kind, fixture, theme, width, density, answer } of cases) {
+    const label = `${kind}/${fixture}/${theme}/${width}px/${density}/${answer}`;
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();
     await page.goto(
-      `http://127.0.0.1:${port}/${fixtureDir}/option-answer-refresh-browser-fixture.html?fixture=${fixture}&theme=${theme}&density=${density}&answer=${answer}`,
+      `http://127.0.0.1:${port}/${fixtureDir}/option-answer-refresh-browser-fixture.html?card=${kind}&fixture=${fixture}&theme=${theme}&density=${density}&answer=${answer}`,
       { waitUntil: "domcontentloaded", timeout: 120000 },
     );
-    const card = page.getByTestId("option-comparison-card");
+    const card = page.getByTestId(CARD_TEST_ID[kind]);
     await card.waitFor({ timeout: 120000 });
     await page.waitForTimeout(300);
 
@@ -161,7 +223,7 @@ try {
         [],
         `${label}: something scrolls or sticks out inside the card ${when}`,
       );
-      const contrast = await minContrast(page);
+      const contrast = await minContrast(page, CARD_TEST_ID[kind]);
       assert.ok(
         contrast.ratio >= 4.5,
         `${label}: text contrast ${contrast.ratio.toFixed(2)}:1 at «${contrast.text}» ${when}`,
@@ -172,14 +234,24 @@ try {
     const control = card.getByTestId("option-answer-refresh");
     const button = control.getByRole("button", { name: LABEL });
     const status = card.getByTestId("option-answer-refresh-status");
-    const dataTime = card.getByTestId("option-answer-data-time");
+    // The screen names its data times in its own group; the other cards beside the button.
+    const dataTime =
+      kind === "screen"
+        ? card.getByTestId("screen-data-times")
+        : card.getByTestId("option-answer-data-time");
     await button.waitFor();
     assert.equal(
       await card.getByText("به‌روزرسانی اعتباری کم نمی‌کند.").count(),
       1,
       `${label}: free`,
     );
-    assert.equal(await card.getByText(/زمان عمق سفارش/).count(), 0, `${label}: one data time`);
+    // The volatility card names the underlying's price time beside the button and keeps the order book time below.
+    if (kind !== "screen")
+      assert.equal(
+        await card.getByText(/زمان عمق سفارش/).count(),
+        kind === "volatility" ? 1 : 0,
+        `${label}: one order book time`,
+      );
     const before = await fits("before the refresh");
 
     // The layout of a phone: the phone workspace at any width, and the desktop chat below its `md` breakpoint.
@@ -190,7 +262,7 @@ try {
     // Keyboard: the button takes focus, shows it, and Enter presses it.
     const timeBefore = await dataTime.textContent();
     const firstRow =
-      fixture === "stale"
+      kind !== "comparison" || fixture === "stale"
         ? null
         : await card
             .locator("tbody tr td:nth-child(3), [data-testid='option-contract'] dd")
@@ -238,7 +310,7 @@ try {
           `${label}: the first contract shows its new price`,
         );
       // A book that was not current becomes the full comparison.
-      if (fixture === "stale")
+      if (kind === "comparison" && fixture === "stale")
         assert.equal(await card.getByText(/عمق سفارش به‌روز نیست/).count(), 0, `${label}: current`);
       assert.ok(await button.isDisabled(), `${label}: the gap after an answer`);
       await fits("after the refresh");
@@ -251,7 +323,10 @@ try {
 
     if (density === "default" && (width === 1440 || width === 360 || width === 320)) {
       await page.screenshot({
-        path: path.join(evidenceDir, `${fixture}-${answer}-${theme}-${width}.png`),
+        path: path.join(
+          evidenceDir,
+          `${kind === "comparison" ? fixture : kind}-${answer}-${theme}-${width}.png`,
+        ),
         fullPage: true,
       });
     }

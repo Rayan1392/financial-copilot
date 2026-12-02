@@ -154,19 +154,19 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: an underlying and an expiry show every listed contract once, on its side, opened at the strike nearest the price.
-- [ ] AC-02: every figure equals the stored or calculated one or is «—»; the book's time is shown.
-- [ ] AC-03: buying and selling from the chain creates the same order as slice 1; a lost answer sent again creates no second one.
-- [ ] AC-04: sell is enabled only when something can be sold; the reason is available without a mouse.
-- [ ] AC-05: the sum row equals its rows and says what it leaves out; the estimate is in no balance, total or record.
-- [ ] AC-06: 320 to 1920px, both themes, no sideways scroll of page, chain or panel; one side below 1024px.
-- [ ] AC-07: with the keyboard only, an order is found, placed and cancelled; axe reports no violation.
-- [ ] AC-08: with the figures failing or slow the chain answers without them; with the switch off everything answers 503 and nothing links to the page.
-- [ ] AC-09: the fixed label and the judging date are on every view; the banned words are absent.
-- [ ] AC-10: no migration, no provider or model call; the saved sidebar preferences are unchanged after a visit.
-- [ ] AC-11: 50 parallel requests for one chain cause one computation; one cancelled caller fails no other.
-- [ ] AC-12: a refresh loses no selection, scroll position or half-written ticket; a failed one says that the data is old.
-- [ ] AC-13: every behaviour covered by the slice 1 page tests still holds.
+- [x] AC-01: an underlying and an expiry show every listed contract once, on its side, opened at the strike nearest the price.
+- [x] AC-02: every figure equals the stored or calculated one or is «—»; the book's time is shown.
+- [x] AC-03: buying and selling from the chain creates the same order as slice 1; a lost answer sent again creates no second one.
+- [x] AC-04: sell is enabled only when something can be sold; the reason is available without a mouse.
+- [x] AC-05: the sum row equals its rows and says what it leaves out; the estimate is in no balance, total or record.
+- [x] AC-06: 320 to 1920px, both themes, no sideways scroll of page, chain or panel; one side below 1024px.
+- [x] AC-07: with the keyboard only, an order is found, placed and cancelled; axe reports no violation.
+- [x] AC-08: with the figures failing or slow the chain answers without them; with the switch off everything answers 503 and nothing links to the page.
+- [x] AC-09: the fixed label and the judging date are on every view; the banned words are absent.
+- [x] AC-10: no migration, no provider or model call; the saved sidebar preferences are unchanged after a visit.
+- [x] AC-11: 50 parallel requests for one chain cause one computation; one cancelled caller fails no other.
+- [x] AC-12: a refresh loses no selection, scroll position or half-written ticket; a failed one says that the data is old.
+- [x] AC-13: every behaviour covered by the slice 1 page tests still holds.
 - [ ] AC-14 (owner): the page on a real phone and on a 1366px laptop, in the session.
 
 ## Assumptions

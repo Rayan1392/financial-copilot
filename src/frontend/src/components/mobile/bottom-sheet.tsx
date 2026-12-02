@@ -20,6 +20,8 @@ interface BottomSheetProps {
   fullHeight?: boolean;
   /** For a sheet opened without a trigger element: where focus goes when it closes. */
   onCloseAutoFocus?: (event: Event) => void;
+  /** Move the focus into the sheet when it opens (vaul leaves it on the opener by default). */
+  autoFocus?: boolean;
 }
 
 /**
@@ -34,9 +36,15 @@ export function BottomSheet({
   children,
   fullHeight,
   onCloseAutoFocus,
+  autoFocus,
 }: BottomSheetProps) {
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
+    <Drawer
+      open={open}
+      onOpenChange={onOpenChange}
+      shouldScaleBackground={false}
+      autoFocus={autoFocus}
+    >
       <DrawerContent
         dir="rtl"
         onCloseAutoFocus={onCloseAutoFocus}

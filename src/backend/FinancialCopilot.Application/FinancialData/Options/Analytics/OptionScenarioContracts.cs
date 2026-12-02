@@ -82,6 +82,9 @@ public sealed record OptionScenarioHeadlineView(
 /// <param name="Maximum">The highest feasible P&amp;L at the current volatility (version 2: of the whole grid).</param>
 /// <param name="BandStatus">Version 3: <c>current</c>, <c>earlier_day</c> or <c>unknown</c>.</param>
 /// <param name="CurveMoves">Version 3: changes of the dense curves (1% steps, the threshold and break-evens).</param>
+/// <param name="RequestedTargetPrices">Version 5: the underlying prices the question asked for («اگر به ۳۰۰۰ برسد»), as asked;
+/// <see cref="RequestedMoves"/> holds the changes they were turned into against <see cref="UnderlyingPrice"/>. Null when the
+/// question named none, and in payloads before version 5, where only the changes were kept.</param>
 public sealed record OptionScenarioAnalysis(
     string ContractSymbol,
     string UnderlyingSymbol,
@@ -126,7 +129,8 @@ public sealed record OptionScenarioAnalysis(
     OptionScenarioCapitalView? Capital = null,
     IReadOnlyList<OptionScenarioHeadlineView>? Headline = null,
     IReadOnlyList<decimal>? CurveMoves = null,
-    IReadOnlyList<OptionScenarioCurveView>? Curves = null);
+    IReadOnlyList<OptionScenarioCurveView>? Curves = null,
+    IReadOnlyList<decimal>? RequestedTargetPrices = null);
 
 // ── Use case ─────────────────────────────────────────────────────────────────
 

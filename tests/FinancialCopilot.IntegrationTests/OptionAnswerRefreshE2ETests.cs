@@ -7,6 +7,7 @@ using System.Text.Json;
 using FinancialCopilot.Application.AI.OptionAnswerRefresh;
 using FinancialCopilot.Application.Conversations;
 using FinancialCopilot.Application.FinancialData.Options;
+using FinancialCopilot.Application.FinancialData.Options.Analytics;
 using FinancialCopilot.Infrastructure.Conversations.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Options;
@@ -223,9 +224,179 @@ public class OptionAnswerRefreshApiFactory : OptionAnswersApiFactory
     }
 
     /// <summary>Stores a newer level-1 ask for one contract, as the next order-book sync would; returns the new price.</summary>
-    public async Task<decimal> MoveBestAskAsync(string contractSymbol, decimal by)
+    public Task<decimal> MoveBestAskAsync(string contractSymbol, decimal by) =>
+        OptionAnswerRefreshSeed.MoveBestAskAsync(this, contractSymbol, by);
+}
+
+public sealed class OptionAnswerRefreshSwitchedOffApiFactory : OptionAnswerRefreshApiFactory
+{
+    protected override bool RefreshEnabled => false;
+}
+
+/// <summary>Steps 2 and 3: the option analytics answers with all their switches on, the screen and scenario included.</summary>
+public sealed class OptionAnswerRefreshAnalyticsApiFactory : OptionAnalyticsApiFactory
+{
+    protected override bool ScenarioEnabled => true;
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        using var scope = Services.CreateScope();
+        base.ConfigureWebHost(builder);
+        builder.UseSetting("OptionAnalytics:ScreenEnabled", "true");
+    }
+}
+
+/// <summary>
+/// Change 168 «option-answer-refresh», steps 2 and 3, end to end: a contract analysis, volatility, screen or scenario
+/// answer is computed again from the data stored now, without a charge, a message, a model call or a provider call
+/// (AC-12, AC-13).
+/// </summary>
+public sealed class OptionAnswerRefreshAnalyticsE2ETests : IClassFixture<OptionAnswerRefreshAnalyticsApiFactory>
+{
+    private readonly OptionAnswerRefreshAnalyticsApiFactory _factory;
+
+    public OptionAnswerRefreshAnalyticsE2ETests(OptionAnswerRefreshAnalyticsApiFactory factory)
+    {
+        _factory = factory;
+        factory.EnsureAnalyticsSeeded();
+        factory.ResetRecorders();
+    }
+
+    [Fact]
+    public async Task AContractAnalysis_IsRefreshedWithTheNewBook_AndTheSameQuantity_WritingNothing()
+    {
+        var answer = await ValuationGaugeChat.AskAsync(_factory, "تحلیل ضشارا2 برای ۳ قرارداد");
+        Assert.Equal("option_contract_analysis", answer.GetProperty("semanticCapabilityCode").GetString());
+        var usageBefore = _factory.ReadUsageEntries().Count;
+        var reservationsBefore = _factory.ReadBillingReservations().Count;
+        var conversationId = answer.GetProperty("conversationId").GetGuid();
+        var messagesBefore = (await Feature148Chat.MessagesAsync(_factory, conversationId)).GetRawText();
+        _factory.ResetRecorders();
+
+        // bid 170; the ask moves from 178 to 186, so the mid moves from 174 to 178.
+        var newAsk = await OptionAnswerRefreshSeed.MoveBestAskAsync(_factory, "ضشارا2", by: 8);
+        var (status, body) = await OptionAnswerRefreshHttp.RefreshAsync(
+            _factory, conversationId, answer.GetProperty("assistantMessageId").GetGuid());
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(186m, newAsk);
+        var analytics = body.GetProperty("optionAnalytics");
+        Assert.Equal("ContractAnalysis", analytics.GetProperty("kind").GetString());
+        Assert.Equal(5, analytics.GetProperty("version").GetInt32());
+        var contract = analytics.GetProperty("contract");
+        Assert.Equal("ضشارا2", contract.GetProperty("contractSymbol").GetString());
+        Assert.Equal(3, contract.GetProperty("quantity").GetInt32());
+        Assert.Equal(178m, contract.GetProperty("priceBasis").GetProperty("price").GetDecimal());
+        Assert.True(body.GetProperty("optionComparison").ValueKind == JsonValueKind.Null);
+
+        Assert.Equal(usageBefore, _factory.ReadUsageEntries().Count);
+        Assert.Equal(reservationsBefore, _factory.ReadBillingReservations().Count);
+        Assert.Equal(messagesBefore, (await Feature148Chat.MessagesAsync(_factory, conversationId)).GetRawText());
+        Assert.Empty(_factory.Fake.ToolCalls);
+        Feature148Chat.NoOutboundCalls(_factory.Http);
+    }
+
+    [Fact]
+    public async Task AVolatilityAnswer_IsRefreshedForTheSameUnderlying()
+    {
+        var answer = await ValuationGaugeChat.AskAsync(_factory, "نوسان شاراک");
+        Assert.Equal("option_volatility", answer.GetProperty("semanticCapabilityCode").GetString());
+
+        var (status, body) = await RefreshAsync(answer);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var analytics = body.GetProperty("optionAnalytics");
+        Assert.Equal("Volatility", analytics.GetProperty("kind").GetString());
+        Assert.Equal("شاراک", analytics.GetProperty("volatility").GetProperty("underlyingSymbol").GetString());
+        Assert.Equal(
+            answer.GetProperty("optionAnalytics").GetProperty("volatility").GetProperty("historicalVolatility").GetRawText(),
+            analytics.GetProperty("volatility").GetProperty("historicalVolatility").GetRawText());
+    }
+
+    [Fact]
+    public async Task AScreen_IsRefreshedWithTheSameFiltersAndOrder()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var snapshot = await scope.ServiceProvider.GetRequiredService<IOptionDailyAnalyticsSnapshotUseCase>()
+                .ExecuteAsync(null, CancellationToken.None);
+            Assert.Empty(snapshot.Failures);
+        }
+
+        var answer = await ValuationGaugeChat.AskAsync(_factory, "اختیار خریدهای شاراک با اسپرد کمتر از ۵٪ و دلتای بالای ۰٫۵");
+        Assert.Equal("option_screen", answer.GetProperty("semanticCapabilityCode").GetString());
+        var saved = answer.GetProperty("optionAnalytics").GetProperty("screen");
+
+        var (status, body) = await RefreshAsync(answer);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var analytics = body.GetProperty("optionAnalytics");
+        Assert.Equal("Screen", analytics.GetProperty("kind").GetString());
+        var screen = analytics.GetProperty("screen");
+        Assert.Equal(saved.GetProperty("filters").GetRawText(), screen.GetProperty("filters").GetRawText());
+        Assert.NotEqual("[]", saved.GetProperty("filters").GetRawText());
+        foreach (var member in new[] { "underlyingSymbol", "sortKey", "sortDirection", "sortIsDefault", "limit" })
+            Assert.Equal(saved.GetProperty(member).GetRawText(), screen.GetProperty(member).GetRawText());
+    }
+
+    // AC-13: the position the user named (side, quantity, their own entry price) and the asked change stay after a refresh.
+    [Fact]
+    public async Task AScenario_IsRefreshedForTheSamePosition_KeepingTheUserEntryPrice_WritingNothing()
+    {
+        var answer = await ValuationGaugeChat.AskAsync(
+            _factory, "۲ قرارداد ضشارا2 را با قیمت ۱۵۰ فروختم، اگر شاراک ۱۰٪ بالا برود چه می‌شود؟");
+        Assert.Equal("option_scenario", answer.GetProperty("semanticCapabilityCode").GetString());
+        var saved = answer.GetProperty("optionAnalytics").GetProperty("scenario");
+        var usageBefore = _factory.ReadUsageEntries().Count;
+        var reservationsBefore = _factory.ReadBillingReservations().Count;
+        var conversationId = answer.GetProperty("conversationId").GetGuid();
+        var messagesBefore = (await Feature148Chat.MessagesAsync(_factory, conversationId)).GetRawText();
+        _factory.ResetRecorders();
+
+        var (status, body) = await RefreshAsync(answer);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var analytics = body.GetProperty("optionAnalytics");
+        Assert.Equal("Scenario", analytics.GetProperty("kind").GetString());
+        Assert.Equal(5, analytics.GetProperty("version").GetInt32());
+        var scenario = analytics.GetProperty("scenario");
+        Assert.Equal("short_call", scenario.GetProperty("position").GetString());
+        Assert.Equal(2, scenario.GetProperty("quantity").GetInt32());
+        Assert.Equal(150m, scenario.GetProperty("entryPrice").GetDecimal());
+        Assert.Equal("user", scenario.GetProperty("entryPriceSource").GetString());
+        foreach (var member in new[] { "contractSymbol", "requestedMoves", "requestedDays", "requestedVolatilityShifts" })
+            Assert.Equal(saved.GetProperty(member).GetRawText(), scenario.GetProperty(member).GetRawText());
+        Assert.True(body.GetProperty("optionComparison").ValueKind == JsonValueKind.Null);
+
+        Assert.Equal(usageBefore, _factory.ReadUsageEntries().Count);
+        Assert.Equal(reservationsBefore, _factory.ReadBillingReservations().Count);
+        Assert.Equal(messagesBefore, (await Feature148Chat.MessagesAsync(_factory, conversationId)).GetRawText());
+        Assert.Empty(_factory.Fake.ToolCalls);
+        Feature148Chat.NoOutboundCalls(_factory.Http);
+    }
+
+    [Fact]
+    public async Task Availability_OffersTheRefreshAndTheSwitchesOfTheCards()
+    {
+        var availability = await ValuationGaugeChat.AvailabilityAsync(_factory);
+
+        // The client shows the button on a card only while the refresh and that card's capability are both on.
+        Assert.True(availability.GetProperty("optionAnswerRefresh").GetBoolean());
+        Assert.True(availability.GetProperty("optionContractAnalysis").GetBoolean());
+        Assert.True(availability.GetProperty("optionVolatility").GetBoolean());
+        Assert.True(availability.GetProperty("optionScreen").GetBoolean());
+        Assert.True(availability.GetProperty("optionScenario").GetBoolean());
+    }
+
+    private Task<(HttpStatusCode Status, JsonElement Body)> RefreshAsync(JsonElement answer) =>
+        OptionAnswerRefreshHttp.RefreshAsync(
+            _factory, answer.GetProperty("conversationId").GetGuid(), answer.GetProperty("assistantMessageId").GetGuid());
+}
+
+internal static class OptionAnswerRefreshSeed
+{
+    public static async Task<decimal> MoveBestAskAsync(WebApplicationFactory<Program> factory, string contractSymbol, decimal by)
+    {
+        using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FinancialIngestionDbContext>();
         var instrumentId = await db.TradingInstruments.Where(row => row.Symbol == contractSymbol).Select(row => row.Id).SingleAsync();
         var level = await db.OptionOrderBookLevels.SingleAsync(row => row.TradingInstrumentId == instrumentId && row.Level == 1);
@@ -238,11 +409,6 @@ public class OptionAnswerRefreshApiFactory : OptionAnswersApiFactory
         await db.SaveChangesAsync();
         return level.AskPrice!.Value;
     }
-}
-
-public sealed class OptionAnswerRefreshSwitchedOffApiFactory : OptionAnswerRefreshApiFactory
-{
-    protected override bool RefreshEnabled => false;
 }
 
 /// <summary>
@@ -312,7 +478,8 @@ public sealed class OptionAnswerRefreshPostgreSqlTests(PostgreSqlIntegrationFixt
         var commands = new CommandLog();
         await using var conversations = database.CreateConversationContext(commands);
         var useCase = new OptionAnswerRefreshUseCase(
-            new ConversationRepository(conversations), new MessageRepository(conversations), comparison, options);
+            new ConversationRepository(conversations), new MessageRepository(conversations), comparison,
+            NoAnalytics.Instance, NoAnalytics.Instance, NoAnalytics.Instance, NoAnalytics.Instance, options, new OptionAnalyticsOptions());
         var query = new OptionAnswerRefreshQuery(Tenant, Actor, conversationId, messageId);
 
         var result = await useCase.ExecuteAsync(query, default);
@@ -351,7 +518,8 @@ public sealed class OptionAnswerRefreshPostgreSqlTests(PostgreSqlIntegrationFixt
             new DbContextOptionsBuilder<ConversationDbContext>().UseNpgsql(pooled).Options);
         var pooledComparison = new OptionComparisonUseCase(new EfCoreOptionChainReader(pooledMarket, TimeProvider.System), options);
         var pooledUseCase = new OptionAnswerRefreshUseCase(
-            new ConversationRepository(pooledConversations), new MessageRepository(pooledConversations), pooledComparison, options);
+            new ConversationRepository(pooledConversations), new MessageRepository(pooledConversations), pooledComparison,
+            NoAnalytics.Instance, NoAnalytics.Instance, NoAnalytics.Instance, NoAnalytics.Instance, options, new OptionAnalyticsOptions());
         await pooledUseCase.ExecuteAsync(query, default);
 
         var whole = new List<double>();
@@ -418,6 +586,25 @@ public sealed class OptionAnswerRefreshPostgreSqlTests(PostgreSqlIntegrationFixt
         };
         db.TradingInstruments.Add(row);
         return row.Id;
+    }
+
+    /// <summary>A comparison answer never reaches the analytics answers.</summary>
+    private sealed class NoAnalytics :
+        IOptionContractAnalyticsUseCase, IUnderlyingVolatilityUseCase, IOptionScreenerUseCase, IOptionScenarioUseCase
+    {
+        public static readonly NoAnalytics Instance = new();
+
+        public Task<OptionContractAnalysisOutcome> ExecuteAsync(OptionContractAnalysisQuery query, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("A comparison refresh does not analyse a contract.");
+
+        public Task<OptionVolatilityOutcome> ExecuteAsync(string underlyingSymbol, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("A comparison refresh does not read volatility.");
+
+        public Task<OptionScreenOutcome> ExecuteAsync(OptionScreenQuery query, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("A comparison refresh does not screen.");
+
+        public Task<OptionScenarioOutcome> ExecuteAsync(OptionScenarioQuery query, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("A comparison refresh does not value a scenario.");
     }
 
     private sealed class CommandLog : DbCommandInterceptor

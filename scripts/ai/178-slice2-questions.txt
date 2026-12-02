@@ -1,0 +1,22 @@
+# Feature 178 slice 2 live evaluation — one question per line; lines starting with # are skipped.
+# Slice 1's colloquial wordings (AC-02 table):
+روند فروش فغدیر رو میخوام
+روند فروش فغدیر رو می‌خوام
+روند فروش فغدیر را میخواهم
+روند فروش فغدیر رو بده
+روند فروش فغدیر رو بگو
+روند فروش فغدیر رو لازم دارم
+میشه روند فروش فغدیر رو بگی
+روند فروش فغدیر رو برام بفرست
+روند فروش فغدیر رو ببینم
+ممنون میشم روند فروش فغدیر رو بدید
+تحلیل فغدیر رو میخوام
+میشه فغدیر رو بررسی کنی
+P/E فغدیر رو میخوام
+P/E فغدیر رو بگو
+# BUG-086 (D9 deferred; see what slice 2 does with it):
+عملکرد کحافظ
+# Mistyped symbols:
+تحلیل ثبهسار
+روند فروش فولاذ
+# Add the owner's export of failed questions (slice 1 task 0.2) below.

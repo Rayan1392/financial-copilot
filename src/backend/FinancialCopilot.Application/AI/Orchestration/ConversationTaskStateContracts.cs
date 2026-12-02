@@ -168,6 +168,8 @@ public sealed class ConversationDialogueGate(
     IProductionSalesTrendMatcher? productionSalesMatcher = null,
     ISymbolCatalog? symbolCatalog = null,
     CanonicalEntityResolutionOptions? entityResolutionOptions = null,
+    QuestionUnderstandingOptions? understandingOptions = null,
+    IQuestionRewriteProvider? questionRewriteProvider = null,
     IFundPortfolioMatcher? fundPortfolioMatcher = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
@@ -181,18 +183,25 @@ public sealed class ConversationDialogueGate(
     public Task<ConversationDialogueGateResult> PrepareForV2Async(AiQueryRequest request, Guid conversationId, CancellationToken cancellationToken) =>
         PrepareAsync(request, conversationId, isV2: true, cancellationToken);
 
+    /// <param name="secondAttempt">
+    /// Feature 178 slice 2: the turn runs on a rewritten question. The model is not asked again (the rewrite was the
+    /// one extra call, OQ-302) and no further rewrite is tried.
+    /// </param>
     private async Task<ConversationDialogueGateResult> PrepareAsync(AiQueryRequest request, Guid conversationId, bool isV2,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool secondAttempt = false)
     {
         var scope = new ConversationTaskStateScope(conversationId, request.TenantId, request.ActorId);
         // Feature 178: the company mentions the symbol catalog finds in the message, computed once per turn.
-        var grounding = isV2 && symbolCatalog is not null
-            ? SymbolMentionGrounder.Ground(
-                request.Message,
-                await symbolCatalog.GetSnapshotAsync(cancellationToken),
-                entityResolutionOptions ?? new CanonicalEntityResolutionOptions(),
-                _scope.IsActive)
-            : null;
+        var resolutionOptions = entityResolutionOptions ?? new CanonicalEntityResolutionOptions();
+        var snapshot = isV2 && symbolCatalog is not null ? await symbolCatalog.GetSnapshotAsync(cancellationToken) : null;
+        var grounding = snapshot is null
+            ? null
+            : SymbolMentionGrounder.Ground(request.Message, snapshot, resolutionOptions, _scope.IsActive);
+        // Feature 178 slice 2: what the catalog knows about this message, for the model (requirement 3).
+        var promptFacts = snapshot is null
+            ? null
+            : SymbolPromptFacts.Build(grounding, snapshot, resolutionOptions, _scope.IsActive,
+                understandingOptions?.ModelCorrectionEnabled ?? false);
         var gaugeRequest = isV2 ? TryMatchValuationGauges(request) : null;
         // Feature 170: analytics wordings («تحلیل ضمخا9021», «نوسان اخابر», follow-ups) are tried before Feature 168's rules.
         var analyticsRequest = isV2 && gaugeRequest is null
@@ -258,9 +267,9 @@ public sealed class ConversationDialogueGate(
         if (earlyInterpretation is null &&
             await TryPrepareAssistantHelpAsync(request, scope, cancellationToken) is { } assistantHelp)
             return assistantHelp;
-        var hybridResult = hybridInterpreter is null || earlyInterpretation is not null
+        var hybridResult = hybridInterpreter is null || earlyInterpretation is not null || secondAttempt
             ? null
-            : await hybridInterpreter.InterpretAsync(request.Message, request.TenantId, request.CorrelationId, cancellationToken, grounding);
+            : await hybridInterpreter.InterpretAsync(request.Message, request.TenantId, request.CorrelationId, cancellationToken, grounding, promptFacts);
         var interpretation = earlyInterpretation ?? hybridResult?.Interpretation ?? interpreter.Interpret(request.Message, grounding);
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         var detectedCapability = request.Context?.InsightEventId is not null
@@ -328,6 +337,33 @@ public sealed class ConversationDialogueGate(
             if (quarterlyEntity is EntityResolutionResult.Resolved or EntityResolutionResult.Ambiguous)
                 entity = quarterlyEntity;
         }
+        // Feature 178 slice 2 (requirements 7–10): one rewrite when the question was not understood. It runs before
+        // any task state is written, so only the turn that is finally answered changes the conversation's state.
+        if (isV2 && !secondAttempt && snapshot is not null &&
+            SecondAttemptApplies(request, earlyInterpretation, hybridResult, capability, entity, active))
+        {
+            var (rewrite, outcome) = await TryRewriteQuestionAsync(request, promptFacts, snapshot, resolutionOptions, cancellationToken);
+            if (rewrite is not null)
+                return await PrepareAsync(
+                    request with
+                    {
+                        Message = rewrite.Rewritten,
+                        OriginalUserMessage = request.OriginalUserMessage ?? request.Message,
+                        QuestionRewrite = rewrite,
+                        SecondAttemptOutcome = outcome
+                    },
+                    conversationId, isV2, cancellationToken, secondAttempt: true);
+            request = request with { SecondAttemptOutcome = outcome };
+        }
+        // Feature 178 slice 2 (requirement 6): the model's symbol for an ambiguous typed word becomes the first button.
+        if (entity is EntityResolutionResult.Ambiguous { TypedMention: { } typedWord } ambiguousTypo &&
+            SymbolGroundingArbitration.PreferredSymbol(interpretation, typedWord) is { } preferredSymbol)
+            entity = ambiguousTypo with
+            {
+                Candidates = ambiguousTypo.Candidates
+                    .OrderByDescending(item => SymbolCatalogSnapshot.NormalizeIdentity(item.Entity.DisplaySymbol) == preferredSymbol)
+                    .ToArray()
+            };
         latencySink?.Record(new SemanticRoutingLatencySample(
             request.CorrelationId,
             EntityResolutionMs: Stopwatch.GetElapsedTime(entityStart).TotalMilliseconds));
@@ -956,6 +992,65 @@ public sealed class ConversationDialogueGate(
         return active?.PendingAction is not null
             ? null
             : SymbolSnapshotIntentRules.BuildInterpretation(request.Message, eligible.Symbol, capabilityRegistry.Version);
+    }
+
+    /// <summary>
+    /// Feature 178 slice 2 (requirement 7): the question was not understood (no capability) or names a company the
+    /// catalog does not know and has no close symbol for. Never during a pending question, on a button reply, after an
+    /// early matcher recognized the question, or when the model could not be asked on the first try.
+    /// </summary>
+    private bool SecondAttemptApplies(
+        AiQueryRequest request,
+        QueryInterpretation? earlyInterpretation,
+        HybridInterpretationResult? hybridResult,
+        string? capability,
+        EntityResolutionResult entity,
+        ConversationTaskState? active) =>
+        questionRewriteProvider is not null &&
+        understandingOptions is { SecondAttemptEnabled: true } &&
+        request.QuestionRewrite is null &&
+        string.IsNullOrWhiteSpace(request.SuggestedActionId) &&
+        request.Context?.InsightEventId is null &&
+        earlyInterpretation is null &&
+        active?.PendingAction is null &&
+        hybridResult is not { ModelProposalUsed: false, SemanticStatus: "Timeout" or "ProviderError" or "InvalidStructuredOutput" or "Unavailable" } &&
+        (capability is null || entity is EntityResolutionResult.NotFound);
+
+    /// <summary>One rewrite call within its time limit, validated (requirement 8). No retry.</summary>
+    private async Task<(QuestionRewrite? Rewrite, string Outcome)> TryRewriteQuestionAsync(
+        AiQueryRequest request,
+        SymbolPromptFacts? facts,
+        SymbolCatalogSnapshot snapshot,
+        CanonicalEntityResolutionOptions resolutionOptions,
+        CancellationToken cancellationToken)
+    {
+        var options = understandingOptions!;
+        QuestionRewriteProposal? proposal;
+        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+        {
+            timeout.CancelAfter(options.RewriteTimeoutMilliseconds);
+            try
+            {
+                proposal = await questionRewriteProvider!.RewriteAsync(
+                    new QuestionRewriteRequest(request.Message, request.TenantId, request.CorrelationId, facts), timeout.Token);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return (null, SecondAttemptOutcomes.TimedOut);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return (null, SecondAttemptOutcomes.ProviderError);
+            }
+        }
+
+        if (proposal is null)
+            return (null, SecondAttemptOutcomes.NoProposal);
+        var rejected = QuestionRewriteValidator.Reject(
+            request.Message, proposal, facts, snapshot, resolutionOptions, _scope.IsActive, options.RewriteMinimumConfidence);
+        return rejected is null
+            ? (new QuestionRewrite(request.OriginalUserMessage ?? request.Message, proposal.RewrittenQuestion.Trim()), SecondAttemptOutcomes.Rewritten)
+            : (null, SecondAttemptOutcomes.Discarded(rejected));
     }
 
     /// <summary>

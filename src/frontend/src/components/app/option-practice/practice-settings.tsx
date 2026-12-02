@@ -1,3 +1,4 @@
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import {
@@ -8,12 +9,50 @@ import {
 import { moment } from "@/lib/option-practice/format";
 import {
   ERASE_WORD,
+  PANEL_TEXT,
   PRACTICE_LIMITS,
   PRACTICE_TEXT,
   failureText,
 } from "@/lib/option-practice/wording";
 import { usePracticeWrite } from "./practice-queries";
 import { BUTTON, Field, INPUT, Notice, SECONDARY, Section } from "./practice-ui";
+
+/**
+ * Change 174 broker-style-terminal (D3, requirement 24): reset, erase and the limits of the simulation, one click away
+ * from every view of the terminal. The fixed label and the judging date stay on the page itself.
+ */
+export function SettingsDialog({ account }: { account: PracticeAccount }) {
+  return (
+    <DialogPrimitive.Root>
+      <DialogPrimitive.Trigger
+        className={SECONDARY.replace("min-h-11", "min-h-9 pointer-coarse:min-h-11")}
+      >
+        {PANEL_TEXT.settings}
+      </DialogPrimitive.Trigger>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
+        <DialogPrimitive.Content
+          dir="rtl"
+          aria-describedby={undefined}
+          className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-2xl border border-border bg-background p-4 text-right shadow-lg"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <DialogPrimitive.Title className="text-base font-bold">
+              {PANEL_TEXT.settingsTitle}
+            </DialogPrimitive.Title>
+            <DialogPrimitive.Close className={SECONDARY}>
+              {PANEL_TEXT.closeDialog}
+            </DialogPrimitive.Close>
+          </div>
+          <div className="min-h-0 space-y-4 overflow-y-auto">
+            <Settings account={account} />
+            <Limits />
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
 
 export function Settings({ account }: { account: PracticeAccount }) {
   return (
@@ -108,7 +147,7 @@ function Erase() {
   );
 }
 
-/** What the simulation leaves out; always visible on the page. */
+/** What the simulation leaves out: on the stacked page, and in the terminal's settings dialog. */
 export function Limits() {
   return (
     <Section title="محدودیت‌های شبیه‌سازی">

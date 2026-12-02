@@ -9,6 +9,9 @@ namespace FinancialCopilot.API.Contracts;
 /// <param name="PositionsValue">Value at the newest processed date; null before the first one of this cycle.</param>
 /// <param name="NextResetAt">Null when the account was never reset.</param>
 /// <param name="ResetAllowed">False within 30 days of the last reset, and while an order awaits its judgement.</param>
+/// <param name="TradeFeeRate">
+/// Change 174 broker-style-terminal: the trade fee rate, for the estimate with the latest price beside each position.
+/// </param>
 public sealed record OptionPracticeResponse(
     Guid AccountId,
     int Cycle,
@@ -26,7 +29,8 @@ public sealed record OptionPracticeResponse(
     DateTimeOffset? NextResetAt,
     bool ResetAllowed,
     bool SessionCheckOn,
-    bool EndOfDayOn)
+    bool EndOfDayOn,
+    decimal TradeFeeRate)
 {
     public static OptionPracticeResponse From(PracticeAccountView view)
     {
@@ -39,22 +43,29 @@ public sealed record OptionPracticeResponse(
                 position.Contract.Strike, position.Contract.Size, position.Contract.Expiry, position.Quantity,
                 account.SellableQuantity(position, view.OrderTradingDate), position.Cost.Amount, position.OpenedOn, position.LastPrice,
                 position.LastPriceDate, position.Value?.Amount, position.ExerciseRequested,
-                view.ExerciseClosed.Contains(position.Id))).ToArray(),
+                view.ExerciseClosed.Contains(position.Id),
+                view.LatestPrices.GetValueOrDefault(position.Contract.InstrumentId)?.Price,
+                view.LatestPrices.GetValueOrDefault(position.Contract.InstrumentId)?.TradingDate)).ToArray(),
             account.PendingOrders
                 .Select(order => OptionPracticeOrderResponse.From(order, !view.AwaitingJudgement.Contains(order.Id))).ToArray(),
             view.DecidedOrders.Select(order => OptionPracticeOrderResponse.From(order)).ToArray(),
             view.Records.Select(OptionPracticeRecordResponse.From).ToArray(),
-            account.NextResetAt, view.ResetAllowed, view.SessionFillEnabled, view.EndOfDayEnabled);
+            account.NextResetAt, view.ResetAllowed, view.SessionFillEnabled, view.EndOfDayEnabled, view.TradeFeeRate);
     }
 }
 
 /// <param name="SellableQuantity">Contracts an order placed now may offer.</param>
 /// <param name="LastPriceDate">Older than the account's newest processed date when that date had no market price.</param>
 /// <param name="ExerciseClosed">The request can no longer be filed or withdrawn.</param>
+/// <param name="LatestPrice">
+/// Change 174 broker-style-terminal (OQ-267): the newest stored trade price, for an estimate beside the end-of-day value; it is
+/// in no balance or total. Null without a quote.
+/// </param>
+/// <param name="LatestTradingDate">The session of <paramref name="LatestPrice"/>.</param>
 public sealed record OptionPracticePositionResponse(
     Guid Id, string ContractSymbol, string UnderlyingSymbol, string Side, decimal Strike, int ContractSize, DateOnly Expiry,
     int Quantity, int SellableQuantity, decimal Cost, DateOnly OpenedOn, decimal? LastPrice, DateOnly? LastPriceDate, decimal? Value,
-    bool ExerciseRequested, bool ExerciseClosed);
+    bool ExerciseRequested, bool ExerciseClosed, decimal? LatestPrice, DateOnly? LatestTradingDate);
 
 /// <param name="Outcome">Null while the order is pending.</param>
 /// <param name="SessionOutcome">What the session check saw; null before it.</param>

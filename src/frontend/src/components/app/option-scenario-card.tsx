@@ -12,6 +12,13 @@ import {
   YAxis,
 } from "recharts";
 import { useAnswerDensity } from "@/components/app/answer-density";
+import { useIsAnswerPicture } from "@/components/app/answer-picture";
+import {
+  OptionAnswerRefreshBoundary,
+  OptionAnswerRefreshControl,
+  OptionAnswerRefreshStatus,
+  type OptionAnswerRefreshView,
+} from "@/components/app/option-answer-refresh";
 import { OptionGuideLink } from "@/components/app/option-guide-link";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import {
@@ -42,6 +49,7 @@ import {
   formatSignedPercent,
   interpolateScenario,
   optionAnalyticsInputsText,
+  optionScenarioDataTime,
   optionFlagText,
   profitLossTone,
   scenarioBeyondThreshold,
@@ -366,7 +374,7 @@ function PayoffChart({
   data,
   shift,
   compact,
-  cursor,
+  cursor: chosenCursor,
   onCursor,
 }: {
   data: OptionScenarioAnalysis;
@@ -379,7 +387,7 @@ function PayoffChart({
   const curveRows = useMemo(() => scenarioCurveRows(data, shift), [data, shift]);
   const gridRows = useMemo(() => scenarioChartRows(data, shift), [data, shift]);
   const rows: ScenarioCurveRow[] = curveRows ?? gridRows;
-  const interactive = curveRows !== null && cursor !== null;
+  const interactive = curveRows !== null && chosenCursor !== null;
   const expiryOffset = data.dayOffsets[data.dayOffsets.length - 1];
   const maxAbs = Math.max(...data.nodes.map((node) => Math.abs(node.profitLoss)), 1);
   const scale = maxAbs >= 1_000_000 ? 1_000_000 : 1;
@@ -397,6 +405,9 @@ function PayoffChart({
 
   const minPrice = rows[0]?.price ?? data.underlyingPrice;
   const maxPrice = rows[rows.length - 1]?.price ?? data.underlyingPrice;
+  // A price chosen before a refresh (change 168 «option-answer-refresh») stays, inside the range of the new curves.
+  const cursor =
+    chosenCursor === null ? null : Math.min(maxPrice, Math.max(minPrice, chosenCursor));
   const sliderMin = Math.ceil(minPrice);
   const sliderMax = Math.floor(maxPrice);
   const sliderStep = Math.max(1, Math.round((sliderMax - sliderMin) / 300));
@@ -865,13 +876,47 @@ function initialCursor(data: OptionScenarioAnalysis): number | null {
   return Math.round(requested?.underlyingPrice ?? data.underlyingPrice);
 }
 
+/**
+ * Change «option-answer-refresh»: in a conversation of the viewer the scenario can be valued again without a charge,
+ * for the same position (side, quantity, the entry price the person gave) and the same asked changes, target prices,
+ * days and volatility shifts. The volatility tab, percent or amount, and the price under the cursor stay as chosen.
+ * The time beside the button is that of the order book.
+ */
 export function OptionScenarioCard({ data }: { data: OptionScenarioAnalysis }) {
+  return (
+    <OptionAnswerRefreshBoundary
+      saved={data}
+      capability="optionScenario"
+      pick={(payload) =>
+        payload.optionAnalytics?.kind === "Scenario" ? payload.optionAnalytics.scenario : null
+      }
+      dataTimeOf={optionScenarioDataTime}
+    >
+      {(shown, refresh) => <OptionScenarioCardView data={shown} refresh={refresh} />}
+    </OptionAnswerRefreshBoundary>
+  );
+}
+
+function OptionScenarioCardView({
+  data,
+  refresh: offeredRefresh,
+}: {
+  data: OptionScenarioAnalysis;
+  refresh: OptionAnswerRefreshView | null;
+}) {
   const compact = useAnswerDensity() === "compact";
+  // A picture of the answer is a record of what is on screen; it carries no control.
+  const refresh = useIsAnswerPicture() ? null : offeredRefresh;
   const titleId = useId();
-  const [shift, setShift] = useState(0);
+  const [chosenShift, setShift] = useState(0);
   // The owner's choice (2026-11-29): the table opens in percent; a version-2 payload has no percent and stays in rial.
   const [unit, setUnit] = useState<Unit>("percent");
-  const [cursor, setCursor] = useState<number | null>(() => initialCursor(data));
+  const [chosenCursor, setCursor] = useState<number | null>(() => initialCursor(data));
+  // After a refresh the chosen tab and price stay; a tab the new answer lacks falls back to the current volatility.
+  const shift = data.volatilityShifts.some((value) => Math.abs(value - chosenShift) < 1e-9)
+    ? chosenShift
+    : 0;
+  const cursor = chosenCursor ?? initialCursor(data);
   const expiryOffset = data.dayOffsets[data.dayOffsets.length - 1];
   const reach = scenarioReachRows(data);
   const dataTime = formatOptionDateTime(data.inputs.orderBookObservedAt);
@@ -937,6 +982,13 @@ export function OptionScenarioCard({ data }: { data: OptionScenarioAnalysis }) {
           )}
         </p>
       </header>
+
+      {refresh && (
+        <div className="mt-2">
+          <OptionAnswerRefreshControl refresh={refresh} dataTime={dataTime} />
+          <OptionAnswerRefreshStatus refresh={refresh} />
+        </div>
+      )}
 
       <Headline data={data} />
       <Flags flags={data.flags} />
@@ -1045,7 +1097,7 @@ export function OptionScenarioCard({ data }: { data: OptionScenarioAnalysis }) {
         <p data-testid="scenario-inputs">
           {version3 ? scenarioInputsText(data.inputs) : optionAnalyticsInputsText(data.inputs)}
         </p>
-        {dataTime && (
+        {dataTime && !refresh && (
           <p>
             {OPTION_ANALYTICS_LABEL.dataTime}: {dataTime}
           </p>

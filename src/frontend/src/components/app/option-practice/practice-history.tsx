@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useRef, type ReactNode } from "react";
 import { formatNumber } from "@/lib/format/persian";
 import {
   getPracticeHistory,
@@ -9,49 +9,30 @@ import {
   type PracticeHistoryPage,
 } from "@/lib/option-practice.functions";
 import { day, rial, sideText } from "@/lib/option-practice/format";
-import { PRACTICE_TEXT, eventText, ledgerText } from "@/lib/option-practice/wording";
+import { PANEL_TEXT, PRACTICE_TEXT, eventText, ledgerText } from "@/lib/option-practice/wording";
 import { OrderLines } from "./practice-orders";
-import { ROW, SECONDARY, Section, Signed } from "./practice-ui";
-
-const KINDS: readonly { kind: PracticeHistoryKind; label: string }[] = [
-  { kind: "orders", label: "سفارش‌ها" },
-  { kind: "events", label: "قراردادها" },
-  { kind: "ledger", label: "گردش موجودی" },
-  { kind: "records", label: "روزها" },
-];
+import { ROW, SECONDARY, Signed } from "./practice-ui";
+import { CARD_WIDTH, below, useWidth } from "./practice-width";
 
 type PracticeKey = readonly unknown[];
 
-export function History({ practiceKey, cycle }: { practiceKey: PracticeKey; cycle: number }) {
-  const [kind, setKind] = useState<PracticeHistoryKind | null>(null);
-  return (
-    <Section title="تاریخچه">
-      <div role="group" aria-label="بخش تاریخچه" className="flex flex-wrap gap-2">
-        {KINDS.map((item) => (
-          <button
-            key={item.kind}
-            type="button"
-            aria-pressed={kind === item.kind}
-            className={`${SECONDARY} aria-pressed:border-emerald aria-pressed:bg-emerald-soft`}
-            onClick={() => setKind(item.kind)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      {kind && <HistoryList key={`${kind}:${cycle}`} practiceKey={practiceKey} kind={kind} />}
-    </Section>
-  );
-}
-
-function HistoryList({
+/**
+ * One kind of history, page by page from its cursor; it loads when it is first shown. `table` (Change 174
+ * broker-style-terminal): the ledger, the trades and the days as tables while there is room (D4: below 640px of content
+ * width they are lists of cards); orders and events stay lists.
+ */
+export function HistoryList({
   practiceKey,
   kind,
+  table = false,
 }: {
   practiceKey: PracticeKey;
   kind: PracticeHistoryKind;
+  table?: boolean;
 }) {
   const load = useServerFn(getPracticeHistory);
+  const box = useRef<HTMLDivElement>(null);
+  const width = useWidth(box);
   const history = useInfiniteQuery({
     queryKey: [...practiceKey, "history", kind],
     queryFn: async ({ pageParam }) => {
@@ -66,18 +47,24 @@ function HistoryList({
     refetchOnWindowFocus: false,
   });
 
-  if (history.isPending)
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {PRACTICE_TEXT.loading}
-      </p>
-    );
   const pages = history.data?.pages ?? [];
-  const items = pages.flatMap((page) => rows(kind, page));
+  const count = pages.reduce((sum, page) => sum + itemsOf(kind, page).length, 0);
+  const tabular =
+    table &&
+    !below(width, CARD_WIDTH) &&
+    (kind === "ledger" || kind === "trades" || kind === "records");
   return (
-    <>
-      {items.length > 0 ? (
-        <ul className="space-y-2">{items}</ul>
+    <div ref={box} className="space-y-2">
+      {history.isPending ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {PRACTICE_TEXT.loading}
+        </p>
+      ) : count > 0 ? (
+        tabular ? (
+          <HistoryTable kind={kind} pages={pages} />
+        ) : (
+          <ul className="space-y-2">{pages.flatMap((page) => rows(kind, page))}</ul>
+        )
       ) : (
         !history.isError && (
           <p className="text-sm text-muted-foreground">{PRACTICE_TEXT.noHistory}</p>
@@ -105,13 +92,28 @@ function HistoryList({
           نمایش بیشتر
         </button>
       )}
-    </>
+    </div>
   );
+}
+
+function itemsOf(kind: PracticeHistoryKind, page: PracticeHistoryPage): readonly unknown[] {
+  switch (kind) {
+    case "orders":
+    case "trades":
+      return page.orders;
+    case "events":
+      return page.events;
+    case "ledger":
+      return page.ledger;
+    case "records":
+      return page.records;
+  }
 }
 
 function rows(kind: PracticeHistoryKind, page: PracticeHistoryPage) {
   switch (kind) {
     case "orders":
+    case "trades":
       return page.orders.map((order) => (
         <li key={order.id} className={ROW}>
           <Cycle cycle={order.cycle} />
@@ -150,6 +152,143 @@ function rows(kind: PracticeHistoryKind, page: PracticeHistoryPage) {
         </li>
       ));
   }
+}
+
+const TH = "px-2 py-2 text-start font-normal";
+const TD = "px-2 py-2 text-start tabular-nums";
+
+/** Change 174 broker-style-terminal (D3): a real table with row and column headers, one row per item. */
+function HistoryTable({
+  kind,
+  pages,
+}: {
+  kind: PracticeHistoryKind;
+  pages: PracticeHistoryPage[];
+}) {
+  switch (kind) {
+    case "ledger":
+      return (
+        <Table
+          caption={PANEL_TEXT.ledger}
+          headers={[
+            PANEL_TEXT.date,
+            PANEL_TEXT.kind,
+            PANEL_TEXT.amount,
+            PANEL_TEXT.balanceAfter,
+            PANEL_TEXT.cycle,
+          ]}
+        >
+          {pages
+            .flatMap((page) => page.ledger)
+            .map((entry) => (
+              <tr key={entry.sequence} className="border-t border-border">
+                <th scope="row" className={`${TD} font-normal`}>
+                  {day(entry.date)}
+                </th>
+                <td className={TD}>{ledgerText(entry.kind)}</td>
+                <td className={TD}>
+                  <Signed amount={entry.amount} />
+                </td>
+                <td className={TD}>{rial(entry.balanceAfter)}</td>
+                <td className={TD}>{formatNumber(entry.cycle)}</td>
+              </tr>
+            ))}
+        </Table>
+      );
+    case "trades":
+      return (
+        <Table
+          caption={PANEL_TEXT.trades}
+          headers={[
+            PANEL_TEXT.date,
+            PANEL_TEXT.contract,
+            PANEL_TEXT.action,
+            PANEL_TEXT.contracts,
+            PANEL_TEXT.price,
+            PANEL_TEXT.fee,
+            PANEL_TEXT.cycle,
+          ]}
+        >
+          {pages
+            .flatMap((page) => page.orders)
+            .map((order) => (
+              <tr key={order.id} className="border-t border-border">
+                <th scope="row" className={`${TD} font-normal`}>
+                  {day(order.decidedOn ?? order.tradingDate)}
+                </th>
+                <td className={TD}>
+                  {order.contractSymbol}
+                  <span className="block text-xs text-muted-foreground">
+                    {sideText(order.side)} {order.underlyingSymbol}
+                  </span>
+                </td>
+                <td className={TD}>{order.action === "buy" ? "خرید" : "فروش"}</td>
+                <td className={TD}>{formatNumber(order.quantity)}</td>
+                <td className={TD}>{order.fillPrice === null ? "—" : rial(order.fillPrice)}</td>
+                <td className={TD}>{order.fee === null ? "—" : rial(order.fee)}</td>
+                <td className={TD}>{formatNumber(order.cycle)}</td>
+              </tr>
+            ))}
+        </Table>
+      );
+    default:
+      return (
+        <Table
+          caption={PANEL_TEXT.records}
+          headers={[
+            PANEL_TEXT.date,
+            PANEL_TEXT.cash,
+            PANEL_TEXT.positionsValue,
+            PANEL_TEXT.total,
+            PANEL_TEXT.notCurrent,
+            PANEL_TEXT.cycle,
+          ]}
+        >
+          {pages
+            .flatMap((page) => page.records)
+            .map((record) => (
+              <tr key={`${record.cycle}:${record.date}`} className="border-t border-border">
+                <th scope="row" className={`${TD} font-normal`}>
+                  {day(record.date)}
+                </th>
+                <td className={TD}>{rial(record.cash)}</td>
+                <td className={TD}>{rial(record.positionsValue)}</td>
+                <td className={TD}>{rial(record.cash + record.positionsValue)}</td>
+                <td className={TD}>
+                  {record.positionsNotCurrent > 0 ? formatNumber(record.positionsNotCurrent) : "—"}
+                </td>
+                <td className={TD}>{formatNumber(record.cycle)}</td>
+              </tr>
+            ))}
+        </Table>
+      );
+  }
+}
+
+function Table({
+  caption,
+  headers,
+  children,
+}: {
+  caption: string;
+  headers: readonly string[];
+  children: ReactNode;
+}) {
+  return (
+    <table className="w-full border-collapse text-sm">
+      <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr className="text-xs text-muted-foreground">
+          {headers.map((header) => (
+            <th key={header} scope="col" className={TH}>
+              {header}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
+  );
 }
 
 function Cycle({ cycle }: { cycle: number }) {

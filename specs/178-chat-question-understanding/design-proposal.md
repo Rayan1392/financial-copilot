@@ -81,12 +81,22 @@ candidate buttons. A button sends the user's own question with the candidate in 
 
 Persian replies carry Persian suggestions only.
 
-### D7 — LLM interpretation upgrades (slice 2)
+### D7 — LLM interpretation upgrades (slice 2; Gate B approved 2026-12-02; implemented 2026-12-02, see `slice-2-question-understanding/ImplementationReport.md`)
 
 The prompt receives each capability's description and examples and the catalog candidates of D2/D3. The model
 may return a corrected form next to the verbatim span; it is accepted only when the catalog contains it. One
 bounded second attempt runs only when the first outcome is "entity not found" or "capability not recognized":
 the model rewrites the question into a canonical wording, which is interpreted once more (time limit, no loop).
+
+### D9 — No internal text on the agent tool path (proposed 2026-12-02 — deferred by the owner until slice 2 is implemented; not approved)
+
+Found with BUG-086: on the `agent_tool_selection` route a tool's internal English clarification («Metric term
+'عملکرد' is not recognized in the supported catalog») became the reply, while the agent's Persian answer from
+another tool's data was saved in `Content` and never shown. Proposed: a tool's clarification text is never the
+reply; when another tool of the turn returned data, that data answers the turn (its card and source; the agent's
+prose only when its numbers pass the existing consistency check); otherwise a Persian reply names the word and
+offers up to three capability buttons for the company. Planned in `slice-2-question-understanding/`; billing in
+OQ-313.
 
 ### D8 — Measurement (slice 3)
 

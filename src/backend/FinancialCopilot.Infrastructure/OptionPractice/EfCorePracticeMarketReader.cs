@@ -240,6 +240,25 @@ public sealed class EfCorePracticeMarketReader(
         }
     }
 
+    public async Task<IReadOnlyDictionary<Guid, PracticeLatestPrice>> ListLatestPricesAsync(
+        IReadOnlyCollection<Guid> contractInstrumentIds, CancellationToken cancellationToken)
+    {
+        var ids = contractInstrumentIds.Distinct().ToArray();
+        if (ids.Length == 0) return new Dictionary<Guid, PracticeLatestPrice>();
+        // A few quote rows per contract (one per source) for at most the account's open positions; the newest one counts.
+        var rows = await dbContext.LatestMarketQuotes.AsNoTracking()
+            .Where(row => ids.Contains(row.TradingInstrumentId) && row.LatestPrice > 0)
+            .Select(row => new { row.TradingInstrumentId, row.LatestPrice, row.TradingDate, row.AsOf })
+            .ToListAsync(cancellationToken);
+        // A quote stored before its session was recorded has no date (the column's default); a price is never shown without one.
+        return rows
+            .Where(row => row.TradingDate != DateOnly.MinValue)
+            .GroupBy(row => row.TradingInstrumentId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(row => row.AsOf).Select(row => new PracticeLatestPrice(row.LatestPrice, row.TradingDate)).First());
+    }
+
     /// <summary>
     /// The stored session row of each instrument's latest quote: the daily row of that date when there is one, else the
     /// newest intraday row of that date. Scalar subqueries per quote row on the (instrument, date) and (instrument,

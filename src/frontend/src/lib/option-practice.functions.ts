@@ -27,6 +27,12 @@ export interface PracticePosition {
   exerciseRequested: boolean;
   /** The request can no longer be filed or withdrawn. */
   exerciseClosed: boolean;
+  /**
+   * Change 174 broker-style-terminal (OQ-267): the newest stored trade price, for an estimate beside the end-of-day value;
+   * it is in no balance or total. Null without a quote.
+   */
+  latestPrice: number | null;
+  latestTradingDate: string | null;
 }
 
 export interface PracticeOrder {
@@ -81,6 +87,8 @@ export interface PracticeAccount {
   resetAllowed: boolean;
   sessionCheckOn: boolean;
   endOfDayOn: boolean;
+  /** Change 174 broker-style-terminal: for the estimate with the latest price, which takes off a sale's fee. */
+  tradeFeeRate: number;
 }
 
 export interface PracticeQuote {
@@ -138,7 +146,8 @@ export interface PracticeLedgerEntry {
   balanceAfter: number;
 }
 
-export type PracticeHistoryKind = "orders" | "events" | "ledger" | "records";
+/** `orders`: decided orders; `trades` (Change 174 broker-style-terminal): filled orders only. */
+export type PracticeHistoryKind = "orders" | "trades" | "events" | "ledger" | "records";
 
 export interface PracticeHistoryPage {
   kind: PracticeHistoryKind;
@@ -248,7 +257,7 @@ export const practiceOrderInput = z.object({
 });
 
 export const practiceHistoryInput = z.object({
-  kind: z.enum(["orders", "events", "ledger", "records"]),
+  kind: z.enum(["orders", "trades", "events", "ledger", "records"]),
   cursor: z.string().max(64).optional(),
 });
 

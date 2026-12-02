@@ -45,6 +45,12 @@ export interface EntityCorrection {
   companyName: string;
 }
 
+/** Feature 178 slice 2: the rewritten question an answer was computed for. */
+export interface QuestionRewrite {
+  original: string;
+  rewritten: string;
+}
+
 export interface AssistantChatBlock {
   message: string;
   intent: string;
@@ -53,6 +59,7 @@ export interface AssistantChatBlock {
   replyLanguage?: string;
   languageGuardApplied?: boolean;
   entityCorrection?: EntityCorrection | null;
+  questionRewrite?: QuestionRewrite | null;
   confidence?: number;
   creditsUsed: number;
   suggestedQuestions: string[];
@@ -533,6 +540,7 @@ export interface AssistantContentResponse {
   workflowCorrelationId?: string;
   suggestedActions?: SuggestedAction[];
   entityCorrection?: EntityCorrection | null;
+  questionRewrite?: QuestionRewrite | null;
   groundedAnalysis?: GroundedAnalysisHint | null;
   sources?: ExternalSource[] | null;
 }

@@ -80,7 +80,11 @@ The in-memory list of the companies a chat question can name: each company's sym
 
 ### Symbol Correction (اصلاح نماد)
 
-Reading a mistyped symbol as the symbol it is one typing slip away from («ثبهسار» → «ثبهساز»): same length, one substitution between confusable letters or one swap of neighbouring letters, exactly one such symbol, and no other symbol one edit away (Feature 178, `SymbolCorrectionPolicy`). The answer says what was assumed. A typo that does not meet the rule is answered with "did you mean" candidates instead.
+Reading a mistyped symbol as the symbol it is one typing slip away from («ثبهسار» → «ثبهساز»): same length, one substitution between confusable letters or one swap of neighbouring letters, exactly one such symbol, and no other symbol one edit away (Feature 178, `SymbolCorrectionPolicy`). The answer says what was assumed. A typo that does not meet the rule is answered with "did you mean" candidates instead. When the model names one of those candidates, it becomes the first button; the model never corrects on its own (Feature 178 slice 2, OQ-314).
+
+### Question Rewrite (بازنویسی پرسش)
+
+One retry of a chat question that was not understood (no capability recognized, or a company the catalog does not know and has no close symbol for): the model rewrites it once into the wording of a supported capability («فولاد چه خبر؟» → «روند فروش فولاد»), and the rewrite is used only when it keeps the question's symbols and adds none (Feature 178 slice 2, `IQuestionRewriteProvider`, `QuestionRewriteValidator`). An answer computed for a rewrite says how the question was understood («پرسش را این‌طور فهمیدم: «…»»). Never twice in one turn, never on a pending question or a button reply.
 
 ### Industry
 

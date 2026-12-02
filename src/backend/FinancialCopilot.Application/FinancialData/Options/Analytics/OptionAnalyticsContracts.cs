@@ -74,7 +74,8 @@ public enum OptionAnalyticsKind
 /// Version 2 (Feature 171) adds the optional <see cref="Scenario"/>; version 3 (change 171
 /// <c>scenario-direct-answer-and-feasibility</c>) adds optional scenario members (feasibility, percent, threshold,
 /// headline, curves); version 4 (Feature 172) adds the optional <see cref="Screen"/> and the optional implied
-/// volatility history of <see cref="OptionVolatilityAnalysis"/>. Older payloads still read.
+/// volatility history of <see cref="OptionVolatilityAnalysis"/>; version 5 (change 168 <c>option-answer-refresh</c>) adds
+/// the optional asked target prices of <see cref="OptionScenarioAnalysis"/>. Older payloads still read.
 /// </remarks>
 public sealed record OptionAnalytics(
     int Version,
@@ -84,7 +85,7 @@ public sealed record OptionAnalytics(
     OptionScenarioAnalysis? Scenario = null,
     OptionScreenAnalysis? Screen = null)
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     /// <summary>An answer is charged only when it carries figures (OQ-196).</summary>
     public bool HasFigures() => Kind switch

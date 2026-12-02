@@ -325,6 +325,10 @@ public sealed class OptionPracticeChainTests
         public Task<IReadOnlyDictionary<Guid, PracticeBook>> GetBooksAsync(
             IReadOnlyCollection<Guid> contractInstrumentIds, DateOnly date, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<Guid, PracticeLatestPrice>> ListLatestPricesAsync(
+            IReadOnlyCollection<Guid> contractInstrumentIds, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeComputer : IPracticeChainComputer

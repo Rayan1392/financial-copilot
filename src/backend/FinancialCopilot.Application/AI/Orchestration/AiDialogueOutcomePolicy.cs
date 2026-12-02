@@ -215,6 +215,12 @@ public static class AiDialogueOutcomePolicy
             ? $"«{correction.Typed}» را «{correction.Symbol}» در نظر گرفتم."
             : $"I read \"{correction.Typed}\" as \"{correction.Symbol}\".";
 
+    /// <summary>Feature 178 slice 2: the line shown with an answer computed for a rewritten question.</summary>
+    public static string ComposeQuestionRewriteNotice(QuestionRewrite rewrite, string language) =>
+        language == "fa"
+            ? $"پرسش را این‌طور فهمیدم: «{rewrite.Rewritten}»"
+            : $"I understood the question as: \"{rewrite.Rewritten}\"";
+
     public static string ComposeSystemMessage(
         DialogueOutcomeResult outcome,
         string? safeDetail = null)

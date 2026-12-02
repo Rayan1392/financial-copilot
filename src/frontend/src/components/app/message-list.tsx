@@ -407,6 +407,17 @@ function AssistantBlock({
               : `I read "${block.entityCorrection.typed}" as "${block.entityCorrection.symbol}".`}
           </p>
         )}
+        {/* Feature 178 slice 2: the answer was computed for a rewritten question; show how it was understood. */}
+        {block.questionRewrite && (
+          <p
+            className="text-xs leading-relaxed text-muted-foreground"
+            data-testid="question-rewrite-notice"
+          >
+            {isRtlMessage
+              ? `پرسش را این‌طور فهمیدم: «${block.questionRewrite.rewritten}»`
+              : `I understood the question as: "${block.questionRewrite.rewritten}"`}
+          </p>
+        )}
 
         {block.monthlyActivityTrendResult && (
           <MonthlyTrendSummaryCards data={block.monthlyActivityTrendResult} />

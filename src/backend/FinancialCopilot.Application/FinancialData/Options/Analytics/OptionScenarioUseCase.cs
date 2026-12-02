@@ -227,7 +227,8 @@ internal static class OptionScenarioPayloadMapper
             result.Curves.Select(curve => new OptionScenarioCurveView(
                 curve.DayOffset,
                 Round(curve.VolatilityShiftPoints, Shift),
-                curve.ProfitLoss.Select(FloorWhole).ToArray())).ToArray());
+                curve.ProfitLoss.Select(FloorWhole).ToArray())).ToArray(),
+            query.TargetPrices is { Count: > 0 } targets ? targets.Distinct().ToArray() : null);
     }
 
     /// <summary>

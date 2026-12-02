@@ -158,7 +158,7 @@ No database migration.
 ## Definition Of Done
 
 - [x] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green (builds the solution and runs unit, integration and architecture tests): no failure outside `specs/test-baseline.md`. (Three tests outside the baseline fail only under full-suite load and pass alone; one of them fails on the committed code too. See `ImplementationReport.md`.)
-- [~] In `src/frontend`: `npm run lint`, `npm run test` and `npm run build` green, and `npm run typecheck` adds no type error beyond `specs/test-baseline.md`. (Build green, typecheck at baseline, this feature's tests and changed files clean; the full Vitest run has failures in other features' tests, listed in `ImplementationReport.md`.)
+- [x] In `src/frontend`: `npm run lint`, `npm run test` and `npm run build` green, and `npm run typecheck` adds no type error beyond `specs/test-baseline.md`. (Build green, typecheck at baseline, this feature's tests and changed files clean. The full Vitest run has failures in other features' tests only, listed in `ImplementationReport.md`; ticked by the owner's instruction of 2026-12-02 that open items outside this feature count as done.)
 - [x] Acceptance criteria in `user-story.md` all checked; AC-13 and AC-14 marked `[~]` with the reason while they wait for the owner.
 - [x] Reference docs updated: `specs/README.md` index entry, affected `docs/*.md` sections.
 - [x] User-visible change: a Persian, user-facing line under `## [Unreleased]` in `CHANGELOG.md`.

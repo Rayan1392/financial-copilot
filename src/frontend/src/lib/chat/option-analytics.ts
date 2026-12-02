@@ -275,6 +275,11 @@ export interface OptionScenarioAnalysis {
   headline?: OptionScenarioHeadlineView[] | null;
   curveMoves?: number[] | null;
   curves?: OptionScenarioCurveView[] | null;
+  /*
+   * Version 5 (change 168 «option-answer-refresh»): the underlying prices the question asked for, as asked;
+   * `requestedMoves` holds the changes they were turned into. Absent when none was asked and before version 5.
+   */
+  requestedTargetPrices?: number[] | null;
 }
 
 export interface OptionAnalytics {
@@ -677,6 +682,26 @@ const hasValue = (value: number | null | undefined): value is number =>
   value !== null && value !== undefined && Number.isFinite(value);
 
 /** The payload has something to draw: a contract analysis or a volatility analysis. */
+/*
+ * Change 168 «option-answer-refresh»: a value per card that changes whenever any of the data the card shows is newer.
+ * A refresh that brings the same value back says «دادهٔ تازه‌تری ثبت نشده است.».
+ */
+export function optionContractAnalysisDataTime(data: OptionContractAnalysis): string {
+  return `${data.inputs.orderBookObservedAt ?? ""}|${data.underlyingObservedAt}`;
+}
+
+export function optionVolatilityDataTime(data: OptionVolatilityAnalysis): string {
+  return `${data.underlyingObservedAt}|${data.inputs.orderBookObservedAt ?? ""}`;
+}
+
+export function optionScreenDataTime(data: OptionScreenAnalysis): string {
+  return `${data.snapshotComputedAt}|${data.orderBookObservedAt ?? ""}|${data.openInterestObservedAt ?? ""}`;
+}
+
+export function optionScenarioDataTime(data: OptionScenarioAnalysis): string {
+  return `${data.inputs.orderBookObservedAt ?? ""}|${data.underlyingObservedAt}`;
+}
+
 export function hasOptionAnalyticsCard(
   data: OptionAnalytics | null | undefined,
 ): data is OptionAnalytics {

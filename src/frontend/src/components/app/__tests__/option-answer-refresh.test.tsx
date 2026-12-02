@@ -155,6 +155,7 @@ const scope = (overrides: Partial<OptionAnswerRefreshScope> = {}): OptionAnswerR
     optionContractAnalysis: true,
     optionVolatility: true,
     optionScreen: true,
+    optionScenario: true,
   },
   ...overrides,
 });

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AnswerDensityContext } from "@/components/app/answer-density";
 import { AnswerPictureContext } from "@/components/app/answer-picture";
 import { OptionAnalyticsCard } from "@/components/app/option-analytics-card";
@@ -11,6 +11,7 @@ import {
   type OptionAnswerCapability,
   type OptionAnswerRefreshScope,
 } from "@/components/app/option-answer-refresh-context";
+import { OptionScenarioCard } from "@/components/app/option-scenario-card";
 import { OptionScreenCard } from "@/components/app/option-screen-card";
 import {
   OPTION_REFRESH_LABEL,
@@ -18,19 +19,23 @@ import {
   type OptionAnswerRefreshResult,
 } from "@/lib/chat/option-answer-refresh";
 import {
+  OPTION_SCENARIO_LABEL,
   optionContractAnalysisDataTime,
+  optionScenarioDataTime,
   optionScreenDataTime,
   optionVolatilityDataTime,
   type OptionAnalytics,
+  type OptionScenarioAnalysis,
   type OptionScreenAnalysis,
 } from "@/lib/chat/option-analytics";
 import { formatOptionDateTime } from "@/lib/chat/option-comparison";
 import { screenDataTimes } from "@/lib/chat/option-screen";
 import { contractAnalysis, volatilityAnalysis } from "./option-analytics-fixture";
+import { scenarioV3 } from "./option-scenario-fixture";
 import { screenAnalysis, screenRows } from "./option-screen-fixture";
 
-// Change 168 «option-answer-refresh», step 2: the «به‌روزرسانی» button of the contract analysis, volatility and screen
-// cards (AC-12).
+// Change 168 «option-answer-refresh», steps 2 and 3: the «به‌روزرسانی» button of the contract analysis, volatility,
+// screen and scenario cards (AC-12, AC-13).
 
 const MESSAGE = "3e2c6f0a-7b1d-4c55-9a0e-2b8f6d4c1a77";
 const GAP_SECONDS = 15;
@@ -39,12 +44,13 @@ const ALL_ON: Record<OptionAnswerCapability, boolean> = {
   optionContractAnalysis: true,
   optionVolatility: true,
   optionScreen: true,
+  optionScenario: true,
 };
 
 const refreshCall = vi.fn<(messageId: string) => Promise<OptionAnswerRefreshResult>>();
 
 const analytics = (payload: Omit<OptionAnalytics, "version">): OptionAnalytics => ({
-  version: 4,
+  version: 5,
   ...payload,
 });
 
@@ -373,5 +379,130 @@ describe("option answer refresh: screen card", () => {
       </InConversation>,
     );
     expect(screen.queryByTestId("option-answer-refresh")).not.toBeInTheDocument();
+  });
+});
+
+describe("option answer refresh: scenario card", () => {
+  // Step 3 (AC-13): the server keeps the position and the asked axes; the card keeps what the person chose on it.
+  // The chart measures its box; jsdom has no ResizeObserver.
+  beforeAll(() => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const LATER = "2026-11-29T07:10:00Z";
+  const later = (data: OptionScenarioAnalysis): OptionScenarioAnalysis => ({
+    ...data,
+    underlyingPrice: 10_400,
+    underlyingObservedAt: LATER,
+    inputs: { ...data.inputs, orderBookObservedAt: LATER },
+  });
+  const shiftTabs = () =>
+    within(screen.getByTestId("scenario-shift-tabs")).getAllByRole("tab") as HTMLButtonElement[];
+  const unitButton = (label: string) =>
+    within(screen.getByTestId("scenario-unit-toggle")).getByRole("button", { name: label });
+  const sliderText = () => screen.getByTestId("scenario-slider").getAttribute("aria-valuetext");
+
+  it("changes its data time with a newer book or underlying price", () => {
+    const saved = scenarioV3();
+    expect(optionScenarioDataTime(saved)).not.toBe(
+      optionScenarioDataTime({ ...saved, underlyingObservedAt: LATER }),
+    );
+    expect(optionScenarioDataTime(saved)).not.toBe(
+      optionScenarioDataTime({ ...saved, inputs: { ...saved.inputs, orderBookObservedAt: LATER } }),
+    );
+  });
+
+  it("offers the button with the time of the order book, which then leaves the footer", async () => {
+    render(
+      <InConversation>
+        <OptionScenarioCard data={scenarioV3()} />
+      </InConversation>,
+    );
+
+    await screen.findByRole("button", { name: OPTION_REFRESH_LABEL });
+    expect(dataTime()).toContain(formatOptionDateTime("2026-11-29T06:30:00Z"));
+    expect(screen.queryByText(/زمان عمق سفارش/)).not.toBeInTheDocument();
+  });
+
+  it("shows the newer figures and keeps the tab, the unit and the price the person chose", async () => {
+    const saved = scenarioV3();
+    refreshCall.mockResolvedValue(refreshed({ kind: "Scenario", scenario: later(saved) }));
+    render(
+      <InConversation>
+        <OptionScenarioCard data={saved} />
+      </InConversation>,
+    );
+    await screen.findByRole("button", { name: OPTION_REFRESH_LABEL });
+
+    fireEvent.click(shiftTabs()[2]);
+    fireEvent.click(unitButton(OPTION_SCENARIO_LABEL.unitRial));
+    fireEvent.change(screen.getByTestId("scenario-slider"), { target: { value: "10800" } });
+    expect(sliderText()).toContain("۱۰٬۸۰۰");
+    fireEvent.click(button());
+
+    await waitFor(() => expect(status()).toHaveAttribute("data-notice", "refreshed"));
+    expect(screen.getByTestId("option-scenario-card").textContent).toContain("۱۰٬۴۰۰");
+    expect(dataTime()).toContain(formatOptionDateTime(LATER));
+    expect(shiftTabs()[2]).toHaveAttribute("aria-selected", "true");
+    expect(unitButton(OPTION_SCENARIO_LABEL.unitRial)).toHaveAttribute("aria-pressed", "true");
+    expect(sliderText()).toContain("۱۰٬۸۰۰");
+  });
+
+  it("names a contract that is no longer listed and keeps the saved figures", async () => {
+    refreshCall.mockResolvedValue({ ok: false, code: "no_option_contracts" });
+    render(
+      <InConversation>
+        <OptionScenarioCard data={scenarioV3()} />
+      </InConversation>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: OPTION_REFRESH_LABEL }));
+
+    expect(await screen.findByText(OPTION_REFRESH_NOTICE_TEXT.no_option_contracts)).toBeVisible();
+    expect(screen.getByTestId("option-scenario-card").textContent).not.toContain("۱۰٬۴۰۰");
+  });
+
+  it("draws the refreshed scenario through the analytics card too", async () => {
+    const saved = scenarioV3();
+    refreshCall.mockResolvedValue(refreshed({ kind: "Scenario", scenario: later(saved) }));
+    render(
+      <InConversation>
+        <OptionAnalyticsCard data={analytics({ kind: "Scenario", scenario: saved })} />
+      </InConversation>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: OPTION_REFRESH_LABEL }));
+
+    await waitFor(() => expect(status()).toHaveAttribute("data-notice", "refreshed"));
+    expect(screen.getByTestId("option-scenario-card").textContent).toContain("۱۰٬۴۰۰");
+  });
+
+  it("offers nothing while its capability is off, nor in a picture of the answer", () => {
+    const { unmount } = render(
+      <InConversation capabilities={{ ...ALL_ON, optionScenario: false }}>
+        <OptionScenarioCard data={scenarioV3()} />
+      </InConversation>,
+    );
+    expect(screen.queryByTestId("option-answer-refresh")).not.toBeInTheDocument();
+    expect(screen.getByText(/زمان عمق سفارش/)).toBeInTheDocument();
+    unmount();
+
+    render(
+      <InConversation picture>
+        <OptionScenarioCard data={scenarioV3()} />
+      </InConversation>,
+    );
+    expect(screen.queryByTestId("option-answer-refresh")).not.toBeInTheDocument();
+    expect(screen.getByText(/زمان عمق سفارش/)).toBeInTheDocument();
   });
 });

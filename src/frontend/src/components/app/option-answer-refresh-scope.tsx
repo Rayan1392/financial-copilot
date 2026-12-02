@@ -26,6 +26,7 @@ export function OptionAnswerRefreshScopeProvider({
     optionContractAnalysis,
     optionVolatility,
     optionScreen,
+    optionScenario,
   } = useChatCapabilityAvailability();
   const refreshAnswer = useServerFn(refreshOptionAnswer);
   const scope = useMemo<OptionAnswerRefreshScope | null>(
@@ -39,6 +40,7 @@ export function OptionAnswerRefreshScopeProvider({
               optionContractAnalysis,
               optionVolatility,
               optionScreen,
+              optionScenario,
             },
           }
         : null,
@@ -49,6 +51,7 @@ export function OptionAnswerRefreshScopeProvider({
       optionContractAnalysis,
       optionVolatility,
       optionScreen,
+      optionScenario,
       refreshAnswer,
       threadId,
     ],

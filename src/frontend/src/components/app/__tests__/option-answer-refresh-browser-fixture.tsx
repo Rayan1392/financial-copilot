@@ -13,11 +13,13 @@ import {
 import { OptionComparisonCard } from "../option-comparison-card";
 import { contractAnalysis, volatilityAnalysis } from "./option-analytics-fixture";
 import { calls, stale, wide } from "./option-comparison-fixture";
+import { scenarioV3 } from "./option-scenario-fixture";
 import { screenAnalysis } from "./option-screen-fixture";
 import "../../../styles.css";
 
 // Change 168 «option-answer-refresh» browser fixture: an option card as the viewer's own conversation shows it, with
-// the «به‌روزرسانی» control. ?card=comparison|contract|volatility|screen (step 2 adds the last three)
+// the «به‌روزرسانی» control. ?card=comparison|contract|volatility|screen|scenario (step 2 adds contract, volatility
+// and screen; step 3 scenario)
 // &fixture=calls|wide|stale (comparison)&theme=dark|light[&density=compact]&answer=newer|same|failed|limited|slow.
 // The answer comes from here, not from an API.
 const params = new URLSearchParams(window.location.search);
@@ -48,6 +50,8 @@ const LATER = "2026-11-28T06:45:00Z";
 const contractSaved = contractAnalysis();
 const volatilitySaved = volatilityAnalysis();
 const screenSaved = screenAnalysis();
+const scenarioSaved = scenarioV3();
+const SCENARIO_LATER = "2026-11-29T07:10:00Z";
 const analyticsCards: Record<string, { saved: OptionAnalytics; newer: OptionAnalytics }> = {
   contract: {
     saved: { version: 4, kind: "ContractAnalysis", contract: contractSaved },
@@ -80,6 +84,20 @@ const analyticsCards: Record<string, { saved: OptionAnalytics; newer: OptionAnal
       version: 4,
       kind: "Screen",
       screen: { ...screenSaved, orderBookObservedAt: "2026-11-30T08:55:00Z" },
+    },
+  },
+  // Step 3: the same position and asked change, valued again after the share moved.
+  scenario: {
+    saved: { version: 5, kind: "Scenario", scenario: scenarioSaved },
+    newer: {
+      version: 5,
+      kind: "Scenario",
+      scenario: {
+        ...scenarioSaved,
+        underlyingPrice: scenarioSaved.underlyingPrice + 400,
+        underlyingObservedAt: SCENARIO_LATER,
+        inputs: { ...scenarioSaved.inputs, orderBookObservedAt: SCENARIO_LATER },
+      },
     },
   },
 };
@@ -125,6 +143,7 @@ createRoot(document.getElementById("root")!).render(
               optionContractAnalysis: true,
               optionVolatility: true,
               optionScreen: true,
+              optionScenario: true,
             },
           }}
         >

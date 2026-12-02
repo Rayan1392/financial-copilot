@@ -32,6 +32,7 @@ vi.mock("@/components/app/option-answer-refresh-scope", () => ({
             optionContractAnalysis: true,
             optionVolatility: true,
             optionScreen: true,
+            optionScenario: true,
           },
         }}
       >
@@ -165,6 +166,7 @@ describe("option answer refresh: where the button is", () => {
             optionContractAnalysis: true,
             optionVolatility: true,
             optionScreen: true,
+            optionScenario: true,
           },
         }}
       >

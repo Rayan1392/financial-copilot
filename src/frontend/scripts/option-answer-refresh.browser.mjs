@@ -1,5 +1,6 @@
 // Change 168 «option-answer-refresh» browser check (AC-09, AC-12): the «به‌روزرسانی» control of the option comparison
-// card, and since step 2 of the contract analysis, volatility and screen cards, at desktop and phone widths, in both
+// card, since step 2 of the contract analysis, volatility and screen cards and since step 3 of the scenario card, at
+// desktop and phone widths, in both
 // themes, in the table and the contract-card layouts. It asserts that nothing scrolls
 // sideways before, during and after a refresh, that the button is reached and pressed by keyboard, has its name and a
 // 44 px touch target where the layout is a phone's, that the refreshed figures and data time replace the old ones, that
@@ -44,6 +45,7 @@ const CARD_TEST_ID = {
   contract: "option-contract-analysis-card",
   volatility: "option-volatility-card",
   screen: "option-screen-card",
+  scenario: "option-scenario-card",
 };
 
 async function minContrast(page, testId) {
@@ -181,8 +183,8 @@ try {
       for (const width of [1440, 320])
         cases.push({ ...comparison, fixture: "calls", theme, width, density: "default", answer });
   }
-  // Step 2: the three analytics cards.
-  for (const card of ["contract", "volatility", "screen"])
+  // Step 2: the three analytics cards; step 3: the scenario card.
+  for (const card of ["contract", "volatility", "screen", "scenario"])
     for (const theme of ["dark", "light"]) {
       for (const width of [1440, 1024, 768, 412, 360, 320])
         cases.push({ card, fixture: "default", theme, width, density: "default", answer: "newer" });

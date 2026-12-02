@@ -17,6 +17,7 @@ export function useChatCapabilityAvailability(): {
   optionContractAnalysis: boolean;
   optionVolatility: boolean;
   optionScreen: boolean;
+  optionScenario: boolean;
   productionSalesTrend: boolean;
   optionPractice: boolean;
   /** Change 168 «option-answer-refresh»: option cards offer «به‌روزرسانی», and the seconds between two refreshes. */
@@ -38,6 +39,7 @@ export function useChatCapabilityAvailability(): {
     optionContractAnalysis: data?.optionContractAnalysis === true,
     optionVolatility: data?.optionVolatility === true,
     optionScreen: data?.optionScreen === true,
+    optionScenario: data?.optionScenario === true,
     productionSalesTrend: data?.productionSalesTrend === true,
     optionPractice: data?.optionPractice === true,
     // Without a positive gap from the API there is no button: an older API has no refresh route.

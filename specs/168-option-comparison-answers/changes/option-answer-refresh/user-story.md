@@ -148,7 +148,7 @@ Unchanged. The refresh is not a turn: no dialogue gate, no routing, no prompt, n
 - [x] AC-10: the button cannot be pressed again before the gap has passed, and two presses send one request.
 - [x] AC-11: the use case has no billing, model or provider dependency (architecture test or constructor check).
 - [x] AC-12 (step 2): contract analysis, volatility and screen cards refresh; every screen filter field survives the rebuild.
-- [ ] AC-13 (step 3): a scenario asked with a target price keeps that price after a refresh; one asked with a user entry price keeps it.
+- [x] AC-13 (step 3): a scenario asked with a target price keeps that price after a refresh; one asked with a user entry price keeps it.
 - [ ] AC-14 (owner): during the session a refreshed card and the source site agree at the same time.
 
 ## Assumptions

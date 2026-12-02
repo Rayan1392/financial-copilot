@@ -275,6 +275,11 @@ export interface OptionScenarioAnalysis {
   headline?: OptionScenarioHeadlineView[] | null;
   curveMoves?: number[] | null;
   curves?: OptionScenarioCurveView[] | null;
+  /*
+   * Version 5 (change 168 «option-answer-refresh»): the underlying prices the question asked for, as asked;
+   * `requestedMoves` holds the changes they were turned into. Absent when none was asked and before version 5.
+   */
+  requestedTargetPrices?: number[] | null;
 }
 
 export interface OptionAnalytics {
@@ -691,6 +696,10 @@ export function optionVolatilityDataTime(data: OptionVolatilityAnalysis): string
 
 export function optionScreenDataTime(data: OptionScreenAnalysis): string {
   return `${data.snapshotComputedAt}|${data.orderBookObservedAt ?? ""}|${data.openInterestObservedAt ?? ""}`;
+}
+
+export function optionScenarioDataTime(data: OptionScenarioAnalysis): string {
+  return `${data.inputs.orderBookObservedAt ?? ""}|${data.underlyingObservedAt}`;
 }
 
 export function hasOptionAnalyticsCard(

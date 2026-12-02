@@ -55,12 +55,12 @@ Status: Gate B: Approved by the owner on 2026-12-02 («Gate B تأیید», afte
 
 ### 3. Step 3 — scenario
 
-- [ ] 3.1 Failing tests first: AC-13.
-- [ ] 3.2 `OptionScenarioAnalysis.RequestedTargetPrices` (optional), `OptionAnalytics.CurrentVersion = 5`, set by
+- [x] 3.1 Failing tests first: AC-13.
+- [x] 3.2 `OptionScenarioAnalysis.RequestedTargetPrices` (optional), `OptionAnalytics.CurrentVersion = 5`, set by
   `OptionScenarioUseCase`; frontend type.
-- [ ] 3.3 Rebuild rule and use case branch for `Scenario`; `option-scenario-card.tsx` with the control. The user's choices on the card
+- [x] 3.3 Rebuild rule and use case branch for `Scenario`; `option-scenario-card.tsx` with the control. The user's choices on the card
   (percent or amount, selected cell) stay.
-- [ ] 3.4 Tests, browser fixture, CHANGELOG line, the note on scenarios saved before this step.
+- [x] 3.4 Tests, browser fixture, CHANGELOG line, the note on scenarios saved before this step.
 
 ## Tests
 
@@ -70,8 +70,8 @@ Status: Gate B: Approved by the owner on 2026-12-02 («Gate B تأیید», afte
   rows and message rows unchanged; other user, other tenant, user message, unknown id; duration.
 - [x] Architecture tests green; the new use case references no Billing, model or provider type (AC-11).
 - [x] Vitest: control states, each outcome line, gap, single flight, read-only, switch off, older API, tab state, wording list.
-- [~] Browser: AC-09 for each card of the step. Done for the comparison card (step 1) and the contract analysis, volatility and
-  screen cards (step 2); the scenario card waits for step 3.
+- [x] Browser: AC-09 for each card of the step. Done for the comparison card (step 1), the contract analysis, volatility and
+  screen cards (step 2) and the scenario card (step 3).
 - [x] No live provider call and no live model call in any test.
 
 ## Definition Of Done
@@ -212,3 +212,45 @@ still answers `no_option_answer`.
 - AC-14 (owner) now covers the three cards too: a refreshed card against the source site during the session.
 - A screen refresh reads the same daily snapshot until the next nightly job; only book, spread, depth and open interest change in the
   session.
+
+## Result of step 3 (2026-12-02)
+
+Done: payload version 5 with the asked target prices of a scenario, the rebuild rule and use case branch for `Scenario`, the button on
+the scenario card (desktop chat and `/m`), tests, browser check, docs, CHANGELOG line. AC-13 is checked. All three steps are
+implemented; nothing is released.
+
+**Deviations from the plan**
+
+- **Task 3.1:** the backend code was written before its tests in this step; the tests were then run against it.
+- **Rebuild of a scenario:** contract, stance, quantity, the asked changes, target prices, days and volatility shifts. The entry price
+  is kept only when the person gave it (`EntryPriceSource` `user`); a price from the order book or the market basis is taken again.
+  Changes that a target price was turned into are removed from `RequestedMoves` (recomputed as `round(target / price - 1, 4)`, as
+  the scenario use case does), so a refresh does not ask for both. A scenario saved before version 5 has no target prices and asks
+  for the saved changes from the new price (the docs and the CHANGELOG line say so).
+- **Outcomes of a scenario:** unknown or expired contract → `no_option_contracts`; no underlying price → `no_underlying_price`; every
+  other failure of the scenario use case (no entry price, no volatility, no rate, axes over a cap, covered call on a put) →
+  `no_option_answer`. `OptionAnalytics:ScenarioEnabled` off → 503.
+- **Card state:** the volatility tab, percent or amount, and the price under the chart cursor stay. A tab the new answer lacks falls
+  back to the current volatility; the cursor price is held inside the range of the new curves. The plan named a "selected cell";
+  the card has no selected cell, the cursor price is its selection.
+- **Tests of released features:** `OptionAnalytics170E2ETests` and `OptionScenario171E2ETests` asserted payload version 4; they now
+  assert 5.
+
+**Tests**
+
+- Backend, clean worktree at `effe1a64` plus this step: unit and integration test projects build with no warning. Unit tests of the
+  refresh, scenario and analytics classes 265 of 265 (`OptionAnswerRefreshTests` adds 22 scenario cases and the scenario case of the switch test). Integration
+  `OptionAnswerRefresh*`, `OptionAnalytics170*`, `OptionScenario171*` 66 of 66, among them the new end-to-end refresh of a scenario
+  sold at the person's own price (version 5, same position, entry price 150 `user`, same asked change, nothing written, no model or
+  provider call). Architecture 41 of 41. The whole unit and integration suites were not run for this step.
+- Frontend: 1,164 of 1,169. Three failures are the known ones (`fa-terminology`, `markdown-message`,
+  `monthly-product-trend-chart`), with the three browser suites without tests. The other two (`option-practice-panel`,
+  `option-practice-ticket`, Feature 174, not touched by this change) passed 35 of 35 when run alone. This step's file
+  `option-answer-refresh-analytics.test.tsx`: 21 of 21 (6 new for the scenario card). Lint clean on the files of this
+  change. Type errors: none in the files of this change; the tree has 37, as in the baseline. Build green.
+- `test:option-answer-refresh-browser`: 130 cases (22 new for the scenario card: 1440 to 320 px, both themes, compact, newer, same
+  and failed answers); all passed.
+
+**Open**
+
+- AC-14 (owner) now covers the scenario card too.

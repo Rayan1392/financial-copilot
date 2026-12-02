@@ -13,7 +13,8 @@ export type OptionAnswerCapability =
   | "optionComparison"
   | "optionContractAnalysis"
   | "optionVolatility"
-  | "optionScreen";
+  | "optionScreen"
+  | "optionScenario";
 
 export interface OptionAnswerRefreshScope {
   /** Asks the server for the option answer of one message with the data stored now. It never rejects. */

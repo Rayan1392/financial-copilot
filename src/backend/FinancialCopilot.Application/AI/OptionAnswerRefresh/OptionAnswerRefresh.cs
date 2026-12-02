@@ -125,6 +125,49 @@ public static class OptionAnswerRefreshRequest
             : null;
     }
 
+    /// <summary>
+    /// The scenario question: contract, stance, quantity, the entry price only when the user gave it, the asked days and
+    /// volatility shifts, and the asked target prices (version 5) as prices, so they do not move with the price of the
+    /// share. The other asked changes stay changes. A payload before version 5 kept only changes, so a target asked
+    /// then is asked again as the same change. Null when the saved answer cannot be asked again.
+    /// </summary>
+    public static OptionScenarioQuery? ScenarioQueryOf(OptionScenarioAnalysis saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        if (string.IsNullOrWhiteSpace(saved.ContractSymbol) || !IsQuantity(saved.Quantity)
+            || !TryCode<OptionStance>(saved.Stance, out var stance))
+            return null;
+
+        decimal? entryPrice = null;
+        if (saved.EntryPriceSource == UserEntryPrice)
+        {
+            if (saved.EntryPrice <= 0) return null;
+            entryPrice = saved.EntryPrice;
+        }
+
+        var targets = saved.RequestedTargetPrices ?? [];
+        if (targets.Any(target => target <= 0) || targets.Count > 0 && saved.UnderlyingPrice <= 0)
+            return null;
+        // The changes the targets were turned into, exactly as the scenario use case rounds them.
+        var targetMoves = targets.Select(target => Math.Round(target / saved.UnderlyingPrice - 1, 4)).ToHashSet();
+        var moves = (saved.RequestedMoves ?? []).Where(move => !targetMoves.Contains(move)).ToArray();
+
+        return new OptionScenarioQuery(
+            saved.ContractSymbol.Trim(),
+            stance,
+            saved.Quantity,
+            entryPrice,
+            NullWhenEmpty(moves),
+            NullWhenEmpty(targets),
+            NullWhenEmpty(saved.RequestedDays),
+            NullWhenEmpty(saved.RequestedVolatilityShifts));
+    }
+
+    /// <summary>The entry price source of a premium the user gave (Feature 171).</summary>
+    private const string UserEntryPrice = "user";
+
+    private static IReadOnlyList<T>? NullWhenEmpty<T>(IReadOnlyList<T>? values) => values is { Count: > 0 } ? values : null;
+
     /// <summary>The request values with one saved filter put back; null when the filter does not fit its field.</summary>
     private static OptionScreenRequestValues? FilterValues(
         OptionScreenRequestValues values, OptionScreenField field, OptionScreenFilterView filter)
@@ -219,7 +262,7 @@ public static class OptionAnswerRefreshRequest
 /// <summary>
 /// Change 168 «option-answer-refresh»: answers the saved option answer of one message again from the data stored now.
 /// It only reads: no message, usage row or credit hold is written, and no model or market data provider is called. It is
-/// not an assistant turn. A scenario answer is not refreshed yet (step 3 of the change).
+/// not an assistant turn.
 /// </summary>
 public sealed class OptionAnswerRefreshUseCase(
     IConversationRepository conversations,
@@ -228,6 +271,7 @@ public sealed class OptionAnswerRefreshUseCase(
     IOptionContractAnalyticsUseCase contractAnalytics,
     IUnderlyingVolatilityUseCase volatility,
     IOptionScreenerUseCase screener,
+    IOptionScenarioUseCase scenario,
     OptionAnswersOptions options,
     OptionAnalyticsOptions analyticsOptions) : IOptionAnswerRefreshUseCase
 {
@@ -253,8 +297,8 @@ public sealed class OptionAnswerRefreshUseCase(
                 await RefreshVolatilityAsync(saved, cancellationToken),
             { Kind: OptionAnalyticsKind.Screen, Screen: { } screen } =>
                 await RefreshScreenAsync(screen, cancellationToken),
-            { Kind: OptionAnalyticsKind.Scenario } =>
-                OptionAnswerRefreshResult.Failed(OptionAnswerRefreshFailure.NoOptionAnswer, OptionAnswerRefreshRequest.ScenarioKind),
+            { Kind: OptionAnalyticsKind.Scenario, Scenario: { } savedScenario } =>
+                await RefreshScenarioAsync(savedScenario, cancellationToken),
             _ => OptionAnswerRefreshResult.Failed(OptionAnswerRefreshFailure.NoOptionAnswer)
         };
     }
@@ -326,6 +370,29 @@ public sealed class OptionAnswerRefreshUseCase(
                 OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Screen, Screen: fresh)),
             { Failure: OptionScreenFailure.NoOptionContracts } =>
                 OptionAnswerRefreshResult.Failed(OptionAnswerRefreshFailure.NoOptionContracts, kind),
+            _ => OptionAnswerRefreshResult.Failed(OptionAnswerRefreshFailure.NoOptionAnswer, kind)
+        };
+    }
+
+    private async Task<OptionAnswerRefreshResult> RefreshScenarioAsync(OptionScenarioAnalysis saved, CancellationToken cancellationToken)
+    {
+        const string kind = OptionAnswerRefreshRequest.ScenarioKind;
+        if (!analyticsOptions.ScenarioEnabled)
+            return OptionAnswerRefreshResult.Failed(OptionAnswerRefreshFailure.SwitchedOff, kind);
+        if (OptionAnswerRefreshRequest.ScenarioQueryOf(saved) is not { } question)
+            return OptionAnswerRefreshResult.Failed(OptionAnswerRefreshFailure.NoOptionAnswer, kind);
+
+        var outcome = await scenario.ExecuteAsync(question, cancellationToken);
+        return outcome switch
+        {
+            { Failure: OptionScenarioFailure.None, Analysis: { } fresh } => Analytics(kind, new OptionAnalytics(
+                OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: fresh)),
+            // The contract of the answer has expired or is no longer listed (requirement 6 has no code of its own for it).
+            { Failure: OptionScenarioFailure.UnknownContract or OptionScenarioFailure.ContractExpired } =>
+                OptionAnswerRefreshResult.Failed(OptionAnswerRefreshFailure.NoOptionContracts, kind),
+            { Failure: OptionScenarioFailure.NoUnderlyingPrice } =>
+                OptionAnswerRefreshResult.Failed(OptionAnswerRefreshFailure.NoUnderlyingPrice, kind),
+            // No entry price, volatility or rate now, or asked days past the expiry: the question cannot be answered again.
             _ => OptionAnswerRefreshResult.Failed(OptionAnswerRefreshFailure.NoOptionAnswer, kind)
         };
     }

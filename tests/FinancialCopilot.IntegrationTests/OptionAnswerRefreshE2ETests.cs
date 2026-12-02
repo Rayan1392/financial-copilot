@@ -233,7 +233,7 @@ public sealed class OptionAnswerRefreshSwitchedOffApiFactory : OptionAnswerRefre
     protected override bool RefreshEnabled => false;
 }
 
-/// <summary>Step 2: the option analytics answers with all their switches on, the screen included.</summary>
+/// <summary>Steps 2 and 3: the option analytics answers with all their switches on, the screen and scenario included.</summary>
 public sealed class OptionAnswerRefreshAnalyticsApiFactory : OptionAnalyticsApiFactory
 {
     protected override bool ScenarioEnabled => true;
@@ -246,9 +246,9 @@ public sealed class OptionAnswerRefreshAnalyticsApiFactory : OptionAnalyticsApiF
 }
 
 /// <summary>
-/// Change 168 «option-answer-refresh», step 2, end to end: a contract analysis, volatility or screen answer is computed
-/// again from the data stored now, without a charge, a message, a model call or a provider call (AC-12). A scenario
-/// answer is not refreshed before step 3.
+/// Change 168 «option-answer-refresh», steps 2 and 3, end to end: a contract analysis, volatility, screen or scenario
+/// answer is computed again from the data stored now, without a charge, a message, a model call or a provider call
+/// (AC-12, AC-13).
 /// </summary>
 public sealed class OptionAnswerRefreshAnalyticsE2ETests : IClassFixture<OptionAnswerRefreshAnalyticsApiFactory>
 {
@@ -281,7 +281,7 @@ public sealed class OptionAnswerRefreshAnalyticsE2ETests : IClassFixture<OptionA
         Assert.Equal(186m, newAsk);
         var analytics = body.GetProperty("optionAnalytics");
         Assert.Equal("ContractAnalysis", analytics.GetProperty("kind").GetString());
-        Assert.Equal(4, analytics.GetProperty("version").GetInt32());
+        Assert.Equal(5, analytics.GetProperty("version").GetInt32());
         var contract = analytics.GetProperty("contract");
         Assert.Equal("ضشارا2", contract.GetProperty("contractSymbol").GetString());
         Assert.Equal(3, contract.GetProperty("quantity").GetInt32());
@@ -338,16 +338,40 @@ public sealed class OptionAnswerRefreshAnalyticsE2ETests : IClassFixture<OptionA
             Assert.Equal(saved.GetProperty(member).GetRawText(), screen.GetProperty(member).GetRawText());
     }
 
+    // AC-13: the position the user named (side, quantity, their own entry price) and the asked change stay after a refresh.
     [Fact]
-    public async Task AScenario_IsNotRefreshedBeforeStep3()
+    public async Task AScenario_IsRefreshedForTheSamePosition_KeepingTheUserEntryPrice_WritingNothing()
     {
-        var answer = await ValuationGaugeChat.AskAsync(_factory, "سود و زیان ضشارا2 در سررسید");
-        Assert.Equal("Scenario", answer.GetProperty("optionAnalytics").GetProperty("kind").GetString());
+        var answer = await ValuationGaugeChat.AskAsync(
+            _factory, "۲ قرارداد ضشارا2 را با قیمت ۱۵۰ فروختم، اگر شاراک ۱۰٪ بالا برود چه می‌شود؟");
+        Assert.Equal("option_scenario", answer.GetProperty("semanticCapabilityCode").GetString());
+        var saved = answer.GetProperty("optionAnalytics").GetProperty("scenario");
+        var usageBefore = _factory.ReadUsageEntries().Count;
+        var reservationsBefore = _factory.ReadBillingReservations().Count;
+        var conversationId = answer.GetProperty("conversationId").GetGuid();
+        var messagesBefore = (await Feature148Chat.MessagesAsync(_factory, conversationId)).GetRawText();
+        _factory.ResetRecorders();
 
         var (status, body) = await RefreshAsync(answer);
 
-        Assert.Equal(HttpStatusCode.Conflict, status);
-        Assert.Equal("no_option_answer", body.GetProperty("detail").GetString());
+        Assert.Equal(HttpStatusCode.OK, status);
+        var analytics = body.GetProperty("optionAnalytics");
+        Assert.Equal("Scenario", analytics.GetProperty("kind").GetString());
+        Assert.Equal(5, analytics.GetProperty("version").GetInt32());
+        var scenario = analytics.GetProperty("scenario");
+        Assert.Equal("short_call", scenario.GetProperty("position").GetString());
+        Assert.Equal(2, scenario.GetProperty("quantity").GetInt32());
+        Assert.Equal(150m, scenario.GetProperty("entryPrice").GetDecimal());
+        Assert.Equal("user", scenario.GetProperty("entryPriceSource").GetString());
+        foreach (var member in new[] { "contractSymbol", "requestedMoves", "requestedDays", "requestedVolatilityShifts" })
+            Assert.Equal(saved.GetProperty(member).GetRawText(), scenario.GetProperty(member).GetRawText());
+        Assert.True(body.GetProperty("optionComparison").ValueKind == JsonValueKind.Null);
+
+        Assert.Equal(usageBefore, _factory.ReadUsageEntries().Count);
+        Assert.Equal(reservationsBefore, _factory.ReadBillingReservations().Count);
+        Assert.Equal(messagesBefore, (await Feature148Chat.MessagesAsync(_factory, conversationId)).GetRawText());
+        Assert.Empty(_factory.Fake.ToolCalls);
+        Feature148Chat.NoOutboundCalls(_factory.Http);
     }
 
     [Fact]
@@ -360,6 +384,7 @@ public sealed class OptionAnswerRefreshAnalyticsE2ETests : IClassFixture<OptionA
         Assert.True(availability.GetProperty("optionContractAnalysis").GetBoolean());
         Assert.True(availability.GetProperty("optionVolatility").GetBoolean());
         Assert.True(availability.GetProperty("optionScreen").GetBoolean());
+        Assert.True(availability.GetProperty("optionScenario").GetBoolean());
     }
 
     private Task<(HttpStatusCode Status, JsonElement Body)> RefreshAsync(JsonElement answer) =>
@@ -454,7 +479,7 @@ public sealed class OptionAnswerRefreshPostgreSqlTests(PostgreSqlIntegrationFixt
         await using var conversations = database.CreateConversationContext(commands);
         var useCase = new OptionAnswerRefreshUseCase(
             new ConversationRepository(conversations), new MessageRepository(conversations), comparison,
-            NoAnalytics.Instance, NoAnalytics.Instance, NoAnalytics.Instance, options, new OptionAnalyticsOptions());
+            NoAnalytics.Instance, NoAnalytics.Instance, NoAnalytics.Instance, NoAnalytics.Instance, options, new OptionAnalyticsOptions());
         var query = new OptionAnswerRefreshQuery(Tenant, Actor, conversationId, messageId);
 
         var result = await useCase.ExecuteAsync(query, default);
@@ -494,7 +519,7 @@ public sealed class OptionAnswerRefreshPostgreSqlTests(PostgreSqlIntegrationFixt
         var pooledComparison = new OptionComparisonUseCase(new EfCoreOptionChainReader(pooledMarket, TimeProvider.System), options);
         var pooledUseCase = new OptionAnswerRefreshUseCase(
             new ConversationRepository(pooledConversations), new MessageRepository(pooledConversations), pooledComparison,
-            NoAnalytics.Instance, NoAnalytics.Instance, NoAnalytics.Instance, options, new OptionAnalyticsOptions());
+            NoAnalytics.Instance, NoAnalytics.Instance, NoAnalytics.Instance, NoAnalytics.Instance, options, new OptionAnalyticsOptions());
         await pooledUseCase.ExecuteAsync(query, default);
 
         var whole = new List<double>();
@@ -564,7 +589,8 @@ public sealed class OptionAnswerRefreshPostgreSqlTests(PostgreSqlIntegrationFixt
     }
 
     /// <summary>A comparison answer never reaches the analytics answers.</summary>
-    private sealed class NoAnalytics : IOptionContractAnalyticsUseCase, IUnderlyingVolatilityUseCase, IOptionScreenerUseCase
+    private sealed class NoAnalytics :
+        IOptionContractAnalyticsUseCase, IUnderlyingVolatilityUseCase, IOptionScreenerUseCase, IOptionScenarioUseCase
     {
         public static readonly NoAnalytics Instance = new();
 
@@ -576,6 +602,9 @@ public sealed class OptionAnswerRefreshPostgreSqlTests(PostgreSqlIntegrationFixt
 
         public Task<OptionScreenOutcome> ExecuteAsync(OptionScreenQuery query, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("A comparison refresh does not screen.");
+
+        public Task<OptionScenarioOutcome> ExecuteAsync(OptionScenarioQuery query, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("A comparison refresh does not value a scenario.");
     }
 
     private sealed class CommandLog : DbCommandInterceptor

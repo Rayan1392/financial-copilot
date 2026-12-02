@@ -6,7 +6,6 @@ import {
   type FundAdminSummary,
   type FundImportCheck,
   type FundImportConfirmResult,
-  type FundImportMappingChoice,
   type FundImportPreview,
   type FundImportUnresolvedLine,
   type FundInstrumentRef,
@@ -20,8 +19,14 @@ import {
 } from "@/lib/format/fund-portfolio";
 import { toPersianNumerals } from "@/lib/format/persian";
 import {
+  clearChoiceDraft,
+  loadChoiceDraft,
+  saveChoiceDraft,
+} from "@/lib/fund-portfolio/choice-draft";
+import {
+  buildMappings,
   guessMainName,
-  initialChoices,
+  restoreChoices,
   type LineChoice,
 } from "@/lib/fund-portfolio/import-choices";
 import { cn } from "@/lib/utils";
@@ -52,6 +57,14 @@ const CHANGE_LABELS: Record<string, string> = {
   NotHeld: "—",
 };
 
+/** Confirm refused because the preview expired (410) or no longer exists (404): a new preview of the file helps. */
+function isPreviewGone(caught: unknown): boolean {
+  return (
+    caught instanceof FinancialCopilotApiError &&
+    (caught.code === "PREVIEW_EXPIRED" || caught.code === "PREVIEW_NOT_FOUND")
+  );
+}
+
 export function FundPortfolioAdminPage() {
   const [funds, setFunds] = useState<FundAdminSummary[]>([]);
   const [fundsError, setFundsError] = useState<string | null>(null);
@@ -63,6 +76,7 @@ export function FundPortfolioAdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [needsReplace, setNeedsReplace] = useState(false);
   const [result, setResult] = useState<FundImportConfirmResult | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const loadFunds = useCallback(() => {
     fundPortfolioAdminApi
@@ -85,7 +99,14 @@ export function FundPortfolioAdminPage() {
     setChoices({});
     setError(null);
     setNeedsReplace(false);
+    setNotice(null);
   };
+
+  // BUG-093: every change of the line choices is kept in this browser under the file's SHA-256.
+  const fileSha256 = preview?.fileSha256 ?? null;
+  useEffect(() => {
+    if (fileSha256) saveChoiceDraft(fileSha256, choices);
+  }, [fileSha256, choices]);
 
   const runPreview = async (selected: File) => {
     reset();
@@ -94,8 +115,14 @@ export function FundPortfolioAdminPage() {
     setBusy(true);
     try {
       const value = await fundPortfolioAdminApi.preview(selected);
+      const restored = restoreChoices(value.unresolved, loadChoiceDraft(value.fileSha256));
       setPreview(value);
-      setChoices(initialChoices(value.unresolved));
+      setChoices(restored.choices);
+      setNotice(
+        restored.restored > 0
+          ? `${persianCount(restored.restored)} انتخاب قبلی شما برای این فایل برگردانده شد.`
+          : null,
+      );
       setFundChoice(
         value.proposedFund
           ? { mode: "existing", fundId: value.proposedFund.fundId }
@@ -117,46 +144,38 @@ export function FundPortfolioAdminPage() {
     }
     setBusy(true);
     setError(null);
-    try {
-      const mappings = preview.unresolved.flatMap((line): FundImportMappingChoice[] => {
-        const choice = choices[line.normalizedName];
-        if (!choice) return [];
-        if (choice.mode === "symbol")
-          return choice.instrument
-            ? [
-                {
-                  rawName: line.rawName,
-                  tradingInstrumentId: choice.instrument.tradingInstrumentId,
-                  linkedName: null,
-                },
-              ]
-            : [];
-        return choice.linkedName.trim()
-          ? [
-              {
-                rawName: line.rawName,
-                tradingInstrumentId: null,
-                linkedName: choice.linkedName.trim(),
-              },
-            ]
-          : [];
-      });
-      const value = await fundPortfolioAdminApi.confirm(preview.previewId, {
+    const send = (target: FundImportPreview, lineChoices: Record<string, LineChoice>) =>
+      fundPortfolioAdminApi.confirm(target.previewId, {
         fundId: fundChoice.mode === "existing" ? fundChoice.fundId : null,
         newFund:
           fundChoice.mode === "new" && fundChoice.instrument
             ? {
                 tradingInstrumentId: fundChoice.instrument.tradingInstrumentId,
-                officialName: preview.fundNameInReport,
+                officialName: target.fundNameInReport,
                 aliases: fundChoice.aliases
                   .split(/[،,]/u)
                   .map((alias) => alias.trim())
                   .filter(Boolean),
               }
             : null,
-        mappings,
+        mappings: buildMappings(target.unresolved, lineChoices),
         replaceExisting,
       });
+    try {
+      let value: FundImportConfirmResult;
+      try {
+        value = await send(preview, choices);
+      } catch (caught) {
+        // BUG-093: the preview has expired (30 minutes) or is gone. Preview the same file again, carry the choices
+        // over by name and confirm once more; any other refusal is shown as before.
+        if (!file || !isPreviewGone(caught)) throw caught;
+        const fresh = await fundPortfolioAdminApi.preview(file);
+        const carried = restoreChoices(fresh.unresolved, choices).choices;
+        setPreview(fresh);
+        setChoices(carried);
+        value = await send(fresh, carried);
+      }
+      clearChoiceDraft(preview.fileSha256);
       setResult(value);
       reset();
       loadFunds();
@@ -222,6 +241,11 @@ export function FundPortfolioAdminPage() {
         </label>
 
         {busy && <p className="text-xs text-muted-foreground">در حال پردازش…</p>}
+        {notice && (
+          <p className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
+            {notice}
+          </p>
+        )}
         {error && (
           <p
             role="alert"

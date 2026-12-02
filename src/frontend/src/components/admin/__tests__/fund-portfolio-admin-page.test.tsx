@@ -5,6 +5,7 @@ import {
   fundPortfolioAdminApi,
   type FundImportPreview,
 } from "@/integrations/financial-copilot/fund-portfolio-admin-client";
+import { loadChoiceDraft } from "@/lib/fund-portfolio/choice-draft";
 import { guessMainName, initialChoices } from "@/lib/fund-portfolio/import-choices";
 import { FundPortfolioAdminPage } from "../fund-portfolio-admin-page";
 
@@ -107,6 +108,7 @@ function chooseFile() {
 describe("FundPortfolioAdminPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     vi.mocked(fundPortfolioAdminApi.funds).mockResolvedValue([
       {
         fund,
@@ -231,6 +233,101 @@ describe("FundPortfolioAdminPage", () => {
     chooseFile();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("not a readable");
+  });
+
+  describe("BUG-093: the admin's choices survive", () => {
+    const confirmed = {
+      outcome: "Imported" as const,
+      reportId: "report-1",
+      fundId: "fund-1",
+      revision: 1,
+      lineCount: 113,
+      unresolvedCount: 0,
+      message: null,
+    };
+    const mainLine = "نام اصلی بیمه زندگی کاریزما50%تادیه";
+
+    it("an expired preview: the same file is previewed again and confirmed with the choices", async () => {
+      vi.mocked(fundPortfolioAdminApi.preview)
+        .mockResolvedValueOnce(preview())
+        .mockResolvedValueOnce(preview({ previewId: "preview-2" }));
+      vi.mocked(fundPortfolioAdminApi.confirm)
+        .mockRejectedValueOnce(
+          new FinancialCopilotApiError(
+            "مهلت پیش‌نمایش (۳۰ دقیقه) تمام شده است؛ فایل را دوباره بارگذاری کنید.",
+            410,
+            undefined,
+            undefined,
+            "PREVIEW_EXPIRED",
+          ),
+        )
+        .mockResolvedValueOnce(confirmed);
+      render(<FundPortfolioAdminPage />);
+      chooseFile();
+      fireEvent.change(await screen.findByLabelText(mainLine), {
+        target: { value: "بیمه زندگی" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" }));
+
+      expect(await screen.findByRole("status")).toHaveTextContent("گزارش ثبت شد");
+      expect(fundPortfolioAdminApi.preview).toHaveBeenCalledTimes(2);
+      expect(fundPortfolioAdminApi.confirm).toHaveBeenLastCalledWith(
+        "preview-2",
+        expect.objectContaining({
+          mappings: [
+            {
+              rawName: "بیمه زندگی کاریزما50%تادیه",
+              tradingInstrumentId: null,
+              linkedName: "بیمه زندگی",
+            },
+          ],
+        }),
+      );
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("another refusal is not retried and the choices stay on the page", async () => {
+      vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(preview());
+      vi.mocked(fundPortfolioAdminApi.confirm).mockRejectedValueOnce(
+        new FinancialCopilotApiError(
+          "نام مستعار تکراری است.",
+          409,
+          undefined,
+          undefined,
+          "ALIAS_TAKEN",
+        ),
+      );
+      render(<FundPortfolioAdminPage />);
+      chooseFile();
+      fireEvent.change(await screen.findByLabelText(mainLine), {
+        target: { value: "بیمه زندگی" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("نام مستعار تکراری است.");
+      expect(fundPortfolioAdminApi.preview).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText(mainLine)).toHaveValue("بیمه زندگی");
+    });
+
+    it("the same file again restores the saved choices, and a confirm clears them", async () => {
+      vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(preview());
+      vi.mocked(fundPortfolioAdminApi.confirm).mockResolvedValue(confirmed);
+      const first = render(<FundPortfolioAdminPage />);
+      chooseFile();
+      fireEvent.change(await screen.findByLabelText(mainLine), {
+        target: { value: "بیمه زندگی" },
+      });
+      first.unmount(); // the page is closed or reloaded
+
+      render(<FundPortfolioAdminPage />);
+      chooseFile();
+      expect(await screen.findByLabelText(mainLine)).toHaveValue("بیمه زندگی");
+      expect(screen.getByText(/انتخاب قبلی شما برای این فایل برگردانده شد/)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" }));
+      expect(await screen.findByRole("status")).toHaveTextContent("گزارش ثبت شد");
+      expect(loadChoiceDraft("ABC")).toEqual({});
+    });
   });
 });
 

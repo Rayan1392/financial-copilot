@@ -249,6 +249,9 @@ public sealed class OptionPractice174EndpointTests
 
         Assert.Equal(["اخابر", "فملی"], answer.GetProperty("symbols").EnumerateArray().Select(item => item.GetString()));
         Assert.Equal("فملی", answer.GetProperty("suggested").GetString());
+        // The names are keyed by the symbol as it is, not camel-cased; a symbol without a name is left out.
+        var names = answer.GetProperty("names").EnumerateObject().Select(item => (item.Name, item.Value.GetString())).ToArray();
+        Assert.Equal([("اخابر", "مخابرات ایران")], names);
     }
 
     [Fact]
@@ -463,7 +466,8 @@ public sealed class OptionPractice174EndpointTests
     private sealed class FakeUnderlyings : IGetPracticeUnderlyingsUseCase
     {
         public Task<PracticeUnderlyings> ExecuteAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(new PracticeUnderlyings(["اخابر", "فملی"], "فملی"));
+            Task.FromResult(new PracticeUnderlyings(
+                ["اخابر", "فملی"], "فملی", new Dictionary<string, string> { ["اخابر"] = "مخابرات ایران" }));
     }
 
     private sealed class FakeChains : IGetPracticeChainUseCase

@@ -149,8 +149,10 @@ public sealed class EfCorePracticeMarketReader(
     public async Task<PracticeUnderlyings> ListUnderlyingsAsync(CancellationToken cancellationToken)
     {
         var symbols = await snapshots.ListUnderlyingSymbolsAsync(cancellationToken);
-        if (symbols.Count == 0 || await FindNewestSnapshotDateAsync(cancellationToken) is not { } newest)
-            return new PracticeUnderlyings(symbols, null);
+        if (symbols.Count == 0) return new PracticeUnderlyings(symbols, null, new Dictionary<string, string>());
+        var companyNames = await NamesOfAsync(symbols, cancellationToken);
+        if (await FindNewestSnapshotDateAsync(cancellationToken) is not { } newest)
+            return new PracticeUnderlyings(symbols, null, companyNames);
 
         var ranked = await dbContext.OptionDailyAnalytics.AsNoTracking()
             .Where(row => row.TradingDate == newest && row.Source == OptionDailyAnalyticsRow.EndOfDaySource && row.TradeValue > 0)
@@ -177,7 +179,42 @@ public sealed class EfCorePracticeMarketReader(
             .Select(name => listed.GetValueOrDefault(
                 PersianSymbolNormalizer.Normalize(string.IsNullOrWhiteSpace(name!.TseSymbol) ? name.Symbol : name.TseSymbol)))
             .FirstOrDefault(symbol => symbol is not null);
-        return new PracticeUnderlyings(symbols, suggested);
+        return new PracticeUnderlyings(symbols, suggested, companyNames);
+    }
+
+    /// <summary>
+    /// The name of each listed symbol, for the search (change underlying-search-plain-balance-words). A symbol is named as
+    /// the listed ones are: the company's exchange symbol when there is one, else the instrument's. The company's name
+    /// comes first, then the instrument's; a symbol with neither is left out.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, string>> NamesOfAsync(
+        IReadOnlyList<string> symbols, CancellationToken cancellationToken)
+    {
+        var wanted = symbols.ToList();
+        var rows = await (
+                from instrument in dbContext.TradingInstruments.AsNoTracking()
+                join company in dbContext.Companies.AsNoTracking()
+                    on instrument.NormalizedCompanyId equals company.Id into companyRows
+                from company in companyRows.DefaultIfEmpty()
+                where wanted.Contains(instrument.Symbol) || (company != null && wanted.Contains(company.TseSymbol!))
+                select new
+                {
+                    instrument.Symbol,
+                    TseSymbol = company == null ? null : company.TseSymbol,
+                    InstrumentName = instrument.Name,
+                    CompanyName = company == null ? null : company.Name,
+                })
+            .ToListAsync(cancellationToken);
+        var listed = symbols.ToHashSet(StringComparer.Ordinal);
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var row in rows
+                     .Select(row => (
+                         Symbol: string.IsNullOrWhiteSpace(row.TseSymbol) ? row.Symbol : row.TseSymbol!,
+                         Name: !string.IsNullOrWhiteSpace(row.CompanyName) ? row.CompanyName!.Trim() : row.InstrumentName.Trim()))
+                     .Where(row => listed.Contains(row.Symbol) && row.Name.Length > 0)
+                     .OrderBy(row => row.Name, StringComparer.Ordinal))
+            names.TryAdd(row.Symbol, row.Name);
+        return names;
     }
 
     public async Task<PracticeChainMarket?> GetChainAsync(

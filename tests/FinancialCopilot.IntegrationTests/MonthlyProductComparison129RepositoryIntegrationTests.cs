@@ -67,7 +67,9 @@ public sealed class MonthlyProductComparison129RepositoryIntegrationTests(Postgr
             db.MonthlyReportLineItems.Add(new NormalizedMonthlyReportLineItemRow
             {
                 Id = Guid.NewGuid(), MonthlyReportId = reportId, ProductCode = row.Code,
-                Title = row.Title, Unit = "ton", SalesAmount = row.Amount
+                Title = row.Title, Unit = "ton", SalesAmount = row.Amount,
+                // Feature 136 (5e42c7da): each row of a report carries its own source fingerprint (unique per report).
+                SourceRowFingerprint = $"feature129:{row.Code}"
             });
         await Task.CompletedTask;
     }

@@ -298,13 +298,13 @@ public sealed class MarketInsightEndpointTests : IClassFixture<MarketInsightApiF
             $"{symbol} manual insight",
             "Manual test event from persisted evidence.",
             "Manual test threshold crossed.",
-            [new InsightEvidenceItem("manual-value", "123.45", "ManualProvider", "1405/04", DateTimeOffset.Parse("2026-07-09T10:00:00Z"))],
+            [new InsightEvidenceItem("manual-value", "123.45", "ManualProvider", "1405/04", MarketInsightApiFactory.Now)],
             "ManualProvider",
             InsightSourceEntityType.MarketQuote,
             sourceEntityId,
             "1405/04",
-            DateTimeOffset.Parse("2026-07-09T10:00:00Z"),
-            DateTimeOffset.Parse("2026-07-10T10:00:00Z"),
+            MarketInsightApiFactory.Now,
+            MarketInsightApiFactory.Now.AddDays(1),
             $"manual:{externalCompanyId}:{sourceEntityId}");
         await repository.UpsertAsync([insight], CancellationToken.None);
     }
@@ -318,7 +318,12 @@ public sealed class MarketInsightEndpointTests : IClassFixture<MarketInsightApiF
 
 public sealed class MarketInsightApiFactory : AiFacadeApiFactory
 {
-    private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-07-09T10:00:00Z");
+    // Detection windows and event expiry run on the real clock (TimeProvider.System) and, since c08ca64c,
+    // derive from source facts (statement PublishedAt, report first-stored time, quote AsOf). Seed the
+    // source facts relative to the current time so the fixture describes "newly available" data on any run.
+    public static readonly DateTimeOffset Now = new(
+        DateTimeOffset.UtcNow.Year, DateTimeOffset.UtcNow.Month, DateTimeOffset.UtcNow.Day,
+        DateTimeOffset.UtcNow.Hour, 0, 0, TimeSpan.Zero);
 
     public void ResetInsightData()
     {
@@ -425,7 +430,7 @@ public sealed class MarketInsightApiFactory : AiFacadeApiFactory
             LatestPrice = 1250m,
             PriceChangePercentage = 6.5m,
             SourceKind = "Intraday",
-            TradingDate = new DateOnly(2026, 7, 9),
+            TradingDate = DateOnly.FromDateTime(Now.UtcDateTime),
             AsOf = Now
         });
 
@@ -463,6 +468,7 @@ public sealed class MarketInsightApiFactory : AiFacadeApiFactory
             PeriodEnd = new DateOnly(2026, 6, 21),
             SourcePayloadChecksum = "statement-checksum",
             LastSynchronizedAt = Now,
+            PublishedAt = DateOnly.FromDateTime(Now.UtcDateTime),
             IsAudited = false,
             IsRepresented = false,
             IsComposing = false

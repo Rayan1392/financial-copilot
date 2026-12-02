@@ -210,6 +210,9 @@ public class AuthenticationApiFactory : WebApplicationFactory<Program>
                 ["Authentication:JwtBearer:Audience"] = Audience,
                 ["Authentication:JwtBearer:SigningKey"] = SigningKey,
                 ["Authentication:JwtBearer:RequireHttpsMetadata"] = "false",
+                // appsettings.json enables TahlilApp against the real api.tahlilapp.com. No test may reach it: a host
+                // that tests TahlilApp sets its own fake BaseUrl (later configuration wins).
+                ["Authentication:TahlilApp:BaseUrl"] = "https://tahlilapp.invalid/api/",
                 // Legacy auth fixtures exercise account flows with explicitly open test registration.
                 ["Authentication:OwnedIdentity:PublicRegistrationEnabled"] = "true",
                 // Keep the production-configured client intact and append a test-only,

@@ -68,6 +68,16 @@ public static class CapabilityRoutingPrecedence
         var isQuarterlyReportRequest = (FinancialStatementTableIntentRules.LooksLikeQuarterlyReportTableQuery(text) || isGovernedReportTable) &&
                                        candidates.Any(candidate => candidate.CapabilityCode == "financial_statement_table");
         var hasProduct = candidates.Any(candidate => candidate.CapabilityCode == "product_revenue_mix");
+        // A governed revenue-mix phrase («کگل بیشتر از چه محصولی درآمد دارد؟») is not a metric threshold, and an
+        // explicit product-sales comparison is not the revenue mix (Feature 129).
+        var isProductRevenueComposition = hasProduct && interpretation.Evidence.Any(item =>
+            item.Category == "product_revenue_mix" &&
+            item.Value == DeterministicCapabilityInterpreter.ProductRevenueCompositionEvidence);
+        var isMonthlyProductComparison = interpretation.Evidence.Any(item =>
+            item.Category == "monthly_product_comparison" &&
+            item.Value == DeterministicCapabilityInterpreter.MonthlyProductComparisonEvidence) &&
+            candidates.Any(candidate => candidate.CapabilityCode == "monthly_product_comparison");
+        hasThreshold = hasThreshold && !isProductRevenueComposition;
         var hasProductScope = interpretation.EntityMentions.Any(entity =>
             string.Equals(entity.EntityType, "product", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(entity.Scope, "product", StringComparison.OrdinalIgnoreCase));
@@ -89,6 +99,7 @@ public static class CapabilityRoutingPrecedence
             : isQuarterlyReportRequest ? "financial_statement_table"
             : hasStatement && hasAnalysis ? "financial_statement_period_analysis"
             : hasStatement ? "financial_statement_table"
+            : isMonthlyProductComparison ? "monthly_product_comparison"
             : hasProductScope && hasProductSalesTrend ? "product_sales_trend"
             : hasProductScope && hasProductSalesValue ? "product_sales_value"
             : hasProduct ? "product_revenue_mix"

@@ -174,6 +174,25 @@ public static partial class FinancialStatementTableIntentRules
         "لطفاً"
     ];
 
+    // Question and copula words that end a question («سود خالص آخرین فصل فولاد چقدر بوده؟») are never part of the
+    // company entity named by a quarterly company hint.
+    private static readonly string[] QuarterlyHintQuestionWords = ["چقدر", "چقدره", "بوده", "بود", "است", "هست", "چطور", "چگونه"];
+
+    /// <summary>
+    /// The company entity span inside a quarterly company hint («5 غالبر», «فولاد چقدر بوده» → «غالبر», «فولاد»):
+    /// question words and a bare number (a quarter count or a year) are never part of a company name. The hint
+    /// itself (the request object's CompanyQuery) is unchanged; DeterministicCapabilityInterpreter uses this span.
+    /// </summary>
+    public static string? QuarterlyCompanyEntityMention(string? companyHint)
+    {
+        if (string.IsNullOrWhiteSpace(companyHint)) return null;
+        var tokens = companyHint.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(token => !QuarterlyHintQuestionWords.Contains(token, StringComparer.OrdinalIgnoreCase) &&
+                            !token.All(char.IsDigit))
+            .ToArray();
+        return tokens.Length == 0 ? null : string.Join(' ', tokens);
+    }
+
     public static bool LooksLikeFinancialStatementTableQuery(string? query)
     {
         if (string.IsNullOrWhiteSpace(query))

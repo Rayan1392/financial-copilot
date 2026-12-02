@@ -613,8 +613,36 @@ public class AiFacadeApiFactory : AuthenticationApiFactory
                     UpdatedAt = DateTimeOffset.UtcNow
                 });
             db.SaveChanges();
+            if (SeedsScannerMatch) SeedScannerMatch();
             _billingSeeded = true;
         }
+    }
+
+    // A scanner turn that finds no rows is zero-charge (SemanticBillingCompletionStatus.NoData), so the charged
+    // "P/E below 6" scenarios need one company that matches. Derived factories seed their own data and keep it exact.
+    protected virtual bool SeedsScannerMatch => GetType() == typeof(AiFacadeApiFactory);
+
+    private void SeedScannerMatch()
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FinancialIngestionDbContext>();
+        if (db.Companies.Any(company => company.ExternalCompanyId == "facade-low-pe")) return;
+        var now = DateTimeOffset.UtcNow;
+        db.Companies.Add(new NormalizedCompanyRow
+        {
+            Id = Guid.Parse("10000000-0000-0000-0000-0000000000fa"), Name = "Low PE Corp",
+            ProviderName = "test", ExternalCompanyId = "facade-low-pe", CompanySymbol = "LOWPE",
+            LastSynchronizedAt = now
+        });
+        db.DerivedMetrics.Add(new DerivedMetricRow
+        {
+            Id = Guid.NewGuid(), ExternalCompanyId = "facade-low-pe",
+            MetricCode = "PE_TTM", MetricVersion = "v1", CalculationPolicyVersion = "test-v1",
+            PeriodType = "TwelveMonths", PeriodStart = new DateOnly(2025, 1, 1), PeriodEnd = new DateOnly(2025, 12, 31),
+            Value = 3.5m, Unit = "Ratio", ObservedAt = now, LastSynchronizedAt = now,
+            WarningsJson = "[]", SourceEvidenceJson = "[]", DependencyEvidenceJson = "[]"
+        });
+        db.SaveChanges();
     }
 
     public IReadOnlyCollection<UsageLedgerEntryRow> ReadUsageEntries()

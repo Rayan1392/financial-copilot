@@ -93,15 +93,15 @@ One extra bounded query (candidate instruments of one session) per cache miss; t
 
 ## Acceptance Criteria
 
-- [ ] AC-01: A company whose newest quote belongs to an older session than the latest session is in neither list.
-- [ ] AC-02: A company on its first trading day (no earlier traded day) is in neither list; one with an earlier traded
+- [x] AC-01: A company whose newest quote belongs to an older session than the latest session is in neither list.
+- [x] AC-02: A company on its first trading day (no earlier traded day) is in neither list; one with an earlier traded
   day is ranked.
-- [ ] AC-03: When no candidate has earlier trade history, the lists are ranked without the first-trading-day rule.
-- [ ] AC-04: A `Daily` quote of a later session replaces an `Intraday` quote of an earlier session in both sync
+- [x] AC-03: When no candidate has earlier trade history, the lists are ranked without the first-trading-day rule.
+- [x] AC-04: A `Daily` quote of a later session replaces an `Intraday` quote of an earlier session in both sync
   services.
-- [ ] AC-05: An older-session quote (daily or intraday) never replaces a newer-session quote; within one session the
+- [x] AC-05: An older-session quote (daily or intraday) never replaces a newer-session quote; within one session the
   intraday-over-daily order is unchanged.
-- [ ] AC-06: Existing market summary, watchlist and sync tests stay green.
+- [x] AC-06: Existing market summary, watchlist and sync tests stay green.
 - [ ] AC-07 (owner, production): on a trading day «بیشترین رشد / بیشترین افت» show only today's companies, no
   starred rows, and no first-day listing.
 

@@ -95,7 +95,7 @@
     "Slots": [
       {
         "Type": 2,
-        "Value": "وضعیت",
+        "Value": "تامین",
         "ValidationState": 4
       },
       {
@@ -168,7 +168,7 @@
     "Slots": [
       {
         "Type": 2,
-        "Value": "زیانشچطور",
+        "Value": "زیانش",
         "ValidationState": 4
       },
       {

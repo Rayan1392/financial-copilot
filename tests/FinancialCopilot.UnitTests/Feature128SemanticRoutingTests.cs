@@ -8,10 +8,13 @@ namespace FinancialCopilot.UnitTests;
 public sealed class Feature128SemanticRoutingTests
 {
     [Fact]
-    public void DefaultRoutingMode_IsSafeShadowAndRollbackIsLegacyOnly()
+    public void ShadowModeExecutesAndComparesAndRollbackIsLegacyOnly()
     {
+        // Feature 141 (1b08986a) made SemanticPrimary the code default and lets every mode except Legacy/Rollback
+        // execute the semantic route; Shadow additionally records the legacy comparison.
+        Assert.Equal(SemanticRoutingMode.SemanticPrimary, new SemanticRoutingOptions().DefaultMode);
         var shadow = new SemanticRoutingRolloutCoordinator(
-            new SemanticRoutingOptions(),
+            new SemanticRoutingOptions(DefaultMode: SemanticRoutingMode.Shadow),
             new NullSemanticRoutingTelemetrySink());
         var rollback = new SemanticRoutingRolloutCoordinator(
             new SemanticRoutingOptions(DefaultMode: SemanticRoutingMode.Rollback),
@@ -21,7 +24,7 @@ public sealed class Feature128SemanticRoutingTests
         var rollbackDecision = rollback.Decide("monthly_activity_trend");
 
         Assert.Equal(SemanticRoutingMode.Shadow, shadowDecision.Mode);
-        Assert.False(shadowDecision.ExecuteSemanticRoute);
+        Assert.True(shadowDecision.ExecuteSemanticRoute);
         Assert.True(shadowDecision.RunShadowComparison);
         Assert.False(rollbackDecision.ExecuteSemanticRoute);
         Assert.False(rollbackDecision.RunShadowComparison);
@@ -220,26 +223,28 @@ public sealed class Feature128SemanticRoutingTests
     }
 
     [Fact]
-    public void ProductMentionVetoesCompanyWideMixEvenWhenModelConfidenceIsHigher()
+    public void ModelCandidateForAnUnknownOrDisabledCapabilityIsVetoed()
     {
         var registry = new ConversationalCapabilityRegistry(InitialConversationalCapabilityCatalog.Create());
         var deterministic = new DeterministicCapabilityInterpreter(registry).Interpret("product sales for فولاد");
         var semantic = deterministic with
         {
             CapabilityCandidates =
-            [new CapabilityCandidate("product_revenue_mix", registry.Version, 0.99m, [new InterpretationEvidence("model", "product", QueryValueProvenance.ModelProposed)])],
-            EntityMentions = [new EntityMention("محصول گرم", 0, 9, QueryValueProvenance.ModelProposed, "product", "product")]
+            [new CapabilityCandidate("not_a_registered_capability", registry.Version, 0.99m, [new InterpretationEvidence("model", "product", QueryValueProvenance.ModelProposed)])]
         };
 
         var result = SemanticArbitrator.Arbitrate(deterministic, semantic, registry);
 
-        Assert.DoesNotContain(result.Candidates, candidate => candidate.CapabilityCode == "product_revenue_mix");
-        Assert.Contains("resolved_product_scope_vetoed_company_wide_product_revenue_mix", result.Vetoes);
+        Assert.Empty(result.Candidates);
+        Assert.Contains("llm_capability_unavailable_or_disabled", result.Vetoes);
+        Assert.False(result.ModelConfidenceUsed);
     }
 
     [Fact]
-    public void DeterministicCandidateWinsTieOverModelConfidence()
+    public void ModelCapabilityWinsArbitrationOverTheDeterministicCandidate()
     {
+        // Feature 141 (1b08986a): the model's enabled capability always wins arbitration; deterministic routes that
+        // must not depend on the model are gate-routed before it (docs/architecture.md, BUG-022).
         var registry = new ConversationalCapabilityRegistry(InitialConversationalCapabilityCatalog.Create());
         var deterministic = new DeterministicCapabilityInterpreter(registry).Interpret("chart monthly sales for فولاد");
         var semantic = deterministic with
@@ -250,8 +255,8 @@ public sealed class Feature128SemanticRoutingTests
 
         var result = SemanticArbitrator.Arbitrate(deterministic, semantic, registry);
 
-        Assert.Equal("monthly_activity_trend", result.Candidates.First().CapabilityCode);
-        Assert.False(result.ModelConfidenceUsed);
+        Assert.Equal("symbol_metric_lookup", result.Candidates.First().CapabilityCode);
+        Assert.True(result.ModelConfidenceUsed);
     }
 
     [Fact]

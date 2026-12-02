@@ -12,35 +12,14 @@ Captured 2026-11-09 on `develop` at `886f05e`, with only documentation changes i
 - Result: 3,097 total, 3,065 passed, 32 failed (29 test methods; one method has 4 failing data cases).
 - Run twice; both runs failed on exactly the same 29 methods, so none of them is flaky in this capture.
 - The 2026-11-05 Feature 154 report recorded 27 failures; the set has grown since then.
+- 2026-12-02 (BUG-001 test repair): every row except the two `Feature141DeveloperUatAuthorizationTests` (OQ-290) passes and was removed. The Feature 128/141 tests asserted behaviour that Feature 141 (1b08986a, 4acb6b14) changed on purpose: the model's capability wins arbitration, SemanticPrimary is the code default, and the catalog records product-owner-approved direct-source access.
 
 | Test class | Test method |
 |---|---|
-| `CyclicalWavesPsProviderFixtureTests` | `Manifest_freezes_full_history_capture_facts_and_fixture_hashes` |
-| `Feature128SemanticRoutingTests` | `DefaultRoutingMode_IsSafeShadowAndRollbackIsLegacyOnly` |
-| `Feature128SemanticRoutingTests` | `DeterministicCandidateWinsTieOverModelConfidence` |
-| `Feature128SemanticRoutingTests` | `ProductMentionVetoesCompanyWideMixEvenWhenModelConfidenceIsHigher` |
 | `Feature141DeveloperUatAuthorizationTests` | `ApiClientMustMatchConfiguredApiClientAllowlistAndActorMode` |
 | `Feature141DeveloperUatAuthorizationTests` | `UserIdentityRequiresDevelopmentOptInAllowlistAndMatchingServerActor` |
-| `Feature150SharedChatRoutingTests` | `NetProfitMetricWords_AreNotExtractedAsCompanyEntities` |
-| `FinancialSourcePlannerHandoffTests` | `ConsolidationQualifierWithoutCatalogEvidenceStopsBeforePlanner` |
-| `FinancialSourcePlannerHandoffTests` | `ExactIdentity_CarriesLosslessTypedIntentThroughPlannerAndValidator` (4 cases) |
-| `NadpcoApiProviderTests` | `ManualBackfillService_RepeatedIdenticalPayloadIsReportedAsAlreadyPersisted` |
-| `SchemaNavigatorTests` | `ExactApprovedSourceTitles_ResolveIdentityWithoutCreatingAliasesOrAuthorization` |
-| `SchemaNavigatorTests` | `ReviewedCanonicalSourceBinding_IsExactAndDoesNotGrantQueryAuthorization` |
-| `SemanticDialogueGovernanceTests` | `VersionedDataset_CoversEveryExecutableRouteAndPassesOfflineRegression` |
-| `StructuredQueryCompilationTests` | `Compiles_catalog_identified_direct_source_item_without_metric_code_using_parameters` |
-| `StructuredQueryCompilationTests` | `Development_test_scope_requires_exact_company_operation_and_catalog_approval` |
-| `StructuredQueryCompilationTests` | `Enabled_executor_configuration_requires_valid_development_database_scope` |
-| `StructuredQueryCompilationTests` | `RuntimeCatalogSnapshotBuilder_RejectsCanonicalPackageDrift` |
-| `StructuredQueryCompilationTests` | `RuntimeCatalogSnapshotBuilder_UsesCanonicalSourceAndLogicalRelationshipWithoutGrantingAccess` |
-| `SubscriptionCreditLifecycleTests` | `ConcurrentPlusAndPro_TransfersOnlyRemainingPlusCredits_AndIsIdempotent` |
-| `SubscriptionCreditLifecycleTests` | `PlusExpiryWhileProRemainsActive_DoesNotStartCooldown` |
-| `SubscriptionCreditLifecycleTests` | `PlusToPro_TransfersRemainingCreditsAndDuplicateUpgradeDoesNotGrantAgain` |
-| `SubscriptionCreditLifecycleTests` | `ProExpiryWhilePlusRemainsActive_DoesNotStartCooldown` |
-| `TelegramChannelFinancialStatementHandler143Tests` | `Reconciliation_refetches_fuller_income_once_and_completes_same_checkpoint` |
-| `TelegramMembership088CompletionTests` | `ReservationBurst_ConcurrentRequests_DoNotOverspendDailyAllowanceWallet` |
 
-Architecture tests: 1 known failure, `CleanArchitectureDependencyTests.MigratedSemanticExecutors_DoNotReintroduceLegacySymbolExtraction` (BUG-003), found 2026-11-09.
+Architecture tests: no known failure. `CleanArchitectureDependencyTests.MigratedSemanticExecutors_DoNotReintroduceLegacySymbolExtraction` (BUG-003, found 2026-11-09) passes since at least 2026-12-02 (41 of 41).
 
 Integration tests are not in this baseline yet: many need PostgreSQL and other services, and the Feature 154 report recorded 164 failures there (2026-11-05). Capture them separately when an approved plan needs them.
 

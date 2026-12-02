@@ -172,6 +172,9 @@ public sealed class ConversationDialogueGate(
                                 productionSalesMatcher is not null && capabilityRegistry is not null
             ? await productionSalesMatcher.MatchAsync(request, cancellationToken)
             : null;
+        // c9103364: an explicit sales-report request is interpreted without the model, so its company mentions are
+        // the interpreter's own (UserExplicit) spans rather than model-proposed ones.
+        QueryInterpretation? salesReportInterpretation = null;
         var earlyInterpretation = (gaugeRequest is null || capabilityRegistry is null
                 ? null
                 : ValuationGaugeIntentRules.BuildInterpretation(request.Message, gaugeRequest, capabilityRegistry.Version))
@@ -185,7 +188,9 @@ public sealed class ConversationDialogueGate(
                 ? null
                 : ProductionSalesTrendIntentRules.BuildInterpretation(request.Message, productionRequest, capabilityRegistry.Version))
             ?? (isV2 ? TryInterpretPeerComparison(request) : null)
-            ?? (isV2 && SalesReportIntentRules.IsExplicitDataRequest(request) ? interpreter.Interpret(request.Message) : null)
+            ?? (isV2 && SalesReportIntentRules.IsExplicitDataRequest(request)
+                ? salesReportInterpretation = interpreter.Interpret(request.Message)
+                : null)
             ?? await TryInterpretSymbolSnapshotAsync(request, scope, cancellationToken)
             ?? await TryInterpretTechnicalAnalysisAsync(request, scope, cancellationToken);
         if (earlyInterpretation is null &&
@@ -424,7 +429,9 @@ public sealed class ConversationDialogueGate(
             }
         }
         if (pendingCompanyAction is null &&
-            await TryBuildMultipleCompanyClarificationAsync(capability, interpretation, cancellationToken) is { } multipleCompanies)
+            await TryBuildMultipleCompanyClarificationAsync(capability, interpretation,
+                salesReportInterpretation is not null && ReferenceEquals(interpretation, salesReportInterpretation),
+                cancellationToken) is { } multipleCompanies)
         {
             validatedFrameSlots = validatedFrameSlots
                 .Where(slot => slot.Type != QuerySlotType.CompanyOrSymbol)
@@ -604,6 +611,11 @@ public sealed class ConversationDialogueGate(
                 continue;
             if (frameSlotsByType.TryGetValue(slot.Type, out var current) &&
                 current.ValidationState is QuerySlotValidationState.Ambiguous or QuerySlotValidationState.Invalid or QuerySlotValidationState.Unsupported)
+                continue;
+            // What this turn states explicitly («فروش YTD چقدر بوده؟» → MONTHLY_SALES_YTD) is never replaced by the
+            // earlier turn's value; the earlier task only fills what this turn leaves missing (the company here).
+            if (current is { ValidationState: QuerySlotValidationState.Valid, Provenance: QueryValueProvenance.UserExplicit } &&
+                !string.IsNullOrWhiteSpace(current.Value))
                 continue;
             frameSlotsByType[slot.Type] = frameSlotsByType.TryGetValue(slot.Type, out var preserved)
                 ? preserved with
@@ -1089,6 +1101,7 @@ public sealed class ConversationDialogueGate(
     private async Task<PendingDialogueAction?> TryBuildMultipleCompanyClarificationAsync(
         string? capability,
         QueryInterpretation interpretation,
+        bool countInterpreterMentions,
         CancellationToken cancellationToken)
     {
         if (!_scope.IsActive || capability is null || IsIndustryRelativeValuationCapability(capability) ||
@@ -1100,7 +1113,8 @@ public sealed class ConversationDialogueGate(
             return null;
 
         var mentions = interpretation.EntityMentions
-            .Where(mention => mention.Provenance == QueryValueProvenance.ModelProposed &&
+            .Where(mention => (mention.Provenance == QueryValueProvenance.ModelProposed ||
+                               countInterpreterMentions && mention.Provenance == QueryValueProvenance.UserExplicit) &&
                               SemanticRoutingTelemetryFactory.IsCompanyMention(mention) &&
                               !QueryNormalization.IsEntityDistractor(mention.Text) &&
                               !PersianReportingPeriodNormalizer.IsMonthName(QueryNormalization.Normalize(mention.Text)))
@@ -1199,6 +1213,21 @@ public sealed class ConversationDialogueGate(
             if (active?.PendingAction is not null &&
                 string.Equals(active.PendingAction.ReasonCode, clarificationReason, StringComparison.Ordinal))
                 return;
+            // «فروش YTD چقدر بوده؟» without a company: keep what this turn stated (the metric) with the pending
+            // question, so the company-only reply («چادرملو») completes the same lookup.
+            if (request.SemanticFrame is { } askedFrame)
+            {
+                var statedSlots = askedFrame.Slots
+                    .Where(slot => slot is { ValidationState: QuerySlotValidationState.Valid, Provenance: QueryValueProvenance.UserExplicit } &&
+                                   !string.IsNullOrWhiteSpace(slot.Value))
+                    .Select(slot => new ConversationTaskSlot(slot.Type, slot.Value!, slot.CanonicalEntity?.CanonicalId,
+                        slot.Provenance, slot.Confidence, null, 0))
+                    .ToArray();
+                retainedSlots = retainedSlots
+                    .Where(slot => statedSlots.All(stated => stated.Type != slot.Type))
+                    .Concat(statedSlots)
+                    .ToArray();
+            }
             var productReason = clarificationReason is "product_not_found" or "product_ambiguous";
             var entityReason = clarificationReason is DialogueOutcomeReasonCodes.EntityAmbiguous or DialogueOutcomeReasonCodes.EntityNotFound;
             var expected = productReason

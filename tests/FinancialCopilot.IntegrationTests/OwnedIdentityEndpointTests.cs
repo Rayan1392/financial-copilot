@@ -470,7 +470,9 @@ public class OwnedIdentityApiFactory : AuthenticationApiFactory
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Authentication:ApiKeys:Clients:0:TenantId"] = "11111111-1111-1111-1111-111111111111",
+                // The test API client (index 1 since 7083f84b) must share the owned-identity default tenant so
+                // adapter calls (Telegram linking/membership) see the same tenant as registered web users.
+                ["Authentication:ApiKeys:Clients:1:TenantId"] = "11111111-1111-1111-1111-111111111111",
                 ["Telegram:AccountLinking:BotUsername"] = "financial_copilot_test_bot",
                 ["Telegram:AccountLinking:WebConfirmationBaseUrl"] = "https://app.example.test/telegram/link/confirm",
                 ["Telegram:AccountLinking:TokenLifetimeMinutes"] = "10",

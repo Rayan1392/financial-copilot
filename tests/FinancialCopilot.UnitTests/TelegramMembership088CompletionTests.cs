@@ -7,6 +7,8 @@ using FinancialCopilot.Infrastructure.Authentication.Persistence;
 using FinancialCopilot.Infrastructure.Billing.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -422,7 +424,10 @@ public sealed class TelegramMembership088CompletionTests
         public SqliteFixture()
         {
             AuthOptions = new DbContextOptionsBuilder<AuthDbContext>().UseSqlite(_authConnection).Options;
-            BillingOptions = new DbContextOptionsBuilder<BillingDbContext>().UseSqlite(_billingConnection).Options;
+            BillingOptions = new DbContextOptionsBuilder<BillingDbContext>()
+                .UseSqlite(_billingConnection)
+                .ReplaceService<IModelCustomizer, SqliteComparableDateTimeOffsetModelCustomizer>()
+                .Options;
         }
 
         public DbContextOptions<AuthDbContext> AuthOptions { get; }
@@ -432,6 +437,25 @@ public sealed class TelegramMembership088CompletionTests
         {
             _authConnection.Dispose();
             _billingConnection.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// SQLite cannot translate DateTimeOffset comparisons (for example the credit-period expiry filters used by
+    /// reservations), so store them as comparable binary values. PostgreSQL in production needs no conversion.
+    /// </summary>
+    private sealed class SqliteComparableDateTimeOffsetModelCustomizer(ModelCustomizerDependencies dependencies)
+        : ModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            foreach (var property in modelBuilder.Model.GetEntityTypes()
+                         .SelectMany(entity => entity.GetProperties())
+                         .Where(property => property.ClrType == typeof(DateTimeOffset) || property.ClrType == typeof(DateTimeOffset?)))
+            {
+                property.SetValueConverter(new DateTimeOffsetToBinaryConverter());
+            }
         }
     }
 

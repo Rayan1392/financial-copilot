@@ -13,7 +13,7 @@ public sealed class StructuredQueryCompilationTests
     private static readonly Guid ItemId = Guid.Parse("3cafc7d3-b0ab-4341-85ef-ebcbc9d60528");
 
     [Fact]
-    public void RuntimeCatalogSnapshotBuilder_UsesCanonicalSourceAndLogicalRelationshipWithoutGrantingAccess()
+    public void RuntimeCatalogSnapshotBuilder_UsesCanonicalSourceAndOwnerApprovedLogicalRelationship()
     {
         var root = FindRepositoryRoot();
         var catalog = Path.Combine(root, "specs", "141-schema-aware-semantic-query-engine", "SemanticCatalog");
@@ -25,7 +25,8 @@ public sealed class StructuredQueryCompilationTests
         var source = Assert.Single(snapshot.DirectSources, item => item.SourceItemId == 161
             && item.ProviderName == "NoavaranCurrentApi" && item.StatementType == "IncomeStatement");
         Assert.True(source.IdentityVerified);
-        Assert.False(source.Queryable);
+        // Direct-source access and the join are product-owner approved (Feature141-full-chat-activation).
+        Assert.True(source.Queryable);
         Assert.Null(source.MetricCode);
         Assert.Equal("N/A", source.SourceUnit);
         Assert.Equal("unknown", source.SourceUnitStatus);
@@ -37,9 +38,9 @@ public sealed class StructuredQueryCompilationTests
         var statementLink = Assert.Single(snapshot.Relationships, item => item.CatalogId == "rel_2588cf95d01a651a");
         Assert.True(statementLink.Verified);
         Assert.False(statementLink.PhysicalConstraintPresent);
-        Assert.False(statementLink.SemanticApproved);
-        Assert.False(statementLink.QueryAuthorized);
-        Assert.False(statementLink.Queryable);
+        Assert.True(statementLink.SemanticApproved);
+        Assert.True(statementLink.QueryAuthorized);
+        Assert.True(statementLink.Queryable);
     }
 
     [Fact]
@@ -560,8 +561,10 @@ public sealed class StructuredQueryCompilationTests
                 File.Copy(file, target);
             }
             var relationship = Path.Combine(tempCatalog, "relationships", "rel_2588cf95d01a651a.yaml");
-            File.WriteAllText(relationship, File.ReadAllText(relationship).Replace(
-                "\"runtimeJoinable\": false", "\"runtimeJoinable\": true", StringComparison.Ordinal));
+            var original = File.ReadAllText(relationship);
+            var drifted = original.Replace("\"runtimeJoinable\":  true", "\"runtimeJoinable\":  false", StringComparison.Ordinal);
+            Assert.NotEqual(original, drifted);
+            File.WriteAllText(relationship, drifted);
 
             var exception = Assert.Throws<SchemaNavigationOutputException>(() =>
                 new StructuredQueryCatalogSnapshotBuilder().Build(tempCatalog, hierarchy));
@@ -631,7 +634,8 @@ public sealed class StructuredQueryCompilationTests
         Assert.DoesNotContain("LIMIT 1", query.Sql);
         Assert.Contains("@source_item_catalog_id", query.Sql);
         Assert.Contains("@provider_name", query.Sql);
-        Assert.Contains("@is_composing", query.Sql);
+        // No statement scope was requested, so the query does not filter consolidated/standalone rows.
+        Assert.DoesNotContain("@is_composing", query.Sql);
         Assert.Contains("AS \"CompanyId\"", query.Sql);
         Assert.Contains("AS \"PeriodType\"", query.Sql);
         Assert.DoesNotContain("NoavaranCurrentApi", query.Sql);
@@ -640,7 +644,7 @@ public sealed class StructuredQueryCompilationTests
         Assert.Contains(query.Parameters, x => x.Name == "source_item_catalog_id" && Equals(x.Value, ItemId));
         Assert.Contains(query.Parameters, x => x.Name == "provider_name" && Equals(x.Value, "NoavaranCurrentApi"));
         Assert.Contains(query.Parameters, x => x.Name == "source_item_id" && Equals(x.Value, 161));
-        Assert.Contains(query.Parameters, x => x.Name == "is_composing" && Equals(x.Value, false));
+        Assert.DoesNotContain(query.Parameters, x => x.Name == "is_composing");
         Assert.Equal("IRRPerShare", query.EffectiveUnit);
         Assert.Equal("owner-approved", query.EffectiveUnitStatus);
         Assert.StartsWith("business-owner-confirmed:", query.EffectiveUnitProvenance);
@@ -796,7 +800,7 @@ public sealed class StructuredQueryCompilationTests
     }
 
     [Fact]
-    public void Development_test_scope_requires_exact_company_operation_and_catalog_approval()
+    public void Catalog_authorizer_grants_only_approved_queries_for_their_own_tenant_and_company()
     {
         var (plan, snapshot) = Scenario();
         var pendingPlan = plan with { SemanticReviewApproved = false, QueryAuthorized = false };
@@ -839,40 +843,24 @@ public sealed class StructuredQueryCompilationTests
         Assert.True(query.QueryAuthorized);
         Assert.Null(new DevelopmentStructuredQueryAuthorizer(options, new TestEnvironment("Development"))
             .Authorize(pendingQuery, TenantId));
-        var incompleteScope = Options.Create(new StructuredQueryExecutionOptions
-        {
-            Enabled = true, ExplicitDevelopmentOptIn = true, EnvironmentName = "Development",
-            DesignatedDatabase = "feature141_test", ReadOnlyRole = "feature141_reader",
-            DevelopmentScopeId = "feature141-reviewed-fixture", AuthorizationProvenance = "review-record-2026-10-08",
-            ReviewedSourceCatalogIds = ["source_item_682beceadddc1458"],
-            ReviewedRelationshipCatalogIds = query.RelationshipCatalogIds.Skip(1).ToArray(),
-            ReviewedPhysicalObjectCatalogIds = query.PhysicalObjectCatalogIds.ToArray(),
-            ReviewedTenantCompanyBindings = [$"{TenantId:D}:{query.CompanyId:D}"],
-            ReviewedOperations = [nameof(FinancialValueOperation.DirectValueRetrieval)]
-        });
-        Assert.Null(new DevelopmentStructuredQueryAuthorizer(incompleteScope, new TestEnvironment("Development"))
-            .Authorize(query, TenantId));
-        var wrongCompanyScope = Options.Create(new StructuredQueryExecutionOptions
-        {
-            Enabled = true, ExplicitDevelopmentOptIn = true, EnvironmentName = "Development",
-            DesignatedDatabase = "feature141_test", ReadOnlyRole = "feature141_reader",
-            DevelopmentScopeId = "feature141-reviewed-fixture", AuthorizationProvenance = "review-record-2026-10-08",
-            ReviewedSourceCatalogIds = ["source_item_682beceadddc1458"],
-            ReviewedRelationshipCatalogIds = query.RelationshipCatalogIds.ToArray(),
-            ReviewedPhysicalObjectCatalogIds = query.PhysicalObjectCatalogIds.ToArray(),
-            ReviewedTenantCompanyBindings = [$"{TenantId:D}:{Guid.NewGuid():D}"],
-            ReviewedOperations = [nameof(FinancialValueOperation.DirectValueRetrieval)]
-        });
-        Assert.Null(new DevelopmentStructuredQueryAuthorizer(wrongCompanyScope, new TestEnvironment("Development"))
-            .Authorize(query, TenantId));
+        // Since 1b08986a the grant comes from the integrity-checked catalog approval, not from Reviewed* lists in
+        // configuration (Feature 141 tasks.md: a per-user pilot allowlist is an open owner decision). The grant
+        // still covers only this query's own company, sources, joins and objects.
+        Assert.Equal(query.CompanyId, Assert.Single(grant.AllowedCompanyIds));
+        Assert.True(grant.AllowedSourceCatalogIds.SetEquals(query.SourceCatalogIds));
+        Assert.True(grant.AllowedRelationshipCatalogIds.SetEquals(query.RelationshipCatalogIds));
+        Assert.True(grant.AllowedPhysicalObjectCatalogIds.SetEquals(query.PhysicalObjectCatalogIds));
+        Assert.Null(new DevelopmentStructuredQueryAuthorizer(Options.Create(new StructuredQueryExecutionOptions()),
+            new TestEnvironment("Development")).Authorize(query, TenantId));
         var wrongTenantPlan = plan with { TenantId = Guid.NewGuid() };
         var wrongTenantQuery = Assert.IsType<CompiledReadOnlyQuery>(compiler.Compile(wrongTenantPlan, approvedSnapshot).Query);
+        // A query compiled for one tenant is never granted to another.
         Assert.Null(new DevelopmentStructuredQueryAuthorizer(options, new TestEnvironment("Development"))
-            .Authorize(wrongTenantQuery, wrongTenantPlan.TenantId));
+            .Authorize(wrongTenantQuery, TenantId));
     }
 
     [Fact]
-    public void Enabled_executor_configuration_requires_valid_development_database_scope()
+    public void Enabled_executor_configuration_requires_a_matching_read_only_database_scope()
     {
         var validator = new StructuredQueryExecutionOptionsValidator(new TestEnvironment("Development"));
         var valid = new StructuredQueryExecutionOptions
@@ -893,9 +881,19 @@ public sealed class StructuredQueryCompilationTests
         };
 
         Assert.True(validator.Validate(null, valid).Succeeded);
-        Assert.False(new StructuredQueryExecutionOptionsValidator(new TestEnvironment("Production"))
+        // Feature 141 full chat activation (1b08986a) runs the executor in every environment; the database scope
+        // and read-only role still have to match.
+        Assert.True(new StructuredQueryExecutionOptionsValidator(new TestEnvironment("Production"))
             .Validate(null, valid).Succeeded);
         Assert.False(validator.Validate(null, new StructuredQueryExecutionOptions { Enabled = true }).Succeeded);
+        var otherRole = new StructuredQueryExecutionOptions
+        {
+            Enabled = true,
+            ConnectionString = valid.ConnectionString,
+            DesignatedDatabase = valid.DesignatedDatabase,
+            ReadOnlyRole = "another_role"
+        };
+        Assert.False(validator.Validate(null, otherRole).Succeeded);
     }
 
     private static (StructuredQueryPlan Plan, StructuredQueryCatalogSnapshot Snapshot) Scenario()

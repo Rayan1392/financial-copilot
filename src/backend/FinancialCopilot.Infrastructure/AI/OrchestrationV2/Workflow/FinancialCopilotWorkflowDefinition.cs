@@ -1306,8 +1306,14 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             UsageAccountingResult? statementTableUsage = null;
             if (msg.Reservation is not null)
             {
+                // BUG-083: a quarterly table with no usable report (status "Unavailable") or no result at all is a
+                // non-answer and settles zero-charge, like every other supported request without rows.
+                var statementTableCompletion = financialStatementTableResult is null ||
+                    financialStatementTableResult.QuarterlyResult is { Status: "Unavailable" }
+                    ? SemanticBillingCompletionStatus.NoData
+                    : "Completed";
                 statementTableUsage = await billingFunctions.FinalizeAsync(
-                    msg.Reservation, "Completed", false, CancellationToken.None);
+                    msg.Reservation, statementTableCompletion, false, CancellationToken.None);
             }
 
             stepActivity?.SetTag("workflow.intent", "FinancialStatementTableLookup");

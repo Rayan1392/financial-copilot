@@ -75,7 +75,10 @@ public sealed class AssistantHelpReply121ApiFactory : AiFacadeApiFactory
         base.ConfigureWebHost(builder);
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["AiOrchestration:Mode"] = "MicrosoftAgentFrameworkV2"
+            ["AiOrchestration:Mode"] = "MicrosoftAgentFrameworkV2",
+            // Feature 161 adds a fifth «جریان وجوه نقد کگل» sample when its switch is on (Development turns it on);
+            // this class covers the Feature 121 reply, and AssistantHelpReply121Tests cover the switch.
+            ["CashFlowReport:Enabled"] = "false"
         }));
         builder.ConfigureTestServices(services =>
         {

@@ -1102,6 +1102,10 @@ public static class Feature148ChatHost
             ["CyclicalWavesPsVisualization:IncludeHistoryInStandaloneGauge"] = "false",
             ["CyclicalWavesPsVisualization:IncludeGaugeInMonthlySalesTrendChart"] = "false"
         }));
+        // These hosts test the Feature 115/148 gauge answers. With Feature 159's standalone cards on and the source
+        // CyclicalWaves, an explicit gauge question goes to the cards instead; the cards have their own tests.
+        // Read while services are composed, so it must be a host setting.
+        builder.UseSetting("ValuationGaugeCards:Enabled", "false");
         // Read while services are composed, so it must be a host setting.
         builder.UseSetting("FinancialData:ChatProvider", chatProvider);
         ClearCapabilitySourcesForCyclicalWaves(builder, chatProvider);

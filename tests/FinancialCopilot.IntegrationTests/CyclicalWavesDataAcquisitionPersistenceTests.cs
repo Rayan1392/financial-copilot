@@ -21,6 +21,12 @@ public sealed class CyclicalWavesDataAcquisitionPersistenceTests(PostgreSqlInteg
 
         await using (var context = database.CreateContext())
         {
+            // Companies.MarketId is a foreign key to Markets.
+            context.Markets.Add(new NormalizedMarketRow
+            {
+                Id = NoavaranCompanyScope.BourseMarketId, ProviderName = "NoavaranCurrentApi", ExternalId = "1",
+                Name = "بورس", LastSynchronizedAt = Now
+            });
             context.Companies.AddRange(
                 new NormalizedCompanyRow
                 {

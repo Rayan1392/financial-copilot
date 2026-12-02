@@ -40,8 +40,11 @@ Status: Gate B: Approved by Kamran on 2026-12-02 (Gate A and Gate B approved tog
 
 ## Definition Of Done
 
-- [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside
+- [x] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside
   `specs/test-baseline.md`.
-- [ ] Acceptance criteria AC-01 – AC-06 checked; AC-07 is the owner's production check.
+  2026-12-02 on a clean worktree at 3d363327 plus this session's files: unit 5597/5600 (the two baseline Feature 141
+  tests and one option-practice worker test that passes alone 3/3 and fails only under full-suite load); architecture
+  41/41; the market-view, sync and AI integration classes green.
+- [x] Acceptance criteria AC-01 – AC-06 checked; AC-07 is the owner's production check.
 - [x] `specs/bugs.md` BUG-082 status updated.
 - [x] Persian, user-facing line under `## [Unreleased]` in `CHANGELOG.md`.

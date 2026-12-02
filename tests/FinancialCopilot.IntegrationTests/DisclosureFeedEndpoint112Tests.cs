@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.Ingestion;
+using FinancialCopilot.Billing.Accounts;
+using FinancialCopilot.Billing.Contracts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -25,8 +27,31 @@ public sealed class DisclosureFeedEndpoint112Tests : IClassFixture<Authenticatio
             {
                 services.RemoveAll<IDisclosureListingUseCase>();
                 services.AddSingleton<IDisclosureListingUseCase, FakeDisclosureListingUseCase>();
+                DisclosurePageAccessTestDoubles.Replace(services, disclosuresPageEnabled: true);
             });
         });
+    }
+
+    [Fact]
+    public async Task GetDisclosures_ForAPlanWithoutTheDisclosuresPage_ReturnsForbidden()
+    {
+        using var factory = _authentication.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IDisclosureListingUseCase>();
+                services.AddSingleton<IDisclosureListingUseCase, FakeDisclosureListingUseCase>();
+                DisclosurePageAccessTestDoubles.Replace(services, disclosuresPageEnabled: false);
+            });
+        });
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", _authentication.CreateWebAppToken(includeTenant: true));
+
+        using var response = await client.GetAsync("/api/v1/disclosures", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
@@ -123,5 +148,42 @@ public sealed class DisclosureFeedEndpoint112Tests : IClassFixture<Authenticatio
             return Task.FromResult(new DisclosureListingResult([item], filters, query.Page, query.PageSize, query.Page > 1,
                 true, 25, 3, DateTimeOffset.UtcNow, DisclosureCoverageStatus.UnmappedCompany, "PersistedNormalizedData"));
         }
+    }
+}
+
+/// <summary>
+/// Since a94999e0 (migration <c>DisclosuresPageAccess</c>) the disclosures endpoint resolves the actor's billable
+/// account and requires the <c>Page.Disclosures</c> plan capability (enabled for Plus, Pro and Max; disabled for Free).
+/// The HTTP-contract fixtures have no billing store, so they substitute one account whose plan grants or denies the page.
+/// </summary>
+internal static class DisclosurePageAccessTestDoubles
+{
+    public static void Replace(IServiceCollection services, bool disclosuresPageEnabled)
+    {
+        services.RemoveAll<IBillableAccountResolver>();
+        services.AddSingleton<IBillableAccountResolver, FixedAccountResolver>();
+        services.RemoveAll<IPlanCapabilityService>();
+        services.AddSingleton<IPlanCapabilityService>(new DisclosuresPageCapability(disclosuresPageEnabled));
+    }
+
+    private sealed class FixedAccountResolver : IBillableAccountResolver
+    {
+        public Task<CustomerAccount> ResolveAsync(BillableActorContext actor, CancellationToken cancellationToken) =>
+            Task.FromResult(new CustomerAccount(
+                Guid.Parse("11200000-0000-0000-0000-000000000001"),
+                AuthenticationApiFactory.TenantId,
+                CustomerAccountType.Individual,
+                BillingMode.Prepaid));
+    }
+
+    private sealed class DisclosuresPageCapability(bool enabled) : IPlanCapabilityService
+    {
+        public Task ValidateCanExecuteAsync(CustomerAccount account, string operationCode, CancellationToken cancellationToken) =>
+            operationCode == "Page.Disclosures" && !enabled
+                ? throw new InvalidOperationException("The current plan does not include Page.Disclosures.")
+                : Task.CompletedTask;
+
+        public Task<decimal?> GetLimitAsync(CustomerAccount account, string capabilityCode, CancellationToken cancellationToken) =>
+            Task.FromResult<decimal?>(null);
     }
 }

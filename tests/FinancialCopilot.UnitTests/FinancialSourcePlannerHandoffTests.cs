@@ -44,8 +44,9 @@ public sealed class FinancialSourcePlannerHandoffTests
         Assert.Equal("unknown", binding.UnitEvidence.SourceUnitStatus);
         Assert.Equal(EffectiveUnitEvidence.Unresolved, binding.UnitEvidence.IntentEffectiveUnitEvidence);
         Assert.Equal(canonicalConcept, binding.VerifiedBusinessConcept?.ConceptId);
-        Assert.False(binding.Authorization.Queryable);
-        Assert.Equal("not-authorized", binding.Authorization.Status);
+        // Direct-source access is product-owner approved in the catalog (Feature141-full-chat-activation).
+        Assert.True(binding.Authorization.Queryable);
+        Assert.Equal("approved-direct-source-identity", binding.Authorization.Status);
 
         var context = await provider.GetContextAsync(new SchemaContextExpansionRequest(1, version, hash, [], 0,
             RequiredCatalogIds: [binding.SourceReference.CatalogId]), CancellationToken.None);
@@ -79,16 +80,18 @@ public sealed class FinancialSourcePlannerHandoffTests
         Assert.Equal(statementType, plannedSource.StatementType);
         Assert.Equal(sourceItemId, plannedSource.SourceItemId);
         Assert.Equal(unit, plannedSource.Unit);
-        Assert.False(completeness.QueryAuthorized);
+        // The approved catalog authorizes the direct source, so the plan is authorized end to end; it is still not
+        // execution-eligible because this offline validator is built without query execution enabled.
+        Assert.True(completeness.QueryAuthorized);
         Assert.True(validation.IsStructurallyValid, string.Join(", ", validation.Diagnostics));
-        Assert.False(validation.QueryAuthorized);
+        Assert.True(validation.QueryAuthorized);
         Assert.False(validation.ExecutionEligible);
-        Assert.False(plan.QueryAuthorized);
+        Assert.True(plan.QueryAuthorized);
         Assert.False(plan.ExecutionEligible);
     }
 
     [Fact]
-    public async Task ConsolidationQualifierWithoutCatalogEvidenceStopsBeforePlanner()
+    public async Task ConsolidationQualifierIsCarriedToThePlannerAsStatementScope()
     {
         var (provider, version, hash) = CreateProvider();
         var references = await provider.GetFinancialSourceReferencesAsync(version, hash, CancellationToken.None);
@@ -102,9 +105,9 @@ public sealed class FinancialSourcePlannerHandoffTests
 
         var result = FinancialSourcePlannerHandoff.Create(intent, resolution, version, hash);
 
-        Assert.Equal(FinancialSourcePlannerHandoffStatus.Incomplete, result.Status);
-        Assert.Equal("statement_scope_evidence_unavailable", result.DiagnosticCode);
-        Assert.Null(result.Binding);
+        // Since 4acb6b14 the compiler filters by the requested scope (@is_composing), so the qualifier is not a blocker.
+        Assert.Equal(FinancialSourcePlannerHandoffStatus.ReadyForOfflineValidation, result.Status);
+        Assert.Equal(["consolidated"], result.Binding!.PlannerRequirements.StatementScopes);
     }
 
     [Fact]

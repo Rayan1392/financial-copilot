@@ -29,8 +29,9 @@ public sealed class Feature146PostgreSqlIntegrationTests(PostgreSqlIntegrationFi
     {
         await using var database = await fixture.CreateBillingDatabaseAsync();
         await using var auth = database.CreateAuthContext();
-        var previousMigration = auth.Database.GetMigrations()
-            .Last(migration => !migration.EndsWith("_Feature146UserOperationalMetadata", StringComparison.Ordinal));
+        // The migration right before this one: later Auth migrations exist, so "the last other migration" is not it.
+        var migrations = auth.Database.GetMigrations().ToList();
+        var previousMigration = migrations[migrations.FindIndex(name => name.EndsWith("_Feature146UserOperationalMetadata", StringComparison.Ordinal)) - 1];
         await auth.Database.MigrateAsync(previousMigration);
 
         var tenantId = Guid.NewGuid();
@@ -50,14 +51,15 @@ public sealed class Feature146PostgreSqlIntegrationTests(PostgreSqlIntegrationFi
         await using var connection = new NpgsqlConnection(database.ConnectionString);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'auth_user_operational_metadata'";
+        // Index names can exceed PostgreSQL's 63-character identifier limit and get truncated, so check the definitions.
+        command.CommandText = "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'auth_user_operational_metadata'";
         var indexNames = new List<string>();
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync()) indexNames.Add(reader.GetString(0));
         }
-        Assert.Contains(indexNames, name => name.Contains("RegisteredAtUtc_UserId", StringComparison.Ordinal));
-        Assert.Contains(indexNames, name => name.Contains("AcquisitionSourceCode_RegisteredAtUtc_UserId", StringComparison.Ordinal));
+        Assert.Contains(indexNames, definition => definition.Contains("(\"RegisteredAtUtc\" DESC, \"UserId\")", StringComparison.Ordinal));
+        Assert.Contains(indexNames, definition => definition.Contains("(\"AcquisitionSourceCode\", \"RegisteredAtUtc\" DESC, \"UserId\")", StringComparison.Ordinal));
     }
 
     [SkippableFact]
@@ -355,6 +357,7 @@ public sealed class Feature146PostgreSqlIntegrationTests(PostgreSqlIntegrationFi
             AddMember(auth, tenantId, activeUsers[0], UserOperationalMetadataCodes.Native, now.AddDays(-30), null);
             AddMember(auth, tenantId, activeUsers[1], UserOperationalMetadataCodes.Native, now.AddDays(-30), null);
             AddMember(auth, tenantId, activeUsers[2], UserOperationalMetadataCodes.Native, now.AddDays(-30), null);
+            AddMember(auth, tenantId, activeUsers[3], UserOperationalMetadataCodes.Native, now.AddDays(-30), null);
             AddMember(auth, tenantId, expiredUser, UserOperationalMetadataCodes.Native, now.AddDays(-30), null);
             AddMember(auth, tenantId, futureUser, UserOperationalMetadataCodes.Native, now.AddDays(-30), null);
             AddMember(auth, otherTenantId, otherTenantUser, UserOperationalMetadataCodes.Native, now.AddDays(-30), null);

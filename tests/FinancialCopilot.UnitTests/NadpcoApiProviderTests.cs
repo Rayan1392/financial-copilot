@@ -567,7 +567,11 @@ public sealed class NadpcoApiProviderTests
         Assert.Equal("AlreadyExists", second.Outcome);
         Assert.Equal(first.RunId, second.RunId);
         Assert.Equal(2, processor.Requests.Count);
-        Assert.Equal(processor.Requests[0].IdempotencyKey, processor.Requests[1].IdempotencyKey);
+        // Since 449cfe65 (specs/144-quarterly-financial-reports-table/design.md) every manual backfill gets a fresh
+        // sync-run key so a repeated request re-runs normalization (the repair path); the key keeps the request scope.
+        Assert.NotEqual(processor.Requests[0].IdempotencyKey, processor.Requests[1].IdempotencyKey);
+        Assert.All(processor.Requests, captured =>
+            Assert.StartsWith("manual-noavaran-statement-3-IncomeStatement-1404-12-", captured.IdempotencyKey, StringComparison.Ordinal));
         Assert.Equal("1404", processor.Requests[0].SourceDateRangeStartJalali);
         Assert.Equal("1404", processor.Requests[0].SourceDateRangeEndJalali);
     }

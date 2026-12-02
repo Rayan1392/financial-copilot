@@ -553,6 +553,9 @@ export interface QuarterlyFinancialReportTableResult {
           referenceQuarter?: number | null;
           referenceExternalReportId?: string | null;
           method?: string | null;
+          marketTotalShares?: number | null;
+          marketShareCountObservedAt?: string | null;
+          registeredCapitalMillionRials?: number | null;
         };
       }
     >;
@@ -566,6 +569,8 @@ export interface QuarterlyFinancialReportTableResult {
     state: string;
   }>;
   selectedReports?: Array<{ periodEnd: string; periodType?: string | null }>;
+  /** Set when EPS is calculated on the market share count; shown with the table. */
+  shareBasisNoteFa?: string | null;
 }
 
 export interface FinancialStatementAnalysisResult {

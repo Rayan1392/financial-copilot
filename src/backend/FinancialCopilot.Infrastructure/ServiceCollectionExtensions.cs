@@ -1478,6 +1478,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuarterlyFinancialReportsRepository>(provider =>
             (IQuarterlyFinancialReportsRepository)provider.GetRequiredService<IFinancialStatementTableRepository>());
         services.AddScoped<IQuarterlyFinancialReportsQueryUseCase, QuarterlyFinancialReportsQueryUseCase>();
+        services.AddQuarterlyMarketShareBasis(configuration);
         services.AddScoped<IFinancialStatementTableRenderer, FinancialStatementTableRenderer>();
         services.AddScoped<IFinancialStatementTableQueryUseCase, FinancialStatementTableQueryUseCase>();
         // Feature 154 balance-sheet report (read-only, bounded; reuses Feature 144 resolution and classification).

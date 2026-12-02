@@ -287,6 +287,15 @@ with `ChatProvider=CyclicalWaves` stops start-up. See `docs/adr/0001-per-capabil
 For local runs `appsettings.Development.json` maps `comprehensive_analysis` to `CyclicalWaves` (production runs the
 `Production` environment and never reads it); integration test hosts reset the map in `AuthenticationApiFactory`.
 
+## Quarterly Report Share Basis (Feature 144)
+
+The quarterly report calculates EPS of every column on one share count: item 153 of the newest selected statement. With
+`QUARTERLY_MARKET_SHARE_BASIS_ENABLED=true` (`QuarterlyFinancialReports:MarketShareBasis:Enabled`, off by default) the
+TSETMC share count stored by Feature 177 replaces it when it is larger, or when that statement has no usable count. Money
+rows are never adjusted, and a request for a past period keeps the statement count. `SHARE_NOMINAL_VALUE_RIALS` (1000)
+only states the registered capital in the note under the table. It needs `TsetmcMarketWatch:TotalSharesEnabled`; check the
+effect first with `docs/sql-queries/144-market-share-basis-coverage.sql`, and recreate `api` and `worker` after a change.
+
 ## Market View Configuration
 
 Actor-scoped watchlists and `GET /api/v1/market/summary` read normalized StockMarketDB

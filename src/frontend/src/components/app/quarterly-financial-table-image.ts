@@ -9,6 +9,9 @@ const WIDTH = 1200;
 const BRAND_HEIGHT = 100;
 const CHART_HEIGHT = 350;
 const FOOTER_HEIGHT = 80;
+const NOTE_FONT = '600 17px Dastkhat, "Noto Sans Arabic", Tahoma, sans-serif';
+const NOTE_LINE_HEIGHT = 28;
+const NOTE_GAP = 14;
 
 function parseDisplayNumber(value: string): number {
   const normalized = value
@@ -171,13 +174,27 @@ export async function downloadQuarterlyFinancialTableImage(model: QuarterlyFinan
   const headerHeight = 104;
   const periodHeaderHeight = 78;
   const summaryHeight = 54;
-  const height = PAD * 2 + BRAND_HEIGHT + headerHeight + summaryHeight + (showChart ? CHART_HEIGHT : 0)
-    + periodHeaderHeight + rowHeight * model.rows.length + FOOTER_HEIGHT;
   const canvas = document.createElement("canvas");
-  canvas.width = WIDTH * scale;
-  canvas.height = height * scale;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas is unavailable.");
+  // The note is wrapped before the picture is sized: resizing a canvas resets its drawing state.
+  context.font = NOTE_FONT;
+  const noteLines = model.shareBasisNote
+    ? wrap(context, model.shareBasisNote, WIDTH - PAD * 2 - 12)
+    : [];
+  const noteHeight = noteLines.length ? NOTE_GAP + noteLines.length * NOTE_LINE_HEIGHT : 0;
+  const height =
+    PAD * 2 +
+    BRAND_HEIGHT +
+    headerHeight +
+    summaryHeight +
+    (showChart ? CHART_HEIGHT : 0) +
+    periodHeaderHeight +
+    rowHeight * model.rows.length +
+    noteHeight +
+    FOOTER_HEIGHT;
+  canvas.width = WIDTH * scale;
+  canvas.height = height * scale;
   context.scale(scale, scale);
   context.direction = "rtl";
   context.fillStyle = "#fffdf8";
@@ -290,7 +307,20 @@ export async function downloadQuarterlyFinancialTableImage(model: QuarterlyFinan
     });
   });
 
-  const footerTop = top + periodHeaderHeight + rowHeight * model.rows.length + 25;
+  const tableBottom = top + periodHeaderHeight + rowHeight * model.rows.length;
+  context.fillStyle = COLORS.ink;
+  context.font = NOTE_FONT;
+  noteLines.forEach((line, index) =>
+    rtlText(
+      context,
+      line,
+      WIDTH - PAD - 6,
+      tableBottom + NOTE_GAP + (index + 1) * NOTE_LINE_HEIGHT - 8,
+      WIDTH - PAD * 2 - 12,
+    ),
+  );
+
+  const footerTop = tableBottom + noteHeight + 25;
   drawBrandFooter(context, WIDTH, PAD, footerTop, "گزارش مالی فصلی");
 
   const safeSymbol = safeFileSymbol(model.symbol);

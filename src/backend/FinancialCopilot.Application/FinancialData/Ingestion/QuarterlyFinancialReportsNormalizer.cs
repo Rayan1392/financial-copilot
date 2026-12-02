@@ -65,7 +65,8 @@ public static class QuarterlyFinancialReportsNormalizer
         DateOnly? endingPeriod,
         DateTimeOffset generatedAtUtc,
         bool isBanking = false,
-        Guid? classificationGroupId = null)
+        Guid? classificationGroupId = null,
+        MarketShareBasisInput? market = null)
     {
         var directRows = isBanking ? BankingRows : DirectRows;
         if (quarterCount is < 1 or > 12)
@@ -269,11 +270,21 @@ public static class QuarterlyFinancialReportsNormalizer
             }
         }
 
-        // All displayed quarters use the share count reported for the newest selected quarter.
-        // The basis is intentionally scoped to the selected table window (including endingPeriod),
-        // so a hidden newer report cannot change values in a historical/as-of result.
+        // All displayed quarters use the share count reported for the newest selected quarter, or the larger
+        // market share count (see SelectMarketShareBasis). The basis is intentionally scoped to the selected table
+        // window (including endingPeriod), so a hidden newer report cannot change values in a historical/as-of result.
         var shareBasisPeriod = selected.FirstOrDefault();
         var shareBasisReport = shareBasisPeriod.Current;
+        var basisShares = shareBasisReport is null ? default : FindItem(shareBasisReport, 153);
+        var statementFailure = ValidateShareObservation(shareBasisReport);
+        var statementBasis = statementFailure is null ? basisShares.Value : null;
+        var marketBasis = endingPeriod.HasValue
+            ? null
+            : SelectMarketShareBasis(market, shareBasisReport, statementBasis);
+        var shareFailure = marketBasis is null ? statementFailure : null;
+        var basis = marketBasis ?? statementBasis;
+        // Capital = shares x nominal value. The nominal value states the capital only; EPS never depends on it.
+        var capital = marketBasis * 1000m * market?.ShareNominalValueRials / 1_000_000m;
         foreach (var item in selected)
         {
             var shareKey = ("source_153", item.Period.Label);
@@ -286,20 +297,23 @@ public static class QuarterlyFinancialReportsNormalizer
             var comparableEvidence = new QuarterlyComparableEvidence(rawShares.Value, null,
                 rawCodalEps.Value, null, item.Current?.ReportId, null, rawShares.LineId, null,
                 rawCodalEps.LineId, null, null, null,
-                "reported_period_end_shares_for_comparison", shareBasisPeriod.Period.FiscalYear,
+                marketBasis is null ? "reported_period_end_shares_for_comparison" : "market_issued_shares",
+                shareBasisPeriod.Period.FiscalYear,
                 shareBasisPeriod.Period.Quarter, shareBasisReport?.ReportId, shareBasisReport?.ExternalReportId,
-                "latest_selected_quarter",
+                marketBasis is null ? "latest_selected_quarter" : "market_share_count",
                 "nearest_whole_rial_away_from_zero", null,
                 RawCurrentShareCountThousand: rawShares.Value);
 
-            var basisShares = shareBasisReport is null ? default : FindItem(shareBasisReport, 153);
-            var shareFailure = ValidateShareObservation(shareBasisReport);
-            var basis = shareFailure is null ? basisShares.Value : null;
             var basisEvidence = comparableEvidence with
             {
                 ShareBasisThousand = basis,
                 RawReferenceShareCountThousand = basisShares.Value,
-                Reconciliation = shareFailure ?? "reported_share_observation_verified"
+                Reconciliation = marketBasis is not null
+                    ? "market_share_count_applied"
+                    : shareFailure ?? "reported_share_observation_verified",
+                MarketTotalShares = marketBasis is null ? null : market!.ShareCount.TotalShares,
+                MarketShareCountObservedAt = marketBasis is null ? null : market!.ShareCount.ObservedAt,
+                RegisteredCapitalMillionRials = capital
             };
             var shareReports = new[] { item.Current?.ReportId, shareBasisReport?.ReportId }
                 .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
@@ -307,7 +321,7 @@ public static class QuarterlyFinancialReportsNormalizer
                 .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
             cellMap[shareKey] = new QuarterlyFinancialCell(basis, shareFailure is null ? QuarterlyCellState.Available : QuarterlyCellState.CalculationUnavailable,
                 shareFailure, Unit(153), basis == 0, shareReports, shareLines,
-                "LatestSelectedQuarterShareBasis",
+                marketBasis is null ? "LatestSelectedQuarterShareBasis" : "MarketShareCountBasis",
                 [rawShares.Value, basisShares.Value], ValueScale: ValueScale("source_153"), ComparableEvidence: basisEvidence);
 
             var currentProfit = item.Current is null ? default : FindNetProfitNumerator(item.Current);
@@ -360,7 +374,9 @@ public static class QuarterlyFinancialReportsNormalizer
             cellMap[epsKey] = new QuarterlyFinancialCell(eps,
                 failure is null ? QuarterlyCellState.Available : QuarterlyCellState.CalculationUnavailable,
                 failure, Unit(160), eps == 0, epsReports, epsLines,
-                "ComparableStandaloneAttributableProfitPerReportedShareBasis",
+                marketBasis is null
+                    ? "ComparableStandaloneAttributableProfitPerReportedShareBasis"
+                    : "ComparableStandaloneAttributableProfitPerMarketShareCount",
                 [currentProfit.Value, previousProfit.Value, basis], CurrencyCode("source_160"),
                 ValueScale("source_160"), epsEvidence);
         }
@@ -470,8 +486,43 @@ public static class QuarterlyFinancialReportsNormalizer
                     report.AccountingBasis, report.ReportRevisionLineage, report.FiscalYearEvidence,
                     report.PeriodType)).ToArray(),
             Outcome: tableOutcome, TemplateId: isBanking ? "BankingIncomeStatement" : "GeneralIncomeStatement",
-            ClassificationGroupId: classificationGroupId);
+            ClassificationGroupId: classificationGroupId,
+            ShareBasisNoteFa: marketBasis is null
+                ? null
+                : MarketShareBasisNote(marketBasis.Value, capital!.Value, market!.ShareNominalValueRials, statementBasis));
     }
+
+    // Owner decision OQ-284: the market count replaces the statement's only when it is larger, or when the newest
+    // statement has no usable count. A smaller one is taken as the market source lagging behind the statement.
+    private static decimal? SelectMarketShareBasis(MarketShareBasisInput? market,
+        QuarterlyReportObservation? newestReport, decimal? statementBasis)
+    {
+        if (market is null || newestReport is null) return null;
+        var thousandShares = Math.Floor(market.ShareCount.TotalShares / 1000m);
+        if (thousandShares < 1m) return null;
+        return statementBasis is null || thousandShares > statementBasis ? thousandShares : null;
+    }
+
+    private static string MarketShareBasisNote(decimal thousandShares, decimal capitalMillionRials,
+        decimal nominalValueRials, decimal? statementThousandShares)
+    {
+        var statement = statementThousandShares is decimal reported
+            ? $"گزارش آخر: {PersianNumber(reported)} هزار سهم."
+            : "گزارش آخر تعداد سهام معتبر ندارد.";
+        return $"مبنای EPS مقایسه‌ای: تعداد سهام بازار (TSETMC) {PersianNumber(thousandShares)} هزار سهم، " +
+               $"معادل سرمایهٔ {PersianNumber(capitalMillionRials)} میلیون ریال با ارزش اسمی " +
+               $"{PersianNumber(nominalValueRials)} ریال برای هر سهم. {statement}";
+    }
+
+    // Built from the invariant culture so the text does not depend on the host's globalization data.
+    private static string PersianNumber(decimal value) =>
+        string.Concat(value.ToString("#,##0.##", CultureInfo.InvariantCulture).Select(character => character switch
+        {
+            >= '0' and <= '9' => (char)('۰' + character - '0'),
+            ',' => '٬',
+            '.' => '٫',
+            _ => character
+        }));
 
     private static QuarterlyFinancialReportTableResult Unavailable(string symbol, string? name, string id,
         int count, DateTimeOffset now, string reason, string detail, QuarterlyFinancialReportOutcome outcome,

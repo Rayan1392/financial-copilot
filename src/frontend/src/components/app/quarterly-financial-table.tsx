@@ -33,7 +33,12 @@ export interface QuarterlyFinancialTableModel {
   quarters: QuarterlyFinancialPeriod[];
   rows: QuarterlyFinancialTableRow[];
   provenanceNotes?: string[];
+  /** Share basis of EPS when it is the market share count: always visible, never inside the collapsed notes. */
+  shareBasisNote?: string;
 }
+
+// Fixed beginning of the backend's share basis line; the per-quarter basis lines share only the first part.
+const SHARE_BASIS_NOTE_PREFIX = "مبنای EPS مقایسه‌ای: تعداد سهام بازار";
 
 const QUARTERLY_CELL_STATE_NAMES = [
   "Available",
@@ -128,6 +133,7 @@ export function quarterlyFinancialTableModelFromTypedResult(
     provenanceNotes: result.templateId === "BankingIncomeStatement"
       ? [...(investmentSourceTitle ? [`عنوان منبع سرمایه‌گذاری: ${investmentSourceTitle}`] : []), ...epsNotes]
       : undefined,
+    shareBasisNote: result.shareBasisNoteFa ? toPersianDigits(result.shareBasisNoteFa) : undefined,
   };
 }
 
@@ -378,8 +384,14 @@ export function parseQuarterlyFinancialTable(
 
   const before = lines.slice(0, headerIndex).join("\n").trim();
   const afterLines = lines.slice(endIndex);
+  const shareBasisNote = afterLines
+    .find((line) => line.startsWith(SHARE_BASIS_NOTE_PREFIX))
+    ?.trim();
   const provenanceNotes = afterLines
-    .filter((line) => line.startsWith("مبنای EPS مقایسه‌ای:"))
+    .filter(
+      (line) =>
+        line.startsWith("مبنای EPS مقایسه‌ای:") && !line.startsWith(SHARE_BASIS_NOTE_PREFIX),
+    )
     .map((line) => line.trim());
   const after = afterLines.filter((line) => !line.startsWith("مبنای EPS مقایسه‌ای:")).join("\n").trim();
   const title = before.match(/^#{1,6}\s*(.+)$/m)?.[1]?.trim() || "گزارش مالی فصلی";
@@ -410,6 +422,7 @@ export function parseQuarterlyFinancialTable(
       quarters: quarters.map((quarter) => ({ ...quarter, label: toPersianDigits(quarter.label) })),
       rows: rows.map((row) => ({ ...row, label: toPersianDigits(row.label) })),
       provenanceNotes: provenanceNotes.map(toPersianDigits),
+      shareBasisNote: shareBasisNote ? toPersianDigits(shareBasisNote) : undefined,
     },
   };
 }
@@ -562,6 +575,11 @@ function QuarterlyFinancialTableDesktop({
           ))}
         </tbody>
       </table>
+      {model.shareBasisNote ? (
+        <p className="border-t border-amber-200 bg-amber-50 px-2 py-2 text-[10px] font-semibold leading-5 text-slate-800 sm:text-xs">
+          {model.shareBasisNote}
+        </p>
+      ) : null}
       {model.provenanceNotes?.length ? (
         <details className="border-t border-amber-200 px-2 py-2 text-[10px] leading-5 text-slate-700 sm:text-xs">
           <summary className="cursor-pointer font-semibold text-teal-900">{model.templateId === "BankingIncomeStatement" ? "توضیحات گزارش و محاسبه" : "روش و مبنای EPS مقایسه‌ای"}</summary>

@@ -106,7 +106,11 @@ public sealed record QuarterlyComparableEvidence(
     decimal? RawReferenceEpsYtd = null,
     decimal? RawReferenceCodalEpsYtd = null,
     int? AttributableProfitSourceItemId = null,
-    int? PreviousAttributableProfitSourceItemId = null);
+    int? PreviousAttributableProfitSourceItemId = null,
+    // Set only when the market share count is the basis; the statement values stay in the raw fields above.
+    decimal? MarketTotalShares = null,
+    DateTimeOffset? MarketShareCountObservedAt = null,
+    decimal? RegisteredCapitalMillionRials = null);
 
 public sealed record QuarterlyQoQComparison(
     string RowId,
@@ -168,7 +172,8 @@ public sealed record QuarterlyFinancialReportTableResult(
     CompanyResolutionStatus CompanyResolutionStatus = CompanyResolutionStatus.Resolved,
     QuarterlyFinancialReportOutcome Outcome = QuarterlyFinancialReportOutcome.SuccessfulTable,
     string TemplateId = "GeneralIncomeStatement",
-    Guid? ClassificationGroupId = null);
+    Guid? ClassificationGroupId = null,
+    string? ShareBasisNoteFa = null);
 
 public sealed record QuarterlyFinancialReportSelection(
     string ExternalCompanyId,
@@ -204,7 +209,10 @@ public sealed class QuarterlyFinancialReportsQueryUseCase(
     IQuarterlyFinancialReportsRepository repository,
     ICompanyResolutionOutcomeService companyResolution,
     TimeProvider timeProvider,
-    BankingFinancialReportsConfiguration bankingConfiguration) : IQuarterlyFinancialReportsQueryUseCase
+    BankingFinancialReportsConfiguration bankingConfiguration,
+    IIssuedShareCountReader? shareCountReader = null,
+    MarketShareBasisConfiguration? marketShareBasis = null,
+    IMarketShareBasisObserver? shareBasisObserver = null) : IQuarterlyFinancialReportsQueryUseCase
 {
     public async Task<QuarterlyFinancialReportTableResult> ExecuteAsync(
         QuarterlyFinancialReportTableQuery query,
@@ -273,9 +281,30 @@ public sealed class QuarterlyFinancialReportsQueryUseCase(
         var reports = await repository.GetIncomeStatementReportsAsync(
             new QuarterlyFinancialReportSelection(resolution.Company.ExternalCompanyId, query.QuarterCount,
                 query.EndingPeriod, false, query.IsAudited, query.IsRepresented), cancellationToken);
-        return QuarterlyFinancialReportsNormalizer.Normalize(
+        var market = await ReadMarketShareBasisAsync(resolution.Company.Id, query.EndingPeriod, cancellationToken);
+        var result = QuarterlyFinancialReportsNormalizer.Normalize(
             resolution.Company.CompanySymbol ?? resolution.Company.TseSymbol ?? resolution.Company.Ticker ?? query.CompanySymbol,
             resolution.Company.Name, resolution.Company.ExternalCompanyId, reports, query.QuarterCount, query.EndingPeriod,
-            timeProvider.GetUtcNow(), isBanking, groupId);
+            timeProvider.GetUtcNow(), isBanking, groupId, market);
+        ReportAppliedMarketBasis(result);
+        return result;
+    }
+
+    // A request for a past period keeps the statement basis, so today's share count is not read for it.
+    private async Task<MarketShareBasisInput?> ReadMarketShareBasisAsync(Guid companyId, DateOnly? endingPeriod,
+        CancellationToken cancellationToken)
+    {
+        if (shareCountReader is null || marketShareBasis is not { Enabled: true } || endingPeriod.HasValue)
+            return null;
+        var count = await shareCountReader.FindAsync(companyId, cancellationToken);
+        return count is null ? null : new MarketShareBasisInput(count, marketShareBasis.ShareNominalValueRials);
+    }
+
+    private void ReportAppliedMarketBasis(QuarterlyFinancialReportTableResult result)
+    {
+        if (shareBasisObserver is null || result.ShareBasisNoteFa is null) return;
+        var evidence = result.Rows.Single(row => row.SourceItemId == 153).Cells.Values.First().ComparableEvidence!;
+        shareBasisObserver.Applied(result.CompanySymbol, evidence.RawReferenceShareCountThousand,
+            evidence.ShareBasisThousand!.Value, evidence.MarketShareCountObservedAt);
     }
 }

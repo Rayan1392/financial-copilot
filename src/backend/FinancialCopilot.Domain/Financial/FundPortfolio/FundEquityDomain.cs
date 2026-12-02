@@ -11,7 +11,11 @@ public enum FundEquitySecurityType
     OrdinaryEquity,
     PreemptiveRight,
     InvestmentFundUnit,
-    Unresolved
+    Unresolved,
+    // Feature 179: kinds read from the monthly disclosure template. Appended so stored values do not move.
+    Option,
+    FixedIncomeSecurity,
+    CommodityCertificate
 }
 
 public enum FundSecurityResolutionStatus

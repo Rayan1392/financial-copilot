@@ -82,14 +82,17 @@ Paths are under `src/backend/` unless stated.
 
 ## Definition Of Done
 
-- [~] `dotnet test src/backend/FinancialCopilot.sln --configuration Release`: unit tests (5,559) and architecture tests (41) run on
-  2026-12-01: 2 failures outside `specs/test-baseline.md`; one was this change's own flaky timeout test (fixed, 6 green runs), the
-  other (`AnalyticalAnswerAndReportScoreTests.FallbackPrompt_IsAnalytical_KeepsKeyFigures_AndScores`) fails on a clean `HEAD`
-  too. Integration tests not run (owner asked to stop testing).
+- [~] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` on a clean worktree of `fa263131` (2026-12-01): build 0
+  warnings; architecture 41 of 41; unit 5,559, 30 failed, two not seen in earlier runs of the day and green when run alone, and
+  BUG-050 as before. Full integration 1,473: 1,142 passed, 172 failed, 159 skipped. Against the run of the v1.45.1 code (165 failed)
+  no failing test is new to the day's runs; of the 131 that fail in both, every first error line is the same. Nine fail here and not there:
+  eight of `AdminDataOperationsEndpointTests` (each green in its own run; in a joint re-run 5 of the 10 messages read were 429, the
+  rate limit, the rest not confirmed) and the unstable
+  test of BUG-074. Partial, because `specs/test-baseline.md` has no integration list. This change adds no integration test.
 - [x] No migration: `has-pending-model-changes` is not affected by this change.
-- [~] In `src/frontend`: build green; typecheck adds no error (37, as the baseline); lint of the touched files is not worse than `HEAD`
-  (existing formatting errors remain); full `npm run test` run twice: 23 failures, then 2 of 16 re-run files failed
-  (`monthly-product-trend-chart.test.tsx` and one more), none in quarterly files; not compared with a clean `HEAD`.
+- [x] In `src/frontend`: build green; typecheck adds no error (37, as the baseline); lint of the touched files is not worse than before
+  (these three from the implementing session); full `npm run test` on `fa263131` (2026-12-01): 1,030 passed, 6 files failed (3 browser files that cannot load, 3 tests), the same
+  6 files as on the code before this change.
 - [~] AC-01 to AC-08 checked except the second half of AC-04 (unreachable without `EndingPeriod`, guarded in code); AC-09 and AC-10 stay with the owner.
 - [x] Documents of group 4 updated.
-- [~] OQ-283 (open), OQ-284 and OQ-285 (answered) recorded; the failing prompt test above is not yet in `specs/bugs.md`.
+- [x] OQ-283 (open), OQ-284 and OQ-285 (answered) recorded; the failing prompt test above is BUG-050, already recorded.

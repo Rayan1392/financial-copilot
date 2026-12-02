@@ -60,7 +60,7 @@ export function OrderLines({ order }: { order: PracticeOrder }) {
         {buying ? "سقف" : "کف"} {rial(order.limitPrice)}؛ روز بررسی: {day(order.tradingDate)}
       </p>
       {order.status === "pending" && order.reserve > 0 && (
-        <p className="text-muted-foreground">کنار گذاشته برای این سفارش: {rial(order.reserve)}</p>
+        <p className="text-muted-foreground">قفل‌شده برای این سفارش: {rial(order.reserve)}</p>
       )}
       {order.sessionCheckedAt && (
         <p className="text-muted-foreground">

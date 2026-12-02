@@ -689,6 +689,10 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
         Assert.Equal(["اخابر", "كاوه"], underlyings.Symbols.Order(StringComparer.Ordinal));
         // «خودرو» traded the most, but its only contract has expired.
         Assert.Equal("كاوه", underlyings.Suggested);
+        // The company's name, trimmed, else the instrument's; only listed symbols.
+        Assert.Equal(
+            new Dictionary<string, string> { ["اخابر"] = "مخابرات ایران", ["كاوه"] = "فولاد کاوه جنوب کیش" },
+            underlyings.Names);
     }
 
     [SkippableFact]
@@ -1051,7 +1055,18 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
             });
             db.OptionDailyAnalytics.AddRange(
                 Snapshot(_call, _underlying, 1_000_000m), Snapshot(kavehCall, kaveh, 5_000_000m), Snapshot(khodroCall, khodro, 9_000_000m));
+            // Names for the search: «اخابر» through its company, «كاوه» only
+            // through its instrument, «خودرو» through a company whose option has expired.
+            var telecom = new NormalizedCompanyRow
+            {
+                Id = Guid.NewGuid(), ProviderName = "Change174Test", ExternalCompanyId = "change174-telecom",
+                Name = " مخابرات ایران ", TseSymbol = "اخابر", LastSynchronizedAt = TuesdayMorning
+            };
+            db.Companies.Add(telecom);
+            db.TradingInstruments.Local.Single(row => row.Id == kaveh).Name = "فولاد کاوه جنوب کیش";
             await db.SaveChangesAsync();
+            await db.TradingInstruments.Where(row => row.Id == _underlying)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.NormalizedCompanyId, telecom.Id));
 
             static OptionContractRow Contract(Guid id, Guid underlying, string side, DateOnly expiry) => new()
             {

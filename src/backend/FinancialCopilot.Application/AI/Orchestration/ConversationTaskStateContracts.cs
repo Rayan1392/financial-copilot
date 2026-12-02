@@ -267,6 +267,10 @@ public sealed class ConversationDialogueGate(
         if (earlyInterpretation is null &&
             await TryPrepareAssistantHelpAsync(request, scope, cancellationToken) is { } assistantHelp)
             return assistantHelp;
+        // Feature 178 change «bare-symbol-typo» (BUG-088): after help and unavailable topics, so their words keep
+        // their replies; before the model, so a bare symbol costs no interpretation call.
+        earlyInterpretation ??= await TryInterpretMistypedSymbolSnapshotAsync(
+            request, scope, snapshot, resolutionOptions, cancellationToken);
         var hybridResult = hybridInterpreter is null || earlyInterpretation is not null || secondAttempt
             ? null
             : await hybridInterpreter.InterpretAsync(request.Message, request.TenantId, request.CorrelationId, cancellationToken, grounding, promptFacts);
@@ -337,6 +341,9 @@ public sealed class ConversationDialogueGate(
             if (quarterlyEntity is EntityResolutionResult.Resolved or EntityResolutionResult.Ambiguous)
                 entity = quarterlyEntity;
         }
+        if (capability == SymbolSnapshotCapability.Code && eligibleSymbolResolver is not null &&
+            entity is EntityResolutionResult.Ambiguous { IsTypoCandidates: true } cardTypo)
+            entity = await KeepCardCandidatesAsync(cardTypo, cancellationToken);
         // Feature 178 slice 2 (requirements 7–10): one rewrite when the question was not understood. It runs before
         // any task state is written, so only the turn that is finally answered changes the conversation's state.
         if (isV2 && !secondAttempt && snapshot is not null &&
@@ -988,10 +995,85 @@ public sealed class ConversationDialogueGate(
         if (eligible is null)
             return null;
 
+        // Feature 178 change «bare-symbol-typo» (BUG-089): a symbol that answers the card's own "did you mean" opens
+        // the card; any other pending question keeps the symbol for itself.
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        return active?.PendingAction is not null &&
+               !string.Equals(active.ActiveCapability, SymbolSnapshotCapability.Code, StringComparison.Ordinal)
+            ? null
+            : SymbolSnapshotIntentRules.BuildInterpretation(request.Message, eligible.Symbol, capabilityRegistry.Version);
+    }
+
+    /// <summary>
+    /// Feature 178 change «bare-symbol-typo» (BUG-088): a message that is one mistyped word close to a ticker that has
+    /// a card. The typed word is the mention, so the entity resolver applies slice 1's correction rule: one clear slip
+    /// is corrected (with the notice), anything less certain asks "did you mean". No model call is made.
+    /// </summary>
+    private async Task<QueryInterpretation?> TryInterpretMistypedSymbolSnapshotAsync(
+        AiQueryRequest request,
+        ConversationTaskStateScope scope,
+        SymbolCatalogSnapshot? snapshot,
+        CanonicalEntityResolutionOptions options,
+        CancellationToken cancellationToken)
+    {
+        if (snapshot is null || symbolSnapshotOptions?.Enabled != true || eligibleSymbolResolver is null ||
+            capabilityRegistry is null || request.Context?.InsightEventId is not null)
+            return null;
+
+        var typed = SymbolSnapshotIntentRules.ExtractSingleWord(request.Message) is { } word
+            ? SymbolCatalogSnapshot.NormalizeIdentity(word)
+            : null;
+        if (typed is null || typed.Length < SymbolCorrectionPolicy.MinimumTypedLength ||
+            PersianRequestWords.Contains(typed) || DeterministicCapabilityInterpreter.IsNonEntityWord(typed) ||
+            SymbolCatalogMatcher.MatchKnown(snapshot, typed, options, _scope.IsActive) is not null)
+            return null;
+
+        var decision = SymbolCorrectionPolicy.Evaluate(snapshot, typed, options.AutoCorrectEnabled);
+        var closeToACard = decision.Decision switch
+        {
+            SymbolCorrectionDecision.Accept => await HasCardAsync(decision.AcceptedSymbol!, cancellationToken),
+            SymbolCorrectionDecision.Ask => await HasCardWithinOneEditAsync(snapshot, typed, cancellationToken),
+            _ => false
+        };
+        if (!closeToACard)
+            return null;
+
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         return active?.PendingAction is not null
             ? null
-            : SymbolSnapshotIntentRules.BuildInterpretation(request.Message, eligible.Symbol, capabilityRegistry.Version);
+            : SymbolSnapshotIntentRules.BuildInterpretation(request.Message, typed, capabilityRegistry.Version);
+    }
+
+    private async Task<bool> HasCardAsync(string symbol, CancellationToken cancellationToken) =>
+        await eligibleSymbolResolver!.ResolveAsync(SymbolSnapshotIntentRules.CompactKey(symbol), cancellationToken) is not null;
+
+    /// <summary>An unclear typo asks only when a ticker with a card is one edit away, so ordinary words keep their route.</summary>
+    private async Task<bool> HasCardWithinOneEditAsync(SymbolCatalogSnapshot snapshot, string typed, CancellationToken cancellationToken)
+    {
+        foreach (var symbol in snapshot.TradingSymbols)
+        {
+            if (Math.Abs(symbol.Normalized.Length - typed.Length) <= 1 &&
+                SymbolSimilarity.EditDistance(typed, symbol.Normalized) <= 1 &&
+                await HasCardAsync(symbol.Normalized, cancellationToken))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Feature 178 change «bare-symbol-typo»: the card's "did you mean" offers only tickers that have a card.</summary>
+    private async Task<EntityResolutionResult> KeepCardCandidatesAsync(
+        EntityResolutionResult.Ambiguous typo,
+        CancellationToken cancellationToken)
+    {
+        var candidates = new List<EntityResolutionCandidate>();
+        foreach (var candidate in typo.Candidates)
+            if (await HasCardAsync(candidate.Entity.DisplaySymbol, cancellationToken))
+                candidates.Add(candidate);
+
+        return candidates.Count > 0
+            ? typo with { Candidates = candidates }
+            : new EntityResolutionResult.NotFound(typo.TypedMention!);
     }
 
     /// <summary>
@@ -1369,8 +1451,11 @@ public sealed class ConversationDialogueGate(
         // Feature 170: option analytics are gate routed; the legacy interpreter reads «تحلیل ضمخا9021» as a company
         // analysis, so the routed capability is recorded instead, which keeps follow-ups («دلتاش؟») on the contract.
         // Change 077: a production question is gate routed too; the legacy interpreter reads it as the sales trend.
+        // Feature 178 change «bare-symbol-typo» (BUG-089): so is the symbol card, whose "did you mean" must stay the
+        // card's question (the legacy interpreter reads a bare word as another capability).
         var capability = OptionAnalyticsCapability.IsAnalyticsCode(request.SemanticFrame?.CapabilityCode) ||
-                         request.SemanticFrame?.CapabilityCode == ProductionSalesTrendCapability.Code
+                         request.SemanticFrame?.CapabilityCode == ProductionSalesTrendCapability.Code ||
+                         request.SemanticFrame?.CapabilityCode == SymbolSnapshotCapability.Code
             ? request.SemanticFrame!.CapabilityCode
             : interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode;
         var active = await stateService.GetActiveAsync(scope, cancellationToken);

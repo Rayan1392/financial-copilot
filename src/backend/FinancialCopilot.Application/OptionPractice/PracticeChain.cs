@@ -100,7 +100,12 @@ public sealed record PracticeChainOutcome(PracticeChain? Chain, PracticeChainFai
 /// The one with the largest option trade value in the newest end-of-day snapshot (OQ-270); null without one. The page
 /// prefers the device's last choice and an open position's underlying, which it already knows.
 /// </param>
-public sealed record PracticeUnderlyings(IReadOnlyList<string> Symbols, string? Suggested);
+/// <param name="Names">
+/// Change 174 underlying-search-plain-balance-words: the company's name of each listed symbol, by symbol; a symbol without
+/// a stored name is left out.
+/// </param>
+public sealed record PracticeUnderlyings(
+    IReadOnlyList<string> Symbols, string? Suggested, IReadOnlyDictionary<string, string> Names);
 
 /// <summary>What one cached chain is: an underlying and an expiry, after Persian normalisation.</summary>
 /// <param name="Expiry">Null: the nearest listed expiry.</param>

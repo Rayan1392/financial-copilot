@@ -116,10 +116,12 @@ public sealed record OptionPracticeQuoteResponse(
 
 /// <summary>Change 174 broker-style-terminal: underlyings with an unexpired listed option.</summary>
 /// <param name="Suggested">The one with the largest option trade value in the newest end-of-day snapshot; null without one.</param>
-public sealed record OptionPracticeUnderlyingsResponse(IReadOnlyList<string> Symbols, string? Suggested)
+/// <param name="Names">The company's name of each symbol, by symbol; a symbol without a stored name is left out.</param>
+public sealed record OptionPracticeUnderlyingsResponse(
+    IReadOnlyList<string> Symbols, string? Suggested, IReadOnlyDictionary<string, string> Names)
 {
     public static OptionPracticeUnderlyingsResponse From(PracticeUnderlyings underlyings) =>
-        new(underlyings.Symbols, underlyings.Suggested);
+        new(underlyings.Symbols, underlyings.Suggested, underlyings.Names);
 }
 
 /// <summary>One contract of the chain. A missing figure is null, never zero.</summary>

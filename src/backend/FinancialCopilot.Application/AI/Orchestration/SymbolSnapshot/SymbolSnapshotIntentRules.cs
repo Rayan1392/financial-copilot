@@ -22,6 +22,20 @@ public static class SymbolSnapshotIntentRules
         return string.Concat(tickerWords);
     }
 
+    /// <summary>
+    /// Feature 178 change «bare-symbol-typo»: the one word of a message that may be a mistyped ticker (a leading
+    /// «نماد»/«سهم» is dropped), or null when the message has more than one word.
+    /// </summary>
+    public static string? ExtractSingleWord(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength)
+            return null;
+
+        var words = QueryNormalization.Normalize(message).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var tickerWords = words.Length > 1 && LeadingFillers.Contains(words[0]) ? words[1..] : words;
+        return tickerWords.Length == 1 ? tickerWords[0] : null;
+    }
+
     public static string CompactKey(string? symbol) =>
         QueryNormalization.Normalize(symbol).Replace(" ", string.Empty, StringComparison.Ordinal);
 

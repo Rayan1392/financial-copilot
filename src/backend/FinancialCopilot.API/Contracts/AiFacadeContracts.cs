@@ -64,7 +64,19 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     // Change 077: monthly production and sales quantities, behind ProductionSalesTrend:Enabled.
     bool ProductionSalesTrend = false,
     // Feature 174: the option practice page, behind OptionPractice:Enabled.
-    bool OptionPractice = false);
+    bool OptionPractice = false,
+    // Change 168 «option-answer-refresh»: the «به‌روزرسانی» button of option cards (OptionAnswers:RefreshEnabled) and
+    // the seconds a card waits between two refreshes.
+    bool OptionAnswerRefresh = false,
+    int OptionAnswerRefreshGapSeconds = 0);
+
+/// <summary>
+/// Change 168 «option-answer-refresh»: the option payload of a message computed from the data stored now; the member
+/// that is set is the one the message carries.
+/// </summary>
+public sealed record OptionAnswerRefreshHttpResponse(
+    FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
+    FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
 
 public sealed record CapabilityStarterPromptHttpResponse(
     string CapabilityCode,

@@ -1,0 +1,70 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRoot } from "react-dom/client";
+import type { OptionAnswerRefreshResult } from "@/lib/chat/option-answer-refresh";
+import type { OptionComparison } from "@/lib/chat/option-comparison";
+import { AnswerDensityContext } from "../answer-density";
+import {
+  OptionAnswerMessageContext,
+  OptionAnswerRefreshScopeContext,
+} from "../option-answer-refresh-context";
+import { OptionComparisonCard } from "../option-comparison-card";
+import { calls, stale, wide } from "./option-comparison-fixture";
+import "../../../styles.css";
+
+// Change 168 «option-answer-refresh» browser fixture: the comparison card as the viewer's own conversation shows it,
+// with the «به‌روزرسانی» control. ?fixture=calls|wide|stale&theme=dark|light[&density=compact]
+// &answer=newer|same|failed|limited|slow. The answer comes from here, not from an API.
+const params = new URLSearchParams(window.location.search);
+const data = { calls, stale, wide }[params.get("fixture") ?? "calls"] ?? calls;
+document.documentElement.classList.toggle("light", params.get("theme") === "light");
+
+/** The same question a minute later: a higher best ask on the first contract and a new price of the share. */
+const newer: OptionComparison = {
+  ...data,
+  version: 3,
+  underlyingPrice: data.underlyingPrice + 11,
+  underlyingObservedAt: "2026-11-28T08:21:00Z",
+  orderBookIsCurrent: true,
+  orderBookObservedAt: "2026-11-28T08:21:00Z",
+  views: data.views.map((view) => ({
+    ...view,
+    expiries: view.expiries.map((expiry) => ({
+      ...expiry,
+      rows: expiry.rows.map((row, index) =>
+        index === 0 && row.fillPrice != null ? { ...row, fillPrice: row.fillPrice + 7 } : row,
+      ),
+    })),
+  })),
+};
+
+const answers: Record<string, () => Promise<OptionAnswerRefreshResult>> = {
+  newer: async () => ({ ok: true, optionComparison: newer, optionAnalytics: null }),
+  same: async () => ({ ok: true, optionComparison: data, optionAnalytics: null }),
+  failed: async () => ({ ok: false, code: "failed" }),
+  limited: async () => ({ ok: false, code: "too_many_requests" }),
+  slow: () => new Promise(() => {}),
+};
+const answer = answers[params.get("answer") ?? "newer"] ?? answers.newer;
+
+createRoot(document.getElementById("root")!).render(
+  // The room of the chat's answer column: 56rem with its padding and the assistant's mark beside the card.
+  <main className="mx-auto min-h-screen max-w-4xl bg-background p-3 md:p-8 md:ps-[4.75rem]">
+    <QueryClientProvider client={new QueryClient()}>
+      <AnswerDensityContext.Provider
+        value={params.get("density") === "compact" ? "compact" : "default"}
+      >
+        <OptionAnswerRefreshScopeContext.Provider
+          value={{
+            refresh: answer,
+            gapSeconds: 15,
+            capabilities: { optionComparison: true },
+          }}
+        >
+          <OptionAnswerMessageContext.Provider value="7f0e2f7c-0f5b-4a57-8a4b-51c3a3f7c9d2">
+            <OptionComparisonCard data={data} />
+          </OptionAnswerMessageContext.Provider>
+        </OptionAnswerRefreshScopeContext.Provider>
+      </AnswerDensityContext.Provider>
+    </QueryClientProvider>
+  </main>,
+);

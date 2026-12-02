@@ -82,6 +82,33 @@ Measures that need the order book are computed only when the last successful ord
 not older than the trading session of the underlying's latest quote. Otherwise rows carry the last
 trade price and open interest only and the answer is marked "order book not current".
 
+## Refresh of a saved answer (change `option-answer-refresh`, not charged)
+
+A saved answer shows the figures of the moment it was given. In the viewer's own conversation the
+card has a «به‌روزرسانی» button that asks the server for the same answer with the data stored now.
+
+- **Read**: `GET /api/ai/v1/conversations/{conversationId}/messages/{messageId}/option-refresh`
+  (`OptionAnswerRefreshController`, `OptionAnswerRefreshUseCase`). The server rebuilds the question
+  from the saved payload (`OptionAnswerRefreshRequest`: underlying, view, quantity, the marked
+  contract, and the asked expiry from `RequestedExpiryDate`, payload version 3) and runs
+  `IOptionComparisonUseCase`. Clients send only the identity of the message.
+- **No side effect**: no message, usage row or credit hold is written; no model or market data
+  provider is called; the saved message stays as it was answered. It is not an assistant turn.
+- **Owner only**: tenant, actor and conversation are checked together, and the message must be an
+  assistant message of that conversation; anything else is 404.
+- **Outcomes**: 200 `{ optionComparison }`; 409 with the code in `detail` (`no_option_answer`,
+  `no_option_contracts`, `expiry_not_listed`, `no_underlying_price`); 503 `switched_off`; 429 from
+  the shared per-user rate limit.
+- **Card**: the refreshed payload lives in the open page, per message, until a reload or sign-out.
+  A status line names every outcome but a plain success; the figures on screen stay unless the
+  refresh succeeded. One request at a time, a gap of `RefreshMinimumGapSeconds` after every answer,
+  and the client stops waiting after 10 seconds. Read-only views (admin conversation logs) and
+  answer pictures have no button. Browser check: `npm run test:option-answer-refresh-browser`.
+- **Freshness**: the worker stores the order book about once a minute in the session, so a refresh
+  more often than that returns the same data and the card says «دادهٔ تازه‌تری ثبت نشده است.»
+- Contract analysis, volatility, screen and scenario cards get the same button in later steps of
+  the change; until then their messages answer `no_option_answer`.
+
 ## Outcomes without a comparison (not charged)
 
 Unknown symbol → the existing unknown-symbol answer. Symbol without unexpired listed options, an
@@ -167,8 +194,12 @@ Spec: `specs/173-options-learning-guide/`. Every option answer points to the pub
 | `VolatilityWindowDays`, `TradingDaysPerYear` | 90, 240 | Historical volatility inputs |
 | `GuideUrl` | empty | Feature 173: public address of the options guide (`https://sapioai.ir/options-guide` on production). Added as the last line of every option text answer; empty adds none. Must be absolute https, no query or fragment, at most 200 characters, or the API does not start |
 
+| `RefreshEnabled` | `true` | Change `option-answer-refresh`: the «به‌روزرسانی» button of option cards and the read behind it. A stop switch; with `Enabled` off the comparison card is not refreshable either |
+| `RefreshMinimumGapSeconds` | 15 | Seconds a card waits after an answer before it offers the next refresh; 5 to 300, or the API does not start |
+
 Compose variables: `OPTION_ANSWERS_ENABLED`, `OPTION_ANSWERS_STARTER_CARD_ENABLED`,
-`OPTION_ANSWERS_RISK_FREE_ANNUAL_RATE`, `OPTION_GUIDE_URL`. A change takes effect when the API restarts.
+`OPTION_ANSWERS_RISK_FREE_ANNUAL_RATE`, `OPTION_GUIDE_URL`, `OPTION_ANSWERS_REFRESH_ENABLED`,
+`OPTION_ANSWERS_REFRESH_MINIMUM_GAP_SECONDS`. A change takes effect when the API restarts.
 
 Rollout: Feature 167 polling switches on and one session checked; then `OptionAnswers:Enabled`.
 Rollback: turn `OptionAnswers:Enabled` off; stored answers stay readable.

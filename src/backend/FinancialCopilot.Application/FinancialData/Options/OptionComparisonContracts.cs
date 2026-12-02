@@ -117,10 +117,16 @@ public sealed record OptionComparison(
     bool OrderBookIsCurrent,
     DateTimeOffset? OrderBookObservedAt,
     DateTimeOffset? OpenInterestObservedAt,
-    OptionTheoreticalInputs? TheoreticalInputs = null)
+    OptionTheoreticalInputs? TheoreticalInputs = null,
+    // Version 3 (change «option-answer-refresh»): the expiry the question named, so the answer can be asked again as it
+    // was. Null when the nearest expiries were asked for, and in answers saved before version 3.
+    DateOnly? RequestedExpiryDate = null)
 {
-    /// <summary>2: rows carry <see cref="OptionComparisonRow.TopVolume"/> and <see cref="OptionComparisonRow.TradedVolume"/>.</summary>
-    public const int CurrentVersion = 2;
+    /// <summary>
+    /// 2: rows carry <see cref="OptionComparisonRow.TopVolume"/> and <see cref="OptionComparisonRow.TradedVolume"/>.
+    /// 3: <see cref="RequestedExpiryDate"/>.
+    /// </summary>
+    public const int CurrentVersion = 3;
 
     /// <summary>True when at least one row of any view exists; an answer without rows is not charged.</summary>
     public bool HasRows() => Views.Any(view => view.Expiries.Any(expiry => expiry.Rows.Count > 0));

@@ -15,6 +15,9 @@ export function useChatCapabilityAvailability(): {
   optionComparisonStarterCard: boolean;
   productionSalesTrend: boolean;
   optionPractice: boolean;
+  /** Change 168 «option-answer-refresh»: option cards offer «به‌روزرسانی», and the seconds between two refreshes. */
+  optionAnswerRefresh: boolean;
+  optionAnswerRefreshGapSeconds: number;
 } {
   const { data } = useQuery({
     queryKey: CHAT_CAPABILITY_AVAILABILITY_QUERY_KEY,
@@ -30,5 +33,9 @@ export function useChatCapabilityAvailability(): {
     optionComparisonStarterCard: data?.optionComparisonStarterCard === true,
     productionSalesTrend: data?.productionSalesTrend === true,
     optionPractice: data?.optionPractice === true,
+    // Without a positive gap from the API there is no button: an older API has no refresh route.
+    optionAnswerRefresh:
+      data?.optionAnswerRefresh === true && (data.optionAnswerRefreshGapSeconds ?? 0) > 0,
+    optionAnswerRefreshGapSeconds: data?.optionAnswerRefreshGapSeconds ?? 0,
   };
 }

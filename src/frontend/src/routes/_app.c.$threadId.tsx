@@ -27,6 +27,7 @@ function ChatThreadPage() {
     <>
       <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin">
         <MessageList
+          threadId={threadId}
           messages={messages}
           loading={isLoading}
           streaming={thread.isPending}

@@ -166,4 +166,15 @@ public interface IMessageRepository
     Task<IReadOnlyCollection<MessageRecord>> ListByConversationAsync(
         Guid conversationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One message of a conversation, or null when the conversation has no such message. The caller checks who owns the
+    /// conversation. The default reads the whole conversation; the stored repository reads the one row.
+    /// </summary>
+    async Task<MessageRecord?> FindAsync(
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken) =>
+        (await ListByConversationAsync(conversationId, cancellationToken))
+        .FirstOrDefault(message => message.MessageId == messageId);
 }

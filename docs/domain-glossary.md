@@ -343,6 +343,7 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **Top-level order volume (حجم سطر اول):** contracts offered (ask, for calls and puts) or asked for (bid, for covered calls) at the price where a fill starts: the best level of the side with an order. Not the sum of the levels, which only limits a fill.
 - **Traded volume (حجم معاملات):** contracts traded in one session. In the option comparison it is the daily row of the underlying's session, else the newest intraday row of it; the running total can fall when the exchange cancels trades.
 - **Option comparison (Feature 168):** the assistant answer that lists the calls, puts or covered calls of one underlying per expiry with these measures and neutral highlights. It compares and does not rank by quality.
+- **Option answer refresh (به‌روزرسانی):** a saved option answer computed again from the data stored now, for the owner of the message. It is free, is not an assistant turn and changes nothing that is saved; the refreshed figures live in the open page only. The server rebuilds the question from the saved payload.
 - **Instrument stub:** an instrument row created from a feed that carries no symbol; its symbol is the numeric instrument code until the daily trade feed or the instruments sync names it.
 
 ## Market Prices and Option Analytics (Feature 169)

@@ -44,6 +44,8 @@ import { FollowSymbolButton } from "@/components/app/follow-symbol-button";
 import { SymbolSnapshotCard } from "@/components/app/symbol-snapshot-card";
 import { ValuationGaugeCards } from "@/components/app/valuation-gauge-cards";
 import { OptionComparisonCard } from "@/components/app/option-comparison-card";
+import { OptionAnswerMessageContext } from "@/components/app/option-answer-refresh-context";
+import { OptionAnswerRefreshScopeProvider } from "@/components/app/option-answer-refresh-scope";
 import { ProductionSalesTrendCard } from "@/components/app/production-sales-trend-card";
 import {
   PRODUCTION_SALES_VIEWS,
@@ -75,6 +77,11 @@ interface Props {
   density?: "default" | "compact";
   /** Change «sol-deep-analysis-web-search»: the latest answer's analysis hint and the viewer's choice. */
   analysis?: MessageListAnalysis;
+  /**
+   * Change 168 «option-answer-refresh»: the conversation the messages belong to. With it an option card can ask the
+   * server for its answer with the data stored now; without it the card shows no «به‌روزرسانی».
+   */
+  threadId?: string;
 }
 
 export interface MessageListAnalysis {
@@ -99,10 +106,11 @@ export function MessageList({
   followedSymbols,
   density = "default",
   analysis,
+  threadId,
 }: Props) {
   if (loading) return <div className="p-8 text-sm text-muted-foreground">در حال بارگذاری...</div>;
   const compact = density === "compact";
-  return (
+  const list = (
     <AnswerDensityContext.Provider value={density}>
       <div
         data-density={density}
@@ -132,22 +140,24 @@ export function MessageList({
               {message.role === "user" ? (
                 <UserBubble text={(message.content as { text: string }).text} compact={compact} />
               ) : (
-                <AssistantBlock
-                  block={message.content as AssistantChatBlock}
-                  onSuggested={onSuggested}
-                  actionsDisabled={streaming}
-                  onPageChange={onPageChange}
-                  onDisclosurePageChange={onDisclosurePageChange}
-                  disclosureOriginalQuery={originalQuestion}
-                  onRegenerate={canRegenerate ? () => onSuggested(originalQuestion!) : undefined}
-                  showDiagnostics={showDiagnostics}
-                  followedSymbols={followedSymbols}
-                  analysis={
-                    analysis?.hint?.offer && analysis.messageId === message.id
-                      ? analysis
-                      : undefined
-                  }
-                />
+                <OptionAnswerMessageContext.Provider value={message.id}>
+                  <AssistantBlock
+                    block={message.content as AssistantChatBlock}
+                    onSuggested={onSuggested}
+                    actionsDisabled={streaming}
+                    onPageChange={onPageChange}
+                    onDisclosurePageChange={onDisclosurePageChange}
+                    disclosureOriginalQuery={originalQuestion}
+                    onRegenerate={canRegenerate ? () => onSuggested(originalQuestion!) : undefined}
+                    showDiagnostics={showDiagnostics}
+                    followedSymbols={followedSymbols}
+                    analysis={
+                      analysis?.hint?.offer && analysis.messageId === message.id
+                        ? analysis
+                        : undefined
+                    }
+                  />
+                </OptionAnswerMessageContext.Provider>
               )}
             </div>
           );
@@ -155,6 +165,12 @@ export function MessageList({
         {streaming && <StreamingPlaceholder />}
       </div>
     </AnswerDensityContext.Provider>
+  );
+  // Change 168 «option-answer-refresh»: only a conversation of the viewer gives its option cards a refresh.
+  return threadId ? (
+    <OptionAnswerRefreshScopeProvider threadId={threadId}>{list}</OptionAnswerRefreshScopeProvider>
+  ) : (
+    list
   );
 }
 

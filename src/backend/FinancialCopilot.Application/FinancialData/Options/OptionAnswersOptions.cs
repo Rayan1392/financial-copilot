@@ -58,6 +58,15 @@ public sealed class OptionAnswersOptions
 
     public const int GuideUrlMaxLength = 200;
 
+    /// <summary>
+    /// Change «option-answer-refresh»: the «به‌روزرسانی» button of option cards and the read behind it. On by default;
+    /// the switch is there to stop it. A card is refreshed only while its own capability is on.
+    /// </summary>
+    public bool RefreshEnabled { get; init; } = true;
+
+    /// <summary>Seconds a card waits after a refresh before it offers the next one; 5 to 300.</summary>
+    public int RefreshMinimumGapSeconds { get; init; } = 15;
+
     public OptionFeeRates Fees => new(TradeFeeRate, ExerciseFeeRate, ShareTransferTaxRate);
 
     /// <summary>Empty, or an absolute https address without query or fragment of at most 200 characters.</summary>
@@ -92,6 +101,8 @@ public sealed class OptionAnswersOptions
             error = "TradingDaysPerYear must be between 200 and 366";
         else if (!IsValidGuideUrl(GuideUrl))
             error = "GuideUrl must be empty or an absolute https address of at most 200 characters without query or fragment";
+        else if (RefreshMinimumGapSeconds is < 5 or > 300)
+            error = "RefreshMinimumGapSeconds must be between 5 and 300";
         return error.Length == 0;
     }
 }

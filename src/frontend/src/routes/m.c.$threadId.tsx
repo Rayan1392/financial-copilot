@@ -156,6 +156,7 @@ function ConversationScreen({ threadId }: { threadId: string }) {
         />
       ) : (
         <MessageList
+          threadId={threadId}
           messages={thread.messages}
           loading={false}
           streaming={false}

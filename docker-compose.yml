@@ -195,6 +195,10 @@ services:
         # The «اختیار خرید نماد» new-chat card; typed option questions work without it.
         OptionAnswers__StarterCardEnabled: ${OPTION_ANSWERS_STARTER_CARD_ENABLED:-false}
         OptionAnswers__RiskFreeAnnualRate: ${OPTION_ANSWERS_RISK_FREE_ANNUAL_RATE:-0.415}
+        # Change 168 option-answer-refresh: the «به‌روزرسانی» button of option cards (free, reads stored data only). On by
+        # default; false stops it. The gap is the seconds a card waits between two refreshes (5 to 300).
+        OptionAnswers__RefreshEnabled: ${OPTION_ANSWERS_REFRESH_ENABLED:-true}
+        OptionAnswers__RefreshMinimumGapSeconds: ${OPTION_ANSWERS_REFRESH_MINIMUM_GAP_SECONDS:-15}
         # Feature 173: public options guide address, the last line of option text answers; empty = no line.
         OptionAnswers__GuideUrl: ${OPTION_GUIDE_URL:-}
         # Feature 170: option contract analytics and underlying volatility answers; each off until turned on.

@@ -6,12 +6,7 @@ import {
   type DataSyncActivitySnapshot,
 } from "@/integrations/financial-copilot/data-admin-client";
 
-export type StreamStatus =
-  | "connecting"
-  | "live"
-  | "reconnecting"
-  | "polling"
-  | "error";
+export type StreamStatus = "connecting" | "live" | "reconnecting" | "polling" | "error";
 
 export type DataSyncActivityStreamState = {
   status: StreamStatus;
@@ -147,7 +142,9 @@ export function useDataSyncActivityStream() {
           setState((prev) => ({ ...prev, status: "reconnecting" }));
           // Exponential backoff before retrying SSE.
           const delay = Math.min(1_000 * Math.pow(2, sseRetriesRef.current - 1), 30_000);
-          setTimeout(() => { if (!ac.signal.aborted) startSSE(); }, delay);
+          setTimeout(() => {
+            if (!ac.signal.aborted) startSSE();
+          }, delay);
         }
       },
       ac.signal,
@@ -169,7 +166,7 @@ export function useDataSyncActivityStream() {
     } catch (err) {
       setState((prev) => ({
         ...prev,
-        error: err instanceof Error ? err.message : "Refresh failed.",
+        error: err instanceof Error ? err.message : "بازخوانی ناموفق بود.",
       }));
     }
   }, []);

@@ -93,6 +93,8 @@ public static class CapabilityExecutionRoutes
     public const string FundPortfolio = "fund_portfolio";
     // Feature 180: which funds hold, entered, left, bought or sold one share (V2, chosen by the model).
     public const string FundHolders = "fund_holders";
+    // Feature 182: the major shareholders (1% or more) of one share and what changed (V2, fixed rules first, then the model).
+    public const string MajorShareholders = "major_shareholders";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -102,7 +104,7 @@ public static class CapabilityExecutionRoutes
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
         OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, ProductionSalesTrend,
-        FundPortfolio, FundHolders
+        FundPortfolio, FundHolders, MajorShareholders
     };
 }
 
@@ -359,6 +361,15 @@ public static class InitialConversationalCapabilityCatalog
             [Example("en", "which funds sold فملی"), Example("fa", "کدام صندوق‌ها در سه ماه اخیر وارد فولاد شدند؟")],
             [Slot("symbol", "symbol", true)], [Slot("period", "period", false), Slot("metricSet", "metric-list", false)], false)
             with { PromptOperations = FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersMeasures.All },
+        // Feature 182: the holders TSETMC lists with 1% or more of one share, and who bought, sold, entered or left that list.
+        // Not about funds' monthly reports (that is fund_holders). The fixed rules of MajorShareholdersIntentRules take the
+        // plain wordings before the model is asked; the view travels in operations, the period in period.
+        Definition(MajorShareholdersCapability.Code, CapabilityExecutionRoutes.MajorShareholders, "list", "major-shareholders",
+            [Alias("en", "major shareholders of a share (1% or more)"), Alias("fa", "سهامداران عمده و بالای یک درصد یک سهم و تغییر آن‌ها")],
+            [Example("en", "who owns فولاد"), Example("fa", "فولاد دست کیه؟"), Example("fa", "بزرگ‌ترین مالک فملی کیست؟"),
+                Example("fa", "کی داره فولاد می‌فروشه؟")],
+            [Slot("symbol", "symbol", true)], [Slot("period", "period", false), Slot("metricSet", "metric-list", false)], false)
+            with { PromptOperations = FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersOperations.All },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -414,6 +425,7 @@ public static class InitialConversationalCapabilityCatalog
             "instrument_trading_states"],
         CapabilityExecutionRoutes.FundPortfolio => ["fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.FundHolders => ["canonical_company_identity", "fund_monthly_portfolio_reports"],
+        CapabilityExecutionRoutes.MajorShareholders => ["canonical_company_identity", "tsetmc_major_shareholder_snapshots"],
         _ => throw new InvalidOperationException($"No governed data requirements exist for route '{route}'.")
     };
 

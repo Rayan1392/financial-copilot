@@ -30,6 +30,7 @@
     "test:option-screen-browser": "node scripts/option-screen-card.browser.mjs",
     "test:options-guide-browser": "node scripts/options-guide.browser.mjs",
     "test:answer-image-browser": "node scripts/answer-image-share.browser.mjs",
+    "test:major-shareholders-browser": "node scripts/major-shareholders.browser.mjs",
     "test:product-mix-image-browser": "node scripts/answer-image-share.browser.mjs --fixtures mix,mix-long --evidence specs/075-company-product-revenue-mix/changes/product-mix-answer-image-share/evidence/browser",
     "test:comparison-image-browser": "node scripts/answer-image-share.browser.mjs --fixtures comparison,comparison-four,comparison-large --evidence specs/125-industry-relative-valuation-ranking/changes/comparison-answer-image-share/evidence/browser",
     "test:analysis-settings-browser": "node scripts/analysis-settings.browser.mjs",

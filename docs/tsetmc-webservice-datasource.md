@@ -632,6 +632,16 @@ that is not `<English day> HH:mm`, a timeout outside 1–60 s, a pause below 100
 4. Scheduled runs: add `TsetmcShareholders__ScheduleEnabled=true` and run step 2's command again.
 5. Stop: set `Enabled=false` and run step 2's command again. Nothing else depends on this data yet.
 
+### Chat answer (Feature 182)
+
+Spec: `specs/182-major-shareholders-answers/`. «سهامداران عمده فولاد» in chat is answered from the stored snapshots only; no
+request goes to TSETMC at answer time, so it works with `TsetmcShareholders:Enabled` off as long as lists are stored. Switch:
+`MajorShareholdersAnswers:Enabled` (default false; `MajorShareholdersAnswers__Enabled=true` in the server `.env`, then
+`docker compose up -d api`). A snapshot is shown as «پس از معاملات <day>» with the `AfterSession` of its run, or its `ObservedOn`
+when it was backfilled; a daily snapshot whose run recorded no session is shown as «دریافت‌شده در <ObservedOn>». Values use the
+newest stored daily closing price on or before that day (not older than 7 days). Before switching on, check capital increases
+on real data (AC-16 of the spec).
+
 ### History backfill (change `history-backfill`)
 
 Spec: `specs/181-tsetmc-major-shareholders/changes/history-backfill/`. Reads the lists of earlier days once, so a share has its

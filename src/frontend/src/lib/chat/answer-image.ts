@@ -84,6 +84,19 @@ export function fundHoldersImageFileName(symbol: string, periodEndJalali: string
   return `صندوق‌ها-و-${safeFileSymbol(symbol)}-${month}.png`;
 }
 
+/**
+ * Feature 182: file name of a shared major shareholders picture: the share, the day of the list («1405-09-11») and,
+ * for every picture but the whole card, what it shows.
+ */
+export function majorShareholdersImageFileName(
+  symbol: string,
+  jalali: string,
+  kind: "card" | "changes" | "post" | "story",
+): string {
+  const suffix = { card: "", changes: "-تغییرها", post: "-پست", story: "-استوری" }[kind];
+  return `سهامداران-عمده-${safeFileSymbol(symbol)}-${jalali.replaceAll("/", "-")}${suffix}.png`;
+}
+
 /** File name of a shared production and sales picture: the symbol and today's Jalali date. */
 export function productionSalesImageFileName(symbol: string): string {
   return `تولید-و-فروش-${safeFileSymbol(symbol)}-${exportDate().replaceAll("/", "-")}.png`;

@@ -311,7 +311,8 @@ public sealed class AiFacadeBillingHook(
             ?? OptionComparisonBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? OptionAnalyticsBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? FundPortfolioBillingPolicy.FixedCredits(request.CompletionStatus)
-            ?? FundHoldersBillingPolicy.FixedCredits(request.CompletionStatus);
+            ?? FundHoldersBillingPolicy.FixedCredits(request.CompletionStatus)
+            ?? MajorShareholdersBillingPolicy.FixedCredits(request.CompletionStatus);
         if (fixedCredits is { } tierCredits)
         {
             charge = charge with { CreditsCharged = tierCredits };

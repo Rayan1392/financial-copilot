@@ -2184,6 +2184,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.MajorShareholdersBackfillUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.ShareholderBackfillCycle>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.ShareholderBackfillQueries>();
+
+        // Feature 182: the chat answer reads the stored lists; no request to TSETMC, so it does not need the switch above.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.Answers.IMajorShareholdersReader,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.EfCoreMajorShareholdersReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.Answers.IGetMajorShareholdersCardUseCase,
+            FinancialCopilot.Application.FinancialData.Shareholders.Answers.GetMajorShareholdersCardUseCase>();
     }
 
     private static void AddGroundedAnalysis(IServiceCollection services, IConfiguration configuration)

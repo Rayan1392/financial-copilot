@@ -272,6 +272,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Feature 182: the major shareholders answer is behind MajorShareholdersAnswers:Enabled, off by default in both modes.
+            if (route == CapabilityExecutionRoutes.MajorShareholders)
+            {
+                Assert.Equal(ChatCapabilityAvailability.MajorShareholdersUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.MajorShareholdersUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             Assert.True(inNoavaran.IsAvailable, route);
             Assert.Equal(ChatCapabilityAvailability.CyclicalWavesSupportedRoutes.Contains(route), inCyclicalWaves.IsAvailable);
             if (!inCyclicalWaves.IsAvailable)

@@ -95,7 +95,8 @@ public sealed record AssistantMessagePayload(
     // Feature 179: the fund portfolio card as answered; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
-    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null);
+    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null);
 
 public sealed record ConversationExchange(
     Guid ConversationId,

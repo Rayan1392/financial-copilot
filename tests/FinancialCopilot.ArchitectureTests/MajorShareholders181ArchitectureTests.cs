@@ -34,12 +34,16 @@ public sealed class MajorShareholders181ArchitectureTests
     [Fact]
     public void Application_UsesItsDomainOnly_AndNoDatabaseHttpOrConfigurationType()
     {
-        string[] allowed = ["using FinancialCopilot.Domain.Financial.Shareholders;"];
+        // Feature 182 adds the chat answer under Answers/: it also reads the stored prices through the Application's own
+        // price port, so inner Application and Domain namespaces are allowed; storage, HTTP and configuration stay out.
+        string[] allowed = ["using System.Globalization;", "using System.Text;"];
+        string[] allowedPrefixes = ["using FinancialCopilot.Domain.", "using FinancialCopilot.Application."];
         string[] forbidden = ["DbContext", "EntityFrameworkCore", "Npgsql", "HttpClient", "IOptions<", "Json", "Infrastructure"];
         var failures = Files(ApplicationFolder).SelectMany(path =>
         {
             var source = File.ReadAllText(path);
             return Usings(source).Except(allowed)
+                .Where(line => !allowedPrefixes.Any(prefix => line.StartsWith(prefix, StringComparison.Ordinal)))
                 .Concat(forbidden.Where(token => source.Contains(token, StringComparison.Ordinal)))
                 .Select(item => $"{Path.GetFileName(path)}: {item}");
         });

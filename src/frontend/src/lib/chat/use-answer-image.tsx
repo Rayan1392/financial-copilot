@@ -11,6 +11,22 @@ export type AnswerImageSource = {
   fileName: string;
   /** Which of several contents this is; another one is drawn again. */
   variant?: string;
+  /**
+   * Feature 182: a picture of a fixed size (an Instagram post or story). The content fills the frame and draws its
+   * own name line, so the frame adds neither padding nor Sapio's line.
+   */
+  height?: number;
+};
+
+/** One of several pictures an answer offers; the person chooses before the picture is drawn. */
+export type AnswerImageFormat = {
+  id: string;
+  label: string;
+  /** What the picture holds, under the label. */
+  hint: string;
+  source: AnswerImageSource;
+  /** Why this format cannot be made now; the item is shown disabled with this text. */
+  disabledReason?: string;
 };
 
 const currentTheme = () =>
@@ -42,33 +58,37 @@ export function useAnswerImage(image: AnswerImageSource | undefined) {
   }, []);
 
   const variant = image?.variant ?? "";
-  const getBlob = useCallback((): Promise<Blob> => {
-    const key = `${currentTheme()}:${variant}`;
-    if (cache.current?.key === key) return cache.current.blob;
+  /** `drawn` names the picture when the caller has just switched to another one in the same tap (its render is still to come). */
+  const getBlob = useCallback(
+    (drawn?: string): Promise<Blob> => {
+      const key = `${currentTheme()}:${drawn ?? variant}`;
+      if (cache.current?.key === key) return cache.current.blob;
 
-    const laidOut = (async () => {
-      const element =
-        node.current ??
-        (await new Promise<HTMLDivElement>((resolve) => {
-          nodeWaiter.current = resolve;
-        }));
-      // Two frames: the container queries inside the content settle after the first layout.
-      await nextFrame();
-      await nextFrame();
-      return element;
-    })();
-    setMounted(true);
-    const blob = renderNodeToPngBlob(laidOut).finally(() => {
-      nodeWaiter.current = null;
-      setMounted(false);
-    });
-    const entry = { key, blob };
-    cache.current = entry;
-    blob.catch(() => {
-      if (cache.current === entry) cache.current = null;
-    });
-    return blob;
-  }, [variant]);
+      const laidOut = (async () => {
+        const element =
+          node.current ??
+          (await new Promise<HTMLDivElement>((resolve) => {
+            nodeWaiter.current = resolve;
+          }));
+        // Two frames: the container queries inside the content settle after the first layout.
+        await nextFrame();
+        await nextFrame();
+        return element;
+      })();
+      setMounted(true);
+      const blob = renderNodeToPngBlob(laidOut).finally(() => {
+        nodeWaiter.current = null;
+        setMounted(false);
+      });
+      const entry = { key, blob };
+      cache.current = entry;
+      blob.catch(() => {
+        if (cache.current === entry) cache.current = null;
+      });
+      return blob;
+    },
+    [variant],
+  );
 
   /** Starts drawing ahead of the tap, so the picture is ready while the browser still accepts a share. */
   const warmUp = useCallback(() => {
@@ -77,7 +97,7 @@ export function useAnswerImage(image: AnswerImageSource | undefined) {
 
   const frame =
     mounted && image ? (
-      <AnswerShareFrame ref={onNode} width={image.width}>
+      <AnswerShareFrame ref={onNode} width={image.width} height={image.height}>
         {image.content}
       </AnswerShareFrame>
     ) : null;

@@ -1,82 +1,200 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  Archive,
   Activity,
-  BarChart2,
+  Archive,
+  ArrowRight,
+  ChevronLeft,
   Database,
-  LayoutGrid,
+  Factory,
   GitCompare,
-  ArrowLeft,
-  Waves,
+  LayoutGrid,
   PieChart,
+  Plug,
+  Waves,
+  type LucideIcon,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { AdminSidebar, SidebarGroupHeading, SidebarItemContent } from "./admin-sidebar";
+import { sidebarItemClass } from "./admin-sidebar-styles";
+
+// Change 055 data-operations-redesign: the «عملیات داده» console uses the admin console's dark sidebar (change 037)
+// with grouped items. On lg the console fills the screen and only the menu and the page content scroll.
 
 type NavItem = {
   label: string;
   to: string;
-  icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
+  icon: LucideIcon;
+  tag?: string;
+  /** Opens a page outside this console. */
+  external?: boolean;
+  /** Other paths that belong to this item (detail pages). */
+  alsoActiveOn?: string[];
 };
 
-const navItems: NavItem[] = [
-  { label: "نمای کلی", to: "/admin/data", icon: LayoutGrid },
-  { label: "ورود آرشیو", to: "/admin/data/archive", icon: Archive },
-  { label: "رابط فعلی نواوران", to: "/admin/data/noavaran", icon: BarChart2 },
-  { label: "پل StockMarketDB", to: "/admin/data/stockmarket", icon: Database, badge: "پل" },
-  { label: "CyclicalWaves v2", to: "/admin/data/cyclicalwaves-v2", icon: Waves },
-  { label: "پرتفوی صندوق‌ها", to: "/admin/fund-portfolio", icon: PieChart },
-  { label: "پایش زنده", to: "/admin/data/monitor", icon: Activity },
-  { label: "تطبیق داده‌ها", to: "/admin/data/reconciliation", icon: GitCompare },
+type NavGroup = { id: string; label: string | null; items: NavItem[] };
+
+const navGroups: NavGroup[] = [
+  {
+    id: "overview",
+    label: null,
+    items: [{ label: "نمای کلی", to: "/admin/data", icon: LayoutGrid }],
+  },
+  {
+    id: "sources",
+    label: "منابع داده",
+    items: [
+      { label: "ورود آرشیو نواوران", to: "/admin/data/archive", icon: Archive },
+      { label: "رابط فعلی نواوران", to: "/admin/data/noavaran", icon: Plug },
+      { label: "پل StockMarketDB", to: "/admin/data/stockmarket", icon: Database, tag: "موقت" },
+      { label: "CyclicalWaves v2", to: "/admin/data/cyclicalwaves-v2", icon: Waves },
+    ],
+  },
+  {
+    id: "manual",
+    label: "ورود دستی",
+    items: [
+      {
+        label: "پرتفوی صندوق‌ها",
+        to: "/admin/fund-portfolio",
+        icon: PieChart,
+        alsoActiveOn: ["/admin/data-management/fund-reports"],
+      },
+      {
+        label: "دریافت تولید و فروش ماهانه",
+        to: "/admin/getCompanyId",
+        icon: Factory,
+        external: true,
+      },
+    ],
+  },
+  {
+    id: "monitoring",
+    label: "پایش",
+    items: [
+      { label: "پایش زنده", to: "/admin/data/monitor", icon: Activity },
+      {
+        label: "تطبیق داده‌ها",
+        to: "/admin/data/reconciliation",
+        icon: GitCompare,
+        tag: "به‌زودی",
+      },
+    ],
+  },
 ];
 
-export function DataManagementShell({ children }: { children: React.ReactNode }) {
-  const routerState = useRouterState();
-  const currentPath = routerState.location.pathname;
+const allItems = navGroups.flatMap((group) => group.items);
+
+function isDataNavItemActive(to: string, path: string) {
+  const item = allItems.find((candidate) => candidate.to === to);
+  if (!item || item.external) return false;
+  const normalized = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  if (item.to === "/admin/data") return normalized === "/admin/data";
+  const prefixes = [item.to, ...(item.alsoActiveOn ?? [])];
+  return prefixes.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`));
+}
+
+const crumbLink =
+  "rounded hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40";
+
+export function DataManagementShell({
+  email,
+  children,
+}: {
+  email: string;
+  children: React.ReactNode;
+}) {
+  const currentPath = useRouterState({ select: (state) => state.location.pathname });
+  const activeItem = allItems.find((item) => isDataNavItemActive(item.to, currentPath));
+  const subPage = activeItem && activeItem.to !== "/admin/data" ? activeItem : undefined;
 
   return (
-    <div dir="rtl" className="min-h-screen bg-background flex flex-col">
-      <header className="border-b border-border px-6 py-3 flex items-center gap-4 shrink-0">
-        <Link
-          to="/admin"
-          className="p-1.5 text-muted-foreground hover:text-foreground transition"
-          aria-label="بازگشت به مدیریت"
+    <div
+      dir="rtl"
+      className="light scheme-light min-h-screen bg-slate-50 text-slate-900 lg:grid lg:h-dvh lg:grid-cols-[280px_minmax(0,1fr)] lg:overflow-hidden"
+    >
+      <AdminSidebar subtitle="عملیات داده" email={email}>
+        <nav
+          aria-label="منوی عملیات داده"
+          className="flex gap-1 overflow-x-auto pb-1 lg:block lg:overflow-visible lg:pb-0"
         >
-          <ArrowLeft className="size-4" />
-        </Link>
-        <span className="text-sm text-muted-foreground">مدیریت</span>
-        <span className="text-muted-foreground">/</span>
-        <span className="text-sm font-medium">عملیات داده</span>
-      </header>
+          <Link to="/admin" className={sidebarItemClass(false)}>
+            <SidebarItemContent icon={ArrowRight} label="بازگشت به پنل مدیریت" />
+          </Link>
+          <div
+            aria-hidden="true"
+            className="hidden lg:my-2 lg:block lg:border-t lg:border-white/[0.06]"
+          />
+          {navGroups.map((group, index) => (
+            // Below lg the groups dissolve into one horizontal row; on desktop each has its own heading.
+            <div key={group.id} className="contents lg:block">
+              {group.label && (
+                <SidebarGroupHeading first={index === 0}>{group.label}</SidebarGroupHeading>
+              )}
+              <div className="contents lg:flex lg:flex-col lg:gap-0.5">
+                {group.items.map((item) => {
+                  const active = item === activeItem;
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      aria-current={active ? "page" : undefined}
+                      title={item.external ? `${item.label} (صفحهٔ جداگانه)` : undefined}
+                      className={sidebarItemClass(active)}
+                    >
+                      <SidebarItemContent
+                        icon={item.icon}
+                        label={item.label}
+                        active={active}
+                        tag={item.tag}
+                        external={item.external}
+                      />
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+      </AdminSidebar>
 
-      <div className="flex flex-1 min-h-0">
-        <nav className="w-56 shrink-0 border-r border-border bg-surface/40 py-4 px-3 flex flex-col gap-1">
-          {navItems.map(({ label, to, icon: Icon, badge }) => {
-            const isActive = currentPath === to || (to !== "/admin/data" && currentPath.startsWith(to));
-            return (
-              <Link
-                key={to}
-                to={to}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
-                  isActive
-                    ? "bg-primary/10 text-primary font-medium"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50",
-                )}
-              >
-                <Icon className="size-4 shrink-0" />
-                <span className="flex-1">{label}</span>
-                {badge && (
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600">
-                    {badge}
+      <div className="min-w-0 lg:overflow-y-auto">
+        <header className="border-b border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur sm:px-7 lg:sticky lg:top-0 lg:z-10 lg:px-10">
+          <nav aria-label="مسیر صفحه" className="mx-auto max-w-[1500px]">
+            <ol className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+              <li>
+                <Link to="/admin" className={crumbLink}>
+                  مدیریت
+                </Link>
+              </li>
+              <li aria-hidden="true">
+                <ChevronLeft className="size-3.5 text-slate-300" />
+              </li>
+              <li>
+                {subPage ? (
+                  <Link to="/admin/data" className={crumbLink}>
+                    عملیات داده
+                  </Link>
+                ) : (
+                  <span aria-current="page" className="font-semibold text-slate-900">
+                    عملیات داده
                   </span>
                 )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <main className="flex-1 overflow-auto p-6">{children}</main>
+              </li>
+              {subPage && (
+                <>
+                  <li aria-hidden="true">
+                    <ChevronLeft className="size-3.5 text-slate-300" />
+                  </li>
+                  <li aria-current="page" className="font-semibold text-slate-900">
+                    {subPage.label}
+                  </li>
+                </>
+              )}
+            </ol>
+          </nav>
+        </header>
+        <main className="mx-auto w-full max-w-[1500px] min-w-0 p-4 sm:p-7 lg:px-10 lg:py-8">
+          {children}
+        </main>
       </div>
     </div>
   );

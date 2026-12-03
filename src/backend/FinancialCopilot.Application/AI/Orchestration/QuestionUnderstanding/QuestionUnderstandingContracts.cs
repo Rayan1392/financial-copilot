@@ -178,6 +178,9 @@ public static class CapabilityPromptSection
                     .Append(persianNames.Length == 0 ? "-" : string.Join(" / ", persianNames))
                     .Append(" | ").Append(persianExample is null ? "-" : $"«{persianExample}»")
                     .Append(" | ").Append(englishExample is null ? "-" : $"\"{englishExample}\"");
+                // Feature 180: the words the model returns in operations for this capability.
+                if (definition.PromptOperations is { Count: > 0 } operations)
+                    builder.Append(" | operations: ").Append(string.Join(", ", operations));
             }
 
             return builder.ToString();

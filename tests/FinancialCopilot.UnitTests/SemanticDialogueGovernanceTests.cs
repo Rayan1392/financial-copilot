@@ -48,8 +48,10 @@ public sealed class SemanticDialogueGovernanceTests
         var covered = cases.SelectMany(item => item.RequiredExecutors).Distinct(StringComparer.Ordinal).ToArray();
         // registered_financial_source (Feature 141) has no deterministic route: only the model reaches it through the
         // query_registered_financial_source tool, so this deterministic offline dataset cannot select it. Its
-        // regression coverage is the Feature 141 planner, compiler and chat tests.
-        string[] modelToolOnly = ["registered_financial_source"];
+        // regression coverage is the Feature 141 planner, compiler and chat tests. fund_holders (Feature 180) is reached
+        // by the model's proposal or by the gate's fixed fallback rules, not by the deterministic interpreter; its
+        // coverage is FundHolders180Tests.
+        string[] modelToolOnly = ["registered_financial_source", "fund_holders"];
         Assert.All(registry.GetEnabled().Where(definition => !modelToolOnly.Contains(definition.Code)),
             definition => Assert.Contains(definition.Code, covered));
         Assert.Contains(cases, item => item.Channel == "telegram");

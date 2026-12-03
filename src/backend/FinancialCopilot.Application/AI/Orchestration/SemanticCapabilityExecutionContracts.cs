@@ -321,6 +321,10 @@ public static class SemanticBillingCompletionStatus
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard fundCard } when fundCard.HasRows()
             => FundPortfolioBillingPolicy.AnsweredStatus,
+            // Feature 180: a fund holders card that lists a fund settles at one credit.
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
+            Payload: FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard holdersCard } when holdersCard.HasRows()
+            => FundHoldersBillingPolicy.AnsweredStatus,
         _ => For(result.Status)
     };
 
@@ -472,6 +476,7 @@ public static class SemanticRouteMapping
         DetectedIntent.OptionComparison => OptionComparisonCapability.Code,
         DetectedIntent.ProductionSalesTrend => ProductionSalesTrendCapability.Code,
         DetectedIntent.FundPortfolio => FundPortfolioCapability.Code,
+        DetectedIntent.FundHolders => FundHoldersCapability.Code,
         DetectedIntent.OptionContractAnalysis => OptionAnalyticsCapability.ContractAnalysisCode,
         DetectedIntent.OptionVolatility => OptionAnalyticsCapability.VolatilityCode,
         DetectedIntent.OptionScenario => OptionAnalyticsCapability.ScenarioCode,

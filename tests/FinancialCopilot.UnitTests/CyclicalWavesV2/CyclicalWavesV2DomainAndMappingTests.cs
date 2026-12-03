@@ -264,6 +264,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Feature 180: the fund holders answer is behind FundHoldersAnswers:Enabled, off by default in both modes.
+            if (route == CapabilityExecutionRoutes.FundHolders)
+            {
+                Assert.Equal(ChatCapabilityAvailability.FundHoldersUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.FundHoldersUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             Assert.True(inNoavaran.IsAvailable, route);
             Assert.Equal(ChatCapabilityAvailability.CyclicalWavesSupportedRoutes.Contains(route), inCyclicalWaves.IsAvailable);
             if (!inCyclicalWaves.IsAvailable)

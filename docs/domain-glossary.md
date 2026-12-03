@@ -130,6 +130,10 @@ A name users type for a fund in chat, such as «اهرم» or «مفید اطل�
 
 Changes of one holding within a monthly portfolio disclosure (Feature 179). A **new entry** is a holding with no shares at the start of the month and some at the end. A **full exit** is a holding with shares at the start and none at the end. A holding held at both ends is an **increase**, a **decrease** or **unchanged** by its share count.
 
+### Fund Holders of a Share (دارندگان صندوقی سهم)
+
+The funds whose monthly portfolio disclosures show one company's ordinary shares (Feature 180). A fund **holds** the share when its latest active report in the asked window ends the month with some shares. Lines of the company's instruments (IRO1 and IRO3) are summed per fund and month; rights (حق تقدم) are not counted (OQ-324). A fund **entered** or **left** the share in the window when one of its months there was a new entry or a full exit; it **bought** or **sold** when its purchases or sales in the window were above zero. The window is the last 1–6 months of stored reports, three by default. A fund that did not file the latest month is shown with its own latest month.
+
 ### Bonus Shares (سهام جایزه)
 
 Shares a fund receives from a capital increase out of the company's reserves. In a monthly portfolio disclosure they appear as a purchase with zero cost (OQ-310). They are not counted in the fund's purchases of the month. A partly paid line («۵۰٪ تادیه») is shown under its main symbol once a data admin links it.

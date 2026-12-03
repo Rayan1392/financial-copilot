@@ -93,7 +93,9 @@ public sealed record AssistantMessagePayload(
     // Feature 178 slice 2: the rewritten question this answer was computed for; null on every other turn.
     QuestionRewrite? QuestionRewrite = null,
     // Feature 179: the fund portfolio card as answered; null on every other turn and on old payloads.
-    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null);
+    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
+    // Feature 180: the fund holders card; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null);
 
 public sealed record ConversationExchange(
     Guid ConversationId,

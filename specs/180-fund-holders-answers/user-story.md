@@ -121,17 +121,17 @@ Chat card `FundHoldersCard` (`src/frontend/src/components/app/fund-holders-card.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: «چند صندوق فولاد دارند؟» with three funds holding it in the latest month returns the card with 3 holders, by weight, and a coverage line.
-- [ ] AC-02: «کدام صندوق‌ها در سه ماه اخیر وارد فملی شدند؟» lists the funds with a `NewEntry` month in the last 3 months, newest first.
-- [ ] AC-03: «کدام صندوق‌ها از خودرو خارج شدند؟» lists `FullExit` funds in the default 3 months with their sale amount.
-- [ ] AC-04: A question for 12 months is answered for 6 months and says so.
-- [ ] AC-05: The share's IRO1 and IRO3 lines and a line mapped by an admin after import are counted as one share; a rights line is not.
-- [ ] AC-06: The interpreter's proposal `fund_holders` with `operations: ["exits"]` routes to the capability; without operations, the measure comes from the words; without any proposal, the fallback rules match «کدام صندوق‌ها فولاد دارند؟».
-- [ ] AC-07: «پرتفوی صندوق اهرم» still opens the fund card; «کدام صندوق‌ها اهرم دارند؟» is not taken by the fund card matcher.
-- [ ] AC-08: No fund holds the share: one sentence with the coverage, no credit charged; a card with rows charges 1 credit.
-- [ ] AC-09: Switch off: the availability answer, no credit.
-- [ ] AC-10: The card shows the asked list first, the others folded, details on click, the «پرتفوی کامل این صندوق» button sends the fund question; no sideways scroll at 360 px; the picture has no buttons.
-- [ ] AC-11: The Telegram reply is the text answer of requirement 9.
+- [x] AC-01: «چند صندوق فولاد دارند؟» with three funds holding it in the latest month returns the card with 3 holders, by weight, and a coverage line.
+- [x] AC-02: «کدام صندوق‌ها در سه ماه اخیر وارد فملی شدند؟» lists the funds with a `NewEntry` month in the last 3 months, newest first.
+- [x] AC-03: «کدام صندوق‌ها از خودرو خارج شدند؟» lists `FullExit` funds in the default 3 months with their sale amount.
+- [x] AC-04: A question for 12 months is answered for 6 months and says so.
+- [x] AC-05: The share's IRO1 and IRO3 lines and a line mapped by an admin after import are counted as one share; a rights line is not.
+- [x] AC-06: The interpreter's proposal `fund_holders` with `operations: ["exits"]` routes to the capability; without operations, the measure comes from the words; without any proposal, the fallback rules match «کدام صندوق‌ها فولاد دارند؟».
+- [x] AC-07: «پرتفوی صندوق اهرم» still opens the fund card; «کدام صندوق‌ها اهرم دارند؟» is not taken by the fund card matcher.
+- [x] AC-08: No fund holds the share: one sentence with the coverage, no credit charged; a card with rows charges 1 credit.
+- [x] AC-09: Switch off: the availability answer, no credit.
+- [x] AC-10: The card shows the asked list first, the others folded, details on click, the «پرتفوی کامل این صندوق» button sends the fund question; no sideways scroll at 360 px; the picture has no buttons.
+- [x] AC-11: The Telegram reply is the text answer of requirement 9.
 - [ ] AC-12: On production, after the owner imports several funds, the owner asks a few of these questions in his own words (owner's check).
 
 ## Assumptions

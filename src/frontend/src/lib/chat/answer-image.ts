@@ -76,6 +76,14 @@ export function fundPortfolioImageFileName(fund: string, periodEndJalali: string
   return `پرتفوی-صندوق-${safeFileSymbol(fund)}-${month}.png`;
 }
 
+/** Feature 180: file name of a shared fund holders picture: the share and the window's last month end. */
+export function fundHoldersImageFileName(symbol: string, periodEndJalali: string | null): string {
+  const month = periodEndJalali
+    ? periodEndJalali.replaceAll("/", "-")
+    : exportDate().replaceAll("/", "-");
+  return `صندوق‌ها-و-${safeFileSymbol(symbol)}-${month}.png`;
+}
+
 /** File name of a shared production and sales picture: the symbol and today's Jalali date. */
 export function productionSalesImageFileName(symbol: string): string {
   return `تولید-و-فروش-${safeFileSymbol(symbol)}-${exportDate().replaceAll("/", "-")}.png`;

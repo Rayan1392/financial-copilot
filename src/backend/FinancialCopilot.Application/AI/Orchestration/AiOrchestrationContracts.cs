@@ -44,7 +44,9 @@ public enum DetectedIntent
     // Change 077 «production-sales-quantity-chart»: monthly production and sales quantities (V2).
     ProductionSalesTrend,
     // Feature 179: the monthly portfolio card of one fund (V2).
-    FundPortfolio
+    FundPortfolio,
+    // Feature 180: which funds hold, entered, left, bought or sold one share (V2).
+    FundHolders
 }
 
 public sealed record IntentDetectionInput(
@@ -210,7 +212,9 @@ public sealed record AiQueryResponse(
     // Feature 178 slice 2: the rewritten question this answer was computed for.
     QuestionRewrite? QuestionRewrite = null,
     // Feature 179: the fund portfolio card; null on every other turn.
-    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null);
+    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
+    // Feature 180: the fund holders card; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,

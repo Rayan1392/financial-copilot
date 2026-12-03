@@ -29,6 +29,8 @@ public static class AiQueryBillingOperationSelector
                     OptionAnalyticsCapability.ScenarioCode or OptionAnalyticsCapability.ScreenCode => DefaultOperationCode,
                 // Feature 179: one credit per fund card with rows (OQ-307).
                 FundPortfolioCapability.Code => DefaultOperationCode,
+                // Feature 180: one credit per fund holders card that lists a fund.
+                FundHoldersCapability.Code => DefaultOperationCode,
                 _ => DefaultOperationCode
             };
         }

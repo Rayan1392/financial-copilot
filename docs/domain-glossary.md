@@ -472,6 +472,15 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
   newer list (`NoNewData` otherwise).
 - **History backfill (دریافت فهرست‌های گذشته)**: a one-off read of the lists of earlier days through TSETMC's dated service, stored
   before a share's oldest snapshot (change `history-backfill`).
+- **Change set** (Feature 182): what changed between the newest stored list of a share and an earlier one — the list before it
+  («آخرین تغییر») or the list in force 7, 30 or 90 days earlier. Unchanged holders are left out.
+- **Purchase / sale (خرید / فروش)** in a change set: a holder present in both lists whose share count rose or fell. The count of
+  shares is known, so the words are used.
+- **Entry to / exit from the list (ورود به فهرست / خروج از فهرست)**: a holder in only one of the two lists. The list holds holders
+  of 1% or more, so this means crossing 1%, not a first purchase or a full sale; the size of the change is not published.
+- **Capital change guard**: two lists whose implied share count of the company (sum of shares ÷ sum of percent) differ by more
+  than 0.5% (1% for lists of fewer than three holders) are not compared in shares: the change set is in percentage points only,
+  without «خرید / فروش» and without a value (OQ-335).
 - **Provider date**: TSETMC's own date of a backfilled list (`ProviderDate`). Such a snapshot's `ObservedOn` is the list date
   before it, the session whose trades the list follows; a daily snapshot has no provider date.
 

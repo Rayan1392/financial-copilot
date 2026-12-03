@@ -46,7 +46,9 @@ public enum DetectedIntent
     // Feature 179: the monthly portfolio card of one fund (V2).
     FundPortfolio,
     // Feature 180: which funds hold, entered, left, bought or sold one share (V2).
-    FundHolders
+    FundHolders,
+    // Feature 182: the major shareholders of one share and what changed (V2).
+    MajorShareholders
 }
 
 public sealed record IntentDetectionInput(
@@ -214,7 +216,8 @@ public sealed record AiQueryResponse(
     // Feature 179: the fund portfolio card; null on every other turn.
     FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
-    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null);
+    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,

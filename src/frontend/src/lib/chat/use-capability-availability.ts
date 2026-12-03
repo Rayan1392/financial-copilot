@@ -25,6 +25,8 @@ export function useChatCapabilityAvailability(): {
   optionAnswerRefreshGapSeconds: number;
   /** Feature 179: the fund card's month chips load other months. */
   fundPortfolio: boolean;
+  /** Feature 182: the symbol menu offers «سهامداران عمده». */
+  majorShareholders: boolean;
 } {
   const { data } = useQuery({
     queryKey: CHAT_CAPABILITY_AVAILABILITY_QUERY_KEY,
@@ -49,5 +51,6 @@ export function useChatCapabilityAvailability(): {
       data?.optionAnswerRefresh === true && (data.optionAnswerRefreshGapSeconds ?? 0) > 0,
     optionAnswerRefreshGapSeconds: data?.optionAnswerRefreshGapSeconds ?? 0,
     fundPortfolio: data?.fundPortfolio === true,
+    majorShareholders: data?.majorShareholders === true,
   };
 }

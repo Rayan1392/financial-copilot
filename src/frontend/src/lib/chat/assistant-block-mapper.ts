@@ -1,4 +1,5 @@
 import { parseFundHoldersCard } from "@/lib/chat/fund-holders";
+import { parseMajorShareholdersCard } from "@/lib/chat/major-shareholders";
 import { parseFundPortfolioCard } from "@/lib/chat/fund-portfolio";
 import { parseProductionSalesTrend } from "@/lib/chat/production-sales-trend";
 import type {
@@ -61,6 +62,7 @@ export function mapAssistantBlock(
       parseProductionSalesTrend(content?.productionSalesTrendResult) ?? undefined,
     fundPortfolio: parseFundPortfolioCard(content?.fundPortfolioCard) ?? undefined,
     fundHolders: parseFundHoldersCard(content?.fundHoldersCard) ?? undefined,
+    majorShareholders: parseMajorShareholdersCard(content?.majorShareholdersCard) ?? undefined,
     disclosureListingResult: content?.disclosureListingResult,
     psVisualizationResult: content?.psVisualizationResult,
     financialStatementAnalysisResult,

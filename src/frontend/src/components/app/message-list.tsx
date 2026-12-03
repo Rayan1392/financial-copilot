@@ -50,6 +50,9 @@ import { OptionAnswerMessageContext } from "@/components/app/option-answer-refre
 import { OptionAnswerRefreshScopeProvider } from "@/components/app/option-answer-refresh-scope";
 import { ProductionSalesTrendCard } from "@/components/app/production-sales-trend-card";
 import { FundHoldersCard } from "@/components/app/fund-holders-card";
+import { MajorShareholdersCard } from "@/components/app/major-shareholders-card";
+import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
+import type { MajorShareholdersView, MajorShareholdersWindow } from "@/lib/chat/major-shareholders";
 import { FundPortfolioCard } from "@/components/app/fund-portfolio-card";
 import { FundPortfolioMonthScopeProvider } from "@/components/app/fund-portfolio-month-scope";
 import {
@@ -332,6 +335,18 @@ function AssistantBlock({
         ),
       }
     : undefined;
+  // Feature 182: the major shareholders card replaces its text on screen. The view and the period on screen are kept
+  // here, so the pictures show what the reader chose.
+  const majorShareholders = block.majorShareholders ?? null;
+  const [shareholdersView, setShareholdersView] = useState<MajorShareholdersView>(
+    majorShareholders?.view ?? "list",
+  );
+  const [shareholdersWindow, setShareholdersWindow] = useState<MajorShareholdersWindow>(
+    majorShareholders?.window ?? "latest",
+  );
+  const shareholderFormats = majorShareholders
+    ? majorShareholdersPictures(majorShareholders, shareholdersWindow)
+    : undefined;
   const financialStatementAnalysis = block.financialStatementAnalysisResult;
   const dailyTradesSource = "منبع: آمار معاملات روزانه";
   const sourceMatch = message.match(/\s*(منبع: آمار معاملات روزانه)[.。]?\s*$/u);
@@ -374,7 +389,8 @@ function AssistantBlock({
     !optionAnalytics &&
     !productionSales &&
     !fundPortfolio &&
-    !fundHolders;
+    !fundHolders &&
+    !majorShareholders;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
   // comparison renders its full table, also where the screen shows cards.
@@ -451,7 +467,8 @@ function AssistantBlock({
           optionAnalytics ||
           productionSales ||
           fundPortfolio ||
-          fundHolders) && (
+          fundHolders ||
+          majorShareholders) && (
           <div className="space-y-1">
             {showsMarkdown && (
               <MarkdownMessage content={displayMessage} direction={isRtlMessage ? "rtl" : "ltr"} />
@@ -478,6 +495,15 @@ function AssistantBlock({
             )}
             {fundPortfolio && (
               <FundPortfolioCard data={fundPortfolio} onDataChange={setFundPortfolio} />
+            )}
+            {majorShareholders && (
+              <MajorShareholdersCard
+                data={majorShareholders}
+                view={shareholdersView}
+                window={shareholdersWindow}
+                onViewChange={setShareholdersView}
+                onWindowChange={setShareholdersWindow}
+              />
             )}
             {fundHolders && (
               <FundHoldersCard
@@ -599,6 +625,7 @@ function AssistantBlock({
             text={displayMessage}
             onRegenerate={onRegenerate}
             image={answerImage}
+            imageFormats={shareholderFormats}
             disabled={actionsDisabled}
           />
         )}

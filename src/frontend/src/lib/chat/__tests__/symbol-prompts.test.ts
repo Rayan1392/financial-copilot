@@ -21,6 +21,16 @@ describe("symbol prompts (D-Q1: one shared module)", () => {
     });
   });
 
+  it("adds the major shareholders shortcut only when the API makes it available", () => {
+    expect(symbolAnalysisPrompts("فولاد").map((prompt) => prompt.id)).not.toContain(
+      "major-shareholders",
+    );
+    expect(symbolAnalysisPrompts(" فولاد ", { majorShareholders: true }).at(-1)).toEqual({
+      id: "major-shareholders",
+      text: "سهامداران عمده فولاد",
+    });
+  });
+
   it("prefills the composer with the symbol and a trailing space", () => {
     expect(symbolQuestionPrefill("شپنا")).toBe("شپنا ");
   });

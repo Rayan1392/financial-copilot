@@ -15,8 +15,8 @@ public sealed class ConversationalCapabilityRegistryTests
         // added the gate-routed option_comparison capability; 27 since Feature 170 added option_contract_analysis and
         // option_volatility; 28 since Feature 171 added option_scenario; 29 since Feature 172 added option_screen; 30 since
         // the 077 change production-sales-quantity-chart added production_sales_trend; 31 since Feature 179 added
-        // fund_portfolio; 32 since Feature 180 added fund_holders.
-        Assert.Equal(32, registry.GetAll().Count);
+        // fund_portfolio; 32 since Feature 180 added fund_holders; 33 since Feature 182 added major_shareholders.
+        Assert.Equal(33, registry.GetAll().Count);
         Assert.DoesNotContain(registry.GetAll(), definition => definition.Code is "unknown" or "clarification");
         Assert.All(registry.GetAll(), definition =>
         {

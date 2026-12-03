@@ -79,7 +79,9 @@ public sealed class AiFacadeController(
             OptionAnswerRefresh: optionAnswers?.RefreshEnabled == true,
             OptionAnswerRefreshGapSeconds: optionAnswers?.RefreshEnabled == true ? optionAnswers.RefreshMinimumGapSeconds : 0,
             FundPortfolio: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.FundPortfolio, FundPortfolioCapability.Code).IsAvailable == true));
+                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.FundPortfolio, FundPortfolioCapability.Code).IsAvailable == true,
+            MajorShareholders: routingScope?.IsActive == true &&
+                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.MajorShareholders, MajorShareholdersCapability.Code).IsAvailable == true));
     }
 
     [HttpPost("query")]

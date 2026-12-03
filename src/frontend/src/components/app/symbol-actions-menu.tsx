@@ -27,7 +27,8 @@ export function SymbolActionsMenu({
   trigger: ReactNode;
 }) {
   const { ask, askAbout } = useOpenNewChat("/chat");
-  const { valuationGaugeCards, productionSalesTrend } = useChatCapabilityAvailability();
+  const { valuationGaugeCards, productionSalesTrend, majorShareholders } =
+    useChatCapabilityAvailability();
   const optionCalls = useHasListedOptions(symbol);
   return (
     <DropdownMenu dir="rtl">
@@ -46,6 +47,7 @@ export function SymbolActionsMenu({
           valuationGauges: valuationGaugeCards,
           optionCalls,
           productionSales: productionSalesTrend,
+          majorShareholders,
         }).map((prompt) => (
           <DropdownMenuItem key={prompt.id} onSelect={() => ask(prompt.text)}>
             <Sparkles className="size-3.5 text-emerald" aria-hidden="true" />

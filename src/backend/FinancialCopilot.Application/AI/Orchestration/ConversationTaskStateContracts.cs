@@ -171,7 +171,8 @@ public sealed class ConversationDialogueGate(
     QuestionUnderstandingOptions? understandingOptions = null,
     IQuestionRewriteProvider? questionRewriteProvider = null,
     IFundPortfolioMatcher? fundPortfolioMatcher = null,
-    IFundHoldersMatcher? fundHoldersMatcher = null) : IConversationDialogueGate
+    IFundHoldersMatcher? fundHoldersMatcher = null,
+    IMajorShareholdersMatcher? majorShareholdersMatcher = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -238,6 +239,13 @@ public sealed class ConversationDialogueGate(
                           productionRequest is null && fundPortfolioMatcher is not null && capabilityRegistry is not null
             ? await fundPortfolioMatcher.MatchAsync(request, cancellationToken)
             : null;
+        // Feature 182: a major shareholders question, after the fund card and before the peer comparison and the sales
+        // rules, which own «فروش» («خرید و فروش سهامداران عمده فولاد»). No model call for these wordings.
+        var shareholdersMatch = isV2 && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
+                                productionRequest is null && fundRequest is null && majorShareholdersMatcher is not null &&
+                                capabilityRegistry is not null
+            ? await majorShareholdersMatcher.MatchAsync(request, cancellationToken)
+            : null;
         // c9103364: an explicit sales-report request is interpreted without the model, so its company mentions are
         // the interpreter's own (UserExplicit) spans rather than model-proposed ones.
         QueryInterpretation? salesReportInterpretation = null;
@@ -256,6 +264,9 @@ public sealed class ConversationDialogueGate(
             ?? (fundRequest is null || capabilityRegistry is null
                 ? null
                 : FundPortfolioIntentRules.BuildInterpretation(request.Message, fundRequest, capabilityRegistry.Version))
+            ?? (shareholdersMatch is null || capabilityRegistry is null
+                ? null
+                : MajorShareholdersIntentRules.BuildInterpretation(request.Message, shareholdersMatch, capabilityRegistry.Version))
             ?? (isV2 ? TryInterpretPeerComparison(request) : null)
             ?? (isV2 && SalesReportIntentRules.IsExplicitDataRequest(request)
                 ? salesReportInterpretation = interpreter.Interpret(request.Message, grounding)
@@ -483,6 +494,23 @@ public sealed class ConversationDialogueGate(
                     QuerySlotValidationState.Valid,
                     capability))
                 .ToArray();
+        // Feature 182: the view and the period travel in the task state, so a clarified share keeps them. A turn that
+        // only answers a clarification keeps the request stored with the task.
+        if (detectedCapability == MajorShareholdersCapability.Code && capability == MajorShareholdersCapability.Code)
+        {
+            var shareholdersRequest = shareholdersMatch?.Request ?? MajorShareholdersIntentRules.RequestFrom(request.Message, interpretation);
+            validatedFrameSlots = validatedFrameSlots
+                .Where(slot => slot.Type != QuerySlotType.MetricSet)
+                .Append(new ResolvedQuerySlot(
+                    QuerySlotType.MetricSet,
+                    shareholdersRequest.SlotValue,
+                    shareholdersMatch is null ? QueryValueProvenance.ModelProposed : QueryValueProvenance.UserExplicit,
+                    1m,
+                    QuerySlotValidationState.Valid,
+                    capability))
+                .ToArray();
+        }
+
         // Feature 180: the measure and the window travel in the task state, so a clarified share keeps them. A turn that
         // only answers a clarification keeps the request stored with the task.
         if (detectedCapability == FundHoldersCapability.Code && capability == FundHoldersCapability.Code)

@@ -70,7 +70,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     bool OptionAnswerRefresh = false,
     int OptionAnswerRefreshGapSeconds = 0,
     // Feature 179: the fund portfolio card, behind FundPortfolioAnswers:Enabled.
-    bool FundPortfolio = false);
+    bool FundPortfolio = false,
+    // Feature 182: the major shareholders answer, behind MajorShareholdersAnswers:Enabled.
+    bool MajorShareholders = false);
 
 /// <summary>
 /// Change 168 «option-answer-refresh»: the option payload of a message computed from the data stored now; the member
@@ -142,7 +144,8 @@ public sealed record AiQueryHttpResponse(
     // Feature 179: the fund portfolio card; absent on every other answer.
     FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
-    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null);
+    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -446,7 +449,8 @@ public sealed record AssistantMessageContentResponse(
     // Feature 179: the fund portfolio card; absent on every other answer.
     FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
-    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null);
+    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,

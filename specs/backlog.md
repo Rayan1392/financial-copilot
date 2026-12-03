@@ -97,3 +97,7 @@ Ideas and deferred work that are not yet a spec.
 - Feature 181: link a major shareholder to a company or fund of the catalog (names are TSETMC's free text); needed before «which companies does X hold» answers.
 - Feature 181: alerts when a major shareholder enters, leaves or changes a holding (Feature 175's delivery could carry them).
 - Feature 181: a retention rule or cleanup for `MajorShareholderSyncRuns` (about ten rows a week; none in v1).
+- Feature 182 (OQ-342): the reverse question «شستا در کدام شرکت‌ها سهامدار عمده است؟» (holder → companies; `MajorShareholderHoldings.HolderNameKey` is indexed for it). Until then the fixed rules leave it to the model.
+- Feature 182 (OQ-343): a threshold other than 1% («سهامداران بالای ۵ درصد فولاد»); today such a message is left to the model and gets the whole list.
+- Feature 182: several Instagram pages (carousel) when a period has more changes than one picture holds; pictures in Telegram; a chart of one holder's holding over time; alerts on a holder entering or leaving.
+- Feature 182: a shortcut for a conversation's active symbol («سهامدارانش؟») was not verified end to end; the fixed rules match it without a share and the existing clarification asks for the symbol when the conversation gives none.

@@ -18,7 +18,8 @@ import { cn } from "@/lib/utils";
  * Feature 179, change `changes-board`: the changes section of the fund portfolio card. Four counters that filter;
  * without a filter, the entries and exits side by side with large symbols, then the month's largest purchases and
  * sales on one scale. A click on a symbol opens its details under its section. Colour always comes with an icon and a
- * word. The answer picture draws the same view without buttons, without the details and without the six-symbol limit.
+ * word. The answer picture (change `picture-top-part`) draws the counters and then the box each counter opens, every
+ * symbol of each kind, without buttons and details; it has no board and no purchases and sales.
  */
 
 const BOARD_LIMIT = 6;
@@ -187,7 +188,23 @@ export function FundPortfolioChanges({
         })}
       </div>
 
-      {filter ? (
+      {picture ? (
+        // The picture draws the box each counter opens, in counter order; a kind without symbols has no box.
+        <div className="space-y-2">
+          {FILTERS.map((item) => {
+            const items = filtered(data, item.id);
+            return items.length === 0 ? null : (
+              <FilteredColumn
+                key={item.id}
+                filter={item.id}
+                items={items}
+                picture
+                button={(holding) => button(holding, "board")}
+              />
+            );
+          })}
+        </div>
+      ) : filter ? (
         <FilteredColumn
           filter={filter}
           items={filtered(data, filter)}
@@ -232,7 +249,7 @@ export function FundPortfolioChanges({
         onClose={() => setOpen(null)}
       />
 
-      {!filter && flowItems.length > 0 && (
+      {!picture && !filter && flowItems.length > 0 && (
         <div className="space-y-1">
           <h4 className="flex items-baseline justify-between gap-2 text-xs font-semibold text-foreground">
             <span>بیشترین خرید و فروش ماه</span>

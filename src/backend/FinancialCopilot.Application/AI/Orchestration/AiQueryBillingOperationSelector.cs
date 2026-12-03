@@ -31,6 +31,8 @@ public static class AiQueryBillingOperationSelector
                 FundPortfolioCapability.Code => DefaultOperationCode,
                 // Feature 180: one credit per fund holders card that lists a fund.
                 FundHoldersCapability.Code => DefaultOperationCode,
+                // Feature 182: one credit per major shareholders card that lists a holder.
+                MajorShareholdersCapability.Code => DefaultOperationCode,
                 _ => DefaultOperationCode
             };
         }

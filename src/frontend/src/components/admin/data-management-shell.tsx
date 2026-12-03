@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   PieChart,
   Plug,
+  Users,
   Waves,
   type LucideIcon,
 } from "lucide-react";
@@ -46,6 +47,7 @@ const navGroups: NavGroup[] = [
       { label: "رابط فعلی نواوران", to: "/admin/data/noavaran", icon: Plug },
       { label: "پل StockMarketDB", to: "/admin/data/stockmarket", icon: Database, tag: "موقت" },
       { label: "CyclicalWaves v2", to: "/admin/data/cyclicalwaves-v2", icon: Waves },
+      { label: "سهامداران عمده", to: "/admin/data/shareholders", icon: Users },
     ],
   },
   {

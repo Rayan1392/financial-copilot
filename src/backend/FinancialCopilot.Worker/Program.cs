@@ -143,6 +143,8 @@ builder.Services.AddHostedService<NadpcoScheduledSyncWorker>();
 builder.Services.AddHostedService<MetricAliasLearningWorker>();
 builder.Services.AddHostedService<TsetmcPollingWorker>();
 builder.Services.AddHostedService<TsetmcMarketWatchWorker>();
+// Feature 181: major shareholders (TsetmcShareholders:Enabled); does nothing when switched off.
+builder.Services.AddHostedService<MajorShareholdersSyncWorker>();
 // Feature 148 retired the legacy CyclicalWaves integration: ComprehensiveAnalysisDailySyncWorker,
 // CyclicalWavesDataAcquisitionWorker remains unhosted. This calculation worker
 // is restored only when configured to consume the independent v2 data.

@@ -24,6 +24,7 @@ import {
   type FundPortfolioMonthResult,
 } from "@/lib/chat/fund-portfolio";
 import type { FundHoldersCard } from "@/lib/chat/fund-holders";
+import type { MajorShareholdersCard } from "@/lib/chat/major-shareholders";
 
 export interface ChatThread {
   id: string;
@@ -84,6 +85,8 @@ export interface AssistantChatBlock {
   fundPortfolio?: FundPortfolioCard | null;
   /** Feature 180: the funds that hold, entered, left, bought or sold one share, validated (live and history). */
   fundHolders?: FundHoldersCard | null;
+  /** Feature 182: the major shareholders card; the text answer stays for Telegram and history. */
+  majorShareholders?: MajorShareholdersCard | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -517,6 +520,8 @@ export interface AssistantContentResponse {
   fundPortfolioCard?: unknown;
   /** Feature 180: parsed by `parseFundHoldersCard`; an unknown shape shows the text answer. */
   fundHoldersCard?: unknown;
+  /** Feature 182: parsed by `parseMajorShareholdersCard`; an unknown shape shows the text answer. */
+  majorShareholdersCard?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -821,6 +826,8 @@ export interface ChatCapabilityAvailability {
   optionAnswerRefreshGapSeconds?: number;
   /** Feature 179: the fund portfolio card and its month switch; absent on an older API. */
   fundPortfolio?: boolean;
+  /** Feature 182: major shareholders answers and their symbol shortcut; absent on an older API. */
+  majorShareholders?: boolean;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })

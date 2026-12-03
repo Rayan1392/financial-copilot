@@ -3,6 +3,21 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.50.0
+
+- Released on 2026-12-03 (MINOR: two Added items). Feature 180 fund holders answers («کدام صندوق‌ها X دارند/وارد/خارج
+  شدند»); Feature 179 changes `delete-report` (admin «حذف» of a stored monthly report), `picture-top-part` (shorter card
+  picture) and `unresolved-names` (BUG-095); Change 055 «عملیات داده» redesign; Change 037 users filters and BUG-094
+  admin sidebar.
+- One migration ran on API start (owner acknowledged, no backup): `AddFundHoldersIndexes`. No Telegram gateway change.
+  New `.env` key: `FundHoldersAnswers__Enabled` (default false; owner turns it on with `docker compose up -d api`).
+- Release commit `98052758`; prod merge `1c7af23c`; annotated tag `v1.50.0`. Deploy run 47056030083 succeeded;
+  `/releases` lists 1.50.0 first. prod and develop still differ in four files that predate this release
+  (`.deepcode/settings.json`, one SKILL.md, two docker-compose override files).
+- Open: Feature 180 owner checks; BUG-095 AC-09 (re-import the second fund's month), delete-report AC-08 (delete and
+  re-import on production), picture AC-04 (phone), OQ-326 (reactivate the replaced revision or not); Change 055 AC-08,
+  Change 037 AC-07 and OQ-317.
+
 ## Release 1.49.0
 
 - Released on 2026-12-03 (MINOR: notable Changed items). Feature 179 change `changes-board` (entries/exits board on the

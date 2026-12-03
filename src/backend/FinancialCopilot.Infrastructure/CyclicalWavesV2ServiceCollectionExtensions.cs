@@ -130,6 +130,10 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<IFundHoldersMatcher, FundHoldersMatcher>();
         services.AddSingleton<IFundHoldersObserver, FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.FundHoldersTelemetry>();
         services.AddScoped<IConversationalCapabilityExecutor, FundHoldersCapabilityExecutor>();
+        // Feature 182: the major shareholders of one share; off by default, read-only over the lists Feature 181 stores.
+        services.AddScoped<IMajorShareholdersMatcher, MajorShareholdersMatcher>();
+        services.AddSingleton<IMajorShareholdersObserver, FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.MajorShareholdersTelemetry>();
+        services.AddScoped<IConversationalCapabilityExecutor, MajorShareholdersCapabilityExecutor>();
         var optionAnalyticsSection = FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName;
         services.AddSingleton<IChatCapabilityAvailability>(new ChatCapabilityAvailability(
             financialData.ChatProvider, capabilitySources, relativeValuationEnabled, valuationGaugeCardsEnabled,
@@ -143,7 +147,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             configuration.GetValue<bool>(
                 $"{FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioAnswersOptions.SectionName}:Enabled"),
             configuration.GetValue<bool>(
-                $"{FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersAnswersOptions.SectionName}:Enabled")));
+                $"{FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersAnswersOptions.SectionName}:Enabled"),
+            configuration.GetValue<bool>(
+                $"{FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersAnswersOptions.SectionName}:Enabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

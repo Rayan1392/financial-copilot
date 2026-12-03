@@ -1,0 +1,65 @@
+using FinancialCopilot.Domain.Financial.Services;
+
+namespace FinancialCopilot.Domain.Financial.Shareholders;
+
+/// <summary>
+/// Feature 181: the name of a major shareholder as TSETMC publishes it, and the key that matches it across days. TSETMC
+/// writes Arabic «ي» and «ك», irregular spaces and punctuation («شركت سرمايه گذاري .ا.فارس»); the key folds them.
+/// </summary>
+public sealed record ShareholderName
+{
+    private ShareholderName(string display, string key) => (Display, Key) = (display, key);
+
+    /// <summary>The name with Persian letters and single spaces, as shown to the admin.</summary>
+    public string Display { get; }
+
+    /// <summary>Matching key: no spaces, punctuation or invisible marks, Persian letters.</summary>
+    public string Key { get; }
+
+    /// <summary>Null when the name has no letter or digit left after folding.</summary>
+    public static ShareholderName? Create(string? raw)
+    {
+        var key = PersianSymbolNormalizer.Normalize(raw);
+        if (key.Length == 0) return null;
+
+        var display = string.Join(' ', raw!
+            .Replace('ي', 'ی')
+            .Replace('ك', 'ک')
+            .Replace('‌', ' ')
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return new ShareholderName(display, key);
+    }
+
+    /// <summary>A name read back from storage with the key it was stored with.</summary>
+    public static ShareholderName Stored(string display, string key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("A stored holder needs its key.", nameof(key));
+        return new ShareholderName(display, key);
+    }
+
+    public bool Equals(ShareholderName? other) => other is not null && other.Key == Key;
+
+    public override int GetHashCode() => Key.GetHashCode(StringComparison.Ordinal);
+}
+
+/// <summary>One holder of 1% or more of an instrument: number of shares and percent of the instrument's shares.</summary>
+public sealed record MajorShareholding(ShareholderName Name, decimal Shares, decimal Percent);
+
+/// <summary>A row as the provider gave it, before validation.</summary>
+public sealed record ShareholderSourceRow(string? Name, decimal Shares, decimal Percent);
+
+/// <summary>
+/// Feature 181: ordinary shares are the instruments whose ISIN starts with «IRO» and whose market character is 1 (TSE),
+/// 3 (Fara Bourse), 5 or 7 (Fara Bourse base market). Checked against the TSETMC market watch on 2026-12-03: these are
+/// the share types 300, 303, 313 and 309; «IRO9», «IROA», «IROB», «IROF» (options), «IRO4», «IRO6» are other types.
+/// </summary>
+public static class OrdinaryShareIsin
+{
+    public static bool Matches(string? isin) =>
+        isin is { Length: 12 } &&
+        isin.StartsWith("IRO", StringComparison.Ordinal) &&
+        isin[3] is '1' or '3' or '5' or '7';
+
+    /// <summary>ISIN prefixes for a database query; each is followed by the issuer code.</summary>
+    public static readonly IReadOnlyList<string> Prefixes = ["IRO1", "IRO3", "IRO5", "IRO7"];
+}

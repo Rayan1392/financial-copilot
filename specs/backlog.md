@@ -92,3 +92,12 @@ Ideas and deferred work that are not yet a spec.
 - Feature 178: product-name typos («کنسانتر» for «کنسانتره») are not corrected.
 - Feature 178: relax or tighten the correction margin after the replay on production questions (`evidence/catalog-closeness.md`); symbols of three letters are never corrected.
 - Admin panel (037): the welcome card «سلام، …» above every admin tab repeats the header and takes space; fold it into the header or remove it (raised in change `admin-sidebar-and-user-filters`, 2026-12-02).
+- Feature 181: major shareholder lists older than 400 days. The change `history-backfill` reads at most 400 days back, because TSETMC's date convention differs in older years (lists dated on Thursdays in 2020 and 2022); a deeper read needs the older convention worked out first.
+- Feature 181: automatic history backfill for a newly listed share (today the admin starts «دریافت گذشتهٔ <نماد>» for it).
+- Feature 181: link a major shareholder to a company or fund of the catalog (names are TSETMC's free text); needed before «which companies does X hold» answers.
+- Feature 181: alerts when a major shareholder enters, leaves or changes a holding (Feature 175's delivery could carry them).
+- Feature 181: a retention rule or cleanup for `MajorShareholderSyncRuns` (about ten rows a week; none in v1).
+- Feature 182 (OQ-342): the reverse question «شستا در کدام شرکت‌ها سهامدار عمده است؟» (holder → companies; `MajorShareholderHoldings.HolderNameKey` is indexed for it). Until then the fixed rules leave it to the model.
+- Feature 182 (OQ-343): a threshold other than 1% («سهامداران بالای ۵ درصد فولاد»); today such a message is left to the model and gets the whole list.
+- Feature 182: several Instagram pages (carousel) when a period has more changes than one picture holds; pictures in Telegram; a chart of one holder's holding over time; alerts on a holder entering or leaving.
+- Feature 182: a shortcut for a conversation's active symbol («سهامدارانش؟») was not verified end to end; the fixed rules match it without a share and the existing clarification asks for the symbol when the conversation gives none.

@@ -80,6 +80,11 @@ public sealed class FinancialIngestionDbContext(DbContextOptions<FinancialIngest
     public DbSet<OptionDailyAnalyticsRow> OptionDailyAnalytics => Set<OptionDailyAnalyticsRow>();
     public DbSet<MarketQuoteMismatchRow> MarketQuoteMismatches => Set<MarketQuoteMismatchRow>();
     public DbSet<MarketWatchShadowComparisonRow> MarketWatchShadowComparisons => Set<MarketWatchShadowComparisonRow>();
+
+    // Feature 181 — major shareholders from TSETMC.
+    public DbSet<MajorShareholderSnapshotRow> MajorShareholderSnapshots => Set<MajorShareholderSnapshotRow>();
+    public DbSet<MajorShareholderHoldingRow> MajorShareholderHoldings => Set<MajorShareholderHoldingRow>();
+    public DbSet<MajorShareholderSyncRunRow> MajorShareholderSyncRuns => Set<MajorShareholderSyncRunRow>();
     public DbSet<WatchlistSymbolRow> WatchlistSymbols => Set<WatchlistSymbolRow>();
 
     public DbSet<MarketPulseSnapshotRow> MarketPulseSnapshots => Set<MarketPulseSnapshotRow>();

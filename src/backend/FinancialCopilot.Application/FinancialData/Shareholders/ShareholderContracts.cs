@@ -1,0 +1,207 @@
+using FinancialCopilot.Domain.Financial.Shareholders;
+
+namespace FinancialCopilot.Application.FinancialData.Shareholders;
+
+/// <summary>
+/// Feature 181: the provider of major-shareholder lists (TSETMC). The adapter retries what is worth retrying; a result
+/// with an <c>Error</c> is final for this read.
+/// </summary>
+public interface IMajorShareholdersSource
+{
+    /// <summary>The newest list of the instrument. It carries no date.</summary>
+    Task<ShareholderSourceResult> GetLatestAsync(long instrumentCode, CancellationToken cancellationToken);
+
+    /// <summary>The dates of the lists the provider returns for <paramref name="date"/> (the session on or before it and the next).</summary>
+    Task<ShareholderDatesResult> GetListDatesAsync(long instrumentCode, DateOnly date, CancellationToken cancellationToken);
+}
+
+/// <param name="Rows">Null when <paramref name="Error"/> is set.</param>
+public sealed record ShareholderSourceResult(IReadOnlyList<ShareholderSourceRow>? Rows, string? Error)
+{
+    public static ShareholderSourceResult Ok(IReadOnlyList<ShareholderSourceRow> rows) => new(rows, null);
+    public static ShareholderSourceResult Failed(string error) => new(null, error);
+}
+
+public sealed record ShareholderDatesResult(IReadOnlyList<DateOnly>? Dates, string? Error)
+{
+    public static ShareholderDatesResult Ok(IReadOnlyList<DateOnly> dates) => new(dates, null);
+    public static ShareholderDatesResult Failed(string error) => new(null, error);
+}
+
+/// <summary>An ordinary share of the market catalog (<see cref="OrdinaryShareIsin"/>).</summary>
+public sealed record ShareholderInstrument(Guid TradingInstrumentId, long InstrumentCode, string Symbol, string Name, string Isin);
+
+public interface IShareholderInstrumentCatalog
+{
+    /// <summary>Every active ordinary share, one per instrument code, ordered by symbol.</summary>
+    Task<IReadOnlyList<ShareholderInstrument>> ListOrdinarySharesAsync(CancellationToken cancellationToken);
+
+    /// <summary>The instrument when it is an active ordinary share; null otherwise.</summary>
+    Task<ShareholderInstrument?> FindOrdinaryShareAsync(long instrumentCode, CancellationToken cancellationToken);
+
+    /// <summary>Active ordinary shares whose symbol or name contains <paramref name="query"/>; symbols that start with it first.</summary>
+    Task<IReadOnlyList<ShareholderInstrument>> SearchOrdinarySharesAsync(string query, int limit, CancellationToken cancellationToken);
+}
+
+/// <summary>The snapshots around the day of a read.</summary>
+public sealed record ShareholdingBaseline(StoredShareholdingSnapshot? Earlier, StoredShareholdingSnapshot? SameDay);
+
+/// <summary>What to write for one instrument; <see cref="List"/> is used by insert and replace.</summary>
+public sealed record ShareholdingWrite(
+    ShareholderInstrument Instrument,
+    DateOnly ObservedOn,
+    ShareholdingSnapshotAction Action,
+    ShareholderList List,
+    DateTimeOffset FetchedAt,
+    Guid SyncRunId);
+
+/// <summary>A stored snapshot with its holders.</summary>
+public sealed record StoredShareholdingList(DateOnly ObservedOn, DateTimeOffset FetchedAt, IReadOnlyList<MajorShareholding> Holdings);
+
+public interface IShareholdingSnapshotStore
+{
+    Task<ShareholdingBaseline> GetBaselineAsync(long instrumentCode, DateOnly day, CancellationToken cancellationToken);
+
+    /// <summary>Applies the write in one transaction. A conflicting concurrent write throws <see cref="ShareholdingWriteConflictException"/>.</summary>
+    Task ApplyAsync(ShareholdingWrite write, CancellationToken cancellationToken);
+
+    /// <summary>The two newest snapshots, newest first (zero, one or two), and the dates of all snapshots, newest first.</summary>
+    Task<(IReadOnlyList<StoredShareholdingList> Latest, IReadOnlyList<DateOnly> Dates)> GetHistoryAsync(
+        long instrumentCode, int maximumDates, CancellationToken cancellationToken);
+}
+
+public sealed class ShareholdingWriteConflictException(string message, Exception? inner = null) : Exception(message, inner);
+
+public enum ShareholderSyncTrigger
+{
+    Scheduled,
+    Manual
+}
+
+public enum ShareholderSyncScope
+{
+    AllSymbols,
+    SingleSymbol,
+
+    /// <summary>Change «history-backfill»: lists of earlier days, for all symbols or the one in <c>InstrumentCode</c>.</summary>
+    Backfill
+}
+
+public enum ShareholderSyncStatus
+{
+    /// <summary>A manual all-symbols run waiting for the worker.</summary>
+    Queued,
+    Running,
+    Completed,
+
+    /// <summary>Stopped after too many failed instruments in a row; what it stored stays.</summary>
+    Aborted,
+
+    /// <summary>Its worker stopped or vanished before the end; what it stored stays.</summary>
+    Abandoned,
+
+    /// <summary>Did not start reading (for example no instrument in the catalog).</summary>
+    Failed,
+
+    /// <summary>A scheduled moment that found no newer list; no instrument was read.</summary>
+    NoNewData,
+
+    /// <summary>A scheduled moment whose publication check got no answer from any probe instrument.</summary>
+    CheckFailed
+}
+
+public sealed record ShareholderRunCounts(int Planned, int Processed, int Changed, int Unchanged, int Empty, int Failed, int Refused, int RowsDropped)
+{
+    public static readonly ShareholderRunCounts None = new(0, 0, 0, 0, 0, 0, 0, 0);
+}
+
+public sealed record ShareholderSyncRun(
+    Guid Id,
+    ShareholderSyncTrigger Trigger,
+    ShareholderSyncScope Scope,
+    long? InstrumentCode,
+    DateTimeOffset? Slot,
+    string RequestedBy,
+    ShareholderSyncStatus Status,
+    ShareholderPublication? Publication,
+    ShareholderRunCounts Counts,
+    DateTimeOffset RequestedAt,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? CompletedAt,
+    string? LastError)
+{
+    public bool IsActive => Status is ShareholderSyncStatus.Queued or ShareholderSyncStatus.Running;
+}
+
+/// <summary>A new run row, written as <see cref="ShareholderSyncStatus.Running"/> or as a finished scheduled moment.</summary>
+public sealed record NewShareholderSyncRun(
+    ShareholderSyncTrigger Trigger,
+    ShareholderSyncScope Scope,
+    long? InstrumentCode,
+    DateTimeOffset? Slot,
+    string RequestedBy,
+    ShareholderSyncStatus Status,
+    ShareholderPublication? Publication,
+    string? LastError = null);
+
+/// <summary>
+/// Run history and the lease that keeps one all-symbols run at a time. The database holds at most one queued or running
+/// all-symbols run; a write that would add a second returns null.
+/// </summary>
+public interface IShareholderSyncRunStore
+{
+    /// <summary>The queued or running all-symbols run, if any.</summary>
+    Task<ShareholderSyncRun?> GetActiveAllSymbolsRunAsync(CancellationToken cancellationToken);
+
+    /// <summary>Queues a manual all-symbols run; null when an all-symbols run is already queued or running.</summary>
+    Task<ShareholderSyncRun?> QueueAllSymbolsAsync(string requestedBy, CancellationToken cancellationToken);
+
+    /// <summary>Claims the oldest queued run for <paramref name="owner"/> (status Running); null when none.</summary>
+    Task<ShareholderSyncRun?> ClaimQueuedAsync(string owner, TimeSpan lease, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes a new run. A running all-symbols run gets the lease. Null when it would be a second active all-symbols run
+    /// or a second row for the same scheduled moment.
+    /// </summary>
+    Task<ShareholderSyncRun?> AddAsync(NewShareholderSyncRun run, string? owner, TimeSpan lease, CancellationToken cancellationToken);
+
+    Task<bool> IsSlotRecordedAsync(DateTimeOffset slot, CancellationToken cancellationToken);
+
+    /// <summary>Stores the counts and renews the lease of a running run.</summary>
+    Task ReportProgressAsync(Guid runId, ShareholderRunCounts counts, string? lastError, TimeSpan lease, CancellationToken cancellationToken);
+
+    Task CompleteAsync(
+        Guid runId,
+        ShareholderSyncStatus status,
+        ShareholderRunCounts counts,
+        ShareholderPublication? publication,
+        string? lastError,
+        CancellationToken cancellationToken);
+
+    /// <summary>Marks running runs whose lease ran out as <see cref="ShareholderSyncStatus.Abandoned"/>; returns how many.</summary>
+    Task<int> AbandonExpiredAsync(CancellationToken cancellationToken);
+
+    /// <summary>The publication the last completed all-symbols run saw; null when none recorded one.</summary>
+    Task<ShareholderPublication?> GetLastCompletedPublicationAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ShareholderSyncRun>> ListRecentAsync(int count, CancellationToken cancellationToken);
+}
+
+/// <summary>Plain settings of the feature; the infrastructure maps its configuration section to this.</summary>
+public sealed record ShareholderSyncSettings(
+    bool Enabled,
+    bool ScheduleEnabled,
+    ShareholderAttemptSchedule Schedule,
+    IReadOnlyList<long> ProbeInstrumentCodes,
+    TimeSpan DelayBetweenInstruments,
+    int MaxConsecutiveFailures)
+{
+    /// <summary>A scheduled moment missed while the worker was down still runs within this time.</summary>
+    public static readonly TimeSpan CatchUpWindow = TimeSpan.FromHours(6);
+
+    /// <summary>A running run that has not reported for this long is taken as abandoned.</summary>
+    public static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
+
+    /// <summary>Change «history-backfill»: the furthest day back a backfill may ask for.</summary>
+    public int BackfillMaxDays { get; init; } = 400;
+}

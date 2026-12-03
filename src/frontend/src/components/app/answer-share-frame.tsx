@@ -6,6 +6,8 @@ import { SAPIO_NAME_LINE, SAPIO_SITE_URL } from "@/lib/chat/answer-text";
 type PictureProps = {
   /** Width of the picture in CSS pixels. */
   width: number;
+  /** A fixed height: the content fills the picture and brings its own name line (Feature 182's Instagram pictures). */
+  height?: number;
   children: ReactNode;
   ref?: Ref<HTMLDivElement>;
 };
@@ -14,7 +16,20 @@ type PictureProps = {
  * What a shared answer picture shows: the answer's content at a fixed width on the page background, ending with
  * Sapio's name and address. Inside it animations are off and on-screen-only controls are hidden (see `styles.css`).
  */
-export function AnswerSharePicture({ width, children, ref }: PictureProps) {
+export function AnswerSharePicture({ width, height, children, ref }: PictureProps) {
+  if (height !== undefined)
+    return (
+      <div
+        ref={ref}
+        data-share-frame
+        data-testid="answer-share-frame"
+        dir="rtl"
+        className="overflow-hidden bg-background text-right text-foreground"
+        style={{ width, height }}
+      >
+        <AnswerPictureContext.Provider value={true}>{children}</AnswerPictureContext.Provider>
+      </div>
+    );
   return (
     <div
       ref={ref}

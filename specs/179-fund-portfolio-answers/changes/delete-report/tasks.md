@@ -47,7 +47,7 @@ Status: Gate A: Approved by Kamran on 2026-12-03 («هر دو گیت A و B بر
 
 ## Definition Of Done
 
-- [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md` and the failures recorded on clean `develop` in `specs/180-fund-holders-answers/tasks.md`.
+- [x] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md` and the failures recorded on clean `develop` in `specs/180-fund-holders-answers/tasks.md`.
 - [x] In `src/frontend`: touched files lint and type-check clean; the admin tests pass; `npm run build` green.
 - [~] AC-01 – AC-07 checked; AC-08 by the owner after release.
 - [x] No schema change (`has-pending-model-changes` clean).
@@ -58,3 +58,4 @@ Status: Gate A: Approved by Kamran on 2026-12-03 («هر دو گیت A و B بر
 - Frontend: `fund-admin-detail-page.test.tsx` 2/2 and the admin page tests, lint clean, no type error in touched files (37 known errors elsewhere), `npm run build` green.
 - `has-pending-model-changes`: no change for `FinancialProviderDbContext`.
 - The full solution run was still in progress at commit; unit failures seen so far (`TsetmcMarketWatch177Worker`, Telegram recognizers 133/143, renderer 089, Feature141 ×2 baseline) occur only under the parallel load and pass when run alone.
+- Full solution run finished after the commit. Integration failures: SymbolSnapshot156, QuarterlyFinancialReports144 ×2 and MonthlyStructuredQuery, all on the known list. `TelegramFinancialStatement143EndToEndTests` ×2 failed only under the parallel load and pass alone (5/5).

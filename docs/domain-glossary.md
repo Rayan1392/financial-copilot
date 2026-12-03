@@ -457,6 +457,33 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
   quarterly report calculates EPS: item 153 of the newest selected statement, or the market's total shares when that is larger or the
   statement has no usable count (switch `QuarterlyFinancialReports:MarketShareBasis:Enabled`). Money rows are never adjusted.
 
+## Major Shareholders (Feature 181)
+
+- **Major shareholder (سهامدار عمده)**: a holder of 1% or more of a company's shares as TSETMC lists them. Names are TSETMC's;
+  a holder is not linked to a company or fund of the catalog.
+- **Ordinary share (سهم عادی)** in this feature: an active instrument whose ISIN starts with `IRO1`, `IRO3`, `IRO5` or `IRO7`.
+- **Holder key**: the holder name with Arabic `ي`/`ك`, ZWNJ and repeated spaces folded; rows with one key are one holder.
+- **Shareholder snapshot**: the whole list of one share stored for one Tehran day (`ObservedOn`, the day it was read), stored only
+  when it differs from the snapshot of an earlier day.
+- **Published for / after session**: TSETMC dates a list with the next session (`PublishedFor`); the list holds the holders after
+  the session before it (`AfterSession`), shown as «پس از معاملات …».
+- **Holder change**: between two snapshots — entered (ورود), left (خروج), increased (افزایش), decreased (کاهش), unchanged.
+- **Scheduled attempt**: one moment of `TsetmcShareholders:ScheduleTehran`; it runs all symbols only when TSETMC has published a
+  newer list (`NoNewData` otherwise).
+- **History backfill (دریافت فهرست‌های گذشته)**: a one-off read of the lists of earlier days through TSETMC's dated service, stored
+  before a share's oldest snapshot (change `history-backfill`).
+- **Change set** (Feature 182): what changed between the newest stored list of a share and an earlier one — the list before it
+  («آخرین تغییر») or the list in force 7, 30 or 90 days earlier. Unchanged holders are left out.
+- **Purchase / sale (خرید / فروش)** in a change set: a holder present in both lists whose share count rose or fell. The count of
+  shares is known, so the words are used.
+- **Entry to / exit from the list (ورود به فهرست / خروج از فهرست)**: a holder in only one of the two lists. The list holds holders
+  of 1% or more, so this means crossing 1%, not a first purchase or a full sale; the size of the change is not published.
+- **Capital change guard**: two lists whose implied share count of the company (sum of shares ÷ sum of percent) differ by more
+  than 0.5% (1% for lists of fewer than three holders) are not compared in shares: the change set is in percentage points only,
+  without «خرید / فروش» and without a value (OQ-335).
+- **Provider date**: TSETMC's own date of a backfilled list (`ProviderDate`). Such a snapshot's `ObservedOn` is the list date
+  before it, the session whose trades the list follows; a daily snapshot has no provider date.
+
 ## Ambiguity Rules
 
 When the user does not specify comparison type:

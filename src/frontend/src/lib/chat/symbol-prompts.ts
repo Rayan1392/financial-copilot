@@ -11,7 +11,8 @@ export interface SymbolPrompt {
     | "balance-sheet"
     | "industry-comparison"
     | "valuation-gauges"
-    | "option-calls";
+    | "option-calls"
+    | "major-shareholders";
   text: string;
 }
 
@@ -28,6 +29,8 @@ export interface SymbolPromptOptions {
   optionCalls?: boolean;
   /** Change 077: offered only when the API says production and sales quantity answers are available. */
   productionSales?: boolean;
+  /** Feature 182: offered only when the API says major shareholders answers are available. */
+  majorShareholders?: boolean;
 }
 
 export function symbolAnalysisPrompts(
@@ -49,6 +52,9 @@ export function symbolAnalysisPrompts(
       : []),
     ...(options.optionCalls
       ? [{ id: "option-calls" as const, text: `اختیار خرید ${ticker}` }]
+      : []),
+    ...(options.majorShareholders
+      ? [{ id: "major-shareholders" as const, text: `سهامداران عمده ${ticker}` }]
       : []),
   ];
 }

@@ -1,0 +1,116 @@
+using FinancialCopilot.Domain.Financial.Shareholders;
+
+namespace FinancialCopilot.Application.FinancialData.Shareholders;
+
+public enum ShareholderCycleOutcome
+{
+    /// <summary>Nothing to do: switched off, no queued run, no due moment, or the moment was already recorded.</summary>
+    Idle,
+
+    /// <summary>A due moment waits because an all-symbols run is active; it is tried again on the next cycle.</summary>
+    Deferred,
+
+    /// <summary>The due moment found no newer list (recorded).</summary>
+    NoNewData,
+
+    /// <summary>No probe instrument answered at the due moment (recorded).</summary>
+    CheckFailed,
+
+    /// <summary>An all-symbols run happened (see <see cref="ShareholderCycleResult.Run"/>).</summary>
+    Ran
+}
+
+public sealed record ShareholderCycleResult(
+    ShareholderCycleOutcome Outcome,
+    DateTimeOffset? Slot = null,
+    ShareholderPublication? Publication = null,
+    ShareholderRunResult? Run = null,
+    string? Error = null);
+
+/// <summary>
+/// Feature 181: what the worker does on each cycle — first a queued manual all-symbols run, then the due scheduled
+/// moment. A scheduled moment reads the dated lists of the probe instruments and starts a run only when a list newer than
+/// the one the last completed all-symbols run saw is published (owner's Wednesday rule, Gate A 2026-12-03).
+/// </summary>
+public sealed class ShareholderWorkerCycle(
+    MajorShareholdersSyncUseCase sync,
+    IMajorShareholdersSource source,
+    IShareholderSyncRunStore runs,
+    ShareholderSyncSettings settings,
+    TimeProvider timeProvider)
+{
+    public const string ScheduledRequester = "schedule";
+
+    public Task<int> RecoverAsync(CancellationToken cancellationToken) => runs.AbandonExpiredAsync(cancellationToken);
+
+    /// <summary>Runs the oldest queued manual all-symbols run, if any.</summary>
+    public async Task<ShareholderCycleResult> RunQueuedAsync(string owner, CancellationToken cancellationToken)
+    {
+        if (!settings.Enabled) return new ShareholderCycleResult(ShareholderCycleOutcome.Idle);
+        var run = await runs.ClaimQueuedAsync(owner, ShareholderSyncSettings.Lease, cancellationToken);
+        if (run is null) return new ShareholderCycleResult(ShareholderCycleOutcome.Idle);
+
+        // A manual run makes no publication check; it still records the newest published date for the next check.
+        var publication = (await CheckPublicationAsync(cancellationToken)).Publication;
+        var result = await sync.RunAllAsync(run with { Publication = publication }, cancellationToken);
+        return new ShareholderCycleResult(ShareholderCycleOutcome.Ran, null, publication, result);
+    }
+
+    /// <summary>Handles the due scheduled moment, if any and not yet recorded.</summary>
+    public async Task<ShareholderCycleResult> RunDueSlotAsync(string owner, CancellationToken cancellationToken)
+    {
+        if (!settings.Enabled || !settings.ScheduleEnabled) return new ShareholderCycleResult(ShareholderCycleOutcome.Idle);
+        var now = timeProvider.GetUtcNow();
+        if (settings.Schedule.DueSlot(now, ShareholderSyncSettings.CatchUpWindow) is not { } slot ||
+            await runs.IsSlotRecordedAsync(slot, cancellationToken))
+            return new ShareholderCycleResult(ShareholderCycleOutcome.Idle);
+        if (await runs.GetActiveAllSymbolsRunAsync(cancellationToken) is not null)
+            return new ShareholderCycleResult(ShareholderCycleOutcome.Deferred, slot);
+
+        var (publication, error) = await CheckPublicationAsync(cancellationToken);
+        if (publication is null)
+        {
+            await runs.AddAsync(Attempt(slot, ShareholderSyncStatus.CheckFailed, null, error), null, ShareholderSyncSettings.Lease,
+                cancellationToken);
+            return new ShareholderCycleResult(ShareholderCycleOutcome.CheckFailed, slot, null, null, error);
+        }
+
+        var last = await runs.GetLastCompletedPublicationAsync(cancellationToken);
+        if (!publication.IsNewerThan(last?.PublishedFor))
+        {
+            await runs.AddAsync(Attempt(slot, ShareholderSyncStatus.NoNewData, publication, null), null, ShareholderSyncSettings.Lease,
+                cancellationToken);
+            return new ShareholderCycleResult(ShareholderCycleOutcome.NoNewData, slot, publication);
+        }
+
+        var run = await runs.AddAsync(Attempt(slot, ShareholderSyncStatus.Running, publication, null), owner,
+            ShareholderSyncSettings.Lease, cancellationToken);
+        if (run is null)
+            return new ShareholderCycleResult(ShareholderCycleOutcome.Deferred, slot, publication);
+
+        var result = await sync.RunAllAsync(run, cancellationToken);
+        return new ShareholderCycleResult(ShareholderCycleOutcome.Ran, slot, publication, result);
+    }
+
+    private async Task<(ShareholderPublication? Publication, string? Error)> CheckPublicationAsync(CancellationToken cancellationToken)
+    {
+        var day = MajorShareholdersSyncUseCase.TehranDay(timeProvider.GetUtcNow());
+        var dates = new List<DateOnly>();
+        var errors = new List<string>();
+        foreach (var code in settings.ProbeInstrumentCodes)
+        {
+            var answer = await source.GetListDatesAsync(code, day, cancellationToken);
+            if (answer.Dates is null) errors.Add($"{code}: {answer.Error}");
+            else dates.AddRange(answer.Dates);
+        }
+
+        var publication = ShareholderPublication.From(dates);
+        return publication is null
+            ? (null, errors.Count > 0 ? string.Join("; ", errors) : "The probe instruments returned no dated list.")
+            : (publication, null);
+    }
+
+    private static NewShareholderSyncRun Attempt(
+        DateTimeOffset slot, ShareholderSyncStatus status, ShareholderPublication? publication, string? error) =>
+        new(ShareholderSyncTrigger.Scheduled, ShareholderSyncScope.AllSymbols, null, slot, ScheduledRequester, status, publication, error);
+}

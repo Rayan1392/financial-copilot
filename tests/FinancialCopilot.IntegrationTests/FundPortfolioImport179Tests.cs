@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using FinancialCopilot.Application.FinancialData.FundPortfolio;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Domain.Financial.FundPortfolio;
 using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
@@ -225,6 +226,54 @@ public sealed class FundPortfolioImport179PostgreSqlTests(FundPortfolioImport179
         Assert.Equal(imported.FundId, alias.FundId);
         Assert.Contains(FundSecurityName.Normalize("اهرم مفید"), alias.Aliases);
     }
+
+    [SkippableFact]
+    public async Task BUG095_ANoSymbolChoice_IsSavedAndNotCounted_AndASavedMappingServesTheNameWithItsSymbolInParentheses()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var harness = await HarnessAsync(database);
+        var (preview, confirm, store) = UseCases(harness);
+        var previewed = (await preview.ExecuteAsync(File.ReadAllBytes(Fixture), "ahrom.xlsx", "", "admin", CancellationToken.None)).Preview!;
+        var names = previewed.Unresolved.Select(line => line.NormalizedName).Distinct().ToArray();
+        Assert.True(names.Length >= 2);
+        var noSymbol = previewed.Unresolved.First(line => line.NormalizedName == names[0]);
+
+        // AC-05: «نماد بورسی ندارد» is saved, and the stored report does not count the name in «بی‌نماد».
+        var result = await confirm.ExecuteAsync(new FundImportConfirmRequest(previewed.PreviewId, null,
+            new FundImportNewFund(harness.FundInstrument, null, []), [new FundImportMappingChoice(noSymbol.RawName, null, null, NoListedSymbol: true)],
+            false, "admin", "corr"), CancellationToken.None);
+
+        var saved = (await store.GetMappingsAsync([names[0]], CancellationToken.None))[names[0]];
+        Assert.True(saved.NoListedSymbol);
+        Assert.Null(saved.TradingInstrumentId);
+        var report = Assert.Single(await store.ListReportsAsync(result.FundId!.Value, CancellationToken.None));
+        Assert.Equal(names.Length - 1, result.UnresolvedCount);
+        Assert.Equal(result.UnresolvedCount, report.UnresolvedCount);
+
+        // AC-02: a mapping saved for the name without parentheses serves the name with them; the name's own mapping wins.
+        var mes = Guid.NewGuid();
+        var foladOwn = Guid.NewGuid();
+        AddMapping(harness.Db, "صنایع آزمون نمونه", mes, "آزمون");
+        AddMapping(harness.Db, "فلز آزمون نمونه", Guid.NewGuid(), "فلزآ");
+        AddMapping(harness.Db, "فلز آزمون نمونه (فلزآ)", foladOwn, "فلزآ");
+        await harness.Db.SaveChangesAsync();
+        var withParentheses = FundSecurityName.Normalize("صنایع آزمون نمونه (آزمون)");
+        var folad = FundSecurityName.Normalize("فلز آزمون نمونه (فلزآ)");
+
+        var mappings = await store.GetMappingsAsync([withParentheses, folad, FundSecurityName.Normalize("نام بی‌نگاشت (x)")], CancellationToken.None);
+
+        Assert.Equal(2, mappings.Count);
+        Assert.Equal((withParentheses, mes), (mappings[withParentheses].NormalizedName, mappings[withParentheses].TradingInstrumentId));
+        Assert.Equal(foladOwn, mappings[folad].TradingInstrumentId);
+    }
+
+    private static void AddMapping(FinancialProviderDbContext db, string name, Guid instrument, string symbol) =>
+        db.FundPortfolioGovernedMappings.Add(new FundPortfolioGovernedMappingRow
+        {
+            Id = Guid.NewGuid(), MappingType = FundPortfolioMappingReviewType.SecurityNameMapping, RawValue = FundSecurityName.Normalize(name),
+            NormalizedValue = symbol, ResolutionJson = $"{{\"tradingInstrumentId\":\"{instrument:D}\",\"symbol\":\"{symbol}\",\"linkedName\":null}}",
+            IsApproved = true, ResolvedByActorId = "admin", ResolvedAtUtc = DateTimeOffset.UtcNow
+        });
 
     private static byte[] WithZipComment(byte[] zip)
     {

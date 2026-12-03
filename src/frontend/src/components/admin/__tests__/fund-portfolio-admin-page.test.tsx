@@ -167,6 +167,56 @@ describe("FundPortfolioAdminPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("گزارش ثبت شد: ۱۱۳ ردیف");
   });
 
+  it("BUG-095: a commodity line starts as «نماد بورسی ندارد», and the choice is sent as such", async () => {
+    vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(
+      preview({
+        unresolved: [
+          {
+            rawName: "شمش طلا",
+            normalizedName: "شمش طلا",
+            kind: "CommodityCertificate",
+            change: "NewEntry",
+            endingWeight: 0.01,
+            endingValue: 1_000,
+            noListedSymbolByDefault: true,
+          },
+          {
+            rawName: "سهم بی نماد",
+            normalizedName: "سهم بی نماد",
+            kind: "OrdinaryEquity",
+            change: "NewEntry",
+            endingWeight: 0.01,
+            endingValue: 1_000,
+          },
+        ],
+      }),
+    );
+    vi.mocked(fundPortfolioAdminApi.confirm).mockResolvedValue({
+      outcome: "Imported",
+      reportId: "report-1",
+      fundId: "fund-1",
+      revision: 1,
+      lineCount: 2,
+      unresolvedCount: 0,
+      message: null,
+    });
+    render(<FundPortfolioAdminPage />);
+    chooseFile();
+
+    expect(await screen.findByLabelText("نوع نگاشت شمش طلا")).toHaveValue("none");
+    expect(screen.getByLabelText("نوع نگاشت سهم بی نماد")).toHaveValue("symbol");
+    fireEvent.change(screen.getByLabelText("نوع نگاشت سهم بی نماد"), {
+      target: { value: "none" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" }));
+
+    await waitFor(() => expect(fundPortfolioAdminApi.confirm).toHaveBeenCalled());
+    expect(vi.mocked(fundPortfolioAdminApi.confirm).mock.calls[0][1].mappings).toEqual([
+      { rawName: "شمش طلا", tradingInstrumentId: null, linkedName: null, noListedSymbol: true },
+      { rawName: "سهم بی نماد", tradingInstrumentId: null, linkedName: null, noListedSymbol: true },
+    ]);
+  });
+
   it("asks for a replace when the month already exists", async () => {
     vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(preview());
     vi.mocked(fundPortfolioAdminApi.confirm)

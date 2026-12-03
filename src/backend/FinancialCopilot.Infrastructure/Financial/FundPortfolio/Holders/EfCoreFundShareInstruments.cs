@@ -1,4 +1,5 @@
 using FinancialCopilot.Application.FinancialData.FundPortfolio.Holders;
+using FinancialCopilot.Domain.Financial.FundPortfolio;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,8 @@ namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders;
 /// Feature 180 requirement 4: a company's ordinary-share instruments in the market catalog. The rows linked to the
 /// company with an ISIN «IRO…», plus every «IRO…» row of the same issuer code (ISIN characters 5–8), so the IRO1 and IRO3
 /// lines and the other boards count as one share. When the company has no linked row, the symbol is looked up. Read only.
+/// BUG-095: a linked row without an ISIN is a share row too (the catalog keeps many shares so, and the fund import now
+/// matches lines to them); rows whose symbol is only digits are TSETMC codes and are left out.
 /// </summary>
 public sealed class EfCoreFundShareInstruments(FinancialIngestionDbContext db) : IFundShareInstruments
 {
@@ -17,17 +20,20 @@ public sealed class EfCoreFundShareInstruments(FinancialIngestionDbContext db) :
     {
         var linked = companyId is { } id
             ? await db.TradingInstruments.AsNoTracking()
-                .Where(row => row.NormalizedCompanyId == id && row.InstrumentIsin.StartsWith(OrdinaryShare))
-                .Select(row => new { row.Id, row.InstrumentIsin, row.NormalizedCompanyId })
+                .Where(row => row.NormalizedCompanyId == id && (row.InstrumentIsin.StartsWith(OrdinaryShare) || row.InstrumentIsin == ""))
+                .Select(row => new { row.Id, row.Symbol, row.InstrumentIsin, row.NormalizedCompanyId })
                 .ToListAsync(cancellationToken)
             : [];
+        linked = linked.Where(row => !FundSecurityName.IsCodeSymbol(row.Symbol)).ToList();
         if (linked.Count == 0)
         {
             var spellings = Spellings(symbol);
-            linked = await db.TradingInstruments.AsNoTracking()
-                .Where(row => spellings.Contains(row.Symbol) && row.InstrumentIsin.StartsWith(OrdinaryShare))
-                .Select(row => new { row.Id, row.InstrumentIsin, row.NormalizedCompanyId })
-                .ToListAsync(cancellationToken);
+            linked = (await db.TradingInstruments.AsNoTracking()
+                    .Where(row => spellings.Contains(row.Symbol) && (row.InstrumentIsin.StartsWith(OrdinaryShare) || row.InstrumentIsin == ""))
+                    .Select(row => new { row.Id, row.Symbol, row.InstrumentIsin, row.NormalizedCompanyId })
+                    .ToListAsync(cancellationToken))
+                .Where(row => !FundSecurityName.IsCodeSymbol(row.Symbol))
+                .ToList();
         }
 
         if (linked.Count == 0) return null;

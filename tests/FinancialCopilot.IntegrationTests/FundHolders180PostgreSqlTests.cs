@@ -3,8 +3,10 @@ using FinancialCopilot.Application.FinancialData.FundPortfolio.Holders;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Domain.Financial.FundPortfolio;
 using FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders;
+using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Providers.Persistence;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace FinancialCopilot.IntegrationTests;
 
@@ -98,6 +100,67 @@ public sealed class FundHolders180PostgreSqlTests(FundPortfolioImport179PostgreS
 
         Assert.Equal(FundHoldersFailure.NoFundHolds, result.Failure);
         Assert.Equal((2, 1), (result.FundsOnFile, result.MonthsRead));
+    }
+
+    [SkippableFact]
+    public async Task BUG095_AShareRowWithoutIsin_ABaseNameMapping_AndANoSymbolMapping()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var catalog = database.CreateContext();
+        await using var db = database.CreateProviderContext();
+        await SeedAsync(catalog, db);
+
+        // AC-08: a company whose share row has no ISIN, next to a TSETMC code row of the same company.
+        var postBank = Guid.NewGuid();
+        var postRow = Guid.NewGuid();
+        catalog.Companies.Add(new NormalizedCompanyRow
+        {
+            Id = postBank, Name = "پست بانک ایران", ProviderName = "test", ExternalCompanyId = "PBAN", CompanySymbol = "وپست",
+            TseSymbol = "وپست", LastSynchronizedAt = DateTimeOffset.UtcNow
+        });
+        await catalog.SaveChangesAsync();
+        var inactivePostRow = Instrument(postRow, "", "وپست", postBank);
+        inactivePostRow.IsActive = false;
+        inactivePostRow.Name = "";
+        catalog.TradingInstruments.AddRange(inactivePostRow, Instrument(Guid.NewGuid(), "", "17403065366457237", postBank));
+        await catalog.SaveChangesAsync();
+
+        // A third fund in Aban: the post bank line, a line whose base name an admin mapped («فولاد مبارکه»), and a line
+        // marked «نماد بورسی ندارد».
+        var gamma = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        db.InvestmentFunds.Add(Fund(gamma, "گاما", now));
+        var gammaAban = Report(db, gamma, Aban, active: true);
+        Lines(db, gammaAban, gamma, Aban, 1, postRow, null, 0, 70, 0.7m, 700m, purchase: 700m);
+        Lines(db, gammaAban, gamma, Aban, 2, null, "فولاد مبارکه (فولاد)", 0, 40, 0.4m, 400m, purchase: 400m);
+        Lines(db, gammaAban, gamma, Aban, 3, null, "سهم بی نماد", 0, 5, 0.05m, 50m, purchase: 50m);
+        db.FundPortfolioGovernedMappings.Add(new FundPortfolioGovernedMappingRow
+        {
+            Id = Guid.NewGuid(), MappingType = FundPortfolioMappingReviewType.SecurityNameMapping, RawValue = FundSecurityName.Normalize("سهم بی نماد"),
+            NormalizedValue = FundSecurityName.Normalize("سهم بی نماد"),
+            ResolutionJson = "{\"tradingInstrumentId\":null,\"symbol\":null,\"linkedName\":null,\"noListedSymbol\":true}",
+            IsApproved = true, ResolvedByActorId = "admin", ResolvedAtUtc = now
+        });
+        await db.SaveChangesAsync();
+
+        var instruments = new EfCoreFundShareInstruments(catalog);
+        var useCase = new GetFundHoldersCardUseCase(instruments, new EfCoreFundHoldersQuery(db));
+
+        Assert.Equal([postRow], (await instruments.FindAsync(postBank, "وپست", CancellationToken.None))!.InstrumentIds);
+        var post = Assert.IsType<FundHoldersCard>((await useCase.ExecuteAsync(postBank, "وپست", new FundHoldersRequest(FundHoldersMeasure.Holders, null), CancellationToken.None)).Card);
+        Assert.Equal([gamma], post.Holders.Select(row => row.FundId));
+
+        var folad = Assert.IsType<FundHoldersCard>((await useCase.ExecuteAsync(CompanyId, "فولاد", new FundHoldersRequest(FundHoldersMeasure.Overview, 3), CancellationToken.None)).Card);
+        Assert.Equal(new HashSet<Guid> { Alpha, gamma }, folad.Holders.Select(row => row.FundId).ToHashSet());
+        Assert.Equal(40m, folad.Holders.Single(row => row.FundId == gamma).EndingQuantity);
+        // Only «شرکت ناشناخته» is still reported; the no-symbol line is not.
+        Assert.Equal(1, folad.UnresolvedNotCounted);
+
+        // AC-07: the import's symbol picker finds the row by the company name and shows that name; never the code row.
+        var found = await new EfCoreFundSecurityCatalog(catalog, new MemoryCache(new MemoryCacheOptions()))
+            .SearchAsync("پست بانک", FundInstrumentSearchKind.Security, 10, CancellationToken.None);
+        var offered = Assert.Single(found);
+        Assert.Equal(("وپست", "پست بانک ایران"), (offered.Symbol, offered.Name));
     }
 
     private static async Task SeedAsync(FinancialIngestionDbContext catalog, FinancialProviderDbContext db)

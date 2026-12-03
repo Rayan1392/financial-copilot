@@ -8,7 +8,9 @@ import type {
 
 export type LineChoice =
   | { mode: "symbol"; instrument: FundInstrumentRef | null }
-  | { mode: "link"; linkedName: string };
+  | { mode: "link"; linkedName: string }
+  // BUG-095: «نماد بورسی ندارد» (gold bars, deposit certificates); saved so later imports do not ask again.
+  | { mode: "none" };
 
 /** «بیمه زندگی کاریزما50%تادیه» → «بیمه زندگی کاریزما»: a guess at the main line of a partly paid one (OQ-310). */
 export function guessMainName(name: string): string {
@@ -19,21 +21,27 @@ function isPartlyPaid(name: string): boolean {
   return /تادیه/u.test(name);
 }
 
-/** Partly paid lines start as a link to their main name; every other line starts with the symbol picker. */
+/**
+ * Partly paid lines start as a link to their main name; lines the server marks (commodity certificates, BUG-095)
+ * start as «نماد بورسی ندارد»; every other line starts with the symbol picker.
+ */
 export function initialChoices(unresolved: FundImportUnresolvedLine[]): Record<string, LineChoice> {
   return Object.fromEntries(
     unresolved.map((line): [string, LineChoice] => [
       line.normalizedName,
       isPartlyPaid(line.rawName)
         ? { mode: "link", linkedName: guessMainName(line.rawName) }
-        : { mode: "symbol", instrument: null },
+        : line.noListedSymbolByDefault
+          ? { mode: "none" }
+          : { mode: "symbol", instrument: null },
     ]),
   );
 }
 
-/** A choice the admin has actually made: a picked symbol, or a non-empty main name. */
+/** A choice the admin has actually made: a picked symbol, a non-empty main name, or «نماد بورسی ندارد». */
 export function hasValue(choice: LineChoice | undefined): choice is LineChoice {
   if (!choice) return false;
+  if (choice.mode === "none") return true;
   return choice.mode === "symbol" ? choice.instrument !== null : choice.linkedName.trim() !== "";
 }
 
@@ -64,6 +72,15 @@ export function buildMappings(
   return unresolved.flatMap((line): FundImportMappingChoice[] => {
     const choice = choices[line.normalizedName];
     if (!choice) return [];
+    if (choice.mode === "none")
+      return [
+        {
+          rawName: line.rawName,
+          tradingInstrumentId: null,
+          linkedName: null,
+          noListedSymbol: true,
+        },
+      ];
     if (choice.mode === "symbol")
       return choice.instrument
         ? [

@@ -32,12 +32,14 @@ describe("choice draft", () => {
       "پتروشیمی جم": { mode: "symbol", instrument: null },
       "فولاد ۵۰٪ تادیه": { mode: "link", linkedName: "فولاد" },
       خالی: { mode: "link", linkedName: "  " },
+      "شمش طلا": { mode: "none" },
     };
     saveChoiceDraft("SHA", choices, now);
 
     expect(loadChoiceDraft("SHA", now + DAY)).toEqual({
       "صنعتی زر ماکارون": { mode: "symbol", instrument },
       "فولاد ۵۰٪ تادیه": { mode: "link", linkedName: "فولاد" },
+      "شمش طلا": { mode: "none" },
     });
   });
 

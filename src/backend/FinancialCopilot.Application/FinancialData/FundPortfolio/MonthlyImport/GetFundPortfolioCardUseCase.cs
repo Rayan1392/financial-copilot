@@ -99,6 +99,8 @@ public static class FundPortfolioCardBuilder
             if (line.TradingInstrumentId is { } stored) return ($"i:{stored:N}", stored, null);
             if (!mappings.TryGetValue(line.NormalizedName, out var mapping)) return ($"n:{line.NormalizedName}", null, null);
             if (mapping.TradingInstrumentId is { } mapped) return ($"i:{mapped:N}", mapped, mapping.Symbol);
+            // BUG-095: «نماد بورسی ندارد» keeps the line under its own report name.
+            if (mapping.NoListedSymbol) return ($"n:{line.NormalizedName}", null, null);
             var main = FundSecurityName.Normalize(mapping.LinkedName);
             if (byName.TryGetValue(main, out var mainLine) && mainLine.TradingInstrumentId is { } mainId)
                 return ($"i:{mainId:N}", mainId, null);
@@ -125,6 +127,11 @@ public static class FundPortfolioCardBuilder
             holdings.Count(item => item.Change == nameof(FundHoldingChangeKind.Unchanged)));
 
         var earlier = months.Any(item => item.PeriodEndDate < source.PeriodEndDate);
+        // Lines the admin marked «نماد بورسی ندارد» are not «without a symbol yet» (BUG-095).
+        var noListedSymbol = source.Lines
+            .Where(line => line.TradingInstrumentId is null && mappings.TryGetValue(line.NormalizedName, out var mapping) && mapping.NoListedSymbol)
+            .Select(line => $"n:{line.NormalizedName}")
+            .ToHashSet(StringComparer.Ordinal);
         return new FundPortfolioCard(
             fund.FundId,
             source.ReportId,
@@ -150,7 +157,7 @@ public static class FundPortfolioCardBuilder
             holdings.Where(item => item.PurchaseAmount > 0).OrderByDescending(item => item.PurchaseAmount).Take(LargestTrades).ToArray(),
             holdings.Where(item => item.SaleAmount > 0).OrderByDescending(item => item.SaleAmount).Take(LargestTrades).ToArray(),
             held,
-            holdings.Count(item => !item.IsResolved),
+            holdings.Count(item => !item.IsResolved && !noListedSymbol.Contains(item.Key)),
             new FundPortfolioPreviousMonthCheck(
                 !earlier ? "none" : source.PreviousMonthMismatches == 0 ? "ok" : "mismatch",
                 earlier ? source.PreviousMonthMismatches : 0));

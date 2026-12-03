@@ -33,10 +33,16 @@ public interface IFundSecurityCatalog
 }
 
 /// <summary>
-/// An admin decision for one normalized security name: the instrument it is, or another line it continues
-/// (a partly paid «۵۰٪ تادیه» line linked to its main symbol, OQ-310).
+/// An admin decision for one normalized security name: the instrument it is, another line it continues (a partly paid
+/// «۵۰٪ تادیه» line linked to its main symbol, OQ-310), or that it has no listed symbol (BUG-095: «شمش طلا»); such a
+/// line keeps its report name and is not counted as unresolved.
 /// </summary>
-public sealed record FundSecurityMapping(string NormalizedName, Guid? TradingInstrumentId, string? Symbol, string? LinkedName)
+public sealed record FundSecurityMapping(
+    string NormalizedName,
+    Guid? TradingInstrumentId,
+    string? Symbol,
+    string? LinkedName,
+    bool NoListedSymbol = false)
 {
     /// <summary>The key under which a line is matched across months and aggregated on the card.</summary>
     public string Key => TradingInstrumentId is { } id ? $"i:{id:N}" : $"n:{LinkedName ?? NormalizedName}";

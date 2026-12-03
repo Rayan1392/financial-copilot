@@ -11,7 +11,8 @@ namespace FinancialCopilot.API.Controllers;
 
 public sealed record FundImportNewFundBody(Guid TradingInstrumentId, string? OfficialName, IReadOnlyList<string>? Aliases);
 
-public sealed record FundImportMappingBody(string RawName, Guid? TradingInstrumentId, string? LinkedName);
+/// <summary>One name's choice; <c>NoListedSymbol</c> is «نماد بورسی ندارد» (BUG-095).</summary>
+public sealed record FundImportMappingBody(string RawName, Guid? TradingInstrumentId, string? LinkedName, bool NoListedSymbol = false);
 
 public sealed record FundImportConfirmBody(Guid? FundId, FundImportNewFundBody? NewFund, IReadOnlyList<FundImportMappingBody>? Mappings, bool ReplaceExisting);
 
@@ -50,7 +51,7 @@ public sealed class FundPortfolioImportController(
             previewId,
             body.FundId,
             body.NewFund is null ? null : new FundImportNewFund(body.NewFund.TradingInstrumentId, body.NewFund.OfficialName, body.NewFund.Aliases ?? []),
-            (body.Mappings ?? []).Take(1_000).Select(mapping => new FundImportMappingChoice(mapping.RawName, mapping.TradingInstrumentId, mapping.LinkedName)).ToArray(),
+            (body.Mappings ?? []).Take(1_000).Select(mapping => new FundImportMappingChoice(mapping.RawName, mapping.TradingInstrumentId, mapping.LinkedName, mapping.NoListedSymbol)).ToArray(),
             body.ReplaceExisting,
             ActorId,
             HttpContext.TraceIdentifier);

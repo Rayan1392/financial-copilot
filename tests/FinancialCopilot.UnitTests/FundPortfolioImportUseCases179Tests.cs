@@ -199,6 +199,36 @@ public sealed class FundPortfolioImportUseCases179Tests
         Assert.Equal(FundImportFailure.AliasTaken, result.Failure);
     }
 
+    // ---- BUG-095: «نماد بورسی ندارد» ----
+
+    [Fact]
+    public async Task ACommodityLine_ComesWithNoListedSymbol_AndAnOrdinaryLineDoesNot()
+    {
+        var preview = await PreviewAsync(File(1), Disclosure("1405/08/30", Aban,
+            Line("شمش طلا", 0, 10, 0, 10, row: 11),
+            Line("سرمایه گذاری نامعلوم", 0, 10, 0, 10, row: 12)));
+
+        Assert.True(preview.Unresolved.Single(line => line.RawName == "شمش طلا").NoListedSymbolByDefault);
+        Assert.False(preview.Unresolved.Single(line => line.RawName == "سرمایه گذاری نامعلوم").NoListedSymbolByDefault);
+    }
+
+    [Fact]
+    public async Task NoListedSymbol_IsSaved_AndTheNextPreviewDoesNotAskAgain()
+    {
+        var disclosure = Disclosure("1405/08/30", Aban, Line("شمش طلا", 0, 10, 0, 10, row: 11));
+        var preview = await PreviewAsync(File(1), disclosure);
+
+        var result = await ConfirmAsync(preview.PreviewId, mappings: [new FundImportMappingChoice("شمش طلا", null, null, NoListedSymbol: true)]);
+        var next = await PreviewAsync(File(2), Disclosure("1405/09/30", new DateOnly(2026, 12, 21), disclosure.Lines.ToArray()));
+
+        Assert.Equal(0, result.UnresolvedCount);
+        var saved = store.Mappings["شمش طلا"];
+        Assert.True(saved.NoListedSymbol);
+        Assert.Null(saved.TradingInstrumentId);
+        Assert.Equal("n:شمش طلا", saved.Key);
+        Assert.Empty(next.Unresolved);
+    }
+
     private sealed class FakeReader : IFundMonthlyDisclosureReader
     {
         public FundMonthlyDisclosure? Next { get; set; }

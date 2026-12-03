@@ -1,8 +1,8 @@
-using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.FundPortfolio;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.Holders;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Domain.Financial.FundPortfolio;
+using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
 using FinancialCopilot.Infrastructure.Financial.Providers.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,7 +16,6 @@ namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders;
 public sealed class EfCoreFundHoldersQuery(FinancialProviderDbContext db) : IFundHoldersQuery
 {
     private const string Provider = FundMonthlyDisclosureProfile.ProviderName;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<FundHoldersSource> ReadAsync(IReadOnlyCollection<Guid> instrumentIds, int months, CancellationToken cancellationToken)
     {
@@ -46,7 +45,26 @@ public sealed class EfCoreFundHoldersQuery(FinancialProviderDbContext db) : IFun
             .ToDictionary(row => row.Id);
 
         var ids = instrumentIds.Distinct().ToArray();
-        var mappedNames = await MappedNamesAsync(ids, cancellationToken);
+
+        // Names stored without an instrument in the window's reports, and the admin's saved decisions for them, read
+        // as the import reads them (full name, then the name without parentheses, BUG-095).
+        var unresolvedLines = (await db.FundEquityPeriodActivities.AsNoTracking()
+                .Where(row => row.PeriodEndDate >= since && row.TradingInstrumentId == null &&
+                              row.SecurityType != FundEquitySecurityType.PreemptiveRight)
+                .Select(row => new { row.ReportId, row.NormalizedSecurityName, row.SecurityType })
+                .ToListAsync(cancellationToken))
+            .Where(row => windowReports.ContainsKey(row.ReportId))
+            .ToArray();
+        var mappings = await EfCoreFundPortfolioImportStore.ReadMappingsAsync(
+            db, unresolvedLines.Select(row => row.NormalizedSecurityName).Distinct(StringComparer.Ordinal).ToArray(), cancellationToken);
+        var idSet = ids.ToHashSet();
+        var mappedNames = mappings.Where(pair => pair.Value.TradingInstrumentId is { } mapped && idSet.Contains(mapped))
+            .Select(pair => pair.Key).ToArray();
+        var unresolvedNotCounted = unresolvedLines
+            .Where(row => row.SecurityType is FundEquitySecurityType.OrdinaryEquity or FundEquitySecurityType.Unresolved)
+            .Select(row => row.NormalizedSecurityName)
+            .Distinct(StringComparer.Ordinal)
+            .Count(name => !mappings.ContainsKey(name));
 
         var activities = (await db.FundEquityPeriodActivities.AsNoTracking()
                 .Where(row => row.PeriodEndDate >= since && row.SecurityType != FundEquitySecurityType.PreemptiveRight &&
@@ -93,65 +111,9 @@ public sealed class EfCoreFundHoldersQuery(FinancialProviderDbContext db) : IFun
         var reportsByFund = windowReports.Values.GroupBy(row => row.FundId)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<DateOnly>)group.Select(row => row.Month).Distinct().ToArray());
 
-        return new FundHoldersSource(window, funds, reportsByFund, lines,
-            await UnresolvedNotCountedAsync(since, windowReports.Keys.ToHashSet(), cancellationToken));
-    }
-
-    /// <summary>Unresolved names an admin mapped to one of the instruments after import (requirement 4).</summary>
-    private async Task<string[]> MappedNamesAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
-    {
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var id in ids)
-        {
-            var text = id.ToString("D");
-            var rows = await db.FundPortfolioGovernedMappings.AsNoTracking()
-                .Where(row => row.MappingType == FundPortfolioMappingReviewType.SecurityNameMapping && row.IsApproved &&
-                              row.ResolutionJson.Contains(text))
-                .Select(row => new { row.RawValue, row.ResolutionJson })
-                .ToListAsync(cancellationToken);
-            foreach (var row in rows)
-                if (MappedInstrument(row.ResolutionJson) == id)
-                    names.Add(row.RawValue);
-        }
-
-        return names.ToArray();
-    }
-
-    /// <summary>Distinct share names in the window's reports without a symbol and without an approved mapping.</summary>
-    private async Task<int> UnresolvedNotCountedAsync(DateOnly since, IReadOnlySet<Guid> reportIds, CancellationToken cancellationToken)
-    {
-        var unresolved = (await db.FundEquityPeriodActivities.AsNoTracking()
-                .Where(row => row.PeriodEndDate >= since && row.TradingInstrumentId == null &&
-                              (row.SecurityType == FundEquitySecurityType.OrdinaryEquity || row.SecurityType == FundEquitySecurityType.Unresolved))
-                .Select(row => new { row.ReportId, row.NormalizedSecurityName })
-                .ToListAsync(cancellationToken))
-            .Where(row => reportIds.Contains(row.ReportId))
-            .Select(row => row.NormalizedSecurityName)
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-        if (unresolved.Length == 0) return 0;
-
-        var mapped = await db.FundPortfolioGovernedMappings.AsNoTracking()
-            .Where(row => row.MappingType == FundPortfolioMappingReviewType.SecurityNameMapping && row.IsApproved && unresolved.Contains(row.RawValue))
-            .Select(row => row.RawValue)
-            .ToListAsync(cancellationToken);
-        return unresolved.Length - mapped.Distinct(StringComparer.Ordinal).Count();
-    }
-
-    private static Guid? MappedInstrument(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<MappingJson>(json, Json)?.TradingInstrumentId;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return new FundHoldersSource(window, funds, reportsByFund, lines, unresolvedNotCounted);
     }
 
     private static string MonthKey(DateOnly periodEnd, string? jalali) =>
         FundJalaliMonth.Parse(jalali) is { } month ? $"j:{month.Year}/{month.Month}" : $"g:{periodEnd.Year}/{periodEnd.Month}";
-
-    private sealed record MappingJson(Guid? TradingInstrumentId, string? Symbol, string? LinkedName);
 }

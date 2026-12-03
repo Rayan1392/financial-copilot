@@ -61,6 +61,8 @@ export type FundImportUnresolvedLine = {
   change: FundHoldingChangeKind;
   endingWeight: number | null;
   endingValue: number | null;
+  /** BUG-095: a commodity line («شمش طلا») is offered with «نماد بورسی ندارد» chosen. */
+  noListedSymbolByDefault?: boolean;
 };
 
 export type FundImportPreview = {
@@ -107,6 +109,8 @@ export type FundImportMappingChoice = {
   rawName: string;
   tradingInstrumentId: string | null;
   linkedName: string | null;
+  /** BUG-095: «نماد بورسی ندارد». */
+  noListedSymbol?: boolean;
 };
 
 export type FundImportConfirmBody = {

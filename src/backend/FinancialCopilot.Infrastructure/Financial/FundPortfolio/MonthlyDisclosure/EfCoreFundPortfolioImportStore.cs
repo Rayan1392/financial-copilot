@@ -98,16 +98,43 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
         await SaveOrConflictAsync("نماد یا نام صندوق هم‌زمان برای صندوق دیگری ثبت شد.", cancellationToken);
     }
 
+    /// <summary>
+    /// The saved mapping of each name: the one saved for the name itself, else the one saved for its
+    /// <see cref="FundSecurityName.BaseName"/> (BUG-095: a mapping saved for «ملی صنایع مس ایران» serves
+    /// «ملی صنایع مس ایران (فملی)»). Every reader of saved mappings goes through this method.
+    /// </summary>
     public async Task<IReadOnlyDictionary<string, FundSecurityMapping>> GetMappingsAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken)
     {
         if (normalizedNames.Count == 0) return new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal);
-        var names = normalizedNames.Distinct(StringComparer.Ordinal).ToArray();
-        var rows = await db.FundPortfolioGovernedMappings.AsNoTracking()
-            .Where(row => row.MappingType == FundPortfolioMappingReviewType.SecurityNameMapping && row.IsApproved && names.Contains(row.RawValue))
-            .ToListAsync(cancellationToken);
-        var result = new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal);
+        return await ReadMappingsAsync(db, normalizedNames, cancellationToken);
+    }
+
+    /// <summary>Shared with the Feature 180 holders query, so both read mappings the same way.</summary>
+    internal static async Task<Dictionary<string, FundSecurityMapping>> ReadMappingsAsync(
+        FinancialProviderDbContext context,
+        IReadOnlyCollection<string> normalizedNames,
+        CancellationToken cancellationToken)
+    {
+        var names = normalizedNames.Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        var bases = names.ToDictionary(name => name, FundSecurityName.BaseName, StringComparer.Ordinal);
+        var keys = names.Concat(bases.Values).Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        var rows = keys.Length == 0
+            ? []
+            : await context.FundPortfolioGovernedMappings.AsNoTracking()
+                .Where(row => row.MappingType == FundPortfolioMappingReviewType.SecurityNameMapping && row.IsApproved && keys.Contains(row.RawValue))
+                .ToListAsync(cancellationToken);
+        var saved = new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal);
         foreach (var row in rows)
-            if (ReadMapping(row.RawValue, row.ResolutionJson) is { } mapping) result[row.RawValue] = mapping;
+            if (ReadMapping(row.RawValue, row.ResolutionJson) is { } mapping) saved[row.RawValue] = mapping;
+
+        var result = new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            if (saved.TryGetValue(name, out var own)) result[name] = own;
+            // The line keeps its own name; only the decision comes from the base name.
+            else if (saved.TryGetValue(bases[name], out var fromBase)) result[name] = fromBase with { NormalizedName = name };
+        }
+
         return result;
     }
 
@@ -358,21 +385,26 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
             }
 
             row.NormalizedValue = mapping.LinkedName ?? mapping.Symbol ?? mapping.NormalizedName;
-            row.ResolutionJson = JsonSerializer.Serialize(new MappingJson(mapping.TradingInstrumentId, mapping.Symbol, mapping.LinkedName), Json);
+            row.ResolutionJson = JsonSerializer.Serialize(
+                new MappingJson(mapping.TradingInstrumentId, mapping.Symbol, mapping.LinkedName, mapping.NoListedSymbol ? true : null), Json);
             row.IsApproved = true;
             row.ResolvedByActorId = Truncate(commit.ActorId, 256);
             row.ResolvedAtUtc = commit.ImportedAtUtc;
         }
     }
 
-    private sealed record MappingJson(Guid? TradingInstrumentId, string? Symbol, string? LinkedName);
+    /// <summary>The saved decision; <c>NoListedSymbol</c> is null unless true, so older rows read the same.</summary>
+    private sealed record MappingJson(Guid? TradingInstrumentId, string? Symbol, string? LinkedName, bool? NoListedSymbol = null);
 
     private static FundSecurityMapping? ReadMapping(string name, string json)
     {
         try
         {
             var value = JsonSerializer.Deserialize<MappingJson>(json, Json);
-            return value is null || (value.TradingInstrumentId is null && string.IsNullOrWhiteSpace(value.LinkedName))
+            if (value is null) return null;
+            if (value.NoListedSymbol == true && value.TradingInstrumentId is null)
+                return new FundSecurityMapping(name, null, null, null, NoListedSymbol: true);
+            return value.TradingInstrumentId is null && string.IsNullOrWhiteSpace(value.LinkedName)
                 ? null
                 : new FundSecurityMapping(name, value.TradingInstrumentId, value.Symbol, value.LinkedName);
         }

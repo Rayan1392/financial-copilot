@@ -170,7 +170,8 @@ public sealed class ConversationDialogueGate(
     CanonicalEntityResolutionOptions? entityResolutionOptions = null,
     QuestionUnderstandingOptions? understandingOptions = null,
     IQuestionRewriteProvider? questionRewriteProvider = null,
-    IFundPortfolioMatcher? fundPortfolioMatcher = null) : IConversationDialogueGate
+    IFundPortfolioMatcher? fundPortfolioMatcher = null,
+    IFundHoldersMatcher? fundHoldersMatcher = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -275,6 +276,15 @@ public sealed class ConversationDialogueGate(
             ? null
             : await hybridInterpreter.InterpretAsync(request.Message, request.TenantId, request.CorrelationId, cancellationToken, grounding, promptFacts);
         var interpretation = earlyInterpretation ?? hybridResult?.Interpretation ?? interpreter.Interpret(request.Message, grounding);
+        // Feature 180 requirement 3: the fixed fund holders rules are the fallback when the model gave no proposal.
+        FundHoldersMatch? holdersMatch = null;
+        if (isV2 && earlyInterpretation is null && hybridResult?.ModelProposalUsed != true &&
+            fundHoldersMatcher is not null && capabilityRegistry is not null &&
+            await fundHoldersMatcher.MatchAsync(request, cancellationToken) is { } fallbackMatch)
+        {
+            holdersMatch = fallbackMatch;
+            interpretation = FundHoldersIntentRules.BuildInterpretation(request.Message, fallbackMatch, capabilityRegistry.Version);
+        }
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         var detectedCapability = request.Context?.InsightEventId is not null
             ? "personalized_insight_explanation"
@@ -473,6 +483,22 @@ public sealed class ConversationDialogueGate(
                     QuerySlotValidationState.Valid,
                     capability))
                 .ToArray();
+        // Feature 180: the measure and the window travel in the task state, so a clarified share keeps them. A turn that
+        // only answers a clarification keeps the request stored with the task.
+        if (detectedCapability == FundHoldersCapability.Code && capability == FundHoldersCapability.Code)
+        {
+            var holdersRequest = holdersMatch?.Request ?? FundHoldersIntentRules.RequestFrom(request.Message, interpretation);
+            validatedFrameSlots = validatedFrameSlots
+                .Where(slot => slot.Type != QuerySlotType.MetricSet)
+                .Append(new ResolvedQuerySlot(
+                    QuerySlotType.MetricSet,
+                    holdersRequest.SlotValue,
+                    holdersMatch is null ? QueryValueProvenance.ModelProposed : QueryValueProvenance.UserExplicit,
+                    1m,
+                    QuerySlotValidationState.Valid,
+                    capability))
+                .ToArray();
+        }
         IndustryRelativeValuationResolution? relativeResolution = null;
         PendingDialogueAction? pendingCompanyAction = null;
         if (industryRelativeValuationResolver is not null && IsIndustryRelativeValuationCapability(capability))

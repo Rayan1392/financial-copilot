@@ -32,6 +32,7 @@ import { MonthlyTrendSummaryCards } from "@/components/app/monthly-trend-summary
 import { AnswerActions } from "@/components/app/answer-actions";
 import {
   comparisonImageFileName,
+  fundHoldersImageFileName,
   fundPortfolioImageFileName,
   gaugeImageFileName,
   productMixImageFileName,
@@ -48,6 +49,7 @@ import { OptionComparisonCard } from "@/components/app/option-comparison-card";
 import { OptionAnswerMessageContext } from "@/components/app/option-answer-refresh-context";
 import { OptionAnswerRefreshScopeProvider } from "@/components/app/option-answer-refresh-scope";
 import { ProductionSalesTrendCard } from "@/components/app/production-sales-trend-card";
+import { FundHoldersCard } from "@/components/app/fund-holders-card";
 import { FundPortfolioCard } from "@/components/app/fund-portfolio-card";
 import { FundPortfolioMonthScopeProvider } from "@/components/app/fund-portfolio-month-scope";
 import {
@@ -318,6 +320,18 @@ function AssistantBlock({
         variant: fundPortfolio.periodEndDate,
       }
     : undefined;
+  // Feature 180: the fund holders card replaces its text on screen (the text stays for Telegram and history).
+  const fundHolders = block.fundHolders ?? null;
+  const fundHoldersImage = fundHolders
+    ? {
+        content: <FundHoldersCard data={fundHolders} />,
+        width: 560,
+        fileName: fundHoldersImageFileName(
+          fundHolders.symbol,
+          fundHolders.months[fundHolders.months.length - 1]?.periodEndJalali ?? null,
+        ),
+      }
+    : undefined;
   const financialStatementAnalysis = block.financialStatementAnalysisResult;
   const dailyTradesSource = "منبع: آمار معاملات روزانه";
   const sourceMatch = message.match(/\s*(منبع: آمار معاملات روزانه)[.。]?\s*$/u);
@@ -359,7 +373,8 @@ function AssistantBlock({
     !optionComparison &&
     !optionAnalytics &&
     !productionSales &&
-    !fundPortfolio;
+    !fundPortfolio &&
+    !fundHolders;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
   // comparison renders its full table, also where the screen shows cards.
@@ -379,6 +394,7 @@ function AssistantBlock({
     gaugeImage ??
     productionImage ??
     fundImage ??
+    fundHoldersImage ??
     (markdownPicture
       ? {
           ...markdownPicture,
@@ -434,7 +450,8 @@ function AssistantBlock({
           optionComparison ||
           optionAnalytics ||
           productionSales ||
-          fundPortfolio) && (
+          fundPortfolio ||
+          fundHolders) && (
           <div className="space-y-1">
             {showsMarkdown && (
               <MarkdownMessage content={displayMessage} direction={isRtlMessage ? "rtl" : "ltr"} />
@@ -461,6 +478,14 @@ function AssistantBlock({
             )}
             {fundPortfolio && (
               <FundPortfolioCard data={fundPortfolio} onDataChange={setFundPortfolio} />
+            )}
+            {fundHolders && (
+              <FundHoldersCard
+                data={fundHolders}
+                onAskFund={
+                  readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
+                }
+              />
             )}
             {financialStatementAnalysis && (
               <FinancialStatementAnalysisCard data={financialStatementAnalysis} />

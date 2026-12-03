@@ -5,6 +5,7 @@ import {
   hasPermission,
 } from "@/integrations/financial-copilot/admin-permissions";
 import { getAuthenticatedUser, type AuthUser } from "@/integrations/financial-copilot/auth";
+import { ShieldAlert } from "lucide-react";
 import { DataManagementShell } from "./data-management-shell";
 
 type GuardState =
@@ -13,13 +14,20 @@ type GuardState =
   | { status: "denied"; user: AuthUser }
   | { status: "ready"; user: AuthUser };
 
-export function DataManagementGuard({ children }: { children: (user: AuthUser) => React.ReactNode }) {
+export function DataManagementGuard({
+  children,
+}: {
+  children: (user: AuthUser) => React.ReactNode;
+}) {
   const navigate = useNavigate();
   const [state, setState] = useState<GuardState>({ status: "loading" });
 
   useEffect(() => {
     getAuthenticatedUser().then((user) => {
-      if (!user) { setState({ status: "unauthenticated" }); return; }
+      if (!user) {
+        setState({ status: "unauthenticated" });
+        return;
+      }
       if (!hasPermission(user, adminPermissions.dataSyncManage)) {
         setState({ status: "denied", user });
         return;
@@ -34,7 +42,11 @@ export function DataManagementGuard({ children }: { children: (user: AuthUser) =
 
   if (state.status === "loading" || state.status === "unauthenticated") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div
+        role="status"
+        aria-label="در حال بارگذاری"
+        className="min-h-screen flex items-center justify-center bg-background"
+      >
         <div className="flex gap-1.5">
           <div className="size-2 rounded-full bg-emerald animate-bounce [animation-delay:0ms]" />
           <div className="size-2 rounded-full bg-emerald animate-bounce [animation-delay:150ms]" />
@@ -46,29 +58,32 @@ export function DataManagementGuard({ children }: { children: (user: AuthUser) =
 
   if (state.status === "denied") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background px-4">
-        <div className="max-w-sm w-full text-center">
-          <div className="size-14 mx-auto rounded-2xl bg-destructive/10 ring-1 ring-destructive/20 flex items-center justify-center mb-6">
-            <div className="size-5 rounded-full bg-destructive/60" />
+      <div
+        dir="rtl"
+        className="light scheme-light flex min-h-screen items-center justify-center bg-slate-50 px-4 text-slate-900"
+      >
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-5 flex size-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-600/15">
+            <ShieldAlert aria-hidden="true" className="size-6" />
           </div>
-          <h1 className="text-lg font-bold text-foreground mb-2">Access Denied</h1>
-          <p className="text-sm text-muted-foreground mb-6">
-            The <code>data.sync.manage</code> permission is required.
+          <h1 className="mb-2 text-lg font-bold">دسترسی به عملیات داده ندارید</h1>
+          <p className="mb-6 text-sm leading-6 text-slate-500">
+            برای این بخش مجوز مدیریت همگام‌سازی داده لازم است{" "}
+            <code dir="ltr" className="rounded bg-slate-100 px-1 py-0.5 text-xs">
+              data.sync.manage
+            </code>
+            . از مدیر سامانه بخواهید آن را به نقش شما بدهد.
           </p>
           <Link
             to="/admin"
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            className="inline-flex h-10 items-center rounded-lg bg-slate-900 px-4 text-sm font-medium text-white hover:bg-slate-800"
           >
-            Back to Admin
+            بازگشت به پنل مدیریت
           </Link>
         </div>
       </div>
     );
   }
 
-  return (
-    <DataManagementShell>
-      {children(state.user)}
-    </DataManagementShell>
-  );
+  return <DataManagementShell email={state.user.email}>{children(state.user)}</DataManagementShell>;
 }

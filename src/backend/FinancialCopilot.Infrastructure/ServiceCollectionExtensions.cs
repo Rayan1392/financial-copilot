@@ -131,6 +131,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFundPortfolioCardStore>(provider => (EfCoreFundPortfolioImportStore)provider.GetRequiredService<IFundPortfolioImportStore>());
         services.AddScoped<IFundAliasCatalog, EfCoreFundAliasCatalog>();
         services.AddScoped<IGetFundPortfolioCardUseCase, GetFundPortfolioCardUseCase>();
+        // Feature 180: the funds that hold one share, from the same disclosures and the market catalog.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IFundShareInstruments, FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.EfCoreFundShareInstruments>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IFundHoldersQuery, FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.EfCoreFundHoldersQuery>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IGetFundHoldersCardUseCase, FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.GetFundHoldersCardUseCase>();
         services.AddScoped<IInvestmentFundRepository, EfCoreInvestmentFundRepository>();
         services.AddScoped<IFundPortfolioReportRepository, EfCoreFundPortfolioReportRepository>();
         services.AddSingleton<IFundPortfolioIngestionTelemetrySink, LoggingFundPortfolioIngestionTelemetry>();

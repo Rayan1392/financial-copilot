@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
  * and sales on one scale, details on click), top holdings, source line. The server owns every
  * figure. Nothing scrolls sideways: rows wrap and names truncate within the card's width (360 px phones included).
  * Changes carry a sign, a colour and a word for screen readers, so nothing relies on colour alone. No advice wording.
+ * The answer picture keeps the top part and the change boxes and leaves out the holdings list (`picture-top-part`).
  */
 
 const TOP_HOLDINGS = 10;
@@ -76,7 +77,7 @@ export function FundPortfolioCard({
     }
   }
 
-  const holdings = showAll || picture ? data.holdings : data.holdings.slice(0, TOP_HOLDINGS);
+  const holdings = showAll ? data.holdings : data.holdings.slice(0, TOP_HOLDINGS);
   return (
     <section
       className="min-w-0 space-y-4 rounded-xl bg-surface p-3 ring-1 ring-hairline"
@@ -152,27 +153,30 @@ export function FundPortfolioCard({
       {/* A new month (another report) starts the changes section afresh: no filter, no open details. */}
       <FundPortfolioChanges key={data.reportId} data={data} picture={picture} />
 
-      <div className="space-y-2">
-        <h4 className="text-xs font-semibold text-foreground">
-          {showAll || picture
-            ? `همهٔ نمادها (${persianCount(data.holdings.length)})`
-            : "ده نماد اول"}
-        </h4>
-        <ul className="divide-y divide-hairline">
-          {holdings.map((holding) => (
-            <HoldingRow key={holding.key} holding={holding} />
-          ))}
-        </ul>
-        {!picture && data.holdings.length > TOP_HOLDINGS && (
-          <button
-            type="button"
-            onClick={() => setShowAll((value) => !value)}
-            className="min-h-10 text-xs font-medium text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40"
-          >
-            {showAll ? "فقط ده نماد اول" : `نمایش همهٔ ${persianCount(data.holdings.length)} نماد`}
-          </button>
-        )}
-      </div>
+      {/* The picture ends with the change boxes; the holdings list is on screen only (change `picture-top-part`). */}
+      {!picture && (
+        <div className="space-y-2">
+          <h4 className="text-xs font-semibold text-foreground">
+            {showAll ? `همهٔ نمادها (${persianCount(data.holdings.length)})` : "ده نماد اول"}
+          </h4>
+          <ul className="divide-y divide-hairline">
+            {holdings.map((holding) => (
+              <HoldingRow key={holding.key} holding={holding} />
+            ))}
+          </ul>
+          {data.holdings.length > TOP_HOLDINGS && (
+            <button
+              type="button"
+              onClick={() => setShowAll((value) => !value)}
+              className="min-h-10 text-xs font-medium text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40"
+            >
+              {showAll
+                ? "فقط ده نماد اول"
+                : `نمایش همهٔ ${persianCount(data.holdings.length)} نماد`}
+            </button>
+          )}
+        </div>
+      )}
 
       <footer className="space-y-1 text-[11px] leading-5 text-muted-foreground">
         <p>{fundSourceLine(data)}</p>

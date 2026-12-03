@@ -102,7 +102,7 @@ Slice 2 — card in the chat:
    Each failed check becomes an issue with the row and address. Only a failed equity header or an unreadable period blocks the confirm.
 8. **Warnings.** A purchase with quantity > 0 and cost 0 is flagged «افزایش سرمایه» (OQ-310). An option row inside the equity sheet is flagged as such.
 9. **Fund matching.** The preview proposes the fund whose official name or alias equals the normalized cover name. If none matches, the admin picks a trading symbol (fund instruments, ISIN `IRT…`) and the fund is created on confirm.
-10. **Security matching.** For each row, matching tries the saved mapping first (normalized name: Arabic ي/ك → Persian, ZWNJ and extra spaces removed, «.» spacing unified). It then tries an exact normalized match on company and instrument names in the catalogs. Rows that are still unresolved are listed in the preview, and the admin may pick a symbol for each. Mappings chosen at confirm are saved for all later imports. *Changed by BUG-092: see `changes/security-name-matching/user-story.md` for the matching steps now in force.*
+10. **Security matching.** For each row, matching tries the saved mapping first (normalized name: Arabic ي/ك → Persian, ZWNJ and extra spaces removed, «.» spacing unified). It then tries an exact normalized match on company and instrument names in the catalogs. Rows that are still unresolved are listed in the preview, and the admin may pick a symbol for each. Mappings chosen at confirm are saved for all later imports. *Changed by BUG-092 (`changes/security-name-matching/user-story.md`) and then by BUG-095: see `changes/unresolved-names/user-story.md` for the matching steps now in force (symbol in parentheses, saved mapping by the name without parentheses, company share rows without an ISIN, «نماد بورسی ندارد»).*
 11. **Linked names.** The admin may link a line to another symbol as «همان نماد» (for example a partly paid line to its main symbol, OQ-310). The link is a saved mapping like any other.
 12. **Confirm.** The fund, report, lines, deposits, allocation, issues, mappings and raw file are saved in one transaction.
     - The same file again (same SHA-256) is answered «قبلاً ثبت شده» and nothing changes.
@@ -179,6 +179,7 @@ The holding lines live in the existing `FundEquityPositionSnapshots` (beginning 
 | GET | `api/v1/admin/funds` | — | funds list | DataAdmin |
 | GET | `api/v1/admin/funds/{fundId}` | — | fund identity + reports | DataAdmin |
 | PUT | `api/v1/admin/funds/{fundId}` | symbol instrument, official name, aliases | fund identity | DataAdmin; alias unique across funds |
+| DELETE | `api/v1/admin/funds/{fundId}/reports/{reportId}` | — | 204; 404 when the fund has no such report | DataAdmin; added by change `changes/delete-report` |
 | GET | `api/v1/admin/fund-portfolio-instruments?query=&kind=fund\|security&limit=` | — | instruments (id, symbol, name, ISIN) | DataAdmin; picker; at most 20 |
 | GET | `api/v1/funds/{fundId}/portfolio?periodEnd=` | — | card payload | signed-in users; free month switch; 404 when no report |
 

@@ -98,16 +98,43 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
         await SaveOrConflictAsync("نماد یا نام صندوق هم‌زمان برای صندوق دیگری ثبت شد.", cancellationToken);
     }
 
+    /// <summary>
+    /// The saved mapping of each name: the one saved for the name itself, else the one saved for its
+    /// <see cref="FundSecurityName.BaseName"/> (BUG-095: a mapping saved for «ملی صنایع مس ایران» serves
+    /// «ملی صنایع مس ایران (فملی)»). Every reader of saved mappings goes through this method.
+    /// </summary>
     public async Task<IReadOnlyDictionary<string, FundSecurityMapping>> GetMappingsAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken)
     {
         if (normalizedNames.Count == 0) return new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal);
-        var names = normalizedNames.Distinct(StringComparer.Ordinal).ToArray();
-        var rows = await db.FundPortfolioGovernedMappings.AsNoTracking()
-            .Where(row => row.MappingType == FundPortfolioMappingReviewType.SecurityNameMapping && row.IsApproved && names.Contains(row.RawValue))
-            .ToListAsync(cancellationToken);
-        var result = new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal);
+        return await ReadMappingsAsync(db, normalizedNames, cancellationToken);
+    }
+
+    /// <summary>Shared with the Feature 180 holders query, so both read mappings the same way.</summary>
+    internal static async Task<Dictionary<string, FundSecurityMapping>> ReadMappingsAsync(
+        FinancialProviderDbContext context,
+        IReadOnlyCollection<string> normalizedNames,
+        CancellationToken cancellationToken)
+    {
+        var names = normalizedNames.Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        var bases = names.ToDictionary(name => name, FundSecurityName.BaseName, StringComparer.Ordinal);
+        var keys = names.Concat(bases.Values).Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        var rows = keys.Length == 0
+            ? []
+            : await context.FundPortfolioGovernedMappings.AsNoTracking()
+                .Where(row => row.MappingType == FundPortfolioMappingReviewType.SecurityNameMapping && row.IsApproved && keys.Contains(row.RawValue))
+                .ToListAsync(cancellationToken);
+        var saved = new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal);
         foreach (var row in rows)
-            if (ReadMapping(row.RawValue, row.ResolutionJson) is { } mapping) result[row.RawValue] = mapping;
+            if (ReadMapping(row.RawValue, row.ResolutionJson) is { } mapping) saved[row.RawValue] = mapping;
+
+        var result = new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            if (saved.TryGetValue(name, out var own)) result[name] = own;
+            // The line keeps its own name; only the decision comes from the base name.
+            else if (saved.TryGetValue(bases[name], out var fromBase)) result[name] = fromBase with { NormalizedName = name };
+        }
+
         return result;
     }
 
@@ -261,6 +288,75 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
             unresolved.GetValueOrDefault(row.Id))).ToArray();
     }
 
+    public async Task<FundDeletedReport?> DeleteReportAsync(
+        Guid fundId, Guid reportId, string actorId, string correlationId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var report = await Reports().FirstOrDefaultAsync(row => row.Id == reportId && row.FundId == fundId, cancellationToken);
+            if (report is null) return null;
+            var lineCount = await db.FundEquityPeriodActivities.CountAsync(row => row.ReportId == reportId, cancellationToken);
+
+            // Signals hang on the analytics snapshots of the report, not on the report itself.
+            var snapshots = db.FundPortfolioAnalyticsSnapshots.Where(row => row.ReportId == reportId).Select(row => row.Id);
+            await db.FundPortfolioSignals.Where(row => snapshots.Contains(row.SnapshotId)).ExecuteDeleteAsync(cancellationToken);
+            foreach (var table in ReportOwnedTables(db))
+            {
+                // The table name comes from the EF model, never from input; the id is a parameter.
+                var sql = string.Concat("DELETE FROM ", table, " WHERE \"ReportId\" = {0}");
+                await db.Database.ExecuteSqlRawAsync(sql, [reportId], cancellationToken);
+            }
+
+            // Rows that only point at the report keep living without the pointer.
+            await db.FundPortfolioAnalyticsSnapshots.Where(row => row.PreviousComparableReportId == reportId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.PreviousComparableReportId, (Guid?)null), cancellationToken);
+            await db.FundPortfolioReports.Where(row => row.SupersedesReportId == reportId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.SupersedesReportId, (Guid?)null), cancellationToken);
+            await db.FundPortfolioImportItems.Where(row => row.ReportId == reportId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ReportId, (Guid?)null), cancellationToken);
+            await db.FundPortfolioImportPreviews.Where(row => row.ConfirmedReportId == reportId).ExecuteDeleteAsync(cancellationToken);
+            await db.FundPortfolioReports.Where(row => row.Id == reportId).ExecuteDeleteAsync(cancellationToken);
+
+            var deleted = new FundDeletedReport(report.Id, report.FundId, report.PeriodEndDate, report.PeriodEndJalali, report.SourceRevision,
+                report.IsActive, report.OriginalFileName, lineCount);
+            db.FundPortfolioOperationAudits.Add(new FundPortfolioOperationAuditRow
+            {
+                Id = Guid.NewGuid(), EventType = "MonthlyReportDeleted", ActorId = Truncate(actorId, 256), ReportId = reportId,
+                CorrelationId = Truncate(correlationId, 128), CreatedAtUtc = nowUtc,
+                Summary = Truncate(
+                    $"fund={report.FundId:D}; month={report.PeriodEndJalali}; revision={report.SourceRevision}; active={report.IsActive}; " +
+                    $"lines={lineCount}; file={report.OriginalFileName}", 1000)
+            });
+            await db.SaveChangesAsync(cancellationToken);
+
+            // The workbook bytes go once no report and no preview uses them.
+            await db.FundPortfolioWorkbookFiles
+                .Where(file => file.FileSha256 == report.FileSha256 &&
+                               !db.FundPortfolioImportPreviews.Any(preview => preview.FileSha256 == file.FileSha256) &&
+                               !db.FundPortfolioReports.Any(other => other.FileSha256 == file.FileSha256))
+                .ExecuteDeleteAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return deleted;
+        });
+    }
+
+    /// <summary>
+    /// The quoted tables of every entity with a non-null <c>ReportId</c>: the rows a report owns. Read from the EF model, so a
+    /// table added later is deleted with its report too. Rows with a nullable <c>ReportId</c> (audits, older pipeline items)
+    /// only point at a report and are not owned by it.
+    /// </summary>
+    internal static IReadOnlyList<string> ReportOwnedTables(FinancialProviderDbContext context) =>
+        context.Model.GetEntityTypes()
+            .Where(entity => entity.FindProperty("ReportId")?.ClrType == typeof(Guid) && entity.GetTableName() is not null)
+            .Select(entity => entity.GetSchema() is { } schema
+                ? $"\"{schema}\".\"{entity.GetTableName()}\""
+                : $"\"{entity.GetTableName()}\"")
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
     /// <summary>Distinct line names per report with no instrument at import and no saved mapping now.</summary>
     private async Task<Dictionary<Guid, int>> UnresolvedCountsAsync(IReadOnlyCollection<Guid> reportIds, CancellationToken cancellationToken)
     {
@@ -358,21 +454,26 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
             }
 
             row.NormalizedValue = mapping.LinkedName ?? mapping.Symbol ?? mapping.NormalizedName;
-            row.ResolutionJson = JsonSerializer.Serialize(new MappingJson(mapping.TradingInstrumentId, mapping.Symbol, mapping.LinkedName), Json);
+            row.ResolutionJson = JsonSerializer.Serialize(
+                new MappingJson(mapping.TradingInstrumentId, mapping.Symbol, mapping.LinkedName, mapping.NoListedSymbol ? true : null), Json);
             row.IsApproved = true;
             row.ResolvedByActorId = Truncate(commit.ActorId, 256);
             row.ResolvedAtUtc = commit.ImportedAtUtc;
         }
     }
 
-    private sealed record MappingJson(Guid? TradingInstrumentId, string? Symbol, string? LinkedName);
+    /// <summary>The saved decision; <c>NoListedSymbol</c> is null unless true, so older rows read the same.</summary>
+    private sealed record MappingJson(Guid? TradingInstrumentId, string? Symbol, string? LinkedName, bool? NoListedSymbol = null);
 
     private static FundSecurityMapping? ReadMapping(string name, string json)
     {
         try
         {
             var value = JsonSerializer.Deserialize<MappingJson>(json, Json);
-            return value is null || (value.TradingInstrumentId is null && string.IsNullOrWhiteSpace(value.LinkedName))
+            if (value is null) return null;
+            if (value.NoListedSymbol == true && value.TradingInstrumentId is null)
+                return new FundSecurityMapping(name, null, null, null, NoListedSymbol: true);
+            return value.TradingInstrumentId is null && string.IsNullOrWhiteSpace(value.LinkedName)
                 ? null
                 : new FundSecurityMapping(name, value.TradingInstrumentId, value.Symbol, value.LinkedName);
         }

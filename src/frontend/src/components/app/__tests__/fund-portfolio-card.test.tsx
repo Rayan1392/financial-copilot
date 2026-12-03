@@ -319,7 +319,46 @@ describe("FundPortfolioCard", () => {
     );
     const root = within(picture.container);
     expect(root.queryAllByRole("button")).toHaveLength(0);
-    expect(root.getByText("همهٔ نمادها (۱۲)")).toBeInTheDocument();
+    expect(root.queryByText("همهٔ نمادها (۱۲)")).toBeNull();
+  });
+
+  describe("picture (change picture-top-part)", () => {
+    const renderPicture = (data: FundPortfolioCardData) =>
+      within(
+        render(
+          <AnswerPictureContext.Provider value={true}>
+            <FundPortfolioCard data={data} onDataChange={vi.fn()} />
+          </AnswerPictureContext.Provider>,
+        ).container,
+      );
+
+    it("keeps the top part and draws the four change boxes with every symbol (AC-01)", () => {
+      const root = renderPicture(card());
+
+      expect(root.getByText("کل دارایی‌ها")).toBeInTheDocument();
+      expect(root.getByText("ترکیب دارایی‌ها")).toBeInTheDocument();
+      expect(root.getByRole("group", { name: "فیلتر تغییرات" })).toBeInTheDocument();
+      // Ten increases and one decrease in the fixture, each in its own box.
+      expect(root.getByText("ورود (۱)")).toBeInTheDocument();
+      expect(root.getByText("خروج کامل (۱)")).toBeInTheDocument();
+      expect(root.getByText("افزایش (۱۰)")).toBeInTheDocument();
+      expect(root.getByText("کاهش (۱)")).toBeInTheDocument();
+      expect(root.getByText("نماد10")).toBeInTheDocument();
+      expect(root.getByText("خروج۱")).toBeInTheDocument();
+      expect(root.queryByText("ورود به پرتفوی")).toBeNull();
+      expect(root.queryByText("بیشترین خرید و فروش ماه")).toBeNull();
+      expect(root.queryByText("ده نماد اول")).toBeNull();
+      expect(root.queryByText(/همهٔ نمادها/)).toBeNull();
+      expect(root.getByText(/گزارش ماهانهٔ صندوق، منتهی به/)).toBeInTheDocument();
+    });
+
+    it("draws no box for a kind without symbols, and no buttons (AC-02, AC-03)", () => {
+      const root = renderPicture(card({ fullExits: [] }));
+
+      expect(root.queryByText(/^خروج کامل \(/)).toBeNull();
+      expect(root.getByText("ورود (۱)")).toBeInTheDocument();
+      expect(root.queryAllByRole("button")).toHaveLength(0);
+    });
   });
 });
 

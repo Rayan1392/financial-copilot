@@ -825,11 +825,11 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TradingInstrumentId");
-
                     b.HasIndex("ExternalCompanyId", "PeriodEndDate");
 
                     b.HasIndex("ReconciliationStatus", "SecurityType");
+
+                    b.HasIndex("TradingInstrumentId", "PeriodEndDate");
 
                     b.HasIndex("FundId", "PeriodEndDate", "ActivityClassification");
 
@@ -935,11 +935,11 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TradingInstrumentId");
-
                     b.HasIndex("ExternalCompanyId", "PeriodEndDate");
 
                     b.HasIndex("ResolutionStatus", "SecurityType");
+
+                    b.HasIndex("TradingInstrumentId", "PeriodEndDate");
 
                     b.HasIndex("FundId", "PeriodEndDate", "PositionState");
 

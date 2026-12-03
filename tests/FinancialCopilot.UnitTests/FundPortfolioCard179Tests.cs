@@ -118,6 +118,24 @@ public sealed class FundPortfolioCard179Tests
         Assert.Equal(0, card.UnresolvedCount);
     }
 
+    [Fact]
+    public void ALineWithNoListedSymbol_KeepsItsNameAndIsNotCountedAsUnresolved()
+    {
+        // BUG-095: «نماد بورسی ندارد».
+        var gold = Line("شمش طلا", beginning: 0, ending: 10, weight: 0.02m);
+        var unknown = Line("سرمایه گذاری نامعلوم", beginning: 0, ending: 5, weight: 0.01m);
+        var mappings = new Dictionary<string, FundSecurityMapping>
+        {
+            [gold.NormalizedName] = new(gold.NormalizedName, null, null, null, NoListedSymbol: true)
+        };
+
+        var card = FundPortfolioCardBuilder.Build(Ahrom, Source(gold, unknown), Months(), mappings, new Dictionary<Guid, FundInstrumentRef>());
+
+        Assert.Equal(2, card.Holdings.Count);
+        Assert.Contains(card.Holdings, holding => holding.Name == "شمش طلا");
+        Assert.Equal(1, card.UnresolvedCount);
+    }
+
     // ---- Requirement 17, AC-12: months ----
 
     [Fact]

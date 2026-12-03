@@ -13,6 +13,9 @@ public interface IFundAdminUseCases
     Task<FundAdminDetail?> GetFundAsync(Guid fundId, CancellationToken cancellationToken);
     Task<FundIdentityUpdateResult> UpdateIdentityAsync(FundIdentityUpdate update, CancellationToken cancellationToken);
     Task<IReadOnlyList<FundInstrumentRef>> SearchInstrumentsAsync(string query, FundInstrumentSearchKind kind, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Change delete-report: deletes one stored report of the fund; null when there is no such report.</summary>
+    Task<FundDeletedReport?> DeleteReportAsync(Guid fundId, Guid reportId, string actorId, string correlationId, CancellationToken cancellationToken);
 }
 
 public sealed class FundAdminUseCases(
@@ -63,6 +66,13 @@ public sealed class FundAdminUseCases(
         await store.UpdateFundIdentityAsync(updated, clock.GetUtcNow(), cancellationToken);
         notifier.FundsChanged();
         return new(updated, FundImportFailure.None);
+    }
+
+    public async Task<FundDeletedReport?> DeleteReportAsync(Guid fundId, Guid reportId, string actorId, string correlationId, CancellationToken cancellationToken)
+    {
+        var deleted = await store.DeleteReportAsync(fundId, reportId, actorId, correlationId, clock.GetUtcNow(), cancellationToken);
+        if (deleted is not null) notifier.FundsChanged();
+        return deleted;
     }
 
     public Task<IReadOnlyList<FundInstrumentRef>> SearchInstrumentsAsync(string query, FundInstrumentSearchKind kind, int limit, CancellationToken cancellationToken) =>

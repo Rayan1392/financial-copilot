@@ -95,7 +95,8 @@ public sealed class FundEquityPositionSnapshotRowConfiguration : IEntityTypeConf
         builder.Property(x => x.SourceEvidenceJson).HasMaxLength(20000).IsRequired();
         builder.HasIndex(x => new { x.FundId, x.PeriodEndDate, x.PositionState });
         builder.HasIndex(x => new { x.ExternalCompanyId, x.PeriodEndDate });
-        builder.HasIndex(x => x.TradingInstrumentId);
+        // Feature 180: the funds holding one share in a window of months read by instrument and period end.
+        builder.HasIndex(x => new { x.TradingInstrumentId, x.PeriodEndDate });
         builder.HasIndex(x => new { x.ResolutionStatus, x.SecurityType });
         builder.HasIndex(x => new { x.ReportId, x.PeriodContext, x.PositionState, x.SourceLogicalRow, x.NormalizedSecurityName }).IsUnique();
     }
@@ -115,7 +116,8 @@ public sealed class FundEquityPeriodActivityRowConfiguration : IEntityTypeConfig
         builder.Property(x => x.SourceEvidenceJson).HasMaxLength(20000).IsRequired();
         builder.HasIndex(x => new { x.FundId, x.PeriodEndDate, x.ActivityClassification });
         builder.HasIndex(x => new { x.ExternalCompanyId, x.PeriodEndDate });
-        builder.HasIndex(x => x.TradingInstrumentId);
+        // Feature 180: the funds holding one share in a window of months read by instrument and period end.
+        builder.HasIndex(x => new { x.TradingInstrumentId, x.PeriodEndDate });
         builder.HasIndex(x => new { x.ReconciliationStatus, x.SecurityType });
         builder.HasIndex(x => new { x.ReportId, x.PeriodContext, x.SourceLogicalRow, x.NormalizedSecurityName }).IsUnique();
     }

@@ -586,7 +586,8 @@ function UnresolvedTable({
       </h3>
       <p className="mb-2 text-[11px] text-muted-foreground">
         نگاشت یک بار ذخیره می‌شود و برای همهٔ صندوق‌ها و ماه‌های بعد به کار می‌رود. ردیف بدون نماد
-        هم ثبت می‌شود و با نام گزارش نمایش داده می‌شود.
+        هم ثبت می‌شود و با نام گزارش نمایش داده می‌شود. «نماد بورسی ندارد» (مثل شمش طلا) هم ذخیره
+        می‌شود و دیگر پرسیده یا در «بی‌نماد» شمرده نمی‌شود.
       </p>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-xs">
@@ -626,15 +627,18 @@ function UnresolvedTable({
                           line.normalizedName,
                           event.target.value === "link"
                             ? { mode: "link", linkedName: guessMainName(line.rawName) }
-                            : { mode: "symbol", instrument: null },
+                            : event.target.value === "none"
+                              ? { mode: "none" }
+                              : { mode: "symbol", instrument: null },
                         )
                       }
                       className="rounded border border-border bg-background px-1 py-0.5 text-[11px]"
                     >
                       <option value="symbol">انتخاب نماد</option>
                       <option value="link">پیوند به نام اصلی</option>
+                      <option value="none">نماد بورسی ندارد</option>
                     </select>
-                    {choice.mode === "symbol" ? (
+                    {choice.mode === "none" ? null : choice.mode === "symbol" ? (
                       <FundInstrumentPicker
                         kind="security"
                         value={choice.instrument}

@@ -1,19 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
-import { Database, AlertCircle, CheckCircle2, RefreshCw, AlertTriangle } from "lucide-react";
+import { Database, RadioTower, RefreshCw, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import {
   type AdminStockMarketSyncStateResponse,
   getStockMarketSyncState,
   runStockMarketSync,
 } from "@/integrations/financial-copilot/data-admin-client";
+import { faNumber, type OpsTone } from "./data-ops-labels";
+import {
+  ActionButton,
+  DateTimeText,
+  LoadingBlocks,
+  Notice,
+  OpsHead,
+  PageHeader,
+  SectionCard,
+  ToneBadge,
+  opsCell,
+} from "./data-ops-ui";
+
+// Change 055 data-operations-redesign: the transitional StockMarketDB bridge, in Persian. Calls are unchanged.
 
 const DATASETS = [
   "Instruments",
@@ -23,17 +30,20 @@ const DATASETS = [
   "HistoricalDailyIndices",
 ] as const;
 
-function formatDt(iso: string | null) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "medium" });
-}
+const datasetLabels: Record<(typeof DATASETS)[number], string> = {
+  Instruments: "فهرست نمادها",
+  IntradayTrades: "معاملات حین بازار",
+  DailyTrades: "معاملات روزانه",
+  IntradayIndices: "شاخص‌های حین بازار",
+  HistoricalDailyIndices: "سابقهٔ روزانهٔ شاخص‌ها",
+};
 
-function freshnessLabel(iso: string | null): { label: string; cls: string } {
-  if (!iso) return { label: "Never synced", cls: "text-destructive" };
+function freshness(iso: string | null): { label: React.ReactNode; tone: OpsTone } {
+  if (!iso) return { label: "هرگز همگام نشده", tone: "danger" };
   const ageMin = (Date.now() - new Date(iso).getTime()) / 60_000;
-  if (ageMin < 5) return { label: "Fresh", cls: "text-emerald-600" };
-  if (ageMin < 30) return { label: `${Math.round(ageMin)} min ago`, cls: "text-amber-600" };
-  return { label: formatDt(iso), cls: "text-muted-foreground" };
+  if (ageMin < 5) return { label: "تازه", tone: "success" };
+  if (ageMin < 30) return { label: `${faNumber(Math.round(ageMin))} دقیقه پیش`, tone: "warning" };
+  return { label: <DateTimeText value={iso} />, tone: "neutral" };
 }
 
 export function StockMarketDbPage() {
@@ -50,166 +60,163 @@ export function StockMarketDbPage() {
     try {
       setStates(await getStockMarketSyncState());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load StockMarketDB state.");
+      setError(e instanceof Error ? e.message : "وضعیت StockMarketDB خوانده نشد.");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    reload();
+  }, [reload]);
 
-  async function doSync(dataset: string, fullReload: boolean) {
+  async function doSync(dataset: (typeof DATASETS)[number], fullReload: boolean) {
     const key = `${dataset}-${fullReload}`;
     setBusy(key);
     setActionError(null);
     setLastMsg(null);
     try {
       const result = await runStockMarketSync(dataset, fullReload);
-      setLastMsg(`${dataset}: ${result.rowsRead} rows read, ${result.rowsPersisted} persisted.`);
+      setLastMsg(
+        `${datasetLabels[dataset]}: ${faNumber(result.rowsRead)} ردیف خوانده و ${faNumber(result.rowsPersisted)} ردیف ذخیره شد.`,
+      );
       await reload();
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : "Sync failed.");
+      setActionError(e instanceof Error ? e.message : "همگام‌سازی ناموفق بود.");
     } finally {
       setBusy(null);
     }
   }
 
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        {[...Array(3)].map((_, i) => <div key={i} className="h-20 rounded-xl bg-muted animate-pulse" />)}
-      </div>
-    );
-  }
+  if (loading) return <LoadingBlocks />;
 
-  // Map dataset name → state row
   const stateByDataset = new Map(states.map((s) => [s.dataset, s]));
-  // Pick provenance from first row that has it
   const firstWithProv = states.find((s) => s.logicalVendor);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold flex items-center gap-2">
-            <Database className="size-5" /> StockMarketDB Bridge
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            TSETMC market-trading data via read-only StockMarketDB SQL Server bridge.
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" onClick={reload} disabled={loading}>
-          <RefreshCw className="size-4" />
-        </Button>
-      </div>
+    <div dir="rtl" className="space-y-6">
+      <PageHeader
+        icon={Database}
+        title="پل StockMarketDB"
+        description="داده‌های معاملات بورس تهران (TSETMC) از راه پایگاه SQL Server فقط‌خواندنی StockMarketDB."
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 rounded-lg border-slate-200 bg-white"
+            onClick={reload}
+            disabled={loading}
+          >
+            <RefreshCw aria-hidden="true" className="size-4" />
+            بازخوانی
+          </Button>
+        }
+      />
 
-      {/* Transitional notice */}
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 flex gap-3">
-        <AlertTriangle className="size-5 text-amber-500 shrink-0 mt-0.5" />
-        <div className="text-sm">
-          <p className="font-medium text-amber-700">Transitional Bridge Source</p>
-          <p className="text-amber-600 mt-1">
-            StockMarketDB is a <strong>MigrationBridge</strong> — it is maintained by a separate service
-            querying TSETMC ASMX. TahlilApp-AI will migrate to a direct TSETMC feed (spec 054 Phase 2)
-            once the provider client is implemented. Do not treat this source as permanent infrastructure.
-          </p>
-          {firstWithProv && (
-            <p className="text-xs text-amber-500 mt-2">
-              Provenance: vendor={firstWithProv.logicalVendor} · source={firstWithProv.physicalSource} · mode={firstWithProv.sourceMode}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive flex gap-2">
-          <AlertCircle className="size-4 mt-0.5 shrink-0" />{error}
-        </div>
-      )}
-
-      {actionError && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive flex gap-2">
-          <AlertCircle className="size-4 mt-0.5 shrink-0" />{actionError}
-        </div>
-      )}
-
-      {lastMsg && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-600 flex gap-2">
-          <CheckCircle2 className="size-4 mt-0.5 shrink-0" />{lastMsg}
-        </div>
-      )}
-
-      {/* Per-dataset sync state */}
-      <div className="rounded-xl border border-border bg-surface/60 p-4 space-y-3">
-        <h2 className="text-sm font-semibold">Datasets</h2>
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Dataset</TableHead>
-                <TableHead>Watermark</TableHead>
-                <TableHead>Last Run Started</TableHead>
-                <TableHead>Last Run Completed</TableHead>
-                <TableHead>Freshness</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {DATASETS.map((dataset) => {
-                const row = stateByDataset.get(dataset);
-                const fresh = freshnessLabel(row?.lastRunCompletedAt ?? null);
-                const syncKey = `${dataset}-false`;
-                const fullKey = `${dataset}-true`;
-                return (
-                  <TableRow key={dataset}>
-                    <TableCell className="font-mono text-xs">{dataset}</TableCell>
-                    <TableCell className="text-xs">{formatDt(row?.watermark ?? null)}</TableCell>
-                    <TableCell className="text-xs">{formatDt(row?.lastRunStartedAt ?? null)}</TableCell>
-                    <TableCell className="text-xs">{formatDt(row?.lastRunCompletedAt ?? null)}</TableCell>
-                    <TableCell className={`text-xs ${fresh.cls}`}>{fresh.label}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex gap-1 justify-end">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs gap-1"
-                          disabled={busy !== null}
-                          onClick={() => doSync(dataset, false)}
-                        >
-                          {busy === syncKey ? <RefreshCw className="size-3 animate-spin" /> : null}
-                          Sync
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 px-2 text-xs gap-1 text-amber-600 hover:text-amber-700"
-                          disabled={busy !== null}
-                          onClick={() => {
-                            if (window.confirm(`Full reload of ${dataset}? This re-fetches all data.`))
-                              doSync(dataset, true);
-                          }}
-                        >
-                          {busy === fullKey ? <RefreshCw className="size-3 animate-spin" /> : null}
-                          Full Reload
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      {/* Future TSETMC direct feed placeholder */}
-      <div className="rounded-xl border border-dashed border-border bg-surface/30 p-4">
-        <h2 className="text-sm font-semibold mb-1">TSETMC Direct Feed</h2>
-        <p className="text-xs text-muted-foreground">
-          Not yet operational. Phase 2 of spec 054 will add a direct TSETMC ASMX provider
-          that bypasses StockMarketDB entirely. Status will appear here once the adapter is
-          deployed.
+      <Notice tone="warning">
+        <p className="font-semibold">منبع موقت</p>
+        <p className="mt-1">
+          StockMarketDB پلی موقت است که سرویس جداگانه‌ای آن را از رابط TSETMC پر می‌کند. پس از آماده
+          شدن رابط مستقیم TSETMC (فاز ۲ مشخصهٔ ۰۵۴) این منبع کنار می‌رود؛ آن را زیرساخت دائمی
+          ندانید.
         </p>
+        {firstWithProv && (
+          <p className="mt-2 text-xs" title="Provenance">
+            منشأ داده: ارائه‌دهنده <bdi className="font-mono">{firstWithProv.logicalVendor}</bdi> ·
+            منبع <bdi className="font-mono">{firstWithProv.physicalSource}</bdi> · حالت{" "}
+            <bdi className="font-mono">{firstWithProv.sourceMode}</bdi>
+          </p>
+        )}
+      </Notice>
+
+      {error && <Notice tone="error">{error}</Notice>}
+      {actionError && <Notice tone="error">{actionError}</Notice>}
+      {lastMsg && <Notice tone="success">{lastMsg}</Notice>}
+
+      <SectionCard
+        title="مجموعه‌داده‌ها"
+        description="«همگام‌سازی» فقط داده‌های تازه را می‌گیرد؛ «بارگذاری کامل» همه‌چیز را دوباره می‌خواند."
+        flush
+      >
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <OpsHead>مجموعه‌داده</OpsHead>
+              <OpsHead>نقطهٔ پیشرفت</OpsHead>
+              <OpsHead>شروع آخرین اجرا</OpsHead>
+              <OpsHead>پایان آخرین اجرا</OpsHead>
+              <OpsHead>تازگی</OpsHead>
+              <OpsHead className="text-end">عملیات</OpsHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {DATASETS.map((dataset) => {
+              const row = stateByDataset.get(dataset);
+              const fresh = freshness(row?.lastRunCompletedAt ?? null);
+              return (
+                <TableRow key={dataset}>
+                  <TableCell className={opsCell} title={dataset}>
+                    <p className="font-medium text-slate-900">{datasetLabels[dataset]}</p>
+                    <p dir="ltr" className="text-end font-mono text-[11px] text-slate-400">
+                      {dataset}
+                    </p>
+                  </TableCell>
+                  <TableCell className={opsCell}>
+                    <DateTimeText value={row?.watermark ?? null} />
+                  </TableCell>
+                  <TableCell className={opsCell}>
+                    <DateTimeText value={row?.lastRunStartedAt ?? null} />
+                  </TableCell>
+                  <TableCell className={opsCell}>
+                    <DateTimeText value={row?.lastRunCompletedAt ?? null} />
+                  </TableCell>
+                  <TableCell className={opsCell}>
+                    <ToneBadge tone={fresh.tone}>{fresh.label}</ToneBadge>
+                  </TableCell>
+                  <TableCell className={`${opsCell} text-end`}>
+                    <div className="flex justify-end gap-1.5">
+                      <ActionButton
+                        icon={RefreshCw}
+                        busy={busy === `${dataset}-false`}
+                        disabled={busy !== null}
+                        onRun={() => doSync(dataset, false)}
+                      >
+                        همگام‌سازی
+                      </ActionButton>
+                      <ActionButton
+                        icon={RotateCcw}
+                        variant="ghost"
+                        tone="danger"
+                        busy={busy === `${dataset}-true`}
+                        disabled={busy !== null}
+                        confirm={{
+                          title: `بارگذاری کامل «${datasetLabels[dataset]}»؟`,
+                          description: "همهٔ داده‌های این مجموعه از ابتدا دوباره خوانده می‌شود.",
+                          confirmLabel: "بله، بارگذاری کامل",
+                        }}
+                        onRun={() => doSync(dataset, true)}
+                      >
+                        بارگذاری کامل
+                      </ActionButton>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </SectionCard>
+
+      <div className="flex items-start gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/60 p-4">
+        <RadioTower aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-slate-400" />
+        <div>
+          <h2 className="text-sm font-bold text-slate-700">رابط مستقیم TSETMC</h2>
+          <p className="mt-1 text-xs leading-6 text-slate-500">
+            هنوز راه‌اندازی نشده است. فاز ۲ مشخصهٔ ۰۵۴ ارائه‌دهندهٔ مستقیم TSETMC را بدون
+            StockMarketDB اضافه می‌کند؛ پس از استقرار، وضعیتش این‌جا نشان داده می‌شود.
+          </p>
+        </div>
       </div>
     </div>
   );

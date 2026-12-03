@@ -86,7 +86,8 @@ public static class AiFacadeHttpMapper
              ProductionSalesTrendResult: result.ProductionSalesTrendResult,
              EntityCorrection: MapEntityCorrection(result.EntityCorrection),
              QuestionRewrite: MapQuestionRewrite(result.QuestionRewrite),
-             FundPortfolioCard: result.FundPortfolioCard);
+             FundPortfolioCard: result.FundPortfolioCard,
+             FundHoldersCard: result.FundHoldersCard);
 
     internal static string DepthName(AnalysisDepth depth) => depth == AnalysisDepth.Simple ? "simple" : "deep";
 
@@ -372,7 +373,8 @@ public static class AiFacadeHttpMapper
                 ProductionSalesTrendResult: payload.ProductionSalesTrendResult,
                 EntityCorrection: MapEntityCorrection(payload.EntityCorrection),
                 QuestionRewrite: MapQuestionRewrite(payload.QuestionRewrite),
-                FundPortfolioCard: payload.FundPortfolioCard);
+                FundPortfolioCard: payload.FundPortfolioCard,
+                FundHoldersCard: payload.FundHoldersCard);
 
     internal static MonthlyProductComparisonHttpResponse? MapMonthlyProductComparisonResult(MonthlyProductComparisonResponse? result)
     {

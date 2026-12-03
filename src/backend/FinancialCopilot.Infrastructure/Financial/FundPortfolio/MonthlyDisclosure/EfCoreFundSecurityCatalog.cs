@@ -8,8 +8,10 @@ namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclos
 
 /// <summary>
 /// Feature 179: the market catalog (TradingInstruments, Companies) as the fund import sees it. Read only. The rows are
-/// loaded once and kept for ten minutes. Matching follows <see cref="FundSecurityMatchIndex"/> (BUG-092): a name that fits
-/// more than one security is not matched, and the admin chooses. The picker searches the active rows only.
+/// loaded once and kept for ten minutes. Matching follows <see cref="FundSecurityMatchIndex"/> (BUG-092, BUG-095): a name
+/// that fits more than one security is not matched, and the admin chooses. The picker searches the rows the matcher may
+/// use (<see cref="FundSecurityMatchIndex.IsMatchableRow"/>), so a symbol the admin finds by a company name is one the
+/// preview can find too.
 /// </summary>
 public sealed class EfCoreFundSecurityCatalog(FinancialIngestionDbContext db, IMemoryCache cache) : IFundSecurityCatalog
 {
@@ -50,11 +52,22 @@ public sealed class EfCoreFundSecurityCatalog(FinancialIngestionDbContext db, IM
         if (tradingInstrumentIds.Count == 0) return new Dictionary<Guid, FundInstrumentRef>();
         var ids = tradingInstrumentIds.Distinct().ToArray();
         // Read through to the table: an id chosen by the admin must exist now, not ten minutes ago.
-        return await db.TradingInstruments.AsNoTracking()
-            .Where(row => ids.Contains(row.Id))
-            .Select(row => new FundInstrumentRef(row.Id, row.Symbol, row.Name, row.InstrumentIsin))
-            .ToDictionaryAsync(row => row.TradingInstrumentId, cancellationToken);
+        var rows = await (
+                from instrument in db.TradingInstruments.AsNoTracking()
+                where ids.Contains(instrument.Id)
+                join company in db.Companies.AsNoTracking() on instrument.NormalizedCompanyId equals company.Id into companies
+                from company in companies.DefaultIfEmpty()
+                select new { instrument.Id, instrument.Symbol, instrument.Name, instrument.InstrumentIsin, CompanyName = company == null ? null : company.Name })
+            .ToListAsync(cancellationToken);
+        return rows.GroupBy(row => row.Id).Select(group => group.First())
+            .ToDictionary(
+                row => row.Id,
+                row => new FundInstrumentRef(row.Id, row.Symbol, DisplayName(row.Name, row.CompanyName), row.InstrumentIsin ?? string.Empty));
     }
+
+    /// <summary>Many share rows have no instrument name; they are shown with the company name (BUG-095).</summary>
+    private static string DisplayName(string? name, string? companyName) =>
+        string.IsNullOrWhiteSpace(name) ? companyName ?? string.Empty : name;
 
     private static bool IsFund(FundInstrumentRef instrument) =>
         instrument.Isin.StartsWith("IRT", StringComparison.OrdinalIgnoreCase);
@@ -74,16 +87,16 @@ public sealed class EfCoreFundSecurityCatalog(FinancialIngestionDbContext db, IM
     {
         if (cache.TryGetValue(CacheKey, out CatalogIndex? cached) && cached is not null) return cached;
 
-        // Active rows, plus the inactive ordinary-share rows (ISIN IRO...) that BUG-092 matches as a last step.
+        // Every row with its company (BUG-095): a symbol in parentheses may name any row, and a company's share rows
+        // need no ISIN. The match index and the picker decide which rows they use.
         var rows = await (
                 from instrument in db.TradingInstruments.AsNoTracking()
-                where instrument.IsActive || instrument.InstrumentIsin.StartsWith("IRO")
                 join company in db.Companies.AsNoTracking() on instrument.NormalizedCompanyId equals company.Id into companies
                 from company in companies.DefaultIfEmpty()
                 select new
                 {
                     instrument.Id, instrument.Symbol, instrument.Name, instrument.InstrumentIsin, instrument.MarketCode, instrument.IsActive,
-                    CompanyName = company == null ? null : company.Name
+                    instrument.NormalizedCompanyId, CompanyName = company == null ? null : company.Name
                 })
             .ToListAsync(cancellationToken);
 
@@ -91,11 +104,13 @@ public sealed class EfCoreFundSecurityCatalog(FinancialIngestionDbContext db, IM
             .GroupBy(row => row.Id)
             .Select(group => group.First())
             .Select(row => new FundCatalogEntry(
-                new FundInstrumentRef(row.Id, row.Symbol, row.Name, row.InstrumentIsin), row.CompanyName, row.MarketCode, row.IsActive))
+                new FundInstrumentRef(row.Id, row.Symbol, DisplayName(row.Name, row.CompanyName), row.InstrumentIsin ?? string.Empty),
+                row.CompanyName, row.MarketCode, row.IsActive, row.NormalizedCompanyId))
             .ToArray();
 
+        // The picker offers the rows the matcher may use (BUG-095 requirement 5).
         var items = entries
-            .Where(entry => entry.IsActive)
+            .Where(FundSecurityMatchIndex.IsMatchableRow)
             .Select(entry => new CatalogItem(
                 entry.Instrument, FundSecurityName.Normalize(entry.Instrument.Symbol), FundSecurityName.Normalize(entry.Instrument.Name),
                 FundSecurityName.Normalize(entry.CompanyName)))

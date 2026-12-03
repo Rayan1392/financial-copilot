@@ -17,18 +17,24 @@ public enum FundImportFailure
     InvalidAlias,
     AliasTaken,
     SymbolTaken,
-    MonthExists
+    MonthExists,
+    ReportNotFound
 }
 
 public sealed record FundImportCheck(string Code, string Status, string Message, int? Count = null);
 
+/// <summary>
+/// A name the preview could not match. <c>NoListedSymbolByDefault</c> (BUG-095): a commodity line («شمش…»,
+/// «گواهی سپرده…») is offered with «نماد بورسی ندارد» already chosen.
+/// </summary>
 public sealed record FundImportUnresolvedLine(
     string RawName,
     string NormalizedName,
     FundEquitySecurityType Kind,
     FundHoldingChangeKind Change,
     decimal? EndingWeight,
-    decimal? EndingValue);
+    decimal? EndingValue,
+    bool NoListedSymbolByDefault = false);
 
 public sealed record FundImportSectionCounts(
     int EquityRows,
@@ -70,7 +76,8 @@ public sealed record FundImportPreviewResult(FundImportPreview? Preview, FundImp
 
 public sealed record FundImportNewFund(Guid TradingInstrumentId, string? OfficialName, IReadOnlyList<string> Aliases);
 
-public sealed record FundImportMappingChoice(string Name, Guid? TradingInstrumentId, string? LinkedName);
+/// <summary>The admin's choice for one name: a symbol, a link to another name, or no listed symbol (BUG-095).</summary>
+public sealed record FundImportMappingChoice(string Name, Guid? TradingInstrumentId, string? LinkedName, bool NoListedSymbol = false);
 
 public sealed record FundImportConfirmRequest(
     Guid PreviewId,
@@ -215,7 +222,8 @@ public sealed class PreviewFundPortfolioImportUseCase(
             .Select(group => group.First())
             .OrderByDescending(line => line.EndingWeight ?? 0m)
             .ThenByDescending(line => line.BeginningValue ?? 0m)
-            .Select(line => new FundImportUnresolvedLine(line.RawName, line.NormalizedName, line.Kind, line.Change, line.EndingWeight, line.EndingValue))
+            .Select(line => new FundImportUnresolvedLine(line.RawName, line.NormalizedName, line.Kind, line.Change, line.EndingWeight, line.EndingValue,
+                NoListedSymbolByDefault: line.Kind == FundEquitySecurityType.CommodityCertificate))
             .ToArray();
 
         return new(new FundImportPreview(
@@ -360,6 +368,12 @@ public sealed class ConfirmFundPortfolioImportUseCase(
         {
             var name = FundSecurityName.Normalize(choice.Name);
             if (name.Length == 0) continue;
+            if (choice.NoListedSymbol)
+            {
+                result.Add(new FundSecurityMapping(name, null, null, null, NoListedSymbol: true));
+                continue;
+            }
+
             if (choice.TradingInstrumentId is { } id)
             {
                 if (!instruments.TryGetValue(id, out var instrument))

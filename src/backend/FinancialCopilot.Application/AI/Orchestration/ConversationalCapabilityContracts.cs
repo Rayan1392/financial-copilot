@@ -53,7 +53,8 @@ public sealed record CapabilityDefinition(
     string? ExecutionTarget = null,
     string? PolicyCode = null,
     string? RolloutKey = null,
-    bool GateRoutedOnly = false);
+    bool GateRoutedOnly = false,
+    IReadOnlyList<string>? PromptOperations = null);
 
 public static class CapabilityExecutionRoutes
 {
@@ -90,6 +91,8 @@ public static class CapabilityExecutionRoutes
     public const string ProductionSalesTrend = "production_sales_trend";
     // Feature 179: the monthly portfolio card of one fund (V2, gate routed).
     public const string FundPortfolio = "fund_portfolio";
+    // Feature 180: which funds hold, entered, left, bought or sold one share (V2, chosen by the model).
+    public const string FundHolders = "fund_holders";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -99,7 +102,7 @@ public static class CapabilityExecutionRoutes
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
         OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, ProductionSalesTrend,
-        FundPortfolio
+        FundPortfolio, FundHolders
     };
 }
 
@@ -349,6 +352,13 @@ public static class InitialConversationalCapabilityCatalog
             [Alias("en", "monthly fund portfolio"), Alias("fa", "پرتفوی ماهانهٔ صندوق")],
             [Example("en", "portfolio of fund اهرم"), Example("fa", "پرتفوی صندوق اهرم")],
             [], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+        // Feature 180: chosen by the model (not gate-only); the measure travels in operations, the window in period.
+        // The fixed rules of FundHoldersIntentRules are the fallback when the model gives no proposal.
+        Definition(FundHoldersCapability.Code, CapabilityExecutionRoutes.FundHolders, "list", "fund-holders",
+            [Alias("en", "funds holding a share"), Alias("fa", "صندوق‌های دارنده یا خریدار و فروشندهٔ یک سهم")],
+            [Example("en", "which funds sold فملی"), Example("fa", "کدام صندوق‌ها در سه ماه اخیر وارد فولاد شدند؟")],
+            [Slot("symbol", "symbol", true)], [Slot("period", "period", false), Slot("metricSet", "metric-list", false)], false)
+            with { PromptOperations = FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersMeasures.All },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -403,6 +413,7 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.OptionScreen => ["tsetmc_option_contracts", "tsetmc_option_order_book", "option_daily_analytics",
             "instrument_trading_states"],
         CapabilityExecutionRoutes.FundPortfolio => ["fund_monthly_portfolio_reports"],
+        CapabilityExecutionRoutes.FundHolders => ["canonical_company_identity", "fund_monthly_portfolio_reports"],
         _ => throw new InvalidOperationException($"No governed data requirements exist for route '{route}'.")
     };
 

@@ -126,6 +126,10 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         // Feature 179: the monthly fund portfolio card; off by default, read-only over the imported disclosures.
         services.AddScoped<IFundPortfolioMatcher, FundPortfolioMatcher>();
         services.AddScoped<IConversationalCapabilityExecutor, FundPortfolioCapabilityExecutor>();
+        // Feature 180: which funds hold one share; off by default, read-only over the imported disclosures.
+        services.AddScoped<IFundHoldersMatcher, FundHoldersMatcher>();
+        services.AddSingleton<IFundHoldersObserver, FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.FundHoldersTelemetry>();
+        services.AddScoped<IConversationalCapabilityExecutor, FundHoldersCapabilityExecutor>();
         var optionAnalyticsSection = FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName;
         services.AddSingleton<IChatCapabilityAvailability>(new ChatCapabilityAvailability(
             financialData.ChatProvider, capabilitySources, relativeValuationEnabled, valuationGaugeCardsEnabled,
@@ -137,7 +141,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             configuration.GetValue<bool>(
                 $"{FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions.SectionName}:Enabled"),
             configuration.GetValue<bool>(
-                $"{FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioAnswersOptions.SectionName}:Enabled")));
+                $"{FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioAnswersOptions.SectionName}:Enabled"),
+            configuration.GetValue<bool>(
+                $"{FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersAnswersOptions.SectionName}:Enabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

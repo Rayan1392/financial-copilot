@@ -62,7 +62,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool cyclicalWavesV2RelativeValuationEnabled = false, bool valuationGaugeCardsEnabled = false,
     bool optionAnswersEnabled = false, bool optionContractAnalysisEnabled = false, bool optionVolatilityEnabled = false,
     bool optionScenarioEnabled = false, bool optionScreenEnabled = false, bool productionSalesTrendEnabled = false,
-    bool fundPortfolioEnabled = false)
+    bool fundPortfolioEnabled = false, bool fundHoldersEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -91,6 +91,10 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     public const string FundPortfolioUnavailableReasonCode = "fund_portfolio_unavailable";
     public const string FundPortfolioUnavailableMessageFa = "پرتفوی ماهانهٔ صندوق‌ها در حال حاضر فعال نیست.";
     public const string FundPortfolioUnavailableMessageEn = "Monthly fund portfolios are not enabled.";
+
+    public const string FundHoldersUnavailableReasonCode = "fund_holders_unavailable";
+    public const string FundHoldersUnavailableMessageFa = "پاسخ صندوق‌های دارندهٔ یک سهم در حال حاضر فعال نیست.";
+    public const string FundHoldersUnavailableMessageEn = "Answers about the funds holding a share are not enabled.";
 
     public const string RetiredMessageFa = "این قابلیت به‌دلیل توقف منبع دادهٔ قبلی غیرفعال شده است.";
     public const string UnavailableForProviderMessageFa = "این پرسش با دادهٔ منبع فعال (CyclicalWaves) قابل پاسخ نیست.";
@@ -160,6 +164,12 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         FundPortfolioUnavailableMessageFa,
         FundPortfolioUnavailableMessageEn);
 
+    private static readonly ChatCapabilityAvailabilityOutcome FundHoldersUnavailable = new(
+        ChatCapabilityAvailabilityStatus.UnavailableForProvider,
+        FundHoldersUnavailableReasonCode,
+        FundHoldersUnavailableMessageFa,
+        FundHoldersUnavailableMessageEn);
+
     private static readonly ChatCapabilityAvailabilityOutcome ComprehensiveAnalysisUnavailable = new(
         ChatCapabilityAvailabilityStatus.UnavailableForProvider,
         ComprehensiveAnalysisUnavailableReasonCode,
@@ -214,6 +224,10 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         if (executionRoute == CapabilityExecutionRoutes.FundPortfolio)
             return fundPortfolioEnabled ? ChatCapabilityAvailabilityOutcome.Available : FundPortfolioUnavailable;
 
+        // Feature 180: the fund holders answer reads the same disclosures; behind FundHoldersAnswers:Enabled.
+        if (executionRoute == CapabilityExecutionRoutes.FundHolders)
+            return fundHoldersEnabled ? ChatCapabilityAvailabilityOutcome.Available : FundHoldersUnavailable;
+
         // Feature 159: an overridden capability is judged by its own source's matrix.
         return SourceFor(executionRoute) switch
         {
@@ -242,6 +256,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         OptionAnalyticsUnavailableReasonCode => persian ? OptionAnalyticsUnavailableMessageFa : OptionAnalyticsUnavailableMessageEn,
         ProductionSalesTrendUnavailableReasonCode => persian ? ProductionSalesTrendUnavailableMessageFa : ProductionSalesTrendUnavailableMessageEn,
         FundPortfolioUnavailableReasonCode => persian ? FundPortfolioUnavailableMessageFa : FundPortfolioUnavailableMessageEn,
+        FundHoldersUnavailableReasonCode => persian ? FundHoldersUnavailableMessageFa : FundHoldersUnavailableMessageEn,
         UnavailableForProviderReasonCode => persian ? UnavailableForProviderMessageFa : UnavailableForProviderMessageEn,
         ComprehensiveAnalysisUnavailableReasonCode => persian
             ? ComprehensiveAnalysisUnavailableMessageFa

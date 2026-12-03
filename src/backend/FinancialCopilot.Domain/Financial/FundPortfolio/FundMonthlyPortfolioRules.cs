@@ -119,6 +119,58 @@ public sealed record FundSecurityName
 
         return builder.ToString();
     }
+
+    /// <summary>
+    /// BUG-095: the name without its parenthesized parts, normalized: «ملی صنایع مس ایران (فملی)» → «ملی صنایع مس ایران».
+    /// An unclosed «(» drops the rest of the name («داروپخش (هلدینگ» → «داروپخش»). Equal to the normalized name when it
+    /// has no parentheses.
+    /// </summary>
+    public static string BaseName(string? value)
+    {
+        var name = Normalize(value);
+        if (name.IndexOf('(') < 0 && name.IndexOf(')') < 0) return name;
+        var builder = new StringBuilder(name.Length);
+        var depth = 0;
+        foreach (var character in name)
+        {
+            if (character == '(') { depth++; builder.Append(' '); continue; }
+            if (character == ')') { if (depth > 0) depth--; builder.Append(' '); continue; }
+            if (depth == 0) builder.Append(character);
+        }
+
+        return Normalize(builder.ToString());
+    }
+
+    /// <summary>
+    /// BUG-095: the text inside each pair of parentheses, normalized, as a report writes a symbol after the company
+    /// name: «ملی صنایع مس ایران (فملی)» → [«فملی»]. The text after an unclosed «(» counts too.
+    /// </summary>
+    public static IReadOnlyList<string> ParenthesizedWords(string? value)
+    {
+        var name = Normalize(value);
+        var words = new List<string>();
+        var start = name.IndexOf('(');
+        while (start >= 0)
+        {
+            var end = name.IndexOf(')', start + 1);
+            var inner = Normalize(end < 0 ? name[(start + 1)..] : name[(start + 1)..end]);
+            if (inner.Length > 0 && !words.Contains(inner, StringComparer.Ordinal)) words.Add(inner);
+            if (end < 0) break;
+            start = name.IndexOf('(', end + 1);
+        }
+
+        return words;
+    }
+
+    /// <summary>
+    /// BUG-095: a market catalog «symbol» made only of digits is a TSETMC instrument code, not a symbol
+    /// («17403065366457237» next to «آواپارس»). Such rows are never matched or offered.
+    /// </summary>
+    public static bool IsCodeSymbol(string? symbol)
+    {
+        var text = Normalize(symbol);
+        return text.Length > 0 && text.All(char.IsAsciiDigit);
+    }
 }
 
 /// <summary>Feature 179: which section of the monthly disclosure a line was read from.</summary>

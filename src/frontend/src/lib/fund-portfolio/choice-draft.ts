@@ -24,6 +24,7 @@ function isText(value: unknown): value is string {
 function readChoice(value: unknown): LineChoice | null {
   if (typeof value !== "object" || value === null) return null;
   const item = value as Record<string, unknown>;
+  if (item.mode === "none") return { mode: "none" };
   if (item.mode === "link")
     return isText(item.linkedName) ? { mode: "link", linkedName: item.linkedName } : null;
   if (item.mode !== "symbol" || typeof item.instrument !== "object" || item.instrument === null)

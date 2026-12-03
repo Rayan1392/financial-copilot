@@ -61,6 +61,8 @@ export type FundImportUnresolvedLine = {
   change: FundHoldingChangeKind;
   endingWeight: number | null;
   endingValue: number | null;
+  /** BUG-095: a commodity line («شمش طلا») is offered with «نماد بورسی ندارد» chosen. */
+  noListedSymbolByDefault?: boolean;
 };
 
 export type FundImportPreview = {
@@ -107,6 +109,8 @@ export type FundImportMappingChoice = {
   rawName: string;
   tradingInstrumentId: string | null;
   linkedName: string | null;
+  /** BUG-095: «نماد بورسی ندارد». */
+  noListedSymbol?: boolean;
 };
 
 export type FundImportConfirmBody = {
@@ -189,6 +193,12 @@ export const fundPortfolioAdminApi = {
     financialCopilotApi<FundIdentity>(
       `/api/v1/admin/funds/${encodeURIComponent(fundId)}`,
       json("PUT", body),
+    ),
+  /** Change delete-report: deletes one stored report and every row of it (204). */
+  deleteReport: (fundId: string, reportId: string) =>
+    financialCopilotApi<void>(
+      `/api/v1/admin/funds/${encodeURIComponent(fundId)}/reports/${encodeURIComponent(reportId)}`,
+      { method: "DELETE" },
     ),
   searchInstruments: (query: string, kind: FundInstrumentSearchKind, limit = 10) =>
     financialCopilotApi<FundInstrumentRef[]>(

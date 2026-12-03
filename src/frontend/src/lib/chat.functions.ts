@@ -23,6 +23,7 @@ import {
   type FundPortfolioCard,
   type FundPortfolioMonthResult,
 } from "@/lib/chat/fund-portfolio";
+import type { FundHoldersCard } from "@/lib/chat/fund-holders";
 
 export interface ChatThread {
   id: string;
@@ -81,6 +82,8 @@ export interface AssistantChatBlock {
   productionSalesTrend?: ProductionSalesTrend | null;
   /** Feature 179: the monthly portfolio card of one fund, validated (live and history). */
   fundPortfolio?: FundPortfolioCard | null;
+  /** Feature 180: the funds that hold, entered, left, bought or sold one share, validated (live and history). */
+  fundHolders?: FundHoldersCard | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -512,6 +515,8 @@ export interface AssistantContentResponse {
   productionSalesTrendResult?: unknown;
   /** Feature 179: parsed by `parseFundPortfolioCard`; an unknown shape shows the text answer. */
   fundPortfolioCard?: unknown;
+  /** Feature 180: parsed by `parseFundHoldersCard`; an unknown shape shows the text answer. */
+  fundHoldersCard?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;

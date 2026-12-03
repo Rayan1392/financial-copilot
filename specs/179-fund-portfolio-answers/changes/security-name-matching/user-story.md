@@ -1,5 +1,7 @@
 # User Story: Fund Import Security Name Matching (BUG-092)
 
+> **Replaced in part by BUG-095** (`changes/unresolved-names/user-story.md`, 2026-12-03): the matching steps now start with a symbol in parentheses, fall back to the name without parentheses, let a company name stand for its share rows without an ISIN, and group candidates by company or issuer code. The rest of this story still holds.
+
 ## Feature Folder
 
 `179-fund-portfolio-answers/changes/security-name-matching`

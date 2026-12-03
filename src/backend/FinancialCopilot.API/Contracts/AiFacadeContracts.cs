@@ -140,7 +140,9 @@ public sealed record AiQueryHttpResponse(
     // Feature 178 slice 2: the rewritten question this answer was computed for.
     QuestionRewriteHttpResponse? QuestionRewrite = null,
     // Feature 179: the fund portfolio card; absent on every other answer.
-    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null);
+    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
+    // Feature 180: the fund holders card; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -442,7 +444,9 @@ public sealed record AssistantMessageContentResponse(
     // Feature 178 slice 2: the rewritten question this answer was computed for.
     QuestionRewriteHttpResponse? QuestionRewrite = null,
     // Feature 179: the fund portfolio card; absent on every other answer.
-    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null);
+    FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
+    // Feature 180: the fund holders card; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,

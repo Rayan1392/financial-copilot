@@ -10,6 +10,15 @@ public static class FundMonthlyDisclosureProfile
     public const long MaxFileBytes = 10 * 1024 * 1024;
 }
 
+/// <summary>Issue codes that more than one layer reads.</summary>
+public static class FundDisclosureIssueCodes
+{
+    /// <summary>BUG-096: the file links to other workbooks; the links are ignored and the cached values are read.</summary>
+    public const string ExternalLinksIgnored = "EXTERNAL_LINKS_IGNORED";
+
+    public const string ExternalLinksIgnoredMessage = "لینک‌های خارجی فایل نادیده گرفته شد؛ مقادیر ذخیره‌شده خوانده شد.";
+}
+
 /// <summary>Reads one monthly disclosure workbook. Throws <see cref="InvalidDataException"/> for an unsafe or unreadable file.</summary>
 public interface IFundMonthlyDisclosureReader
 {

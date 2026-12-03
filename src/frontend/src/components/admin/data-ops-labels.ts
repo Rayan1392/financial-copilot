@@ -45,6 +45,11 @@ const runStatuses: Record<string, Label> = {
   Superseded: { label: "جایگزین شد", tone: "neutral" },
   Approved: { label: "تأیید شد", tone: "success" },
   Rejected: { label: "رد شد", tone: "neutral" },
+  // ShareholderSyncStatus (Feature 181).
+  Aborted: { label: "متوقف شد (خطاهای پیاپی)", tone: "danger" },
+  Abandoned: { label: "نیمه‌کاره رها شد", tone: "warning" },
+  NoNewData: { label: "دادهٔ تازه‌ای نبود", tone: "neutral" },
+  CheckFailed: { label: "بررسی دادهٔ تازه ناموفق", tone: "warning" },
 };
 
 const triggers: Record<string, string> = {

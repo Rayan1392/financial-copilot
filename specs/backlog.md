@@ -92,3 +92,7 @@ Ideas and deferred work that are not yet a spec.
 - Feature 178: product-name typos («کنسانتر» for «کنسانتره») are not corrected.
 - Feature 178: relax or tighten the correction margin after the replay on production questions (`evidence/catalog-closeness.md`); symbols of three letters are never corrected.
 - Admin panel (037): the welcome card «سلام، …» above every admin tab repeats the header and takes space; fold it into the header or remove it (raised in change `admin-sidebar-and-user-filters`, 2026-12-02).
+- Feature 181: backfill of past major shareholder lists from the dated endpoint `Shareholder/{insCode}/{yyyyMMdd}` (two sessions per call); not planned.
+- Feature 181: link a major shareholder to a company or fund of the catalog (names are TSETMC's free text); needed before «which companies does X hold» answers.
+- Feature 181: alerts when a major shareholder enters, leaves or changes a holding (Feature 175's delivery could carry them).
+- Feature 181: a retention rule or cleanup for `MajorShareholderSyncRuns` (about ten rows a week; none in v1).

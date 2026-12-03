@@ -457,6 +457,20 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
   quarterly report calculates EPS: item 153 of the newest selected statement, or the market's total shares when that is larger or the
   statement has no usable count (switch `QuarterlyFinancialReports:MarketShareBasis:Enabled`). Money rows are never adjusted.
 
+## Major Shareholders (Feature 181)
+
+- **Major shareholder (سهامدار عمده)**: a holder of 1% or more of a company's shares as TSETMC lists them. Names are TSETMC's;
+  a holder is not linked to a company or fund of the catalog.
+- **Ordinary share (سهم عادی)** in this feature: an active instrument whose ISIN starts with `IRO1`, `IRO3`, `IRO5` or `IRO7`.
+- **Holder key**: the holder name with Arabic `ي`/`ك`, ZWNJ and repeated spaces folded; rows with one key are one holder.
+- **Shareholder snapshot**: the whole list of one share stored for one Tehran day (`ObservedOn`, the day it was read), stored only
+  when it differs from the snapshot of an earlier day.
+- **Published for / after session**: TSETMC dates a list with the next session (`PublishedFor`); the list holds the holders after
+  the session before it (`AfterSession`), shown as «پس از معاملات …».
+- **Holder change**: between two snapshots — entered (ورود), left (خروج), increased (افزایش), decreased (کاهش), unchanged.
+- **Scheduled attempt**: one moment of `TsetmcShareholders:ScheduleTehran`; it runs all symbols only when TSETMC has published a
+  newer list (`NoNewData` otherwise).
+
 ## Ambiguity Rules
 
 When the user does not specify comparison type:

@@ -1866,6 +1866,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMarketWatchSession, FinancialCopilot.Infrastructure.Financial.Ingestion.Tsetmc.MarketWatch.MarketWatchSession>();
         services.AddScoped<IMarketWatchShadowComparer, FinancialCopilot.Infrastructure.Financial.Ingestion.Tsetmc.MarketWatch.MarketWatchShadowComparer>();
 
+        AddMajorShareholders(services);
+
         // Feature 167 — listed option contracts: terms, open interest, order book, chain and ranking.
         services.AddHttpClient<ITsetmcOptionWebServiceClient, TsetmcWebServiceClient>((provider, client) =>
         {
@@ -2121,6 +2123,55 @@ public static class ServiceCollectionExtensions
     /// sections with separate owners. Both are registered in every mode because billing settles and replays the
     /// fixed tiers. The price section is validated whenever it is present or the feature is on.
     /// </summary>
+    /// <summary>
+    /// Feature 181 — major shareholders from the public TSETMC CDN API: manual runs (API), queued and scheduled runs
+    /// (worker). Off by default; without <c>TsetmcShareholders:Enabled</c> no request is made.
+    /// </summary>
+    private static void AddMajorShareholders(IServiceCollection services)
+    {
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.Shareholders.TsetmcShareholdersOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.Shareholders.TsetmcShareholdersOptions.SectionName)
+            .Validate(options => options.HasValidBaseUrl, "TsetmcShareholders:BaseUrl must be an absolute https URL that ends with '/'.")
+            .Validate(options => options.HasValidLimits,
+                "TsetmcShareholders limits: RequestTimeoutSeconds 1-60, DelayBetweenRequestsMilliseconds >= 100, MaxRetries 0-3, " +
+                "RetryDelayMilliseconds 0-30000, MaxConsecutiveFailures >= 5, MaxResponseBytes >= 16384, positive ProbeInstrumentCodes.")
+            .Validate(options => options.HasValidSchedule,
+                "TsetmcShareholders:ScheduleTehran entries must be 'Day HH:mm' with an English day name (for example 'Wednesday 22:00').")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.Shareholders.TsetmcShareholdersOptions>>()
+            .Value.ToSettings());
+        services
+            .AddHttpClient<FinancialCopilot.Application.FinancialData.Shareholders.IMajorShareholdersSource,
+                FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.Shareholders.TsetmcShareholderCdnClient>((provider, client) =>
+            {
+                var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                    FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.Shareholders.TsetmcShareholdersOptions>>().Value;
+                client.BaseAddress = new Uri(opts.BaseUrl);
+                // Each call sets its own, shorter limit; this is the outer bound.
+                client.Timeout = TimeSpan.FromSeconds(opts.RequestTimeoutSeconds + 5);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; market-data-client)");
+                client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                UseCookies = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            });
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.IShareholderInstrumentCatalog,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.EfCoreShareholderInstrumentCatalog>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.IShareholdingSnapshotStore,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.EfCoreShareholdingSnapshotStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.IShareholderSyncRunStore,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.EfCoreShareholderSyncRunStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.MajorShareholdersSyncUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.ShareholderWorkerCycle>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.ShareholdersQueries>();
+    }
+
     private static void AddGroundedAnalysis(IServiceCollection services, IConfiguration configuration)
     {
         var featureEnabled = configuration.GetValue<bool>($"{GroundedAnalysisOptions.SectionName}:Enabled");

@@ -536,6 +536,101 @@ Start-up refuses: an interval below 10 seconds, a base URL that is not absolute 
 
 Sync state: dataset `Tsetmc_MarketWatch` (physical source `TsetmcMarketWatch`), shown in the admin data activity list.
 
+## Major Shareholders (Feature 181)
+
+Spec: `specs/181-tsetmc-major-shareholders/`. Holders of 1% or more of each ordinary share, read from the public TSETMC CDN API
+(the source the old `AAICCOFetchData` `PersistAndProvideMainShareHolders` used). Like the market watch it is unofficial: no
+contract, no credentials, and its format can change without notice. Ships dark (both switches off).
+
+### Calls
+
+| Call | Answer |
+|---|---|
+| `GET Shareholder/GetInstrumentShareHolderLast/{insCode}` | `{"shareHolder":[…]}`: the current list. No date (`dEven` is 0). |
+| `GET Shareholder/{insCode}/{yyyyMMdd}` | `{"shareShareholder":[…]}`: the list of the session on or before the date **and** the list of the next session, each row with its `dEven`. |
+
+Row fields used: `shareHolderName`, `numberOfShares`, `perOfShares`, `dEven`. `shareHolderShareID` is a row id, not a holder id.
+Names use Arabic `ي`/`ك`; the key folds them (and ZWNJ, repeated spaces) and rows with the same key are merged.
+
+Date convention (checked 2026-12-03): the `Last` list equals the newest dated list. A dated list is published with the date of the
+**next** session and holds the holders **after** the session before it; asked for 20261202 the API returned 20261202 and 20261205.
+The page shows the stored data as «پس از معاملات <AfterSession>».
+
+### Storage
+
+- Scope: active `TradingInstruments` whose ISIN starts with `IRO1`, `IRO3`, `IRO5` or `IRO7` (ordinary shares; about 1,140 on
+  2026-12-03). `IRO9`, `IROA`, `IROB`, `IROF` are options; `IRO4`, `IRO6` other types.
+- `MajorShareholderSnapshots` (one per instrument and Tehran date of the read, `ObservedOn`) with `MajorShareholderHoldings`.
+  A list is stored only when its fingerprint (sorted key and shares) differs from the instrument's latest snapshot of an earlier
+  day; the snapshot holds the whole list of that day. A second read on the same day replaces that day's snapshot, or removes it
+  when the list is back to the earlier day's.
+- Not stored: an empty list (`Empty`), a list whose percentages add up to more than 100.5 (`Refused`). Rows without a name, with
+  shares ≤ 0 or a percent outside (0, 100] are dropped and counted (`RowsDropped`).
+- `MajorShareholderSyncRuns`: every run and every scheduled attempt. A partial unique index allows one queued or running
+  all-symbols run; a unique `SlotAt` makes each scheduled attempt run once.
+
+### Worker (`MajorShareholdersSyncWorker`)
+
+Every 15 seconds, when `Enabled` is on:
+
+1. Marks runs whose lease (5 minutes, renewed while running) expired as `Abandoned`.
+2. Runs a queued manual all-symbols run.
+3. At a due slot of `ScheduleTehran` (a missed slot of the last 6 hours runs once after a restart), when `ScheduleEnabled` is on:
+   reads the dated endpoint for the probe instruments (فولاد, فملی, شستا). The newest `dEven` is the published date; when it is not
+   later than the `PublishedFor` of the last completed all-symbols run the attempt is recorded as `NoNewData`; when no probe answers,
+   as `CheckFailed`; otherwise an all-symbols run starts. The Wednesday 22:00 slot and the four slots after it are the retries for
+   the late Wednesday publication.
+
+A run reads one instrument at a time with `DelayBetweenRequestsMilliseconds` between them; one instrument's failure never stops
+it, `MaxConsecutiveFailures` failures in a row stop it as `Aborted` (what it stored stays). A worker shutdown leaves it `Abandoned`.
+Per read: `RequestTimeoutSeconds`, up to `MaxRetries` retries with jittered back-off on a timeout, 5xx, 429 or transport error
+only, answers above 1 MB fail.
+
+### Admin
+
+Page «سهامداران عمده» (`/admin/data/shareholders`, «عملیات داده» → «منابع داده»), API
+`api/v1/admin/tsetmc/shareholders` (`DataAdmin`):
+
+| Method | Route | Does |
+|---|---|---|
+| POST | `/sync` with `{}` | Queues an all-symbols run for the worker (202), or returns the active one (200). |
+| POST | `/sync` with `{"instrumentCode":"…"}` | Reads one share now (200; 503 when TSETMC fails, 404 when not an ordinary share). |
+| GET | `/status` | Switches, schedule, next attempt, last published data, active run, 20 recent runs. |
+| GET | `/instruments?query=فولا` | Symbol search over ordinary shares. |
+| GET | `/{instrumentCode}` | The stored list, the changes against the snapshot before it, and the stored dates. |
+
+With `Enabled` off every request to TSETMC is refused (409); the stored data can still be read. Instrument codes are JSON strings.
+
+### Configuration (both switches default off)
+
+```json
+"TsetmcShareholders": {
+  "Enabled": false,
+  "ScheduleEnabled": false,
+  "ScheduleTehran": [ "Saturday 19:00", "Sunday 19:00", "Monday 19:00", "Tuesday 19:00", "Wednesday 22:00",
+                      "Thursday 00:00", "Thursday 08:00", "Thursday 20:00", "Friday 20:00" ],
+  "BaseUrl": "https://cdn.tsetmc.com/api/",
+  "RequestTimeoutSeconds": 10,
+  "DelayBetweenRequestsMilliseconds": 300,
+  "MaxRetries": 2,
+  "RetryDelayMilliseconds": 1000,
+  "MaxConsecutiveFailures": 20
+}
+```
+
+Optional: `ProbeInstrumentCodes` (default the three above), `MaxResponseBytes`. A list in the environment replaces the default
+list (`TsetmcShareholders__ScheduleTehran__0=…`). Start-up refuses a base URL that is not absolute `https` ending in `/`, a slot
+that is not `<English day> HH:mm`, a timeout outside 1–60 s, a pause below 100 ms, more than 3 retries, and a failure limit below 5.
+
+### Runbook
+
+1. Deploy; the API applies the migration `Feature181MajorShareholders` (three new tables) at start-up.
+2. Set `TsetmcShareholders__Enabled=true` in the server `.env` (API and worker read it) and run `docker compose up -d api worker`.
+3. On the page, read one symbol («دریافت این نماد»), then «دریافت برای همه نمادها». Check the worker log for
+   "Major shareholders run … ended Completed" and for the warnings "Major shareholders: <symbol> … failed".
+4. Scheduled runs: add `TsetmcShareholders__ScheduleEnabled=true` and run step 2's command again.
+5. Stop: set `Enabled=false` and run step 2's command again. Nothing else depends on this data yet.
+
 ## Migration Phases (spec 054)
 
 | Phase | Status | Description |

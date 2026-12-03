@@ -1,0 +1,379 @@
+<title>ماکت کارت سهامداران عمده</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap">
+<style>
+  /* Layout: a review sheet of artboards (phone, desktop, Instagram post and story) drawn with Sapio's own tokens. */
+  :root {
+    --bg: oklch(0.145 0.005 270);
+    --surface: oklch(0.165 0.005 270);
+    --card: oklch(0.19 0.006 270);
+    --fg: oklch(0.93 0.005 270);
+    --muted: oklch(0.23 0.006 270);
+    --muted-fg: oklch(0.66 0.01 270);
+    --hair: oklch(1 0 0 / 0.09);
+    --up: oklch(0.74 0.16 160);
+    --up-soft: oklch(0.74 0.16 160 / 0.13);
+    --down: oklch(0.71 0.19 20);
+    --down-soft: oklch(0.71 0.19 20 / 0.13);
+    --hold: oklch(0.72 0.09 245);
+    --font: "Vazirmatn", Tahoma, system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: oklch(0.975 0.004 270);
+      --surface: oklch(0.955 0.005 270);
+      --card: oklch(1 0 0);
+      --fg: oklch(0.22 0.01 270);
+      --muted: oklch(0.93 0.008 270);
+      --muted-fg: oklch(0.44 0.012 270);
+      --hair: oklch(0.45 0.012 270 / 0.18);
+      --up: oklch(0.47 0.13 160);
+      --up-soft: oklch(0.54 0.14 160 / 0.12);
+      --down: oklch(0.5 0.2 22);
+      --down-soft: oklch(0.55 0.2 22 / 0.1);
+      --hold: oklch(0.5 0.11 245);
+      color-scheme: light;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: oklch(0.975 0.004 270);
+    --surface: oklch(0.955 0.005 270);
+    --card: oklch(1 0 0);
+    --fg: oklch(0.22 0.01 270);
+    --muted: oklch(0.93 0.008 270);
+    --muted-fg: oklch(0.44 0.012 270);
+    --hair: oklch(0.45 0.012 270 / 0.18);
+    --up: oklch(0.47 0.13 160);
+    --up-soft: oklch(0.54 0.14 160 / 0.12);
+    --down: oklch(0.5 0.2 22);
+    --down-soft: oklch(0.55 0.2 22 / 0.1);
+    --hold: oklch(0.5 0.11 245);
+    color-scheme: light;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.7;
+    padding-block: 28px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .sheet { max-width: 1120px; margin-inline: auto; display: grid; gap: 40px; }
+  .intro h1 { font-size: 1.5rem; font-weight: 800; line-height: 1.4; margin: 0 0 6px; text-wrap: balance; }
+  .intro p { margin: 0; color: var(--muted-fg); max-width: 62ch; }
+  .sample { display: inline-block; margin-top: 10px; padding: 2px 10px; border-radius: 999px; background: var(--muted); font-size: 12px; }
+  .board h2 { font-size: 1.05rem; font-weight: 700; margin: 0 0 2px; }
+  .board > p { margin: 0 0 14px; color: var(--muted-fg); font-size: 13px; max-width: 70ch; }
+  .row { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .cap { font-size: 12px; color: var(--muted-fg); margin: 8px 2px 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  svg.i { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- the answer card ---------- */
+  .phone { width: min(100%, 375px); border-radius: 26px; padding: 12px 10px; background: var(--bg); box-shadow: 0 0 0 1px var(--hair), 0 0 0 7px var(--muted); }
+  .wide { width: min(100%, 700px); min-width: 0; }
+  .card { background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 1px var(--hair); padding: 14px 12px; display: grid; gap: 14px; min-width: 0; }
+  .card h3 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.5; }
+  .card .sub { margin: 0; font-size: 11.5px; color: var(--muted-fg); }
+
+  .own { display: grid; gap: 6px; }
+  .own-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--muted); gap: 1.5px; }
+  .own-bar span { background: var(--hold); min-width: 2px; }
+  .own-legend { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted-fg); }
+  .own-legend b { color: var(--fg); font-weight: 600; }
+
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+  .wide .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tile { border-radius: 10px; padding: 8px 10px; box-shadow: 0 0 0 1px var(--hair); min-width: 0; }
+  .tile dt { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted-fg); }
+  .tile dd { margin: 0; font-size: 15px; font-weight: 700; }
+  .tile dd small { font-size: 10.5px; font-weight: 400; color: var(--muted-fg); margin-inline-start: 3px; }
+  .tile .note { font-size: 10.5px; font-weight: 400; color: var(--muted-fg); }
+  .up { color: var(--up); } .down { color: var(--down); }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--muted); }
+  .seg button { font: inherit; font-size: 13px; font-weight: 600; min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--muted-fg); cursor: pointer; transition: background .18s ease-out, color .18s ease-out; }
+  .seg button[aria-selected="true"] { background: var(--card); color: var(--fg); box-shadow: 0 0 0 1px var(--hair); }
+  .seg button:focus-visible, .chips button:focus-visible { outline: 2px solid var(--hold); outline-offset: 2px; }
+  .seg .count { font-weight: 400; margin-inline-start: 4px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { font: inherit; font-size: 12px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; color: var(--muted-fg); box-shadow: 0 0 0 1px var(--hair); cursor: pointer; }
+  .chips button[aria-pressed="true"] { background: var(--card); color: var(--fg); box-shadow: 0 0 0 1px var(--hold); }
+
+  .group { display: grid; gap: 6px; }
+  .group h4 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; }
+  .group h4 span { font-weight: 400; color: var(--muted-fg); }
+  .chg { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .chg li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 9px 10px; border-radius: 10px; }
+  .chg li.up-row { background: var(--up-soft); } .chg li.down-row { background: var(--down-soft); }
+  .badge { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 15px; background: var(--card); }
+  .chg .name { font-size: 13px; font-weight: 600; line-height: 1.55; overflow-wrap: anywhere; }
+  .chg .meta { font-size: 11.5px; color: var(--muted-fg); }
+  .chg .fig { text-align: left; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .chg .fig small { display: block; font-size: 10.5px; font-weight: 400; color: var(--muted-fg); }
+
+  .all { list-style: none; margin: 0; padding: 0; display: grid; }
+  .all li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; gap: 2px 8px; padding: 9px 2px; border-top: 1px solid var(--hair); }
+  .all li:first-child { border-top: 0; }
+  .all .rank { font-size: 11.5px; color: var(--muted-fg); padding-top: 2px; }
+  .all .name { font-size: 13px; font-weight: 600; line-height: 1.55; overflow-wrap: anywhere; }
+  .all .pct { font-size: 15px; font-weight: 700; text-align: left; }
+  .all .line2 { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; font-size: 11.5px; color: var(--muted-fg); }
+  .all .track { grid-column: 2 / -1; height: 3px; border-radius: 2px; background: var(--muted); margin-top: 4px; }
+  .all .track i { display: block; height: 100%; border-radius: 2px; background: var(--hold); }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+  .pill.up { background: var(--up-soft); } .pill.down { background: var(--down-soft); }
+
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { font-size: 11.5px; font-weight: 500; color: var(--muted-fg); text-align: right; padding: 6px 8px; white-space: nowrap; }
+  td { padding: 9px 8px; border-top: 1px solid var(--hair); vertical-align: top; }
+  td.n, th.n { text-align: left; white-space: nowrap; }
+  td .mini { display: block; height: 3px; border-radius: 2px; background: var(--hold); margin-top: 5px; }
+  tr.gone td { color: var(--muted-fg); }
+
+  .foot { font-size: 11px; line-height: 1.8; color: var(--muted-fg); display: grid; gap: 2px; }
+  .foot p { margin: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .actions span { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 12.5px; box-shadow: 0 0 0 1px var(--hair); }
+  .menu { width: min(100%, 300px); border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--hair), 0 12px 30px oklch(0 0 0 / 0.25); padding: 6px; display: grid; }
+  .menu div { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; padding: 9px 10px; border-radius: 8px; font-size: 13px; }
+  .menu div small { grid-column: 2; font-size: 11px; color: var(--muted-fg); }
+  .menu div.on { background: var(--muted); }
+  .menu .ic { grid-row: span 2; font-size: 17px; color: var(--muted-fg); }
+
+  /* ---------- Instagram pictures: every size is in cqw, so 1080 px wide exports keep these proportions ---------- */
+  .poster { container-type: inline-size; background: var(--bg); box-shadow: 0 0 0 1px var(--hair); border-radius: 10px; overflow: hidden; }
+  .poster.post { width: min(100%, 360px); aspect-ratio: 4 / 5; }
+  .poster.story { width: min(100%, 290px); aspect-ratio: 9 / 16; }
+  .pin { height: 100%; display: flex; flex-direction: column; padding: 6.5cqw 6cqw 5cqw; gap: 3.2cqw; }
+  .story .pin { padding: 26cqw 7cqw 24cqw; gap: 4cqw; }
+  .ptop { display: flex; justify-content: space-between; align-items: baseline; font-size: 3.1cqw; color: var(--muted-fg); }
+  .ptop b { color: var(--fg); font-weight: 800; font-size: 3.9cqw; }
+  .ptitle { display: grid; gap: 0.5cqw; }
+  .ptitle small { font-size: 3.5cqw; color: var(--muted-fg); }
+  .ptitle strong { font-size: 12.5cqw; font-weight: 800; line-height: 1.15; }
+  .story .ptitle strong { font-size: 15cqw; }
+  .psum { display: grid; grid-template-columns: 1fr 1fr; gap: 2.4cqw; }
+  .psum div { border-radius: 2.6cqw; padding: 2.2cqw 3cqw; }
+  .psum .u { background: var(--up-soft); } .psum .d { background: var(--down-soft); }
+  .psum span { display: flex; align-items: center; gap: 1.4cqw; font-size: 3cqw; }
+  .psum b { display: block; font-size: 5.2cqw; font-weight: 800; line-height: 1.4; }
+  .psum b small { font-size: 2.9cqw; font-weight: 500; }
+  .prows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; flex: 1; align-content: start; }
+  .prows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 2.6cqw; align-items: center; padding: 2.1cqw 0; border-top: 1px solid var(--hair); }
+  .story .prows li { padding: 2.9cqw 0; }
+  .prows .b { width: 6.4cqw; height: 6.4cqw; border-radius: 1.8cqw; display: grid; place-items: center; font-size: 3.6cqw; }
+  .prows .b.up { background: var(--up-soft); } .prows .b.down { background: var(--down-soft); }
+  .prows .nm { font-size: 3.35cqw; font-weight: 600; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .prows .mt { font-size: 2.7cqw; color: var(--muted-fg); }
+  .prows .fg { text-align: left; font-size: 4cqw; font-weight: 800; white-space: nowrap; }
+  .prows .fg small { display: block; font-size: 2.6cqw; font-weight: 400; color: var(--muted-fg); }
+  .pfoot { font-size: 2.6cqw; color: var(--muted-fg); display: flex; justify-content: space-between; gap: 2cqw; align-items: baseline; }
+  .pfoot span:last-child { direction: ltr; font-weight: 600; color: var(--fg); }
+  .safe { font-size: 11px; color: var(--muted-fg); max-width: 290px; }
+
+  .states { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .state { border-radius: 12px; padding: 12px 14px; box-shadow: 0 0 0 1px var(--hair); background: var(--surface); font-size: 13px; }
+  .state b { display: block; font-size: 12px; color: var(--muted-fg); font-weight: 500; margin-bottom: 4px; }
+  @media (prefers-reduced-motion: reduce) { .seg button { transition: none; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 7l10 10M17 9v8H9"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M9 4h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9M14 12H3M7 8l-4 4 4 4"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M15 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9M10 12h11M17 8l4 4-4 4"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9" r="1.5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+</svg>
+
+<main class="sheet" dir="rtl" lang="fa">
+  <header class="intro">
+    <h1>کارت پاسخ «سهامداران عمده»</h1>
+    <p>ماکت پیشنهادی فیچر ۱۸۲ برای بازبینی در دروازهٔ A: نمای موبایل، نمای دسکتاپ و دو تصویر اشتراک‌گذاری اینستاگرام که فقط تغییرها را نشان می‌دهند.</p>
+    <span class="sample">دادهٔ نمونه و ساختگی · فونت ماکت «وزیرمتن» است؛ در ساپیو «دست‌خط» به کار می‌رود</span>
+  </header>
+
+  <section class="board">
+    <h2>موبایل</h2>
+    <p>دو نما با یک کلید: «تغییرها» و «همهٔ سهامداران». پرسش دربارهٔ خرید و فروش روی «تغییرها» باز می‌شود و پرسش فهرست روی «همه». کلیدها را امتحان کنید.</p>
+    <div class="row">
+      <div>
+        <div class="phone"><div class="card" id="phone-card"></div></div>
+        <p class="cap">عرض ۳۷۵ پیکسل · بدون اسکرول افقی · نام‌ها کامل می‌شکنند</p>
+      </div>
+      <div style="display:grid;gap:14px;min-width:0">
+        <div>
+          <div class="actions">
+            <span><svg class="i"><use href="#i-img"/></svg>کپی تصویر</span>
+            <span><svg class="i"><use href="#i-share"/></svg>اشتراک‌گذاری</span>
+          </div>
+          <p class="cap">کارهای پاسخ (مثل امروز)؛ با لمس، قالب تصویر پرسیده می‌شود:</p>
+        </div>
+        <div class="menu" role="presentation">
+          <div class="on"><svg class="i ic"><use href="#i-img"/></svg>فقط تغییرها<small>همان نمای «تغییرها»، بدون دکمه</small></div>
+          <div><svg class="i ic"><use href="#i-img"/></svg>کل کارت<small>خلاصه و فهرست کامل سهامداران</small></div>
+          <div><svg class="i ic"><use href="#i-img"/></svg>پست اینستاگرام<small>۴:۵ · ۱۰۸۰ × ۱۳۵۰ · فقط تغییرها</small></div>
+          <div><svg class="i ic"><use href="#i-img"/></svg>استوری اینستاگرام<small>۹:۱۶ · ۱۰۸۰ × ۱۹۲۰ · فقط تغییرها</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="board">
+    <h2>دسکتاپ و تبلت</h2>
+    <p>وقتی کارت جا دارد (عرض کارت از ۶۴۰ پیکسل بیشتر)، فهرست به جدول تبدیل می‌شود و تغییر هر سهامدار در همان ردیف دیده می‌شود.</p>
+    <div class="wide"><div class="card" id="wide-card"></div></div>
+  </section>
+
+  <section class="board">
+    <h2>تصویر اینستاگرام: فقط تغییرها</h2>
+    <p>اندازهٔ ثابت، خوانا در صفحهٔ کوچک، با نام ساپیو و جملهٔ «توصیه نیست». اگر تغییرها از ظرفیت تصویر بیشتر باشد، بزرگ‌ترین‌ها می‌آیند و سطر آخر تعداد بقیه را می‌گوید.</p>
+    <div class="row">
+      <div>
+        <div class="poster post" id="post"></div>
+        <p class="cap">پست · ۴:۵ · خروجی ۱۰۸۰ × ۱۳۵۰</p>
+      </div>
+      <div>
+        <div class="poster story" id="story"></div>
+        <p class="cap">استوری · ۹:۱۶ · خروجی ۱۰۸۰ × ۱۹۲۰</p>
+        <p class="safe">بالا و پایین استوری خالی می‌ماند تا زیر نام کاربر و نوار پاسخ اینستاگرام نرود.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="board">
+    <h2>حالت‌های دیگر</h2>
+    <p>متن‌هایی که کارت به‌جای فهرست تغییرها نشان می‌دهد.</p>
+    <div class="states">
+      <div class="state"><b>هنوز تغییری ثبت نشده</b>فهرست این نماد از ۱۱ آذر ۱۴۰۵ پایش می‌شود و تا امروز تغییری نداشته است.</div>
+      <div class="state"><b>افزایش سرمایه بین دو فهرست</b>تعداد سهام شرکت در این فاصله تغییر کرده است؛ تغییرها بر پایهٔ درصد مالکیت نشان داده می‌شود، نه تعداد سهم.</div>
+      <div class="state"><b>نماد بدون داده (رایگان)</b>برای «فنمون» هنوز فهرست سهامداران عمده ثبت نشده است.</div>
+      <div class="state"><b>نماد غیرسهام (رایگان)</b>این پاسخ فعلاً برای سهم‌های بورس و فرابورس داده می‌شود.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const fa = (value, digits = 0) => Number(value).toLocaleString("fa-IR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+  // shares in millions; kind: buy | sell | in | out | none
+  const holders = [
+    { name: "شرکت سرمایه‌گذاری و توسعهٔ صنایع معدنی الف (سهامی عام)", pct: 17.2, shares: 13760, kind: "none" },
+    { name: "سازمان توسعهٔ ب", pct: 12.05, shares: 9640, kind: "none" },
+    { name: "صندوق بازنشستگی پ", pct: 8.31, shares: 6648, kind: "buy", delta: 12.5, before: 8.29, value: 6.2 },
+    { name: "شرکت سرمایه‌گذاری ت", pct: 6.9, shares: 5520, kind: "sell", delta: 48, before: 6.96, value: 23.8 },
+    { name: "بانک ث", pct: 5.12, shares: 4096, kind: "none" },
+    { name: "شرکت گروه مالی ج", pct: 4.48, shares: 3584, kind: "buy", delta: 30, before: 4.44, value: 14.9 },
+    { name: "صندوق سرمایه‌گذاری اختصاصی بازارگردانی چ", pct: 3.2, shares: 2560, kind: "sell", delta: 9.6, before: 3.21, value: 4.8 },
+    { name: "شرکت بیمهٔ ح", pct: 2.95, shares: 2360, kind: "none" },
+    { name: "شرکت سرمایه‌گذاری خ", pct: 2.4, shares: 1920, kind: "none" },
+    { name: "شخص حقیقی، د. نمونه", pct: 1.87, shares: 1496, kind: "none" },
+    { name: "شرکت کارگزاری ذ", pct: 1.52, shares: 1216, kind: "none" },
+    { name: "صندوق سرمایه‌گذاری ر", pct: 1.08, shares: 864, kind: "in" },
+  ];
+  const gone = { name: "شرکت سرمایه‌گذاری ز", pct: 1.03, shares: 824, kind: "out" };
+  const total = holders.reduce((sum, holder) => sum + holder.pct, 0);
+  const shares = (millions) => millions >= 1000 ? `${fa(millions / 1000, 2)} میلیارد سهم` : `${fa(millions, millions % 1 ? 1 : 0)} میلیون سهم`;
+  const tone = (kind) => (kind === "buy" || kind === "in" ? "up" : "down");
+  const word = { buy: "خرید", sell: "فروش", in: "ورود به فهرست", out: "خروج از فهرست" };
+  const glyph = { buy: "up", sell: "down", in: "in", out: "out" };
+  const signed = (holder) => `${holder.kind === "buy" ? "+" : "−"}${fa(holder.delta, holder.delta % 1 ? 1 : 0)}`;
+
+  const head = `
+    <header><h3>سهامداران عمدهٔ فنمون</h3>
+      <p class="sub">صنایع فولاد نمونه · پس از معاملات چهارشنبه ۱۱ آذر ۱۴۰۵</p></header>
+    <div class="own" role="img" aria-label="۱۲ سهامدار عمده ${fa(total, 1)} درصد شرکت را دارند">
+      <div class="own-bar">${holders.map((holder, index) => `<span style="width:${holder.pct}%;opacity:${Math.max(0.3, 1 - index * 0.065)}"></span>`).join("")}</div>
+      <div class="own-legend"><span><b class="num">${fa(holders.length)}</b> سهامدار بالای ۱٪ · <b class="num">${fa(total, 1)}٪</b></span><span>سایر <b class="num">${fa(100 - total, 1)}٪</b></span></div>
+    </div>
+    <dl class="tiles">
+      <div class="tile"><dt class="up">${icon("up")}خرید</dt><dd class="up num">${fa(42.5, 1)}<small>میلیون سهم</small></dd><div class="note num">۲ سهامدار · حدود ${fa(21.1, 1)} میلیارد تومان</div></div>
+      <div class="tile"><dt class="down">${icon("down")}فروش</dt><dd class="down num">${fa(57.6, 1)}<small>میلیون سهم</small></dd><div class="note num">۲ سهامدار · حدود ${fa(28.6, 1)} میلیارد تومان</div></div>
+      <div class="tile"><dt class="up">${icon("in")}ورود به فهرست</dt><dd class="num">${fa(1)}<small>سهامدار</small></dd><div class="note">از ۱٪ بالاتر رفت</div></div>
+      <div class="tile"><dt class="down">${icon("out")}خروج از فهرست</dt><dd class="num">${fa(1)}<small>سهامدار</small></dd><div class="note">به زیر ۱٪ رسید</div></div>
+    </dl>`;
+
+  const changeRow = (holder) => `
+    <li class="${tone(holder.kind)}-row">
+      <span class="badge ${tone(holder.kind)}">${icon(glyph[holder.kind])}</span>
+      <div><div class="name">${holder.name}</div>
+        <div class="meta num">${word[holder.kind]} · ${holder.delta ? `${fa(holder.before, 2)}٪ ← ${fa(holder.pct, 2)}٪` : holder.kind === "in" ? `اکنون ${fa(holder.pct, 2)}٪` : `آخرین ثبت ${fa(holder.pct, 2)}٪`}</div></div>
+      <div class="fig ${tone(holder.kind)} num">${holder.delta ? `${signed(holder)}<small>میلیون سهم · ≈ ${fa(holder.value, 1)} م.ت</small>` : `${fa(holder.shares)}<small>میلیون سهم</small>`}</div>
+    </li>`;
+  const ups = holders.filter((holder) => holder.kind === "buy" || holder.kind === "in");
+  const downs = [...holders.filter((holder) => holder.kind === "sell"), gone];
+  const changesView = `
+    <div class="chips" role="group" aria-label="بازهٔ تغییر">
+      <button type="button" id="w-latest" aria-pressed="true">آخرین تغییر</button><button type="button" id="w-7" aria-pressed="false">۷ روز</button>
+      <button type="button" id="w-30" aria-pressed="false">۳۰ روز</button><button type="button" id="w-90" aria-pressed="false">۹۰ روز</button>
+    </div>
+    <div class="group"><h4 class="up">${icon("up")}خرید و ورود <span class="num">(${fa(ups.length)})</span></h4><ul class="chg">${ups.map(changeRow).join("")}</ul></div>
+    <div class="group"><h4 class="down">${icon("down")}فروش و خروج <span class="num">(${fa(downs.length)})</span></h4><ul class="chg">${downs.map(changeRow).join("")}</ul></div>`;
+
+  const pill = (holder) => holder.kind === "none" ? "" :
+    `<span class="pill ${tone(holder.kind)} num">${icon(glyph[holder.kind])}${holder.delta ? `${word[holder.kind]} ${fa(holder.delta, holder.delta % 1 ? 1 : 0)} میلیون` : word[holder.kind]}</span>`;
+  const allView = `<ul class="all">${holders.map((holder, index) => `
+    <li><span class="rank num">${fa(index + 1)}</span><span class="name">${holder.name}</span><span class="pct num">${fa(holder.pct, 2)}٪</span>
+      <span class="line2"><span class="num">${shares(holder.shares)}</span>${pill(holder)}</span>
+      <span class="track"><i style="width:${(holder.pct / holders[0].pct) * 100}%"></i></span></li>`).join("")}</ul>`;
+
+  const foot = `<footer class="foot">
+      <p>منبع: TSETMC، فهرست سهامداران بالای ۱٪. تغییر از مقایسهٔ این فهرست با فهرست قبلی (۱۰ آذر) به دست آمده است.</p>
+      <p>«ورود» یعنی سهم سهامدار از ۱٪ بالاتر رفته و «خروج» یعنی به زیر ۱٪ رسیده است؛ شاید همهٔ سهمش را نفروخته باشد.</p>
+      <p>ارزش‌ها تقریبی و با قیمت پایانی همان روز است.</p></footer>`;
+
+  const phone = document.getElementById("phone-card");
+  phone.innerHTML = `${head}
+    <div class="seg" role="tablist" aria-label="نمای کارت">
+      <button type="button" role="tab" id="tab-changes" aria-selected="true">تغییرها<span class="count num">(${fa(ups.length + downs.length)})</span></button>
+      <button type="button" role="tab" id="tab-all" aria-selected="false">همهٔ سهامداران<span class="count num">(${fa(holders.length)})</span></button>
+    </div>
+    <div id="view-changes">${changesView}</div><div id="view-all" hidden>${allView}</div>${foot}`;
+  const tabs = { changes: document.getElementById("tab-changes"), all: document.getElementById("tab-all") };
+  const show = (view) => {
+    for (const key of Object.keys(tabs)) {
+      tabs[key].setAttribute("aria-selected", String(key === view));
+      document.getElementById(`view-${key}`).hidden = key !== view;
+    }
+  };
+  tabs.changes.addEventListener("click", () => show("changes"));
+  tabs.all.addEventListener("click", () => show("all"));
+  phone.querySelectorAll(".chips button").forEach((button) => button.addEventListener("click", () =>
+    phone.querySelectorAll(".chips button").forEach((other) => other.setAttribute("aria-pressed", String(other === button)))));
+
+  const cell = (holder) => holder.kind === "none" ? `<td class="n">بدون تغییر</td><td class="n"></td>` :
+    `<td class="n ${tone(holder.kind)} num">${icon(glyph[holder.kind])} ${holder.delta ? `${signed(holder)} میلیون` : word[holder.kind]}</td><td class="n num">${holder.value ? `≈ ${fa(holder.value, 1)} میلیارد تومان` : ""}</td>`;
+  document.getElementById("wide-card").innerHTML = `${head}
+    <div class="tablewrap"><table>
+      <thead><tr><th>#</th><th>سهامدار</th><th class="n">درصد</th><th class="n">تعداد سهم</th><th class="n">تغییر تعداد</th><th class="n">ارزش تقریبی</th></tr></thead>
+      <tbody>${holders.map((holder, index) => `<tr><td class="num">${fa(index + 1)}</td><td>${holder.name}<span class="mini" style="width:${(holder.pct / holders[0].pct) * 100}%"></span></td>
+        <td class="n num"><b>${fa(holder.pct, 2)}٪</b></td><td class="n num">${shares(holder.shares)}</td>${cell(holder)}</tr>`).join("")}
+        <tr class="gone"><td></td><td>${gone.name}</td><td class="n num">زیر ۱٪</td><td class="n num">قبلاً ${shares(gone.shares)}</td><td class="n down">${icon("out")} خروج از فهرست</td><td></td></tr>
+      </tbody></table></div>${foot}`;
+
+  const ranked = [...ups, ...downs].sort((a, b) => (b.delta ?? b.shares) - (a.delta ?? a.shares));
+  const posterRow = (holder) => `
+    <li><span class="b ${tone(holder.kind)}">${icon(glyph[holder.kind])}</span>
+      <div><div class="nm">${holder.name}</div><div class="mt num">${word[holder.kind]}${holder.delta ? ` · ${fa(holder.before, 2)}٪ ← ${fa(holder.pct, 2)}٪` : ` · ${fa(holder.pct, 2)}٪`}</div></div>
+      <div class="fg ${tone(holder.kind)} num">${holder.delta ? signed(holder) : fa(holder.shares)}<small>میلیون سهم</small></div></li>`;
+  const poster = `
+    <div class="pin">
+      <div class="ptop"><b>ساپیو</b><span class="num">۱۱ آذر ۱۴۰۵</span></div>
+      <div class="ptitle"><small>تغییر سهامداران عمده</small><strong>فنمون</strong></div>
+      <div class="psum">
+        <div class="u"><span class="up">${icon("up")}خرید</span><b class="up num">${fa(42.5, 1)} <small>میلیون سهم</small></b></div>
+        <div class="d"><span class="down">${icon("down")}فروش</span><b class="down num">${fa(57.6, 1)} <small>میلیون سهم</small></b></div>
+      </div>
+      <ul class="prows">${ranked.map(posterRow).join("")}</ul>
+      <div class="pfoot"><span>منبع: TSETMC · توصیهٔ خرید یا فروش نیست</span><span>sapioai.ir</span></div>
+    </div>`;
+  document.getElementById("post").innerHTML = poster;
+  document.getElementById("story").innerHTML = poster;
+</script>

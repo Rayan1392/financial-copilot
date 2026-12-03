@@ -1,0 +1,478 @@
+using FinancialCopilot.Application.FinancialData.Shareholders;
+using FinancialCopilot.Domain.Financial.Shareholders;
+
+namespace FinancialCopilot.UnitTests;
+
+/// <summary>
+/// Feature 181: a run stores one whole snapshot per changed day and nothing otherwise; a failing instrument does not stop
+/// it, a row of failures does; a single symbol is read at once; and a scheduled moment starts a run only when TSETMC has
+/// published a newer list — the owner's Wednesday chain (22:00, then Thursday 00:00, 08:00, 20:00, Friday 20:00).
+/// </summary>
+public sealed class MajorShareholders181UseCaseTests
+{
+    // Tehran = UTC+03:30.
+    private static readonly DateTimeOffset TuesdayEvening = DateTimeOffset.Parse("2026-12-01T15:30:20Z");   // 19:00:20
+    private static readonly DateTimeOffset WednesdayNight = DateTimeOffset.Parse("2026-12-02T18:30:20Z");   // 22:00:20
+    private static readonly DateTimeOffset ThursdayMidnight = DateTimeOffset.Parse("2026-12-02T20:30:20Z"); // 00:00:20
+    private static readonly DateTimeOffset ThursdayMorning = DateTimeOffset.Parse("2026-12-03T04:30:20Z");  // 08:00:20
+    private static readonly DateTimeOffset ThursdayEvening = DateTimeOffset.Parse("2026-12-03T16:30:20Z");  // 20:00:20
+    private static readonly DateTimeOffset FridayEvening = DateTimeOffset.Parse("2026-12-04T16:30:20Z");    // 20:00:20
+
+    private const long Foolad = 46348559193224090;
+    private const long Shepna = 7745894403636165;
+    private const long Option = 999;
+
+    [Fact]
+    public async Task FirstRun_StoresEveryShare_SecondRunTheSameDay_StoresNothing()
+    {
+        var test = new Setup(TuesdayEvening);
+        var first = await test.RunAllAsync();
+        var second = await test.RunAllAsync();
+
+        Assert.Equal((ShareholderSyncStatus.Completed, 2, 2, 0), (first.Status, first.Counts.Planned, first.Counts.Changed, first.Counts.Unchanged));
+        Assert.Equal((0, 2), (second.Counts.Changed, second.Counts.Unchanged));
+        Assert.Equal(2, test.Snapshots.Rows.Count);
+        Assert.DoesNotContain(test.Source.LatestReads, code => code == Option);
+        Assert.Equal(new DateOnly(2026, 12, 1), test.Snapshots.Rows[0].ObservedOn);
+    }
+
+    [Fact]
+    public async Task NextDay_UnchangedListIsNotStored_AChangedListIsStoredWhole()
+    {
+        var test = new Setup(TuesdayEvening);
+        await test.RunAllAsync();
+        test.Clock.Now = WednesdayNight;
+        test.Source.Lists[Shepna] = [new("سرمايه گذاري صدرتامين", 600, 6m), new("صندوق بازنشستگي", 300, 3m), new("تازه وارد", 150, 1.5m)];
+
+        var result = await test.RunAllAsync();
+
+        Assert.Equal((1, 1), (result.Counts.Changed, result.Counts.Unchanged));
+        var wednesday = Assert.Single(test.Snapshots.Rows, row => row.ObservedOn == new DateOnly(2026, 12, 2));
+        Assert.Equal(Shepna, wednesday.InstrumentCode);
+        Assert.Equal(3, wednesday.List.Holdings.Count);       // the unchanged holders are in it too
+    }
+
+    [Fact]
+    public async Task SameDay_ADifferentReadReplacesTheDay_ABackToYesterdayReadRemovesIt()
+    {
+        var test = new Setup(TuesdayEvening);
+        await test.RunAllAsync();
+        test.Clock.Now = WednesdayNight;
+        var tuesdayList = test.Source.Lists[Foolad];
+        test.Source.Lists[Foolad] = [new("سازمان توسعه", 900, 9m)];
+        await test.RunAllAsync();
+        test.Source.Lists[Foolad] = [new("سازمان توسعه", 950, 9.5m)];
+        await test.RunAllAsync();
+        Assert.Equal(950m, test.Snapshots.Rows.Single(row => row.InstrumentCode == Foolad && row.ObservedOn.Day == 2).List.Holdings[0].Shares);
+
+        test.Source.Lists[Foolad] = tuesdayList;
+        var back = await test.RunAllAsync();
+
+        Assert.Equal(1, back.Counts.Changed);
+        Assert.Single(test.Snapshots.Rows, row => row.InstrumentCode == Foolad);
+    }
+
+    [Fact]
+    public async Task EmptyList_KeepsTheStoredSnapshot()
+    {
+        var test = new Setup(TuesdayEvening);
+        await test.RunAllAsync();
+        test.Clock.Now = WednesdayNight;
+        test.Source.Lists[Foolad] = [];
+
+        var result = await test.RunAllAsync();
+
+        Assert.Equal((1, 0, 1), (result.Counts.Empty, result.Counts.Changed, result.Counts.Unchanged));
+        Assert.Single(test.Snapshots.Rows, row => row.InstrumentCode == Foolad);
+    }
+
+    [Fact]
+    public async Task AFailingInstrument_DoesNotStopTheRun()
+    {
+        var test = new Setup(TuesdayEvening);
+        test.Source.Failing.Add(Foolad);
+
+        var result = await test.RunAllAsync();
+
+        Assert.Equal((ShareholderSyncStatus.Completed, 1, 1), (result.Status, result.Counts.Failed, result.Counts.Changed));
+        Assert.Equal(Foolad, Assert.Single(result.Failures).InstrumentCode);
+        Assert.Contains("status 403", test.Runs.Rows.Single().LastError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FailuresInARow_AbortTheRun_AndKeepWhatWasStored()
+    {
+        var test = new Setup(TuesdayEvening, maxConsecutiveFailures: 3);
+        for (var code = 1L; code <= 5; code++)
+        {
+            test.Catalog.Shares.Add(new ShareholderInstrument(Guid.NewGuid(), code, $"ی{code}", $"نماد {code}", $"IRO1ZZZ{code}0001"));
+            test.Source.Failing.Add(code);
+        }
+
+        var result = await test.RunAllAsync();
+
+        Assert.Equal(ShareholderSyncStatus.Aborted, result.Status);
+        Assert.Equal(3, result.Counts.Failed);
+        Assert.Equal(2, result.Counts.Changed);         // فولاد and شپنا come first in symbol order
+        Assert.Equal(2, test.Snapshots.Rows.Count);
+        Assert.StartsWith("Stopped after 3 failed instruments in a row.", test.Runs.Rows.Single().LastError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task NoShareInTheCatalog_FailsTheRun()
+    {
+        var test = new Setup(TuesdayEvening);
+        test.Catalog.Shares.Clear();
+        var result = await test.RunAllAsync();
+        Assert.Equal(ShareholderSyncStatus.Failed, result.Status);
+        Assert.Empty(test.Source.LatestReads);
+    }
+
+    [Fact]
+    public async Task OneSymbol_IsReadNow_AndShowsTheChangesAgainstTheDayBefore()
+    {
+        var test = new Setup(TuesdayEvening);
+        await test.RunAllAsync();
+        test.Clock.Now = WednesdayNight;
+        test.Source.Lists[Shepna] = [new("سرمایه گذاری صدرتامین", 700, 7m), new("تازه وارد", 150, 1.5m)];
+
+        var result = await test.Sync.RunOneAsync(Shepna, "User:admin", default);
+
+        Assert.Equal((SingleSymbolSyncOutcome.Done, ShareholderReadOutcome.Changed), (result.Outcome, result.Read));
+        Assert.Equal([Shepna], test.Source.LatestReads.Skip(2));
+        Assert.Equal(new DateOnly(2026, 12, 1), result.View!.PreviousObservedOn);
+        Assert.Equal(
+            [HolderChangeKind.Increased, HolderChangeKind.Entered, HolderChangeKind.Left],
+            result.View.Changes.Select(change => change.Kind).ToArray());
+        var run = test.Runs.Rows.Last();
+        Assert.Equal(("SingleSymbol", "Completed", "User:admin"), (run.Scope.ToString(), run.Status.ToString(), run.RequestedBy));
+    }
+
+    [Fact]
+    public async Task OneSymbol_RefusesAnythingButAnOrdinaryShare_AndAnythingWhenSwitchedOff()
+    {
+        var test = new Setup(TuesdayEvening);
+        Assert.Equal(SingleSymbolSyncOutcome.NotAnOrdinaryShare, (await test.Sync.RunOneAsync(Option, "User:admin", default)).Outcome);
+        var off = new Setup(TuesdayEvening, enabled: false);
+        Assert.Equal(SingleSymbolSyncOutcome.SwitchedOff, (await off.Sync.RunOneAsync(Foolad, "User:admin", default)).Outcome);
+        Assert.Empty(test.Source.LatestReads.Concat(off.Source.LatestReads));
+    }
+
+    [Fact]
+    public async Task ScheduledMoment_RunsOnlyWhenANewerListIsPublished_AndOncePerMoment()
+    {
+        var test = new Setup(TuesdayEvening);
+        test.Source.PublishedUpTo = new DateOnly(2026, 12, 2);      // Tuesday's trades → list dated Wednesday
+
+        var first = await test.Cycle.RunDueSlotAsync("worker", default);
+        var again = await test.Cycle.RunDueSlotAsync("worker", default);
+
+        Assert.Equal(ShareholderCycleOutcome.Ran, first.Outcome);
+        Assert.Equal(new ShareholderPublication(new(2026, 12, 2), new(2026, 12, 1)), first.Publication);
+        Assert.Equal(ShareholderCycleOutcome.Idle, again.Outcome);
+        var run = test.Runs.Rows.Single();
+        Assert.Equal((ShareholderSyncTrigger.Scheduled, ShareholderSyncStatus.Completed), (run.Trigger, run.Status));
+        Assert.Equal(new DateOnly(2026, 12, 2), run.Publication!.PublishedFor);
+    }
+
+    [Fact]
+    public async Task WednesdayChain_TriesUntilTheListIsOut_ThenOnlyChecks()
+    {
+        var test = new Setup(TuesdayEvening);
+        test.Source.PublishedUpTo = new DateOnly(2026, 12, 2);
+        await test.Cycle.RunDueSlotAsync("worker", default);                 // Tuesday 19:00: run
+
+        var outcomes = new List<ShareholderCycleOutcome>();
+        foreach (var (now, publishedUpTo) in new[]
+                 {
+                     (WednesdayNight, new DateOnly(2026, 12, 2)),     // Wednesday's lists not out yet
+                     (ThursdayMidnight, new DateOnly(2026, 12, 2)),
+                     (ThursdayMorning, new DateOnly(2026, 12, 5)),     // out: dated Saturday
+                     (ThursdayEvening, new DateOnly(2026, 12, 5)),
+                     (FridayEvening, new DateOnly(2026, 12, 5))
+                 })
+        {
+            test.Clock.Now = now;
+            test.Source.PublishedUpTo = publishedUpTo;
+            outcomes.Add((await test.Cycle.RunDueSlotAsync("worker", default)).Outcome);
+        }
+
+        Assert.Equal(
+            [ShareholderCycleOutcome.NoNewData, ShareholderCycleOutcome.NoNewData, ShareholderCycleOutcome.Ran,
+             ShareholderCycleOutcome.NoNewData, ShareholderCycleOutcome.NoNewData],
+            outcomes);
+        Assert.Equal(6, test.Runs.Rows.Count);
+        Assert.Equal(2, test.Runs.Rows.Count(run => run.Status == ShareholderSyncStatus.Completed));
+        Assert.Equal(4, test.Source.LatestReads.Count);    // two shares, two runs
+    }
+
+    [Fact]
+    public async Task ScheduledMoment_NoProbeAnswers_IsRecordedAsCheckFailed()
+    {
+        var test = new Setup(TuesdayEvening);
+        test.Source.DatesFail = true;
+        var result = await test.Cycle.RunDueSlotAsync("worker", default);
+        Assert.Equal(ShareholderCycleOutcome.CheckFailed, result.Outcome);
+        Assert.Equal(ShareholderSyncStatus.CheckFailed, test.Runs.Rows.Single().Status);
+        Assert.Contains("status 500", result.Error, StringComparison.Ordinal);
+        Assert.Empty(test.Source.LatestReads);
+    }
+
+    [Fact]
+    public async Task ScheduledMoment_WaitsWhileAnotherRunIsActive()
+    {
+        var test = new Setup(TuesdayEvening);
+        await test.Runs.QueueAllSymbolsAsync("User:admin", default);
+        var result = await test.Cycle.RunDueSlotAsync("worker", default);
+        Assert.Equal(ShareholderCycleOutcome.Deferred, result.Outcome);
+        Assert.Empty(test.Source.DateReads);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task SwitchedOff_NoScheduledRequest(bool enabled, bool scheduleEnabled)
+    {
+        var test = new Setup(TuesdayEvening, enabled, scheduleEnabled);
+        Assert.Equal(ShareholderCycleOutcome.Idle, (await test.Cycle.RunDueSlotAsync("worker", default)).Outcome);
+        Assert.Empty(test.Source.DateReads);
+        Assert.Empty(test.Runs.Rows);
+    }
+
+    [Fact]
+    public async Task QueuedManualRun_IsRunByTheWorker_WithoutACheck_ButRecordsThePublication()
+    {
+        var test = new Setup(TuesdayEvening);
+        test.Source.PublishedUpTo = new DateOnly(2026, 12, 2);
+        var (outcome, queued) = await test.Queries.QueueAllSymbolsAsync("User:admin", default);
+        var (secondOutcome, active) = await test.Queries.QueueAllSymbolsAsync("User:other", default);
+
+        var result = await test.Cycle.RunQueuedAsync("worker", default);
+
+        Assert.Equal((QueueAllSymbolsOutcome.Queued, QueueAllSymbolsOutcome.AlreadyActive), (outcome, secondOutcome));
+        Assert.Equal(queued!.Id, active!.Id);
+        Assert.Equal(ShareholderCycleOutcome.Ran, result.Outcome);
+        var run = test.Runs.Rows.Single();
+        Assert.Equal((ShareholderSyncStatus.Completed, 2), (run.Status, run.Counts.Changed));
+        Assert.Equal(new DateOnly(2026, 12, 2), run.Publication!.PublishedFor);
+        Assert.Equal(2, test.Source.DateReads.Count);     // the probes' dated lists, read once
+        Assert.Equal(ShareholderCycleOutcome.Idle, (await test.Cycle.RunQueuedAsync("worker", default)).Outcome);
+    }
+
+    [Fact]
+    public async Task Status_ShowsTheNextMomentAndTheLastPublication()
+    {
+        var test = new Setup(DateTimeOffset.Parse("2026-12-02T16:30:00Z"));   // Wednesday 20:00
+        test.Runs.Rows.Add(Run(ShareholderSyncStatus.Completed, new ShareholderPublication(new(2026, 12, 2), new(2026, 12, 1))));
+
+        var status = await test.Queries.GetStatusAsync(default);
+
+        Assert.Equal(DateTimeOffset.Parse("2026-12-02T18:30:00Z"), status.NextAttempt);
+        Assert.Equal(new DateOnly(2026, 12, 1), status.LastPublication!.AfterSession);
+        Assert.Equal("Wednesday 22:00", status.ScheduleTehran[4]);
+    }
+
+    private static ShareholderSyncRun Run(ShareholderSyncStatus status, ShareholderPublication? publication) => new(
+        Guid.NewGuid(), ShareholderSyncTrigger.Scheduled, ShareholderSyncScope.AllSymbols, null, null, "schedule", status,
+        publication, ShareholderRunCounts.None, DateTimeOffset.Parse("2026-12-01T15:30:00Z"), null, null, null);
+
+    private sealed class Setup
+    {
+        public Setup(DateTimeOffset now, bool enabled = true, bool scheduleEnabled = true, int maxConsecutiveFailures = 20)
+        {
+            Clock = new MutableClock(now);
+            Assert.True(ShareholderAttemptSchedule.TryParse(ShareholderAttemptSchedule.DefaultSlots, out var schedule));
+            var settings = new ShareholderSyncSettings(enabled, scheduleEnabled, schedule, [Foolad, Shepna], TimeSpan.Zero,
+                maxConsecutiveFailures);
+            Runs = new InMemoryRuns(Clock);
+            Sync = new MajorShareholdersSyncUseCase(Source, Catalog, Snapshots, Runs, settings, Clock);
+            Cycle = new ShareholderWorkerCycle(Sync, Source, Runs, settings, Clock);
+            Queries = new ShareholdersQueries(Catalog, Snapshots, Runs, settings, Clock);
+        }
+
+        public MutableClock Clock { get; }
+        public FakeSource Source { get; } = new();
+        public FakeCatalog Catalog { get; } = new();
+        public InMemorySnapshots Snapshots { get; } = new();
+        public InMemoryRuns Runs { get; }
+        public MajorShareholdersSyncUseCase Sync { get; }
+        public ShareholderWorkerCycle Cycle { get; }
+        public ShareholdersQueries Queries { get; }
+
+        public async Task<ShareholderRunResult> RunAllAsync()
+        {
+            var run = await Runs.AddAsync(new NewShareholderSyncRun(ShareholderSyncTrigger.Manual, ShareholderSyncScope.AllSymbols,
+                null, null, "User:admin", ShareholderSyncStatus.Running, null), "test", ShareholderSyncSettings.Lease, default);
+            var result = await Sync.RunAllAsync(run!, default);
+            return result;
+        }
+    }
+
+    internal sealed class MutableClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    internal sealed class FakeSource : IMajorShareholdersSource
+    {
+        public Dictionary<long, ShareholderSourceRow[]> Lists { get; } = new()
+        {
+            [Foolad] = [new("سازمان توسعه ونوسازي معادن", 323_334_093_547, 16.709m), new("شركت توسعه سرمايه رفاه", 203_548_440_651, 10.519m)],
+            [Shepna] = [new("سرمايه گذاري صدرتامين", 600, 6m), new("صندوق بازنشستگي", 300, 3m)]
+        };
+
+        public HashSet<long> Failing { get; } = [];
+        public bool DatesFail { get; set; }
+        public DateOnly PublishedUpTo { get; set; } = new(2026, 12, 2);
+        public List<long> LatestReads { get; } = [];
+        public List<long> DateReads { get; } = [];
+
+        public Task<ShareholderSourceResult> GetLatestAsync(long instrumentCode, CancellationToken cancellationToken)
+        {
+            LatestReads.Add(instrumentCode);
+            return Task.FromResult(Failing.Contains(instrumentCode)
+                ? ShareholderSourceResult.Failed("status 403")
+                : ShareholderSourceResult.Ok(Lists.GetValueOrDefault(instrumentCode, [new("دیگری", 100, 5m)])));
+        }
+
+        public Task<ShareholderDatesResult> GetListDatesAsync(long instrumentCode, DateOnly date, CancellationToken cancellationToken)
+        {
+            DateReads.Add(instrumentCode);
+            // The session on or before the newest published list, and that list (dated with the next session).
+            return Task.FromResult(DatesFail
+                ? ShareholderDatesResult.Failed("status 500")
+                : ShareholderDatesResult.Ok([PublishedUpTo.AddDays(PublishedUpTo.DayOfWeek == DayOfWeek.Saturday ? -3 : -1), PublishedUpTo]));
+        }
+    }
+
+    internal sealed class FakeCatalog : IShareholderInstrumentCatalog
+    {
+        public List<ShareholderInstrument> Shares { get; } =
+        [
+            new(Guid.NewGuid(), Shepna, "شپنا", "پالایش نفت اصفهان", "IRO1PNES0000"),
+            new(Guid.NewGuid(), Foolad, "فولاد", "فولاد مبارکه اصفهان", "IRO1FOLD0009")
+        ];
+
+        public Task<IReadOnlyList<ShareholderInstrument>> ListOrdinarySharesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ShareholderInstrument>>(Shares.OrderBy(share => share.Symbol, StringComparer.Ordinal).ToArray());
+
+        public Task<ShareholderInstrument?> FindOrdinaryShareAsync(long instrumentCode, CancellationToken cancellationToken) =>
+            Task.FromResult(Shares.FirstOrDefault(share => share.InstrumentCode == instrumentCode));
+
+        public Task<IReadOnlyList<ShareholderInstrument>> SearchOrdinarySharesAsync(string query, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ShareholderInstrument>>(Shares.Where(share => share.Symbol.Contains(query)).Take(limit).ToArray());
+    }
+
+    internal sealed record StoredRow(long InstrumentCode, DateOnly ObservedOn, ShareholderList List, DateTimeOffset FetchedAt);
+
+    internal sealed class InMemorySnapshots : IShareholdingSnapshotStore
+    {
+        public List<StoredRow> Rows { get; } = [];
+
+        public Task<ShareholdingBaseline> GetBaselineAsync(long instrumentCode, DateOnly day, CancellationToken cancellationToken)
+        {
+            var mine = Rows.Where(row => row.InstrumentCode == instrumentCode).ToArray();
+            var earlier = mine.Where(row => row.ObservedOn < day).MaxBy(row => row.ObservedOn);
+            var same = mine.SingleOrDefault(row => row.ObservedOn == day);
+            return Task.FromResult(new ShareholdingBaseline(Summary(earlier), Summary(same)));
+        }
+
+        public Task ApplyAsync(ShareholdingWrite write, CancellationToken cancellationToken)
+        {
+            if (write.Action is ShareholdingSnapshotAction.ReplaceDay or ShareholdingSnapshotAction.RemoveDay)
+                Rows.RemoveAll(row => row.InstrumentCode == write.Instrument.InstrumentCode && row.ObservedOn == write.ObservedOn);
+            if (write.Action is ShareholdingSnapshotAction.Insert or ShareholdingSnapshotAction.ReplaceDay)
+            {
+                if (Rows.Any(row => row.InstrumentCode == write.Instrument.InstrumentCode && row.ObservedOn == write.ObservedOn))
+                    throw new ShareholdingWriteConflictException("duplicate");
+                Rows.Add(new StoredRow(write.Instrument.InstrumentCode, write.ObservedOn, write.List, write.FetchedAt));
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<(IReadOnlyList<StoredShareholdingList> Latest, IReadOnlyList<DateOnly> Dates)> GetHistoryAsync(
+            long instrumentCode, int maximumDates, CancellationToken cancellationToken)
+        {
+            var mine = Rows.Where(row => row.InstrumentCode == instrumentCode).OrderByDescending(row => row.ObservedOn).ToArray();
+            IReadOnlyList<StoredShareholdingList> latest = mine.Take(2)
+                .Select(row => new StoredShareholdingList(row.ObservedOn, row.FetchedAt, row.List.Holdings)).ToArray();
+            IReadOnlyList<DateOnly> dates = mine.Take(maximumDates).Select(row => row.ObservedOn).ToArray();
+            return Task.FromResult((latest, dates));
+        }
+
+        private static StoredShareholdingSnapshot? Summary(StoredRow? row) =>
+            row is null ? null : new StoredShareholdingSnapshot(row.ObservedOn, row.List.Fingerprint, row.List.Holdings.Count);
+    }
+
+    /// <summary>Keeps the two database rules: one active all-symbols run and one row per scheduled moment.</summary>
+    internal sealed class InMemoryRuns(TimeProvider clock) : IShareholderSyncRunStore
+    {
+        public List<ShareholderSyncRun> Rows { get; } = [];
+
+        public Task<ShareholderSyncRun?> GetActiveAllSymbolsRunAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Rows.FirstOrDefault(run => run.Scope == ShareholderSyncScope.AllSymbols && run.IsActive));
+
+        public async Task<ShareholderSyncRun?> QueueAllSymbolsAsync(string requestedBy, CancellationToken cancellationToken) =>
+            await AddAsync(new NewShareholderSyncRun(ShareholderSyncTrigger.Manual, ShareholderSyncScope.AllSymbols, null, null,
+                requestedBy, ShareholderSyncStatus.Queued, null), null, ShareholderSyncSettings.Lease, cancellationToken);
+
+        public Task<ShareholderSyncRun?> ClaimQueuedAsync(string owner, TimeSpan lease, CancellationToken cancellationToken)
+        {
+            var index = Rows.FindIndex(run => run.Status == ShareholderSyncStatus.Queued);
+            if (index < 0) return Task.FromResult<ShareholderSyncRun?>(null);
+            Rows[index] = Rows[index] with { Status = ShareholderSyncStatus.Running, StartedAt = clock.GetUtcNow() };
+            return Task.FromResult<ShareholderSyncRun?>(Rows[index]);
+        }
+
+        public Task<ShareholderSyncRun?> AddAsync(NewShareholderSyncRun run, string? owner, TimeSpan lease, CancellationToken cancellationToken)
+        {
+            var active = run.Scope == ShareholderSyncScope.AllSymbols &&
+                         run.Status is ShareholderSyncStatus.Queued or ShareholderSyncStatus.Running &&
+                         Rows.Any(row => row.Scope == ShareholderSyncScope.AllSymbols && row.IsActive);
+            if (active || (run.Slot is { } slot && Rows.Any(row => row.Slot == slot)))
+                return Task.FromResult<ShareholderSyncRun?>(null);
+            var row = new ShareholderSyncRun(Guid.NewGuid(), run.Trigger, run.Scope, run.InstrumentCode, run.Slot, run.RequestedBy,
+                run.Status, run.Publication, ShareholderRunCounts.None, clock.GetUtcNow(), clock.GetUtcNow(), null, run.LastError);
+            Rows.Add(row);
+            return Task.FromResult<ShareholderSyncRun?>(row);
+        }
+
+        public Task<bool> IsSlotRecordedAsync(DateTimeOffset slot, CancellationToken cancellationToken) =>
+            Task.FromResult(Rows.Any(row => row.Slot == slot));
+
+        public Task ReportProgressAsync(Guid runId, ShareholderRunCounts counts, string? lastError, TimeSpan lease, CancellationToken cancellationToken)
+        {
+            Update(runId, run => run with { Counts = counts, LastError = lastError });
+            return Task.CompletedTask;
+        }
+
+        public Task CompleteAsync(Guid runId, ShareholderSyncStatus status, ShareholderRunCounts counts, ShareholderPublication? publication,
+            string? lastError, CancellationToken cancellationToken)
+        {
+            Update(runId, run => run with
+            {
+                Status = status, Counts = counts, Publication = publication, LastError = lastError, CompletedAt = clock.GetUtcNow()
+            });
+            return Task.CompletedTask;
+        }
+
+        public Task<int> AbandonExpiredAsync(CancellationToken cancellationToken) => Task.FromResult(0);
+
+        public Task<ShareholderPublication?> GetLastCompletedPublicationAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Rows
+                .Where(run => run.Scope == ShareholderSyncScope.AllSymbols && run.Status == ShareholderSyncStatus.Completed && run.Publication is not null)
+                .Select(run => run.Publication)
+                .MaxBy(publication => publication!.PublishedFor));
+
+        public Task<IReadOnlyList<ShareholderSyncRun>> ListRecentAsync(int count, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ShareholderSyncRun>>(Rows.AsEnumerable().Reverse().Take(count).ToArray());
+
+        private void Update(Guid id, Func<ShareholderSyncRun, ShareholderSyncRun> change)
+        {
+            var index = Rows.FindIndex(run => run.Id == id);
+            Rows[index] = change(Rows[index]);
+        }
+    }
+}

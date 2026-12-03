@@ -27,7 +27,12 @@ public sealed class MajorShareholders181EndpointTests
         using var factory = new Factory(enabled: true);
         using var anonymous = factory.CreateClient();
         using var user = Client(factory, dataAdmin: false);
-        foreach (var (method, path) in new[] { (HttpMethod.Post, Root + "/sync"), (HttpMethod.Get, Root + "/status"), (HttpMethod.Get, $"{Root}/{Foolad}") })
+        foreach (var (method, path) in new[]
+                 {
+                     (HttpMethod.Post, Root + "/sync"), (HttpMethod.Get, Root + "/status"), (HttpMethod.Get, $"{Root}/{Foolad}"),
+                     (HttpMethod.Post, Root + "/backfill"), (HttpMethod.Post, $"{Root}/backfill/{Guid.NewGuid()}/stop"),
+                     (HttpMethod.Post, $"{Root}/backfill/{Guid.NewGuid()}/resume")
+                 })
         {
             using var first = await anonymous.SendAsync(Request(method, path));
             using var second = await user.SendAsync(Request(method, path));
@@ -118,6 +123,84 @@ public sealed class MajorShareholders181EndpointTests
         Assert.Equal(("Failed", "status 403"), (body.GetProperty("outcome").GetString(), body.GetProperty("error").GetString()));
     }
 
+    [Fact]
+    public async Task Backfill_IsQueuedOnce_ForAllSymbolsOrOne_AndShownInTheStatus()
+    {
+        using var factory = new Factory(enabled: true);
+        using var admin = Client(factory);
+        var idle = await admin.GetFromJsonAsync<JsonElement>(Root + "/status");
+
+        using var first = await admin.PostAsJsonAsync(Root + "/backfill", new { days = 45 });
+        using var second = await admin.PostAsJsonAsync(Root + "/backfill", new { days = 90, instrumentCode = Foolad.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        var queued = await first.Content.ReadFromJsonAsync<JsonElement>();
+        var active = await second.Content.ReadFromJsonAsync<JsonElement>();
+        var status = await admin.GetFromJsonAsync<JsonElement>(Root + "/status");
+
+        Assert.Equal(JsonValueKind.Null, idle.GetProperty("backfill").ValueKind);
+        Assert.Equal((1, 400), (idle.GetProperty("ordinaryShares").GetInt32(), idle.GetProperty("backfillMaxDays").GetInt32()));
+        Assert.Equal((HttpStatusCode.Accepted, HttpStatusCode.OK), (first.StatusCode, second.StatusCode));
+        Assert.Equal(("Queued", "Backfill", "Manual"), (queued.GetProperty("run").GetProperty("status").GetString(),
+            queued.GetProperty("run").GetProperty("scope").GetString(), queued.GetProperty("run").GetProperty("trigger").GetString()));
+        var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(ShareholderAttemptSchedule.TehranOffset).DateTime);
+        Assert.InRange(DateOnly.Parse(queued.GetProperty("from").GetString()!), today.AddDays(-46), today.AddDays(-45));
+        Assert.Equal(queued.GetProperty("run").GetProperty("id").GetGuid(), active.GetProperty("run").GetProperty("id").GetGuid());
+        Assert.Equal(queued.GetProperty("run").GetProperty("id").GetGuid(), status.GetProperty("backfill").GetProperty("run").GetProperty("id").GetGuid());
+        Assert.StartsWith("User:", queued.GetProperty("run").GetProperty("requestedBy").GetString(), StringComparison.Ordinal);
+        Assert.Empty(factory.Source.Reads);                                  // the worker reads, not the request
+    }
+
+    [Fact]
+    public async Task Backfill_RefusesABadDepthAnUnknownSymbolAndASwitchedOffFeature()
+    {
+        using var factory = new Factory(enabled: true);
+        using var admin = Client(factory);
+        using var noBody = await admin.PostAsync(Root + "/backfill", null);
+        using var zero = await admin.PostAsJsonAsync(Root + "/backfill", new { days = 0 });
+        using var tooDeep = await admin.PostAsJsonAsync(Root + "/backfill", new { days = 401 });
+        using var notAShare = await admin.PostAsJsonAsync(Root + "/backfill", new { days = 45, instrumentCode = 123 });
+        using var negative = await admin.PostAsJsonAsync(Root + "/backfill", new { days = 45, instrumentCode = -1 });
+
+        using var offFactory = new Factory(enabled: false);
+        using var offAdmin = Client(offFactory);
+        using var off = await offAdmin.PostAsJsonAsync(Root + "/backfill", new { days = 45 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, zero.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, tooDeep.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, notAShare.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, off.StatusCode);
+        Assert.True(noBody.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnsupportedMediaType);
+        Assert.Empty(factory.Backfills.Rows);
+        Assert.Empty(offFactory.Backfills.Rows);
+    }
+
+    [Fact]
+    public async Task Backfill_StopAndResume()
+    {
+        using var factory = new Factory(enabled: true);
+        using var admin = Client(factory);
+        using var started = await admin.PostAsJsonAsync(Root + "/backfill", new { days = 45 });
+        var id = (await started.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("run").GetProperty("id").GetGuid();
+
+        using var resumeQueued = await admin.PostAsync($"{Root}/backfill/{id}/resume", null);
+        using var stop = await admin.PostAsync($"{Root}/backfill/{id}/stop", null);
+        var stopped = await stop.Content.ReadFromJsonAsync<JsonElement>();
+        using var stopAgain = await admin.PostAsync($"{Root}/backfill/{id}/stop", null);
+        using var resume = await admin.PostAsync($"{Root}/backfill/{id}/resume", null);
+        var resumed = await resume.Content.ReadFromJsonAsync<JsonElement>();
+        using var unknownStop = await admin.PostAsync($"{Root}/backfill/{Guid.NewGuid()}/stop", null);
+        using var unknownResume = await admin.PostAsync($"{Root}/backfill/{Guid.NewGuid()}/resume", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, resumeQueued.StatusCode);       // only a stopped or abandoned backfill continues
+        Assert.Equal(HttpStatusCode.OK, stop.StatusCode);
+        Assert.Equal("Aborted", stopped.GetProperty("run").GetProperty("status").GetString());
+        Assert.StartsWith("Stopped by User:", stopped.GetProperty("run").GetProperty("lastError").GetString(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Conflict, stopAgain.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, resume.StatusCode);
+        Assert.Equal("Queued", resumed.GetProperty("run").GetProperty("status").GetString());
+        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.NotFound), (unknownStop.StatusCode, unknownResume.StatusCode));
+    }
+
     private static HttpRequestMessage Request(HttpMethod method, string path) =>
         new(method, path) { Content = method == HttpMethod.Post ? JsonContent.Create(new { }) : null };
 
@@ -133,6 +216,7 @@ public sealed class MajorShareholders181EndpointTests
     {
         public FakeSource Source { get; } = new();
         public FakeRuns Runs { get; } = new();
+        public FakeBackfills Backfills { get; } = new();
         private readonly FakeSnapshots _snapshots = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -151,6 +235,8 @@ public sealed class MajorShareholders181EndpointTests
                 services.AddSingleton<IShareholdingSnapshotStore>(_snapshots);
                 services.RemoveAll<IShareholderSyncRunStore>();
                 services.AddSingleton<IShareholderSyncRunStore>(Runs);
+                services.RemoveAll<IShareholderBackfillRunStore>();
+                services.AddSingleton<IShareholderBackfillRunStore>(Backfills);
             });
         }
     }
@@ -252,5 +338,60 @@ public sealed class MajorShareholders181EndpointTests
 
         public Task<IReadOnlyList<ShareholderSyncRun>> ListRecentAsync(int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ShareholderSyncRun>>(Rows.AsEnumerable().Reverse().Take(count).ToArray());
+    }
+
+    /// <summary>Keeps the database rules: one active backfill, and status changes only from the expected status.</summary>
+    private sealed class FakeBackfills : IShareholderBackfillRunStore
+    {
+        public List<ShareholderBackfillRun> Rows { get; } = [];
+
+        public Task<ShareholderBackfillRun?> GetActiveAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Rows.FirstOrDefault(run => run.Run.IsActive));
+
+        public Task<ShareholderBackfillRun?> GetLatestAsync(CancellationToken cancellationToken) => Task.FromResult(Rows.LastOrDefault());
+
+        public Task<ShareholderBackfillRun?> FindAsync(Guid runId, CancellationToken cancellationToken) =>
+            Task.FromResult(Rows.FirstOrDefault(run => run.Id == runId));
+
+        public Task<ShareholderBackfillRun?> QueueAsync(DateOnly from, long? instrumentCode, string requestedBy, CancellationToken cancellationToken)
+        {
+            if (Rows.Any(run => run.Run.IsActive)) return Task.FromResult<ShareholderBackfillRun?>(null);
+            var run = new ShareholderBackfillRun(
+                new ShareholderSyncRun(Guid.NewGuid(), ShareholderSyncTrigger.Manual, ShareholderSyncScope.Backfill, instrumentCode, null,
+                    requestedBy, ShareholderSyncStatus.Queued, null, ShareholderRunCounts.None, DateTimeOffset.UtcNow, null, null, null),
+                from, null, 0, 0);
+            Rows.Add(run);
+            return Task.FromResult<ShareholderBackfillRun?>(run);
+        }
+
+        public Task<ShareholderBackfillRun?> ClaimQueuedAsync(string owner, TimeSpan lease, CancellationToken cancellationToken) =>
+            Task.FromResult<ShareholderBackfillRun?>(null);
+
+        public Task<bool> SaveProgressAsync(Guid runId, ShareholderBackfillProgress progress, TimeSpan lease, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task RequeueAsync(Guid runId, ShareholderBackfillProgress progress, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<bool> CompleteAsync(Guid runId, ShareholderSyncStatus status, ShareholderBackfillProgress progress, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task<bool> StopAsync(Guid runId, string stoppedBy, CancellationToken cancellationToken) =>
+            Task.FromResult(Change(runId, run => run.Run.IsActive, run => run with
+            {
+                Run = run.Run with { Status = ShareholderSyncStatus.Aborted, LastError = $"Stopped by {stoppedBy}." }
+            }));
+
+        public Task<bool> ResumeAsync(Guid runId, CancellationToken cancellationToken) =>
+            Task.FromResult(!Rows.Any(run => run.Run.IsActive) && Change(runId,
+                run => run.Run.Status is ShareholderSyncStatus.Aborted or ShareholderSyncStatus.Abandoned,
+                run => run with { Attempts = 0, Run = run.Run with { Status = ShareholderSyncStatus.Queued, LastError = null } }));
+
+        private bool Change(Guid id, Func<ShareholderBackfillRun, bool> when, Func<ShareholderBackfillRun, ShareholderBackfillRun> change)
+        {
+            var index = Rows.FindIndex(run => run.Id == id && when(run));
+            if (index < 0) return false;
+            Rows[index] = change(Rows[index]);
+            return true;
+        }
     }
 }

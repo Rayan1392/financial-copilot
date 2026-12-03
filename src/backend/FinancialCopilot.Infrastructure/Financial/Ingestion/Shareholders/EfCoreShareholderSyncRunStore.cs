@@ -14,6 +14,7 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders;
 public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db, TimeProvider timeProvider) : IShareholderSyncRunStore
 {
     private static readonly string AllSymbols = nameof(ShareholderSyncScope.AllSymbols);
+    private static readonly string Backfill = nameof(ShareholderSyncScope.Backfill);
     private static readonly string Queued = nameof(ShareholderSyncStatus.Queued);
     private static readonly string Running = nameof(ShareholderSyncStatus.Running);
     private static readonly string Completed = nameof(ShareholderSyncStatus.Completed);
@@ -38,8 +39,9 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
 
     public async Task<ShareholderSyncRun?> ClaimQueuedAsync(string owner, TimeSpan lease, CancellationToken cancellationToken)
     {
+        // A queued backfill is claimed by its own store, after the daily work.
         var id = await db.MajorShareholderSyncRuns.AsNoTracking()
-            .Where(run => run.Status == Queued)
+            .Where(run => run.Status == Queued && run.Scope == AllSymbols)
             .OrderBy(run => run.RequestedAt)
             .Select(run => (Guid?)run.Id)
             .FirstOrDefaultAsync(cancellationToken);
@@ -136,10 +138,21 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
                 .SetProperty(run => run.LeaseExpiresAt, (DateTimeOffset?)null), cancellationToken);
     }
 
-    public Task<int> AbandonExpiredAsync(CancellationToken cancellationToken)
+    public async Task<int> AbandonExpiredAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        return db.MajorShareholderSyncRuns
+        // Change «history-backfill»: a backfill takes hours, so one whose worker vanished is queued again and continues
+        // after its cursor; only after too many such attempts is it abandoned with the others below.
+        await db.MajorShareholderSyncRuns
+            .Where(run => run.Status == Running && run.Scope == Backfill &&
+                          (run.LeaseExpiresAt == null || run.LeaseExpiresAt < now) &&
+                          run.Attempts + 1 < ShareholderBackfillRules.MaxAttempts)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(run => run.Status, Queued)
+                .SetProperty(run => run.Attempts, run => run.Attempts + 1)
+                .SetProperty(run => run.LeaseOwner, (string?)null)
+                .SetProperty(run => run.LeaseExpiresAt, (DateTimeOffset?)null), cancellationToken);
+        return await db.MajorShareholderSyncRuns
             .Where(run => run.Status == Running && (run.LeaseExpiresAt == null || run.LeaseExpiresAt < now))
             .ExecuteUpdateAsync(set => set
                 .SetProperty(run => run.Status, Abandoned)
@@ -204,7 +217,7 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
         }
     }
 
-    private static ShareholderSyncRun ToRun(MajorShareholderSyncRunRow row) => new(
+    internal static ShareholderSyncRun ToRun(MajorShareholderSyncRunRow row) => new(
         row.Id,
         Enum.Parse<ShareholderSyncTrigger>(row.Trigger),
         Enum.Parse<ShareholderSyncScope>(row.Scope),
@@ -219,5 +232,5 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
         row.CompletedAt,
         row.LastError);
 
-    private static string? Truncate(string? value) => value is null || value.Length <= 2000 ? value : value[..1999] + "…";
+    internal static string? Truncate(string? value) => value is null || value.Length <= 2000 ? value : value[..1999] + "…";
 }

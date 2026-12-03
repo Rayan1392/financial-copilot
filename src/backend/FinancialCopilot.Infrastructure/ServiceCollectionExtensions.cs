@@ -2135,7 +2135,8 @@ public static class ServiceCollectionExtensions
             .Validate(options => options.HasValidBaseUrl, "TsetmcShareholders:BaseUrl must be an absolute https URL that ends with '/'.")
             .Validate(options => options.HasValidLimits,
                 "TsetmcShareholders limits: RequestTimeoutSeconds 1-60, DelayBetweenRequestsMilliseconds >= 100, MaxRetries 0-3, " +
-                "RetryDelayMilliseconds 0-30000, MaxConsecutiveFailures >= 5, MaxResponseBytes >= 16384, positive ProbeInstrumentCodes.")
+                "RetryDelayMilliseconds 0-30000, MaxConsecutiveFailures >= 5, MaxResponseBytes >= 16384, BackfillMaxDays 1-400, " +
+                "positive ProbeInstrumentCodes.")
             .Validate(options => options.HasValidSchedule,
                 "TsetmcShareholders:ScheduleTehran entries must be 'Day HH:mm' with an English day name (for example 'Wednesday 22:00').")
             .ValidateOnStart();
@@ -2170,6 +2171,19 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.MajorShareholdersSyncUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.ShareholderWorkerCycle>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.ShareholdersQueries>();
+
+        // Change 181 «history-backfill»: the lists of earlier days through the same client and stores.
+        services.AddTransient<FinancialCopilot.Application.FinancialData.Shareholders.IShareholderDatedListSource>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Shareholders.IMajorShareholdersSource>()
+                as FinancialCopilot.Application.FinancialData.Shareholders.IShareholderDatedListSource
+            ?? throw new InvalidOperationException("The registered major shareholders source has no dated service."));
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.IShareholdingHistoryStore,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.EfCoreShareholdingSnapshotStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.IShareholderBackfillRunStore,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.EfCoreShareholderBackfillRunStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.MajorShareholdersBackfillUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.ShareholderBackfillCycle>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.ShareholderBackfillQueries>();
     }
 
     private static void AddGroundedAnalysis(IServiceCollection services, IConfiguration configuration)

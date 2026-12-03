@@ -614,13 +614,14 @@ With `Enabled` off every request to TSETMC is refused (409); the stored data can
   "DelayBetweenRequestsMilliseconds": 300,
   "MaxRetries": 2,
   "RetryDelayMilliseconds": 1000,
-  "MaxConsecutiveFailures": 20
+  "MaxConsecutiveFailures": 20,
+  "BackfillMaxDays": 400
 }
 ```
 
 Optional: `ProbeInstrumentCodes` (default the three above), `MaxResponseBytes`. A list in the environment replaces the default
 list (`TsetmcShareholders__ScheduleTehran__0=…`). Start-up refuses a base URL that is not absolute `https` ending in `/`, a slot
-that is not `<English day> HH:mm`, a timeout outside 1–60 s, a pause below 100 ms, more than 3 retries, and a failure limit below 5.
+that is not `<English day> HH:mm`, a timeout outside 1–60 s, a pause below 100 ms, more than 3 retries, a failure limit below 5, and a `BackfillMaxDays` outside 1–400.
 
 ### Runbook
 
@@ -630,6 +631,61 @@ that is not `<English day> HH:mm`, a timeout outside 1–60 s, a pause below 100
    "Major shareholders run … ended Completed" and for the warnings "Major shareholders: <symbol> … failed".
 4. Scheduled runs: add `TsetmcShareholders__ScheduleEnabled=true` and run step 2's command again.
 5. Stop: set `Enabled=false` and run step 2's command again. Nothing else depends on this data yet.
+
+### History backfill (change `history-backfill`)
+
+Spec: `specs/181-tsetmc-major-shareholders/changes/history-backfill/`. Reads the lists of earlier days once, so a share has its
+history before the first daily read. Started by an admin only; no switch of its own (needs `Enabled`).
+
+**The dated call as a source of lists** (probed 2026-12-03, فولاد and شستا). An answer holds the list dated on or before the asked
+date and the next list; at or after the newest list it holds that list alone; before a share's first list it holds none
+(`{"shareShareholder":[]}`). The service answers back to 2010 in 0.1 – 0.3 s with 1 – 12 KB.
+
+**The walk** (`ShareholderHistoryWalk`). Ask for the start date, then always for the day after the newest list date seen: the
+answer brings that date again or the next one or two, so no list date is skipped and consecutive sessions cost one request for
+two lists. Before the first list the walk steps 7 days at a time. It ends at the newest list, at the end of the period, or — as a
+failure — after more requests than days in the period + 5.
+
+**Dating** (`ShareholdingHistoryRule`, OQ-345). Of two neighbouring list dates (P, X) the list dated X is the list after the trades
+of P. It is stored with `ObservedOn` = P (the day the daily read would have stored it) and `ProviderDate` = X (the provider's own
+date, null for daily snapshots). The first list of a walk has no known predecessor and is not stored. This reading is verified
+for 2024-12 – 2026-12, where list dates are sessions; in 2020 and 2022 TSETMC dated lists on Thursdays, so a backfill asks for at
+most `BackfillMaxDays` (400) days.
+
+**Storing.** Only days before the instrument's oldest snapshot; the usual list rules (key, merged rows, refused above 100.5%);
+a list equal to the one before it is not stored. When the newest backfilled list equals the oldest stored snapshot, that
+snapshot is removed in the same transaction (OQ-346): the list was in force since the earlier day. An instrument is stored whole
+or not at all.
+
+**The run.** Scope `Backfill` in `MajorShareholderSyncRuns` (all symbols, or one when `InstrumentCode` is set) with `BackfillFrom`,
+the cursor `LastInstrumentCode`, `Attempts` and `SnapshotsStored`; one queued or running backfill at a time (second partial
+unique index). The worker runs it as the third step of its cycle, in instrument-code order, one request at a time with
+`DelayBetweenRequestsMilliseconds` between requests, saving the cursor after each instrument.
+
+- Daily work first: before each instrument the backfill goes back to `Queued` when a scheduled moment is due and not recorded, or
+  an all-symbols run is queued or running; it continues on a later cycle.
+- A worker shutdown re-queues it. A lease that ran out (a crash) re-queues it with `Attempts` + 1; at 10 it is `Abandoned`.
+- `MaxConsecutiveFailures` failed instruments in a row end it as `Aborted`; those instruments are taken off its progress, so
+  «ادامه» reads them again.
+- «توقف» sets it to `Aborted`; the worker ends at its next save and never overwrites that status.
+- Starting a backfill of the same depth again reads only the instruments that do not reach back that far yet.
+- Counts: `Changed` / `Unchanged` / `Empty` / `Failed` are instruments (got snapshots / already reached back / no list in the
+  period / failed), `Refused` skipped lists, `SnapshotsStored` snapshots.
+
+| Method | Route | Does |
+|---|---|---|
+| POST | `/backfill` with `{"days":45}` or `{"days":45,"instrumentCode":"…"}` | Queues a backfill (202), or returns the active one (200). 400 depth outside 1 – `BackfillMaxDays`, 404 not an ordinary share, 409 switched off. |
+| POST | `/backfill/{runId}/stop` | Stops a queued or running backfill (200; 409 already ended). |
+| POST | `/backfill/{runId}/resume` | Queues a stopped or abandoned backfill again (202; 409 otherwise or when another is active). |
+| GET | `/status` | Also `backfill` (the active or latest one), `ordinaryShares`, `delayBetweenRequestsMilliseconds`, `backfillMaxDays`. |
+
+Cost for about 700 shares at 300 ms: 45 days ≈ 12 – 23 thousand requests, 1.5 – 3 hours; 90 days about twice that; 365 days
+≈ 90 – 170 thousand requests, 11 – 21 hours. The page shows the estimate before a start.
+
+Runbook: after the migration `Feature181ShareholderBackfill`, on the page choose a symbol and «دریافت گذشتهٔ <نماد>» with 45 days,
+then run the first query of `docs/sql-queries/major-shareholders-backfill-check.sql` and compare three days with TSETMC's site.
+Then start «شروع دریافت برای همه نمادها» in the evening; when it ends `Completed`, the second query must return no row. Worker log:
+"Major shareholders backfill … ended Completed".
 
 ## Migration Phases (spec 054)
 

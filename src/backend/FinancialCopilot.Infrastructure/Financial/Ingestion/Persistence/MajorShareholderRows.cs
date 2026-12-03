@@ -21,6 +21,13 @@ public sealed class MajorShareholderSnapshotRow
     public int HolderCount { get; set; }
     public decimal TotalPercent { get; set; }
     public Guid SyncRunId { get; set; }
+
+    /// <summary>
+    /// Change «history-backfill»: the provider's own date of a list read from the dated service; null for a list read
+    /// from the latest service. For such a snapshot <see cref="ObservedOn"/> is the session the list follows.
+    /// </summary>
+    public DateOnly? ProviderDate { get; set; }
+
     public List<MajorShareholderHoldingRow> Holdings { get; set; } = [];
 }
 
@@ -73,6 +80,17 @@ public sealed class MajorShareholderSyncRunRow
     public string? LeaseOwner { get; set; }
     public DateTimeOffset? LeaseExpiresAt { get; set; }
     public string? LastError { get; set; }
+
+    /// <summary>Change «history-backfill»: the first day a backfill asks for; null for other runs.</summary>
+    public DateOnly? BackfillFrom { get; set; }
+
+    /// <summary>The cursor of a backfill: instruments up to this code are done.</summary>
+    public long? LastInstrumentCode { get; set; }
+
+    /// <summary>How often a backfill was queued again after its worker vanished.</summary>
+    public int Attempts { get; set; }
+
+    public int SnapshotsStored { get; set; }
 }
 
 public sealed class MajorShareholderSnapshotRowConfiguration : IEntityTypeConfiguration<MajorShareholderSnapshotRow>
@@ -116,6 +134,9 @@ public sealed class MajorShareholderSyncRunRowConfiguration : IEntityTypeConfigu
     /// <summary>The partial unique index that allows one queued or running all-symbols run at a time.</summary>
     public const string ActiveAllSymbolsIndex = "IX_MajorShareholderSyncRuns_ActiveAllSymbols";
 
+    /// <summary>The partial unique index that allows one queued or running backfill at a time.</summary>
+    public const string ActiveBackfillIndex = "IX_MajorShareholderSyncRuns_ActiveBackfill";
+
     public void Configure(EntityTypeBuilder<MajorShareholderSyncRunRow> builder)
     {
         builder.ToTable("MajorShareholderSyncRuns");
@@ -133,5 +154,9 @@ public sealed class MajorShareholderSyncRunRowConfiguration : IEntityTypeConfigu
             .HasDatabaseName(ActiveAllSymbolsIndex)
             .IsUnique()
             .HasFilter("\"Scope\" = 'AllSymbols' AND \"Status\" IN ('Queued', 'Running')");
+        // A second index on the same column needs its own name in the model.
+        builder.HasIndex(row => row.Scope, ActiveBackfillIndex)
+            .IsUnique()
+            .HasFilter("\"Scope\" = 'Backfill' AND \"Status\" IN ('Queued', 'Running')");
     }
 }

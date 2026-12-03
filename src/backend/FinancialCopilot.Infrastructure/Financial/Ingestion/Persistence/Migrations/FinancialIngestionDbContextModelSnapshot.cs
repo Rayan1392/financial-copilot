@@ -4272,6 +4272,9 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.Property<DateOnly>("ObservedOn")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("ProviderDate")
+                        .HasColumnType("date");
+
                     b.Property<Guid>("SyncRunId")
                         .HasColumnType("uuid");
 
@@ -4301,6 +4304,12 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.Property<DateOnly?>("AfterSession")
                         .HasColumnType("date");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("BackfillFrom")
+                        .HasColumnType("date");
+
                     b.Property<int>("Changed")
                         .HasColumnType("integer");
 
@@ -4319,6 +4328,9 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.Property<string>("LastError")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
+
+                    b.Property<long?>("LastInstrumentCode")
+                        .HasColumnType("bigint");
 
                     b.Property<DateTimeOffset?>("LeaseExpiresAt")
                         .HasColumnType("timestamp with time zone");
@@ -4358,6 +4370,9 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.Property<DateTimeOffset?>("SlotAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("SnapshotsStored")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4388,6 +4403,10 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                         .HasFilter("\"SlotAt\" IS NOT NULL");
 
                     b.HasIndex("Status", "RequestedAt");
+
+                    b.HasIndex(new[] { "Scope" }, "IX_MajorShareholderSyncRuns_ActiveBackfill")
+                        .IsUnique()
+                        .HasFilter("\"Scope\" = 'Backfill' AND \"Status\" IN ('Queued', 'Running')");
 
                     b.ToTable("MajorShareholderSyncRuns", (string)null);
                 });

@@ -24,7 +24,8 @@ export type ShareholderRunStatus =
 export type ShareholderRun = {
   id: string;
   trigger: "Scheduled" | "Manual";
-  scope: "AllSymbols" | "SingleSymbol";
+  /** `Backfill`: lists of earlier days (change «history-backfill»), for all symbols or the one in `instrumentCode`. */
+  scope: "AllSymbols" | "SingleSymbol" | "Backfill";
   instrumentCode: InstrumentCode | null;
   /** The schedule slot a scheduled run belongs to. */
   slot: string | null;
@@ -57,6 +58,24 @@ export type ShareholderStatus = {
   lastAfterSession: string | null;
   activeRun: ShareholderRun | null;
   recentRuns: ShareholderRun[];
+  /** The active backfill, else the one asked for last; null when there was none. */
+  backfill: ShareholderBackfill | null;
+  /** How many shares an all-symbols backfill reads (for the estimate). */
+  ordinaryShares: number;
+  delayBetweenRequestsMilliseconds: number;
+  backfillMaxDays: number;
+};
+
+/** Change «history-backfill»: a read of the lists of earlier days. */
+export type ShareholderBackfill = {
+  run: ShareholderRun;
+  /** The first day asked for, yyyy-MM-dd (Gregorian). */
+  from: string;
+  /** The cursor: instruments up to this code are done. */
+  lastInstrumentCode: InstrumentCode | null;
+  /** How often the run was queued again after its worker vanished. */
+  attempts: number;
+  snapshotsStored: number;
 };
 
 export type ShareholderInstrument = {
@@ -132,5 +151,29 @@ export function searchShareholderInstruments(query: string, limit = 8) {
 export function getInstrumentShareholders(instrumentCode: InstrumentCode) {
   return financialCopilotApi<InstrumentShareholders>(
     `${ROOT}/${encodeURIComponent(instrumentCode)}`,
+  );
+}
+
+/** Queues a backfill of `days` days for all symbols or one, or returns the backfill already queued or running. */
+export function startShareholderBackfill(days: number, instrumentCode?: InstrumentCode) {
+  return financialCopilotApi<ShareholderBackfill>(`${ROOT}/backfill`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(instrumentCode ? { days, instrumentCode } : { days }),
+  });
+}
+
+export function stopShareholderBackfill(runId: string) {
+  return financialCopilotApi<ShareholderBackfill>(
+    `${ROOT}/backfill/${encodeURIComponent(runId)}/stop`,
+    { method: "POST" },
+  );
+}
+
+/** Continues a stopped or abandoned backfill after its cursor. */
+export function resumeShareholderBackfill(runId: string) {
+  return financialCopilotApi<ShareholderBackfill>(
+    `${ROOT}/backfill/${encodeURIComponent(runId)}/resume`,
+    { method: "POST" },
   );
 }

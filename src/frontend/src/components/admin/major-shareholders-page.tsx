@@ -26,9 +26,11 @@ import {
 } from "@/integrations/financial-copilot/shareholders-admin-client";
 import { formatDisclosurePublicationDate } from "@/lib/format/disclosure";
 import { type OpsTone, faNumber, opsElapsed, triggerLabel } from "./data-ops-labels";
+import { ShareholderBackfillSection } from "./major-shareholders-backfill";
 import {
   SHAREHOLDERS_SWITCH_KEY,
   describeShareholdersError,
+  isBackfillActive,
   scheduleSlotLabel,
 } from "./major-shareholders-format";
 import {
@@ -92,6 +94,8 @@ function runCounts(run: ShareholderRun) {
 }
 
 function runScope(run: ShareholderRun) {
+  if (run.scope === "Backfill")
+    return run.instrumentCode ? "فهرست‌های گذشتهٔ یک نماد" : "فهرست‌های گذشته";
   return run.scope === "AllSymbols" ? "همهٔ نمادها" : "یک نماد";
 }
 
@@ -138,12 +142,14 @@ export function MajorShareholdersPage() {
   }, [reload]);
 
   const hasActiveRun = status?.activeRun != null;
+  // A backfill runs for hours in the background; its progress is followed the same way.
+  const polls = hasActiveRun || isBackfillActive(status?.backfill);
 
   useEffect(() => {
-    if (!hasActiveRun) return;
+    if (!polls) return;
     const timer = window.setInterval(() => void reload(), POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [hasActiveRun, reload]);
+  }, [polls, reload]);
 
   useEffect(() => {
     const text = query.trim();
@@ -389,6 +395,10 @@ export function MajorShareholdersPage() {
           </div>
         </div>
       </SectionCard>
+
+      {status && (
+        <ShareholderBackfillSection status={status} selected={selected} onChanged={reload} />
+      )}
 
       {view && <InstrumentCard view={view} />}
 

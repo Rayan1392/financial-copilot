@@ -42,6 +42,12 @@ public sealed class TsetmcShareholdersOptions
 
     public int MaxResponseBytes { get; init; } = 1024 * 1024;
 
+    /// <summary>
+    /// Change «history-backfill»: the furthest day back a backfill may ask for. The provider's date convention is
+    /// verified for the last two years only (OQ-345), so 400 is also the upper limit.
+    /// </summary>
+    public int BackfillMaxDays { get; init; } = 400;
+
     /// <summary>Instruments whose dated lists show whether new lists are published. Empty: فولاد, فملی, شستا.</summary>
     public long[]? ProbeInstrumentCodes { get; init; }
 
@@ -60,6 +66,7 @@ public sealed class TsetmcShareholdersOptions
         RetryDelayMilliseconds is >= 0 and <= 30_000 &&
         MaxConsecutiveFailures >= 5 &&
         MaxResponseBytes >= 16 * 1024 &&
+        BackfillMaxDays is >= 1 and <= 400 &&
         EffectiveProbeInstrumentCodes.All(code => code > 0);
 
     public bool HasValidSchedule => ShareholderAttemptSchedule.TryParse(EffectiveSchedule, out _);
@@ -70,6 +77,9 @@ public sealed class TsetmcShareholdersOptions
             throw new InvalidOperationException("TsetmcShareholders:ScheduleTehran is not valid.");
         return new ShareholderSyncSettings(
             Enabled, ScheduleEnabled, schedule, EffectiveProbeInstrumentCodes,
-            TimeSpan.FromMilliseconds(DelayBetweenRequestsMilliseconds), MaxConsecutiveFailures);
+            TimeSpan.FromMilliseconds(DelayBetweenRequestsMilliseconds), MaxConsecutiveFailures)
+        {
+            BackfillMaxDays = BackfillMaxDays
+        };
     }
 }

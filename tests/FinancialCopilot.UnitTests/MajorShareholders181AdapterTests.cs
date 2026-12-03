@@ -45,6 +45,50 @@ public sealed class MajorShareholders181AdapterTests
     }
 
     [Fact]
+    public async Task DatedLists_ComeWithTheirOwnDatesAndRows_OldestFirst()
+    {
+        // Change «history-backfill»: Saturday 28 November's answer holds that day's list and Sunday's.
+        var handler = new ScriptedHandler(Ok(Fixture("foolad-dated-20261128.json")));
+        var result = await ((IShareholderDatedListSource)Client(handler)).GetDatedListsAsync(Foolad, new DateOnly(2026, 11, 28), default);
+
+        Assert.Null(result.Error);
+        Assert.Equal([new DateOnly(2026, 11, 28), new DateOnly(2026, 11, 29)], result.Lists!.Select(list => list.ProviderDate));
+        Assert.All(result.Lists!, dated =>
+        {
+            var list = ShareholderList.From(dated.Rows);
+            Assert.Equal(12, list.Holdings.Count);
+            Assert.Equal(0, list.DroppedRows);
+            Assert.InRange(list.TotalPercent, 40m, 60m);
+        });
+        Assert.EndsWith("/Shareholder/46348559193224090/20261128", handler.Urls.Single(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DatedLists_TheNewestListComesAlone_AndBeforeTheFirstListTheAnswerIsEmpty()
+    {
+        var source = (IShareholderDatedListSource)Client(new ScriptedHandler(
+            Ok(Fixture("foolad-dated-20261205.json")), Ok(Fixture("foolad-dated-20070315.json"))));
+
+        var newest = await source.GetDatedListsAsync(Foolad, new DateOnly(2026, 12, 5), default);
+        var before = await source.GetDatedListsAsync(Foolad, new DateOnly(2007, 3, 15), default);
+
+        Assert.Equal(new DateOnly(2026, 12, 5), Assert.Single(newest.Lists!).ProviderDate);
+        Assert.Null(before.Error);
+        Assert.Empty(before.Lists!);
+    }
+
+    [Fact]
+    public async Task DatedLists_ARefusalIsAFailureOfThatRead()
+    {
+        var handler = new ScriptedHandler(Status(HttpStatusCode.Forbidden));
+        var result = await ((IShareholderDatedListSource)Client(handler)).GetDatedListsAsync(Foolad, new DateOnly(2026, 11, 28), default);
+
+        Assert.Null(result.Lists);
+        Assert.Contains("403", result.Error);
+        Assert.Single(handler.Urls);
+    }
+
+    [Fact]
     public void Shepna_TheLatestListIsTheNewestDatedList()
     {
         // Recorded 2026-12-03: the lists of 20261202 and 20261205 differ, and the latest list equals the 20261205 one.

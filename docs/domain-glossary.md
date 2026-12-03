@@ -470,6 +470,10 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
 - **Holder change**: between two snapshots — entered (ورود), left (خروج), increased (افزایش), decreased (کاهش), unchanged.
 - **Scheduled attempt**: one moment of `TsetmcShareholders:ScheduleTehran`; it runs all symbols only when TSETMC has published a
   newer list (`NoNewData` otherwise).
+- **History backfill (دریافت فهرست‌های گذشته)**: a one-off read of the lists of earlier days through TSETMC's dated service, stored
+  before a share's oldest snapshot (change `history-backfill`).
+- **Provider date**: TSETMC's own date of a backfilled list (`ProviderDate`). Such a snapshot's `ObservedOn` is the list date
+  before it, the session whose trades the list follows; a daily snapshot has no provider date.
 
 ## Ambiguity Rules
 

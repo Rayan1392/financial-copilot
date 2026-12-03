@@ -7,6 +7,8 @@ namespace FinancialCopilot.Worker;
 /// abandoned, runs a queued manual all-symbols run, then handles the due scheduled moment (Tehran: Saturday–Tuesday 19:00;
 /// Wednesday 22:00, Thursday 00:00, 08:00, 20:00 and Friday 20:00 while nothing newer is published). It runs apart from
 /// the other TSETMC workers, so a slow provider cannot delay them. Without <c>TsetmcShareholders:Enabled</c> it does nothing.
+/// Change «history-backfill»: after the daily work, a queued backfill of earlier days continues from its cursor; it steps
+/// aside for the daily work and goes back to the queue when the worker stops.
 /// </summary>
 public sealed class MajorShareholdersSyncWorker(
     IServiceScopeFactory scopeFactory,
@@ -52,6 +54,9 @@ public sealed class MajorShareholdersSyncWorker(
 
             Report(await cycle.RunQueuedAsync(_owner, stoppingToken));
             Report(await cycle.RunDueSlotAsync(_owner, stoppingToken));
+
+            var backfill = scope.ServiceProvider.GetRequiredService<ShareholderBackfillCycle>();
+            if (await backfill.RunAsync(_owner, stoppingToken) is { } ended) Report(ended);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -61,6 +66,26 @@ public sealed class MajorShareholdersSyncWorker(
         {
             logger.LogError(exception, "Major shareholders cycle failed.");
         }
+    }
+
+    private void Report(ShareholderBackfillResult result)
+    {
+        var level = result.End switch
+        {
+            ShareholderBackfillEnd.Completed or ShareholderBackfillEnd.Paused => LogLevel.Information,
+            ShareholderBackfillEnd.Stopped => LogLevel.Warning,
+            _ => LogLevel.Error
+        };
+        var counts = result.Progress.Counts;
+        logger.Log(level,
+            "Major shareholders backfill {RunId} from {From} ended {End} after {Duration}: {Processed} of {Planned} instruments, " +
+            "stored {Snapshots} snapshots for {Changed}, nothing to add {Unchanged}, no list {Empty}, refused lists {Refused}, failed {Failed}. {LastError}",
+            result.Run.Id, result.Run.From, result.End, result.Duration, counts.Processed, counts.Planned,
+            result.Progress.SnapshotsStored, counts.Changed, counts.Unchanged, counts.Empty, counts.Refused, counts.Failed,
+            result.Progress.LastError);
+        foreach (var failure in result.Failures.Take(MaximumFailuresLogged))
+            logger.LogWarning("Major shareholders backfill: {Symbol} ({InstrumentCode}) failed: {Reason}",
+                failure.Symbol, failure.InstrumentCode, failure.Reason);
     }
 
     private void Report(ShareholderCycleResult result)

@@ -32,6 +32,8 @@ public sealed record AdminShareholderRunResponse(
     DateTimeOffset? CompletedAt,
     string? LastError);
 
+/// <param name="Backfill">The active backfill, else the one asked for last; null when there was none.</param>
+/// <param name="OrdinaryShares">How many shares an all-symbols backfill reads (for the estimate).</param>
 public sealed record AdminShareholderStatusResponse(
     bool Enabled,
     bool ScheduleEnabled,
@@ -40,7 +42,26 @@ public sealed record AdminShareholderStatusResponse(
     DateOnly? LastPublishedFor,
     DateOnly? LastAfterSession,
     AdminShareholderRunResponse? ActiveRun,
-    IReadOnlyList<AdminShareholderRunResponse> RecentRuns);
+    IReadOnlyList<AdminShareholderRunResponse> RecentRuns,
+    AdminShareholderBackfillResponse? Backfill,
+    int OrdinaryShares,
+    int DelayBetweenRequestsMilliseconds,
+    int BackfillMaxDays);
+
+/// <summary>Change «history-backfill»: body of <c>POST …/backfill</c>; no code = all symbols.</summary>
+public sealed record AdminShareholderBackfillRequest(
+    int Days,
+    [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] long? InstrumentCode = null);
+
+/// <param name="From">The first day asked for.</param>
+/// <param name="LastInstrumentCode">The cursor: instruments up to this code are done.</param>
+/// <param name="Attempts">How often the run was queued again after its worker vanished.</param>
+public sealed record AdminShareholderBackfillResponse(
+    AdminShareholderRunResponse Run,
+    DateOnly From,
+    [property: JsonNumberHandling(JsonNumberHandling.WriteAsString)] long? LastInstrumentCode,
+    int Attempts,
+    int SnapshotsStored);
 
 public sealed record AdminShareholderInstrumentResponse(
     [property: JsonNumberHandling(JsonNumberHandling.WriteAsString)] long InstrumentCode, string Symbol, string Name, string Isin);

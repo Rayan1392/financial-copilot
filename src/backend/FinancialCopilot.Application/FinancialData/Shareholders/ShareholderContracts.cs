@@ -81,7 +81,10 @@ public enum ShareholderSyncTrigger
 public enum ShareholderSyncScope
 {
     AllSymbols,
-    SingleSymbol
+    SingleSymbol,
+
+    /// <summary>Change «history-backfill»: lists of earlier days, for all symbols or the one in <c>InstrumentCode</c>.</summary>
+    Backfill
 }
 
 public enum ShareholderSyncStatus
@@ -198,4 +201,7 @@ public sealed record ShareholderSyncSettings(
 
     /// <summary>A running run that has not reported for this long is taken as abandoned.</summary>
     public static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
+
+    /// <summary>Change «history-backfill»: the furthest day back a backfill may ask for.</summary>
+    public int BackfillMaxDays { get; init; } = 400;
 }

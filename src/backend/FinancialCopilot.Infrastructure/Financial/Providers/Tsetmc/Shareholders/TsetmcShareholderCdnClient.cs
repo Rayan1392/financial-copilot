@@ -22,7 +22,7 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Tsetmc.Shareholder
 public sealed class TsetmcShareholderCdnClient(
     HttpClient httpClient,
     IOptions<TsetmcShareholdersOptions> options,
-    TimeProvider timeProvider) : IMajorShareholdersSource
+    TimeProvider timeProvider) : IMajorShareholdersSource, IShareholderDatedListSource
 {
     private readonly TsetmcShareholdersOptions _options = options.Value;
 
@@ -46,21 +46,33 @@ public sealed class TsetmcShareholderCdnClient(
 
     public async Task<ShareholderDatesResult> GetListDatesAsync(long instrumentCode, DateOnly date, CancellationToken cancellationToken)
     {
+        var answer = await GetDatedListsAsync(instrumentCode, date, cancellationToken);
+        return answer.Lists is null
+            ? ShareholderDatesResult.Failed(answer.Error!)
+            : ShareholderDatesResult.Ok(answer.Lists.Select(list => list.ProviderDate).ToArray());
+    }
+
+    /// <summary>Change «history-backfill»: the lists of the dated answer with their own dates, oldest first. Rows without a readable date are left out.</summary>
+    public async Task<ShareholderDatedListsResult> GetDatedListsAsync(long instrumentCode, DateOnly date, CancellationToken cancellationToken)
+    {
         var (text, error) = await GetWithRetriesAsync(
             string.Create(CultureInfo.InvariantCulture, $"Shareholder/{instrumentCode}/{date:yyyyMMdd}"),
             cancellationToken);
-        if (text is null) return ShareholderDatesResult.Failed(error!);
+        if (text is null) return ShareholderDatedListsResult.Failed(error!);
 
         var rows = Parse(text, "shareShareholder", out var parseError);
-        if (rows is null) return ShareholderDatesResult.Failed(parseError!);
-        var dates = rows
-            .Select(row => DateOnly.TryParseExact(row.DEven.ToString(CultureInfo.InvariantCulture), "yyyyMMdd",
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : (DateOnly?)null)
-            .OfType<DateOnly>()
-            .Distinct()
-            .Order()
+        if (rows is null) return ShareholderDatedListsResult.Failed(parseError!);
+        var lists = rows
+            .Select(row => (Row: row, Day: DateOnly.TryParseExact(row.DEven.ToString(CultureInfo.InvariantCulture), "yyyyMMdd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : (DateOnly?)null))
+            .Where(item => item.Day is not null)
+            .GroupBy(item => item.Day!.Value)
+            .OrderBy(group => group.Key)
+            .Select(group => new DatedShareholderRows(
+                group.Key,
+                group.Select(item => new ShareholderSourceRow(item.Row.ShareHolderName, item.Row.NumberOfShares, item.Row.PerOfShares)).ToArray()))
             .ToArray();
-        return ShareholderDatesResult.Ok(dates);
+        return ShareholderDatedListsResult.Ok(lists);
     }
 
     private async Task<(string? Text, string? Error)> GetWithRetriesAsync(string relativeUrl, CancellationToken cancellationToken)

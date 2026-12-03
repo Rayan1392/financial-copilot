@@ -19,6 +19,10 @@ vi.mock("@/integrations/financial-copilot/shareholders-admin-client", () => ({
   syncShareholdersForSymbol: (code: string) => syncShareholdersForSymbol(code),
   searchShareholderInstruments: (query: string) => searchShareholderInstruments(query),
   getInstrumentShareholders: (code: string) => getInstrumentShareholders(code),
+  // Change «history-backfill»: the page also shows the backfill block (its own tests are in major-shareholders-backfill.test.tsx).
+  startShareholderBackfill: vi.fn(),
+  stopShareholderBackfill: vi.fn(),
+  resumeShareholderBackfill: vi.fn(),
 }));
 
 const { MajorShareholdersPage } = await import("../major-shareholders-page");
@@ -64,6 +68,10 @@ function status(overrides: Partial<ShareholderStatus> = {}): ShareholderStatus {
     lastAfterSession: "2026-12-02",
     activeRun: null,
     recentRuns: [run({ lastError: "ثبت: status 500" })],
+    backfill: null,
+    ordinaryShares: 700,
+    delayBetweenRequestsMilliseconds: 300,
+    backfillMaxDays: 400,
     ...overrides,
   };
 }

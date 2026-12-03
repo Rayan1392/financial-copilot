@@ -19,6 +19,7 @@ namespace FinancialCopilot.API.Controllers;
 public sealed class AdminShareholdersController(
     MajorShareholdersSyncUseCase sync,
     ShareholdersQueries queries,
+    ShareholderBackfillQueries backfills,
     ICurrentActorContext currentActor,
     ILogger<AdminShareholdersController> logger) : ControllerBase
 {
@@ -61,6 +62,7 @@ public sealed class AdminShareholdersController(
     public async Task<ActionResult<AdminShareholderStatusResponse>> Status(CancellationToken cancellationToken)
     {
         var status = await queries.GetStatusAsync(cancellationToken);
+        var backfill = await backfills.GetStatusAsync(cancellationToken);
         return Ok(new AdminShareholderStatusResponse(
             status.Enabled,
             status.ScheduleEnabled,
@@ -69,8 +71,71 @@ public sealed class AdminShareholdersController(
             status.LastPublication?.PublishedFor,
             status.LastPublication?.AfterSession,
             status.ActiveRun is null ? null : ToResponse(status.ActiveRun),
-            status.RecentRuns.Select(ToResponse).ToArray()));
+            status.RecentRuns.Select(ToResponse).ToArray(),
+            backfill.Run is null ? null : ToResponse(backfill.Run),
+            backfill.OrdinaryShares,
+            (int)backfill.DelayBetweenRequests.TotalMilliseconds,
+            backfill.MaxDays));
     }
+
+    /// <summary>Change «history-backfill»: queues the read of the lists of earlier days, for all symbols or one.</summary>
+    [HttpPost("backfill")]
+    public async Task<IActionResult> StartBackfill([FromBody] AdminShareholderBackfillRequest? request, CancellationToken cancellationToken)
+    {
+        if (request is null) return BadRequest(new { error = "days is required." });
+        if (request.InstrumentCode is <= 0) return BadRequest(new { error = "instrumentCode must be a TSETMC instrument code." });
+        var requestedBy = RequestedBy();
+        var (outcome, run) = await backfills.StartAsync(request.Days, request.InstrumentCode, requestedBy, cancellationToken);
+        logger.LogInformation(
+            "Admin {Actor} asked for a major shareholders backfill of {Days} days ({InstrumentCode}): {Outcome}.",
+            requestedBy, request.Days, request.InstrumentCode, outcome);
+        return outcome switch
+        {
+            StartBackfillOutcome.SwitchedOff => Conflict(new { error = SwitchedOff }),
+            StartBackfillOutcome.DaysOutOfRange => BadRequest(new { error = "days is out of range." }),
+            StartBackfillOutcome.NotAnOrdinaryShare => NotFound(new { error = "Not an active ordinary share of the market catalog." }),
+            StartBackfillOutcome.Queued => Accepted(ToResponse(run!)),
+            _ => run is null ? Conflict(new { error = "Another backfill is starting; try again." }) : Ok(ToResponse(run))
+        };
+    }
+
+    [HttpPost("backfill/{runId:guid}/stop")]
+    public async Task<IActionResult> StopBackfill(Guid runId, CancellationToken cancellationToken)
+    {
+        var requestedBy = RequestedBy();
+        var (outcome, run) = await backfills.StopAsync(runId, requestedBy, cancellationToken);
+        logger.LogInformation("Admin {Actor} stopped major shareholders backfill {RunId}: {Outcome}.", requestedBy, runId, outcome);
+        return outcome switch
+        {
+            StopBackfillOutcome.NotFound => NotFound(new { error = "No such backfill." }),
+            StopBackfillOutcome.AlreadyFinished => Conflict(new { error = "The backfill has already ended." }),
+            _ => Ok(ToResponse(run!))
+        };
+    }
+
+    [HttpPost("backfill/{runId:guid}/resume")]
+    public async Task<IActionResult> ResumeBackfill(Guid runId, CancellationToken cancellationToken)
+    {
+        var requestedBy = RequestedBy();
+        var (outcome, run) = await backfills.ResumeAsync(runId, cancellationToken);
+        logger.LogInformation("Admin {Actor} resumed major shareholders backfill {RunId}: {Outcome}.", requestedBy, runId, outcome);
+        return outcome switch
+        {
+            ResumeBackfillOutcome.NotFound => NotFound(new { error = "No such backfill." }),
+            ResumeBackfillOutcome.NotResumable => Conflict(new { error = "Only a stopped or abandoned backfill can be continued." }),
+            ResumeBackfillOutcome.AnotherActive => Conflict(new { error = "Another backfill is queued or running." }),
+            _ => Accepted(ToResponse(run!))
+        };
+    }
+
+    private string RequestedBy()
+    {
+        var actor = currentActor.Actor;
+        return $"{actor.ActorType}:{actor.ActorId}";
+    }
+
+    private static AdminShareholderBackfillResponse ToResponse(ShareholderBackfillRun run) =>
+        new(ToResponse(run.Run), run.From, run.LastInstrumentCode, run.Attempts, run.SnapshotsStored);
 
     /// <summary>Active ordinary shares for the page's symbol search.</summary>
     [HttpGet("instruments")]

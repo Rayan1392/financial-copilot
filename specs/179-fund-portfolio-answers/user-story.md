@@ -179,6 +179,7 @@ The holding lines live in the existing `FundEquityPositionSnapshots` (beginning 
 | GET | `api/v1/admin/funds` | — | funds list | DataAdmin |
 | GET | `api/v1/admin/funds/{fundId}` | — | fund identity + reports | DataAdmin |
 | PUT | `api/v1/admin/funds/{fundId}` | symbol instrument, official name, aliases | fund identity | DataAdmin; alias unique across funds |
+| DELETE | `api/v1/admin/funds/{fundId}/reports/{reportId}` | — | 204; 404 when the fund has no such report | DataAdmin; added by change `changes/delete-report` |
 | GET | `api/v1/admin/fund-portfolio-instruments?query=&kind=fund\|security&limit=` | — | instruments (id, symbol, name, ISIN) | DataAdmin; picker; at most 20 |
 | GET | `api/v1/funds/{fundId}/portfolio?periodEnd=` | — | card payload | signed-in users; free month switch; 404 when no report |
 

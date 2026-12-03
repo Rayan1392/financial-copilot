@@ -124,6 +124,17 @@ public sealed record FundAdminReport(
     int IssueCount,
     int UnresolvedCount);
 
+/// <summary>A stored report as it was when an admin deleted it (change delete-report).</summary>
+public sealed record FundDeletedReport(
+    Guid ReportId,
+    Guid FundId,
+    DateOnly? PeriodEndDate,
+    string? PeriodEndJalali,
+    int Revision,
+    bool WasActive,
+    string OriginalFileName,
+    int LineCount);
+
 /// <summary>Thrown by the store when a unique rule (one active report per fund and month, one fund per symbol) is hit concurrently.</summary>
 public sealed class FundPortfolioImportConflictException(string message, Exception? inner = null) : Exception(message, inner);
 
@@ -159,6 +170,14 @@ public interface IFundPortfolioImportStore
 
     Task<IReadOnlyList<FundAdminSummary>> ListFundSummariesAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<FundAdminReport>> ListReportsAsync(Guid fundId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes one report of the fund and every row of it in one transaction, with an audit row; the workbook file goes
+    /// when nothing else uses it. Other revisions of the month are left as they are. Null when the fund has no such
+    /// monthly-import report.
+    /// </summary>
+    Task<FundDeletedReport?> DeleteReportAsync(
+        Guid fundId, Guid reportId, string actorId, string correlationId, DateTimeOffset nowUtc, CancellationToken cancellationToken);
 }
 
 /// <summary>Told when funds or their reports change, so cached fund names are reloaded (slice 2).</summary>

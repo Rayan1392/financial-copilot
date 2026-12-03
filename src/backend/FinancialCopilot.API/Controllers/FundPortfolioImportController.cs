@@ -77,7 +77,7 @@ internal static class FundAdminProblems
     {
         var status = failure switch
         {
-            FundImportFailure.PreviewNotFound or FundImportFailure.FundNotFound => StatusCodes.Status404NotFound,
+            FundImportFailure.PreviewNotFound or FundImportFailure.FundNotFound or FundImportFailure.ReportNotFound => StatusCodes.Status404NotFound,
             FundImportFailure.PreviewNotYours => StatusCodes.Status403Forbidden,
             FundImportFailure.PreviewExpired => StatusCodes.Status410Gone,
             FundImportFailure.MonthExists or FundImportFailure.AliasTaken or FundImportFailure.SymbolTaken => StatusCodes.Status409Conflict,

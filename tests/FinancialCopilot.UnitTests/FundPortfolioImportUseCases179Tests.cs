@@ -199,6 +199,26 @@ public sealed class FundPortfolioImportUseCases179Tests
         Assert.Equal(FundImportFailure.AliasTaken, result.Failure);
     }
 
+    // ---- Change delete-report ----
+
+    [Fact]
+    public async Task DeleteReport_RemovesTheReportAndTellsTheCaches_AndAnUnknownReportIsNotFound()
+    {
+        var imported = await ConfirmAsync((await PreviewAsync(File(1), Disclosure("1405/08/30", Aban, Line("فولاد مبارکه اصفهان", 0, 10, 0, 10)))).PreviewId);
+        var admin = new FundAdminUseCases(store, catalog, notifier, clock);
+        var callsBefore = notifier.Calls;
+
+        var otherFund = await admin.DeleteReportAsync(Guid.NewGuid(), imported.ReportId!.Value, Actor, "corr", CancellationToken.None);
+        var deleted = await admin.DeleteReportAsync(imported.FundId!.Value, imported.ReportId.Value, Actor, "corr", CancellationToken.None);
+        var again = await admin.DeleteReportAsync(imported.FundId.Value, imported.ReportId.Value, Actor, "corr", CancellationToken.None);
+
+        Assert.Null(otherFund);
+        Assert.Equal(("1405/08/30", 1, true), (deleted!.PeriodEndJalali, deleted.LineCount, deleted.WasActive));
+        Assert.Null(again);
+        Assert.Empty(store.Reports);
+        Assert.Equal(callsBefore + 1, notifier.Calls);
+    }
+
     // ---- BUG-095: «نماد بورسی ندارد» ----
 
     [Fact]
@@ -364,5 +384,14 @@ public sealed class FundPortfolioImportUseCases179Tests
 
         public Task<IReadOnlyList<FundAdminSummary>> ListFundSummariesAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<FundAdminReport>> ListReportsAsync(Guid fundId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<FundDeletedReport?> DeleteReportAsync(Guid fundId, Guid reportId, string actorId, string correlationId, DateTimeOffset now, CancellationToken ct)
+        {
+            var report = Reports.FirstOrDefault(item => item.Commit.ReportId == reportId && item.Commit.Fund.FundId == fundId);
+            if (report is null) return Task.FromResult<FundDeletedReport?>(null);
+            Reports.Remove(report);
+            return Task.FromResult<FundDeletedReport?>(new FundDeletedReport(reportId, fundId, report.Ref.PeriodEndDate, report.Ref.PeriodEndJalali,
+                report.Commit.Revision, report.Active, report.Commit.OriginalFileName, report.Commit.Disclosure.Lines.Count));
+        }
     }
 }

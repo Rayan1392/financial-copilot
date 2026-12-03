@@ -22,7 +22,8 @@ public sealed class FundPortfolioImport179EndpointTests(AdminDataOperationsApiFa
         { "GET", "/api/v1/admin/funds" },
         { "GET", $"/api/v1/admin/funds/{Guid.NewGuid()}" },
         { "PUT", $"/api/v1/admin/funds/{Guid.NewGuid()}" },
-        { "GET", "/api/v1/admin/fund-portfolio-instruments?query=x&kind=fund" }
+        { "GET", "/api/v1/admin/fund-portfolio-instruments?query=x&kind=fund" },
+        { "DELETE", $"/api/v1/admin/funds/{Guid.NewGuid()}/reports/{Guid.NewGuid()}" }
     };
 
     [Theory]
@@ -265,6 +266,89 @@ public sealed class FundPortfolioImport179PostgreSqlTests(FundPortfolioImport179
         Assert.Equal(2, mappings.Count);
         Assert.Equal((withParentheses, mes), (mappings[withParentheses].NormalizedName, mappings[withParentheses].TradingInstrumentId));
         Assert.Equal(foladOwn, mappings[folad].TradingInstrumentId);
+    }
+
+    // ---- Change delete-report ----
+
+    private static FundAdminUseCases Admin(Harness harness, EfCoreFundPortfolioImportStore store) =>
+        new(store, new EfCoreFundSecurityCatalog(harness.Catalog, new MemoryCache(new MemoryCacheOptions())),
+            new MemoryCacheFundPortfolioChangeNotifier(new MemoryCache(new MemoryCacheOptions())), TimeProvider.System);
+
+    private static async Task<int> OwnedRowsAsync(FinancialProviderDbContext db, Guid reportId)
+    {
+        var total = 0;
+        foreach (var table in EfCoreFundPortfolioImportStore.ReportOwnedTables(db))
+            total += await db.Database.SqlQueryRaw<int>(string.Concat("SELECT COUNT(*)::int AS \"Value\" FROM ", table, " WHERE \"ReportId\" = {0}"), reportId).SingleAsync();
+        return total;
+    }
+
+    [SkippableFact]
+    public async Task DeleteReport_RemovesEveryRowOfIt_KeepsTheFundAndMappings_AndTheFileCanBeImportedAgain()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var harness = await HarnessAsync(database);
+        var (preview, confirm, store) = UseCases(harness);
+        var bytes = File.ReadAllBytes(Fixture);
+        var first = (await preview.ExecuteAsync(bytes, "ahrom.xlsx", "", "admin", CancellationToken.None)).Preview!;
+        var mapped = first.Unresolved[0];
+        var imported = await confirm.ExecuteAsync(new FundImportConfirmRequest(first.PreviewId, null,
+            new FundImportNewFund(harness.FundInstrument, null, []), [new FundImportMappingChoice(mapped.RawName, null, null, NoListedSymbol: true)],
+            false, "admin", "corr"), CancellationToken.None);
+        var reportId = imported.ReportId!.Value;
+        Assert.True(await OwnedRowsAsync(harness.Db, reportId) > 200);
+        var admin = Admin(harness, store);
+
+        // AC-04: another fund's id finds nothing and deletes nothing.
+        Assert.Null(await admin.DeleteReportAsync(Guid.NewGuid(), reportId, "admin-2", "corr-x", CancellationToken.None));
+        var deleted = await admin.DeleteReportAsync(imported.FundId!.Value, reportId, "admin-2", "corr-delete", CancellationToken.None);
+        var again = await admin.DeleteReportAsync(imported.FundId.Value, reportId, "admin-2", "corr-again", CancellationToken.None);
+
+        // AC-01
+        Assert.Equal((true, 113), (deleted!.WasActive, deleted.LineCount));
+        Assert.Null(again);
+        Assert.Equal(0, await harness.Db.FundPortfolioReports.CountAsync());
+        Assert.Equal(0, await OwnedRowsAsync(harness.Db, reportId));
+        Assert.Equal(0, await harness.Db.FundPortfolioImportPreviews.CountAsync(row => row.ConfirmedReportId == reportId));
+        var fund = Assert.Single(await store.ListFundSummariesAsync(CancellationToken.None));
+        Assert.Equal((imported.FundId, 0), (fund.Fund.FundId, fund.MonthsOnFile));
+        Assert.True((await store.GetMappingsAsync([mapped.NormalizedName], CancellationToken.None))[mapped.NormalizedName].NoListedSymbol);
+        // AC-05: nothing uses the bytes any more.
+        Assert.Equal(0, await harness.Db.FundPortfolioWorkbookFiles.CountAsync());
+        // AC-07
+        var audit = await harness.Db.FundPortfolioOperationAudits.SingleAsync(row => row.EventType == "MonthlyReportDeleted");
+        Assert.Equal((reportId, "admin-2", "corr-delete"), (audit.ReportId, audit.ActorId, audit.CorrelationId));
+        Assert.Contains("1405/08/30", audit.Summary);
+
+        // AC-02: the same file is a new import again.
+        var second = (await preview.ExecuteAsync(bytes, "ahrom.xlsx", "", "admin", CancellationToken.None)).Preview!;
+        Assert.Null(second.AlreadyImported);
+        Assert.Null(second.ExistingMonth);
+        var reimported = await confirm.ExecuteAsync(new FundImportConfirmRequest(second.PreviewId, imported.FundId, null, [], false, "admin", "corr"), CancellationToken.None);
+        Assert.Equal(FundImportOutcome.Imported, reimported.Outcome);
+    }
+
+    [SkippableFact]
+    public async Task DeleteReport_OfTheActiveRevision_LeavesTheReplacedOneInactive_AndKeepsItsFile()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var harness = await HarnessAsync(database);
+        var (preview, confirm, store) = UseCases(harness);
+        var bytes = File.ReadAllBytes(Fixture);
+        var first = await preview.ExecuteAsync(bytes, "ahrom.xlsx", "", "admin", CancellationToken.None);
+        var original = await confirm.ExecuteAsync(new FundImportConfirmRequest(first.Preview!.PreviewId, null,
+            new FundImportNewFund(harness.FundInstrument, null, []), [], false, "admin", "corr"), CancellationToken.None);
+        var second = await preview.ExecuteAsync(WithZipComment(bytes), "ahrom-v2.xlsx", "", "admin", CancellationToken.None);
+        var replaced = await confirm.ExecuteAsync(new FundImportConfirmRequest(second.Preview!.PreviewId, original.FundId, null, [], true, "admin", "corr"), CancellationToken.None);
+
+        var deleted = await Admin(harness, store).DeleteReportAsync(original.FundId!.Value, replaced.ReportId!.Value, "admin", "corr", CancellationToken.None);
+
+        // AC-03 and OQ-326: the replaced revision is not made active again.
+        Assert.NotNull(deleted);
+        var left = await harness.Db.FundPortfolioReports.SingleAsync();
+        Assert.Equal((original.ReportId, false), (left.Id, left.IsActive));
+        Assert.True(await OwnedRowsAsync(harness.Db, original.ReportId!.Value) > 200);
+        // AC-05: the first file is still used by the replaced revision; the second file is gone.
+        Assert.Equal([left.FileSha256], await harness.Db.FundPortfolioWorkbookFiles.Select(row => row.FileSha256).ToListAsync());
     }
 
     private static void AddMapping(FinancialProviderDbContext db, string name, Guid instrument, string symbol) =>

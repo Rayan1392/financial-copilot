@@ -288,6 +288,75 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
             unresolved.GetValueOrDefault(row.Id))).ToArray();
     }
 
+    public async Task<FundDeletedReport?> DeleteReportAsync(
+        Guid fundId, Guid reportId, string actorId, string correlationId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var report = await Reports().FirstOrDefaultAsync(row => row.Id == reportId && row.FundId == fundId, cancellationToken);
+            if (report is null) return null;
+            var lineCount = await db.FundEquityPeriodActivities.CountAsync(row => row.ReportId == reportId, cancellationToken);
+
+            // Signals hang on the analytics snapshots of the report, not on the report itself.
+            var snapshots = db.FundPortfolioAnalyticsSnapshots.Where(row => row.ReportId == reportId).Select(row => row.Id);
+            await db.FundPortfolioSignals.Where(row => snapshots.Contains(row.SnapshotId)).ExecuteDeleteAsync(cancellationToken);
+            foreach (var table in ReportOwnedTables(db))
+            {
+                // The table name comes from the EF model, never from input; the id is a parameter.
+                var sql = string.Concat("DELETE FROM ", table, " WHERE \"ReportId\" = {0}");
+                await db.Database.ExecuteSqlRawAsync(sql, [reportId], cancellationToken);
+            }
+
+            // Rows that only point at the report keep living without the pointer.
+            await db.FundPortfolioAnalyticsSnapshots.Where(row => row.PreviousComparableReportId == reportId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.PreviousComparableReportId, (Guid?)null), cancellationToken);
+            await db.FundPortfolioReports.Where(row => row.SupersedesReportId == reportId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.SupersedesReportId, (Guid?)null), cancellationToken);
+            await db.FundPortfolioImportItems.Where(row => row.ReportId == reportId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ReportId, (Guid?)null), cancellationToken);
+            await db.FundPortfolioImportPreviews.Where(row => row.ConfirmedReportId == reportId).ExecuteDeleteAsync(cancellationToken);
+            await db.FundPortfolioReports.Where(row => row.Id == reportId).ExecuteDeleteAsync(cancellationToken);
+
+            var deleted = new FundDeletedReport(report.Id, report.FundId, report.PeriodEndDate, report.PeriodEndJalali, report.SourceRevision,
+                report.IsActive, report.OriginalFileName, lineCount);
+            db.FundPortfolioOperationAudits.Add(new FundPortfolioOperationAuditRow
+            {
+                Id = Guid.NewGuid(), EventType = "MonthlyReportDeleted", ActorId = Truncate(actorId, 256), ReportId = reportId,
+                CorrelationId = Truncate(correlationId, 128), CreatedAtUtc = nowUtc,
+                Summary = Truncate(
+                    $"fund={report.FundId:D}; month={report.PeriodEndJalali}; revision={report.SourceRevision}; active={report.IsActive}; " +
+                    $"lines={lineCount}; file={report.OriginalFileName}", 1000)
+            });
+            await db.SaveChangesAsync(cancellationToken);
+
+            // The workbook bytes go once no report and no preview uses them.
+            await db.FundPortfolioWorkbookFiles
+                .Where(file => file.FileSha256 == report.FileSha256 &&
+                               !db.FundPortfolioImportPreviews.Any(preview => preview.FileSha256 == file.FileSha256) &&
+                               !db.FundPortfolioReports.Any(other => other.FileSha256 == file.FileSha256))
+                .ExecuteDeleteAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return deleted;
+        });
+    }
+
+    /// <summary>
+    /// The quoted tables of every entity with a non-null <c>ReportId</c>: the rows a report owns. Read from the EF model, so a
+    /// table added later is deleted with its report too. Rows with a nullable <c>ReportId</c> (audits, older pipeline items)
+    /// only point at a report and are not owned by it.
+    /// </summary>
+    internal static IReadOnlyList<string> ReportOwnedTables(FinancialProviderDbContext context) =>
+        context.Model.GetEntityTypes()
+            .Where(entity => entity.FindProperty("ReportId")?.ClrType == typeof(Guid) && entity.GetTableName() is not null)
+            .Select(entity => entity.GetSchema() is { } schema
+                ? $"\"{schema}\".\"{entity.GetTableName()}\""
+                : $"\"{entity.GetTableName()}\"")
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
     /// <summary>Distinct line names per report with no instrument at import and no saved mapping now.</summary>
     private async Task<Dictionary<Guid, int>> UnresolvedCountsAsync(IReadOnlyCollection<Guid> reportIds, CancellationToken cancellationToken)
     {

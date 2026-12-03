@@ -17,7 +17,8 @@ public enum FundImportFailure
     InvalidAlias,
     AliasTaken,
     SymbolTaken,
-    MonthExists
+    MonthExists,
+    ReportNotFound
 }
 
 public sealed record FundImportCheck(string Code, string Status, string Message, int? Count = null);

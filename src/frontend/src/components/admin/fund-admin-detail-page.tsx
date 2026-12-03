@@ -1,8 +1,19 @@
 import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   fundPortfolioAdminApi,
   type FundAdminDetail,
+  type FundAdminReport,
   type FundInstrumentRef,
 } from "@/integrations/financial-copilot/fund-portfolio-admin-client";
 import { jalaliMonthLabel, persianCount } from "@/lib/format/fund-portfolio";
@@ -10,6 +21,7 @@ import { toPersianNumerals } from "@/lib/format/persian";
 import { FundInstrumentPicker } from "./fund-instrument-picker";
 
 // Feature 179 — /admin/fund-portfolio/$fundId: the fund's symbol, official name and the names users type, and its reports.
+// Change delete-report: a report can be deleted for good after a confirmation.
 
 export function FundAdminDetailPage({ fundId }: { fundId: string }) {
   const [detail, setDetail] = useState<FundAdminDetail | null>(null);
@@ -19,6 +31,9 @@ export function FundAdminDetailPage({ fundId }: { fundId: string }) {
   const [aliases, setAliases] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<FundAdminReport | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
 
   const load = useCallback(() => {
     fundPortfolioAdminApi
@@ -58,6 +73,22 @@ export function FundAdminDetailPage({ fundId }: { fundId: string }) {
       setMessage(caught instanceof Error ? caught.message : "ذخیره نشد.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const deleteReport = async (report: FundAdminReport) => {
+    setDeleting(true);
+    setDeleteMessage(null);
+    try {
+      await fundPortfolioAdminApi.deleteReport(fundId, report.reportId);
+      setDeleteMessage(
+        `گزارش ${jalaliMonthLabel(report.periodEndJalali)} (نسخهٔ ${toPersianNumerals(report.revision)}) حذف شد.`,
+      );
+      load();
+    } catch (caught) {
+      setDeleteMessage(caught instanceof Error ? caught.message : "گزارش حذف نشد.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -146,6 +177,9 @@ export function FundAdminDetailPage({ fundId }: { fundId: string }) {
                   <th className="px-2 py-1.5 text-right font-normal">هشدارها</th>
                   <th className="px-2 py-1.5 text-right font-normal">فایل</th>
                   <th className="px-2 py-1.5 text-right font-normal">ثبت</th>
+                  <th className="px-2 py-1.5 text-right font-normal">
+                    <span className="sr-only">حذف</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -177,17 +211,59 @@ export function FundAdminDetailPage({ fundId }: { fundId: string }) {
                         new Date(report.importedAtUtc).toLocaleDateString("fa-IR-u-nu-latn"),
                       )}
                     </td>
+                    <td className="px-2 py-1.5">
+                      <button
+                        type="button"
+                        disabled={deleting}
+                        onClick={() => setToDelete(report)}
+                        aria-label={`حذف گزارش ${jalaliMonthLabel(report.periodEndJalali)} نسخهٔ ${toPersianNumerals(report.revision)}`}
+                        className="rounded px-2 py-1 text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                      >
+                        حذف
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
+        {deleteMessage && (
+          <p role="status" className="mt-2 text-xs">
+            {deleteMessage}
+          </p>
+        )}
         <p className="mt-2 text-[11px] text-muted-foreground">
           فایل جدید برای همان ماه نسخهٔ قبلی را کنار می‌گذارد ولی پاکش نمی‌کند. همان فایل دوباره:
-          «قبلاً ثبت شده».
+          «قبلاً ثبت شده». گزارش حذف‌شده با همهٔ ردیف‌هایش پاک می‌شود و فایلش را می‌توان دوباره وارد
+          کرد؛ نسخهٔ کنار گذاشتهٔ همان ماه فعال نمی‌شود.
         </p>
       </section>
+
+      <AlertDialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
+        <AlertDialogContent dir="rtl" className="text-right">
+          <AlertDialogHeader className="text-right sm:text-right">
+            <AlertDialogTitle>حذف گزارش</AlertDialogTitle>
+            <AlertDialogDescription className="leading-6">
+              {toDelete &&
+                `گزارش ${jalaliMonthLabel(toDelete.periodEndJalali)} صندوق ${fund.symbol ?? fund.nameInReports} (نسخهٔ ${toPersianNumerals(toDelete.revision)}، ${toDelete.isActive ? "فعال" : "کنار گذاشته"}، فایل «${toDelete.originalFileName}») با همهٔ ردیف‌هایش برای همیشه پاک می‌شود. نگاشت نمادها و مشخصات صندوق می‌مانند.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:justify-start sm:space-x-0">
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                const report = toDelete;
+                setToDelete(null);
+                if (report) void deleteReport(report);
+              }}
+            >
+              حذف گزارش
+            </AlertDialogAction>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

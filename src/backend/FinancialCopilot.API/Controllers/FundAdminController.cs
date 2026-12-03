@@ -1,4 +1,5 @@
 ﻿using FinancialCopilot.API.Security;
+using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +14,10 @@ public sealed record FundIdentityBody(Guid? TradingInstrumentId, string? Officia
 [Route("api/v1/admin")]
 [Authorize(Policy = AuthorizationPolicies.DataAdmin)]
 [EnableRateLimiting(RateLimitPolicies.AuthenticatedActor)]
-public sealed class FundAdminController(IFundAdminUseCases funds) : ControllerBase
+public sealed class FundAdminController(
+    IFundAdminUseCases funds,
+    ICurrentActorContext actor,
+    ILogger<FundAdminController> logger) : ControllerBase
 {
     [HttpGet("funds")]
     public async Task<ActionResult<IReadOnlyList<FundAdminSummary>>> List(CancellationToken cancellationToken) =>
@@ -31,6 +35,20 @@ public sealed class FundAdminController(IFundAdminUseCases funds) : ControllerBa
     {
         var result = await funds.UpdateIdentityAsync(new FundIdentityUpdate(fundId, body.TradingInstrumentId, body.OfficialName, body.Aliases ?? []), cancellationToken);
         return result.Failure == FundImportFailure.None ? FundAdminProblems.Json(result.Fund) : FundAdminProblems.Refuse(this, result.Failure, result.Message);
+    }
+
+    /// <summary>Change delete-report: deletes one stored monthly report of the fund and every row of it.</summary>
+    [HttpDelete("funds/{fundId:guid}/reports/{reportId:guid}")]
+    public async Task<IActionResult> DeleteReport(Guid fundId, Guid reportId, CancellationToken cancellationToken)
+    {
+        var actorId = actor.Actor.ActorId.ToString("N");
+        var deleted = await funds.DeleteReportAsync(fundId, reportId, actorId, HttpContext.TraceIdentifier, cancellationToken);
+        if (deleted is null) return FundAdminProblems.Refuse(this, FundImportFailure.ReportNotFound, "گزارش پیدا نشد.");
+
+        logger.LogInformation(
+            "Fund monthly report deleted: fund {FundId}, report {ReportId}, period {PeriodEnd}, revision {Revision}, active {WasActive}, lines {LineCount}, actor {ActorId}, correlation {CorrelationId}",
+            deleted.FundId, deleted.ReportId, deleted.PeriodEndJalali, deleted.Revision, deleted.WasActive, deleted.LineCount, actorId, HttpContext.TraceIdentifier);
+        return NoContent();
     }
 
     [HttpGet("fund-portfolio-instruments")]

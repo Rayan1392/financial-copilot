@@ -194,6 +194,12 @@ export const fundPortfolioAdminApi = {
       `/api/v1/admin/funds/${encodeURIComponent(fundId)}`,
       json("PUT", body),
     ),
+  /** Change delete-report: deletes one stored report and every row of it (204). */
+  deleteReport: (fundId: string, reportId: string) =>
+    financialCopilotApi<void>(
+      `/api/v1/admin/funds/${encodeURIComponent(fundId)}/reports/${encodeURIComponent(reportId)}`,
+      { method: "DELETE" },
+    ),
   searchInstruments: (query: string, kind: FundInstrumentSearchKind, limit = 10) =>
     financialCopilotApi<FundInstrumentRef[]>(
       `/api/v1/admin/fund-portfolio-instruments?query=${encodeURIComponent(query)}&kind=${kind}&limit=${limit}`,

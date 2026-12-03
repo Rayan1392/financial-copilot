@@ -7,8 +7,10 @@ namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio;
 internal sealed record XlsxCell(int Row, int Column, string Address, string? Value, string? Formula, bool IsError);
 
 /// <summary>
-/// Safe read-only access to an .xlsx package: size and expansion limits, no macros, embedded objects or external links,
+/// Safe read-only access to an .xlsx package: size and expansion limits, no macros, embedded objects or ActiveX,
 /// cached values only. Shared by the v1 workbook parser and the Feature 179 monthly disclosure reader.
+/// External links (formulas such as <c>'[1]Sheet1'!A1</c>, parts under <c>xl/externalLinks/</c>) are accepted and ignored:
+/// only the cached cell values are read and the link parts are never opened (BUG-096).
 /// </summary>
 internal sealed class XlsxWorkbookPackage : IDisposable
 {
@@ -27,6 +29,9 @@ internal sealed class XlsxWorkbookPackage : IDisposable
     }
 
     public IReadOnlyList<(string Name, string Path, int Index)> Sheets { get; }
+
+    /// <summary>The workbook has external links, which are not read.</summary>
+    public bool ExternalLinksIgnored => HasExternalLinks(archive);
 
     public static XlsxWorkbookPackage Open(byte[] content, FundPortfolioWorkbookLimits limits)
     {
@@ -60,8 +65,22 @@ internal sealed class XlsxWorkbookPackage : IDisposable
             throw new InvalidDataException("Workbook compression or expanded size exceeds the configured limit.");
         if (archive.Entries.Any(entry => entry.FullName.Contains("vbaProject", StringComparison.OrdinalIgnoreCase)
             || entry.FullName.Contains("embeddings/", StringComparison.OrdinalIgnoreCase)
-            || entry.FullName.Contains("externalLinks/", StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidDataException("Macros, embedded objects, and external links are not accepted.");
+            || entry.FullName.Contains("activeX/", StringComparison.OrdinalIgnoreCase))
+            || IsMacroEnabled(archive))
+            throw new InvalidDataException("Macros, embedded objects and ActiveX controls are not accepted.");
+    }
+
+    /// <summary>True when the workbook links to other workbooks; the links are ignored, cached values are read (BUG-096).</summary>
+    public static bool HasExternalLinks(ZipArchive archive) =>
+        archive.Entries.Any(entry => entry.FullName.StartsWith("xl/externalLinks/", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>An .xlsm package declares a macro-enabled content type even when its macro part has another name.</summary>
+    private static bool IsMacroEnabled(ZipArchive archive)
+    {
+        var entry = archive.GetEntry("[Content_Types].xml");
+        if (entry is null) return false;
+        using var reader = new StreamReader(entry.Open());
+        return reader.ReadToEnd().Contains("macroEnabled", StringComparison.OrdinalIgnoreCase);
     }
 
     public IReadOnlyList<XlsxCell> ReadCells(int sheetIndex)

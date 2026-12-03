@@ -36,6 +36,8 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         string? fundName = null, coverPeriodText = null;
         (string Jalali, DateOnly Date)? periodEnd = null, periodStart = null;
         var equitySheets = 0;
+        if (package.ExternalLinksIgnored)
+            issues.Add(new(FundDisclosureIssueSeverity.Info, FundDisclosureIssueCodes.ExternalLinksIgnored, FundDisclosureIssueCodes.ExternalLinksIgnoredMessage));
 
         foreach (var (name, _, index) in package.Sheets)
         {

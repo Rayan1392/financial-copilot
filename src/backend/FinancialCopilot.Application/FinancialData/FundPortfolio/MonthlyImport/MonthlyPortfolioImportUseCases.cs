@@ -540,6 +540,9 @@ public static class FundImportSummary
                 ? new("PREVIOUS_MONTH", "ok", "ابتدای این گزارش با پایان گزارش ماه قبل یکی است")
                 : new("PREVIOUS_MONTH", "warning", $"{mismatches} نماد با پایان گزارش ماه قبل نمی‌خواند", mismatches));
 
+        if (issues.Any(issue => issue.Code == FundDisclosureIssueCodes.ExternalLinksIgnored))
+            checks.Add(new("EXTERNAL_LINKS", "info", FundDisclosureIssueCodes.ExternalLinksIgnoredMessage));
+
         var blocking = issues.Where(issue => issue.Severity == FundDisclosureIssueSeverity.Blocking).ToArray();
         foreach (var issue in blocking) checks.Add(new(issue.Code, "error", issue.Message));
         return checks;

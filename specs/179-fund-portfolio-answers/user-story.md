@@ -83,7 +83,7 @@ Slice 2 — card in the chat:
 
 ### Slice 1 — import
 
-1. **Accepted file.** The file is an `.xlsx` of at most 10 MB, within the existing zip/row/column limits. Macros, external links and embedded objects are rejected; formulas are not recalculated.
+1. **Accepted file.** The file is an `.xlsx` of at most 10 MB, within the existing zip/row/column limits. Macros (`.xlsm`, a VBA project), embedded objects and ActiveX controls are rejected. External links to other workbooks are ignored: the cached cell values are read and the preview shows an info note; formulas are not recalculated. *Changed by BUG-096: see `changes/external-links/user-story.md`.*
 2. **Cover.** The parser reads the fund's full name and the period end from the cover («برای دوره منتهی به 30 آبان 1405»), falling back to the sheet title rows («برای ماه منتهی به 1405/08/30»). It stores the Jalali text and the Gregorian date. When the cover and the sheets disagree, the parser raises an issue.
 3. **Equity sheet.**
    - The parser finds the header row by «نام شرکت» together with «تعداد». It finds the beginning and ending blocks by the two dates on the period row, and the purchase and sale blocks by «خرید طی دوره» and «فروش طی دوره».

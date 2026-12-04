@@ -3,6 +3,19 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.54.0
+
+- Released on 2026-12-04 (MINOR: notable Changed item, two Fixed). Change 179 «funds-table-redesign» (funds table with
+  count, search, sort, pages and live Codal progress, PR #13), BUG-104 Codal fetch keeps running on bad responses and backs
+  off on Codal's throttle page (PR #14), BUG-103 change period named on the shareholders list view and picture (PR #12).
+  The Telegram `/ask` line stays held back under `[Unreleased]`.
+- One migration runs on API start: `Change179CodalRunProgress`. New appsettings defaults (no `.env` change needed):
+  `CodalFundPortfolio` `DelayBetweenRequestsMilliseconds` 2000, `ThrottleCooldownSeconds` 60, `MaxThrottleRetries` 2.
+- 1.53.1: the owner pushed tag `v1.53.1` (`c8cb0310`); deploy succeeded 2026-12-04.
+- Release commit on develop `chore(release): v1.54.0`, then develop merged into prod. Tag `v1.54.0` on `origin/prod`
+  (pushed by the owner if the cloud session is refused again).
+- Owner standing instruction (2026-12-04): when asked to release, merge develop into prod without asking again.
+
 ## Release 1.53.1
 
 - Released on 2026-12-04 (PATCH: one Fixed). Change 181 «latest-session-date» (BUG-102, PR #11): major shareholder lists

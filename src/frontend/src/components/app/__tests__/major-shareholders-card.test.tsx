@@ -279,6 +279,82 @@ describe("MajorShareholdersCard", () => {
   });
 });
 
+// BUG-103: the tiles and pills of the list view and of the whole-card picture belong to a period, which they name.
+describe("the period of the list view (BUG-103)", () => {
+  const period = () => screen.getByTestId("major-shareholders-period");
+
+  it("names the chosen period and its base list in the whole-card picture", () => {
+    render(
+      <AnswerSharePicture width={560}>
+        <MajorShareholdersCard data={shareholdersCard()} view="list" window="d30" />
+      </AnswerSharePicture>,
+    );
+
+    expect(period()).toHaveTextContent(/^تغییرها در ۳۰ روز اخیر · نسبت به فهرست ۱۱ آبان ۱۴۰۵$/);
+    // The line comes before the tiles it describes.
+    expect(
+      period().compareDocumentPosition(screen.getByTestId("major-shareholders-tiles")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("follows the period chosen under «تغییرها» when the list tab opens", async () => {
+    render(<MajorShareholdersCard data={shareholdersCard({ view: "changes" })} />);
+    expect(screen.queryByTestId("major-shareholders-period")).not.toBeInTheDocument();
+
+    await press(screen.getByRole("button", { name: "۳۰ روز" }));
+    await press(screen.getByRole("tab", { name: "همهٔ سهامداران (۴)" }));
+
+    expect(period()).toHaveTextContent("تغییرها در ۳۰ روز اخیر · نسبت به فهرست ۱۱ آبان ۱۴۰۵");
+  });
+
+  it("keeps the start of tracking for a partial period", () => {
+    const card = shareholdersCard({
+      changeSets: [changeSet({ window: "d90", partial: true })],
+      window: "d90",
+    });
+    render(<MajorShareholdersCard data={card} />);
+
+    expect(period()).toHaveTextContent(
+      "تغییرها در ۹۰ روز اخیر · نسبت به فهرست ۱۰ آذر ۱۴۰۵، که پایش این نماد از آن شروع شد",
+    );
+  });
+
+  it("words the latest set by the card's version", () => {
+    const { unmount } = render(<MajorShareholdersCard data={shareholdersCard()} />);
+    expect(period()).toHaveTextContent(/^آخرین تغییر · نسبت به فهرست ۱۰ آذر ۱۴۰۵$/);
+    unmount();
+
+    render(<MajorShareholdersCard data={shareholdersCard({ schemaVersion: 2 })} />);
+    expect(period()).toHaveTextContent(
+      /^تغییرها در آخرین روز معاملاتی · نسبت به فهرست ۱۰ آذر ۱۴۰۵$/,
+    );
+  });
+
+  it("names only the session when the latest session brought no change", () => {
+    render(<MajorShareholdersCard data={unchangedCard()} />);
+
+    expect(period()).toHaveTextContent(/^تغییرها در آخرین روز معاملاتی$/);
+  });
+
+  it("is left to the chips and the title in the changes view", () => {
+    render(
+      <AnswerSharePicture width={560}>
+        <MajorShareholdersCard data={shareholdersCard()} view="changes" window="d30" />
+      </AnswerSharePicture>,
+    );
+
+    expect(screen.queryByTestId("major-shareholders-period")).not.toBeInTheDocument();
+    expect(screen.getByText("تغییر سهامداران عمده — ۳۰ روز اخیر")).toBeInTheDocument();
+  });
+
+  it("is absent while the share has one stored list", () => {
+    render(<MajorShareholdersCard data={shareholdersCard({ changeSets: [] })} />);
+
+    expect(screen.queryByTestId("major-shareholders-period")).not.toBeInTheDocument();
+  });
+});
+
 // Change 181 «latest-session-date» (BUG-102): version 2 is dated by the latest session; a stored version 1 keeps its words.
 describe("a card of version 2", () => {
   it("is dated by the latest session and says since when the list has not changed", () => {

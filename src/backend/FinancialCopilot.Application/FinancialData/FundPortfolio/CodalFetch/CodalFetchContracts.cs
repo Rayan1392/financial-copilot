@@ -32,7 +32,12 @@ public enum CodalSourceFailure
     /// <summary>A response that does not have the verified shape: the run reports it, the manual upload still works.</summary>
     UnexpectedResponse,
     /// <summary>A download that is not an .xlsx workbook or is larger than the import accepts.</summary>
-    InvalidFile
+    InvalidFile,
+    /// <summary>
+    /// BUG-104: Codal answered HTTP 200 with its «تأیید کاربر» verification page (it throttles bursts). The client cools down
+    /// and retries; when it persists it becomes <see cref="Blocked"/>. Never solved or bypassed.
+    /// </summary>
+    Throttled
 }
 
 public sealed class CodalSourceException(CodalSourceFailure failure, string message, Exception? inner = null)
@@ -63,6 +68,8 @@ public enum CodalFetchRunStatus
     Queued,
     Running,
     Succeeded,
+    /// <summary>BUG-104: the run reached the end, but some symbols, letters or files failed (unsettled rows; the next run retries them).</summary>
+    PartialSuccess,
     /// <summary>The run stopped early (Codal blocked or unavailable); the rows done until then stay.</summary>
     Failed,
     /// <summary>The worker that ran it stopped reporting (lease expired).</summary>
@@ -84,7 +91,11 @@ public enum CodalFetchOutcome
     /// <summary>The reader blocked the file, or the import refused it.</summary>
     ImportRefused,
     /// <summary>The file could not be downloaded or is not a workbook; a later run tries again.</summary>
-    DownloadFailed
+    DownloadFailed,
+    /// <summary>BUG-104: the letter search of one Codal symbol failed (no TracingNo, no month); a later run tries again.</summary>
+    LettersUnavailable,
+    /// <summary>BUG-104: the attachments page of one letter failed (no attachment id); a later run tries again.</summary>
+    AttachmentsUnavailable
 }
 
 public static class CodalFetchOutcomes
@@ -93,6 +104,10 @@ public static class CodalFetchOutcomes
     public static bool IsSettled(CodalFetchOutcome outcome) => outcome is
         CodalFetchOutcome.Imported or CodalFetchOutcome.Replaced or CodalFetchOutcome.AlreadyImported or
         CodalFetchOutcome.MonthExists or CodalFetchOutcome.ImportRefused;
+
+    /// <summary>BUG-104: outcomes that mean Codal did not give us the item (counted for <see cref="CodalFetchRunStatus.PartialSuccess"/>).</summary>
+    public static bool IsSourceFailure(CodalFetchOutcome outcome) => outcome is
+        CodalFetchOutcome.DownloadFailed or CodalFetchOutcome.LettersUnavailable or CodalFetchOutcome.AttachmentsUnavailable;
 }
 
 public sealed record CodalFetchItem(
@@ -127,7 +142,17 @@ public sealed record CodalFetchRun(
     DateTimeOffset? LeaseExpiresAtUtc,
     string? FailureMessage,
     int LettersSeen,
-    int AttachmentsSeen);
+    int AttachmentsSeen,
+    string? CurrentCodalSymbol = null,
+    string? CurrentPeriodEndJalali = null,
+    int SymbolsTotal = 0,
+    int SymbolsDone = 0);
+
+/// <summary>
+/// Change «funds-table-redesign»: what a running run is working on now — the Codal symbol, the month of the letter being read
+/// (null while the symbol's letters are searched), and how many of the run's symbols are done.
+/// </summary>
+public sealed record CodalFetchProgress(string? CurrentCodalSymbol, string? CurrentPeriodEndJalali, int SymbolsTotal, int SymbolsDone);
 
 public sealed record CodalFetchRunView(CodalFetchRun Run, IReadOnlyList<CodalFetchItem> Items);
 
@@ -147,6 +172,10 @@ public interface ICodalFetchStore
 
     Task RenewLeaseAsync(Guid runId, DateTimeOffset expiresAtUtc, int lettersSeen, int attachmentsSeen, CancellationToken cancellationToken);
 
+    /// <summary>Change «funds-table-redesign»: records the run's progress while it is running.</summary>
+    Task MarkProgressAsync(Guid runId, CodalFetchProgress progress, CancellationToken cancellationToken);
+
+    /// <summary>Ends a running run; also clears its current symbol and month.</summary>
     Task FinishAsync(Guid runId, CodalFetchRunStatus status, string? failureMessage, DateTimeOffset now, int lettersSeen, int attachmentsSeen, CancellationToken cancellationToken);
 
     /// <summary>Marks running runs whose lease ran out as abandoned; returns how many.</summary>
@@ -179,6 +208,9 @@ public sealed record CodalFetchSettings(
     TimeSpan Lease)
 {
     public static readonly CodalFetchSettings Default = new(false, 12, 300, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(2));
+
+    /// <summary>BUG-104 breaker: this many source failures in a row (no success between them) stop the run.</summary>
+    public int MaxConsecutiveSourceFailures { get; init; } = 3;
 
     /// <summary>Change «codal-fetch-schedule»: the automatic daily run (off by default).</summary>
     public CodalScheduleSettings Schedule { get; init; } = CodalScheduleSettings.Off;

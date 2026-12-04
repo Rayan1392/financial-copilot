@@ -1274,6 +1274,14 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CurrentCodalSymbol")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("CurrentPeriodEndJalali")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<string>("FailureMessage")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -1309,6 +1317,12 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<int>("SymbolsDone")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SymbolsTotal")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 

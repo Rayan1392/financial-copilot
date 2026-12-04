@@ -22,8 +22,17 @@ public sealed class CodalFundPortfolioOptions
 
     public int RequestTimeoutSeconds { get; init; } = 20;
 
-    /// <summary>Pause between two requests to Codal (its bot shield is real: the search answer carries «IsAttacker»).</summary>
-    public int DelayBetweenRequestsMilliseconds { get; init; } = 1000;
+    /// <summary>
+    /// Pause between two requests to Codal (its bot shield is real: the search answer carries «IsAttacker»). BUG-104: 1 s
+    /// drew the «تأیید کاربر» page after about 70 requests; 2 s by default.
+    /// </summary>
+    public int DelayBetweenRequestsMilliseconds { get; init; } = 2000;
+
+    /// <summary>BUG-104: first pause after Codal's «تأیید کاربر» page (doubles on each further one, jittered).</summary>
+    public int ThrottleCooldownSeconds { get; init; } = 60;
+
+    /// <summary>BUG-104: how many cool-downs before the verification page counts as a block and stops the run.</summary>
+    public int MaxThrottleRetries { get; init; } = 2;
 
     /// <summary>Retries after a timeout or a 5xx; 4xx and «IsAttacker» are never retried.</summary>
     public int MaxRetries { get; init; } = 2;
@@ -51,6 +60,8 @@ public sealed class CodalFundPortfolioOptions
         DelayBetweenRequestsMilliseconds is >= 250 and <= 60_000 &&
         MaxRetries is >= 0 and <= 3 &&
         RetryDelayMilliseconds is >= 0 and <= 30_000 &&
+        ThrottleCooldownSeconds is >= 0 and <= 600 &&
+        MaxThrottleRetries is >= 0 and <= 4 &&
         MaxSearchPages is >= 1 and <= 50 &&
         MaxResponseBytes >= 64 * 1024 &&
         MaxMonthsBack is >= 1 and <= 24 &&
@@ -59,8 +70,9 @@ public sealed class CodalFundPortfolioOptions
 
     public CodalFetchSettings ToSettings() => new(
         Enabled, MaxMonthsBack, MaxAttachmentsPerRun, TimeSpan.FromMinutes(RunBudgetMinutes),
-        // The lease is renewed after each letter; one letter takes a few requests plus an import.
-        TimeSpan.FromSeconds(Math.Max(120, RequestTimeoutSeconds * (MaxRetries + 1) * 6)))
+        // The lease is renewed after each letter; one letter takes a few requests plus an import, and (BUG-104) may wait
+        // out Codal's verification page with up to MaxThrottleRetries doubling cool-downs (counted twice for the jitter).
+        TimeSpan.FromSeconds(Math.Max(120, RequestTimeoutSeconds * (MaxRetries + 1) * 6 + ThrottleCooldownSeconds * ((1 << MaxThrottleRetries) - 1) * 2)))
     {
         Schedule = Schedule.ToSettings()
     };

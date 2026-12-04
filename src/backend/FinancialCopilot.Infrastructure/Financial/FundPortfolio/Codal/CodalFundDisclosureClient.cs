@@ -14,7 +14,9 @@ namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal;
 /// Change 179 «codal-fetch»: the Codal adapter (anticorruption layer). Three verified calls: the JSON letter search
 /// (<c>search.codal.ir/api/search/v2/q</c>), the attachments page (HTML, <c>Reports/Attachment.aspx</c>) and the
 /// download (<c>Reports/DownloadFile.aspx</c>). Every request is paced, has its own timeout and is retried only after a
-/// timeout or a 5xx; «IsAttacker», 403 and 429 stop the run (<see cref="CodalSourceFailure.Blocked"/>).
+/// timeout or a 5xx; «IsAttacker», 403 and 429 stop the run (<see cref="CodalSourceFailure.Blocked"/>). BUG-104: when Codal
+/// throttles a burst it answers the attachments page (and the download) with HTTP 200 and a «تأیید کاربر» page; the
+/// client then cools down and asks again a bounded number of times, and only then reports a block. It never solves the page.
 /// </summary>
 public sealed class CodalFundDisclosureClient(
     HttpClient http,
@@ -63,17 +65,51 @@ public sealed class CodalFundDisclosureClient(
         if (letter.AttachmentPageUrl is null) return [];
         var page = new Uri(new Uri(Settings.SiteBaseUrl), letter.AttachmentPageUrl.TrimStart('/'));
         if (!IsCodalHost(page)) throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, $"attachment page outside codal.ir: {page.Host}");
-        var body = await SendAsync(page, "text/html", cancellationToken);
-        return CodalAttachmentPageParser.Parse(Encoding.UTF8.GetString(body));
+        return await WithThrottleCooldownAsync(page, async () =>
+            CodalAttachmentPageParser.Parse(Encoding.UTF8.GetString(await SendAsync(page, "text/html", cancellationToken))), cancellationToken);
     }
 
     public async Task<CodalDownloadedFile> DownloadAsync(CodalAttachment attachment, CancellationToken cancellationToken)
     {
         var url = new Uri(new Uri(Settings.SiteBaseUrl), $"Reports/DownloadFile.aspx?id={attachment.AttachmentId}");
-        var (body, contentType, disposition) = await SendWithHeadersAsync(url, "*/*", FundMonthlyDisclosureProfile.MaxFileBytes, cancellationToken);
-        if (body.Length < ZipSignature.Length || !body.AsSpan(0, ZipSignature.Length).SequenceEqual(ZipSignature))
-            throw new CodalSourceException(CodalSourceFailure.InvalidFile, "فایل پیوست ‎.xlsx‎ نیست (احتمالاً ‎.xls‎ قدیمی).");
-        return new CodalDownloadedFile(body, CodalFileName.FromContentDisposition(disposition) ?? $"{attachment.AttachmentId}.xlsx", contentType ?? string.Empty);
+        return await WithThrottleCooldownAsync(url, async () =>
+        {
+            var (body, contentType, disposition) = await SendWithHeadersAsync(url, "*/*", FundMonthlyDisclosureProfile.MaxFileBytes, cancellationToken);
+            if (body.Length < ZipSignature.Length || !body.AsSpan(0, ZipSignature.Length).SequenceEqual(ZipSignature))
+            {
+                if (CodalVerificationPage.IsVerificationPage(body))
+                    throw new CodalSourceException(CodalSourceFailure.Throttled, "verification page instead of the file");
+                throw new CodalSourceException(CodalSourceFailure.InvalidFile, "فایل پیوست ‎.xlsx‎ نیست (احتمالاً ‎.xls‎ قدیمی).");
+            }
+
+            return new CodalDownloadedFile(body, CodalFileName.FromContentDisposition(disposition) ?? $"{attachment.AttachmentId}.xlsx", contentType ?? string.Empty);
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// BUG-104: Codal's «تأیید کاربر» page clears after a pause. Wait <see cref="CodalFundPortfolioOptions.ThrottleCooldownSeconds"/>
+    /// (jittered, doubling) and ask again, at most <see cref="CodalFundPortfolioOptions.MaxThrottleRetries"/> times; then it is a block.
+    /// </summary>
+    private async Task<T> WithThrottleCooldownAsync<T>(Uri url, Func<Task<T>> request, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await request();
+            }
+            catch (CodalSourceException exception) when (exception.Failure is CodalSourceFailure.Throttled)
+            {
+                if (attempt >= Settings.MaxThrottleRetries)
+                    throw new CodalSourceException(CodalSourceFailure.Blocked,
+                        $"verification page from {url.Host}{url.AbsolutePath} after {attempt} cool-downs", exception);
+                var delay = Settings.ThrottleCooldownSeconds * 1000d * Math.Pow(2, attempt);
+                delay += Random.Shared.NextDouble() * delay / 4;
+                logger.LogWarning("Codal answered {Host}{Path} with its verification page (throttled); cool-down {Attempt} of {Max}, {Delay} ms.",
+                    url.Host, url.AbsolutePath, attempt + 1, Settings.MaxThrottleRetries, (int)delay);
+                await Task.Delay(TimeSpan.FromMilliseconds(delay), clock, cancellationToken);
+            }
+        }
     }
 
     private async Task<byte[]> SendAsync(Uri url, string accept, CancellationToken cancellationToken) =>
@@ -221,7 +257,12 @@ public static partial class CodalAttachmentPageParser
     public static IReadOnlyList<CodalAttachment> Parse(string html)
     {
         if (!html.Contains("dgAttachmentList", StringComparison.Ordinal))
+        {
+            // BUG-104: a throttled request gets HTTP 200 with the «تأیید کاربر» page (seen 2026-12-04), not a new layout.
+            if (CodalVerificationPage.IsVerificationPage(html))
+                throw new CodalSourceException(CodalSourceFailure.Throttled, "verification page instead of the attachments page");
             throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, "attachments page without the attachment list");
+        }
         var result = new List<CodalAttachment>();
         foreach (Match row in Row().Matches(html))
         {
@@ -235,6 +276,25 @@ public static partial class CodalAttachmentPageParser
         }
 
         return result;
+    }
+}
+
+/// <summary>
+/// BUG-104: Codal's «تأیید کاربر» (user verification) page, served with HTTP 200 when it throttles a burst. Recognized by its
+/// title only; its content is never read further or acted on.
+/// </summary>
+public static partial class CodalVerificationPage
+{
+    [GeneratedRegex(@"<title>\s*ت[أا]یی?د\s+کاربر\s*</title>", RegexOptions.IgnoreCase)]
+    private static partial Regex Title();
+
+    public static bool IsVerificationPage(string html) =>
+        Title().IsMatch(html.Replace('ي', 'ی').Replace('ك', 'ک'));
+
+    public static bool IsVerificationPage(byte[] body)
+    {
+        var head = Encoding.UTF8.GetString(body, 0, Math.Min(body.Length, 16 * 1024));
+        return head.Contains("<html", StringComparison.OrdinalIgnoreCase) && IsVerificationPage(head);
     }
 }
 

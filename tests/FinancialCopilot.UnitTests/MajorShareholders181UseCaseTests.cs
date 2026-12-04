@@ -259,6 +259,121 @@ public sealed class MajorShareholders181UseCaseTests
         Assert.Equal(ShareholderCycleOutcome.Idle, (await test.Cycle.RunQueuedAsync("worker", default)).Outcome);
     }
 
+    // ---- Change «latest-session-date» (BUG-102): the confirmed session (AC-01, AC-02) ----
+
+    [Fact]
+    public async Task EveryWrite_CarriesTheRunsSession_AndAnUnchangedReadConfirmsTheMatchedSnapshot()
+    {
+        var test = new Setup(TuesdayEvening);
+        var tuesday = new DateOnly(2026, 12, 1);
+        var wednesday = new DateOnly(2026, 12, 2);
+        await test.RunAllAsync(session: tuesday);
+        Assert.All(test.Snapshots.Writes, write => Assert.Equal(tuesday, write.Session));
+        Assert.All(test.Snapshots.Rows, row => Assert.Equal(tuesday, row.ConfirmedThrough));
+
+        // Wednesday: شپنا changes (a new snapshot with the session), فولاد is read the same (confirmed, no new row).
+        test.Clock.Now = WednesdayNight;
+        test.Source.Lists[Shepna] = [new("سرمايه گذاري صدرتامين", 650, 6.5m), new("صندوق بازنشستگي", 300, 3m)];
+        var result = await test.RunAllAsync(session: wednesday);
+
+        Assert.Equal((1, 1), (result.Counts.Changed, result.Counts.Unchanged));
+        Assert.Equal((Foolad, tuesday, wednesday), Assert.Single(test.Snapshots.Confirmations));
+        Assert.Equal(wednesday, test.Snapshots.Rows.Single(row => row.InstrumentCode == Foolad).ConfirmedThrough);
+        Assert.Equal(wednesday, test.Snapshots.Rows.Single(row => row.InstrumentCode == Shepna && row.ObservedOn == wednesday).ConfirmedThrough);
+        Assert.Equal(tuesday, test.Snapshots.Rows.Single(row => row.InstrumentCode == Shepna && row.ObservedOn == tuesday).ConfirmedThrough);
+
+        // The same day again: the matched snapshot is the same-day one.
+        await test.RunAllAsync(session: wednesday);
+        Assert.Contains((Shepna, wednesday, wednesday), test.Snapshots.Confirmations);
+    }
+
+    [Fact]
+    public async Task AReadWithoutASession_AnEmptyAFailedOrARefusedRead_ConfirmNothing()
+    {
+        var test = new Setup(TuesdayEvening);
+        await test.RunAllAsync(session: new DateOnly(2026, 12, 1));
+        test.Clock.Now = WednesdayNight;
+
+        await test.RunAllAsync();                                           // no publication check: no session
+        var single = await test.Sync.RunOneAsync(Foolad, "User:admin", default);
+        test.Source.Lists[Foolad] = [];
+        test.Source.Lists[Shepna] = [new("بیش", 600, 60m), new("بیشتر", 600, 60m)];
+        var emptyAndRefused = await test.RunAllAsync(session: new DateOnly(2026, 12, 2));
+        test.Source.Failing.Add(Foolad);
+        test.Source.Failing.Add(Shepna);
+        var failed = await test.RunAllAsync(session: new DateOnly(2026, 12, 2));
+
+        Assert.Equal(ShareholderReadOutcome.Unchanged, single.Read);
+        Assert.Equal((1, 1), (emptyAndRefused.Counts.Empty, emptyAndRefused.Counts.Refused));
+        Assert.Equal(2, failed.Counts.Failed);
+        Assert.Empty(test.Snapshots.Confirmations);
+        Assert.All(test.Snapshots.Rows, row => Assert.Equal(new DateOnly(2026, 12, 1), row.ConfirmedThrough));
+    }
+
+    [Fact]
+    public async Task ASingleSymbolRead_StoresAChangeWithoutASession_AndABackToYesterdayReadConfirmsTheEarlierSnapshot()
+    {
+        var test = new Setup(TuesdayEvening);
+        var tuesday = new DateOnly(2026, 12, 1);
+        var wednesday = new DateOnly(2026, 12, 2);
+        await test.RunAllAsync(session: tuesday);
+        test.Clock.Now = WednesdayNight;
+        var tuesdayList = test.Source.Lists[Foolad];
+        test.Source.Lists[Foolad] = [new("سازمان توسعه", 900, 9m)];
+
+        await test.Sync.RunOneAsync(Foolad, "User:admin", default);
+        Assert.Null(test.Snapshots.Writes[^1].Session);
+        Assert.Null(test.Snapshots.Rows.Single(row => row.InstrumentCode == Foolad && row.ObservedOn == wednesday).ConfirmedThrough);
+
+        test.Source.Lists[Foolad] = tuesdayList;
+        await test.RunAllAsync(session: wednesday);
+
+        var removal = Assert.Single(test.Snapshots.Writes, write => write.Action == ShareholdingSnapshotAction.RemoveDay);
+        Assert.Equal((Foolad, (DateOnly?)wednesday), (removal.Instrument.InstrumentCode, removal.Session));
+        Assert.Equal(wednesday, Assert.Single(test.Snapshots.Rows, row => row.InstrumentCode == Foolad).ConfirmedThrough);
+    }
+
+    [Fact]
+    public async Task AFailedConfirmation_IsStillAnUnchangedRead()
+    {
+        var test = new Setup(TuesdayEvening);
+        await test.RunAllAsync(session: new DateOnly(2026, 12, 1));
+        test.Clock.Now = WednesdayNight;
+        test.Snapshots.ConfirmFails = true;
+
+        var result = await test.RunAllAsync(session: new DateOnly(2026, 12, 2));
+
+        Assert.Equal((ShareholderSyncStatus.Completed, 2, 0), (result.Status, result.Counts.Unchanged, result.Counts.Failed));
+        Assert.Equal(2, test.Snapshots.Confirmations.Count);
+    }
+
+    [Fact]
+    public async Task TheAdminView_OfAListTheLatestSessionLeftUnchanged_ShowsNoChange_AndDatesItByThatSession()
+    {
+        var test = new Setup(TuesdayEvening);
+        var tuesday = new DateOnly(2026, 12, 1);
+        var wednesday = new DateOnly(2026, 12, 2);
+        var thursday = new DateOnly(2026, 12, 3);
+        await test.RunAllAsync(session: tuesday);
+        test.Clock.Now = WednesdayNight;
+        test.Source.Lists[Foolad] = [new("سازمان توسعه ونوسازي معادن", 323_334_093_547, 16.709m), new("شركت توسعه سرمايه رفاه", 213_548_440_651, 11.035m)];
+        await test.RunAllAsync(session: wednesday);
+
+        var changed = await test.Queries.GetInstrumentAsync(Foolad, default);
+        Assert.True(changed!.ChangedOnLatestSession);
+        Assert.Equal(ShareholdingDay.Session(wednesday), changed.AsOf);
+        Assert.Contains(changed.Changes, change => change.Kind == HolderChangeKind.Increased);
+
+        test.Clock.Now = ThursdayEvening;
+        await test.RunAllAsync(session: thursday);
+        var unchanged = await test.Queries.GetInstrumentAsync(Foolad, default);
+
+        Assert.False(unchanged!.ChangedOnLatestSession);
+        Assert.Equal((ShareholdingDay.Session(thursday), ShareholdingDay.Session(wednesday), (DateOnly?)tuesday),
+            (unchanged.AsOf, unchanged.ListSince, unchanged.PreviousObservedOn));
+        Assert.All(unchanged.Changes, change => Assert.Equal(HolderChangeKind.Unchanged, change.Kind));
+    }
+
     [Fact]
     public async Task Status_ShowsTheNextMomentAndTheLastPublication()
     {
@@ -299,10 +414,12 @@ public sealed class MajorShareholders181UseCaseTests
         public ShareholderWorkerCycle Cycle { get; }
         public ShareholdersQueries Queries { get; }
 
-        public async Task<ShareholderRunResult> RunAllAsync()
+        /// <param name="session">The session the run's publication check found; null for a run without one.</param>
+        public async Task<ShareholderRunResult> RunAllAsync(DateOnly? session = null)
         {
+            var publication = session is { } after ? new ShareholderPublication(after.AddDays(1), after) : null;
             var run = await Runs.AddAsync(new NewShareholderSyncRun(ShareholderSyncTrigger.Manual, ShareholderSyncScope.AllSymbols,
-                null, null, "User:admin", ShareholderSyncStatus.Running, null), "test", ShareholderSyncSettings.Lease, default);
+                null, null, "User:admin", ShareholderSyncStatus.Running, publication), "test", ShareholderSyncSettings.Lease, default);
             var result = await Sync.RunAllAsync(run!, default);
             return result;
         }
@@ -364,11 +481,32 @@ public sealed class MajorShareholders181UseCaseTests
             Task.FromResult<IReadOnlyList<ShareholderInstrument>>(Shares.Where(share => share.Symbol.Contains(query)).Take(limit).ToArray());
     }
 
-    internal sealed record StoredRow(long InstrumentCode, DateOnly ObservedOn, ShareholderList List, DateTimeOffset FetchedAt);
+    internal sealed record StoredRow(
+        long InstrumentCode, DateOnly ObservedOn, ShareholderList List, DateTimeOffset FetchedAt, DateOnly? ConfirmedThrough = null,
+        DateOnly? RunSession = null);
 
+    /// <summary>Keeps the confirmed session as the PostgreSQL store does: set on insert, moved forward only.</summary>
     internal sealed class InMemorySnapshots : IShareholdingSnapshotStore
     {
         public List<StoredRow> Rows { get; } = [];
+        public List<ShareholdingWrite> Writes { get; } = [];
+        public List<(long InstrumentCode, DateOnly ObservedOn, DateOnly Session)> Confirmations { get; } = [];
+        public bool ConfirmFails { get; set; }
+
+        public Task ConfirmAsync(long instrumentCode, DateOnly observedOn, DateOnly session, CancellationToken cancellationToken)
+        {
+            Confirmations.Add((instrumentCode, observedOn, session));
+            if (ConfirmFails) return Task.CompletedTask; // the store logs and swallows a failed write
+            Forward(row => row.InstrumentCode == instrumentCode && row.ObservedOn == observedOn, session);
+            return Task.CompletedTask;
+        }
+
+        private void Forward(Func<StoredRow, bool> which, DateOnly session)
+        {
+            var index = Rows.FindIndex(row => which(row));
+            if (index >= 0)
+                Rows[index] = Rows[index] with { ConfirmedThrough = ShareholdingConfirmation.Next(Rows[index].ConfirmedThrough, session) };
+        }
 
         public Task<ShareholdingBaseline> GetBaselineAsync(long instrumentCode, DateOnly day, CancellationToken cancellationToken)
         {
@@ -380,13 +518,20 @@ public sealed class MajorShareholders181UseCaseTests
 
         public Task ApplyAsync(ShareholdingWrite write, CancellationToken cancellationToken)
         {
+            Writes.Add(write);
             if (write.Action is ShareholdingSnapshotAction.ReplaceDay or ShareholdingSnapshotAction.RemoveDay)
                 Rows.RemoveAll(row => row.InstrumentCode == write.Instrument.InstrumentCode && row.ObservedOn == write.ObservedOn);
             if (write.Action is ShareholdingSnapshotAction.Insert or ShareholdingSnapshotAction.ReplaceDay)
             {
                 if (Rows.Any(row => row.InstrumentCode == write.Instrument.InstrumentCode && row.ObservedOn == write.ObservedOn))
                     throw new ShareholdingWriteConflictException("duplicate");
-                Rows.Add(new StoredRow(write.Instrument.InstrumentCode, write.ObservedOn, write.List, write.FetchedAt));
+                Rows.Add(new StoredRow(write.Instrument.InstrumentCode, write.ObservedOn, write.List, write.FetchedAt, write.Session, write.Session));
+            }
+            else if (write.Action == ShareholdingSnapshotAction.RemoveDay && write.Session is { } session)
+            {
+                var earlier = Rows.Where(row => row.InstrumentCode == write.Instrument.InstrumentCode && row.ObservedOn < write.ObservedOn)
+                    .MaxBy(row => row.ObservedOn);
+                if (earlier is not null) Forward(row => row == earlier, session);
             }
 
             return Task.CompletedTask;
@@ -397,7 +542,7 @@ public sealed class MajorShareholders181UseCaseTests
         {
             var mine = Rows.Where(row => row.InstrumentCode == instrumentCode).OrderByDescending(row => row.ObservedOn).ToArray();
             IReadOnlyList<StoredShareholdingList> latest = mine.Take(2)
-                .Select(row => new StoredShareholdingList(row.ObservedOn, row.FetchedAt, row.List.Holdings)).ToArray();
+                .Select(row => new StoredShareholdingList(row.ObservedOn, row.FetchedAt, row.List.Holdings, null, row.RunSession, row.ConfirmedThrough)).ToArray();
             IReadOnlyList<DateOnly> dates = mine.Take(maximumDates).Select(row => row.ObservedOn).ToArray();
             return Task.FromResult((latest, dates));
         }

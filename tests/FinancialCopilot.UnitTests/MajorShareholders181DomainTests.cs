@@ -181,6 +181,72 @@ public sealed class MajorShareholders181DomainTests
     public void OrdinaryShares_AreIro1Iro3Iro5AndIro7(string? isin, bool share) =>
         Assert.Equal(share, OrdinaryShareIsin.Matches(isin));
 
+    // ---- Change «latest-session-date» (BUG-102): the confirmed session and the dates of a list ----
+
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData(null, "2026-12-03", "2026-12-03")]
+    [InlineData("2026-12-01", null, "2026-12-01")]
+    [InlineData("2026-12-01", "2026-12-03", "2026-12-03")]
+    [InlineData("2026-12-03", "2026-12-01", "2026-12-03")]
+    [InlineData("2026-12-03", "2026-12-03", "2026-12-03")]
+    public void TheConfirmedSession_MovesForwardOnly_AndAReadWithoutASessionKeepsIt(string? current, string? session, string? expected) =>
+        Assert.Equal(Date(expected), ShareholdingConfirmation.Next(Date(current), Date(session)));
+
+    [Fact]
+    public void AListStarts_OnItsBackfilledSession_ElseItsRunsSession_ElseTheDayItWasRead()
+    {
+        var nov16 = new DateOnly(2026, 11, 16);
+        var nov17 = new DateOnly(2026, 11, 17);
+
+        Assert.Equal(ShareholdingDay.Session(nov16), ShareholdingListDates.Start(nov16, nov17, null));
+        Assert.Equal(ShareholdingDay.Session(nov16), ShareholdingListDates.Start(nov17, null, nov16));
+        Assert.Equal(ShareholdingDay.ReadDay(nov17), ShareholdingListDates.Start(nov17, null, null));
+    }
+
+    [Fact]
+    public void TheAsOfDay_IsTheConfirmedSession_WhenItIsAfterTheListStarted()
+    {
+        // «اخابر»: the list of 25 آبان (16 November) was read unchanged after the session of 3 December.
+        var nov16 = new DateOnly(2026, 11, 16);
+        var dec3 = new DateOnly(2026, 12, 3);
+
+        var unchanged = ShareholdingListDates.Of(nov16, null, nov16, dec3);
+        var changed = ShareholdingListDates.Of(nov16, null, nov16, nov16);
+        var unknown = ShareholdingListDates.Of(new DateOnly(2026, 11, 17), null, null, null);
+
+        Assert.Equal((ShareholdingDay.Session(nov16), ShareholdingDay.Session(dec3), false),
+            (unchanged.ListSince, unchanged.AsOf, unchanged.ChangedOnLatestSession));
+        Assert.Equal((ShareholdingDay.Session(nov16), ShareholdingDay.Session(nov16), true),
+            (changed.ListSince, changed.AsOf, changed.ChangedOnLatestSession));
+        // Before the first run after the release: as today, the day the list started.
+        Assert.Equal((ShareholdingDay.ReadDay(new DateOnly(2026, 11, 17)), true), (unknown.AsOf, unknown.ChangedOnLatestSession));
+    }
+
+    [Fact]
+    public void ThePeriods_CountBackFromTheConfirmedSession_AndAPeriodWithoutAChangeIsEmpty()
+    {
+        var nov16 = new DateOnly(2026, 11, 16);
+        var nov8 = new DateOnly(2026, 11, 8);
+        var sep1 = new DateOnly(2026, 9, 1);
+        var dec3 = new DateOnly(2026, 12, 3);
+        DateOnly[] days = [nov16, nov8, sep1];
+
+        // Without a confirmed session: as before, counted from the newest snapshot.
+        Assert.Equal(new ShareholdingWindowBase(nov8, false), ShareholdingWindowBases.Choose(days, ShareholdingWindow.Days7));
+        // Confirmed through 3 December: 7 days back is 26 November, when the list of 16 November was already in force.
+        Assert.Equal(new ShareholdingWindowBase(nov16, false), ShareholdingWindowBases.Choose(days, ShareholdingWindow.Days7, dec3));
+        // 30 days back is 3 November: the list of 1 September was in force.
+        Assert.Equal(new ShareholdingWindowBase(sep1, false), ShareholdingWindowBases.Choose(days, ShareholdingWindow.Days30, dec3));
+        Assert.Equal(new ShareholdingWindowBase(sep1, false), ShareholdingWindowBases.Choose(days, ShareholdingWindow.Days90, dec3));
+        Assert.Equal(new ShareholdingWindowBase(nov8, false), ShareholdingWindowBases.Choose(days, ShareholdingWindow.Latest, dec3));
+        // A confirmed session before the newest snapshot (an old value) does not move the anchor back.
+        Assert.Equal(new ShareholdingWindowBase(nov8, false), ShareholdingWindowBases.Choose(days, ShareholdingWindow.Days7, sep1));
+        Assert.Null(ShareholdingWindowBases.Choose([nov16], ShareholdingWindow.Days7, dec3));
+    }
+
+    private static DateOnly? Date(string? text) => text is null ? null : DateOnly.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+
     private static ShareholderList? Pick(string? name) => name switch
     {
         "A" => ListA,

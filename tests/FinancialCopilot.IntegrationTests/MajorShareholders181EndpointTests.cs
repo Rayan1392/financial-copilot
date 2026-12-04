@@ -105,6 +105,31 @@ public sealed class MajorShareholders181EndpointTests
     }
 
     [Fact]
+    public async Task AListTheLatestSessionLeftUnchanged_IsDatedByThatSession_AndShowsNoChange()
+    {
+        // Change 181 «latest-session-date» (BUG-102, AC-04): «اخابر»-like, the list of 2 December was read the same after 3 December.
+        using var factory = new Factory(enabled: true);
+        using var admin = Client(factory);
+        var earlier = ShareholderList.From([new("سازمان توسعه", 1_000, 10m), new("رفاه", 500, 5m)]);
+        var newest = ShareholderList.From([new("سازمان توسعه", 1_000, 10m), new("رفاه", 600, 6m)]);
+        factory.Snapshots.Seed(new StoredShareholdingList(new(2026, 12, 1), DateTimeOffset.UtcNow, earlier.Holdings, null,
+            new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 1)), earlier.Fingerprint);
+        factory.Snapshots.Seed(new StoredShareholdingList(new(2026, 12, 2), DateTimeOffset.UtcNow, newest.Holdings, null,
+            new DateOnly(2026, 12, 2), new DateOnly(2026, 12, 3)), newest.Fingerprint);
+
+        var instrument = await admin.GetFromJsonAsync<JsonElement>($"{Root}/{Foolad}");
+
+        Assert.Equal(("2026-12-03", true, "2026-12-02", false),
+            (instrument.GetProperty("asOf").GetString(), instrument.GetProperty("asOfAfterSession").GetBoolean(),
+             instrument.GetProperty("listSince").GetString(), instrument.GetProperty("changedOnLatestSession").GetBoolean()));
+        // Existing fields keep their meaning.
+        Assert.Equal(("2026-12-02", "2026-12-01"),
+            (instrument.GetProperty("observedOn").GetString(), instrument.GetProperty("previousObservedOn").GetString()));
+        Assert.All(instrument.GetProperty("changes").EnumerateArray(), change => Assert.Equal("Unchanged", change.GetProperty("kind").GetString()));
+        Assert.Empty(factory.Source.Reads);
+    }
+
+    [Fact]
     public async Task OneSymbol_UnknownOrNotAShare_Is404_AProviderFailure503()
     {
         using var factory = new Factory(enabled: true);
@@ -217,7 +242,7 @@ public sealed class MajorShareholders181EndpointTests
         public FakeSource Source { get; } = new();
         public FakeRuns Runs { get; } = new();
         public FakeBackfills Backfills { get; } = new();
-        private readonly FakeSnapshots _snapshots = new();
+        public FakeSnapshots Snapshots { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -232,7 +257,7 @@ public sealed class MajorShareholders181EndpointTests
                 services.RemoveAll<IShareholderInstrumentCatalog>();
                 services.AddSingleton<IShareholderInstrumentCatalog>(new FakeCatalog());
                 services.RemoveAll<IShareholdingSnapshotStore>();
-                services.AddSingleton<IShareholdingSnapshotStore>(_snapshots);
+                services.AddSingleton<IShareholdingSnapshotStore>(Snapshots);
                 services.RemoveAll<IShareholderSyncRunStore>();
                 services.AddSingleton<IShareholderSyncRunStore>(Runs);
                 services.RemoveAll<IShareholderBackfillRunStore>();
@@ -276,6 +301,16 @@ public sealed class MajorShareholders181EndpointTests
     {
         private readonly List<StoredShareholdingList> _lists = [];
         private readonly List<string> _fingerprints = [];
+
+        /// <summary>Stores a list as a run with a session would have, for the as-of fields of the page.</summary>
+        public void Seed(StoredShareholdingList list, string fingerprint)
+        {
+            _lists.Add(list);
+            _fingerprints.Add(fingerprint);
+        }
+
+        public Task ConfirmAsync(long instrumentCode, DateOnly observedOn, DateOnly session, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
 
         public Task<ShareholdingBaseline> GetBaselineAsync(long instrumentCode, DateOnly day, CancellationToken cancellationToken) =>
             Task.FromResult(new ShareholdingBaseline(null, _lists.Count == 0 ? null

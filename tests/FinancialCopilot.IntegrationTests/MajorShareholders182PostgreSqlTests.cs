@@ -4,6 +4,7 @@ using FinancialCopilot.Domain.Financial.Shareholders;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders;
 using FinancialCopilot.Infrastructure.Financial.MarketPrices;
+using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCopilot.IntegrationTests;
 
@@ -48,6 +49,9 @@ public sealed class MajorShareholders182PostgreSqlTests(PostgreSqlIntegrationFix
         // The other board's list is older: the main board stands for the share.
         AddSnapshot(db, other, OtherBoard, Nov24, daily, null, ("دیگری", 100, 50m));
         await db.SaveChangesAsync();
+        // Change 181 «latest-session-date»: the newest list was read the same after 3 December.
+        await db.MajorShareholderSnapshots.Where(row => row.InstrumentCode == MainBoard && row.ObservedOn == Dec2)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ConfirmedThrough, new DateOnly(2026, 12, 3)));
         var reader = new EfCoreMajorShareholdersReader(db);
 
         var lookup = await reader.FindInstrumentAsync(company, "فولاد", default);
@@ -59,6 +63,7 @@ public sealed class MajorShareholders182PostgreSqlTests(PostgreSqlIntegrationFix
         Assert.True(lookup.IsListedShare);
         Assert.Equal((MainBoard, "فولاد مبارکه اصفهان"), (lookup.Instrument!.InstrumentCode, lookup.Instrument.CompanyName));
         Assert.Equal([Dec2, Dec1, Nov24], lookup.Instrument.SnapshotDays);
+        Assert.Equal(new DateOnly(2026, 12, 3), lookup.Instrument.ConfirmedThrough);
         // A listed share without a stored list, found by its symbol in either spelling.
         Assert.True(bySymbol.IsListedShare);
         Assert.Null(bySymbol.Instrument);
@@ -70,6 +75,7 @@ public sealed class MajorShareholders182PostgreSqlTests(PostgreSqlIntegrationFix
         Assert.Equal([Dec2, Nov24], lists.Select(list => list.ObservedOn));
         Assert.Equal(((DateOnly?)Dec2, (DateOnly?)null), (lists[0].AfterSession, lists[0].ProviderDate));
         Assert.Equal(((DateOnly?)null, (DateOnly?)new DateOnly(2026, 11, 25)), (lists[1].AfterSession, lists[1].ProviderDate));
+        Assert.Equal(((DateOnly?)new DateOnly(2026, 12, 3), (DateOnly?)null), (lists[0].ConfirmedThrough, lists[1].ConfirmedThrough));
         Assert.Equal([("سازمان توسعه", 1_000m, 10m), ("صندوق بازنشستگی", 560m, 5.6m), ("صدرتامین", 250m, 2.5m)],
             lists[0].Holdings.Select(holding => (holding.Name.Display, holding.Shares, holding.Percent)));
         Assert.Equal(lists[0].Holdings[1].Name.Key, lists[1].Holdings[1].Name.Key);

@@ -79,6 +79,76 @@ public sealed class MajorShareholders181PostgreSqlTests(PostgreSqlIntegrationFix
     }
 
     [SkippableFact]
+    public async Task Snapshots_KeepTheConfirmedSession_OnEveryWrite_AndAConfirmationOnlyMovesItForward()
+    {
+        // Change 181 «latest-session-date» (BUG-102, AC-01, AC-02).
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateContext();
+        var instrument = Instrument(AddInstrument(db, 1, "فولاد", "IRO1FOLD0009"), 1);
+        await db.SaveChangesAsync();
+        var store = new EfCoreShareholdingSnapshotStore(db);
+        var monday = Tuesday.AddDays(-1);
+        var wednesday = Tuesday.AddDays(1);
+        var thursday = Tuesday.AddDays(2);
+        var first = ShareholderList.From([new("الف", 100, 5m)]);
+        var second = ShareholderList.From([new("الف", 200, 10m)]);
+        var third = ShareholderList.From([new("الف", 300, 15m)]);
+
+        await store.ApplyAsync(Write(instrument, monday, ShareholdingSnapshotAction.Insert, first, session: monday), default);
+        Assert.Equal(monday, await ConfirmedAsync(db, monday));
+        await store.ConfirmAsync(1, monday, wednesday, default);
+        await store.ConfirmAsync(1, monday, Tuesday, default);                         // an older session does not move it back
+        await store.ConfirmAsync(1, Tuesday, wednesday, default);                      // no snapshot of that day: nothing
+        Assert.Equal(wednesday, await ConfirmedAsync(db, monday));
+
+        await store.ApplyAsync(Write(instrument, Tuesday, ShareholdingSnapshotAction.Insert, second, session: Tuesday), default);
+        Assert.Equal(Tuesday, await ConfirmedAsync(db, Tuesday));
+        await store.ApplyAsync(Write(instrument, Tuesday, ShareholdingSnapshotAction.ReplaceDay, third, session: wednesday), default);
+        Assert.Equal(wednesday, await ConfirmedAsync(db, Tuesday));
+        await store.ApplyAsync(Write(instrument, Tuesday, ShareholdingSnapshotAction.ReplaceDay, second), default);
+        Assert.Null(await ConfirmedAsync(db, Tuesday));                                // a read without a session sets nothing
+
+        // Back to Monday's list: the Monday snapshot is the newest again and moves forward to the session, never back.
+        await store.ApplyAsync(Write(instrument, Tuesday, ShareholdingSnapshotAction.RemoveDay, first, session: thursday), default);
+        Assert.Equal(thursday, await ConfirmedAsync(db, monday));
+        await store.ApplyAsync(Write(instrument, Tuesday, ShareholdingSnapshotAction.Insert, second), default);
+        await store.ApplyAsync(Write(instrument, Tuesday, ShareholdingSnapshotAction.RemoveDay, first, session: Tuesday), default);
+        Assert.Equal(thursday, await ConfirmedAsync(db, monday));
+
+        var (latest, _) = await store.GetHistoryAsync(1, 10, default);
+        Assert.Equal((monday, (DateOnly?)thursday), (latest[0].ObservedOn, latest[0].ConfirmedThrough));
+    }
+
+    [SkippableFact]
+    public async Task TheConfirmedSessionMigration_AddsOneNullableColumn_AndReverts()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateContext();
+        var migrator = db.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261203120939_Feature181ShareholderBackfill");
+        var before = await ConfirmedColumnsAsync(db);
+        await migrator.MigrateAsync();
+        var after = await ConfirmedColumnsAsync(db);
+        await migrator.MigrateAsync("20261203120939_Feature181ShareholderBackfill");
+        var reverted = await ConfirmedColumnsAsync(db);
+        await migrator.MigrateAsync();
+
+        Assert.Equal((0, 1, 0), (before, after, reverted));
+        Assert.Equal("date:YES", await db.Database.SqlQueryRaw<string>(
+            "SELECT data_type || ':' || is_nullable AS \"Value\" FROM information_schema.columns " +
+            "WHERE table_name = 'MajorShareholderSnapshots' AND column_name = 'ConfirmedThrough'").SingleAsync());
+    }
+
+    private static Task<int> ConfirmedColumnsAsync(FinancialIngestionDbContext db) =>
+        db.Database.SqlQueryRaw<int>(
+            "SELECT count(*)::int AS \"Value\" FROM information_schema.columns " +
+            "WHERE table_name = 'MajorShareholderSnapshots' AND column_name = 'ConfirmedThrough'").SingleAsync();
+
+    private static Task<DateOnly?> ConfirmedAsync(FinancialIngestionDbContext db, DateOnly day) =>
+        db.MajorShareholderSnapshots.AsNoTracking().Where(row => row.ObservedOn == day).Select(row => row.ConfirmedThrough).SingleAsync();
+
+    [SkippableFact]
     public async Task Snapshots_ASecondInsertOfTheSameDay_IsAConflict()
     {
         await using var database = await fixture.CreateDatabaseAsync();
@@ -217,8 +287,9 @@ public sealed class MajorShareholders181PostgreSqlTests(PostgreSqlIntegrationFix
     private static NewShareholderSyncRun Scheduled(DateTimeOffset slot, ShareholderSyncStatus status) =>
         new(ShareholderSyncTrigger.Scheduled, ShareholderSyncScope.AllSymbols, null, slot, "schedule", status, null);
 
-    private static ShareholdingWrite Write(ShareholderInstrument instrument, DateOnly day, ShareholdingSnapshotAction action, ShareholderList list) =>
-        new(instrument, day, action, list, Now, Guid.NewGuid());
+    private static ShareholdingWrite Write(
+        ShareholderInstrument instrument, DateOnly day, ShareholdingSnapshotAction action, ShareholderList list, DateOnly? session = null) =>
+        new(instrument, day, action, list, Now, Guid.NewGuid(), session);
 
     private static ShareholderInstrument Instrument(Guid id, long code) => new(id, code, "فولاد", "فولاد مبارکه", "IRO1FOLD0009");
 

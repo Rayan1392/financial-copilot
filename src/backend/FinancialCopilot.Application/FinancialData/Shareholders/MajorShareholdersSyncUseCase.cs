@@ -76,7 +76,7 @@ public sealed class MajorShareholdersSyncUseCase(
                     await Task.Delay(settings.DelayBetweenInstruments, timeProvider, cancellationToken);
 
                 var instrument = instruments[i];
-                var read = await ReadAndStoreAsync(instrument, day, run.Id, cancellationToken);
+                var read = await ReadAndStoreAsync(instrument, day, run.Id, run.Publication?.AfterSession, cancellationToken);
                 counts = Count(counts, read);
                 if (read.Outcome == ShareholderReadOutcome.Failed)
                 {
@@ -132,7 +132,8 @@ public sealed class MajorShareholdersSyncUseCase(
             null, ShareholderSyncSettings.Lease, cancellationToken)
             ?? throw new InvalidOperationException("A single-symbol run could not be recorded.");
 
-        var read = await ReadAndStoreAsync(instrument, day, run.Id, cancellationToken);
+        // A single-symbol run checks no publication, so it has no session to confirm.
+        var read = await ReadAndStoreAsync(instrument, day, run.Id, null, cancellationToken);
         var counts = Count(ShareholderRunCounts.None with { Planned = 1 }, read);
         var status = read.Outcome == ShareholderReadOutcome.Failed ? ShareholderSyncStatus.Failed : ShareholderSyncStatus.Completed;
         await runs.CompleteAsync(run.Id, status, counts, null, read.Error, CancellationToken.None);
@@ -145,7 +146,7 @@ public sealed class MajorShareholdersSyncUseCase(
     private sealed record InstrumentRead(ShareholderReadOutcome Outcome, int RowsDropped, string? Error);
 
     private async Task<InstrumentRead> ReadAndStoreAsync(
-        ShareholderInstrument instrument, DateOnly day, Guid runId, CancellationToken cancellationToken)
+        ShareholderInstrument instrument, DateOnly day, Guid runId, DateOnly? session, CancellationToken cancellationToken)
     {
         var answer = await source.GetLatestAsync(instrument.InstrumentCode, cancellationToken);
         if (answer.Rows is null)
@@ -163,7 +164,7 @@ public sealed class MajorShareholdersSyncUseCase(
             try
             {
                 await snapshots.ApplyAsync(
-                    new ShareholdingWrite(instrument, day, decision.Action, list, timeProvider.GetUtcNow(), runId),
+                    new ShareholdingWrite(instrument, day, decision.Action, list, timeProvider.GetUtcNow(), runId, session),
                     cancellationToken);
             }
             catch (ShareholdingWriteConflictException exception)
@@ -171,6 +172,11 @@ public sealed class MajorShareholdersSyncUseCase(
                 return new InstrumentRead(ShareholderReadOutcome.Failed, list.DroppedRows, exception.Message);
             }
         }
+
+        // Change 181 «latest-session-date»: the stored list held through this session (the same-day snapshot, else the earlier).
+        if (decision.Outcome == ShareholderReadOutcome.Unchanged && session is { } confirmed &&
+            (baseline.SameDay ?? baseline.Earlier) is { } matched)
+            await snapshots.ConfirmAsync(instrument.InstrumentCode, matched.ObservedOn, confirmed, cancellationToken);
 
         return new InstrumentRead(decision.Outcome, list.DroppedRows, null);
     }

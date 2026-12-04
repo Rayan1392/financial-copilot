@@ -12,6 +12,10 @@ import {
   shareParts,
   sharePercent,
   tomanValue,
+  isUnchangedLatest,
+  unchangedLatestSentence,
+  unchangedSinceLabel,
+  windowLabel,
   windowTitle,
 } from "@/lib/chat/major-shareholders";
 import {
@@ -22,6 +26,8 @@ import {
   monthSet,
   shareholdersCard,
   sold,
+  unchangedCard,
+  unchangedLatestSet,
 } from "@/components/app/__tests__/major-shareholders-fixtures";
 
 // Feature 182: the payload of the major shareholders card and its wording.
@@ -35,7 +41,10 @@ describe("parseMajorShareholdersCard", () => {
   it("gives null for another version, a card without holders or a broken change set", () => {
     const card = shareholdersCard();
     expect(parseMajorShareholdersCard(null)).toBeNull();
-    expect(parseMajorShareholdersCard({ ...card, schemaVersion: 2 })).toBeNull();
+    expect(parseMajorShareholdersCard({ ...card, schemaVersion: 3 })).toBeNull();
+    expect(
+      parseMajorShareholdersCard({ ...card, schemaVersion: 2, lastChange: { date: "2026-12-02" } }),
+    ).toBeNull();
     expect(parseMajorShareholdersCard({ ...card, holders: [] })).toBeNull();
     expect(parseMajorShareholdersCard({ ...card, view: "overview" })).toBeNull();
     expect(parseMajorShareholdersCard({ ...card, window: "d5" })).toBeNull();
@@ -47,6 +56,17 @@ describe("parseMajorShareholdersCard", () => {
     ).toBeNull();
     expect(
       parseMajorShareholdersCard({ ...card, asOf: { date: "2026-12-02", jalali: "1405/09/11" } }),
+    ).toBeNull();
+  });
+
+  it("accepts version 2 with the day of the last change, and reads version 1 without one", () => {
+    const card = unchangedCard();
+    expect(parseMajorShareholdersCard(JSON.parse(JSON.stringify(card)))).toEqual(card);
+    const { lastChange: _, ...stored } = shareholdersCard();
+    expect(parseMajorShareholdersCard(stored)?.lastChange).toBeNull();
+    // A version-1 card never carries one, whatever the payload says.
+    expect(
+      parseMajorShareholdersCard({ ...stored, lastChange: unchangedCard().lastChange })?.lastChange,
     ).toBeNull();
   });
 
@@ -100,8 +120,13 @@ describe("wording", () => {
   });
 
   it("titles a period and says what the newest list is compared with", () => {
-    expect(windowTitle("latest")).toBe("آخرین تغییر");
-    expect(windowTitle("d30")).toBe("۳۰ روز اخیر");
+    // Version 1 keeps «آخرین تغییر»; version 2 names the latest trading session.
+    expect(windowTitle(shareholdersCard(), "latest")).toBe("آخرین تغییر");
+    expect(windowLabel(shareholdersCard(), "latest")).toBe("آخرین تغییر");
+    expect(windowTitle(unchangedCard(), "latest")).toBe("آخرین روز معاملاتی");
+    expect(windowLabel(unchangedCard(), "latest")).toBe("آخرین روز");
+    expect(windowTitle(unchangedCard(), "d30")).toBe("۳۰ روز اخیر");
+    expect(windowLabel(unchangedCard(), "d7")).toBe("۷ روز");
     expect(baseLine(changeSet())).toBe("نسبت به فهرست ۱۰ آذر ۱۴۰۵");
     expect(baseLine(changeSet({ partial: true }))).toBe(
       "نسبت به فهرست ۱۰ آذر ۱۴۰۵، که پایش این نماد از آن شروع شد",
@@ -113,5 +138,19 @@ describe("wording", () => {
     expect(changeSetOf(card, "d30")).toBe(monthSet);
     expect(changeSetOf(card, "d90")?.window).toBe("latest");
     expect(changeSetOf(shareholdersCard({ changeSets: [] }), "latest")).toBeNull();
+  });
+});
+
+describe("a list the latest session left unchanged (BUG-102)", () => {
+  it("names the session and the day of the last change", () => {
+    const card = unchangedCard();
+    expect(unchangedSinceLabel(card)).toBe("بدون تغییر از ۱۱ آذر ۱۴۰۵");
+    expect(unchangedSinceLabel(shareholdersCard())).toBeNull();
+    expect(isUnchangedLatest(card, unchangedLatestSet)).toBe(true);
+    expect(isUnchangedLatest(card, card.changeSets[1])).toBe(false);
+    expect(isUnchangedLatest(shareholdersCard(), unchangedLatestSet)).toBe(false);
+    expect(unchangedLatestSentence(card)).toBe(
+      "در آخرین روز معاملاتی (۱۲ آذر ۱۴۰۵) فهرست تغییری نکرد؛ آخرین تغییر در ۱۱ آذر ۱۴۰۵ بود.",
+    );
   });
 });

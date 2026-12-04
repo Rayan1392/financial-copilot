@@ -78,10 +78,12 @@ public sealed record MajorShareholdersRequest(MajorShareholdersView View, Shareh
 // ---- Reading the stored lists ----
 
 /// <summary>The share's instrument that has the newest stored list, and the days of its snapshots, newest first.</summary>
+/// <param name="ConfirmedThrough">The confirmed session of the newest snapshot; null when none.</param>
 public sealed record MajorShareholdersInstrument(
     long InstrumentCode,
     string CompanyName,
-    IReadOnlyList<DateOnly> SnapshotDays);
+    IReadOnlyList<DateOnly> SnapshotDays,
+    DateOnly? ConfirmedThrough = null);
 
 /// <param name="IsListedShare">False when the company has no active ordinary-share instrument.</param>
 /// <param name="Instrument">Null when no list of the share is stored yet.</param>
@@ -89,11 +91,16 @@ public sealed record MajorShareholdersLookup(bool IsListedShare, MajorShareholde
 
 /// <param name="AfterSession">The session the run that stored the list recorded; null when it recorded none.</param>
 /// <param name="ProviderDate">Set for a list read by the history backfill; then <see cref="ObservedOn"/> is the session it follows.</param>
+/// <param name="ConfirmedThrough">The latest session after which the list was read and found the same; null when none.</param>
 public sealed record MajorShareholdersSnapshot(
     DateOnly ObservedOn,
     DateOnly? AfterSession,
     DateOnly? ProviderDate,
-    IReadOnlyList<MajorShareholding> Holdings);
+    IReadOnlyList<MajorShareholding> Holdings,
+    DateOnly? ConfirmedThrough = null)
+{
+    public ShareholdingListDates Dates => ShareholdingListDates.Of(ObservedOn, ProviderDate, AfterSession, ConfirmedThrough);
+}
 
 /// <summary>Feature 182: read-only access to the lists Feature 181 stores (requirements 8, 14). No outbound call.</summary>
 public interface IMajorShareholdersReader
@@ -106,7 +113,7 @@ public interface IMajorShareholdersReader
         long instrumentCode, IReadOnlyCollection<DateOnly> days, CancellationToken cancellationToken);
 }
 
-// ---- Card payload (schema version 1). Shares are counts, percents are percent of the company's shares, values are Toman. ----
+// ---- Card payload (schema version 2; version 1 had no LastChange and its «latest» set was the last change). Shares are counts, percents are percent of the company's shares, values are Toman. ----
 
 /// <summary>A day as the card shows it.</summary>
 /// <param name="Jalali">«1405/09/11».</param>
@@ -134,6 +141,10 @@ public sealed record MajorShareholdersChange(
 public sealed record MajorShareholdersChangeTotal(int Holders, decimal? Shares, decimal? ValueToman);
 
 /// <param name="Window">latest, d7, d30 or d90.</param>
+/// <param name="Base">
+/// The day of the list compared with. In version 2 an empty «latest» set (the latest session brought no change) has the
+/// as-of day as base and current day.
+/// </param>
 /// <param name="Partial">The share has been tracked for less than the period; <paramref name="Base"/> is its first list.</param>
 /// <param name="CapitalChanged">The company's share count changed between the lists: changes are in percentage points only.</param>
 /// <param name="PriceDate">The trading day of the closing price the values use; null when no value is given.</param>
@@ -153,7 +164,9 @@ public sealed record MajorShareholdersChangeSet(
 /// <param name="View">list or changes: the view the card opens on.</param>
 /// <param name="Window">The change set the card opens on; «latest» when the asked one does not exist.</param>
 /// <param name="TrackedSince">The day of the share's oldest stored list.</param>
+/// <param name="AsOf">The latest day the list is known to hold (version 2); in version 1 the day the newest list started.</param>
 /// <param name="ChangeSets">The sets that exist, in the order latest, d7, d30, d90; empty while the share has one list.</param>
+/// <param name="LastChange">The day the current list started when the latest session brought no change; else null (version 2).</param>
 public sealed record MajorShareholdersCard(
     int SchemaVersion,
     string Symbol,
@@ -164,9 +177,10 @@ public sealed record MajorShareholdersCard(
     MajorShareholdersDay TrackedSince,
     MajorShareholdersTotals Totals,
     IReadOnlyList<MajorShareholdersHolder> Holders,
-    IReadOnlyList<MajorShareholdersChangeSet> ChangeSets)
+    IReadOnlyList<MajorShareholdersChangeSet> ChangeSets,
+    MajorShareholdersDay? LastChange = null)
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     /// <summary>A card is charged when it lists at least one holder (requirement 22).</summary>
     public bool HasRows() => Holders.Count > 0;

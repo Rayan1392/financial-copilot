@@ -12,6 +12,7 @@ import {
   persianInteger,
   shareParts,
   sharePercent,
+  unchangedSinceLabel,
   windowTitle,
   type MajorShareholdersCard,
   type MajorShareholdersChange,
@@ -111,12 +112,13 @@ export function MajorShareholdersPoster({
         <span className="text-[20px] font-extrabold text-foreground">ساپیو</span>
         <span className="whitespace-nowrap tabular-nums font-fanum">
           {jalaliDayText(set.current.jalali)}
+          {unchangedSinceLabel(data) && <> · {unchangedSinceLabel(data)}</>}
         </span>
       </div>
 
       <div>
-        <p className="text-[17px] text-muted-foreground">
-          تغییر سهامداران عمده · {windowTitle(set.window)}
+        <p className="whitespace-nowrap text-[17px] text-muted-foreground">
+          تغییر سهامداران عمده · {windowTitle(data, set.window)}
         </p>
         <p
           className={cn(

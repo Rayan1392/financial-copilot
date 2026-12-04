@@ -125,8 +125,37 @@ export function shareholdersCard(
       { rank: 4, key: "k4", name: "صندوق سرمایه‌گذاری تازه", shares: 864_000_000, percent: 1.08 },
     ],
     changeSets: [changeSet(), monthSet],
+    lastChange: null,
     ...overrides,
   };
+}
+
+/** The latest session of the card's day brought no change. */
+export const unchangedLatestSet = changeSet({
+  base: day("2026-12-03", "1405/09/12"),
+  current: day("2026-12-03", "1405/09/12"),
+  priceDate: null,
+  items: [],
+  bought: { holders: 0, shares: 0, valueToman: null },
+  sold: { holders: 0, shares: 0, valueToman: null },
+  entered: 0,
+  left: 0,
+});
+
+/**
+ * Change 181 «latest-session-date» (BUG-102), version 2: «اخابر»-like, the list of 11 آذر was read unchanged after the
+ * session of 12 آذر; the 30-day period still has its purchase.
+ */
+export function unchangedCard(
+  overrides: Partial<MajorShareholdersCard> = {},
+): MajorShareholdersCard {
+  return shareholdersCard({
+    schemaVersion: 2,
+    asOf: day("2026-12-03", "1405/09/12"),
+    lastChange: day("2026-12-02", "1405/09/11"),
+    changeSets: [unchangedLatestSet, { ...monthSet, current: day("2026-12-03", "1405/09/12") }],
+    ...overrides,
+  });
 }
 
 /** Nine changes: more than a post (6 rows) or a story (8 rows) holds. */

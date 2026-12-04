@@ -61,7 +61,7 @@ public sealed class MajorShareholders181BackfillPostgreSqlTests(PostgreSqlIntegr
         var store = new EfCoreShareholdingSnapshotStore(db);
         var runId = Guid.NewGuid();
         // The daily read of Wednesday 2 December.
-        await store.ApplyAsync(new ShareholdingWrite(instrument, Dec2, ShareholdingSnapshotAction.Insert, List(150), Now, Guid.NewGuid()), default);
+        await store.ApplyAsync(new ShareholdingWrite(instrument, Dec2, ShareholdingSnapshotAction.Insert, List(150), Now, Guid.NewGuid(), null), default);
         Assert.Equal(Dec2, (await store.GetOldestAsync(1, default))!.ObservedOn);
 
         await store.ApplyHistoryAsync(new ShareholdingHistoryWrite(instrument,
@@ -97,6 +97,51 @@ public sealed class MajorShareholders181BackfillPostgreSqlTests(PostgreSqlIntegr
         await store.ApplyHistoryAsync(new ShareholdingHistoryWrite(instrument,
             [new BackfilledSnapshot(new(2026, 11, 19), new(2026, 11, 20), List(80))], new DateOnly(2026, 11, 24), Now, Guid.NewGuid()), default);
         Assert.Equal(3, await db.MajorShareholderSnapshots.CountAsync());
+    }
+
+    [SkippableFact]
+    public async Task TheRemovedStoredSnapshot_HandsItsConfirmedSession_ToTheNewestBackfilledOne()
+    {
+        // Change 181 «latest-session-date» (BUG-102, AC-03).
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateContext();
+        var foolad = Instrument(AddInstrument(db, 1, "فولاد", "IRO1FOLD0009"), 1);
+        var shepna = Instrument(AddInstrument(db, 2, "شپنا", "IRO1PNES0001"), 2);
+        var dailyRun = new MajorShareholderSyncRunRow
+        {
+            Id = Guid.NewGuid(), Trigger = nameof(ShareholderSyncTrigger.Scheduled), Scope = nameof(ShareholderSyncScope.AllSymbols),
+            RequestedBy = "schedule", Status = nameof(ShareholderSyncStatus.Completed), RequestedAt = Now,
+            PublishedFor = new DateOnly(2026, 12, 5), AfterSession = Dec2
+        };
+        db.MajorShareholderSyncRuns.Add(dailyRun);
+        await db.SaveChangesAsync();
+        var store = new EfCoreShareholdingSnapshotStore(db);
+        // فولاد: read on 2 December by hand (no session), then confirmed after 3 December. شپنا: stored by the daily run, never confirmed.
+        await store.ApplyAsync(new ShareholdingWrite(foolad, Dec2, ShareholdingSnapshotAction.Insert, List(150), Now, Guid.NewGuid(), null), default);
+        await store.ConfirmAsync(1, Dec2, new DateOnly(2026, 12, 3), default);
+        await store.ApplyAsync(new ShareholdingWrite(shepna, Dec2, ShareholdingSnapshotAction.Insert, List(150), Now, dailyRun.Id, null), default);
+
+        foreach (var instrument in new[] { foolad, shepna })
+            await store.ApplyHistoryAsync(new ShareholdingHistoryWrite(instrument,
+            [
+                new BackfilledSnapshot(new(2026, 11, 24), new(2026, 11, 25), List(100)),
+                new BackfilledSnapshot(new(2026, 12, 1), Dec2, List(150))
+            ], Dec2, Now, Guid.NewGuid()), default);
+
+        var rows = await db.MajorShareholderSnapshots.AsNoTracking()
+            .OrderBy(row => row.InstrumentCode).ThenBy(row => row.ObservedOn)
+            .Select(row => new { row.InstrumentCode, row.ObservedOn, row.ConfirmedThrough })
+            .ToListAsync();
+        Assert.Equal(
+        [
+            (1L, new DateOnly(2026, 11, 24), (DateOnly?)null), (1L, new DateOnly(2026, 12, 1), (DateOnly?)new DateOnly(2026, 12, 3)),
+            (2L, new DateOnly(2026, 11, 24), (DateOnly?)null), (2L, new DateOnly(2026, 12, 1), (DateOnly?)Dec2)
+        ], rows.Select(row => (row.InstrumentCode, row.ObservedOn, row.ConfirmedThrough)));
+
+        // The admin page then dates فولاد's list by the confirmed session, from the session it follows.
+        var (latest, _) = await store.GetHistoryAsync(1, 10, default);
+        Assert.Equal((ShareholdingDay.Session(new DateOnly(2026, 12, 1)), ShareholdingDay.Session(new DateOnly(2026, 12, 3)), false),
+            (latest[0].Dates.ListSince, latest[0].Dates.AsOf, latest[0].Dates.ChangedOnLatestSession));
     }
 
     [SkippableFact]
@@ -213,7 +258,7 @@ public sealed class MajorShareholders181BackfillPostgreSqlTests(PostgreSqlIntegr
         var cycle = new ShareholderBackfillCycle(backfill, backfills, settings);
         var queries = new ShareholderBackfillQueries(catalog, backfills, settings, clock);
         // فولاد has the daily snapshot of Wednesday evening; شپنا has none.
-        await snapshots.ApplyAsync(new ShareholdingWrite(foolad, Dec2, ShareholdingSnapshotAction.Insert, List(150), Now, Guid.NewGuid()), default);
+        await snapshots.ApplyAsync(new ShareholdingWrite(foolad, Dec2, ShareholdingSnapshotAction.Insert, List(150), Now, Guid.NewGuid(), null), default);
 
         var (outcome, queued) = await queries.StartAsync(9, null, "User:admin", default);
         var ended = await cycle.RunAsync("worker", default);

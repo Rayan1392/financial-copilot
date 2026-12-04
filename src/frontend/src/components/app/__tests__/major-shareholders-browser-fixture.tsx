@@ -11,12 +11,14 @@ import {
   manyChanges,
   shareholdersCard,
   sold,
+  unchangedCard,
 } from "./major-shareholders-fixtures";
 import "../../../styles.css";
 
 // Feature 182 browser fixture (checkpoint B and scripts/major-shareholders.browser.mjs).
 // ?show=card|picture-changes|picture-card|post|story   what is rendered
-// &data=default|many|capital|single|khazamia          which answer
+// &data=default|many|capital|single|khazamia|akhaber|session   which answer
+// &window=latest|d7|d30|d90                           the period a picture shows (default latest)
 // window.cloneLabelLines(wordSpacing): BUG-098, see the end of this file
 // &view=list|changes                                  the view a card opens on
 const params = new URLSearchParams(location.search);
@@ -106,29 +108,40 @@ const khazamia = shareholdersCard({
   ],
 });
 
+// Change 181 «latest-session-date» (BUG-102): the owner's case, a list the latest session left unchanged (version 2).
+const akhaber = unchangedCard({
+  symbol: "اخابر",
+  companyName: "مخابرات ایران",
+  view: "changes",
+});
+
 const cards: Record<string, CardData> = {
   default: longNames,
   many: shareholdersCard({ changeSets: [manyChanges()] }),
   capital: shareholdersCard({ changeSets: [capital] }),
   single: shareholdersCard({ changeSets: [] }),
   khazamia,
+  akhaber,
+  // Version 2 with a change on the latest session: the longer title «آخرین روز معاملاتی».
+  session: { ...longNames, schemaVersion: 2 },
 };
 
 const data = { ...(cards[params.get("data") ?? "default"] ?? longNames) };
 if (params.get("view") === "changes" || params.get("view") === "list")
   data.view = params.get("view") as CardData["view"];
-const set = changeSetOf(data, "latest");
+const pictureWindow = (params.get("window") ?? "latest") as CardData["window"];
+const set = changeSetOf(data, pictureWindow);
 
 const shown: Record<string, ReactNode> = {
   card: <MajorShareholdersCard data={data} />,
   "picture-changes": (
     <AnswerSharePicture width={560}>
-      <MajorShareholdersCard data={data} view="changes" window="latest" />
+      <MajorShareholdersCard data={data} view="changes" window={pictureWindow} />
     </AnswerSharePicture>
   ),
   "picture-card": (
     <AnswerSharePicture width={560}>
-      <MajorShareholdersCard data={data} view="list" window="latest" />
+      <MajorShareholdersCard data={data} view="list" window={pictureWindow} />
     </AnswerSharePicture>
   ),
   post: set && (

@@ -118,17 +118,17 @@ matches holder names in these lists directly, with no link from holder names to 
 
 ## Acceptance Criteria
 
-- [ ] AC-1: «سازمان توسعه ونوسازی معادن سهامدار چه سهم‌هایی است؟» with stored lists where «سازمان توسعه ونوسازی معادن وصنایع معدنی ایران» holds فولاد, فملی, احیا, نی ریز and آلومینا returns a card with that holder and those five shares (unit and HTTP tests).
-- [ ] AC-2: «سازمان معادن» and «سازمان توسعه و نوسازی معادن» (other spacing) find the same holder.
-- [ ] AC-3: every accepted wording of requirement 1 routes to `shareholder_holdings` without a model call; every row of requirement 2 keeps its route (182, 180, 179 and model tests stay green).
-- [ ] AC-4: several holders → chips, best rank first, at most 8, `moreHolders` line.
-- [ ] AC-5: no holder → free sentence; «شستا» adds the symbol hint; too short → free sentence.
-- [ ] AC-6: values with and without a recent price; order of rows; totals.
-- [ ] AC-7: a card bills 1 credit; sentences bill nothing.
-- [ ] AC-8: switch off → no match.
-- [ ] AC-9: the card is in the chat response and in stored history; the text answer is used where no card is shown.
-- [ ] AC-10: web card on a 375 px screen has no sideways scroll; table at ≥ 640 px; row tap sends «سهامداران عمده {نماد}».
-- [ ] AC-11: the reader returns only the newest list of active ordinary shares (PostgreSQL test).
+- [x] AC-1: «سازمان توسعه ونوسازی معادن سهامدار چه سهم‌هایی است؟» with stored lists where «سازمان توسعه ونوسازی معادن وصنایع معدنی ایران» holds فولاد, فملی, احیا, نی ریز and آلومینا returns a card with that holder and those five shares (unit and HTTP tests).
+- [x] AC-2: «سازمان معادن» and «سازمان توسعه و نوسازی معادن» (other spacing) find the same holder.
+- [x] AC-3: every accepted wording of requirement 1 routes to `shareholder_holdings` without a model call; every row of requirement 2 keeps its route (182, 180, 179 and model tests stay green).
+- [x] AC-4: several holders → chips, best rank first, at most 8, `moreHolders` line.
+- [x] AC-5: no holder → free sentence; «شستا» adds the symbol hint; too short → free sentence.
+- [x] AC-6: values with and without a recent price; order of rows; totals.
+- [x] AC-7: a card bills 1 credit; sentences bill nothing.
+- [x] AC-8: switch off → no match.
+- [x] AC-9: the card is in the chat response and in stored history; the text answer is used where no card is shown.
+- [x] AC-10: web card on a 375 px screen has no sideways scroll; table at ≥ 640 px; row tap sends «سهامداران عمده {نماد}».
+- [x] AC-11: the reader returns only the newest list of active ordinary shares (PostgreSQL test).
 - [ ] AC-12 (owner, production): the owner's example and three free wordings answered after release.
 
 ## Assumptions

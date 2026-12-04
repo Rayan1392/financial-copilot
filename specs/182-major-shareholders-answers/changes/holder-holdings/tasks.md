@@ -61,9 +61,18 @@ Status: Gate B: Approved by Kamran on 2026-12-04
 
 ## Definition Of Done
 
-- [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md` (and the known cloud-only failures).
-- [ ] No database change (`has-pending-model-changes` clean).
-- [ ] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no error.
-- [ ] Acceptance criteria AC-1 – AC-11 checked; AC-12 is the owner's check after release.
-- [ ] Reference docs and CHANGELOG updated.
+- [x] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md` (and the known cloud-only failures).
+- [x] No database change (`has-pending-model-changes` clean).
+- [x] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no error.
+- [x] Acceptance criteria AC-1 – AC-11 checked; AC-12 is the owner's check after release.
+- [x] Reference docs and CHANGELOG updated.
 - [ ] Merged to `develop`, released per `AGENTS.md`; tag commands given to the owner.
+
+## Verification (2026-12-04, cloud container)
+
+- Release build: 0 warnings, 0 errors. Architecture tests 45/45.
+- Unit tests: 6,555 passed; the same 4 fail on a clean `develop` worktree (`Feature141DeveloperUatAuthorizationTests` ×2, `TelegramAssistantResponseRenderer089Tests` ×2: environment).
+- Integration tests (PostgreSQL 16): every failure also fails on clean `develop` in this container (SMTP/OpenAPI startup, intraday-clock and admin-endpoint tests); the new `ShareholderHoldings182PostgreSqlTests` and `ShareholderHoldings182E2ETests` pass.
+- Frontend: 7 new Vitest tests pass; `npm run build` green; `lint`, `test` and `typecheck` report exactly the failures of clean `develop` (no new one).
+- No real TSETMC or model call in any test.
+

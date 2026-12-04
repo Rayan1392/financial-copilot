@@ -147,11 +147,13 @@ comparison with rows costs one credit (`OptionComparisonAnswered`, OQ-173).
 - **API**: `GET /api/v1/market/options/comparison?underlying=&view=&expiry=&quantity=` returns the
   same payload without a chat turn; `GET /api/v1/market/options/underlyings` lists symbols with
   listed options.
-- **Entry points**: starter card «اختیار خرید نماد», and a symbol-menu item for symbols that have
-  listed options. Both are hidden while the capability is unavailable. The starter card also needs
-  `OptionAnswers:StarterCardEnabled` (change `option-starter-card-switch`, default off); typed
-  questions and the symbol-menu item do not depend on it. The availability endpoint
-  (`GET /api/ai/v1/capabilities/availability`) reports it as `optionComparisonStarterCard`.
+- **Entry points**: the option questions of the askable question catalog (Feature 183: «اختیار خرید ‹نماد›»,
+  «تحلیل ‹قرارداد›», «نوسان ضمنی و تاریخی ‹نماد›», «سود و زیان ‹قرارداد› در سررسید») on the new-chat pages and
+  in the Telegram bot, and a symbol-menu item for symbols that have listed options. All are hidden while their
+  capability is unavailable. The catalog questions also need `OptionAnswers:StarterCardEnabled` (change
+  `option-starter-card-switch`, default off; OQ-350); typed questions and the symbol-menu item do not depend on it.
+  The availability endpoint (`GET /api/ai/v1/capabilities/availability`) still reports it as
+  `optionComparisonStarterCard`.
 
 All Persian labels live in `OptionComparisonWording` (backend) and
 `src/frontend/src/lib/chat/option-comparison.ts` (web). Neither may contain «بهترین», «مناسب»,
@@ -205,7 +207,7 @@ Spec: `specs/173-options-learning-guide/`. Every option answer points to the pub
 | Key | Default | Meaning |
 |---|---|---|
 | `Enabled` | `false` | Master switch of the capability |
-| `StarterCardEnabled` | `false` | Shows the «اختیار خرید نماد» new-chat card; only with `Enabled` on |
+| `StarterCardEnabled` | `false` | Lists the four option questions in the askable question catalog (new-chat pages, Telegram `/ask`, help reply); only with `Enabled` on |
 | `TradeFeeRate`, `ExerciseFeeRate`, `ShareTransferTaxRate` | 0.001, 0.0005, 0.005 | Fee rates, each 0 to 0.05 |
 | `AnnualizationFloorDays` | 3 | Minimum days to expiry for annualized figures |
 | `MaxExpiries` | 3 | Expiries per answer when none is asked |

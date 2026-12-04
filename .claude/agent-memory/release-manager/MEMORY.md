@@ -3,6 +3,20 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.52.0
+
+- Released on 2026-12-04 (MINOR: notable Changed items). Feature 183 askable question catalog (chat home and mobile
+  «چه بپرسم؟», help reply); BUG-098 one-line labels in the major shareholders pictures; BUG-099 Codal portfolio
+  workbook variants (PR #6). The owner had merged develop into prod by PR #7 (`e735c453`) before the release commit.
+- Held back under `[Unreleased]` (owner's choice): the Telegram `/ask` bot-menu line. The gateway change
+  (`TelegramGateway__RegisterCommandsOnStart`, `setMyCommands` on start) runs on the separate gateway host, which
+  `deploy-prod.yml` does not redeploy; release that line once the owner confirms the gateway runs the new code. The
+  API-side Telegram changes of 183 (`/start`, `/help`, `/ask` replies) did deploy with this release.
+- No migration. No new API `.env` key.
+- Release commit `50a4ba8f`; prod merge `9cd8c6da`; annotated tag `v1.52.0`. Deploy run 47290855615 succeeded;
+  `/releases` lists 1.52.0 first. prod and develop still differ only in the same four pre-existing files.
+- Open: BUG-098 AC-04 (owner, the device that showed it); the held-back Telegram line; Feature 182 AC-15/AC-16.
+
 ## Release 1.51.0
 
 - Released on 2026-12-04 (MINOR: three Added items, one Fixed). Feature 181 TSETMC major shareholders (admin page,

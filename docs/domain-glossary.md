@@ -86,6 +86,10 @@ Reading a mistyped symbol as the symbol it is one typing slip away from («ثب�
 
 One retry of a chat question that was not understood (no capability recognized, or a company the catalog does not know and has no close symbol for): the model rewrites it once into the wording of a supported capability («فولاد چه خبر؟» → «روند فروش فولاد»), and the rewrite is used only when it keeps the question's symbols and adds none (Feature 178 slice 2, `IQuestionRewriteProvider`, `QuestionRewriteValidator`). An answer computed for a rewrite says how the question was understood («پرسش را این‌طور فهمیدم: «…»»). Never twice in one turn, never on a pending question or a button reply.
 
+### Askable Question Catalog (فهرست پرسش‌ها)
+
+The one list of questions the assistant answers now (Feature 183, `AskableQuestionCatalogContent`, `IAskableQuestionCatalog`). A **topic** («صندوق‌ها», «تولید و فروش») groups **questions**. A question has a display text, the exact text sent to the assistant, and at most one **slot** (symbol, fund or contract) with an example value. A question is listed only while its capability is enabled and available, and is «تازه» for 30 days from its release date. The web and phone new-chat pages, the Telegram bot (`/ask`) and the assistant help reply read this catalog; nothing else lists questions. A new answer type is announced by adding one question to the catalog content.
+
 ### Industry
 
 The sector or industry classification of a company.

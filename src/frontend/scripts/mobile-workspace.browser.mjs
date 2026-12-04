@@ -256,36 +256,21 @@ async function main() {
     });
 
     await check(
-      "Home: six full-width starter cards showing the whole question; watchlist strip with prices",
+      "Home: headline block with the catalog button; no starter list; watchlist strip with prices",
       async () => {
         await open(page, "/m");
-        const cards = await page.$$eval("main ul[data-starters] > li > button", (buttons) =>
-          buttons.map((button) => ({
-            text: button.textContent.trim(),
-            width: button.getBoundingClientRect().width,
-            questionSize: parseFloat(
-              getComputedStyle(button.querySelector("span span + span")).fontSize,
-            ),
-            clipped: button.scrollWidth > button.clientWidth + 1,
-          })),
-        );
-        assert(cards.length === 6, `${cards.length} starter cards`);
-        for (const question of [
-          "ترکیب فروش محصولات کگهر را بررسی کن",
-          "روند فروش گندله کگهر در ۱۲ ماهه اخیر چطور بوده؟",
-          "صورت وضعیت مالی فاذر را بررسی کن",
-        ])
-          assert(
-            cards.some((card) => card.text.includes(question)),
-            `the question is not shown: ${question}`,
-          );
+        // Feature 183: one headline and a button that opens the askable question catalog.
+        const headline = await page
+          .getByRole("heading", { level: 1, name: "الان به چه پرسش‌هایی پاسخ می‌دهم؟" })
+          .boundingBox();
+        assert(headline && headline.width <= 360, "no headline, or it is wider than the screen");
+        const openButton = await page.getByRole("button", { name: "دیدن پرسش‌ها" }).boundingBox();
+        assert(openButton && openButton.height >= 48, "the catalog button is below 48 px");
+        const ask = await page.getByRole("button", { name: "چه بپرسم؟" }).boundingBox();
+        assert(ask && ask.width >= 48 && ask.height >= 48, "the composer button is below 48 px");
         assert(
-          cards.every((card) => card.width >= 320 && !card.clipped),
-          "a card is not full width or clips its text at 360 px",
-        );
-        assert(
-          cards.every((card) => card.questionSize >= 14),
-          `question text below 14 px: ${cards.map((card) => card.questionSize).join()}`,
+          (await page.$("main ul[data-starters]")) === null,
+          "the starter list is still shown",
         );
         const strip = await page.$$eval("section[aria-labelledby='my-symbols'] button", (buttons) =>
           buttons.map((button) => button.textContent),
@@ -298,15 +283,23 @@ async function main() {
       },
     );
 
-    await check("Starter card sends its unchanged question", async () => {
-      await open(page, "/m");
-      await page.getByRole("button", { name: /رتبه‌بندی گزارش‌های ماهانه را نشان بده/ }).click();
-      await page.waitForURL(/\/m\/c\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-      await page
-        .getByText("پاسخ آزمایشی به «رتبه‌بندی گزارش‌های ماهانه را نشان بده»")
-        .first()
-        .waitFor({ timeout: 15_000 });
-    });
+    await check(
+      "Catalog sheet: 56 px rows; a question without a slot is sent unchanged",
+      async () => {
+        await open(page, "/m");
+        await page.getByRole("button", { name: "دیدن پرسش‌ها" }).click();
+        const row = page.getByRole("button", { name: /رتبه‌بندی گزارش‌های ماهانه/ });
+        await row.waitFor({ timeout: 15_000 });
+        const box = await row.boundingBox();
+        assert(box && box.height >= 56, `row height ${box?.height}`);
+        await row.click();
+        await page.waitForURL(/\/m\/c\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+        await page
+          .getByText("پاسخ آزمایشی به «رتبه‌بندی گزارش‌های ماهانه را نشان بده»")
+          .first()
+          .waitFor({ timeout: 15_000 });
+      },
+    );
 
     await check(
       "Head: /m overrides viewport and adds noindex; manifest and apple tags present",
@@ -897,8 +890,8 @@ async function main() {
           const face = document.querySelector(".font-fanum");
           return Boolean(
             face &&
-              getComputedStyle(face).fontFamily.includes("Dastkhat FaNum") &&
-              document.fonts.check('14px "Dastkhat FaNum"'),
+            getComputedStyle(face).fontFamily.includes("Dastkhat FaNum") &&
+            document.fonts.check('14px "Dastkhat FaNum"'),
           );
         });
         assert(financialFont, "financial values are not using the loaded Dastkhat FaNum face");
@@ -991,7 +984,10 @@ async function main() {
         const offlineFonts = await pwaPage.evaluate(async () =>
           Promise.all(
             ["/fonts/dastkhat-main.woff2", "/fonts/dastkhat-fanum-variable.woff2"].map((path) =>
-              fetch(path).then((response) => response.ok, () => false),
+              fetch(path).then(
+                (response) => response.ok,
+                () => false,
+              ),
             ),
           ),
         );

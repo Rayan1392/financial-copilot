@@ -806,6 +806,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEligibleSymbolResolver, FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.NoavaranEligibleSymbolResolver>();
         services.AddScoped<ISymbolSnapshotUseCase, SymbolSnapshotUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, SymbolSnapshotCapabilityExecutor>();
+        // Feature 183: the one list of askable questions; web, phone, Telegram and the help reply read it.
+        services.AddSingleton<IAskableQuestionCatalog>(provider => new AskableQuestionCatalog(
+            provider.GetRequiredService<IConversationalCapabilityRegistry>(),
+            provider.GetService<IChatCapabilityAvailability>(),
+            provider.GetService<Feature154RoutingScope>(),
+            provider.GetService<Feature161CashFlowRoutingScope>(),
+            provider.GetService<FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions>(),
+            provider.GetService<TimeProvider>()));
         services.AddSingleton<IAssistantHelpReplyComposer, AssistantHelpReplyComposer>();
         services.AddScoped<IConversationalCapabilityExecutor, AssistantHelpCapabilityExecutor>();
         services.AddScoped<IConversationalCapabilityExecutor, UnavailableTopicCapabilityExecutor>();

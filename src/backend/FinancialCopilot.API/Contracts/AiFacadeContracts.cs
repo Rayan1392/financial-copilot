@@ -651,3 +651,49 @@ public sealed class OptionScreenHttpQuery
     public string? Direction { get; init; }
     public int? Limit { get; init; }
 }
+
+/// <summary>Feature 183: the questions the assistant answers now. Texts mark the slot with <c>SlotToken</c>.</summary>
+public sealed record AskableQuestionCatalogHttpResponse(
+    int QuestionCount,
+    int TopicCount,
+    int NewQuestionCount,
+    string SlotToken,
+    IReadOnlyList<AskableTopicHttpResponse> Topics)
+{
+    public static AskableQuestionCatalogHttpResponse From(FinancialCopilot.Application.AI.Orchestration.AskableQuestionCatalogView view) =>
+        new(
+            view.QuestionCount,
+            view.TopicCount,
+            view.NewQuestionCount,
+            FinancialCopilot.Application.AI.Orchestration.AskableQuestionRules.SlotToken,
+            view.Topics.Select(topic => new AskableTopicHttpResponse(
+                topic.Topic.Id,
+                topic.Topic.Title,
+                topic.IsNew,
+                topic.Questions.Select(item => new AskableQuestionHttpResponse(
+                    item.Question.Id,
+                    item.Question.Display,
+                    item.Question.Question,
+                    item.Question.Slot.ToString().ToLowerInvariant(),
+                    item.Question.Example,
+                    item.Question.Detail,
+                    item.Question.IsFixedExample,
+                    item.IsNew)).ToArray())).ToArray());
+}
+
+public sealed record AskableTopicHttpResponse(
+    string Id,
+    string Title,
+    bool IsNew,
+    IReadOnlyList<AskableQuestionHttpResponse> Questions);
+
+/// <param name="Slot"><c>none</c>, <c>symbol</c>, <c>fund</c> or <c>contract</c>.</param>
+public sealed record AskableQuestionHttpResponse(
+    string Id,
+    string Display,
+    string Question,
+    string Slot,
+    string? Example,
+    string? Detail,
+    bool IsFixedExample,
+    bool IsNew);

@@ -25,6 +25,7 @@ import {
 } from "@/lib/chat/fund-portfolio";
 import type { FundHoldersCard } from "@/lib/chat/fund-holders";
 import type { MajorShareholdersCard } from "@/lib/chat/major-shareholders";
+import type { QuestionCatalog } from "@/lib/chat/question-catalog";
 
 export interface ChatThread {
   id: string;
@@ -837,6 +838,13 @@ export const getChatCapabilityAvailability = createServerFn({ method: "GET" })
       context,
       "/api/ai/v1/capabilities/availability",
     ),
+  );
+
+/** Feature 183: the askable question catalog shown on the new-chat pages. */
+export const getQuestionCatalog = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .handler(async ({ context }) =>
+    financialCopilotServerApi<QuestionCatalog>(context, "/api/ai/v1/questions/catalog"),
   );
 
 /** Feature 168: symbols that have listed options; decides whether a symbol's option shortcut is offered. */

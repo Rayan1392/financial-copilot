@@ -1,0 +1,84 @@
+namespace FinancialCopilot.Application.AI.Orchestration;
+
+/// <summary>
+/// The content of the askable question catalog (Feature 183, OQ-348). A new answer type is announced by adding one
+/// question here, with its release date; nothing else lists questions.
+/// </summary>
+public static class AskableQuestionCatalogContent
+{
+    private const string Slot = AskableQuestionRules.SlotToken;
+
+    public static IReadOnlyList<AskableTopic> Topics { get; } =
+    [
+        new("funds", "صندوق‌ها", 1),
+        new("shareholders", "سهامداران", 2),
+        new("valuation", "ارزش‌گذاری", 3),
+        new("statements", "صورت‌های مالی", 4),
+        new("production-sales", "تولید و فروش", 5),
+        new("options", "اختیار معامله", 6)
+    ];
+
+    public static IReadOnlyList<AskableQuestion> Questions { get; } =
+    [
+        // Feature 180, released in v1.50.0.
+        new("fund-holders", "funds", FundHoldersCapability.Code, $"کدام صندوق‌ها {Slot} دارند؟",
+            slot: AskableQuestionSlot.Symbol, example: "فولاد", v2Only: true, addedOn: new DateOnly(2026, 12, 3)),
+        new("fund-entered", "funds", FundHoldersCapability.Code, $"کدام صندوق‌ها وارد {Slot} شدند؟",
+            slot: AskableQuestionSlot.Symbol, example: "فملی", v2Only: true, addedOn: new DateOnly(2026, 12, 3)),
+        new("fund-exited", "funds", FundHoldersCapability.Code, $"کدام صندوق‌ها از {Slot} خارج شدند؟",
+            slot: AskableQuestionSlot.Symbol, example: "فملی", v2Only: true, addedOn: new DateOnly(2026, 12, 3)),
+        // Feature 179, released in v1.48.0.
+        new("fund-portfolio", "funds", FundPortfolioCapability.Code, $"پرتفوی {Slot}",
+            slot: AskableQuestionSlot.Fund, example: "اهرم", v2Only: true, addedOn: new DateOnly(2026, 12, 2)),
+
+        // Feature 182, released in v1.51.0; added to the catalog by the owner on 2026-12-04. The wording is the one
+        // the symbol menu sends.
+        new("major-shareholders", "shareholders", MajorShareholdersCapability.Code, $"سهامداران عمده {Slot}",
+            slot: AskableQuestionSlot.Symbol, example: "فولاد", v2Only: true, addedOn: new DateOnly(2026, 12, 4)),
+
+        new("valuation-gauges", "valuation", ValuationGaugeCapability.Code, $"گیج‌های ارزش‌گذاری {Slot}",
+            slot: AskableQuestionSlot.Symbol, example: "گدنا", detail: "P/E · P/S · قیمت تعادلی", v2Only: true),
+        new("industry-comparison", "valuation", ChatCapabilityAvailability.PeerComparisonCapabilityCode,
+            $"{Slot} را با صنعت خودش مقایسه کن",
+            slot: AskableQuestionSlot.Symbol, example: "شاراک", v2Only: true),
+
+        new("quarterly-report", "statements", "financial_statement_table", $"عملکرد مالی فصلی {Slot}",
+            $"عملکرد مالی فصلی {Slot} را بررسی کن",
+            AskableQuestionSlot.Symbol, "فولاد",
+            englishLabel: "Quarterly report", englishQuestion: $"show {Slot} quarterly income statement"),
+        new("balance-sheet", "statements", "financial_statement_table", $"صورت وضعیت مالی {Slot}",
+            $"صورت وضعیت مالی {Slot} را بررسی کن",
+            AskableQuestionSlot.Symbol, "فاذر",
+            englishLabel: "Balance sheet", englishQuestion: $"show {Slot} balance sheet"),
+        new("cash-flow", "statements", "financial_statement_table", $"جریان وجه نقد {Slot}",
+            slot: AskableQuestionSlot.Symbol, example: "اخابر", gate: AskableQuestionGate.CashFlowScope,
+            englishLabel: "Cash flow statement", englishQuestion: $"cash flow statement for {Slot}"),
+
+        new("monthly-sales", "production-sales", "monthly_activity_trend", $"روند فروش ماهانه {Slot}",
+            $"روند فروش ماهانه {Slot} را نشان بده",
+            AskableQuestionSlot.Symbol, "کگهر",
+            englishLabel: "Monthly sales trend", englishQuestion: $"monthly sales trend for {Slot}"),
+        // Change 077 «production-sales-quantity-chart».
+        new("production-sales-trend", "production-sales", ProductionSalesTrendCapability.Code, $"روند تولید و فروش {Slot}",
+            slot: AskableQuestionSlot.Symbol, example: "شگویا", v2Only: true),
+        // Kept on one symbol by owner decision (OQ-151): the answer is not yet reliable for every company.
+        new("sales-mix", "production-sales", "product_revenue_mix", "ترکیب فروش محصولات کگهر",
+            "ترکیب فروش محصولات کگهر را بررسی کن", isFixedExample: true,
+            englishLabel: "Product sales mix", englishQuestion: "product revenue mix for کگهر"),
+        // The product name belongs to one company, so the question cannot take another symbol.
+        new("product-trend", "production-sales", "product_sales_trend", "روند فروش گندله کگهر در ۱۲ ماههٔ اخیر",
+            "روند فروش گندله کگهر در ۱۲ ماهه اخیر چطور بوده؟", isFixedExample: true),
+        new("ranking", "production-sales", "monthly_sales_quality_ranking", "رتبه‌بندی گزارش‌های ماهانه",
+            "رتبه‌بندی گزارش‌های ماهانه را نشان بده"),
+
+        new("option-calls", "options", OptionComparisonCapability.Code, $"اختیار خرید {Slot}",
+            slot: AskableQuestionSlot.Symbol, example: "اخابر", detail: "هزینهٔ مؤثر · سربه‌سر · نرخ ضمنی",
+            v2Only: true, gate: AskableQuestionGate.OptionStarterCard),
+        new("option-contract-analysis", "options", OptionAnalyticsCapability.ContractAnalysisCode, $"تحلیل {Slot}",
+            slot: AskableQuestionSlot.Contract, example: "ضمخا۹۰۲۱", v2Only: true, gate: AskableQuestionGate.OptionStarterCard),
+        new("option-volatility", "options", OptionAnalyticsCapability.VolatilityCode, $"نوسان ضمنی و تاریخی {Slot}",
+            slot: AskableQuestionSlot.Symbol, example: "اخابر", v2Only: true, gate: AskableQuestionGate.OptionStarterCard),
+        new("option-scenario", "options", OptionAnalyticsCapability.ScenarioCode, $"سود و زیان {Slot} در سررسید",
+            slot: AskableQuestionSlot.Contract, example: "ضمخا۹۰۲۱", v2Only: true, gate: AskableQuestionGate.OptionStarterCard)
+    ];
+}

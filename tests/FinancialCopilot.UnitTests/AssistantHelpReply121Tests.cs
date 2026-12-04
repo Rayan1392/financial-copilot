@@ -245,22 +245,25 @@ public sealed class AssistantHelpReply121Tests
 
     // ---- 2.3 and 2.4: reply text, actions, availability, routing of the samples ----
 
+    // Feature 183: the samples come from the askable question catalog. With the optional switches off it lists two
+    // topics; the Persian reply shows the first question of each, the English reply every question with an English wording.
     private const string PersianReply =
-        "سلام! من ساپیو، دستیار هوشمند بازار هستم و می‌توانم فروش ماهانه، گزارش فصلی، ترازنامه و ترکیب فروش شرکت‌های بورسی را نشان بدهم. برای نمونه بپرسید:\n" +
-        "• روند فروش ماهانه کگل را نشان بده\n" +
-        "• گزارش فصلی کگل را نشان بده\n" +
-        "• ترازنامه کگل را نشان بده\n" +
-        "• ترکیب فروش محصولات کگل";
+        "سلام! من ساپیو، دستیار هوشمند بازار سرمایه هستم. الان به ۷ پرسش در ۲ موضوع پاسخ می‌دهم. برای نمونه بپرسید:\n" +
+        "• عملکرد مالی فصلی فولاد را بررسی کن\n" +
+        "• روند فروش ماهانه کگهر را نشان بده";
 
     private const string EnglishReply =
         "Hello! I am Sapio, your market assistant. I can show monthly sales, quarterly reports, balance sheets and product sales mix for listed companies. For example, ask:\n" +
-        "• monthly sales trend for کگل\n" +
-        "• show کگل quarterly income statement\n" +
-        "• show کگل balance sheet\n" +
-        "• product revenue mix for کگل";
+        "• show فولاد quarterly income statement\n" +
+        "• show فاذر balance sheet\n" +
+        "• cash flow statement for اخابر\n" +
+        "• monthly sales trend for کگهر\n" +
+        "• product revenue mix for کگهر";
 
-    private static AssistantHelpReplyComposer Composer(FinancialDataChatProvider provider = FinancialDataChatProvider.NoavaranAmin) =>
-        new(Registry, new ChatCapabilityAvailability(provider));
+    private static AssistantHelpReplyComposer Composer(
+        FinancialDataChatProvider provider = FinancialDataChatProvider.NoavaranAmin,
+        Feature161CashFlowRoutingScope? cashFlowScope = null) =>
+        new(AskableQuestionCatalog183Tests.Catalog(new ChatCapabilityAvailability(provider), cashFlowScope: cashFlowScope), Registry);
 
     [Fact]
     public void Composer_ReturnsTheExactTextInBothLanguages()
@@ -270,19 +273,15 @@ public sealed class AssistantHelpReply121Tests
     }
 
     [Fact]
-    public void Composer_ReturnsTheFourActionsInOrder()
+    public void Composer_ReturnsOneActionPerListedTopicInOrder()
     {
         var actions = Composer().Compose("fa").Actions.ToArray();
 
+        Assert.Equal(["assistant_help:quarterly-report", "assistant_help:monthly-sales"], actions.Select(action => action.Id));
+        Assert.Equal(["عملکرد مالی فصلی فولاد", "روند فروش ماهانه کگهر"], actions.Select(action => action.LocalizedLabel));
+        Assert.Equal(["financial_statement_table", "monthly_activity_trend"], actions.Select(action => action.CapabilityCode));
         Assert.Equal(
-            ["assistant_help:monthly_sales", "assistant_help:quarterly_report", "assistant_help:balance_sheet", "assistant_help:product_mix"],
-            actions.Select(action => action.Id));
-        Assert.Equal(["روند فروش ماهانه", "گزارش فصلی", "ترازنامه", "ترکیب فروش محصولات"], actions.Select(action => action.LocalizedLabel));
-        Assert.Equal(
-            ["monthly_activity_trend", "financial_statement_table", "financial_statement_table", "product_revenue_mix"],
-            actions.Select(action => action.CapabilityCode));
-        Assert.Equal(
-            ["روند فروش ماهانه کگل را نشان بده", "گزارش فصلی کگل را نشان بده", "ترازنامه کگل را نشان بده", "ترکیب فروش محصولات کگل"],
+            ["عملکرد مالی فصلی فولاد را بررسی کن", "روند فروش ماهانه کگهر را نشان بده"],
             actions.Select(action => action.Message));
         Assert.All(actions, action =>
         {
@@ -292,22 +291,32 @@ public sealed class AssistantHelpReply121Tests
             Assert.Equal(Registry.Version, action.RegistryVersion);
         });
         Assert.Equal(
-            ["Monthly sales trend", "Quarterly report", "Balance sheet", "Product sales mix"],
+            ["Quarterly report", "Balance sheet", "Cash flow statement", "Monthly sales trend", "Product sales mix"],
             Composer().Compose("en").Actions.Select(action => action.LocalizedLabel));
+    }
+
+    [Fact]
+    public void Composer_WithEveryAnswerOn_ShowsOneSamplePerTopicAndTheCatalogSize()
+    {
+        var reply = new AssistantHelpReplyComposer(AskableQuestionCatalog183Tests.CatalogWithEverythingOn(), Registry).Compose("fa");
+
+        Assert.StartsWith("سلام! من ساپیو، دستیار هوشمند بازار سرمایه هستم. الان به ۱۹ پرسش در ۶ موضوع پاسخ می‌دهم. برای نمونه بپرسید:", reply.Text);
+        Assert.Equal(
+            ["assistant_help:fund-holders", "assistant_help:major-shareholders", "assistant_help:valuation-gauges", "assistant_help:quarterly-report",
+                "assistant_help:monthly-sales", "assistant_help:option-calls"],
+            reply.Actions.Select(action => action.Id));
+        Assert.Contains("• کدام صندوق‌ها فولاد دارند؟", reply.Text);
+        Assert.Contains("• اختیار خرید اخابر", reply.Text);
     }
 
     [Fact]
     public void CashFlowHelpSample_IsVisibleOnlyWhenFeature161RoutingIsActive()
     {
-        var enabled = new AssistantHelpReplyComposer(Registry,
-            new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin),
-            new Feature161CashFlowRoutingScope(true, Feature154RoutingScope.V2)).Compose("fa");
-        Assert.Contains(enabled.Actions, action => action.Id == "assistant_help:cash_flow_statement");
+        var enabled = Composer(cashFlowScope: new Feature161CashFlowRoutingScope(true, Feature154RoutingScope.V2)).Compose("en");
+        Assert.Contains(enabled.Actions, action => action.Id == "assistant_help:cash-flow");
 
-        var disabled = new AssistantHelpReplyComposer(Registry,
-            new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin),
-            new Feature161CashFlowRoutingScope(false, Feature154RoutingScope.V2)).Compose("fa");
-        Assert.DoesNotContain(disabled.Actions, action => action.Id == "assistant_help:cash_flow_statement");
+        var disabled = Composer(cashFlowScope: new Feature161CashFlowRoutingScope(false, Feature154RoutingScope.V2)).Compose("en");
+        Assert.DoesNotContain(disabled.Actions, action => action.Id == "assistant_help:cash-flow");
     }
 
     [Fact]
@@ -315,10 +324,9 @@ public sealed class AssistantHelpReply121Tests
     {
         var reply = Composer(FinancialDataChatProvider.CyclicalWaves).Compose("fa");
 
-        Assert.Equal(["assistant_help:quarterly_report", "assistant_help:balance_sheet"], reply.Actions.Select(action => action.Id));
-        Assert.Contains("• گزارش فصلی کگل را نشان بده", reply.Text);
-        Assert.DoesNotContain("روند فروش ماهانه کگل", reply.Text);
-        Assert.DoesNotContain("ترکیب فروش محصولات کگل", reply.Text);
+        Assert.Equal(["assistant_help:quarterly-report"], reply.Actions.Select(action => action.Id));
+        Assert.Contains("• عملکرد مالی فصلی فولاد را بررسی کن", reply.Text);
+        Assert.DoesNotContain("روند فروش ماهانه", reply.Text);
     }
 
     [Theory]
@@ -326,14 +334,14 @@ public sealed class AssistantHelpReply121Tests
     [InlineData("en")]
     public void Samples_RouteToTheirCapabilityThroughTheInterpreter(string language)
     {
-        var interpreter = new DeterministicCapabilityInterpreter(Registry);
+        var interpreter = new DeterministicCapabilityInterpreter(
+            Registry, null, Feature154RoutingScope.V2, new Feature161CashFlowRoutingScope(true, Feature154RoutingScope.V2));
 
         Assert.All(Composer().Compose(language).Actions, action =>
         {
             var interpretation = interpreter.Interpret(action.Message);
             Assert.Equal(action.CapabilityCode, interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode);
             Assert.Empty(interpretation.MissingSlots);
-            Assert.Equal([Symbol], interpretation.EntityMentions.Where(entity => entity.EntityType != "product").Select(entity => entity.Text));
         });
     }
 

@@ -32,6 +32,11 @@ export const FA_TERMINOLOGY: readonly TermRule[] = [
     note: "Standard spelling with a zero-width non-joiner (U+200C): جست‌وجو، جست‌وجوی.",
   },
   {
+    preferred: "تولید و فروش",
+    avoid: ["فروش و تولید"],
+    note: "The market's word order («گزارش تولید و فروش»); owner correction of 2026-12-03 (Feature 183).",
+  },
+  {
     preferred: "تحلیل‌اپ",
     avoid: ["TahlilApp"],
     note: "Inside Persian text the partner is named in Persian; Latin stays only in code and API names.",

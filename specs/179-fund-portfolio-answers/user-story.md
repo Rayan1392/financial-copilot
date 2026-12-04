@@ -90,6 +90,7 @@ Slice 2 — card in the chat:
    - Each column is matched by its header text inside its block, not by a fixed address.
    - Sale quantities are stored as positive numbers, whatever sign the file uses.
    - The «جمع» row is stored as the section total, not as a holding.
+   - *Changed by BUG-099: the sheet's section comes from its numbered title («1-1- سرمایه گذاری در سهام …»), «پورتفوی» and «طی دوره» are accepted, «-» cells are zero, and a missing equity sheet only warns when fund-unit or fixed-income sheets were read; see `changes/codal-workbook-variants/user-story.md`.*
 4. **Instrument kind.** An equity-sheet row whose name starts with «اختیار خرید» or «اختیار فروش» is an option. A name starting with «ح.» or containing «حق تقدم» is a right. Other rows are shares. Rows of «واحدهای صندوق» are fund units, rows of «اوراق» are fixed-income securities, and rows of «سپرده» are bank deposits.
 5. **Total assets.** The value is taken from the constant denominator of the weight formulas when every weight formula has the same one. Otherwise it is computed as Σ ending value ÷ Σ weight of the equity rows. The method used is stored with the value.
 6. **Excel errors.** `#REF!`, `#N/A`, `#NAME?`, `#DIV/0!` and `#VALUE!` never become zero; the cell is stored as missing and an issue is raised.

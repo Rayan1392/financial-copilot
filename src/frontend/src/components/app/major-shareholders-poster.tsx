@@ -106,9 +106,12 @@ export function MajorShareholdersPoster({
         gap: story ? 14 : 12,
       }}
     >
+      {/* BUG-098: the picture keeps each element's on-screen size, so short labels are kept on one line. */}
       <div className="flex items-baseline justify-between text-[15px] text-muted-foreground">
         <span className="text-[20px] font-extrabold text-foreground">ساپیو</span>
-        <span className="tabular-nums font-fanum">{jalaliDayText(set.current.jalali)}</span>
+        <span className="whitespace-nowrap tabular-nums font-fanum">
+          {jalaliDayText(set.current.jalali)}
+        </span>
       </div>
 
       <div>
@@ -165,7 +168,7 @@ export function MajorShareholdersPoster({
                 <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground">
                   {change.name}
                 </p>
-                <p className="text-[12px] tabular-nums font-fanum text-muted-foreground">
+                <p className="whitespace-nowrap text-[12px] tabular-nums font-fanum text-muted-foreground">
                   {metaOf(change)}
                 </p>
               </div>
@@ -195,7 +198,7 @@ export function MajorShareholdersPoster({
       </ul>
 
       <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground">
-        <span>منبع: TSETMC · {MAJOR_SHAREHOLDERS_NOT_ADVICE}</span>
+        <span className="whitespace-nowrap">منبع: TSETMC · {MAJOR_SHAREHOLDERS_NOT_ADVICE}</span>
         <span dir="ltr" className="font-semibold text-foreground">
           {new URL(SAPIO_SITE_URL).host}
         </span>
@@ -226,11 +229,11 @@ function Total({
         tone === "up" ? "bg-emerald/10 text-emerald" : "bg-rose/10 text-rose",
       )}
     >
-      <p className="flex items-center gap-1.5 text-[15px]">
+      <p className="flex items-center gap-1.5 whitespace-nowrap text-[15px]">
         <Icon className="size-4 rtl:-scale-x-100" aria-hidden />
         {label}
       </p>
-      <p className="text-[24px] font-extrabold leading-snug tabular-nums font-fanum">
+      <p className="whitespace-nowrap text-[24px] font-extrabold leading-snug tabular-nums font-fanum">
         {parts.figure} <span className="text-[14px] font-medium">{parts.unit}</span>
       </p>
     </div>

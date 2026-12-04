@@ -1,14 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { PromptInput } from "@/components/app/prompt-input";
+import { ComposerFinePrint, PromptInput } from "@/components/app/prompt-input";
 import { MessageList } from "@/components/app/message-list";
-import { NewChatIntroduction } from "@/components/app/new-chat-introduction";
-import { StarterCardGrid } from "@/components/app/starter-card-grid";
-import { StarterSymbolPickerDialog } from "@/components/app/starter-symbol-picker-dialog";
-import { useMemo, useState } from "react";
+import { NewChatHome } from "@/components/app/new-chat-home";
+import { QuestionSymbolPickerDialog } from "@/components/app/question-symbol-picker-dialog";
+import { useCallback, useMemo, useState } from "react";
 import { useNewChatIntent } from "@/lib/chat/new-chat-intent";
-import { homeStarterPrompts, starterPickerSymbols } from "@/lib/chat/starter-prompts";
-import { useStarterSelection } from "@/lib/chat/use-starter-selection";
-import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
+import { pickerWatchlistSymbols, type ComposerSeed } from "@/lib/chat/question-catalog";
+import { useQuestionCatalog } from "@/lib/chat/use-question-catalog";
+import { useQuestionSelection } from "@/lib/chat/use-question-selection";
 import { useFollowedSymbols } from "@/lib/workspace/queries";
 import { ChatErrorNotice } from "@/components/app/chat-error-notice";
 import { useStartChat } from "@/lib/chat/use-start-chat";
@@ -18,39 +17,50 @@ export const Route = createFileRoute("/_app/chat")({
   component: NewChatPage,
 });
 
+interface Seed {
+  text: string;
+  selection?: { start: number; end: number };
+  version: number;
+}
+
 function NewChatPage() {
   const navigate = useNavigate();
   const startChat = useStartChat({
     navigateToThread: (threadId) => navigate({ to: "/c/$threadId", params: { threadId } }),
   });
   const { submit, pendingMessage } = startChat;
-  // A symbol row in the market column sends its question here: submit it, or seed the composer with it.
-  const [seed, setSeed] = useState({ text: "", version: 0 });
+  // A symbol row in the market column sends its question here: submit it, or seed the composer with it. A fund or
+  // contract question of the catalog seeds the composer too, with its example selected.
+  const [seed, setSeed] = useState<Seed>({ text: "", version: 0 });
   useNewChatIntent("/chat", ({ submitQuestion, prefillQuestion }) => {
     if (prefillQuestion)
       setSeed((current) => ({ text: prefillQuestion, version: current.version + 1 }));
     if (submitQuestion) submit(submitQuestion);
   });
-  // The starter cards; an optional card (the valuation gauges) is shown only while the API reports its capability
-  // available. A symbol card opens the symbol picker, which offers the watchlist symbols first.
+  const prefill = useCallback((next: ComposerSeed) => {
+    setSeed((current) => ({
+      text: next.text,
+      selection: { start: next.selectionStart, end: next.selectionEnd },
+      version: current.version + 1,
+    }));
+  }, []);
+  // Feature 183: the askable question catalog. A symbol question opens the symbol picker, which offers the watchlist
+  // symbols first.
+  const catalog = useQuestionCatalog();
   const followed = useFollowedSymbols();
-  const { valuationGaugeCards, optionComparisonStarterCard } = useChatCapabilityAvailability();
-  const starterPrompts = useMemo(
-    () => homeStarterPrompts({ valuationGaugeCards, optionComparisonStarterCard }),
-    [valuationGaugeCards, optionComparisonStarterCard],
-  );
   const watchlistSymbols = useMemo(
-    () => starterPickerSymbols(followed.data?.symbols ?? []),
+    () => pickerWatchlistSymbols(followed.data?.symbols ?? []),
     [followed.data],
   );
-  const starter = useStarterSelection(submit);
+  const slotToken = catalog.data?.slotToken ?? "";
+  const selection = useQuestionSelection({ slotToken, submit, prefill });
 
   return (
     <>
-      {/* The intro scrolls in its own region so the composer below stays pinned on short viewports
-          (same structure as the thread page). m-auto centers without clipping overflowing content. */}
+      {/* The page scrolls in its own region. While the chat is empty the composer sits inside it, in the middle of
+          the column; with the first question it returns to the bottom, as on the thread page. */}
       <div
-        className={`min-h-0 flex-1 overflow-y-auto scrollbar-thin ${pendingMessage ? "" : "flex p-8"}`}
+        className={`min-h-0 flex-1 overflow-y-auto scrollbar-thin ${pendingMessage ? "" : "flex flex-col px-6 pt-6 md:px-8"}`}
       >
         {pendingMessage ? (
           <MessageList
@@ -60,36 +70,47 @@ function NewChatPage() {
             onSuggested={submit}
           />
         ) : (
-          <div
-            dir="rtl"
-            className="m-auto max-w-3xl w-full py-6 md:py-10 text-center animate-fade-up"
-          >
-            <NewChatIntroduction />
-            <StarterCardGrid
-              prompts={starterPrompts}
+          <>
+            <NewChatHome
+              catalog={catalog.data}
+              failed={catalog.isError}
+              onRetry={() => void catalog.refetch()}
               disabled={startChat.isPending}
-              onSelect={starter.select}
+              onSelect={selection.select}
+              composer={
+                <PromptInput
+                  key={seed.version}
+                  variant="inline"
+                  initialValue={seed.text}
+                  initialSelection={seed.selection}
+                  onSubmit={submit}
+                  loading={startChat.isPending}
+                  showAssistedQuery
+                />
+              }
             />
-          </div>
+            <ComposerFinePrint showReleaseVersion className="mt-auto shrink-0 py-4" />
+          </>
         )}
       </div>
-      <StarterSymbolPickerDialog
-        prompt={starter.prompt}
-        open={starter.open}
+      <QuestionSymbolPickerDialog
+        question={selection.question}
+        slotToken={slotToken}
+        open={selection.open}
         watchlistSymbols={watchlistSymbols}
-        onPick={starter.pick}
-        onClose={starter.close}
-        onCloseAutoFocus={starter.restoreFocus}
+        onPick={selection.pick}
+        onClose={selection.close}
+        onCloseAutoFocus={selection.restoreFocus}
       />
       <ChatErrorNotice failure={startChat.failure} />
-      <PromptInput
-        key={seed.version}
-        initialValue={seed.text}
-        onSubmit={submit}
-        loading={startChat.isPending}
-        showAssistedQuery
-        showReleaseVersion
-      />
+      {pendingMessage && (
+        <PromptInput
+          onSubmit={submit}
+          loading={startChat.isPending}
+          showAssistedQuery
+          showReleaseVersion
+        />
+      )}
     </>
   );
 }

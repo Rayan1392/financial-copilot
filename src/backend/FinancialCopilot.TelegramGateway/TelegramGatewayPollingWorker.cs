@@ -23,6 +23,7 @@ public sealed class TelegramGatewayPollingWorker(
 
         offset = await LoadOffsetAsync(stoppingToken);
         if (settings.DeleteWebhookOnStart) await telegram.DeleteWebhookAsync(stoppingToken);
+        if (settings.RegisterCommandsOnStart) await RegisterCommandsAsync(stoppingToken);
         logger.LogInformation("Telegram Gateway polling started with persisted offset {Offset}.", offset);
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -54,6 +55,37 @@ public sealed class TelegramGatewayPollingWorker(
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
+    }
+
+    /// <summary>
+    /// Feature 183: registers the command menu once per start. The menu is a convenience, so a failure is logged and
+    /// polling goes on; the next start registers it again.
+    /// </summary>
+    internal async Task<bool> RegisterCommandsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await telegram.SetMyCommandsAsync(TelegramBotCommandMenu.Commands, cancellationToken);
+            if (result.Succeeded)
+            {
+                logger.LogInformation(
+                    "Telegram bot command menu registered with {CommandCount} commands.", TelegramBotCommandMenu.Commands.Count);
+                return true;
+            }
+
+            logger.LogWarning("Telegram bot command menu was not registered ({ErrorCode}).", result.ErrorCode);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                "Telegram bot command menu was not registered ({ExceptionType}).", exception.GetType().Name);
+        }
+
+        return false;
     }
 
     internal async Task<bool> ProcessUpdatesAsync(
@@ -244,8 +276,9 @@ public sealed class TelegramGatewayPollingWorker(
         {
             // Change «sol-deep-analysis-web-search» (T13): an analysis offer button can run for up to about 90 s, so it
             // is answered before the primary call and the button stops spinning at once. Other callbacks are unchanged.
+            // Feature 183: an askable question button runs a full answer, so it is answered first too.
             var answeredFirst = FinancialCopilot.Application.AI.GroundedAnalysis.GroundedAnalysisOfferActions
-                .IsOfferAction(callback.Data);
+                .IsOfferAction(callback.Data) || AskableQuestionCallbacks.IsQuestionAction(callback.Data);
             if (answeredFirst)
                 await telegram.AnswerCallbackQueryAsync(callback.Id, cancellationToken);
             await telegram.SendChatActionAsync(callbackChat.Id, "typing", cancellationToken);

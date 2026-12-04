@@ -3,6 +3,21 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.51.0
+
+- Released on 2026-12-04 (MINOR: three Added items, one Fixed). Feature 181 TSETMC major shareholders (admin page,
+  scheduled and manual runs); Feature 181 change `history-backfill` (lists of earlier days, admin-started); Feature 182
+  major shareholders answers in chat with four pictures; BUG-096 fund workbooks with external links (another session's
+  commit `903831fe`, merged locally into develop as `64e83936`; owner approved shipping it).
+- Two migrations ran on API start (owner acknowledged, no backup): `Feature181MajorShareholders`,
+  `Feature181ShareholderBackfill`. No Telegram gateway change.
+- Switches, all default off: `TsetmcShareholders__Enabled`, `TsetmcShareholders__ScheduleEnabled` (then
+  `docker compose up -d api worker`), `MajorShareholdersAnswers__Enabled` (then `docker compose up -d api`).
+- Release commit `597d2dca`; prod merge `5547beff`; annotated tag `v1.51.0`. Deploy run 47215659750 succeeded;
+  `/releases` lists 1.51.0 first. prod and develop still differ only in the same four pre-existing files.
+- Open: Feature 181 AC-10, backfill AC-12/AC-13, Feature 182 AC-15 and AC-16 (capital increases on production data,
+  before `MajorShareholdersAnswers__Enabled`).
+
 ## Release 1.50.0
 
 - Released on 2026-12-03 (MINOR: two Added items). Feature 180 fund holders answers («کدام صندوق‌ها X دارند/وارد/خارج

@@ -324,6 +324,55 @@ describe("MajorShareholdersPoster", () => {
   });
 });
 
+// BUG-098: a picture keeps each element's on-screen size, so a short label that another browser lays out a little wider
+// would wrap inside it and spill over the next line. These labels must stay on one line.
+describe("one-line labels in the pictures (BUG-098)", () => {
+  const oneLine = (elements: Iterable<Element>) => {
+    const list = [...elements];
+    expect(list.length).toBeGreaterThan(0);
+    for (const element of list) expect(element).toHaveClass("whitespace-nowrap");
+  };
+
+  it("keeps the legend, tiles, counts, percents and pills of the whole card on one line", () => {
+    render(
+      <AnswerSharePicture width={560}>
+        <MajorShareholdersCard data={shareholdersCard()} view="list" window="latest" />
+      </AnswerSharePicture>,
+    );
+
+    oneLine(screen.getByTestId("major-shareholders-ownership").querySelectorAll("p > span"));
+    const tiles = screen.getByTestId("major-shareholders-tiles");
+    oneLine(tiles.querySelectorAll("dt"));
+    oneLine(tiles.querySelectorAll("dt + dd"));
+    const rows = screen.getByTestId("major-shareholders-rows");
+    oneLine(rows.querySelectorAll("[title]"));
+    oneLine(within(rows).getAllByText(/^[۰-۹٫]+٪$/));
+    oneLine([within(rows).getByText("زیر ۱٪"), within(rows).getByText(/^قبلاً/)]);
+    oneLine(rows.querySelectorAll(".rounded-full"));
+  });
+
+  it("keeps the group headings and the second line of each change on one line", () => {
+    render(
+      <AnswerSharePicture width={560}>
+        <MajorShareholdersCard data={shareholdersCard()} view="changes" window="latest" />
+      </AnswerSharePicture>,
+    );
+
+    const changes = screen.getByTestId("major-shareholders-changes");
+    oneLine(changes.querySelectorAll("h4"));
+    oneLine(changes.querySelectorAll("li > p:last-child > span"));
+  });
+
+  it("keeps the date, totals, row lines and source of a poster on one line", () => {
+    render(<MajorShareholdersPoster data={shareholdersCard()} set={changeSet()} format="post" />);
+
+    const poster = screen.getByTestId("major-shareholders-poster-post");
+    oneLine([within(poster).getByText("۱۱ آذر ۱۴۰۵"), within(poster).getByText(/^منبع: TSETMC/)]);
+    oneLine([within(poster).getByText("خرید"), within(poster).getByText("فروش")]);
+    oneLine(within(poster).getAllByText(/ · /, { selector: "li p" }));
+  });
+});
+
 describe("the pictures of a major shareholders answer", () => {
   it("offers the changes, the whole card, an Instagram post and a story", () => {
     const formats = majorShareholdersPictures(shareholdersCard(), "latest");

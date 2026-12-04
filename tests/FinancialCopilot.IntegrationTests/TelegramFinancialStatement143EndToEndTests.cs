@@ -391,6 +391,7 @@ internal sealed class GatewayHarness : IAsyncDisposable
             // other fixtures start in parallel; a 15-second client timeout intermittently cut the request body read.
             RequestTimeoutSeconds = 60,
             DeleteWebhookOnStart = false,
+            RegisterCommandsOnStart = false,
             OffsetFilePath = Path.Combine(stateDirectory, "offset.txt"),
             IdempotencyFilePath = Path.Combine(stateDirectory, "idempotency.json")
         };

@@ -1080,7 +1080,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 : isMonthlyActivityTrend ? "monthly_activity_trend"
                 : "agent_tool_selection";
             var companySymbol = isMonthlyActivityTrend
-                ? MonthlyActivityTrendIntentRules.ExtractCompanySymbol(request.Message)
+                ? MonthlyActivityTrendCompany(request)
                 : null;
             var product = isMonthlyProductTrend
                 ? MonthlyProductTrendIntentRules.BuildQuery(request.Message).ProductText
@@ -1137,9 +1137,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
 
         if (isMonthlyActivityTrend)
         {
-            // Feature 178: when the dialogue gate read the company from a mistyped symbol, that symbol is the company.
-            var symbol = request.SemanticFrame?.EntityCorrection?.Symbol
-                ?? MonthlyActivityTrendIntentRules.ExtractCompanySymbol(request.Message);
+            var symbol = MonthlyActivityTrendCompany(request);
             if (symbol is null)
             {
                 stepActivity?.SetTag("workflow.intent", "MonthlyActivityTrend");
@@ -2861,6 +2859,15 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             SemanticOutcome: DialogueOutcome.Unsupported, SemanticOutcomeReasonCode: outcome.ReasonCode,
             SemanticReplyLanguage: replyLanguage);
     }
+
+    /// <summary>
+    /// BUG-105: the company the question was understood to name: Feature 178's corrected symbol, then the validated
+    /// frame's company; the text parser is used only when the frame has no company (V1, rollback, unframed).
+    /// </summary>
+    internal static string? MonthlyActivityTrendCompany(AiQueryRequest request) =>
+        request.SemanticFrame?.EntityCorrection?.Symbol
+        ?? request.SemanticFrame?.Value(QuerySlotType.CompanyOrSymbol)
+        ?? MonthlyActivityTrendIntentRules.ExtractCompanySymbol(request.Message);
 
     private static string MonthlyActivityTrendNotFoundText(string symbol) =>
         $"اطلاعات روند فروش ماهانه برای نماد «{symbol}» در پایگاه داده یافت نشد.";

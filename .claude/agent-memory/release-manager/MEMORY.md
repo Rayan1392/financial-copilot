@@ -3,6 +3,15 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.56.1
+
+- Released on 2026-12-04 (PATCH: one Fixed). BUG-105 (also BUG-054), change 077 «use-understood-company-on-trend-route»,
+  PR #17: the monthly sales trend route uses the understood company («چارت روند فروش فولاد», «...نماد شرکت فرابورس...»).
+  The Telegram `/ask` line stays held back under `[Unreleased]`.
+- No migration, no `.env` change, no Telegram gateway change.
+- Release commit on develop `chore(release): v1.56.1`, then develop merged into prod. Tag `v1.56.1` on `origin/prod`,
+  pushed by the owner (tag push refused from the cloud session).
+
 ## Release 1.54.0
 
 - Released on 2026-12-04 (MINOR: notable Changed item, two Fixed). Change 179 «funds-table-redesign» (funds table with

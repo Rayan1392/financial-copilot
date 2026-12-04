@@ -65,6 +65,14 @@ export type FundImportUnresolvedLine = {
   noListedSymbolByDefault?: boolean;
 };
 
+export type FundImportFundContext = {
+  fundId: string | null;
+  existingMonth: StoredFundReportRef | null;
+  previousMonthOnFile: boolean;
+  checks: FundImportPreview["checks"];
+  issues: FundImportPreview["issues"];
+};
+
 export type FundImportPreview = {
   previewId: string;
   expiresAtUtc: string;
@@ -80,6 +88,8 @@ export type FundImportPreview = {
   alreadyImported: StoredFundReportRef | null;
   existingMonth: StoredFundReportRef | null;
   previousMonthOnFile: boolean;
+  /** Change fund-selection-by-symbol: funds whose report name equals this one, when there are several (no proposal then). */
+  fundCandidates?: FundIdentity[] | null;
   sections: {
     equityRows: number;
     heldAtMonthEnd: number;
@@ -178,6 +188,13 @@ export const fundPortfolioAdminApi = {
       body: form,
     });
   },
+  /** Change fund-selection-by-symbol: same-month report and previous-month checks for the chosen fund (null: new fund). */
+  fundContext: (previewId: string, fundId: string | null) =>
+    financialCopilotApi<FundImportFundContext>(
+      `/api/v1/admin/fund-portfolio-imports/${encodeURIComponent(previewId)}/fund-context${
+        fundId ? `?fundId=${encodeURIComponent(fundId)}` : ""
+      }`,
+    ),
   confirm: (previewId: string, body: FundImportConfirmBody) =>
     financialCopilotApi<FundImportConfirmResult>(
       `/api/v1/admin/fund-portfolio-imports/${encodeURIComponent(previewId)}/confirm`,

@@ -199,6 +199,73 @@ public sealed class FundPortfolioImportUseCases179Tests
         Assert.Equal(FundImportFailure.AliasTaken, result.Failure);
     }
 
+    // ---- Change fund-selection-by-symbol (BUG-101) ----
+
+    private GetFundImportFundContextUseCase FundContext => new(reader, store, catalog, clock);
+
+    /// <summary>Two funds of one family whose reports carry the same name: «اهرم» (first) and «اهرم۲».</summary>
+    private async Task<(Guid First, Guid Second)> TwoFundsWithOneReportNameAsync()
+    {
+        await ConfirmAsync((await PreviewAsync(File(1), Disclosure("1405/08/30", Aban, Line("فولاد مبارکه اصفهان", 100, 0, 0, 100)))).PreviewId);
+        var secondInstrument = Guid.NewGuid();
+        catalog.Add(new FundInstrumentRef(secondInstrument, "اهرم۲", "صندوق اهرمی مفید ۲", "IRTKMOF20001"));
+        var preview = await PreviewAsync(File(2), Disclosure("1405/07/30", Mehr, Line("فولاد مبارکه اصفهان", 0, 50, 0, 50)));
+        var second = await Confirm.ExecuteAsync(new FundImportConfirmRequest(preview.PreviewId, null,
+            new FundImportNewFund(secondInstrument, null, []), [], false, Actor, "corr"), CancellationToken.None);
+        Assert.Equal(FundImportOutcome.Imported, second.Outcome);
+        return (store.Funds[0].FundId, second.FundId!.Value);
+    }
+
+    [Fact]
+    public async Task SameReportNameForTwoFunds_ProposesNoFund_AndListsBoth()
+    {
+        var (first, second) = await TwoFundsWithOneReportNameAsync();
+
+        var preview = await PreviewAsync(File(3), Disclosure("1405/08/30", Aban, Line("فولاد مبارکه اصفهان", 50, 0, 0, 50)));
+
+        Assert.Null(preview.ProposedFund);
+        Assert.Null(preview.ExistingMonth); // no «replace» offered for the first fund's Aban report
+        Assert.False(preview.PreviousMonthOnFile);
+        Assert.Equal(new[] { first, second }.Order(), preview.FundCandidates!.Select(fund => fund.FundId).Order());
+    }
+
+    [Fact]
+    public async Task ChosenFund_GetsItsOwnContext_AndIsImportedWithoutReplacingTheOtherFundsMonth()
+    {
+        var (first, second) = await TwoFundsWithOneReportNameAsync();
+        var preview = await PreviewAsync(File(3), Disclosure("1405/08/30", Aban, Line("فولاد مبارکه اصفهان", 50, 0, 0, 50)));
+
+        var forFirst = (await FundContext.ExecuteAsync(preview.PreviewId, first, Actor, CancellationToken.None)).Context!;
+        var forSecond = (await FundContext.ExecuteAsync(preview.PreviewId, second, Actor, CancellationToken.None)).Context!;
+        var forNew = (await FundContext.ExecuteAsync(preview.PreviewId, null, Actor, CancellationToken.None)).Context!;
+        var result = await ConfirmAsync(preview.PreviewId, second);
+
+        Assert.NotNull(forFirst.ExistingMonth);
+        Assert.Null(forSecond.ExistingMonth);
+        Assert.True(forSecond.PreviousMonthOnFile); // the second fund's Mehr report, 50 at its end
+        Assert.Contains(forSecond.Checks, check => check.Code == "PREVIOUS_MONTH" && check.Status == "ok");
+        Assert.Null(forNew.ExistingMonth);
+        Assert.Contains(forNew.Checks, check => check.Code == "PREVIOUS_MONTH" && check.Status == "info");
+        Assert.Equal(FundImportOutcome.Imported, result.Outcome);
+        Assert.Equal(second, result.FundId);
+        Assert.Equal(2, store.Reports.Count(report => report.Active && report.Commit.Disclosure.PeriodEndDate == Aban));
+    }
+
+    [Fact]
+    public async Task FundContext_RefusesAnUnknownFund_AnotherAdmin_AndAnExpiredPreview()
+    {
+        var preview = await PreviewAsync(File(1), Disclosure("1405/08/30", Aban, Line("فولاد مبارکه اصفهان", 100, 0, 0, 100)));
+
+        var unknown = await FundContext.ExecuteAsync(preview.PreviewId, Guid.NewGuid(), Actor, CancellationToken.None);
+        var notYours = await FundContext.ExecuteAsync(preview.PreviewId, null, "someone-else", CancellationToken.None);
+        clock.Advance(PreviewFundPortfolioImportUseCase.PreviewLifetime + TimeSpan.FromSeconds(1));
+        var expired = await FundContext.ExecuteAsync(preview.PreviewId, null, Actor, CancellationToken.None);
+
+        Assert.Equal(FundImportFailure.FundNotFound, unknown.Failure);
+        Assert.Equal(FundImportFailure.PreviewNotYours, notYours.Failure);
+        Assert.Equal(FundImportFailure.PreviewExpired, expired.Failure);
+    }
+
     // ---- Change delete-report ----
 
     [Fact]

@@ -1,6 +1,6 @@
 # Fix long company name extraction in monthly sales questions
 
-Status: Proposed — not approved
+Status: Superseded by `../use-understood-company-on-trend-route` (BUG-105, approved 2026-12-04)
 
 ## Discovery
 

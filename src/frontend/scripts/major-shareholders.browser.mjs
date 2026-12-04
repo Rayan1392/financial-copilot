@@ -6,7 +6,7 @@
 // Run: npm run test:major-shareholders-browser [-- --evidence <dir relative to the repository root>]
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
@@ -207,6 +207,36 @@ try {
     });
     record(`card phone 375 state ${data} dark`);
     await context.close();
+  }
+
+  // BUG-098: the PNG keeps each element's on-screen size. Another browser lays the text out a little wider; extra word
+  // spacing in the picture library's clone stands in for it, and no short label may take a second line. The PNG of the
+  // owner's case is drawn through the real renderer and saved.
+  for (const show of ["picture-card", "picture-changes", "post", "story"]) {
+    for (const data of ["khazamia", "default", "many", "capital"]) {
+      const { context, page } = await open(
+        { width: 800, height: 1100 },
+        `show=${show}&data=${data}`,
+        "light",
+      );
+      for (const spacing of ["0px", "2px", "4px"]) {
+        const wrapped = await page.evaluate((value) => window.cloneLabelLines(value), spacing);
+        assert.deepEqual(
+          wrapped,
+          [],
+          `${show} ${data} word spacing ${spacing}: labels on two lines`,
+        );
+      }
+      if (data === "khazamia" && show.startsWith("picture")) {
+        const png = await page.evaluate(() => window.picturePng());
+        await writeFile(
+          path.join(evidenceDir, `bug-098-${show}-khazamia.png`),
+          Buffer.from(png, "base64"),
+        );
+      }
+      record(`${show} ${data}: short labels stay on one line in the picture, also laid out wider`);
+      await context.close();
+    }
   }
 
   console.log(`\nScreenshots: ${evidenceDir}`);

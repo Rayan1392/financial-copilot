@@ -66,7 +66,7 @@ Status: Gate B: Approved by Kamran on 2026-12-04
 - [x] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no error.
 - [x] Acceptance criteria AC-1 – AC-11 checked; AC-12 is the owner's check after release.
 - [x] Reference docs and CHANGELOG updated.
-- [ ] Merged to `develop`, released per `AGENTS.md`; tag commands given to the owner.
+- [x] Merged to `develop` (PR #16), released as v1.56.0 per `AGENTS.md`; tag commands given to the owner.
 
 ## Verification (2026-12-04, cloud container)
 

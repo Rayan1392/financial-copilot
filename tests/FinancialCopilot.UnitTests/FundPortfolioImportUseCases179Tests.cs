@@ -199,7 +199,7 @@ public sealed class FundPortfolioImportUseCases179Tests
         Assert.Equal(FundImportFailure.AliasTaken, result.Failure);
     }
 
-    // ---- Change fund-selection-by-symbol (BUG-100) ----
+    // ---- Change fund-selection-by-symbol (BUG-101) ----
 
     private GetFundImportFundContextUseCase FundContext => new(reader, store, catalog, clock);
 

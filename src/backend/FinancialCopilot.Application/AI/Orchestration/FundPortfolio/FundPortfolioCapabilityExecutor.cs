@@ -19,6 +19,11 @@ public sealed class FundPortfolioCapabilityExecutor(IGetFundPortfolioCardUseCase
         QueryExecutionContext context,
         CancellationToken cancellationToken)
     {
+        // BUG-100: a mistyped fund name with close funds asks "did you mean"; the funds are the reply's buttons. Free, like
+        // Feature 178's question for a mistyped symbol.
+        if (FundPortfolioRequest.ParseChoiceSlot(frame.Value(QuerySlotType.MetricSet)) is { } typedName)
+            return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.ClarificationRequired,
+                DialogueOutcomeReasonCodes.EntityAmbiguous, FundNameCorrection.DidYouMean(typedName, context.ReplyLanguage));
         if (FundPortfolioRequest.ParseSlot(frame.Value(QuerySlotType.MetricSet)) is not { } request)
             return Missing(frame, DialogueOutcomeReasonCodes.RequiredInputMissing);
 

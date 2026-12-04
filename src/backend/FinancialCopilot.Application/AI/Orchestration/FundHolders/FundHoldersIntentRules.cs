@@ -9,8 +9,12 @@ public static class FundHoldersCapability
     public const string Code = "fund_holders";
 }
 
-/// <summary>A fallback match of the fixed rules: the request and the words that name the share.</summary>
-public sealed record FundHoldersMatch(FundHoldersRequest Request, string CompanyText);
+/// <summary>A match of the fixed rules: the request and the words that name the share.</summary>
+/// <param name="MistypedShare">
+/// BUG-100: the words are not a known share but a mistyped symbol (<see cref="MistypedShareMention"/>); the dialogue gate
+/// corrects them or asks "did you mean".
+/// </param>
+public sealed record FundHoldersMatch(FundHoldersRequest Request, string CompanyText, bool MistypedShare = false);
 
 /// <summary>
 /// Feature 180 requirements 2–3. The measure comes from the model's <c>operations</c> or from the question's words; the
@@ -203,11 +207,17 @@ public static class FundHoldersIntentRules
         : null;
 }
 
-/// <summary>Whether a message goes to the fund holders answer by the fixed rules (V2 only, fallback of the model).</summary>
+/// <summary>Whether a message goes to the fund holders answer by the fixed rules (V2 only).</summary>
 public interface IFundHoldersMatcher
 {
-    /// <summary>Null: the message keeps the route it has without this answer.</summary>
+    /// <summary>The fallback of the model (Feature 180 requirement 3). Null: the message keeps the route it has without this answer.</summary>
     Task<FundHoldersMatch?> MatchAsync(AiQueryRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// BUG-100: a match whose share word is a mistyped symbol, asked before the model; null for an exact share, a free
+    /// wording or another message, which keep Feature 180's order (the model first).
+    /// </summary>
+    Task<FundHoldersMatch?> MatchMistypedShareAsync(AiQueryRequest request, CancellationToken cancellationToken);
 }
 
 public sealed class FundHoldersMatcher(
@@ -215,7 +225,13 @@ public sealed class FundHoldersMatcher(
     ICanonicalQueryEntityResolver entityResolver,
     IFundAliasCatalog fundAliases) : IFundHoldersMatcher
 {
-    public async Task<FundHoldersMatch?> MatchAsync(AiQueryRequest request, CancellationToken cancellationToken)
+    public Task<FundHoldersMatch?> MatchAsync(AiQueryRequest request, CancellationToken cancellationToken) =>
+        MatchAnyAsync(request, cancellationToken);
+
+    public async Task<FundHoldersMatch?> MatchMistypedShareAsync(AiQueryRequest request, CancellationToken cancellationToken) =>
+        await MatchAnyAsync(request, cancellationToken) is { MistypedShare: true } match ? match : null;
+
+    private async Task<FundHoldersMatch?> MatchAnyAsync(AiQueryRequest request, CancellationToken cancellationToken)
     {
         if (request.Context?.InsightEventId is not null ||
             !availability.EvaluateForV2(CapabilityExecutionRoutes.FundHolders, FundHoldersCapability.Code).IsAvailable ||
@@ -233,6 +249,8 @@ public sealed class FundHoldersMatcher(
                 EntityResolutionResult.Resolved resolved when EntityResolutionMatchKinds.IsExact(resolved.Evidence.MatchKind) => match,
                 // Two companies with exactly this name: the existing clarification asks which one.
                 EntityResolutionResult.Ambiguous ambiguous when ambiguous.Candidates.Any(candidate => EntityResolutionMatchKinds.IsExact(candidate.MatchKind)) => match,
+                // BUG-100: «شکل» for «شگل», «فنلی» for «فملی»: the gate corrects the word or asks "did you mean".
+                var typo when MistypedShareMention.IsMistypedSymbol(match.CompanyText, typo) => match with { MistypedShare = true },
                 _ => null
             };
         }

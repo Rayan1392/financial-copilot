@@ -1,6 +1,6 @@
 # Tasks: Choose the Fund by Symbol on the Import Page
 
-Status: Gate A: Approved by Kamran on 2026-12-04 (BUG-100; the owner's message specified the correction: a fund chosen by hand is the fund the report is stored for, and no «replace» of another fund's report is offered). Gate B: Approved by Kamran on 2026-12-04 (same message, «انجامش بده» with this as priority 1)
+Status: Gate A: Approved by Kamran on 2026-12-04 (BUG-101; the owner's message specified the correction: a fund chosen by hand is the fund the report is stored for, and no «replace» of another fund's report is offered). Gate B: Approved by Kamran on 2026-12-04 (same message, «انجامش بده» with this as priority 1)
 
 ## Feature Folder
 
@@ -19,7 +19,7 @@ Status: Gate A: Approved by Kamran on 2026-12-04 (BUG-100; the owner's message s
 - [x] 2. `FundImportContextBuilder` (same-month report, previous-month comparison, checks) used by the preview.
 - [x] 3. `GetFundImportFundContextUseCase` + `GET …/{previewId}/fund-context?fundId=`; registered in DI.
 - [x] 4. Page: `unset` fund choice with the candidates notice; reload the context on a fund change (newest answer wins); «ثبت» disabled while unset or loading; manual-choice note; funds sorted by symbol.
-- [x] 5. BUG-100 in `specs/bugs.md`; `CHANGELOG.md` under `[Unreleased]` → `### Fixed`.
+- [x] 5. BUG-101 in `specs/bugs.md`; `CHANGELOG.md` under `[Unreleased]` → `### Fixed`.
 
 ## Tests
 

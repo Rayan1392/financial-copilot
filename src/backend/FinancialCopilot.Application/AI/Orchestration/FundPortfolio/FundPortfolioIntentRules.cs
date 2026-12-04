@@ -15,9 +15,30 @@ public sealed record FundPortfolioRequest(Guid FundId, string FundName, int? Mon
 {
     private const string FundKey = "fund=";
     private const string MonthKey = "month=";
+    private const string ChoiceKey = "fund-choice=";
+
+    /// <summary>
+    /// BUG-100: the fund name as typed (normalized words) when it was not a catalog name. With <see cref="Choices"/> the
+    /// fund is not chosen yet; without them <see cref="FundId"/> is the fund the slip was corrected to.
+    /// </summary>
+    public string? TypedName { get; init; }
+
+    /// <summary>BUG-100: the funds close to a mistyped name, best first, offered as "did you mean".</summary>
+    public IReadOnlyList<FundNameChoice>? Choices { get; init; }
+
+    /// <summary>BUG-100: the name was mistyped and the user is asked which fund was meant.</summary>
+    public bool IsChoice => Choices is { Count: > 0 };
+
+    /// <summary>BUG-100: a mistyped name with the funds it may mean; no fund is chosen.</summary>
+    public static FundPortfolioRequest Choose(string typedName, IReadOnlyList<FundNameChoice> choices) =>
+        new(Guid.Empty, typedName) { TypedName = typedName, Choices = choices };
+
+    /// <summary>BUG-100: the typed name of a "did you mean" slot; null for any other slot.</summary>
+    public static string? ParseChoiceSlot(string? value) =>
+        value?.StartsWith(ChoiceKey, StringComparison.Ordinal) == true && value.Length > ChoiceKey.Length ? value[ChoiceKey.Length..] : null;
 
     /// <summary>The fund and month as they travel in the task state; slice 3 reads the active fund from it (requirement 24).</summary>
-    public string SlotValue => FundKey + FundId.ToString("N") +
+    public string SlotValue => IsChoice ? ChoiceKey + TypedName : FundKey + FundId.ToString("N") +
                                (Month is { } month
                                    ? ";" + MonthKey + (Year is { } year ? year.ToString(CultureInfo.InvariantCulture) + "/" : string.Empty) +
                                      month.ToString(CultureInfo.InvariantCulture)
@@ -47,7 +68,8 @@ public sealed record FundPortfolioRequest(Guid FundId, string FundName, int? Mon
 /// Feature 179 requirements 16–17. A message is a fund portfolio question when it names one fund of the catalog
 /// after «صندوق» or a portfolio word, or is only the fund's name. Every other word must be one of the known request,
 /// framing or month words, so another kind of question («قیمت اهرم», «اهرم مؤثر ضمخا9021», «چرا اهرم ریخت») keeps
-/// its route. The catalog holds only funds with an active report.
+/// its route. The catalog holds only funds with an active report. BUG-100: in the explicit shape («صندوق» or a portfolio
+/// word before the name) a name that is no catalog name is read as a possibly mistyped fund name.
 /// </summary>
 public static class FundPortfolioIntentRules
 {
@@ -75,16 +97,70 @@ public static class FundPortfolioIntentRules
         ["مهر"] = 7, ["آبان"] = 8, ["ابان"] = 8, ["آذر"] = 9, ["اذر"] = 9, ["دی"] = 10, ["بهمن"] = 11, ["اسفند"] = 12
     };
 
-    public static FundPortfolioRequest? TryMatch(string? message, IReadOnlyList<FundAliasEntry> funds)
+    /// <summary>The most words a mistyped fund name may span («اهرمی کاریزما» is two).</summary>
+    private const int MaxTypedNameWords = 3;
+
+    /// <param name="typoOptions">
+    /// BUG-100: the Feature 178 settings the typo rule reads (auto-correct switch, candidate threshold and count).
+    /// </param>
+    public static FundPortfolioRequest? TryMatch(
+        string? message,
+        IReadOnlyList<FundAliasEntry> funds,
+        CanonicalEntityResolutionOptions? typoOptions = null)
     {
         if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength || funds.Count == 0) return null;
         var tokens = OptionComparisonIntentRules.Tokens(message);
         if (tokens.Count == 0) return null;
 
-        var match = FindFund(tokens, funds);
-        if (match is null) return null;
-        var (fund, start, length) = match.Value;
+        var (match, fundsNamed) = FindFund(tokens, funds);
+        if (match is { } found)
+            return ReadWords(tokens, found.Start, found.Length, triggerRequired: false) is { } words
+                ? new FundPortfolioRequest(found.Fund.FundId, found.Fund.DisplayName, words.Month, words.Year)
+                : null;
 
+        // BUG-100: no catalog name in the message (two names are a comparison and keep their route).
+        return fundsNamed == 0 ? TryMatchMistyped(tokens, funds, typoOptions ?? new CanonicalEntityResolutionOptions()) : null;
+    }
+
+    /// <summary>
+    /// BUG-100: an explicit fund question («پرتفوی صندوق اهرن», «صندوق اهرن») whose name is not a catalog name. Only the
+    /// shape with «صندوق» or a portfolio word before the name is read, so a bare word or free text keeps its route; the
+    /// name is the one run of words that are not framing words. <see cref="FundNameCorrection"/> decides between a
+    /// corrected fund, "did you mean" choices and nothing.
+    /// </summary>
+    private static FundPortfolioRequest? TryMatchMistyped(
+        IReadOnlyList<string> tokens,
+        IReadOnlyList<FundAliasEntry> funds,
+        CanonicalEntityResolutionOptions options)
+    {
+        var unknown = Enumerable.Range(0, tokens.Count).Where(index => !IsFramingWord(tokens, index)).ToArray();
+        if (unknown.Length is 0 or > MaxTypedNameWords || unknown[^1] - unknown[0] + 1 != unknown.Length) return null;
+        if (ReadWords(tokens, unknown[0], unknown.Length, triggerRequired: true) is not { } words) return null;
+
+        var typed = string.Join(' ', tokens.Skip(unknown[0]).Take(unknown.Length));
+        return FundNameCorrection.Find(typed, funds, options) switch
+        {
+            { Choices.Count: > 0 } choices => FundPortfolioRequest.Choose(typed, choices.Choices),
+            { Corrected: { } fund } => new FundPortfolioRequest(fund.FundId, fund.DisplayName, words.Month, words.Year) { TypedName = typed },
+            _ => null
+        };
+    }
+
+    /// <summary>A word the fund rules read around a fund name: trigger, framing, request or month word, or a month's year.</summary>
+    private static bool IsFramingWord(IReadOnlyList<string> tokens, int index)
+    {
+        var token = tokens[index];
+        return FundWords.Contains(token) || PortfolioWords.Contains(token) || Fillers.Contains(token) ||
+               MonthWords.ContainsKey(token) || PersianRequestWords.Contains(token) ||
+               index > 0 && MonthWords.ContainsKey(tokens[index - 1]) && ReadYear(token) is not null;
+    }
+
+    /// <summary>
+    /// The words around the fund name at <paramref name="start"/>: the month (and its year) when «صندوق» or a portfolio
+    /// word comes before the name, otherwise only request words. Null when another word is left.
+    /// </summary>
+    private static (int? Month, int? Year)? ReadWords(IReadOnlyList<string> tokens, int start, int length, bool triggerRequired)
+    {
         var consumed = new bool[tokens.Count];
         for (var offset = 0; offset < length; offset++) consumed[start + offset] = true;
 
@@ -97,6 +173,7 @@ public static class FundPortfolioIntentRules
             hasTrigger = true;
         }
 
+        if (triggerRequired && !hasTrigger) return null;
         int? month = null;
         int? year = null;
         if (hasTrigger)
@@ -135,13 +212,14 @@ public static class FundPortfolioIntentRules
                     return null;
         }
 
-        return new FundPortfolioRequest(fund.FundId, fund.DisplayName, month, year);
+        return (month, year);
     }
 
     public static QueryInterpretation BuildInterpretation(string message, FundPortfolioRequest request, int registryVersion)
     {
         const decimal confidence = 1m;
-        var evidence = new InterpretationEvidence(FundPortfolioCapability.Code, "explicit-fund-portfolio", QueryValueProvenance.UserExplicit);
+        var evidence = new InterpretationEvidence(FundPortfolioCapability.Code,
+            request.TypedName is null ? "explicit-fund-portfolio" : "mistyped-fund-portfolio", QueryValueProvenance.UserExplicit);
         return new QueryInterpretation(
             message,
             QueryNormalization.Normalize(message),
@@ -160,8 +238,12 @@ public static class FundPortfolioIntentRules
             InterpretationConfidencePolicy.Band(confidence));
     }
 
-    /// <summary>The longest alias of exactly one fund that appears as whole tokens; null for none or two funds.</summary>
-    private static (FundAliasEntry Fund, int Start, int Length)? FindFund(IReadOnlyList<string> tokens, IReadOnlyList<FundAliasEntry> funds)
+    /// <summary>
+    /// The longest alias of exactly one fund that appears as whole tokens (null for none or two funds), and how many
+    /// funds the message names.
+    /// </summary>
+    private static ((FundAliasEntry Fund, int Start, int Length)? Match, int FundsNamed) FindFund(
+        IReadOnlyList<string> tokens, IReadOnlyList<FundAliasEntry> funds)
     {
         (FundAliasEntry Fund, int Start, int Length)? best = null;
         var fundsSeen = new HashSet<Guid>();
@@ -181,7 +263,7 @@ public static class FundPortfolioIntentRules
         }
 
         // Two funds named in one message are a comparison, which this answer does not give.
-        return fundsSeen.Count == 1 ? best : null;
+        return (fundsSeen.Count == 1 ? best : null, fundsSeen.Count);
     }
 
     private static int? ReadYear(string token) =>
@@ -197,9 +279,11 @@ public interface IFundPortfolioMatcher
     Task<FundPortfolioRequest?> MatchAsync(AiQueryRequest request, CancellationToken cancellationToken);
 }
 
+/// <param name="typoOptions">BUG-100: Feature 178's settings for mistyped names; the defaults when not registered.</param>
 public sealed class FundPortfolioMatcher(
     IChatCapabilityAvailability availability,
-    IFundAliasCatalog catalog) : IFundPortfolioMatcher
+    IFundAliasCatalog catalog,
+    CanonicalEntityResolutionOptions? typoOptions = null) : IFundPortfolioMatcher
 {
     public async Task<FundPortfolioRequest?> MatchAsync(AiQueryRequest request, CancellationToken cancellationToken)
     {
@@ -209,7 +293,7 @@ public sealed class FundPortfolioMatcher(
             return null;
         try
         {
-            return FundPortfolioIntentRules.TryMatch(request.Message, await catalog.GetAsync(cancellationToken));
+            return FundPortfolioIntentRules.TryMatch(request.Message, await catalog.GetAsync(cancellationToken), typoOptions);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

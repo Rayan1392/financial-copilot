@@ -114,6 +114,27 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         capabilityAvailability is not null &&
         capabilityAvailability.SourceFor(executionRoute) != capabilityAvailability.Provider;
 
+    /// <summary>
+    /// Capabilities whose non-answer is final: the registered financial source (Feature 141) never replaces it. A snapshot
+    /// with no data is a complete answer; gauges, options, production quantities and peer comparison are answered from
+    /// other data; BUG-100: the fund portfolio, fund holders and major shareholders answers read stored reports Feature 141
+    /// does not have, and their no-data sentences are free answers of their own.
+    /// </summary>
+    private static readonly HashSet<string> CapabilitiesWithoutFeature141Fallback = new(StringComparer.Ordinal)
+    {
+        SymbolSnapshotCapability.Code,
+        ValuationGaugeCapability.Code,
+        OptionComparisonCapability.Code,
+        ProductionSalesTrendCapability.Code,
+        ChatCapabilityAvailability.PeerComparisonCapabilityCode,
+        FundPortfolioCapability.Code,
+        FundHoldersCapability.Code,
+        MajorShareholdersCapability.Code
+    };
+
+    private static bool HasNoFeature141Fallback(string capability) =>
+        CapabilitiesWithoutFeature141Fallback.Contains(capability) || OptionAnalyticsCapability.IsAnalyticsCode(capability);
+
     internal static readonly ActivitySource ActivitySource =
         new("FinancialCopilot.AI.OrchestrationV2.Workflow", "2.0");
 
@@ -659,12 +680,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             var canUseFeature141 = directFeature141 is null && !policyBlocked && !IsCyclicalWavesMode
                 && semanticFrame.EntityCandidates is not { Count: > 0 }
                 && !IsSourceOverridden(semanticFrame.CapabilityCode)
-                && semanticFrame.CapabilityCode != SymbolSnapshotCapability.Code
-                && semanticFrame.CapabilityCode != ValuationGaugeCapability.Code
-                && semanticFrame.CapabilityCode != OptionComparisonCapability.Code
-                && !OptionAnalyticsCapability.IsAnalyticsCode(semanticFrame.CapabilityCode)
-                && semanticFrame.CapabilityCode != ProductionSalesTrendCapability.Code
-                && semanticFrame.CapabilityCode != ChatCapabilityAvailability.PeerComparisonCapabilityCode
+                && !HasNoFeature141Fallback(semanticFrame.CapabilityCode)
                 && semantic.Execution.Status is CapabilityExecutionStatus.ClarificationRequired
                 or CapabilityExecutionStatus.DisambiguationRequired
                 or CapabilityExecutionStatus.Unsupported

@@ -312,6 +312,8 @@ public sealed class MajorShareholdersMatcher(
                 EntityResolutionResult.Resolved resolved when EntityResolutionMatchKinds.IsExact(resolved.Evidence.MatchKind) => match,
                 // Two companies with exactly this name: the existing clarification asks which one.
                 EntityResolutionResult.Ambiguous ambiguous when ambiguous.Candidates.Any(candidate => EntityResolutionMatchKinds.IsExact(candidate.MatchKind)) => match,
+                // BUG-100: «سهامداران عمده فولد»: the gate corrects the word or asks "did you mean" instead of the model.
+                var typo when MistypedShareMention.IsMistypedSymbol(company, typo) => match,
                 _ => null
             };
         }
@@ -348,8 +350,16 @@ public sealed class MajorShareholdersCapabilityExecutor(
         var request = MajorShareholdersRequest.ParseSlot(frame.Value(QuerySlotType.MetricSet))
                       ?? MajorShareholdersIntentRules.RequestFrom(frame.Interpretation.OriginalText, frame.Interpretation);
         var entity = frame.Slots.FirstOrDefault(slot => slot.Type == QuerySlotType.CompanyOrSymbol)?.CanonicalEntity;
-        if (entity is null && await entityResolver.ResolveMentionAsync(symbolText, cancellationToken) is EntityResolutionResult.Resolved resolved)
-            entity = resolved.Entity;
+        if (entity is null)
+        {
+            var resolution = await entityResolver.ResolveMentionAsync(symbolText, cancellationToken);
+            if (resolution is EntityResolutionResult.Resolved resolved)
+                entity = resolved.Entity;
+            // BUG-100: a word with close symbols is a typo, not "not a listed share"; the free question asks again.
+            else if (resolution is EntityResolutionResult.Ambiguous { IsTypoCandidates: true })
+                return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.DisambiguationRequired,
+                    DialogueOutcomeReasonCodes.EntityAmbiguous);
+        }
         var symbol = entity?.DisplaySymbol ?? symbolText;
 
         var started = Stopwatch.GetTimestamp();

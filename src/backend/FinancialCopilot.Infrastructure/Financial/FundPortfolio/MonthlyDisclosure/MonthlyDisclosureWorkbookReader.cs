@@ -23,7 +23,7 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         MaxCellTextLength: 4_000,
         MaxParsedCells: 400_000);
 
-    private static readonly string[] BlockTitles = ["خرید طی دوره", "فروش طی دوره", "خرید/صدور طی دوره", "فروش/ابطال طی دوره", "تغییرات طی دوره"];
+    private static readonly string[] BlockTitles = ["خرید طی دوره", "فروش طی دوره", "خرید/صدور طی دوره", "فروش/ابطال طی دوره", "تغییرات طی دوره", "طی دوره"];
 
     public FundMonthlyDisclosure Read(byte[] workbook, string originalFileName)
     {
@@ -36,6 +36,7 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         string? fundName = null, coverPeriodText = null;
         (string Jalali, DateOnly Date)? periodEnd = null, periodStart = null;
         var equitySheets = 0;
+        var otherHoldingSheetsRead = 0;
         if (package.ExternalLinksIgnored)
             issues.Add(new(FundDisclosureIssueSeverity.Info, FundDisclosureIssueCodes.ExternalLinksIgnored, FundDisclosureIssueCodes.ExternalLinksIgnoredMessage));
 
@@ -63,7 +64,8 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
                     if (title is not null) periodEnd ??= title;
                     var dates = DateRow(grid);
                     if (dates is { } dateRow && dateRow.Dates.Count >= 2) periodStart ??= dateRow.Dates[0];
-                    ReadHoldings(grid, Section(role), lines, issues, weightDenominators, blockOnLayout: role == SheetRole.Equity);
+                    var read = ReadHoldings(grid, Section(role), lines, issues, weightDenominators, blockOnLayout: role == SheetRole.Equity);
+                    if (read && role != SheetRole.Equity) otherHoldingSheetsRead++;
                     break;
                 case SheetRole.Deposits:
                     ReadDeposits(grid, deposits, issues, weightDenominators);
@@ -71,9 +73,13 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
             }
         }
 
+        // A fund of funds or a fixed-income fund without shares has no equity sheet; only a file without any holdings sheet is blocked.
         if (equitySheets == 0)
-            issues.Add(new(FundDisclosureIssueSeverity.Blocking, "EQUITY_SHEET_NOT_FOUND",
-                "شیت سهام (صورت وضعیت پرتفوی با ستون‌های اول دوره، خرید، فروش و پایان دوره) پیدا نشد."));
+            issues.Add(otherHoldingSheetsRead > 0
+                ? new(FundDisclosureIssueSeverity.Warning, "EQUITY_SHEET_NOT_FOUND",
+                    "شیت سهام در فایل نیست؛ فقط واحدهای صندوق و اوراق با درآمد ثابت خوانده شد.")
+                : new(FundDisclosureIssueSeverity.Blocking, "EQUITY_SHEET_NOT_FOUND",
+                    "شیت سهام (صورت وضعیت پرتفوی با ستون‌های اول دوره، خرید، فروش و پایان دوره) پیدا نشد."));
         if (periodEnd is null)
             issues.Add(new(FundDisclosureIssueSeverity.Blocking, "PERIOD_NOT_FOUND", "تاریخ «برای ماه منتهی به …» پیدا نشد."));
         else if (coverPeriodText is not null && !CoverAgrees(coverPeriodText, periodEnd.Value.Jalali))
@@ -95,18 +101,55 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         if (grid.Cells.Count == 0) return SheetRole.Other;
         if (top.Any(text => text.Contains("درآمد", StringComparison.Ordinal) && text.Contains("صورت وضعیت", StringComparison.Ordinal)))
             return SheetRole.Income;
-        var isPortfolio = top.Any(text => text.Contains("پرتفوی", StringComparison.Ordinal) && !text.Contains("افشای", StringComparison.Ordinal));
+        var isPortfolio = top.Any(text => IsPortfolioWord(text) && !text.Contains("افشای", StringComparison.Ordinal));
         if (!isPortfolio)
-            return grid.TopTexts(40).Any(text => text.Contains("پرتفوی", StringComparison.Ordinal)) ? SheetRole.Cover : SheetRole.Other;
+            return grid.TopTexts(40).Any(IsPortfolioWord) ? SheetRole.Cover : SheetRole.Other;
 
         var header = grid.TopTexts(12);
-        if (!header.Any(text => text.Contains("تغییرات طی دوره", StringComparison.Ordinal)))
+        if (!header.Any(IsChangesTitle))
             return SheetRole.Derivatives;
         if (header.Any(text => text == "افزایش") && header.Any(text => text == "کاهش")) return SheetRole.Deposits;
-        var titles = string.Join(' ', grid.TopTexts(7));
-        if (titles.Contains("واحدهای صندوق", StringComparison.Ordinal) || titles.Contains("واحد صندوق", StringComparison.Ordinal)) return SheetRole.FundUnits;
-        if (titles.Contains("درآمد ثابت", StringComparison.Ordinal) || titles.Contains("علی الحساب", StringComparison.Ordinal)) return SheetRole.FixedIncome;
-        return titles.Contains("سهام", StringComparison.Ordinal) ? SheetRole.Equity : SheetRole.Other;
+        if (SectionTitleRole(grid) is { } fromTitle) return fromTitle;
+
+        // No numbered section title: read the top texts, but not the fund's name (first row, or a text that starts
+        // with «صندوق»), which can itself say «درآمد ثابت» or «اوراق بهادار».
+        var firstRow = grid.RowNumbers.FirstOrDefault();
+        var titles = string.Join(' ', grid.RowNumbers.Take(7).Where(row => row != firstRow).SelectMany(grid.RowCells)
+            .Select(grid.Text).Where(text => text is not null && !text.StartsWith("صندوق", StringComparison.Ordinal)));
+        return RoleOfTitle(titles) ?? SheetRole.Other;
+    }
+
+    /// <summary>«پرتفوی» and «پورتفوی» (and «پرتفو»/«پورتفو») are the same word in Codal workbooks.</summary>
+    private static bool IsPortfolioWord(string text) =>
+        text.Contains("پرتفو", StringComparison.Ordinal) || text.Contains("پورتفو", StringComparison.Ordinal);
+
+    /// <summary>The block header over purchases and sales: «تغییرات طی دوره», or only «طی دوره».</summary>
+    private static bool IsChangesTitle(string text) =>
+        text.Contains("تغییرات طی دوره", StringComparison.Ordinal) || Compact(text) == "طیدوره";
+
+    /// <summary>
+    /// The role written in the sheet's numbered section title, such as «1-1- سرمایه گذاری در سهام و حق تقدم سهام» or
+    /// «-2-1» and «سرمایه‌گذاری در واحدهای صندوق…» in two cells of one row. Null when the sheet has no such title or
+    /// its title names none of the holdings sections.
+    /// </summary>
+    private static SheetRole? SectionTitleRole(SheetGrid grid)
+    {
+        foreach (var row in grid.RowNumbers.Take(8))
+        {
+            var text = string.Join(' ', grid.RowCells(row).Select(grid.Text).Where(value => value is not null));
+            if (!text.Contains("سرمایه گذاری در", StringComparison.Ordinal) || !SectionNumberRegex().IsMatch(text)) continue;
+            if (RoleOfTitle(text) is { } role) return role;
+        }
+
+        return null;
+    }
+
+    private static SheetRole? RoleOfTitle(string title)
+    {
+        if (title.Contains("واحدهای صندوق", StringComparison.Ordinal) || title.Contains("واحد صندوق", StringComparison.Ordinal)) return SheetRole.FundUnits;
+        if (title.Contains("درآمد ثابت", StringComparison.Ordinal) || title.Contains("علی الحساب", StringComparison.Ordinal)) return SheetRole.FixedIncome;
+        if (title.Contains("سهام", StringComparison.Ordinal) || title.Contains("حق تقدم", StringComparison.Ordinal)) return SheetRole.Equity;
+        return null;
     }
 
     private static FundDisclosureSection Section(SheetRole role) => role switch
@@ -120,7 +163,8 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
 
     private enum Field { Quantity, Cost, Value, Proceeds, Price, Weight }
 
-    private static void ReadHoldings(
+    /// <returns>False when the sheet's columns were not recognised and nothing was read.</returns>
+    private static bool ReadHoldings(
         SheetGrid grid,
         FundDisclosureSection section,
         List<FundDisclosureLine> lines,
@@ -159,7 +203,7 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
             issues.Add(new(blockOnLayout ? FundDisclosureIssueSeverity.Blocking : FundDisclosureIssueSeverity.Error, "HOLDINGS_HEADER_LAYOUT",
                 $"ستون‌های شیت «{grid.Name}» شناخته نشد: باید چهار ستون «تعداد» (اول دوره، خرید، فروش، پایان دوره) و «خالص ارزش فروش» پایان دوره داشته باشد.",
                 grid.Name));
-            return;
+            return false;
         }
 
         var firstNumericColumn = columns.Values.Min();
@@ -210,6 +254,7 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         }
 
         lines.AddRange(ScaleWeights(sectionLines));
+        return true;
     }
 
     private static void ReadDeposits(SheetGrid grid, List<FundDisclosureDeposit> deposits, List<FundDisclosureIssue> issues, List<decimal> weightDenominators)
@@ -361,6 +406,10 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
 
     private static string Compact(string value) => value.Replace(" ", string.Empty, StringComparison.Ordinal);
 
+    /// <summary>Section numbering such as «1-1-», «۱-۲-» or «-2-1» (written right to left).</summary>
+    [GeneratedRegex(@"(?:^|\s)-?\d+(?:\s*-\s*\d+)+\s*-?(?:\s|$)")]
+    private static partial Regex SectionNumberRegex();
+
     [GeneratedRegex(@"(1[34]\d{2})\s*[/\-]\s*(\d{1,2})\s*[/\-]\s*(\d{1,2})")]
     private static partial Regex JalaliDateRegex();
 
@@ -424,7 +473,17 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
 
         private static bool IsNumber(XlsxCell cell) => !cell.IsError && cell.Value is { } value && TryNumber(value, out _);
 
-        private static bool TryNumber(string value, out decimal number) =>
-            decimal.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out number);
+        /// <summary>A cell that is only a dash («-», as in the Tiam workbook) is zero, so data rows and their columns are still found.</summary>
+        private static bool TryNumber(string value, out decimal number)
+        {
+            var trimmed = value.Trim();
+            if (trimmed is "-" or "−" or "–" or "—")
+            {
+                number = 0m;
+                return true;
+            }
+
+            return decimal.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out number);
+        }
     }
 }

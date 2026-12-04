@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Text;
+using FinancialCopilot.Domain.Financial.Shareholders;
 
 namespace FinancialCopilot.Application.FinancialData.Shareholders.Answers;
 
 /// <summary>
 /// Feature 182 requirements 16–17: the one text of the major shareholders answer. It is the stored message text, the
-/// API text and the Telegram reply. Persian digits; share counts in «میلیون» / «میلیارد سهم». No advice wording.
+/// API text and the Telegram reply, dated by the latest known session (change 181 «latest-session-date», requirement
+/// 10). Persian digits; share counts in «میلیون» / «میلیارد سهم». No advice wording.
 /// </summary>
 public static class MajorShareholdersTextComposer
 {
@@ -13,6 +15,8 @@ public static class MajorShareholdersTextComposer
     public const string SourceLine = "منبع: TSETMC، فهرست سهامداران بالای ۱٪. «ورود» و «خروج» یعنی گذشتن سهم سهامدار از ۱٪.";
     public const string NoChangeText = "تغییری ثبت نشده است.";
     public const string CapitalChangedText = "تعداد سهام شرکت در این فاصله تغییر کرده است؛ تغییرها بر پایهٔ درصد مالکیت نشان داده می‌شود.";
+
+    private static readonly string LatestWindow = ShareholdingWindows.Code(ShareholdingWindow.Latest);
 
     public const int NamedHolders = 5;
     public const int NamedChanges = 6;
@@ -22,7 +26,9 @@ public static class MajorShareholdersTextComposer
     public static string Compose(MajorShareholdersCard card)
     {
         var builder = new StringBuilder();
-        builder.Append("سهامداران عمدهٔ ").Append(card.Symbol).Append(" — ").Append(DayLabel(card.AsOf)).Append('\n');
+        builder.Append("سهامداران عمدهٔ ").Append(card.Symbol).Append(" — ").Append(DayLabel(card.AsOf));
+        if (card.LastChange is { } since) builder.Append(" · بدون تغییر از ").Append(Digits(since.Jalali));
+        builder.Append('\n');
         builder.Append(Integer(card.Totals.HolderCount)).Append(" سهامدار بالای ۱٪ در مجموع ")
             .Append(Percent(card.Totals.TotalPercent)).Append(" شرکت را دارند.").Append('\n').Append('\n');
 
@@ -39,6 +45,12 @@ public static class MajorShareholdersTextComposer
         {
             builder.Append("فهرست این نماد از ").Append(Digits(card.TrackedSince.Jalali))
                 .Append(" پایش می‌شود و تا امروز تغییری نداشته است.").Append('\n');
+        }
+        else if (set.Window == LatestWindow && set.Items.Count == 0 && card.LastChange is { } lastChange)
+        {
+            // Change 181 «latest-session-date» (BUG-102): the latest session brought no change.
+            builder.Append("در آخرین روز معاملاتی (").Append(Digits(card.AsOf.Jalali)).Append(") فهرست تغییری نکرد؛ آخرین تغییر در ")
+                .Append(Digits(lastChange.Jalali)).Append(" بود.").Append('\n');
         }
         else
         {
@@ -68,7 +80,7 @@ public static class MajorShareholdersTextComposer
             "d7" => $"تغییر خالص در ۷ روز اخیر (نسبت به فهرست {from}):",
             "d30" => $"تغییر خالص در ۳۰ روز اخیر (نسبت به فهرست {from}):",
             "d90" => $"تغییر خالص در ۹۰ روز اخیر (نسبت به فهرست {from}):",
-            _ => $"آخرین تغییر (نسبت به فهرست {from}):"
+            _ => $"در آخرین روز معاملاتی (نسبت به فهرست {from}):"
         };
     }
 

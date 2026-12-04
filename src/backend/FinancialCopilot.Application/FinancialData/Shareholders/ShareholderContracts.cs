@@ -47,23 +47,52 @@ public interface IShareholderInstrumentCatalog
 public sealed record ShareholdingBaseline(StoredShareholdingSnapshot? Earlier, StoredShareholdingSnapshot? SameDay);
 
 /// <summary>What to write for one instrument; <see cref="List"/> is used by insert and replace.</summary>
+/// <param name="Session">
+/// The session the run's lists follow (the run's <c>AfterSession</c>); null for a run without one (a single-symbol run).
+/// It is the confirmed session of the snapshot that holds the list after the write (change 181 «latest-session-date»).
+/// </param>
 public sealed record ShareholdingWrite(
     ShareholderInstrument Instrument,
     DateOnly ObservedOn,
     ShareholdingSnapshotAction Action,
     ShareholderList List,
     DateTimeOffset FetchedAt,
-    Guid SyncRunId);
+    Guid SyncRunId,
+    DateOnly? Session);
 
 /// <summary>A stored snapshot with its holders.</summary>
-public sealed record StoredShareholdingList(DateOnly ObservedOn, DateTimeOffset FetchedAt, IReadOnlyList<MajorShareholding> Holdings);
+/// <param name="ProviderDate">Set for a list read by the history backfill.</param>
+/// <param name="AfterSession">The session the run that stored the list recorded; null when none.</param>
+/// <param name="ConfirmedThrough">The latest session after which the list was read and found the same; null when none.</param>
+public sealed record StoredShareholdingList(
+    DateOnly ObservedOn,
+    DateTimeOffset FetchedAt,
+    IReadOnlyList<MajorShareholding> Holdings,
+    DateOnly? ProviderDate = null,
+    DateOnly? AfterSession = null,
+    DateOnly? ConfirmedThrough = null)
+{
+    /// <summary>The day the list started, the day it is known to hold through, and whether the latest session changed it.</summary>
+    public ShareholdingListDates Dates => ShareholdingListDates.Of(ObservedOn, ProviderDate, AfterSession, ConfirmedThrough);
+}
 
 public interface IShareholdingSnapshotStore
 {
     Task<ShareholdingBaseline> GetBaselineAsync(long instrumentCode, DateOnly day, CancellationToken cancellationToken);
 
-    /// <summary>Applies the write in one transaction. A conflicting concurrent write throws <see cref="ShareholdingWriteConflictException"/>.</summary>
+    /// <summary>
+    /// Applies the write in one transaction, with the confirmed session of requirement 2: an inserted or replacing
+    /// snapshot gets the write's session; after a removal the earlier snapshot's moves forward to it. A conflicting
+    /// concurrent write throws <see cref="ShareholdingWriteConflictException"/>.
+    /// </summary>
     Task ApplyAsync(ShareholdingWrite write, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Change 181 «latest-session-date»: an unchanged read after <paramref name="session"/> moves the confirmed session
+    /// of the snapshot of <paramref name="observedOn"/> forward, never backward. Best effort: the list itself was read
+    /// correctly, so a failed write is logged by the store and not thrown.
+    /// </summary>
+    Task ConfirmAsync(long instrumentCode, DateOnly observedOn, DateOnly session, CancellationToken cancellationToken);
 
     /// <summary>The two newest snapshots, newest first (zero, one or two), and the dates of all snapshots, newest first.</summary>
     Task<(IReadOnlyList<StoredShareholdingList> Latest, IReadOnlyList<DateOnly> Dates)> GetHistoryAsync(

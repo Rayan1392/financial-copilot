@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FinancialCopilotApiError } from "@/integrations/financial-copilot/api-client";
+import { formatDisclosurePublicationDate as jalali } from "@/lib/format/disclosure";
 import type {
   InstrumentShareholders,
   ShareholderRun,
@@ -121,6 +122,28 @@ function fooladView(): InstrumentShareholders {
       },
     ],
     snapshotDates: ["2026-12-03", "2026-12-01"],
+    asOf: "2026-12-02",
+    asOfAfterSession: true,
+    listSince: "2026-12-02",
+    changedOnLatestSession: true,
+  };
+}
+
+/** Change 181 «latest-session-date» (BUG-102): the list of 2 December was read the same after the session of 6 December. */
+function unchangedView(): InstrumentShareholders {
+  const view = fooladView();
+  return {
+    ...view,
+    asOf: "2026-12-06",
+    changedOnLatestSession: false,
+    changes: view.changes
+      .filter((change) => change.kind !== "Left")
+      .map((change) => ({
+        ...change,
+        kind: "Unchanged" as const,
+        previousShares: change.currentShares,
+        previousPercent: change.currentPercent,
+      })),
   };
 }
 
@@ -224,6 +247,53 @@ describe("MajorShareholdersPage", () => {
     expect(within(screen.getByText("شرکت د").closest("tr")!).getByText("خروج")).toBeInTheDocument();
     expect(within(screen.getByText("شرکت ج").closest("tr")!).queryByText("کاهش")).toBeNull();
     expect(within(table).getByText("جمع")).toBeInTheDocument();
+  });
+
+  it("dates a list that changed on the latest session by that session", async () => {
+    getShareholderStatus.mockResolvedValue(status());
+    getInstrumentShareholders.mockResolvedValue(fooladView());
+
+    render(<MajorShareholdersPage />);
+    await screen.findByRole("button", { name: "دریافت برای همه نمادها" });
+    await pickFoolad();
+    fireEvent.click(screen.getByRole("button", { name: "مشاهده" }));
+
+    expect(await screen.findByText("سهامداران عمدهٔ فولاد")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `فهرست پس از معاملات ${jalali("2026-12-02")} در مقایسه با فهرست ${jalali("2026-12-01")} · ۲ فهرست ذخیره‌شده`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("shareholders-last-change")).toBeNull();
+    expect(
+      within(screen.getByText("شرکت الف").closest("tr")!).getByText("افزایش"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no change when the latest session left the list as it was, and names the last change", async () => {
+    getShareholderStatus.mockResolvedValue(status());
+    getInstrumentShareholders.mockResolvedValue(unchangedView());
+
+    render(<MajorShareholdersPage />);
+    await screen.findByRole("button", { name: "دریافت برای همه نمادها" });
+    await pickFoolad();
+    fireEvent.click(screen.getByRole("button", { name: "مشاهده" }));
+
+    expect(await screen.findByText("سهامداران عمدهٔ فولاد")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `فهرست پس از معاملات ${jalali("2026-12-06")} · بدون تغییر از ${jalali("2026-12-02")} · ۲ فهرست ذخیره‌شده`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("shareholders-last-change")).toHaveTextContent(
+      `آخرین تغییر فهرست: ${jalali("2026-12-02")}، نسبت به ${jalali("2026-12-01")}`,
+    );
+    const table = screen.getByText("شرکت الف").closest("table")!;
+    for (const badge of ["افزایش", "کاهش", "ورود", "خروج"])
+      expect(within(table).queryByText(badge)).toBeNull();
+    const row = within(screen.getByText("شرکت الف").closest("tr")!);
+    expect(row.getAllByText("۱٫۵٪")).toHaveLength(2);
+    expect(row.getByText("—")).toBeInTheDocument();
   });
 
   it("shows a stored list without comparison when it is the first one", async () => {

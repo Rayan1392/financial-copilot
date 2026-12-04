@@ -64,8 +64,13 @@ export interface MajorShareholdersChangeSet {
   left: number;
 }
 
+/**
+ * Version 2 (change 181 «latest-session-date», BUG-102): `asOf` is the latest known session, `latest` is the change of
+ * that session (empty when it brought none) and `lastChange` names the day the list last changed. Version 1 cards stored
+ * before keep their own wording: `asOf` was the day of the last change and `latest` that change.
+ */
 export interface MajorShareholdersCard {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   symbol: string;
   companyName: string;
   /** The view the card opens on. */
@@ -79,6 +84,8 @@ export interface MajorShareholdersCard {
   holders: MajorShareholdersHolder[];
   /** In the order latest, d7, d30, d90; empty while the share has one stored list. */
   changeSets: MajorShareholdersChangeSet[];
+  /** Version 2: the day the current list started when the latest session brought no change; else null. */
+  lastChange: MajorShareholdersDay | null;
 }
 
 export const MAJOR_SHAREHOLDERS_WINDOWS: readonly MajorShareholdersWindow[] = [
@@ -147,9 +154,11 @@ const isChangeSet = (value: unknown): value is MajorShareholdersChangeSet =>
   isNumber(value.entered) &&
   isNumber(value.left);
 
-/** The card of an answer, or null when the payload is absent, of another version, or has no holder. */
+/** The card of an answer, or null when the payload is absent, of an unknown version, or has no holder. */
 export function parseMajorShareholdersCard(value: unknown): MajorShareholdersCard | null {
-  if (!isRecord(value) || value.schemaVersion !== 1) return null;
+  if (!isRecord(value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2)) return null;
+  const lastChange = value.schemaVersion === 2 ? (value.lastChange ?? null) : null;
+  if (lastChange !== null && !isDay(lastChange)) return null;
   const { totals } = value;
   if (
     typeof value.symbol !== "string" ||
@@ -169,7 +178,7 @@ export function parseMajorShareholdersCard(value: unknown): MajorShareholdersCar
     !value.changeSets.every(isChangeSet)
   )
     return null;
-  return value as unknown as MajorShareholdersCard;
+  return { ...(value as unknown as MajorShareholdersCard), lastChange };
 }
 
 /** The change set of a window, or the first one the card has when that window is absent. */
@@ -251,6 +260,11 @@ export function jalaliDayText(jalali: string): string {
 export const dayLabel = (day: MajorShareholdersDay) =>
   `${day.afterSession ? "پس از معاملات" : "دریافت‌شده در"} ${jalaliDayText(day.jalali)}`;
 
+/** «بدون تغییر از ۲۵ آبان ۱۴۰۵» when the latest session brought no change (version 2); else null. */
+export const unchangedSinceLabel = (card: MajorShareholdersCard) =>
+  card.lastChange ? `بدون تغییر از ${jalaliDayText(card.lastChange.jalali)}` : null;
+
+/** Version 1 labels; version 2 names the latest window by the session («آخرین روز»). */
 export const WINDOW_LABELS: Record<MajorShareholdersWindow, string> = {
   latest: "آخرین تغییر",
   d7: "۷ روز",
@@ -258,9 +272,31 @@ export const WINDOW_LABELS: Record<MajorShareholdersWindow, string> = {
   d90: "۹۰ روز",
 };
 
-/** «آخرین تغییر» or «۳۰ روز اخیر», for titles and pictures. */
-export const windowTitle = (window: MajorShareholdersWindow) =>
-  window === "latest" ? WINDOW_LABELS.latest : `${WINDOW_LABELS[window]} اخیر`;
+const LATEST_SESSION_LABEL = "آخرین روز";
+const LATEST_SESSION_TITLE = "آخرین روز معاملاتی";
+
+/** The chip of a window: «آخرین روز» (version 2) or «آخرین تغییر» (version 1), «۷ روز», … */
+export const windowLabel = (card: MajorShareholdersCard, window: MajorShareholdersWindow) =>
+  window === "latest" && card.schemaVersion === 2 ? LATEST_SESSION_LABEL : WINDOW_LABELS[window];
+
+/** «آخرین روز معاملاتی» (version 2), «آخرین تغییر» (version 1) or «۳۰ روز اخیر», for titles and pictures. */
+export const windowTitle = (card: MajorShareholdersCard, window: MajorShareholdersWindow) =>
+  window !== "latest"
+    ? `${WINDOW_LABELS[window]} اخیر`
+    : card.schemaVersion === 2
+      ? LATEST_SESSION_TITLE
+      : WINDOW_LABELS.latest;
+
+/** Version 2: the latest session brought no change, so the latest set is empty and names the last change. */
+export const isUnchangedLatest = (card: MajorShareholdersCard, set: MajorShareholdersChangeSet) =>
+  card.schemaVersion === 2 &&
+  set.window === "latest" &&
+  set.items.length === 0 &&
+  card.lastChange !== null;
+
+/** «در آخرین روز معاملاتی (۱۲ آذر ۱۴۰۵) فهرست تغییری نکرد؛ آخرین تغییر در ۲۵ آبان ۱۴۰۵ بود.» */
+export const unchangedLatestSentence = (card: MajorShareholdersCard) =>
+  `در ${LATEST_SESSION_TITLE} (${jalaliDayText(card.asOf.jalali)}) فهرست تغییری نکرد؛ آخرین تغییر در ${jalaliDayText(card.lastChange?.jalali ?? card.asOf.jalali)} بود.`;
 
 /** What the newest list is compared with. */
 export function baseLine(set: MajorShareholdersChangeSet): string {

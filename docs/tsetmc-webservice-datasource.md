@@ -566,6 +566,14 @@ The page shows the stored data as «پس از معاملات <AfterSession>».
   when the list is back to the earlier day's.
 - Not stored: an empty list (`Empty`), a list whose percentages add up to more than 100.5 (`Refused`). Rows without a name, with
   shares ≤ 0 or a percent outside (0, 100] are dropped and counted (`RowsDropped`).
+- Confirmed session (`ConfirmedThrough`, date, nullable; change `latest-session-date`, BUG-102): the latest session after which
+  the list of a snapshot was read and found the same. An all-symbols run that checked the publication sets it on the snapshot it
+  stores, or on the snapshot it found unchanged; a single-symbol run and a run without a checked session leave it as it is. It
+  never moves backward. A same-day read that removes the day's snapshot hands its session to the snapshot before it; a
+  backfill that removes a redundant stored snapshot hands its session to the newest backfilled one. Rows stored before the
+  change start empty and are filled by the next all-symbols run (OQ-356): after the release, start one all-symbols run by hand.
+  The admin page dates a list by the later of the day it started and this session (the as-of day) and, when the session left it
+  unchanged, shows no change and one line naming the last change (OQ-355).
 - `MajorShareholderSyncRuns`: every run and every scheduled attempt. A partial unique index allows one queued or running
   all-symbols run; a unique `SlotAt` makes each scheduled attempt run once.
 
@@ -640,7 +648,10 @@ request goes to TSETMC at answer time, so it works with `TsetmcShareholders:Enab
 `docker compose up -d api`). A snapshot is shown as «پس از معاملات <day>» with the `AfterSession` of its run, or its `ObservedOn`
 when it was backfilled; a daily snapshot whose run recorded no session is shown as «دریافت‌شده در <ObservedOn>». Values use the
 newest stored daily closing price on or before that day (not older than 7 days). Before switching on, check capital increases
-on real data (AC-16 of the spec).
+on real data (AC-16 of the spec). Since change 181 `latest-session-date` (BUG-102) the card (schema version 2) is dated by the
+as-of day (the later of that day and the snapshot's `ConfirmedThrough`), the 7-, 30- and 90-day bases count back from it, and
+the latest set is «آخرین روز معاملاتی»: empty, with «بدون تغییر از <day>» in the header and a sentence naming the last change,
+when the latest session left the list unchanged (OQ-354). Version-1 cards stored before the change keep their wording.
 
 ### History backfill (change `history-backfill`)
 

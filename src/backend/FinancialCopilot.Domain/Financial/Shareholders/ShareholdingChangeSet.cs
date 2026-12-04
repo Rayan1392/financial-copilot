@@ -3,7 +3,10 @@ namespace FinancialCopilot.Domain.Financial.Shareholders;
 /// <summary>Feature 182: the period a set of holder changes covers.</summary>
 public enum ShareholdingWindow
 {
-    /// <summary>The newest stored list against the one before it: the last change of the share, whatever its age.</summary>
+    /// <summary>
+    /// The latest trading session: the newest stored list against the one before it when the list changed on that
+    /// session, else no change (change 181 «latest-session-date»).
+    /// </summary>
     Latest,
     Days7,
     Days30,
@@ -45,18 +48,23 @@ public sealed record ShareholdingWindowBase(DateOnly Date, bool Partial);
 public static class ShareholdingWindowBases
 {
     /// <summary>
-    /// The snapshot the newest one is compared with. For the latest change it is the snapshot before the newest; for a
-    /// period of N days the newest snapshot on or before (newest − N days), which is the list that was in force then; when
-    /// the share was not tracked that long ago, its oldest snapshot. Null when the share has fewer than two snapshots.
+    /// The snapshot the newest one is compared with. For the latest change it is the snapshot before the newest. For a
+    /// period of N days it is the newest snapshot on or before (anchor − N days), the list that was in force then; the
+    /// anchor is the later of the newest snapshot's day and its confirmed session (change 181 «latest-session-date»).
+    /// When that base is the newest snapshot itself the period brought no change (an empty set); when the share was not
+    /// tracked that long ago, its oldest snapshot. Null when the share has fewer than two snapshots.
     /// </summary>
-    public static ShareholdingWindowBase? Choose(IEnumerable<DateOnly> snapshotDays, ShareholdingWindow window)
+    /// <param name="confirmedThrough">The confirmed session of the newest snapshot; null when none.</param>
+    public static ShareholdingWindowBase? Choose(
+        IEnumerable<DateOnly> snapshotDays, ShareholdingWindow window, DateOnly? confirmedThrough = null)
     {
         var days = snapshotDays.Distinct().OrderDescending().ToArray();
         if (days.Length < 2) return null;
         if (ShareholdingWindows.Days(window) is not { } length) return new ShareholdingWindowBase(days[1], false);
 
-        var limit = days[0].AddDays(-length);
-        foreach (var day in days.Skip(1))
+        var anchor = confirmedThrough is { } confirmed && confirmed > days[0] ? confirmed : days[0];
+        var limit = anchor.AddDays(-length);
+        foreach (var day in days)
             if (day <= limit)
                 return new ShareholdingWindowBase(day, false);
         return new ShareholdingWindowBase(days[^1], true);

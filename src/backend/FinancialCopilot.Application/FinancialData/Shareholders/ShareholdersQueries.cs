@@ -4,13 +4,22 @@ namespace FinancialCopilot.Application.FinancialData.Shareholders;
 
 /// <param name="Latest">The newest stored list; null when none is stored.</param>
 /// <param name="PreviousObservedOn">The date of the snapshot before it; null when there is only one.</param>
-/// <param name="Changes">Latest against previous; when there is no previous, every holder as Unchanged.</param>
+/// <param name="Changes">
+/// Latest against previous when the list changed on the latest session; otherwise (or when there is no previous) every
+/// holder as Unchanged (change 181 «latest-session-date»).
+/// </param>
+/// <param name="AsOf">The latest day the newest list is known to hold; null when none is stored.</param>
+/// <param name="ListSince">The day the newest list started; null when none is stored.</param>
+/// <param name="ChangedOnLatestSession">False when a later session confirmed the newest list unchanged.</param>
 public sealed record InstrumentShareholdersView(
     ShareholderInstrument Instrument,
     StoredShareholdingList? Latest,
     DateOnly? PreviousObservedOn,
     IReadOnlyList<HolderChange> Changes,
-    IReadOnlyList<DateOnly> SnapshotDates);
+    IReadOnlyList<DateOnly> SnapshotDates,
+    ShareholdingDay? AsOf = null,
+    ShareholdingDay? ListSince = null,
+    bool ChangedOnLatestSession = true);
 
 public sealed record ShareholderSyncStatusView(
     bool Enabled,
@@ -81,8 +90,13 @@ public sealed class ShareholdersQueries(
         var (latest, dates) = await snapshots.GetHistoryAsync(instrument.InstrumentCode, MaximumSnapshotDates, cancellationToken);
         if (latest.Count == 0) return new InstrumentShareholdersView(instrument, null, null, [], dates);
 
+        var newest = latest[0];
         var previous = latest.Count > 1 ? latest[1] : null;
-        var changes = ShareholdingComparison.Compare(previous?.Holdings ?? latest[0].Holdings, latest[0].Holdings);
-        return new InstrumentShareholdersView(instrument, latest[0], previous?.ObservedOn, changes, dates);
+        var listDates = newest.Dates;
+        // A list the latest session left unchanged shows no change; the page names the last change on its own line.
+        var compared = listDates.ChangedOnLatestSession ? previous?.Holdings ?? newest.Holdings : newest.Holdings;
+        var changes = ShareholdingComparison.Compare(compared, newest.Holdings);
+        return new InstrumentShareholdersView(instrument, newest, previous?.ObservedOn, changes, dates,
+            listDates.AsOf, listDates.ListSince, listDates.ChangedOnLatestSession);
     }
 }

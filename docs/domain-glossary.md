@@ -471,6 +471,11 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
   when it differs from the snapshot of an earlier day.
 - **Published for / after session**: TSETMC dates a list with the next session (`PublishedFor`); the list holds the holders after
   the session before it (`AfterSession`), shown as «پس از معاملات …».
+- **Confirmed session (`ConfirmedThrough`)**: the latest session after which a snapshot's list was read and found the same
+  (change `latest-session-date`, BUG-102). It only moves forward; reads without a checked session leave it as it is.
+- **As-of day (تاریخ فهرست)**: the latest day a stored list is known to hold — the later of the day the list started and its
+  confirmed session. When the confirmed session is the later one, the latest session brought no change and the list is shown
+  «بدون تغییر از <day the list started>».
 - **Holder change**: between two snapshots — entered (ورود), left (خروج), increased (افزایش), decreased (کاهش), unchanged.
 - **Scheduled attempt**: one moment of `TsetmcShareholders:ScheduleTehran`; it runs all symbols only when TSETMC has published a
   newer list (`NoNewData` otherwise).

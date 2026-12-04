@@ -109,6 +109,14 @@ export type InstrumentShareholders = {
   previousObservedOn: string | null;
   changes: ShareholderChange[];
   snapshotDates: string[];
+  /** Change 181 «latest-session-date»: the latest day the newest list is known to hold; null when none is stored. */
+  asOf: string | null;
+  /** True: `asOf` is a session («پس از معاملات …»); false: the day of a read. */
+  asOfAfterSession: boolean;
+  /** The day the newest list started. */
+  listSince: string | null;
+  /** False: a later session read the list unchanged, and `changes` shows no change. */
+  changedOnLatestSession: boolean;
 };
 
 export type ShareholderReadOutcome = "Changed" | "Unchanged" | "Empty" | "Refused" | "Failed";

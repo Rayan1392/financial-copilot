@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders;
 
 /// <summary>
-/// Feature 182 requirements 8, 10, 14: the stored major-shareholder lists of one share for the chat answer. Read only,
+/// Feature 182 requirements 8, 10, 14 (with the confirmed session of change 181 «latest-session-date»): the stored major-shareholder lists of one share for the chat answer. Read only,
 /// no tracking, bounded: the company's active ordinary-share instruments, the days of their snapshots (at most
 /// <see cref="MaximumSnapshotDays"/> an instrument), and the few snapshots the answer asks for.
 /// </summary>
@@ -32,15 +32,18 @@ public sealed class EfCoreMajorShareholdersReader(FinancialIngestionDbContext db
 
         var codes = shares.Select(row => row.InstrumentCode).Distinct().ToArray();
         var days = new Dictionary<long, IReadOnlyList<DateOnly>>();
+        var confirmed = new Dictionary<long, DateOnly?>();
         foreach (var code in codes)
         {
             var found = await db.MajorShareholderSnapshots.AsNoTracking()
                 .Where(row => row.InstrumentCode == code)
                 .OrderByDescending(row => row.ObservedOn)
-                .Select(row => row.ObservedOn)
+                .Select(row => new { row.ObservedOn, row.ConfirmedThrough })
                 .Take(MaximumSnapshotDays)
                 .ToListAsync(cancellationToken);
-            if (found.Count > 0) days[code] = found;
+            if (found.Count == 0) continue;
+            days[code] = found.Select(row => row.ObservedOn).ToArray();
+            confirmed[code] = found[0].ConfirmedThrough;
         }
 
         if (days.Count == 0) return new MajorShareholdersLookup(true, null);
@@ -55,7 +58,7 @@ public sealed class EfCoreMajorShareholdersReader(FinancialIngestionDbContext db
             companyName = shares.Where(row => row.InstrumentCode == chosen.Key).Select(row => row.Name).FirstOrDefault(name => name.Length > 0);
 
         return new MajorShareholdersLookup(true, new MajorShareholdersInstrument(
-            chosen.Key, string.IsNullOrWhiteSpace(companyName) ? symbol : Persian(companyName), chosen.Value));
+            chosen.Key, string.IsNullOrWhiteSpace(companyName) ? symbol : Persian(companyName), chosen.Value, confirmed[chosen.Key]));
     }
 
     public async Task<IReadOnlyList<MajorShareholdersSnapshot>> LoadAsync(
@@ -84,7 +87,8 @@ public sealed class EfCoreMajorShareholdersReader(FinancialIngestionDbContext db
                     .ThenBy(holding => holding.HolderNameKey, StringComparer.Ordinal)
                     .Select(holding => new MajorShareholding(
                         ShareholderName.Stored(holding.HolderName, holding.HolderNameKey), holding.NumberOfShares, holding.Percent))
-                    .ToArray()))
+                    .ToArray(),
+                row.ConfirmedThrough))
             .ToArray();
     }
 

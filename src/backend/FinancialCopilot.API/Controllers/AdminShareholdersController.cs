@@ -172,5 +172,9 @@ public sealed class AdminShareholdersController(
         view.PreviousObservedOn,
         view.Changes.Select(change => new AdminShareholderChangeResponse(
             change.Name, change.Kind.ToString(), change.PreviousShares, change.CurrentShares, change.PreviousPercent, change.CurrentPercent)).ToArray(),
-        view.SnapshotDates);
+        view.SnapshotDates,
+        view.AsOf?.Date,
+        view.AsOf?.IsSession ?? false,
+        view.ListSince?.Date,
+        view.ChangedOnLatestSession);
 }

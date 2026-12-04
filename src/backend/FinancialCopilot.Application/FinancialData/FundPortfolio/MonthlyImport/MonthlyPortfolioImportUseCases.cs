@@ -70,7 +70,21 @@ public sealed record FundImportPreview(
     IReadOnlyList<FundDisclosureIssue> Issues,
     IReadOnlyList<FundImportUnresolvedLine> Unresolved,
     IReadOnlyList<string> Sheets,
-    bool CanConfirm);
+    bool CanConfirm,
+    IReadOnlyList<FundIdentity>? FundCandidates = null);
+
+/// <summary>
+/// Change fund-selection-by-symbol: what the preview says about one chosen fund, or about a new fund
+/// (<c>FundId</c> null): its report for the same month and the previous-month comparison.
+/// </summary>
+public sealed record FundImportFundContext(
+    Guid? FundId,
+    StoredFundReportRef? ExistingMonth,
+    bool PreviousMonthOnFile,
+    IReadOnlyList<FundImportCheck> Checks,
+    IReadOnlyList<FundDisclosureIssue> Issues);
+
+public sealed record FundImportFundContextResult(FundImportFundContext? Context, FundImportFailure Failure, string? Message = null);
 
 public sealed record FundImportPreviewResult(FundImportPreview? Preview, FundImportFailure Failure, string? Message = null);
 
@@ -151,6 +165,12 @@ public interface IPreviewFundPortfolioImportUseCase
     Task<FundImportPreviewResult> ExecuteAsync(byte[] content, string originalFileName, string contentType, string actorId, CancellationToken cancellationToken);
 }
 
+/// <summary>Change fund-selection-by-symbol: the preview's month and previous-month checks for the fund the admin chose.</summary>
+public interface IGetFundImportFundContextUseCase
+{
+    Task<FundImportFundContextResult> ExecuteAsync(Guid previewId, Guid? fundId, string actorId, CancellationToken cancellationToken);
+}
+
 public interface IConfirmFundPortfolioImportUseCase
 {
     Task<FundImportConfirmResult> ExecuteAsync(FundImportConfirmRequest request, CancellationToken cancellationToken);
@@ -191,26 +211,16 @@ public sealed class PreviewFundPortfolioImportUseCase(
         await store.DeleteExpiredPreviewsAsync(now, cancellationToken);
         await store.SaveWorkbookFileAsync(sha, content, originalFileName, contentType, now, cancellationToken);
 
+        // Change fund-selection-by-symbol: a fund is proposed only when its report name fits exactly one fund. Funds of
+        // one family («سورنا ۱» to «سورنا ۳») often write the same name; then the admin picks the fund by symbol.
         var funds = await store.GetFundsAsync(cancellationToken);
-        var proposed = FundMatching.FindByReportName(funds, disclosure.FundNameInReport);
+        var candidates = FundMatching.FindAllByReportName(funds, disclosure.FundNameInReport);
+        var proposed = candidates.Count == 1 ? candidates[0] : null;
         var alreadyImported = await store.FindReportByFileAsync(sha, cancellationToken);
-        var existingMonth = proposed is not null && disclosure.PeriodEndDate is { } periodEnd
-            ? await store.GetActiveReportAsync(proposed.FundId, periodEnd, cancellationToken)
-            : null;
 
         var (mappings, instruments) = await FundLineResolution.ResolveAsync(
             disclosure.Lines.Select(line => line.NormalizedName), store, catalog, cancellationToken);
-        var issues = disclosure.Issues.ToList();
-        var previousOnFile = false;
-        if (proposed is not null && disclosure.PeriodEndDate is { } end)
-        {
-            var previous = await store.GetPreviousMonthAsync(proposed.FundId, end, cancellationToken);
-            if (previous is { } prior)
-            {
-                previousOnFile = true;
-                issues.AddRange(await FundPreviousMonthCheck.CompareAsync(disclosure, prior.Report, prior.Positions, mappings, instruments, store, cancellationToken));
-            }
-        }
+        var context = await FundImportContextBuilder.BuildAsync(disclosure, proposed?.FundId, mappings, instruments, store, cancellationToken);
 
         var preview = new FundPortfolioImportPreviewRecord(Guid.NewGuid(), sha, originalFileName, content.LongLength, actorId,
             now, now + PreviewLifetime, FundImportPreviewStatus.Open, null, null);
@@ -230,11 +240,72 @@ public sealed class PreviewFundPortfolioImportUseCase(
             preview.Id, preview.ExpiresAtUtc, originalFileName, content.LongLength, sha,
             disclosure.FundNameInReport, disclosure.PeriodEndJalali, disclosure.PeriodEndDate,
             disclosure.TotalAssets, disclosure.TotalAssetsSource?.ToString(),
-            proposed, alreadyImported, existingMonth, previousOnFile,
+            proposed, alreadyImported, context.ExistingMonth, context.PreviousMonthOnFile,
             FundImportSummary.Sections(disclosure), FundImportSummary.Changes(disclosure),
-            FundImportSummary.Checks(disclosure, issues, previousOnFile),
-            issues, unresolved, disclosure.Sheets.Select(sheet => sheet.Name).ToArray(),
-            CanConfirm: !disclosure.IsBlocked && alreadyImported is null), FundImportFailure.None);
+            context.Checks, context.Issues, unresolved, disclosure.Sheets.Select(sheet => sheet.Name).ToArray(),
+            CanConfirm: !disclosure.IsBlocked && alreadyImported is null,
+            FundCandidates: candidates.Count > 1 ? candidates : []), FundImportFailure.None);
+    }
+}
+
+/// <summary>
+/// Change fund-selection-by-symbol: recomputes the fund-dependent part of a preview (same-month report, previous-month
+/// comparison and the checks built on it) for the fund the admin chose, from the workbook stored with the preview.
+/// </summary>
+public sealed class GetFundImportFundContextUseCase(
+    IFundMonthlyDisclosureReader reader,
+    IFundPortfolioImportStore store,
+    IFundSecurityCatalog catalog,
+    TimeProvider clock) : IGetFundImportFundContextUseCase
+{
+    public async Task<FundImportFundContextResult> ExecuteAsync(Guid previewId, Guid? fundId, string actorId, CancellationToken cancellationToken)
+    {
+        var preview = await store.GetPreviewAsync(previewId, cancellationToken);
+        if (preview is null) return new(null, FundImportFailure.PreviewNotFound, "پیش‌نمایش پیدا نشد؛ فایل را دوباره بارگذاری کنید.");
+        if (!string.Equals(preview.ActorId, actorId, StringComparison.Ordinal))
+            return new(null, FundImportFailure.PreviewNotYours, "این پیش‌نمایش را کاربر دیگری ساخته است.");
+        if (preview.ExpiresAtUtc <= clock.GetUtcNow())
+            return new(null, FundImportFailure.PreviewExpired, "مهلت پیش‌نمایش (۳۰ دقیقه) تمام شده است؛ فایل را دوباره بارگذاری کنید.");
+        if (fundId is { } id && (await store.GetFundsAsync(cancellationToken)).All(fund => fund.FundId != id))
+            return new(null, FundImportFailure.FundNotFound, "صندوق انتخاب‌شده پیدا نشد.");
+
+        var content = await store.GetWorkbookFileAsync(preview.FileSha256, cancellationToken);
+        if (content is null) return new(null, FundImportFailure.PreviewNotFound, "فایل پیش‌نمایش پیدا نشد؛ دوباره بارگذاری کنید.");
+        FundMonthlyDisclosure disclosure;
+        try { disclosure = reader.Read(content, preview.OriginalFileName); }
+        catch (InvalidDataException exception) { return new(null, FundImportFailure.InvalidFile, exception.Message); }
+
+        var (mappings, instruments) = await FundLineResolution.ResolveAsync(
+            disclosure.Lines.Select(line => line.NormalizedName), store, catalog, cancellationToken);
+        return new(await FundImportContextBuilder.BuildAsync(disclosure, fundId, mappings, instruments, store, cancellationToken), FundImportFailure.None);
+    }
+}
+
+/// <summary>The one place that computes the fund-dependent part of a preview (used by the preview and by a fund change).</summary>
+public static class FundImportContextBuilder
+{
+    public static async Task<FundImportFundContext> BuildAsync(
+        FundMonthlyDisclosure disclosure,
+        Guid? fundId,
+        IReadOnlyDictionary<string, FundSecurityMapping> mappings,
+        IReadOnlyDictionary<string, Guid> instruments,
+        IFundPortfolioImportStore store,
+        CancellationToken cancellationToken)
+    {
+        var issues = disclosure.Issues.ToList();
+        StoredFundReportRef? existingMonth = null;
+        var previousOnFile = false;
+        if (fundId is { } id && disclosure.PeriodEndDate is { } end)
+        {
+            existingMonth = await store.GetActiveReportAsync(id, end, cancellationToken);
+            if (await store.GetPreviousMonthAsync(id, end, cancellationToken) is { } prior)
+            {
+                previousOnFile = true;
+                issues.AddRange(await FundPreviousMonthCheck.CompareAsync(disclosure, prior.Report, prior.Positions, mappings, instruments, store, cancellationToken));
+            }
+        }
+
+        return new(fundId, existingMonth, previousOnFile, FundImportSummary.Checks(disclosure, issues, previousOnFile), issues);
     }
 }
 
@@ -438,14 +509,15 @@ public static class FundPreviousMonthCheck
 
 public static class FundMatching
 {
-    public static FundIdentity? FindByReportName(IReadOnlyList<FundIdentity> funds, string? nameInReport)
+    /// <summary>Every fund whose report name, official name or alias equals the name in the report.</summary>
+    public static IReadOnlyList<FundIdentity> FindAllByReportName(IReadOnlyList<FundIdentity> funds, string? nameInReport)
     {
         var name = FundSecurityName.Normalize(nameInReport);
-        if (name.Length == 0) return null;
-        return funds.FirstOrDefault(fund =>
+        if (name.Length == 0) return [];
+        return funds.Where(fund =>
             string.Equals(FundSecurityName.Normalize(fund.NameInReports), name, StringComparison.Ordinal) ||
             string.Equals(FundSecurityName.Normalize(fund.OfficialName), name, StringComparison.Ordinal) ||
-            fund.Aliases.Any(alias => string.Equals(alias, name, StringComparison.Ordinal)));
+            fund.Aliases.Any(alias => string.Equals(alias, name, StringComparison.Ordinal))).ToArray();
     }
 
     public static (IReadOnlyList<string> Aliases, FundImportFailure Failure, string? Message) ValidateAliases(

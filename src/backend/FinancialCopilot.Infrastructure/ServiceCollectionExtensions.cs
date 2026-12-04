@@ -125,6 +125,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFundPortfolioImportStore, EfCoreFundPortfolioImportStore>();
         services.AddSingleton<IFundPortfolioChangeNotifier, MemoryCacheFundPortfolioChangeNotifier>();
         services.AddScoped<IPreviewFundPortfolioImportUseCase, PreviewFundPortfolioImportUseCase>();
+        services.AddScoped<IGetFundImportFundContextUseCase, GetFundImportFundContextUseCase>();
         services.AddScoped<IConfirmFundPortfolioImportUseCase, ConfirmFundPortfolioImportUseCase>();
         services.AddScoped<IFundAdminUseCases, FundAdminUseCases>();
         // Feature 179 slice 2: the fund card, computed on read; the same store class serves both roles.

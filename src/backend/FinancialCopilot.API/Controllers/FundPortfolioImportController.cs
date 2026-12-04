@@ -24,6 +24,7 @@ public sealed record FundImportConfirmBody(Guid? FundId, FundImportNewFundBody? 
 public sealed class FundPortfolioImportController(
     IPreviewFundPortfolioImportUseCase preview,
     IConfirmFundPortfolioImportUseCase confirm,
+    IGetFundImportFundContextUseCase fundContext,
     ICurrentActorContext actor) : ControllerBase
 {
     private const long MultipartLimit = FundMonthlyDisclosureProfile.MaxFileBytes + 64 * 1024;
@@ -42,6 +43,17 @@ public sealed class FundPortfolioImportController(
         await file.CopyToAsync(buffer, cancellationToken);
         var result = await preview.ExecuteAsync(buffer.ToArray(), Path.GetFileName(file.FileName), file.ContentType, ActorId, cancellationToken);
         return result.Preview is null ? FundAdminProblems.Refuse(this, result.Failure, result.Message) : FundAdminProblems.Json(result.Preview);
+    }
+
+    /// <summary>
+    /// Change fund-selection-by-symbol: the same-month report and previous-month checks for the fund the admin chose
+    /// (no <paramref name="fundId"/>: a new fund).
+    /// </summary>
+    [HttpGet("{previewId:guid}/fund-context")]
+    public async Task<ActionResult<FundImportFundContext>> FundContext(Guid previewId, [FromQuery] Guid? fundId, CancellationToken cancellationToken)
+    {
+        var result = await fundContext.ExecuteAsync(previewId, fundId, ActorId, cancellationToken);
+        return result.Context is null ? FundAdminProblems.Refuse(this, result.Failure, result.Message) : FundAdminProblems.Json(result.Context);
     }
 
     [HttpPost("{previewId:guid}/confirm")]

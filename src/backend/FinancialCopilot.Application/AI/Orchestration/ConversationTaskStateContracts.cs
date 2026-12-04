@@ -172,7 +172,8 @@ public sealed class ConversationDialogueGate(
     IQuestionRewriteProvider? questionRewriteProvider = null,
     IFundPortfolioMatcher? fundPortfolioMatcher = null,
     IFundHoldersMatcher? fundHoldersMatcher = null,
-    IMajorShareholdersMatcher? majorShareholdersMatcher = null) : IConversationDialogueGate
+    IMajorShareholdersMatcher? majorShareholdersMatcher = null,
+    IShareholderHoldingsMatcher? shareholderHoldingsMatcher = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -241,9 +242,15 @@ public sealed class ConversationDialogueGate(
             : null;
         // Feature 182: a major shareholders question, after the fund card and before the peer comparison and the sales
         // rules, which own «فروش» («خرید و فروش سهامداران عمده فولاد»). No model call for these wordings.
+        // Change 182 «holder-holdings»: the reverse question («سازمان توسعه سهامدار چه سهم‌هایی است؟»), before the share
+        // rules of Feature 182: its holder text names no share, so those rules would leave it to the model.
+        var holdingsMatch = isV2 && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
+                            productionRequest is null && fundRequest is null && capabilityRegistry is not null
+            ? shareholderHoldingsMatcher?.Match(request)
+            : null;
         var shareholdersMatch = isV2 && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
-                                productionRequest is null && fundRequest is null && majorShareholdersMatcher is not null &&
-                                capabilityRegistry is not null
+                                productionRequest is null && fundRequest is null && holdingsMatch is null &&
+                                majorShareholdersMatcher is not null && capabilityRegistry is not null
             ? await majorShareholdersMatcher.MatchAsync(request, cancellationToken)
             : null;
         // c9103364: an explicit sales-report request is interpreted without the model, so its company mentions are
@@ -264,6 +271,9 @@ public sealed class ConversationDialogueGate(
             ?? (fundRequest is null || capabilityRegistry is null
                 ? null
                 : FundPortfolioIntentRules.BuildInterpretation(request.Message, fundRequest, capabilityRegistry.Version))
+            ?? (holdingsMatch is null || capabilityRegistry is null
+                ? null
+                : ShareholderHoldingsIntentRules.BuildInterpretation(request.Message, capabilityRegistry.Version))
             ?? (shareholdersMatch is null || capabilityRegistry is null
                 ? null
                 : MajorShareholdersIntentRules.BuildInterpretation(request.Message, shareholdersMatch, capabilityRegistry.Version))
@@ -520,6 +530,19 @@ public sealed class ConversationDialogueGate(
                     capability))
                 .ToArray();
         }
+
+        // Change 182 «holder-holdings»: the holder's name travels in the task state.
+        if (holdingsMatch is not null && capability == ShareholderHoldingsCapability.Code)
+            validatedFrameSlots = validatedFrameSlots
+                .Where(slot => slot.Type != QuerySlotType.MetricSet)
+                .Append(new ResolvedQuerySlot(
+                    QuerySlotType.MetricSet,
+                    ShareholderHoldingsCapability.SlotValue(holdingsMatch.HolderText),
+                    QueryValueProvenance.UserExplicit,
+                    1m,
+                    QuerySlotValidationState.Valid,
+                    capability))
+                .ToArray();
 
         // Feature 180: the measure and the window travel in the task state, so a clarified share keeps them. A turn that
         // only answers a clarification keeps the request stored with the task.
@@ -1524,7 +1547,8 @@ public sealed class ConversationDialogueGate(
         SymbolSnapshotCapability.Code,
         FundPortfolioCapability.Code,
         FundHoldersCapability.Code,
-        MajorShareholdersCapability.Code
+        MajorShareholdersCapability.Code,
+        ShareholderHoldingsCapability.Code
     };
 
     private static bool IsRecordedAsRouted(string? capability) =>

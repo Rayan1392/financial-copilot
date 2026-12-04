@@ -273,7 +273,8 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
             }
 
             // Feature 182: the major shareholders answer is behind MajorShareholdersAnswers:Enabled, off by default in both modes.
-            if (route == CapabilityExecutionRoutes.MajorShareholders)
+            // Change 182 «holder-holdings»: the reverse question is behind the same switch.
+            if (route is CapabilityExecutionRoutes.MajorShareholders or CapabilityExecutionRoutes.ShareholderHoldings)
             {
                 Assert.Equal(ChatCapabilityAvailability.MajorShareholdersUnavailableReasonCode, inNoavaran.ReasonCode);
                 Assert.Equal(ChatCapabilityAvailability.MajorShareholdersUnavailableReasonCode, inCyclicalWaves.ReasonCode);

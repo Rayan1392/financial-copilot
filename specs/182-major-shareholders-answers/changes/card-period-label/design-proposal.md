@@ -1,6 +1,6 @@
 # Design Proposal: Name the change period on the major shareholders card (BUG-103)
 
-Status: Proposed — not approved
+Status: Gate A: Approved by Kamran on 2026-12-04 (together with Gate B, on the decision card in the project thread)
 
 ## Change Folder
 

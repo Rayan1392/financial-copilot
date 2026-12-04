@@ -306,6 +306,18 @@ export function baseLine(set: MajorShareholdersChangeSet): string {
     : `نسبت به فهرست ${day}`;
 }
 
+/**
+ * BUG-103: the period of the tiles and the row pills, for the «همهٔ سهامداران» view and its picture, where no chip or
+ * title names it: «تغییرها در ۳۰ روز اخیر · نسبت به فهرست ۲۵ مهر ۱۴۰۵».
+ */
+export function periodLine(card: MajorShareholdersCard, set: MajorShareholdersChangeSet): string {
+  const period =
+    set.window === "latest" && card.schemaVersion === 1
+      ? WINDOW_LABELS.latest
+      : `تغییرها در ${windowTitle(card, set.window)}`;
+  return isUnchangedLatest(card, set) ? period : `${period} · ${baseLine(set)}`;
+}
+
 /** A known change of share count is a purchase or a sale; crossing 1% is an entry to or an exit from the list. */
 export function changeWord(change: MajorShareholdersChange): string {
   if (change.kind === "entered") return "ورود به فهرست";

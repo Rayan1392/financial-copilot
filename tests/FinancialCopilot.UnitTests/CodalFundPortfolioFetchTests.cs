@@ -1,0 +1,344 @@
+using FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch;
+using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
+using FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal;
+
+namespace FinancialCopilot.UnitTests;
+
+/// <summary>Change 179 «codal-fetch»: title and fund rules, the Codal parsers, and one run against fakes.</summary>
+public sealed class CodalFundPortfolioFetchTests
+{
+    private static FundIdentity Fund(string symbol, params string[] aliases) =>
+        new(Guid.NewGuid(), "صندوق سرمایه گذاری بخشی صنایع سورنا", null, symbol, Guid.NewGuid(), aliases);
+
+    private static CodalPortfolioLetter Letter(long tracingNo, string symbol, string period = "1405/08/30", bool correction = false) =>
+        new(tracingNo, symbol, "company", "t", period, correction, "1405/09/04 17:34:08", "/Reports/Attachment.aspx?LetterSerial=x", "https://www.codal.ir/l");
+
+    // ---- Title ----
+
+    [Theory]
+    [InlineData("صورت وضعیت پورتفوی صندوق سرمایه گذاری دوره ۱ ماهه منتهی به  ۱۴۰۵/۰۸/۳۰", "1405/08/30", false)]
+    [InlineData("صورت وضعیت پورتفوی صندوق سرمایه گذاری دوره ۱ ماهه منتهی به ۱۴۰۵/۰۷/۳۰(اصلاحیه)", "1405/07/30", true)]
+    [InlineData("صورت وضعيت پرتفوي ماهانه منتهي به 1405/8/30", "1405/08/30", false)]
+    public void Title_OfAPortfolioLetter_GivesThePeriodEndAndTheCorrectionFlag(string title, string period, bool correction)
+    {
+        Assert.True(CodalPortfolioTitle.TryParse(title, out var end, out var isCorrection));
+        Assert.Equal(period, end);
+        Assert.Equal(correction, isCorrection);
+    }
+
+    [Theory]
+    [InlineData("گزارش فعالیت ماهانه دوره ۱ ماهه منتهی به  ۱۴۰۵/۰۸/۳۰")]
+    [InlineData("اطلاعیه نرخ بازدهی واحدهای عادی صندوق")]
+    [InlineData("صورت وضعیت پورتفوی بدون تاریخ")]
+    public void Title_OfAnotherLetter_IsNotAPortfolio(string title) =>
+        Assert.False(CodalPortfolioTitle.TryParse(title, out _, out _));
+
+    // ---- Fund of a workbook ----
+
+    [Theory]
+    [InlineData("صورت وضعيت پرتفوي صندوق سرمايه‌گذاري دوره يک ماهه منتهي به 1405/08/30- نماد سورنافود", "سورنافود")]
+    [InlineData("صورت وضعيت پرتفوي صندوق سرمايه‌گذاري دوره يک ماهه منتهي به 1405/08/30- نماد رويين", "رویین")]
+    [InlineData("گزارش صورت وضعيت پرتفوي ماهانه منتهي به 30 آبان 1405 صندوق سرمايه گذاري کالايي کهکشان فيروزه(نقرابي)", "نقرابی")]
+    [InlineData("صورت وضعيت پرتفو ماهانه منتهي به 30 آبان 1405 (طعام)", "طعام")]
+    public void NamedSymbol_IsReadFromTheDescription_WithArabicLettersAsPersian(string description, string symbol) =>
+        Assert.Equal(symbol, CodalAttachmentFundResolver.NamedSymbol(description));
+
+    [Theory]
+    [InlineData("صورت وضعيت پرتفوي صندوق سرمايه‌گذاري ثروت داريوش منتهي به 1405/08/30")]
+    [InlineData("صورت وضعیت پرتفوی (اصلاحیه)")]
+    [InlineData("صورت وضعیت پرتفوی (1405/08/30)")]
+    public void NamedSymbol_IsNullWhenTheDescriptionNamesNone(string description) =>
+        Assert.Null(CodalAttachmentFundResolver.NamedSymbol(description));
+
+    [Fact]
+    public void UmbrellaLetter_RoutesEachWorkbookToItsSubFund_AndNeverByReportName()
+    {
+        var food = new CodalFund(Fund("سورنافود"), "رویین");
+        var royin = new CodalFund(Fund("رویین"), null);
+        var funds = new[] { food, royin };
+        var letter = Letter(1, "رویین");
+
+        var first = CodalAttachmentFundResolver.Resolve(new CodalAttachment("a", "… منتهي به 1405/08/30- نماد سورنافود", true), letter, 3, funds);
+        var second = CodalAttachmentFundResolver.Resolve(new CodalAttachment("b", "… منتهي به 1405/08/30- نماد امگا", true), letter, 3, funds);
+        var third = CodalAttachmentFundResolver.Resolve(new CodalAttachment("c", "… منتهي به 1405/08/30", true), letter, 3, funds);
+
+        Assert.Equal(food.Fund.FundId, first.Fund!.FundId);
+        Assert.Equal(CodalFundResolution.NotRegistered, second.Resolution);
+        Assert.Equal("امگا", second.NamedSymbol);
+        Assert.Equal(CodalFundResolution.NotDetected, third.Resolution);
+    }
+
+    [Fact]
+    public void SingleWorkbookLetter_UsesTheLetterSymbol_OrTheOnlyFundUnderThatCodalSymbol()
+    {
+        var dariush = new CodalFund(Fund("داریوش"), null);
+        var food = new CodalFund(Fund("سورنافود"), "رویین");
+        var plain = new CodalAttachment("a", "صورت وضعيت پرتفوي منتهي به 1405/08/30", true);
+
+        Assert.Equal(dariush.Fund.FundId, CodalAttachmentFundResolver.Resolve(plain, Letter(1, "داريوش"), 1, [dariush, food]).Fund!.FundId);
+        Assert.Equal(food.Fund.FundId, CodalAttachmentFundResolver.Resolve(plain, Letter(2, "رویین"), 1, [dariush, food]).Fund!.FundId);
+        Assert.Equal(CodalFundResolution.NotRegistered, CodalAttachmentFundResolver.Resolve(plain, Letter(3, "ویستا"), 1, [dariush, food]).Resolution);
+    }
+
+    // ---- Codal parsers (sanitised shapes of the responses verified 2026-12-04) ----
+
+    private const string SearchJson = """
+        {"Total":2,"Page":1,"Letters":[
+          {"TracingNo":1645889,"Symbol":"رویین","CompanyName":"بخشی صنایع سورنا","Title":"صورت وضعیت پورتفوی صندوق سرمایه گذاری دوره ۱ ماهه منتهی به  ۱۴۰۵/۰۸/۳۰","LetterCode":"","PublishDateTime":"۱۴۰۵/۰۹/۰۴ ۱۷:۳۴:۰۸","AttachmentUrl":"/Reports/Attachment.aspx?LetterSerial=KLH%3d%3d","Url":"/Reports/Attachment.aspx?LetterSerial=KLH%3d%3d"},
+          {"TracingNo":1633094,"Symbol":"رویین","CompanyName":"بخشی صنایع سورنا","Title":"اطلاعیه نرخ بازدهی","LetterCode":"","PublishDateTime":"۱۴۰۵/۰۸/۲۰ ۱۶:۰۵:۲۲","AttachmentUrl":"","Url":""}
+        ],"IsAttacker":false}
+        """;
+
+    [Fact]
+    public void SearchParser_ReadsLetters_AndStopsOnIsAttacker()
+    {
+        var result = CodalSearchParser.Parse(SearchJson);
+        Assert.Equal(1, result.PageCount);
+        Assert.Equal(1645889, result.Letters[0].TracingNo);
+
+        var blocked = Assert.Throws<CodalSourceException>(() => CodalSearchParser.Parse("""{"Total":0,"Page":0,"Letters":[],"IsAttacker":true}"""));
+        Assert.Equal(CodalSourceFailure.Blocked, blocked.Failure);
+        var xml = Assert.Throws<CodalSourceException>(() => CodalSearchParser.Parse("<SearchReportListDto/>"));
+        Assert.Equal(CodalSourceFailure.UnexpectedResponse, xml.Failure);
+    }
+
+    private const string AttachmentHtml = """
+        <table id="dgAttachmentList"><tbody>
+        <tr class="GridHeader"><td>&nbsp;</td><td>شرح</td><td>تاریخ افزوده شدن</td></tr>
+        <tr class="GridItem" onmouseover="GridRowSelect(dgAttachmentList, 0);" onclick="window.open('DownloadFile.aspx?id=2QNbZHqu4PuMbYSd49KJmw%3d%3d');" style="height:21px;">
+          <td><img id="x" src="../Images/xls.gif" />&nbsp;</td><td align="right">صورت وضعيت پرتفوي صندوق سرمايه&#8204;گذاري دوره يک ماهه منتهي به 1405/08/30- نماد سورنافود</td><td>1405/09/04 17:30</td></tr>
+        <tr class="GridItem" onclick="window.open('DownloadFile.aspx?id=vNMyW5LMDOqJszoQYWyI7g%3d%3d');">
+          <td><img src="../Images/pdf.gif" /></td><td>گزارش حسابرس</td><td>1405/09/04 17:31</td></tr>
+        </tbody></table>
+        """;
+
+    [Fact]
+    public void AttachmentPageParser_ReadsIdsDescriptionsAndWorkbookIcons()
+    {
+        var files = CodalAttachmentPageParser.Parse(AttachmentHtml);
+
+        Assert.Equal(2, files.Count);
+        Assert.Equal("2QNbZHqu4PuMbYSd49KJmw%3d%3d", files[0].AttachmentId);
+        Assert.True(files[0].IsWorkbook);
+        Assert.EndsWith("نماد سورنافود", files[0].Description);
+        Assert.False(files[1].IsWorkbook);
+        Assert.Throws<CodalSourceException>(() => CodalAttachmentPageParser.Parse("<html>challenge</html>"));
+    }
+
+    [Fact]
+    public void FileName_FromCodalsLatin1Header_IsReadAsUtf8()
+    {
+        var header = "attachment;filename=\"" + System.Text.Encoding.Latin1.GetString(System.Text.Encoding.UTF8.GetBytes("1405-08 پرتفوی آبان اهرم.xlsx")) + "\"";
+        Assert.Equal("1405-08 پرتفوی آبان اهرم.xlsx", CodalFileName.FromContentDisposition(header));
+    }
+
+    // ---- A run against fakes ----
+
+    private sealed class FakeSource : ICodalFundDisclosureSource
+    {
+        public Dictionary<string, List<CodalPortfolioLetter>> Letters { get; } = new();
+        public Dictionary<long, List<CodalAttachment>> Attachments { get; } = new();
+        public List<string> Downloads { get; } = [];
+        public CodalSourceException? FailSearch { get; set; }
+
+        public Task<IReadOnlyList<CodalPortfolioLetter>> FindPortfolioLettersAsync(string codalSymbol, int from, CancellationToken ct) =>
+            FailSearch is { } failure ? throw failure
+            : Task.FromResult<IReadOnlyList<CodalPortfolioLetter>>(Letters.TryGetValue(codalSymbol, out var list) ? list : []);
+
+        public Task<IReadOnlyList<CodalAttachment>> GetAttachmentsAsync(CodalPortfolioLetter letter, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<CodalAttachment>>(Attachments.TryGetValue(letter.TracingNo, out var list) ? list : []);
+
+        public Task<CodalDownloadedFile> DownloadAsync(CodalAttachment attachment, CancellationToken ct)
+        {
+            Downloads.Add(attachment.AttachmentId);
+            return Task.FromResult(new CodalDownloadedFile(System.Text.Encoding.UTF8.GetBytes(attachment.AttachmentId), "f.xlsx", "x"));
+        }
+    }
+
+    private sealed class FakeStore : ICodalFetchStore
+    {
+        public List<CodalFund> Funds { get; } = [];
+        public List<CodalFetchItem> Items { get; } = [];
+        public CodalFetchRunStatus? Finished { get; private set; }
+        public string? FinishMessage { get; private set; }
+
+        public Task<(CodalFetchRun Run, bool Created)> QueueAsync(CodalFetchRun run, CancellationToken ct) => Task.FromResult((run, true));
+        public Task<CodalFetchRun?> ClaimQueuedAsync(string owner, DateTimeOffset now, TimeSpan lease, CancellationToken ct) => Task.FromResult<CodalFetchRun?>(null);
+        public Task RenewLeaseAsync(Guid runId, DateTimeOffset expiresAtUtc, int l, int a, CancellationToken ct) => Task.CompletedTask;
+        public Task FinishAsync(Guid runId, CodalFetchRunStatus status, string? message, DateTimeOffset now, int l, int a, CancellationToken ct)
+        {
+            Finished = status;
+            FinishMessage = message;
+            return Task.CompletedTask;
+        }
+        public Task<int> AbandonExpiredAsync(DateTimeOffset now, CancellationToken ct) => Task.FromResult(0);
+        public Task AddItemAsync(CodalFetchItem item, CancellationToken ct) { Items.Add(item); return Task.CompletedTask; }
+        public Task<IReadOnlySet<string>> GetSettledKeysAsync(IReadOnlyCollection<long> tracingNos, CancellationToken ct) =>
+            Task.FromResult<IReadOnlySet<string>>(Items.Where(item => CodalFetchOutcomes.IsSettled(item.Outcome))
+                .Select(item => CodalFetchRunner.Key(item.TracingNo, item.AttachmentId)).ToHashSet());
+        public Task<CodalFetchRunView?> GetRunAsync(Guid runId, CancellationToken ct) => Task.FromResult<CodalFetchRunView?>(null);
+        public Task<CodalFetchRunView?> GetLatestRunAsync(CancellationToken ct) => Task.FromResult<CodalFetchRunView?>(null);
+        public Task<IReadOnlyList<CodalFund>> GetFundsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<CodalFund>>(Funds);
+        public Task<bool> SetCodalSymbolAsync(Guid fundId, string? codalSymbol, DateTimeOffset now, CancellationToken ct) => Task.FromResult(true);
+    }
+
+    /// <summary>The import seen from the run: a file is new once; a month is stored once per fund unless replaced.</summary>
+    private sealed class FakeImport : IPreviewFundPortfolioImportUseCase, IConfirmFundPortfolioImportUseCase
+    {
+        private readonly Dictionary<Guid, string> previews = new();
+        public HashSet<string> Files { get; } = new();
+        public HashSet<Guid> FundsWithMonth { get; } = new();
+        public List<FundImportConfirmRequest> Confirms { get; } = [];
+
+        public Task<FundImportPreviewResult> ExecuteAsync(byte[] content, string name, string type, string actor, CancellationToken ct)
+        {
+            var key = System.Text.Encoding.UTF8.GetString(content);
+            var id = Guid.NewGuid();
+            previews[id] = key;
+            var already = Files.Contains(key) ? new StoredFundReportRef(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 11, 21), "1405/08/30", 1, true, key) : null;
+            return Task.FromResult(new FundImportPreviewResult(new FundImportPreview(id, DateTimeOffset.UtcNow, name, content.Length, key, null, "1405/08/30",
+                new DateOnly(2026, 11, 21), null, null, null, already, null, false, new(0, 0, 0, 0, 0, 0, 0, 0, 0), new(0, 0, 0, 0, 0), [], [], [], [], already is null),
+                FundImportFailure.None));
+        }
+
+        public Task<FundImportConfirmResult> ExecuteAsync(FundImportConfirmRequest request, CancellationToken ct)
+        {
+            Confirms.Add(request);
+            var fund = request.FundId!.Value;
+            if (FundsWithMonth.Contains(fund) && !request.ReplaceExisting)
+                return Task.FromResult(FundImportConfirmResult.Fail(FundImportFailure.MonthExists, "exists"));
+            var replaced = FundsWithMonth.Contains(fund);
+            FundsWithMonth.Add(fund);
+            Files.Add(previews[request.PreviewId]);
+            return Task.FromResult(new FundImportConfirmResult(replaced ? FundImportOutcome.Replaced : FundImportOutcome.Imported, Guid.NewGuid(), fund,
+                replaced ? 2 : 1, 10, 2, FundImportFailure.None));
+        }
+    }
+
+    private readonly FakeSource source = new();
+    private readonly FakeStore store = new();
+    private readonly FakeImport import = new();
+    private static readonly CodalFetchSettings Settings = CodalFetchSettings.Default with { Enabled = true };
+
+    private CodalFetchRunner Runner(CodalFetchSettings? settings = null) =>
+        new(source, store, import, import, settings ?? Settings, TimeProvider.System);
+
+    private static CodalFetchRun Run(Guid? fundId = null) =>
+        new(Guid.NewGuid(), CodalFetchRunStatus.Running, "admin", fundId, 1, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, "w", null, null, 0, 0);
+
+    private (CodalFund Food, CodalFund Royin) UmbrellaSetup()
+    {
+        var food = new CodalFund(Fund("سورنافود"), "رویین");
+        var royin = new CodalFund(Fund("رویین"), null);
+        store.Funds.AddRange([food, royin]);
+        source.Letters["رویین"] = [Letter(10, "رویین")];
+        source.Attachments[10] =
+        [
+            new CodalAttachment("food", "… منتهي به 1405/08/30- نماد سورنافود", true),
+            new CodalAttachment("omega", "… منتهي به 1405/08/30- نماد امگا", true),
+            new CodalAttachment("royin", "… منتهي به 1405/08/30- نماد رويين", true),
+            new CodalAttachment("pdf", "گزارش", false)
+        ];
+        return (food, royin);
+    }
+
+    [Fact]
+    public async Task Run_ImportsEachSubFundForItself_ListsTheUnregisteredOne_AndASecondRunImportsNothing()
+    {
+        var (food, royin) = UmbrellaSetup();
+
+        var status = await Runner().ExecuteAsync(Run(), CancellationToken.None);
+        var firstConfirms = import.Confirms.Count;
+        await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchRunStatus.Succeeded, status);
+        Assert.Equal(2, firstConfirms);
+        Assert.Contains(import.Confirms, request => request.FundId == food.Fund.FundId && !request.ReplaceExisting);
+        Assert.Contains(import.Confirms, request => request.FundId == royin.Fund.FundId);
+        Assert.Contains(store.Items, item => item.AttachmentId == "omega" && item.Outcome == CodalFetchOutcome.FundNotRegistered);
+        Assert.Equal(2, import.Confirms.Count); // the second run skips the settled attachments
+        Assert.Equal(["food", "royin"], source.Downloads.Order()); // and downloads nothing again
+        Assert.DoesNotContain("pdf", source.Downloads);
+    }
+
+    [Fact]
+    public async Task OneFundRun_TouchesOnlyThatFundsWorkbook()
+    {
+        var (food, _) = UmbrellaSetup();
+
+        await Runner().ExecuteAsync(Run(food.Fund.FundId), CancellationToken.None);
+
+        Assert.Single(import.Confirms);
+        Assert.Equal(food.Fund.FundId, import.Confirms[0].FundId);
+        Assert.Single(store.Items);
+    }
+
+    [Fact]
+    public async Task StoredMonth_IsSkipped_ButACorrectionReplacesIt()
+    {
+        var dariush = new CodalFund(Fund("داریوش"), null);
+        store.Funds.Add(dariush);
+        import.FundsWithMonth.Add(dariush.Fund.FundId);
+        source.Letters["داریوش"] = [Letter(20, "داریوش"), Letter(21, "داریوش", correction: true)];
+        source.Attachments[20] = [new CodalAttachment("orig", "صورت وضعيت پرتفوي منتهي به 1405/08/30", true)];
+        source.Attachments[21] = [new CodalAttachment("fix", "صورت وضعيت پرتفوي منتهي به 1405/08/30", true)];
+
+        await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchOutcome.MonthExists, store.Items.Single(item => item.AttachmentId == "orig").Outcome);
+        Assert.Equal(CodalFetchOutcome.Replaced, store.Items.Single(item => item.AttachmentId == "fix").Outcome);
+        Assert.True(import.Confirms.Single(request => request.ReplaceExisting).FundId == dariush.Fund.FundId);
+    }
+
+    [Fact]
+    public async Task SameFileAlreadyStored_IsAlreadyImported_WithoutAConfirm()
+    {
+        var dariush = new CodalFund(Fund("داریوش"), null);
+        store.Funds.Add(dariush);
+        import.Files.Add("same");
+        source.Letters["داریوش"] = [Letter(30, "داریوش")];
+        source.Attachments[30] = [new CodalAttachment("same", "پرتفوی", true)];
+
+        await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchOutcome.AlreadyImported, store.Items.Single().Outcome);
+        Assert.Empty(import.Confirms);
+    }
+
+    [Fact]
+    public async Task BlockedByCodal_StopsTheRunAsFailed_WithTheReason()
+    {
+        store.Funds.Add(new CodalFund(Fund("داریوش"), null));
+        source.FailSearch = new CodalSourceException(CodalSourceFailure.Blocked, "IsAttacker");
+
+        var status = await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchRunStatus.Failed, status);
+        Assert.Equal(CodalFetchRunStatus.Failed, store.Finished);
+        Assert.Contains("ضدربات", store.FinishMessage);
+    }
+
+    [Fact]
+    public async Task AttachmentCap_StopsTheRun_AndTheNextRunContinues()
+    {
+        UmbrellaSetup();
+
+        var first = await Runner(Settings with { MaxAttachmentsPerRun = 1 }).ExecuteAsync(Run(), CancellationToken.None);
+        await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchRunStatus.Failed, first);
+        Assert.Equal(2, import.Confirms.Count);
+    }
+
+    [Fact]
+    public async Task Start_IsRefusedWhenSwitchedOff_OrOutOfRange()
+    {
+        var off = new CodalFetchAdminUseCases(store, CodalFetchSettings.Default, TimeProvider.System);
+        var on = new CodalFetchAdminUseCases(store, Settings, TimeProvider.System);
+
+        Assert.Equal(CodalFetchStartFailure.Disabled, (await off.StartAsync(null, 1, "a", CancellationToken.None)).Failure);
+        Assert.Equal(CodalFetchStartFailure.InvalidRange, (await on.StartAsync(null, 13, "a", CancellationToken.None)).Failure);
+        Assert.Equal(CodalFetchStartFailure.FundNotFound, (await on.StartAsync(Guid.NewGuid(), 1, "a", CancellationToken.None)).Failure);
+        Assert.NotNull((await on.StartAsync(null, 3, "a", CancellationToken.None)).Run);
+    }
+}

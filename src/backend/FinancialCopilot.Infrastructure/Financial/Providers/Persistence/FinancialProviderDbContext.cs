@@ -36,6 +36,8 @@ public sealed class FinancialProviderDbContext(DbContextOptions<FinancialProvide
     public DbSet<FundPortfolioSignalRow> FundPortfolioSignals => Set<FundPortfolioSignalRow>();
     public DbSet<FundPortfolioWorkbookFileRow> FundPortfolioWorkbookFiles => Set<FundPortfolioWorkbookFileRow>();
     public DbSet<FundPortfolioImportPreviewRow> FundPortfolioImportPreviews => Set<FundPortfolioImportPreviewRow>();
+    public DbSet<FundPortfolioCodalFetchRunRow> FundPortfolioCodalFetchRuns => Set<FundPortfolioCodalFetchRunRow>();
+    public DbSet<FundPortfolioCodalFetchItemRow> FundPortfolioCodalFetchItems => Set<FundPortfolioCodalFetchItemRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(

@@ -30,6 +30,7 @@ import {
   type LineChoice,
 } from "@/lib/fund-portfolio/import-choices";
 import { cn } from "@/lib/utils";
+import { CodalFetchPanel } from "./codal-fetch-panel";
 import { FundInstrumentPicker } from "./fund-instrument-picker";
 
 // Feature 179 — /admin/fund-portfolio: import a monthly disclosure workbook (preview → confirm) and list the funds.
@@ -324,6 +325,8 @@ export function FundPortfolioAdminPage() {
           />
         )}
       </section>
+
+      <CodalFetchPanel funds={funds} onImported={loadFunds} />
 
       <FundsTable funds={funds} error={fundsError} />
     </div>

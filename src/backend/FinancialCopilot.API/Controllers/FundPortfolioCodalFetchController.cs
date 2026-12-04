@@ -1,0 +1,84 @@
+using FinancialCopilot.API.Security;
+using FinancialCopilot.Application.Authentication;
+using FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace FinancialCopilot.API.Controllers;
+
+public sealed record CodalFetchStartBody(Guid? FundId, int MonthsBack = 1);
+
+public sealed record CodalSymbolBody(string? CodalSymbol);
+
+public sealed record CodalFundBody(Guid FundId, string? Symbol, string? CodalSymbol, string? EffectiveCodalSymbol);
+
+/// <summary>
+/// Change 179 «codal-fetch»: «دریافت از کدال» on <c>/admin/fund-portfolio</c>. The API only queues a run and reads its rows;
+/// the worker executes it (one run at a time).
+/// </summary>
+[ApiController]
+[Route("api/v1/admin/fund-portfolio-codal")]
+[Authorize(Policy = AuthorizationPolicies.DataAdmin)]
+[EnableRateLimiting(RateLimitPolicies.AuthenticatedActor)]
+public sealed class FundPortfolioCodalFetchController(CodalFetchAdminUseCases codal, ICurrentActorContext actor) : ControllerBase
+{
+    /// <summary>Queues a run; 202 with the run, or 200 with the run already queued or running.</summary>
+    [HttpPost("runs")]
+    public async Task<ActionResult<CodalFetchRun>> Start([FromBody] CodalFetchStartBody body, CancellationToken cancellationToken)
+    {
+        var result = await codal.StartAsync(body.FundId, body.MonthsBack, actor.Actor.ActorId.ToString("N"), cancellationToken);
+        if (result.Run is { } run)
+        {
+            var json = FundAdminProblems.Json(run);
+            json.StatusCode = result.AlreadyRunning ? StatusCodes.Status200OK : StatusCodes.Status202Accepted;
+            return json;
+        }
+
+        var status = result.Failure switch
+        {
+            CodalFetchStartFailure.Disabled => StatusCodes.Status503ServiceUnavailable,
+            CodalFetchStartFailure.FundNotFound => StatusCodes.Status404NotFound,
+            _ => StatusCodes.Status400BadRequest
+        };
+        return Problem(result.Failure, status, result.Message);
+    }
+
+    [HttpGet("runs/latest")]
+    public async Task<ActionResult<CodalFetchRunView>> Latest(CancellationToken cancellationToken) =>
+        await codal.GetLatestRunAsync(cancellationToken) is { } view ? FundAdminProblems.Json(view) : NoContent();
+
+    [HttpGet("runs/{runId:guid}")]
+    public async Task<ActionResult<CodalFetchRunView>> Get(Guid runId, CancellationToken cancellationToken) =>
+        await codal.GetRunAsync(runId, cancellationToken) is { } view
+            ? FundAdminProblems.Json(view)
+            : Problem(CodalFetchStartFailure.FundNotFound, StatusCodes.Status404NotFound, "اجرا پیدا نشد.", "RUN_NOT_FOUND");
+
+    [HttpGet("funds")]
+    public async Task<ActionResult<IReadOnlyList<CodalFundBody>>> Funds(CancellationToken cancellationToken) =>
+        FundAdminProblems.Json((await codal.GetFundsAsync(cancellationToken))
+            .Select(fund => new CodalFundBody(fund.Fund.FundId, fund.Fund.Symbol, fund.CodalSymbol, fund.EffectiveCodalSymbol)).ToArray());
+
+    /// <summary>Sets the Codal symbol the fund's letters are published under (blank: the fund's own symbol).</summary>
+    [HttpPut("funds/{fundId:guid}/codal-symbol")]
+    public async Task<IActionResult> SetCodalSymbol(Guid fundId, [FromBody] CodalSymbolBody body, CancellationToken cancellationToken)
+    {
+        var (found, error) = await codal.SetCodalSymbolAsync(fundId, body.CodalSymbol, cancellationToken);
+        if (error is not null) return Problem(CodalFetchStartFailure.InvalidRange, StatusCodes.Status400BadRequest, error, "INVALID_CODAL_SYMBOL");
+        return found ? NoContent() : Problem(CodalFetchStartFailure.FundNotFound, StatusCodes.Status404NotFound, "صندوق پیدا نشد.");
+    }
+
+    private ObjectResult Problem(CodalFetchStartFailure failure, int status, string? message, string? code = null)
+    {
+        var problem = new ProblemDetails { Status = status, Title = message ?? failure.ToString(), Detail = message };
+        problem.Extensions["code"] = code ?? failure switch
+        {
+            CodalFetchStartFailure.Disabled => "CODAL_FETCH_DISABLED",
+            CodalFetchStartFailure.InvalidRange => "INVALID_RANGE",
+            CodalFetchStartFailure.FundNotFound => "FUND_NOT_FOUND",
+            CodalFetchStartFailure.NoCodalSymbol => "NO_CODAL_SYMBOL",
+            _ => "BAD_REQUEST"
+        };
+        return StatusCode(status, problem);
+    }
+}

@@ -1,0 +1,64 @@
+using FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch;
+
+namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal;
+
+/// <summary>
+/// Change 179 «codal-fetch»: fund portfolio workbooks from Codal (public pages, no credentials). Off by default; the API
+/// (starts runs, reads results) and the worker (executes runs) read the same section. Endpoints verified 2026-12-04, see
+/// <c>specs/179-fund-portfolio-answers/changes/codal-fetch/design-proposal.md</c>.
+/// </summary>
+public sealed class CodalFundPortfolioOptions
+{
+    public const string SectionName = "CodalFundPortfolio";
+
+    /// <summary>Master switch. Off: the button is refused and the worker makes no request.</summary>
+    public bool Enabled { get; init; }
+
+    /// <summary>Letter search (<c>api/search/v2/q</c>).</summary>
+    public string SearchBaseUrl { get; init; } = "https://search.codal.ir/";
+
+    /// <summary>Attachments page and download (<c>Reports/Attachment.aspx</c>, <c>Reports/DownloadFile.aspx</c>).</summary>
+    public string SiteBaseUrl { get; init; } = "https://www.codal.ir/";
+
+    public int RequestTimeoutSeconds { get; init; } = 20;
+
+    /// <summary>Pause between two requests to Codal (its bot shield is real: the search answer carries «IsAttacker»).</summary>
+    public int DelayBetweenRequestsMilliseconds { get; init; } = 1000;
+
+    /// <summary>Retries after a timeout or a 5xx; 4xx and «IsAttacker» are never retried.</summary>
+    public int MaxRetries { get; init; } = 2;
+
+    public int RetryDelayMilliseconds { get; init; } = 2000;
+
+    /// <summary>Search pages read per Codal symbol (newest first) before stopping.</summary>
+    public int MaxSearchPages { get; init; } = 10;
+
+    public int MaxResponseBytes { get; init; } = 2 * 1024 * 1024;
+
+    public int MaxMonthsBack { get; init; } = 12;
+
+    public int MaxAttachmentsPerRun { get; init; } = 300;
+
+    public int RunBudgetMinutes { get; init; } = 10;
+
+    public bool HasValidUrls => IsHttpsBase(SearchBaseUrl) && IsHttpsBase(SiteBaseUrl);
+
+    public bool HasValidLimits =>
+        RequestTimeoutSeconds is >= 1 and <= 60 &&
+        DelayBetweenRequestsMilliseconds is >= 250 and <= 60_000 &&
+        MaxRetries is >= 0 and <= 3 &&
+        RetryDelayMilliseconds is >= 0 and <= 30_000 &&
+        MaxSearchPages is >= 1 and <= 50 &&
+        MaxResponseBytes >= 64 * 1024 &&
+        MaxMonthsBack is >= 1 and <= 24 &&
+        MaxAttachmentsPerRun is >= 1 and <= 2_000 &&
+        RunBudgetMinutes is >= 1 and <= 120;
+
+    public CodalFetchSettings ToSettings() => new(
+        Enabled, MaxMonthsBack, MaxAttachmentsPerRun, TimeSpan.FromMinutes(RunBudgetMinutes),
+        // The lease is renewed after each letter; one letter takes a few requests plus an import.
+        TimeSpan.FromSeconds(Math.Max(120, RequestTimeoutSeconds * (MaxRetries + 1) * 6)));
+
+    private static bool IsHttpsBase(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && value.EndsWith('/');
+}

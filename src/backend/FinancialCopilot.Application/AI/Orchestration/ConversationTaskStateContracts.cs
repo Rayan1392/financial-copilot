@@ -283,12 +283,22 @@ public sealed class ConversationDialogueGate(
         // their replies; before the model, so a bare symbol costs no interpretation call.
         earlyInterpretation ??= await TryInterpretMistypedSymbolSnapshotAsync(
             request, scope, snapshot, resolutionOptions, cancellationToken);
+        // BUG-100: a fund holders question whose share word is a mistyped symbol («کدام صندوق‌ها شکل دارند؟») is taken
+        // here, before the model: the model cannot read the typo, and its proposal would win over the fallback below and
+        // end the turn in the generic unsupported reply. The entity resolver then corrects the word or asks "did you
+        // mean". An exact share or a free wording keeps Feature 180's order: the model first, the fixed rules as fallback.
+        FundHoldersMatch? holdersMatch = null;
+        if (isV2 && earlyInterpretation is null && fundHoldersMatcher is not null && capabilityRegistry is not null &&
+            await fundHoldersMatcher.MatchMistypedShareAsync(request, cancellationToken) is { } mistypedHolders)
+        {
+            holdersMatch = mistypedHolders;
+            earlyInterpretation = FundHoldersIntentRules.BuildInterpretation(request.Message, mistypedHolders, capabilityRegistry.Version);
+        }
         var hybridResult = hybridInterpreter is null || earlyInterpretation is not null || secondAttempt
             ? null
             : await hybridInterpreter.InterpretAsync(request.Message, request.TenantId, request.CorrelationId, cancellationToken, grounding, promptFacts);
         var interpretation = earlyInterpretation ?? hybridResult?.Interpretation ?? interpreter.Interpret(request.Message, grounding);
         // Feature 180 requirement 3: the fixed fund holders rules are the fallback when the model gave no proposal.
-        FundHoldersMatch? holdersMatch = null;
         if (isV2 && earlyInterpretation is null && hybridResult?.ModelProposalUsed != true &&
             fundHoldersMatcher is not null && capabilityRegistry is not null &&
             await fundHoldersMatcher.MatchAsync(request, cancellationToken) is { } fallbackMatch)
@@ -815,6 +825,8 @@ public sealed class ConversationDialogueGate(
                 EntityCandidates: EntityFrameFacts.Candidates(entity, frameSlotsByType),
                 TypedEntityMention: EntityFrameFacts.TypedMention(entity, frameSlotsByType),
                 EntityCorrection: EntityFrameFacts.Correction(entity, frameSlotsByType));
+        // BUG-100: a mistyped fund name carries Feature 178's facts: the correction notice, or "did you mean" funds.
+        if (frame is not null) frame = FundNameCorrection.ApplyTo(frame, fundRequest);
         var routing = frame is null ? null : rolloutCoordinator.Decide(frame.CapabilityCode, request.ActorId.ToString("N"));
         var modelUnsupported = hybridResult?.ModelProposalUsed == true && hybridResult.SemanticStatus == "Unsupported";
         var unresolvedSlots = validatedFrameSlots.Any(slot => slot.ValidationState is
@@ -1494,6 +1506,31 @@ public sealed class ConversationDialogueGate(
             "industry_relative_valuation_summary" or
             "symbol_pair_within_industry";
 
+    /// <summary>
+    /// Capabilities the gate routes by its own rules, so their turn is recorded under the routed capability rather than
+    /// the legacy interpreter's reading of the message, which is another capability. That keeps a pending question
+    /// («منظورتان …؟», "which share?") and the follow-ups on the routed answer. A new capability whose fixed rules can
+    /// end in such a question is added here.
+    /// <list type="bullet">
+    /// <item>Feature 170 option analytics (<see cref="OptionAnalyticsCapability.IsAnalyticsCode"/>): «تحلیل ضمخا9021» reads as a company analysis.</item>
+    /// <item>Change 077 production: reads as the sales trend.</item>
+    /// <item>Feature 178 change «bare-symbol-typo» (BUG-089): the symbol card's "did you mean".</item>
+    /// <item>BUG-100: the fund portfolio, fund holders and major shareholders "did you mean".</item>
+    /// </list>
+    /// </summary>
+    private static readonly HashSet<string> RecordedAsRoutedCapabilities = new(StringComparer.Ordinal)
+    {
+        ProductionSalesTrendCapability.Code,
+        SymbolSnapshotCapability.Code,
+        FundPortfolioCapability.Code,
+        FundHoldersCapability.Code,
+        MajorShareholdersCapability.Code
+    };
+
+    private static bool IsRecordedAsRouted(string? capability) =>
+        capability is not null &&
+        (RecordedAsRoutedCapabilities.Contains(capability) || OptionAnalyticsCapability.IsAnalyticsCode(capability));
+
     public async Task RecordOutcomeAsync(AiQueryRequest request, Guid conversationId, bool clarificationRequired, string? clarificationReason, CancellationToken cancellationToken)
     {
         // The help reply is not a task, so it leaves the conversation state as it found it.
@@ -1502,14 +1539,7 @@ public sealed class ConversationDialogueGate(
 
         var scope = new ConversationTaskStateScope(conversationId, request.TenantId, request.ActorId);
         var interpretation = interpreter.Interpret(request.OriginalUserMessage ?? request.Message);
-        // Feature 170: option analytics are gate routed; the legacy interpreter reads «تحلیل ضمخا9021» as a company
-        // analysis, so the routed capability is recorded instead, which keeps follow-ups («دلتاش؟») on the contract.
-        // Change 077: a production question is gate routed too; the legacy interpreter reads it as the sales trend.
-        // Feature 178 change «bare-symbol-typo» (BUG-089): so is the symbol card, whose "did you mean" must stay the
-        // card's question (the legacy interpreter reads a bare word as another capability).
-        var capability = OptionAnalyticsCapability.IsAnalyticsCode(request.SemanticFrame?.CapabilityCode) ||
-                         request.SemanticFrame?.CapabilityCode == ProductionSalesTrendCapability.Code ||
-                         request.SemanticFrame?.CapabilityCode == SymbolSnapshotCapability.Code
+        var capability = IsRecordedAsRouted(request.SemanticFrame?.CapabilityCode)
             ? request.SemanticFrame!.CapabilityCode
             : interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode;
         var active = await stateService.GetActiveAsync(scope, cancellationToken);

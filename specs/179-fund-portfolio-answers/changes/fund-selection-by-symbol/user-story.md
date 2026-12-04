@@ -24,7 +24,7 @@ S
 ## References
 
 - `specs/179-fund-portfolio-answers/user-story.md` — fund identification in the preview.
-- `specs/bugs.md` — BUG-100.
+- `specs/bugs.md` — BUG-101.
 - Code: `PreviewFundPortfolioImportUseCase`, `FundMatching`, `ConfirmFundPortfolioImportUseCase.ResolveFundAsync` in `src/backend/FinancialCopilot.Application/FinancialData/FundPortfolio/MonthlyImport/MonthlyPortfolioImportUseCases.cs`; `FundPortfolioImportController`; `src/frontend/src/components/admin/fund-portfolio-admin-page.tsx`.
 
 ## Story

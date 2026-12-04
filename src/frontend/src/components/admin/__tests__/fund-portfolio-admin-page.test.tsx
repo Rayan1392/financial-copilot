@@ -266,7 +266,7 @@ describe("FundPortfolioAdminPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("گزارش جایگزین شد");
   });
 
-  describe("change fund-selection-by-symbol (BUG-100)", () => {
+  describe("change fund-selection-by-symbol (BUG-101)", () => {
     const sibling = {
       ...fund,
       fundId: "fund-2",

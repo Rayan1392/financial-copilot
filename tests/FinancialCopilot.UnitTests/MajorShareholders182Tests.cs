@@ -315,8 +315,8 @@ public sealed class MajorShareholders182Tests
         Assert.Null(await Matcher(new Resolver(foolad), enabled: false).MatchAsync(Request("سهامداران عمده فولاد"), default));
         // A fund's name is about fund units.
         Assert.Null(await Matcher(new Resolver(foolad)).MatchAsync(Request("سهامداران اهرم"), default));
-        // A guessed symbol is not a share the user named: the model and the symbol correction take it.
-        Assert.Null(await Matcher(new Resolver(foolad, EntityResolutionMatchKinds.FuzzyCandidate)).MatchAsync(Request("سهامداران فولد"), default));
+        // BUG-100: a word one edit from a symbol is a mistyped share: the gate corrects it or asks "did you mean".
+        Assert.NotNull(await Matcher(new Resolver(foolad, EntityResolutionMatchKinds.FuzzyCandidate)).MatchAsync(Request("سهامداران فولد"), default));
         Assert.Null(await Matcher(new Resolver(null)).MatchAsync(Request("سهامداران عمده فولاد"), default));
         Assert.Null(await new MajorShareholdersMatcher(Availability(true), new Resolver(foolad), new Aliases(fails: true))
             .MatchAsync(Request("سهامداران عمده فولاد"), default));

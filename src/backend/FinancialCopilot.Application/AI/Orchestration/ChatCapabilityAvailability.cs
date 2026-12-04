@@ -240,7 +240,8 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
 
         // Feature 182: the major shareholders answer reads the stored TSETMC lists, whatever the chat provider; behind
         // MajorShareholdersAnswers:Enabled.
-        if (executionRoute == CapabilityExecutionRoutes.MajorShareholders)
+        // Change 182 «holder-holdings» (OQ-361): the reverse question reads the same lists, behind the same switch.
+        if (executionRoute is CapabilityExecutionRoutes.MajorShareholders or CapabilityExecutionRoutes.ShareholderHoldings)
             return majorShareholdersEnabled ? ChatCapabilityAvailabilityOutcome.Available : MajorShareholdersUnavailable;
 
         // Feature 159: an overridden capability is judged by its own source's matrix.

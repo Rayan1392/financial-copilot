@@ -116,13 +116,13 @@ public static class MajorShareholdersTextComposer
 
     private static string Integer(int value) => Number(value, 0);
 
-    private static string Number(decimal value, int decimals)
+    internal static string Number(decimal value, int decimals)
     {
         var rounded = Math.Round(value, decimals, MidpointRounding.AwayFromZero);
         var format = decimals == 0 ? "#,##0" : "#,##0." + new string('#', decimals);
         return Digits(rounded.ToString(format, CultureInfo.InvariantCulture).Replace('.', '٫').Replace(',', '٬'));
     }
 
-    private static string Digits(string value) =>
+    internal static string Digits(string value) =>
         string.Concat(value.Select(character => character is >= '0' and <= '9' ? (char)('۰' + character - '0') : character));
 }

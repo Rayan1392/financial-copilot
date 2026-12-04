@@ -43,6 +43,9 @@ public static class MajorShareholdersIntentRules
         "صندوق", "صندوقها", "صندوقهای", "صندوقهایی", "fund", "funds"
     };
 
+    /// <summary>A fund word keeps a shareholder question with Features 179 / 180 (also for change «holder-holdings»).</summary>
+    internal static bool IsFundWord(string token) => FundWords.Contains(token);
+
     private static readonly HashSet<string> Qualifiers = new(StringComparer.Ordinal)
     {
         "عمده", "اصلی", "بزرگ", "بزرگترین", "ترین", "کلان", "درصدی", "حقوقی", "حقیقی", "major", "main", "top", "largest"

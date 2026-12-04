@@ -490,6 +490,12 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
 - **Capital change guard**: two lists whose implied share count of the company (sum of shares ÷ sum of percent) differ by more
   than 0.5% (1% for lists of fewer than three holders) are not compared in shares: the change set is in percentage points only,
   without «خرید / فروش» and without a value (OQ-335).
+- **Holder name query (change 182 `holder-holdings`)**: a holder's name as a user types it, whole or in part. Letters are
+  folded beyond the stored key (no spaces; «ي/ك» → «ی/ک»; «آ/أ/إ» → «ا», «ة» → «ه», «ؤ» → «و», «ئ» → «ی», digits), and a holder
+  matches when every typed word is in its folded key, in any order. Holder names are not linked to symbols or catalog companies
+  (owner, 2026-12-04).
+- **Holdings of a holder (سهم‌های یک سهامدار)**: the rows of the newest list of every active ordinary share that name the holder;
+  holdings under 1% are not in these lists.
 - **Provider date**: TSETMC's own date of a backfilled list (`ProviderDate`). Such a snapshot's `ObservedOn` is the list date
   before it, the session whose trades the list follows; a daily snapshot has no provider date.
 

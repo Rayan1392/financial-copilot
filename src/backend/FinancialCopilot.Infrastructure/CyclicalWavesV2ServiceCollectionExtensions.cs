@@ -134,6 +134,10 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<IMajorShareholdersMatcher, MajorShareholdersMatcher>();
         services.AddSingleton<IMajorShareholdersObserver, FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.MajorShareholdersTelemetry>();
         services.AddScoped<IConversationalCapabilityExecutor, MajorShareholdersCapabilityExecutor>();
+        // Change 182 «holder-holdings»: which shares a holder is a major shareholder of; behind the same switch.
+        services.AddScoped<IShareholderHoldingsMatcher, ShareholderHoldingsMatcher>();
+        services.AddSingleton<IShareholderHoldingsObserver, FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.ShareholderHoldingsTelemetry>();
+        services.AddScoped<IConversationalCapabilityExecutor, ShareholderHoldingsCapabilityExecutor>();
         var optionAnalyticsSection = FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName;
         services.AddSingleton<IChatCapabilityAvailability>(new ChatCapabilityAvailability(
             financialData.ChatProvider, capabilitySources, relativeValuationEnabled, valuationGaugeCardsEnabled,

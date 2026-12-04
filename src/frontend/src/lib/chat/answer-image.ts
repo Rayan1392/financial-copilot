@@ -84,6 +84,11 @@ export function fundHoldersImageFileName(symbol: string, periodEndJalali: string
   return `صندوق‌ها-و-${safeFileSymbol(symbol)}-${month}.png`;
 }
 
+/** Change 182 «holder-holdings»: file name of a shared holdings picture: the holder and the day of its lists. */
+export function shareholderHoldingsImageFileName(holder: string, jalali: string): string {
+  return `سهام-${safeFileSymbol(holder)}-${jalali.replaceAll("/", "-")}.png`;
+}
+
 /**
  * Feature 182: file name of a shared major shareholders picture: the share, the day of the list («1405-09-11») and,
  * for every picture but the whole card, what it shows.

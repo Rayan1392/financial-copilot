@@ -60,6 +60,33 @@ public sealed class CodalFundDisclosureClient(
         return letters.Values.OrderBy(letter => letter.TracingNo).ToArray();
     }
 
+    /// <summary>
+    /// Change «codal-fetch-skip-stored»: one page of Codal's portfolio-report list («ReportList.aspx?…LetterType=8…», verified
+    /// 2026-12-04: only «صورت وضعیت پورتفوی» letters of every fund, 20 a page, newest first, same DTO as the symbol search).
+    /// </summary>
+    public async Task<CodalLetterPage> ListPortfolioLettersAsync(int page, CancellationToken cancellationToken)
+    {
+        if (page < 1) throw new ArgumentOutOfRangeException(nameof(page));
+        var url = new Uri(new Uri(Settings.SearchBaseUrl),
+            $"api/search/v2/q?Audited=true&AuditorRef=-1&Category=-1&Childs=true&CompanyState=-1&CompanyType=-1&Consolidatable=true" +
+            $"&IsNotAudited=false&LetterType=8&Mains=true&NotAudited=true&NotConsolidatable=true&PageNumber={page}&Publisher=false&ReportingType=-1");
+        var body = await SendAsync(url, "application/json", cancellationToken);
+        var result = CodalSearchParser.Parse(Encoding.UTF8.GetString(body));
+        var letters = new List<CodalPortfolioLetter>(result.Letters.Count);
+        foreach (var letter in result.Letters)
+        {
+            if (!CodalPortfolioTitle.TryParse(letter.Title, out var periodEnd, out var correction)) continue;
+            if (letter.TracingNo <= 0) throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, "letter without TracingNo");
+            if (CodalJalali.PublishKey(letter.PublishDateTime) is null)
+                throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, $"publish date «{letter.PublishDateTime}» is not a Jalali date");
+            if (string.IsNullOrWhiteSpace(letter.Symbol)) continue;
+            letters.Add(new CodalPortfolioLetter(letter.TracingNo, letter.Symbol.Trim(), letter.CompanyName?.Trim() ?? string.Empty,
+                letter.Title!.Trim(), periodEnd, correction, letter.PublishDateTime!.Trim(), NullIfBlank(letter.AttachmentUrl), Absolute(letter.Url)));
+        }
+
+        return new CodalLetterPage(letters, result.PageCount);
+    }
+
     public async Task<IReadOnlyList<CodalAttachment>> GetAttachmentsAsync(CodalPortfolioLetter letter, CancellationToken cancellationToken)
     {
         if (letter.AttachmentPageUrl is null) return [];

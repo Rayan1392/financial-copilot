@@ -121,8 +121,9 @@ export function CodalFetchPanel({
         <div>
           <h2 className="text-sm font-semibold">دریافت از کدال</h2>
           <p className="mt-1 text-muted-foreground">
-            گزارش «صورت وضعیت پورتفوی» صندوق‌های ثبت‌شده را از کدال می‌گیرد و برای همان صندوق ثبت
-            می‌کند. فایلی که قبلاً ثبت شده دوباره ثبت نمی‌شود.
+            فهرست گزارش‌های «صورت وضعیت پورتفوی» خود کدال را از جدیدترین می‌خواند. گزارشی که صندوق و
+            دوره‌اش قبلاً ثبت شده اصلاً از کدال گرفته نمی‌شود؛ اصلاحیه یک بار گرفته و جایگزین
+            می‌شود؛ صندوقی که در ساپیو نیست خودکار ثبت می‌شود.
           </p>
           {schedule && <p className="mt-1 text-muted-foreground">{scheduleLabel(schedule)}</p>}
         </div>
@@ -186,9 +187,17 @@ export function CodalFetchPanel({
               <span className="rounded-md bg-muted px-1.5 py-0.5">خودکار</span>
             )}
             <span className="text-muted-foreground">
+              {(view.run.pagesRead ?? 0) > 0 && (
+                <>{persianCount(view.run.pagesRead ?? 0)} صفحهٔ فهرست · </>
+              )}
               {persianCount(view.run.lettersSeen)} اطلاعیه ·{" "}
               {persianCount(view.run.attachmentsSeen)} فایل
             </span>
+            {counts.skipped > 0 && (
+              <span className="text-muted-foreground">
+                {persianCount(counts.skipped)} از قبل دریافت شده
+              </span>
+            )}
             {counts.stored > 0 && <span>{persianCount(counts.stored)} ثبت</span>}
             {counts.attention > 0 && (
               <span className="text-gold">{persianCount(counts.attention)} نیازمند بررسی</span>
@@ -199,7 +208,7 @@ export function CodalFetchPanel({
               {view.run.failureMessage}
             </p>
           )}
-          {view.items.length > 0 && <ResultsTable items={view.items} />}
+          {counts.shown.length > 0 && <ResultsTable items={counts.shown} />}
         </div>
       )}
     </section>
@@ -212,8 +221,14 @@ function scheduleLabel(schedule: CodalSchedule) {
   return `اجرای خودکار: هر روز از ${n(schedule.firstDay)} تا ${n(schedule.lastDay)} ماه، از ساعت ${n(schedule.hourTehran)}`;
 }
 
+/**
+ * Change «codal-fetch-skip-stored»: letters skipped because their fund and period were already stored are counted, not
+ * listed one by one (a run over all funds may skip hundreds).
+ */
 function summarize(items: CodalFetchItem[]) {
   return {
+    skipped: items.filter((item) => item.outcome === "AlreadyStored").length,
+    shown: items.filter((item) => item.outcome !== "AlreadyStored"),
     stored: items.filter((item) => item.outcome === "Imported" || item.outcome === "Replaced")
       .length,
     attention: items.filter(

@@ -194,8 +194,8 @@ try {
     }
   }
 
-  // States of the card.
-  for (const data of ["single", "capital"]) {
+  // States of the card; «akhaber» is a list the latest session left unchanged (BUG-102).
+  for (const data of ["single", "capital", "akhaber"]) {
     const { context, page } = await open(
       { width: 375, height: 800 },
       `show=card&view=changes&data=${data}`,
@@ -205,6 +205,27 @@ try {
       path: path.join(evidenceDir, `card-phone-375-${data}-dark.png`),
       fullPage: true,
     });
+    if (data === "akhaber") {
+      const facts = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        text: document.querySelector("[data-testid='major-shareholders-card']").textContent,
+        chips: [...document.querySelectorAll("[role='group'] button")].map((button) => ({
+          text: button.textContent,
+          height: Math.round(button.getBoundingClientRect().height),
+        })),
+      }));
+      assert.equal(facts.scroll, 0, "akhaber phone: sideways scroll");
+      assert.match(facts.text, /پس از معاملات ۱۲ آذر ۱۴۰۵ · بدون تغییر از ۱۱ آذر ۱۴۰۵/);
+      assert.match(facts.text, /در آخرین روز معاملاتی \(۱۲ آذر ۱۴۰۵\) فهرست تغییری نکرد/);
+      assert.deepEqual(
+        facts.chips.map((chip) => chip.text),
+        ["آخرین روز", "۳۰ روز"],
+      );
+      assert.ok(
+        facts.chips.every((chip) => chip.height >= 44),
+        "akhaber phone: touch targets",
+      );
+    }
     record(`card phone 375 state ${data} dark`);
     await context.close();
   }
@@ -212,11 +233,14 @@ try {
   // BUG-098: the PNG keeps each element's on-screen size. Another browser lays the text out a little wider; extra word
   // spacing in the picture library's clone stands in for it, and no short label may take a second line. The PNG of the
   // owner's case is drawn through the real renderer and saved.
+  // Change 181 «latest-session-date»: the as-of header and the version-2 titles, of an unchanged latest session
+  // («akhaber», whose posters show the 30-day period) and of a changed one («session»).
   for (const show of ["picture-card", "picture-changes", "post", "story"]) {
-    for (const data of ["khazamia", "default", "many", "capital"]) {
+    for (const data of ["khazamia", "default", "many", "capital", "akhaber", "session"]) {
+      const period = data === "akhaber" && (show === "post" || show === "story") ? "d30" : "latest";
       const { context, page } = await open(
         { width: 800, height: 1100 },
-        `show=${show}&data=${data}`,
+        `show=${show}&data=${data}&window=${period}`,
         "light",
       );
       for (const spacing of ["0px", "2px", "4px"]) {

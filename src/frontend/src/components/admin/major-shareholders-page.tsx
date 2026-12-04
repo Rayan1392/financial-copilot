@@ -532,68 +532,103 @@ export function MajorShareholdersPage() {
   );
 }
 
+/**
+ * Change 181 «latest-session-date» (BUG-102): the list is dated by the latest session it is known to hold through.
+ * When that session brought no change, the columns show none and one line names the last change (OQ-355).
+ */
+function instrumentDescription(view: InstrumentShareholders): string | undefined {
+  if (!view.observedOn) return undefined;
+  const asOf = view.asOf ?? view.observedOn;
+  const list = view.asOfAfterSession
+    ? `فهرست پس از معاملات ${jalaliDay(asOf)}`
+    : `فهرست ${jalaliDay(asOf)}`;
+  const stored = `${faNumber(view.snapshotDates.length)} فهرست ذخیره‌شده`;
+  if (!view.changedOnLatestSession)
+    return `${list} · بدون تغییر از ${jalaliDay(view.listSince ?? view.observedOn)} · ${stored}`;
+  return view.previousObservedOn != null
+    ? `${list} در مقایسه با فهرست ${jalaliDay(view.previousObservedOn)} · ${stored}`
+    : `${list}؛ نخستین فهرست ذخیره‌شده · ${stored}`;
+}
+
 function InstrumentCard({ view }: { view: InstrumentShareholders }) {
   const compared = view.previousObservedOn != null;
-  const description = view.observedOn
-    ? `فهرست ${jalaliDay(view.observedOn)}${compared ? ` در مقایسه با فهرست ${jalaliDay(view.previousObservedOn)}` : "؛ نخستین فهرست ذخیره‌شده"} · ${faNumber(view.snapshotDates.length)} فهرست ذخیره‌شده`
-    : undefined;
+  const lastChange =
+    !view.changedOnLatestSession && compared
+      ? `آخرین تغییر فهرست: ${jalaliDay(view.listSince ?? view.observedOn)}، نسبت به ${jalaliDay(view.previousObservedOn)}`
+      : null;
   return (
-    <SectionCard title={`سهامداران عمدهٔ ${view.symbol}`} description={description} flush>
+    <SectionCard
+      title={`سهامداران عمدهٔ ${view.symbol}`}
+      description={instrumentDescription(view)}
+      flush
+    >
       {view.observedOn == null ? (
         <EmptyState icon={Users} title="برای این نماد هنوز فهرستی ذخیره نشده است." />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <OpsHead>سهامدار</OpsHead>
-              <OpsHead numeric>تعداد سهم</OpsHead>
-              <OpsHead numeric>درصد</OpsHead>
-              {compared && <OpsHead numeric>درصد قبلی</OpsHead>}
-              {compared && <OpsHead>تغییر</OpsHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {view.changes.map((change) => {
-              const badge = changeLabels[change.kind];
-              return (
-                <TableRow key={`${change.kind}-${change.name}`}>
-                  <TableCell className={`${opsCell} font-medium text-slate-900`}>
-                    {change.name}
-                  </TableCell>
-                  <TableCell className={opsNumericCell}>{faNumber(change.currentShares)}</TableCell>
-                  <TableCell className={opsNumericCell}>
-                    {percentText(change.currentPercent)}
-                  </TableCell>
-                  {compared && (
+        <>
+          {lastChange && (
+            <p
+              className="border-b border-slate-100 px-4 py-2 text-xs text-slate-600"
+              data-testid="shareholders-last-change"
+            >
+              {lastChange}
+            </p>
+          )}
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <OpsHead>سهامدار</OpsHead>
+                <OpsHead numeric>تعداد سهم</OpsHead>
+                <OpsHead numeric>درصد</OpsHead>
+                {compared && <OpsHead numeric>درصد قبلی</OpsHead>}
+                {compared && <OpsHead>تغییر</OpsHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {view.changes.map((change) => {
+                const badge = changeLabels[change.kind];
+                return (
+                  <TableRow key={`${change.kind}-${change.name}`}>
+                    <TableCell className={`${opsCell} font-medium text-slate-900`}>
+                      {change.name}
+                    </TableCell>
                     <TableCell className={opsNumericCell}>
-                      {percentText(change.previousPercent)}
+                      {faNumber(change.currentShares)}
                     </TableCell>
-                  )}
-                  {compared && (
-                    <TableCell className={opsCell}>
-                      {badge ? (
-                        <ToneBadge tone={badge.tone} title={change.kind}>
-                          {badge.label}
-                        </ToneBadge>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
+                    <TableCell className={opsNumericCell}>
+                      {percentText(change.currentPercent)}
                     </TableCell>
-                  )}
-                </TableRow>
-              );
-            })}
-            <TableRow className="bg-slate-50/60 hover:bg-slate-50/60">
-              <TableCell className={`${opsCell} font-semibold`}>جمع</TableCell>
-              <TableCell className={opsNumericCell} />
-              <TableCell className={`${opsNumericCell} font-semibold`}>
-                {percentText(view.totalPercent)}
-              </TableCell>
-              {compared && <TableCell className={opsNumericCell} />}
-              {compared && <TableCell className={opsCell} />}
-            </TableRow>
-          </TableBody>
-        </Table>
+                    {compared && (
+                      <TableCell className={opsNumericCell}>
+                        {percentText(change.previousPercent)}
+                      </TableCell>
+                    )}
+                    {compared && (
+                      <TableCell className={opsCell}>
+                        {badge ? (
+                          <ToneBadge tone={badge.tone} title={change.kind}>
+                            {badge.label}
+                          </ToneBadge>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
+              <TableRow className="bg-slate-50/60 hover:bg-slate-50/60">
+                <TableCell className={`${opsCell} font-semibold`}>جمع</TableCell>
+                <TableCell className={opsNumericCell} />
+                <TableCell className={`${opsNumericCell} font-semibold`}>
+                  {percentText(view.totalPercent)}
+                </TableCell>
+                {compared && <TableCell className={opsNumericCell} />}
+                {compared && <TableCell className={opsCell} />}
+              </TableRow>
+            </TableBody>
+          </Table>
+        </>
       )}
     </SectionCard>
   );

@@ -372,7 +372,7 @@ public sealed class MajorShareholders182Tests
 
         Assert.Equal(MajorShareholdersFailure.None, result.Failure);
         var card = result.Card!;
-        Assert.Equal((1, "فولاد", "فولاد مبارکه اصفهان", "changes", "d30"), (card.SchemaVersion, card.Symbol, card.CompanyName, card.View, card.Window));
+        Assert.Equal((2, "فولاد", "فولاد مبارکه اصفهان", "changes", "d30"), (card.SchemaVersion, card.Symbol, card.CompanyName, card.View, card.Window));
         // The newest list was stored by a daily run that recorded the session it follows.
         Assert.Equal(new MajorShareholdersDay(Dec2, "1405/09/11", true), card.AsOf);
         // The oldest list came from the backfill: its day is the session it follows.
@@ -456,6 +456,76 @@ public sealed class MajorShareholders182Tests
         Assert.Equal(new MajorShareholdersChangeTotal(1, null, null), set.Bought);
         Assert.Contains(MajorShareholdersTextComposer.CapitalChangedText, MajorShareholdersTextComposer.Compose(card));
         Assert.Contains("• افزایش سهم: ب — ۰٫۵ واحد درصد (۵٪ ← ۵٫۵٪)", MajorShareholdersTextComposer.Compose(card));
+    }
+
+    // ---- Change 181 «latest-session-date» (BUG-102): the card of a list the latest session left unchanged (AC-06–AC-08) ----
+
+    /// <summary>
+    /// «اخابر»-like: the list of 16 November (a daily run after that session) was read unchanged through 3 December; the
+    /// list before it is of 1 November, and of 1 September.
+    /// </summary>
+    private static MajorShareholdersSnapshot[] UnchangedSnapshots() =>
+    [
+        new(new(2026, 11, 16), new(2026, 11, 16), null, List(("الف", 1_000, 10m), ("ب", 560, 5.6m)), new DateOnly(2026, 12, 3)),
+        new(new(2026, 11, 1), new(2026, 11, 1), null, List(("الف", 1_000, 10m), ("ب", 500, 5m)), new DateOnly(2026, 11, 15)),
+        new(Sep1, null, new DateOnly(2026, 9, 2), List(("الف", 900, 9m), ("ب", 500, 5m)))
+    ];
+
+    [Fact]
+    public async Task AnUnchangedLatestSession_DatesTheCardByIt_AndItsLatestSetIsEmpty()
+    {
+        var prices = new Prices(new DailyPricePoint(new(2026, 12, 3), 5_000m, null));
+        var card = (await new GetMajorShareholdersCardUseCase(new Reader(UnchangedSnapshots()), prices)
+            .ExecuteAsync(null, "اخابر", new MajorShareholdersRequest(MajorShareholdersView.Changes), default)).Card!;
+
+        Assert.Equal(2, card.SchemaVersion);
+        Assert.Equal(new MajorShareholdersDay(new(2026, 12, 3), "1405/09/12", true), card.AsOf);
+        Assert.Equal(new MajorShareholdersDay(new(2026, 11, 16), "1405/08/25", true), card.LastChange);
+        Assert.Equal("latest", card.Window);
+        var latest = card.ChangeSets[0];
+        Assert.Equal(("latest", card.AsOf, card.AsOf, false), (latest.Window, latest.Base, latest.Current, latest.Partial));
+        Assert.Empty(latest.Items);
+        Assert.Null(latest.PriceDate);
+        // Seven days before 3 December the list of 16 November was in force: no change; 30 days back, 1 November's.
+        Assert.Equal(["latest", "d7", "d30", "d90"], card.ChangeSets.Select(set => set.Window));
+        Assert.Empty(card.ChangeSets[1].Items);
+        Assert.Equal(new DateOnly(2026, 11, 16), card.ChangeSets[1].Base.Date);
+        Assert.Equal((new DateOnly(2026, 11, 1), 1), (card.ChangeSets[2].Base.Date, card.ChangeSets[2].Items.Count));
+        Assert.Equal((Sep1, 2), (card.ChangeSets[3].Base.Date, card.ChangeSets[3].Items.Count));
+        // Requirement 9: the price of the as-of day.
+        Assert.Equal((FooladCode, new DateOnly(2026, 12, 3), 1), prices.Asked);
+        Assert.Equal(new DateOnly(2026, 12, 3), card.ChangeSets[2].PriceDate);
+    }
+
+    [Fact]
+    public async Task AChangedLatestSession_KeepsTheLastChange_DatedByThatSession()
+    {
+        var snapshots = Snapshots();
+        snapshots[0] = snapshots[0] with { ConfirmedThrough = Dec2 };
+        var card = (await new GetMajorShareholdersCardUseCase(new Reader(snapshots), new Prices(null))
+            .ExecuteAsync(null, "فولاد", new MajorShareholdersRequest(MajorShareholdersView.Changes), default)).Card!;
+
+        Assert.Null(card.LastChange);
+        Assert.Equal(new MajorShareholdersDay(Dec2, "1405/09/11", true), card.AsOf);
+        Assert.Equal(Dec1, card.ChangeSets[0].Base.Date);
+        Assert.Equal(2, card.ChangeSets[0].Items.Count);
+    }
+
+    [Fact]
+    public async Task TheText_OfAnUnchangedLatestSession_NamesTheSessionAndTheLastChange()
+    {
+        var card = (await new GetMajorShareholdersCardUseCase(new Reader(UnchangedSnapshots()), new Prices(null))
+            .ExecuteAsync(null, "اخابر", new MajorShareholdersRequest(MajorShareholdersView.Changes), default)).Card!;
+        var changed = (await new GetMajorShareholdersCardUseCase(new Reader(Snapshots()), new Prices(null))
+            .ExecuteAsync(null, "فولاد", new MajorShareholdersRequest(MajorShareholdersView.Changes), default)).Card!;
+
+        var text = MajorShareholdersTextComposer.Compose(card);
+
+        Assert.StartsWith("سهامداران عمدهٔ اخابر — پس از معاملات ۱۴۰۵/۰۹/۱۲ · بدون تغییر از ۱۴۰۵/۰۸/۲۵\n", text);
+        Assert.Contains("\nدر آخرین روز معاملاتی (۱۴۰۵/۰۹/۱۲) فهرست تغییری نکرد؛ آخرین تغییر در ۱۴۰۵/۰۸/۲۵ بود.\n", text);
+        Assert.DoesNotContain(MajorShareholdersTextComposer.NoChangeText, text);
+        Assert.Contains("\nدر آخرین روز معاملاتی (نسبت به فهرست ۱۴۰۵/۰۹/۱۰):\n", MajorShareholdersTextComposer.Compose(changed));
+        Assert.DoesNotContain("بدون تغییر از", MajorShareholdersTextComposer.Compose(changed));
     }
 
     // ---- Requirement 17: the text (AC-10) ----
@@ -756,7 +826,8 @@ public sealed class MajorShareholders182Tests
                 : snapshots.Count == 0
                     ? new MajorShareholdersLookup(true, null)
                     : new MajorShareholdersLookup(true, new MajorShareholdersInstrument(
-                        FooladCode, "فولاد مبارکه اصفهان", snapshots.Select(snapshot => snapshot.ObservedOn).OrderDescending().ToArray())));
+                        FooladCode, "فولاد مبارکه اصفهان", snapshots.Select(snapshot => snapshot.ObservedOn).OrderDescending().ToArray(),
+                        snapshots.MaxBy(snapshot => snapshot.ObservedOn)!.ConfirmedThrough)));
         }
 
         public Task<IReadOnlyList<MajorShareholdersSnapshot>> LoadAsync(

@@ -40,7 +40,7 @@ public sealed class MajorShareholders182E2ETests : IClassFixture<MajorShareholde
 
         Assert.Equal(Capability, root.GetProperty("semanticCapabilityCode").GetString());
         var card = root.GetProperty("majorShareholdersCard");
-        Assert.Equal(("list", "latest", 1),
+        Assert.Equal(("list", "latest", 2),
             (card.GetProperty("view").GetString(), card.GetProperty("window").GetString(), card.GetProperty("schemaVersion").GetInt32()));
         Assert.Equal(3, card.GetProperty("holders").GetArrayLength());
         Assert.Equal("سازمان توسعه معادن", card.GetProperty("holders")[0].GetProperty("name").GetString());
@@ -73,6 +73,34 @@ public sealed class MajorShareholders182E2ETests : IClassFixture<MajorShareholde
         Assert.False(latest.GetProperty("capitalChanged").GetBoolean());
         Assert.Contains("• خرید: صندوق بازنشستگی — ۵۰ سهم", ValuationGaugeChat.Text(root));
         Assert.Equal(1m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
+    }
+
+    [Fact]
+    public async Task AShareTheLatestSessionLeftUnchanged_ShowsNoChange_DatedByThatSession()
+    {
+        // Change 181 «latest-session-date» (BUG-102, AC-06): the list of 2 December was read the same after 3 December.
+        await _factory.SetConfirmedThroughAsync(new DateOnly(2026, 12, 3));
+        try
+        {
+            var root = await ValuationGaugeChat.AskAsync(_factory, "خرید و فروش سهامداران عمده فولاد");
+
+            var card = root.GetProperty("majorShareholdersCard");
+            Assert.Equal((2, "changes", "latest"),
+                (card.GetProperty("schemaVersion").GetInt32(), card.GetProperty("view").GetString(), card.GetProperty("window").GetString()));
+            Assert.Equal(("2026-12-03", true), (card.GetProperty("asOf").GetProperty("date").GetString(), card.GetProperty("asOf").GetProperty("afterSession").GetBoolean()));
+            Assert.Equal("2026-12-02", card.GetProperty("lastChange").GetProperty("date").GetString());
+            var latest = card.GetProperty("changeSets")[0];
+            Assert.Equal(0, latest.GetProperty("items").GetArrayLength());
+            Assert.Equal("2026-12-03", latest.GetProperty("base").GetProperty("date").GetString());
+            var text = ValuationGaugeChat.Text(root);
+            Assert.Contains("سهامداران عمدهٔ فولاد — پس از معاملات ۱۴۰۵/۰۹/۱۲ · بدون تغییر از ۱۴۰۵/۰۹/۱۱", text);
+            Assert.Contains("در آخرین روز معاملاتی (۱۴۰۵/۰۹/۱۲) فهرست تغییری نکرد؛ آخرین تغییر در ۱۴۰۵/۰۹/۱۱ بود.", text);
+            Assert.DoesNotContain("• خرید:", text);
+        }
+        finally
+        {
+            await _factory.SetConfirmedThroughAsync(null);
+        }
     }
 
     [Fact]
@@ -222,6 +250,16 @@ public class MajorShareholdersApiFactory : Feature148CyclicalWavesChatApiFactory
             ("سازمان توسعه معادن", 1_000, 10m), ("سرمايه گذاري صدرتامين", 600, 6m), ("صندوق بازنشستگي", 300, 3m)));
         db.MajorShareholderSnapshots.Add(Snapshot(foolad, new DateOnly(2026, 12, 2), run.Id,
             ("سازمان توسعه معادن", 1_000, 10m), ("سرمايه گذاري صدرتامين", 550, 5.5m), ("صندوق بازنشستگي", 350, 3.5m)));
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Sets the confirmed session of فولاد's newest list (2 December); null restores the seeded state.</summary>
+    public async Task SetConfirmedThroughAsync(DateOnly? session)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FinancialIngestionDbContext>();
+        var newest = await db.MajorShareholderSnapshots.SingleAsync(row => row.ObservedOn == new DateOnly(2026, 12, 2));
+        newest.ConfirmedThrough = session;
         await db.SaveChangesAsync();
     }
 

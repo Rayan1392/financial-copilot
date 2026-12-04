@@ -14,6 +14,7 @@ import {
   manyChanges,
   shareholdersCard,
   sold,
+  unchangedCard,
 } from "./major-shareholders-fixtures";
 
 // Feature 182: the major shareholders card, its Instagram pictures and the choice between its pictures. The capture
@@ -68,7 +69,9 @@ describe("MajorShareholdersCard", () => {
     render(<MajorShareholdersCard data={shareholdersCard()} />);
 
     expect(screen.getByRole("heading", { name: "سهامداران عمدهٔ فولاد" })).toBeInTheDocument();
-    expect(screen.getByText(/فولاد مبارکه اصفهان · پس از معاملات ۱۱ آذر ۱۴۰۵/)).toBeInTheDocument();
+    expect(screen.getByTestId("major-shareholders-as-of").parentElement).toHaveTextContent(
+      /^فولاد مبارکه اصفهان · پس از معاملات ۱۱ آذر ۱۴۰۵$/,
+    );
     expect(
       screen.getByRole("img", { name: "۴ سهامدار بالای یک درصد ۳۳٫۴۹٪ شرکت را دارند" }),
     ).toBeInTheDocument();
@@ -276,6 +279,77 @@ describe("MajorShareholdersCard", () => {
   });
 });
 
+// Change 181 «latest-session-date» (BUG-102): version 2 is dated by the latest session; a stored version 1 keeps its words.
+describe("a card of version 2", () => {
+  it("is dated by the latest session and says since when the list has not changed", () => {
+    render(<MajorShareholdersCard data={unchangedCard({ view: "changes" })} />);
+
+    expect(screen.getByTestId("major-shareholders-as-of")).toHaveTextContent(
+      "پس از معاملات ۱۲ آذر ۱۴۰۵",
+    );
+    expect(screen.getByText("بدون تغییر از ۱۱ آذر ۱۴۰۵")).toBeInTheDocument();
+    const periods = within(screen.getByRole("group", { name: "بازهٔ تغییر" }));
+    expect(periods.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "آخرین روز",
+      "۳۰ روز",
+    ]);
+    // The latest session brought no change: one sentence instead of the base line.
+    expect(
+      screen.getByText(
+        "در آخرین روز معاملاتی (۱۲ آذر ۱۴۰۵) فهرست تغییری نکرد؛ آخرین تغییر در ۱۱ آذر ۱۴۰۵ بود.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^نسبت به فهرست/)).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "تغییرها (۰)" })).toBeInTheDocument();
+  });
+
+  it("keeps the base line of a period that has changes", async () => {
+    render(<MajorShareholdersCard data={unchangedCard({ view: "changes" })} />);
+
+    await press(screen.getByRole("button", { name: "۳۰ روز" }));
+
+    expect(screen.getByText("نسبت به فهرست ۱۱ آبان ۱۴۰۵")).toBeInTheDocument();
+    expect(screen.getByText("+۳۰")).toBeInTheDocument();
+  });
+
+  it("names the latest trading session in the changes picture, on one line", () => {
+    render(
+      <AnswerSharePicture width={560}>
+        <MajorShareholdersCard data={unchangedCard()} view="changes" window="d30" />
+      </AnswerSharePicture>,
+    );
+
+    expect(screen.getByText("تغییر سهامداران عمده — ۳۰ روز اخیر")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByTestId("major-shareholders-as-of")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByText("بدون تغییر از ۱۱ آذر ۱۴۰۵")).toHaveClass("whitespace-nowrap");
+  });
+
+  it("titles the latest set «آخرین روز معاملاتی» when it has changes", () => {
+    render(
+      <AnswerSharePicture width={560}>
+        <MajorShareholdersCard
+          data={shareholdersCard({ schemaVersion: 2 })}
+          view="changes"
+          window="latest"
+        />
+      </AnswerSharePicture>,
+    );
+
+    expect(screen.getByText("تغییر سهامداران عمده — آخرین روز معاملاتی")).toBeInTheDocument();
+    expect(screen.getByText("نسبت به فهرست ۱۰ آذر ۱۴۰۵")).toBeInTheDocument();
+  });
+
+  it("offers no change picture for an unchanged latest session", () => {
+    const formats = majorShareholdersPictures(unchangedCard(), "latest");
+
+    expect(formats.filter((format) => format.disabledReason).map((format) => format.id)).toEqual([
+      "changes",
+      "post",
+      "story",
+    ]);
+  });
+});
+
 describe("MajorShareholdersPoster", () => {
   it("is a 4:5 post with the six largest changes and the number left out", () => {
     const set = manyChanges();
@@ -309,6 +383,17 @@ describe("MajorShareholdersPoster", () => {
     const rows = within(poster).getAllByRole("listitem");
     expect(rows).toHaveLength(9);
     expect(rows[8]).toHaveTextContent("و ۱ تغییر دیگر در ساپیو");
+  });
+
+  it("names the latest trading session and the day of the last change in version 2", () => {
+    const card = unchangedCard();
+    render(<MajorShareholdersPoster data={card} set={card.changeSets[1]} format="post" />);
+
+    const poster = screen.getByTestId("major-shareholders-poster-post");
+    expect(poster).toHaveTextContent("تغییر سهامداران عمده · ۳۰ روز اخیر");
+    expect(poster).toHaveTextContent("۱۲ آذر ۱۴۰۵ · بدون تغییر از ۱۱ آذر ۱۴۰۵");
+    expect(within(poster).getByText(/^تغییر سهامداران عمده/)).toHaveClass("whitespace-nowrap");
+    expect(within(poster).getByText(/بدون تغییر از/)).toHaveClass("whitespace-nowrap");
   });
 
   it("names every kind of change and leaves out the line when all rows fit", () => {

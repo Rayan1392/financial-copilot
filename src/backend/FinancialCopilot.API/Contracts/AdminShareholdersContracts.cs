@@ -77,6 +77,10 @@ public sealed record AdminShareholderChangeResponse(
     decimal? PreviousPercent,
     decimal? CurrentPercent);
 
+/// <param name="AsOf">Change 181 «latest-session-date»: the latest day the newest list is known to hold; null when none is stored.</param>
+/// <param name="AsOfAfterSession">True: <paramref name="AsOf"/> is a session («پس از معاملات …»); false: the day of a read.</param>
+/// <param name="ListSince">The day the newest list started.</param>
+/// <param name="ChangedOnLatestSession">False: a later session confirmed the list unchanged and <paramref name="Changes"/> shows no change.</param>
 public sealed record AdminInstrumentShareholdersResponse(
     [property: JsonNumberHandling(JsonNumberHandling.WriteAsString)] long InstrumentCode,
     string Symbol,
@@ -87,7 +91,11 @@ public sealed record AdminInstrumentShareholdersResponse(
     IReadOnlyList<AdminShareholderHolderResponse> Holders,
     DateOnly? PreviousObservedOn,
     IReadOnlyList<AdminShareholderChangeResponse> Changes,
-    IReadOnlyList<DateOnly> SnapshotDates);
+    IReadOnlyList<DateOnly> SnapshotDates,
+    DateOnly? AsOf,
+    bool AsOfAfterSession,
+    DateOnly? ListSince,
+    bool ChangedOnLatestSession);
 
 /// <param name="Outcome">Changed, Unchanged, Empty, Refused or Failed.</param>
 public sealed record AdminSingleShareholderSyncResponse(

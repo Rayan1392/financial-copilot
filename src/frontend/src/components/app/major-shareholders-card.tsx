@@ -6,12 +6,12 @@ import {
   MAJOR_SHAREHOLDERS_CROSSING_NOTE,
   MAJOR_SHAREHOLDERS_SOURCE_LINE,
   MAJOR_SHAREHOLDERS_VALUE_NOTE,
-  WINDOW_LABELS,
+  dayLabel,
   baseLine,
   changeSetOf,
   changeWord,
-  dayLabel,
   fullShareCount,
+  isUnchangedLatest,
   isUp,
   jalaliDayText,
   percentagePoints,
@@ -20,6 +20,9 @@ import {
   shareParts,
   sharePercent,
   tomanValue,
+  unchangedLatestSentence,
+  unchangedSinceLabel,
+  windowLabel,
   windowTitle,
   type MajorShareholdersCard as MajorShareholdersCardData,
   type MajorShareholdersChange,
@@ -91,6 +94,7 @@ export function MajorShareholdersCard({
   const [ownWindow, setOwnWindow] = useState<MajorShareholdersWindow>(data.window);
   const view = viewProp ?? ownView;
   const set = changeSetOf(data, windowProp ?? ownWindow);
+  const unchangedSince = unchangedSinceLabel(data);
   const { ref, wide } = useIsWide(picture ? "rows" : layout);
   const tabsId = useId();
 
@@ -120,7 +124,16 @@ export function MajorShareholdersCard({
         <h3 className="text-sm font-semibold text-foreground">سهامداران عمدهٔ {data.symbol}</h3>
         <p className="text-[11px] leading-5 text-muted-foreground">
           {data.companyName !== data.symbol && <>{data.companyName} · </>}
-          {dayLabel(data.asOf)}
+          {/* BUG-098: the date labels stay on one line in the pictures. */}
+          <span className="whitespace-nowrap" data-testid="major-shareholders-as-of">
+            {dayLabel(data.asOf)}
+          </span>
+          {unchangedSince && (
+            <>
+              {" · "}
+              <span className="whitespace-nowrap">{unchangedSince}</span>
+            </>
+          )}
         </p>
       </header>
 
@@ -388,11 +401,12 @@ function ChangesView({
 
   const ups = set.items.filter((change) => isUp(change.kind));
   const downs = set.items.filter((change) => !isUp(change.kind));
+  const unchangedLatest = isUnchangedLatest(data, set);
   return (
     <div className="space-y-3" data-testid="major-shareholders-changes">
       {picture ? (
-        <p className="text-xs font-semibold text-foreground">
-          تغییر سهامداران عمده — {windowTitle(set.window)}
+        <p className="whitespace-nowrap text-xs font-semibold text-foreground">
+          تغییر سهامداران عمده — {windowTitle(data, set.window)}
         </p>
       ) : (
         <div role="group" aria-label="بازهٔ تغییر" className="flex flex-wrap gap-1.5">
@@ -403,20 +417,23 @@ function ChangesView({
               aria-pressed={item.window === set.window}
               onClick={() => onWindowChange(item.window)}
               className={cn(
-                "min-h-11 rounded-full px-3.5 text-xs ring-1 transition-colors motion-reduce:transition-none",
+                "min-h-11 whitespace-nowrap rounded-full px-3.5 text-xs ring-1 transition-colors motion-reduce:transition-none",
                 focusRing,
                 item.window === set.window
                   ? "bg-muted font-semibold text-foreground ring-sky-500/60"
                   : "text-muted-foreground ring-hairline hover:text-foreground",
               )}
             >
-              {WINDOW_LABELS[item.window]}
+              {windowLabel(data, item.window)}
             </button>
           ))}
         </div>
       )}
 
-      <p className="text-[11px] leading-5 text-muted-foreground">{baseLine(set)}</p>
+      {/* Version 2: an empty latest set names the session and the last change instead of a base. */}
+      {!unchangedLatest && (
+        <p className="text-[11px] leading-5 text-muted-foreground">{baseLine(set)}</p>
+      )}
       {set.capitalChanged && (
         <p className="rounded-lg bg-muted/40 px-3 py-2 text-[11px] leading-5 text-foreground">
           {MAJOR_SHAREHOLDERS_CAPITAL_NOTE}
@@ -425,9 +442,11 @@ function ChangesView({
 
       {set.items.length === 0 ? (
         <p className="rounded-lg bg-muted/40 px-3 py-3 text-xs leading-6 text-muted-foreground">
-          {set.window === "latest"
-            ? "تغییری ثبت نشده است."
-            : `در ${windowTitle(set.window)} تغییری ثبت نشده است.`}
+          {unchangedLatest
+            ? unchangedLatestSentence(data)
+            : set.window === "latest"
+              ? "تغییری ثبت نشده است."
+              : `در ${windowTitle(data, set.window)} تغییری ثبت نشده است.`}
         </p>
       ) : (
         <>

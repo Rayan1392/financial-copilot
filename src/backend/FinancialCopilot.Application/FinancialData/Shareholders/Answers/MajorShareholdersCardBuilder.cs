@@ -6,16 +6,17 @@ using FinancialCopilot.Domain.Financial.Shareholders;
 namespace FinancialCopilot.Application.FinancialData.Shareholders.Answers;
 
 /// <summary>
-/// Feature 182 requirements 9–15: the card from the stored lists. Pure: the caller reads the snapshots and the price.
+/// Feature 182 requirements 9–15, changed by change 181 «latest-session-date» (BUG-102): the card from the stored lists,
+/// dated by the latest known session. Pure: the caller reads the snapshots and the price.
 /// </summary>
 public static class MajorShareholdersCardBuilder
 {
-    /// <summary>A closing price older than this before the newest list's day is not used for values (requirement 13).</summary>
+    /// <summary>A closing price older than this before the as-of day is not used for values (requirement 13).</summary>
     public const int MaximumPriceAgeDays = 7;
 
     /// <param name="snapshots">The newest snapshot and the bases of the windows; other days are ignored.</param>
     /// <param name="snapshotDays">The days of all snapshots of the instrument.</param>
-    /// <param name="price">The newest stored daily price on or before the newest list's day; null when none.</param>
+    /// <param name="price">The newest stored daily price on or before the as-of day; null when none.</param>
     public static MajorShareholdersCard Build(
         string symbol,
         string companyName,
@@ -26,7 +27,8 @@ public static class MajorShareholdersCardBuilder
     {
         var byDay = snapshots.ToDictionary(snapshot => snapshot.ObservedOn);
         var newest = byDay[snapshotDays.Max()];
-        var asOf = Day(newest);
+        var dates = newest.Dates;
+        var asOf = ToDay(dates.AsOf);
         var usable = price is not null && price.ClosingPrice > 0 && price.TradingDate >= asOf.Date.AddDays(-MaximumPriceAgeDays)
             ? price
             : null;
@@ -34,13 +36,16 @@ public static class MajorShareholdersCardBuilder
         var sets = new List<MajorShareholdersChangeSet>();
         foreach (var window in ShareholdingWindows.All)
         {
-            if (ShareholdingWindowBases.Choose(snapshotDays, window) is not { } chosen ||
-                !byDay.TryGetValue(chosen.Date, out var @base))
-                continue;
+            if (ShareholdingWindowBases.Choose(snapshotDays, window, newest.ConfirmedThrough) is not { } chosen) continue;
+
+            // Requirement 7: the latest session brought no change, so the latest set is the newest list against itself.
+            var unchangedLatest = window == ShareholdingWindow.Latest && !dates.ChangedOnLatestSession;
+            if (unchangedLatest) chosen = new ShareholdingWindowBase(newest.ObservedOn, false);
+            if (!byDay.TryGetValue(chosen.Date, out var @base)) continue;
             var set = ShareholdingChangeSet.Build(window, chosen, newest.ObservedOn, @base.Holdings, newest.Holdings, usable?.ClosingPrice);
             sets.Add(new MajorShareholdersChangeSet(
                 ShareholdingWindows.Code(window),
-                Day(@base),
+                unchangedLatest ? asOf : Day(@base),
                 asOf,
                 set.Partial,
                 set.CapitalChanged,
@@ -69,22 +74,21 @@ public static class MajorShareholdersCardBuilder
             newest.Holdings
                 .Select((holding, index) => new MajorShareholdersHolder(index + 1, holding.Name.Key, holding.Name.Display, holding.Shares, holding.Percent))
                 .ToArray(),
-            sets);
+            sets,
+            dates.ChangedOnLatestSession ? null : ToDay(dates.ListSince));
     }
 
     /// <summary>
-    /// Requirement 10: a backfilled list is stored on the session it follows; a daily list shows the session its run
-    /// recorded, else the day it was read.
+    /// Requirement 10: the day a list started (<see cref="ShareholdingListDates.Start"/>): a backfilled list is stored
+    /// on the session it follows; a daily list shows the session its run recorded, else the day it was read.
     /// </summary>
-    public static MajorShareholdersDay Day(MajorShareholdersSnapshot snapshot)
-    {
-        if (snapshot.ProviderDate is not null) return Session(snapshot.ObservedOn);
-        return snapshot.AfterSession is { } session
-            ? Session(session)
-            : new MajorShareholdersDay(snapshot.ObservedOn, FiscalCalendarPolicy.ToJalali(snapshot.ObservedOn), false);
+    public static MajorShareholdersDay Day(MajorShareholdersSnapshot snapshot) =>
+        ToDay(ShareholdingListDates.Start(snapshot.ObservedOn, snapshot.ProviderDate, snapshot.AfterSession));
 
-        static MajorShareholdersDay Session(DateOnly day) => new(day, FiscalCalendarPolicy.ToJalali(day), true);
-    }
+    /// <summary>The as-of day of the newest snapshot: the day its list is known to hold through.</summary>
+    public static MajorShareholdersDay AsOf(MajorShareholdersSnapshot snapshot) => ToDay(snapshot.Dates.AsOf);
+
+    private static MajorShareholdersDay ToDay(ShareholdingDay day) => new(day.Date, FiscalCalendarPolicy.ToJalali(day.Date), day.IsSession);
 
     private static MajorShareholdersChange ToChange(ShareholdingChangeItem item) => new(
         item.Key,
@@ -121,7 +125,7 @@ public sealed class GetMajorShareholdersCardUseCase(
         // The newest list, the bases of the windows that exist, and the oldest for «tracked since»: at most six snapshots.
         var days = new HashSet<DateOnly> { instrument.SnapshotDays.Max(), instrument.SnapshotDays.Min() };
         foreach (var window in ShareholdingWindows.All)
-            if (ShareholdingWindowBases.Choose(instrument.SnapshotDays, window) is { } chosen)
+            if (ShareholdingWindowBases.Choose(instrument.SnapshotDays, window, instrument.ConfirmedThrough) is { } chosen)
                 days.Add(chosen.Date);
 
         var snapshots = await reader.LoadAsync(instrument.InstrumentCode, days, cancellationToken);
@@ -129,7 +133,8 @@ public sealed class GetMajorShareholdersCardUseCase(
         // The list was removed between the two reads (a same-day correction): answer as if none were stored.
         if (newest is null || newest.Holdings.Count == 0) return new MajorShareholdersResult(null, MajorShareholdersFailure.NoSnapshot);
 
-        var priceDay = MajorShareholdersCardBuilder.Day(newest).Date;
+        // Requirement 13 with change 181 «latest-session-date»: the price of the as-of day.
+        var priceDay = MajorShareholdersCardBuilder.AsOf(newest).Date;
         var price = (await prices.GetDailyPricesAsync(instrument.InstrumentCode, priceDay, 1, cancellationToken)).LastOrDefault();
         // A base that is no longer stored leaves its change set out; the builder skips it.
         var card = MajorShareholdersCardBuilder.Build(symbol, instrument.CompanyName, request, snapshots, instrument.SnapshotDays, price);

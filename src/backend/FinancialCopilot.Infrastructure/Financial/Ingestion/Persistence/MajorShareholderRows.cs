@@ -28,6 +28,12 @@ public sealed class MajorShareholderSnapshotRow
     /// </summary>
     public DateOnly? ProviderDate { get; set; }
 
+    /// <summary>
+    /// Change 181 «latest-session-date» (BUG-102): the latest Tehran session after which this list was read and found
+    /// the same; null until a run with a session confirms it. It never moves backward.
+    /// </summary>
+    public DateOnly? ConfirmedThrough { get; set; }
+
     public List<MajorShareholderHoldingRow> Holdings { get; set; } = [];
 }
 
@@ -103,6 +109,7 @@ public sealed class MajorShareholderSnapshotRowConfiguration : IEntityTypeConfig
         builder.HasIndex(row => row.TradingInstrumentId);
         builder.Property(row => row.Fingerprint).HasMaxLength(64).IsRequired();
         builder.Property(row => row.TotalPercent).HasPrecision(7, 3);
+        builder.Property(row => row.ConfirmedThrough).HasColumnType("date").IsRequired(false);
         builder.HasOne<TradingInstrumentRow>()
             .WithMany()
             .HasForeignKey(row => row.TradingInstrumentId)

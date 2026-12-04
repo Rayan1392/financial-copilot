@@ -1,6 +1,6 @@
 # Design Proposal: Holdings of a Major Shareholder («{سهامدار} سهامدار عمدهٔ چه سهم‌هایی است؟»)
 
-Status: Proposed — not approved
+Status: Gate A: Approved by Kamran on 2026-12-04, with OQ-357 – OQ-361 as proposed
 
 ## Feature Folder
 

@@ -3,6 +3,16 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.53.1
+
+- Released on 2026-12-04 (PATCH: one Fixed). Change 181 «latest-session-date» (BUG-102, PR #11): major shareholder lists
+  dated by the latest confirmed session; 182 card schema version 2. The Telegram `/ask` line stays held back under
+  `[Unreleased]`.
+- One migration runs on API start: `Change181LatestSessionDate` (nullable `ConfirmedThrough` on `MajorShareholderSnapshots`).
+- Owner steps after deploy: one manual all-symbols run on the admin page «سهامداران عمده» (fills `ConfirmedThrough`,
+  OQ-356), then check «اخابر» on the admin page and in chat (AC-11).
+- Release commit on develop `chore(release): v1.53.1`, then develop merged into prod. Tag `v1.53.1` on `origin/prod`.
+
 ## Release 1.53.0
 
 - Released on 2026-12-04 (MINOR: two Added items, one Fixed). Change 179 «codal-fetch» (admin «دریافت از کدال», PR #9),

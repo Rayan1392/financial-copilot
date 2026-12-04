@@ -211,9 +211,16 @@ public enum SymbolCorrectionDecision
 
 public sealed record SymbolCorrectionResult(SymbolCorrectionDecision Decision, string? AcceptedSymbol, string Reason);
 
+/// <summary>One name a typed word is compared with, and what it names (a ticker, a fund). Several names may share an owner.</summary>
+public readonly record struct CorrectionName<TOwner>(TOwner Owner, string Normalized, int Tier) where TOwner : notnull;
+
+/// <param name="Accepted">The owner to use instead of the typed word; set only for <see cref="SymbolCorrectionDecision.Accept"/>.</param>
+public sealed record CorrectionDecision<TOwner>(SymbolCorrectionDecision Decision, TOwner? Accepted, string Reason) where TOwner : notnull;
+
 /// <summary>
 /// Decides whether a mistyped symbol may be replaced without asking (Feature 178, requirement 10). A wrong
-/// replacement on financial data is worse than a question, so every condition must hold.
+/// replacement on financial data is worse than a question, so every condition must hold. The one owner of this rule:
+/// BUG-100 applies the same rule to fund names through <see cref="Decide{TOwner}"/>.
 /// </summary>
 public static class SymbolCorrectionPolicy
 {
@@ -225,40 +232,57 @@ public static class SymbolCorrectionPolicy
         string? typedMention,
         bool autoCorrectEnabled)
     {
-        var typed = SymbolCatalogSnapshot.NormalizeIdentity(typedMention);
-        if (typed.Length == 0)
-            return new(SymbolCorrectionDecision.None, null, "empty");
+        // A trading symbol is its own owner: the snapshot holds each normalized symbol once.
+        var decision = Decide(
+            SymbolCatalogSnapshot.NormalizeIdentity(typedMention),
+            snapshot.TradingSymbols.Select(symbol => new CorrectionName<string>(symbol.Normalized, symbol.Normalized, symbol.BestTier)),
+            autoCorrectEnabled);
+        return new(decision.Decision, decision.Accepted, decision.Reason);
+    }
 
-        var neighbours = snapshot.TradingSymbols
-            .Where(symbol => Math.Abs(symbol.Normalized.Length - typed.Length) <= NeighbourhoodEdits)
-            .Select(symbol => (Symbol: symbol, Edits: SymbolSimilarity.EditDistance(typed, symbol.Normalized)))
+    /// <summary>
+    /// The rule over any names. <paramref name="typed"/> and every <see cref="CorrectionName{TOwner}.Normalized"/>
+    /// must be normalized the same way (no spaces). A lower tier is preferred when several owners are one slip away.
+    /// </summary>
+    public static CorrectionDecision<TOwner> Decide<TOwner>(
+        string typed,
+        IEnumerable<CorrectionName<TOwner>> names,
+        bool autoCorrectEnabled) where TOwner : notnull
+    {
+        if (typed.Length == 0)
+            return new(SymbolCorrectionDecision.None, default, "empty");
+
+        var neighbours = names
+            .Where(name => Math.Abs(name.Normalized.Length - typed.Length) <= NeighbourhoodEdits)
+            .Select(name => (Name: name, Edits: SymbolSimilarity.EditDistance(typed, name.Normalized)))
             .Where(item => item.Edits <= NeighbourhoodEdits)
             .ToArray();
         if (neighbours.Length == 0)
-            return new(SymbolCorrectionDecision.None, null, "no_close_symbol");
+            return new(SymbolCorrectionDecision.None, default, "no_close_symbol");
         if (!autoCorrectEnabled)
-            return new(SymbolCorrectionDecision.Ask, null, "auto_correct_disabled");
+            return new(SymbolCorrectionDecision.Ask, default, "auto_correct_disabled");
         if (typed.Length < MinimumTypedLength)
-            return new(SymbolCorrectionDecision.Ask, null, "typed_word_too_short");
+            return new(SymbolCorrectionDecision.Ask, default, "typed_word_too_short");
         if (PersianRequestWords.Contains(typed) || DeterministicCapabilityInterpreter.IsNonEntityWord(typed))
-            return new(SymbolCorrectionDecision.None, null, "common_word");
+            return new(SymbolCorrectionDecision.None, default, "common_word");
 
         var slips = neighbours
-            .Where(item => SymbolSimilarity.IsSingleConfusableEdit(typed, item.Symbol.Normalized))
+            .Where(item => SymbolSimilarity.IsSingleConfusableEdit(typed, item.Name.Normalized))
             .ToArray();
         if (slips.Length == 0)
-            return new(SymbolCorrectionDecision.Ask, null, "not_a_single_confusable_edit");
-        var bestTier = slips.Min(item => item.Symbol.BestTier);
-        var preferred = slips.Where(item => item.Symbol.BestTier == bestTier).ToArray();
+            return new(SymbolCorrectionDecision.Ask, default, "not_a_single_confusable_edit");
+        var bestTier = slips.Min(item => item.Name.Tier);
+        var preferred = slips.Where(item => item.Name.Tier == bestTier).Select(item => item.Name.Owner).Distinct().ToArray();
         if (preferred.Length != 1)
-            return new(SymbolCorrectionDecision.Ask, null, "several_single_edit_symbols");
+            return new(SymbolCorrectionDecision.Ask, default, "several_single_edit_symbols");
 
         // The margin: no other symbol of any tier may be one edit away. Symbols two edits away do not block:
         // measured on the catalog, almost every symbol has one, and a second full edit is far from one slip.
-        var accepted = preferred[0].Symbol;
-        if (neighbours.Any(item => !ReferenceEquals(item.Symbol, accepted) && item.Edits <= 1))
-            return new(SymbolCorrectionDecision.Ask, null, "another_symbol_one_edit_away");
+        var accepted = preferred[0];
+        var comparer = EqualityComparer<TOwner>.Default;
+        if (neighbours.Any(item => !comparer.Equals(item.Name.Owner, accepted) && item.Edits <= 1))
+            return new(SymbolCorrectionDecision.Ask, default, "another_symbol_one_edit_away");
 
-        return new(SymbolCorrectionDecision.Accept, accepted.Normalized, "single_confusable_edit");
+        return new(SymbolCorrectionDecision.Accept, accepted, "single_confusable_edit");
     }
 }

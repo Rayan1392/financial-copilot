@@ -356,8 +356,9 @@ public sealed class FundHolders180Tests
         Assert.Null(await Matcher(new Resolver(foolad), enabled: false).MatchAsync(Request("کدام صندوق‌ها فولاد دارند؟"), default));
         // A fund's name is about fund units (OQ-324 scope).
         Assert.Null(await Matcher(new Resolver(foolad)).MatchAsync(Request("کدام صندوق‌ها اهرم دارند؟"), default));
-        // A guessed symbol is not a share the user named.
-        Assert.Null(await Matcher(new Resolver(foolad, EntityResolutionMatchKinds.FuzzyCandidate)).MatchAsync(Request("کدام صندوق‌ها فولاذ دارند؟"), default));
+        // BUG-100: a word one edit from a symbol is a mistyped share, matched as such (the gate corrects it or asks).
+        Assert.True((await Matcher(new Resolver(foolad, EntityResolutionMatchKinds.FuzzyCandidate)).MatchAsync(Request("کدام صندوق‌ها فولاذ دارند؟"), default))?.MistypedShare);
+        Assert.Null(await Matcher(new Resolver(foolad)).MatchMistypedShareAsync(Request("کدام صندوق‌ها فولاد دارند؟"), default));
         Assert.Null(await Matcher(new Resolver(null)).MatchAsync(Request("کدام صندوق‌ها فولاد دارند؟"), default));
         Assert.Null(await new FundHoldersMatcher(Availability(true), new Resolver(foolad), new Aliases(fails: true))
             .MatchAsync(Request("کدام صندوق‌ها فولاد دارند؟"), default));
@@ -620,6 +621,7 @@ public sealed class FundHolders180Tests
 
     private sealed class CountingMatcher : IFundHoldersMatcher
     {
+        /// <summary>Calls of the fallback (after the model).</summary>
         public int Calls { get; private set; }
 
         public Task<FundHoldersMatch?> MatchAsync(AiQueryRequest request, CancellationToken cancellationToken)
@@ -627,6 +629,10 @@ public sealed class FundHolders180Tests
             Calls++;
             return Task.FromResult<FundHoldersMatch?>(null);
         }
+
+        /// <summary>BUG-100: the mistyped-share check runs before the model; no typo here.</summary>
+        public Task<FundHoldersMatch?> MatchMistypedShareAsync(AiQueryRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult<FundHoldersMatch?>(null);
     }
 
     private sealed class FixedCatalog(SymbolCatalogSnapshot snapshot) : ISymbolCatalog

@@ -56,6 +56,8 @@ Prepare a proposed design proportionate to the change. Cover applicable topics:
 - Testing and verification strategy
 - Alternatives, trade-offs, risks, and dependencies
 
+**Chat capabilities with a symbol, company, or fund.** A new or changed chat capability whose question names a symbol, company, or fund must route a mistyped name through the Feature 178 path (correction notice, up to three "did you mean" options, or "not found"), and a picked option must continue the same capability. When the gate's fixed rules choose the capability, this happens before any model call, so a wrong model proposal cannot take the turn; when the model chooses it, the gate's entity resolution corrects or offers the typed word. The contract test `tests/FinancialCopilot.UnitTests/SymbolTypoContract100Tests.cs` enforces this for every registry capability with a `symbol` or `symbols` slot (and the fund card): add a typo example for the capability there, or, only while the behavior is missing, an exemption that quotes its `specs/backlog.md` row. Background: BUG-100, [`178-chat-question-understanding/changes/typo-path-for-fixed-rule-capabilities`](178-chat-question-understanding/changes/typo-path-for-fixed-rule-capabilities/user-story.md).
+
 **Deliverable:** a reviewable design proposal. If persistence is useful, place it at `specs/<feature-folder>/design-proposal.md` and clearly mark it **Proposed — not approved** (see [Recording Approval](#recording-approval)). Create only this proposal during these phases; do not create `user-story.md` or `tasks.md`.
 
 ### Phase 3 — Design Review and Approval (Gate A)

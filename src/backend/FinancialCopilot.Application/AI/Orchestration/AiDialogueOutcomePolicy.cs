@@ -200,6 +200,9 @@ public static class AiDialogueOutcomePolicy
         if (frame?.TypedEntityMention is not { Length: > 0 } typed)
             return null;
         var hasCandidates = frame.EntityCandidates is { Count: > 0 };
+        // BUG-100: the typed word is a fund name, offered with close funds.
+        if (hasCandidates && frame.CapabilityCode == FundPortfolioCapability.Code)
+            return FundNameCorrection.DidYouMean(typed, language);
         return language == "fa"
             ? hasCandidates
                 ? $"نماد «{typed}» را پیدا نکردم. منظورتان یکی از این نمادهاست؟"

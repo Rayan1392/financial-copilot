@@ -138,6 +138,9 @@ public sealed class CapabilityGuidanceService(
 
     private const string ExampleSymbol = "فولاد";
 
+    /// <summary>The most words a typed name replaced by a "did you mean" button may span.</summary>
+    private const int MaximumTypedWords = 3;
+
     // Feature 178: a "did you mean" button shows the symbol with its company name and sends the user's own
     // question with the symbol in place of the mistyped word. Without a typed word, the symbol alone (Feature 121).
     private static string CandidateLabel(CanonicalQueryEntity entity, string? typedMention) =>
@@ -151,11 +154,19 @@ public sealed class CapabilityGuidanceService(
         if (string.IsNullOrWhiteSpace(typedMention))
             return symbol;
         var typed = SymbolCatalogSnapshot.NormalizeIdentity(typedMention);
-        foreach (System.Text.RegularExpressions.Match word in
-                 System.Text.RegularExpressions.Regex.Matches(message, @"[\p{L}\p{Nd}\p{Cf}]+"))
+        var words = System.Text.RegularExpressions.Regex.Matches(message, @"[\p{L}\p{Nd}\p{Cf}]+")
+            .Select(word => (word.Index, word.Length, Identity: SymbolCatalogSnapshot.NormalizeIdentity(word.Value)))
+            .ToArray();
+        // One word first; BUG-100: a mistyped fund name can span a few words («اهرمی کاریزما»).
+        for (var count = 1; count <= MaximumTypedWords; count++)
         {
-            if (string.Equals(SymbolCatalogSnapshot.NormalizeIdentity(word.Value), typed, StringComparison.OrdinalIgnoreCase))
-                return string.Concat(message.AsSpan(0, word.Index), symbol, message.AsSpan(word.Index + word.Length));
+            for (var first = 0; first + count <= words.Length; first++)
+            {
+                if (!string.Equals(string.Concat(words.Skip(first).Take(count).Select(word => word.Identity)), typed, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var last = words[first + count - 1];
+                return string.Concat(message.AsSpan(0, words[first].Index), symbol, message.AsSpan(last.Index + last.Length));
+            }
         }
 
         return symbol;

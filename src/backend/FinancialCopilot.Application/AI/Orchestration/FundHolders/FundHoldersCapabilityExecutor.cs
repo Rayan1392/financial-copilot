@@ -30,8 +30,16 @@ public sealed class FundHoldersCapabilityExecutor(
         var request = FundHoldersRequest.ParseSlot(frame.Value(QuerySlotType.MetricSet))
                       ?? FundHoldersIntentRules.RequestFrom(frame.Interpretation.OriginalText, frame.Interpretation);
         var entity = frame.Slots.FirstOrDefault(slot => slot.Type == QuerySlotType.CompanyOrSymbol)?.CanonicalEntity;
-        if (entity is null && await entityResolver.ResolveMentionAsync(symbolText, cancellationToken) is EntityResolutionResult.Resolved resolved)
-            entity = resolved.Entity;
+        if (entity is null)
+        {
+            var resolution = await entityResolver.ResolveMentionAsync(symbolText, cancellationToken);
+            if (resolution is EntityResolutionResult.Resolved resolved)
+                entity = resolved.Entity;
+            // BUG-100: a word with close symbols is a typo, not "not a listed share"; the free question asks again.
+            else if (resolution is EntityResolutionResult.Ambiguous { IsTypoCandidates: true })
+                return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.DisambiguationRequired,
+                    DialogueOutcomeReasonCodes.EntityAmbiguous);
+        }
         var symbol = entity?.DisplaySymbol ?? symbolText;
 
         var started = Stopwatch.GetTimestamp();

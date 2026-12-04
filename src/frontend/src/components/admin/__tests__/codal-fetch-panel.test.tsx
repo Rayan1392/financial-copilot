@@ -24,6 +24,7 @@ vi.mock("@/integrations/financial-copilot/fund-portfolio-codal-client", async (i
       run: vi.fn(),
       start: vi.fn(),
       funds: vi.fn(),
+      schedule: vi.fn(),
       setCodalSymbol: vi.fn(),
     },
   };
@@ -89,6 +90,12 @@ describe("CodalFetchPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
+    vi.mocked(fundPortfolioCodalApi.schedule).mockResolvedValue({
+      enabled: false,
+      firstDay: 5,
+      lastDay: 25,
+      hourTehran: 10,
+    });
   });
 
   it("starts a run for the chosen range and fund, then shows each workbook's outcome", async () => {
@@ -151,6 +158,40 @@ describe("CodalFetchPanel", () => {
 
     expect(await screen.findByText("متوقف شد")).toBeInTheDocument();
     expect(screen.getByText("کدال درخواست‌ها را رد کرد")).toBeInTheDocument();
+  });
+});
+
+describe("CodalFetchPanel schedule (codal-fetch-schedule)", () => {
+  it("shows the daily window and marks a scheduled run as automatic", async () => {
+    vi.mocked(fundPortfolioCodalApi.schedule).mockResolvedValue({
+      enabled: true,
+      firstDay: 5,
+      lastDay: 25,
+      hourTehran: 10,
+    });
+    vi.mocked(fundPortfolioCodalApi.latest).mockResolvedValue({
+      ...run("Succeeded"),
+      run: { ...run("Succeeded").run, requestedBy: "schedule" },
+    });
+    render(<CodalFetchPanel funds={[fund]} />);
+
+    expect(
+      await screen.findByText("اجرای خودکار: هر روز از ۵ تا ۲۵ ماه، از ساعت ۱۰"),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("خودکار")).toBeInTheDocument();
+  });
+
+  it("says when the automatic run is off", async () => {
+    vi.mocked(fundPortfolioCodalApi.schedule).mockResolvedValue({
+      enabled: false,
+      firstDay: 5,
+      lastDay: 25,
+      hourTehran: 10,
+    });
+    vi.mocked(fundPortfolioCodalApi.latest).mockResolvedValue(undefined as never);
+    render(<CodalFetchPanel funds={[fund]} />);
+
+    expect(await screen.findByText("اجرای خودکار: خاموش")).toBeInTheDocument();
   });
 });
 

@@ -56,6 +56,17 @@ export type CodalFund = {
   effectiveCodalSymbol: string | null;
 };
 
+/** Change «codal-fetch-schedule»: the automatic daily run (Jalali days, Tehran hour). */
+export type CodalSchedule = {
+  enabled: boolean;
+  firstDay: number;
+  lastDay: number;
+  hourTehran: number;
+};
+
+/** The requester recorded on automatic runs. */
+export const SCHEDULE_REQUESTER = "schedule";
+
 const json = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { "Content-Type": "application/json" },
@@ -72,6 +83,7 @@ export const fundPortfolioCodalApi = {
   run: (runId: string) =>
     financialCopilotApi<CodalFetchRunView>(`${base}/runs/${encodeURIComponent(runId)}`),
   funds: () => financialCopilotApi<CodalFund[]>(`${base}/funds`),
+  schedule: () => financialCopilotApi<CodalSchedule>(`${base}/schedule`),
   setCodalSymbol: (fundId: string, codalSymbol: string | null) =>
     financialCopilotApi<void>(
       `${base}/funds/${encodeURIComponent(fundId)}/codal-symbol`,

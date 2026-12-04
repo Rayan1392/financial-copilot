@@ -113,6 +113,10 @@ public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db) : ICoda
         return row is null ? null : await ViewAsync(row, cancellationToken);
     }
 
+    public async Task<DateTimeOffset?> GetLastRunCreatedAtAsync(string requestedBy, CancellationToken cancellationToken) =>
+        await db.FundPortfolioCodalFetchRuns.AsNoTracking().Where(item => item.RequestedBy == requestedBy)
+            .OrderByDescending(item => item.CreatedAtUtc).Select(item => (DateTimeOffset?)item.CreatedAtUtc).FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<CodalFund>> GetFundsAsync(CancellationToken cancellationToken)
     {
         var rows = await db.InvestmentFunds.AsNoTracking().Where(row => row.ProviderName == Provider && row.IsActive)

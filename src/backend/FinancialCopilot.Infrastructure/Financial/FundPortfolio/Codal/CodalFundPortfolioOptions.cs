@@ -41,6 +41,9 @@ public sealed class CodalFundPortfolioOptions
 
     public int RunBudgetMinutes { get; init; } = 10;
 
+    /// <summary>Change «codal-fetch-schedule»: the automatic daily run (<c>CodalFundPortfolio:Schedule</c>).</summary>
+    public CodalFundPortfolioScheduleOptions Schedule { get; init; } = new();
+
     public bool HasValidUrls => IsHttpsBase(SearchBaseUrl) && IsHttpsBase(SiteBaseUrl);
 
     public bool HasValidLimits =>
@@ -57,8 +60,29 @@ public sealed class CodalFundPortfolioOptions
     public CodalFetchSettings ToSettings() => new(
         Enabled, MaxMonthsBack, MaxAttachmentsPerRun, TimeSpan.FromMinutes(RunBudgetMinutes),
         // The lease is renewed after each letter; one letter takes a few requests plus an import.
-        TimeSpan.FromSeconds(Math.Max(120, RequestTimeoutSeconds * (MaxRetries + 1) * 6)));
+        TimeSpan.FromSeconds(Math.Max(120, RequestTimeoutSeconds * (MaxRetries + 1) * 6)))
+    {
+        Schedule = Schedule.ToSettings()
+    };
 
     private static bool IsHttpsBase(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && value.EndsWith('/');
+}
+
+/// <summary>
+/// Change 179 «codal-fetch-schedule»: every day from Jalali day <see cref="FirstDay"/> to <see cref="LastDay"/> of the month,
+/// from <see cref="HourTehran"/> o'clock Tehran time, the worker queues one run for all funds (the last month). Needs
+/// <c>CodalFundPortfolio:Enabled</c> as well. Owner's choice 2026-12-04: days 5 to 25.
+/// </summary>
+public sealed class CodalFundPortfolioScheduleOptions
+{
+    public bool Enabled { get; init; }
+
+    public int FirstDay { get; init; } = 5;
+
+    public int LastDay { get; init; } = 25;
+
+    public int HourTehran { get; init; } = 10;
+
+    public CodalScheduleSettings ToSettings() => new(Enabled, FirstDay, LastDay, HourTehran);
 }

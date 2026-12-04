@@ -11,6 +11,8 @@ public sealed record CodalFetchStartBody(Guid? FundId, int MonthsBack = 1);
 
 public sealed record CodalSymbolBody(string? CodalSymbol);
 
+public sealed record CodalScheduleBody(bool Enabled, int FirstDay, int LastDay, int HourTehran);
+
 public sealed record CodalFundBody(Guid FundId, string? Symbol, string? CodalSymbol, string? EffectiveCodalSymbol);
 
 /// <summary>
@@ -53,6 +55,14 @@ public sealed class FundPortfolioCodalFetchController(CodalFetchAdminUseCases co
         await codal.GetRunAsync(runId, cancellationToken) is { } view
             ? FundAdminProblems.Json(view)
             : Problem(CodalFetchStartFailure.FundNotFound, StatusCodes.Status404NotFound, "اجرا پیدا نشد.", "RUN_NOT_FOUND");
+
+    /// <summary>Change «codal-fetch-schedule»: the automatic daily run, shown under the button (off when fetching is off).</summary>
+    [HttpGet("schedule")]
+    public ActionResult<CodalScheduleBody> Schedule()
+    {
+        var schedule = codal.GetSchedule();
+        return FundAdminProblems.Json(new CodalScheduleBody(schedule.Enabled, schedule.FirstDay, schedule.LastDay, schedule.HourTehran));
+    }
 
     [HttpGet("funds")]
     public async Task<ActionResult<IReadOnlyList<CodalFundBody>>> Funds(CancellationToken cancellationToken) =>

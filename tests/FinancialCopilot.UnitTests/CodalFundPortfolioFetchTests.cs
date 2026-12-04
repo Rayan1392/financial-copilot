@@ -162,7 +162,17 @@ public sealed class CodalFundPortfolioFetchTests
         public CodalFetchRunStatus? Finished { get; private set; }
         public string? FinishMessage { get; private set; }
 
-        public Task<(CodalFetchRun Run, bool Created)> QueueAsync(CodalFetchRun run, CancellationToken ct) => Task.FromResult((run, true));
+        public List<CodalFetchRun> Queued { get; } = [];
+        public CodalFetchRun? Active { get; set; }
+
+        public Task<(CodalFetchRun Run, bool Created)> QueueAsync(CodalFetchRun run, CancellationToken ct)
+        {
+            if (Active is { } active) return Task.FromResult((active, false));
+            Queued.Add(run);
+            return Task.FromResult((run, true));
+        }
+        public Task<DateTimeOffset?> GetLastRunCreatedAtAsync(string requestedBy, CancellationToken ct) =>
+            Task.FromResult(Queued.Where(run => run.RequestedBy == requestedBy).Select(run => (DateTimeOffset?)run.CreatedAtUtc).Max());
         public Task<CodalFetchRun?> ClaimQueuedAsync(string owner, DateTimeOffset now, TimeSpan lease, CancellationToken ct) => Task.FromResult<CodalFetchRun?>(null);
         public Task RenewLeaseAsync(Guid runId, DateTimeOffset expiresAtUtc, int l, int a, CancellationToken ct) => Task.CompletedTask;
         public Task FinishAsync(Guid runId, CodalFetchRunStatus status, string? message, DateTimeOffset now, int l, int a, CancellationToken ct)
@@ -340,5 +350,69 @@ public sealed class CodalFundPortfolioFetchTests
         Assert.Equal(CodalFetchStartFailure.InvalidRange, (await on.StartAsync(null, 13, "a", CancellationToken.None)).Failure);
         Assert.Equal(CodalFetchStartFailure.FundNotFound, (await on.StartAsync(Guid.NewGuid(), 1, "a", CancellationToken.None)).Failure);
         Assert.NotNull((await on.StartAsync(null, 3, "a", CancellationToken.None)).Run);
+    }
+
+    // ---- Change «codal-fetch-schedule» ----
+
+    private static readonly CodalScheduleSettings Daily = new(true, 5, 25, 10);
+
+    /// <summary>A Tehran wall-clock time on a Jalali date.</summary>
+    private static DateTimeOffset Tehran(int year, int month, int day, int hour, int minute = 0) =>
+        new(new System.Globalization.PersianCalendar().ToDateTime(year, month, day, hour, minute, 0, 0), TimeSpan.FromMinutes(210));
+
+    [Theory]
+    [InlineData(4, 12, false)]  // before the window
+    [InlineData(5, 9, false)]   // first day, before 10:00
+    [InlineData(5, 10, true)]   // first day, 10:00
+    [InlineData(25, 23, true)]  // last day
+    [InlineData(26, 12, false)] // after the window
+    public void Schedule_IsDueOnlyInsideTheDaysAndFromTheHour(int day, int hour, bool due) =>
+        Assert.Equal(due, CodalFetchSchedule.IsDue(Daily, Tehran(1405, 9, day, hour), null));
+
+    [Fact]
+    public void Schedule_RunsOncePerTehranDay_AndIsOffWhenDisabled()
+    {
+        var now = Tehran(1405, 9, 12, 15);
+        Assert.False(CodalFetchSchedule.IsDue(Daily, now, Tehran(1405, 9, 12, 10, 5)));
+        Assert.True(CodalFetchSchedule.IsDue(Daily, now, Tehran(1405, 9, 11, 23, 50)));
+        // 00:10 Tehran is still the previous UTC day; the Tehran date decides.
+        Assert.False(CodalFetchSchedule.IsDue(Daily with { HourTehran = 0 }, Tehran(1405, 9, 12, 0, 30), Tehran(1405, 9, 12, 0, 10)));
+        Assert.False(CodalFetchSchedule.IsDue(Daily with { Enabled = false }, now, null));
+    }
+
+    private CodalFetchCycle Cycle(DateTimeOffset now, CodalScheduleSettings schedule, bool enabled = true) =>
+        new(store, Runner(), Settings with { Enabled = enabled, Schedule = schedule }, new FixedClock(now));
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
+    }
+
+    [Fact]
+    public async Task ScheduledRun_IsQueuedOnceADay_ForAllFunds_AndWaitsForAnActiveManualRun()
+    {
+        var manual = Run();
+        store.Active = manual;
+        Assert.Null(await Cycle(Tehran(1405, 9, 12, 10), Daily).QueueScheduledIfDueAsync(CancellationToken.None));
+
+        store.Active = null;
+        var queued = await Cycle(Tehran(1405, 9, 12, 11), Daily).QueueScheduledIfDueAsync(CancellationToken.None);
+        var again = await Cycle(Tehran(1405, 9, 12, 18), Daily).QueueScheduledIfDueAsync(CancellationToken.None);
+        var nextDay = await Cycle(Tehran(1405, 9, 13, 10), Daily).QueueScheduledIfDueAsync(CancellationToken.None);
+
+        Assert.NotNull(queued);
+        Assert.Equal(CodalFetchSchedule.Requester, queued.RequestedBy);
+        Assert.Null(queued.FundId);
+        Assert.Equal(1, queued.MonthsBack);
+        Assert.Null(again);
+        Assert.NotNull(nextDay);
+        Assert.Equal(2, store.Queued.Count);
+    }
+
+    [Fact]
+    public async Task ScheduledRun_NeedsFetchingSwitchedOn()
+    {
+        Assert.Null(await Cycle(Tehran(1405, 9, 12, 11), Daily, enabled: false).QueueScheduledIfDueAsync(CancellationToken.None));
+        Assert.Empty(store.Queued);
     }
 }

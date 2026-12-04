@@ -161,6 +161,9 @@ public interface ICodalFetchStore
 
     Task<CodalFetchRunView?> GetLatestRunAsync(CancellationToken cancellationToken);
 
+    /// <summary>When the newest run of <paramref name="requestedBy"/> was created, or null when it never made one.</summary>
+    Task<DateTimeOffset?> GetLastRunCreatedAtAsync(string requestedBy, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<CodalFund>> GetFundsAsync(CancellationToken cancellationToken);
 
     /// <summary>Sets or clears the fund's Codal symbol; false when the fund does not exist.</summary>
@@ -176,4 +179,7 @@ public sealed record CodalFetchSettings(
     TimeSpan Lease)
 {
     public static readonly CodalFetchSettings Default = new(false, 12, 300, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(2));
+
+    /// <summary>Change «codal-fetch-schedule»: the automatic daily run (off by default).</summary>
+    public CodalScheduleSettings Schedule { get; init; } = CodalScheduleSettings.Off;
 }

@@ -18,3 +18,10 @@ The Codal endpoints were verified on 2026-12-04 and are recorded in
 (configuration section `CodalFundPortfolio`, off by default). It feeds the Feature 179 monthly import (preview, then
 confirm for an explicit fund), not the older scheduled-discovery source registry. Its runs are manual («دریافت از کدال»);
 a schedule is a separate change.
+
+### Automatic daily run (change «codal-fetch-schedule», 2026-12-04)
+
+With `CodalFundPortfolio:Schedule:Enabled` (and `CodalFundPortfolio:Enabled`) the worker queues one run a day for all funds
+and the last month, on Jalali days 5 to 25 from 10:00 Tehran (configurable). Settled attachments are skipped, so a daily
+run costs one search per Codal symbol plus downloads of new letters only. See
+`specs/179-fund-portfolio-answers/changes/codal-fetch-schedule/`.

@@ -44,6 +44,10 @@ public sealed class CodalFetchAdminUseCases(ICodalFetchStore store, CodalFetchSe
 
     public Task<IReadOnlyList<CodalFund>> GetFundsAsync(CancellationToken cancellationToken) => store.GetFundsAsync(cancellationToken);
 
+    /// <summary>The automatic daily run as it applies: off whenever fetching itself is off.</summary>
+    public CodalScheduleSettings GetSchedule() =>
+        settings.Enabled ? settings.Schedule : settings.Schedule with { Enabled = false };
+
     /// <summary>Sets the Codal symbol of a fund (null or blank clears it: the fund's own symbol is used).</summary>
     public async Task<(bool Found, string? Error)> SetCodalSymbolAsync(Guid fundId, string? codalSymbol, CancellationToken cancellationToken)
     {
@@ -196,6 +200,21 @@ public sealed class CodalFetchRunner(
 public sealed class CodalFetchCycle(ICodalFetchStore store, CodalFetchRunner runner, CodalFetchSettings settings, TimeProvider clock)
 {
     public Task<int> RecoverAsync(CancellationToken cancellationToken) => store.AbandonExpiredAsync(clock.GetUtcNow(), cancellationToken);
+
+    /// <summary>
+    /// Change «codal-fetch-schedule»: queues the automatic run for all funds when <see cref="CodalFetchSchedule.IsDue"/>.
+    /// Returns the queued run, or null when it is not due or another run is still queued or running (a later cycle retries).
+    /// </summary>
+    public async Task<CodalFetchRun?> QueueScheduledIfDueAsync(CancellationToken cancellationToken)
+    {
+        if (!settings.Enabled || !settings.Schedule.Enabled) return null;
+        var now = clock.GetUtcNow();
+        var last = await store.GetLastRunCreatedAtAsync(CodalFetchSchedule.Requester, cancellationToken);
+        if (!CodalFetchSchedule.IsDue(settings.Schedule, now, last)) return null;
+        var (run, created) = await store.QueueAsync(new CodalFetchRun(Guid.NewGuid(), CodalFetchRunStatus.Queued, CodalFetchSchedule.Requester,
+            null, CodalFetchSchedule.MonthsBack, now, null, null, null, null, null, 0, 0), cancellationToken);
+        return created ? run : null;
+    }
 
     /// <summary>The run it executed and how it ended, or null when nothing was queued.</summary>
     public async Task<(CodalFetchRun Run, CodalFetchRunStatus Status)?> RunQueuedAsync(string owner, CancellationToken cancellationToken)

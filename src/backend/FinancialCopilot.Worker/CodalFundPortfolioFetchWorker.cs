@@ -3,8 +3,9 @@ using FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch;
 namespace FinancialCopilot.Worker;
 
 /// <summary>
-/// Change 179 «codal-fetch»: every <see cref="CycleInterval"/> marks runs whose lease ran out as abandoned and executes the
-/// oldest queued run (queued by «دریافت از کدال» on the admin page). It runs apart from the other workers, so a slow Codal
+/// Change 179 «codal-fetch»: every <see cref="CycleInterval"/> marks runs whose lease ran out as abandoned and queues the
+/// scheduled daily run when it is due (change «codal-fetch-schedule») and executes the oldest queued run (queued by
+/// «دریافت از کدال» on the admin page or by the schedule). It runs apart from the other workers, so a slow Codal
 /// cannot delay them. Without <c>CodalFundPortfolio:Enabled</c> it does nothing.
 /// Imports made here drop the fund name cache of this process only; API instances refresh theirs within five minutes.
 /// </summary>
@@ -25,8 +26,11 @@ public sealed class CodalFundPortfolioFetchWorker(
             return;
         }
 
-        logger.LogInformation("Codal fund portfolio fetch started (max {Months} months, {Attachments} files per run).",
-            settings.MaxMonthsBack, settings.MaxAttachmentsPerRun);
+        logger.LogInformation("Codal fund portfolio fetch started (max {Months} months, {Attachments} files per run; schedule {Schedule}).",
+            settings.MaxMonthsBack, settings.MaxAttachmentsPerRun,
+            settings.Schedule.Enabled
+                ? $"Jalali days {settings.Schedule.FirstDay}-{settings.Schedule.LastDay} from {settings.Schedule.HourTehran}:00 Tehran"
+                : "off");
         using var timer = new PeriodicTimer(CycleInterval);
         do
         {
@@ -43,6 +47,9 @@ public sealed class CodalFundPortfolioFetchWorker(
             var cycle = scope.ServiceProvider.GetRequiredService<CodalFetchCycle>();
             var abandoned = await cycle.RecoverAsync(stoppingToken);
             if (abandoned > 0) logger.LogWarning("Codal fund portfolio fetch: {Count} run(s) stopped reporting and were marked abandoned.", abandoned);
+
+            if (await cycle.QueueScheduledIfDueAsync(stoppingToken) is { } scheduled)
+                logger.LogInformation("Codal fund portfolio fetch: scheduled run {RunId} queued.", scheduled.Id);
 
             if (await cycle.RunQueuedAsync(_owner, stoppingToken) is { } ran)
             {

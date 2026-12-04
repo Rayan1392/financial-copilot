@@ -19,7 +19,7 @@ L
 
 ## Depends On
 
-179-fund-portfolio-answers (released in v1.48.0); `179-fund-portfolio-answers/changes/fund-selection-by-symbol` (BUG-100, PR #8).
+179-fund-portfolio-answers (released in v1.48.0); `179-fund-portfolio-answers/changes/fund-selection-by-symbol` (BUG-101, PR #8).
 
 ## References
 

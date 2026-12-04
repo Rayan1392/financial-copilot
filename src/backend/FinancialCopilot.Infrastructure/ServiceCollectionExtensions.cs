@@ -2148,6 +2148,8 @@ public static class ServiceCollectionExtensions
                 "CodalFundPortfolio limits: RequestTimeoutSeconds 1-60, DelayBetweenRequestsMilliseconds 250-60000, MaxRetries 0-3, " +
                 "RetryDelayMilliseconds 0-30000, MaxSearchPages 1-50, MaxResponseBytes >= 65536, MaxMonthsBack 1-24, " +
                 "MaxAttachmentsPerRun 1-2000, RunBudgetMinutes 1-120.")
+            .Validate(options => options.Schedule.ToSettings().HasValidWindow,
+                "CodalFundPortfolio:Schedule: 1 <= FirstDay <= LastDay <= 29 (Jalali days), HourTehran 0-23.")
             .ValidateOnStart();
         services.AddSingleton(provider => provider
             .GetRequiredService<Microsoft.Extensions.Options.IOptions<

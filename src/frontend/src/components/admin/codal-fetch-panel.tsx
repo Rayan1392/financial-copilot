@@ -4,9 +4,11 @@ import type { FundAdminSummary } from "@/integrations/financial-copilot/fund-por
 import {
   fundPortfolioCodalApi,
   isActiveRun,
+  SCHEDULE_REQUESTER,
   type CodalFetchItem,
   type CodalFetchOutcome,
   type CodalFetchRunView,
+  type CodalSchedule,
 } from "@/integrations/financial-copilot/fund-portfolio-codal-client";
 import { jalaliMonthLabel, persianCount } from "@/lib/format/fund-portfolio";
 import { toPersianNumerals } from "@/lib/format/persian";
@@ -59,6 +61,7 @@ export function CodalFetchPanel({
   const [fundId, setFundId] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [schedule, setSchedule] = useState<CodalSchedule | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -71,6 +74,17 @@ export function CodalFetchPanel({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fundPortfolioCodalApi
+      .schedule()
+      .then((next) => !cancelled && setSchedule(next))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const active = isActiveRun(view?.run);
   const onImportedRef = useRef(onImported);
@@ -122,6 +136,7 @@ export function CodalFetchPanel({
             گزارش «صورت وضعیت پورتفوی» صندوق‌های ثبت‌شده را از کدال می‌گیرد و برای همان صندوق ثبت
             می‌کند. فایلی که قبلاً ثبت شده دوباره ثبت نمی‌شود.
           </p>
+          {schedule && <p className="mt-1 text-muted-foreground">{scheduleLabel(schedule)}</p>}
         </div>
         <label className="flex flex-col gap-1">
           <span className="text-muted-foreground">بازه</span>
@@ -179,6 +194,9 @@ export function CodalFetchPanel({
         <div className="space-y-2" data-testid="codal-fetch-run">
           <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <strong>{STATUS_LABELS[view.run.status]}</strong>
+            {view.run.requestedBy === SCHEDULE_REQUESTER && (
+              <span className="rounded-md bg-muted px-1.5 py-0.5">خودکار</span>
+            )}
             <span className="text-muted-foreground">
               {persianCount(view.run.lettersSeen)} اطلاعیه ·{" "}
               {persianCount(view.run.attachmentsSeen)} فایل
@@ -198,6 +216,12 @@ export function CodalFetchPanel({
       )}
     </section>
   );
+}
+
+function scheduleLabel(schedule: CodalSchedule) {
+  if (!schedule.enabled) return "اجرای خودکار: خاموش";
+  const n = (value: number) => toPersianNumerals(String(value));
+  return `اجرای خودکار: هر روز از ${n(schedule.firstDay)} تا ${n(schedule.lastDay)} ماه، از ساعت ${n(schedule.hourTehran)}`;
 }
 
 function summarize(items: CodalFetchItem[]) {

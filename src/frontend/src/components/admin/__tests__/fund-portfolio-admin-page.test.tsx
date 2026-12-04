@@ -20,9 +20,13 @@ vi.mock("@/integrations/financial-copilot/fund-portfolio-codal-client", () => ({
     run: vi.fn(),
     start: vi.fn(),
     funds: vi.fn(),
+    schedule: vi
+      .fn()
+      .mockResolvedValue({ enabled: false, firstDay: 5, lastDay: 25, hourTehran: 10 }),
     setCodalSymbol: vi.fn(),
   },
   isActiveRun: () => false,
+  SCHEDULE_REQUESTER: "schedule",
 }));
 
 vi.mock("@/integrations/financial-copilot/fund-portfolio-admin-client", () => ({

@@ -38,3 +38,18 @@ Any other failure of one symbol's search, one letter's attachments page or one d
 row (`LettersUnavailable`, `AttachmentsUnavailable`, `DownloadFailed`) with the fund, month, letter link and reason, is
 logged as a structured warning, and the run goes on; it ends `PartialSuccess` («تمام شد با خطا») and the next run retries
 those rows. Three source failures in a row stop the run. See `specs/179-fund-portfolio-answers/changes/codal-fetch-resilience/`.
+
+### Codal's portfolio list and the request budget (change «codal-fetch-skip-stored», 2026-12-04)
+
+A run over all funds no longer searches one Codal symbol after another. It pages Codal's own list of fund portfolio
+letters (`search.codal.ir/api/search/v2/q?…&LetterType=8&PageNumber=N`, the JSON behind `ReportList.aspx?LetterType=8`;
+verified 2026-12-04: only «صورت وضعیت پورتفوی» letters of every fund, 20 a page, newest first). Before any request for a
+letter, `CodalLetterSkipPolicy` decides from the list row alone: a letter whose fund(s) already have an active report for
+the title's period end is not opened (`AlreadyStored`); a correction is read once (a settled row of that letter per fund
+ends it); everything else is opened, downloaded and imported. A fund Codal names but Sapio does not have is registered
+from Codal (owner's decision 2026-12-04, reversing the earlier «do not register automatically»): linked to the catalog's
+fund unit when exactly one has that symbol, otherwise without a market instrument; a sub-fund keeps the umbrella's Codal
+symbol. Each run saves a stop point (newest publish time handled, or the oldest failed letter) and the next run stops
+paging there when the stop point covers its window, so a daily run reads only the new list pages. A one-fund run keeps the
+per-symbol search with the same skip rule. Bounds: `MaxListPages` (default 500) plus the existing pace, cool-down,
+breaker, file cap and time budget. See `specs/179-fund-portfolio-answers/changes/codal-fetch-skip-stored/`.

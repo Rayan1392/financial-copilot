@@ -24,6 +24,7 @@ import {
   DEFAULT_SORT,
   filterFunds,
   fundName,
+  isListRun,
   isStored,
   nextSort,
   PAGE_SIZES,
@@ -390,6 +391,9 @@ function CodalStrip({
   const total = run.symbolsTotal ?? 0;
   const done = Math.min(run.symbolsDone ?? 0, total);
   const stored = items.filter(isStored).length;
+  const listRun = isListRun(run);
+  const pages = run.pagesRead ?? 0;
+  const skipped = items.filter((item) => item.outcome === "AlreadyStored").length;
   const attention = items.filter((item) => {
     const tone = OUTCOME_TONE[item.outcome];
     return tone === "warning" || tone === "error";
@@ -397,7 +401,11 @@ function CodalStrip({
 
   let text: string;
   if (active) {
-    if (run.status === "Queued" || !run.currentCodalSymbol) text = "دریافت از کدال در صف اجراست…";
+    if (run.status === "Queued") text = "دریافت از کدال در صف اجراست…";
+    else if (!run.currentCodalSymbol)
+      text = listRun
+        ? `در حال خواندن فهرست گزارش‌های پورتفوی کدال — صفحهٔ ${persianCount(pages + 1)}`
+        : "دریافت از کدال در صف اجراست…";
     else {
       const names = reading.map((item) => item.fund.symbol ?? item.fund.nameInReports);
       const fundText = names.length > 0 ? names.join("، ") : run.currentCodalSymbol;
@@ -418,6 +426,7 @@ function CodalStrip({
           ? "دریافت از کدال تمام شد (با خطا)"
           : "دریافت از کدال متوقف شد";
     const parts = [`${persianCount(stored)} گزارش ثبت شد`];
+    if (skipped > 0) parts.push(`${persianCount(skipped)} از قبل دریافت شده`);
     if (attention > 0) parts.push(`${persianCount(attention)} نیازمند بررسی`);
     text = `${ended}: ${parts.join("، ")}`;
   }
@@ -441,7 +450,13 @@ function CodalStrip({
             صندوق {persianCount(Math.min(done + 1, total))} از {persianCount(total)}
           </span>
         )}
+        {active && listRun && pages > 0 && (
+          <span className="text-muted-foreground">{persianCount(pages)} صفحه از فهرست کدال</span>
+        )}
         {active && stored > 0 && <span className="text-emerald">{persianCount(stored)} ثبت</span>}
+        {active && skipped > 0 && (
+          <span className="text-muted-foreground">{persianCount(skipped)} از قبل دریافت شده</span>
+        )}
         <span className="ms-auto flex items-center gap-2">
           {onGoToCurrent && (
             <button type="button" onClick={onGoToCurrent} className="text-primary hover:underline">

@@ -182,6 +182,28 @@ describe("CodalFetchPanel", () => {
   });
 });
 
+describe("CodalFetchPanel over Codal's list (codal-fetch-skip-stored)", () => {
+  it("counts the letters already received instead of listing them, and shows the list pages read", async () => {
+    const skipped = (n: number) => ({
+      ...item("AlreadyStored", `صندوق${n}`),
+      id: `skipped-${n}`,
+      message: "گزارش 1405/08/30 قبلاً ثبت شده است.",
+    });
+    const view = run("Succeeded", [item("Imported", "سورنافود"), skipped(1), skipped(2)]);
+    vi.mocked(fundPortfolioCodalApi.latest).mockResolvedValue({
+      ...view,
+      run: { ...view.run, pagesRead: 3 },
+    });
+    render(<CodalFetchPanel funds={[fund]} />);
+
+    expect(await screen.findByText("۲ از قبل دریافت شده")).toBeInTheDocument();
+    expect(screen.getByText(/۳ صفحهٔ فهرست/)).toBeInTheDocument();
+    expect(screen.queryByText("صندوق1")).not.toBeInTheDocument();
+    expect(screen.getByText("ثبت شد")).toBeInTheDocument();
+    expect(screen.getByText(/فهرست گزارش‌های «صورت وضعیت پورتفوی» خود کدال/)).toBeInTheDocument();
+  });
+});
+
 describe("CodalFetchPanel schedule (codal-fetch-schedule)", () => {
   it("shows the daily window and marks a scheduled run as automatic", async () => {
     vi.mocked(fundPortfolioCodalApi.schedule).mockResolvedValue({

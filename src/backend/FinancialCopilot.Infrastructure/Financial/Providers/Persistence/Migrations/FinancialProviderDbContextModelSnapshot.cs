@@ -1305,6 +1305,9 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                     b.Property<int>("MonthsBack")
                         .HasColumnType("integer");
 
+                    b.Property<int>("PagesRead")
+                        .HasColumnType("integer");
+
                     b.Property<string>("RequestedBy")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -1317,6 +1320,13 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("StopPointCoversFromMonth")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StopPointPublishedKey")
+                        .HasMaxLength(19)
+                        .HasColumnType("character varying(19)");
 
                     b.Property<int>("SymbolsDone")
                         .HasColumnType("integer");

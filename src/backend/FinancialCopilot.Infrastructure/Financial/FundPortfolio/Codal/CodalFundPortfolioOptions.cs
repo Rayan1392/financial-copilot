@@ -42,6 +42,9 @@ public sealed class CodalFundPortfolioOptions
     /// <summary>Search pages read per Codal symbol (newest first) before stopping.</summary>
     public int MaxSearchPages { get; init; } = 10;
 
+    /// <summary>Change «codal-fetch-skip-stored»: at most this many pages of Codal's portfolio list in one run (20 letters a page).</summary>
+    public int MaxListPages { get; init; } = 500;
+
     public int MaxResponseBytes { get; init; } = 2 * 1024 * 1024;
 
     public int MaxMonthsBack { get; init; } = 12;
@@ -63,6 +66,7 @@ public sealed class CodalFundPortfolioOptions
         ThrottleCooldownSeconds is >= 0 and <= 600 &&
         MaxThrottleRetries is >= 0 and <= 4 &&
         MaxSearchPages is >= 1 and <= 50 &&
+        MaxListPages is >= 1 and <= 5_000 &&
         MaxResponseBytes >= 64 * 1024 &&
         MaxMonthsBack is >= 1 and <= 24 &&
         MaxAttachmentsPerRun is >= 1 and <= 2_000 &&
@@ -74,7 +78,8 @@ public sealed class CodalFundPortfolioOptions
         // out Codal's verification page with up to MaxThrottleRetries doubling cool-downs (counted twice for the jitter).
         TimeSpan.FromSeconds(Math.Max(120, RequestTimeoutSeconds * (MaxRetries + 1) * 6 + ThrottleCooldownSeconds * ((1 << MaxThrottleRetries) - 1) * 2)))
     {
-        Schedule = Schedule.ToSettings()
+        Schedule = Schedule.ToSettings(),
+        MaxListPages = MaxListPages
     };
 
     private static bool IsHttpsBase(string value) =>

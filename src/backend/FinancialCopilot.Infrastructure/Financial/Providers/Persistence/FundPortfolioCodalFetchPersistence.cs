@@ -25,6 +25,10 @@ public sealed class FundPortfolioCodalFetchRunRow
     public string? CurrentPeriodEndJalali { get; set; }
     public int SymbolsTotal { get; set; }
     public int SymbolsDone { get; set; }
+    // Change «codal-fetch-skip-stored»: pages of Codal's portfolio list read, and how far the list was handled (all-funds runs).
+    public int PagesRead { get; set; }
+    public string? StopPointPublishedKey { get; set; }
+    public int? StopPointCoversFromMonth { get; set; }
 }
 
 /// <summary>
@@ -65,6 +69,7 @@ public sealed class FundPortfolioCodalFetchRunRowConfiguration : IEntityTypeConf
         builder.Property(x => x.FailureMessage).HasMaxLength(1000);
         builder.Property(x => x.CurrentCodalSymbol).HasMaxLength(64);
         builder.Property(x => x.CurrentPeriodEndJalali).HasMaxLength(10);
+        builder.Property(x => x.StopPointPublishedKey).HasMaxLength(19);
         builder.HasIndex(x => x.CreatedAtUtc);
         // At most one queued or running run (the button is refused while one is active).
         builder.HasIndex(x => x.Status, "UX_FundPortfolioCodalFetchRuns_Active").IsUnique()

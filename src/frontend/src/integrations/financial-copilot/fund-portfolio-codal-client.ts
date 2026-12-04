@@ -23,7 +23,9 @@ export type CodalFetchOutcome =
   /** BUG-104: the letter search of one Codal symbol failed (no letter, no month). */
   | "LettersUnavailable"
   /** BUG-104: the attachments page of one letter failed (no attachment). */
-  | "AttachmentsUnavailable";
+  | "AttachmentsUnavailable"
+  /** Change «codal-fetch-skip-stored»: the letter's fund and period were already stored; nothing was asked from Codal. */
+  | "AlreadyStored";
 
 export type CodalFetchRun = {
   id: string;
@@ -43,6 +45,8 @@ export type CodalFetchRun = {
   /** How many Codal symbols the run covers and how many are done. */
   symbolsTotal?: number;
   symbolsDone?: number;
+  /** Change «codal-fetch-skip-stored»: pages of Codal's portfolio list read (runs over all funds). */
+  pagesRead?: number;
 };
 
 export type CodalFetchItem = {

@@ -25,3 +25,16 @@ With `CodalFundPortfolio:Schedule:Enabled` (and `CodalFundPortfolio:Enabled`) th
 and the last month, on Jalali days 5 to 25 from 10:00 Tehran (configurable). Settled attachments are skipped, so a daily
 run costs one search per Codal symbol plus downloads of new letters only. See
 `specs/179-fund-portfolio-answers/changes/codal-fetch-schedule/`.
+
+### Throttling and per-item failures (BUG-104, change «codal-fetch-resilience», 2026-12-04)
+
+Codal throttles bursts: the search API answers HTTP 429, and the attachments page (and possibly the download) answers
+HTTP 200 with a «تأیید کاربر» (user verification) page instead of the content. The adapter recognizes that page by its
+title (`CodalVerificationPage`), never solves or bypasses it, cools down (`ThrottleCooldownSeconds`, default 60, doubling,
+jittered) and asks again at most `MaxThrottleRetries` times (default 2); then it is a block and the run stops. The default
+pace is one request per 2 s (`DelayBetweenRequestsMilliseconds`).
+
+Any other failure of one symbol's search, one letter's attachments page or one download is recorded as an unsettled result
+row (`LettersUnavailable`, `AttachmentsUnavailable`, `DownloadFailed`) with the fund, month, letter link and reason, is
+logged as a structured warning, and the run goes on; it ends `PartialSuccess` («تمام شد با خطا») and the next run retries
+those rows. Three source failures in a row stop the run. See `specs/179-fund-portfolio-answers/changes/codal-fetch-resilience/`.

@@ -11,6 +11,8 @@ export const OUTCOME_LABELS: Record<CodalFetchOutcome, string> = {
   FundNotRegistered: "صندوق ثبت نشده",
   ImportRefused: "ثبت نشد",
   DownloadFailed: "خطای دریافت فایل",
+  LettersUnavailable: "فهرست اطلاعیه‌ها دریافت نشد",
+  AttachmentsUnavailable: "فهرست پیوست‌ها دریافت نشد",
 };
 
 export const OUTCOME_TONE: Record<CodalFetchOutcome, "ok" | "muted" | "warning" | "error"> = {
@@ -22,4 +24,6 @@ export const OUTCOME_TONE: Record<CodalFetchOutcome, "ok" | "muted" | "warning" 
   FundNotRegistered: "warning",
   ImportRefused: "error",
   DownloadFailed: "error",
+  LettersUnavailable: "error",
+  AttachmentsUnavailable: "error",
 };

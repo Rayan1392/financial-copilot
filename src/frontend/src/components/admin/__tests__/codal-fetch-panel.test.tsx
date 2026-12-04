@@ -159,6 +159,27 @@ describe("CodalFetchPanel", () => {
     expect(await screen.findByText("متوقف شد")).toBeInTheDocument();
     expect(screen.getByText("کدال درخواست‌ها را رد کرد")).toBeInTheDocument();
   });
+
+  it("lists a letter Codal did not give, with its fund, month and reason, under a partial success (BUG-104)", async () => {
+    const failed = {
+      ...item("AttachmentsUnavailable", "داریوش"),
+      attachmentId: "",
+      attachmentDescription: "صورت وضعیت پورتفوی منتهی به ۱۴۰۵/۰۸/۳۰",
+      message: "پاسخ کدال شکل مورد انتظار را نداشت.",
+    };
+    const view = run("PartialSuccess", [item("Imported", "سورنافود"), failed]);
+    vi.mocked(fundPortfolioCodalApi.latest).mockResolvedValue({
+      ...view,
+      run: { ...view.run, failureMessage: "1 مورد از کدال دریافت نشد" },
+    });
+    render(<CodalFetchPanel funds={[fund]} />);
+
+    expect(await screen.findByText("تمام شد با خطا")).toBeInTheDocument();
+    expect(screen.getByText("فهرست پیوست‌ها دریافت نشد")).toHaveClass("text-destructive");
+    expect(screen.getByText("پاسخ کدال شکل مورد انتظار را نداشت.")).toBeInTheDocument();
+    expect(screen.getByText("داریوش")).toBeInTheDocument();
+    expect(screen.getByText(/نیازمند بررسی/)).toBeInTheDocument();
+  });
 });
 
 describe("CodalFetchPanel schedule (codal-fetch-schedule)", () => {

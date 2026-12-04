@@ -62,7 +62,9 @@ public sealed class CodalFetchAdminUseCases(ICodalFetchStore store, CodalFetchSe
 /// months (oldest first, so a correction comes after the letter it corrects), finds the fund of each workbook
 /// (<see cref="CodalAttachmentFundResolver"/>), and imports it through the same preview and confirm as a manual upload,
 /// for that fund. Attachments settled by an earlier run are skipped; a correction replaces the month, anything else that
-/// finds the month stored is skipped. Stops on a Codal block, on the attachment cap and on the time budget.
+/// finds the month stored is skipped. BUG-104: a symbol, letter or file Codal does not give is recorded as an unsettled row
+/// and the run goes on (ending <see cref="CodalFetchRunStatus.PartialSuccess"/>). Stops on a Codal block, on
+/// <see cref="CodalFetchSettings.MaxConsecutiveSourceFailures"/> failures in a row, on the attachment cap and on the time budget.
 /// </summary>
 public sealed class CodalFetchRunner(
     ICodalFundDisclosureSource source,
@@ -80,6 +82,11 @@ public sealed class CodalFetchRunner(
         var deadline = started + settings.RunBudget;
         var letters = 0;
         var attachments = 0;
+        // BUG-104: one bad symbol, letter or file is recorded (unsettled, so the next run retries it) and the run goes on;
+        // only a block, the breaker, the cap and the budget stop it.
+        var failed = 0;
+        var streak = 0;
+        CodalSourceException? lastFailure = null;
         try
         {
             var funds = await store.GetFundsAsync(cancellationToken);
@@ -90,18 +97,54 @@ public sealed class CodalFetchRunner(
             // published in month M+1 (Codal's deadline is 10 days).
             var fromMonth = CodalJalali.MonthKey(started) - run.MonthsBack;
 
+            // Records a source failure; true when the breaker trips (that many failures in a row, no success between).
+            async Task<bool> FailedAsync(CodalFetchItem item, CodalSourceException exception)
+            {
+                await store.AddItemAsync(item, cancellationToken);
+                failed++;
+                lastFailure = exception;
+                return ++streak >= settings.MaxConsecutiveSourceFailures;
+            }
+
             for (var done = 0; done < symbols.Length; done++)
             {
                 var symbol = symbols[done];
                 await store.MarkProgressAsync(run.Id, new CodalFetchProgress(symbol, null, symbols.Length, done), cancellationToken);
-                var found = await source.FindPortfolioLettersAsync(symbol, fromMonth, cancellationToken);
+                IReadOnlyList<CodalPortfolioLetter> found;
+                try
+                {
+                    found = await source.FindPortfolioLettersAsync(symbol, fromMonth, cancellationToken);
+                    streak = 0;
+                }
+                catch (CodalSourceException exception)
+                {
+                    var broken = await FailedAsync(SymbolFailure(run, symbol, inScope, exception), exception);
+                    if (IsStop(exception)) throw;
+                    if (broken) return await BreakAsync(run, letters, attachments);
+                    continue;
+                }
+
                 var settled = await store.GetSettledKeysAsync(found.Select(letter => letter.TracingNo).ToArray(), cancellationToken);
                 foreach (var letter in found)
                 {
                     if (clock.GetUtcNow() > deadline) return await StopAsync(run, CodalFetchRunStatus.Failed, "زمان مجاز اجرا تمام شد؛ اجرای بعدی از همین‌جا ادامه می‌دهد.", letters, attachments, cancellationToken);
                     letters++;
                     await store.MarkProgressAsync(run.Id, new CodalFetchProgress(symbol, letter.PeriodEndJalali, symbols.Length, done), cancellationToken);
-                    var files = (await source.GetAttachmentsAsync(letter, cancellationToken)).Where(file => file.IsWorkbook).ToArray();
+                    CodalAttachment[] files;
+                    try
+                    {
+                        files = (await source.GetAttachmentsAsync(letter, cancellationToken)).Where(file => file.IsWorkbook).ToArray();
+                        streak = 0;
+                    }
+                    catch (CodalSourceException exception)
+                    {
+                        var broken = await FailedAsync(LetterFailure(run, letter, inScope, exception), exception);
+                        if (IsStop(exception)) throw;
+                        if (broken) return await BreakAsync(run, letters, attachments);
+                        await store.RenewLeaseAsync(run.Id, clock.GetUtcNow() + settings.Lease, letters, attachments, cancellationToken);
+                        continue;
+                    }
+
                     foreach (var attachment in files)
                     {
                         if (settled.Contains(Key(letter.TracingNo, attachment.AttachmentId))) continue;
@@ -111,7 +154,16 @@ public sealed class CodalFetchRunner(
                         var match = CodalAttachmentFundResolver.Resolve(attachment, letter, files.Length, funds);
                         // A one-fund run handles only that fund's workbooks of a shared (umbrella) letter.
                         if (run.FundId is { } scoped && match.Fund?.FundId != scoped) continue;
-                        await store.AddItemAsync(await ImportAsync(run, letter, attachment, match, cancellationToken), cancellationToken);
+                        var (item, failure) = await ImportAsync(run, letter, attachment, match, cancellationToken);
+                        if (failure is null)
+                        {
+                            await store.AddItemAsync(item, cancellationToken);
+                            continue;
+                        }
+
+                        var broken = await FailedAsync(item, failure);
+                        if (IsStop(failure)) throw failure;
+                        if (broken) return await BreakAsync(run, letters, attachments);
                     }
 
                     await store.RenewLeaseAsync(run.Id, clock.GetUtcNow() + settings.Lease, letters, attachments, cancellationToken);
@@ -119,21 +171,66 @@ public sealed class CodalFetchRunner(
             }
 
             await store.MarkProgressAsync(run.Id, new CodalFetchProgress(null, null, symbols.Length, symbols.Length), cancellationToken);
-            return await StopAsync(run, CodalFetchRunStatus.Succeeded, null, letters, attachments, cancellationToken);
+            return failed == 0
+                ? await StopAsync(run, CodalFetchRunStatus.Succeeded, null, letters, attachments, cancellationToken)
+                : await StopAsync(run, CodalFetchRunStatus.PartialSuccess,
+                    $"{failed} مورد از کدال دریافت نشد (در جدول زیر)؛ اجرای بعدی همان‌ها را دوباره امتحان می‌کند.", letters, attachments, cancellationToken);
         }
-        catch (CodalSourceException exception) when (exception.Failure is CodalSourceFailure.Blocked or CodalSourceFailure.Unavailable or CodalSourceFailure.UnexpectedResponse)
+        catch (CodalSourceException exception) when (IsStop(exception))
         {
-            var message = exception.Failure switch
-            {
-                CodalSourceFailure.Blocked => "کدال درخواست‌ها را رد کرد (ضدربات یا محدودیت)؛ اجرا متوقف شد. بارگذاری دستی کار می‌کند.",
-                CodalSourceFailure.Unavailable => "کدال پاسخ نداد؛ اجرا متوقف شد و بعداً دوباره امتحان کنید.",
-                _ => "پاسخ کدال شکل مورد انتظار را نداشت؛ اجرا متوقف شد."
-            };
-            return await StopAsync(run, CodalFetchRunStatus.Failed, $"{message} ({exception.Message})", letters, attachments, CancellationToken.None);
+            return await StopAsync(run, CodalFetchRunStatus.Failed,
+                $"کدال درخواست‌ها را رد کرد (ضدربات یا محدودیت)؛ اجرا متوقف شد و اجرای بعدی از همین‌جا ادامه می‌دهد. بارگذاری دستی کار می‌کند. ({exception.Message})",
+                letters, attachments, CancellationToken.None);
         }
+
+        Task<CodalFetchRunStatus> BreakAsync(CodalFetchRun stopped, int seenLetters, int seenAttachments) =>
+            StopAsync(stopped, CodalFetchRunStatus.Failed,
+                $"{settings.MaxConsecutiveSourceFailures} خطای پشت‌سرهم از کدال؛ اجرا متوقف شد و بعداً دوباره امتحان کنید. ({lastFailure?.Message})",
+                seenLetters, seenAttachments, CancellationToken.None);
     }
 
-    private async Task<CodalFetchItem> ImportAsync(
+    /// <summary>A block (403, 429, «IsAttacker», a verification page that outlasted the cool-downs) stops the run: going on would deepen it.</summary>
+    private static bool IsStop(CodalSourceException exception) => exception.Failure is CodalSourceFailure.Blocked or CodalSourceFailure.Throttled;
+
+    /// <summary>Why Codal did not give us the item, for the admin table and the log.</summary>
+    public static string Reason(CodalSourceException exception) => exception.Failure switch
+    {
+        CodalSourceFailure.Blocked => $"کدال درخواست را رد کرد (ضدربات یا محدودیت). ({exception.Message})",
+        CodalSourceFailure.Throttled => $"کدال به‌جای پاسخ صفحهٔ «تأیید کاربر» داد. ({exception.Message})",
+        CodalSourceFailure.Unavailable => $"کدال پاسخ نداد. ({exception.Message})",
+        CodalSourceFailure.InvalidFile => exception.Message,
+        _ => $"پاسخ کدال شکل مورد انتظار را نداشت. ({exception.Message})"
+    };
+
+    private CodalFetchItem SymbolFailure(CodalFetchRun run, string codalSymbol, IReadOnlyList<CodalFund> inScope, CodalSourceException exception)
+    {
+        var (fundId, fundSymbol) = FundsOf(codalSymbol, inScope);
+        return new(Guid.NewGuid(), run.Id, 0, string.Empty, codalSymbol, $"فهرست اطلاعیه‌های «{codalSymbol}»", string.Empty, false,
+            fundId, fundSymbol, CodalFetchOutcome.LettersUnavailable, Reason(exception), null, null, null, null, clock.GetUtcNow());
+    }
+
+    private CodalFetchItem LetterFailure(CodalFetchRun run, CodalPortfolioLetter letter, IReadOnlyList<CodalFund> inScope, CodalSourceException exception)
+    {
+        var (fundId, fundSymbol) = FundsOf(letter.CodalSymbol, inScope);
+        return new(Guid.NewGuid(), run.Id, letter.TracingNo, string.Empty, letter.CodalSymbol, letter.Title, letter.PeriodEndJalali,
+            letter.IsCorrection, fundId, fundSymbol, CodalFetchOutcome.AttachmentsUnavailable, Reason(exception), null, null, null,
+            letter.LetterUrl, clock.GetUtcNow());
+    }
+
+    /// <summary>The fund (one) or funds (an umbrella symbol) published under a Codal symbol, before the workbooks name them.</summary>
+    private static (Guid? FundId, string? FundSymbol) FundsOf(string codalSymbol, IReadOnlyList<CodalFund> inScope)
+    {
+        var funds = inScope.Where(fund => string.Equals(fund.EffectiveCodalSymbol?.Trim(), codalSymbol, StringComparison.Ordinal)).ToArray();
+        return funds.Length switch
+        {
+            0 => (null, null),
+            1 => (funds[0].Fund.FundId, funds[0].Fund.Symbol),
+            _ => (null, string.Join("، ", funds.Select(fund => fund.Fund.Symbol)))
+        };
+    }
+
+    /// <summary>The row for one workbook, and the Codal failure when the download failed (the caller counts it and may stop).</summary>
+    private async Task<(CodalFetchItem Item, CodalSourceException? Failure)> ImportAsync(
         CodalFetchRun run,
         CodalPortfolioLetter letter,
         CodalAttachment attachment,
@@ -148,12 +245,12 @@ public sealed class CodalFetchRunner(
         switch (match.Resolution)
         {
             case CodalFundResolution.NotRegistered:
-                return Item(CodalFetchOutcome.FundNotRegistered,
-                    $"صندوقی با نماد «{match.NamedSymbol}» ثبت نشده است؛ پس از ثبت صندوق، اجرای بعدی این فایل را می‌گیرد.");
+                return (Item(CodalFetchOutcome.FundNotRegistered,
+                    $"صندوقی با نماد «{match.NamedSymbol}» ثبت نشده است؛ پس از ثبت صندوق، اجرای بعدی این فایل را می‌گیرد."), null);
             case CodalFundResolution.NotDetected:
-                return Item(CodalFetchOutcome.FundNotDetected, match.NamedSymbol is null
+                return (Item(CodalFetchOutcome.FundNotDetected, match.NamedSymbol is null
                     ? "شرح پیوست نماد صندوق را ندارد و اطلاعیه چند فایل دارد."
-                    : $"نماد «{match.NamedSymbol}» به بیش از یک صندوق می‌خورد.");
+                    : $"نماد «{match.NamedSymbol}» به بیش از یک صندوق می‌خورد."), null);
         }
 
         CodalDownloadedFile file;
@@ -161,23 +258,23 @@ public sealed class CodalFetchRunner(
         {
             file = await source.DownloadAsync(attachment, cancellationToken);
         }
-        catch (CodalSourceException exception) when (exception.Failure is CodalSourceFailure.InvalidFile)
+        catch (CodalSourceException exception)
         {
-            return Item(CodalFetchOutcome.DownloadFailed, exception.Message);
+            return (Item(CodalFetchOutcome.DownloadFailed, Reason(exception)), exception);
         }
 
         var fileName = Path.GetExtension(file.FileName).Equals(".xlsx", StringComparison.OrdinalIgnoreCase)
             ? file.FileName
             : $"codal-{letter.TracingNo}-{attachment.AttachmentId}.xlsx";
         var previewed = await preview.ExecuteAsync(file.Content, fileName, WorkbookContentType, run.RequestedBy, cancellationToken);
-        if (previewed.Preview is not { } p) return Item(CodalFetchOutcome.ImportRefused, previewed.Message);
+        if (previewed.Preview is not { } p) return (Item(CodalFetchOutcome.ImportRefused, previewed.Message), null);
         if (p.AlreadyImported is { } stored)
-            return Item(CodalFetchOutcome.AlreadyImported, "همین فایل قبلاً ثبت شده است.", stored.ReportId, stored.Revision);
-        if (!p.CanConfirm) return Item(CodalFetchOutcome.ImportRefused, "گزارش خطای مانع ثبت دارد.");
+            return (Item(CodalFetchOutcome.AlreadyImported, "همین فایل قبلاً ثبت شده است.", stored.ReportId, stored.Revision), null);
+        if (!p.CanConfirm) return (Item(CodalFetchOutcome.ImportRefused, "گزارش خطای مانع ثبت دارد."), null);
 
         var confirmed = await confirm.ExecuteAsync(new FundImportConfirmRequest(p.PreviewId, match.Fund!.FundId, null, [],
             ReplaceExisting: letter.IsCorrection, run.RequestedBy, $"codal-fetch:{run.Id:N}"), cancellationToken);
-        return confirmed.Failure switch
+        return (confirmed.Failure switch
         {
             FundImportFailure.None => Item(confirmed.Outcome switch
                 {
@@ -188,7 +285,7 @@ public sealed class CodalFetchRunner(
             FundImportFailure.MonthExists => Item(CodalFetchOutcome.MonthExists,
                 $"گزارش {letter.PeriodEndJalali} این صندوق ثبت شده است و این اطلاعیه اصلاحیه نیست."),
             _ => Item(CodalFetchOutcome.ImportRefused, confirmed.Message)
-        };
+        }, null);
     }
 
     private async Task<CodalFetchRunStatus> StopAsync(CodalFetchRun run, CodalFetchRunStatus status, string? message, int letters, int attachments, CancellationToken cancellationToken)

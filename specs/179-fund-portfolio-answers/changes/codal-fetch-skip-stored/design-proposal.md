@@ -1,127 +1,141 @@
-# Design proposal: skip fund reports already stored before asking Codal
+# Design proposal: fetch from Codal's portfolio-report list and skip what is already stored
 
-Status: Proposed — not approved
+Status: Proposed — not approved (revision 2, 2026-12-04, after the owner's clarification)
 
 ## Feature Folder   `179-fund-portfolio-answers/changes/codal-fetch-skip-stored`
 ## Layers / Area    backend|frontend · FinancialData
 ## Priority         P1
-## Complexity       M
+## Complexity       L
 ## Depends On       179 `changes/codal-fetch`, `changes/codal-fetch-schedule`, `changes/codal-fetch-resilience` (BUG-104), `changes/funds-table-redesign` (all in v1.54.0)
-## References       `src/backend/FinancialCopilot.Application/FinancialData/FundPortfolio/CodalFetch/CodalFetchUseCases.cs` (`CodalFetchRunner`), `.../CodalFetchContracts.cs` (`ICodalFetchStore`, `CodalFetchOutcomes`), `src/backend/FinancialCopilot.Infrastructure/Financial/FundPortfolio/Codal/EfCoreCodalFetchStore.cs`, `src/frontend/src/lib/fund-portfolio/funds-table.ts`, `docs/fund-portfolio-source-policy.md`
+## References       `src/backend/FinancialCopilot.Application/FinancialData/FundPortfolio/CodalFetch/` (`CodalFetchRunner`, `ICodalFundDisclosureSource`, `ICodalFetchStore`), `src/backend/FinancialCopilot.Infrastructure/Financial/FundPortfolio/Codal/CodalFundDisclosureClient.cs`, `.../MonthlyImport/MonthlyPortfolioImportUseCases.cs` (`FundImportConfirmRequest.NewFund`), `docs/fund-portfolio-source-policy.md`
 
 ## The request (owner, 2026-12-04)
 
-Every run of «دریافت از کدال» starts from the beginning, whatever is already stored. It should first look at what is
-already received for the run's period, and not search or download those again, so that Codal's rate limit
-(«تأیید کاربر» page, HTTP 429) is not hit.
+1. Every run starts from the beginning. It should first see what is already received for each period and not search or
+   download it again, so Codal's rate limit is not hit.
+2. Clarification: new data must come **from Codal itself**, not from the list of funds already in Sapio. Codal's
+   portfolio-report list (`ReportList.aspx?…&LetterType=8…`) lists only fund portfolio reports, newest first. For each
+   item (e.g. «صورت وضعیت پورتفوی … منتهی به ۱۴۰۵/۰۹/۰۶», عقیق سهام): if that fund and period is already stored, do not
+   download it; a correction («اصلاحیه») is fetched again and stored; anything not stored yet is downloaded and imported.
 
-## What a run does today (checked in code, v1.54.0)
+## How this differs from what is implemented (v1.54.0)
 
-For each distinct Codal symbol of the funds in scope (≈66):
+| | Today | Requested |
+|---|---|---|
+| Where letters come from | One search per **registered** fund's Codal symbol (`v2/q?Symbol=…&LetterType=-1`), ≈66 searches per run | Codal's **market-wide** portfolio list (`v2/q?LetterType=8`), newest first |
+| Funds covered | Only funds already registered in Sapio (OQ answer 1a: unknown sub-funds are listed, not registered) | Every fund that publishes on Codal |
+| "Already received" check | Only before the **download**, by attachment id; the search and every attachments page are always requested | Before **any** request for the letter, by fund + period end |
+| Corrections | Replace the stored month | Same (fetched again and stored) |
 
-1. **Letter search** — `FindPortfolioLettersAsync`: at least one request to `search.codal.ir`, always.
-2. **Attachments page** — `GetAttachmentsAsync`: one request **per letter in range, always**, even when every workbook of
-   that letter was settled by an earlier run.
-3. **Download** — only for workbooks not settled yet (`GetSettledKeysAsync`). This is the only skip today, and it comes
-   after steps 1–2.
+So the current design differs on the source, the scope and the moment of the check. This revision replaces it for runs
+over all funds.
 
-So a run where everything is already stored still sends ≈66 search requests plus one attachments page per letter
-(the owner's screenshot: «۱۴ اطلاعیه · ۰ فایل» — 14 attachments pages read, nothing new). These are the requests that
-trip the throttle.
+## Discovery (verified 2026-12-04, one request from the owner's browser)
 
-## Proposed change
+`GET https://search.codal.ir/api/search/v2/q?LetterType=8&PageNumber=1&Audited=true&NotAudited=true&Childs=true&Mains=true&Consolidatable=true&NotConsolidatable=true&Publisher=false&CompanyState=-1&ReportingType=-1&Category=-1&CompanyType=-1&AuditorRef=-1&IsNotAudited=false`
+answers the same DTO as our per-symbol search (`IsAttacker=false`): `Total=42,365`, `Page=2,119` pages, **20 letters per
+page**, newest first. All 20 titles on page 1 were «صورت وضعیت پورتفوی …» (incl. «(اصلاحیه)»), each with `Symbol`,
+`CompanyName`, `TracingNo`, `PublishDateTime`, `AttachmentUrl`. Page 1 covered about one day (1405/09/10 17:37 →
+1405/09/11 15:30). Period ends are fund-specific dates (۱۴۰۵/۰۹/۰۶, ۱۴۰۵/۰۹/۰۷, ۱۴۰۵/۰۸/۳۰), so "period" means the exact
+period end in the title, not the calendar month. The attachments page and download are unchanged.
 
-The decision is made per **fund and month** from what is stored, before any request for it.
+## Proposed design
 
-**Months the run covers.** A run of N months («ماه آخر» = 1) covers the report months `cur−N … cur−1` (Tehran calendar),
-i.e. «ماه آخر» in آذر 1405 means the آبان 1405 report. The letter search keeps its current, slightly wider window
-(published from `cur−N`), so nothing that is found today is lost.
+### 1. Source: the market-wide list
 
-1. **Skip the symbol (no search request).** Before searching a Codal symbol, the runner asks the store which of the
-   symbol's in-scope funds already have an **active** report (`FundPortfolioReports`, provider MonthlyDisclosure) for
-   every month the run covers. If all of them do, the symbol is skipped: no request to Codal, and one row
-   `AlreadyStored` («از قبل دریافت شده») is recorded for it (not settled, not a failure; it does not count toward
-   `PartialSuccess` nor the breaker). An umbrella symbol (رویین → سورنافود، امگا، رویین) is skipped only when **all** its
-   registered funds have the months.
-2. **Skip the letter (no attachments page).** When the symbol is searched, a letter is skipped before its attachments page
-   when, for every registered in-scope fund under its symbol, either
-   - the letter is not a correction and the fund already has that month, or
-   - an earlier run already settled a workbook of **this** letter (TracingNo) for that fund.
+New port method `ICodalFundDisclosureSource.ListPortfolioLettersAsync(page, ct)` → one page of `CodalPortfolioLetter`
+(same parsing, same title rule, same pace/throttle/breaker as today). The runner walks pages newest first and stops at
+the first letter that is older than the **stop point** (below) or the run's window (`MonthsBack`, by publish date, as
+today).
 
-   The second rule stops a correction («اصلاحیه») from being re-read on every daily run once it has been handled.
-3. **Downloads** keep the existing settled-key skip (unchanged).
-4. **Failed items keep being retried (BUG-104).** Failure rows are never "stored": a month with a failed download or
-   attachments page has no active report, so the next run searches it again. Nothing new is needed for that.
-5. **Corrections to a stored month** — see open question below. With option (a) a manual run can tick
-   «بررسی اصلاحیه‌ها», which turns off rule 1 for that run (search every symbol) but keeps rule 2.
+**Stop point (high-water mark).** Every run remembers the newest `PublishDateTime` it walked past with nothing left to
+retry. The next run stops paging there, so a daily run reads only the new pages (≈1–3), not a whole month (≈40–60). A
+run that had failed items (BUG-104) keeps the mark at the oldest failed letter, so the next run walks back to it and
+retries. Stored on the run row (`HighWaterPublishedAt`, one migration).
 
-### Store and application
+### 2. The check before any request (pure rule `CodalLetterSkipPolicy`, unit-tested)
 
-- `ICodalFetchStore.GetStoredMonthsAsync(fundIds, fromMonthKey, toMonthKey)` → set of `(FundId, MonthKey)` from active
-  reports (one query per run, indexed by `(FundId, PeriodEndDate)`).
-- `ICodalFetchStore.GetSettledFundLettersAsync(tracingNos)` → set of `(TracingNo, FundId)` from settled rows (same query
-  as `GetSettledKeysAsync`, one more projection).
-- The skip decision is a small pure rule (`CodalFetchSkipPolicy`) in Application, unit-tested without a database;
-  `CodalFetchRunner` only asks it.
-- New outcome `CodalFetchOutcome.AlreadyStored` (14 chars; `Outcome` column max 32): **no migration**.
-- New run flag `RecheckCorrections` (only if option (a) is chosen) — a bool column on the run: **one small migration**.
-- Run message on success: «N صندوق از قبل کامل بود و از کدال پرسیده نشد.» Each skip is also logged (debug level, run
-  id, Codal symbol) so the saving is visible without log spam.
+For each letter, from the list row alone (no request):
 
-### Admin UI (`/admin/fund-portfolio`)
+- **Fund**: the registered fund(s) whose Codal symbol is the letter's `Symbol` (same `EffectiveCodalSymbol` as today).
+- **Not a correction** and every such fund already has an **active** report with that **period end date**
+  → skip: no attachments page, no download. Row outcome `AlreadyStored`.
+- **Correction**: skip only if this letter (`TracingNo`) was already handled by an earlier run (a settled row); otherwise
+  attachments → download → import with `ReplaceExisting` (stored as a new revision; the old one is superseded, as today).
+- **Umbrella letter** (one letter, one workbook per sub-fund, e.g. `رویین`): skipped when the letter was already handled
+  for every registered fund under the symbol, or all of them have the period; otherwise opened, and workbooks already
+  settled are not downloaded (existing per-attachment skip).
+- **Unknown fund** (no registered fund has that Codal symbol): see the open question.
 
-- Funds table: a fund whose symbol was skipped shows «از قبل دریافت شده» (muted) instead of «گزارش جدیدی نبود».
-- Results table: `AlreadyStored` rows are folded into one summary line («۵۸ صندوق از قبل دریافت شده بود») instead of 58 rows.
-- Status line: letters/files counts unchanged; a third count «N رد شد».
-- Option (a) only: a checkbox «بررسی اصلاحیه‌ها» next to «دریافت از کدال».
+One query per page loads what is needed: active `(FundId, PeriodEndDate)` for the funds on the page, and settled
+`(TracingNo, FundId)`.
 
-## Expected effect
+### 3. One fund («صندوق» filter set to one fund)
 
-A run where every fund already has the covered month sends **0** requests to Codal (today ≈80+). A daily scheduled run
-between the 5th and 25th asks Codal only about funds whose last report is still missing, so the run gets shorter every
-day of the month.
+Keeps the current per-symbol search (one request instead of paging the whole market), with the same skip rule.
+
+### 4. Failed items (BUG-104)
+
+Unchanged: failures are not settled and have no stored report, so they are retried; the stop point (§1) makes sure the
+next run walks back far enough.
+
+### 5. Admin UI
+
+- Results table: `AlreadyStored` letters are folded into one line («N گزارش از قبل دریافت شده بود»); status line shows
+  pages read, letters, files, skipped.
+- Funds table: a fund whose report for the run's period was already stored shows «از قبل دریافت شده».
+- Text under «دریافت از کدال» updated: it reads Codal's portfolio-report list.
 
 ## Open question for the owner
 
-**Corrections («اصلاحیه») published after a month is already stored.** Skipping the search (rule 1) means a later
-correction of a stored month is not seen.
+**Funds that publish on Codal but are not in Sapio** (most of the list: Sapio has 66 funds, Codal has many more).
+Before, the answer was "do not register automatically" (OQ 1a).
 
-- **(a) Skip the search; check corrections only on request** (recommended): a checkbox «بررسی اصلاحیه‌ها» on the
-  manual run searches every symbol again (still skipping handled letters). Largest saving; corrections are rare.
-- **(b) Always search, skip only letters and files**: ≈66 search requests per run stay (one per symbol), the
-  attachments pages and downloads go. Corrections are always found; no new option.
+- **(a) Register automatically** from the letter (Codal symbol, company name) and import — the database follows Codal.
+  The first run meets hundreds of new funds: it is bounded by the existing cap (300 files) and time budget, so filling
+  one month takes a few daily runs.
+- **(b) Only registered funds**: letters of other funds are skipped with no request (just counted, «صندوق ثبت‌نشده»).
+  The list still drives the fetch; adding a fund stays a deliberate admin act.
+
+## Expected effect
+
+- A run where everything is stored: only the new list pages (usually 1–3 requests), no attachments page, no download.
+  Today: ≈66 searches + one attachments page per letter.
+- Each new report costs exactly: its share of a list page + 1 attachments page + 1 download per workbook.
 
 ## Alternatives considered
 
-- Remember a "symbol done" flag per run instead of reading stored reports: rejected; the stored reports are the single
-  owner of "what we have" (a report deleted by the admin is fetched again automatically).
-- Cache Codal responses: does not reduce requests on the next day and goes stale.
+- Keep the per-symbol search and only skip stored periods (revision 1 of this proposal): rejected by the owner's
+  clarification (source must be Codal's list, not the registered funds).
+- Walk the whole window every run without a stop point: simpler, but ≈40–60 list requests per daily run.
 
 ## Risks
 
-- A fund registered under the wrong Codal symbol is never complete, so it is always searched (same as today).
-- A fund that has stopped publishing is always searched (bounded: one search request per such symbol).
+- Codal may change `LetterType=8` or its paging: parsing failures are visible (BUG-104 handling), the per-fund run still
+  works.
+- A letter whose `Symbol` differs from the registered fund's Codal symbol is seen as an unknown fund (same matching rule
+  as today; fix by setting «نماد کدال» on the fund page).
+- (a) only: automatically registered funds have the Codal company name; the admin may edit their identity later.
 
 ## Plan (for Gate B, after Gate A)
 
-1. Application: `CodalFetchSkipPolicy` (covered months, symbol skip, letter skip); `AlreadyStored` outcome; store port
-   methods; runner uses them before `FindPortfolioLettersAsync` and `GetAttachmentsAsync`; summary message; (a) run flag
-   through `StartAsync` and the API request.
-2. Infrastructure: the two store queries in `EfCoreCodalFetchStore`; (a) migration for the run flag.
-3. Frontend: «از قبل دریافت شده» in `codalStates` / funds table, folded summary row in the results table, (a) checkbox.
-4. Tests (fakes, no codal.ir): all funds stored → zero source calls; umbrella with one missing fund → searched; stored
-   non-correction letter → no attachments page; handled correction → no attachments page; unhandled correction → read;
-   failed download last run → retried; (a) recheck flag → searched. Vitest for labels and the summary row.
-5. Docs: `tasks.md`, `CHANGELOG.md` `[Unreleased]` (Persian), `docs/fund-portfolio-source-policy.md` (request budget).
+1. Application: `ListPortfolioLettersAsync` on the port; `CodalLetterSkipPolicy`; runner for all-funds runs (paging,
+   stop point, skip, import, auto-register if (a) via `FundImportNewFund`); `AlreadyStored` outcome; store queries
+   (active periods, settled letter-funds, stop point).
+2. Infrastructure: list request in `CodalFundDisclosureClient` (JSON, same pace/throttle); EF queries; migration for the
+   run's stop point.
+3. Frontend: folded summary row, «از قبل دریافت شده», counts, help text.
+4. Tests (fakes, no codal.ir): stored period → no attachments/download call; correction → fetched once, then skipped;
+   umbrella partly stored → opened, settled workbooks not downloaded; stop point → paging stops, walks back after a
+   failure; unknown fund per (a)/(b); one-fund run uses per-symbol search. Recorded, sanitised `LetterType=8` fixture.
+5. Docs: `tasks.md`, `CHANGELOG.md` `[Unreleased]` (Persian), `docs/fund-portfolio-source-policy.md`.
 6. Verify: `dotnet build -c Release`, unit + architecture tests, admin Vitest. PR to `develop`.
 
 ## Acceptance criteria
 
-- AC-01: A run where every in-scope fund has an active report for every covered month makes no request to Codal and says
-  how many funds were skipped.
-- AC-02: A symbol with at least one fund missing a covered month is searched; letters whose funds are all done are not
-  opened.
-- AC-03: Items that failed in an earlier run (BUG-104) are retried on the next run.
-- AC-04: A correction already handled is not read again; (a) a new correction is found when «بررسی اصلاحیه‌ها» is ticked /
-  (b) on every run.
-- AC-05: The funds table shows «از قبل دریافت شده» for skipped funds; the results table folds them into one line.
+- AC-01: An all-funds run reads Codal's portfolio-report list (`LetterType=8`) newest first, not one search per fund.
+- AC-02: A letter whose fund already has an active report for that period end is skipped with no request to Codal.
+- AC-03: A correction is fetched and stored once (new revision); a later run does not fetch it again.
+- AC-04: A letter not stored is downloaded and imported; items that failed in an earlier run are retried.
+- AC-05: A run with nothing new reads only the list pages newer than the previous run's stop point.
+- AC-06: Unknown funds are handled per the owner's answer ((a) registered and imported / (b) counted and skipped).

@@ -125,8 +125,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFundPortfolioImportStore, EfCoreFundPortfolioImportStore>();
         services.AddSingleton<IFundPortfolioChangeNotifier, MemoryCacheFundPortfolioChangeNotifier>();
         services.AddScoped<IPreviewFundPortfolioImportUseCase, PreviewFundPortfolioImportUseCase>();
+        services.AddScoped<IGetFundImportFundContextUseCase, GetFundImportFundContextUseCase>();
         services.AddScoped<IConfirmFundPortfolioImportUseCase, ConfirmFundPortfolioImportUseCase>();
         services.AddScoped<IFundAdminUseCases, FundAdminUseCases>();
+        AddCodalFundPortfolioFetch(services);
         // Feature 179 slice 2: the fund card, computed on read; the same store class serves both roles.
         services.AddScoped<IFundPortfolioCardStore>(provider => (EfCoreFundPortfolioImportStore)provider.GetRequiredService<IFundPortfolioImportStore>());
         services.AddScoped<IFundAliasCatalog, EfCoreFundAliasCatalog>();
@@ -2135,6 +2137,47 @@ public static class ServiceCollectionExtensions
     /// Feature 181 — major shareholders from the public TSETMC CDN API: manual runs (API), queued and scheduled runs
     /// (worker). Off by default; without <c>TsetmcShareholders:Enabled</c> no request is made.
     /// </summary>
+    /// <summary>Change 179 «codal-fetch»: the Codal adapter, run store and use cases (off unless CodalFundPortfolio:Enabled).</summary>
+    private static void AddCodalFundPortfolioFetch(IServiceCollection services)
+    {
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundPortfolioOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundPortfolioOptions.SectionName)
+            .Validate(options => options.HasValidUrls, "CodalFundPortfolio:SearchBaseUrl and SiteBaseUrl must be absolute https URLs that end with '/'.")
+            .Validate(options => options.HasValidLimits,
+                "CodalFundPortfolio limits: RequestTimeoutSeconds 1-60, DelayBetweenRequestsMilliseconds 250-60000, MaxRetries 0-3, " +
+                "RetryDelayMilliseconds 0-30000, MaxSearchPages 1-50, MaxResponseBytes >= 65536, MaxMonthsBack 1-24, " +
+                "MaxAttachmentsPerRun 1-2000, RunBudgetMinutes 1-120.")
+            .Validate(options => options.Schedule.ToSettings().HasValidWindow,
+                "CodalFundPortfolio:Schedule: 1 <= FirstDay <= LastDay <= 29 (Jalali days), HourTehran 0-23.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundPortfolioOptions>>().Value.ToSettings());
+        services
+            .AddHttpClient<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.ICodalFundDisclosureSource,
+                FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundDisclosureClient>((provider, client) =>
+            {
+                var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                    FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundPortfolioOptions>>().Value;
+                // Each request sets its own, shorter limit; this is the outer bound.
+                client.Timeout = TimeSpan.FromSeconds(opts.RequestTimeoutSeconds + 5);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; market-data-client)");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                UseCookies = false,
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            });
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.ICodalFetchStore,
+            FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.EfCoreCodalFetchStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchAdminUseCases>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchRunner>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchCycle>();
+    }
+
     private static void AddMajorShareholders(IServiceCollection services)
     {
         services

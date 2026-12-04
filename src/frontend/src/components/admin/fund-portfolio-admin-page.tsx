@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FinancialCopilotApiError } from "@/integrations/financial-copilot/api-client";
 import {
   fundPortfolioAdminApi,
@@ -30,11 +30,13 @@ import {
   type LineChoice,
 } from "@/lib/fund-portfolio/import-choices";
 import { cn } from "@/lib/utils";
+import { CodalFetchPanel } from "./codal-fetch-panel";
 import { FundInstrumentPicker } from "./fund-instrument-picker";
 
 // Feature 179 — /admin/fund-portfolio: import a monthly disclosure workbook (preview → confirm) and list the funds.
 
 type FundChoice =
+  | { mode: "unset" }
   | { mode: "existing"; fundId: string }
   | { mode: "new"; instrument: FundInstrumentRef | null; aliases: string };
 
@@ -77,6 +79,9 @@ export function FundPortfolioAdminPage() {
   const [needsReplace, setNeedsReplace] = useState(false);
   const [result, setResult] = useState<FundImportConfirmResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Change fund-selection-by-symbol: the fund-dependent checks are reloaded for the chosen fund; only the newest answer counts.
+  const [fundContextLoading, setFundContextLoading] = useState(false);
+  const fundContextRequest = useRef(0);
 
   const loadFunds = useCallback(() => {
     fundPortfolioAdminApi
@@ -126,7 +131,9 @@ export function FundPortfolioAdminPage() {
       setFundChoice(
         value.proposedFund
           ? { mode: "existing", fundId: value.proposedFund.fundId }
-          : { mode: "new", instrument: null, aliases: "" },
+          : (value.fundCandidates?.length ?? 0) > 1
+            ? { mode: "unset" }
+            : { mode: "new", instrument: null, aliases: "" },
       );
       setNeedsReplace(value.existingMonth !== null);
     } catch (caught) {
@@ -136,8 +143,56 @@ export function FundPortfolioAdminPage() {
     }
   };
 
+  /**
+   * Change fund-selection-by-symbol: a fund chosen by hand wins. The «replace» offer and the previous-month check come
+   * from the chosen fund, never from the fund the report name pointed to.
+   */
+  const chooseFund = async (next: FundChoice) => {
+    const previous = fundChoice;
+    setFundChoice(next);
+    if (!preview || next.mode === "unset") {
+      setNeedsReplace(false);
+      return;
+    }
+    const nextFundId = next.mode === "existing" ? next.fundId : null;
+    const previousFundId = previous?.mode === "existing" ? previous.fundId : null;
+    if (previous && previous.mode !== "unset" && nextFundId === previousFundId) return;
+
+    const request = ++fundContextRequest.current;
+    setNeedsReplace(false);
+    setFundContextLoading(true);
+    try {
+      const context = await fundPortfolioAdminApi.fundContext(preview.previewId, nextFundId);
+      if (request !== fundContextRequest.current) return;
+      setPreview((current) =>
+        current && current.previewId === preview.previewId
+          ? {
+              ...current,
+              existingMonth: context.existingMonth,
+              previousMonthOnFile: context.previousMonthOnFile,
+              checks: context.checks,
+              issues: context.issues,
+            }
+          : current,
+      );
+      setNeedsReplace(context.existingMonth !== null);
+    } catch (caught) {
+      if (request !== fundContextRequest.current) return;
+      // The confirm still checks the month for the chosen fund (MONTH_EXISTS), so a failed reload only loses the hints.
+      setError(
+        caught instanceof Error ? caught.message : "بررسی‌های صندوق انتخاب‌شده بارگذاری نشد.",
+      );
+    } finally {
+      if (request === fundContextRequest.current) setFundContextLoading(false);
+    }
+  };
+
   const confirm = async (replaceExisting: boolean) => {
     if (!preview || !fundChoice) return;
+    if (fundChoice.mode === "unset") {
+      setError("صندوق را با نماد انتخاب کنید.");
+      return;
+    }
     if (fundChoice.mode === "new" && !fundChoice.instrument) {
       setError("نماد صندوق را انتخاب کنید.");
       return;
@@ -260,16 +315,18 @@ export function FundPortfolioAdminPage() {
             preview={preview}
             funds={funds}
             fundChoice={fundChoice}
-            onFundChoice={setFundChoice}
+            onFundChoice={(next) => void chooseFund(next)}
             choices={choices}
             onChoice={(name, choice) => setChoices((current) => ({ ...current, [name]: choice }))}
             needsReplace={needsReplace}
-            busy={busy}
+            busy={busy || fundContextLoading}
             onConfirm={confirm}
             onCancel={reset}
           />
         )}
       </section>
+
+      <CodalFetchPanel funds={funds} onImported={loadFunds} />
 
       <FundsTable funds={funds} error={fundsError} />
     </div>
@@ -365,7 +422,7 @@ function PreviewPanel({
   onCancel,
 }: PreviewPanelProps) {
   const sections = preview.sections;
-  const blocked = !preview.canConfirm;
+  const blocked = !preview.canConfirm || fundChoice.mode === "unset";
   return (
     <div className="space-y-4" data-testid="fund-portfolio-preview">
       <div className="grid gap-4 lg:grid-cols-2">
@@ -506,27 +563,44 @@ function FundChooser({
 }) {
   return (
     <div className="space-y-2">
+      {(preview.fundCandidates?.length ?? 0) > 1 && (
+        <p className="rounded-lg border border-gold/40 bg-gold/10 px-2 py-1 text-[11px]">
+          نام این گزارش با چند صندوق یکی است (
+          {preview.fundCandidates!.map((fund) => fund.symbol ?? fund.nameInReports).join("، ")}
+          )؛ صندوق را با نماد انتخاب کنید.
+        </p>
+      )}
       <select
         aria-label="صندوق"
-        value={choice.mode === "existing" ? choice.fundId : "new"}
+        value={choice.mode === "existing" ? choice.fundId : choice.mode}
         onChange={(event) =>
           onChoice(
             event.target.value === "new"
               ? { mode: "new", instrument: null, aliases: "" }
-              : { mode: "existing", fundId: event.target.value },
+              : event.target.value === "unset"
+                ? { mode: "unset" }
+                : { mode: "existing", fundId: event.target.value },
           )
         }
         className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs"
       >
-        {funds.map((item) => (
-          <option key={item.fund.fundId} value={item.fund.fundId}>
-            {item.fund.symbol ?? "—"} · {item.fund.officialName ?? item.fund.nameInReports}
-          </option>
-        ))}
+        {choice.mode === "unset" && <option value="unset">— صندوق را انتخاب کنید —</option>}
+        {[...funds]
+          .sort((a, b) => (a.fund.symbol ?? "").localeCompare(b.fund.symbol ?? "", "fa"))
+          .map((item) => (
+            <option key={item.fund.fundId} value={item.fund.fundId}>
+              {item.fund.symbol ?? "—"} · {item.fund.officialName ?? item.fund.nameInReports}
+            </option>
+          ))}
         <option value="new">صندوق جدید…</option>
       </select>
       {choice.mode === "existing" && preview.proposedFund?.fundId === choice.fundId && (
         <p className="text-[11px] text-muted-foreground">از روی نام گزارش پیدا شد.</p>
+      )}
+      {choice.mode === "existing" && preview.proposedFund?.fundId !== choice.fundId && (
+        <p className="text-[11px] text-muted-foreground">
+          انتخاب دستی: گزارش برای همین صندوق ثبت می‌شود.
+        </p>
       )}
       {choice.mode === "new" && (
         <div className="space-y-2">

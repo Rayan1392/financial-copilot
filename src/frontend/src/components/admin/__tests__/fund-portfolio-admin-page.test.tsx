@@ -13,10 +13,27 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="#">{children}</a>,
 }));
 
+// Change codal-fetch: the «دریافت از کدال» panel on the same page has no run yet.
+vi.mock("@/integrations/financial-copilot/fund-portfolio-codal-client", () => ({
+  fundPortfolioCodalApi: {
+    latest: vi.fn().mockResolvedValue(undefined),
+    run: vi.fn(),
+    start: vi.fn(),
+    funds: vi.fn(),
+    schedule: vi
+      .fn()
+      .mockResolvedValue({ enabled: false, firstDay: 5, lastDay: 25, hourTehran: 10 }),
+    setCodalSymbol: vi.fn(),
+  },
+  isActiveRun: () => false,
+  SCHEDULE_REQUESTER: "schedule",
+}));
+
 vi.mock("@/integrations/financial-copilot/fund-portfolio-admin-client", () => ({
   fundPortfolioAdminApi: {
     preview: vi.fn(),
     confirm: vi.fn(),
+    fundContext: vi.fn(),
     funds: vi.fn(),
     fund: vi.fn(),
     updateFund: vi.fn(),
@@ -251,6 +268,104 @@ describe("FundPortfolioAdminPage", () => {
       ),
     );
     expect(await screen.findByRole("status")).toHaveTextContent("گزارش جایگزین شد");
+  });
+
+  describe("change fund-selection-by-symbol (BUG-101)", () => {
+    const sibling = {
+      ...fund,
+      fundId: "fund-2",
+      officialName: "اهرمی کاریزما ۲",
+      symbol: "اهرم۲",
+      tradingInstrumentId: "inst-2",
+      aliases: [],
+    };
+    const summary = (item: typeof fund) => ({
+      fund: item,
+      monthsOnFile: 1,
+      lastPeriodEnd: "2026-11-21",
+      lastPeriodEndJalali: "1405/08/30",
+      unresolvedLinesInLastReport: 0,
+    });
+    const existingMonth = {
+      reportId: "r1",
+      fundId: "fund-1",
+      periodEndJalali: "1405/08/30",
+      periodEndDate: "2026-11-21",
+      revision: 1,
+      isActive: true,
+      fileSha256: "OLD",
+    };
+
+    beforeEach(() => {
+      vi.mocked(fundPortfolioAdminApi.funds).mockResolvedValue([summary(fund), summary(sibling)]);
+    });
+
+    it("a fund chosen by hand drops the other fund's «replace» and is sent as chosen", async () => {
+      vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(preview({ existingMonth }));
+      vi.mocked(fundPortfolioAdminApi.fundContext).mockResolvedValue({
+        fundId: "fund-2",
+        existingMonth: null,
+        previousMonthOnFile: true,
+        checks: [
+          {
+            code: "PREVIOUS_MONTH",
+            status: "ok",
+            message: "ابتدای این گزارش با پایان گزارش ماه قبل یکی است",
+            count: null,
+          },
+        ],
+        issues: [],
+      });
+      vi.mocked(fundPortfolioAdminApi.confirm).mockResolvedValue({
+        outcome: "Imported",
+        reportId: "report-2",
+        fundId: "fund-2",
+        revision: 1,
+        lineCount: 113,
+        unresolvedCount: 0,
+        message: null,
+      });
+      render(<FundPortfolioAdminPage />);
+      chooseFile();
+      expect(
+        await screen.findByRole("button", { name: "جایگزینی گزارش آبان ۱۴۰۵" }),
+      ).toBeInTheDocument();
+      await screen.findAllByRole("option", { name: /اهرم۲/u });
+
+      fireEvent.change(screen.getByRole("combobox", { name: "صندوق" }), {
+        target: { value: "fund-2" },
+      });
+
+      const register = await screen.findByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" });
+      expect(fundPortfolioAdminApi.fundContext).toHaveBeenCalledWith("preview-1", "fund-2");
+      expect(
+        screen.getByText("انتخاب دستی: گزارش برای همین صندوق ثبت می‌شود."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("ابتدای این گزارش با پایان گزارش ماه قبل یکی است"),
+      ).toBeInTheDocument();
+      fireEvent.click(register);
+      await waitFor(() =>
+        expect(fundPortfolioAdminApi.confirm).toHaveBeenCalledWith(
+          "preview-1",
+          expect.objectContaining({ fundId: "fund-2", newFund: null, replaceExisting: false }),
+        ),
+      );
+    });
+
+    it("several funds with the report's name: nothing is chosen until the admin picks a symbol", async () => {
+      vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(
+        preview({ proposedFund: null, fundCandidates: [fund, sibling] }),
+      );
+      render(<FundPortfolioAdminPage />);
+      chooseFile();
+
+      expect(await screen.findByText(/نام این گزارش با چند صندوق یکی است/u)).toHaveTextContent(
+        "اهرم، اهرم۲",
+      );
+      expect(screen.getByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: /جایگزینی/u })).not.toBeInTheDocument();
+    });
   });
 
   it("does not let a blocked file be confirmed", async () => {

@@ -12,6 +12,10 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="#">{children}</a>,
 }));
 
+vi.mock("@/integrations/financial-copilot/fund-portfolio-codal-client", () => ({
+  fundPortfolioCodalApi: { funds: vi.fn().mockResolvedValue([]), setCodalSymbol: vi.fn() },
+}));
+
 vi.mock("@/integrations/financial-copilot/fund-portfolio-admin-client", () => ({
   fundPortfolioAdminApi: {
     fund: vi.fn(),

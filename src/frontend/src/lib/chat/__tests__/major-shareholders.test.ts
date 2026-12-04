@@ -8,6 +8,7 @@ import {
   jalaliDayText,
   parseMajorShareholdersCard,
   percentagePoints,
+  periodLine,
   shareCount,
   shareParts,
   sharePercent,
@@ -152,5 +153,23 @@ describe("a list the latest session left unchanged (BUG-102)", () => {
     expect(unchangedLatestSentence(card)).toBe(
       "در آخرین روز معاملاتی (۱۲ آذر ۱۴۰۵) فهرست تغییری نکرد؛ آخرین تغییر در ۱۱ آذر ۱۴۰۵ بود.",
     );
+  });
+});
+
+describe("periodLine (BUG-103)", () => {
+  it("names the period and the base list of a change set", () => {
+    const card = shareholdersCard();
+    expect(periodLine(card, monthSet)).toBe("تغییرها در ۳۰ روز اخیر · نسبت به فهرست ۱۱ آبان ۱۴۰۵");
+    expect(periodLine(card, changeSet({ window: "d7" }))).toBe(
+      "تغییرها در ۷ روز اخیر · نسبت به فهرست ۱۰ آذر ۱۴۰۵",
+    );
+    expect(periodLine(card, changeSet())).toBe("آخرین تغییر · نسبت به فهرست ۱۰ آذر ۱۴۰۵");
+    expect(periodLine(shareholdersCard({ schemaVersion: 2 }), changeSet())).toBe(
+      "تغییرها در آخرین روز معاملاتی · نسبت به فهرست ۱۰ آذر ۱۴۰۵",
+    );
+  });
+
+  it("names only the session when the latest session brought no change", () => {
+    expect(periodLine(unchangedCard(), unchangedLatestSet)).toBe("تغییرها در آخرین روز معاملاتی");
   });
 });

@@ -263,6 +263,59 @@ try {
     }
   }
 
+  // BUG-103: the whole-card picture of the owner's case («akhaber», 30 days) names its period above the tiles, and the
+  // changes picture keeps its own title instead. The PNG is drawn through the real renderer and saved.
+  for (const [show, period, expected] of [
+    ["picture-card", "d30", /^تغییرها در ۳۰ روز اخیر · نسبت به فهرست /],
+    ["picture-card", "latest", /^تغییرها در آخرین روز معاملاتی$/],
+    ["picture-changes", "d30", null],
+  ]) {
+    const { context, page } = await open(
+      { width: 800, height: 1100 },
+      `show=${show}&data=akhaber&window=${period}`,
+      "light",
+    );
+    const facts = await page.evaluate(() => {
+      const line = document.querySelector(
+        "[data-share-frame] [data-testid='major-shareholders-period']",
+      );
+      const tiles = document.querySelector(
+        "[data-share-frame] [data-testid='major-shareholders-tiles']",
+      );
+      return {
+        text: line?.textContent ?? null,
+        visible: line ? line.getBoundingClientRect().height > 0 : false,
+        before:
+          line && tiles
+            ? line.getBoundingClientRect().bottom <= tiles.getBoundingClientRect().top
+            : false,
+      };
+    });
+    if (expected) {
+      assert.match(facts.text ?? "", expected, `${show} akhaber ${period}: period line`);
+      assert.ok(
+        facts.visible && facts.before,
+        `${show} akhaber ${period}: line shown above the tiles`,
+      );
+      if (period === "d30") {
+        const png = await page.evaluate(() => window.picturePng());
+        await writeFile(
+          path.join(evidenceDir, `bug-103-${show}-akhaber-d30.png`),
+          Buffer.from(png, "base64"),
+        );
+      }
+      record(`${show} akhaber ${period}: «${facts.text}» above the tiles`);
+    } else {
+      assert.equal(
+        facts.text,
+        null,
+        `${show} akhaber ${period}: no period line in the changes view`,
+      );
+      record(`${show} akhaber ${period}: the changes picture keeps its own title`);
+    }
+    await context.close();
+  }
+
   console.log(`\nScreenshots: ${evidenceDir}`);
 } finally {
   await browser?.close();

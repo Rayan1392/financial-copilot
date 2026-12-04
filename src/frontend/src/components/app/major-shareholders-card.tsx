@@ -15,6 +15,7 @@ import {
   isUp,
   jalaliDayText,
   percentagePoints,
+  periodLine,
   persianInteger,
   shareCount,
   shareParts,
@@ -140,6 +141,15 @@ export function MajorShareholdersCard({
       {/* The changes-only picture leaves the ownership bar to the whole-card picture. */}
       {!(picture && view === "changes") && <OwnershipBar data={data} />}
 
+      {/* BUG-103: the changes view names its period by the chips or the title; the list view names it here. */}
+      {set && view === "list" && (
+        <p
+          className="text-[11px] leading-5 text-muted-foreground"
+          data-testid="major-shareholders-period"
+        >
+          {periodLine(data, set)}
+        </p>
+      )}
       {set && <Tiles set={set} wide={wide} />}
 
       {picture ? (

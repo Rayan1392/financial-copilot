@@ -25,6 +25,7 @@ import {
 } from "@/lib/chat/fund-portfolio";
 import type { FundHoldersCard } from "@/lib/chat/fund-holders";
 import type { MajorShareholdersCard } from "@/lib/chat/major-shareholders";
+import type { ShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
 
 export interface ChatThread {
@@ -88,6 +89,8 @@ export interface AssistantChatBlock {
   fundHolders?: FundHoldersCard | null;
   /** Feature 182: the major shareholders card; the text answer stays for Telegram and history. */
   majorShareholders?: MajorShareholdersCard | null;
+  /** Change 182 «holder-holdings»: which shares a holder is a major shareholder of. */
+  shareholderHoldings?: ShareholderHoldingsCard | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -523,6 +526,8 @@ export interface AssistantContentResponse {
   fundHoldersCard?: unknown;
   /** Feature 182: parsed by `parseMajorShareholdersCard`; an unknown shape shows the text answer. */
   majorShareholdersCard?: unknown;
+  /** Change 182 «holder-holdings»: parsed by `parseShareholderHoldingsCard`; an unknown shape shows the text answer. */
+  shareholderHoldingsCard?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;

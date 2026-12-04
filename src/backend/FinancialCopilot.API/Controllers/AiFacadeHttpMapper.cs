@@ -88,7 +88,8 @@ public static class AiFacadeHttpMapper
              QuestionRewrite: MapQuestionRewrite(result.QuestionRewrite),
              FundPortfolioCard: result.FundPortfolioCard,
              FundHoldersCard: result.FundHoldersCard,
-             MajorShareholdersCard: result.MajorShareholdersCard);
+             MajorShareholdersCard: result.MajorShareholdersCard,
+             ShareholderHoldingsCard: result.ShareholderHoldingsCard);
 
     internal static string DepthName(AnalysisDepth depth) => depth == AnalysisDepth.Simple ? "simple" : "deep";
 
@@ -376,7 +377,8 @@ public static class AiFacadeHttpMapper
                 QuestionRewrite: MapQuestionRewrite(payload.QuestionRewrite),
                 FundPortfolioCard: payload.FundPortfolioCard,
                 FundHoldersCard: payload.FundHoldersCard,
-                MajorShareholdersCard: payload.MajorShareholdersCard);
+                MajorShareholdersCard: payload.MajorShareholdersCard,
+                ShareholderHoldingsCard: payload.ShareholderHoldingsCard);
 
     internal static MonthlyProductComparisonHttpResponse? MapMonthlyProductComparisonResult(MonthlyProductComparisonResponse? result)
     {

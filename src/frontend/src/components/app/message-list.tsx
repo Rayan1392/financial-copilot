@@ -33,6 +33,7 @@ import { AnswerActions } from "@/components/app/answer-actions";
 import {
   comparisonImageFileName,
   fundHoldersImageFileName,
+  shareholderHoldingsImageFileName,
   fundPortfolioImageFileName,
   gaugeImageFileName,
   productMixImageFileName,
@@ -51,6 +52,7 @@ import { OptionAnswerRefreshScopeProvider } from "@/components/app/option-answer
 import { ProductionSalesTrendCard } from "@/components/app/production-sales-trend-card";
 import { FundHoldersCard } from "@/components/app/fund-holders-card";
 import { MajorShareholdersCard } from "@/components/app/major-shareholders-card";
+import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
 import type { MajorShareholdersView, MajorShareholdersWindow } from "@/lib/chat/major-shareholders";
 import { FundPortfolioCard } from "@/components/app/fund-portfolio-card";
@@ -347,6 +349,25 @@ function AssistantBlock({
   const shareholderFormats = majorShareholders
     ? majorShareholdersPictures(majorShareholders, shareholdersWindow)
     : undefined;
+  // Change 182 «holder-holdings»: the holdings card replaces its text on screen; the holder on screen is the picture's.
+  const shareholderHoldings = block.shareholderHoldings ?? null;
+  const [holdingsKey, setHoldingsKey] = useState<string>(
+    shareholderHoldings?.holders[0]?.key ?? "",
+  );
+  const shownHolder =
+    shareholderHoldings?.holders.find((holder) => holder.key === holdingsKey) ??
+    shareholderHoldings?.holders[0];
+  const holdingsImage =
+    shareholderHoldings && shownHolder
+      ? {
+          content: (
+            <ShareholderHoldingsCard data={shareholderHoldings} holderKey={shownHolder.key} />
+          ),
+          width: 560,
+          fileName: shareholderHoldingsImageFileName(shownHolder.name, shownHolder.asOf.jalali),
+          variant: shownHolder.key,
+        }
+      : undefined;
   const financialStatementAnalysis = block.financialStatementAnalysisResult;
   const dailyTradesSource = "منبع: آمار معاملات روزانه";
   const sourceMatch = message.match(/\s*(منبع: آمار معاملات روزانه)[.。]?\s*$/u);
@@ -390,7 +411,8 @@ function AssistantBlock({
     !productionSales &&
     !fundPortfolio &&
     !fundHolders &&
-    !majorShareholders;
+    !majorShareholders &&
+    !shareholderHoldings;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
   // comparison renders its full table, also where the screen shows cards.
@@ -411,6 +433,7 @@ function AssistantBlock({
     productionImage ??
     fundImage ??
     fundHoldersImage ??
+    holdingsImage ??
     (markdownPicture
       ? {
           ...markdownPicture,
@@ -468,7 +491,8 @@ function AssistantBlock({
           productionSales ||
           fundPortfolio ||
           fundHolders ||
-          majorShareholders) && (
+          majorShareholders ||
+          shareholderHoldings) && (
           <div className="space-y-1">
             {showsMarkdown && (
               <MarkdownMessage content={displayMessage} direction={isRtlMessage ? "rtl" : "ltr"} />
@@ -503,6 +527,16 @@ function AssistantBlock({
                 window={shareholdersWindow}
                 onViewChange={setShareholdersView}
                 onWindowChange={setShareholdersWindow}
+              />
+            )}
+            {shareholderHoldings && (
+              <ShareholderHoldingsCard
+                data={shareholderHoldings}
+                holderKey={shownHolder?.key}
+                onHolderChange={setHoldingsKey}
+                onAskShare={
+                  readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
+                }
               />
             )}
             {fundHolders && (

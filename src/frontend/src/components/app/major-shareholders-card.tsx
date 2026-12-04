@@ -185,8 +185,9 @@ function OwnershipBar({ data }: { data: MajorShareholdersCardData }) {
           />
         ))}
       </div>
+      {/* BUG-098: a picture keeps each element's on-screen size; a label that wraps there spills over the next line. */}
       <p className="flex flex-wrap justify-between gap-x-3 text-[11px] text-muted-foreground">
-        <span>
+        <span className="whitespace-nowrap">
           <b className="font-semibold tabular-nums font-fanum text-foreground">
             {persianInteger(totals.holderCount)}
           </b>{" "}
@@ -195,7 +196,7 @@ function OwnershipBar({ data }: { data: MajorShareholdersCardData }) {
             {sharePercent(totals.totalPercent)}
           </b>
         </span>
-        <span>
+        <span className="whitespace-nowrap">
           سایر{" "}
           <b className="font-semibold tabular-nums font-fanum text-foreground">
             {sharePercent(totals.othersPercent)}
@@ -280,13 +281,18 @@ function Tile({
 }) {
   return (
     <div className="min-w-0 rounded-lg px-2.5 py-2 ring-1 ring-hairline">
-      <dt className={cn("inline-flex items-center gap-1 text-[11px]", TONE[tone].text)}>
+      <dt
+        className={cn(
+          "inline-flex items-center gap-1 whitespace-nowrap text-[11px]",
+          TONE[tone].text,
+        )}
+      >
         <Icon className="size-3.5 shrink-0 rtl:-scale-x-100" aria-hidden />
         {label}
       </dt>
       <dd
         className={cn(
-          "text-sm font-semibold tabular-nums font-fanum",
+          "whitespace-nowrap text-sm font-semibold tabular-nums font-fanum",
           plainFigure ? "text-foreground" : TONE[tone].text,
         )}
       >
@@ -457,7 +463,12 @@ function ChangeGroup({
   if (changes.length === 0) return null;
   return (
     <div className="space-y-1.5" data-testid={`major-shareholders-group-${tone}`}>
-      <h4 className={cn("flex items-center gap-1.5 text-xs font-bold", TONE[tone].text)}>
+      <h4
+        className={cn(
+          "flex items-center gap-1.5 whitespace-nowrap text-xs font-bold",
+          TONE[tone].text,
+        )}
+      >
         <Icon className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden />
         {title}
         <span className="font-normal tabular-nums font-fanum text-muted-foreground">
@@ -529,8 +540,8 @@ function ChangeRow({ change }: { change: MajorShareholdersChange }) {
         {figure}
       </p>
       <p className="col-span-2 col-start-2 flex flex-wrap items-baseline justify-between gap-x-3 text-[11px] leading-5 tabular-nums font-fanum text-muted-foreground">
-        <span>{changeMeta(change)}</span>
-        <span className="text-[10px]">
+        <span className="whitespace-nowrap">{changeMeta(change)}</span>
+        <span className="whitespace-nowrap text-[10px]">
           {unit}
           {worth && <> · ≈ {worth}</>}
         </span>
@@ -551,7 +562,7 @@ function ChangePill({ change }: { change: MajorShareholdersChange }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums font-fanum",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums font-fanum",
         tone.soft,
         tone.text,
       )}
@@ -660,11 +671,14 @@ function AllHolders({
             <span className="text-[13px] font-semibold leading-6 text-foreground [overflow-wrap:anywhere]">
               {holder.name}
             </span>
-            <span className="text-sm font-bold tabular-nums font-fanum text-foreground">
+            <span className="whitespace-nowrap text-sm font-bold tabular-nums font-fanum text-foreground">
               {sharePercent(holder.percent)}
             </span>
             <span className="col-span-2 col-start-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-              <span className="tabular-nums font-fanum" title={fullShareCount(holder.shares)}>
+              <span
+                className="whitespace-nowrap tabular-nums font-fanum"
+                title={fullShareCount(holder.shares)}
+              >
                 {shareCount(holder.shares)}
               </span>
               {change && <ChangePill change={change} />}
@@ -685,9 +699,9 @@ function AllHolders({
         >
           <span />
           <span className="text-[13px] leading-6 [overflow-wrap:anywhere]">{change.name}</span>
-          <span className="text-xs">زیر ۱٪</span>
+          <span className="whitespace-nowrap text-xs">زیر ۱٪</span>
           <span className="col-span-2 col-start-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px]">
-            <span className="tabular-nums font-fanum">
+            <span className="whitespace-nowrap tabular-nums font-fanum">
               قبلاً {shareCount(change.previousShares)}
             </span>
             <ChangePill change={change} />

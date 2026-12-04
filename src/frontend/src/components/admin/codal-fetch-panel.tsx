@@ -22,6 +22,7 @@ const STATUS_LABELS: Record<CodalFetchRunView["run"]["status"], string> = {
   Queued: "در صف",
   Running: "در حال دریافت…",
   Succeeded: "تمام شد",
+  PartialSuccess: "تمام شد با خطا",
   Failed: "متوقف شد",
   Abandoned: "نیمه‌کاره ماند",
 };

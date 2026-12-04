@@ -2,7 +2,14 @@ import { financialCopilotApi } from "./api-client";
 
 // Change 179 «codal-fetch» — «دریافت از کدال»: the server fetches the funds' monthly portfolio workbooks from Codal.
 
-export type CodalFetchRunStatus = "Queued" | "Running" | "Succeeded" | "Failed" | "Abandoned";
+export type CodalFetchRunStatus =
+  | "Queued"
+  | "Running"
+  | "Succeeded"
+  /** BUG-104: reached the end, but some symbols, letters or files failed; the next run retries them. */
+  | "PartialSuccess"
+  | "Failed"
+  | "Abandoned";
 
 export type CodalFetchOutcome =
   | "Imported"
@@ -12,7 +19,11 @@ export type CodalFetchOutcome =
   | "FundNotDetected"
   | "FundNotRegistered"
   | "ImportRefused"
-  | "DownloadFailed";
+  | "DownloadFailed"
+  /** BUG-104: the letter search of one Codal symbol failed (no letter, no month). */
+  | "LettersUnavailable"
+  /** BUG-104: the attachments page of one letter failed (no attachment). */
+  | "AttachmentsUnavailable";
 
 export type CodalFetchRun = {
   id: string;

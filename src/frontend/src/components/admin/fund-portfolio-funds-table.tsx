@@ -411,7 +411,12 @@ function CodalStrip({
       text = `در حال دریافت از کدال: ${fundText}${codalText}${month}`;
     }
   } else {
-    const ended = run.status === "Succeeded" ? "دریافت از کدال تمام شد" : "دریافت از کدال متوقف شد";
+    const ended =
+      run.status === "Succeeded"
+        ? "دریافت از کدال تمام شد"
+        : run.status === "PartialSuccess"
+          ? "دریافت از کدال تمام شد (با خطا)"
+          : "دریافت از کدال متوقف شد";
     const parts = [`${persianCount(stored)} گزارش ثبت شد`];
     if (attention > 0) parts.push(`${persianCount(attention)} نیازمند بررسی`);
     text = `${ended}: ${parts.join("، ")}`;

@@ -124,7 +124,11 @@ export function codalStates(
   const order = [
     ...new Set(inScope.map((item) => symbolOf(item.fund.fundId)).filter((s): s is string => !!s)),
   ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  const done = run.status === "Succeeded" ? order.length : (run.symbolsDone ?? 0);
+  // BUG-104: a partial success also reached every symbol.
+  const done =
+    run.status === "Succeeded" || run.status === "PartialSuccess"
+      ? order.length
+      : (run.symbolsDone ?? 0);
   const current = active ? (run.currentCodalSymbol?.trim() ?? null) : null;
 
   const byFund = new Map<string, CodalFetchItem[]>();

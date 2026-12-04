@@ -1,6 +1,6 @@
 # BUG-105 — The monthly sales trend route ignores the understood company
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-04 (options A + B; C not in scope)
 
 ## Layers / Area
 backend · AI (chat routing, monthly activity trend)

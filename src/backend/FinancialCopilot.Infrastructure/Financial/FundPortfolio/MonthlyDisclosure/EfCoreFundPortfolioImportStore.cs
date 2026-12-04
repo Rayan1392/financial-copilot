@@ -483,7 +483,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
         }
     }
 
-    private static FundIdentity ToIdentity(InvestmentFundRow row)
+    internal static FundIdentity ToIdentity(InvestmentFundRow row)
     {
         IReadOnlyList<string> aliases;
         try { aliases = JsonSerializer.Deserialize<string[]>(row.AliasesJson, Json) ?? []; }

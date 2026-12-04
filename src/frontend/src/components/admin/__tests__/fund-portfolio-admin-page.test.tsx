@@ -13,6 +13,22 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="#">{children}</a>,
 }));
 
+// Change codal-fetch: the «دریافت از کدال» panel on the same page has no run yet.
+vi.mock("@/integrations/financial-copilot/fund-portfolio-codal-client", () => ({
+  fundPortfolioCodalApi: {
+    latest: vi.fn().mockResolvedValue(undefined),
+    run: vi.fn(),
+    start: vi.fn(),
+    funds: vi.fn(),
+    schedule: vi
+      .fn()
+      .mockResolvedValue({ enabled: false, firstDay: 5, lastDay: 25, hourTehran: 10 }),
+    setCodalSymbol: vi.fn(),
+  },
+  isActiveRun: () => false,
+  SCHEDULE_REQUESTER: "schedule",
+}));
+
 vi.mock("@/integrations/financial-copilot/fund-portfolio-admin-client", () => ({
   fundPortfolioAdminApi: {
     preview: vi.fn(),
@@ -314,7 +330,7 @@ describe("FundPortfolioAdminPage", () => {
       expect(
         await screen.findByRole("button", { name: "جایگزینی گزارش آبان ۱۴۰۵" }),
       ).toBeInTheDocument();
-      await screen.findByRole("option", { name: /اهرم۲/u });
+      await screen.findAllByRole("option", { name: /اهرم۲/u });
 
       fireEvent.change(screen.getByRole("combobox", { name: "صندوق" }), {
         target: { value: "fund-2" },

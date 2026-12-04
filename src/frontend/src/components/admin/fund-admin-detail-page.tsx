@@ -18,6 +18,7 @@ import {
 } from "@/integrations/financial-copilot/fund-portfolio-admin-client";
 import { jalaliMonthLabel, persianCount } from "@/lib/format/fund-portfolio";
 import { toPersianNumerals } from "@/lib/format/persian";
+import { CodalSymbolEditor } from "./codal-symbol-editor";
 import { FundInstrumentPicker } from "./fund-instrument-picker";
 
 // Feature 179 — /admin/fund-portfolio/$fundId: the fund's symbol, official name and the names users type, and its reports.
@@ -157,6 +158,8 @@ export function FundAdminDetailPage({ fundId }: { fundId: string }) {
           {message && <span role="status">{message}</span>}
         </div>
       </section>
+
+      <CodalSymbolEditor fundId={fund.fundId} fundSymbol={fund.symbol} />
 
       <section
         className="rounded-xl border border-border bg-surface/60 p-4"

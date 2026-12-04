@@ -1,0 +1,185 @@
+using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
+
+namespace FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch;
+
+// Change 179 «codal-fetch»: the monthly «صورت وضعیت پورتفوی» workbooks of the registered funds, fetched from Codal on the
+// server. The Codal shapes (JSON search, the attachments HTML page, the download) stay in Infrastructure; this layer
+// sees only the local types below.
+
+/// <summary>One Codal letter that is a monthly portfolio statement of a fund.</summary>
+public sealed record CodalPortfolioLetter(
+    long TracingNo,
+    string CodalSymbol,
+    string CompanyName,
+    string Title,
+    string PeriodEndJalali,
+    bool IsCorrection,
+    string PublishedJalali,
+    string? AttachmentPageUrl,
+    string? LetterUrl);
+
+/// <summary>One file listed on a letter's attachments page.</summary>
+public sealed record CodalAttachment(string AttachmentId, string Description, bool IsWorkbook);
+
+public sealed record CodalDownloadedFile(byte[] Content, string FileName, string ContentType);
+
+public enum CodalSourceFailure
+{
+    /// <summary>Timeouts, 5xx or a dropped connection after the retries: the run stops or skips, a later run may succeed.</summary>
+    Unavailable,
+    /// <summary>Codal flagged the client («IsAttacker»), or answered 403/429: the run stops at once.</summary>
+    Blocked,
+    /// <summary>A response that does not have the verified shape: the run reports it, the manual upload still works.</summary>
+    UnexpectedResponse,
+    /// <summary>A download that is not an .xlsx workbook or is larger than the import accepts.</summary>
+    InvalidFile
+}
+
+public sealed class CodalSourceException(CodalSourceFailure failure, string message, Exception? inner = null)
+    : Exception(message, inner)
+{
+    public CodalSourceFailure Failure { get; } = failure;
+}
+
+/// <summary>Port to Codal (anticorruption layer); implemented in Infrastructure with explicit timeouts, retries and pacing.</summary>
+public interface ICodalFundDisclosureSource
+{
+    /// <summary>
+    /// The monthly portfolio letters of one Codal symbol published in or after <paramref name="publishedFromJalaliMonth"/>
+    /// (a month key, <see cref="CodalJalali.MonthKey(int,int)"/>), oldest first.
+    /// </summary>
+    Task<IReadOnlyList<CodalPortfolioLetter>> FindPortfolioLettersAsync(
+        string codalSymbol,
+        int publishedFromJalaliMonth,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CodalAttachment>> GetAttachmentsAsync(CodalPortfolioLetter letter, CancellationToken cancellationToken);
+
+    Task<CodalDownloadedFile> DownloadAsync(CodalAttachment attachment, CancellationToken cancellationToken);
+}
+
+public enum CodalFetchRunStatus
+{
+    Queued,
+    Running,
+    Succeeded,
+    /// <summary>The run stopped early (Codal blocked or unavailable); the rows done until then stay.</summary>
+    Failed,
+    /// <summary>The worker that ran it stopped reporting (lease expired).</summary>
+    Abandoned
+}
+
+public enum CodalFetchOutcome
+{
+    Imported,
+    Replaced,
+    /// <summary>The same file is already stored (same SHA-256).</summary>
+    AlreadyImported,
+    /// <summary>The fund already has a report for that month and the letter is not a correction.</summary>
+    MonthExists,
+    /// <summary>Several workbooks in the letter and none names a symbol: never guessed from the report name.</summary>
+    FundNotDetected,
+    /// <summary>The attachment names a symbol that no registered fund has (OQ answer 1a: not registered automatically).</summary>
+    FundNotRegistered,
+    /// <summary>The reader blocked the file, or the import refused it.</summary>
+    ImportRefused,
+    /// <summary>The file could not be downloaded or is not a workbook; a later run tries again.</summary>
+    DownloadFailed
+}
+
+public static class CodalFetchOutcomes
+{
+    /// <summary>Outcomes that settle an attachment: a later run does not process it again.</summary>
+    public static bool IsSettled(CodalFetchOutcome outcome) => outcome is
+        CodalFetchOutcome.Imported or CodalFetchOutcome.Replaced or CodalFetchOutcome.AlreadyImported or
+        CodalFetchOutcome.MonthExists or CodalFetchOutcome.ImportRefused;
+}
+
+public sealed record CodalFetchItem(
+    Guid Id,
+    Guid RunId,
+    long TracingNo,
+    string AttachmentId,
+    string CodalSymbol,
+    string AttachmentDescription,
+    string PeriodEndJalali,
+    bool IsCorrection,
+    Guid? FundId,
+    string? FundSymbol,
+    CodalFetchOutcome Outcome,
+    string? Message,
+    Guid? ReportId,
+    int? Revision,
+    int? UnresolvedCount,
+    string? LetterUrl,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record CodalFetchRun(
+    Guid Id,
+    CodalFetchRunStatus Status,
+    string RequestedBy,
+    Guid? FundId,
+    int MonthsBack,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? StartedAtUtc,
+    DateTimeOffset? FinishedAtUtc,
+    string? LeaseOwner,
+    DateTimeOffset? LeaseExpiresAtUtc,
+    string? FailureMessage,
+    int LettersSeen,
+    int AttachmentsSeen);
+
+public sealed record CodalFetchRunView(CodalFetchRun Run, IReadOnlyList<CodalFetchItem> Items);
+
+/// <summary>A registered fund with the Codal symbol its letters are published under (its own symbol when not set).</summary>
+public sealed record CodalFund(FundIdentity Fund, string? CodalSymbol)
+{
+    public string? EffectiveCodalSymbol => string.IsNullOrWhiteSpace(CodalSymbol) ? Fund.Symbol : CodalSymbol;
+}
+
+public interface ICodalFetchStore
+{
+    /// <summary>Queues a run unless one is queued or running; returns the new run, or the active one with <c>Created=false</c>.</summary>
+    Task<(CodalFetchRun Run, bool Created)> QueueAsync(CodalFetchRun run, CancellationToken cancellationToken);
+
+    /// <summary>Takes the oldest queued run for <paramref name="owner"/> with a lease, or null.</summary>
+    Task<CodalFetchRun?> ClaimQueuedAsync(string owner, DateTimeOffset now, TimeSpan lease, CancellationToken cancellationToken);
+
+    Task RenewLeaseAsync(Guid runId, DateTimeOffset expiresAtUtc, int lettersSeen, int attachmentsSeen, CancellationToken cancellationToken);
+
+    Task FinishAsync(Guid runId, CodalFetchRunStatus status, string? failureMessage, DateTimeOffset now, int lettersSeen, int attachmentsSeen, CancellationToken cancellationToken);
+
+    /// <summary>Marks running runs whose lease ran out as abandoned; returns how many.</summary>
+    Task<int> AbandonExpiredAsync(DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task AddItemAsync(CodalFetchItem item, CancellationToken cancellationToken);
+
+    /// <summary>The keys «TracingNo:AttachmentId» already settled by an earlier run.</summary>
+    Task<IReadOnlySet<string>> GetSettledKeysAsync(IReadOnlyCollection<long> tracingNos, CancellationToken cancellationToken);
+
+    Task<CodalFetchRunView?> GetRunAsync(Guid runId, CancellationToken cancellationToken);
+
+    Task<CodalFetchRunView?> GetLatestRunAsync(CancellationToken cancellationToken);
+
+    /// <summary>When the newest run of <paramref name="requestedBy"/> was created, or null when it never made one.</summary>
+    Task<DateTimeOffset?> GetLastRunCreatedAtAsync(string requestedBy, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CodalFund>> GetFundsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Sets or clears the fund's Codal symbol; false when the fund does not exist.</summary>
+    Task<bool> SetCodalSymbolAsync(Guid fundId, string? codalSymbol, DateTimeOffset now, CancellationToken cancellationToken);
+}
+
+/// <summary>Bounds of one run (validated configuration; see <c>CodalFundPortfolio</c> options).</summary>
+public sealed record CodalFetchSettings(
+    bool Enabled,
+    int MaxMonthsBack,
+    int MaxAttachmentsPerRun,
+    TimeSpan RunBudget,
+    TimeSpan Lease)
+{
+    public static readonly CodalFetchSettings Default = new(false, 12, 300, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(2));
+
+    /// <summary>Change «codal-fetch-schedule»: the automatic daily run (off by default).</summary>
+    public CodalScheduleSettings Schedule { get; init; } = CodalScheduleSettings.Off;
+}

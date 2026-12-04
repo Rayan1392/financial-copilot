@@ -22,6 +22,11 @@ public sealed class InvestmentFundRow
     public string? OfficialName { get; set; }
     /// <summary>Feature 179: JSON array of normalized names users may type for this fund («اهرم», «موج», …).</summary>
     public string AliasesJson { get; set; } = "[]";
+    /// <summary>
+    /// Change 179 «codal-fetch»: the Codal symbol the fund's portfolio letters are published under, when it differs from
+    /// <see cref="FundSymbol"/> (sub-funds of an umbrella fund: «سورنافود» under «رویین»). Null: the fund's own symbol.
+    /// </summary>
+    public string? CodalSymbol { get; set; }
 }
 
 public sealed class FundPortfolioReportRow
@@ -119,6 +124,7 @@ public sealed class InvestmentFundRowConfiguration : IEntityTypeConfiguration<In
         builder.HasIndex(x => new { x.ProviderName, x.NormalizedFundName });
         builder.Property(x => x.OfficialName).HasMaxLength(512);
         builder.Property(x => x.AliasesJson).HasMaxLength(4000).IsRequired().HasDefaultValue("[]");
+        builder.Property(x => x.CodalSymbol).HasMaxLength(40);
         builder.HasIndex(x => x.FundSymbol, "UX_InvestmentFunds_FundSymbol").IsUnique()
             .HasFilter("\"FundSymbol\" IS NOT NULL AND \"ProviderName\" = 'MonthlyDisclosure'"); // Feature 179 funds only; v1 rows untouched
     }

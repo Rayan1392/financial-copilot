@@ -175,6 +175,8 @@ public sealed class CodalFundPortfolioFetchTests
             Task.FromResult(Queued.Where(run => run.RequestedBy == requestedBy).Select(run => (DateTimeOffset?)run.CreatedAtUtc).Max());
         public Task<CodalFetchRun?> ClaimQueuedAsync(string owner, DateTimeOffset now, TimeSpan lease, CancellationToken ct) => Task.FromResult<CodalFetchRun?>(null);
         public Task RenewLeaseAsync(Guid runId, DateTimeOffset expiresAtUtc, int l, int a, CancellationToken ct) => Task.CompletedTask;
+        public List<CodalFetchProgress> Progress { get; } = [];
+        public Task MarkProgressAsync(Guid runId, CodalFetchProgress progress, CancellationToken ct) { Progress.Add(progress); return Task.CompletedTask; }
         public Task FinishAsync(Guid runId, CodalFetchRunStatus status, string? message, DateTimeOffset now, int l, int a, CancellationToken ct)
         {
             Finished = status;
@@ -313,6 +315,28 @@ public sealed class CodalFundPortfolioFetchTests
 
         Assert.Equal(CodalFetchOutcome.AlreadyImported, store.Items.Single().Outcome);
         Assert.Empty(import.Confirms);
+    }
+
+    [Fact]
+    public async Task Run_ReportsTheSymbolAndMonthItIsReading_AndEndsWithAllSymbolsDone()
+    {
+        var dariush = new CodalFund(Fund("داریوش"), null);
+        var vista = new CodalFund(Fund("ویستا"), null);
+        store.Funds.AddRange([vista, dariush]);
+        source.Letters["داریوش"] = [Letter(40, "داریوش", "1405/07/30"), Letter(41, "داریوش", "1405/08/30")];
+        source.Attachments[40] = [new CodalAttachment("d7", "پرتفوی", true)];
+        source.Attachments[41] = [new CodalAttachment("d8", "پرتفوی", true)];
+
+        await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(
+        [
+            new CodalFetchProgress("داریوش", null, 2, 0),
+            new CodalFetchProgress("داریوش", "1405/07/30", 2, 0),
+            new CodalFetchProgress("داریوش", "1405/08/30", 2, 0),
+            new CodalFetchProgress("ویستا", null, 2, 1),
+            new CodalFetchProgress(null, null, 2, 2)
+        ], store.Progress);
     }
 
     [Fact]

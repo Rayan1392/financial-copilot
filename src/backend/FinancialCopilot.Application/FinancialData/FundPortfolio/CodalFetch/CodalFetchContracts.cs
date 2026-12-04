@@ -127,7 +127,17 @@ public sealed record CodalFetchRun(
     DateTimeOffset? LeaseExpiresAtUtc,
     string? FailureMessage,
     int LettersSeen,
-    int AttachmentsSeen);
+    int AttachmentsSeen,
+    string? CurrentCodalSymbol = null,
+    string? CurrentPeriodEndJalali = null,
+    int SymbolsTotal = 0,
+    int SymbolsDone = 0);
+
+/// <summary>
+/// Change «funds-table-redesign»: what a running run is working on now — the Codal symbol, the month of the letter being read
+/// (null while the symbol's letters are searched), and how many of the run's symbols are done.
+/// </summary>
+public sealed record CodalFetchProgress(string? CurrentCodalSymbol, string? CurrentPeriodEndJalali, int SymbolsTotal, int SymbolsDone);
 
 public sealed record CodalFetchRunView(CodalFetchRun Run, IReadOnlyList<CodalFetchItem> Items);
 
@@ -147,6 +157,10 @@ public interface ICodalFetchStore
 
     Task RenewLeaseAsync(Guid runId, DateTimeOffset expiresAtUtc, int lettersSeen, int attachmentsSeen, CancellationToken cancellationToken);
 
+    /// <summary>Change «funds-table-redesign»: records the run's progress while it is running.</summary>
+    Task MarkProgressAsync(Guid runId, CodalFetchProgress progress, CancellationToken cancellationToken);
+
+    /// <summary>Ends a running run; also clears its current symbol and month.</summary>
     Task FinishAsync(Guid runId, CodalFetchRunStatus status, string? failureMessage, DateTimeOffset now, int lettersSeen, int attachmentsSeen, CancellationToken cancellationToken);
 
     /// <summary>Marks running runs whose lease ran out as abandoned; returns how many.</summary>

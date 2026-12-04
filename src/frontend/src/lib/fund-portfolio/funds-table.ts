@@ -108,6 +108,13 @@ export const isStored = (item: CodalFetchItem) =>
   item.outcome === "Imported" || item.outcome === "Replaced";
 
 /**
+ * Change «codal-fetch-skip-stored»: a run over all funds walks Codal's portfolio list (newest first) instead of one symbol
+ * after another, so it has no symbol count. Older runs (and one-fund runs) count symbols.
+ */
+export const isListRun = (run: CodalFetchRunView["run"]) =>
+  !run.fundId && (run.symbolsTotal ?? 0) === 0;
+
+/**
  * The state of each fund in the run. The server walks the distinct Codal symbols of the funds in scope in ordinal order
  * (`StringComparer.Ordinal`, the same as JavaScript's `<` on strings), so a fund whose symbol's position is below
  * `symbolsDone` has been read.
@@ -130,6 +137,8 @@ export function codalStates(
       ? order.length
       : (run.symbolsDone ?? 0);
   const current = active ? (run.currentCodalSymbol?.trim() ?? null) : null;
+  const listRun = isListRun(run);
+  const finished = run.status === "Succeeded" || run.status === "PartialSuccess";
 
   const byFund = new Map<string, CodalFetchItem[]>();
   for (const item of items) {
@@ -153,6 +162,13 @@ export function codalStates(
         months: new Set(rows.map((row) => row.periodEndJalali)).size,
       };
     else if (!symbol) state = { kind: "noCodalSymbol" };
+    else if (listRun)
+      // The list holds only what Codal published in the window: a fund it never named had nothing new.
+      state = finished
+        ? { kind: "nothingNew" }
+        : active
+          ? { kind: "queued" }
+          : { kind: "notReached" };
     else if (order.indexOf(symbol) < done) state = { kind: "nothingNew" };
     else state = active ? { kind: "queued" } : { kind: "notReached" };
     states.set(id, state);

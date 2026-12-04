@@ -61,7 +61,16 @@ public interface ICodalFundDisclosureSource
     Task<IReadOnlyList<CodalAttachment>> GetAttachmentsAsync(CodalPortfolioLetter letter, CancellationToken cancellationToken);
 
     Task<CodalDownloadedFile> DownloadAsync(CodalAttachment attachment, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Change «codal-fetch-skip-stored»: one page (from 1) of Codal's market-wide list of fund portfolio letters
+    /// (<c>LetterType=8</c>), in Codal's order: newest first. Letters whose title is not a portfolio statement are left out.
+    /// </summary>
+    Task<CodalLetterPage> ListPortfolioLettersAsync(int page, CancellationToken cancellationToken);
 }
+
+/// <summary>One page of Codal's portfolio-letter list and how many pages the list has.</summary>
+public sealed record CodalLetterPage(IReadOnlyList<CodalPortfolioLetter> Letters, int PageCount);
 
 public enum CodalFetchRunStatus
 {
@@ -95,7 +104,12 @@ public enum CodalFetchOutcome
     /// <summary>BUG-104: the letter search of one Codal symbol failed (no TracingNo, no month); a later run tries again.</summary>
     LettersUnavailable,
     /// <summary>BUG-104: the attachments page of one letter failed (no attachment id); a later run tries again.</summary>
-    AttachmentsUnavailable
+    AttachmentsUnavailable,
+    /// <summary>
+    /// Change «codal-fetch-skip-stored»: the letter was not opened because its fund(s) already have that period (or this
+    /// letter was handled by an earlier run). Not settled and not a failure: no request was made.
+    /// </summary>
+    AlreadyStored
 }
 
 public static class CodalFetchOutcomes
@@ -146,13 +160,30 @@ public sealed record CodalFetchRun(
     string? CurrentCodalSymbol = null,
     string? CurrentPeriodEndJalali = null,
     int SymbolsTotal = 0,
-    int SymbolsDone = 0);
+    int SymbolsDone = 0,
+    int PagesRead = 0);
 
 /// <summary>
 /// Change «funds-table-redesign»: what a running run is working on now — the Codal symbol, the month of the letter being read
 /// (null while the symbol's letters are searched), and how many of the run's symbols are done.
 /// </summary>
-public sealed record CodalFetchProgress(string? CurrentCodalSymbol, string? CurrentPeriodEndJalali, int SymbolsTotal, int SymbolsDone);
+public sealed record CodalFetchProgress(string? CurrentCodalSymbol, string? CurrentPeriodEndJalali, int SymbolsTotal, int SymbolsDone, int PagesRead = 0);
+
+/// <summary>
+/// Change «codal-fetch-skip-stored»: how far Codal's portfolio list has been handled. Every letter published from
+/// <see cref="CoversFromMonth"/> (a month key) up to <see cref="PublishedKey"/> («yyyy/MM/dd HH:mm:ss», Latin digits) was
+/// handled or recorded, so a run whose window starts at or after <see cref="CoversFromMonth"/> stops paging there.
+/// </summary>
+public sealed record CodalStopPoint(string PublishedKey, int CoversFromMonth);
+
+/// <summary>
+/// Change «codal-fetch-skip-stored»: what earlier runs and the stored reports say about a batch of letters, read once per
+/// list page. <see cref="ActivePeriods"/> grows while the run imports, so a later letter of the same period is skipped.
+/// </summary>
+public sealed record CodalLetterHistory(
+    HashSet<(Guid FundId, DateOnly PeriodEnd)> ActivePeriods,
+    IReadOnlySet<(long TracingNo, Guid FundId)> SettledLetterFunds,
+    IReadOnlySet<long> LettersWithUnregisteredWorkbooks);
 
 public sealed record CodalFetchRunView(CodalFetchRun Run, IReadOnlyList<CodalFetchItem> Items);
 
@@ -183,6 +214,21 @@ public interface ICodalFetchStore
 
     Task AddItemAsync(CodalFetchItem item, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Change «codal-fetch-skip-stored»: the active reports among these funds and period ends, the (letter, fund) pairs settled
+    /// by earlier runs, and the letters with a workbook still waiting for its fund to be registered.
+    /// </summary>
+    Task<CodalLetterHistory> GetLetterHistoryAsync(
+        IReadOnlyCollection<Guid> fundIds,
+        IReadOnlyCollection<DateOnly> periodEnds,
+        IReadOnlyCollection<long> tracingNos,
+        CancellationToken cancellationToken);
+
+    /// <summary>Change «codal-fetch-skip-stored»: the newest stop point saved by a run over all funds, or null.</summary>
+    Task<CodalStopPoint?> GetStopPointAsync(CancellationToken cancellationToken);
+
+    Task SetStopPointAsync(Guid runId, CodalStopPoint stopPoint, CancellationToken cancellationToken);
+
     /// <summary>The keys «TracingNo:AttachmentId» already settled by an earlier run.</summary>
     Task<IReadOnlySet<string>> GetSettledKeysAsync(IReadOnlyCollection<long> tracingNos, CancellationToken cancellationToken);
 
@@ -211,6 +257,9 @@ public sealed record CodalFetchSettings(
 
     /// <summary>BUG-104 breaker: this many source failures in a row (no success between them) stop the run.</summary>
     public int MaxConsecutiveSourceFailures { get; init; } = 3;
+
+    /// <summary>Change «codal-fetch-skip-stored»: at most this many pages of Codal's portfolio list in one run (20 letters a page).</summary>
+    public int MaxListPages { get; init; } = 500;
 
     /// <summary>Change «codal-fetch-schedule»: the automatic daily run (off by default).</summary>
     public CodalScheduleSettings Schedule { get; init; } = CodalScheduleSettings.Off;

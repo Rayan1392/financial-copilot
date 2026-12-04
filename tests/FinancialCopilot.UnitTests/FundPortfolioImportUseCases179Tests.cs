@@ -199,6 +199,52 @@ public sealed class FundPortfolioImportUseCases179Tests
         Assert.Equal(FundImportFailure.AliasTaken, result.Failure);
     }
 
+    // ---- Change codal-fetch-skip-stored: a fund registered from Codal ----
+
+    private Task<FundImportConfirmResult> ConfirmFromCodalAsync(Guid previewId, string symbol, string? companyName) =>
+        Confirm.ExecuteAsync(new FundImportConfirmRequest(previewId, null, null, [], false, Actor, "corr",
+            new FundImportCodalFund(symbol, companyName)), CancellationToken.None);
+
+    [Fact]
+    public async Task CodalFund_InTheCatalog_IsRegisteredAndLinkedToItsFundUnit()
+    {
+        var preview = await PreviewAsync(File(1), Disclosure("1405/08/30", Aban, Line("فولاد مبارکه اصفهان", 100, 0, 0, 100)));
+
+        var result = await ConfirmFromCodalAsync(preview.PreviewId, "اهرم", "صندوق سرمایه گذاری اهرمی مفید");
+
+        Assert.Equal(FundImportOutcome.Imported, result.Outcome);
+        var fund = Assert.Single(store.Funds);
+        Assert.Equal(result.FundId, fund.FundId);
+        Assert.Equal("اهرم", fund.Symbol);
+        Assert.Equal(FundInstrument, fund.TradingInstrumentId);
+        Assert.Equal("صندوق سرمایه گذاری اهرمی مفید", fund.OfficialName);
+    }
+
+    [Fact]
+    public async Task CodalFund_NotInTheCatalog_IsRegisteredWithoutAMarketInstrument()
+    {
+        var preview = await PreviewAsync(File(1), Disclosure("1405/08/30", Aban, Line("فولاد مبارکه اصفهان", 100, 0, 0, 100)));
+
+        var result = await ConfirmFromCodalAsync(preview.PreviewId, "عقیق سهام", "صندوق سرمایه گذاری مشترک عقیق");
+
+        Assert.Equal(FundImportOutcome.Imported, result.Outcome);
+        var fund = Assert.Single(store.Funds);
+        Assert.Equal("عقیق سهام", fund.Symbol);
+        Assert.Null(fund.TradingInstrumentId);
+    }
+
+    [Fact]
+    public async Task CodalFund_AlreadyRegistered_IsUsedAsItIs()
+    {
+        await ConfirmAsync((await PreviewAsync(File(1), Disclosure("1405/07/30", Mehr, Line("فولاد مبارکه اصفهان", 100, 0, 0, 100)))).PreviewId);
+        var preview = await PreviewAsync(File(2), Disclosure("1405/08/30", Aban, Line("فولاد مبارکه اصفهان", 100, 0, 0, 100)));
+
+        var result = await ConfirmFromCodalAsync(preview.PreviewId, "اهرم", null);
+
+        Assert.Equal(FundImportOutcome.Imported, result.Outcome);
+        Assert.Equal(store.Funds.Single().FundId, result.FundId);
+    }
+
     // ---- Change fund-selection-by-symbol (BUG-101) ----
 
     private GetFundImportFundContextUseCase FundContext => new(reader, store, catalog, clock);

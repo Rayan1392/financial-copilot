@@ -13,6 +13,7 @@ export const OUTCOME_LABELS: Record<CodalFetchOutcome, string> = {
   DownloadFailed: "خطای دریافت فایل",
   LettersUnavailable: "فهرست اطلاعیه‌ها دریافت نشد",
   AttachmentsUnavailable: "فهرست پیوست‌ها دریافت نشد",
+  AlreadyStored: "از قبل دریافت شده",
 };
 
 export const OUTCOME_TONE: Record<CodalFetchOutcome, "ok" | "muted" | "warning" | "error"> = {
@@ -26,4 +27,5 @@ export const OUTCOME_TONE: Record<CodalFetchOutcome, "ok" | "muted" | "warning" 
   DownloadFailed: "error",
   LettersUnavailable: "error",
   AttachmentsUnavailable: "error",
+  AlreadyStored: "muted",
 };

@@ -65,7 +65,8 @@ public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db, ILogger
                 .SetProperty(item => item.CurrentCodalSymbol, progress.CurrentCodalSymbol == null ? null : Truncate(progress.CurrentCodalSymbol, 64))
                 .SetProperty(item => item.CurrentPeriodEndJalali, progress.CurrentPeriodEndJalali == null ? null : Truncate(progress.CurrentPeriodEndJalali, 10))
                 .SetProperty(item => item.SymbolsTotal, progress.SymbolsTotal)
-                .SetProperty(item => item.SymbolsDone, progress.SymbolsDone), cancellationToken);
+                .SetProperty(item => item.SymbolsDone, progress.SymbolsDone)
+                .SetProperty(item => item.PagesRead, progress.PagesRead), cancellationToken);
 
     public Task FinishAsync(Guid runId, CodalFetchRunStatus status, string? failureMessage, DateTimeOffset now, int lettersSeen, int attachmentsSeen, CancellationToken cancellationToken) =>
         db.FundPortfolioCodalFetchRuns.Where(item => item.Id == runId && item.Status == CodalFetchRunStatus.Running)
@@ -120,6 +121,53 @@ public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db, ILogger
         return keys.Select(key => CodalFetchRunner.Key(key.TracingNo, key.AttachmentId)).ToHashSet(StringComparer.Ordinal);
     }
 
+    public async Task<CodalLetterHistory> GetLetterHistoryAsync(
+        IReadOnlyCollection<Guid> fundIds,
+        IReadOnlyCollection<DateOnly> periodEnds,
+        IReadOnlyCollection<long> tracingNos,
+        CancellationToken cancellationToken)
+    {
+        var active = new HashSet<(Guid, DateOnly)>();
+        if (fundIds.Count > 0 && periodEnds.Count > 0)
+        {
+            var rows = await db.FundPortfolioReports.AsNoTracking()
+                .Where(row => row.ProviderName == Provider && row.IsActive && row.PeriodEndDate != null &&
+                              fundIds.Contains(row.FundId) && periodEnds.Contains(row.PeriodEndDate!.Value))
+                .Select(row => new { row.FundId, PeriodEnd = row.PeriodEndDate!.Value }).ToListAsync(cancellationToken);
+            foreach (var row in rows) active.Add((row.FundId, row.PeriodEnd));
+        }
+
+        var settled = new HashSet<(long, Guid)>();
+        var waiting = new HashSet<long>();
+        if (tracingNos.Count > 0)
+        {
+            var items = await db.FundPortfolioCodalFetchItems.AsNoTracking()
+                .Where(item => tracingNos.Contains(item.TracingNo) && (item.IsSettled || item.Outcome == CodalFetchOutcome.FundNotRegistered))
+                .Select(item => new { item.TracingNo, item.AttachmentId, item.FundId, item.IsSettled }).ToListAsync(cancellationToken);
+            foreach (var item in items.Where(item => item.IsSettled && item.FundId is not null)) settled.Add((item.TracingNo, item.FundId!.Value));
+            var settledKeys = items.Where(item => item.IsSettled).Select(item => (item.TracingNo, item.AttachmentId)).ToHashSet();
+            foreach (var item in items.Where(item => !item.IsSettled && !settledKeys.Contains((item.TracingNo, item.AttachmentId))))
+                waiting.Add(item.TracingNo);
+        }
+
+        return new CodalLetterHistory(active, settled, waiting);
+    }
+
+    public async Task<CodalStopPoint?> GetStopPointAsync(CancellationToken cancellationToken)
+    {
+        var row = await db.FundPortfolioCodalFetchRuns.AsNoTracking()
+            .Where(item => item.FundId == null && item.StopPointPublishedKey != null && item.StopPointCoversFromMonth != null)
+            .OrderByDescending(item => item.CreatedAtUtc)
+            .Select(item => new { item.StopPointPublishedKey, item.StopPointCoversFromMonth }).FirstOrDefaultAsync(cancellationToken);
+        return row is null ? null : new CodalStopPoint(row.StopPointPublishedKey!, row.StopPointCoversFromMonth!.Value);
+    }
+
+    public Task SetStopPointAsync(Guid runId, CodalStopPoint stopPoint, CancellationToken cancellationToken) =>
+        db.FundPortfolioCodalFetchRuns.Where(item => item.Id == runId)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(item => item.StopPointPublishedKey, Truncate(stopPoint.PublishedKey, 19))
+                .SetProperty(item => item.StopPointCoversFromMonth, stopPoint.CoversFromMonth), cancellationToken);
+
     public async Task<CodalFetchRunView?> GetRunAsync(Guid runId, CancellationToken cancellationToken)
     {
         var row = await db.FundPortfolioCodalFetchRuns.AsNoTracking().FirstOrDefaultAsync(item => item.Id == runId, cancellationToken);
@@ -165,7 +213,7 @@ public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db, ILogger
 
     private static CodalFetchRun ToRun(FundPortfolioCodalFetchRunRow row) => new(row.Id, row.Status, row.RequestedBy, row.FundId, row.MonthsBack,
         row.CreatedAtUtc, row.StartedAtUtc, row.FinishedAtUtc, row.LeaseOwner, row.LeaseExpiresAtUtc, row.FailureMessage, row.LettersSeen, row.AttachmentsSeen,
-        row.CurrentCodalSymbol, row.CurrentPeriodEndJalali, row.SymbolsTotal, row.SymbolsDone);
+        row.CurrentCodalSymbol, row.CurrentPeriodEndJalali, row.SymbolsTotal, row.SymbolsDone, row.PagesRead);
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 }

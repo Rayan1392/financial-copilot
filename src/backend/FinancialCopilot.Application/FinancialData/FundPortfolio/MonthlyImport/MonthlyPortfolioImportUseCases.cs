@@ -90,6 +90,13 @@ public sealed record FundImportPreviewResult(FundImportPreview? Preview, FundImp
 
 public sealed record FundImportNewFund(Guid TradingInstrumentId, string? OfficialName, IReadOnlyList<string> Aliases);
 
+/// <summary>
+/// Change «codal-fetch-skip-stored»: a fund the Codal fetch found on Codal and registers itself (owner's answer (a),
+/// 2026-12-04): its symbol (from the letter, or a sub-fund's from the workbook description) and Codal's company name.
+/// Linked to the catalog's fund unit when exactly one has that symbol; otherwise registered without a market instrument.
+/// </summary>
+public sealed record FundImportCodalFund(string Symbol, string? CompanyName);
+
 /// <summary>The admin's choice for one name: a symbol, a link to another name, or no listed symbol (BUG-095).</summary>
 public sealed record FundImportMappingChoice(string Name, Guid? TradingInstrumentId, string? LinkedName, bool NoListedSymbol = false);
 
@@ -100,7 +107,8 @@ public sealed record FundImportConfirmRequest(
     IReadOnlyList<FundImportMappingChoice> Mappings,
     bool ReplaceExisting,
     string ActorId,
-    string CorrelationId);
+    string CorrelationId,
+    FundImportCodalFund? CodalFund = null);
 
 public enum FundImportOutcome
 {
@@ -411,6 +419,8 @@ public sealed class ConfirmFundPortfolioImportUseCase(
                 : (existing, false, FundImportFailure.None, null);
         }
 
+        if (request.NewFund is null && request.CodalFund is { } codalFund)
+            return await ResolveCodalFundAsync(codalFund, disclosure, funds, cancellationToken);
         if (request.NewFund is not { } newFund)
             return (null, false, FundImportFailure.FundRequired, "صندوق را انتخاب کنید یا نماد صندوق جدید را مشخص کنید.");
         var instruments = await catalog.GetManyAsync([newFund.TradingInstrumentId], cancellationToken);
@@ -426,6 +436,36 @@ public sealed class ConfirmFundPortfolioImportUseCase(
         return (new FundIdentity(Guid.NewGuid(), string.IsNullOrWhiteSpace(nameInReport) ? instrument.Name : nameInReport,
             string.IsNullOrWhiteSpace(newFund.OfficialName) ? nameInReport : newFund.OfficialName.Trim(),
             instrument.Symbol, instrument.TradingInstrumentId, aliasCheck.Aliases), true, FundImportFailure.None, null);
+    }
+
+    /// <summary>
+    /// Change «codal-fetch-skip-stored»: the fund named by Codal. An existing fund with that symbol (or alias) is used as it is;
+    /// otherwise a new fund is made, linked to the catalog fund unit when exactly one has that symbol.
+    /// </summary>
+    private async Task<(FundIdentity? Fund, bool IsNew, FundImportFailure Failure, string? Message)> ResolveCodalFundAsync(
+        FundImportCodalFund codalFund,
+        FundMonthlyDisclosure disclosure,
+        IReadOnlyList<FundIdentity> funds,
+        CancellationToken cancellationToken)
+    {
+        var symbol = codalFund.Symbol.Trim();
+        var key = FundSecurityName.Normalize(symbol).Replace(" ", string.Empty, StringComparison.Ordinal);
+        if (key.Length == 0) return (null, false, FundImportFailure.FundRequired, "کدال نماد صندوق را نداد.");
+        static string Key(string? value) => FundSecurityName.Normalize(value).Replace(" ", string.Empty, StringComparison.Ordinal);
+        var existing = funds.Where(fund => Key(fund.Symbol) == key || fund.Aliases.Any(alias => Key(alias) == key)).ToArray();
+        if (existing.Length == 1) return (existing[0], false, FundImportFailure.None, null);
+        if (existing.Length > 1) return (null, false, FundImportFailure.SymbolTaken, $"نماد «{symbol}» به بیش از یک صندوق می‌خورد.");
+
+        var units = await catalog.SearchAsync(symbol, FundInstrumentSearchKind.Fund, 10, cancellationToken);
+        var unit = units.Where(item => Key(item.Symbol) == key).ToArray() is [var only] ? only : null;
+        if (unit is not null && funds.Any(fund => fund.TradingInstrumentId == unit.TradingInstrumentId)) unit = null;
+        var nameInReport = disclosure.FundNameInReport?.Trim();
+        var companyName = codalFund.CompanyName?.Trim();
+        var name = !string.IsNullOrWhiteSpace(nameInReport) ? nameInReport
+            : !string.IsNullOrWhiteSpace(companyName) ? companyName
+            : unit?.Name ?? symbol;
+        return (new FundIdentity(Guid.NewGuid(), name, string.IsNullOrWhiteSpace(companyName) ? nameInReport : companyName,
+            unit?.Symbol ?? symbol, unit?.TradingInstrumentId, []), true, FundImportFailure.None, null);
     }
 
     private async Task<(IReadOnlyList<FundSecurityMapping> Mappings, FundImportFailure Failure, string? Message)> ApplyMappingChoicesAsync(

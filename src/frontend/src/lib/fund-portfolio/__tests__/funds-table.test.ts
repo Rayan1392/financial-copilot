@@ -6,6 +6,7 @@ import type {
 } from "@/integrations/financial-copilot/fund-portfolio-codal-client";
 import {
   codalStates,
+  isListRun,
   filterFunds,
   nextSort,
   pageCount,
@@ -171,8 +172,43 @@ describe("funds table", () => {
     expect(codalStates(view({ fundId: "v" }), funds, symbols).get("d")).toEqual({
       kind: "outOfScope",
     });
-    const stopped = codalStates(view({ status: "Failed", symbolsDone: 1 }), funds, symbols);
+    const stopped = codalStates(
+      view({ status: "Failed", symbolsTotal: 2, symbolsDone: 1 }),
+      funds,
+      symbols,
+    );
     expect(stopped.get("d")).toEqual({ kind: "nothingNew" });
     expect(stopped.get("v")).toEqual({ kind: "notReached" });
+  });
+
+  it("a run over Codal's list marks skipped funds as already received and the others by the run's end", () => {
+    const funds = [fund("d", "داریوش"), fund("v", "ویستا"), fund("a", "آتش")];
+    const symbols = new Map<string, string | null>([
+      ["d", "داریوش"],
+      ["v", "ویستا"],
+      ["a", "آتش"],
+    ]);
+    const items = [item("d", "1405/08/30", "AlreadyStored")];
+    const running = codalStates(
+      view(
+        { currentCodalSymbol: "آتش", currentPeriodEndJalali: "1405/08/30", pagesRead: 1 },
+        items,
+      ),
+      funds,
+      symbols,
+    );
+    expect(running.get("a")?.kind).toBe("current");
+    expect(running.get("v")).toEqual({ kind: "queued" });
+    const d = running.get("d");
+    expect(d?.kind === "done" && d.item.outcome).toBe("AlreadyStored");
+
+    const finished = codalStates(
+      view({ status: "Succeeded", pagesRead: 2 }, items),
+      funds,
+      symbols,
+    );
+    expect(finished.get("v")).toEqual({ kind: "nothingNew" });
+    expect(isListRun(view({ status: "Succeeded" }).run)).toBe(true);
+    expect(isListRun(view({ symbolsTotal: 3 }).run)).toBe(false);
   });
 });

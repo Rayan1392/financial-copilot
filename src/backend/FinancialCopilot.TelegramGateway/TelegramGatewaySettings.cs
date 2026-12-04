@@ -19,6 +19,8 @@ public sealed class TelegramGatewaySettings
     public int RequestTimeoutSeconds { get; set; } = 40;
     public int Limit { get; set; } = 50;
     public bool DeleteWebhookOnStart { get; set; } = true;
+    /// <summary>Feature 183: registers the bot's command menu (<c>/ask</c>, <c>/credits</c>) when polling starts.</summary>
+    public bool RegisterCommandsOnStart { get; set; } = true;
     public string OffsetFilePath { get; set; } = "telegram-gateway-offset.txt";
     public string IdempotencyFilePath { get; set; } = "telegram-gateway-idempotency.json";
 

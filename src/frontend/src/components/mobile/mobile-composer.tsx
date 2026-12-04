@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { SendIcon } from "@/components/mobile/icons";
+import { AskHelpIcon, SendIcon } from "@/components/mobile/icons";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
@@ -12,10 +12,23 @@ interface MobileComposerProps {
   online: boolean;
   /** Shown above the field, e.g. the analysis settings bar (change «sol-deep-analysis-web-search»). */
   accessory?: ReactNode;
+  /** Feature 183: shows the «چه بپرسم؟» button, which opens the askable question catalog. */
+  onOpenQuestions?: () => void;
+  /**
+   * Feature 183: focuses the field and selects this part of the value, so typing replaces it. Applied once per
+   * `version`; set it together with the value.
+   */
+  selection?: { start: number; end: number; version: number };
 }
 
 /** An example question, so the empty composer also shows how to ask. */
 export const COMPOSER_PLACEHOLDER = "عملکرد مالی فصلی فملی را بررسی کن";
+
+/**
+ * Feature 183: beside the «چه بپرسم؟» button the field is narrower and the catalog already shows how to ask, so the
+ * placeholder is one short line.
+ */
+export const COMPOSER_SHORT_PLACEHOLDER = "پرسش خود را بنویسید…";
 
 const MAX_ROWS = 6;
 const LINE_HEIGHT_PX = 28;
@@ -31,6 +44,8 @@ export function MobileComposer({
   pending,
   online,
   accessory,
+  onOpenQuestions,
+  selection,
 }: MobileComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const hintId = useId();
@@ -44,6 +59,16 @@ export function MobileComposer({
     textarea.style.height = "auto";
     textarea.style.height = `${Math.min(textarea.scrollHeight, LINE_HEIGHT_PX * MAX_ROWS + 20)}px`;
   }, [value]);
+
+  const selectionVersion = selection?.version;
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea || !selection) return;
+    textarea.focus();
+    textarea.setSelectionRange(selection.start, selection.end);
+    // Applied once per version; the range belongs to the value set with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionVersion]);
 
   function submit() {
     if (disabled) return;
@@ -60,6 +85,17 @@ export function MobileComposer({
           submit();
         }}
       >
+        {onOpenQuestions && (
+          <button
+            type="button"
+            onClick={onOpenQuestions}
+            aria-label="چه بپرسم؟"
+            aria-haspopup="dialog"
+            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-emerald-soft emerald-ink-text transition active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <AskHelpIcon weight="bold" className="size-6" aria-hidden="true" />
+          </button>
+        )}
         <label htmlFor={`${hintId}-input`} className="sr-only">
           پرسش خود را بنویسید
         </label>
@@ -77,7 +113,7 @@ export function MobileComposer({
             submit();
           }}
           enterKeyHint={coarsePointer ? "enter" : "send"}
-          placeholder={COMPOSER_PLACEHOLDER}
+          placeholder={onOpenQuestions ? COMPOSER_SHORT_PLACEHOLDER : COMPOSER_PLACEHOLDER}
           className="min-h-12 flex-1 resize-none rounded-3xl bg-surface px-4 py-2.5 text-m-body leading-7 text-foreground ring-1 ring-hairline placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-emerald/40"
         />
         <button

@@ -26,23 +26,207 @@ namespace FinancialCopilot.UnitTests;
 
 public sealed class TelegramAiAssistant089Tests
 {
+    // ---- Feature 183: the askable question catalog in the bot ----
+
+    [Theory] // AC-17
+    [InlineData("/ask")]
+    [InlineData("/start")]
+    [InlineData("/help")]
+    [InlineData("/ask@SapioBot")]
+    public async Task Catalog_command_shows_the_size_of_the_catalog_and_one_button_per_topic(string command)
+    {
+        await using var db = CreateDb();
+        var actor = await SeedLinkedActorAsync(db);
+        var ai = new FakeAiQueryOrchestrationService();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), ai: ai, askableQuestions: Catalog());
+
+        var result = await adapter.HandleAsync(Update(command, telegramUserId: 1001), CancellationToken.None);
+        var message = Assert.Single(result.Messages);
+
+        Assert.Equal(TelegramAssistantResultStatus.Accepted, result.Status);
+        Assert.Contains("الان به ۱۹ پرسش در ۶ موضوع پاسخ می‌دهم", message.Text);
+        Assert.DoesNotContain("Financial Copilot", message.Text);
+        Assert.DoesNotContain("وصل کنید", message.Text);
+        Assert.Equal(
+            ["صندوق‌ها · تازه", "سهامداران · تازه", "ارزش‌گذاری", "صورت‌های مالی", "تولید و فروش", "اختیار معامله"],
+            message.Actions!.Select(action => action.Text));
+        Assert.Equal(
+            ["ask.t.v1:funds", "ask.t.v1:shareholders", "ask.t.v1:valuation", "ask.t.v1:statements", "ask.t.v1:production-sales", "ask.t.v1:options"],
+            message.Actions!.Select(action => action.CallbackData));
+        Assert.Equal(0, ai.CallCount);
+    }
+
+    [Fact] // AC-17
+    public async Task Topic_button_lists_its_questions_with_their_examples()
+    {
+        await using var db = CreateDb();
+        var actor = await SeedLinkedActorAsync(db);
+        var ai = new FakeAiQueryOrchestrationService();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), ai: ai, askableQuestions: Catalog());
+
+        var result = await adapter.HandleAsync(Callback("ask.t.v1:funds"), CancellationToken.None);
+        var message = Assert.Single(result.Messages);
+
+        Assert.Contains("صندوق‌ها", message.Text);
+        Assert.Contains("روی یک نمونه بزنید", message.Text);
+        Assert.Equal(
+            ["کدام صندوق‌ها فولاد دارند؟", "کدام صندوق‌ها وارد فملی شدند؟", "کدام صندوق‌ها از فملی خارج شدند؟", "پرتفوی اهرم"],
+            message.Actions!.Select(action => action.Text));
+        Assert.Equal(
+            ["ask.q.v1:fund-holders", "ask.q.v1:fund-entered", "ask.q.v1:fund-exited", "ask.q.v1:fund-portfolio"],
+            message.Actions!.Select(action => action.CallbackData));
+        Assert.Equal(0, ai.CallCount);
+    }
+
+    [Fact] // AC-18
+    public async Task Question_button_runs_the_example_question_like_a_typed_message()
+    {
+        await using var db = CreateDb();
+        var actor = await SeedLinkedActorAsync(db);
+        var ai = new FakeAiQueryOrchestrationService();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), ai: ai, askableQuestions: Catalog());
+
+        var result = await adapter.HandleAsync(Callback("ask.q.v1:monthly-sales"), CancellationToken.None);
+
+        Assert.Equal(TelegramAssistantResultStatus.Accepted, result.Status);
+        Assert.Equal(1, ai.CallCount);
+        Assert.Equal("روند فروش ماهانه کگهر را نشان بده", ai.LastRequest?.Message);
+        Assert.Equal("روند فروش ماهانه کگهر را نشان بده", ai.LastRequest?.OriginalUserMessage);
+        Assert.Equal("telegram:1001", ai.LastRequest?.ExternalUserId);
+        Assert.Equal(actor.ActorId, ai.LastRequest?.ActorId);
+        Assert.NotNull(ai.LastRequest?.ConversationId);
+        Assert.NotNull(ai.LastRequest?.BillingOperationId);
+        Assert.Single(await db.TelegramConversationBindings.ToListAsync());
+    }
+
+    [Fact] // AC-18: a repeated delivery of the same button press is not billed twice.
+    public async Task Question_button_replay_does_not_ask_again()
+    {
+        await using var db = CreateDb();
+        var actor = await SeedLinkedActorAsync(db);
+        var ai = new FakeAiQueryOrchestrationService();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), ai: ai, askableQuestions: Catalog());
+        var update = Callback("ask.q.v1:ranking", updateId: 981);
+
+        await adapter.HandleAsync(update, CancellationToken.None);
+        var replay = await adapter.HandleAsync(update, CancellationToken.None);
+
+        Assert.Equal(TelegramAssistantResultStatus.Replayed, replay.Status);
+        Assert.Equal(1, ai.CallCount);
+    }
+
+    [Theory] // AC-18
+    [InlineData("ask.q.v1:a-question-that-is-gone")]
+    [InlineData("ask.t.v1:a-topic-that-is-gone")]
+    public async Task Button_of_an_entry_that_is_no_longer_listed_gets_the_fixed_sentence(string data)
+    {
+        await using var db = CreateDb();
+        var actor = await SeedLinkedActorAsync(db);
+        var ai = new FakeAiQueryOrchestrationService();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), ai: ai, askableQuestions: Catalog());
+
+        var result = await adapter.HandleAsync(Callback(data), CancellationToken.None);
+
+        Assert.Contains("این پرسش دیگر در فهرست نیست", Assert.Single(result.Messages).Text);
+        Assert.Equal(0, ai.CallCount);
+    }
+
+    [Fact] // AC-19
+    public async Task Unlinked_user_sees_the_catalog_and_a_topic_with_the_link_line()
+    {
+        await using var db = CreateDb();
+        var ai = new FakeAiQueryOrchestrationService();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(), ai: ai, askableQuestions: Catalog());
+
+        var catalog = await adapter.HandleAsync(Update("/ask", updateId: 971), CancellationToken.None);
+        var topic = await adapter.HandleAsync(UnlinkedCallback("ask.t.v1:statements", 972), CancellationToken.None);
+
+        Assert.Equal(TelegramAssistantResultStatus.Unlinked, catalog.Status);
+        Assert.Contains("الان به ۱۹ پرسش در ۶ موضوع پاسخ می‌دهم", catalog.Messages[0].Text);
+        Assert.Contains("حساب تلگرام خود را از داخل ساپیو وصل کنید", catalog.Messages[0].Text);
+        Assert.Equal(6, catalog.Messages[0].Actions!.Count);
+        Assert.Equal(TelegramAssistantResultStatus.Unlinked, topic.Status);
+        Assert.Contains("حساب تلگرام خود را از داخل ساپیو وصل کنید", topic.Messages[0].Text);
+        Assert.Equal(
+            ["ask.q.v1:quarterly-report", "ask.q.v1:balance-sheet", "ask.q.v1:cash-flow"],
+            topic.Messages[0].Actions!.Select(action => action.CallbackData));
+        Assert.Equal(0, ai.CallCount);
+    }
+
+    [Fact] // AC-19
+    public async Task Unlinked_user_who_presses_a_question_button_gets_the_link_prompt_without_ai_call()
+    {
+        await using var db = CreateDb();
+        var ai = new FakeAiQueryOrchestrationService();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(), ai: ai, askableQuestions: Catalog());
+
+        var result = await adapter.HandleAsync(UnlinkedCallback("ask.q.v1:monthly-sales", 973), CancellationToken.None);
+
+        Assert.Equal(TelegramAssistantResultStatus.Unlinked, result.Status);
+        Assert.Null(Assert.Single(result.Messages).Actions);
+        Assert.Contains("تلگرام", result.Messages[0].Text);
+        Assert.Equal(0, ai.CallCount);
+    }
+
     [Fact]
-    public async Task Start_shows_supported_natural_language_question_examples()
+    public async Task Catalog_command_without_a_catalog_invites_a_typed_question()
     {
         await using var db = CreateDb();
         var actor = await SeedLinkedActorAsync(db);
         var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor));
 
-        var result = await adapter.HandleAsync(Update("/start", telegramUserId: 1001), CancellationToken.None);
-        var text = string.Join("\n", result.Messages.Select(message => message.Text));
+        var result = await adapter.HandleAsync(Update("/ask", telegramUserId: 1001), CancellationToken.None);
 
-        Assert.Contains("روند فروش ماهانه کگهر را نشان بده", text);
-        Assert.Contains("روند تولید و فروش شگویا را در ۱۲ ماه اخیر بررسی کن", text);
-        Assert.Contains("شگویا را با گروه خودش مقایسه کن", text);
-        Assert.Contains("ترکیب فروش محصولات شغدیر را نشان بده", text);
-        Assert.DoesNotContain("/scanners", text);
-        Assert.DoesNotContain("/scanner FILTER_CODE", text);
+        Assert.Contains("پرسش خود را", Assert.Single(result.Messages).Text);
+        Assert.Empty(result.Messages[0].Actions ?? []);
     }
+
+    [Fact] // AC-17: Telegram refuses callback data above 64 bytes.
+    public void Every_catalog_button_fits_the_callback_limit()
+    {
+        var data = AskableQuestionCatalogContent.Topics.Select(topic => AskableQuestionCallbacks.ForTopic(topic.Id))
+            .Concat(AskableQuestionCatalogContent.Questions.Select(question => AskableQuestionCallbacks.ForQuestion(question.Id)))
+            .ToArray();
+
+        Assert.All(data, item => Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(item), 1, 64));
+        Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(AskableQuestionCallbacks.ForQuestion(new string('a', AskableQuestionRules.MaxIdLength))), 1, 64);
+    }
+
+    [Theory]
+    [InlineData("ask.t.v1:funds", true, AskableQuestionCallbackKind.Topic, "funds")]
+    [InlineData(" ask.q.v1:monthly-sales ", true, AskableQuestionCallbackKind.Question, "monthly-sales")]
+    [InlineData("ask.q.v1:", false, AskableQuestionCallbackKind.Topic, "")]
+    [InlineData("ask.q.v1:Monthly Sales", false, AskableQuestionCallbackKind.Topic, "")]
+    [InlineData("ask.q.v2:monthly-sales", false, AskableQuestionCallbackKind.Topic, "")]
+    [InlineData("ga1:abc:d1", false, AskableQuestionCallbackKind.Topic, "")]
+    [InlineData(null, false, AskableQuestionCallbackKind.Topic, "")]
+    public void Callback_data_names_a_catalog_id_or_is_not_an_askable_button(
+        string? data, bool parsed, AskableQuestionCallbackKind kind, string id)
+    {
+        Assert.Equal(parsed, AskableQuestionCallbacks.TryParse(data, out var actualKind, out var actualId));
+        if (parsed)
+        {
+            Assert.Equal(kind, actualKind);
+            Assert.Equal(id, actualId);
+        }
+
+        Assert.Equal(parsed && kind == AskableQuestionCallbackKind.Question, AskableQuestionCallbacks.IsQuestionAction(data));
+    }
+
+    [Fact]
+    public void Command_menu_offers_ask_and_credits()
+    {
+        Assert.Equal(["ask", "credits"], TelegramBotCommandMenu.Commands.Select(item => item.Command));
+        Assert.Equal(
+            ["از ساپیو چه می‌توانم بپرسم؟", "اعتبار من"],
+            TelegramBotCommandMenu.Commands.Select(item => item.Description));
+    }
+
+    private static IAskableQuestionCatalog Catalog() => AskableQuestionCatalog183Tests.CatalogWithEverythingOn();
+
+    private static TelegramAssistantUpdate UnlinkedCallback(string data, long updateId) =>
+        new(updateId, TelegramAssistantUpdateKind.CallbackQuery, 44, 44, null, 10, $"callback-{updateId}", data, null,
+            "fa-IR", DateTimeOffset.UtcNow, $"corr-{updateId}");
 
     [Fact]
     public async Task Unlinked_user_gets_link_message_without_ai_call()
@@ -581,7 +765,8 @@ public sealed class TelegramAiAssistant089Tests
         IAlertHistoryUseCases? alertHistoryUseCases = null,
         IBillingPurchaseUseCases? billingPurchases = null,
         ITelegramAssistantResponseRenderer? responseRenderer = null,
-        ITelegramDisclosurePaginationStateStore? disclosurePaginationStates = null) =>
+        ITelegramDisclosurePaginationStateStore? disclosurePaginationStates = null,
+        IAskableQuestionCatalog? askableQuestions = null) =>
         new(
             db,
             linkReader ?? new FakeTelegramIdentityLinkReader(),
@@ -601,7 +786,8 @@ public sealed class TelegramAiAssistant089Tests
                 NullLogger<TelegramAssistantResponseRenderer>.Instance),
             disclosurePaginationStates ?? new TelegramDisclosurePaginationStateStore(new MemoryCache(new MemoryCacheOptions())),
             TimeProvider.System,
-            NullLogger<TelegramAiAssistantAdapter>.Instance);
+            NullLogger<TelegramAiAssistantAdapter>.Instance,
+            askableQuestions);
 
     private static AuthDbContext CreateDb()
     {

@@ -26,12 +26,15 @@ export { X as CloseIcon } from "@phosphor-icons/react/dist/csr/X";
 export { MagnifyingGlass as SearchIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 export { DotsThree as MoreIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 export { CaretLeft as ChevronIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
+export { CaretRight as BackIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+export { CaretUp as OpenSheetIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
+export { Question as AskHelpIcon } from "@phosphor-icons/react/dist/csr/Question";
 export { Plus as AddIcon } from "@phosphor-icons/react/dist/csr/Plus";
 export { ArrowsClockwise as RefreshIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 export { DownloadSimple as DownloadIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 export { Trash as DeleteIcon } from "@phosphor-icons/react/dist/csr/Trash";
 
-// Starter prompts and symbol analysis
+// Symbol analysis
 export { ChartPieSlice as SalesMixIcon } from "@phosphor-icons/react/dist/csr/ChartPieSlice";
 export { TrendUp as MonthlySalesIcon } from "@phosphor-icons/react/dist/csr/TrendUp";
 export { ChartBar as ProductTrendIcon } from "@phosphor-icons/react/dist/csr/ChartBar";

@@ -1,7 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { STARTER_PROMPTS, type SymbolStarterPrompt } from "@/lib/chat/starter-prompts";
+import {
+  SLOT,
+  fundPortfolio,
+  ranking,
+  valuationGauges as gauge,
+} from "@/lib/chat/__tests__/question-catalog-fixture";
 
 const searchSymbolMetadata = vi.fn();
 
@@ -14,13 +19,9 @@ vi.mock("@/lib/metadata.functions", () => ({
   searchSymbolMetadata: (input: unknown) => searchSymbolMetadata(input),
 }));
 
-const { StarterSymbolPicker } = await import("../starter-symbol-picker");
-const { useStarterSelection } = await import("@/lib/chat/use-starter-selection");
+const { QuestionSymbolPicker } = await import("../question-symbol-picker");
+const { useQuestionSelection } = await import("@/lib/chat/use-question-selection");
 
-const gauge = STARTER_PROMPTS.find(
-  (prompt): prompt is SymbolStarterPrompt => prompt.id === "valuation-gauges",
-)!;
-const ranking = STARTER_PROMPTS.find((prompt) => prompt.id === "ranking")!;
 const company = (symbolCode: string, companyName: string) => ({
   externalCompanyId: symbolCode,
   symbolCode,
@@ -46,16 +47,21 @@ function renderPicker(watchlistSymbols: string[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <StarterSymbolPicker prompt={gauge} watchlistSymbols={watchlistSymbols} onPick={onPick} />
+      <QuestionSymbolPicker
+        question={gauge}
+        slotToken={SLOT}
+        watchlistSymbols={watchlistSymbols}
+        onPick={onPick}
+      />
     </QueryClientProvider>,
   );
   const input = screen.getByRole("combobox");
   const type = (text: string) => fireEvent.change(input, { target: { value: text } });
-  const preview = () => screen.getByTestId("starter-picker-preview").textContent;
+  const preview = () => screen.getByTestId("question-picker-preview").textContent;
   return { onPick, input, type, preview };
 }
 
-describe("StarterSymbolPicker", () => {
+describe("QuestionSymbolPicker", () => {
   it("offers the watchlist symbols and the example symbol before the user types", () => {
     renderPicker(["فولاد", "شپنا"]);
 
@@ -157,24 +163,30 @@ describe("StarterSymbolPicker", () => {
   });
 });
 
-describe("useStarterSelection", () => {
-  it("sends a direct card's question at once", () => {
+describe("useQuestionSelection", () => {
+  function setup() {
     const submit = vi.fn();
-    const { result } = renderHook(() => useStarterSelection(submit));
+    const prefill = vi.fn();
+    const hook = renderHook(() => useQuestionSelection({ slotToken: SLOT, submit, prefill }));
+    return { submit, prefill, result: hook.result };
+  }
+
+  it("sends a question without a slot at once", () => {
+    const { submit, prefill, result } = setup();
 
     act(() => result.current.select(ranking));
 
     expect(submit).toHaveBeenCalledWith("رتبه‌بندی گزارش‌های ماهانه را نشان بده");
+    expect(prefill).not.toHaveBeenCalled();
     expect(result.current.open).toBe(false);
   });
 
-  it("opens the picker for a symbol card and sends nothing until a symbol is picked", () => {
-    const submit = vi.fn();
-    const { result } = renderHook(() => useStarterSelection(submit));
+  it("opens the picker for a symbol question and sends nothing until a symbol is picked", () => {
+    const { submit, result } = setup();
 
     act(() => result.current.select(gauge));
     expect(result.current.open).toBe(true);
-    expect(result.current.prompt).toBe(gauge);
+    expect(result.current.question).toBe(gauge);
     expect(submit).not.toHaveBeenCalled();
 
     act(() => result.current.pick("فولاد"));
@@ -184,8 +196,7 @@ describe("useStarterSelection", () => {
   });
 
   it("sends nothing when the picker is closed, or for a pick after it closed", () => {
-    const submit = vi.fn();
-    const { result } = renderHook(() => useStarterSelection(submit));
+    const { submit, result } = setup();
 
     act(() => result.current.select(gauge));
     act(() => result.current.close());
@@ -193,5 +204,19 @@ describe("useStarterSelection", () => {
 
     expect(result.current.open).toBe(false);
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("fills the composer for a fund question and sends nothing", () => {
+    const { submit, prefill, result } = setup();
+
+    act(() => result.current.select(fundPortfolio));
+
+    expect(prefill).toHaveBeenCalledWith({
+      text: "پرتفوی اهرم",
+      selectionStart: 7,
+      selectionEnd: 11,
+    });
+    expect(submit).not.toHaveBeenCalled();
+    expect(result.current.open).toBe(false);
   });
 });

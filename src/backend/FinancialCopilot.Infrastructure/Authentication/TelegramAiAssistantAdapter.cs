@@ -44,7 +44,9 @@ public sealed class TelegramAiAssistantAdapter(
     ITelegramAssistantResponseRenderer responseRenderer,
     ITelegramDisclosurePaginationStateStore disclosurePaginationStates,
     TimeProvider timeProvider,
-    ILogger<TelegramAiAssistantAdapter> logger) : ITelegramAiAssistantAdapter
+    ILogger<TelegramAiAssistantAdapter> logger,
+    // Feature 183: the questions the assistant answers now; `/ask`, `/start`, `/help` and their buttons read it.
+    IAskableQuestionCatalog? askableQuestions = null) : ITelegramAiAssistantAdapter
 {
     private const int TelegramMessageLimit = 3900;
     private static readonly ActivitySource DisclosurePaginationActivitySource = new("FinancialCopilot.Disclosures.Telegram", "1.0");
@@ -110,6 +112,13 @@ public sealed class TelegramAiAssistantAdapter(
         var actor = await linkReader.ResolveActorAsync(update.TelegramUserId, cancellationToken);
         if (actor is null)
         {
+            // Feature 183: a user without a linked account still sees what can be asked; a question needs the link.
+            if (UnlinkedAskableQuestions(update) is { } askable)
+            {
+                return BuildResult(
+                    TelegramAssistantResultStatus.Unlinked, null, null, null, update.CorrelationId, askable.Text, askable.Actions);
+            }
+
             return BuildResult(
                 TelegramAssistantResultStatus.Unlinked,
                 null,
@@ -141,6 +150,19 @@ public sealed class TelegramAiAssistantAdapter(
             return await HandleCommandAsync(text, update, actor, cancellationToken);
         }
 
+        return await AnswerQuestionAsync(text, update, actor, cancellationToken);
+    }
+
+    /// <summary>
+    /// Answers one question in the chat's conversation: a typed message, or the question of an askable question
+    /// button (Feature 183), which goes through exactly the same path.
+    /// </summary>
+    private async Task<TelegramAssistantResult> AnswerQuestionAsync(
+        string text,
+        TelegramAssistantUpdate update,
+        CurrentActor actor,
+        CancellationToken cancellationToken)
+    {
         var conversationId = await GetOrCreateConversationBindingAsync(update, actor, cancellationToken);
         var response = await aiQueryOrchestrationService.ExecuteAsync(
             new AiQueryRequest(
@@ -171,32 +193,76 @@ public sealed class TelegramAiAssistantAdapter(
             responseRenderer.Version);
     }
 
+    private AskableQuestionCatalogView AskableQuestions() => askableQuestions?.Read() ?? AskableQuestionCatalogView.Empty;
+
+    private static string CommandOf(string text) =>
+        text.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0].Split('@')[0].ToLowerInvariant();
+
+    private static bool IsAskableCatalogCommand(string command) =>
+        command is "/start" or "/help" or "/" + TelegramBotCommandMenu.AskCommand;
+
+    /// <summary>What a user without a linked account may see: the catalog and the questions of a topic.</summary>
+    private TelegramAskableMessage? UnlinkedAskableQuestions(TelegramAssistantUpdate update)
+    {
+        if (update.Kind == TelegramAssistantUpdateKind.CallbackQuery)
+        {
+            return AskableQuestionCallbacks.TryParse(update.CallbackData, out var kind, out var id) &&
+                kind == AskableQuestionCallbackKind.Topic
+                ? TelegramAskableQuestionMessages.Topic(AskableQuestions(), id, linked: false)
+                : null;
+        }
+
+        var text = NormalizeText(update.Text);
+        return !string.IsNullOrWhiteSpace(text) && text.StartsWith('/') && IsAskableCatalogCommand(CommandOf(text))
+            ? TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: false)
+            : null;
+    }
+
+    private TelegramAssistantResult AskableCatalogResult(TelegramAssistantUpdate update, CurrentActor actor)
+    {
+        var message = TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: true);
+        return BuildResult(
+            TelegramAssistantResultStatus.Accepted, actor.ActorId, actor.TenantId, null, update.CorrelationId, message.Text, message.Actions);
+    }
+
+    private async Task<TelegramAssistantResult> HandleAskableQuestionCallbackAsync(
+        AskableQuestionCallbackKind kind,
+        string id,
+        TelegramAssistantUpdate update,
+        CurrentActor actor,
+        CancellationToken cancellationToken)
+    {
+        var view = AskableQuestions();
+        if (kind == AskableQuestionCallbackKind.Question && view.FindQuestion(id) is { } question)
+            return await AnswerQuestionAsync(question.AskExample(), update, actor, cancellationToken);
+
+        var topic = kind == AskableQuestionCallbackKind.Topic
+            ? TelegramAskableQuestionMessages.Topic(view, id, linked: true)
+            : null;
+        // The catalog changed since the button was sent.
+        return BuildResult(
+            TelegramAssistantResultStatus.Accepted,
+            actor.ActorId,
+            actor.TenantId,
+            null,
+            update.CorrelationId,
+            topic?.Text ?? TelegramAskableQuestionMessages.NotListed,
+            topic?.Actions);
+    }
+
     private async Task<TelegramAssistantResult> HandleCommandAsync(
         string text,
         TelegramAssistantUpdate update,
         CurrentActor actor,
         CancellationToken cancellationToken)
     {
-        var command = text.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0].Split('@')[0].ToLowerInvariant();
+        var command = CommandOf(text);
+        // Feature 183: `/ask`, `/start` and `/help` answer with the askable question catalog.
+        if (IsAskableCatalogCommand(command))
+            return AskableCatalogResult(update, actor);
+
         return command switch
         {
-            "/start" or "/help" => BuildResult(
-                TelegramAssistantResultStatus.Accepted,
-                actor.ActorId,
-                actor.TenantId,
-                null,
-                update.CorrelationId,
-                """
-                دستیار مالی Financial Copilot آماده است.
-
-                سؤال خود را به زبان طبیعی درباره نمادها بپرسید. برای مثال:
-
-                • روند فروش ماهانه کگهر را نشان بده
-                • روند تولید و فروش شگویا را در ۱۲ ماه اخیر بررسی کن
-                • شگویا را با گروه خودش مقایسه کن
-                • ترکیب فروش محصولات شغدیر را نشان بده
-                • نسبت‌های مالی فولاد را بگو
-                """),
             "/credits" => BuildCreditsResult(
                 actor,
                 update.CorrelationId,
@@ -1465,6 +1531,11 @@ public sealed class TelegramAiAssistantAdapter(
         CancellationToken cancellationToken)
     {
         var data = update.CallbackData?.Trim();
+        if (AskableQuestionCallbacks.TryParse(data, out var askableKind, out var askableId))
+        {
+            return await HandleAskableQuestionCallbackAsync(askableKind, askableId, update, actor, cancellationToken);
+        }
+
         if (string.Equals(data, "tgm.recheck.v1", StringComparison.OrdinalIgnoreCase))
         {
             var entitlement = await membershipService.GetMyTelegramEntitlementAsync(actor, update.CorrelationId, cancellationToken);

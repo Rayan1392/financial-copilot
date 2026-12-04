@@ -6,14 +6,13 @@ import { ChatErrorCard } from "@/components/mobile/chat-error-card";
 import { MobileUserBubble, PendingAnswer } from "@/components/mobile/pending-exchange";
 import { SymbolSheet, type SymbolSheetSubject } from "@/components/mobile/symbol-sheet";
 import { InstallCard } from "@/components/mobile/install-card";
-import { MobileStarterList } from "@/components/mobile/mobile-starter-list";
-import { BottomSheet } from "@/components/mobile/bottom-sheet";
-import { StarterSymbolPicker } from "@/components/app/starter-symbol-picker";
+import { QuestionHeadline } from "@/components/mobile/question-headline";
+import { QuestionCatalogSheet } from "@/components/mobile/question-catalog-sheet";
 import { SignedChange } from "@/components/mobile/signed-change";
 import { ReleaseVersionLink } from "@/components/release-notes/release-version-link";
-import { homeStarterPrompts, starterPickerSymbols } from "@/lib/chat/starter-prompts";
-import { useStarterSelection } from "@/lib/chat/use-starter-selection";
-import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
+import { pickerWatchlistSymbols } from "@/lib/chat/question-catalog";
+import { useQuestionCatalog } from "@/lib/chat/use-question-catalog";
+import { useComposerSeed } from "@/lib/chat/use-composer-seed";
 import { formatNumber } from "@/lib/format/persian";
 import { useStartChat } from "@/lib/chat/use-start-chat";
 import { useNewChatIntent, useOpenNewChat } from "@/lib/chat/new-chat-intent";
@@ -34,9 +33,12 @@ function MobileNewChat() {
   const online = useOnlineStatus();
   const [draft, setDraft] = useState("");
   const [sheetSubject, setSheetSubject] = useState<SymbolSheetSubject | null>(null);
+  // Feature 183: the askable question catalog, opened from the headline block or the composer button.
+  const [questionsOpen, setQuestionsOpen] = useState(false);
+  const catalog = useQuestionCatalog();
+  const seed = useComposerSeed(setDraft);
   const { askAbout } = useOpenNewChat();
   const watchlist = useWatchlistWithNames({ freshness: true });
-  const { valuationGaugeCards, optionComparisonStarterCard } = useChatCapabilityAvailability();
   const startChat = useStartChat({
     navigateToThread: (threadId) => {
       markAnswered();
@@ -67,10 +69,6 @@ function MobileNewChat() {
 
   const failure = startChat.failure;
   const exchangeText = startChat.pendingMessage ?? failure?.draft ?? null;
-  // The starter cards; an optional card (the valuation gauges) is shown only while the API reports its capability
-  // available. A symbol card opens the symbol picker, which offers the watchlist symbols first.
-  const starters = homeStarterPrompts({ valuationGaugeCards, optionComparisonStarterCard });
-  const starter = useStarterSelection(submit);
   const symbols = watchlist.join?.rows ?? [];
 
   return (
@@ -85,6 +83,8 @@ function MobileNewChat() {
           onSubmit={submit}
           pending={startChat.isPending}
           online={online}
+          onOpenQuestions={() => setQuestionsOpen(true)}
+          selection={seed.selection}
         />
       }
     >
@@ -98,15 +98,11 @@ function MobileNewChat() {
           {failure && <ChatErrorCard failure={failure} recovery={failure.recovery} />}
         </div>
       ) : (
-        <div className="mx-auto max-w-xl px-4 py-4">
-          <h2 className="mb-3 text-m-head font-bold text-foreground">چه چیزی را بررسی کنیم؟</h2>
-          <MobileStarterList
-            prompts={starters}
-            disabled={startChat.isPending || !online}
-            onSelect={starter.select}
-          />
+        // The content sits at the bottom of the screen, near the thumb and the composer.
+        <div className="mx-auto flex min-h-full max-w-xl flex-col justify-end px-4 py-4">
+          <QuestionHeadline catalog={catalog.data} onOpen={() => setQuestionsOpen(true)} />
           {symbols.length > 0 && (
-            <section aria-labelledby="my-symbols" className="mt-5">
+            <section aria-labelledby="my-symbols" className="mt-6">
               <h3 id="my-symbols" className="mb-2 text-m-title font-bold text-muted-foreground">
                 دیده‌بان من
               </h3>
@@ -147,22 +143,17 @@ function MobileNewChat() {
           </div>
         </div>
       )}
-      <BottomSheet
-        open={starter.open}
-        onOpenChange={(open) => !open && starter.close()}
-        title={starter.prompt?.topic ?? ""}
-        onCloseAutoFocus={starter.restoreFocus}
-        fullHeight
-      >
-        {starter.prompt && (
-          <StarterSymbolPicker
-            key={starter.prompt.id}
-            prompt={starter.prompt}
-            watchlistSymbols={starterPickerSymbols(watchlist.followed)}
-            onPick={starter.pick}
-          />
-        )}
-      </BottomSheet>
+      <QuestionCatalogSheet
+        open={questionsOpen}
+        onOpenChange={setQuestionsOpen}
+        catalog={catalog.data}
+        failed={catalog.isError}
+        onRetry={() => void catalog.refetch()}
+        watchlistSymbols={pickerWatchlistSymbols(watchlist.followed)}
+        disabled={startChat.isPending || !online}
+        onAsk={submit}
+        onPrefill={seed.prefill}
+      />
       <SymbolSheet
         subject={sheetSubject}
         onOpenChange={(open) => !open && setSheetSubject(null)}

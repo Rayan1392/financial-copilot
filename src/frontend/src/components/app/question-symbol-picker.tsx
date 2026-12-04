@@ -2,7 +2,11 @@ import { useMemo, useState } from "react";
 import { Command as CommandPrimitive } from "cmdk";
 import { Search } from "lucide-react";
 import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
-import { STARTER_SYMBOL_SLOT, type SymbolStarterPrompt } from "@/lib/chat/starter-prompts";
+import {
+  QUESTION_SLOT_LABELS,
+  askQuestion,
+  type CatalogQuestion,
+} from "@/lib/chat/question-catalog";
 import { isRightsIssueSymbol } from "@/lib/market/instrument-kind";
 import { useSymbolSearch } from "@/lib/market/use-symbol-search";
 
@@ -18,16 +22,19 @@ const ROW_CLASS =
 const STATUS_CLASS = "px-4 py-6 text-center text-sm text-muted-foreground";
 
 /**
- * The content of the starter cards' symbol picker (change «starter-cards-symbol-picker»), hosted by a dialog on
- * desktop and a bottom sheet on the phone. Before typing it offers the user's watchlist symbols and the card's
+ * The symbol picker of a catalog question (Feature 183; first built for the starter cards), hosted by a dialog on
+ * desktop and a bottom sheet on the phone. Before typing it offers the user's watchlist symbols and the question's
  * example symbol; typing searches every symbol. Choosing a row calls `onPick`; sending is the host's job.
  */
-export function StarterSymbolPicker({
-  prompt,
+export function QuestionSymbolPicker({
+  question,
+  slotToken,
   watchlistSymbols,
   onPick,
 }: {
-  prompt: SymbolStarterPrompt;
+  /** A question with a symbol slot. */
+  question: CatalogQuestion;
+  slotToken: string;
   watchlistSymbols: readonly string[];
   onPick: (symbol: string) => void;
 }) {
@@ -40,10 +47,9 @@ export function StarterSymbolPicker({
     () => watchlistSymbols.map((symbol) => ({ value: `watchlist:${symbol}`, symbol })),
     [watchlistSymbols],
   );
-  const exampleRow: PickerRow = {
-    value: `example:${prompt.exampleSymbol}`,
-    symbol: prompt.exampleSymbol,
-  };
+  const exampleRow: PickerRow | null = question.example
+    ? { value: `example:${question.example}`, symbol: question.example }
+    : null;
   // A rights issue has no statements or monthly sales of its own, so no card can answer for it.
   const foundRows = useMemo<PickerRow[]>(
     () =>
@@ -58,7 +64,11 @@ export function StarterSymbolPicker({
   );
   const searching = typed.length > 0 && (term !== typed || results.isLoading);
   const shownRows =
-    typed.length === 0 ? [...watchlistRows, exampleRow] : searching ? [] : foundRows;
+    typed.length === 0
+      ? [...watchlistRows, ...(exampleRow ? [exampleRow] : [])]
+      : searching
+        ? []
+        : foundRows;
   const highlightedSymbol = shownRows.find((row) => row.value === highlighted)?.symbol;
 
   const renderRow = (row: PickerRow) => (
@@ -101,11 +111,17 @@ export function StarterSymbolPicker({
       <p
         className="px-4 pb-1 pt-3 text-xs leading-6 text-muted-foreground"
         aria-live="polite"
-        data-testid="starter-picker-preview"
+        data-testid="question-picker-preview"
       >
         پرسشی که ارسال می‌شود:{" "}
         <bdi className="font-medium text-foreground">
-          «{prompt.forSymbol(highlightedSymbol ?? `‹${STARTER_SYMBOL_SLOT}›`)}»
+          «
+          {askQuestion(
+            question,
+            slotToken,
+            highlightedSymbol ?? `‹${QUESTION_SLOT_LABELS.symbol}›`,
+          )}
+          »
         </bdi>
       </p>
       <CommandList className="max-h-[min(22rem,55dvh)] px-1 pb-2 scrollbar-thin">
@@ -114,7 +130,7 @@ export function StarterSymbolPicker({
             {watchlistRows.length > 0 && (
               <CommandGroup heading="دیده‌بان شما">{watchlistRows.map(renderRow)}</CommandGroup>
             )}
-            <CommandGroup heading="نمونه">{renderRow(exampleRow)}</CommandGroup>
+            {exampleRow && <CommandGroup heading="نمونه">{renderRow(exampleRow)}</CommandGroup>}
           </>
         ) : searching ? (
           <p role="status" className={STATUS_CLASS}>

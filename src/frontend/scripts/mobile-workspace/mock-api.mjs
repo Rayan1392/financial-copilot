@@ -89,7 +89,12 @@ export function createMockApi(options = {}) {
   ]);
   const at = (offsetMs) => new Date(now - offsetMs).toISOString();
   const analysisId = addConversation("تحلیل فروش و گزارش فصلی فولاد", at(30_000), [
-    { messageId: randomUUID(), role: "User", content: "روند فروش ماهانه فولاد را نشان بده", createdAt: at(50_000) },
+    {
+      messageId: randomUUID(),
+      role: "User",
+      content: "روند فروش ماهانه فولاد را نشان بده",
+      createdAt: at(50_000),
+    },
     {
       messageId: randomUUID(),
       role: "Assistant",
@@ -293,7 +298,60 @@ export function createMockApi(options = {}) {
         ].filter((item) => item.symbolCode.includes(url.searchParams.get("search") ?? "")),
       ];
     }
-    if (path === "/api/ui/v1/config") return [200, { quarterlyFinancialTable: { showChart: true } }];
+    // Feature 183: a small askable question catalog, in the shape the API returns.
+    if (path === "/api/ai/v1/questions/catalog") {
+      const question = (id, display, extra = {}) => ({
+        id,
+        display,
+        question: display,
+        slot: "none",
+        example: null,
+        detail: null,
+        isFixedExample: false,
+        isNew: false,
+        ...extra,
+      });
+      return [
+        200,
+        {
+          questionCount: 3,
+          topicCount: 2,
+          newQuestionCount: 0,
+          slotToken: "{slot}",
+          topics: [
+            {
+              id: "statements",
+              title: "صورت‌های مالی",
+              isNew: false,
+              questions: [
+                question("balance-sheet", "صورت وضعیت مالی {slot}", {
+                  question: "صورت وضعیت مالی {slot} را بررسی کن",
+                  slot: "symbol",
+                  example: "فاذر",
+                }),
+              ],
+            },
+            {
+              id: "production-sales",
+              title: "تولید و فروش",
+              isNew: false,
+              questions: [
+                question("monthly-sales", "روند فروش ماهانه {slot}", {
+                  question: "روند فروش ماهانه {slot} را نشان بده",
+                  slot: "symbol",
+                  example: "کگهر",
+                }),
+                question("ranking", "رتبه‌بندی گزارش‌های ماهانه", {
+                  question: "رتبه‌بندی گزارش‌های ماهانه را نشان بده",
+                }),
+              ],
+            },
+          ],
+        },
+      ];
+    }
+    if (path === "/api/ui/v1/config")
+      return [200, { quarterlyFinancialTable: { showChart: true } }];
     if (path === "/api/v1/usage/me") {
       return [
         200,

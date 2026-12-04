@@ -575,6 +575,10 @@ public static class SemanticEvaluationDatasetCatalog
     [
         Case("trend-fa", "نمودار روند فروش فولاد", "fa", "monthly_activity_trend", ["monthly_activity_trend"], ["symbol_metric_lookup"],
             new Dictionary<QuerySlotType, string> { [QuerySlotType.Presentation] = nameof(PresentationKind.Chart) }),
+        // BUG-105: «چارت» and «نماد شرکت» are question words, not the company.
+        Case("trend-chart-word-fa", "چارت روند فروش فولاد", "fa", "monthly_activity_trend", ["monthly_activity_trend"], ["symbol_metric_lookup"],
+            new Dictionary<QuerySlotType, string> { [QuerySlotType.Presentation] = nameof(PresentationKind.Chart) }),
+        Case("trend-company-marker-fa", "روند فروش نماد شرکت فرابورس را نشون بده", "fa", "monthly_activity_trend", ["monthly_activity_trend"], ["symbol_metric_lookup"]),
         Case("lookup-fa", "P/E فولاد چقدر است؟", "fa", "symbol_metric_lookup", ["symbol_metric_lookup"], ["comprehensive_analysis"]),
         Case("analysis-fa", "فولاد را بررسی کن", "fa", "comprehensive_analysis", ["comprehensive_analysis"], ["symbol_metric_lookup"]),
         Case("scanner-en", "stocks with P/E below 5", "en", "stock_screening", ["stock_screening"], ["symbol_metric_lookup"]),

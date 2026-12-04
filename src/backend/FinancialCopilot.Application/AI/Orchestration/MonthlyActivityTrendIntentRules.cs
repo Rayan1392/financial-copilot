@@ -2,7 +2,8 @@ namespace FinancialCopilot.Application.AI.Orchestration;
 
 public static class MonthlyActivityTrendIntentRules
 {
-    private const int MaxSingleTokenSymbolCandidateLength = 6;
+    // BUG-054: long single-word symbols («بازرگام», «فرابورس») are companies; question words are filtered by vocabulary.
+    private const int MaxSingleTokenSymbolCandidateLength = 12;
     private const int MaxCompoundSymbolCandidateLength = 12;
 
     // Feature 113 canonical aliases. Each describes the same persisted monthly sales-trend result;
@@ -136,21 +137,23 @@ public static class MonthlyActivityTrendIntentRules
         return index < 0 ? source : source.Remove(index, value.Length);
     }
 
+    /// <summary>
+    /// Words of this route that the shared question vocabulary
+    /// (<see cref="DeterministicCapabilityInterpreter.IsNonEntityWord"/>) does not hold yet. Add a general question
+    /// word there, not here (BUG-105: one owner for "this word is never a company").
+    /// </summary>
     private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
     {
-        "از", "به", "در", "با", "که", "را", "تا", "یا", "هم", "هر", "این", "آن", "اگر",
-        "چه", "کی", "کو", "اما", "ولی", "پس", "نه", "بله", "خیر",
-        // Conversational request openers should not be mistaken for a ticker when
-        // they precede the actual company name (e.g. "میتونی نمودار فروش فولاژ...").
-        "میتونی", "میتونید", "تونی", "تونید",
-        "چیست", "چیه", "هست", "است", "بود", "شد", "کرد", "داد", "برای",
-        "دارد", "دارم", "دارن", "دارند", "ندارد",
-        "بده", "بگو", "بگیر", "بزن", "نشان", "نده",
-        "می", "نمی", "فقط", "اول", "آخر", "کجا", "کدام",
-        "روند", "نمودار", "فروش", "تولید", "مقایسه", "میانگین", "گزارش",
-        "سال", "جاری", "قبل", "پارسال", "امسال", "ماهانه", "ماه",
-        "نسبت", "دوازده", "ماهه"
+        "تا", "هر", "اگر", "چه", "کی", "کو", "اما", "ولی", "پس", "نه", "بله", "خیر",
+        "شد", "کرد", "داد", "دارن", "دارند", "ندارد", "بگیر", "نده",
+        "فقط", "اول", "آخر", "کجا", "نسبت", "دوازده"
     };
+
+    /// <summary>
+    /// BUG-105: the question vocabulary shared with the understanding step (one owner), plus this route's own words.
+    /// </summary>
+    private static bool IsNonCompanyWord(string token) =>
+        StopWords.Contains(token) || DeterministicCapabilityInterpreter.IsNonEntityWord(token);
 
     private static List<string> ExtractCandidateTokens(string normalized)
     {
@@ -171,7 +174,7 @@ public static class MonthlyActivityTrendIntentRules
                 var maxLength = ContainsJoiner(rawToken)
                     ? MaxCompoundSymbolCandidateLength
                     : MaxSingleTokenSymbolCandidateLength;
-                if (token.Length >= 2 && token.Length <= maxLength && !StopWords.Contains(token))
+                if (token.Length >= 2 && token.Length <= maxLength && !IsNonCompanyWord(token))
                     candidates.Add(token);
             }
             else

@@ -120,7 +120,9 @@ public sealed class MonthlyActivityTrend077Tests
             CancellationToken.None);
 
         Assert.Equal(DetectedIntent.MonthlyActivityTrend, result.Intent);
-        Assert.Null(MonthlyActivityTrendIntentRules.ExtractCompanySymbol(query));
+        // BUG-054/BUG-105: a seven-letter word is no longer dropped by length; the parser hands it on and the company
+        // resolver decides that it names no company (the route's no-data reply names the word).
+        Assert.Equal("نامعتبر", MonthlyActivityTrendIntentRules.ExtractCompanySymbol(query));
     }
 
     // -----------------------------------------------------------------------

@@ -90,14 +90,17 @@ public sealed class CodalFetchRunner(
             // published in month M+1 (Codal's deadline is 10 days).
             var fromMonth = CodalJalali.MonthKey(started) - run.MonthsBack;
 
-            foreach (var symbol in symbols)
+            for (var done = 0; done < symbols.Length; done++)
             {
+                var symbol = symbols[done];
+                await store.MarkProgressAsync(run.Id, new CodalFetchProgress(symbol, null, symbols.Length, done), cancellationToken);
                 var found = await source.FindPortfolioLettersAsync(symbol, fromMonth, cancellationToken);
                 var settled = await store.GetSettledKeysAsync(found.Select(letter => letter.TracingNo).ToArray(), cancellationToken);
                 foreach (var letter in found)
                 {
                     if (clock.GetUtcNow() > deadline) return await StopAsync(run, CodalFetchRunStatus.Failed, "زمان مجاز اجرا تمام شد؛ اجرای بعدی از همین‌جا ادامه می‌دهد.", letters, attachments, cancellationToken);
                     letters++;
+                    await store.MarkProgressAsync(run.Id, new CodalFetchProgress(symbol, letter.PeriodEndJalali, symbols.Length, done), cancellationToken);
                     var files = (await source.GetAttachmentsAsync(letter, cancellationToken)).Where(file => file.IsWorkbook).ToArray();
                     foreach (var attachment in files)
                     {
@@ -115,6 +118,7 @@ public sealed class CodalFetchRunner(
                 }
             }
 
+            await store.MarkProgressAsync(run.Id, new CodalFetchProgress(null, null, symbols.Length, symbols.Length), cancellationToken);
             return await StopAsync(run, CodalFetchRunStatus.Succeeded, null, letters, attachments, cancellationToken);
         }
         catch (CodalSourceException exception) when (exception.Failure is CodalSourceFailure.Blocked or CodalSourceFailure.Unavailable or CodalSourceFailure.UnexpectedResponse)

@@ -6,39 +6,17 @@ import {
   isActiveRun,
   SCHEDULE_REQUESTER,
   type CodalFetchItem,
-  type CodalFetchOutcome,
   type CodalFetchRunView,
   type CodalSchedule,
 } from "@/integrations/financial-copilot/fund-portfolio-codal-client";
 import { jalaliMonthLabel, persianCount } from "@/lib/format/fund-portfolio";
+import { OUTCOME_LABELS, OUTCOME_TONE } from "@/lib/fund-portfolio/codal-outcomes";
 import { toPersianNumerals } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
 
 // Change 179 «codal-fetch» — /admin/fund-portfolio: «دریافت از کدال», the run's progress and one row per workbook.
 
 export const CODAL_POLL_MS = 3000;
-
-const OUTCOME_LABELS: Record<CodalFetchOutcome, string> = {
-  Imported: "ثبت شد",
-  Replaced: "جایگزین شد (اصلاحیه)",
-  AlreadyImported: "تکراری",
-  MonthExists: "ماه موجود",
-  FundNotDetected: "صندوق تشخیص داده نشد",
-  FundNotRegistered: "صندوق ثبت نشده",
-  ImportRefused: "ثبت نشد",
-  DownloadFailed: "خطای دریافت فایل",
-};
-
-const OUTCOME_TONE: Record<CodalFetchOutcome, "ok" | "muted" | "warning" | "error"> = {
-  Imported: "ok",
-  Replaced: "ok",
-  AlreadyImported: "muted",
-  MonthExists: "muted",
-  FundNotDetected: "warning",
-  FundNotRegistered: "warning",
-  ImportRefused: "error",
-  DownloadFailed: "error",
-};
 
 const STATUS_LABELS: Record<CodalFetchRunView["run"]["status"], string> = {
   Queued: "در صف",
@@ -51,10 +29,13 @@ const STATUS_LABELS: Record<CodalFetchRunView["run"]["status"], string> = {
 export function CodalFetchPanel({
   funds,
   onImported,
+  onProgress,
 }: {
   funds: FundAdminSummary[];
   /** Called once a run ends with at least one stored report, so the funds table can reload. */
   onImported?: () => void;
+  /** Change «funds-table-redesign»: every run view the panel loads or polls (null before the first one). */
+  onProgress?: (view: CodalFetchRunView | null) => void;
 }) {
   const [view, setView] = useState<CodalFetchRunView | null>(null);
   const [monthsBack, setMonthsBack] = useState(1);
@@ -85,6 +66,12 @@ export function CodalFetchPanel({
       cancelled = true;
     };
   }, []);
+
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
+  useEffect(() => {
+    onProgressRef.current?.(view);
+  }, [view]);
 
   const active = isActiveRun(view?.run);
   const onImportedRef = useRef(onImported);

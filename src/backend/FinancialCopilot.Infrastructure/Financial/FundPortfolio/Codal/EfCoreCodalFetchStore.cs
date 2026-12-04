@@ -58,6 +58,14 @@ public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db) : ICoda
                 .SetProperty(item => item.LettersSeen, lettersSeen)
                 .SetProperty(item => item.AttachmentsSeen, attachmentsSeen), cancellationToken);
 
+    public Task MarkProgressAsync(Guid runId, CodalFetchProgress progress, CancellationToken cancellationToken) =>
+        db.FundPortfolioCodalFetchRuns.Where(item => item.Id == runId && item.Status == CodalFetchRunStatus.Running)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(item => item.CurrentCodalSymbol, progress.CurrentCodalSymbol == null ? null : Truncate(progress.CurrentCodalSymbol, 64))
+                .SetProperty(item => item.CurrentPeriodEndJalali, progress.CurrentPeriodEndJalali == null ? null : Truncate(progress.CurrentPeriodEndJalali, 10))
+                .SetProperty(item => item.SymbolsTotal, progress.SymbolsTotal)
+                .SetProperty(item => item.SymbolsDone, progress.SymbolsDone), cancellationToken);
+
     public Task FinishAsync(Guid runId, CodalFetchRunStatus status, string? failureMessage, DateTimeOffset now, int lettersSeen, int attachmentsSeen, CancellationToken cancellationToken) =>
         db.FundPortfolioCodalFetchRuns.Where(item => item.Id == runId && item.Status == CodalFetchRunStatus.Running)
             .ExecuteUpdateAsync(set => set
@@ -65,6 +73,8 @@ public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db) : ICoda
                 .SetProperty(item => item.FinishedAtUtc, now)
                 .SetProperty(item => item.FailureMessage, failureMessage == null ? null : Truncate(failureMessage, 1000))
                 .SetProperty(item => item.LeaseExpiresAtUtc, (DateTimeOffset?)null)
+                .SetProperty(item => item.CurrentCodalSymbol, (string?)null)
+                .SetProperty(item => item.CurrentPeriodEndJalali, (string?)null)
                 .SetProperty(item => item.LettersSeen, lettersSeen)
                 .SetProperty(item => item.AttachmentsSeen, attachmentsSeen), cancellationToken);
 
@@ -74,6 +84,8 @@ public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db) : ICoda
             .ExecuteUpdateAsync(set => set
                 .SetProperty(item => item.Status, CodalFetchRunStatus.Abandoned)
                 .SetProperty(item => item.FinishedAtUtc, now)
+                .SetProperty(item => item.CurrentCodalSymbol, (string?)null)
+                .SetProperty(item => item.CurrentPeriodEndJalali, (string?)null)
                 .SetProperty(item => item.FailureMessage, "اجرا بی‌پاسخ ماند (سرویس پس‌زمینه متوقف شد)."), cancellationToken);
 
     public async Task AddItemAsync(CodalFetchItem item, CancellationToken cancellationToken)
@@ -145,7 +157,8 @@ public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db) : ICoda
     }
 
     private static CodalFetchRun ToRun(FundPortfolioCodalFetchRunRow row) => new(row.Id, row.Status, row.RequestedBy, row.FundId, row.MonthsBack,
-        row.CreatedAtUtc, row.StartedAtUtc, row.FinishedAtUtc, row.LeaseOwner, row.LeaseExpiresAtUtc, row.FailureMessage, row.LettersSeen, row.AttachmentsSeen);
+        row.CreatedAtUtc, row.StartedAtUtc, row.FinishedAtUtc, row.LeaseOwner, row.LeaseExpiresAtUtc, row.FailureMessage, row.LettersSeen, row.AttachmentsSeen,
+        row.CurrentCodalSymbol, row.CurrentPeriodEndJalali, row.SymbolsTotal, row.SymbolsDone);
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 }

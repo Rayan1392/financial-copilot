@@ -26,6 +26,12 @@ export type CodalFetchRun = {
   failureMessage: string | null;
   lettersSeen: number;
   attachmentsSeen: number;
+  /** Change «funds-table-redesign»: the Codal symbol and month being read now (null when the run is not reading one). */
+  currentCodalSymbol?: string | null;
+  currentPeriodEndJalali?: string | null;
+  /** How many Codal symbols the run covers and how many are done. */
+  symbolsTotal?: number;
+  symbolsDone?: number;
 };
 
 export type CodalFetchItem = {

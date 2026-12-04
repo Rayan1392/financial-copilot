@@ -1,6 +1,6 @@
 # Funds table redesign and live Codal progress
 
-Status: Proposed — not approved
+Status: Gate A: Approved by Kamran on 2026-12-04 (decision card «تأیید طرح و برنامه», which approved the design and the plan together)
 
 Change `funds-table-redesign` of Feature 179. Requested by Kamran on 2026-12-04 (admin «پرتفوی صندوق‌ها», `/admin/fund-portfolio`).
 

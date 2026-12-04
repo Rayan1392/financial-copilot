@@ -102,3 +102,11 @@ Ideas and deferred work that are not yet a spec.
 - Feature 182: several Instagram pages (carousel) when a period has more changes than one picture holds; pictures in Telegram; a chart of one holder's holding over time; alerts on a holder entering or leaving.
 - Feature 182: a shortcut for a conversation's active symbol («سهامدارانش؟») was not verified end to end; the fixed rules match it without a share and the existing clarification asks for the symbol when the conversation gives none.
 - Answer pictures (BUG-098): `modern-screenshot` copies each element's on-screen size into its clone, so any text the drawing browser lays out wider can wrap and spill over the next line. BUG-098 kept the short labels of the Feature 182 card on one line; a renderer-wide answer (for example dropping fixed sizes of text elements in `onCloneEachNode` in `answer-image.ts`) would cover long names and the seven other answer pictures, which have not shown it so far.
+- Feature 183: a «چه بپرسم؟» entry next to the composer of the desktop thread page `/c/$threadId` (the phone thread page has it).
+- Feature 183: suggested questions built from the user's watchlist on the new-chat pages («گیج‌های ارزش‌گذاری {نماد دیده‌بان}»), at most three.
+- Feature 183: a fund picker and an option contract picker for the questions with a fund or contract slot; today they fill the composer with their example (OQ-352).
+- Feature 183: a catalog question for the option screen (Feature 172; wording not given, OQ-348).
+- Feature 183: edit the Telegram catalog message in place when a topic is chosen (`editMessageText`), instead of sending a new message.
+- Feature 183: a Bale bot reading the same catalog; the topic and question ids and the `ask.t.v1:` / `ask.q.v1:` callbacks do not depend on the messenger.
+- Telegram: the link prompt for a user without a linked account still says «حساب Financial Copilot»; other bot texts are English («Why», «Dismiss», «Confirm»). Review the bot's wording as one change.
+- Frontend lint: `npm run lint` reports about 1,100 formatting errors in 81 files not touched by Feature 183 (browser scripts, `get-company-id-page.tsx`, service worker files); seen 2026-12-04 with `endOfLine: auto`.

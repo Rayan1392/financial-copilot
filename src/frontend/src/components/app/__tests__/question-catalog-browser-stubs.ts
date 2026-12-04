@@ -1,6 +1,7 @@
-// Stand-ins for the browser fixture of the starter cards (`scripts/starter-cards.browser.mjs` aliases
-// `@tanstack/react-start` and `@/lib/metadata.functions` to this file): the fixture has no server, so the symbol
-// search answers from a fixed list. The search text «خطا» fails, to show the failed state.
+// Stand-ins for the browser fixture of the askable question catalog (`scripts/question-catalog.browser.mjs` aliases
+// `@tanstack/react-start`, `@/lib/metadata.functions`, the assisted query dialog and the release version link to this
+// file): the fixture has no server and no router, so the symbol search answers from a fixed list. The search text
+// «خطا» fails, to show the failed state.
 const SYMBOLS = [
   { externalCompanyId: "1", symbolCode: "فولاد", companyName: "فولاد مبارکه اصفهان" },
   { externalCompanyId: "2", symbolCode: "فولاژ", companyName: "فولاد آلیاژی ایران" },
@@ -22,4 +23,12 @@ export async function searchSymbolMetadata({ data }: { data: { search?: string; 
   return SYMBOLS.filter(
     (item) => item.symbolCode.includes(term) || item.companyName.includes(term),
   ).slice(0, data.limit);
+}
+
+export function AssistedQueryDialog() {
+  return null;
+}
+
+export function ReleaseVersionLink() {
+  return null;
 }

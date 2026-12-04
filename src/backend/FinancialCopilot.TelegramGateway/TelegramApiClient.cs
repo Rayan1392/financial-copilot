@@ -25,6 +25,21 @@ public sealed class TelegramApiClient(IHttpClientFactory factory, IOptions<Teleg
         await client.PostAsJsonAsync("deleteWebhook", new { drop_pending_updates = false }, cancellationToken);
     }
 
+    /// <summary>
+    /// Feature 183: replaces the bot's command menu for private chats. Telegram shows it to every user at once, also to
+    /// those who started the bot earlier. The call is idempotent.
+    /// </summary>
+    public Task<TelegramGatewayOperationResult> SetMyCommandsAsync(IReadOnlyList<TelegramBotCommand> commands, CancellationToken cancellationToken) =>
+        PostOperationAsync<bool>(
+            "setMyCommands",
+            new
+            {
+                commands = commands.Select(item => new { command = item.Command, description = item.Description }).ToArray(),
+                scope = new { type = "all_private_chats" }
+            },
+            _ => null,
+            cancellationToken);
+
     public async Task<TelegramGatewayOperationResult> SendMessageAsync(long chatId, string text, string? parseMode, IReadOnlyList<TelegramAssistantAction>? actions, CancellationToken cancellationToken)
     {
         var payload = SendMessagePayload(chatId, text, parseMode, actions);

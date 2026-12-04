@@ -15,13 +15,6 @@ namespace FinancialCopilot.IntegrationTests;
 /// <summary>Feature 121 change: the greeting and help reply on the V2 path. In-memory databases only.</summary>
 public sealed class AssistantHelpReply121EndpointTests : IClassFixture<AssistantHelpReply121ApiFactory>
 {
-    private const string PersianReply =
-        "سلام! من ساپیو، دستیار هوشمند بازار هستم و می‌توانم فروش ماهانه، گزارش فصلی، ترازنامه و ترکیب فروش شرکت‌های بورسی را نشان بدهم. برای نمونه بپرسید:\n" +
-        "• روند فروش ماهانه کگل را نشان بده\n" +
-        "• گزارش فصلی کگل را نشان بده\n" +
-        "• ترازنامه کگل را نشان بده\n" +
-        "• ترکیب فروش محصولات کگل";
-
     private readonly AssistantHelpReply121ApiFactory _factory;
 
     public AssistantHelpReply121EndpointTests(AssistantHelpReply121ApiFactory factory)
@@ -31,7 +24,7 @@ public sealed class AssistantHelpReply121EndpointTests : IClassFixture<Assistant
     }
 
     [Fact]
-    public async Task AiQuery_Greeting_ReturnsIntroductionAnsweredFreeWithFourSamples()
+    public async Task AiQuery_Greeting_ReturnsIntroductionAnsweredFreeWithOneSamplePerTopic()
     {
         using var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", AuthenticationApiFactory.ApiKey);
@@ -45,10 +38,19 @@ public sealed class AssistantHelpReply121EndpointTests : IClassFixture<Assistant
         Assert.Equal("Answered", root.GetProperty("outcome").GetString());
         Assert.Equal("assistant_help", root.GetProperty("outcomeReasonCode").GetString());
         Assert.Equal("assistant_help", root.GetProperty("semanticCapabilityCode").GetString());
-        Assert.Equal(PersianReply, root.GetProperty("textAnswer").GetString());
+        // Feature 183: the samples are the first question of each topic of the askable question catalog.
+        var catalog = await CatalogAsync(client);
+        var samples = catalog.GetProperty("topics").EnumerateArray().Select(topic => topic.GetProperty("questions")[0]).ToArray();
+        Assert.NotEmpty(samples);
+        var slotToken = catalog.GetProperty("slotToken").GetString()!;
+        var expectedText =
+            $"سلام! من ساپیو، دستیار هوشمند بازار سرمایه هستم. الان به {Persian(catalog.GetProperty("questionCount").GetInt32())} پرسش در {Persian(catalog.GetProperty("topicCount").GetInt32())} موضوع پاسخ می‌دهم. برای نمونه بپرسید:" +
+            string.Concat(samples.Select(sample =>
+                "\n• " + sample.GetProperty("question").GetString()!.Replace(slotToken, sample.GetProperty("example").GetString() ?? string.Empty)));
+        Assert.Equal(expectedText, root.GetProperty("textAnswer").GetString());
         Assert.Equal(0m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
         Assert.Equal(
-            ["assistant_help:monthly_sales", "assistant_help:quarterly_report", "assistant_help:balance_sheet", "assistant_help:product_mix"],
+            samples.Select(sample => "assistant_help:" + sample.GetProperty("id").GetString()),
             root.GetProperty("suggestedActions").EnumerateArray().Select(action => action.GetProperty("id").GetString()!));
         Assert.Equal(0, AssistantHelpReply121ProposalProvider.Calls);
 
@@ -64,6 +66,55 @@ public sealed class AssistantHelpReply121EndpointTests : IClassFixture<Assistant
         Assert.Equal("assistant_help", payload.RootElement.GetProperty("OutcomeReasonCode").GetString());
         Assert.Equal("assistant_help", payload.RootElement.GetProperty("SemanticCapabilityCode").GetString());
     }
+
+    // ---- Feature 183, AC-05: the catalog endpoint ----
+
+    [Fact]
+    public async Task QuestionCatalog_ForASignedInActor_ReturnsListedTopicsWithConsistentCounts()
+    {
+        using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", AuthenticationApiFactory.ApiKey);
+
+        var catalog = await CatalogAsync(client);
+        var topics = catalog.GetProperty("topics").EnumerateArray().ToArray();
+        var questions = topics.SelectMany(topic => topic.GetProperty("questions").EnumerateArray()).ToArray();
+
+        Assert.Equal("{slot}", catalog.GetProperty("slotToken").GetString());
+        Assert.NotEmpty(topics);
+        Assert.Equal(topics.Length, catalog.GetProperty("topicCount").GetInt32());
+        Assert.Equal(questions.Length, catalog.GetProperty("questionCount").GetInt32());
+        Assert.Equal(questions.Count(question => question.GetProperty("isNew").GetBoolean()), catalog.GetProperty("newQuestionCount").GetInt32());
+        Assert.All(topics, topic => Assert.NotEmpty(topic.GetProperty("questions").EnumerateArray()));
+        // The monthly sales question needs no optional switch, so it is listed in every configuration.
+        var monthlySales = questions.Single(question => question.GetProperty("id").GetString() == "monthly-sales");
+        Assert.Equal("symbol", monthlySales.GetProperty("slot").GetString());
+        Assert.Equal("روند فروش ماهانه {slot} را نشان بده", monthlySales.GetProperty("question").GetString());
+        Assert.Equal("روند فروش ماهانه {slot}", monthlySales.GetProperty("display").GetString());
+        Assert.Equal("کگهر", monthlySales.GetProperty("example").GetString());
+        // The cash flow switch is off in this host.
+        Assert.DoesNotContain(questions, question => question.GetProperty("id").GetString() == "cash-flow");
+    }
+
+    [Fact]
+    public async Task QuestionCatalog_WithoutCredentials_IsRejected()
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync("/api/ai/v1/questions/catalog");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private static async Task<JsonElement> CatalogAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync("/api/ai/v1/questions/catalog");
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{response.StatusCode}: {body}");
+        return JsonDocument.Parse(body).RootElement.Clone();
+    }
+
+    private static string Persian(int value) =>
+        string.Concat(value.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(digit => "۰۱۲۳۴۵۶۷۸۹"[digit - '0']));
 }
 
 public sealed class AssistantHelpReply121ApiFactory : AiFacadeApiFactory

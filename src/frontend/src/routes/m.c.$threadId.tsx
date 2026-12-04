@@ -8,6 +8,7 @@ import { ChatErrorCard } from "@/components/mobile/chat-error-card";
 import { MobileUserBubble, PendingAnswer } from "@/components/mobile/pending-exchange";
 import { BottomSheet, SheetAction } from "@/components/mobile/bottom-sheet";
 import { ConfirmSheet } from "@/components/mobile/confirm-sheet";
+import { QuestionCatalogSheet } from "@/components/mobile/question-catalog-sheet";
 import { EmptyState, stateActionClass } from "@/components/mobile/empty-state";
 import { ErrorState } from "@/components/mobile/error-state";
 import { DeleteIcon, MoreIcon, SearchIcon, SendIcon } from "@/components/mobile/icons";
@@ -15,7 +16,14 @@ import { APP_BAR_ICON_BUTTON } from "@/components/mobile/top-app-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChatThread } from "@/lib/chat/use-chat-thread";
 import { restoresDraftImmediately } from "@/lib/chat/send-recovery";
-import { useConversations, useDeleteConversation } from "@/lib/workspace/queries";
+import { pickerWatchlistSymbols } from "@/lib/chat/question-catalog";
+import { useQuestionCatalog } from "@/lib/chat/use-question-catalog";
+import { useComposerSeed } from "@/lib/chat/use-composer-seed";
+import {
+  useConversations,
+  useDeleteConversation,
+  useFollowedSymbols,
+} from "@/lib/workspace/queries";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 
 export const Route = createFileRoute("/m/c/$threadId")({
@@ -47,6 +55,11 @@ function ConversationScreen({ threadId }: { threadId: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [showNewPill, setShowNewPill] = useState(false);
+  // Feature 183: the askable question catalog, opened from the composer button; a chosen question is sent here.
+  const [questionsOpen, setQuestionsOpen] = useState(false);
+  const catalog = useQuestionCatalog();
+  const followed = useFollowedSymbols();
+  const seed = useComposerSeed(setDraft);
   const remove = useDeleteConversation({
     onDeleted: () => void router.navigate({ to: "/m/history", replace: true }),
   });
@@ -129,6 +142,8 @@ function ConversationScreen({ threadId }: { threadId: string }) {
           onSubmit={submit}
           pending={thread.isPending}
           online={online}
+          onOpenQuestions={() => setQuestionsOpen(true)}
+          selection={seed.selection}
           accessory={
             thread.analysisHint?.available ? (
               <AnalysisSettingsBar
@@ -225,6 +240,17 @@ function ConversationScreen({ threadId }: { threadId: string }) {
           حذف گفتگو
         </SheetAction>
       </BottomSheet>
+      <QuestionCatalogSheet
+        open={questionsOpen}
+        onOpenChange={setQuestionsOpen}
+        catalog={catalog.data}
+        failed={catalog.isError}
+        onRetry={() => void catalog.refetch()}
+        watchlistSymbols={pickerWatchlistSymbols(followed.data?.symbols ?? [])}
+        disabled={thread.isPending || !online}
+        onAsk={submit}
+        onPrefill={seed.prefill}
+      />
       <ConfirmSheet
         open={confirmOpen}
         onOpenChange={setConfirmOpen}

@@ -71,6 +71,8 @@
 
   /* Mobile type scale (`/m`), the one owner of phone text sizes: text-m-body, text-m-sub, and so on.
      In rem, so the system font-size setting still scales it. */
+  --text-m-display: 1.75rem; /* 28px: the headline of the new-chat page (Feature 183) */
+  --text-m-display--line-height: 1.5;
   --text-m-hero: 1.5rem; /* 24px: index value, sheet price */
   --text-m-hero--line-height: 1.35;
   --text-m-head: 1.25rem; /* 20px: screen title */

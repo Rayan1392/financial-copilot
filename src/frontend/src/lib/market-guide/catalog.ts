@@ -74,7 +74,7 @@ export const marketGuideGroups: readonly GuideGroup[] = [
         prompt: "روند فروش گندلهٔ کگهر در ۱۲ ماه اخیر چطور بوده؟",
         action: "chat",
         image: {
-          alt: "نمودار مبلغ، نرخ و مقدار فروش و تولید گندلهٔ کگهر",
+          alt: "نمودار مبلغ، نرخ و مقدار تولید و فروش گندلهٔ کگهر",
           kind: "answer",
           width: 3552,
           height: 2841,

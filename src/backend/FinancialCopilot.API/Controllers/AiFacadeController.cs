@@ -38,7 +38,9 @@ public sealed class AiFacadeController(
     // Change «option-starter-card-switch»: whether the new-chat option card is offered.
     FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions? optionAnswers = null,
     // Feature 174: whether the entry points of the practice page are shown.
-    FinancialCopilot.Application.OptionPractice.OptionPracticeOptions? optionPractice = null) : ControllerBase
+    FinancialCopilot.Application.OptionPractice.OptionPracticeOptions? optionPractice = null,
+    // Feature 183: the questions the assistant answers now.
+    IAskableQuestionCatalog? askableQuestions = null) : ControllerBase
 {
     [HttpGet("capabilities/guidance")]
     public ActionResult<IReadOnlyCollection<CapabilityStarterPromptHttpResponse>> GetCapabilityGuidance(
@@ -58,31 +60,33 @@ public sealed class AiFacadeController(
     [HttpGet("capabilities/availability")]
     public ActionResult<ChatCapabilityAvailabilityHttpResponse> GetCapabilityAvailability()
     {
-        var optionComparison = routingScope?.IsActive == true &&
-            capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionComparison, OptionComparisonCapability.Code).IsAvailable == true;
+        var optionComparison = IsOffered(CapabilityExecutionRoutes.OptionComparison, OptionComparisonCapability.Code);
         return Ok(new ChatCapabilityAvailabilityHttpResponse(
-            ValuationGaugeCards: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.ValuationGauges, ValuationGaugeCapability.Code).IsAvailable == true,
+            ValuationGaugeCards: IsOffered(CapabilityExecutionRoutes.ValuationGauges, ValuationGaugeCapability.Code),
             OptionComparison: optionComparison,
             OptionComparisonStarterCard: optionAnswers?.ShowsStarterCard(optionComparison) == true,
-            OptionContractAnalysis: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionContractAnalysis, OptionAnalyticsCapability.ContractAnalysisCode).IsAvailable == true,
-            OptionVolatility: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionVolatility, OptionAnalyticsCapability.VolatilityCode).IsAvailable == true,
-            OptionScenario: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionScenario, OptionAnalyticsCapability.ScenarioCode).IsAvailable == true,
-            OptionScreen: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.OptionScreen, OptionAnalyticsCapability.ScreenCode).IsAvailable == true,
-            ProductionSalesTrend: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.ProductionSalesTrend, ProductionSalesTrendCapability.Code).IsAvailable == true,
+            OptionContractAnalysis: IsOffered(CapabilityExecutionRoutes.OptionContractAnalysis, OptionAnalyticsCapability.ContractAnalysisCode),
+            OptionVolatility: IsOffered(CapabilityExecutionRoutes.OptionVolatility, OptionAnalyticsCapability.VolatilityCode),
+            OptionScenario: IsOffered(CapabilityExecutionRoutes.OptionScenario, OptionAnalyticsCapability.ScenarioCode),
+            OptionScreen: IsOffered(CapabilityExecutionRoutes.OptionScreen, OptionAnalyticsCapability.ScreenCode),
+            ProductionSalesTrend: IsOffered(CapabilityExecutionRoutes.ProductionSalesTrend, ProductionSalesTrendCapability.Code),
             OptionPractice: optionPractice?.Enabled == true,
             OptionAnswerRefresh: optionAnswers?.RefreshEnabled == true,
             OptionAnswerRefreshGapSeconds: optionAnswers?.RefreshEnabled == true ? optionAnswers.RefreshMinimumGapSeconds : 0,
-            FundPortfolio: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.FundPortfolio, FundPortfolioCapability.Code).IsAvailable == true,
-            MajorShareholders: routingScope?.IsActive == true &&
-                capabilityAvailability?.EvaluateForV2(CapabilityExecutionRoutes.MajorShareholders, MajorShareholdersCapability.Code).IsAvailable == true));
+            FundPortfolio: IsOffered(CapabilityExecutionRoutes.FundPortfolio, FundPortfolioCapability.Code),
+            MajorShareholders: IsOffered(CapabilityExecutionRoutes.MajorShareholders, MajorShareholdersCapability.Code)));
     }
+
+    /// <summary>
+    /// Feature 183: the askable question catalog. The web and phone pages show it; the Telegram bot and the help reply
+    /// read the same catalog on the server.
+    /// </summary>
+    [HttpGet("questions/catalog")]
+    public ActionResult<AskableQuestionCatalogHttpResponse> GetAskableQuestionCatalog() =>
+        Ok(AskableQuestionCatalogHttpResponse.From(askableQuestions?.Read() ?? AskableQuestionCatalogView.Empty));
+
+    private bool IsOffered(string executionRoute, string capabilityCode) =>
+        ChatCapabilityOffer.IsV2Available(routingScope, capabilityAvailability, executionRoute, capabilityCode);
 
     [HttpPost("query")]
     public async Task<ActionResult<AiQueryHttpResponse>> Query(

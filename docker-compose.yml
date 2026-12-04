@@ -720,6 +720,7 @@ services:
       TelegramGateway__RequestTimeoutSeconds: ${TELEGRAM_GATEWAY_REQUEST_TIMEOUT_SECONDS:-40}
       TelegramGateway__Limit: ${TELEGRAM_GATEWAY_POLLING_LIMIT:-50}
       TelegramGateway__DeleteWebhookOnStart: ${TELEGRAM_GATEWAY_DELETE_WEBHOOK_ON_START:-true}
+      TelegramGateway__RegisterCommandsOnStart: ${TELEGRAM_GATEWAY_REGISTER_COMMANDS_ON_START:-true}
       TelegramGateway__OffsetFilePath: /var/lib/telegram-gateway/offset.txt
       TelegramGateway__IdempotencyFilePath: /var/lib/telegram-gateway/idempotency.json
     volumes:

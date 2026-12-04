@@ -458,7 +458,10 @@ public sealed class TelegramGateway130Tests
     [Theory] // Change «sol-deep-analysis-web-search» T13: an offer button is answered before the long analysis call.
     [InlineData("ga1:0f8b6c1e2d3a4b5c9d8e7f6a5b4c3d2e:d1", true)]
     [InlineData("rd.n1:3:b", false)]
-    public async Task Callback_is_answered_before_the_primary_call_only_for_an_analysis_offer(string data, bool first)
+    // Feature 183: an askable question button runs a full answer; a topic button only lists questions.
+    [InlineData("ask.q.v1:monthly-sales", true)]
+    [InlineData("ask.t.v1:funds", false)]
+    public async Task Callback_is_answered_before_the_primary_call_only_for_buttons_that_run_an_answer(string data, bool first)
     {
         var calls = new List<string>();
         var fixture = Fixture((name, request) =>
@@ -484,6 +487,59 @@ public sealed class TelegramGateway130Tests
         Assert.True(await fixture.Worker.ProcessUpdatesAsync([update], CancellationToken.None));
 
         Assert.Equal(first ? ["answer", "primary"] : ["primary", "answer"], calls);
+    }
+
+    // ---- Feature 183, AC-16: the bot's command menu ----
+
+    [Fact]
+    public async Task Command_menu_is_registered_for_private_chats_with_ask_and_credits()
+    {
+        string? operation = null;
+        string? body = null;
+        var fixture = Fixture(async (_, request) =>
+        {
+            operation = request.RequestUri!.AbsolutePath.Split('/')[^1];
+            body = await request.Content!.ReadAsStringAsync();
+            return JsonResponse(HttpStatusCode.OK, new { ok = true, result = true });
+        });
+
+        Assert.True(await fixture.Worker.RegisterCommandsAsync(CancellationToken.None));
+
+        Assert.Equal("setMyCommands", operation);
+        using var json = System.Text.Json.JsonDocument.Parse(body!);
+        Assert.Equal("all_private_chats", json.RootElement.GetProperty("scope").GetProperty("type").GetString());
+        var commands = json.RootElement.GetProperty("commands").EnumerateArray().ToArray();
+        Assert.Equal(["ask", "credits"], commands.Select(item => item.GetProperty("command").GetString()));
+        Assert.Equal("از ساپیو چه می‌توانم بپرسم؟", commands[0].GetProperty("description").GetString());
+        Assert.Equal("اعتبار من", commands[1].GetProperty("description").GetString());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    public async Task Command_menu_rejection_is_reported_and_does_not_throw(HttpStatusCode status)
+    {
+        var fixture = Fixture((_, _) => Task.FromResult(JsonResponse(status, new { ok = false })));
+
+        Assert.False(await fixture.Worker.RegisterCommandsAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Command_menu_transport_failure_does_not_stop_the_gateway()
+    {
+        var fixture = Fixture((_, _) => throw new HttpRequestException("network down"));
+
+        Assert.False(await fixture.Worker.RegisterCommandsAsync(CancellationToken.None));
+        // Polling still works after the failed registration.
+        Assert.True(await fixture.Worker.ProcessUpdatesAsync([], CancellationToken.None));
+    }
+
+    [Fact]
+    public void Command_menu_registration_is_on_by_default_and_can_be_switched_off()
+    {
+        Assert.True(new TelegramGatewaySettings().RegisterCommandsOnStart);
+        Assert.False(new TelegramGatewaySettings { RegisterCommandsOnStart = false }.RegisterCommandsOnStart);
     }
 
     private static GatewayFixture Fixture(

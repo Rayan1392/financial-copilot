@@ -20,7 +20,6 @@ import {
   type OptionComparison,
   type OptionComparisonRow,
 } from "@/lib/chat/option-comparison";
-import { homeStarterPrompts } from "@/lib/chat/starter-prompts";
 import { symbolAnalysisPrompts } from "@/lib/chat/symbol-prompts";
 
 const row = (
@@ -344,16 +343,8 @@ describe("OptionComparisonCard contract cards", () => {
 });
 
 describe("option entry points", () => {
-  // Change «option-starter-card-switch»: the card follows the API's starter-card answer, not the capability alone.
-  it("offers the starter card only while the API offers the option starter card", () => {
-    expect(homeStarterPrompts().some((prompt) => prompt.id === "option-calls")).toBe(false);
-    const card = homeStarterPrompts({ optionComparisonStarterCard: true }).find(
-      (prompt) => prompt.id === "option-calls",
-    );
-    expect(card?.kind).toBe("symbol");
-    expect(card?.kind === "symbol" ? card.forSymbol("اخابر") : null).toBe("اختیار خرید اخابر");
-  });
-
+  // The option question of the new-chat catalog follows `OptionAnswers:StarterCardEnabled` on the server
+  // (Feature 183, AskableQuestionCatalog183Tests).
   it("adds the symbol shortcut only for symbols that have listed options", () => {
     expect(symbolAnalysisPrompts("اخابر").some((prompt) => prompt.id === "option-calls")).toBe(
       false,

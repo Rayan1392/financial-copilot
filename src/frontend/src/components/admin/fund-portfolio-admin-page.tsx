@@ -2,6 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FinancialCopilotApiError } from "@/integrations/financial-copilot/api-client";
 import {
+  isActiveRun,
+  type CodalFetchRunView,
+} from "@/integrations/financial-copilot/fund-portfolio-codal-client";
+import { isStored } from "@/lib/fund-portfolio/funds-table";
+import {
   fundPortfolioAdminApi,
   type FundAdminSummary,
   type FundImportCheck,
@@ -31,6 +36,7 @@ import {
 } from "@/lib/fund-portfolio/import-choices";
 import { cn } from "@/lib/utils";
 import { CodalFetchPanel } from "./codal-fetch-panel";
+import { FundsTable } from "./fund-portfolio-funds-table";
 import { FundInstrumentPicker } from "./fund-instrument-picker";
 
 // Feature 179 — /admin/fund-portfolio: import a monthly disclosure workbook (preview → confirm) and list the funds.
@@ -83,6 +89,7 @@ export function FundPortfolioAdminPage() {
   const [fundContextLoading, setFundContextLoading] = useState(false);
   const fundContextRequest = useRef(0);
 
+  const [fundsLoading, setFundsLoading] = useState(true);
   const loadFunds = useCallback(() => {
     fundPortfolioAdminApi
       .funds()
@@ -92,10 +99,32 @@ export function FundPortfolioAdminPage() {
       })
       .catch((caught) =>
         setFundsError(caught instanceof Error ? caught.message : "فهرست صندوق‌ها بارگذاری نشد."),
-      );
+      )
+      .finally(() => setFundsLoading(false));
   }, []);
 
   useEffect(() => loadFunds(), [loadFunds]);
+
+  // Change funds-table-redesign: the funds table follows the Codal run and reloads after each stored report.
+  const [codalView, setCodalView] = useState<CodalFetchRunView | null>(null);
+  const [liveRunId, setLiveRunId] = useState<string | null>(null);
+  const codalSeen = useRef<{ runId: string; stored: number; active: boolean } | null>(null);
+  const onCodalProgress = useCallback(
+    (view: CodalFetchRunView | null) => {
+      setCodalView(view);
+      if (!view) return;
+      const stored = view.items.filter(isStored).length;
+      const active = isActiveRun(view.run);
+      if (active) setLiveRunId(view.run.id);
+      const previous = codalSeen.current;
+      codalSeen.current = { runId: view.run.id, stored, active };
+      if (!previous) return;
+      const sameRun = previous.runId === view.run.id;
+      if (stored > (sameRun ? previous.stored : 0) || (sameRun && previous.active && !active))
+        loadFunds();
+    },
+    [loadFunds],
+  );
 
   const reset = () => {
     setFile(null);
@@ -326,9 +355,16 @@ export function FundPortfolioAdminPage() {
         )}
       </section>
 
-      <CodalFetchPanel funds={funds} onImported={loadFunds} />
+      <CodalFetchPanel funds={funds} onProgress={onCodalProgress} />
 
-      <FundsTable funds={funds} error={fundsError} />
+      <FundsTable
+        funds={funds}
+        error={fundsError}
+        loading={fundsLoading}
+        codalView={codalView}
+        showCodal={!!codalView && (isActiveRun(codalView.run) || codalView.run.id === liveRunId)}
+        onDismissCodal={() => setLiveRunId(null)}
+      />
     </div>
   );
 }
@@ -750,53 +786,5 @@ function UnresolvedTable({
         </button>
       )}
     </div>
-  );
-}
-
-function FundsTable({ funds, error }: { funds: FundAdminSummary[]; error: string | null }) {
-  return (
-    <section className="rounded-xl border border-border bg-surface/60 p-4">
-      <h2 className="mb-3 text-sm font-semibold">صندوق‌ها</h2>
-      {error && <p className="text-xs text-destructive">{error}</p>}
-      {!error && funds.length === 0 && (
-        <p className="text-xs text-muted-foreground">هنوز گزارشی ثبت نشده است.</p>
-      )}
-      {funds.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="text-muted-foreground">
-              <tr>
-                <th className="px-2 py-1.5 text-right font-normal">نماد</th>
-                <th className="px-2 py-1.5 text-right font-normal">صندوق</th>
-                <th className="px-2 py-1.5 text-right font-normal">ماه‌های ثبت‌شده</th>
-                <th className="px-2 py-1.5 text-right font-normal">آخرین ماه</th>
-                <th className="px-2 py-1.5 text-right font-normal">بی‌نماد در آخرین گزارش</th>
-              </tr>
-            </thead>
-            <tbody>
-              {funds.map((item) => (
-                <tr key={item.fund.fundId} className="border-t border-border">
-                  <td className="px-2 py-1.5 font-medium">
-                    <Link
-                      to="/admin/fund-portfolio/$fundId"
-                      params={{ fundId: item.fund.fundId }}
-                      className="text-primary underline"
-                    >
-                      {item.fund.symbol ?? "—"}
-                    </Link>
-                  </td>
-                  <td className="px-2 py-1.5">
-                    {item.fund.officialName ?? item.fund.nameInReports}
-                  </td>
-                  <td className="px-2 py-1.5">{persianCount(item.monthsOnFile)}</td>
-                  <td className="px-2 py-1.5">{jalaliMonthLabel(item.lastPeriodEndJalali)}</td>
-                  <td className="px-2 py-1.5">{persianCount(item.unresolvedLinesInLastReport)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
   );
 }

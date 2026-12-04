@@ -106,8 +106,10 @@ public sealed class CodalFetchRunner(
                 return ++streak >= settings.MaxConsecutiveSourceFailures;
             }
 
-            foreach (var symbol in symbols)
+            for (var done = 0; done < symbols.Length; done++)
             {
+                var symbol = symbols[done];
+                await store.MarkProgressAsync(run.Id, new CodalFetchProgress(symbol, null, symbols.Length, done), cancellationToken);
                 IReadOnlyList<CodalPortfolioLetter> found;
                 try
                 {
@@ -127,6 +129,7 @@ public sealed class CodalFetchRunner(
                 {
                     if (clock.GetUtcNow() > deadline) return await StopAsync(run, CodalFetchRunStatus.Failed, "زمان مجاز اجرا تمام شد؛ اجرای بعدی از همین‌جا ادامه می‌دهد.", letters, attachments, cancellationToken);
                     letters++;
+                    await store.MarkProgressAsync(run.Id, new CodalFetchProgress(symbol, letter.PeriodEndJalali, symbols.Length, done), cancellationToken);
                     CodalAttachment[] files;
                     try
                     {
@@ -167,6 +170,7 @@ public sealed class CodalFetchRunner(
                 }
             }
 
+            await store.MarkProgressAsync(run.Id, new CodalFetchProgress(null, null, symbols.Length, symbols.Length), cancellationToken);
             return failed == 0
                 ? await StopAsync(run, CodalFetchRunStatus.Succeeded, null, letters, attachments, cancellationToken)
                 : await StopAsync(run, CodalFetchRunStatus.PartialSuccess,
@@ -224,6 +228,7 @@ public sealed class CodalFetchRunner(
             _ => (null, string.Join("، ", funds.Select(fund => fund.Fund.Symbol)))
         };
     }
+
     /// <summary>The row for one workbook, and the Codal failure when the download failed (the caller counts it and may stop).</summary>
     private async Task<(CodalFetchItem Item, CodalSourceException? Failure)> ImportAsync(
         CodalFetchRun run,

@@ -20,6 +20,11 @@ public sealed class FundPortfolioCodalFetchRunRow
     public string? FailureMessage { get; set; }
     public int LettersSeen { get; set; }
     public int AttachmentsSeen { get; set; }
+    // Change «funds-table-redesign»: progress of a running run (cleared when it ends).
+    public string? CurrentCodalSymbol { get; set; }
+    public string? CurrentPeriodEndJalali { get; set; }
+    public int SymbolsTotal { get; set; }
+    public int SymbolsDone { get; set; }
 }
 
 /// <summary>
@@ -58,6 +63,8 @@ public sealed class FundPortfolioCodalFetchRunRowConfiguration : IEntityTypeConf
         builder.Property(x => x.RequestedBy).HasMaxLength(256).IsRequired();
         builder.Property(x => x.LeaseOwner).HasMaxLength(256);
         builder.Property(x => x.FailureMessage).HasMaxLength(1000);
+        builder.Property(x => x.CurrentCodalSymbol).HasMaxLength(64);
+        builder.Property(x => x.CurrentPeriodEndJalali).HasMaxLength(10);
         builder.HasIndex(x => x.CreatedAtUtc);
         // At most one queued or running run (the button is refused while one is active).
         builder.HasIndex(x => x.Status, "UX_FundPortfolioCodalFetchRuns_Active").IsUnique()

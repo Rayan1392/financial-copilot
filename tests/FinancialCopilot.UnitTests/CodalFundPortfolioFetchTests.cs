@@ -140,16 +140,21 @@ public sealed class CodalFundPortfolioFetchTests
         public Dictionary<long, List<CodalAttachment>> Attachments { get; } = new();
         public List<string> Downloads { get; } = [];
         public CodalSourceException? FailSearch { get; set; }
+        public Dictionary<string, CodalSourceException> FailSearchOf { get; } = new();
+        public Dictionary<long, CodalSourceException> FailAttachmentsOf { get; } = new();
+        public Dictionary<string, CodalSourceException> FailDownloadOf { get; } = new();
 
         public Task<IReadOnlyList<CodalPortfolioLetter>> FindPortfolioLettersAsync(string codalSymbol, int from, CancellationToken ct) =>
-            FailSearch is { } failure ? throw failure
+            (FailSearch ?? FailSearchOf.GetValueOrDefault(codalSymbol)) is { } failure ? throw failure
             : Task.FromResult<IReadOnlyList<CodalPortfolioLetter>>(Letters.TryGetValue(codalSymbol, out var list) ? list : []);
 
         public Task<IReadOnlyList<CodalAttachment>> GetAttachmentsAsync(CodalPortfolioLetter letter, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<CodalAttachment>>(Attachments.TryGetValue(letter.TracingNo, out var list) ? list : []);
+            FailAttachmentsOf.TryGetValue(letter.TracingNo, out var failure) ? throw failure
+            : Task.FromResult<IReadOnlyList<CodalAttachment>>(Attachments.TryGetValue(letter.TracingNo, out var list) ? list : []);
 
         public Task<CodalDownloadedFile> DownloadAsync(CodalAttachment attachment, CancellationToken ct)
         {
+            if (FailDownloadOf.TryGetValue(attachment.AttachmentId, out var failure)) throw failure;
             Downloads.Add(attachment.AttachmentId);
             return Task.FromResult(new CodalDownloadedFile(System.Text.Encoding.UTF8.GetBytes(attachment.AttachmentId), "f.xlsx", "x"));
         }
@@ -414,5 +419,190 @@ public sealed class CodalFundPortfolioFetchTests
     {
         Assert.Null(await Cycle(Tehran(1405, 9, 12, 11), Daily, enabled: false).QueueScheduledIfDueAsync(CancellationToken.None));
         Assert.Empty(store.Queued);
+    }
+
+    // ---- BUG-104: one bad symbol, letter or file does not end the run ----
+
+    private static CodalSourceException Malformed() =>
+        new(CodalSourceFailure.UnexpectedResponse, "attachments page without the attachment list");
+
+    private CodalFund DariushWithLetters(params long[] tracingNos)
+    {
+        var dariush = new CodalFund(Fund("داریوش"), null);
+        store.Funds.Add(dariush);
+        source.Letters["داریوش"] = tracingNos.Select(no => Letter(no, "داریوش", period: $"1405/0{no % 10}/30")).ToList();
+        foreach (var no in tracingNos)
+            source.Attachments[no] = [new CodalAttachment($"f{no}", "صورت وضعيت پرتفوي منتهي به 1405/08/30", true)];
+        return dariush;
+    }
+
+    [Fact]
+    public async Task MalformedAttachmentsPage_IsRecordedWithFundMonthAndLetter_AndTheRunGoesOnToPartialSuccess()
+    {
+        var dariush = DariushWithLetters(31, 32, 33);
+        source.FailAttachmentsOf[32] = Malformed();
+
+        var status = await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchRunStatus.PartialSuccess, status);
+        Assert.Equal(CodalFetchRunStatus.PartialSuccess, store.Finished);
+        Assert.Contains("1 مورد", store.FinishMessage);
+        var failed = store.Items.Single(item => item.Outcome == CodalFetchOutcome.AttachmentsUnavailable);
+        Assert.Equal(32, failed.TracingNo);
+        Assert.Equal("1405/02/30", failed.PeriodEndJalali);
+        Assert.Equal(dariush.Fund.FundId, failed.FundId);
+        Assert.Equal("داریوش", failed.FundSymbol);
+        Assert.Equal("https://www.codal.ir/l", failed.LetterUrl);
+        Assert.Contains("شکل مورد انتظار", failed.Message);
+        Assert.Equal(["f31", "f33"], source.Downloads.Order()); // the letters after it were fetched
+        Assert.False(CodalFetchOutcomes.IsSettled(failed.Outcome));
+    }
+
+    [Fact]
+    public async Task FailedItems_AreRetriedByTheNextRun_AndStoredFilesAreNotStoredAgain()
+    {
+        DariushWithLetters(31, 32);
+        source.FailAttachmentsOf[32] = Malformed();
+        await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        source.FailAttachmentsOf.Clear();
+        var second = await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchRunStatus.Succeeded, second);
+        Assert.Equal(["f31", "f32"], source.Downloads.Order());
+        Assert.Equal(2, import.Confirms.Count);
+    }
+
+    [Fact]
+    public async Task FailedSearchOfOneSymbol_AndFailedDownload_AreRecorded_AndTheOtherSymbolsAreFetched()
+    {
+        var food = new CodalFund(Fund("سورنافود"), "رویین");
+        var royin = new CodalFund(Fund("رویین"), null);
+        store.Funds.AddRange([food, royin]);
+        source.FailSearchOf["رویین"] = new CodalSourceException(CodalSourceFailure.Unavailable, "search.codal.ir: TaskCanceledException after 3 attempts");
+        DariushWithLetters(41, 42);
+        source.FailDownloadOf["f41"] = new CodalSourceException(CodalSourceFailure.UnexpectedResponse, "HTTP 404 from www.codal.ir/Reports/DownloadFile.aspx");
+
+        var status = await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchRunStatus.PartialSuccess, status);
+        var search = store.Items.Single(item => item.Outcome == CodalFetchOutcome.LettersUnavailable);
+        Assert.Equal("رویین", search.CodalSymbol);
+        Assert.Null(search.FundId); // an umbrella symbol: both funds are named
+        Assert.Contains("سورنافود", search.FundSymbol);
+        Assert.Contains("پاسخ نداد", search.Message);
+        var download = store.Items.Single(item => item.Outcome == CodalFetchOutcome.DownloadFailed);
+        Assert.Equal("f41", download.AttachmentId);
+        Assert.Equal(["f42"], source.Downloads);
+    }
+
+    [Fact]
+    public async Task ThreeFailuresInARow_StopTheRun()
+    {
+        DariushWithLetters(51, 52, 53, 54);
+        foreach (var no in new long[] { 51, 52, 53 }) source.FailAttachmentsOf[no] = Malformed();
+
+        var status = await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchRunStatus.Failed, status);
+        Assert.Contains("پشت‌سرهم", store.FinishMessage);
+        Assert.Equal(3, store.Items.Count);
+        Assert.Empty(source.Downloads);
+    }
+
+    [Fact]
+    public async Task ASuccessBetweenFailures_ResetsTheBreaker()
+    {
+        DariushWithLetters(61, 62, 63, 64, 65);
+        foreach (var no in new long[] { 61, 62, 64, 65 }) source.FailAttachmentsOf[no] = Malformed();
+
+        var status = await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchRunStatus.PartialSuccess, status);
+        Assert.Equal(4, store.Items.Count(item => item.Outcome == CodalFetchOutcome.AttachmentsUnavailable));
+    }
+
+    [Fact]
+    public async Task BlockOnALetter_StopsTheRun_AndNamesTheLetterItStoppedOn()
+    {
+        DariushWithLetters(71, 72, 73);
+        source.FailAttachmentsOf[72] = new CodalSourceException(CodalSourceFailure.Blocked, "verification page from www.codal.ir/Reports/Attachment.aspx after 2 cool-downs");
+
+        var status = await Runner().ExecuteAsync(Run(), CancellationToken.None);
+
+        Assert.Equal(CodalFetchRunStatus.Failed, status);
+        Assert.Contains("ضدربات", store.FinishMessage);
+        Assert.Equal(72, store.Items.Single(item => item.Outcome == CodalFetchOutcome.AttachmentsUnavailable).TracingNo);
+        Assert.Equal(["f71"], source.Downloads); // kept, and nothing after the block
+    }
+
+    // ---- BUG-104: Codal's verification page ----
+
+    private const string VerificationHtml = """
+        <!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8" /><title> تأیید کاربر </title></head>
+        <body><div class="modal"><h1>تأیید کاربر</h1></div></body></html>
+        """;
+
+    [Fact]
+    public void AttachmentPageParser_CallsTheVerificationPageThrottled_AndAnyOtherPageUnexpected()
+    {
+        Assert.Equal(CodalSourceFailure.Throttled, Assert.Throws<CodalSourceException>(() => CodalAttachmentPageParser.Parse(VerificationHtml)).Failure);
+        Assert.Equal(CodalSourceFailure.Throttled, Assert.Throws<CodalSourceException>(() => CodalAttachmentPageParser.Parse(VerificationHtml.Replace("تأیید", "تایید"))).Failure);
+        Assert.Equal(CodalSourceFailure.UnexpectedResponse, Assert.Throws<CodalSourceException>(() => CodalAttachmentPageParser.Parse("<html><title>خطا</title></html>")).Failure);
+    }
+
+    private sealed class ScriptedHandler(params string[] bodies) : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = bodies[Math.Min(Calls++, bodies.Length - 1)];
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "text/html")
+            });
+        }
+    }
+
+    private static CodalFundDisclosureClient Client(ScriptedHandler handler, int maxThrottleRetries = 2) =>
+        new(new HttpClient(handler), Microsoft.Extensions.Options.Options.Create(new CodalFundPortfolioOptions
+            {
+                DelayBetweenRequestsMilliseconds = 0, ThrottleCooldownSeconds = 0, MaxThrottleRetries = maxThrottleRetries
+            }),
+            TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<CodalFundDisclosureClient>.Instance);
+
+    [Fact]
+    public async Task Client_WaitsOutTheVerificationPage_AndReadsTheList()
+    {
+        var handler = new ScriptedHandler(VerificationHtml, AttachmentHtml);
+
+        var files = await Client(handler).GetAttachmentsAsync(Letter(1, "رویین"), CancellationToken.None);
+
+        Assert.Equal(2, files.Count);
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Client_ReportsABlock_WhenTheVerificationPageOutlastsTheCoolDowns()
+    {
+        var handler = new ScriptedHandler(VerificationHtml);
+
+        var failure = await Assert.ThrowsAsync<CodalSourceException>(() => Client(handler).GetAttachmentsAsync(Letter(1, "رویین"), CancellationToken.None));
+
+        Assert.Equal(CodalSourceFailure.Blocked, failure.Failure);
+        Assert.Equal(3, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Client_CallsAVerificationPageInsteadOfAFileThrottled_NotAnOldXls()
+    {
+        var failure = await Assert.ThrowsAsync<CodalSourceException>(() =>
+            Client(new ScriptedHandler(VerificationHtml), maxThrottleRetries: 0).DownloadAsync(new CodalAttachment("abcd", "x", true), CancellationToken.None));
+        var oldXls = await Assert.ThrowsAsync<CodalSourceException>(() =>
+            Client(new ScriptedHandler("ÐÏ\u0011à not a zip")).DownloadAsync(new CodalAttachment("abcd", "x", true), CancellationToken.None));
+
+        Assert.Equal(CodalSourceFailure.Blocked, failure.Failure);
+        Assert.Equal(CodalSourceFailure.InvalidFile, oldXls.Failure);
     }
 }

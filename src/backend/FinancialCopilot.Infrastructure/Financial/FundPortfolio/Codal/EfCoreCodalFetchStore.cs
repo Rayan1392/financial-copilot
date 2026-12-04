@@ -3,11 +3,12 @@ using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
 using FinancialCopilot.Infrastructure.Financial.Providers.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal;
 
 /// <summary>Change 179 «codal-fetch»: runs, their per-attachment rows and the funds' Codal symbols.</summary>
-public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db) : ICodalFetchStore
+public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db, ILogger<EfCoreCodalFetchStore> logger) : ICodalFetchStore
 {
     private const string Provider = FundMonthlyDisclosureProfile.ProviderName;
     private const int MaxItemsReturned = 1_000;
@@ -78,6 +79,12 @@ public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db) : ICoda
 
     public async Task AddItemAsync(CodalFetchItem item, CancellationToken cancellationToken)
     {
+        // BUG-104: every item Codal did not give is also logged, so it can be found and fetched again after a fix.
+        if (CodalFetchOutcomes.IsSourceFailure(item.Outcome))
+            logger.LogWarning(
+                "Codal fetch run {RunId}: {Outcome} for Codal symbol {CodalSymbol}, fund {FundSymbol}, period {PeriodEnd}, letter {TracingNo}, attachment {AttachmentId}: {Reason}",
+                item.RunId, item.Outcome, item.CodalSymbol, item.FundSymbol ?? "?", item.PeriodEndJalali, item.TracingNo,
+                item.AttachmentId, item.Message);
         db.FundPortfolioCodalFetchItems.Add(new FundPortfolioCodalFetchItemRow
         {
             Id = item.Id, RunId = item.RunId, TracingNo = item.TracingNo, AttachmentId = Truncate(item.AttachmentId, 200),

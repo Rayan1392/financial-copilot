@@ -27,6 +27,8 @@ const OUTCOME_LABELS: Record<CodalFetchOutcome, string> = {
   FundNotRegistered: "صندوق ثبت نشده",
   ImportRefused: "ثبت نشد",
   DownloadFailed: "خطای دریافت فایل",
+  LettersUnavailable: "فهرست اطلاعیه‌ها دریافت نشد",
+  AttachmentsUnavailable: "فهرست پیوست‌ها دریافت نشد",
 };
 
 const OUTCOME_TONE: Record<CodalFetchOutcome, "ok" | "muted" | "warning" | "error"> = {
@@ -38,12 +40,15 @@ const OUTCOME_TONE: Record<CodalFetchOutcome, "ok" | "muted" | "warning" | "erro
   FundNotRegistered: "warning",
   ImportRefused: "error",
   DownloadFailed: "error",
+  LettersUnavailable: "error",
+  AttachmentsUnavailable: "error",
 };
 
 const STATUS_LABELS: Record<CodalFetchRunView["run"]["status"], string> = {
   Queued: "در صف",
   Running: "در حال دریافت…",
   Succeeded: "تمام شد",
+  PartialSuccess: "تمام شد با خطا",
   Failed: "متوقف شد",
   Abandoned: "نیمه‌کاره ماند",
 };

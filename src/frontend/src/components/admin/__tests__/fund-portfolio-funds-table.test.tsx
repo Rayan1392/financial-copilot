@@ -104,13 +104,13 @@ describe("FundsTable", () => {
   it("searches and counts the matches, and sorts by a column", () => {
     render(<FundsTable funds={funds} error={null} />);
 
-    fireEvent.change(screen.getByPlaceholderText("جستجوی نماد یا نام صندوق"), {
+    fireEvent.change(screen.getByPlaceholderText("جست‌وجوی نماد یا نام صندوق"), {
       target: { value: "صندوق ر" },
     });
     expect(screen.getByTestId("funds-count")).toHaveTextContent("۱ از ۱۲ صندوق");
     expect(rowSymbols()).toEqual(["ر"]);
 
-    fireEvent.change(screen.getByPlaceholderText("جستجوی نماد یا نام صندوق"), {
+    fireEvent.change(screen.getByPlaceholderText("جست‌وجوی نماد یا نام صندوق"), {
       target: { value: "" },
     });
     fireEvent.click(screen.getByRole("button", { name: /ماه‌های ثبت‌شده/ }));
@@ -122,7 +122,7 @@ describe("FundsTable", () => {
     expect(screen.getByText("هنوز گزارشی ثبت نشده است.")).toBeInTheDocument();
 
     rerender(<FundsTable funds={funds} error={null} />);
-    fireEvent.change(screen.getByPlaceholderText("جستجوی نماد یا نام صندوق"), {
+    fireEvent.change(screen.getByPlaceholderText("جست‌وجوی نماد یا نام صندوق"), {
       target: { value: "ناموجود" },
     });
     expect(screen.getByText("صندوقی با «ناموجود» پیدا نشد.")).toBeInTheDocument();

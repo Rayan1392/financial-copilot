@@ -136,7 +136,7 @@ export function FundsTable({
           </span>
         </div>
         <label className="relative ms-auto w-full sm:w-64">
-          <span className="sr-only">جستجوی صندوق</span>
+          <span className="sr-only">جست‌وجوی صندوق</span>
           <Search className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
@@ -145,7 +145,7 @@ export function FundsTable({
               setQuery(event.target.value);
               setPage(1);
             }}
-            placeholder="جستجوی نماد یا نام صندوق"
+            placeholder="جست‌وجوی نماد یا نام صندوق"
             className="w-full rounded-lg border border-border bg-background py-1.5 pe-2 ps-8 text-xs outline-none focus:border-primary"
           />
         </label>
@@ -407,7 +407,7 @@ function CodalStrip({
           : "";
       const month = run.currentPeriodEndJalali
         ? ` — صورت وضعیت ${jalaliMonthLabel(run.currentPeriodEndJalali)}`
-        : " — جستجوی اطلاعیه‌ها";
+        : " — جست‌وجوی اطلاعیه‌ها";
       text = `در حال دریافت از کدال: ${fundText}${codalText}${month}`;
     }
   } else {

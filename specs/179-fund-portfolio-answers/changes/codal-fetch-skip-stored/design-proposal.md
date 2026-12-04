@@ -1,6 +1,6 @@
 # Design proposal: fetch from Codal's portfolio-report list and skip what is already stored
 
-Status: Proposed — not approved (revision 2, 2026-12-04, after the owner's clarification)
+Status: Gate A: Approved by Kamran on 2026-12-04 (revision 2; open question answered (a): register unknown funds automatically)
 
 ## Feature Folder   `179-fund-portfolio-answers/changes/codal-fetch-skip-stored`
 ## Layers / Area    backend|frontend · FinancialData

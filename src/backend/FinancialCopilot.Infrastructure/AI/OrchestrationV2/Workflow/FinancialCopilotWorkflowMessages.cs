@@ -101,7 +101,8 @@ internal sealed record AgentExecutedMessage(
     FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
-    FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null);
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null,
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null);
 
 internal sealed record ResultsComputedMessage(
     AiQueryRequest Request,
@@ -154,7 +155,8 @@ internal sealed record ResultsComputedMessage(
     FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
-    FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null);
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null,
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null);
 
 /// <summary>Feature 163: what an answered symbol-grounded fallback adds to the persisted turn.</summary>
 internal sealed record SymbolGroundedFallbackAnswer(
@@ -209,4 +211,5 @@ internal sealed record PersistenceCompletedMessage(
     FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard? FundPortfolioCard = null,
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
-    FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null);
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null,
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null);

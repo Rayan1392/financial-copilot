@@ -2241,6 +2241,13 @@ public static class ServiceCollectionExtensions
             FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.EfCoreMajorShareholdersReader>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.Answers.IGetMajorShareholdersCardUseCase,
             FinancialCopilot.Application.FinancialData.Shareholders.Answers.GetMajorShareholdersCardUseCase>();
+        // Change 182 «holder-holdings»: the reverse answer reads the newest lists through one shared ten-minute copy.
+        services.AddSingleton<FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.ShareholderHoldingsCache>();
+        services.AddScoped<FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.EfCoreShareholderHoldingsReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.Answers.IShareholderHoldingsReader,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.CachedShareholderHoldingsReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Shareholders.Answers.IGetShareholderHoldingsCardUseCase,
+            FinancialCopilot.Application.FinancialData.Shareholders.Answers.GetShareholderHoldingsCardUseCase>();
     }
 
     private static void AddGroundedAnalysis(IServiceCollection services, IConfiguration configuration)

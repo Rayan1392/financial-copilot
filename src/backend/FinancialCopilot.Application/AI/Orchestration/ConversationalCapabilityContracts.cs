@@ -95,6 +95,8 @@ public static class CapabilityExecutionRoutes
     public const string FundHolders = "fund_holders";
     // Feature 182: the major shareholders (1% or more) of one share and what changed (V2, fixed rules first, then the model).
     public const string MajorShareholders = "major_shareholders";
+    // Change 182 «holder-holdings»: which shares a holder, named in full or in part, is a major shareholder of (V2, gate routed).
+    public const string ShareholderHoldings = "shareholder_holdings";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -104,7 +106,7 @@ public static class CapabilityExecutionRoutes
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
         OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, ProductionSalesTrend,
-        FundPortfolio, FundHolders, MajorShareholders
+        FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings
     };
 }
 
@@ -370,6 +372,11 @@ public static class InitialConversationalCapabilityCatalog
                 Example("fa", "کی داره فولاد می‌فروشه؟")],
             [Slot("symbol", "symbol", true)], [Slot("period", "period", false), Slot("metricSet", "metric-list", false)], false)
             with { PromptOperations = FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersOperations.All },
+        // Change 182 «holder-holdings» (OQ-360): the reverse question, gate routed only; the holder's name travels in metricSet.
+        Definition(ShareholderHoldingsCapability.Code, CapabilityExecutionRoutes.ShareholderHoldings, "list", "shareholder-holdings",
+            [Alias("en", "shares a major shareholder holds"), Alias("fa", "سهم‌هایی که یک سهامدار عمده دارد")],
+            [Example("en", "which stocks does Iran Mineral hold"), Example("fa", "سازمان توسعه ونوسازی معادن سهامدار چه سهم‌هایی است؟")],
+            [], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -426,6 +433,7 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.FundPortfolio => ["fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.FundHolders => ["canonical_company_identity", "fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.MajorShareholders => ["canonical_company_identity", "tsetmc_major_shareholder_snapshots"],
+        CapabilityExecutionRoutes.ShareholderHoldings => ["tsetmc_major_shareholder_snapshots"],
         _ => throw new InvalidOperationException($"No governed data requirements exist for route '{route}'.")
     };
 

@@ -3,6 +3,18 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.53.0
+
+- Released on 2026-12-04 (MINOR: two Added items, one Fixed). Change 179 «codal-fetch» (admin «دریافت از کدال», PR #9),
+  «codal-fetch-schedule» (daily run on Jalali days 5-25 from 10:00 Tehran, PR #10), BUG-101 fund chosen by symbol on the
+  portfolio import (PR #8). The Telegram `/ask` line stays held back under `[Unreleased]`.
+- One migration runs on API start: `AddFundPortfolioCodalFetch` (two tables, `InvestmentFunds.CodalSymbol`).
+- Switches, default off: `CodalFundPortfolio__Enabled`, `CodalFundPortfolio__Schedule__Enabled` (then
+  `docker compose up -d api worker`). Then set «نماد کدال» = «رویین» on سورنافود.
+- Release commit on develop `chore(release): v1.53.0`; prod merge `5de08282`. The cloud session could not push the tag
+  (git tag push and the tag/release API are refused for that session type); the owner pushes the annotated tag `v1.53.0`
+  on `origin/prod`.
+
 ## Release 1.52.0
 
 - Released on 2026-12-04 (MINOR: notable Changed items). Feature 183 askable question catalog (chat home and mobile

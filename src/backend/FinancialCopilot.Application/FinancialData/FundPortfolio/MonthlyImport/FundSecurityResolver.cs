@@ -122,11 +122,28 @@ public sealed class FundSecurityResolver(FundSecurityMatchIndex index, IReadOnly
             share = found;
         }
 
+        return RightsOfShare(name, share);
+    }
+
+    /// <summary>
+    /// Rule f on a share already known, e.g. from the saved mapping of the rights name's base name («آریا دانا (تقدم)» and
+    /// «آریا دانا» → ولانا gives ولاناح). A share that is itself a rights symbol gives nothing.
+    /// </summary>
+    public FundSecurityResolution RightsOfShare(string normalizedName, FundInstrumentRef share)
+    {
+        ArgumentNullException.ThrowIfNull(share);
+        var name = FundSecurityName.Normalize(normalizedName);
+        if (string.IsNullOrWhiteSpace(share.Symbol) || IsRightsSymbol(share.Symbol))
+            return FundSecurityResolution.Review(name, FundSecurityReviewReasons.NoCandidate);
         var rightsSymbol = FundSecurityName.Normalize(share.Symbol) + RightsSuffix;
         var rights = index.BySymbol(rightsSymbol);
         if (!rights.Found) return FundSecurityResolution.Review(name, FundSecurityReviewReasons.RightsRowMissing, [rightsSymbol]);
         return From(name, FundSecurityRule.Rights, rights);
     }
+
+    /// <summary>Whether the name is a rights line: a «ح.»/«(تقدم)» name or a line the report types as a rights line.</summary>
+    public static bool IsRightsName(string normalizedName, FundEquitySecurityType? kind) =>
+        kind == FundEquitySecurityType.PreemptiveRight || FundSecurityNameRules.Clean(normalizedName).IsRights;
 
     private FundSecurityResolution ResolveBond(string name, string cleanName, IReadOnlyList<string> kinds)
     {

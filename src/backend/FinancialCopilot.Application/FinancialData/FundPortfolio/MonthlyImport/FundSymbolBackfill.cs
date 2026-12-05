@@ -112,6 +112,7 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
 
         var decisions = new List<(FundBackfillName Item, FundSecurityRule Rule, FundBackfillWrite Write)>();
         var review = new List<FundBackfillReview>();
+        var unmatchedRights = new List<(FundBackfillName Item, FundSecurityResolution Result)>();
         var skipped = 0;
         foreach (var name in names.Order(StringComparer.Ordinal))
         {
@@ -154,8 +155,20 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
             var result = resolver.Resolve(name, item.Kind);
             if (result.Instrument is { } matched)
                 decisions.Add((item, result.Rule, new FundBackfillWrite(name, matched.TradingInstrumentId, matched.Symbol, null, SaveMapping: true)));
+            else if (IsRightsName(name, item.Kind))
+                unmatchedRights.Add((item, result));
             else
                 review.Add(new FundBackfillReview(name, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines));
+        }
+
+        var byShareMapping = await FundRightsByShareMapping.ResolveAsync(
+            unmatchedRights.Select(pending => pending.Item.NormalizedName).ToArray(), importStore, resolver, cancellationToken);
+        foreach (var (item, result) in unmatchedRights)
+        {
+            if (byShareMapping.TryGetValue(item.NormalizedName, out var rights) && rights.Instrument is { } instrument)
+                decisions.Add((item, FundSecurityRule.Rights, new FundBackfillWrite(item.NormalizedName, instrument.TradingInstrumentId, instrument.Symbol, null, SaveMapping: true)));
+            else
+                review.Add(new FundBackfillReview(item.NormalizedName, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines));
         }
 
         var excludedFound = decisions.Where(decision => excluded.Contains(decision.Write.NormalizedName))
@@ -199,6 +212,5 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
             review.OrderByDescending(item => item.Lines).ThenBy(item => item.Name, StringComparer.Ordinal).ToArray(), excludedFound), false);
     }
 
-    private static bool IsRightsName(string name, FundEquitySecurityType? kind) =>
-        kind == FundEquitySecurityType.PreemptiveRight || FundSecurityNameRules.Clean(name).IsRights;
+    private static bool IsRightsName(string name, FundEquitySecurityType? kind) => FundSecurityResolver.IsRightsName(name, kind);
 }

@@ -78,3 +78,21 @@ Status: Gate A: Approved by Kamran on 2026-12-05 (Q1–Q4 as recommended). Gate 
 - [x] Backfill: a saved mapping that points a rights name at a non-rights symbol is «نیاز به بررسی» (`mapping-points-to-share`).
 - [x] API `excludedNames` and a «اعمال نشود» tick per matched row on the page; excluded names are neither written nor saved.
 - [x] Tests: unit (exclusion, rights mapping to the share), integration (base-name mapping not used for «(تقدم)» and «(نماد قدیمی حذف شده)»).
+
+## Follow-up: board variants and rights by the base name (2026-12-05, owner approved option «بله، با حق‌تقدم» and release 1.58.2 on a card)
+
+Owner, on «ح.گلتاش» (candidates شگل، شگلح، شگلح2–4): «برای اینگونه موارد اصلا نمادهایی که شماره دارن رو استفاده نکنه».
+71 of the 478 remaining needs-review names (103 lines) had only board variants, rights rows or duplicate rows of one symbol.
+
+- [x] `FundSecurityMatchIndex.Decide` and `ByBondNumbers`: a candidate whose symbol is another candidate's symbol plus one digit
+  (TSETMC board variants: شگلح2, انار3, فاران062) is dropped when both belong to one issuer (same company, same ISIN
+  characters 5–8, or neither has an ISIN); then a rights row («…ح») whose share is also a candidate is dropped. Numbered
+  symbols of another issuer (اراد19 / اراد193) stay candidates.
+- [x] Securities with the same symbol and the same instrument or company name are one security (duplicate company records,
+  «پترول»). A symbol whose rows carry different names (an old company whose symbol was reused, BUG-095) stays several.
+- [x] `FundRightsByShareMapping`: a rights name no rule matched takes the rights row of the share its base name is saved to
+  («آریا دانا (تقدم)» + «آریا دانا» → ولانا gives ولاناح). Used by the live import (`FundLineResolution`) and the backfill.
+- [x] Tests: unit (rights with board variants, fund unit and bond board variants, numbered symbol of another issuer,
+  duplicate rows of one symbol, rights from the base name's mapping and without it). Fund unit/integration tests pass;
+  the 2 `FundPortfolioAdminEndpointTests` unauthorized-path failures fail the same on clean `develop`.
+- [ ] Owner reruns the dry-run on 1.58.2 and sends the CSV before applying.

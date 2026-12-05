@@ -67,6 +67,8 @@ Implementation agents must use [implementation-checklist.md](./implementation-ch
   released v1.32.1: the light-theme emerald badge and phone topics reach 4.5:1).
   `equilibrium-below-lower-bound-label` (OQ-137, Gate A+B 2026-11-26, implemented locally: «زیر حد پایین» with the
   absolute value below the range, card and text answer).
+  `equilibrium-band-green-red` (Gate A+B 2026-12-05): the equilibrium price band uses the dials' six green/red band
+  tokens, green below the midpoint and red above it; the blue `--gauge-eq-*` tokens are gone.
   `equilibrium-distance-from-price` (OQ-164 to OQ-167, Gate A+B 2026-11-28, implemented locally, not released): the
   equilibrium card measures the distance to the lower bound, the midpoint and the upper bound from today's price and
   names the direction with a word («تا میانه ۳۳٫۲٪ رشد»); it replaces «تا میانهٔ بازه» and «زیر/بالای حد پایین» in new

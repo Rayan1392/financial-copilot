@@ -19,6 +19,7 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
     private static readonly string Running = nameof(ShareholderSyncStatus.Running);
     private static readonly string Completed = nameof(ShareholderSyncStatus.Completed);
     private static readonly string Abandoned = nameof(ShareholderSyncStatus.Abandoned);
+    private static readonly string Scheduled = nameof(ShareholderSyncTrigger.Scheduled);
 
     public async Task<ShareholderSyncRun?> GetActiveAllSymbolsRunAsync(CancellationToken cancellationToken)
     {
@@ -83,6 +84,14 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
     {
         var at = slot.ToUniversalTime();
         return db.MajorShareholderSyncRuns.AsNoTracking().AnyAsync(run => run.SlotAt == at, cancellationToken);
+    }
+
+    public Task<bool> HasCompletedScheduledRunSinceAsync(DateTimeOffset slot, CancellationToken cancellationToken)
+    {
+        var at = slot.ToUniversalTime();
+        return db.MajorShareholderSyncRuns.AsNoTracking().AnyAsync(
+            run => run.Trigger == Scheduled && run.Scope == AllSymbols && run.Status == Completed && run.SlotAt >= at,
+            cancellationToken);
     }
 
     public async Task ReportProgressAsync(

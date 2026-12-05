@@ -70,7 +70,9 @@ public sealed record AdminSubscriptionUserItem(
     bool IsLockedOut,
     string PlanCode,
     DateTimeOffset? EffectiveFromUtc,
-    DateTimeOffset? EffectiveToUtc);
+    DateTimeOffset? EffectiveToUtc,
+    string Source,
+    DateTimeOffset? LastExternalSyncAtUtc);
 
 public sealed record AdminOptionalSection<T>(string Status, T? Data, string? Reason = null);
 

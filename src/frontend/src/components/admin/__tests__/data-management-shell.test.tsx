@@ -28,7 +28,7 @@ function renderShell(pathname: string) {
 }
 
 describe("DataManagementShell (change 055)", () => {
-  it("shows the grouped menu, the back item and the external getCompanyId link", () => {
+  it("shows the grouped menu, the back item and the getCompanyId link", () => {
     renderShell("/admin/data");
 
     const menu = screen.getByRole("navigation", { name: "منوی عملیات داده" });
@@ -70,6 +70,15 @@ describe("DataManagementShell (change 055)", () => {
       "/admin/data",
     );
     expect(within(crumbs).getByText("CyclicalWaves v2")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("marks the monthly report page as the current page of the console", () => {
+    renderShell("/admin/getCompanyId");
+    const menu = screen.getByRole("navigation", { name: "منوی عملیات داده" });
+    expect(within(menu).getByRole("link", { name: "دریافت تولید و فروش ماهانه" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("keeps the fund-portfolio item active on its detail and report pages", () => {

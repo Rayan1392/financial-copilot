@@ -157,6 +157,44 @@ public sealed class MajorShareholders181DomainTests
     }
 
     [Theory]
+    [InlineData("2026-12-05T15:30:00Z", "2026-12-05T15:30:00Z", false)]   // Saturday 19:00 → the slot itself
+    [InlineData("2026-12-05T16:10:00Z", "2026-12-05T16:00:00Z", true)]    // 19:40 → follow-up 19:30
+    [InlineData("2026-12-05T20:29:00Z", "2026-12-05T20:00:00Z", true)]    // 23:59 → follow-up 23:30, the last one
+    [InlineData("2026-12-05T20:31:00Z", "2026-12-05T15:30:00Z", false)]   // Sunday 00:01 → only the slot catches up
+    [InlineData("2026-12-02T19:45:00Z", "2026-12-02T19:30:00Z", true)]    // Wednesday 23:15 → follow-up 23:00 of 22:00
+    [InlineData("2026-12-02T20:30:10Z", "2026-12-02T20:30:00Z", false)]   // Thursday 00:00 is its own slot
+    public void DueAttempt_WithFollowUps_RetriesEveryHalfHourUntilMidnight(string now, string expected, bool followUp)
+    {
+        Assert.True(ShareholderAttemptSchedule.TryParse(ShareholderAttemptSchedule.DefaultSlots, out var schedule));
+        var attempt = schedule.WithFollowUps(TimeSpan.FromMinutes(30)).DueAttempt(DateTimeOffset.Parse(now), TimeSpan.FromHours(6))!;
+        Assert.Equal(DateTimeOffset.Parse(expected), attempt.Moment);
+        Assert.Equal(followUp, attempt.IsFollowUp);
+    }
+
+    [Theory]
+    [InlineData("2026-12-05T15:30:00Z", "2026-12-05T16:00:00Z")]   // Saturday 19:00 → 19:30
+    [InlineData("2026-12-05T20:00:00Z", null)]                     // 23:30 → none left today
+    [InlineData("2026-12-05T15:29:00Z", null)]                     // 18:59: no slot today yet, Friday's day ended
+    public void NextFollowUp_StaysInsideTheSlotsDay(string now, string? expected)
+    {
+        Assert.True(ShareholderAttemptSchedule.TryParse(ShareholderAttemptSchedule.DefaultSlots, out var schedule));
+        Assert.Equal(expected is null ? null : DateTimeOffset.Parse(expected),
+            schedule.WithFollowUps(TimeSpan.FromMinutes(30)).NextFollowUp(DateTimeOffset.Parse(now))?.Moment);
+        Assert.Null(schedule.NextFollowUp(DateTimeOffset.Parse(now)));
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(-30)]
+    [InlineData(1441)]
+    public void FollowUpInterval_IsZeroOrFiveMinutesToADay(int minutes) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        {
+            Assert.True(ShareholderAttemptSchedule.TryParse(ShareholderAttemptSchedule.DefaultSlots, out var schedule));
+            schedule.WithFollowUps(TimeSpan.FromMinutes(minutes));
+        });
+
+    [Theory]
     [InlineData("Wednesday 22:00", true)]
     [InlineData("wednesday 22:00", false)]
     [InlineData("Wednesday 2200", false)]

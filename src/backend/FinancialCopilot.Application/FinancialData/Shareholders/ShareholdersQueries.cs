@@ -28,7 +28,11 @@ public sealed record ShareholderSyncStatusView(
     DateTimeOffset? NextAttempt,
     ShareholderPublication? LastPublication,
     ShareholderSyncRun? ActiveRun,
-    IReadOnlyList<ShareholderSyncRun> RecentRuns);
+    IReadOnlyList<ShareholderSyncRun> RecentRuns)
+{
+    /// <summary>Change «schedule-retry»: minutes between follow-ups of a moment that found nothing new; 0 when off.</summary>
+    public int FollowUpMinutes { get; init; }
+}
 
 public enum QueueAllSymbolsOutcome
 {
@@ -53,11 +57,12 @@ public sealed class ShareholdersQueries(
         var recent = await runs.ListRecentAsync(RecentRunCount, cancellationToken);
         var active = await runs.GetActiveAllSymbolsRunAsync(cancellationToken);
         var last = await runs.GetLastCompletedPublicationAsync(cancellationToken);
-        DateTimeOffset? next = settings.Enabled && settings.ScheduleEnabled
-            ? settings.Schedule.NextSlot(timeProvider.GetUtcNow())
-            : null;
+        var next = await settings.NextAttemptAsync(runs, timeProvider.GetUtcNow(), cancellationToken);
         var slots = settings.Schedule.Slots.Select(slot => $"{slot.Day} {slot.Time:HH\\:mm}").ToArray();
-        return new ShareholderSyncStatusView(settings.Enabled, settings.ScheduleEnabled, slots, next, last, active, recent);
+        return new ShareholderSyncStatusView(settings.Enabled, settings.ScheduleEnabled, slots, next, last, active, recent)
+        {
+            FollowUpMinutes = (int)settings.Schedule.FollowUpInterval.TotalMinutes
+        };
     }
 
     /// <summary>Queues a manual all-symbols run for the worker, or returns the run already queued or running.</summary>

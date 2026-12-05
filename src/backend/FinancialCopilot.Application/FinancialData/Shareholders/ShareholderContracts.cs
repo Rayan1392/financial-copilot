@@ -196,6 +196,12 @@ public interface IShareholderSyncRunStore
 
     Task<bool> IsSlotRecordedAsync(DateTimeOffset slot, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Change «schedule-retry»: a scheduled all-symbols run of a moment at or after <paramref name="slot"/> completed, so the
+    /// follow-ups of that slot are no longer needed.
+    /// </summary>
+    Task<bool> HasCompletedScheduledRunSinceAsync(DateTimeOffset slot, CancellationToken cancellationToken);
+
     /// <summary>Stores the counts and renews the lease of a running run.</summary>
     Task ReportProgressAsync(Guid runId, ShareholderRunCounts counts, string? lastError, TimeSpan lease, CancellationToken cancellationToken);
 
@@ -233,4 +239,33 @@ public sealed record ShareholderSyncSettings(
 
     /// <summary>Change «history-backfill»: the furthest day back a backfill may ask for.</summary>
     public int BackfillMaxDays { get; init; } = 400;
+
+    /// <summary>
+    /// Change «schedule-retry»: the scheduled moment the worker still has to handle now, if any — a due moment not yet
+    /// recorded, and for a follow-up only while no run of its slot has completed. The worker cycle, the backfill (which
+    /// steps aside for it) and the admin status all ask this one place.
+    /// </summary>
+    public async Task<ShareholderAttempt?> PendingAttemptAsync(
+        IShareholderSyncRunStore runs, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!Enabled || !ScheduleEnabled ||
+            Schedule.DueAttempt(now, CatchUpWindow) is not { } attempt ||
+            await runs.IsSlotRecordedAsync(attempt.Moment, cancellationToken))
+            return null;
+        return attempt.IsFollowUp && await runs.HasCompletedScheduledRunSinceAsync(attempt.Slot, cancellationToken)
+            ? null
+            : attempt;
+    }
+
+    /// <summary>Change «schedule-retry»: the next moment the worker will try: a pending follow-up, else the next slot.</summary>
+    public async Task<DateTimeOffset?> NextAttemptAsync(
+        IShareholderSyncRunStore runs, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!Enabled || !ScheduleEnabled) return null;
+        var next = Schedule.NextSlot(now);
+        return Schedule.NextFollowUp(now) is { } followUp && followUp.Moment < next &&
+               !await runs.HasCompletedScheduledRunSinceAsync(followUp.Slot, cancellationToken)
+            ? followUp.Moment
+            : next;
+    }
 }

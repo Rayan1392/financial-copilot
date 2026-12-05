@@ -3,6 +3,15 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.57.0
+
+- Released on 2026-12-05 (MINOR: one Added). Change 183 «funds-experimental-mark» (PR #19): the funds topic of the
+  question catalog shows «آزمایشی» and a note on web `/chat` and the phone sheet (`experimentalNote` added to the
+  catalog API). The Telegram `/ask` line stays held back under `[Unreleased]`.
+- No migration, no `.env` change, no Telegram gateway change.
+- Release commit on develop `chore(release): v1.57.0`, then develop merged into prod. Tag `v1.57.0` on `origin/prod`,
+  pushed by the owner (tag push refused from the cloud session).
+
 ## Release 1.56.1
 
 - Released on 2026-12-04 (PATCH: one Fixed). BUG-105 (also BUG-054), change 077 «use-understood-company-on-trend-route»,

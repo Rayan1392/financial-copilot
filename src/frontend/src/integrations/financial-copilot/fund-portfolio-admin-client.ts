@@ -237,14 +237,16 @@ export interface FundSymbolBackfillReport {
   statusFixedRows: number;
   matched: FundBackfillMatched[];
   needsReview: FundBackfillReview[];
+  /** Names the admin unticked and the run left out. */
+  excluded?: string[] | null;
 }
 
 export const fundPortfolioAdminApi = {
   /** Change unresolved-backfill: a dry run (apply false) or the real run; 409 BACKFILL_RUNNING while another apply runs. */
-  symbolBackfill: (apply: boolean) =>
+  symbolBackfill: (apply: boolean, excludedNames: string[] = []) =>
     financialCopilotApi<FundSymbolBackfillReport>(
       "/api/v1/admin/fund-portfolio-imports/symbol-backfill",
-      json("POST", { apply }),
+      json("POST", { apply, excludedNames }),
     ),
   preview: (file: File) => {
     const form = new FormData();

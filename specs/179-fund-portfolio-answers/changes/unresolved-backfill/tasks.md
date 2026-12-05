@@ -71,3 +71,10 @@ Status: Gate A: Approved by Kamran on 2026-12-05 (Q1–Q4 as recommended). Gate 
 - **Rights and retired symbols** (agreed with the `portfolio-accuracy` thread, 2026-12-05): «(تقدم)», «(حق تقدم)» and a leading «حق تقدم» are rights markers like «ح.»; a parenthesized «نماد قدیمی / حذف شده» marks a retired symbol, which is never matched ("retired-symbol").
 - **Port:** `IFundSecurityCatalog.MatchAsync` is replaced by `GetResolverAsync(funds)`; `FundSecurityMatchIndex.Match` keeps its behavior.
 - **Report row count:** «تعداد ردیف» in the CSV counts report lines (`FundEquityPeriodActivities`); the JSON also gives the snapshot rows (two per line).
+
+## Follow-up: BUG-108 (2026-12-05, owner approved the fix and release 1.58.1 on a card)
+
+- [x] `EfCoreFundPortfolioImportStore.ReadMappingsAsync`: a rights or retired-symbol name never takes its base name's mapping (import, card, Feature 180 and backfill read through it).
+- [x] Backfill: a saved mapping that points a rights name at a non-rights symbol is «نیاز به بررسی» (`mapping-points-to-share`).
+- [x] API `excludedNames` and a «اعمال نشود» tick per matched row on the page; excluded names are neither written nor saved.
+- [x] Tests: unit (exclusion, rights mapping to the share), integration (base-name mapping not used for «(تقدم)» and «(نماد قدیمی حذف شده)»).

@@ -39,6 +39,7 @@ public static class FundSecurityReviewReasons
     public const string NoNumber = "no-number";
     public const string RightsRowMissing = "rights-row-missing";
     public const string RetiredSymbol = "retired-symbol";
+    public const string MappingPointsToShare = "mapping-points-to-share";
 }
 
 /// <summary>The decision for one name: the instrument when exactly one security fits, else the reason and candidates.</summary>
@@ -177,7 +178,8 @@ public sealed class FundSecurityResolver(FundSecurityMatchIndex index, IReadOnly
 
     private static IEnumerable<string> Symbols(FundIndexMatch match) => match.Candidates.Select(candidate => candidate.Symbol);
 
-    private static bool IsRightsSymbol(string symbol)
+    /// <summary>A rights symbol: the share symbol followed by «ح».</summary>
+    public static bool IsRightsSymbol(string symbol)
     {
         var normalized = FundSecurityName.Normalize(symbol);
         return normalized.Length > 1 && normalized.EndsWith(RightsSuffix, StringComparison.Ordinal);

@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.FinancialData.FundPortfolio;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Domain.Financial.FundPortfolio;
 using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
@@ -51,7 +52,7 @@ public sealed class FundSymbolBackfillPostgreSqlTests(FundPortfolioImport179Post
         Assert.True(await NullRowsAsync(db, target) > 0);
 
         // Dry run: reported, nothing written.
-        var dryRun = await UseCase(db, catalogDb, store, notifier).ExecuteAsync(false, "admin", "corr-1", CancellationToken.None);
+        var dryRun = await UseCase(db, catalogDb, store, notifier).ExecuteAsync(false, [], "admin", "corr-1", CancellationToken.None);
         var planned = Assert.Single(dryRun.Report!.Matched, item => item.Name == target);
         Assert.Equal(("exact-name", "آزمونا"), (planned.Rule, planned.Symbol));
         Assert.True(planned.Lines > 0);
@@ -59,7 +60,7 @@ public sealed class FundSymbolBackfillPostgreSqlTests(FundPortfolioImport179Post
         Assert.Equal(before, await StateAsync(db));
 
         // Apply: both tables, every row of the name; the mapping is saved as the backfill's.
-        var applied = (await UseCase(db, catalogDb, store, notifier).ExecuteAsync(true, "admin", "corr-2", CancellationToken.None)).Report!;
+        var applied = (await UseCase(db, catalogDb, store, notifier).ExecuteAsync(true, [], "admin", "corr-2", CancellationToken.None)).Report!;
         var written = Assert.Single(applied.Matched, item => item.Name == target);
         Assert.Equal((planned.Lines, planned.SnapshotRows), (written.Lines, written.SnapshotRows));
         Assert.Equal(0, await NullRowsAsync(db, target));
@@ -80,10 +81,37 @@ public sealed class FundSymbolBackfillPostgreSqlTests(FundPortfolioImport179Post
         db.ChangeTracker.Clear();
         var afterFirst = await StateAsync(db);
         var mappingsAfterFirst = await MappingsAsync(db);
-        var again = (await UseCase(db, catalogDb, store, notifier).ExecuteAsync(true, "admin", "corr-3", CancellationToken.None)).Report!;
+        var again = (await UseCase(db, catalogDb, store, notifier).ExecuteAsync(true, [], "admin", "corr-3", CancellationToken.None)).Report!;
         Assert.All(again.Matched, item => Assert.Equal((0, 0), (item.Lines, item.SnapshotRows)));
         Assert.Equal(afterFirst, await StateAsync(db));
         Assert.Equal(mappingsAfterFirst, await MappingsAsync(db));
+    }
+
+    [SkippableFact]
+    public async Task ARightsLine_NeverTakesTheMappingOfItsBaseName()
+    {
+        // 2026-12-05: «آریا دانا (تقدم)» read the mapping saved for «آریا دانا» (ولانا) through the base-name fallback.
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateProviderContext();
+        var store = new EfCoreFundPortfolioImportStore(db);
+        var share = Guid.NewGuid();
+        foreach (var (raw, instrument) in new[] { ("آریا دانا", share), ("ملی صنایع مس ایران", Guid.NewGuid()) })
+            db.FundPortfolioGovernedMappings.Add(new FundPortfolioGovernedMappingRow
+            {
+                Id = Guid.NewGuid(), MappingType = FundPortfolioMappingReviewType.SecurityNameMapping, RawValue = raw, NormalizedValue = raw,
+                ResolutionJson = System.Text.Json.JsonSerializer.Serialize(new { tradingInstrumentId = instrument, symbol = "x" }),
+                IsApproved = true, ResolvedByActorId = "admin", ResolvedAtUtc = DateTimeOffset.UtcNow
+            });
+        await db.SaveChangesAsync();
+        var rights = FundSecurityName.Normalize("آریا دانا (تقدم)");
+        var retired = FundSecurityName.Normalize("آریا دانا (نماد قدیمی حذف شده)");
+        var symbol = FundSecurityName.Normalize("ملی صنایع مس ایران (فملی)");
+
+        var mappings = await store.GetMappingsAsync([rights, retired, symbol], CancellationToken.None);
+
+        Assert.False(mappings.ContainsKey(rights));
+        Assert.False(mappings.ContainsKey(retired));
+        Assert.True(mappings.ContainsKey(symbol));
     }
 
     private static BackfillFundSecuritySymbolsUseCase UseCase(

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Domain.Financial.FundPortfolio;
 using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
@@ -167,6 +168,43 @@ public sealed class FundPortfolioAccuracy107Tests
         Assert.Equal(2, lines.Length);
         Assert.Contains(card.DataQuality!, item => item.Code == "KIND_COLLISION");
         Assert.Equal(34, card.HoldingsCount);
+    }
+
+    [Fact]
+    public void Text_SaysWhatMovedEachHolding_InTheSameFiguresAsTheCard()
+    {
+        var card = GoldenCard();
+        var text = FundPortfolioTextComposer.Compose(card);
+
+        Assert.Contains("کل دارایی‌ها: ۱۹۳ میلیارد تومان", text);
+        Assert.Contains("۳۴ نماد در پایان ماه؛ وزن ده نماد اول ۶۴٫۳٪", text);
+        Assert.Contains("بر اساس شرکت ناشر: ۳۳ ناشر؛ وزن ده ناشر اول ۶۶٫۱٪", text);
+        Assert.Contains("رپویا — افزایش ۱۳۰۰ درصدی تعداد سهام ناشی از افزایش سرمایه؛ بدون خرید و فروش طی دوره", text);
+        Assert.Contains("معاملات بسته‌شده طی دوره: ۵ نماد؛ خرید ۹٫۴۸ میلیارد تومان و فروش ۹٫۶۴ میلیارد تومان", text);
+        Assert.Contains("خرید ماه ۷۹٫۹ میلیارد تومان و فروش ماه ۱۲۴ میلیارد تومان", text);
+        Assert.Contains("جابه‌جایی نماد", text);
+        Assert.Contains("کاریز — انتقال از نماد قدیمی", text);
+        Assert.DoesNotContain("۰ میلیارد", text);
+    }
+
+    // ---- Shared amount wording (AC-09; the frontend reads the same fixture) ----
+
+    [Fact]
+    public void AmountsAndWeights_FollowTheSharedFixture()
+    {
+        using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Shared", "fund-amount-format.json")));
+        foreach (var item in fixture.RootElement.GetProperty("amounts").EnumerateArray())
+            Assert.Equal((item.GetProperty("value").GetString()!, item.GetProperty("unit").GetString()!),
+                FundAmountFormat.Amount(item.GetProperty("rial").GetDecimal()));
+        foreach (var item in fixture.RootElement.GetProperty("weights").EnumerateArray())
+            Assert.Equal(item.GetProperty("text").GetString(), FundAmountFormat.Weight((decimal)item.GetProperty("fraction").GetDouble()));
+    }
+
+    [Fact]
+    public void ANonZeroAmount_IsNeverZero()
+    {
+        foreach (var rial in new[] { 1m, 9m, 10m, 9_999m, 10_000m, 9_999_999m, 10_000_000m, 1_000_000_000m, 9_999_999_999m })
+            Assert.NotEqual("۰", FundAmountFormat.Amount(rial).Value);
     }
 
     // ---- Movement rules (synthetic) ----

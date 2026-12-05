@@ -1,16 +1,20 @@
 using System.Globalization;
 using System.Text;
+using FinancialCopilot.Domain.Financial.FundPortfolio;
 
 namespace FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 
 /// <summary>
 /// Feature 179 (requirements 21–22): the one text of the fund card. It is the stored message text, the API text and
-/// the Telegram reply. Amounts are «میلیارد تومان» with Persian digits (OQ-309). No advice wording.
+/// the Telegram reply. Amounts use <see cref="FundAmountFormat"/> (change portfolio-accuracy: the unit follows the size,
+/// OQ-309 for large amounts) with Persian digits. No advice wording.
 /// </summary>
 public static class FundPortfolioTextComposer
 {
     private static readonly string[] MonthNames =
         ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+
+    public const int CorporateActionLines = 3;
 
     public static string Compose(FundPortfolioCard card)
     {
@@ -21,20 +25,66 @@ public static class FundPortfolioTextComposer
             .Append("؛ وضعیت لحظه‌ای نیست.").Append('\n').Append('\n');
 
         if (card.TotalAssets is { } total)
-            builder.Append("• کل دارایی‌ها: ").Append(BillionToman(total)).Append(" میلیارد تومان").Append('\n');
-        var top = card.Holdings.Take(3).Select(item => $"{item.Symbol ?? item.Name} {Percent(item.EndingWeight)}").ToArray();
+            builder.Append("• کل دارایی‌ها: ").Append(FundAmountFormat.AmountText(total)).Append('\n');
+        var top = card.Holdings.Take(3).Select(item => $"{item.Symbol ?? item.Name} {FundAmountFormat.Weight(item.EndingWeight)}").ToArray();
         if (top.Length > 0)
             builder.Append("• بزرگ‌ترین دارایی‌ها: ").Append(string.Join("، ", top)).Append('\n');
         builder.Append("• ").Append(Integer(card.HoldingsCount)).Append(" نماد در پایان ماه؛ وزن ده نماد اول ")
-            .Append(Percent(card.TopTenWeight)).Append('\n');
+            .Append(FundAmountFormat.Weight(card.TopTenWeight)).Append('\n');
+        if (card.IssuerConcentration is { } issuers && (issuers.Count != card.HoldingsCount || issuers.TopTenWeight != card.TopTenWeight))
+            builder.Append("• بر اساس شرکت ناشر: ").Append(Integer(issuers.Count)).Append(" ناشر؛ وزن ده ناشر اول ")
+                .Append(FundAmountFormat.Weight(issuers.TopTenWeight)).Append('\n');
         builder.Append("• تغییرات ماه: ").Append(Integer(card.Counts.NewEntries)).Append(" ورود، ")
             .Append(Integer(card.Counts.FullExits)).Append(" خروج کامل، ")
             .Append(Integer(card.Counts.Increases)).Append(" افزایش، ")
-            .Append(Integer(card.Counts.Decreases)).Append(" کاهش").Append('\n');
-        builder.Append("• خرید ماه ").Append(BillionToman(card.Purchases)).Append(" و فروش ماه ")
-            .Append(BillionToman(card.Sales)).Append(" میلیارد تومان");
-        if (card.BonusShareLines > 0) builder.Append(" (سهام جایزهٔ افزایش سرمایه در خرید شمرده نشده)");
+            .Append(Integer(card.Counts.Decreases)).Append(" کاهش");
+        if (card.Counts.CorporateActionOnly > 0)
+            builder.Append("، ").Append(Integer(card.Counts.CorporateActionOnly)).Append(" تغییر ناشی از افزایش سرمایه");
+        if (card.Counts.Transfers > 0)
+            builder.Append("، ").Append(Integer(card.Counts.Transfers)).Append(" انتقال نماد");
+        builder.Append('\n');
+        builder.Append("• خرید ماه ").Append(FundAmountFormat.AmountText(card.Purchases)).Append(" و فروش ماه ")
+            .Append(FundAmountFormat.AmountText(card.Sales));
+        var notes = new List<string>();
+        if (card.BonusShareLines > 0) notes.Add("سهام جایزهٔ افزایش سرمایه در خرید شمرده نشده");
+        if (card.TransferPurchases > 0 || card.TransferSales > 0)
+            notes.Add($"شامل {FundAmountFormat.AmountText(Math.Max(card.TransferPurchases, card.TransferSales))} جابه‌جایی نماد");
+        if (notes.Count > 0) builder.Append(" (").Append(string.Join("؛ ", notes)).Append(')');
+        builder.Append('\n');
+
+        if (card.ClosedWithinPeriod is { Count: > 0 } closed)
+            builder.Append("• معاملات بسته‌شده طی دوره: ").Append(Integer(closed.Count)).Append(" نماد؛ خرید ")
+                .Append(FundAmountFormat.AmountText(closed.Purchases)).Append(" و فروش ").Append(FundAmountFormat.AmountText(closed.Sales))
+                .Append('\n');
+
+        foreach (var holding in card.Holdings.Concat(card.FullExits)
+                     .Where(item => item.Cause is nameof(FundPositionChangeCause.CorporateAction) or nameof(FundPositionChangeCause.Mixed) &&
+                                    item.CapitalIncreaseQuantity != 0)
+                     .Take(CorporateActionLines))
+            builder.Append("• ").Append(CorporateActionSentence(holding)).Append('\n');
+        foreach (var holding in card.Holdings.Where(item => item.Transfer is not null).Take(CorporateActionLines))
+            builder.Append("• ").Append(holding.Symbol ?? holding.Name).Append(" — انتقال از نماد قدیمی؛ خرید و فروش واقعی نبوده است").Append('\n');
+        if (card.DataQuality is { Count: > 0 } issues)
+            builder.Append("• ").Append(Integer(issues.Count)).Append(" ردیف با اعداد خود گزارش نمی‌خواند؛ علت تغییر آن‌ها نامشخص است").Append('\n');
         return builder.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// «رپویا — افزایش ۱۳۰۰ درصدی تعداد سهام ناشی از افزایش سرمایه؛ بدون خرید و فروش طی دوره»; with trades as well, the
+    /// part of the change that was traded.
+    /// </summary>
+    public static string CorporateActionSentence(FundPortfolioHolding holding)
+    {
+        var name = holding.Symbol ?? holding.Name;
+        var total = holding.QuantityChangePercent is { } percent ? PercentNumber(percent) : null;
+        if (holding.Cause == nameof(FundPositionChangeCause.CorporateAction))
+            return total is null
+                ? $"{name} — {Shares(holding.CapitalIncreaseQuantity)} سهم ناشی از افزایش سرمایه؛ بدون خرید و فروش طی دوره"
+                : $"{name} — افزایش {total} درصدی تعداد سهام ناشی از افزایش سرمایه؛ بدون خرید و فروش طی دوره";
+        var traded = holding.TradeChangePercent is { } trade ? PercentNumber(trade) : null;
+        return total is null || traded is null
+            ? $"{name} — {Shares(holding.CapitalIncreaseQuantity)} سهم ناشی از افزایش سرمایه، به‌علاوهٔ خرید و فروش طی دوره"
+            : $"{name} — تغییر {total} درصدی تعداد سهام؛ {traded} درصد ناشی از معاملات و بقیه ناشی از افزایش سرمایه";
     }
 
     /// <summary>«برای صندوق اهرم هنوز گزارش پرتفوی ثبت نشده است.»</summary>
@@ -68,6 +118,15 @@ public static class FundPortfolioTextComposer
         fraction is { } value
             ? Digits(Math.Round(value * 100m, 1, MidpointRounding.AwayFromZero).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', '٫')) + "٪"
             : "—";
+
+    private static string PercentNumber(decimal percent)
+    {
+        var rounded = Math.Round(percent, Math.Abs(percent) >= 10m ? 0 : 1, MidpointRounding.AwayFromZero);
+        return Digits(rounded.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', '٫').Replace("-", "−"));
+    }
+
+    private static string Shares(decimal value) =>
+        Digits(value.ToString("#,##0", CultureInfo.InvariantCulture).Replace(',', '٬'));
 
     private static string Year(int value) => Digits(value.ToString(CultureInfo.InvariantCulture));
 

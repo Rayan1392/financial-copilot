@@ -30,7 +30,8 @@ public sealed partial class EfCoreFundPortfolioImportStore : IFundPortfolioCardS
             .Select(row => new
             {
                 row.SourceSheetId, row.SourceLogicalRow, row.RawSecurityName, row.NormalizedSecurityName, row.SecurityType,
-                row.TradingInstrumentId, row.PurchasedQuantity, row.PurchaseCostAmount, row.SoldQuantity, row.SaleProceedsAmount
+                row.TradingInstrumentId, row.PurchasedQuantity, row.PurchaseCostAmount, row.SoldQuantity, row.SaleProceedsAmount,
+                row.KnownCorporateActionAdjustment
             })
             .ToListAsync(cancellationToken);
         var snapshots = (await db.FundEquityPositionSnapshots.AsNoTracking().Where(row => row.ReportId == reportId)
@@ -54,7 +55,7 @@ public sealed partial class EfCoreFundPortfolioImportStore : IFundPortfolioCardS
                 row.RawSecurityName, row.NormalizedSecurityName, row.SecurityType, row.TradingInstrumentId,
                 beginning?.Quantity ?? 0m, row.PurchasedQuantity ?? 0m, row.PurchaseCostAmount, row.SoldQuantity ?? 0m,
                 row.SaleProceedsAmount, ending?.Quantity ?? 0m, ending?.MarketOrNetSaleValue,
-                ending?.WeightOfTotalAssetsPercentage / 100m);
+                ending?.WeightOfTotalAssetsPercentage / 100m, Math.Abs(row.KnownCorporateActionAdjustment ?? 0m));
         }).ToArray();
 
         return new FundPortfolioCardSource(

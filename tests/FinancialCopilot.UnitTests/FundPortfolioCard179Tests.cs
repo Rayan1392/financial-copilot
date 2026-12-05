@@ -93,7 +93,9 @@ public sealed class FundPortfolioCard179Tests
         Assert.Equal(600, holding.BeginningQuantity);
         Assert.True(holding.BonusShares);
         Assert.Equal(0, card.Purchases);
-        Assert.Equal(new FundPortfolioChangeCounts(0, 0, 1, 0, 0), card.Counts);
+        // Change portfolio-accuracy: the 600 partly paid shares leave without a sale or a transfer of the same
+        // quantity, so the report does not explain the month; the holding still grew, and is also counted as unclear.
+        Assert.Equal(new FundPortfolioChangeCounts(0, 0, 1, 0, 0, Unclear: 1), card.Counts);
         Assert.Empty(card.FullExits);
     }
 

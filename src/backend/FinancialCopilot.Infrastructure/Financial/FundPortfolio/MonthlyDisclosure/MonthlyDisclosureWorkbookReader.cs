@@ -176,8 +176,17 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         var columns = new Dictionary<(Block, Field), int>();
         var block = Block.None;
         var quantityColumns = 0;
+        int? capitalIncreaseColumn = null;
         foreach (var (column, label) in layout?.Labels ?? [])
         {
+            // Change portfolio-accuracy (BUG-107): shares received without trading («افزایش سرمایه», «سهام جایزه»,
+            // «تجزیه») have a column of their own in many templates; it is not a purchase.
+            if (IsCapitalIncreaseLabel(label))
+            {
+                capitalIncreaseColumn ??= column;
+                continue;
+            }
+
             if (label.Contains("تعداد", StringComparison.Ordinal))
             {
                 block = ++quantityColumns switch { 1 => Block.Beginning, 2 => Block.Purchase, 3 => Block.Sale, 4 => Block.Ending, _ => Block.None };
@@ -243,14 +252,18 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
                 Quantity(Block.Purchase), Amount(Block.Purchase, Field.Cost) ?? Amount(Block.Purchase, Field.Value),
                 Quantity(Block.Sale), Math.Abs(Amount(Block.Sale, Field.Proceeds) ?? Amount(Block.Sale, Field.Value) ?? 0m),
                 Quantity(Block.Ending), Amount(Block.Ending, Field.Price), Amount(Block.Ending, Field.Cost), Amount(Block.Ending, Field.Value),
-                Amount(Block.Ending, Field.Weight));
+                Amount(Block.Ending, Field.Weight),
+                capitalIncreaseColumn is { } increaseColumn ? Math.Abs(grid.Number(row, increaseColumn) ?? 0m) : 0m);
             sumEndingValue += line.EndingValue ?? 0m;
             sectionLines.Add(line);
             if (weightColumn > 0 && grid.Cell(row, weightColumn)?.Formula is { } formula && Denominator(formula) is { } denominator)
                 weightDenominators.Add(denominator);
             if (line.ReconciliationDifference != 0)
                 issues.Add(new(FundDisclosureIssueSeverity.Warning, "ROW_NOT_RECONCILED",
-                    $"«{line.RawName}»: اول دوره + خرید − فروش با پایان دوره {line.ReconciliationDifference:N0} اختلاف دارد.", grid.Name, $"A{row}"));
+                    line.CapitalIncreaseQuantity == 0
+                        ? $"«{line.RawName}»: اول دوره + خرید − فروش با پایان دوره {line.ReconciliationDifference:N0} اختلاف دارد."
+                        : $"«{line.RawName}»: اول دوره + افزایش سرمایه + خرید − فروش با پایان دوره {line.ReconciliationDifference:N0} اختلاف دارد.",
+                    grid.Name, $"A{row}"));
         }
 
         lines.AddRange(ScaleWeights(sectionLines));
@@ -400,6 +413,13 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         if (!match.Success) return true;
         var month = Array.IndexOf(JalaliMonths, match.Groups[2].Value) + 1;
         return month == 0 || $"{match.Groups[3].Value}/{month:00}/{int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture):00}" == periodJalali;
+    }
+
+    private static bool IsCapitalIncreaseLabel(string label)
+    {
+        var text = Compact(label);
+        return text.Contains("افزایشسرمایه", StringComparison.Ordinal) || text.Contains("سهامجایزه", StringComparison.Ordinal) ||
+               text.Contains("تجزیه", StringComparison.Ordinal);
     }
 
     private static bool IsBlank(XlsxCell? cell) => cell is null || string.IsNullOrWhiteSpace(cell.Value);

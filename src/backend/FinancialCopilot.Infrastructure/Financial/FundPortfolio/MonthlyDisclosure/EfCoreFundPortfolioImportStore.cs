@@ -376,7 +376,12 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
         var raw = Truncate(line.RawName, 1000);
         var normalized = Truncate(line.NormalizedName, 1000);
         var address = $"{line.SheetName}!{line.SourceRow}";
-        var evidence = JsonSerializer.Serialize(new { section = line.Section.ToString(), sheet = line.SheetName, row = line.SourceRow, bonusShares = line.IsBonusShares }, Json);
+        var evidence = JsonSerializer.Serialize(new
+        {
+            section = line.Section.ToString(), sheet = line.SheetName, row = line.SourceRow, bonusShares = line.IsBonusShares,
+            capitalIncrease = line.CapitalIncreaseQuantity, isRights = line.Kind == FundEquitySecurityType.PreemptiveRight,
+            isRetiredSymbol = FundSecurityName.IsRetiredSymbol(line.NormalizedName)
+        }, Json);
 
         FundEquityPositionSnapshotRow Snapshot(FundPositionState state) => new()
         {
@@ -415,6 +420,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
                 _ => FundEquityActivityClassification.Unknown
             },
             QuantityReconciliationDifference = line.ReconciliationDifference,
+            KnownCorporateActionAdjustment = line.CapitalIncreaseQuantity == 0 ? null : line.CapitalIncreaseQuantity,
             ReconciliationStatus = line.ReconciliationDifference == 0 ? FundEquityReconciliationStatus.Reconciled : FundEquityReconciliationStatus.Unreconciled,
             SourceLogicalRow = line.SourceRow, SourceSheetId = sheetId, SourceAddress = Truncate(address, 1000), SourceRevision = commit.Revision,
             ImportedAtUtc = commit.ImportedAtUtc, ParserProfileVersion = FundMonthlyDisclosureProfile.Version, SourceEvidenceJson = evidence

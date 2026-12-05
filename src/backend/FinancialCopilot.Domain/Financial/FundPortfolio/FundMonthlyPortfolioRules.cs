@@ -38,9 +38,12 @@ public static class FundHoldingChange
     public static bool IsBonusShares(decimal purchasedQuantity, decimal purchaseCost) =>
         purchasedQuantity > 0 && purchaseCost == 0;
 
-    /// <summary>Beginning + purchased − sold − ending; zero when the row reconciles.</summary>
-    public static decimal ReconciliationDifference(decimal beginning, decimal purchased, decimal sold, decimal ending) =>
-        beginning + purchased - sold - ending;
+    /// <summary>
+    /// Beginning + capital increase + purchased − sold − ending; zero when the row reconciles. The capital increase is
+    /// the report's own column («افزایش سرمایه», change portfolio-accuracy); zero when the report has none.
+    /// </summary>
+    public static decimal ReconciliationDifference(decimal beginning, decimal purchased, decimal sold, decimal ending, decimal capitalIncrease = 0m) =>
+        beginning + capitalIncrease + purchased - sold - ending;
 
     /// <summary>Change of the share count in percent of the beginning count; null when the fund did not hold it.</summary>
     public static decimal? QuantityChangePercent(decimal beginningQuantity, decimal endingQuantity) =>
@@ -163,6 +166,22 @@ public sealed record FundSecurityName
     }
 
     /// <summary>
+    /// Change portfolio-accuracy (BUG-107): a parenthesized «تقدم» or «حق تقدم» marks a rights line written after the
+    /// company name: «گلتاش (تقدم)». Such a line is a different instrument from the company's share.
+    /// </summary>
+    public static bool HasRightsMarker(string? value) =>
+        ParenthesizedWords(value).Any(word => word is "تقدم" or "حق تقدم");
+
+    /// <summary>
+    /// Change portfolio-accuracy (BUG-107): a parenthesized note that the line is the old, removed symbol of the
+    /// security: «بيمه زندگي كاريزما(نمادقدیمی حذف شده)». Such a line is never matched by its base name.
+    /// </summary>
+    public static bool IsRetiredSymbol(string? value) =>
+        ParenthesizedWords(value).Any(word => word.Contains("نماد قدیمی", StringComparison.Ordinal) ||
+                                              word.Contains("نمادقدیمی", StringComparison.Ordinal) ||
+                                              word.Contains("حذف شده", StringComparison.Ordinal));
+
+    /// <summary>
     /// BUG-095: a market catalog «symbol» made only of digits is a TSETMC instrument code, not a symbol
     /// («17403065366457237» next to «آواپارس»). Such rows are never matched or offered.
     /// </summary>
@@ -200,7 +219,7 @@ public static class FundInstrumentKindRule
             name.StartsWith("سکه", StringComparison.Ordinal) || name.StartsWith("گواهی سکه", StringComparison.Ordinal))
             return FundEquitySecurityType.CommodityCertificate;
         if (name.StartsWith("ح.", StringComparison.Ordinal) || name.StartsWith("ح ", StringComparison.Ordinal) ||
-            name.Contains("حق تقدم", StringComparison.Ordinal))
+            name.Contains("حق تقدم", StringComparison.Ordinal) || FundSecurityName.HasRightsMarker(name))
             return FundEquitySecurityType.PreemptiveRight;
         return FundEquitySecurityType.OrdinaryEquity;
     }

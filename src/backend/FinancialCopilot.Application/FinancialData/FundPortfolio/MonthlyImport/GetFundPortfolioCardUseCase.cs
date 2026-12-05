@@ -75,14 +75,28 @@ public sealed class GetFundPortfolioCardUseCase(
 }
 
 /// <summary>
-/// Feature 179: the one computation of the card from the stored lines of a report (requirements 18–19).
-/// Lines of one instrument, and partly paid lines linked to their main name (OQ-310), are added together before
-/// their change is classified. Bonus shares (zero-cost purchases) are left out of the month's purchases.
+/// Feature 179: the one computation of the card from the stored lines of a report (requirements 18–19), as changed by
+/// change portfolio-accuracy (BUG-107):
+/// <list type="bullet">
+/// <item>lines of one instrument and kind, and partly paid lines linked to their main name (OQ-310), are one holding;
+/// a rights line is never added to a share line (a collision is a data-quality item);</item>
+/// <item>each holding's month is a <see cref="FundPositionMovement"/>: trades, corporate actions (the report's capital
+/// increase column, and zero-cost purchases per OQ-310) and identifier transfers apart;</item>
+/// <item>a line whose name says it is the old, removed symbol, and that leaves with exactly the quantity another line of
+/// the same name enters with, is a transfer to that line; so is such a pair linked by an admin mapping. Without that
+/// evidence the two lines stay apart and are only marked as a possible transfer;</item>
+/// <item>holdings traded within the month but held at neither end are «closed within the period»;</item>
+/// <item>concentration is given per instrument and per issuer, both over total assets.</item>
+/// </list>
+/// Month purchases and sales are the sums of every source line (bonus shares left out), as in the report.
 /// </summary>
 public static class FundPortfolioCardBuilder
 {
     public const int TopHoldings = 10;
     public const int LargestTrades = 5;
+    public const string RetiredSymbolEvidence = "retired-symbol-marker";
+    public const string SavedMappingEvidence = "saved-mapping";
+    public const string SameInstrumentEvidence = "same-instrument";
 
     public static FundPortfolioCard Build(
         FundIdentity fund,
@@ -109,22 +123,94 @@ public static class FundPortfolioCardBuilder
             return ($"n:{main}", null, null);
         }
 
-        var holdings = source.Lines
-            .Select(line => (Line: line, Key: KeyOf(line)))
+        var dataQuality = new List<FundPortfolioDataQualityItem>();
+        var keyed = source.Lines.Select(line => (Line: line, Key: KeyOf(line))).ToList();
+
+        // A rights line is a different instrument from the share: never add the two together, even under one key.
+        var collisions = keyed.Where(item => item.Key.InstrumentId is not null)
             .GroupBy(item => item.Key.Key, StringComparer.Ordinal)
-            .Select(group => ToHolding(group.Key, group.Select(item => item.Line).ToArray(), group.First().Key.InstrumentId,
-                group.Select(item => item.Key.MappedSymbol).FirstOrDefault(symbol => symbol is not null), instruments))
+            .Where(group => group.Any(item => IsRights(item.Line)) && group.Any(item => !IsRights(item.Line)))
+            .Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
+        foreach (var key in collisions)
+            dataQuality.Add(new(keyed.First(item => item.Key.Key == key && IsRights(item.Line)).Line.RawName, "KIND_COLLISION", 0m));
+        var groups = keyed
+            .Select(item => (item.Line, Key: collisions.Contains(item.Key.Key) && IsRights(item.Line) ? item.Key.Key + "|rights" : item.Key.Key,
+                item.Key.InstrumentId, item.Key.MappedSymbol))
+            .GroupBy(item => item.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
+
+        // Identifier transfers: a retired-symbol line moves into the line of the same name that takes over its quantity.
+        var transfers = new Dictionary<FundPortfolioStoredLine, (FundPortfolioStoredLine From, string Evidence)>(ReferenceEqualityComparer.Instance);
+        var possible = new HashSet<FundPortfolioStoredLine>(ReferenceEqualityComparer.Instance);
+        foreach (var exit in source.Lines.Where(IsFullTransferExit))
+        {
+            var exitGroup = groups.First(pair => pair.Value.Any(item => ReferenceEquals(item.Line, exit))).Key;
+            var linked = groups[exitGroup].Select(item => item.Line)
+                .Where(line => !ReferenceEquals(line, exit) && IsTransferEntryFor(line, exit)).ToArray();
+            if (linked.Length == 1 && !transfers.ContainsKey(linked[0]))
+            {
+                transfers[linked[0]] = (exit, exit.TradingInstrumentId is null ? SavedMappingEvidence : SameInstrumentEvidence);
+                continue;
+            }
+
+            var sameName = source.Lines.Where(line => !ReferenceEquals(line, exit) && IsTransferEntryFor(line, exit) &&
+                                                      string.Equals(FundSecurityName.BaseName(line.NormalizedName),
+                                                          FundSecurityName.BaseName(exit.NormalizedName), StringComparison.Ordinal))
+                .ToArray();
+            if (sameName.Length != 1) continue;
+            if (FundSecurityName.IsRetiredSymbol(exit.NormalizedName) && !transfers.ContainsKey(sameName[0]))
+            {
+                var entryGroup = groups.First(pair => pair.Value.Any(item => ReferenceEquals(item.Line, sameName[0]))).Key;
+                var moved = groups[exitGroup].First(item => ReferenceEquals(item.Line, exit));
+                groups[exitGroup].Remove(moved);
+                if (groups[exitGroup].Count == 0) groups.Remove(exitGroup);
+                groups[entryGroup].Add(moved);
+                transfers[sameName[0]] = (exit, RetiredSymbolEvidence);
+            }
+            else
+            {
+                // Same name and same quantity alone are not evidence: both stay as they are, marked.
+                possible.Add(exit);
+                possible.Add(sameName[0]);
+            }
+        }
+
+        var transferredOut = new HashSet<FundPortfolioStoredLine>(transfers.Values.Select(value => value.From), ReferenceEqualityComparer.Instance);
+        var holdings = groups
+            .Select(group => ToHolding(group.Key, group.Value.Select(item => item.Line).ToArray(),
+                group.Value.Select(item => item.InstrumentId).FirstOrDefault(id => id is not null),
+                group.Value.Select(item => item.MappedSymbol).FirstOrDefault(symbol => symbol is not null),
+                instruments, transfers, transferredOut, possible))
             .ToArray();
+        foreach (var holding in holdings.Where(item => item.UnexplainedQuantity != 0m))
+            dataQuality.Add(new(holding.Name, "QUANTITY_NOT_RECONCILED", holding.UnexplainedQuantity));
 
         var held = holdings.Where(item => item.EndingQuantity > 0)
             .OrderByDescending(item => item.EndingWeight ?? 0m).ThenByDescending(item => item.EndingValue ?? 0m)
             .ThenBy(item => item.Name, StringComparer.Ordinal).ToArray();
+        bool Is(FundPortfolioHolding item, FundPositionEndState state) => item.EndState == state.ToString();
+        bool Is2(FundPortfolioHolding item, FundPositionChangeCause cause) => item.Cause == cause.ToString();
+        bool NotTraded(FundPortfolioHolding item) => Is2(item, FundPositionChangeCause.CorporateAction) || Is2(item, FundPositionChangeCause.Transfer);
         var counts = new FundPortfolioChangeCounts(
-            holdings.Count(item => item.Change == nameof(FundHoldingChangeKind.NewEntry)),
-            holdings.Count(item => item.Change == nameof(FundHoldingChangeKind.FullExit)),
-            holdings.Count(item => item.Change == nameof(FundHoldingChangeKind.Increase)),
-            holdings.Count(item => item.Change == nameof(FundHoldingChangeKind.Decrease)),
-            holdings.Count(item => item.Change == nameof(FundHoldingChangeKind.Unchanged)));
+            holdings.Count(item => Is(item, FundPositionEndState.NewEntry)),
+            holdings.Count(item => Is(item, FundPositionEndState.FullExit)),
+            holdings.Count(item => Is(item, FundPositionEndState.Increase) && !NotTraded(item)),
+            holdings.Count(item => Is(item, FundPositionEndState.Decrease) && !NotTraded(item)),
+            holdings.Count(item => Is(item, FundPositionEndState.Unchanged) && !NotTraded(item)),
+            holdings.Count(item => Is2(item, FundPositionChangeCause.CorporateAction)),
+            holdings.Count(item => Is(item, FundPositionEndState.ClosedWithinPeriod)),
+            holdings.Count(item => Is2(item, FundPositionChangeCause.Transfer)),
+            holdings.Count(item => Is2(item, FundPositionChangeCause.Unknown)));
+
+        var closed = holdings.Where(item => Is(item, FundPositionEndState.ClosedWithinPeriod))
+            .OrderByDescending(item => item.PurchaseAmount + item.SaleAmount).ThenBy(item => item.Name, StringComparer.Ordinal).ToArray();
+        var instrumentLevel = new FundPortfolioConcentration(
+            held.Count(item => IsEquitySection(item.Kind)), Math.Round(held.Take(TopHoldings).Sum(item => item.EndingWeight ?? 0m), 6));
+        var issuers = held.GroupBy(item => item.IssuerKey ?? item.Key, StringComparer.Ordinal)
+            .Select(group => (Weight: group.Sum(item => item.EndingWeight ?? 0m), Equity: group.Any(item => IsEquitySection(item.Kind))))
+            .OrderByDescending(item => item.Weight).ToArray();
+        var issuerLevel = new FundPortfolioConcentration(
+            issuers.Count(item => item.Equity), Math.Round(issuers.Take(TopHoldings).Sum(item => item.Weight), 6));
 
         var earlier = months.Any(item => item.PeriodEndDate < source.PeriodEndDate);
         // Lines the admin marked «نماد بورسی ندارد» are not «without a symbol yet» (BUG-095).
@@ -145,14 +231,14 @@ public static class FundPortfolioCardBuilder
             months.Select(item => new FundPortfolioCardMonth(item.PeriodEndDate, item.PeriodEndJalali)).ToArray(),
             source.TotalAssets,
             Mix(source),
-            held.Count(item => IsEquitySection(item.Kind)),
-            Math.Round(held.Take(TopHoldings).Sum(item => item.EndingWeight ?? 0m), 6),
+            instrumentLevel.Count,
+            instrumentLevel.TopTenWeight,
             source.Lines.Where(line => !IsBonus(line)).Sum(line => line.PurchaseCost ?? 0m),
             source.Lines.Sum(line => line.SaleProceeds ?? 0m),
             source.Lines.Count(IsBonus),
             counts,
-            held.Where(item => item.Change == nameof(FundHoldingChangeKind.NewEntry)).ToArray(),
-            holdings.Where(item => item.Change == nameof(FundHoldingChangeKind.FullExit))
+            held.Where(item => Is(item, FundPositionEndState.NewEntry)).ToArray(),
+            holdings.Where(item => Is(item, FundPositionEndState.FullExit))
                 .OrderByDescending(item => item.SaleAmount).ThenBy(item => item.Name, StringComparer.Ordinal).ToArray(),
             holdings.Where(item => item.PurchaseAmount > 0).OrderByDescending(item => item.PurchaseAmount).Take(LargestTrades).ToArray(),
             holdings.Where(item => item.SaleAmount > 0).OrderByDescending(item => item.SaleAmount).Take(LargestTrades).ToArray(),
@@ -160,7 +246,13 @@ public static class FundPortfolioCardBuilder
             holdings.Count(item => !item.IsResolved && !noListedSymbol.Contains(item.Key)),
             new FundPortfolioPreviousMonthCheck(
                 !earlier ? "none" : source.PreviousMonthMismatches == 0 ? "ok" : "mismatch",
-                earlier ? source.PreviousMonthMismatches : 0));
+                earlier ? source.PreviousMonthMismatches : 0),
+            instrumentLevel,
+            issuerLevel,
+            new FundPortfolioClosedTrades(closed.Length, closed.Sum(item => item.PurchaseAmount), closed.Sum(item => item.SaleAmount), closed),
+            dataQuality,
+            transfers.Keys.Where(line => !IsBonus(line)).Sum(line => line.PurchaseCost ?? 0m),
+            transferredOut.Sum(line => line.SaleProceeds ?? 0m));
     }
 
     private static FundPortfolioHolding ToHolding(
@@ -168,30 +260,74 @@ public static class FundPortfolioCardBuilder
         IReadOnlyList<FundPortfolioStoredLine> lines,
         Guid? instrumentId,
         string? mappedSymbol,
-        IReadOnlyDictionary<Guid, FundInstrumentRef> instruments)
+        IReadOnlyDictionary<Guid, FundInstrumentRef> instruments,
+        IReadOnlyDictionary<FundPortfolioStoredLine, (FundPortfolioStoredLine From, string Evidence)> transfers,
+        IReadOnlySet<FundPortfolioStoredLine> transferredOut,
+        IReadOnlySet<FundPortfolioStoredLine> possible)
     {
-        // The main line names the holding: the one not marked partly paid, else the largest.
-        var main = lines.OrderBy(line => line.NormalizedName.Contains("تادیه", StringComparison.Ordinal) ? 1 : 0)
+        // The main line names the holding: not a retired symbol, not marked partly paid, else the largest.
+        var main = lines.OrderBy(line => FundSecurityName.IsRetiredSymbol(line.NormalizedName) ? 1 : 0)
+            .ThenBy(line => line.NormalizedName.Contains("تادیه", StringComparison.Ordinal) ? 1 : 0)
             .ThenByDescending(line => line.EndingQuantity + line.BeginningQuantity).First();
         var beginning = lines.Sum(line => line.BeginningQuantity);
         var ending = lines.Sum(line => line.EndingQuantity);
-        var symbol = instrumentId is { } id && instruments.TryGetValue(id, out var instrument) ? instrument.Symbol : mappedSymbol;
+        var transferIn = lines.Where(transfers.ContainsKey).ToArray();
+        var transferOut = lines.Where(transferredOut.Contains).ToArray();
+        var traded = lines.Where(line => !transfers.ContainsKey(line) && !transferredOut.Contains(line)).ToArray();
+        var movement = FundPositionMovement.Create(
+            beginning,
+            traded.Where(line => !IsBonus(line)).Sum(line => line.PurchasedQuantity),
+            lines.Where(line => !transferredOut.Contains(line)).Sum(line => line.SoldQuantity),
+            lines.Sum(line => line.CapitalIncreaseQuantity) + lines.Where(IsBonus).Sum(line => line.PurchasedQuantity),
+            ending,
+            transferIn.Where(line => !IsBonus(line)).Sum(line => line.PurchasedQuantity),
+            transferOut.Sum(line => line.SoldQuantity));
+        var instrument = instrumentId is { } id && instruments.TryGetValue(id, out var found) ? found : null;
+        var transfer = transferIn.Length == 0
+            ? null
+            : new FundPortfolioTransfer(
+                string.Join("، ", transferIn.Select(line => transfers[line].From.RawName)),
+                transferIn.Sum(line => line.PurchasedQuantity),
+                transferIn.Sum(line => line.PurchaseCost ?? 0m),
+                transferOut.Sum(line => line.SaleProceeds ?? 0m),
+                transfers[transferIn[0]].Evidence);
         return new FundPortfolioHolding(
             key,
             main.RawName,
-            symbol,
+            instrument?.Symbol ?? mappedSymbol,
             instrumentId is not null,
             main.Kind.ToString(),
             FundHoldingChange.Classify(beginning, ending).ToString(),
             beginning,
             ending,
-            FundHoldingChange.QuantityChangePercent(beginning, ending),
+            movement.TotalChangePercent,
             SumOrNull(lines.Select(line => line.EndingWeight)) is { } weight ? Math.Round(weight, 6) : null,
             SumOrNull(lines.Select(line => line.EndingValue)),
-            lines.Where(line => !IsBonus(line)).Sum(line => line.PurchaseCost ?? 0m),
-            lines.Sum(line => line.SaleProceeds ?? 0m),
-            lines.Any(IsBonus));
+            traded.Where(line => !IsBonus(line)).Sum(line => line.PurchaseCost ?? 0m),
+            lines.Where(line => !transferredOut.Contains(line)).Sum(line => line.SaleProceeds ?? 0m),
+            lines.Any(IsBonus),
+            movement.PurchasedQuantity,
+            movement.SoldQuantity,
+            movement.CorporateActionQuantity,
+            movement.TradeChangePercent,
+            movement.EndState.ToString(),
+            movement.Cause.ToString(),
+            movement.Events.Select(item => item.ToString()).ToArray(),
+            movement.UnexplainedQuantity,
+            FundIssuerKey.Of(instrument?.Isin, null, key),
+            transfer,
+            lines.Any(possible.Contains));
     }
+
+    /// <summary>A line that hands over its whole position: held at the start, nothing bought, all of it sold.</summary>
+    private static bool IsFullTransferExit(FundPortfolioStoredLine line) =>
+        line.BeginningQuantity > 0 && line.EndingQuantity == 0 && line.PurchasedQuantity == 0 && line.CapitalIncreaseQuantity == 0 &&
+        line.SoldQuantity == line.BeginningQuantity;
+
+    /// <summary>A line that takes over exactly <paramref name="exit"/>'s quantity: not held at the start, nothing sold.</summary>
+    private static bool IsTransferEntryFor(FundPortfolioStoredLine line, FundPortfolioStoredLine exit) =>
+        line.BeginningQuantity == 0 && line.SoldQuantity == 0 && line.CapitalIncreaseQuantity == 0 &&
+        line.PurchasedQuantity == exit.SoldQuantity && line.EndingQuantity == line.PurchasedQuantity && line.Kind == exit.Kind;
 
     private static FundPortfolioMix Mix(FundPortfolioCardSource source)
     {
@@ -206,8 +342,11 @@ public static class FundPortfolioCardBuilder
         var other = Math.Max(0m, 1m - equity - options - fundUnits - fixedIncome - deposits);
         return new FundPortfolioMix(
             Math.Round(equity, 6), Math.Round(options, 6), Math.Round(fundUnits, 6),
-            Math.Round(fixedIncome, 6), Math.Round(deposits, 6), Math.Round(other, 6));
+            Math.Round(fixedIncome, 6), Math.Round(deposits, 6), Math.Round(other, 6),
+            source.Lines.Any(IsRights));
     }
+
+    private static bool IsRights(FundPortfolioStoredLine line) => line.Kind == FundEquitySecurityType.PreemptiveRight;
 
     private static bool IsBonus(FundPortfolioStoredLine line) =>
         FundHoldingChange.IsBonusShares(line.PurchasedQuantity, line.PurchaseCost ?? 0m);

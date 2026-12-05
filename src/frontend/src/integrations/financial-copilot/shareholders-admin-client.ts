@@ -42,6 +42,8 @@ export type ShareholderRun = {
   refused: number;
   failed: number;
   rowsDropped: number;
+  /** Change «dated-daily-read»: shares whose list for the published date was not out yet. */
+  waiting?: number;
   requestedAt: string;
   startedAt: string | null;
   completedAt: string | null;

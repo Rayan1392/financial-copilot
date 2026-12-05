@@ -31,6 +31,7 @@ import {
   SHAREHOLDERS_SWITCH_KEY,
   describeShareholdersError,
   isBackfillActive,
+  runCounts,
   scheduleRetryLabel,
   scheduleSlotLabel,
 } from "./major-shareholders-format";
@@ -82,17 +83,6 @@ function percentText(value: number | null | undefined) {
   return value == null ? "—" : `${value.toLocaleString("fa-IR", { maximumFractionDigits: 3 })}٪`;
 }
 
-function runCounts(run: ShareholderRun) {
-  return [
-    `برنامه ${faNumber(run.planned)}`,
-    `خوانده ${faNumber(run.processed)}`,
-    `تغییر ${faNumber(run.changed)}`,
-    `بدون تغییر ${faNumber(run.unchanged)}`,
-    `خالی ${faNumber(run.empty)}`,
-    `نامعتبر ${faNumber(run.refused)}`,
-    `خطا ${faNumber(run.failed)}`,
-  ].join(" · ");
-}
 
 function runScope(run: ShareholderRun) {
   if (run.scope === "Backfill")

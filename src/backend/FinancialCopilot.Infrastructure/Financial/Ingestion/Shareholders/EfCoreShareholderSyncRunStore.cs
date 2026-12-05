@@ -90,7 +90,8 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
     {
         var at = slot.ToUniversalTime();
         return db.MajorShareholderSyncRuns.AsNoTracking().AnyAsync(
-            run => run.Trigger == Scheduled && run.Scope == AllSymbols && run.Status == Completed && run.SlotAt >= at,
+            run => run.Trigger == Scheduled && run.Scope == AllSymbols && run.Status == Completed && run.SlotAt >= at &&
+                   run.Waiting == 0,
             cancellationToken);
     }
 
@@ -110,6 +111,7 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
                 .SetProperty(run => run.Failed, counts.Failed)
                 .SetProperty(run => run.Refused, counts.Refused)
                 .SetProperty(run => run.RowsDropped, counts.RowsDropped)
+                .SetProperty(run => run.Waiting, counts.Waiting)
                 .SetProperty(run => run.LastError, error)
                 .SetProperty(run => run.LeaseExpiresAt, expires), cancellationToken);
     }
@@ -139,6 +141,7 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
                 .SetProperty(run => run.Failed, counts.Failed)
                 .SetProperty(run => run.Refused, counts.Refused)
                 .SetProperty(run => run.RowsDropped, counts.RowsDropped)
+                .SetProperty(run => run.Waiting, counts.Waiting)
                 .SetProperty(run => run.PublishedFor, publishedFor)
                 .SetProperty(run => run.AfterSession, afterSession)
                 .SetProperty(run => run.LastError, error)
@@ -169,6 +172,16 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
                 .SetProperty(run => run.LastError, "The run stopped reporting (its process ended or hung).")
                 .SetProperty(run => run.LeaseOwner, (string?)null)
                 .SetProperty(run => run.LeaseExpiresAt, (DateTimeOffset?)null), cancellationToken);
+    }
+
+    public async Task<ShareholderSyncRun?> GetLastCompletedAllSymbolsRunAsync(CancellationToken cancellationToken)
+    {
+        var row = await db.MajorShareholderSyncRuns.AsNoTracking()
+            .Where(run => run.Scope == AllSymbols && run.Status == Completed && run.PublishedFor != null)
+            .OrderByDescending(run => run.PublishedFor)
+            .ThenByDescending(run => run.CompletedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        return row is null ? null : ToRun(row);
     }
 
     public async Task<ShareholderPublication?> GetLastCompletedPublicationAsync(CancellationToken cancellationToken)
@@ -235,7 +248,10 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
         row.RequestedBy,
         Enum.Parse<ShareholderSyncStatus>(row.Status),
         row.PublishedFor is { } published ? new ShareholderPublication(published, row.AfterSession) : null,
-        new ShareholderRunCounts(row.Planned, row.Processed, row.Changed, row.Unchanged, row.Empty, row.Failed, row.Refused, row.RowsDropped),
+        new ShareholderRunCounts(row.Planned, row.Processed, row.Changed, row.Unchanged, row.Empty, row.Failed, row.Refused, row.RowsDropped)
+        {
+            Waiting = row.Waiting
+        },
         row.RequestedAt,
         row.StartedAt,
         row.CompletedAt,

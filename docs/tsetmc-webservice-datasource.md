@@ -556,11 +556,17 @@ Date convention (checked 2026-12-03): the `Last` list equals the newest dated li
 **next** session and holds the holders **after** the session before it; asked for 20261202 the API returned 20261202 and 20261205.
 The page shows the stored data as «پس از معاملات <AfterSession>».
 
+Lag (found 2026-12-05, خزامیا): the `Last` list can lag behind the dated one for hours after a publication, so it may still
+hold the previous session's list. Since change `dated-daily-read` an all-symbols run with a publication reads
+`Shareholder/{insCode}/{PublishedFor}` and uses only the rows dated `PublishedFor`; a share without them is «منتظر انتشار»
+(Waiting): not stored, not confirmed. An answer with no rows at all is an empty list. The single-symbol read keeps `Last`.
+
 ### Storage
 
 - Scope: active `TradingInstruments` whose ISIN starts with `IRO1`, `IRO3`, `IRO5` or `IRO7` (ordinary shares; about 1,140 on
   2026-12-03). `IRO9`, `IROA`, `IROB`, `IROF` are options; `IRO4`, `IRO6` other types.
-- `MajorShareholderSnapshots` (one per instrument and Tehran date of the read, `ObservedOn`) with `MajorShareholderHoldings`.
+- `MajorShareholderSnapshots` (one per instrument and day, `ObservedOn`: the session the list follows (`AfterSession`) for a run
+  with a publication, otherwise the Tehran date of the read) with `MajorShareholderHoldings`.
   A list is stored only when its fingerprint (sorted key and shares) differs from the instrument's latest snapshot of an earlier
   day; the snapshot holds the whole list of that day. A second read on the same day replaces that day's snapshot, or removes it
   when the list is back to the earlier day's.
@@ -593,6 +599,9 @@ Every 15 seconds, when `Enabled` is on:
    time; it is skipped (no request, no row) once a scheduled all-symbols run of that slot or a later moment has `Completed`. A
    `Failed`, `Aborted` or `Abandoned` run does not stop the follow-ups. After a restart past midnight only the slot itself
    catches up, not its follow-ups. The admin page's «نوبت بعدی» shows the next follow-up while one is pending.
+5. Change «dated-daily-read»: a `Completed` run that left shares Waiting does not stop the follow-ups. While the publication is
+   the same, each follow-up starts a run over only the shares with no snapshot held through `AfterSession`; one with no share
+   waiting stops them. A halted share stays Waiting until 24:00 and keeps its last list.
 
 A run reads one instrument at a time with `DelayBetweenRequestsMilliseconds` between them; one instrument's failure never stops
 it, `MaxConsecutiveFailures` failures in a row stop it as `Aborted` (what it stored stays). A worker shutdown leaves it `Abandoned`.

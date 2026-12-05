@@ -27,6 +27,7 @@ public sealed record AdminShareholderRunResponse(
     int Refused,
     int Failed,
     int RowsDropped,
+    int Waiting,
     DateTimeOffset RequestedAt,
     DateTimeOffset? StartedAt,
     DateTimeOffset? CompletedAt,

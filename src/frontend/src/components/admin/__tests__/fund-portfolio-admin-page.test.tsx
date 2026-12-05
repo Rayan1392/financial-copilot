@@ -38,6 +38,7 @@ vi.mock("@/integrations/financial-copilot/fund-portfolio-admin-client", () => ({
     fund: vi.fn(),
     updateFund: vi.fn(),
     searchInstruments: vi.fn(),
+    reprocess: vi.fn(),
   },
 }));
 

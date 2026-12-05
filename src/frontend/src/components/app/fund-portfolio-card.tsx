@@ -1,9 +1,15 @@
 import { useContext, useState } from "react";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
-import { FundPortfolioChanges, UnresolvedTag } from "@/components/app/fund-portfolio-changes";
+import {
+  CauseTag,
+  FundPortfolioChanges,
+  UnresolvedTag,
+} from "@/components/app/fund-portfolio-changes";
 import { FundPortfolioMonthLoaderContext } from "@/components/app/fund-portfolio-month-context";
 import {
+  FUND_CAUSE_WORD,
   FUND_CHANGE_WORD,
+  equityLabel,
   fundAmount,
   fundDisplayName,
   fundMonth,
@@ -14,6 +20,7 @@ import {
   holdingName,
   type FundHoldingChange,
   type FundPortfolioCard as FundPortfolioCardData,
+  type FundPortfolioClosedTrades,
   type FundPortfolioHolding,
 } from "@/lib/chat/fund-portfolio";
 import { persianCount } from "@/lib/format/fund-portfolio";
@@ -26,12 +33,15 @@ import { cn } from "@/lib/utils";
  * figure. Nothing scrolls sideways: rows wrap and names truncate within the card's width (360 px phones included).
  * Changes carry a sign, a colour and a word for screen readers, so nothing relies on colour alone. No advice wording.
  * The answer picture keeps the top part and the change boxes and leaves out the holdings list (`picture-top-part`).
+ * Change portfolio-accuracy (BUG-107): amounts take their unit from the size, concentration is shown per instrument
+ * and per issuer, round trips have a block of their own, and a holding moved by a capital increase or an identifier
+ * transfer says so instead of looking bought or sold.
  */
 
 const TOP_HOLDINGS = 10;
 
 const MIX: ReadonlyArray<{
-  key: keyof FundPortfolioCardData["mix"];
+  key: Exclude<keyof FundPortfolioCardData["mix"], "equityIncludesRights">;
   label: string;
   color: string;
 }> = [
@@ -78,6 +88,10 @@ export function FundPortfolioCard({
   }
 
   const holdings = showAll ? data.holdings : data.holdings.slice(0, TOP_HOLDINGS);
+  const instruments = data.instrumentConcentration ?? {
+    count: data.holdingsCount,
+    topTenWeight: data.topTenWeight,
+  };
   return (
     <section
       className="min-w-0 space-y-4 rounded-xl bg-surface p-3 ring-1 ring-hairline"
@@ -138,20 +152,40 @@ export function FundPortfolioCard({
       </header>
 
       <dl className="grid grid-cols-2 gap-2">
-        <Tile label="کل دارایی‌ها" value={fundAmount(data.totalAssets)} unit="میلیارد تومان" />
-        <Tile label="نمادها در پایان ماه" value={persianCount(data.holdingsCount)} />
-        <Tile label="وزن ده نماد اول" value={fundWeight(data.topTenWeight)} />
+        <Tile label="کل دارایی‌ها" value={fundAmount(data.totalAssets)} />
         <Tile
           label="خرید / فروش ماه"
-          value={`${fundAmount(data.purchases)} / ${fundAmount(data.sales)}`}
-          unit="میلیارد تومان"
+          value={fundAmount(data.purchases)}
+          detail={`فروش ${fundAmount(data.sales)}`}
         />
+        <Tile
+          label="تمرکز بر اساس نماد"
+          value={`${persianCount(instruments.count)} نماد`}
+          detail={`ده نماد اول ${fundWeight(instruments.topTenWeight)}`}
+        />
+        {data.issuerConcentration ? (
+          <Tile
+            label="تمرکز بر اساس شرکت ناشر"
+            value={`${persianCount(data.issuerConcentration.count)} ناشر`}
+            detail={`ده ناشر اول ${fundWeight(data.issuerConcentration.topTenWeight)}`}
+          />
+        ) : null}
       </dl>
+      {data.issuerConcentration && (
+        <p className="text-[11px] leading-5 text-muted-foreground">
+          در تمرکز بر اساس نماد، سهم عادی و حق تقدم یک شرکت جدا شمرده می‌شوند؛ در تمرکز بر اساس شرکت
+          ناشر با هم. وزن‌ها سهم از کل دارایی‌های صندوق‌اند.
+        </p>
+      )}
 
-      <AssetMix mix={data.mix} />
+      <AssetMix mix={data.mix} equity={equityLabel(data)} />
 
       {/* A new month (another report) starts the changes section afresh: no filter, no open details. */}
       <FundPortfolioChanges key={data.reportId} data={data} picture={picture} />
+
+      {data.closedWithinPeriod && data.closedWithinPeriod.count > 0 && (
+        <ClosedTrades closed={data.closedWithinPeriod} />
+      )}
 
       {/* The picture ends with the change boxes; the holdings list is on screen only (change `picture-top-part`). */}
       {!picture && (
@@ -186,6 +220,12 @@ export function FundPortfolioCard({
             نشان داده شده است.
           </p>
         )}
+        {data.dataQuality && data.dataQuality.length > 0 && (
+          <p>
+            اعداد {persianCount(data.dataQuality.length)} ردیف در خود گزارش با هم نمی‌خواند؛ علت
+            تغییر آن‌ها «نامشخص» نشان داده شده است.
+          </p>
+        )}
         {data.previousMonth.status === "mismatch" && (
           <p>
             ابتدای این گزارش برای {persianCount(data.previousMonth.mismatches)} نماد با پایان گزارش
@@ -197,35 +237,71 @@ export function FundPortfolioCard({
   );
 }
 
-function Tile({ label, value, unit }: { label: string; value: string; unit?: string }) {
+function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="min-w-0 rounded-lg px-2.5 py-2 ring-1 ring-hairline">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
       <dd className="text-sm font-semibold tabular-nums font-fanum text-foreground">
         {value}
-        {unit && <span className="ms-1 text-[10px] font-normal text-muted-foreground">{unit}</span>}
+        {detail && (
+          <span className="block text-[11px] font-normal text-muted-foreground">{detail}</span>
+        )}
       </dd>
     </div>
   );
 }
 
-function AssetMix({ mix }: { mix: FundPortfolioCardData["mix"] }) {
-  const parts = MIX.filter((part) => mix[part.key] > 0.0005);
+/** Change portfolio-accuracy: holdings bought and sold within the month, held at neither end. */
+function ClosedTrades({ closed }: { closed: FundPortfolioClosedTrades }) {
+  const net = closed.sales - closed.purchases;
+  return (
+    <div className="space-y-1.5" data-testid="fund-portfolio-closed-trades">
+      <h4 className="text-xs font-semibold text-foreground">
+        معاملات بسته‌شده طی دوره ({persianCount(closed.count)} نماد)
+      </h4>
+      <p className="text-[11px] leading-5 text-muted-foreground">
+        در ابتدا و پایان ماه در پرتفوی نبودند و طی ماه خرید و فروش شدند؛ در شمار نمادهای پایان ماه
+        نیستند. خرید {fundAmount(closed.purchases)} و فروش {fundAmount(closed.sales)}؛ خالص جریان
+        معاملاتی {net < 0 ? "−" : ""}
+        {fundAmount(Math.abs(net))} (سود قطعی نیست).
+      </p>
+      <ul className="divide-y divide-hairline">
+        {closed.items.map((holding) => (
+          <li key={holding.key} className="flex min-w-0 items-center gap-2 py-1.5 text-xs">
+            <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+              {holdingName(holding)}
+            </span>
+            <span className="shrink-0 tabular-nums font-fanum text-muted-foreground">
+              خرید {fundAmount(holding.purchaseAmount)} · فروش {fundAmount(holding.saleAmount)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function AssetMix({ mix, equity }: { mix: FundPortfolioCardData["mix"]; equity: string }) {
+  const parts = MIX.filter((part) => (mix[part.key] as number) > 0.0005);
   return (
     <div className="space-y-1.5">
       <h4 className="text-xs font-semibold text-foreground">ترکیب دارایی‌ها</h4>
       <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
         {parts.map((part) => (
-          <div key={part.key} className={part.color} style={{ width: `${mix[part.key] * 100}%` }} />
+          <div
+            key={part.key}
+            className={part.color}
+            style={{ width: `${(mix[part.key] as number) * 100}%` }}
+          />
         ))}
       </div>
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
         {parts.map((part) => (
           <li key={part.key} className="inline-flex items-center gap-1">
             <span className={cn("size-2 shrink-0 rounded-sm", part.color)} aria-hidden="true" />
-            {part.label}{" "}
+            {part.key === "equity" ? equity : part.label}{" "}
             <span className="tabular-nums font-fanum text-foreground">
-              {fundWeight(mix[part.key])}
+              {fundWeight(mix[part.key] as number)}
             </span>
           </li>
         ))}
@@ -244,20 +320,27 @@ const CHANGE_TONE: Partial<Record<FundHoldingChange, string>> = {
 function HoldingRow({ holding }: { holding: FundPortfolioHolding }) {
   const change =
     holding.change === "NewEntry" ? "جدید" : fundShareChange(holding.quantityChangePercent);
+  const cause = holding.cause ? FUND_CAUSE_WORD[holding.cause] : undefined;
+  // A change that no trade made (capital increase, identifier transfer) is not coloured as buying or selling.
+  const traded = holding.cause !== "CorporateAction" && holding.cause !== "Transfer";
   return (
     <li className="flex min-w-0 items-center gap-2 py-1.5 text-xs">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1">
           <span className="truncate font-medium text-foreground">{holdingName(holding)}</span>
           {!holding.isResolved && <UnresolvedTag />}
+          {cause && <CauseTag text={cause} />}
         </div>
         <p className="truncate text-[11px] tabular-nums font-fanum text-muted-foreground">
-          {fundShares(holding.endingQuantity)} سهم · {fundAmount(holding.endingValue)} میلیارد تومان
+          {fundShares(holding.endingQuantity)} سهم · {fundAmount(holding.endingValue)}
         </p>
       </div>
       {change && holding.change !== "Unchanged" && (
         <span
-          className={cn("shrink-0 tabular-nums font-fanum", CHANGE_TONE[holding.change])}
+          className={cn(
+            "shrink-0 tabular-nums font-fanum",
+            traded ? CHANGE_TONE[holding.change] : "text-muted-foreground",
+          )}
           dir="ltr"
         >
           {change}

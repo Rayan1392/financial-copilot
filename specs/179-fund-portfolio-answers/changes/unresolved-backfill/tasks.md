@@ -1,0 +1,73 @@
+# Tasks: Match Stored Fund Lines That Still Have No Symbol
+
+Status: Gate A: Approved by Kamran on 2026-12-05 (Q1–Q4 as recommended). Gate B: Approved by Kamran on 2026-12-05
+
+## Feature Folder
+
+`179-fund-portfolio-answers/changes/unresolved-backfill`
+
+## Before Starting
+
+- [x] This file's `Status:` line records Gate B approval by the owner.
+- [x] The features in `Depends On` are done (179, BUG-092, BUG-095 released).
+- [x] Read `user-story.md` and the code listed under References.
+- [x] No open question in `specs/open-questions.md` blocks this change.
+
+## Implementation Tasks
+
+### 1. Domain
+
+- [x] 1.1 `FundSecurityName.Clean` (requirement 1) and the kind words of bonds and fund units as one owner.
+- [x] 1.2 Bond number extraction with the «14YY/MM/DD» → «YYMMDD» form.
+
+### 2. Application
+
+- [x] 2.1 `FundSecurityResolver` (pure): rules b–f, results `(Rule, Instrument?, Candidates, Reason)`. Built from the catalog
+      entries and the funds; `FundSecurityMatchIndex` stays the rule-c authority.
+- [x] 2.2 `IFundSecurityCatalog.GetResolverAsync(funds)` (or equivalent) so the import and the backfill share one cached index.
+- [x] 2.3 `FundLineResolution.ResolveAsync` uses the resolver (requirement 8); preview and confirm pass the funds.
+- [x] 2.4 `IFundSymbolBackfillStore` port and `BackfillFundSecuritySymbolsUseCase` (requirements 3–7, 9), with the report records.
+
+### 3. Infrastructure
+
+- [x] 3.1 `EfCoreFundSymbolBackfillStore`: work list (both tables, mappings), apply transaction with advisory lock, updates
+      only where the instrument is null, mapping upsert, audit row.
+- [x] 3.2 `EfCoreFundSecurityCatalog`: expose catalog entries to the resolver (fund units «IRT…», bond rows, symbol lookup).
+- [x] 3.3 DI registration.
+
+### 4. API
+
+- [x] 4.1 `POST /api/v1/admin/fund-portfolio-imports/symbol-backfill` (DataAdmin), 409 on a held lock.
+
+### 5. Frontend
+
+- [x] 5.1 `lib/fund-portfolio/symbol-backfill.ts`: API call and the CSV builder (pure).
+- [x] 5.2 Section «تطبیق اقلام بی‌نماد» on `/admin/fund-portfolio` (dry-run, table, CSV, apply with on-page confirmation).
+
+### 6. Records
+
+- [x] 6.1 `specs/179-fund-portfolio-answers/user-story.md` requirement 10 points to this change; backlog row from BUG-095
+      («re-resolve lines of stored reports») marked done.
+- [x] 6.2 `CHANGELOG.md` line under `[Unreleased]` (Persian).
+
+## Tests
+
+- [x] Unit (Domain): `Clean` cases; bond numbers.
+- [x] Unit (resolver): AC-01 to AC-06 (موج fund unit, ي/ك, (خروج), parenthesized symbol, ح. rights, bond numbers present / missing, two candidates), Q1 catalog fund unit, Q2 linked name.
+- [x] Unit (use case, fake store): NoListedSymbol skipped; dry-run calls no write; report counts per rule.
+- [x] Integration (PostgreSQL): apply updates both tables and the mapping, keeps set values; second apply changes nothing (AC-07, AC-08).
+- [x] Frontend (Vitest): CSV builder (BOM, quoting, columns).
+
+## Definition Of Done
+
+- [x] `dotnet test` Release (2026-12-05, cloud): architecture 45/45; unit 6614/6618 and integration 1437/1594 (119 skipped). The 4 unit and 38 integration failures are environment-only (Feature141, TelegramAssistantResponseRenderer089, TahlilAppTopUp, Feature128/159 endpoints, Health/OpenApi…); the fund ones (`FundPortfolioAdminEndpointTests` ×2, Feature141 ×2, renderer ×2) fail the same on a clean `develop` worktree.
+- [x] In `src/frontend`: touched files lint clean; `vitest` fund-portfolio libs and components pass (the 2 failures in `markdown-message` and `monthly-product-trend-chart` fail the same on clean `develop`); `npm run build` green.
+- [~] AC-01 – AC-09 checked by unit and integration tests; AC-10 by the owner on the page; AC-11 by the owner (production dry-run sent before apply).
+- [~] PR to `develop`, merged; release per `docs/release/release-process.md`; dry-run result sent to the owner; apply only after the owner's OK.
+
+## Deviations (reported to the owner)
+
+- **Bonds:** a bond name equal to exactly one catalog name (rule c) is accepted before the numbers rule; anything looser goes by the numbers. Exact equality is as strong as the numbers and keeps bonds the import already matched.
+- **Rights and retired symbols** (agreed with the `portfolio-accuracy` thread, 2026-12-05): «(تقدم)», «(حق تقدم)» and a leading «حق تقدم» are rights markers like «ح.»; a parenthesized «نماد قدیمی / حذف شده» marks a retired symbol, which is never matched ("retired-symbol").
+- **Port:** `IFundSecurityCatalog.MatchAsync` is replaced by `GetResolverAsync(funds)`; `FundSecurityMatchIndex.Match` keeps its behavior.
+- **Report row count:** «تعداد ردیف» in the CSV counts report lines (`FundEquityPeriodActivities`); the JSON also gives the snapshot rows (two per line).

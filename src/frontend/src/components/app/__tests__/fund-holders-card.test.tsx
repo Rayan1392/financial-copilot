@@ -197,7 +197,7 @@ describe("FundHoldersCard", () => {
     render(<FundHoldersCard data={card({ measure: "top_holders", order: "value" })} />);
 
     const list = within(screen.getByTestId("fund-holders-list-holders"));
-    expect(list.getByText("ارزش · میلیارد تومان")).toBeInTheDocument();
+    expect(list.getByText("ارزش")).toBeInTheDocument();
     expect(list.getByRole("button", { name: /^صندوق0، ۳ میلیارد تومان$/ })).toBeInTheDocument();
   });
 

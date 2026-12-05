@@ -19,6 +19,7 @@ public sealed class FundPortfolioImport179EndpointTests(AdminDataOperationsApiFa
     {
         { "POST", "/api/v1/admin/fund-portfolio-imports/preview" },
         { "POST", $"/api/v1/admin/fund-portfolio-imports/{Guid.NewGuid()}/confirm" },
+        { "POST", "/api/v1/admin/fund-portfolio-imports/symbol-backfill" },
         { "GET", "/api/v1/admin/funds" },
         { "GET", $"/api/v1/admin/funds/{Guid.NewGuid()}" },
         { "PUT", $"/api/v1/admin/funds/{Guid.NewGuid()}" },

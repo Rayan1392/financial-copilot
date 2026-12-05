@@ -1,12 +1,14 @@
 import { ArrowDown, ArrowUp, LogIn, LogOut, X, type LucideIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import {
+  FUND_CAUSE_WORD,
   FUND_CHANGE_WORD,
   fundAmount,
   fundShareChange,
   fundShares,
   fundWeight,
   holdingName,
+  isTradedChange,
   type FundHoldingChange,
   type FundPortfolioCard as FundPortfolioCardData,
   type FundPortfolioHolding,
@@ -23,7 +25,6 @@ import { cn } from "@/lib/utils";
  */
 
 const BOARD_LIMIT = 6;
-const UNIT = "میلیارد تومان";
 
 type ChangeFilter = "NewEntry" | "FullExit" | "Increase" | "Decrease";
 type Where = "board" | "flow";
@@ -229,7 +230,7 @@ export function FundPortfolioChanges({
           />
           <BoardColumn
             title="خروج کامل"
-            hint={`فروش · ${UNIT}`}
+            hint="فروش"
             icon={LogOut}
             tone="down"
             count={data.counts.fullExits}
@@ -253,7 +254,6 @@ export function FundPortfolioChanges({
         <div className="space-y-1">
           <h4 className="flex items-baseline justify-between gap-2 text-xs font-semibold text-foreground">
             <span>بیشترین خرید و فروش ماه</span>
-            <span className="text-[11px] font-normal text-muted-foreground">{UNIT}</span>
           </h4>
           <Flow data={data} picture={picture} button={(holding) => button(holding, "flow")} />
           <DetailsSlot
@@ -269,6 +269,14 @@ export function FundPortfolioChanges({
           سهام جایزهٔ افزایش سرمایه (خرید با بهای صفر) در خرید ماه شمرده نشده است.
         </p>
       )}
+      {((data.transferPurchases ?? 0) > 0 || (data.transferSales ?? 0) > 0) && (
+        <p className="text-[11px] leading-5 text-muted-foreground">
+          خرید و فروش ماه شامل{" "}
+          {fundAmount(Math.max(data.transferPurchases ?? 0, data.transferSales ?? 0))} جابه‌جایی
+          نماد است (انتقال از نماد قدیمی به نماد جدید، نه معامله) و در بیشترین خرید و فروش نیامده
+          است.
+        </p>
+      )}
     </div>
   );
 }
@@ -276,7 +284,9 @@ export function FundPortfolioChanges({
 function filtered(card: FundPortfolioCardData, change: ChangeFilter): FundPortfolioHolding[] {
   if (change === "FullExit") return card.fullExits;
   if (change === "NewEntry") return card.newEntries;
-  return card.holdings.filter((holding) => holding.change === change);
+  // Change portfolio-accuracy: a holding moved only by a capital increase or a transfer is not an increase or a
+  // decrease of the fund's trading (the counters leave it out too).
+  return card.holdings.filter((holding) => holding.change === change && isTradedChange(holding));
 }
 
 type ButtonProps = { open: boolean; controls: string; onToggle: () => void };
@@ -373,7 +383,7 @@ function FilteredColumn({
     filter === "NewEntry"
       ? fundWeight(holding.endingWeight)
       : filter === "FullExit"
-        ? `${amount(holding.saleAmount)} ${UNIT}`
+        ? amount(holding.saleAmount)
         : (fundShareChange(holding.quantityChangePercent) ?? "—");
   const value = (holding: FundPortfolioHolding) =>
     filter === "NewEntry"
@@ -566,7 +576,7 @@ function FlowRow({
       type="button"
       aria-expanded={open}
       aria-controls={controls}
-      aria-label={`${name}، ${word}، ${figure} ${UNIT}`}
+      aria-label={`${name}، ${word}، ${figure}`}
       onClick={onToggle}
       className={cn(
         layout,
@@ -599,7 +609,8 @@ function Details({ holding, onClose }: { holding: FundPortfolioHolding; onClose:
     holding.change === "Increase" || holding.change === "Decrease"
       ? fundShareChange(holding.quantityChangePercent)
       : null;
-  const money = (rial: number | null) => (rial ? `${amount(rial)} ${UNIT}` : "—");
+  const money = (rial: number | null) => (rial ? amount(rial) : "—");
+  const cause = holding.cause ? FUND_CAUSE_WORD[holding.cause] : undefined;
   return (
     <section
       className={cn("rounded-xl p-3 ring-1", style.panel)}
@@ -627,6 +638,7 @@ function Details({ holding, onClose }: { holding: FundPortfolioHolding; onClose:
             سهام جایزه
           </span>
         )}
+        {cause && <CauseTag text={cause} />}
         {!holding.isResolved && <UnresolvedTag />}
         <button
           type="button"
@@ -648,7 +660,32 @@ function Details({ holding, onClose }: { holding: FundPortfolioHolding; onClose:
         <Fact label="ارزش پایان ماه">{money(holding.endingValue)}</Fact>
         <Fact label="خرید ماه">{money(holding.purchaseAmount)}</Fact>
         <Fact label="فروش ماه">{money(holding.saleAmount)}</Fact>
+        {(holding.capitalIncreaseQuantity ?? 0) > 0 && (
+          <Fact label="سهام افزایش سرمایه">{fundShares(holding.capitalIncreaseQuantity ?? 0)}</Fact>
+        )}
+        {holding.tradeChangePercent !== undefined &&
+          holding.tradeChangePercent !== null &&
+          holding.cause === "Mixed" && (
+            <Fact label="تغییر ناشی از معاملات">
+              <span dir="ltr">{fundShareChange(holding.tradeChangePercent)}</span>
+            </Fact>
+          )}
+        {holding.transfer && (
+          <Fact label="انتقال از نماد قدیمی" wide>
+            {holding.transfer.fromName} · {fundShares(holding.transfer.quantity)} سهم
+          </Fact>
+        )}
+        {(holding.unexplainedQuantity ?? 0) !== 0 && (
+          <Fact label="اختلاف تعداد در خود گزارش" wide>
+            {fundShares(holding.unexplainedQuantity ?? 0)} سهم (علت نامشخص)
+          </Fact>
+        )}
       </dl>
+      {holding.cause === "CorporateAction" && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          تغییر تعداد سهم ناشی از افزایش سرمایه است؛ بدون خرید و فروش طی دوره.
+        </p>
+      )}
     </section>
   );
 }
@@ -667,5 +704,12 @@ export function UnresolvedTag() {
     <span className="shrink-0 rounded bg-gold/15 px-1 text-[10px] text-muted-foreground">
       نام گزارش
     </span>
+  );
+}
+
+/** Change portfolio-accuracy: what moved a holding when it was not (only) trading. */
+export function CauseTag({ text }: { text: string }) {
+  return (
+    <span className="shrink-0 rounded bg-sky-500/10 px-1 text-[10px] text-foreground">{text}</span>
   );
 }

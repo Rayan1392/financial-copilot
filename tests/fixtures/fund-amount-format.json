@@ -1,0 +1,28 @@
+{
+  "description": "Change 179 portfolio-accuracy (BUG-107): shared cases of fund amount and weight wording. Read by tests/FinancialCopilot.UnitTests (FundAmountFormat) and src/frontend (formatFundAmount). Amounts are rial.",
+  "amounts": [
+    { "rial": 1933369524591, "value": "۱۹۳", "unit": "میلیارد تومان" },
+    { "rial": 798574079138, "value": "۷۹٫۹", "unit": "میلیارد تومان" },
+    { "rial": 35479817831, "value": "۳٫۵۵", "unit": "میلیارد تومان" },
+    { "rial": 138724574906, "value": "۱۳٫۹", "unit": "میلیارد تومان" },
+    { "rial": 480990000000000, "value": "۴۸٬۰۹۹", "unit": "میلیارد تومان" },
+    { "rial": 346527207, "value": "۳۴٫۷", "unit": "میلیون تومان" },
+    { "rial": 306783430, "value": "۳۰٫۷", "unit": "میلیون تومان" },
+    { "rial": 239037843, "value": "۲۳٫۹", "unit": "میلیون تومان" },
+    { "rial": 42816450, "value": "۴٫۲۸", "unit": "میلیون تومان" },
+    { "rial": 806480044, "value": "۸۰٫۶", "unit": "میلیون تومان" },
+    { "rial": 6549, "value": "۶۵۵", "unit": "تومان" },
+    { "rial": 123456, "value": "۱۲٫۳", "unit": "هزار تومان" },
+    { "rial": 3, "value": "کمتر از ۱", "unit": "تومان" },
+    { "rial": 0, "value": "۰", "unit": "تومان" }
+  ],
+  "weights": [
+    { "fraction": 0.8960567322320278, "text": "۸۹٫۶٪" },
+    { "fraction": 0.0717527472847421, "text": "۷٫۲٪" },
+    { "fraction": 0.01835128638355137, "text": "۱٫۸٪" },
+    { "fraction": 0.00017923485530956998, "text": "کمتر از ۰٫۱٪" },
+    { "fraction": 3.3873503832049005e-09, "text": "کمتر از ۰٫۱٪" },
+    { "fraction": 0.001, "text": "۰٫۱٪" },
+    { "fraction": 0, "text": "۰٫۰٪" }
+  ]
+}

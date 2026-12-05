@@ -122,21 +122,22 @@ public sealed class FundPortfolioImportUseCases179Tests
     [Fact]
     public async Task AdminMapping_IsReusedByTheNextPreview_AndAPartlyPaidLineLinksToItsMainName()
     {
+        // Written without parentheses: the fake catalog runs the real matcher, whose base-name step (BUG-095) would match «… (50% تادیه)».
         var disclosure = Disclosure("1405/08/30", Aban,
             Line("سرمایه گذاری نامعلوم", 0, 10, 0, 10, row: 11),
-            Line("فولاد مبارکه اصفهان (50% تادیه)", 0, 5, 0, 5, row: 12));
+            Line("فولاد مبارکه اصفهان 50% تادیه", 0, 5, 0, 5, row: 12));
         var preview = await PreviewAsync(File(1), disclosure);
         Assert.Equal(2, preview.Unresolved.Count);
 
         await ConfirmAsync(preview.PreviewId, mappings:
         [
             new FundImportMappingChoice("سرمایه گذاری نامعلوم", FoladInstrument, null),
-            new FundImportMappingChoice("فولاد مبارکه اصفهان (50% تادیه)", null, "فولاد مبارکه اصفهان")
+            new FundImportMappingChoice("فولاد مبارکه اصفهان 50% تادیه", null, "فولاد مبارکه اصفهان")
         ]);
         var next = await PreviewAsync(File(2), Disclosure("1405/09/30", new DateOnly(2026, 12, 21), disclosure.Lines.ToArray()));
 
         Assert.Empty(next.Unresolved);
-        Assert.Equal("n:فولاد مبارکه اصفهان", store.Mappings["فولاد مبارکه اصفهان (50% تادیه)"].Key);
+        Assert.Equal("n:فولاد مبارکه اصفهان", store.Mappings["فولاد مبارکه اصفهان 50% تادیه"].Key);
     }
 
     [Fact]
@@ -381,10 +382,9 @@ public sealed class FundPortfolioImportUseCases179Tests
 
         public void Add(FundInstrumentRef instrument) => all.Add(instrument);
 
-        public Task<IReadOnlyDictionary<string, FundInstrumentRef>> MatchAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyDictionary<string, FundInstrumentRef>>(all
-                .Where(item => normalizedNames.Contains(FundSecurityName.Normalize(item.Name)))
-                .ToDictionary(item => FundSecurityName.Normalize(item.Name)));
+        public Task<FundSecurityResolver> GetResolverAsync(IReadOnlyList<FundIdentity> funds, CancellationToken cancellationToken) =>
+            Task.FromResult(new FundSecurityResolver(
+                new FundSecurityMatchIndex(all.Select(item => new FundCatalogEntry(item, null, "NO", true))), funds));
 
         public Task<IReadOnlyList<FundInstrumentRef>> SearchAsync(string query, FundInstrumentSearchKind kind, int limit, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<FundInstrumentRef>>(all.Where(item => item.Symbol.Contains(query)).Take(limit).ToArray());

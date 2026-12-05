@@ -1,5 +1,5 @@
 import { formatNumber, toPersianNumerals } from "@/lib/format/persian";
-import { billionToman, jalaliMonthLabel, weightPercent } from "@/lib/format/fund-portfolio";
+import { fundAmountText, fundWeightText, jalaliMonthLabel } from "@/lib/format/fund-portfolio";
 
 /*
  * Feature 179: the monthly portfolio card of one fund. The server computes every figure from the stored report (amounts
@@ -30,6 +30,55 @@ export interface FundPortfolioHolding {
   purchaseAmount: number;
   saleAmount: number;
   bonusShares: boolean;
+  // Change portfolio-accuracy (BUG-107). Optional: cards stored before it do not have them.
+  purchasedQuantity?: number;
+  soldQuantity?: number;
+  capitalIncreaseQuantity?: number;
+  tradeChangePercent?: number | null;
+  endState?: FundPositionEndState | "";
+  cause?: FundPositionCause | "";
+  events?: string[] | null;
+  unexplainedQuantity?: number;
+  issuerKey?: string | null;
+  transfer?: FundPortfolioTransfer | null;
+  possibleTransfer?: boolean;
+}
+
+export type FundPositionEndState =
+  | "NewEntry"
+  | "FullExit"
+  | "Increase"
+  | "Decrease"
+  | "Unchanged"
+  | "ClosedWithinPeriod"
+  | "NotHeld";
+
+export type FundPositionCause =
+  | "None"
+  | "Trading"
+  | "CorporateAction"
+  | "Transfer"
+  | "Mixed"
+  | "Unknown";
+
+export interface FundPortfolioTransfer {
+  fromName: string;
+  quantity: number;
+  purchaseAmount: number;
+  saleAmount: number;
+  evidence: string;
+}
+
+export interface FundPortfolioConcentration {
+  count: number;
+  topTenWeight: number;
+}
+
+export interface FundPortfolioClosedTrades {
+  count: number;
+  purchases: number;
+  sales: number;
+  items: FundPortfolioHolding[];
 }
 
 export interface FundPortfolioMonth {
@@ -56,6 +105,7 @@ export interface FundPortfolioCard {
     fixedIncome: number;
     deposits: number;
     other: number;
+    equityIncludesRights?: boolean;
   };
   holdingsCount: number;
   topTenWeight: number;
@@ -68,6 +118,10 @@ export interface FundPortfolioCard {
     increases: number;
     decreases: number;
     unchanged: number;
+    corporateActionOnly?: number;
+    closedWithinPeriod?: number;
+    transfers?: number;
+    unclear?: number;
   };
   newEntries: FundPortfolioHolding[];
   fullExits: FundPortfolioHolding[];
@@ -76,6 +130,12 @@ export interface FundPortfolioCard {
   holdings: FundPortfolioHolding[];
   unresolvedCount: number;
   previousMonth: { status: "none" | "ok" | "mismatch"; mismatches: number };
+  instrumentConcentration?: FundPortfolioConcentration | null;
+  issuerConcentration?: FundPortfolioConcentration | null;
+  closedWithinPeriod?: FundPortfolioClosedTrades | null;
+  dataQuality?: { name: string; code: string; difference: number }[] | null;
+  transferPurchases?: number;
+  transferSales?: number;
 }
 
 /** The result of loading another month for the chips inside the card. It never rejects. */
@@ -165,6 +225,15 @@ export function parseFundPortfolioCard(value: unknown): FundPortfolioCard | null
     isHoldingList(value.topPurchases) &&
     isHoldingList(value.topSales) &&
     isHoldingList(value.holdings) &&
+    (value.closedWithinPeriod === undefined ||
+      value.closedWithinPeriod === null ||
+      (isRecord(value.closedWithinPeriod) && isHoldingList(value.closedWithinPeriod.items))) &&
+    [value.instrumentConcentration, value.issuerConcentration].every(
+      (item) =>
+        item === undefined ||
+        item === null ||
+        (isRecord(item) && isNumber(item.count) && isNumber(item.topTenWeight)),
+    ) &&
     isNumber(value.unresolvedCount) &&
     isRecord(previousMonth) &&
     (previousMonth.status === "none" ||
@@ -186,11 +255,27 @@ export function holdingName(holding: FundPortfolioHolding): string {
   return holding.symbol || holding.name;
 }
 
-/** «۱۴٫۹٪», or «—». */
-export const fundWeight = (fraction: number | null) => weightPercent(fraction);
+/** «۱۴٫۹٪», «کمتر از ۰٫۱٪», or «—». */
+export const fundWeight = (fraction: number | null) => fundWeightText(fraction);
 
-/** Rial → «۴۸٬۰۹۹» (میلیارد تومان). */
-export const fundAmount = (rial: number | null) => billionToman(rial);
+/** Rial → «۴۸٬۰۹۹ میلیارد تومان», «۳۴٫۷ میلیون تومان» (the unit follows the size; change portfolio-accuracy). */
+export const fundAmount = (rial: number | null) => fundAmountText(rial);
+
+/** The words of what moved a holding, for a chip; null for trading or nothing. */
+export const FUND_CAUSE_WORD: Partial<Record<FundPositionCause, string>> = {
+  CorporateAction: "افزایش سرمایه",
+  Mixed: "معامله و افزایش سرمایه",
+  Transfer: "انتقال نماد",
+  Unknown: "علت نامشخص",
+};
+
+/** Whether a holding's change came from trading (not only a corporate action or an identifier transfer). */
+export const isTradedChange = (holding: FundPortfolioHolding) =>
+  holding.cause !== "CorporateAction" && holding.cause !== "Transfer";
+
+/** The equity label of the asset mix: «سهام و حق تقدم» when the report has a rights line. */
+export const equityLabel = (card: FundPortfolioCard) =>
+  card.mix.equityIncludesRights ? "سهام و حق تقدم" : "سهام";
 
 /** «1405/08/30» → «آبان ۱۴۰۵». */
 export const fundMonth = (jalali: string | null) => jalaliMonthLabel(jalali);

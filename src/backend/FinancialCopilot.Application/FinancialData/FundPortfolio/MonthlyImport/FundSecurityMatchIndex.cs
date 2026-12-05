@@ -31,6 +31,9 @@ public sealed record FundCatalogEntry(
 public sealed class FundSecurityMatchIndex
 {
     private readonly Dictionary<string, List<FundCatalogEntry>> _bySymbol = new(StringComparer.Ordinal);
+    private readonly Dictionary<Guid, FundCatalogEntry> _byId = new();
+    private readonly Dictionary<string, List<FundCatalogEntry>> _fundUnitsBySymbol = new(StringComparer.Ordinal);
+    private readonly List<BondRow> _bonds = [];
     private readonly Dictionary<string, List<FundCatalogEntry>> _activeByName = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<FundCatalogEntry>> _activeByCompact = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<FundCatalogEntry>> _inactiveByName = new(StringComparer.Ordinal);
@@ -41,7 +44,12 @@ public sealed class FundSecurityMatchIndex
         foreach (var entry in entries)
         {
             if (FundSecurityName.IsCodeSymbol(entry.Instrument.Symbol)) continue;
-            Add(_bySymbol, FundSecurityName.Normalize(entry.Instrument.Symbol), entry);
+            var symbol = FundSecurityName.Normalize(entry.Instrument.Symbol);
+            Add(_bySymbol, symbol, entry);
+            _byId.TryAdd(entry.Instrument.TradingInstrumentId, entry);
+            if (entry.Instrument.Isin.StartsWith("IRT", StringComparison.OrdinalIgnoreCase)) Add(_fundUnitsBySymbol, symbol, entry);
+            else if (!IsOrdinaryShare(entry.Instrument) && FundSecurityNameRules.BondKinds(entry.Instrument.Name) is { Count: > 0 } kinds)
+                _bonds.Add(new BondRow(entry, kinds, FundSecurityNameRules.Numbers(entry.Instrument.Name + " " + entry.Instrument.Symbol).ToHashSet(StringComparer.Ordinal)));
             if (!entry.IsActive && !IsOrdinaryShare(entry.Instrument) && !IsCompanyShareRow(entry)) continue;
             var (byName, byCompact) = entry.IsActive ? (_activeByName, _activeByCompact) : (_inactiveByName, _inactiveByCompact);
             foreach (var name in NamesOf(entry))
@@ -74,23 +82,58 @@ public sealed class FundSecurityMatchIndex
 
     private FundInstrumentRef? MatchOne(string normalizedName)
     {
-        if (normalizedName.Length == 0) return null;
-
-        var symbolCandidates = FundSecurityName.ParenthesizedWords(normalizedName)
-            .SelectMany(word => Lookup(_bySymbol, word)).Distinct().ToArray();
-        if (symbolCandidates.Length > 0) return Decide(symbolCandidates);
-
-        var (found, instrument) = MatchByName(normalizedName);
-        if (found) return instrument;
-
-        var baseName = FundSecurityName.BaseName(normalizedName);
-        return baseName.Length > 0 && !string.Equals(baseName, normalizedName, StringComparison.Ordinal)
-            ? MatchByName(baseName).Instrument
-            : null;
+        var bySymbol = ByParenthesizedSymbol(normalizedName);
+        return bySymbol.Found ? bySymbol.Instrument : ByName(normalizedName).Instrument;
     }
 
+    /// <summary>Rule 1: a parenthesized word of the name that is a symbol, any row.</summary>
+    public FundIndexMatch ByParenthesizedSymbol(string normalizedName)
+    {
+        if (normalizedName.Length == 0) return FundIndexMatch.None;
+        var candidates = FundSecurityName.ParenthesizedWords(normalizedName)
+            .SelectMany(word => Lookup(_bySymbol, word)).Distinct().ToArray();
+        return Decide(candidates);
+    }
+
+    /// <summary>Rules 2–4 on the full name, then on its base name when the full name had no candidate.</summary>
+    public FundIndexMatch ByName(string normalizedName)
+    {
+        if (normalizedName.Length == 0) return FundIndexMatch.None;
+        var match = MatchByName(normalizedName);
+        if (match.Found) return match;
+        var baseName = FundSecurityName.BaseName(normalizedName);
+        return baseName.Length > 0 && !string.Equals(baseName, normalizedName, StringComparison.Ordinal)
+            ? MatchByName(baseName)
+            : FundIndexMatch.None;
+    }
+
+    /// <summary>The rows whose symbol is exactly <paramref name="symbol"/>, decided as one security or not.</summary>
+    public FundIndexMatch BySymbol(string symbol) => Decide(Lookup(_bySymbol, FundSecurityName.Normalize(symbol)));
+
+    /// <summary>Change unresolved-backfill (Q1): fund-unit rows («IRT…») whose symbol is one of the words.</summary>
+    public FundIndexMatch FundUnitBySymbolWord(IEnumerable<string> words) =>
+        Decide(words.Select(FundSecurityName.Normalize).Distinct(StringComparer.Ordinal).SelectMany(word => Lookup(_fundUnitsBySymbol, word)).ToArray());
+
+    /// <summary>
+    /// Change unresolved-backfill rule e: bond rows that share a kind word with the name and whose name or symbol holds every
+    /// one of <paramref name="numbers"/>. Rows of one symbol are one security.
+    /// </summary>
+    public FundIndexMatch ByBondNumbers(IReadOnlyCollection<string> kinds, IReadOnlyCollection<string> numbers)
+    {
+        if (kinds.Count == 0 || numbers.Count == 0) return FundIndexMatch.None;
+        var rows = _bonds.Where(bond => bond.Kinds.Any(kinds.Contains) && numbers.All(bond.Numbers.Contains)).Select(bond => bond.Entry).ToArray();
+        if (rows.Length == 0) return FundIndexMatch.None;
+        var securities = rows.GroupBy(row => FundSecurityName.Normalize(row.Instrument.Symbol), StringComparer.Ordinal)
+            .Select(group => PreferredRow(group).Instrument).ToArray();
+        return new FundIndexMatch(true, securities.Length == 1 ? securities[0] : null, securities);
+    }
+
+    /// <summary>The catalog row with this id, when it is a listed row.</summary>
+    public FundInstrumentRef? Instrument(Guid tradingInstrumentId) =>
+        _byId.TryGetValue(tradingInstrumentId, out var entry) ? entry.Instrument : null;
+
     /// <summary>The name steps; <c>Found</c> is false when no step had a candidate.</summary>
-    private (bool Found, FundInstrumentRef? Instrument) MatchByName(string normalizedName)
+    private FundIndexMatch MatchByName(string normalizedName)
     {
         var compact = FundSecurityName.CompactKey(normalizedName);
         var steps = new[]
@@ -103,16 +146,17 @@ public sealed class FundSecurityMatchIndex
 
         foreach (var candidates in steps)
             if (candidates.Count > 0)
-                return (true, Decide(candidates));
+                return Decide(candidates);
 
-        return (false, null);
+        return FundIndexMatch.None;
     }
 
     /// <summary>The preferred row when the candidates are one security, else null (the admin chooses).</summary>
-    private static FundInstrumentRef? Decide(IReadOnlyList<FundCatalogEntry> candidates)
+    private static FundIndexMatch Decide(IReadOnlyList<FundCatalogEntry> candidates)
     {
-        var securities = Securities(candidates);
-        return securities.Count == 1 ? Preferred(securities[0]).Instrument : null;
+        if (candidates.Count == 0) return FundIndexMatch.None;
+        var securities = Securities(candidates).Select(rows => PreferredRow(rows).Instrument).ToArray();
+        return new FundIndexMatch(true, securities.Length == 1 ? securities[0] : null, securities);
     }
 
     /// <summary>
@@ -183,7 +227,8 @@ public sealed class FundSecurityMatchIndex
     private static bool IsCompanyShareRow(FundCatalogEntry entry) =>
         (entry.CompanyId is not null || !string.IsNullOrWhiteSpace(entry.CompanyName)) && IsShareLike(entry.Instrument);
 
-    private static FundCatalogEntry Preferred(IEnumerable<FundCatalogEntry> rows) =>
+    /// <summary>The row used for a security: active, a share row, the normal board, an ISIN ending in «0001», the shortest symbol.</summary>
+    public static FundCatalogEntry PreferredRow(IEnumerable<FundCatalogEntry> rows) =>
         rows.OrderByDescending(row => row.IsActive)
             .ThenByDescending(row => IsShareLike(row.Instrument))
             .ThenByDescending(row => string.Equals(row.MarketCode, "NO", StringComparison.OrdinalIgnoreCase))
@@ -195,10 +240,21 @@ public sealed class FundSecurityMatchIndex
     private static IReadOnlyList<FundCatalogEntry> Lookup(Dictionary<string, List<FundCatalogEntry>> map, string key) =>
         key.Length > 0 && map.TryGetValue(key, out var list) ? list : [];
 
+    private sealed record BondRow(FundCatalogEntry Entry, IReadOnlyList<string> Kinds, HashSet<string> Numbers);
+
     private static void Add(Dictionary<string, List<FundCatalogEntry>> map, string key, FundCatalogEntry entry)
     {
         if (key.Length == 0) return;
         if (!map.TryGetValue(key, out var list)) map[key] = list = [];
         if (!list.Contains(entry)) list.Add(entry);
     }
+}
+
+/// <summary>
+/// What one rule of <see cref="FundSecurityMatchIndex"/> found: <c>Found</c> when it had any candidate, <c>Instrument</c> when
+/// the candidates are one security, and the preferred row of each candidate security.
+/// </summary>
+public sealed record FundIndexMatch(bool Found, FundInstrumentRef? Instrument, IReadOnlyList<FundInstrumentRef> Candidates)
+{
+    public static readonly FundIndexMatch None = new(false, null, []);
 }

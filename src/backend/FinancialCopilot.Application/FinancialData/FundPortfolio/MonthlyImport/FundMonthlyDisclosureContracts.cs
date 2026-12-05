@@ -5,7 +5,7 @@ namespace FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport
 /// <summary>Feature 179: parser profile of the monthly portfolio disclosure template («گزارش افشای پرتفوی ماهانه»).</summary>
 public static class FundMonthlyDisclosureProfile
 {
-    public const string Version = "iran-fund-monthly-disclosure-v2";
+    public const string Version = "iran-fund-monthly-disclosure-v3";
     public const string ProviderName = "MonthlyDisclosure";
     public const long MaxFileBytes = 10 * 1024 * 1024;
 }
@@ -52,6 +52,7 @@ public sealed record FundDisclosureSheet(int Index, string Name, string Role);
 
 /// <summary>
 /// One line of the equity, fund-unit or fixed-income section. Sold quantity is positive whatever sign the file uses.
+/// <see cref="CapitalIncreaseQuantity"/> is the report's «افزایش سرمایه» column (change portfolio-accuracy), zero without one.
 /// Weight is a fraction of total assets (0.1489 = 14.89%).
 /// </summary>
 public sealed record FundDisclosureLine(
@@ -73,12 +74,13 @@ public sealed record FundDisclosureLine(
     decimal? EndingPrice,
     decimal? EndingCost,
     decimal? EndingValue,
-    decimal? EndingWeight)
+    decimal? EndingWeight,
+    decimal CapitalIncreaseQuantity = 0m)
 {
     public FundHoldingChangeKind Change => FundHoldingChange.Classify(BeginningQuantity, EndingQuantity);
     public bool IsBonusShares => FundHoldingChange.IsBonusShares(PurchasedQuantity, PurchaseCost ?? 0m);
     public decimal ReconciliationDifference =>
-        FundHoldingChange.ReconciliationDifference(BeginningQuantity, PurchasedQuantity, SoldQuantity, EndingQuantity);
+        FundHoldingChange.ReconciliationDifference(BeginningQuantity, PurchasedQuantity, SoldQuantity, EndingQuantity, CapitalIncreaseQuantity);
 }
 
 /// <summary>One bank deposit row (several rows may name the same bank).</summary>

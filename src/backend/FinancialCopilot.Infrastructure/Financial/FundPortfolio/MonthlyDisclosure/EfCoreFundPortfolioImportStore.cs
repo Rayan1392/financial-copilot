@@ -17,7 +17,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
     private const string Provider = FundMonthlyDisclosureProfile.ProviderName;
     private const string XlsxMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static readonly TimeSpan ConfirmedPreviewRetention = TimeSpan.FromDays(1);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task SaveWorkbookFileAsync(string fileSha256, byte[] content, string originalFileName, string contentType, DateTimeOffset nowUtc, CancellationToken cancellationToken)
     {
@@ -376,7 +376,12 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
         var raw = Truncate(line.RawName, 1000);
         var normalized = Truncate(line.NormalizedName, 1000);
         var address = $"{line.SheetName}!{line.SourceRow}";
-        var evidence = JsonSerializer.Serialize(new { section = line.Section.ToString(), sheet = line.SheetName, row = line.SourceRow, bonusShares = line.IsBonusShares }, Json);
+        var evidence = JsonSerializer.Serialize(new
+        {
+            section = line.Section.ToString(), sheet = line.SheetName, row = line.SourceRow, bonusShares = line.IsBonusShares,
+            capitalIncrease = line.CapitalIncreaseQuantity, isRights = line.Kind == FundEquitySecurityType.PreemptiveRight,
+            isRetiredSymbol = FundSecurityNameRules.Clean(line.NormalizedName).IsRetiredSymbol
+        }, Json);
 
         FundEquityPositionSnapshotRow Snapshot(FundPositionState state) => new()
         {
@@ -415,6 +420,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
                 _ => FundEquityActivityClassification.Unknown
             },
             QuantityReconciliationDifference = line.ReconciliationDifference,
+            KnownCorporateActionAdjustment = line.CapitalIncreaseQuantity == 0 ? null : line.CapitalIncreaseQuantity,
             ReconciliationStatus = line.ReconciliationDifference == 0 ? FundEquityReconciliationStatus.Reconciled : FundEquityReconciliationStatus.Unreconciled,
             SourceLogicalRow = line.SourceRow, SourceSheetId = sheetId, SourceAddress = Truncate(address, 1000), SourceRevision = commit.Revision,
             ImportedAtUtc = commit.ImportedAtUtc, ParserProfileVersion = FundMonthlyDisclosureProfile.Version, SourceEvidenceJson = evidence
@@ -463,9 +469,9 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
     }
 
     /// <summary>The saved decision; <c>NoListedSymbol</c> is null unless true, so older rows read the same.</summary>
-    private sealed record MappingJson(Guid? TradingInstrumentId, string? Symbol, string? LinkedName, bool? NoListedSymbol = null);
+    internal sealed record MappingJson(Guid? TradingInstrumentId, string? Symbol, string? LinkedName, bool? NoListedSymbol = null);
 
-    private static FundSecurityMapping? ReadMapping(string name, string json)
+    internal static FundSecurityMapping? ReadMapping(string name, string json)
     {
         try
         {

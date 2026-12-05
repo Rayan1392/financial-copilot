@@ -13,7 +13,10 @@ public sealed class FundPortfolioAnswersOptions
 /// <summary>One active monthly report of a fund, newest first in lists.</summary>
 public sealed record FundPortfolioMonthRef(Guid ReportId, DateOnly PeriodEndDate, string? PeriodEndJalali);
 
-/// <summary>A stored holding line of one report, as the import wrote it. Weight is a fraction of total assets.</summary>
+/// <summary>
+/// A stored holding line of one report, as the import wrote it. Weight is a fraction of total assets.
+/// <see cref="CapitalIncreaseQuantity"/> is the report's «افزایش سرمایه» column (change portfolio-accuracy).
+/// </summary>
 public sealed record FundPortfolioStoredLine(
     string RawName,
     string NormalizedName,
@@ -26,7 +29,8 @@ public sealed record FundPortfolioStoredLine(
     decimal? SaleProceeds,
     decimal EndingQuantity,
     decimal? EndingValue,
-    decimal? EndingWeight);
+    decimal? EndingWeight,
+    decimal CapitalIncreaseQuantity = 0m);
 
 /// <summary>Everything one card is computed from (one report).</summary>
 public sealed record FundPortfolioCardSource(
@@ -73,13 +77,49 @@ public sealed record FundPortfolioMix(
     decimal FundUnits,
     decimal FixedIncome,
     decimal Deposits,
-    decimal Other);
-
-public sealed record FundPortfolioChangeCounts(int NewEntries, int FullExits, int Increases, int Decreases, int Unchanged);
+    decimal Other,
+    bool EquityIncludesRights = false);
 
 /// <summary>
-/// One holding of the card: the lines of one instrument (or of one name and the partly paid lines linked to it)
-/// added together. <see cref="Kind"/> and <see cref="Change"/> are the enum names.
+/// Holdings by what happened in the month. <see cref="Increases"/> and <see cref="Decreases"/> leave out holdings
+/// moved only by a corporate action or an identifier transfer (change portfolio-accuracy); those have counters of their
+/// own. <see cref="Unclear"/> counts holdings whose quantities the report does not explain (they also keep their
+/// end-state counter).
+/// </summary>
+public sealed record FundPortfolioChangeCounts(
+    int NewEntries,
+    int FullExits,
+    int Increases,
+    int Decreases,
+    int Unchanged,
+    int CorporateActionOnly = 0,
+    int ClosedWithinPeriod = 0,
+    int Transfers = 0,
+    int Unclear = 0);
+
+/// <summary>Number of positions at the month end and the weight of the ten largest (fractions of total assets).</summary>
+public sealed record FundPortfolioConcentration(int Count, decimal TopTenWeight);
+
+/// <summary>Holdings bought and sold within the month: not held at its start nor at its end (change portfolio-accuracy).</summary>
+public sealed record FundPortfolioClosedTrades(int Count, decimal Purchases, decimal Sales, IReadOnlyList<FundPortfolioHolding> Items);
+
+/// <summary>
+/// A position moved from an old identifier (retired symbol) to the holding's line. Its purchase and sale are not
+/// trades: they stay in the month totals (OQ-362) and out of the holding's purchase and sale amounts.
+/// <see cref="Evidence"/>: «retired-symbol-marker» (the report says so), «saved-mapping» (the admin linked the names) or
+/// «same-instrument» (both lines carry one catalog instrument).
+/// </summary>
+public sealed record FundPortfolioTransfer(string FromName, decimal Quantity, decimal PurchaseAmount, decimal SaleAmount, string Evidence);
+
+/// <summary>A data-quality finding of the card: «QUANTITY_NOT_RECONCILED» (difference in shares) or «KIND_COLLISION».</summary>
+public sealed record FundPortfolioDataQualityItem(string Name, string Code, decimal Difference);
+
+/// <summary>
+/// One holding of the card: the lines of one instrument and kind (or of one name and the partly paid lines linked to
+/// it) added together. <see cref="Kind"/> and <see cref="Change"/> are the enum names. Change portfolio-accuracy adds the
+/// movement: <see cref="EndState"/> (<see cref="FundPositionEndState"/>), <see cref="Cause"/>
+/// (<see cref="FundPositionChangeCause"/>) and <see cref="Events"/> (<see cref="FundPositionEvent"/> names). Purchase
+/// and sale amounts leave out bonus shares and identifier transfers.
 /// </summary>
 public sealed record FundPortfolioHolding(
     string Key,
@@ -95,7 +135,18 @@ public sealed record FundPortfolioHolding(
     decimal? EndingValue,
     decimal PurchaseAmount,
     decimal SaleAmount,
-    bool BonusShares);
+    bool BonusShares,
+    decimal PurchasedQuantity = 0m,
+    decimal SoldQuantity = 0m,
+    decimal CapitalIncreaseQuantity = 0m,
+    decimal? TradeChangePercent = null,
+    string EndState = "",
+    string Cause = "",
+    IReadOnlyList<string>? Events = null,
+    decimal UnexplainedQuantity = 0m,
+    string? IssuerKey = null,
+    FundPortfolioTransfer? Transfer = null,
+    bool PossibleTransfer = false);
 
 /// <summary>«none»: no earlier month on file; «ok»; «mismatch» with the count of names that do not continue.</summary>
 public sealed record FundPortfolioPreviousMonthCheck(string Status, int Mismatches);
@@ -125,7 +176,13 @@ public sealed record FundPortfolioCard(
     IReadOnlyList<FundPortfolioHolding> TopSales,
     IReadOnlyList<FundPortfolioHolding> Holdings,
     int UnresolvedCount,
-    FundPortfolioPreviousMonthCheck PreviousMonth)
+    FundPortfolioPreviousMonthCheck PreviousMonth,
+    FundPortfolioConcentration? InstrumentConcentration = null,
+    FundPortfolioConcentration? IssuerConcentration = null,
+    FundPortfolioClosedTrades? ClosedWithinPeriod = null,
+    IReadOnlyList<FundPortfolioDataQualityItem>? DataQuality = null,
+    decimal TransferPurchases = 0m,
+    decimal TransferSales = 0m)
 {
     public bool HasRows() => Holdings.Count > 0 || FullExits.Count > 0;
 }

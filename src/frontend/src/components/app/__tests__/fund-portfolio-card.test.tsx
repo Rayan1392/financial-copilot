@@ -108,7 +108,8 @@ describe("FundPortfolioCard", () => {
     const root = screen.getByTestId("fund-portfolio-card");
     expect(root).toHaveTextContent("پرتفوی صندوق اهرم — آبان ۱۴۰۵");
     expect(root).toHaveTextContent("۴۸٬۰۹۹");
-    expect(root).toHaveTextContent("۴٬۶۴۱ / ۴٬۲۸۲");
+    expect(root).toHaveTextContent("۴٬۶۴۱ میلیارد تومان");
+    expect(root).toHaveTextContent("فروش ۴٬۲۸۲ میلیارد تومان");
     expect(root).toHaveTextContent("۴۴٫۷٪");
     expect(root).toHaveTextContent("گزارش ماهانهٔ صندوق، منتهی به ۱۴۰۵/۰۸/۳۰؛ وضعیت لحظه‌ای نیست");
     expect(root).toHaveTextContent("سهام جایزهٔ افزایش سرمایه");
@@ -158,7 +159,7 @@ describe("FundPortfolioCard", () => {
       expect(screen.getByText("ورود به پرتفوی")).toBeInTheDocument();
       expect(screen.getByText("۶ نماد")).toBeInTheDocument();
       expect(screen.getByText("۸ نماد")).toBeInTheDocument();
-      const exit = screen.getByRole("button", { name: /^خروج۱، خروج کامل، ۱۰۰$/ });
+      const exit = screen.getByRole("button", { name: /^خروج۱، خروج کامل، ۱۰۰ میلیارد تومان$/ });
       expect(exit).toHaveAttribute("aria-expanded", "false");
       expect(within(exit).getByText("خروج۱").className).toContain("text-[17px]");
       // The unresolved entry keeps its report name and tag inside the board.
@@ -377,5 +378,91 @@ describe("fund portfolio payload", () => {
     expect(
       parseFundPortfolioCard({ ...card(), previousMonth: { status: "later", mismatches: 0 } }),
     ).toBeNull();
+  });
+});
+
+describe("FundPortfolioCard — portfolio accuracy (BUG-107)", () => {
+  const rights = holding(30, {
+    key: "i:30|rights",
+    name: "گلتاش (تقدم)",
+    symbol: "شگلح",
+    kind: "PreemptiveRight",
+    change: "NewEntry",
+    beginningQuantity: 0,
+    endingQuantity: 57_000_000,
+    quantityChangePercent: null,
+    endingWeight: 0.0004,
+    issuerKey: "issuer:GOLG",
+  });
+  const bonus = holding(31, {
+    name: "رپویا",
+    symbol: "رپویا",
+    change: "Increase",
+    beginningQuantity: 100_000,
+    endingQuantity: 1_400_000,
+    quantityChangePercent: 1300,
+    capitalIncreaseQuantity: 1_300_000,
+    cause: "CorporateAction",
+    endState: "Increase",
+    tradeChangePercent: 0,
+  });
+  const closed = holding(32, {
+    name: "گهرزمین",
+    symbol: "کگهر",
+    change: "Unchanged",
+    beginningQuantity: 0,
+    endingQuantity: 0,
+    endingWeight: null,
+    purchaseAmount: 12_000_000_000,
+    saleAmount: 12_500_000_000,
+    endState: "ClosedWithinPeriod",
+  });
+
+  const accurate = card({
+    mix: { ...card().mix, equityIncludesRights: true },
+    holdings: [...holdings.slice(0, 9), rights, bonus],
+    instrumentConcentration: { count: 34, topTenWeight: 0.6426 },
+    issuerConcentration: { count: 33, topTenWeight: 0.661 },
+    closedWithinPeriod: {
+      count: 1,
+      purchases: 12_000_000_000,
+      sales: 12_500_000_000,
+      items: [closed],
+    },
+    dataQuality: [{ name: "x", code: "ROW_NOT_RECONCILED", difference: 3 }],
+  });
+
+  it("shows both concentrations, the rights label, closed trades and a tiny weight as «کمتر از ۰٫۱٪»", () => {
+    render(<FundPortfolioCard data={accurate} />);
+    const root = screen.getByTestId("fund-portfolio-card");
+
+    expect(root).toHaveTextContent("تمرکز بر اساس نماد۳۴ نمادده نماد اول ۶۴٫۳٪");
+    expect(root).toHaveTextContent("تمرکز بر اساس شرکت ناشر۳۳ ناشرده ناشر اول ۶۶٫۱٪");
+    expect(root).toHaveTextContent("سهام و حق تقدم");
+    expect(root).toHaveTextContent("کمتر از ۰٫۱٪");
+    expect(root).toHaveTextContent("اعداد ۱ ردیف در خود گزارش با هم نمی‌خواند");
+
+    const trades = screen.getByTestId("fund-portfolio-closed-trades");
+    expect(trades).toHaveTextContent("معاملات بسته‌شده طی دوره (۱ نماد)");
+    expect(trades).toHaveTextContent("خالص جریان معاملاتی ۵۰ میلیون تومان (سود قطعی نیست)");
+    expect(trades).toHaveTextContent("کگهر");
+  });
+
+  it("tags a capital-increase-only change instead of colouring it as buying", () => {
+    render(<FundPortfolioCard data={accurate} />);
+    fireEvent.click(screen.getByRole("button", { name: /نمایش همهٔ/ }));
+
+    const row = screen.getAllByText("رپویا")[0].closest("li");
+    expect(row).not.toBeNull();
+    expect(row!).toHaveTextContent("افزایش سرمایه");
+  });
+
+  it("keeps the old «سهام» label and one concentration for cards stored before the change", () => {
+    render(<FundPortfolioCard data={card()} />);
+    const root = screen.getByTestId("fund-portfolio-card");
+
+    expect(root).not.toHaveTextContent("سهام و حق تقدم");
+    expect(root).not.toHaveTextContent("تمرکز بر اساس شرکت ناشر");
+    expect(screen.queryByTestId("fund-portfolio-closed-trades")).toBeNull();
   });
 });

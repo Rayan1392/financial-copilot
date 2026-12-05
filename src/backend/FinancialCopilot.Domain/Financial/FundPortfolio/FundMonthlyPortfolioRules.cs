@@ -38,9 +38,12 @@ public static class FundHoldingChange
     public static bool IsBonusShares(decimal purchasedQuantity, decimal purchaseCost) =>
         purchasedQuantity > 0 && purchaseCost == 0;
 
-    /// <summary>Beginning + purchased − sold − ending; zero when the row reconciles.</summary>
-    public static decimal ReconciliationDifference(decimal beginning, decimal purchased, decimal sold, decimal ending) =>
-        beginning + purchased - sold - ending;
+    /// <summary>
+    /// Beginning + capital increase + purchased − sold − ending; zero when the row reconciles. The capital increase is
+    /// the report's own column («افزایش سرمایه», change portfolio-accuracy); zero when the report has none.
+    /// </summary>
+    public static decimal ReconciliationDifference(decimal beginning, decimal purchased, decimal sold, decimal ending, decimal capitalIncrease = 0m) =>
+        beginning + capitalIncrease + purchased - sold - ending;
 
     /// <summary>Change of the share count in percent of the beginning count; null when the fund did not hold it.</summary>
     public static decimal? QuantityChangePercent(decimal beginningQuantity, decimal endingQuantity) =>
@@ -200,7 +203,7 @@ public static class FundInstrumentKindRule
             name.StartsWith("سکه", StringComparison.Ordinal) || name.StartsWith("گواهی سکه", StringComparison.Ordinal))
             return FundEquitySecurityType.CommodityCertificate;
         if (name.StartsWith("ح.", StringComparison.Ordinal) || name.StartsWith("ح ", StringComparison.Ordinal) ||
-            name.Contains("حق تقدم", StringComparison.Ordinal))
+            name.Contains("حق تقدم", StringComparison.Ordinal) || FundSecurityNameRules.Clean(name).IsRights)
             return FundEquitySecurityType.PreemptiveRight;
         return FundEquitySecurityType.OrdinaryEquity;
     }

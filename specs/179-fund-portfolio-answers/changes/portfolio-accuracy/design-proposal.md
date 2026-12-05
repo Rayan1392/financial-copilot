@@ -1,6 +1,6 @@
 # Design Proposal: Accurate Instrument Identity and Position Movements in Fund Portfolio Reports
 
-Status: **Proposed — not approved** (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-05 (decision card «تأیید با پیشنهادها»: Q1–Q6 as recommended, OQ-362–OQ-367)
 
 ## Feature Folder   `179-fund-portfolio-answers/changes/portfolio-accuracy`
 ## Layers / Area    database · backend · frontend · FinancialData · AI · Administration

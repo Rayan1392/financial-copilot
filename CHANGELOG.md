@@ -14,6 +14,8 @@
 
 - ربات تلگرام: آیتم «از ساپیو چه می‌توانم بپرسم؟» به منوی ربات اضافه شد (فرمان `/ask`). یک موضوع را انتخاب کنید و روی یکی از نمونه‌ها بزنید، یا پرسش خودتان را بنویسید. `/start` و `/help` هم همین فهرست را نشان می‌دهند.
 
+## [1.58.1] - 2026-12-05
+
 ### Fixed
 
 - مدیریت پرتفوی صندوق‌ها: حق تقدم‌ها (مثل «آریا دانا (تقدم)») دیگر نگاشت ذخیره‌شدهٔ سهم پایه را نمی‌گیرند. در «تطبیق اقلام بی‌نماد» هم با تیک «اعمال نشود» می‌توانید هر ردیفی را پیش از اعمال کنار بگذارید.
@@ -1038,7 +1040,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.58.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.58.1...develop
+[1.58.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.58.0...v1.58.1
 [1.58.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.57.0...v1.58.0
 [1.57.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.56.2...v1.57.0
 [1.56.2]: https://github.com/Rayan1392/financial-copilot/compare/v1.56.1...v1.56.2

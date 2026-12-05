@@ -44,6 +44,10 @@
     <Content Include="..\FinancialCopilot.UnitTests\Fixtures\FundPortfolio\ebtekar-1405-08.xlsx" Link="Fixtures\FundPortfolio\ebtekar-1405-08.xlsx">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- Change 179 multi-sheet-import (BUG-110): Tekpad «ارزش پرداز آریان», three equity pages (golden dataset). -->
+    <Content Include="..\FinancialCopilot.UnitTests\Fixtures\FundPortfolio\tekpad-1405-08.xlsx" Link="Fixtures\FundPortfolio\tekpad-1405-08.xlsx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

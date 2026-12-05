@@ -17,6 +17,18 @@ public static class FundDisclosureIssueCodes
     public const string ExternalLinksIgnored = "EXTERNAL_LINKS_IGNORED";
 
     public const string ExternalLinksIgnoredMessage = "لینک‌های خارجی فایل نادیده گرفته شد؛ مقادیر ذخیره‌شده خوانده شد.";
+
+    /// <summary>BUG-110: Σ of the lines differs from the workbook's total row (month-end value, purchases or sales).</summary>
+    public const string SectionTotalMismatch = "SECTION_TOTAL_MISMATCH";
+
+    /// <summary>BUG-110: a «جمع نقل از/به صفحه …» row differs from the lines of the earlier pages.</summary>
+    public const string CarryChainMismatch = "CARRY_CHAIN_MISMATCH";
+
+    /// <summary>BUG-110: a page of a holdings table that was read elsewhere in the file could not be read.</summary>
+    public const string HoldingsSheetNotRead = "HOLDINGS_SHEET_NOT_READ";
+
+    /// <summary>The codes that mean the stored figures may be incomplete (OQ-368: Error, report «نیازمند بررسی», note on the card).</summary>
+    public static readonly IReadOnlyList<string> Completeness = [SectionTotalMismatch, CarryChainMismatch, HoldingsSheetNotRead];
 }
 
 /// <summary>Reads one monthly disclosure workbook. Throws <see cref="InvalidDataException"/> for an unsafe or unreadable file.</summary>

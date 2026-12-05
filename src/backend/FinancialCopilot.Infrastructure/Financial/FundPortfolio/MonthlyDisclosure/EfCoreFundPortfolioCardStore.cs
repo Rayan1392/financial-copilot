@@ -46,6 +46,9 @@ public sealed partial class EfCoreFundPortfolioImportStore : IFundPortfolioCardS
             .Select(row => row.WeightOfTotalAssetsPercentage).ToListAsync(cancellationToken);
         var mismatches = await db.FundPortfolioExtractionIssues.AsNoTracking()
             .CountAsync(row => row.ReportId == reportId && row.IssueCode == PreviousMonthMismatchCode, cancellationToken);
+        var completeness = await db.FundPortfolioExtractionIssues.AsNoTracking()
+            .Where(row => row.ReportId == reportId && FundDisclosureIssueCodes.Completeness.Contains(row.IssueCode))
+            .Select(row => row.IssueCode).Distinct().ToListAsync(cancellationToken);
 
         var lines = activities.Select(row =>
         {
@@ -60,6 +63,6 @@ public sealed partial class EfCoreFundPortfolioImportStore : IFundPortfolioCardS
 
         return new FundPortfolioCardSource(
             report.Id, report.PeriodEndDate!.Value, report.PeriodEndJalali, report.PeriodStartJalali, report.ImportedAtUtc,
-            report.TotalAssetsAmount, lines, deposits.Select(weight => weight / 100m).ToArray(), mismatches);
+            report.TotalAssetsAmount, lines, deposits.Select(weight => weight / 100m).ToArray(), mismatches, completeness);
     }
 }

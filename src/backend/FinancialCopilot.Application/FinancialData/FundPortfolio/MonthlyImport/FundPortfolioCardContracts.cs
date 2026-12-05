@@ -42,7 +42,8 @@ public sealed record FundPortfolioCardSource(
     decimal? TotalAssets,
     IReadOnlyList<FundPortfolioStoredLine> Lines,
     IReadOnlyList<decimal?> DepositWeights,
-    int PreviousMonthMismatches);
+    int PreviousMonthMismatches,
+    IReadOnlyList<string>? CompletenessIssueCodes = null);
 
 /// <summary>Feature 179: the reads of the fund card (FinancialProviderDbContext).</summary>
 public interface IFundPortfolioCardStore
@@ -70,7 +71,10 @@ public interface IFundAliasCatalog
 
 public sealed record FundPortfolioCardMonth(DateOnly PeriodEndDate, string? PeriodEndJalali);
 
-/// <summary>Weights of the asset classes; <see cref="Other"/> is what the others leave of 100%.</summary>
+/// <summary>
+/// Weights of the asset classes; <see cref="Other"/> is what the others leave of 100%.
+/// <see cref="CommodityCertificates"/>: «گواهی سپرده کالایی» (BUG-110), not part of <see cref="Equity"/>.
+/// </summary>
 public sealed record FundPortfolioMix(
     decimal Equity,
     decimal Options,
@@ -78,7 +82,8 @@ public sealed record FundPortfolioMix(
     decimal FixedIncome,
     decimal Deposits,
     decimal Other,
-    bool EquityIncludesRights = false);
+    bool EquityIncludesRights = false,
+    decimal CommodityCertificates = 0m);
 
 /// <summary>
 /// Holdings by what happened in the month. <see cref="Increases"/> and <see cref="Decreases"/> leave out holdings
@@ -182,8 +187,16 @@ public sealed record FundPortfolioCard(
     FundPortfolioClosedTrades? ClosedWithinPeriod = null,
     IReadOnlyList<FundPortfolioDataQualityItem>? DataQuality = null,
     decimal TransferPurchases = 0m,
-    decimal TransferSales = 0m)
+    decimal TransferSales = 0m,
+    IReadOnlyList<FundPortfolioHolding>? CommodityCertificates = null,
+    IReadOnlyList<string>? CompletenessIssues = null)
 {
+    /// <summary>
+    /// BUG-110: the stored report did not add up to the workbook's own totals (or a page of the table was not read),
+    /// so its figures may be incomplete. The card and the chat text say so.
+    /// </summary>
+    public bool IsIncomplete => CompletenessIssues is { Count: > 0 };
+
     public bool HasRows() => Holdings.Count > 0 || FullExits.Count > 0;
 }
 

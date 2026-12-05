@@ -39,6 +39,7 @@ import { CodalFetchPanel } from "./codal-fetch-panel";
 import { FundsTable } from "./fund-portfolio-funds-table";
 import { FundInstrumentPicker } from "./fund-instrument-picker";
 import { FundSymbolBackfillPanel } from "./fund-symbol-backfill-panel";
+import { FundStoredRebuildPanel } from "./fund-stored-rebuild-panel";
 import { FundStoredReprocessPanel } from "./fund-stored-reprocess-panel";
 import { UnlistedFundCleanupPanel } from "./unlisted-fund-cleanup-panel";
 import {
@@ -428,6 +429,7 @@ export function FundPortfolioAdminPage() {
       <FundSymbolBackfillPanel onApplied={loadFunds} />
 
       <FundStoredReprocessPanel onApplied={loadFunds} />
+      <FundStoredRebuildPanel onApplied={loadFunds} />
 
       <UnlistedFundCleanupPanel onApplied={loadFunds} />
 

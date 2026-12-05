@@ -185,6 +185,11 @@ public static class FundPortfolioCardBuilder
         foreach (var holding in holdings.Where(item => item.UnexplainedQuantity != 0m))
             dataQuality.Add(new(holding.Name, "QUANTITY_NOT_RECONCILED", holding.UnexplainedQuantity));
 
+        // BUG-110 (OQ-369): commodity certificates are an asset class of their own, outside the equity counts,
+        // concentration and movements; the card lists them apart.
+        var commodities = holdings.Where(IsCommodity).Where(item => item.EndingQuantity > 0 || item.BeginningQuantity > 0)
+            .OrderByDescending(item => item.EndingWeight ?? 0m).ThenBy(item => item.Name, StringComparer.Ordinal).ToArray();
+        holdings = holdings.Where(item => !IsCommodity(item)).ToArray();
         var held = holdings.Where(item => item.EndingQuantity > 0)
             .OrderByDescending(item => item.EndingWeight ?? 0m).ThenByDescending(item => item.EndingValue ?? 0m)
             .ThenBy(item => item.Name, StringComparer.Ordinal).ToArray();
@@ -252,8 +257,12 @@ public static class FundPortfolioCardBuilder
             new FundPortfolioClosedTrades(closed.Length, closed.Sum(item => item.PurchaseAmount), closed.Sum(item => item.SaleAmount), closed),
             dataQuality,
             transfers.Keys.Where(line => !IsBonus(line)).Sum(line => line.PurchaseCost ?? 0m),
-            transferredOut.Sum(line => line.SaleProceeds ?? 0m));
+            transferredOut.Sum(line => line.SaleProceeds ?? 0m),
+            commodities,
+            source.CompletenessIssueCodes ?? []);
     }
+
+    private static bool IsCommodity(FundPortfolioHolding item) => item.Kind == nameof(FundEquitySecurityType.CommodityCertificate);
 
     private static FundPortfolioHolding ToHolding(
         string key,
@@ -338,12 +347,13 @@ public static class FundPortfolioCardBuilder
         var options = Weight(FundEquitySecurityType.Option);
         var fundUnits = Weight(FundEquitySecurityType.InvestmentFundUnit);
         var fixedIncome = Weight(FundEquitySecurityType.FixedIncomeSecurity);
+        var commodities = Weight(FundEquitySecurityType.CommodityCertificate);
         var deposits = source.DepositWeights.Sum(weight => weight ?? 0m);
-        var other = Math.Max(0m, 1m - equity - options - fundUnits - fixedIncome - deposits);
+        var other = Math.Max(0m, 1m - equity - options - fundUnits - fixedIncome - commodities - deposits);
         return new FundPortfolioMix(
             Math.Round(equity, 6), Math.Round(options, 6), Math.Round(fundUnits, 6),
             Math.Round(fixedIncome, 6), Math.Round(deposits, 6), Math.Round(other, 6),
-            source.Lines.Any(IsRights));
+            source.Lines.Any(IsRights), Math.Round(commodities, 6));
     }
 
     private static bool IsRights(FundPortfolioStoredLine line) => line.Kind == FundEquitySecurityType.PreemptiveRight;
@@ -352,7 +362,8 @@ public static class FundPortfolioCardBuilder
         FundHoldingChange.IsBonusShares(line.PurchasedQuantity, line.PurchaseCost ?? 0m);
 
     private static bool IsEquitySection(string kind) =>
-        kind != nameof(FundEquitySecurityType.InvestmentFundUnit) && kind != nameof(FundEquitySecurityType.FixedIncomeSecurity);
+        kind != nameof(FundEquitySecurityType.InvestmentFundUnit) && kind != nameof(FundEquitySecurityType.FixedIncomeSecurity) &&
+        kind != nameof(FundEquitySecurityType.CommodityCertificate);
 
     private static decimal? SumOrNull(IEnumerable<decimal?> values)
     {

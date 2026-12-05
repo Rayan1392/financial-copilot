@@ -190,6 +190,8 @@ export type FundAdminReport = {
   lineCount: number;
   issueCount: number;
   unresolvedCount: number;
+  /** BUG-110: the items do not add up to the workbook's totals. */
+  isIncomplete?: boolean;
 };
 
 export type FundAdminDetail = { summary: FundAdminSummary; reports: FundAdminReport[] };
@@ -232,6 +234,30 @@ export type FundReprocessResult = {
   reportsChanged: number;
   rowsChanged: number;
   changes: FundReprocessChange[];
+  needsReview: FundReprocessReviewItem[];
+};
+
+/** BUG-110: one report «بازخوانی کامل» rebuilds (or would, in a dry run). Values are rial. */
+export type FundRebuildItem = {
+  reportId: string;
+  fundName: string;
+  month: string | null;
+  linesBefore: number;
+  linesAfter: number;
+  valueBefore: number;
+  valueAfter: number;
+  depositsBefore: number;
+  depositsAfter: number;
+  sheetsAdded: string[];
+  newIssueCodes: string[];
+  newReportId: string | null;
+};
+
+export type FundRebuildResult = {
+  mode: "dry-run" | "apply";
+  reports: number;
+  reportsChanged: number;
+  items: FundRebuildItem[];
   needsReview: FundReprocessReviewItem[];
 };
 
@@ -333,6 +359,12 @@ export const fundPortfolioAdminApi = {
   reprocess: (apply: boolean) =>
     financialCopilotApi<FundReprocessResult>(
       "/api/v1/admin/fund-portfolio-imports/reprocess",
+      json("POST", { apply }),
+    ),
+  /** BUG-110: «بازخوانی کامل» of stored reports (dry-run unless apply is true). */
+  rebuild: (apply: boolean) =>
+    financialCopilotApi<FundRebuildResult>(
+      "/api/v1/admin/fund-portfolio-imports/rebuild",
       json("POST", { apply }),
     ),
   funds: () => financialCopilotApi<FundAdminSummary[]>("/api/v1/admin/funds"),

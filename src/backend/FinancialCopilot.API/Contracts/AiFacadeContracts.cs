@@ -146,7 +146,9 @@ public sealed record AiQueryHttpResponse(
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
     FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null,
-    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null);
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null,
+    // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -452,7 +454,9 @@ public sealed record AssistantMessageContentResponse(
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
     FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null,
-    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null);
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null,
+    // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,

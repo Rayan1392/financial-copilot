@@ -34,6 +34,7 @@ import {
   comparisonImageFileName,
   fundHoldersImageFileName,
   shareholderHoldingsImageFileName,
+  greenValueBuyersImageFileName,
   fundPortfolioImageFileName,
   gaugeImageFileName,
   productMixImageFileName,
@@ -53,6 +54,8 @@ import { ProductionSalesTrendCard } from "@/components/app/production-sales-tren
 import { FundHoldersCard } from "@/components/app/fund-holders-card";
 import { MajorShareholdersCard } from "@/components/app/major-shareholders-card";
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
+import { GreenValueBuyersCard } from "@/components/app/green-value-buyers-card";
+import type { GreenValueView } from "@/lib/chat/green-value-buyers";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
 import type { MajorShareholdersView, MajorShareholdersWindow } from "@/lib/chat/major-shareholders";
 import { FundPortfolioCard } from "@/components/app/fund-portfolio-card";
@@ -368,6 +371,16 @@ function AssistantBlock({
           variant: shownHolder.key,
         }
       : undefined;
+  // Feature 184: the all-green buyers card replaces its text on screen; the picture shows the by-share view.
+  const greenValueBuyers = block.greenValueBuyers ?? null;
+  const [greenValueView, setGreenValueView] = useState<GreenValueView>("shares");
+  const greenValueImage = greenValueBuyers
+    ? {
+        content: <GreenValueBuyersCard data={greenValueBuyers} />,
+        width: 560,
+        fileName: greenValueBuyersImageFileName(greenValueBuyers.valuedOnJalali),
+      }
+    : undefined;
   const financialStatementAnalysis = block.financialStatementAnalysisResult;
   const dailyTradesSource = "منبع: آمار معاملات روزانه";
   const sourceMatch = message.match(/\s*(منبع: آمار معاملات روزانه)[.。]?\s*$/u);
@@ -412,7 +425,8 @@ function AssistantBlock({
     !fundPortfolio &&
     !fundHolders &&
     !majorShareholders &&
-    !shareholderHoldings;
+    !shareholderHoldings &&
+    !greenValueBuyers;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
   // comparison renders its full table, also where the screen shows cards.
@@ -434,6 +448,7 @@ function AssistantBlock({
     fundImage ??
     fundHoldersImage ??
     holdingsImage ??
+    greenValueImage ??
     (markdownPicture
       ? {
           ...markdownPicture,
@@ -492,7 +507,8 @@ function AssistantBlock({
           fundPortfolio ||
           fundHolders ||
           majorShareholders ||
-          shareholderHoldings) && (
+          shareholderHoldings ||
+          greenValueBuyers) && (
           <div className="space-y-1">
             {showsMarkdown && (
               <MarkdownMessage content={displayMessage} direction={isRtlMessage ? "rtl" : "ltr"} />
@@ -535,6 +551,16 @@ function AssistantBlock({
                 holderKey={shownHolder?.key}
                 onHolderChange={setHoldingsKey}
                 onAskShare={
+                  readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
+                }
+              />
+            )}
+            {greenValueBuyers && (
+              <GreenValueBuyersCard
+                data={greenValueBuyers}
+                view={greenValueView}
+                onViewChange={setGreenValueView}
+                onAsk={
                   readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
                 }
               />

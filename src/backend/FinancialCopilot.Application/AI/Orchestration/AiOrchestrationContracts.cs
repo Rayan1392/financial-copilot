@@ -50,7 +50,9 @@ public enum DetectedIntent
     // Feature 182: the major shareholders of one share and what changed (V2).
     MajorShareholders,
     // Change 182 «holder-holdings»: which shares a holder is a major shareholder of (V2).
-    ShareholderHoldings
+    ShareholderHoldings,
+    // Feature 184: funds that bought today's all-green shares (V2).
+    GreenValueFundBuyers
 }
 
 public sealed record IntentDetectionInput(
@@ -221,7 +223,9 @@ public sealed record AiQueryResponse(
     FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
     FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null,
     // Change 182 «holder-holdings»: the reverse card; null on every other turn and on old payloads.
-    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null);
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null,
+    // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,

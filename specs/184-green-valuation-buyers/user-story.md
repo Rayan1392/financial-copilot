@@ -104,23 +104,41 @@ so that I see where informed money went among shares that look cheap by all thre
 
 ## Acceptance Criteria
 
-- [ ] AC-01 `ValuationVerdict` table tests: every status 1–4/other × price below/equal/above median/missing; اخابر
+- [x] AC-01 `ValuationVerdict` table tests: every status 1–4/other × price below/equal/above median/missing; اخابر
       1405/09/14 values give all-green.
-- [ ] AC-02 Projector and verdict agree on every ratio status (unit test over both).
-- [ ] AC-03 Screen: a ticker missing P/S, one with `HasRange=false`, one with a 10-day-old price and one unmatched ticker
+- [x] AC-02 Projector and verdict agree on every ratio status (unit test over both).
+- [x] AC-03 Screen: a ticker missing P/S, one with `HasRange=false`, one with a 10-day-old price and one unmatched ticker
       are counted in the right coverage bucket and left out (PostgreSQL integration test).
-- [ ] AC-04 Funds net buy: purchase with a bonus line, a buy-and-sell month with net < 0, a new entry, IRO1+IRO3 of one
+- [x] AC-04 Funds net buy: purchase with a bonus line, a buy-and-sell month with net < 0, a new entry, IRO1+IRO3 of one
       company merged, rights line ignored, a fund that did not file the latest month left out (integration test).
-- [ ] AC-05 Both fund views ordered and truncated as requirement 5 (unit test).
+- [x] AC-05 Both fund views ordered and truncated as requirement 5 (unit test).
 - [ ] AC-06 Major holders: entered, increased, decreased, `capitalChanged` with percent up and with percent down, 30-day
       default and «۷ روز» window (unit + integration test).
-- [ ] AC-07 Routing: the examples of both capabilities route to them; the existing examples of `fund_holders`,
+- [x] AC-07 Routing: the examples of both capabilities route to them; the existing examples of `fund_holders`,
       `fund_portfolio`, `major_shareholders` and `valuation_gauges` keep their routes (unit tests).
-- [ ] AC-08 Billing: card with rows settles 1 credit; every empty state is free (unit test).
-- [ ] AC-09 Card renders both tabs, expansion, empty coverage line and 375 px without sideways scroll (frontend tests).
-- [ ] AC-10 Text answer matches requirement 12 (unit test).
+- [x] AC-08 Billing: card with rows settles 1 credit; every empty state is free (unit test).
+- [~] AC-09 Card renders both tabs, expansion, empty coverage line and 375 px without sideways scroll (frontend tests).
+- [x] AC-10 Text answer matches requirement 12 (unit test).
 - [ ] AC-11 Owner check on production before each switch is turned on: the answer for Aban lists اخابر among the green
       shares and its buying funds match the fund cards of those funds.
+
+Slice 1 status (2026-12-05): AC-01, AC-02, AC-05, AC-07 (funds), AC-08, AC-10 in `GreenValueBuyers184Tests`; AC-03 split
+between `GreenValueBuyers184PostgreSqlTests` (what the reader returns for a missing P/S, `HasRange=false`, duplicate and
+missing ISINs) and the unit screen test (the coverage buckets, the 10-day-old price); AC-04 in the PostgreSQL test (bonus
+line, IRO1+IRO3, rights, late fund) plus the builder unit test (net < 0 left out). AC-09: tabs, expansion and coverage
+in `green-value-buyers-card.test.tsx`; the 375 px check is by layout (rows wrap, names truncate), not by a browser test.
+AC-06 and the holder half of AC-07 belong to slice 2.
+
+## Implementation Notes (slice 1)
+
+- Routing: `green_value_fund_buyers` is gate-routed only (`GateRoutedOnly`): the fixed rules in
+  `GreenValueBuyersIntentRules` route the question before the model, and the model is not offered the capability. The
+  registry still lists it with its aliases and example. A wording the rules miss falls to the normal routes.
+- Screen cache: a 10-minute memory cache (`GreenValuationScreenCache`); it is not dropped on each gauge sync, so an answer
+  can be up to 10 minutes behind a sync. The card shows the gauge fetch time.
+- The vendor ticker ↔ share rule is applied in reverse in `EfCoreGreenValuationSourceReader` (a ticker stands for one share
+  when no other active ticker has its ISIN); it shares `ValuationGaugeSnapshotReader.NormalizeIsin` with the single-company
+  matcher instead of a new extracted function.
 
 ## Assumptions
 

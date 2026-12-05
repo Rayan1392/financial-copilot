@@ -89,6 +89,11 @@ export function shareholderHoldingsImageFileName(holder: string, jalali: string)
   return `سهام-${safeFileSymbol(holder)}-${jalali.replaceAll("/", "-")}.png`;
 }
 
+/** Feature 184: file name of a shared all-green buyers picture: the buyers' kind and the day the shares were valued. */
+export function greenValueBuyersImageFileName(valuedOnJalali: string): string {
+  return `خرید-صندوق‌ها-در-سهم‌های-سبز-${valuedOnJalali.replaceAll("/", "-")}.png`;
+}
+
 /**
  * Feature 182: file name of a shared major shareholders picture: the share, the day of the list («1405-09-11») and,
  * for every picture but the whole card, what it shows.

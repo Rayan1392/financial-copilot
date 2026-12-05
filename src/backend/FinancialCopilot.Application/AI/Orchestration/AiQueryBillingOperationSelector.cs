@@ -35,6 +35,8 @@ public static class AiQueryBillingOperationSelector
                 MajorShareholdersCapability.Code => DefaultOperationCode,
                 // Change 182 «holder-holdings»: one credit per card that lists a share.
                 ShareholderHoldingsCapability.Code => DefaultOperationCode,
+                // Feature 184: one credit per card that lists a share.
+                GreenValueFundBuyersCapability.Code => DefaultOperationCode,
                 _ => DefaultOperationCode
             };
         }

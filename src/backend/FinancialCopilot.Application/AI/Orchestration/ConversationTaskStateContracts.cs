@@ -173,7 +173,8 @@ public sealed class ConversationDialogueGate(
     IFundPortfolioMatcher? fundPortfolioMatcher = null,
     IFundHoldersMatcher? fundHoldersMatcher = null,
     IMajorShareholdersMatcher? majorShareholdersMatcher = null,
-    IShareholderHoldingsMatcher? shareholderHoldingsMatcher = null) : IConversationDialogueGate
+    IShareholderHoldingsMatcher? shareholderHoldingsMatcher = null,
+    IGreenValueBuyersMatcher? greenValueBuyersMatcher = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -205,12 +206,16 @@ public sealed class ConversationDialogueGate(
             ? null
             : SymbolPromptFacts.Build(grounding, snapshot, resolutionOptions, _scope.IsActive,
                 understandingOptions?.ModelCorrectionEnabled ?? false);
-        var gaugeRequest = isV2 ? TryMatchValuationGauges(request) : null;
+        // Feature 184: «which funds bought the all-green shares» names gauges («عقربه», «P/E») and no share, so it is
+        // taken before every other fixed rule (the gauge rules would otherwise ask for a share).
+        var greenValueBuyers = isV2 && capabilityRegistry is not null && greenValueBuyersMatcher?.Match(request) == true;
+        var otherRules = isV2 && !greenValueBuyers;
+        var gaugeRequest = otherRules ? TryMatchValuationGauges(request) : null;
         // Feature 170: analytics wordings («تحلیل ضمخا9021», «نوسان اخابر», follow-ups) are tried before Feature 168's rules.
-        var analyticsRequest = isV2 && gaugeRequest is null
+        var analyticsRequest = otherRules && gaugeRequest is null
             ? await TryMatchOptionAnalyticsAsync(request, scope, cancellationToken)
             : null;
-        var optionRequest = isV2 && gaugeRequest is null && analyticsRequest is null ? TryMatchOptionComparison(request) : null;
+        var optionRequest = otherRules && gaugeRequest is null && analyticsRequest is null ? TryMatchOptionComparison(request) : null;
         // A question that names one option contract («ضمخا9021») is about that contract's underlying:
         // the entity resolver knows companies, not contracts, so the contract is looked up here.
         if (optionRequest?.CompanyText is { } optionText && optionMarket is not null && optionText.Any(char.IsAsciiDigit) &&
@@ -231,12 +236,12 @@ public sealed class ConversationDialogueGate(
             };
         }
         // Change 077 «production-sales-quantity-chart»: a «تولید» question, tried before the sales trend rules below.
-        var productionRequest = isV2 && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
+        var productionRequest = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
                                 productionSalesMatcher is not null && capabilityRegistry is not null
             ? await productionSalesMatcher.MatchAsync(request, cancellationToken)
             : null;
         // Feature 179: a fund portfolio question, after the option rules and before the symbol snapshot («اهرم» alone).
-        var fundRequest = isV2 && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
+        var fundRequest = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
                           productionRequest is null && fundPortfolioMatcher is not null && capabilityRegistry is not null
             ? await fundPortfolioMatcher.MatchAsync(request, cancellationToken)
             : null;
@@ -244,11 +249,11 @@ public sealed class ConversationDialogueGate(
         // rules, which own «فروش» («خرید و فروش سهامداران عمده فولاد»). No model call for these wordings.
         // Change 182 «holder-holdings»: the reverse question («سازمان توسعه سهامدار چه سهم‌هایی است؟»), before the share
         // rules of Feature 182: its holder text names no share, so those rules would leave it to the model.
-        var holdingsMatch = isV2 && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
+        var holdingsMatch = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
                             productionRequest is null && fundRequest is null && capabilityRegistry is not null
             ? shareholderHoldingsMatcher?.Match(request)
             : null;
-        var shareholdersMatch = isV2 && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
+        var shareholdersMatch = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
                                 productionRequest is null && fundRequest is null && holdingsMatch is null &&
                                 majorShareholdersMatcher is not null && capabilityRegistry is not null
             ? await majorShareholdersMatcher.MatchAsync(request, cancellationToken)
@@ -256,7 +261,10 @@ public sealed class ConversationDialogueGate(
         // c9103364: an explicit sales-report request is interpreted without the model, so its company mentions are
         // the interpreter's own (UserExplicit) spans rather than model-proposed ones.
         QueryInterpretation? salesReportInterpretation = null;
-        var earlyInterpretation = (gaugeRequest is null || capabilityRegistry is null
+        var earlyInterpretation = (!greenValueBuyers || capabilityRegistry is null
+                ? null
+                : GreenValueBuyersIntentRules.BuildInterpretation(request.Message, capabilityRegistry.Version))
+            ?? (gaugeRequest is null || capabilityRegistry is null
                 ? null
                 : ValuationGaugeIntentRules.BuildInterpretation(request.Message, gaugeRequest, capabilityRegistry.Version))
             ?? (analyticsRequest is null || capabilityRegistry is null
@@ -1548,7 +1556,8 @@ public sealed class ConversationDialogueGate(
         FundPortfolioCapability.Code,
         FundHoldersCapability.Code,
         MajorShareholdersCapability.Code,
-        ShareholderHoldingsCapability.Code
+        ShareholderHoldingsCapability.Code,
+        GreenValueFundBuyersCapability.Code
     };
 
     private static bool IsRecordedAsRouted(string? capability) =>

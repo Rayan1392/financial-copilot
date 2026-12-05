@@ -155,7 +155,7 @@ public sealed class ValuationGaugeQuoteReader(
         return ValuationGaugeQuoteSelection.Select(Map(intraday), Map(daily), now, threshold);
     }
 
-    private static ValuationGaugeQuote? Map(MarketQuoteObservation? quote) =>
+    internal static ValuationGaugeQuote? Map(MarketQuoteObservation? quote) =>
         quote is null || quote.LatestPrice <= 0
             ? null
             : new ValuationGaugeQuote(

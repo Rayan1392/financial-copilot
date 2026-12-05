@@ -46,7 +46,8 @@ public sealed record AdminShareholderStatusResponse(
     AdminShareholderBackfillResponse? Backfill,
     int OrdinaryShares,
     int DelayBetweenRequestsMilliseconds,
-    int BackfillMaxDays);
+    int BackfillMaxDays,
+    int ScheduleRetryMinutes);
 
 /// <summary>Change «history-backfill»: body of <c>POST …/backfill</c>; no code = all symbols.</summary>
 public sealed record AdminShareholderBackfillRequest(

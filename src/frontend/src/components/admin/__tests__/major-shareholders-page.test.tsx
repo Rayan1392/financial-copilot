@@ -179,6 +179,16 @@ describe("MajorShareholdersPage", () => {
     // No symbol is chosen yet.
     expect(screen.getByRole("button", { name: "دریافت این نماد" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "مشاهده" })).toBeDisabled();
+    // Follow-ups are not reported by this status, so no retry line.
+    expect(screen.queryByText(/دوباره تلاش می‌شود/)).not.toBeInTheDocument();
+  });
+
+  it("states the half-hourly retry until midnight when the server reports it", async () => {
+    getShareholderStatus.mockResolvedValue(status({ scheduleRetryMinutes: 30 }));
+
+    render(<MajorShareholdersPage />);
+
+    expect(await screen.findByText(/هر ۳۰ دقیقه تا ساعت ۲۴ همان روز دوباره تلاش می‌شود/)).toBeInTheDocument();
   });
 
   it("names the switch and keeps reads available while the feature is off", async () => {

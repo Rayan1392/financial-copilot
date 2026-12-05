@@ -806,6 +806,11 @@ function RatioCard({ card, symbol, companyName, showCompany }: CardProps) {
 // ---------------------------------------------------------------------------------------------------------------
 // Equilibrium price band
 
+// Change «equilibrium-band-green-red»: the band speaks the dials' colours. Below the midpoint it runs through the three
+// green bands (darkest at the lower bound), above it through the three red bands (darkest at the upper bound), and the
+// hue switches exactly under the midpoint tick.
+const EQUILIBRIUM_TRACK_BACKGROUND = `linear-gradient(90deg, ${band(0)} 0%, ${band(1)} 25%, ${band(2)} 50%, ${band(3)} 50%, ${band(4)} 75%, ${band(5)} 100%)`;
+
 function EquilibriumCard({ card, symbol, companyName, showCompany }: CardProps) {
   const range = card.equilibrium!;
   const quote = range.quote ?? null;
@@ -894,9 +899,8 @@ function EquilibriumCard({ card, symbol, companyName, showCompany }: CardProps) 
             )}
             <div
               className="relative h-4 rounded-full"
-              style={{
-                background: "linear-gradient(90deg, var(--gauge-eq-low), var(--gauge-eq-high))",
-              }}
+              style={{ background: EQUILIBRIUM_TRACK_BACKGROUND }}
+              data-testid="valuation-gauge-band-fill"
             >
               <span className="absolute -inset-y-2 left-1/2 w-0.5 -translate-x-1/2 rounded bg-foreground" />
             </div>

@@ -271,6 +271,42 @@ public sealed class FundSymbolBackfillTests
         Assert.Equal("IRO1PTRL0001", Resolver(catalog).Resolve(FundSecurityName.Normalize("تکمیلی پتروشیمی خلیج فارس (پترول)")).Instrument?.Isin);
     }
 
+    [Theory]
+    [InlineData("جمع", FundDisclosureRowKind.Total)]
+    [InlineData("\u200Fجمع کل", FundDisclosureRowKind.Total)]
+    [InlineData("نقل به صفحه بعد", FundDisclosureRowKind.CarryOver)]
+    [InlineData("نقل از صفحه قبل", FundDisclosureRowKind.CarryOver)]
+    [InlineData("ندارد", FundDisclosureRowKind.Placeholder)]
+    [InlineData("واحدهای صندوق", FundDisclosureRowKind.Placeholder)]
+    [InlineData("صندوق س.انارنماد ارزش-درسهام", FundDisclosureRowKind.Item)]
+    [InlineData("فولاد مبارکه اصفهان", FundDisclosureRowKind.Item)]
+    public void DisclosureRowLabels_AreClassified(string name, FundDisclosureRowKind expected) =>
+        Assert.Equal(expected, FundDisclosureRowLabel.Classify(name));
+
+    [Fact]
+    public void GamBankCertificate_IsReadAsABond()
+    {
+        FundCatalogEntry[] catalog =
+        [
+            Row("اگ060259", "گام بانک سينا0602", "IRB3GS060259"),
+            Row("اگ060312", "گام بانک ملت0603", "IRB3GM060312")
+        ];
+
+        var result = Resolver(catalog).Resolve(FundSecurityName.Normalize("گواهی گام بانک سینا سررسید 0602"));
+
+        Assert.Equal(("اگ060259", FundSecurityRule.BondNumbers), (result.Instrument?.Symbol, result.Rule));
+    }
+
+    [Fact]
+    public void SeveralCandidates_CarryTheirNameAndIsin()
+    {
+        var result = Resolve("سرمایه گذاری البرز");
+
+        Assert.Equal(
+            ["البرز · سرمايه گذاري البرز · IRO1ALBR0001", "والبر · سرمايه گذاري البرز · IRO1ALBZ0001"],
+            result.Details.Order().ToArray());
+    }
+
     // ---- The use case ----
 
     [Fact]

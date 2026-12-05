@@ -26,6 +26,10 @@ const report: FundSymbolBackfillReport = {
       reason: "several-candidates",
       candidates: ["والبر", "البرز"],
       lines: 1,
+      candidateDetails: [
+        "والبر · سرمايه گذاري البرز · IRO1ALBZ0001",
+        "البرز · سرمايه گذاري البرز · IRO1ALBR0001",
+      ],
     },
   ],
 };
@@ -33,10 +37,11 @@ const report: FundSymbolBackfillReport = {
 describe("backfillCsv", () => {
   it("starts with a BOM and the Persian header, then matched and review rows", () => {
     const lines = backfillCsv(report).split("\r\n");
-    expect(lines[0]).toBe("﻿نام,قاعده,نماد,تعداد ردیف,نامزدها,دلیل");
-    expect(lines[1]).toBe("صندوق اهرمی موج-واحدهای عادی,واحد صندوق,موج,3,,");
+    expect(lines[0]).toBe("﻿نام,قاعده,نماد,تعداد ردیف,نامزدها,دلیل,جزئیات نامزدها");
+    expect(lines[1]).toBe("صندوق اهرمی موج-واحدهای عادی,واحد صندوق,موج,3,,,");
     expect(lines[2]).toBe(
-      '"سرمایه گذاری البرز, ""الف""",نیاز به بررسی,,1,والبر، البرز,بیش از یک نامزد',
+      '"سرمایه گذاری البرز, ""الف""",نیاز به بررسی,,1,والبر، البرز,بیش از یک نامزد,' +
+        "والبر · سرمايه گذاري البرز · IRO1ALBZ0001 | البرز · سرمايه گذاري البرز · IRO1ALBR0001",
     );
     expect(lines[3]).toBe("");
   });

@@ -15,7 +15,7 @@ public sealed record FundCleanName(string Name, bool IsRights, bool IsRetiredSym
 public static partial class FundSecurityNameRules
 {
     /// <summary>The kind words of bonds, as written in reports and in the catalog.</summary>
-    public static readonly IReadOnlyList<string> BondKindWords = ["مرابحه", "اجاره", "صکوک", "اسناد خزانه", "گواهی اعتبار مولد"];
+    public static readonly IReadOnlyList<string> BondKindWords = ["مرابحه", "اجاره", "صکوک", "اسناد خزانه", "گواهی اعتبار مولد", "گام بانک"];
 
     private const string FundWord = "صندوق";
 

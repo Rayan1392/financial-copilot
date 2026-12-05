@@ -64,6 +64,8 @@ export type ShareholderStatus = {
   ordinaryShares: number;
   delayBetweenRequestsMilliseconds: number;
   backfillMaxDays: number;
+  /** Change «schedule-retry»: minutes between tries after a moment found nothing new, until 24:00; 0 when off. */
+  scheduleRetryMinutes?: number;
 };
 
 /** Change «history-backfill»: a read of the lists of earlier days. */

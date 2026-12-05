@@ -2193,7 +2193,7 @@ public static class ServiceCollectionExtensions
             .Validate(options => options.HasValidLimits,
                 "TsetmcShareholders limits: RequestTimeoutSeconds 1-60, DelayBetweenRequestsMilliseconds >= 100, MaxRetries 0-3, " +
                 "RetryDelayMilliseconds 0-30000, MaxConsecutiveFailures >= 5, MaxResponseBytes >= 16384, BackfillMaxDays 1-400, " +
-                "positive ProbeInstrumentCodes.")
+                "ScheduleRetryMinutes 0 or 5-180, positive ProbeInstrumentCodes.")
             .Validate(options => options.HasValidSchedule,
                 "TsetmcShareholders:ScheduleTehran entries must be 'Day HH:mm' with an English day name (for example 'Wednesday 22:00').")
             .ValidateOnStart();

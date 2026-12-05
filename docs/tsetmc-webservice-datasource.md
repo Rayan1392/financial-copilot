@@ -588,6 +588,11 @@ Every 15 seconds, when `Enabled` is on:
    later than the `PublishedFor` of the last completed all-symbols run the attempt is recorded as `NoNewData`; when no probe answers,
    as `CheckFailed`; otherwise an all-symbols run starts. The Wednesday 22:00 slot and the four slots after it are the retries for
    the late Wednesday publication.
+4. Change «schedule-retry» (owner, 2026-12-05): every slot is followed by a try every `ScheduleRetryMinutes` (default 30) until
+   24:00 Tehran of its day — Saturday 19:00 → 19:30, 20:00 … 23:30. A follow-up is handled like a slot and recorded under its own
+   time; it is skipped (no request, no row) once a scheduled all-symbols run of that slot or a later moment has `Completed`. A
+   `Failed`, `Aborted` or `Abandoned` run does not stop the follow-ups. After a restart past midnight only the slot itself
+   catches up, not its follow-ups. The admin page's «نوبت بعدی» shows the next follow-up while one is pending.
 
 A run reads one instrument at a time with `DelayBetweenRequestsMilliseconds` between them; one instrument's failure never stops
 it, `MaxConsecutiveFailures` failures in a row stop it as `Aborted` (what it stored stays). A worker shutdown leaves it `Abandoned`.
@@ -623,13 +628,14 @@ With `Enabled` off every request to TSETMC is refused (409); the stored data can
   "MaxRetries": 2,
   "RetryDelayMilliseconds": 1000,
   "MaxConsecutiveFailures": 20,
-  "BackfillMaxDays": 400
+  "BackfillMaxDays": 400,
+  "ScheduleRetryMinutes": 30
 }
 ```
 
 Optional: `ProbeInstrumentCodes` (default the three above), `MaxResponseBytes`. A list in the environment replaces the default
 list (`TsetmcShareholders__ScheduleTehran__0=…`). Start-up refuses a base URL that is not absolute `https` ending in `/`, a slot
-that is not `<English day> HH:mm`, a timeout outside 1–60 s, a pause below 100 ms, more than 3 retries, a failure limit below 5, and a `BackfillMaxDays` outside 1–400.
+that is not `<English day> HH:mm`, a timeout outside 1–60 s, a pause below 100 ms, more than 3 retries, a failure limit below 5, a `BackfillMaxDays` outside 1–400, and a `ScheduleRetryMinutes` other than 0 (off) or 5–180.
 
 ### Runbook
 

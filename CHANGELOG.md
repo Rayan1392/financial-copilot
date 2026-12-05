@@ -18,6 +18,12 @@
 
 - ربات تلگرام: آیتم «از ساپیو چه می‌توانم بپرسم؟» به منوی ربات اضافه شد (فرمان `/ask`). یک موضوع را انتخاب کنید و روی یکی از نمونه‌ها بزنید، یا پرسش خودتان را بنویسید. `/start` و `/help` هم همین فهرست را نشان می‌دهند.
 
+## [1.60.0] - 2026-12-05
+
+### Changed
+
+- سهامداران عمده: اگر نوبت زمان‌بندی‌شده (مثلاً شنبه ساعت ۱۹:۰۰) هنوز فهرست تازه‌ای در TSETMC پیدا نکند، دریافت هر ۳۰ دقیقه تا ساعت ۲۴ همان روز دوباره تلاش می‌کند و با اولین دریافت موفق تا نوبت بعد متوقف می‌شود. به این ترتیب فهرستی که دیرتر منتشر می‌شود همان روز ذخیره می‌شود.
+
 ## [1.59.0] - 2026-12-05
 
 ### Added
@@ -1063,7 +1069,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.59.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.60.0...develop
+[1.60.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.59.0...v1.60.0
 [1.59.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.58.3...v1.59.0
 [1.58.3]: https://github.com/Rayan1392/financial-copilot/compare/v1.58.2...v1.58.3
 [1.58.2]: https://github.com/Rayan1392/financial-copilot/compare/v1.58.1...v1.58.2

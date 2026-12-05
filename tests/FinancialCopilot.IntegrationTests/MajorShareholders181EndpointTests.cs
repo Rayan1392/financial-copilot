@@ -355,6 +355,9 @@ public sealed class MajorShareholders181EndpointTests
 
         public Task<bool> IsSlotRecordedAsync(DateTimeOffset slot, CancellationToken cancellationToken) => Task.FromResult(false);
 
+        public Task<bool> HasCompletedScheduledRunSinceAsync(DateTimeOffset slot, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
         public Task ReportProgressAsync(Guid runId, ShareholderRunCounts counts, string? lastError, TimeSpan lease, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 

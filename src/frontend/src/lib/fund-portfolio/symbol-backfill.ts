@@ -1,4 +1,8 @@
-import type { FundSymbolBackfillReport } from "@/integrations/financial-copilot/fund-portfolio-admin-client";
+import type {
+  FundInstrumentRef,
+  FundSymbolBackfillReport,
+  FundSymbolChoice,
+} from "@/integrations/financial-copilot/fund-portfolio-admin-client";
 
 // Change 179 «unresolved-backfill»: labels and the CSV of the report of «تطبیق اقلام بی‌نماد».
 
@@ -10,6 +14,7 @@ export const BACKFILL_RULE_LABELS: Record<string, string> = {
   "fund-unit": "واحد صندوق",
   "bond-numbers": "اعداد اوراق",
   rights: "حق تقدم",
+  manual: "انتخاب دستی",
   "needs-review": "نیاز به بررسی",
 };
 
@@ -73,4 +78,46 @@ export function backfillCsv(report: FundSymbolBackfillReport): string {
     ]),
   ];
   return "﻿" + [header, ...rows].map((row) => row.map(csvField).join(",")).join("\r\n") + "\r\n";
+}
+
+// ---- Change manual-choices ----
+
+/** The admin's pick for one «نیاز به بررسی» name. */
+export type ManualChoice = { kind: "instrument"; instrument: FundInstrumentRef } | { kind: "none" };
+
+/** At most this many choices go in one request (the API refuses more). */
+export const MAX_CHOICES = 1000;
+
+export const CHOICE_REJECTION_LABELS: Record<string, string> = {
+  "invalid-choice": "انتخاب نامعتبر",
+  "duplicate-name": "نام تکراری",
+  "unknown-instrument": "نماد در کاتالوگ نیست",
+  "already-mapped": "قبلاً نماد یا «نماد بورسی ندارد» گرفته",
+  "rights-to-share": "برای حق تقدم باید نماد حق تقدم (…ح) انتخاب شود",
+};
+
+/** The request body for the picks, in name order; at most {@link MAX_CHOICES}. */
+export function choicesPayload(choices: ReadonlyMap<string, ManualChoice>): FundSymbolChoice[] {
+  return [...choices.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, "fa"))
+    .slice(0, MAX_CHOICES)
+    .map(([name, choice]) =>
+      choice.kind === "none"
+        ? { name, tradingInstrumentId: null, noListedSymbol: true }
+        : {
+            name,
+            tradingInstrumentId: choice.instrument.tradingInstrumentId,
+            noListedSymbol: false,
+          },
+    );
+}
+
+/** The picks with «نماد بورسی ندارد» set on every name in {@link names} (a symbol already picked is replaced). */
+export function markNoListedSymbol(
+  choices: ReadonlyMap<string, ManualChoice>,
+  names: Iterable<string>,
+): Map<string, ManualChoice> {
+  const next = new Map(choices);
+  for (const name of names) next.set(name, { kind: "none" });
+  return next;
 }

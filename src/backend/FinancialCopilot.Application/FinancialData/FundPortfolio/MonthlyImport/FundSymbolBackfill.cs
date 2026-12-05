@@ -41,11 +41,35 @@ public interface IFundSymbolBackfillStore
         string auditSummary,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Change manual-choices: the same transaction, lock and row writes as <see cref="ApplyAsync"/> for the admin's own
+    /// choices: each write's mapping is saved with the admin as resolver, and each of <paramref name="noListedSymbolNames"/>
+    /// is saved as «نماد بورسی ندارد». A mapping that already has an instrument or «نماد بورسی ندارد» is kept.
+    /// </summary>
+    Task<FundBackfillApplyOutcome> ApplyChoicesAsync(
+        IReadOnlyList<FundBackfillWrite> writes,
+        IReadOnlyList<string> noListedSymbolNames,
+        string actorId,
+        string correlationId,
+        string auditSummary,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
 }
 
 public sealed record FundBackfillMatched(string Name, string Rule, string Symbol, Guid TradingInstrumentId, int Lines, int SnapshotRows);
 
-public sealed record FundBackfillReview(string Name, string Reason, IReadOnlyList<string> Candidates, int Lines, IReadOnlyList<string>? CandidateDetails = null);
+/// <summary>
+/// A stored name left to the admin: why, the candidate symbols, one «symbol · name · ISIN» line per catalog candidate, and
+/// those catalog rows so the admin can pick one (change manual-choices).
+/// </summary>
+public sealed record FundBackfillReview(
+    string Name,
+    string Reason,
+    IReadOnlyList<string> Candidates,
+    int Lines,
+    IReadOnlyList<string>? CandidateDetails = null,
+    IReadOnlyList<FundInstrumentRef>? CandidateInstruments = null);
 
 public sealed record FundSymbolBackfillReport(
     bool Applied,
@@ -148,7 +172,7 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
                     decisions.Add((item, FundSecurityRule.LinkedName,
                         new FundBackfillWrite(name, linkedInstrument.TradingInstrumentId, linkedInstrument.Symbol, linked, SaveMapping: true)));
                 else
-                    review.Add(new FundBackfillReview(name, linkedResult.Reason ?? FundSecurityReviewReasons.NoCandidate, linkedResult.Candidates, item.Lines, linkedResult.Details));
+                    review.Add(new FundBackfillReview(name, linkedResult.Reason ?? FundSecurityReviewReasons.NoCandidate, linkedResult.Candidates, item.Lines, linkedResult.Details, linkedResult.Instruments));
                 continue;
             }
 
@@ -158,7 +182,7 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
             else if (IsRightsName(name, item.Kind))
                 unmatchedRights.Add((item, result));
             else
-                review.Add(new FundBackfillReview(name, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines, result.Details));
+                review.Add(new FundBackfillReview(name, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines, result.Details, result.Instruments));
         }
 
         var byShareMapping = await FundRightsByShareMapping.ResolveAsync(
@@ -168,7 +192,7 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
             if (byShareMapping.TryGetValue(item.NormalizedName, out var rights) && rights.Instrument is { } instrument)
                 decisions.Add((item, FundSecurityRule.Rights, new FundBackfillWrite(item.NormalizedName, instrument.TradingInstrumentId, instrument.Symbol, null, SaveMapping: true)));
             else
-                review.Add(new FundBackfillReview(item.NormalizedName, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines, result.Details));
+                review.Add(new FundBackfillReview(item.NormalizedName, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines, result.Details, result.Instruments));
         }
 
         var excludedFound = decisions.Where(decision => excluded.Contains(decision.Write.NormalizedName))

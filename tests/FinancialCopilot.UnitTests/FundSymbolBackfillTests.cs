@@ -431,6 +431,97 @@ public sealed class FundSymbolBackfillTests
         Assert.Equal(FundSecurityReviewReasons.NoCandidate, Assert.Single(report.NeedsReview).Reason);
     }
 
+    // ---- Manual choices (change manual-choices) ----
+
+    private static (ApplyFundSymbolChoicesUseCase UseCase, FakeBackfillStore Backfill, CountingNotifier Notifier) Choices(
+        IReadOnlyList<FundBackfillName>? names = null, IReadOnlyDictionary<string, FundSecurityMapping>? mappings = null)
+    {
+        var backfill = new FakeBackfillStore(names ?? [], []);
+        var notifier = new CountingNotifier();
+        var import = new FakeImportStore(Funds, mappings ?? new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal));
+        return (new ApplyFundSymbolChoicesUseCase(backfill, import, new FakeCatalog(), notifier, TimeProvider.System), backfill, notifier);
+    }
+
+    [Fact]
+    public async Task ManualChoice_WritesTheSymbol_AndSavesNoListedSymbol_AsTheAdmin()
+    {
+        var (useCase, backfill, notifier) = Choices();
+        var foolad = Catalog[0].Instrument;
+
+        var result = await useCase.ExecuteAsync(
+        [
+            new("تکمیلی پتروشیمی خلیج فارس (پترول)", foolad.TradingInstrumentId, false),
+            new("گواهی سپرده پیوسته شمش نقره", null, true)
+        ], "admin-1", "corr", CancellationToken.None);
+
+        var applied = Assert.Single(result.Applied);
+        Assert.Equal(("فولاد", "manual", 1, 2), (applied.Symbol, applied.Rule, applied.Lines, applied.SnapshotRows));
+        Assert.Equal(["گواهی سپرده پیوسته شمش نقره"], backfill.NoListed);
+        Assert.Equal("admin-1", backfill.ChoicesActor);
+        Assert.True(Assert.Single(backfill.Applied).SaveMapping);
+        Assert.Empty(result.Rejected);
+        Assert.Equal(1, notifier.Calls);
+    }
+
+    [Fact]
+    public async Task ManualChoice_IsRefused_ForASavedName_AnUnknownInstrument_RightsToShare_OrAnInvalidChoice()
+    {
+        var rights = FundSecurityName.Normalize("گلتاش (تقدم)");
+        var (useCase, backfill, notifier) = Choices(
+            [new(rights, FundEquitySecurityType.PreemptiveRight, 1, 2)],
+            new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal) { ["سهم نگاشت شده"] = new("سهم نگاشت شده", Guid.NewGuid(), "نگاشت", null) });
+
+        var result = await useCase.ExecuteAsync(
+        [
+            new("سهم نگاشت شده", Catalog[0].Instrument.TradingInstrumentId, false),
+            new("سهم ناشناخته", Guid.NewGuid(), false),
+            new(rights, Catalog[2].Instrument.TradingInstrumentId, false),
+            new("هر دو", Catalog[0].Instrument.TradingInstrumentId, true),
+            new("هیچ کدام", null, false)
+        ], "admin-1", "corr", CancellationToken.None);
+
+        Assert.Empty(result.Applied);
+        Assert.Empty(backfill.Applied);
+        Assert.Equal(0, notifier.Calls);
+        Assert.Equal(
+        [
+            FundSymbolChoiceRejections.Invalid, FundSymbolChoiceRejections.Invalid, FundSymbolChoiceRejections.AlreadyMapped,
+            FundSymbolChoiceRejections.UnknownInstrument, FundSymbolChoiceRejections.RightsToShare
+        ], result.Rejected.Select(item => item.Reason).ToArray());
+    }
+
+    [Fact]
+    public async Task ManualChoice_ARightsSymbolForARightsName_IsWritten()
+    {
+        var rights = FundSecurityName.Normalize("گلتاش (تقدم)");
+        var (useCase, backfill, _) = Choices([new(rights, FundEquitySecurityType.PreemptiveRight, 1, 2)]);
+
+        var result = await useCase.ExecuteAsync([new(rights, Catalog[3].Instrument.TradingInstrumentId, false)], "admin-1", "corr", CancellationToken.None);
+
+        Assert.Equal("شگلح", Assert.Single(result.Applied).Symbol);
+        Assert.Single(backfill.Applied);
+    }
+
+    [Fact]
+    public async Task ManualChoice_WhileAnApplyRuns_IsBusy()
+    {
+        var (useCase, backfill, notifier) = Choices();
+        backfill.Busy = true;
+
+        var result = await useCase.ExecuteAsync([new("نام", null, true)], "admin-1", "corr", CancellationToken.None);
+
+        Assert.True(result.Busy);
+        Assert.Equal(0, notifier.Calls);
+    }
+
+    [Fact]
+    public void SeveralCandidates_CarryTheCatalogRows_ForTheAdminToPick()
+    {
+        var result = Resolve("سرمایه گذاری البرز");
+
+        Assert.Equal(["البرز", "والبر"], result.Instruments.Select(instrument => instrument.Symbol).Order().ToArray());
+    }
+
     private static (BackfillFundSecuritySymbolsUseCase UseCase, FakeBackfillStore Backfill, CountingNotifier Notifier) UseCase()
     {
         var mapped = Guid.NewGuid();
@@ -462,7 +553,9 @@ public sealed class FundSymbolBackfillTests
             throw new NotSupportedException();
 
         public Task<IReadOnlyDictionary<Guid, FundInstrumentRef>> GetManyAsync(IReadOnlyCollection<Guid> tradingInstrumentIds, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+            Task.FromResult<IReadOnlyDictionary<Guid, FundInstrumentRef>>(Catalog.Select(entry => entry.Instrument)
+                .Where(instrument => tradingInstrumentIds.Contains(instrument.TradingInstrumentId))
+                .ToDictionary(instrument => instrument.TradingInstrumentId));
     }
 
     private sealed class FakeBackfillStore(IReadOnlyList<FundBackfillName> names, IReadOnlyList<string> mappingNames) : IFundSymbolBackfillStore
@@ -481,6 +574,17 @@ public sealed class FundSymbolBackfillTests
             Applied.AddRange(writes);
             return Task.FromResult(new FundBackfillApplyOutcome(
                 writes.ToDictionary(write => write.NormalizedName, _ => new FundBackfillWritten(1, 2), StringComparer.Ordinal), 0));
+        }
+
+        public List<string> NoListed { get; } = [];
+        public string? ChoicesActor { get; private set; }
+
+        public Task<FundBackfillApplyOutcome> ApplyChoicesAsync(IReadOnlyList<FundBackfillWrite> writes, IReadOnlyList<string> noListedSymbolNames,
+            string actorId, string correlationId, string auditSummary, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+        {
+            ChoicesActor = actorId;
+            NoListed.AddRange(noListedSymbolNames);
+            return ApplyAsync(writes, actorId, correlationId, auditSummary, nowUtc, cancellationToken);
         }
     }
 

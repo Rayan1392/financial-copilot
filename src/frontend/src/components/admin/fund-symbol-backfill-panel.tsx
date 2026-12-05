@@ -11,6 +11,7 @@ import {
   backfillCsv,
   ruleCountRows,
 } from "@/lib/fund-portfolio/symbol-backfill";
+import { FundSymbolManualChoices } from "./fund-symbol-manual-choices";
 
 // Change 179 «unresolved-backfill» — «تطبیق اقلام بی‌نماد»: a dry run first, then the real run after an on-page confirmation.
 
@@ -245,6 +246,13 @@ export function FundSymbolBackfillPanel({ onApplied }: { onApplied: () => void }
             >
               نمایش همهٔ {persianCount(rows.length)} مورد
             </button>
+          )}
+          {report.needsReview.length > 0 && (
+            <FundSymbolManualChoices
+              key={report.ranAtUtc}
+              items={report.needsReview}
+              onSaved={onApplied}
+            />
           )}
         </div>
       )}

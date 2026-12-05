@@ -114,6 +114,51 @@ public sealed class FundSymbolBackfillPostgreSqlTests(FundPortfolioImport179Post
         Assert.True(mappings.ContainsKey(symbol));
     }
 
+    [SkippableFact]
+    public async Task ManualChoices_WriteTheSymbol_SaveNoListedSymbol_AndKeepSavedNames()
+    {
+        // Change manual-choices: the admin picks a symbol for one stored name and «نماد بورسی ندارد» for another.
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var catalogDb = database.CreateContext();
+        await using var db = database.CreateProviderContext();
+        var fundInstrument = AddInstrument(catalogDb, "اهرم", "صندوق اهرمی مفید", "IRTKAHRM0001");
+        await catalogDb.SaveChangesAsync();
+        var store = new EfCoreFundPortfolioImportStore(db);
+        var notifier = new MemoryCacheFundPortfolioChangeNotifier(new MemoryCache(new MemoryCacheOptions()));
+        var reader = new MonthlyDisclosureWorkbookReader();
+        var catalog = new EfCoreFundSecurityCatalog(catalogDb, new MemoryCache(new MemoryCacheOptions()));
+        var previewed = (await new PreviewFundPortfolioImportUseCase(reader, store, catalog, TimeProvider.System)
+            .ExecuteAsync(File.ReadAllBytes(Fixture), "ahrom.xlsx", "", "admin", CancellationToken.None)).Preview!;
+        var names = previewed.Unresolved.Where(line => IsPlainShareName(line.NormalizedName)).Select(line => line.NormalizedName).Distinct().ToArray();
+        var (picked, none) = (names[0], names[1]);
+        await new ConfirmFundPortfolioImportUseCase(reader, store, catalog, notifier, TimeProvider.System).ExecuteAsync(
+            new FundImportConfirmRequest(previewed.PreviewId, null, new FundImportNewFund(fundInstrument, null, []), [], false, "admin", "corr"), CancellationToken.None);
+        var instrument = AddInstrument(catalogDb, "دستیا", "نام دیگری در کاتالوگ", "IRO1DSTA0001");
+        await catalogDb.SaveChangesAsync();
+        var useCase = new ApplyFundSymbolChoicesUseCase(new EfCoreFundSymbolBackfillStore(db), store,
+            new EfCoreFundSecurityCatalog(catalogDb, new MemoryCache(new MemoryCacheOptions())), notifier, TimeProvider.System);
+
+        var result = await useCase.ExecuteAsync([new(picked, instrument, false), new(none, null, true)], "admin-7", "corr-m", CancellationToken.None);
+
+        var applied = Assert.Single(result.Applied);
+        Assert.True(applied.Lines > 0);
+        Assert.Equal([none], result.NoListedSymbol);
+        Assert.Equal(0, await NullRowsAsync(db, picked));
+        Assert.True(await NullRowsAsync(db, none) > 0);
+        var mappings = await store.GetMappingsAsync([picked, none], CancellationToken.None);
+        Assert.Equal(instrument, mappings[picked].TradingInstrumentId);
+        Assert.True(mappings[none].NoListedSymbol);
+        Assert.True(await db.FundPortfolioGovernedMappings.Where(row => row.RawValue == picked || row.RawValue == none)
+            .AllAsync(row => row.IsApproved && row.ResolvedByActorId == "admin-7"));
+        Assert.Equal(1, await db.FundPortfolioOperationAudits.CountAsync(row => row.EventType == "SymbolBackfillChoicesApplied"));
+
+        // Asked again: both names are saved now, so nothing changes.
+        db.ChangeTracker.Clear();
+        var again = await useCase.ExecuteAsync([new(picked, instrument, false), new(none, null, true)], "admin-7", "corr-n", CancellationToken.None);
+        Assert.Empty(again.Applied);
+        Assert.All(again.Rejected, item => Assert.Equal(FundSymbolChoiceRejections.AlreadyMapped, item.Reason));
+    }
+
     private static BackfillFundSecuritySymbolsUseCase UseCase(
         FinancialProviderDbContext db, FinancialIngestionDbContext catalogDb, EfCoreFundPortfolioImportStore store, MemoryCacheFundPortfolioChangeNotifier notifier) =>
         new(new EfCoreFundSymbolBackfillStore(db), store, new EfCoreFundSecurityCatalog(catalogDb, new MemoryCache(new MemoryCacheOptions())), notifier, TimeProvider.System);

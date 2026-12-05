@@ -226,15 +226,16 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
             if (name is null && numbers == 0) continue;
             var beginQuantityCell = grid.Cell(row, columns[(Block.Beginning, Field.Quantity)]);
             var endQuantityCell = grid.Cell(row, columns[(Block.Ending, Field.Quantity)]);
-            var isTotal = name is not null && (name.StartsWith("جمع", StringComparison.Ordinal) ||
-                (numbers > 0 && IsBlank(beginQuantityCell) && IsBlank(endQuantityCell)));
+            var label = name is null ? FundDisclosureRowKind.Item : FundDisclosureRowLabel.Classify(name);
+            var isTotal = name is not null && (label == FundDisclosureRowKind.Total ||
+                (label == FundDisclosureRowKind.Item && numbers > 0 && IsBlank(beginQuantityCell) && IsBlank(endQuantityCell)));
             if (isTotal)
             {
                 CompareTotal(grid, row, columns.GetValueOrDefault((Block.Ending, Field.Value)), sumEndingValue, issues);
                 break;
             }
 
-            if (name is null || numbers < 2) continue;
+            if (name is null || numbers < 2 || label != FundDisclosureRowKind.Item) continue;
 
             var errors = columns.Values.Select(column => grid.Cell(row, column)).Where(cell => cell?.IsError == true).ToArray();
             foreach (var error in errors)
@@ -296,13 +297,14 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         {
             var name = grid.NameOf(row, firstNumeric);
             if (name is null) continue;
-            if (name.StartsWith("جمع", StringComparison.Ordinal))
+            var label = FundDisclosureRowLabel.Classify(name);
+            if (label == FundDisclosureRowKind.Total)
             {
                 CompareTotal(grid, row, ending.Value, sum, issues);
                 break;
             }
 
-            if (grid.NumericCount(row) < 2) continue;
+            if (label != FundDisclosureRowKind.Item || grid.NumericCount(row) < 2) continue;
             var deposit = new FundDisclosureDeposit(name.Trim(), FundSecurityName.Normalize(name), grid.Name, grid.Index, row,
                 grid.Number(row, beginning.Value), increase is null ? null : grid.Number(row, increase.Value),
                 decrease is null ? null : grid.Number(row, decrease.Value), grid.Number(row, ending.Value),

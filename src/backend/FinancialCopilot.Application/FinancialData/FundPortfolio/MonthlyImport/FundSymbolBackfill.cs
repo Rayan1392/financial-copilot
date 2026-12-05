@@ -45,7 +45,7 @@ public interface IFundSymbolBackfillStore
 
 public sealed record FundBackfillMatched(string Name, string Rule, string Symbol, Guid TradingInstrumentId, int Lines, int SnapshotRows);
 
-public sealed record FundBackfillReview(string Name, string Reason, IReadOnlyList<string> Candidates, int Lines);
+public sealed record FundBackfillReview(string Name, string Reason, IReadOnlyList<string> Candidates, int Lines, IReadOnlyList<string>? CandidateDetails = null);
 
 public sealed record FundSymbolBackfillReport(
     bool Applied,
@@ -148,7 +148,7 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
                     decisions.Add((item, FundSecurityRule.LinkedName,
                         new FundBackfillWrite(name, linkedInstrument.TradingInstrumentId, linkedInstrument.Symbol, linked, SaveMapping: true)));
                 else
-                    review.Add(new FundBackfillReview(name, linkedResult.Reason ?? FundSecurityReviewReasons.NoCandidate, linkedResult.Candidates, item.Lines));
+                    review.Add(new FundBackfillReview(name, linkedResult.Reason ?? FundSecurityReviewReasons.NoCandidate, linkedResult.Candidates, item.Lines, linkedResult.Details));
                 continue;
             }
 
@@ -158,7 +158,7 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
             else if (IsRightsName(name, item.Kind))
                 unmatchedRights.Add((item, result));
             else
-                review.Add(new FundBackfillReview(name, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines));
+                review.Add(new FundBackfillReview(name, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines, result.Details));
         }
 
         var byShareMapping = await FundRightsByShareMapping.ResolveAsync(
@@ -168,7 +168,7 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
             if (byShareMapping.TryGetValue(item.NormalizedName, out var rights) && rights.Instrument is { } instrument)
                 decisions.Add((item, FundSecurityRule.Rights, new FundBackfillWrite(item.NormalizedName, instrument.TradingInstrumentId, instrument.Symbol, null, SaveMapping: true)));
             else
-                review.Add(new FundBackfillReview(item.NormalizedName, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines));
+                review.Add(new FundBackfillReview(item.NormalizedName, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines, result.Details));
         }
 
         var excludedFound = decisions.Where(decision => excluded.Contains(decision.Write.NormalizedName))

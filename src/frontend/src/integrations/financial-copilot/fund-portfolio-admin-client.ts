@@ -227,6 +227,8 @@ export interface FundBackfillReview {
   reason: string;
   candidates: string[];
   lines: number;
+  /** One line per candidate: «symbol · name · ISIN». */
+  candidateDetails?: string[] | null;
 }
 
 export interface FundSymbolBackfillReport {

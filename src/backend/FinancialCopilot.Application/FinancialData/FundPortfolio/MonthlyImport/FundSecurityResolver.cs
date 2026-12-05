@@ -48,12 +48,17 @@ public sealed record FundSecurityResolution(
     FundSecurityRule Rule,
     FundInstrumentRef? Instrument,
     IReadOnlyList<string> Candidates,
-    string? Reason)
+    string? Reason,
+    IReadOnlyList<string>? CandidateDetails = null)
 {
     public bool IsMatched => Instrument is not null;
 
-    public static FundSecurityResolution Review(string name, string reason, IEnumerable<string>? candidates = null) =>
-        new(name, FundSecurityRule.NeedsReview, null, (candidates ?? []).Distinct(StringComparer.Ordinal).Take(5).ToArray(), reason);
+    /// <summary>One line per candidate («symbol · name · ISIN»), so the admin sees why there is more than one.</summary>
+    public IReadOnlyList<string> Details => CandidateDetails ?? [];
+
+    public static FundSecurityResolution Review(string name, string reason, IEnumerable<string>? candidates = null, IEnumerable<string>? details = null) =>
+        new(name, FundSecurityRule.NeedsReview, null, (candidates ?? []).Distinct(StringComparer.Ordinal).Take(5).ToArray(), reason,
+            (details ?? []).Distinct(StringComparer.Ordinal).Take(5).ToArray());
 }
 
 /// <summary>
@@ -109,7 +114,7 @@ public sealed class FundSecurityResolver(FundSecurityMatchIndex index, IReadOnly
         if (bySymbol.Found)
         {
             if (bySymbol.Instrument is not { } found)
-                return FundSecurityResolution.Review(name, FundSecurityReviewReasons.SeveralCandidates, Symbols(bySymbol));
+                return FundSecurityResolution.Review(name, FundSecurityReviewReasons.SeveralCandidates, Symbols(bySymbol), Details(bySymbol));
             if (IsRightsSymbol(found.Symbol)) return new(name, FundSecurityRule.ParenthesizedSymbol, found, [found.Symbol], null);
             share = found;
         }
@@ -118,7 +123,7 @@ public sealed class FundSecurityResolver(FundSecurityMatchIndex index, IReadOnly
             var byName = index.ByName(cleanName);
             if (!byName.Found) return FundSecurityResolution.Review(name, FundSecurityReviewReasons.NoCandidate);
             if (byName.Instrument is not { } found)
-                return FundSecurityResolution.Review(name, FundSecurityReviewReasons.SeveralCandidates, Symbols(byName));
+                return FundSecurityResolution.Review(name, FundSecurityReviewReasons.SeveralCandidates, Symbols(byName), Details(byName));
             share = found;
         }
 
@@ -191,9 +196,13 @@ public sealed class FundSecurityResolver(FundSecurityMatchIndex index, IReadOnly
     private static FundSecurityResolution From(string name, FundSecurityRule rule, FundIndexMatch match) =>
         match.Instrument is { } instrument
             ? new(name, rule, instrument, [instrument.Symbol], null)
-            : FundSecurityResolution.Review(name, FundSecurityReviewReasons.SeveralCandidates, Symbols(match));
+            : FundSecurityResolution.Review(name, FundSecurityReviewReasons.SeveralCandidates, Symbols(match), Details(match));
 
     private static IEnumerable<string> Symbols(FundIndexMatch match) => match.Candidates.Select(candidate => candidate.Symbol);
+
+    private static IEnumerable<string> Details(FundIndexMatch match) =>
+        match.Candidates.Select(candidate => string.Join(" · ",
+            new[] { candidate.Symbol, candidate.Name, candidate.Isin }.Where(part => !string.IsNullOrWhiteSpace(part))));
 
     /// <summary>A rights symbol: the share symbol followed by «ح».</summary>
     public static bool IsRightsSymbol(string symbol)

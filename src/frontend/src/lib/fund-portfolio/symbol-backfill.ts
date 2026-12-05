@@ -46,17 +46,19 @@ export function csvField(value: string | number): string {
 }
 
 /**
- * The report as CSV: UTF-8 with a BOM so Excel shows Persian; columns نام، قاعده، نماد، تعداد ردیف، نامزدها، دلیل.
+ * The report as CSV: UTF-8 with a BOM so Excel shows Persian; columns نام، قاعده، نماد، تعداد ردیف، نامزدها، دلیل،
+ * جزئیات نامزدها (symbol · name · ISIN of each candidate, separated by « | »).
  * Matched names first, then the names that need review.
  */
 export function backfillCsv(report: FundSymbolBackfillReport): string {
-  const header = ["نام", "قاعده", "نماد", "تعداد ردیف", "نامزدها", "دلیل"];
+  const header = ["نام", "قاعده", "نماد", "تعداد ردیف", "نامزدها", "دلیل", "جزئیات نامزدها"];
   const rows: (string | number)[][] = [
     ...report.matched.map((item) => [
       item.name,
       BACKFILL_RULE_LABELS[item.rule] ?? item.rule,
       item.symbol,
       item.lines,
+      "",
       "",
       "",
     ]),
@@ -67,6 +69,7 @@ export function backfillCsv(report: FundSymbolBackfillReport): string {
       item.lines,
       item.candidates.join("، "),
       BACKFILL_REASON_LABELS[item.reason] ?? item.reason,
+      (item.candidateDetails ?? []).join(" | "),
     ]),
   ];
   return "﻿" + [header, ...rows].map((row) => row.map(csvField).join(",")).join("\r\n") + "\r\n";

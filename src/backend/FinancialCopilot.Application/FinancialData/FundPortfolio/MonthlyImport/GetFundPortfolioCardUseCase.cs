@@ -158,7 +158,7 @@ public static class FundPortfolioCardBuilder
                                                           FundSecurityName.BaseName(exit.NormalizedName), StringComparison.Ordinal))
                 .ToArray();
             if (sameName.Length != 1) continue;
-            if (FundSecurityName.IsRetiredSymbol(exit.NormalizedName) && !transfers.ContainsKey(sameName[0]))
+            if (FundSecurityNameRules.Clean(exit.NormalizedName).IsRetiredSymbol && !transfers.ContainsKey(sameName[0]))
             {
                 var entryGroup = groups.First(pair => pair.Value.Any(item => ReferenceEquals(item.Line, sameName[0]))).Key;
                 var moved = groups[exitGroup].First(item => ReferenceEquals(item.Line, exit));
@@ -266,7 +266,7 @@ public static class FundPortfolioCardBuilder
         IReadOnlySet<FundPortfolioStoredLine> possible)
     {
         // The main line names the holding: not a retired symbol, not marked partly paid, else the largest.
-        var main = lines.OrderBy(line => FundSecurityName.IsRetiredSymbol(line.NormalizedName) ? 1 : 0)
+        var main = lines.OrderBy(line => FundSecurityNameRules.Clean(line.NormalizedName).IsRetiredSymbol ? 1 : 0)
             .ThenBy(line => line.NormalizedName.Contains("تادیه", StringComparison.Ordinal) ? 1 : 0)
             .ThenByDescending(line => line.EndingQuantity + line.BeginningQuantity).First();
         var beginning = lines.Sum(line => line.BeginningQuantity);

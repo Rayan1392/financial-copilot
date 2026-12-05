@@ -10,7 +10,7 @@ acceptance criteria in [user-story.md](user-story.md).
 ## Before Starting
 
 - [x] This file's `Status:` line records Gate B approval by the owner.
-- [ ] `unresolved-backfill` (branch `claude/project-thread-0rz19m`) merged to develop; this branch rebased on it
+- [x] `unresolved-backfill` (branch `claude/project-thread-0rz19m`) merged to develop; this branch rebased on it
   (`FundSecurityNameRules.Clean`, `FundSecurityResolver`). Until then tasks 1–4 run on a branch stacked on it.
 - [x] No open question in `specs/open-questions.md` blocks this spec.
 
@@ -27,7 +27,7 @@ acceptance criteria in [user-story.md](user-story.md).
 - [x] 2. Reader: «افزایش سرمایه» / «سهام جایزه» / «تجزیه» column → `FundDisclosureLine.CapitalIncreaseQuantity`;
   reconciliation includes it; profile v3. Reader tests on the golden file (46 lines, all reconcile) and on existing
   fixtures (no regression).
-- [~] 3. Import: `FundLineResolution` calls `FundSecurityResolver` (rights / retired rules) — if the backfill already did,
+- [x] 3. Import: `FundLineResolution` calls `FundSecurityResolver` (rights / retired rules) — if the backfill already did,
   only verify; store writes `KnownCorporateActionAdjustment`, evidence keys, classification from `FundPositionMovement`.
 - [x] 4. Card: `FundPortfolioStoredLine` gains `CapitalIncreaseQuantity`, `IssuerKey`, `IsRetiredSymbol`; grouping by
   instrument + kind; `FundIdentifierTransfer` rule (evidence a/b); payload: concentrations, `ClosedWithinPeriod`,

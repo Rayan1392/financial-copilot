@@ -166,22 +166,6 @@ public sealed record FundSecurityName
     }
 
     /// <summary>
-    /// Change portfolio-accuracy (BUG-107): a parenthesized «تقدم» or «حق تقدم» marks a rights line written after the
-    /// company name: «گلتاش (تقدم)». Such a line is a different instrument from the company's share.
-    /// </summary>
-    public static bool HasRightsMarker(string? value) =>
-        ParenthesizedWords(value).Any(word => word is "تقدم" or "حق تقدم");
-
-    /// <summary>
-    /// Change portfolio-accuracy (BUG-107): a parenthesized note that the line is the old, removed symbol of the
-    /// security: «بيمه زندگي كاريزما(نمادقدیمی حذف شده)». Such a line is never matched by its base name.
-    /// </summary>
-    public static bool IsRetiredSymbol(string? value) =>
-        ParenthesizedWords(value).Any(word => word.Contains("نماد قدیمی", StringComparison.Ordinal) ||
-                                              word.Contains("نمادقدیمی", StringComparison.Ordinal) ||
-                                              word.Contains("حذف شده", StringComparison.Ordinal));
-
-    /// <summary>
     /// BUG-095: a market catalog «symbol» made only of digits is a TSETMC instrument code, not a symbol
     /// («17403065366457237» next to «آواپارس»). Such rows are never matched or offered.
     /// </summary>
@@ -219,7 +203,7 @@ public static class FundInstrumentKindRule
             name.StartsWith("سکه", StringComparison.Ordinal) || name.StartsWith("گواهی سکه", StringComparison.Ordinal))
             return FundEquitySecurityType.CommodityCertificate;
         if (name.StartsWith("ح.", StringComparison.Ordinal) || name.StartsWith("ح ", StringComparison.Ordinal) ||
-            name.Contains("حق تقدم", StringComparison.Ordinal) || FundSecurityName.HasRightsMarker(name))
+            name.Contains("حق تقدم", StringComparison.Ordinal) || FundSecurityNameRules.Clean(name).IsRights)
             return FundEquitySecurityType.PreemptiveRight;
         return FundEquitySecurityType.OrdinaryEquity;
     }

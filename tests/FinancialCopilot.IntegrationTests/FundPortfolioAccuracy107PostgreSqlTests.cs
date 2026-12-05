@@ -164,8 +164,8 @@ public sealed class FundPortfolioAccuracy107PostgreSqlTests(FundPortfolioImport1
     }
 
     /// <summary>
-    /// Imports the golden file. The rights line's own row is chosen by the admin (until the shared resolver's rights rule
-    /// lands, a rights line without a saved mapping stays unresolved — never on the share).
+    /// Imports the golden file with no saved mapping: the shared resolver takes «گلتاش (تقدم)» to the rights row «شگلح»
+    /// and leaves the retired-symbol line unresolved.
     /// </summary>
     private static async Task<Guid> ImportAsync(Harness harness)
     {
@@ -173,7 +173,7 @@ public sealed class FundPortfolioAccuracy107PostgreSqlTests(FundPortfolioImport1
         var previewed = await preview.ExecuteAsync(File.ReadAllBytes(Golden), "ebtekar.xlsx", "", "admin", CancellationToken.None);
         var result = await confirm.ExecuteAsync(new FundImportConfirmRequest(previewed.Preview!.PreviewId, null,
             new FundImportNewFund(harness.Fund, null, ["ابتکار"]),
-            [new FundImportMappingChoice("گلتاش (تقدم)", harness.Shglh, null)], false, "admin", "corr"), CancellationToken.None);
+            [], false, "admin", "corr"), CancellationToken.None);
         Assert.Equal(FundImportOutcome.Imported, result.Outcome);
         harness.Db.ChangeTracker.Clear();
         return result.ReportId!.Value;

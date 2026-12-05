@@ -14,6 +14,8 @@ public sealed record FundImportNewFundBody(Guid TradingInstrumentId, string? Off
 /// <summary>One name's choice; <c>NoListedSymbol</c> is «نماد بورسی ندارد» (BUG-095).</summary>
 public sealed record FundImportMappingBody(string RawName, Guid? TradingInstrumentId, string? LinkedName, bool NoListedSymbol = false);
 
+/// <summary>Change unresolved-backfill: <c>Apply</c> false is a dry run that writes nothing.</summary>
+public sealed record FundSymbolBackfillBody(bool Apply);
 public sealed record FundReprocessBody(bool Apply);
 
 public sealed record FundImportConfirmBody(Guid? FundId, FundImportNewFundBody? NewFund, IReadOnlyList<FundImportMappingBody>? Mappings, bool ReplaceExisting);
@@ -27,7 +29,9 @@ public sealed class FundPortfolioImportController(
     IPreviewFundPortfolioImportUseCase preview,
     IConfirmFundPortfolioImportUseCase confirm,
     IGetFundImportFundContextUseCase fundContext,
-    ICurrentActorContext actor) : ControllerBase
+    IBackfillFundSecuritySymbolsUseCase backfill,
+    ICurrentActorContext actor,
+    ILogger<FundPortfolioImportController> logger) : ControllerBase
 {
     private const long MultipartLimit = FundMonthlyDisclosureProfile.MaxFileBytes + 64 * 1024;
     private static readonly TimeSpan ReprocessTimeout = TimeSpan.FromSeconds(120);
@@ -90,6 +94,30 @@ public sealed class FundPortfolioImportController(
         return result.Failure == FundImportFailure.None ? FundAdminProblems.Json(result) : FundAdminProblems.Refuse(this, result.Failure, result.Message);
     }
 
+    /// <summary>
+    /// Change unresolved-backfill: matches the stored lines that still have no symbol. A dry run (<c>apply</c> false) only
+    /// reports; apply fills null instruments and saves the mappings. 409 <c>BACKFILL_RUNNING</c> while another apply runs.
+    /// </summary>
+    [HttpPost("symbol-backfill")]
+    public async Task<ActionResult<FundSymbolBackfillReport>> SymbolBackfill([FromBody] FundSymbolBackfillBody body, CancellationToken cancellationToken)
+    {
+        var correlationId = HttpContext.TraceIdentifier;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var result = await backfill.ExecuteAsync(body.Apply, ActorId, correlationId, cancellationToken);
+        if (result.Report is not { } report)
+            return FundAdminProblems.Refuse(this, FundImportFailure.BackfillRunning, result.Message);
+
+        foreach (var item in report.Matched)
+            logger.LogInformation("Fund symbol backfill {Mode} matched {Name} by {Rule} to {Symbol} ({Lines} lines, {Snapshots} snapshot rows). CorrelationId={CorrelationId}",
+                report.Applied ? "apply" : "dry-run", item.Name, item.Rule, item.Symbol, item.Lines, item.SnapshotRows, correlationId);
+        logger.LogInformation(
+            "Fund symbol backfill {Mode} finished in {ElapsedMs} ms: {Rules}; needs review {Review}; skipped no-listed-symbol {Skipped}; status fixed {StatusFixed}. CorrelationId={CorrelationId}",
+            report.Applied ? "apply" : "dry-run", (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+            string.Join(", ", report.RuleCounts.Select(pair => $"{pair.Key}={pair.Value}")), report.NeedsReview.Count,
+            report.SkippedNoListedSymbol, report.StatusFixedRows, correlationId);
+        return FundAdminProblems.Json(report);
+    }
+
     private string ActorId => actor.Actor.ActorId.ToString("N");
 }
 
@@ -111,7 +139,7 @@ internal static class FundAdminProblems
             FundImportFailure.PreviewNotFound or FundImportFailure.FundNotFound or FundImportFailure.ReportNotFound => StatusCodes.Status404NotFound,
             FundImportFailure.PreviewNotYours => StatusCodes.Status403Forbidden,
             FundImportFailure.PreviewExpired => StatusCodes.Status410Gone,
-            FundImportFailure.MonthExists or FundImportFailure.AliasTaken or FundImportFailure.SymbolTaken => StatusCodes.Status409Conflict,
+            FundImportFailure.MonthExists or FundImportFailure.AliasTaken or FundImportFailure.SymbolTaken or FundImportFailure.BackfillRunning => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status400BadRequest
         };
         var problem = new ProblemDetails { Status = status, Title = message ?? failure.ToString(), Detail = message };

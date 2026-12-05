@@ -18,7 +18,8 @@ public enum FundImportFailure
     AliasTaken,
     SymbolTaken,
     MonthExists,
-    ReportNotFound
+    ReportNotFound,
+    BackfillRunning
 }
 
 public sealed record FundImportCheck(string Code, string Status, string Message, int? Count = null);
@@ -132,37 +133,57 @@ public sealed record FundImportConfirmResult(
 }
 
 /// <summary>
-/// Feature 179: resolves the lines of a disclosure to a matching key. Order: the admin's saved mapping,
-/// then the market catalog (<see cref="FundSecurityMatchIndex"/>), else the line stays unresolved under its own name.
+/// Feature 179: resolves the lines of a disclosure to a matching key. Order: the admin's saved mapping, then the matching
+/// rules (<see cref="FundSecurityResolver"/>, change unresolved-backfill), else the line stays unresolved under its own name.
 /// </summary>
 /// <summary>
-/// Change portfolio-accuracy (BUG-107): a name whose words change the instrument never takes the company's share by
-/// name. A rights line («ح.», «حق تقدم», «(تقدم)») takes only a rights row (ISIN «IRR…», or a symbol ending in «ح»); a
-/// line marked as the old, removed symbol takes no catalog match at all (an admin mapping still applies).
+/// Change portfolio-accuracy (BUG-107): whether a stored line's instrument still fits the identity rules of
+/// <see cref="FundSecurityNameRules.Clean"/> (the same rules <see cref="FundSecurityResolver"/> matches with). A
+/// retired-symbol line («(نماد قدیمی حذف شده)») takes no catalog row by name; a rights line («ح.», «حق تقدم»,
+/// «(تقدم)») takes only a rights row (ISIN «IRR…», or a symbol ending in «ح»). Used by the stored-report reprocess.
 /// </summary>
 public static class FundIdentityGuard
 {
     public static bool MayTake(string normalizedName, FundInstrumentRef instrument)
     {
-        if (FundSecurityName.IsRetiredSymbol(normalizedName)) return false;
-        if (FundInstrumentKindRule.Classify(FundDisclosureSection.Equity, normalizedName) != FundEquitySecurityType.PreemptiveRight) return true;
-        return IsRightsRow(instrument);
+        var clean = FundSecurityNameRules.Clean(normalizedName);
+        if (clean.IsRetiredSymbol) return false;
+        return !clean.IsRights || IsRightsRow(instrument);
     }
 
-    public static bool IsRightsRow(FundInstrumentRef instrument) =>
-        instrument.Isin.StartsWith("IRR", StringComparison.OrdinalIgnoreCase) ||
-        FundSecurityName.Normalize(instrument.Symbol).EndsWith('ح');
+    public static bool IsRightsRow(FundInstrumentRef instrument)
+    {
+        var symbol = FundSecurityName.Normalize(instrument.Symbol);
+        return instrument.Isin.StartsWith("IRR", StringComparison.OrdinalIgnoreCase) || symbol.Length > 1 && symbol.EndsWith('ح');
+    }
 }
 
 public static class FundLineResolution
 {
-    public static async Task<(IReadOnlyDictionary<string, FundSecurityMapping> Mappings, IReadOnlyDictionary<string, Guid> Instruments)> ResolveAsync(
+    public static Task<(IReadOnlyDictionary<string, FundSecurityMapping> Mappings, IReadOnlyDictionary<string, Guid> Instruments)> ResolveAsync(
+        FundMonthlyDisclosure disclosure,
+        IFundPortfolioImportStore store,
+        IFundSecurityCatalog catalog,
+        CancellationToken cancellationToken) =>
+        ResolveAsync(disclosure.Lines.Select(line => (line.NormalizedName, (FundEquitySecurityType?)line.Kind)), store, catalog, cancellationToken);
+
+    public static Task<(IReadOnlyDictionary<string, FundSecurityMapping> Mappings, IReadOnlyDictionary<string, Guid> Instruments)> ResolveAsync(
         IEnumerable<string> normalizedNames,
+        IFundPortfolioImportStore store,
+        IFundSecurityCatalog catalog,
+        CancellationToken cancellationToken) =>
+        ResolveAsync(normalizedNames.Select(name => (name, (FundEquitySecurityType?)null)), store, catalog, cancellationToken);
+
+    private static async Task<(IReadOnlyDictionary<string, FundSecurityMapping> Mappings, IReadOnlyDictionary<string, Guid> Instruments)> ResolveAsync(
+        IEnumerable<(string Name, FundEquitySecurityType? Kind)> lines,
         IFundPortfolioImportStore store,
         IFundSecurityCatalog catalog,
         CancellationToken cancellationToken)
     {
-        var names = normalizedNames.Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        var kinds = new Dictionary<string, FundEquitySecurityType?>(StringComparer.Ordinal);
+        foreach (var (name, kind) in lines)
+            if (name.Length > 0 && (!kinds.TryGetValue(name, out var known) || known is null)) kinds[name] = kind;
+        var names = kinds.Keys.ToArray();
         var mappings = await store.GetMappingsAsync(names, cancellationToken);
         var instruments = new Dictionary<string, Guid>(StringComparer.Ordinal);
         foreach (var (name, mapping) in mappings)
@@ -171,9 +192,9 @@ public static class FundLineResolution
         var rest = names.Where(name => !mappings.ContainsKey(name)).ToArray();
         if (rest.Length > 0)
         {
-            var matched = await catalog.MatchAsync(rest, cancellationToken);
-            foreach (var (name, instrument) in matched)
-                if (FundIdentityGuard.MayTake(name, instrument))
+            var resolver = await catalog.GetResolverAsync(await store.GetFundsAsync(cancellationToken), cancellationToken);
+            foreach (var name in rest)
+                if (resolver.Resolve(name, kinds[name]).Instrument is { } instrument)
                     instruments[name] = instrument.TradingInstrumentId;
         }
 
@@ -248,7 +269,7 @@ public sealed class PreviewFundPortfolioImportUseCase(
         var alreadyImported = await store.FindReportByFileAsync(sha, cancellationToken);
 
         var (mappings, instruments) = await FundLineResolution.ResolveAsync(
-            disclosure.Lines.Select(line => line.NormalizedName), store, catalog, cancellationToken);
+            disclosure, store, catalog, cancellationToken);
         var context = await FundImportContextBuilder.BuildAsync(disclosure, proposed?.FundId, mappings, instruments, store, cancellationToken);
 
         var preview = new FundPortfolioImportPreviewRecord(Guid.NewGuid(), sha, originalFileName, content.LongLength, actorId,
@@ -305,7 +326,7 @@ public sealed class GetFundImportFundContextUseCase(
         catch (InvalidDataException exception) { return new(null, FundImportFailure.InvalidFile, exception.Message); }
 
         var (mappings, instruments) = await FundLineResolution.ResolveAsync(
-            disclosure.Lines.Select(line => line.NormalizedName), store, catalog, cancellationToken);
+            disclosure, store, catalog, cancellationToken);
         return new(await FundImportContextBuilder.BuildAsync(disclosure, fundId, mappings, instruments, store, cancellationToken), FundImportFailure.None);
     }
 }
@@ -392,7 +413,7 @@ public sealed class ConfirmFundPortfolioImportUseCase(
         if (mappingResult.Failure != FundImportFailure.None) return FundImportConfirmResult.Fail(mappingResult.Failure, mappingResult.Message!);
 
         var (savedMappings, instruments) = await FundLineResolution.ResolveAsync(
-            disclosure.Lines.Select(line => line.NormalizedName), store, catalog, cancellationToken);
+            disclosure, store, catalog, cancellationToken);
         var mappings = new Dictionary<string, FundSecurityMapping>(savedMappings, StringComparer.Ordinal);
         var resolvedInstruments = new Dictionary<string, Guid>(instruments, StringComparer.Ordinal);
         foreach (var choice in mappingResult.Mappings)

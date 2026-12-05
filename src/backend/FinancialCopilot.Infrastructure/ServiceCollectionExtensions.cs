@@ -128,6 +128,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGetFundImportFundContextUseCase, GetFundImportFundContextUseCase>();
         services.AddScoped<IConfirmFundPortfolioImportUseCase, ConfirmFundPortfolioImportUseCase>();
         services.AddScoped<IFundAdminUseCases, FundAdminUseCases>();
+        services.AddScoped<IFundSymbolBackfillStore, EfCoreFundSymbolBackfillStore>();
+        services.AddScoped<IBackfillFundSecuritySymbolsUseCase, BackfillFundSecuritySymbolsUseCase>();
         // Change portfolio-accuracy (BUG-107): reprocess of stored monthly reports (same store class).
         services.AddScoped<IFundReportReprocessStore>(provider => (EfCoreFundPortfolioImportStore)provider.GetRequiredService<IFundPortfolioImportStore>());
         services.AddScoped<IReprocessStoredFundReportsUseCase, ReprocessStoredFundReportsUseCase>();

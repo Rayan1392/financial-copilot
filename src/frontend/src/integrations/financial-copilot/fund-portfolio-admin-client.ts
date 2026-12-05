@@ -211,7 +211,41 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
+/** Change unresolved-backfill: one stored name the backfill matched (or would match, in a dry run). */
+export interface FundBackfillMatched {
+  name: string;
+  rule: string;
+  symbol: string;
+  tradingInstrumentId: string;
+  lines: number;
+  snapshotRows: number;
+}
+
+/** A stored name left to the admin, with why and the candidate symbols. */
+export interface FundBackfillReview {
+  name: string;
+  reason: string;
+  candidates: string[];
+  lines: number;
+}
+
+export interface FundSymbolBackfillReport {
+  applied: boolean;
+  ranAtUtc: string;
+  ruleCounts: Record<string, number>;
+  skippedNoListedSymbol: number;
+  statusFixedRows: number;
+  matched: FundBackfillMatched[];
+  needsReview: FundBackfillReview[];
+}
+
 export const fundPortfolioAdminApi = {
+  /** Change unresolved-backfill: a dry run (apply false) or the real run; 409 BACKFILL_RUNNING while another apply runs. */
+  symbolBackfill: (apply: boolean) =>
+    financialCopilotApi<FundSymbolBackfillReport>(
+      "/api/v1/admin/fund-portfolio-imports/symbol-backfill",
+      json("POST", { apply }),
+    ),
   preview: (file: File) => {
     const form = new FormData();
     form.append("file", file);

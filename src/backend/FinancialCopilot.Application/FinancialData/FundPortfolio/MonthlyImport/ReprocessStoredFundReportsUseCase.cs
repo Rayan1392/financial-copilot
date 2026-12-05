@@ -190,7 +190,7 @@ public sealed class ReprocessStoredFundReportsUseCase(
 
             changes.AddRange(lineChanges);
             corrections.Add(new(stored.ActivityId, stored.SheetIndex, stored.SourceRow, line.Kind, instrument, capitalIncrease,
-                line.ReconciliationDifference, line.Change, FundSecurityName.IsRetiredSymbol(stored.NormalizedName)));
+                line.ReconciliationDifference, line.Change, FundSecurityNameRules.Clean(stored.NormalizedName).IsRetiredSymbol));
         }
 
         return (corrections, changes, review);

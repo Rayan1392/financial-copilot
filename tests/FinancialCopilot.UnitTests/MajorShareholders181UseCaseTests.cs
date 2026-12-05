@@ -207,6 +207,55 @@ public sealed class MajorShareholders181UseCaseTests
     }
 
     [Fact]
+    public async Task FollowUps_RetryEveryHalfHourUntilTheListIsOut_ThenStopUntilTheNextSlot()
+    {
+        // Saturday 2026-12-05 19:00 Tehran (owner's case): Wednesday's list (dated Saturday) is stored, Saturday's is late.
+        var test = new Setup(DateTimeOffset.Parse("2026-12-05T15:30:00Z"), followUpMinutes: 30);
+        test.Runs.Rows.Add(Run(ShareholderSyncStatus.Completed, new ShareholderPublication(new(2026, 12, 5), new(2026, 12, 2))));
+        test.Source.PublishedUpTo = new DateOnly(2026, 12, 5);
+
+        var outcomes = new List<(string Tehran, ShareholderCycleOutcome Outcome)>();
+        for (var now = DateTimeOffset.Parse("2026-12-05T15:30:00Z"); now <= DateTimeOffset.Parse("2026-12-05T20:40:00Z"); now += TimeSpan.FromMinutes(5))
+        {
+            test.Clock.Now = now;
+            if (now >= DateTimeOffset.Parse("2026-12-05T17:15:00Z"))   // out at 20:45 Tehran, dated Sunday
+                test.Source.PublishedUpTo = new DateOnly(2026, 12, 6);
+            var result = await test.Cycle.RunDueSlotAsync("worker", default);
+            if (result.Outcome != ShareholderCycleOutcome.Idle)
+                outcomes.Add((now.ToOffset(ShareholderAttemptSchedule.TehranOffset).ToString("HH:mm"), result.Outcome));
+        }
+
+        Assert.Equal(
+            [("19:00", ShareholderCycleOutcome.NoNewData), ("19:30", ShareholderCycleOutcome.NoNewData),
+             ("20:00", ShareholderCycleOutcome.NoNewData), ("20:30", ShareholderCycleOutcome.NoNewData),
+             ("21:00", ShareholderCycleOutcome.Ran)],
+            outcomes);
+        Assert.Equal(new DateOnly(2026, 12, 6), (await test.Runs.GetLastCompletedPublicationAsync(default))!.PublishedFor);
+        // 21:30 … 23:30 were skipped without asking TSETMC; the admin page shows Sunday 19:00 next.
+        Assert.Equal(5, test.Source.DateReads.Count / 2);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-06T15:30:00Z"), (await test.Queries.GetStatusAsync(default)).NextAttempt);
+    }
+
+    [Fact]
+    public async Task FollowUps_ContinueAfterAFailedRun_AndEndAtMidnight()
+    {
+        var test = new Setup(DateTimeOffset.Parse("2026-12-05T19:30:00Z"), followUpMinutes: 30);   // Saturday 23:00
+        test.Runs.Rows.Add(Run(ShareholderSyncStatus.Completed, new ShareholderPublication(new(2026, 12, 5), new(2026, 12, 2))));
+        test.Runs.Rows.Add(Run(ShareholderSyncStatus.Failed, null) with { Slot = DateTimeOffset.Parse("2026-12-05T15:30:00Z") });   // the 19:00 run failed
+        test.Source.PublishedUpTo = new DateOnly(2026, 12, 5);
+
+        Assert.Equal(ShareholderCycleOutcome.NoNewData, (await test.Cycle.RunDueSlotAsync("worker", default)).Outcome);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-05T20:00:00Z"), (await test.Queries.GetStatusAsync(default)).NextAttempt);
+
+        test.Clock.Now = DateTimeOffset.Parse("2026-12-05T20:00:00Z");   // 23:30, the last follow-up
+        Assert.Equal(ShareholderCycleOutcome.NoNewData, (await test.Cycle.RunDueSlotAsync("worker", default)).Outcome);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-06T15:30:00Z"), (await test.Queries.GetStatusAsync(default)).NextAttempt);
+
+        test.Clock.Now = DateTimeOffset.Parse("2026-12-05T20:31:00Z");   // Sunday 00:01: nothing until Sunday 19:00
+        Assert.Equal(ShareholderCycleOutcome.Idle, (await test.Cycle.RunDueSlotAsync("worker", default)).Outcome);
+    }
+
+    [Fact]
     public async Task ScheduledMoment_NoProbeAnswers_IsRecordedAsCheckFailed()
     {
         var test = new Setup(TuesdayEvening);
@@ -393,10 +442,12 @@ public sealed class MajorShareholders181UseCaseTests
 
     private sealed class Setup
     {
-        public Setup(DateTimeOffset now, bool enabled = true, bool scheduleEnabled = true, int maxConsecutiveFailures = 20)
+        public Setup(DateTimeOffset now, bool enabled = true, bool scheduleEnabled = true, int maxConsecutiveFailures = 20,
+            int followUpMinutes = 0)
         {
             Clock = new MutableClock(now);
             Assert.True(ShareholderAttemptSchedule.TryParse(ShareholderAttemptSchedule.DefaultSlots, out var schedule));
+            schedule = schedule.WithFollowUps(TimeSpan.FromMinutes(followUpMinutes));
             var settings = new ShareholderSyncSettings(enabled, scheduleEnabled, schedule, [Foolad, Shepna], TimeSpan.Zero,
                 maxConsecutiveFailures);
             Runs = new InMemoryRuns(Clock);
@@ -586,6 +637,11 @@ public sealed class MajorShareholders181UseCaseTests
 
         public Task<bool> IsSlotRecordedAsync(DateTimeOffset slot, CancellationToken cancellationToken) =>
             Task.FromResult(Rows.Any(row => row.Slot == slot));
+
+        public Task<bool> HasCompletedScheduledRunSinceAsync(DateTimeOffset slot, CancellationToken cancellationToken) =>
+            Task.FromResult(Rows.Any(row => row.Trigger == ShareholderSyncTrigger.Scheduled &&
+                                            row.Scope == ShareholderSyncScope.AllSymbols &&
+                                            row.Status == ShareholderSyncStatus.Completed && row.Slot >= slot));
 
         public Task ReportProgressAsync(Guid runId, ShareholderRunCounts counts, string? lastError, TimeSpan lease, CancellationToken cancellationToken)
         {

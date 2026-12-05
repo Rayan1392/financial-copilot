@@ -47,9 +47,7 @@ public sealed class MajorShareholdersBackfillUseCase(
     /// <summary>A scheduled moment is due and not yet handled, or an all-symbols run is queued or running.</summary>
     public async Task<bool> DailyWorkWaitsAsync(CancellationToken cancellationToken)
     {
-        if (settings.ScheduleEnabled &&
-            settings.Schedule.DueSlot(timeProvider.GetUtcNow(), ShareholderSyncSettings.CatchUpWindow) is { } slot &&
-            !await runs.IsSlotRecordedAsync(slot, cancellationToken))
+        if (await settings.PendingAttemptAsync(runs, timeProvider.GetUtcNow(), cancellationToken) is not null)
             return true;
         return await runs.GetActiveAllSymbolsRunAsync(cancellationToken) is not null;
     }

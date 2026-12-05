@@ -26,6 +26,12 @@ public sealed class TsetmcShareholdersOptions
     public IReadOnlyList<string> EffectiveSchedule =>
         ScheduleTehran is { Length: > 0 } ? ScheduleTehran : ShareholderAttemptSchedule.DefaultSlots;
 
+    /// <summary>
+    /// Change «schedule-retry» (owner, 2026-12-05): when a moment finds no new list, try again every this many minutes until
+    /// 24:00 Tehran; stops once a run of that moment completed. 0 turns follow-ups off; otherwise 5 to 180.
+    /// </summary>
+    public int ScheduleRetryMinutes { get; init; } = (int)ShareholderAttemptSchedule.DefaultFollowUpInterval.TotalMinutes;
+
     public string BaseUrl { get; init; } = "https://cdn.tsetmc.com/api/";
 
     public int RequestTimeoutSeconds { get; init; } = 10;
@@ -67,6 +73,7 @@ public sealed class TsetmcShareholdersOptions
         MaxConsecutiveFailures >= 5 &&
         MaxResponseBytes >= 16 * 1024 &&
         BackfillMaxDays is >= 1 and <= 400 &&
+        ScheduleRetryMinutes is 0 or (>= 5 and <= 180) &&
         EffectiveProbeInstrumentCodes.All(code => code > 0);
 
     public bool HasValidSchedule => ShareholderAttemptSchedule.TryParse(EffectiveSchedule, out _);
@@ -76,7 +83,7 @@ public sealed class TsetmcShareholdersOptions
         if (!ShareholderAttemptSchedule.TryParse(EffectiveSchedule, out var schedule))
             throw new InvalidOperationException("TsetmcShareholders:ScheduleTehran is not valid.");
         return new ShareholderSyncSettings(
-            Enabled, ScheduleEnabled, schedule, EffectiveProbeInstrumentCodes,
+            Enabled, ScheduleEnabled, schedule.WithFollowUps(TimeSpan.FromMinutes(ScheduleRetryMinutes)), EffectiveProbeInstrumentCodes,
             TimeSpan.FromMilliseconds(DelayBetweenRequestsMilliseconds), MaxConsecutiveFailures)
         {
             BackfillMaxDays = BackfillMaxDays

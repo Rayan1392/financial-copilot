@@ -228,10 +228,14 @@ public sealed class FundPortfolioImportUseCases179Tests
 
         var result = await ConfirmFromCodalAsync(preview.PreviewId, "عقیق سهام", "صندوق سرمایه گذاری مشترک عقیق");
 
+        // Change unlisted-funds: no exchange symbol; the Codal symbol is where its letters are found.
         Assert.Equal(FundImportOutcome.Imported, result.Outcome);
         var fund = Assert.Single(store.Funds);
-        Assert.Equal("عقیق سهام", fund.Symbol);
+        Assert.Null(fund.Symbol);
+        Assert.Equal("عقیق سهام", fund.CodalSymbol);
         Assert.Null(fund.TradingInstrumentId);
+        Assert.True(fund.IsUnlisted);
+        Assert.Empty(fund.Aliases);
     }
 
     [Fact]
@@ -397,6 +401,165 @@ public sealed class FundPortfolioImportUseCases179Tests
     {
         public int Calls { get; private set; }
         public void FundsChanged() => Calls++;
+    }
+
+    // ---- Change unlisted-funds: a fund with no exchange symbol ----
+
+    private const string PishroReportName = "صندوق سرمایه گذاری مشترک پیشرو مفید";
+
+    private static FundMonthlyDisclosure UnlistedDisclosure(string periodEnd, DateOnly date, string reportName = PishroReportName) =>
+        Disclosure(periodEnd, date, Line("فولاد مبارکه اصفهان", 100, 0, 0, 100)) with { FundNameInReport = reportName };
+
+    private Task<FundImportConfirmResult> ConfirmUnlistedAsync(Guid previewId, string? name = null, string? codalSymbol = null, params string[] aliases) =>
+        Confirm.ExecuteAsync(new FundImportConfirmRequest(previewId, null, null, [], false, Actor, "corr",
+            UnlistedFund: new FundImportUnlistedFund(name, codalSymbol, null, aliases)), CancellationToken.None);
+
+    [Fact]
+    public async Task UnlistedFund_IsRegisteredWithoutSymbol_AndTheNextMonthFindsIt()
+    {
+        var first = await PreviewAsync(File(1), UnlistedDisclosure("1405/07/30", Mehr));
+        Assert.Equal("پیشرو مفید", first.SuggestedShortName);
+
+        var created = await ConfirmUnlistedAsync(first.PreviewId, null, "پیشرو سهام", "پیشرو مفید");
+
+        Assert.Equal(FundImportOutcome.Imported, created.Outcome);
+        var fund = Assert.Single(store.Funds);
+        Assert.Equal(PishroReportName, fund.NameInReports);
+        Assert.Null(fund.Symbol);
+        Assert.Null(fund.TradingInstrumentId);
+        Assert.Equal("پیشرو سهام", fund.CodalSymbol);
+        Assert.Equal(["پیشرو مفید"], fund.Aliases);
+
+        // Month 2 writes the name with Arabic «ي» and a ZWNJ: still the same fund.
+        var second = await PreviewAsync(File(2), UnlistedDisclosure("1405/08/30", Aban, "صندوق سرمايه‌گذاري مشترک پيشرو مفيد"));
+        Assert.Equal(fund.FundId, second.ProposedFund?.FundId);
+        var result = await ConfirmAsync(second.PreviewId, second.ProposedFund!.FundId);
+        Assert.Equal(FundImportOutcome.Imported, result.Outcome);
+        Assert.Single(store.Funds);
+    }
+
+    [Fact]
+    public async Task UnlistedFund_IsFoundByItsCodalSymbolOrAlias_WhenTheReportUsesIt()
+    {
+        await ConfirmUnlistedAsync((await PreviewAsync(File(1), UnlistedDisclosure("1405/07/30", Mehr))).PreviewId, null, "پیشرو سهام", "پیشرو مفید");
+
+        var byCodal = await PreviewAsync(File(2), UnlistedDisclosure("1405/08/30", Aban, "پیشرو سهام"));
+        var byAlias = await PreviewAsync(File(3), UnlistedDisclosure("1405/08/30", Aban, "پیشرو مفید"));
+
+        Assert.Equal(store.Funds[0].FundId, byCodal.ProposedFund?.FundId);
+        Assert.Equal(store.Funds[0].FundId, byAlias.ProposedFund?.FundId);
+    }
+
+    [Theory]
+    [InlineData("صندوق سرمايه گذاري مشترك پيشرو مفيد", null)] // ي/ك
+    [InlineData("صندوق سرمایه‌گذاری مشترک پیشرو  مفید", null)] // ZWNJ and two spaces
+    [InlineData("صندوق دیگر", "پیشرو سهام")] // same Codal symbol
+    [InlineData("پیشرو مفید", null)] // the other fund's alias
+    public async Task DuplicateUnlistedFund_IsRefused_AndNamesTheExistingFund(string name, string? codalSymbol)
+    {
+        await ConfirmUnlistedAsync((await PreviewAsync(File(1), UnlistedDisclosure("1405/07/30", Mehr))).PreviewId, null, "پیشرو سهام", "پیشرو مفید");
+        var existing = store.Funds.Single();
+        var preview = await PreviewAsync(File(2), UnlistedDisclosure("1405/08/30", Aban, "صندوق دیگر"));
+
+        var result = await ConfirmUnlistedAsync(preview.PreviewId, name, codalSymbol);
+
+        Assert.Equal(FundImportFailure.FundExists, result.Failure);
+        Assert.Equal(existing.FundId, result.FundId);
+        Assert.Contains("از قبل با نام", result.Message);
+        Assert.Single(store.Funds);
+    }
+
+    [Fact]
+    public async Task UnlistedFund_AliasOfAnotherFund_IsRefused()
+    {
+        await ConfirmAsync((await PreviewAsync(File(1), Disclosure("1405/08/30", Aban, Line("فولاد مبارکه اصفهان", 1, 0, 0, 1)))).PreviewId);
+        var preview = await PreviewAsync(File(2), UnlistedDisclosure("1405/08/30", Aban));
+
+        var result = await ConfirmUnlistedAsync(preview.PreviewId, null, null, "اهرم");
+
+        Assert.Equal(FundImportFailure.FundExists, result.Failure); // «اهرم» is the other fund's symbol
+        Assert.Single(store.Funds);
+    }
+
+    [Fact]
+    public async Task TwoUnlistedFunds_Coexist()
+    {
+        await ConfirmUnlistedAsync((await PreviewAsync(File(1), UnlistedDisclosure("1405/08/30", Aban))).PreviewId);
+        var other = await ConfirmUnlistedAsync((await PreviewAsync(File(2), UnlistedDisclosure("1405/08/30", Aban, "صندوق سرمایه گذاری مشترک آگاه"))).PreviewId);
+
+        Assert.Equal(FundImportOutcome.Imported, other.Outcome);
+        Assert.Equal(2, store.Funds.Count);
+        Assert.All(store.Funds, fund => Assert.Null(fund.Symbol));
+    }
+
+    [Fact]
+    public async Task NewFundAndUnlistedFundTogether_AreRefused()
+    {
+        var preview = await PreviewAsync(File(1), UnlistedDisclosure("1405/08/30", Aban));
+        var result = await Confirm.ExecuteAsync(new FundImportConfirmRequest(preview.PreviewId, null,
+            new FundImportNewFund(FundInstrument, null, []), [], false, Actor, "corr",
+            UnlistedFund: new FundImportUnlistedFund(null, null, null, [])), CancellationToken.None);
+
+        Assert.Equal(FundImportFailure.FundRequired, result.Failure);
+        Assert.Empty(store.Funds);
+    }
+
+    [Fact]
+    public async Task UnlistedFund_FromCodalThenByHand_IsOneFund()
+    {
+        await ConfirmFromCodalAsync((await PreviewAsync(File(1), UnlistedDisclosure("1405/07/30", Mehr))).PreviewId, "پیشرو سهام", null);
+        var codal = store.Funds.Single();
+
+        var preview = await PreviewAsync(File(2), UnlistedDisclosure("1405/08/30", Aban));
+        var refused = await ConfirmUnlistedAsync(preview.PreviewId, null, "پیشرو سهام");
+
+        Assert.Equal(codal.FundId, preview.ProposedFund?.FundId); // proposed, so the admin need not create it
+        Assert.Equal(FundImportFailure.FundExists, refused.Failure);
+        Assert.Equal(codal.FundId, refused.FundId);
+    }
+
+    [Fact]
+    public async Task UnlistedFund_ByHandThenFromCodal_IsOneFund()
+    {
+        await ConfirmUnlistedAsync((await PreviewAsync(File(1), UnlistedDisclosure("1405/07/30", Mehr))).PreviewId);
+        var manual = store.Funds.Single();
+
+        var result = await ConfirmFromCodalAsync((await PreviewAsync(File(2), UnlistedDisclosure("1405/08/30", Aban))).PreviewId, "پیشرو سهام", null);
+
+        Assert.Equal(FundImportOutcome.Imported, result.Outcome);
+        Assert.Equal(manual.FundId, result.FundId);
+        Assert.Single(store.Funds);
+    }
+
+    [Fact]
+    public async Task UnlistedFund_FromCodalTwice_IsFoundByItsCodalSymbol()
+    {
+        await ConfirmFromCodalAsync((await PreviewAsync(File(1), UnlistedDisclosure("1405/07/30", Mehr))).PreviewId, "پیشرو سهام", null);
+        var renamed = UnlistedDisclosure("1405/08/30", Aban, "نامی دیگر در گزارش");
+
+        var result = await ConfirmFromCodalAsync((await PreviewAsync(File(2), renamed)).PreviewId, "پیشرو سهام", null);
+
+        Assert.Equal(store.Funds.Single().FundId, result.FundId);
+    }
+
+    [Fact]
+    public async Task UmbrellaSubFund_WithoutCatalogUnit_KeepsItsNamedSymbolAsAlias()
+    {
+        var preview = await PreviewAsync(File(1), UnlistedDisclosure("1405/08/30", Aban, "صندوق سورنا غذایی"));
+
+        var result = await Confirm.ExecuteAsync(new FundImportConfirmRequest(preview.PreviewId, null, null, [], false, Actor, "corr",
+            new FundImportCodalFund("سورنافود", null, "رویین")), CancellationToken.None);
+
+        Assert.Equal(FundImportOutcome.Imported, result.Outcome);
+        var fund = Assert.Single(store.Funds);
+        Assert.Null(fund.Symbol);
+        Assert.Equal("رویین", fund.CodalSymbol);
+        Assert.Equal(["سورنافود"], fund.Aliases);
+        var match = FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalAttachmentFundResolver.Resolve(
+            new FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalAttachment("1", "صورت وضعیت پورتفوی - نماد سورنافود", true),
+            new FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalPortfolioLetter(1, "رویین", "x", "صورت وضعیت پورتفوی", "1405/08/30", false, "1405/09/05", null, null),
+            3, [new(fund, fund.CodalSymbol)]);
+        Assert.Equal(fund.FundId, match.Fund?.FundId);
     }
 
     private sealed class ManualClock(DateTimeOffset now) : TimeProvider

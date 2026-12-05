@@ -1,6 +1,6 @@
 # Tasks: Unlisted funds (no exchange symbol)
 
-Status: Gate A: Approved by Kamran on 2026-12-05 (OQ-372 a, OQ-373 a, OQ-374 as recommended) — plan proposed, Gate B not approved
+Status: Gate A: Approved by Kamran on 2026-12-05 (OQ-372 a, OQ-373 a, OQ-374 as recommended) . Gate B: Approved by Kamran on 2026-12-05
 
 ## Feature Folder
 
@@ -8,7 +8,7 @@ Status: Gate A: Approved by Kamran on 2026-12-05 (OQ-372 a, OQ-373 a, OQ-374 as 
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] This file's `Status:` line records Gate B approval by the owner.
 - [x] Depends On: none.
 - [x] Read `user-story.md`, the design proposal and the referenced code.
 - [x] No open question blocks this spec (OQ-372 – OQ-374 answered at Gate A).

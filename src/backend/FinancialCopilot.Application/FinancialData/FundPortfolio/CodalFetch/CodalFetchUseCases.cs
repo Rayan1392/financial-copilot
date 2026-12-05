@@ -441,7 +441,7 @@ public sealed class CodalFetchRunner(
         var ownSymbol = CodalAttachmentFundResolver.Key(match.NamedSymbol) == CodalAttachmentFundResolver.Key(letter.CodalSymbol);
         var confirmed = await confirm.ExecuteAsync(new FundImportConfirmRequest(p.PreviewId, match.Fund?.FundId, null, [],
             ReplaceExisting: letter.IsCorrection, run.RequestedBy, $"codal-fetch:{run.Id:N}",
-            register ? new FundImportCodalFund(match.NamedSymbol!, ownSymbol ? letter.CompanyName : null) : null), cancellationToken);
+            register ? new FundImportCodalFund(match.NamedSymbol!, ownSymbol ? letter.CompanyName : null, letter.CodalSymbol) : null), cancellationToken);
         if (register && confirmed.Failure == FundImportFailure.None && confirmed.FundId is { } newFundId)
             await RegisteredAsync(state, newFundId, letter, cancellationToken);
         var fundId = confirmed.FundId ?? match.Fund?.FundId;

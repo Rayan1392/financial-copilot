@@ -57,6 +57,8 @@ const CATALOG: QuestionCatalog = {
       id: "funds",
       title: "صندوق‌ها",
       isNew: true,
+      experimentalNote:
+        "پرتفوی همه‌ی صندوق‌ها هنوز وارد ساپیو نشده و پاسخ‌ها ممکن است کامل نباشند.",
       questions: [
         q("fund-holders", `کدام صندوق‌ها ${SLOT} دارند؟`, "symbol", "فولاد", { isNew: true }),
         q("fund-entered", `کدام صندوق‌ها وارد ${SLOT} شدند؟`, "symbol", "فملی", { isNew: true }),
@@ -68,6 +70,7 @@ const CATALOG: QuestionCatalog = {
       id: "shareholders",
       title: "سهامداران",
       isNew: true,
+      experimentalNote: null,
       questions: [
         q("major-shareholders", `سهامداران عمده ${SLOT}`, "symbol", "فولاد", { isNew: true }),
       ],
@@ -76,6 +79,7 @@ const CATALOG: QuestionCatalog = {
       id: "valuation",
       title: "ارزش‌گذاری",
       isNew: false,
+      experimentalNote: null,
       questions: [
         q("valuation-gauges", `گیج‌های ارزش‌گذاری ${SLOT}`, "symbol", "گدنا", {
           detail: "P/E · P/S · قیمت تعادلی",
@@ -87,6 +91,7 @@ const CATALOG: QuestionCatalog = {
       id: "statements",
       title: "صورت‌های مالی",
       isNew: false,
+      experimentalNote: null,
       questions: [
         q("quarterly-report", `عملکرد مالی فصلی ${SLOT}`, "symbol", "فولاد", {
           question: `عملکرد مالی فصلی ${SLOT} را بررسی کن`,
@@ -101,6 +106,7 @@ const CATALOG: QuestionCatalog = {
       id: "production-sales",
       title: "تولید و فروش",
       isNew: false,
+      experimentalNote: null,
       questions: [
         q("monthly-sales", `روند فروش ماهانه ${SLOT}`, "symbol", "کگهر", {
           question: `روند فروش ماهانه ${SLOT} را نشان بده`,
@@ -123,6 +129,7 @@ const CATALOG: QuestionCatalog = {
       id: "options",
       title: "اختیار معامله",
       isNew: false,
+      experimentalNote: null,
       questions: [
         q("option-calls", `اختیار خرید ${SLOT}`, "symbol", "اخابر", {
           detail: "هزینهٔ مؤثر · سربه‌سر · نرخ ضمنی",

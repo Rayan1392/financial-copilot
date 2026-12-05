@@ -5,6 +5,7 @@ import {
   QuestionDetail,
   QuestionExampleMark,
   QuestionNewMark,
+  TopicExperimentalMark,
   QuestionPhrase,
 } from "@/components/app/question-phrase";
 import { QuestionSymbolPicker } from "@/components/app/question-symbol-picker";
@@ -163,7 +164,13 @@ export function QuestionCatalogSheet({
                       {topic.title}
                     </h3>
                     {topic.isNew && <QuestionNewMark />}
+                    {topic.experimentalNote && <TopicExperimentalMark />}
                   </div>
+                  {topic.experimentalNote && (
+                    <p className="pb-1.5 text-m-cap text-muted-foreground">
+                      {topic.experimentalNote}
+                    </p>
+                  )}
                   <ul>
                     {topic.questions.map((question) => (
                       <li key={question.id}>

@@ -17,6 +17,7 @@ import {
   QuestionExampleMark,
   QuestionNewMark,
   QuestionPhrase,
+  TopicExperimentalMark,
 } from "@/components/app/question-phrase";
 import {
   QUESTION_CATALOG_TITLE,
@@ -317,12 +318,22 @@ function TopicChip({
       className={cn(
         "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-[15px] font-medium text-foreground transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50",
         topic.isNew ? "border-emerald/45 bg-emerald-soft/60" : "border-border",
+        topic.experimentalNote && "relative",
         FOCUS_RING,
       )}
     >
       <Icon className="size-[18px] text-muted-foreground" aria-hidden="true" />
       {topic.title}
       {topic.isNew && <span className="text-xs font-bold emerald-ink-text">تازه</span>}
+      {topic.experimentalNote && (
+        // Sits on the chip's top edge like a tag, so the chip keeps one inline mark and its size.
+        <span
+          className="absolute -top-2 left-4 rounded-full border border-gold/45 bg-background px-1.5 text-[10.5px] font-bold leading-4 gold-ink-text"
+          data-testid="topic-experimental-mark"
+        >
+          آزمایشی
+        </span>
+      )}
     </button>
   );
 }
@@ -367,7 +378,11 @@ function TopicSection({
           {topic.title}
         </h2>
         {topic.isNew && <QuestionNewMark />}
+        {topic.experimentalNote && <TopicExperimentalMark />}
       </div>
+      {topic.experimentalNote && (
+        <p className="pb-2 text-[13px] leading-5 text-muted-foreground">{topic.experimentalNote}</p>
+      )}
       <ul>
         {topic.questions.map((question) => (
           <li key={question.id}>

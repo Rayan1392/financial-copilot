@@ -85,6 +85,10 @@ public sealed class AssistantHelpReply121EndpointTests : IClassFixture<Assistant
         Assert.Equal(questions.Length, catalog.GetProperty("questionCount").GetInt32());
         Assert.Equal(questions.Count(question => question.GetProperty("isNew").GetBoolean()), catalog.GetProperty("newQuestionCount").GetInt32());
         Assert.All(topics, topic => Assert.NotEmpty(topic.GetProperty("questions").EnumerateArray()));
+        // Change funds-experimental-mark: every topic carries the field; only the funds topic has a note.
+        Assert.All(topics, topic => Assert.Equal(
+            topic.GetProperty("id").GetString() == "funds" ? JsonValueKind.String : JsonValueKind.Null,
+            topic.GetProperty("experimentalNote").ValueKind));
         // The monthly sales question needs no optional switch, so it is listed in every configuration.
         var monthlySales = questions.Single(question => question.GetProperty("id").GetString() == "monthly-sales");
         Assert.Equal("symbol", monthlySales.GetProperty("slot").GetString());

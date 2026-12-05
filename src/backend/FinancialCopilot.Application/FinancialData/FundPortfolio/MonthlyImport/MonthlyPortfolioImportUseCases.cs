@@ -136,6 +136,28 @@ public sealed record FundImportConfirmResult(
 /// Feature 179: resolves the lines of a disclosure to a matching key. Order: the admin's saved mapping, then the matching
 /// rules (<see cref="FundSecurityResolver"/>, change unresolved-backfill), else the line stays unresolved under its own name.
 /// </summary>
+/// <summary>
+/// Change portfolio-accuracy (BUG-107): whether a stored line's instrument still fits the identity rules of
+/// <see cref="FundSecurityNameRules.Clean"/> (the same rules <see cref="FundSecurityResolver"/> matches with). A
+/// retired-symbol line («(نماد قدیمی حذف شده)») takes no catalog row by name; a rights line («ح.», «حق تقدم»,
+/// «(تقدم)») takes only a rights row (ISIN «IRR…», or a symbol ending in «ح»). Used by the stored-report reprocess.
+/// </summary>
+public static class FundIdentityGuard
+{
+    public static bool MayTake(string normalizedName, FundInstrumentRef instrument)
+    {
+        var clean = FundSecurityNameRules.Clean(normalizedName);
+        if (clean.IsRetiredSymbol) return false;
+        return !clean.IsRights || IsRightsRow(instrument);
+    }
+
+    public static bool IsRightsRow(FundInstrumentRef instrument)
+    {
+        var symbol = FundSecurityName.Normalize(instrument.Symbol);
+        return instrument.Isin.StartsWith("IRR", StringComparison.OrdinalIgnoreCase) || symbol.Length > 1 && symbol.EndsWith('ح');
+    }
+}
+
 public static class FundLineResolution
 {
     public static Task<(IReadOnlyDictionary<string, FundSecurityMapping> Mappings, IReadOnlyDictionary<string, Guid> Instruments)> ResolveAsync(

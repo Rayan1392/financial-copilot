@@ -173,6 +173,38 @@ export type FundInstrumentRef = {
 
 export type FundInstrumentSearchKind = "fund" | "security";
 
+/** Change portfolio-accuracy: one derived field the reprocess changes on a stored line. */
+export type FundReprocessChange = {
+  reportId: string;
+  fundName: string;
+  month: string | null;
+  sheet: string;
+  row: number;
+  name: string;
+  field: string;
+  before: string | null;
+  after: string | null;
+};
+
+export type FundReprocessReviewItem = {
+  reportId: string;
+  fundName: string;
+  month: string | null;
+  sheet: string | null;
+  row: number | null;
+  name: string;
+  reason: string;
+};
+
+export type FundReprocessResult = {
+  mode: "dry-run" | "apply";
+  reports: number;
+  reportsChanged: number;
+  rowsChanged: number;
+  changes: FundReprocessChange[];
+  needsReview: FundReprocessReviewItem[];
+};
+
 const json = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { "Content-Type": "application/json" },
@@ -233,6 +265,12 @@ export const fundPortfolioAdminApi = {
     financialCopilotApi<FundImportConfirmResult>(
       `/api/v1/admin/fund-portfolio-imports/${encodeURIComponent(previewId)}/confirm`,
       json("POST", body),
+    ),
+  /** Change portfolio-accuracy: re-derives stored reports (dry-run unless apply is true). */
+  reprocess: (apply: boolean) =>
+    financialCopilotApi<FundReprocessResult>(
+      "/api/v1/admin/fund-portfolio-imports/reprocess",
+      json("POST", { apply }),
     ),
   funds: () => financialCopilotApi<FundAdminSummary[]>("/api/v1/admin/funds"),
   fund: (fundId: string) =>

@@ -16,6 +16,7 @@ public sealed record FundImportMappingBody(string RawName, Guid? TradingInstrume
 
 /// <summary>Change unresolved-backfill: <c>Apply</c> false is a dry run that writes nothing.</summary>
 public sealed record FundSymbolBackfillBody(bool Apply);
+public sealed record FundReprocessBody(bool Apply);
 
 public sealed record FundImportConfirmBody(Guid? FundId, FundImportNewFundBody? NewFund, IReadOnlyList<FundImportMappingBody>? Mappings, bool ReplaceExisting);
 
@@ -33,6 +34,7 @@ public sealed class FundPortfolioImportController(
     ILogger<FundPortfolioImportController> logger) : ControllerBase
 {
     private const long MultipartLimit = FundMonthlyDisclosureProfile.MaxFileBytes + 64 * 1024;
+    private static readonly TimeSpan ReprocessTimeout = TimeSpan.FromSeconds(120);
 
     [HttpPost("preview")]
     [RequestSizeLimit(MultipartLimit)]
@@ -59,6 +61,22 @@ public sealed class FundPortfolioImportController(
     {
         var result = await fundContext.ExecuteAsync(previewId, fundId, ActorId, cancellationToken);
         return result.Context is null ? FundAdminProblems.Refuse(this, result.Failure, result.Message) : FundAdminProblems.Json(result.Context);
+    }
+
+    /// <summary>
+    /// Change portfolio-accuracy (BUG-107): re-reads every active monthly report from its stored workbook and corrects
+    /// the derived values of its lines. <c>apply = false</c> (default) only reports what would change.
+    /// </summary>
+    [HttpPost("reprocess")]
+    public async Task<ActionResult<FundReprocessResult>> Reprocess(
+        [FromBody] FundReprocessBody? body,
+        [FromServices] IReprocessStoredFundReportsUseCase reprocess,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ReprocessTimeout);
+        var result = await reprocess.ExecuteAsync(body?.Apply == true, ActorId, HttpContext.TraceIdentifier, timeout.Token);
+        return FundAdminProblems.Json(result);
     }
 
     [HttpPost("{previewId:guid}/confirm")]

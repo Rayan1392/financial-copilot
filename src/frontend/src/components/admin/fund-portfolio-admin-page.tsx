@@ -16,8 +16,8 @@ import {
   type FundInstrumentRef,
 } from "@/integrations/financial-copilot/fund-portfolio-admin-client";
 import {
-  billionToman,
   fileSize,
+  fundAmountText,
   jalaliMonthLabel,
   persianCount,
   weightPercent,
@@ -39,6 +39,7 @@ import { CodalFetchPanel } from "./codal-fetch-panel";
 import { FundsTable } from "./fund-portfolio-funds-table";
 import { FundInstrumentPicker } from "./fund-instrument-picker";
 import { FundSymbolBackfillPanel } from "./fund-symbol-backfill-panel";
+import { FundStoredReprocessPanel } from "./fund-stored-reprocess-panel";
 
 // Feature 179 — /admin/fund-portfolio: import a monthly disclosure workbook (preview → confirm) and list the funds.
 
@@ -360,6 +361,8 @@ export function FundPortfolioAdminPage() {
 
       <FundSymbolBackfillPanel onApplied={loadFunds} />
 
+      <FundStoredReprocessPanel onApplied={loadFunds} />
+
       <FundsTable
         funds={funds}
         error={fundsError}
@@ -479,7 +482,7 @@ function PreviewPanel({
           </dd>
           <dt className="text-muted-foreground">کل دارایی‌ها</dt>
           <dd>
-            {billionToman(preview.totalAssets)} میلیارد تومان{" "}
+            {fundAmountText(preview.totalAssets)}{" "}
             <span className="text-muted-foreground">
               (
               {preview.totalAssetsSource === "FormulaDenominator"

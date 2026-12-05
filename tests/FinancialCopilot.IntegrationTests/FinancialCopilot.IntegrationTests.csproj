@@ -40,6 +40,10 @@
     <Content Include="..\FinancialCopilot.UnitTests\Fixtures\FundPortfolio\ahrom-1405-08.xlsx" Link="Fixtures\FundPortfolio\ahrom-1405-08.xlsx">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- Change 179 portfolio-accuracy (BUG-107): the official Ebtekar workbook, month ending 1405/08/30 (golden dataset). -->
+    <Content Include="..\FinancialCopilot.UnitTests\Fixtures\FundPortfolio\ebtekar-1405-08.xlsx" Link="Fixtures\FundPortfolio\ebtekar-1405-08.xlsx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,6 @@
 # Design Proposal: Match Stored Fund Lines That Still Have No Symbol
 
-Status: Proposed — not approved
+Status: Gate A: Approved by Kamran on 2026-12-05 (Q1–Q4 as recommended)
 
 ## Feature Folder   `179-fund-portfolio-answers/changes/unresolved-backfill`
 ## Layers / Area    backend · frontend · FinancialData · Administration

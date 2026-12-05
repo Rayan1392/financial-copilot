@@ -382,6 +382,15 @@
   color: oklch(0.45 0.12 160);
 }
 
+/* Small gold text on the desktop and the phone sheet (the «آزمایشی» topic mark): the light theme's gold is too light
+   for 4.5:1, so it gets the same ink as `.mobile-gold-text`. */
+.gold-ink-text {
+  color: var(--gold);
+}
+.light .gold-ink-text {
+  color: oklch(0.47 0.1 85);
+}
+
 /* Change 174 broker-style-terminal (OQ-266): profit, loss and price changes of the option practice, always with their
    sign. Measured against background, surface, card, muted and the chain's shaded cells (surface + emerald/10): gain
    7.29:1 or more in the dark theme and 5.30:1 in the light one, loss 5.85:1 and 5.17:1. The dark theme's destructive

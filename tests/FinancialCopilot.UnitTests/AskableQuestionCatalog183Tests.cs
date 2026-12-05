@@ -44,6 +44,38 @@ public sealed class AskableQuestionCatalog183Tests
         Assert.Equal(19, AskableQuestionCatalogContent.Questions.Count);
     }
 
+    // ---- Change funds-experimental-mark: «آزمایشی» topics ----
+
+    [Fact]
+    public void Content_MarksOnlyTheFundsTopicExperimental_WithItsReason()
+    {
+        var experimental = AskableQuestionCatalogContent.Topics.Where(topic => topic.IsExperimental).ToArray();
+
+        var funds = Assert.Single(experimental);
+        Assert.Equal("funds", funds.Id);
+        Assert.Equal("پرتفوی همه‌ی صندوق‌ها هنوز وارد ساپیو نشده و پاسخ‌ها ممکن است کامل نباشند.", funds.ExperimentalNote);
+    }
+
+    [Fact]
+    public void Topic_WithABlankExperimentalNote_IsRejected_AndANoteIsTrimmed()
+    {
+        Assert.Throws<ArgumentException>(() => new AskableTopic("t", "عنوان", 1, experimentalNote: "  "));
+        Assert.Equal("دلیل", new AskableTopic("t", "عنوان", 1, experimentalNote: " دلیل ").ExperimentalNote);
+        Assert.False(new AskableTopic("t", "عنوان", 1).IsExperimental);
+    }
+
+    [Fact]
+    public void Read_KeepsTheTopicsExperimentalNote()
+    {
+        var catalog = new AskableQuestionCatalog(
+            [new AskableTopic("t", "عنوان", 1, experimentalNote: "ناقص")],
+            [new AskableQuestion("a", "t", "monthly_activity_trend", "یک")],
+            Registry,
+            timeProvider: new FixedTimeProvider(Today)).Read();
+
+        Assert.Equal("ناقص", Assert.Single(catalog.Topics).Topic.ExperimentalNote);
+    }
+
     [Theory]
     [InlineData("Fund-Holders")]
     [InlineData("fund holders")]

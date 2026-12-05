@@ -53,6 +53,21 @@ export function QuestionNewMark({ className = "" }: { className?: string }) {
 }
 
 /**
+ * «آزمایشی» beside a topic whose answers are still partial. Gold, not emerald, so it never reads as a second «تازه»;
+ * outlined, so it stays quieter than the filled «تازه» mark beside it.
+ */
+export function TopicExperimentalMark({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`shrink-0 rounded-full border border-gold/45 px-2 text-xs font-bold leading-[18px] gold-ink-text ${className}`}
+      data-testid="topic-experimental-mark"
+    >
+      آزمایشی
+    </span>
+  );
+}
+
+/**
  * «P/E · P/S · قیمت تعادلی» with each item isolated, so the Latin ratio names keep the right-to-left list order
  * instead of joining into one left-to-right run.
  */

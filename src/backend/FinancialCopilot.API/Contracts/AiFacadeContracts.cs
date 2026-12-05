@@ -672,6 +672,7 @@ public sealed record AskableQuestionCatalogHttpResponse(
                 topic.Topic.Id,
                 topic.Topic.Title,
                 topic.IsNew,
+                topic.Topic.ExperimentalNote,
                 topic.Questions.Select(item => new AskableQuestionHttpResponse(
                     item.Question.Id,
                     item.Question.Display,
@@ -683,10 +684,12 @@ public sealed record AskableQuestionCatalogHttpResponse(
                     item.IsNew)).ToArray())).ToArray());
 }
 
+/// <param name="ExperimentalNote">Set while the topic's answers are partial (shown as «آزمایشی»); null otherwise.</param>
 public sealed record AskableTopicHttpResponse(
     string Id,
     string Title,
     bool IsNew,
+    string? ExperimentalNote,
     IReadOnlyList<AskableQuestionHttpResponse> Questions);
 
 /// <param name="Slot"><c>none</c>, <c>symbol</c>, <c>fund</c> or <c>contract</c>.</param>

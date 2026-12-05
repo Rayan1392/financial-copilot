@@ -40,7 +40,6 @@ import { cn } from "@/lib/utils";
  */
 
 const LIST_LIMIT = 10;
-const UNIT = "میلیارد تومان";
 
 type Tone = "up" | "down" | "plain";
 
@@ -83,7 +82,7 @@ interface ListMeta {
 
 const holderFigure = (fund: FundHoldersFund, card: FundHoldersCardData) =>
   card.order === "value"
-    ? `${fundAmount(fund.endingValue)} ${UNIT}`
+    ? fundAmount(fund.endingValue)
     : card.order === "quantity"
       ? `${fundShares(fund.endingQuantity)} سهم`
       : fundWeight(fund.endingWeight);
@@ -102,7 +101,7 @@ const LISTS: Record<FundHoldersListId, ListMeta> = {
     empty: "در آخرین ماه هیچ صندوقی این سهم را نداشت.",
     hint: (card) =>
       card.order === "value"
-        ? `ارزش · ${UNIT}`
+        ? "ارزش"
         : card.order === "quantity"
           ? "تعداد سهم"
           : "وزن در دارایی صندوق",
@@ -123,7 +122,7 @@ const LISTS: Record<FundHoldersListId, ListMeta> = {
     tone: "down",
     icon: LogOut,
     empty: "در این دوره صندوقی از این سهم کامل خارج نشد.",
-    hint: () => `ماه خروج · فروش ${UNIT}`,
+    hint: () => "ماه خروج · فروش",
     figure: (fund) => `${fundMonth(fund.eventPeriodEndJalali)} · ${fundAmount(fund.saleAmount)}`,
     value: (fund) => fund.saleAmount,
   },
@@ -132,7 +131,7 @@ const LISTS: Record<FundHoldersListId, ListMeta> = {
     tone: "up",
     icon: ArrowUp,
     empty: "در این دوره صندوقی این سهم را نخرید.",
-    hint: () => `خرید دوره · ${UNIT}`,
+    hint: () => "خرید دوره",
     figure: (fund) => fundAmount(fund.purchaseAmount),
     value: (fund) => fund.purchaseAmount,
   },
@@ -141,7 +140,7 @@ const LISTS: Record<FundHoldersListId, ListMeta> = {
     tone: "down",
     icon: ArrowDown,
     empty: "در این دوره صندوقی این سهم را نفروخت.",
-    hint: () => `فروش دوره · ${UNIT}`,
+    hint: () => "فروش دوره",
     figure: (fund) => fundAmount(fund.saleAmount),
     value: (fund) => fund.saleAmount,
   },
@@ -242,7 +241,6 @@ function Tiles({ data }: { data: FundHoldersCardData }) {
       <Tile
         label="خالص خرید − فروش"
         value={`${net < 0 ? "−" : ""}${fundAmount(Math.abs(net))}`}
-        unit={UNIT}
         tone={net > 0 ? "up" : net < 0 ? "down" : undefined}
         word={net > 0 ? "خالص خرید" : net < 0 ? "خالص فروش" : undefined}
       />
@@ -536,7 +534,7 @@ function Details({
 }) {
   const style = TONE[tone];
   const name = holderFundName(fund);
-  const money = (rial: number) => (rial ? `${fundAmount(rial)} ${UNIT}` : "—");
+  const money = (rial: number) => (rial ? fundAmount(rial) : "—");
   return (
     <section
       className={cn("mt-1 rounded-xl bg-surface p-3 ring-1", style.panel)}

@@ -24,6 +24,46 @@ export function billionToman(rial: number | null | undefined): string {
   return formatNumber(value, { maximumFractionDigits: Math.abs(value) >= 100 ? 0 : 1 });
 }
 
+const AMOUNT_UNITS: ReadonlyArray<{ size: number; unit: string }> = [
+  { size: 1e9, unit: "میلیارد تومان" },
+  { size: 1e6, unit: "میلیون تومان" },
+  { size: 1e3, unit: "هزار تومان" },
+];
+
+/**
+ * Change portfolio-accuracy (BUG-107): rial → toman in the largest unit of «میلیارد», «میلیون», «هزار» that is at
+ * least one; below 10 with two decimals, below 100 with one, else whole. A non-zero amount is never «۰». The same
+ * rules as `FundAmountFormat` on the server; both are tested against `tests/fixtures/fund-amount-format.json`.
+ */
+export function formatFundAmount(rial: number | null | undefined): { value: string; unit: string } {
+  if (rial === null || rial === undefined || !Number.isFinite(rial))
+    return { value: "—", unit: "" };
+  if (rial === 0) return { value: "۰", unit: "تومان" };
+  const toman = rial / 10;
+  const magnitude = Math.abs(toman);
+  const sign = toman < 0 ? "−" : "";
+  const number = (value: number) =>
+    formatNumber(value, { maximumFractionDigits: value < 10 ? 2 : value < 100 ? 1 : 0 });
+  for (const { size, unit } of AMOUNT_UNITS)
+    if (magnitude >= size) return { value: sign + number(magnitude / size), unit };
+  return magnitude < 1
+    ? { value: "کمتر از ۱", unit: "تومان" }
+    : { value: sign + number(magnitude), unit: "تومان" };
+}
+
+/** Rial → «۳٫۵۵ میلیارد تومان». */
+export function fundAmountText(rial: number | null | undefined): string {
+  const { value, unit } = formatFundAmount(rial);
+  return unit ? `${value} ${unit}` : value;
+}
+
+/** A fraction of total assets (0.149) → «۱۴٫۹٪»; a positive weight below 0.1% → «کمتر از ۰٫۱٪». */
+export function fundWeightText(fraction: number | null | undefined): string {
+  if (fraction === null || fraction === undefined || !Number.isFinite(fraction)) return "—";
+  if (fraction > 0 && fraction < 0.001) return "کمتر از ۰٫۱٪";
+  return weightPercent(fraction);
+}
+
 /** A fraction of total assets (0.149) → «۱۴٫۹٪». */
 export function weightPercent(fraction: number | null | undefined, digits = 1): string {
   if (fraction === null || fraction === undefined || !Number.isFinite(fraction)) return "—";

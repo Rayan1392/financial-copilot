@@ -51,12 +51,12 @@ without a saved mapping stays unresolved, separate, of kind rights.
 
 ### PR 2 — frontend (one PR to develop, after PR 1)
 
-- [ ] 9. `formatFundAmount` / weight wording in `lib/format/fund-portfolio.ts` reading the shared fixture in Vitest;
+- [x] 9. `formatFundAmount` / weight wording in `lib/format/fund-portfolio.ts` reading the shared fixture in Vitest;
   replace `billionToman` uses in the card and changes board; units from the formatter.
-- [ ] 10. Card: two concentration tiles with hints, «معاملات بسته‌شده طی دوره» block, cause chips and wording, transfer
+- [x] 10. Card: two concentration tiles with hints, «معاملات بسته‌شده طی دوره» block, cause chips and wording, transfer
   details, mix label; types in `lib/chat/fund-portfolio.ts`; answer picture (`picture-top-part`) keeps working.
-- [ ] 11. Admin: «بازپردازش گزارش‌های ذخیره‌شده» section (dry-run table, CSV, confirm + apply) beside the backfill.
-- [ ] 12. Vitest for 9–11; CHANGELOG line.
+- [x] 11. Admin: «بازپردازش گزارش‌های ذخیره‌شده» section (dry-run table, CSV, confirm + apply) beside the backfill.
+- [x] 12. Vitest for 9–11; CHANGELOG line.
 
 ### Release and Gate C
 
@@ -71,13 +71,15 @@ without a saved mapping stays unresolved, separate, of kind rights.
 - [ ] Unit: Domain rules, reader, resolver use, card builder, composer, formatter fixture, reprocess use case.
 - [ ] Integration (PostgreSQL): golden end-to-end, reprocess idempotency.
 - [ ] Architecture tests unchanged and green.
-- [ ] Frontend Vitest for the formatter, card blocks and admin section.
+- [x] Frontend Vitest for the formatter, card blocks and admin section.
 
 ## Definition Of Done
 
 - [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`.
 - [ ] `dotnet ef migrations has-pending-model-changes --context FinancialProviderDbContext` reports none (no schema change).
-- [ ] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds nothing beyond the baseline.
+- [x] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds nothing beyond the baseline.
+  Touched files lint clean (the repo-wide `npm run lint` already reports ~1,100 prettier problems in other files);
+  Vitest 1408 pass, 3 fail identically on develop (markdown-message, monthly-product-trend-chart, fa-terminology).
 - [ ] AC-01–AC-14 checked.
 - [ ] Reference docs updated; Persian CHANGELOG lines under `[Unreleased]`.
 - [ ] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`.

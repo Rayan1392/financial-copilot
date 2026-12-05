@@ -3,6 +3,13 @@
 Release log and open items. Policy: `docs/release/release-process.md`. Source of truth: `CHANGELOG.md`.
 Older detail and the full version table: `release-history.md` (same folder).
 
+## Release 1.63.0
+
+- Released on 2026-12-05 (MINOR: one Fixed, one Changed). Change 181 «dated-daily-read» (PR #33): daily shareholder runs
+  read the dated TSETMC list, count «منتظر انتشار», store under the session. Migration `Change181DatedDailyRead`
+  (`Waiting` column). After deploy: one manual «دریافت برای همه نمادها» repairs 1405/09/14. Telegram `/ask` still held back.
+- Release commit on develop `chore(release): v1.63.0`, then develop merged into prod. Tag `v1.63.0` pushed by the owner.
+
 ## Release 1.62.0
 
 - Released on 2026-12-05 (MINOR: one Changed). Change 159 «equilibrium-band-green-red» (PR #31): the equilibrium price

@@ -73,12 +73,20 @@ public sealed class ShareholderWorkerCycle(
             return new ShareholderCycleResult(ShareholderCycleOutcome.CheckFailed, slot, null, null, error);
         }
 
-        var last = await runs.GetLastCompletedPublicationAsync(cancellationToken);
-        if (!publication.IsNewerThan(last?.PublishedFor))
+        var last = await runs.GetLastCompletedAllSymbolsRunAsync(cancellationToken);
+        var onlyWaiting = false;
+        if (!publication.IsNewerThan(last?.Publication?.PublishedFor))
         {
-            await runs.AddAsync(Attempt(slot, ShareholderSyncStatus.NoNewData, publication, null), null, ShareholderSyncSettings.Lease,
-                cancellationToken);
-            return new ShareholderCycleResult(ShareholderCycleOutcome.NoNewData, slot, publication);
+            // Change «dated-daily-read»: a follow-up of the evening whose run left shares waiting for this publication reads
+            // only those; otherwise there is nothing new.
+            onlyWaiting = attempt.IsFollowUp && last is { Counts.Waiting: > 0, Slot: { } lastSlot } &&
+                          lastSlot >= attempt.Slot && last.Publication!.PublishedFor == publication.PublishedFor;
+            if (!onlyWaiting)
+            {
+                await runs.AddAsync(Attempt(slot, ShareholderSyncStatus.NoNewData, publication, null), null,
+                    ShareholderSyncSettings.Lease, cancellationToken);
+                return new ShareholderCycleResult(ShareholderCycleOutcome.NoNewData, slot, publication);
+            }
         }
 
         var run = await runs.AddAsync(Attempt(slot, ShareholderSyncStatus.Running, publication, null), owner,
@@ -86,7 +94,7 @@ public sealed class ShareholderWorkerCycle(
         if (run is null)
             return new ShareholderCycleResult(ShareholderCycleOutcome.Deferred, slot, publication);
 
-        var result = await sync.RunAllAsync(run, cancellationToken);
+        var result = await sync.RunAllAsync(run, cancellationToken, onlyWaiting);
         return new ShareholderCycleResult(ShareholderCycleOutcome.Ran, slot, publication, result);
     }
 

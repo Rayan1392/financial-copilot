@@ -266,8 +266,17 @@ public sealed class MajorShareholders181EndpointTests
         }
     }
 
-    private sealed class FakeSource : IMajorShareholdersSource
+    private sealed class FakeSource : IMajorShareholdersSource, IShareholderDatedListSource
     {
+        public Task<ShareholderDatedListsResult> GetDatedListsAsync(long instrumentCode, DateOnly date, CancellationToken cancellationToken)
+        {
+            lock (Reads) Reads.Add(instrumentCode);
+            return Task.FromResult(Fails
+                ? ShareholderDatedListsResult.Failed("status 403")
+                : ShareholderDatedListsResult.Ok([new DatedShareholderRows(date,
+                    [new("سازمان توسعه ونوسازي معادن", 323_334_093_547, 16.709m), new("رفاه", 1_000, 10.519m)])]));
+        }
+
         public bool Fails { get; set; }
         public List<long> Reads { get; } = [];
 
@@ -299,6 +308,9 @@ public sealed class MajorShareholders181EndpointTests
 
     private sealed class FakeSnapshots : IShareholdingSnapshotStore
     {
+        public Task<IReadOnlySet<long>> ListHeldThroughAsync(DateOnly session, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<long>>(new HashSet<long>());
+
         private readonly List<StoredShareholdingList> _lists = [];
         private readonly List<string> _fingerprints = [];
 
@@ -357,6 +369,9 @@ public sealed class MajorShareholders181EndpointTests
 
         public Task<bool> HasCompletedScheduledRunSinceAsync(DateTimeOffset slot, CancellationToken cancellationToken) =>
             Task.FromResult(false);
+
+        public Task<ShareholderSyncRun?> GetLastCompletedAllSymbolsRunAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<ShareholderSyncRun?>(null);
 
         public Task ReportProgressAsync(Guid runId, ShareholderRunCounts counts, string? lastError, TimeSpan lease, CancellationToken cancellationToken) =>
             Task.CompletedTask;

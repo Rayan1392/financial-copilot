@@ -160,7 +160,7 @@ public sealed class AdminShareholdersController(
         run.Id, run.Trigger.ToString(), run.Scope.ToString(), run.InstrumentCode, run.Slot, run.RequestedBy, run.Status.ToString(),
         run.Publication?.PublishedFor, run.Publication?.AfterSession,
         run.Counts.Planned, run.Counts.Processed, run.Counts.Changed, run.Counts.Unchanged, run.Counts.Empty, run.Counts.Refused,
-        run.Counts.Failed, run.Counts.RowsDropped, run.RequestedAt, run.StartedAt, run.CompletedAt, run.LastError);
+        run.Counts.Failed, run.Counts.RowsDropped, run.Counts.Waiting, run.RequestedAt, run.StartedAt, run.CompletedAt, run.LastError);
 
     private static AdminInstrumentShareholdersResponse ToResponse(InstrumentShareholdersView view) => new(
         view.Instrument.InstrumentCode,

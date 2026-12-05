@@ -137,6 +137,8 @@ public static class ServiceCollectionExtensions
         // Change portfolio-accuracy (BUG-107): reprocess of stored monthly reports (same store class).
         services.AddScoped<IFundReportReprocessStore>(provider => (EfCoreFundPortfolioImportStore)provider.GetRequiredService<IFundPortfolioImportStore>());
         services.AddScoped<IReprocessStoredFundReportsUseCase, ReprocessStoredFundReportsUseCase>();
+        services.AddScoped<IFundReportRebuildStore>(provider => (EfCoreFundPortfolioImportStore)provider.GetRequiredService<IFundPortfolioImportStore>());
+        services.AddScoped<IRebuildStoredFundReportsUseCase, RebuildStoredFundReportsUseCase>();
         AddCodalFundPortfolioFetch(services);
         // Feature 179 slice 2: the fund card, computed on read; the same store class serves both roles.
         services.AddScoped<IFundPortfolioCardStore>(provider => (EfCoreFundPortfolioImportStore)provider.GetRequiredService<IFundPortfolioImportStore>());

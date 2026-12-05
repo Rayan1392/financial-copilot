@@ -11,9 +11,27 @@ namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclos
 /// Change portfolio-accuracy (BUG-107): the reads and the per-report write of the stored-report reprocess. Only the
 /// derived columns of a line change; raw names, quantities and amounts are never written.
 /// </summary>
-public sealed partial class EfCoreFundPortfolioImportStore : IFundReportReprocessStore
+public sealed partial class EfCoreFundPortfolioImportStore : IFundReportReprocessStore, IFundReportRebuildStore
 {
     public const string ReprocessAuditEvent = "StoredReportReprocessed";
+
+    /// <summary>BUG-110: status history of a revision written by «بازخوانی کامل» and of the one it superseded.</summary>
+    public const string RebuildEvent = "StoredReportRebuilt";
+
+    public const string RebuildSupersededEvent = "StoredReportRebuildSuperseded";
+
+    public async Task<FundStoredReportFile?> GetReportFileAsync(Guid reportId, CancellationToken cancellationToken)
+    {
+        var report = await Reports().Where(row => row.Id == reportId)
+            .Select(row => new { row.Id, row.PeriodEndDate, row.SourceRevision, row.OriginalFileName, row.RawFileSizeBytes })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (report?.PeriodEndDate is not { } periodEnd) return null;
+        var deposits = await db.FundBankDepositPositions.AsNoTracking().CountAsync(row => row.ReportId == reportId, cancellationToken);
+        var value = await db.FundEquityPositionSnapshots.AsNoTracking()
+            .Where(row => row.ReportId == reportId && row.PositionState == FundPositionState.Ending)
+            .SumAsync(row => row.MarketOrNetSaleValue ?? 0m, cancellationToken);
+        return new FundStoredReportFile(report.Id, periodEnd, report.SourceRevision, report.OriginalFileName, report.RawFileSizeBytes, deposits, value);
+    }
 
     public async Task<IReadOnlyList<FundStoredReport>> GetActiveMonthlyReportsAsync(CancellationToken cancellationToken) =>
         await (from report in Reports().Where(row => row.IsActive)

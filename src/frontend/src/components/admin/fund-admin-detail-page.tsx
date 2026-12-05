@@ -205,7 +205,14 @@ export function FundAdminDetailPage({ fundId }: { fundId: string }) {
                     </td>
                     <td className="px-2 py-1.5">{persianCount(report.lineCount)}</td>
                     <td className="px-2 py-1.5">{persianCount(report.unresolvedCount)}</td>
-                    <td className="px-2 py-1.5">{persianCount(report.issueCount)}</td>
+                    <td className="px-2 py-1.5">
+                      {persianCount(report.issueCount)}
+                      {report.isIncomplete && (
+                        <span className="ms-1 rounded bg-rose-100 px-1 text-xs text-rose-700">
+                          جمع نمی‌خواند
+                        </span>
+                      )}
+                    </td>
                     <td
                       className="max-w-[14rem] truncate px-2 py-1.5"
                       title={report.originalFileName}

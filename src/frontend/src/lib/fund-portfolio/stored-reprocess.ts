@@ -1,4 +1,7 @@
-import type { FundReprocessResult } from "@/integrations/financial-copilot/fund-portfolio-admin-client";
+import type {
+  FundRebuildResult,
+  FundReprocessResult,
+} from "@/integrations/financial-copilot/fund-portfolio-admin-client";
 import { toPersianNumerals } from "@/lib/format/persian";
 
 // Change portfolio-accuracy (BUG-107): labels and the CSV of «بازپردازش گزارش‌های ذخیره‌شده».
@@ -16,6 +19,8 @@ export const REPROCESS_REASON_LABELS: Record<string, string> = {
   "source-differs": "ردیف فایل با ردیف ذخیره‌شده یکی نیست",
   "mapping-conflict": "نگاشت ذخیره‌شده با قاعدهٔ نماد تعارض دارد",
   "instrument-differs": "نماد ذخیره‌شده با نتیجهٔ امروز فرق دارد",
+  "blocked-today": "فایل با خوانندهٔ فعلی هم خطای مانع ثبت دارد",
+  "period-or-fund-differs": "ماه یا صندوق فایل با گزارش ذخیره‌شده یکی نیست",
 };
 
 const KIND_LABELS: Record<string, string> = {
@@ -74,4 +79,52 @@ export function reprocessCsv(result: FundReprocessResult): string {
     ]),
   ];
   return "﻿" + [header, ...rows].map((row) => row.map(csvField).join(",")).join("\r\n") + "\r\n";
+}
+
+/** BUG-110: «بازخوانی کامل» as CSV (UTF-8 with a BOM): one row per report, then the reports that need review. */
+export function rebuildCsv(result: FundRebuildResult): string {
+  const header = [
+    "صندوق",
+    "ماه",
+    "ردیف قبل",
+    "ردیف بعد",
+    "ارزش قبل (ریال)",
+    "ارزش بعد (ریال)",
+    "سپرده قبل",
+    "سپرده بعد",
+    "شیت‌های اضافه‌شده",
+    "خطاهای جدید",
+    "نیاز به بررسی",
+  ];
+  const rows: (string | number | null)[][] = [
+    ...result.items.map((item) => [
+      item.fundName,
+      item.month,
+      item.linesBefore,
+      item.linesAfter,
+      item.valueBefore,
+      item.valueAfter,
+      item.depositsBefore,
+      item.depositsAfter,
+      item.sheetsAdded.join(" / "),
+      item.newIssueCodes.join(" / "),
+      "",
+    ]),
+    ...result.needsReview.map((item) => [
+      item.fundName,
+      item.month,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "",
+      "",
+      REPROCESS_REASON_LABELS[item.reason] ?? item.reason,
+    ]),
+  ];
+  return (
+    "\uFEFF" + [header, ...rows].map((row) => row.map(csvField).join(",")).join("\r\n") + "\r\n"
+  );
 }

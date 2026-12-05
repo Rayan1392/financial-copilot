@@ -145,7 +145,8 @@ public sealed class FundPortfolioReportRowConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.SourceObjectId).HasMaxLength(512);
         builder.HasIndex(x => x.SourceObjectId);
         builder.HasIndex(x => new { x.FundId, x.ProviderName, x.PeriodEndDate, x.ReportType, x.SourceRevision }).IsUnique();
-        builder.HasIndex(x => new { x.ProviderName, x.FileSha256 }).IsUnique();
+        // BUG-110: a rebuild revision reuses the file of the revision it supersedes; one active report per file.
+        builder.HasIndex(x => new { x.ProviderName, x.FileSha256 }).IsUnique().HasFilter("\"IsActive\"");
         builder.HasIndex(x => new { x.FundId, x.PeriodEndDate });
         builder.HasIndex(x => x.ParseStatus); builder.HasIndex(x => x.ProviderName);
         builder.Property(x => x.TotalAssetsSource).HasMaxLength(32);

@@ -54,6 +54,24 @@ paging there when the stop point covers its window, so a daily run reads only th
 per-symbol search with the same skip rule. Bounds: `MaxListPages` (default 500) plus the existing pace, cool-down,
 breaker, file cap and time budget. See `specs/179-fund-portfolio-answers/changes/codal-fetch-skip-stored/`.
 
+## Multi-sheet workbooks and completeness (BUG-110, 2026-12-05)
+
+- A holdings table (equity, fund units, fixed income, commodity certificates) may continue on several sheets
+  («سهام»، «سهام1»، «سهام2»). The reader reads every page of a section; a page without its own header row takes the
+  layout of the page before it. «جمع نقل از صفحه قبل» / «جمع نقل به صفحه بعد» rows are never positions; they and the
+  final total (labeled or unlabeled) are checked against the item sums for month-end value, purchase cost and sale
+  proceeds. A mismatch is an Error (`CARRY_CHAIN_MISMATCH`, `SECTION_TOTAL_MISMATCH`, `HOLDINGS_SHEET_NOT_READ`); the
+  report is still stored, the card shows «این گزارش با جمع کل فایل کدال نمی‌خواند…» and the admin reports table shows
+  «جمع نمی‌خواند».
+- Unit rows under the headers («ریال»، «درصد») are not column labels; a table in a unit other than rial is an Error
+  (`HOLDINGS_UNIT_NOT_RIAL`).
+- «گواهی سپرده کالایی» is its own asset-mix bucket, outside equity counts, concentration and movements.
+- Repair of stored reports: `/admin/fund-portfolio` «بازخوانی کامل از فایل ذخیره‌شده» (API
+  `POST /api/v1/admin/fund-portfolio-imports/rebuild {apply}`) re-reads each active report's stored workbook and, on
+  apply, stores a report that reads differently as a new revision of the same month that supersedes the old one (same
+  file hash allowed only for the rebuild; the unique hash index is filtered on `IsActive`). Saved mappings are kept. A
+  second run changes nothing. Codal fetch items refused by the old reader are retried once by the next «دریافت از کدال».
+
 ## Funds with no exchange symbol (change 179 «unlisted-funds», 2026-12-05)
 
 An issue/redeem fund (no exchange symbol, e.g. «مشترک پیشرو مفید») is stored with `FundSymbol = NULL` and

@@ -698,7 +698,8 @@ public static class FundImportSummary
             equity.Count(line => line.Kind == FundEquitySecurityType.OrdinaryEquity),
             equity.Count(line => line.Kind == FundEquitySecurityType.PreemptiveRight),
             equity.Count(line => line.Kind == FundEquitySecurityType.Option),
-            equity.Count(line => line.Kind == FundEquitySecurityType.CommodityCertificate),
+            // BUG-110: certificates of a «گواهی سپرده کالایی» sheet as well as those listed among the shares.
+            disclosure.Lines.Count(line => line.Kind == FundEquitySecurityType.CommodityCertificate),
             disclosure.Lines.Count(line => line.Section == FundDisclosureSection.FundUnits),
             disclosure.Lines.Count(line => line.Section == FundDisclosureSection.FixedIncome),
             disclosure.Deposits.Count);

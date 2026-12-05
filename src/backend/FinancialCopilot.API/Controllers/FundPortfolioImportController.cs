@@ -99,6 +99,31 @@ public sealed class FundPortfolioImportController(
         return FundAdminProblems.Json(result);
     }
 
+    /// <summary>
+    /// BUG-110 (OQ-370): «بازخوانی کامل» — re-reads every active monthly report from its stored workbook with today's
+    /// reader; a report that reads differently (pages of a multi-sheet table, a commodity sheet, deposits) is written
+    /// again as a new superseding revision. <c>apply = false</c> (default) only lists the reports.
+    /// </summary>
+    [HttpPost("rebuild")]
+    public async Task<ActionResult<FundRebuildResult>> Rebuild(
+        [FromBody] FundReprocessBody? body,
+        [FromServices] IRebuildStoredFundReportsUseCase rebuild,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ReprocessTimeout);
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var result = await rebuild.ExecuteAsync(body?.Apply == true, ActorId, HttpContext.TraceIdentifier, timeout.Token);
+        foreach (var item in result.Items)
+            logger.LogInformation("Fund report rebuild {Mode}: {Fund} {Month} lines {Before}→{After}, value {ValueBefore}→{ValueAfter}, sheets added {Sheets}. CorrelationId={CorrelationId}",
+                result.Mode, item.FundName, item.Month, item.LinesBefore, item.LinesAfter, item.ValueBefore, item.ValueAfter,
+                string.Join("، ", item.SheetsAdded), HttpContext.TraceIdentifier);
+        logger.LogInformation("Fund report rebuild {Mode} finished in {ElapsedMs} ms: {Reports} reports, {Changed} to rebuild, {Review} for review. CorrelationId={CorrelationId}",
+            result.Mode, (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds, result.Reports, result.ReportsChanged,
+            result.NeedsReview.Count, HttpContext.TraceIdentifier);
+        return FundAdminProblems.Json(result);
+    }
+
     [HttpPost("{previewId:guid}/confirm")]
     public async Task<ActionResult<FundImportConfirmResult>> Confirm(Guid previewId, [FromBody] FundImportConfirmBody body, CancellationToken cancellationToken)
     {

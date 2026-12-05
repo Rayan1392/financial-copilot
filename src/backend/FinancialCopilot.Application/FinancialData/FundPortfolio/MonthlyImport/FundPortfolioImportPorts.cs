@@ -115,7 +115,8 @@ public sealed record FundPortfolioImportCommit(
     string CorrelationId,
     IReadOnlyDictionary<string, Guid> ResolvedInstruments,
     IReadOnlyList<FundSecurityMapping> NewMappings,
-    IReadOnlyList<FundDisclosureIssue> Issues);
+    IReadOnlyList<FundDisclosureIssue> Issues,
+    bool IsRebuild = false);
 
 public sealed record FundAdminSummary(
     FundIdentity Fund,
@@ -135,7 +136,8 @@ public sealed record FundAdminReport(
     DateTimeOffset ImportedAtUtc,
     int LineCount,
     int IssueCount,
-    int UnresolvedCount);
+    int UnresolvedCount,
+    bool IsIncomplete = false);
 
 /// <summary>A stored report as it was when an admin deleted it (change delete-report).</summary>
 public sealed record FundDeletedReport(

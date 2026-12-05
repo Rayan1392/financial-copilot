@@ -53,20 +53,42 @@ export const optionScenario = question("option-scenario", `سود و زیان ${
   example: "ضمخا۹۰۲۱",
 });
 
+export const FUNDS_EXPERIMENTAL_NOTE =
+  "پرتفوی همه‌ی صندوق‌ها هنوز وارد ساپیو نشده و پاسخ‌ها ممکن است کامل نباشند.";
+
 export const catalogFixture: QuestionCatalog = {
   questionCount: 7,
   topicCount: 4,
   newQuestionCount: 2,
   slotToken: SLOT,
   topics: [
-    { id: "funds", title: "صندوق‌ها", isNew: true, questions: [fundHolders, fundPortfolio] },
-    { id: "valuation", title: "ارزش‌گذاری", isNew: false, questions: [valuationGauges] },
+    {
+      id: "funds",
+      title: "صندوق‌ها",
+      isNew: true,
+      experimentalNote: FUNDS_EXPERIMENTAL_NOTE,
+      questions: [fundHolders, fundPortfolio],
+    },
+    {
+      id: "valuation",
+      title: "ارزش‌گذاری",
+      isNew: false,
+      experimentalNote: null,
+      questions: [valuationGauges],
+    },
     {
       id: "production-sales",
       title: "تولید و فروش",
       isNew: false,
+      experimentalNote: null,
       questions: [monthlySales, salesMix, ranking],
     },
-    { id: "options", title: "اختیار معامله", isNew: false, questions: [optionScenario] },
+    {
+      id: "options",
+      title: "اختیار معامله",
+      isNew: false,
+      experimentalNote: null,
+      questions: [optionScenario],
+    },
   ],
 };

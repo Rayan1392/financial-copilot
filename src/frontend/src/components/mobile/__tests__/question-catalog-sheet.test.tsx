@@ -2,7 +2,10 @@ import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { catalogFixture } from "@/lib/chat/__tests__/question-catalog-fixture";
+import {
+  FUNDS_EXPERIMENTAL_NOTE,
+  catalogFixture,
+} from "@/lib/chat/__tests__/question-catalog-fixture";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
 
 // Server functions are plain async functions here; useServerFn just returns them.
@@ -110,6 +113,18 @@ describe("the catalog sheet on the phone", () => {
     expect(rows()).toHaveLength(7);
     // 56 px rows: the phone's minimum for a list row.
     expect(rows().every((row) => row.className.includes("min-h-14"))).toBe(true);
+  });
+
+  // Change funds-experimental-mark.
+  it("marks only the experimental topic «آزمایشی», with the reason under its title", () => {
+    renderSheet();
+
+    const [funds, ...others] = screen.getAllByTestId("question-topic");
+    expect(within(funds).getByTestId("topic-experimental-mark")).toHaveTextContent("آزمایشی");
+    expect(within(funds).getByText(FUNDS_EXPERIMENTAL_NOTE)).toBeInTheDocument();
+    others.forEach((topic) =>
+      expect(within(topic).queryByTestId("topic-experimental-mark")).toBeNull(),
+    );
   });
 
   it("sends a question without a slot and closes", () => {

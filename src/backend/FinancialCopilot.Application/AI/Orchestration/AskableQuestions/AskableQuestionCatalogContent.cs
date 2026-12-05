@@ -10,7 +10,9 @@ public static class AskableQuestionCatalogContent
 
     public static IReadOnlyList<AskableTopic> Topics { get; } =
     [
-        new("funds", "صندوق‌ها", 1),
+        // Not every fund's portfolio is imported yet (owner, 2026-12-05): drop the note once they all are.
+        new("funds", "صندوق‌ها", 1,
+            experimentalNote: "پرتفوی همه‌ی صندوق‌ها هنوز وارد ساپیو نشده و پاسخ‌ها ممکن است کامل نباشند."),
         new("shareholders", "سهامداران", 2),
         new("valuation", "ارزش‌گذاری", 3),
         new("statements", "صورت‌های مالی", 4),

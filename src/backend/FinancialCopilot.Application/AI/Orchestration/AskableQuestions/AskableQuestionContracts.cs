@@ -22,18 +22,29 @@ public enum AskableQuestionGate
 /// <summary>A group of askable questions. The id is stable and never reused.</summary>
 public sealed record AskableTopic
 {
-    public AskableTopic(string id, string title, int order)
+    public AskableTopic(string id, string title, int order, string? experimentalNote = null)
     {
         AskableQuestionRules.RequireId(id, nameof(id));
         if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("A topic needs a title.", nameof(title));
+        if (experimentalNote is not null && string.IsNullOrWhiteSpace(experimentalNote))
+            throw new ArgumentException($"Topic '{id}': an experimental topic needs a note that says why.", nameof(experimentalNote));
         Id = id;
         Title = title;
         Order = order;
+        ExperimentalNote = experimentalNote?.Trim();
     }
 
     public string Id { get; }
     public string Title { get; }
     public int Order { get; }
+
+    /// <summary>
+    /// Set while the topic's answers are still partial, shown as «آزمایشی» with this note (change
+    /// funds-experimental-mark); null once the topic is complete.
+    /// </summary>
+    public string? ExperimentalNote { get; }
+
+    public bool IsExperimental => ExperimentalNote is not null;
 }
 
 /// <summary>

@@ -212,6 +212,23 @@ try {
         Math.min(...chipHeights) >= 44,
         `${label}: a chip is ${Math.min(...chipHeights)}px`,
       );
+      // Change funds-experimental-mark: the «آزمایشی» tag sits on the funds chip's top edge, inside the chip's width
+      // and within the row gap above it, so it never covers the chip's text or a chip of the row above.
+      const tag = await page
+        .getByRole("navigation", { name: "موضوع‌ها" })
+        .getByTestId("topic-experimental-mark")
+        .evaluate((mark) => {
+          const chip = mark.closest("button").getBoundingClientRect();
+          const box = mark.getBoundingClientRect();
+          return {
+            above: chip.top - box.top,
+            inside: box.left >= chip.left && box.right <= chip.right,
+          };
+        });
+      assert.ok(
+        tag.inside && tag.above > 0 && tag.above <= 10,
+        `${label}: experimental tag ${JSON.stringify(tag)}`,
+      );
       await page.screenshot({
         path: path.join(evidenceDir, `desktop-closed-${width}-${theme}.png`),
       });

@@ -24,6 +24,11 @@ export interface CatalogTopic {
   id: string;
   title: string;
   isNew: boolean;
+  /**
+   * Set while the topic's answers are still partial (shown as «آزمایشی»): why its answers may be incomplete.
+   * Null for a finished topic.
+   */
+  experimentalNote: string | null;
   questions: CatalogQuestion[];
 }
 

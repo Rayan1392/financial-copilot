@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NewChatHome } from "../new-chat-home";
 import { ComposerFinePrint, PromptInput } from "../prompt-input";
 import {
+  FUNDS_EXPERIMENTAL_NOTE,
   catalogFixture,
   fundHolders,
   ranking,
@@ -64,7 +65,7 @@ describe("the empty new-chat page", () => {
       "button",
     );
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      "صندوق‌هاتازه",
+      "صندوق‌هاتازهآزمایشی",
       "ارزش‌گذاری",
       "تولید و فروش",
       "اختیار معامله",
@@ -86,6 +87,25 @@ describe("the empty new-chat page", () => {
     expect(rows()).toHaveLength(7);
     expect(screen.getByRole("navigation", { name: "پرش به موضوع" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  // Change funds-experimental-mark.
+  it("marks an experimental topic «آزمایشی» on its chip and its section, with the reason under the title", () => {
+    renderHome();
+
+    const fundsChip = screen.getByRole("button", { name: /صندوق‌ها/ });
+    expect(within(fundsChip).getByTestId("topic-experimental-mark")).toHaveTextContent("آزمایشی");
+    // «تازه» stays on the chip: the two marks do not replace each other.
+    expect(fundsChip).toHaveTextContent("تازه");
+    expect(screen.getAllByTestId("topic-experimental-mark")).toHaveLength(1);
+
+    fireEvent.click(headline());
+
+    const sections = screen.getAllByTestId("question-topic");
+    const funds = sections.find((section) => within(section).queryByText(FUNDS_EXPERIMENTAL_NOTE));
+    expect(funds).toBeDefined();
+    expect(within(funds!).getByTestId("topic-experimental-mark")).toHaveTextContent("آزمایشی");
+    expect(screen.getAllByTestId("topic-experimental-mark")).toHaveLength(1);
   });
 
   it("opens on the chosen topic from a chip", () => {

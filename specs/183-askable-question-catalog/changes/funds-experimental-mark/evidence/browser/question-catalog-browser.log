@@ -1,0 +1,22 @@
+desktop 1440 dark: closed and open, 2 column(s), rows >= 48px, no scroll, nothing clipped, contrast >= 5.06
+desktop 1440 light: closed and open, 2 column(s), rows >= 48px, no scroll, nothing clipped, contrast >= 5.49
+desktop 1024 dark: closed and open, 2 column(s), rows >= 48px, no scroll, nothing clipped, contrast >= 5.06
+desktop 1024 light: closed and open, 2 column(s), rows >= 48px, no scroll, nothing clipped, contrast >= 5.49
+desktop 768 dark: closed and open, 2 column(s), rows >= 48px, no scroll, nothing clipped, contrast >= 5.06
+desktop 768 light: closed and open, 2 column(s), rows >= 48px, no scroll, nothing clipped, contrast >= 5.49
+desktop 375 dark: closed and open, 1 column(s), rows >= 48px, no scroll, nothing clipped, contrast >= 5.06
+desktop 375 light: closed and open, 1 column(s), rows >= 48px, no scroll, nothing clipped, contrast >= 5.49
+desktop keyboard: Enter opens with the focus on the title, Escape closes and returns it
+desktop chip: opens the catalog with the focus on the chosen topic
+desktop rows: direct question sent, symbol picked, picker closed without sending, fund question prefilled
+desktop loading catalog: message shown, the composer still sends
+desktop failed catalog: message shown, the composer still sends
+mobile 430 dark: home and sheet, rows >= 56px, no scroll, nothing clipped, contrast >= 5.06
+mobile 430 light: home and sheet, rows >= 56px, no scroll, nothing clipped, contrast >= 5.49
+mobile 375 dark: home and sheet, rows >= 56px, no scroll, nothing clipped, contrast >= 5.06
+mobile 375 light: home and sheet, rows >= 56px, no scroll, nothing clipped, contrast >= 5.49
+mobile 360 dark: home and sheet, rows >= 56px, no scroll, nothing clipped, contrast >= 5.06
+mobile 360 light: home and sheet, rows >= 56px, no scroll, nothing clipped, contrast >= 5.49
+mobile 320 dark: home and sheet, rows >= 56px, no scroll, nothing clipped, contrast >= 5.06
+mobile 320 light: home and sheet, rows >= 56px, no scroll, nothing clipped, contrast >= 5.49
+mobile rows: composer button opens the sheet, direct question sent, symbol picked after going back, contract question prefilled

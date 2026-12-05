@@ -245,7 +245,7 @@ public sealed class MajorShareholders181PostgreSqlTests(PostgreSqlIntegrationFix
         var snapshots = new EfCoreShareholdingSnapshotStore(db);
         var runs = new EfCoreShareholderSyncRunStore(db, clock);
         var source = new Source();
-        var sync = new MajorShareholdersSyncUseCase(source, catalog, snapshots, runs, settings, clock);
+        var sync = new MajorShareholdersSyncUseCase(source, source, catalog, snapshots, runs, settings, clock);
         var cycle = new ShareholderWorkerCycle(sync, source, runs, settings, clock);
 
         var scheduled = await cycle.RunDueSlotAsync("worker", default);
@@ -304,8 +304,15 @@ public sealed class MajorShareholders181PostgreSqlTests(PostgreSqlIntegrationFix
         return row.Id;
     }
 
-    private sealed class Source : IMajorShareholdersSource
+    private sealed class Source : IMajorShareholdersSource, IShareholderDatedListSource
     {
+        public Task<ShareholderDatedListsResult> GetDatedListsAsync(long instrumentCode, DateOnly date, CancellationToken cancellationToken) =>
+            Task.FromResult(ShareholderDatedListsResult.Ok([new DatedShareholderRows(date,
+            [
+                new ShareholderSourceRow($"سهامدار يك {instrumentCode}", 1_000, 10m),
+                new ShareholderSourceRow("صندوق بازنشستگي", 500, 5m)
+            ])]));
+
         public Task<ShareholderSourceResult> GetLatestAsync(long instrumentCode, CancellationToken cancellationToken) =>
             Task.FromResult(ShareholderSourceResult.Ok(
             [

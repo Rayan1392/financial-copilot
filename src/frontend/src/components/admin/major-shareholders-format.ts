@@ -1,5 +1,5 @@
 import { FinancialCopilotApiError } from "@/integrations/financial-copilot/api-client";
-import type { ShareholderBackfill } from "@/integrations/financial-copilot/shareholders-admin-client";
+import type { ShareholderBackfill, ShareholderRun } from "@/integrations/financial-copilot/shareholders-admin-client";
 import { faDigits, faNumber } from "./data-ops-labels";
 
 // Feature 181: text helpers of the major shareholders admin page.
@@ -112,4 +112,18 @@ export function describeBackfillError(error: unknown, action: "start" | "stop" |
     if (error.status === 404 && action !== "start") return "این دریافت پیدا نشد.";
   }
   return describeShareholdersError(error);
+}
+
+/** A run's counts; change «dated-daily-read» adds «منتظر انتشار» when shares are still waiting for their list. */
+export function runCounts(run: ShareholderRun) {
+  return [
+    `برنامه ${faNumber(run.planned)}`,
+    `خوانده ${faNumber(run.processed)}`,
+    `تغییر ${faNumber(run.changed)}`,
+    `بدون تغییر ${faNumber(run.unchanged)}`,
+    `خالی ${faNumber(run.empty)}`,
+    `نامعتبر ${faNumber(run.refused)}`,
+    `خطا ${faNumber(run.failed)}`,
+    ...(run.waiting ? [`منتظر انتشار ${faNumber(run.waiting)}`] : []),
+  ].join(" · ");
 }

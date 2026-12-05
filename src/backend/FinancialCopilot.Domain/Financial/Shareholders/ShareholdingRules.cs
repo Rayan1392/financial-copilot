@@ -79,7 +79,13 @@ public enum ShareholderReadOutcome
     Refused,
 
     /// <summary>The provider did not answer usably; nothing written.</summary>
-    Failed
+    Failed,
+
+    /// <summary>
+    /// Change «dated-daily-read»: the provider has no list of this share for the run's published date yet (it still
+    /// answers with an older one); nothing written, nothing confirmed. A follow-up reads it again.
+    /// </summary>
+    Waiting
 }
 
 public enum ShareholdingSnapshotAction

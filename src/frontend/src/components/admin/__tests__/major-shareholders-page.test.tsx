@@ -27,7 +27,7 @@ vi.mock("@/integrations/financial-copilot/shareholders-admin-client", () => ({
 }));
 
 const { MajorShareholdersPage } = await import("../major-shareholders-page");
-const { scheduleSlotLabel } = await import("../major-shareholders-format");
+const { runCounts, scheduleSlotLabel } = await import("../major-shareholders-format");
 
 // Beyond Number.MAX_SAFE_INTEGER: the page must pass it on as the string it received.
 const FOOLAD = "46348559193224090";
@@ -358,5 +358,13 @@ describe("scheduleSlotLabel", () => {
   it("writes the day in Persian and the time in Persian digits", () => {
     expect(scheduleSlotLabel("Thursday 08:00")).toBe("پنجشنبه ۰۸:۰۰");
     expect(scheduleSlotLabel("Funday 08:00")).toBe("Funday ۰۸:۰۰");
+  });
+});
+
+describe("runCounts", () => {
+  it("shows «منتظر انتشار» only when shares are waiting for their dated list", () => {
+    expect(runCounts(run())).not.toContain("منتظر انتشار");
+    expect(runCounts(run({ waiting: 0 }))).not.toContain("منتظر انتشار");
+    expect(runCounts(run({ waiting: 12 }))).toContain("منتظر انتشار ۱۲");
   });
 });

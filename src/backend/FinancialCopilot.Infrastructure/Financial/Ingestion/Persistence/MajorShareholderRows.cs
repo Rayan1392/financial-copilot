@@ -80,6 +80,10 @@ public sealed class MajorShareholderSyncRunRow
     public int Failed { get; set; }
     public int Refused { get; set; }
     public int RowsDropped { get; set; }
+
+    /// <summary>Change «dated-daily-read»: shares whose list for the published date was not out yet.</summary>
+    public int Waiting { get; set; }
+
     public DateTimeOffset RequestedAt { get; set; }
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }

@@ -94,6 +94,12 @@ public interface IShareholdingSnapshotStore
     /// </summary>
     Task ConfirmAsync(long instrumentCode, DateOnly observedOn, DateOnly session, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Change «dated-daily-read»: the shares that have a snapshot stored or confirmed for <paramref name="session"/> or a
+    /// later one; the others are still to be read for it.
+    /// </summary>
+    Task<IReadOnlySet<long>> ListHeldThroughAsync(DateOnly session, CancellationToken cancellationToken);
+
     /// <summary>The two newest snapshots, newest first (zero, one or two), and the dates of all snapshots, newest first.</summary>
     Task<(IReadOnlyList<StoredShareholdingList> Latest, IReadOnlyList<DateOnly> Dates)> GetHistoryAsync(
         long instrumentCode, int maximumDates, CancellationToken cancellationToken);
@@ -142,6 +148,9 @@ public enum ShareholderSyncStatus
 public sealed record ShareholderRunCounts(int Planned, int Processed, int Changed, int Unchanged, int Empty, int Failed, int Refused, int RowsDropped)
 {
     public static readonly ShareholderRunCounts None = new(0, 0, 0, 0, 0, 0, 0, 0);
+
+    /// <summary>Change «dated-daily-read»: shares whose list for the run's published date was not out yet.</summary>
+    public int Waiting { get; init; }
 }
 
 public sealed record ShareholderSyncRun(
@@ -197,8 +206,8 @@ public interface IShareholderSyncRunStore
     Task<bool> IsSlotRecordedAsync(DateTimeOffset slot, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Change «schedule-retry»: a scheduled all-symbols run of a moment at or after <paramref name="slot"/> completed, so the
-    /// follow-ups of that slot are no longer needed.
+    /// Change «schedule-retry»: a scheduled all-symbols run of a moment at or after <paramref name="slot"/> completed with no
+    /// share left waiting (change «dated-daily-read»), so the follow-ups of that slot are no longer needed.
     /// </summary>
     Task<bool> HasCompletedScheduledRunSinceAsync(DateTimeOffset slot, CancellationToken cancellationToken);
 
@@ -215,6 +224,12 @@ public interface IShareholderSyncRunStore
 
     /// <summary>Marks running runs whose lease ran out as <see cref="ShareholderSyncStatus.Abandoned"/>; returns how many.</summary>
     Task<int> AbandonExpiredAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Change «dated-daily-read»: the completed all-symbols run with the newest publication (latest completed among them);
+    /// null when none recorded one. Its <see cref="ShareholderRunCounts.Waiting"/> says whether shares are still waiting.
+    /// </summary>
+    Task<ShareholderSyncRun?> GetLastCompletedAllSymbolsRunAsync(CancellationToken cancellationToken);
 
     /// <summary>The publication the last completed all-symbols run saw; null when none recorded one.</summary>
     Task<ShareholderPublication?> GetLastCompletedPublicationAsync(CancellationToken cancellationToken);

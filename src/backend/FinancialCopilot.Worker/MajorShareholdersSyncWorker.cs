@@ -109,10 +109,11 @@ public sealed class MajorShareholdersSyncWorker(
                 var level = run.Status == ShareholderSyncStatus.Completed ? LogLevel.Information : LogLevel.Error;
                 logger.Log(level,
                     "Major shareholders run {RunId} ({Trigger}) ended {Status} in {Duration}: planned {Planned}, read {Processed}, " +
-                    "changed {Changed}, unchanged {Unchanged}, empty {Empty}, refused {Refused}, failed {Failed}; published for {PublishedFor}.",
+                    "changed {Changed}, unchanged {Unchanged}, empty {Empty}, refused {Refused}, failed {Failed}, waiting {Waiting}; " +
+                    "published for {PublishedFor}.",
                     run.Run.Id, run.Run.Trigger, run.Status, run.Duration, run.Counts.Planned, run.Counts.Processed,
                     run.Counts.Changed, run.Counts.Unchanged, run.Counts.Empty, run.Counts.Refused, run.Counts.Failed,
-                    result.Publication?.PublishedFor);
+                    run.Counts.Waiting, result.Publication?.PublishedFor);
                 foreach (var failure in run.Failures.Take(MaximumFailuresLogged))
                     logger.LogWarning("Major shareholders: {Symbol} ({InstrumentCode}) failed: {Reason}",
                         failure.Symbol, failure.InstrumentCode, failure.Reason);

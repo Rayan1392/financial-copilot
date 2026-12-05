@@ -14,6 +14,8 @@
 
 - ربات تلگرام: آیتم «از ساپیو چه می‌توانم بپرسم؟» به منوی ربات اضافه شد (فرمان `/ask`). یک موضوع را انتخاب کنید و روی یکی از نمونه‌ها بزنید، یا پرسش خودتان را بنویسید. `/start` و `/help` هم همین فهرست را نشان می‌دهند.
 
+## [1.62.0] - 2026-12-05
+
 ### Changed
 
 - گیج‌های ارزش‌گذاری، «بازهٔ قیمت تعادلی»: نوار بازه حالا هم‌رنگ گیج‌های P/E و P/S است. از حد پایین تا میانه سبز است و هرچه به حد پایین نزدیک‌تر، سبزتر؛ از میانه تا حد بالا قرمز است و هرچه به حد بالا نزدیک‌تر، قرمزتر.
@@ -1081,7 +1083,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.61.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.62.0...develop
+[1.62.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.61.0...v1.62.0
 [1.61.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.60.0...v1.61.0
 [1.60.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.59.0...v1.60.0
 [1.59.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.58.3...v1.59.0

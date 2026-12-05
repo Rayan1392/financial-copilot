@@ -447,7 +447,7 @@ public sealed class TahlilAppEntitlementRefreshTests
             return Task.CompletedTask;
         }
 
-        public Task<IReadOnlyList<TahlilAppDueIdentity>> ClaimDueAsync(string leaseOwner, DateTimeOffset now, DateTimeOffset leaseExpiresAt, int batchSize, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<TahlilAppDueIdentity>> ClaimDueAsync(string leaseOwner, DateTimeOffset now, DateTimeOffset leaseExpiresAt, int batchSize, DateTimeOffset? freeSyncedBefore, CancellationToken cancellationToken) =>
             throw new NotSupportedException("Claims are exercised against the EF store in integration tests.");
 
         public Task ExtendLeaseAsync(Guid localUserId, string leaseOwner, DateTimeOffset leaseExpiresAt, CancellationToken cancellationToken) =>

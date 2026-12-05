@@ -77,6 +77,10 @@ export type AdminSubscriptionUserItem = {
   planCode: string;
   effectiveFromUtc: string | null;
   effectiveToUtc: string | null;
+  /** Where the plan comes from: "tahlilapp" (sold in TahlilApp) or "manual" (set on the account). */
+  source: string;
+  /** Last successful TahlilApp sync of this user; null for manual plans or a user never synchronised. */
+  lastExternalSyncAtUtc: string | null;
 };
 export type AdminSubscriptionUsersPage = {
   items: AdminSubscriptionUserItem[];
@@ -101,7 +105,10 @@ export type AdminUserAnalyticsCube = {
   subscriptionBreakdownAvailable: boolean;
   reportingTimeZone: string;
   asOfUtc: string;
+  /** Users per current plan and plan source ("tahlilapp" | "manual"); empty without subscription permission. */
+  planSources: AdminUserAnalyticsPlanSource[];
 };
+export type AdminUserAnalyticsPlanSource = { plan: string; source: string; users: number };
 export type AdminUserSubscriptionSummary = {
   customerAccountId: string;
   accountType: string;

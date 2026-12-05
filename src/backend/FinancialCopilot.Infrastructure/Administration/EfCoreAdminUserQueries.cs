@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using FinancialCopilot.Application.Administration;
@@ -286,44 +287,65 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
     private IQueryable<DirectoryUsageSqlRow> QueryDirectoryUsage(
         Guid tenantId, DateTimeOffset fromUtc, DateTimeOffset toUtc, DateTimeOffset asOfUtc, bool canReadSubscription)
     {
-        // Mirrors Billing's effective plan rules. The same projection drives filtering and display.
-        return auth.Database.SqlQuery<DirectoryUsageSqlRow>($"""
+        // The plan comes from the one effective-plan rule shared with the analytics card and the plan user list.
+        // {0} tenant, {1} as-of instant (used by the shared rule), {2} from, {3} to, {4} may read subscriptions.
+        var sql = FormattableStringFactory.Create($$"""
             SELECT member."UserId",
                    COALESCE(usage."QuestionCount", 0::bigint) AS "QuestionCount",
-                   CASE
-                     WHEN account."Id" IS NULL THEN NULL
-                     WHEN account."ExternalSubscriptionManaged" THEN COALESCE(external_plan."PlanCode", 'Free')
-                     WHEN account."SubscriptionEffectiveFrom" > {asOfUtc} THEN NULL
-                     WHEN account."SubscriptionEffectiveTo" <= {asOfUtc}
-                          AND account."SubscriptionPlanCode" IS NOT NULL THEN 'Free'
-                     ELSE account."SubscriptionPlanCode"
-                   END AS "CurrentPlanCode"
+                   effective_plan."PlanCode" AS "CurrentPlanCode"
             FROM auth_user_tenants AS member
             LEFT JOIN (
                 SELECT c."ActorId", count(*) AS "QuestionCount"
                 FROM "Messages" AS m
                 INNER JOIN "Conversations" AS c ON m."ConversationId" = c."Id"
-                WHERE c."TenantId" = {tenantId}
+                WHERE c."TenantId" = {0}
                   AND m."Role" = 'User'
-                  AND m."CreatedAt" >= {fromUtc} AND m."CreatedAt" < {toUtc} AND m."CreatedAt" <= {asOfUtc}
+                  AND m."CreatedAt" >= {2} AND m."CreatedAt" < {3} AND m."CreatedAt" <= {1}
                 GROUP BY c."ActorId"
             ) AS usage ON usage."ActorId" = member."UserId"
-            LEFT JOIN billing_customer_accounts AS account
-                ON {canReadSubscription} AND account."TenantId" = member."TenantId" AND account."UserId" = member."UserId"
-            LEFT JOIN (
-                SELECT DISTINCT ON (s."CustomerAccountId") s."CustomerAccountId", s."PlanCode"
-                FROM billing_external_plan_subscriptions AS s
-                INNER JOIN billing_customer_accounts AS external_account ON external_account."Id" = s."CustomerAccountId"
-                WHERE {canReadSubscription} AND external_account."TenantId" = {tenantId}
-                  AND external_account."ExternalSubscriptionManaged"
-                  AND NOT s."IsRevoked" AND s."StartsAtUtc" < s."ExpiresAtUtc"
-                  AND s."StartsAtUtc" <= {asOfUtc} AND s."ExpiresAtUtc" > {asOfUtc}
-                ORDER BY s."CustomerAccountId", (s."PlanCode" = 'Max') DESC, s."ExpiresAtUtc" DESC,
-                         CASE s."PlanCode" WHEN 'Pro' THEN 0 WHEN 'Plus' THEN 1 ELSE 2 END, s."IdentityKey"
-            ) AS external_plan ON external_plan."CustomerAccountId" = account."Id"
-            WHERE member."TenantId" = {tenantId}
-            """);
+            LEFT JOIN ({{EffectivePlanSql}}) AS effective_plan
+                ON {4} AND effective_plan."UserId" = member."UserId"
+            WHERE member."TenantId" = {0}
+            """, tenantId, asOfUtc, fromUtc, toUtc, canReadSubscription);
+        return auth.Database.SqlQuery<DirectoryUsageSqlRow>(sql);
     }
+
+    /// <summary>
+    /// The one rule for an account's current plan (BUG-111), used by the user directory, the analytics card and the
+    /// plan user list. A TahlilApp-managed account takes its plan from its active, unrevoked TahlilApp windows (Max
+    /// first, then the latest expiry, then Pro over Plus, as <see cref="TahlilAppSubscriptionPolicy"/>), else Free.
+    /// Any other account takes its stored plan inside its effective window: not yet effective is no plan, lapsed is
+    /// Free. Placeholders: <c>{0}</c> tenant id, <c>{1}</c> as-of instant. Columns: CustomerAccountId, UserId,
+    /// PlanCode, Source, EffectiveFromUtc, EffectiveToUtc.
+    /// </summary>
+    private const string EffectivePlanSql = $$"""
+        SELECT plan_account."Id" AS "CustomerAccountId",
+               plan_account."UserId" AS "UserId",
+               CASE
+                 WHEN plan_account."ExternalSubscriptionManaged" THEN COALESCE(external_window."PlanCode", 'Free')
+                 WHEN plan_account."SubscriptionEffectiveFrom" > {1} THEN NULL
+                 WHEN plan_account."SubscriptionEffectiveTo" <= {1}
+                      AND plan_account."SubscriptionPlanCode" IS NOT NULL THEN 'Free'
+                 ELSE plan_account."SubscriptionPlanCode"
+               END AS "PlanCode",
+               CASE WHEN plan_account."ExternalSubscriptionManaged" THEN '{{AdminPlanSources.TahlilApp}}' ELSE '{{AdminPlanSources.Manual}}' END AS "Source",
+               CASE WHEN plan_account."ExternalSubscriptionManaged" THEN external_window."StartsAtUtc"
+                    ELSE plan_account."SubscriptionEffectiveFrom" END AS "EffectiveFromUtc",
+               CASE WHEN plan_account."ExternalSubscriptionManaged" THEN external_window."ExpiresAtUtc"
+                    ELSE plan_account."SubscriptionEffectiveTo" END AS "EffectiveToUtc"
+        FROM billing_customer_accounts AS plan_account
+        LEFT JOIN LATERAL (
+            SELECT s."PlanCode", s."StartsAtUtc", s."ExpiresAtUtc"
+            FROM billing_external_plan_subscriptions AS s
+            WHERE s."CustomerAccountId" = plan_account."Id"
+              AND NOT s."IsRevoked" AND s."StartsAtUtc" < s."ExpiresAtUtc"
+              AND s."StartsAtUtc" <= {1} AND s."ExpiresAtUtc" > {1}
+            ORDER BY (s."PlanCode" = 'Max') DESC, s."ExpiresAtUtc" DESC,
+                     CASE s."PlanCode" WHEN 'Pro' THEN 0 WHEN 'Plus' THEN 1 ELSE 2 END, s."IdentityKey"
+            LIMIT 1
+        ) AS external_window ON plan_account."ExternalSubscriptionManaged"
+        WHERE plan_account."TenantId" = {0} AND plan_account."UserId" IS NOT NULL
+        """;
 
     private Task<Dictionary<Guid, DateTimeOffset?>> QueryLastRecordedQuestionsAsync(
         Guid tenantId, DateTimeOffset asOfUtc, Guid[] userIds, CancellationToken cancellationToken) =>
@@ -394,9 +416,11 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
             await billing.Database.ExecuteSqlRawAsync("SET LOCAL statement_timeout = '5s'", cancellationToken);
         }
 
-        FormattableString sql = $"""
+        // {0} tenant, {1} as-of instant (shared rule), {2} plan, {3} has cursor, {4} cursor has a date,
+        // {5} cursor date, {6} last customer account id, {7} page size + 1.
+        var sql = FormattableStringFactory.Create($$"""
             SELECT
-                a."Id" AS "CustomerAccountId",
+                a."CustomerAccountId" AS "CustomerAccountId",
                 u."Id" AS "UserId",
                 u."Email" AS "Email",
                 p."DisplayName" AS "DisplayName",
@@ -404,38 +428,40 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
                 p."LastName" AS "LastName",
                 u."IsEnabled" AS "IsEnabled",
                 u."LockoutEnd" AS "LockoutEnd",
-                a."SubscriptionPlanCode" AS "PlanCode",
-                a."SubscriptionEffectiveFrom" AS "EffectiveFromUtc",
-                a."SubscriptionEffectiveTo" AS "EffectiveToUtc"
-            FROM billing_customer_accounts AS a
+                a."PlanCode" AS "PlanCode",
+                a."EffectiveFromUtc" AS "EffectiveFromUtc",
+                a."EffectiveToUtc" AS "EffectiveToUtc",
+                a."Source" AS "Source",
+                identity."LastEntitlementSyncAtUtc" AS "LastExternalSyncAtUtc"
+            FROM ({{EffectivePlanSql}}) AS a
             INNER JOIN auth_user_tenants AS membership
-                ON membership."TenantId" = a."TenantId" AND membership."UserId" = a."UserId"
+                ON membership."TenantId" = {0} AND membership."UserId" = a."UserId"
             INNER JOIN auth_users AS u ON u."Id" = a."UserId"
             LEFT JOIN auth_user_profiles AS p ON p."UserId" = u."Id"
-            WHERE a."TenantId" = {tenantId}
-                AND a."SubscriptionPlanCode" = {normalizedPlanCode}
-                AND a."UserId" IS NOT NULL
-                AND (a."SubscriptionEffectiveFrom" IS NULL OR a."SubscriptionEffectiveFrom" <= {asOfUtc})
-                AND (a."SubscriptionEffectiveTo" IS NULL OR a."SubscriptionEffectiveTo" > {asOfUtc})
+            LEFT JOIN auth_external_identities AS identity
+                ON a."Source" = '{{AdminPlanSources.TahlilApp}}' AND identity."LocalUserId" = a."UserId" AND identity."Provider" = '{{ExternalUserId.Provider}}'
+            WHERE a."PlanCode" = {2}
                 AND (
-                    NOT {hasCursor}
+                    NOT {3}
                     OR (
-                        NOT {cursorHasEffectiveFrom}
-                        AND a."SubscriptionEffectiveFrom" IS NULL
-                        AND a."Id" > {lastCustomerAccountId}
+                        NOT {4}
+                        AND a."EffectiveFromUtc" IS NULL
+                        AND a."CustomerAccountId" > {6}
                     )
                     OR (
-                        {cursorHasEffectiveFrom}
+                        {4}
                         AND (
-                            a."SubscriptionEffectiveFrom" IS NULL
-                            OR a."SubscriptionEffectiveFrom" < CAST({cursorEffectiveFromUtc} AS timestamp with time zone)
-                            OR (a."SubscriptionEffectiveFrom" = CAST({cursorEffectiveFromUtc} AS timestamp with time zone) AND a."Id" > {lastCustomerAccountId})
+                            a."EffectiveFromUtc" IS NULL
+                            OR a."EffectiveFromUtc" < CAST({5} AS timestamp with time zone)
+                            OR (a."EffectiveFromUtc" = CAST({5} AS timestamp with time zone) AND a."CustomerAccountId" > {6})
                         )
                     )
                 )
-            ORDER BY (a."SubscriptionEffectiveFrom" IS NULL), a."SubscriptionEffectiveFrom" DESC, a."Id" ASC
-            LIMIT {query.PageSize + 1}
-            """;
+            ORDER BY (a."EffectiveFromUtc" IS NULL), a."EffectiveFromUtc" DESC, a."CustomerAccountId" ASC
+            LIMIT {7}
+            """,
+            tenantId, asOfUtc, normalizedPlanCode, hasCursor, cursorHasEffectiveFrom,
+            cursorEffectiveFromUtc, lastCustomerAccountId, query.PageSize + 1);
 
         var rows = await billing.Database.SqlQuery<SubscriptionUserSqlRow>(sql).ToArrayAsync(cancellationToken);
         if (transaction is not null)
@@ -454,7 +480,9 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
             IsLocked(row.LockoutEnd, asOfUtc),
             row.PlanCode,
             row.EffectiveFromUtc,
-            row.EffectiveToUtc)).ToArray();
+            row.EffectiveToUtc,
+            row.Source,
+            row.LastExternalSyncAtUtc)).ToArray();
 
         string? nextCursor = null;
         if (hasMore && pageRows.Length > 0)
@@ -477,21 +505,19 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
 
         // Billing and auth are separate contexts, so each user's plan is joined in memory. Both
         // projections are a few narrow columns per tenant member and run under a statement timeout.
-        var planByUser = new Dictionary<Guid, string>();
+        var planByUser = new Dictionary<Guid, (string Plan, string? Source)>();
         IReadOnlyCollection<AdminUserAnalyticsPlan> planCatalog = [];
         if (canReadSubscription)
         {
-            var activePlans = await WithStatementTimeoutAsync(billing, () => billing.CustomerAccounts.AsNoTracking()
-                .Where(account => account.TenantId == tenantId &&
-                                  account.UserId != null &&
-                                  account.SubscriptionPlanCode != null &&
-                                  (account.SubscriptionEffectiveFrom == null || account.SubscriptionEffectiveFrom <= asOfUtc) &&
-                                  (account.SubscriptionEffectiveTo == null || account.SubscriptionEffectiveTo > asOfUtc))
-                .Select(account => new { UserId = account.UserId!.Value, PlanCode = account.SubscriptionPlanCode })
+            var activePlans = await WithStatementTimeoutAsync(billing, () => billing.Database
+                .SqlQuery<EffectivePlanSqlRow>(FormattableStringFactory.Create(
+                    $$"""SELECT effective_plan."UserId", effective_plan."PlanCode", effective_plan."Source" FROM ({{EffectivePlanSql}}) AS effective_plan WHERE effective_plan."PlanCode" IS NOT NULL""",
+                    tenantId, asOfUtc))
                 .ToArrayAsync(cancellationToken), cancellationToken);
             planByUser = activePlans
                 .GroupBy(row => row.UserId)
-                .ToDictionary(group => group.Key, group => AdminUserAnalytics.ResolvePlan(group.Select(row => row.PlanCode)));
+                .ToDictionary(group => group.Key, group => AdminUserAnalytics.ResolvePlanWithSource(
+                    group.Select(row => (row.PlanCode, row.Source))));
             planCatalog = await billing.SubscriptionPlans.AsNoTracking()
                 .OrderBy(plan => plan.Code)
                 .Select(plan => new AdminUserAnalyticsPlan(plan.Code, plan.Name))
@@ -523,7 +549,8 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
             member.LockoutEnd,
             member.RegisteredAtUtc,
             member.LastSuccessfulLoginAtUtc,
-            planByUser.TryGetValue(member.Id, out var planCode) ? planCode : null));
+            planByUser.TryGetValue(member.Id, out var plan) ? plan.Plan : null,
+            planByUser.TryGetValue(member.Id, out var source) ? source.Source : null));
 
         return AdminUserAnalytics.Build(facts, planCatalog, canReadSubscription, asOfUtc);
     }
@@ -1519,5 +1546,14 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
         public string PlanCode { get; set; } = string.Empty;
         public DateTimeOffset? EffectiveFromUtc { get; set; }
         public DateTimeOffset? EffectiveToUtc { get; set; }
+        public string Source { get; set; } = string.Empty;
+        public DateTimeOffset? LastExternalSyncAtUtc { get; set; }
+    }
+
+    private sealed class EffectivePlanSqlRow
+    {
+        public Guid UserId { get; set; }
+        public string? PlanCode { get; set; }
+        public string Source { get; set; } = string.Empty;
     }
 }

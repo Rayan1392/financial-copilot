@@ -125,6 +125,26 @@ public sealed class TahlilAppEntitlementStatusTests
         Assert.False(new TahlilAppOptions().Revalidation.Enabled);
     }
 
+    [Fact]
+    public void Options_FreeRevalidationDefaultsOnWithSixHourTtl()
+    {
+        var options = new TahlilAppOptions();
+        Assert.True(options.Revalidation.IncludeFree);
+        Assert.Equal(6, options.Revalidation.FreeStatusTtlHours);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(25)]
+    public void Options_RejectsFreeStatusTtlOutsideOneToTwentyFourHours(int hours)
+    {
+        var options = new TahlilAppOptions();
+        options.Revalidation.FreeStatusTtlHours = hours;
+        var result = new TahlilAppOptionsValidator().Validate(null, options);
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Failures!, failure => failure.Contains("FreeStatusTtlHours", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("/api/status")]
     [InlineData("api/{externalUserId}/x/{externalUserId}")]

@@ -88,6 +88,41 @@ public sealed class AdminUserAnalyticsTests
         Assert.Equal(2, cell.Users);
     }
 
+    [Fact]
+    public void ResolvePlanWithSource_KeepsTheSourceOfTheWinningAccount()
+    {
+        Assert.Equal(("Pro", AdminPlanSources.Manual), AdminUserAnalytics.ResolvePlanWithSource(
+            [("Plus", AdminPlanSources.TahlilApp), ("Pro", AdminPlanSources.Manual)]));
+        Assert.Equal(("Plus", AdminPlanSources.TahlilApp), AdminUserAnalytics.ResolvePlanWithSource(
+            [("Plus", AdminPlanSources.Manual), ("Plus", AdminPlanSources.TahlilApp)]));
+        Assert.Equal((AdminUserAnalytics.NoPlan, (string?)null), AdminUserAnalytics.ResolvePlanWithSource([]));
+    }
+
+    [Fact]
+    public void Build_CountsUsersPerPlanAndSource_OnlyWithSubscriptionPermission()
+    {
+        var facts = new[]
+        {
+            Fact("tahlilapp", "Plus", AsOf) with { PlanSource = AdminPlanSources.TahlilApp },
+            Fact("tahlilapp", "Plus", AsOf) with { PlanSource = AdminPlanSources.TahlilApp },
+            Fact("native", "Pro", AsOf) with { PlanSource = AdminPlanSources.Manual },
+            Fact("tahlilapp", "Pro", AsOf) with { PlanSource = AdminPlanSources.TahlilApp },
+            Fact("native", null, AsOf),
+        };
+
+        var cube = AdminUserAnalytics.Build(facts, [], true, AsOf);
+
+        Assert.Equal(
+            new[]
+            {
+                new AdminUserAnalyticsPlanSource("Plus", AdminPlanSources.TahlilApp, 2),
+                new AdminUserAnalyticsPlanSource("Pro", AdminPlanSources.Manual, 1),
+                new AdminUserAnalyticsPlanSource("Pro", AdminPlanSources.TahlilApp, 1),
+            },
+            cube.PlanSources);
+        Assert.Empty(AdminUserAnalytics.Build(facts, [], false, AsOf).PlanSources);
+    }
+
     private static AdminUserAnalyticsFact Fact(string source, string? plan, DateTimeOffset? registeredAtUtc) =>
         new(source, true, null, registeredAtUtc, AsOf.AddDays(-1), plan);
 }

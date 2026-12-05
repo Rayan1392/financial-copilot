@@ -49,5 +49,5 @@ Done items are ticked; verification: Release build 0 warnings; unit tests 6575 p
 - [x] 1. `TradingBoardVariant` in `Domain/Financial/Shareholders` with unit tests (AC-3, AC-4 cases).
 - [x] 2. `EfCoreShareholderHoldingsReader.LoadCurrentAsync`: select `InstrumentIsin`, filter variants via the rule.
 - [x] 3. Tests: unit tests of the rule and the reader's selection; PostgreSQL integration test with شستا/شستا۲/شستا۴ (AC-1–AC-3).
-- [ ] 4. `specs/bugs.md` BUG-106 row, CHANGELOG `Fixed` line in Persian, Release build and tests, PR to develop, release
+- [x] 4. `specs/bugs.md` BUG-106 row, CHANGELOG `Fixed` line in Persian, Release build and tests, PR to develop, release
    as a PATCH under the standing permission, tag commands to the owner.

@@ -21,6 +21,10 @@ public sealed record FundImportMappingBody(string RawName, Guid? TradingInstrume
 public sealed record FundSymbolBackfillBody(bool Apply, IReadOnlyList<string>? ExcludedNames = null);
 public sealed record FundReprocessBody(bool Apply);
 
+/// <summary>Change manual-choices: the admin's choices for stored «نیاز به بررسی» names (at most 1,000).</summary>
+public sealed record FundSymbolChoiceBody(string Name, Guid? TradingInstrumentId, bool NoListedSymbol = false);
+public sealed record FundSymbolChoicesBody(IReadOnlyList<FundSymbolChoiceBody>? Choices);
+
 public sealed record FundImportConfirmBody(Guid? FundId, FundImportNewFundBody? NewFund, IReadOnlyList<FundImportMappingBody>? Mappings, bool ReplaceExisting);
 
 /// <summary>Feature 179: manual import of a monthly portfolio disclosure, in two steps (preview, then confirm).</summary>
@@ -33,6 +37,7 @@ public sealed class FundPortfolioImportController(
     IConfirmFundPortfolioImportUseCase confirm,
     IGetFundImportFundContextUseCase fundContext,
     IBackfillFundSecuritySymbolsUseCase backfill,
+    IApplyFundSymbolChoicesUseCase symbolChoices,
     ICurrentActorContext actor,
     ILogger<FundPortfolioImportController> logger) : ControllerBase
 {
@@ -119,6 +124,29 @@ public sealed class FundPortfolioImportController(
             string.Join(", ", report.RuleCounts.Select(pair => $"{pair.Key}={pair.Value}")), report.NeedsReview.Count,
             report.SkippedNoListedSymbol, report.Excluded?.Count ?? 0, report.StatusFixedRows, correlationId);
         return FundAdminProblems.Json(report);
+    }
+
+    /// <summary>
+    /// Change manual-choices: saves the admin's symbol or «نماد بورسی ندارد» for stored names and writes the symbol on the
+    /// rows that have none. 400 over 1,000 choices; 409 <c>BACKFILL_RUNNING</c> while an apply runs.
+    /// </summary>
+    [HttpPost("symbol-backfill/choices")]
+    public async Task<ActionResult<FundSymbolChoicesResult>> SymbolChoices([FromBody] FundSymbolChoicesBody body, CancellationToken cancellationToken)
+    {
+        var choices = (body.Choices ?? []).Select(choice => new FundSymbolChoice(choice.Name ?? string.Empty, choice.TradingInstrumentId, choice.NoListedSymbol)).ToArray();
+        if (choices.Length > ApplyFundSymbolChoicesUseCase.MaxChoices)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: $"حداکثر {ApplyFundSymbolChoicesUseCase.MaxChoices} انتخاب در هر بار.");
+
+        var correlationId = HttpContext.TraceIdentifier;
+        var result = await symbolChoices.ExecuteAsync(choices, ActorId, correlationId, cancellationToken);
+        if (result.Busy) return FundAdminProblems.Refuse(this, FundImportFailure.BackfillRunning, result.Message);
+
+        foreach (var item in result.Applied)
+            logger.LogInformation("Fund symbol choice: {Name} set to {Symbol} ({Lines} lines, {Snapshots} snapshot rows). CorrelationId={CorrelationId}",
+                item.Name, item.Symbol, item.Lines, item.SnapshotRows, correlationId);
+        logger.LogInformation("Fund symbol choices: {Applied} symbols, {NoListed} «no listed symbol», {Rejected} refused. CorrelationId={CorrelationId}",
+            result.Applied.Count, result.NoListedSymbol.Count, result.Rejected.Count, correlationId);
+        return FundAdminProblems.Json(result);
     }
 
     private string ActorId => actor.Actor.ActorId.ToString("N");

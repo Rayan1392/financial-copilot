@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { FundSymbolBackfillReport } from "@/integrations/financial-copilot/fund-portfolio-admin-client";
-import { backfillCsv, csvField, ruleCountRows } from "../symbol-backfill";
+import {
+  CHOICE_REJECTION_LABELS,
+  backfillCsv,
+  choicesPayload,
+  csvField,
+  markNoListedSymbol,
+  ruleCountRows,
+  type ManualChoice,
+} from "../symbol-backfill";
 
 // Change 179 «unresolved-backfill».
 
@@ -62,5 +70,48 @@ describe("ruleCountRows", () => {
       "needs-review",
     ]);
     expect(ruleCountRows(report)[0].label).toBe("واحد صندوق");
+  });
+});
+
+describe("manual choices", () => {
+  const foolad = {
+    tradingInstrumentId: "f-1",
+    symbol: "فولاد",
+    name: "فولاد مبارکه",
+    isin: "IRO1FOLD0001",
+  };
+
+  it("builds the request: a symbol or «نماد بورسی ندارد», in name order", () => {
+    const choices = new Map<string, ManualChoice>([
+      ["فولاد مبارکه", { kind: "instrument", instrument: foolad }],
+      ["اختیار خ فولاد", { kind: "none" }],
+    ]);
+    expect(choicesPayload(choices)).toEqual([
+      { name: "اختیار خ فولاد", tradingInstrumentId: null, noListedSymbol: true },
+      { name: "فولاد مبارکه", tradingInstrumentId: "f-1", noListedSymbol: false },
+    ]);
+  });
+
+  it("marks the selected names «نماد بورسی ندارد», replacing a picked symbol", () => {
+    const choices = new Map<string, ManualChoice>([
+      ["الف", { kind: "instrument", instrument: foolad }],
+    ]);
+    const next = markNoListedSymbol(choices, ["الف", "ب"]);
+    expect([...next.entries()]).toEqual([
+      ["الف", { kind: "none" }],
+      ["ب", { kind: "none" }],
+    ]);
+    expect(choices.get("الف")?.kind).toBe("instrument");
+  });
+
+  it("labels every refusal code", () => {
+    for (const code of [
+      "invalid-choice",
+      "duplicate-name",
+      "unknown-instrument",
+      "already-mapped",
+      "rights-to-share",
+    ])
+      expect(CHOICE_REJECTION_LABELS[code]).toBeTruthy();
   });
 });

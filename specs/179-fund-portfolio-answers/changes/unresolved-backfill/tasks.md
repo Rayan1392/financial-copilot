@@ -107,3 +107,18 @@ Owner, on «ح.گلتاش» (candidates شگل، شگلح، شگلح2–4): «ب
   in the catalog at all (e.g. «(اگ051012)» is not found even by its symbol); the catalog gap is a separate package.
 - [x] Needs-review items carry `candidateDetails` («symbol · name · ISIN»); the CSV has a new column «جزئیات نامزدها».
 - [x] Tests: reader (carry-over, placeholder, marked total, rows after the total), label rules, «گام بانک», details; vitest CSV.
+- [x] Released in v1.58.3 (PR #24).
+
+## Follow-up: manual choices in the form (2026-12-05, owner approved design and plan and release 1.59.0 on a card)
+
+- [x] Needs-review items carry `candidateInstruments` (the catalog rows behind the candidates).
+- [x] `ApplyFundSymbolChoicesUseCase` + `POST /api/v1/admin/fund-portfolio-imports/symbol-backfill/choices` (≤ 1,000 choices):
+  a picked symbol is saved as an approved mapping (resolver = the admin) and written on the null-instrument rows of the
+  name in every report and month; «نماد بورسی ندارد» is saved as a mapping only. Refused per choice: invalid, duplicate,
+  already mapped (instrument or «نماد بورسی ندارد»), unknown instrument, rights name given a non-rights symbol (BUG-108).
+  Same transaction and advisory lock as apply (`IFundSymbolBackfillStore.ApplyChoicesAsync`, audit `SymbolBackfillChoicesApplied`);
+  409 `BACKFILL_RUNNING` while an apply runs.
+- [x] Form: «انتخاب دستی» under the dry-run report: candidate buttons (symbol + ISIN), the symbol search of the import page,
+  «نماد بورسی ندارد» per row and for the selected rows, «ثبت انتخاب‌ها» after an on-page confirmation; saved names leave the list.
+- [x] Tests: unit (choices, refusals, rights, busy, candidate rows), PostgreSQL (write, no-listed mapping, admin as resolver,
+  audit, second call refused as already mapped), endpoint auth, vitest (helpers, component); `npm run build` green.

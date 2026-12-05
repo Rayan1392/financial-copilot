@@ -193,9 +193,17 @@ public static class FundLineResolution
         if (rest.Length > 0)
         {
             var resolver = await catalog.GetResolverAsync(await store.GetFundsAsync(cancellationToken), cancellationToken);
+            var unmatchedRights = new List<string>();
             foreach (var name in rest)
+            {
                 if (resolver.Resolve(name, kinds[name]).Instrument is { } instrument)
                     instruments[name] = instrument.TradingInstrumentId;
+                else if (FundSecurityResolver.IsRightsName(name, kinds[name]))
+                    unmatchedRights.Add(name);
+            }
+
+            foreach (var (name, rights) in await FundRightsByShareMapping.ResolveAsync(unmatchedRights, store, resolver, cancellationToken))
+                instruments[name] = rights.Instrument!.TradingInstrumentId;
         }
 
         return (mappings, instruments);

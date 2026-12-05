@@ -16,7 +16,7 @@ public sealed class EfCoreShareholderHoldingsReader(FinancialIngestionDbContext 
 {
     public async Task<IReadOnlyList<CurrentHolding>> LoadCurrentAsync(CancellationToken cancellationToken)
     {
-        var instruments = (await db.TradingInstruments.AsNoTracking()
+        var active = (await db.TradingInstruments.AsNoTracking()
                 .Where(row => row.IsActive &&
                     (row.InstrumentIsin.StartsWith("IRO1") || row.InstrumentIsin.StartsWith("IRO3") ||
                      row.InstrumentIsin.StartsWith("IRO5") || row.InstrumentIsin.StartsWith("IRO7")))
@@ -24,7 +24,12 @@ public sealed class EfCoreShareholderHoldingsReader(FinancialIngestionDbContext 
                 .ToListAsync(cancellationToken))
             .Where(row => OrdinaryShareIsin.Matches(row.InstrumentIsin))
             .GroupBy(row => row.InstrumentCode)
-            .ToDictionary(group => group.Key, group => group.OrderBy(row => row.Symbol, StringComparer.Ordinal).First());
+            .Select(group => group.OrderBy(row => row.Symbol, StringComparer.Ordinal).First())
+            .ToArray();
+        // BUG-106: one row per company share; drop the other trading boards' instruments (شستا۲, ذوب۴).
+        var instruments = TradingBoardVariant
+            .MainBoardOnly(active, row => new TradingBoardIdentity(row.Symbol, row.InstrumentIsin, row.NormalizedCompanyId))
+            .ToDictionary(row => row.InstrumentCode);
         if (instruments.Count == 0) return [];
 
         var companyIds = instruments.Values.Select(row => row.NormalizedCompanyId).OfType<Guid>().Distinct().ToArray();

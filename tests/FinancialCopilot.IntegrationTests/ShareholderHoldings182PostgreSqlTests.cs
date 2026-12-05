@@ -83,6 +83,34 @@ public sealed class ShareholderHoldings182PostgreSqlTests(PostgreSqlIntegrationF
         Assert.Equal(ShareholderHoldingsFailure.NoHolder, (await useCase.ExecuteAsync("بانک ملت", default)).Failure);
     }
 
+    [SkippableFact]
+    public async Task TheReader_LeavesOutOtherTradingBoardsOfTheSameShare_Bug106()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateContext();
+        var shasta = AddCompany(db, "سرمایه گذاری تامین اجتماعی", "شستا");
+        var zob = AddCompany(db, "ذوب آهن اصفهان", "ذوب");
+        await db.SaveChangesAsync();
+        var main = AddInstrument(db, 10, "شستا", "IRO1TAMN0001", shasta);
+        var block = AddInstrument(db, 11, "شستا2", "IRO1TAMN0001", shasta);
+        var wholesale = AddInstrument(db, 12, "شستا4", "IRO1TAMN0001", shasta);
+        var onlyVariant = AddInstrument(db, 13, "ذوب2", "IRO1ZOBZ0001", zob);
+        var run = AddRun(db, afterSession: Dec2);
+        await db.SaveChangesAsync();
+        const string holder = "سازمان تامين اجتماعي";
+        AddSnapshot(db, main, 10, Dec2, run, null, (holder, 1_000, 50m));
+        AddSnapshot(db, block, 11, Dec1, run, null, (holder, 1_000, 50m));
+        AddSnapshot(db, wholesale, 12, Nov24, run, null, (holder, 1_000, 50m));
+        AddSnapshot(db, onlyVariant, 13, Dec2, run, null, (holder, 700, 55m));
+        await db.SaveChangesAsync();
+
+        var holdings = await new EfCoreShareholderHoldingsReader(db).LoadCurrentAsync(default);
+
+        Assert.Equal(
+            [(10L, "شستا", Dec2), (13L, "ذوب2", Dec2)],
+            holdings.OrderBy(row => row.InstrumentCode).Select(row => (row.InstrumentCode, row.Symbol, row.ListDate)));
+    }
+
     private static void AddTrade(FinancialIngestionDbContext db, Guid instrumentId, DateOnly day, decimal close) =>
         db.DailyInstrumentTrades.Add(new DailyInstrumentTradeRow
         {

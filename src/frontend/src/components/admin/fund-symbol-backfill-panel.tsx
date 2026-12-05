@@ -22,15 +22,18 @@ export function FundSymbolBackfillPanel({ onApplied }: { onApplied: () => void }
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  /** Matched names the admin unticked; apply leaves them out. */
+  const [excluded, setExcluded] = useState<Set<string>>(new Set());
 
   const run = async (apply: boolean) => {
     setBusy(true);
     setError(null);
     setConfirming(false);
     try {
-      const next = await fundPortfolioAdminApi.symbolBackfill(apply);
+      const next = await fundPortfolioAdminApi.symbolBackfill(apply, apply ? [...excluded] : []);
       setReport(next);
       setShowAll(false);
+      if (!apply) setExcluded(new Set());
       if (apply) onApplied();
     } catch (caught) {
       setError(
@@ -61,6 +64,7 @@ export function FundSymbolBackfillPanel({ onApplied }: { onApplied: () => void }
         ...report.matched.map((item) => ({
           key: `m:${item.name}`,
           name: item.name,
+          matched: true,
           rule: BACKFILL_RULE_LABELS[item.rule] ?? item.rule,
           symbol: item.symbol,
           lines: item.lines,
@@ -69,6 +73,7 @@ export function FundSymbolBackfillPanel({ onApplied }: { onApplied: () => void }
         ...report.needsReview.map((item) => ({
           key: `r:${item.name}`,
           name: item.name,
+          matched: false,
           rule: BACKFILL_RULE_LABELS["needs-review"],
           symbol: "",
           lines: item.lines,
@@ -79,7 +84,15 @@ export function FundSymbolBackfillPanel({ onApplied }: { onApplied: () => void }
       ]
     : [];
   const visible = showAll ? rows : rows.slice(0, PAGE);
-  const totalLines = report?.matched.reduce((sum, item) => sum + item.lines, 0) ?? 0;
+  const toApply = report?.matched.filter((item) => !excluded.has(item.name)) ?? [];
+  const totalLines = toApply.reduce((sum, item) => sum + item.lines, 0);
+  const toggle = (name: string) =>
+    setExcluded((current) => {
+      const next = new Set(current);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
 
   return (
     <section
@@ -115,7 +128,7 @@ export function FundSymbolBackfillPanel({ onApplied }: { onApplied: () => void }
             دانلود CSV
           </button>
         )}
-        {report && !report.applied && report.matched.length > 0 && !confirming && (
+        {report && !report.applied && toApply.length > 0 && !confirming && (
           <button
             type="button"
             disabled={busy}
@@ -130,8 +143,10 @@ export function FundSymbolBackfillPanel({ onApplied }: { onApplied: () => void }
       {confirming && report && (
         <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
           <p>
-            {persianCount(report.matched.length)} نام در {persianCount(totalLines)} ردیف گزارش نماد
-            می‌گیرند و نگاشتشان ذخیره می‌شود. ادامه می‌دهید؟
+            {persianCount(toApply.length)} نام در {persianCount(totalLines)} ردیف گزارش نماد
+            می‌گیرند و نگاشتشان ذخیره می‌شود
+            {excluded.size > 0 && `؛ ${persianCount(excluded.size)} نامِ تیک‌خورده اعمال نمی‌شود`}.
+            ادامه می‌دهید؟
           </p>
           <div className="flex gap-2">
             <button
@@ -173,12 +188,18 @@ export function FundSymbolBackfillPanel({ onApplied }: { onApplied: () => void }
               .join(" · ")}
             {report.skippedNoListedSymbol > 0 &&
               ` · «نماد بورسی ندارد» ${persianCount(report.skippedNoListedSymbol)}`}
+            {report.excluded &&
+              report.excluded.length > 0 &&
+              ` · اعمال‌نشده به انتخاب شما ${persianCount(report.excluded.length)}`}
           </p>
           {rows.length > 0 && (
             <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-xs">
                 <thead className="bg-muted/40 text-muted-foreground">
                   <tr>
+                    {!report.applied && (
+                      <th className="px-2 py-1.5 text-right font-normal">اعمال نشود</th>
+                    )}
                     <th className="px-2 py-1.5 text-right font-normal">نام</th>
                     <th className="px-2 py-1.5 text-right font-normal">قاعده</th>
                     <th className="px-2 py-1.5 text-right font-normal">نماد</th>
@@ -188,7 +209,23 @@ export function FundSymbolBackfillPanel({ onApplied }: { onApplied: () => void }
                 </thead>
                 <tbody>
                   {visible.map((row) => (
-                    <tr key={row.key} className="border-t border-border align-top">
+                    <tr
+                      key={row.key}
+                      className={`border-t border-border align-top ${excluded.has(row.name) && row.matched ? "opacity-50" : ""}`}
+                    >
+                      {!report.applied && (
+                        <td className="px-2 py-1.5">
+                          {row.matched && (
+                            <input
+                              type="checkbox"
+                              aria-label={`اعمال نشود: ${row.name}`}
+                              checked={excluded.has(row.name)}
+                              disabled={busy}
+                              onChange={() => toggle(row.name)}
+                            />
+                          )}
+                        </td>
+                      )}
                       <td className="px-2 py-1.5">{row.name}</td>
                       <td className="px-2 py-1.5 text-muted-foreground">{row.rule}</td>
                       <td className="px-2 py-1.5">{row.symbol}</td>

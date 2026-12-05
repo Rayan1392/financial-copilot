@@ -131,12 +131,18 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
         foreach (var name in names)
         {
             if (saved.TryGetValue(name, out var own)) result[name] = own;
-            // The line keeps its own name; only the decision comes from the base name.
-            else if (saved.TryGetValue(bases[name], out var fromBase)) result[name] = fromBase with { NormalizedName = name };
+            // The line keeps its own name; only the decision comes from the base name. A rights line («آریا دانا (تقدم)»)
+            // or a retired symbol is another security than its base name, so it never takes the base name's decision
+            // (change unresolved-backfill, 2026-12-05: «آریا دانا (تقدم)» took «آریا دانا» → ولانا).
+            else if (saved.TryGetValue(bases[name], out var fromBase) && !QualifiesIdentity(name)) result[name] = fromBase with { NormalizedName = name };
         }
 
         return result;
     }
+
+    /// <summary>Whether the name's parentheses or prefix make it another security than its base name (rights, retired symbol).</summary>
+    private static bool QualifiesIdentity(string name) =>
+        FundSecurityNameRules.Clean(name) is { IsRights: true } or { IsRetiredSymbol: true };
 
     public async Task<StoredFundReportRef?> FindReportByFileAsync(string fileSha256, CancellationToken cancellationToken) =>
         await Reports().Where(row => row.FileSha256 == fileSha256).Select(ToRef()).FirstOrDefaultAsync(cancellationToken);

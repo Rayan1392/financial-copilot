@@ -14,8 +14,11 @@ public sealed record FundImportNewFundBody(Guid TradingInstrumentId, string? Off
 /// <summary>One name's choice; <c>NoListedSymbol</c> is «نماد بورسی ندارد» (BUG-095).</summary>
 public sealed record FundImportMappingBody(string RawName, Guid? TradingInstrumentId, string? LinkedName, bool NoListedSymbol = false);
 
-/// <summary>Change unresolved-backfill: <c>Apply</c> false is a dry run that writes nothing.</summary>
-public sealed record FundSymbolBackfillBody(bool Apply);
+/// <summary>
+/// Change unresolved-backfill: <c>Apply</c> false is a dry run that writes nothing; <c>ExcludedNames</c> are the names the
+/// admin unticked (at most 5,000).
+/// </summary>
+public sealed record FundSymbolBackfillBody(bool Apply, IReadOnlyList<string>? ExcludedNames = null);
 public sealed record FundReprocessBody(bool Apply);
 
 public sealed record FundImportConfirmBody(Guid? FundId, FundImportNewFundBody? NewFund, IReadOnlyList<FundImportMappingBody>? Mappings, bool ReplaceExisting);
@@ -103,7 +106,7 @@ public sealed class FundPortfolioImportController(
     {
         var correlationId = HttpContext.TraceIdentifier;
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        var result = await backfill.ExecuteAsync(body.Apply, ActorId, correlationId, cancellationToken);
+        var result = await backfill.ExecuteAsync(body.Apply, (body.ExcludedNames ?? []).Take(5_000).ToArray(), ActorId, correlationId, cancellationToken);
         if (result.Report is not { } report)
             return FundAdminProblems.Refuse(this, FundImportFailure.BackfillRunning, result.Message);
 
@@ -111,10 +114,10 @@ public sealed class FundPortfolioImportController(
             logger.LogInformation("Fund symbol backfill {Mode} matched {Name} by {Rule} to {Symbol} ({Lines} lines, {Snapshots} snapshot rows). CorrelationId={CorrelationId}",
                 report.Applied ? "apply" : "dry-run", item.Name, item.Rule, item.Symbol, item.Lines, item.SnapshotRows, correlationId);
         logger.LogInformation(
-            "Fund symbol backfill {Mode} finished in {ElapsedMs} ms: {Rules}; needs review {Review}; skipped no-listed-symbol {Skipped}; status fixed {StatusFixed}. CorrelationId={CorrelationId}",
+            "Fund symbol backfill {Mode} finished in {ElapsedMs} ms: {Rules}; needs review {Review}; skipped no-listed-symbol {Skipped}; excluded {Excluded}; status fixed {StatusFixed}. CorrelationId={CorrelationId}",
             report.Applied ? "apply" : "dry-run", (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             string.Join(", ", report.RuleCounts.Select(pair => $"{pair.Key}={pair.Value}")), report.NeedsReview.Count,
-            report.SkippedNoListedSymbol, report.StatusFixedRows, correlationId);
+            report.SkippedNoListedSymbol, report.Excluded?.Count ?? 0, report.StatusFixedRows, correlationId);
         return FundAdminProblems.Json(report);
     }
 

@@ -54,13 +54,23 @@ public sealed record FundSymbolBackfillReport(
     int SkippedNoListedSymbol,
     int StatusFixedRows,
     IReadOnlyList<FundBackfillMatched> Matched,
-    IReadOnlyList<FundBackfillReview> NeedsReview);
+    IReadOnlyList<FundBackfillReview> NeedsReview,
+    IReadOnlyList<string>? Excluded = null);
 
 public sealed record FundSymbolBackfillResult(FundSymbolBackfillReport? Report, bool Busy, string? Message = null);
 
 public interface IBackfillFundSecuritySymbolsUseCase
 {
-    Task<FundSymbolBackfillResult> ExecuteAsync(bool apply, string actorId, string correlationId, CancellationToken cancellationToken);
+    /// <summary>
+    /// <paramref name="excludedNames"/>: names the admin unticked on the dry run (normalized as the report gives them); they
+    /// are neither written nor saved as mappings.
+    /// </summary>
+    Task<FundSymbolBackfillResult> ExecuteAsync(
+        bool apply,
+        IReadOnlyCollection<string> excludedNames,
+        string actorId,
+        string correlationId,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -77,9 +87,15 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
 {
     public const string ActorId = "backfill";
 
-    public async Task<FundSymbolBackfillResult> ExecuteAsync(bool apply, string actorId, string correlationId, CancellationToken cancellationToken)
+    public async Task<FundSymbolBackfillResult> ExecuteAsync(
+        bool apply,
+        IReadOnlyCollection<string> excludedNames,
+        string actorId,
+        string correlationId,
+        CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
+        var excluded = excludedNames.Select(FundSecurityName.Normalize).Where(name => name.Length > 0).ToHashSet(StringComparer.Ordinal);
         var stored = await backfillStore.GetUnresolvedNamesAsync(cancellationToken);
         var work = stored.ToDictionary(item => item.NormalizedName, StringComparer.Ordinal);
         foreach (var name in await backfillStore.GetMappingNamesWithoutInstrumentAsync(cancellationToken))
@@ -105,6 +121,15 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
 
             if (mapping?.TradingInstrumentId is { } savedId)
             {
+                // A rights line saved to a symbol that is not a rights symbol points at the share (2026-12-05,
+                // «آریا دانا (تقدم)» → ولانا): left to the admin instead of being spread to every month.
+                if (IsRightsName(name, item.Kind) && !FundSecurityResolver.IsRightsSymbol(mapping.Symbol ?? string.Empty))
+                {
+                    review.Add(new FundBackfillReview(name, FundSecurityReviewReasons.MappingPointsToShare,
+                        string.IsNullOrEmpty(mapping.Symbol) ? [] : [mapping.Symbol], item.Lines));
+                    continue;
+                }
+
                 decisions.Add((item, FundSecurityRule.SavedMapping, new FundBackfillWrite(name, savedId, mapping.Symbol ?? string.Empty, null, SaveMapping: false)));
                 continue;
             }
@@ -133,6 +158,10 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
                 review.Add(new FundBackfillReview(name, result.Reason ?? FundSecurityReviewReasons.NoCandidate, result.Candidates, item.Lines));
         }
 
+        var excludedFound = decisions.Where(decision => excluded.Contains(decision.Write.NormalizedName))
+            .Select(decision => decision.Write.NormalizedName).ToArray();
+        decisions.RemoveAll(decision => excluded.Contains(decision.Write.NormalizedName));
+
         var ruleCounts = decisions.GroupBy(decision => FundSecurityRuleLabels.Of(decision.Rule), StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
         ruleCounts[FundSecurityRuleLabels.Of(FundSecurityRule.NeedsReview)] = review.Count;
@@ -142,7 +171,7 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
         if (apply)
         {
             var summary = string.Join("; ", ruleCounts.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key}={pair.Value}")) +
-                          $"; skipped-no-listed-symbol={skipped}";
+                          $"; skipped-no-listed-symbol={skipped}; excluded={excludedFound.Length}";
             try
             {
                 var outcome = await backfillStore.ApplyAsync(decisions.Select(decision => decision.Write).ToArray(), actorId, correlationId, summary, now, cancellationToken);
@@ -167,6 +196,9 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
         }).ToArray();
 
         return new(new FundSymbolBackfillReport(apply, now, ruleCounts, skipped, statusFixed, matchedRows,
-            review.OrderByDescending(item => item.Lines).ThenBy(item => item.Name, StringComparer.Ordinal).ToArray()), false);
+            review.OrderByDescending(item => item.Lines).ThenBy(item => item.Name, StringComparer.Ordinal).ToArray(), excludedFound), false);
     }
+
+    private static bool IsRightsName(string name, FundEquitySecurityType? kind) =>
+        kind == FundEquitySecurityType.PreemptiveRight || FundSecurityNameRules.Clean(name).IsRights;
 }

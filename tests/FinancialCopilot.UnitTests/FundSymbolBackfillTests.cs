@@ -203,7 +203,7 @@ public sealed class FundSymbolBackfillTests
     {
         var (useCase, backfill, notifier) = UseCase();
 
-        var result = await useCase.ExecuteAsync(apply: false, "admin", "corr", CancellationToken.None);
+        var result = await useCase.ExecuteAsync(apply: false, [], "admin", "corr", CancellationToken.None);
 
         var report = Assert.IsType<FundSymbolBackfillReport>(result.Report);
         Assert.False(report.Applied);
@@ -226,7 +226,7 @@ public sealed class FundSymbolBackfillTests
     {
         var (useCase, backfill, notifier) = UseCase();
 
-        var result = await useCase.ExecuteAsync(apply: true, "admin", "corr", CancellationToken.None);
+        var result = await useCase.ExecuteAsync(apply: true, [], "admin", "corr", CancellationToken.None);
 
         Assert.True(result.Report!.Applied);
         Assert.Equal(1, notifier.Calls);
@@ -246,11 +246,44 @@ public sealed class FundSymbolBackfillTests
         var (useCase, backfill, notifier) = UseCase();
         backfill.Busy = true;
 
-        var result = await useCase.ExecuteAsync(apply: true, "admin", "corr", CancellationToken.None);
+        var result = await useCase.ExecuteAsync(apply: true, [], "admin", "corr", CancellationToken.None);
 
         Assert.True(result.Busy);
         Assert.Null(result.Report);
         Assert.Equal(0, notifier.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_LeavesOutTheNamesTheAdminUnticked()
+    {
+        var (useCase, backfill, _) = UseCase();
+        var moj = FundSecurityName.Normalize("صندوق اهرمی موج-واحدهای عادی");
+
+        var report = (await useCase.ExecuteAsync(apply: true, [moj], "admin", "corr", CancellationToken.None)).Report!;
+
+        Assert.DoesNotContain(backfill.Applied, write => write.NormalizedName == moj);
+        Assert.Equal(3, backfill.Applied.Count);
+        Assert.Equal([moj], report.Excluded);
+        Assert.DoesNotContain(report.Matched, item => item.Name == moj);
+    }
+
+    [Fact]
+    public async Task ARightsNameSavedToItsShare_NeedsReview()
+    {
+        // 2026-12-05 production dry run: «آریا دانا (تقدم)» had a saved mapping to ولانا, the share.
+        var name = FundSecurityName.Normalize("آریا دانا (تقدم)");
+        var backfill = new FakeBackfillStore([new(name, FundEquitySecurityType.PreemptiveRight, 1, 2)], []);
+        var import = new FakeImportStore(Funds, new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal)
+        {
+            [name] = new(name, Guid.NewGuid(), "ولانا", null)
+        });
+        var useCase = new BackfillFundSecuritySymbolsUseCase(backfill, import, new FakeCatalog(), new CountingNotifier(), TimeProvider.System);
+
+        var report = (await useCase.ExecuteAsync(apply: true, [], "admin", "corr", CancellationToken.None)).Report!;
+
+        Assert.Empty(backfill.Applied);
+        var review = Assert.Single(report.NeedsReview);
+        Assert.Equal((FundSecurityReviewReasons.MappingPointsToShare, "ولانا"), (review.Reason, review.Candidates.Single()));
     }
 
     private static (BackfillFundSecuritySymbolsUseCase UseCase, FakeBackfillStore Backfill, CountingNotifier Notifier) UseCase()

@@ -126,7 +126,7 @@
   --surface-2: oklch(0.19 0.005 270);
   --hairline: oklch(1 0 0 / 0.06);
 
-  /* Valuation gauge cards: six bands from cheap (green) to expensive (red), bound markers and price band. */
+  /* Valuation gauge cards: six bands from cheap (green) to expensive (red), bound markers. The equilibrium price band reuses the six bands. */
   --gauge-band-1: oklch(0.56 0.13 158);
   --gauge-band-2: oklch(0.66 0.13 158);
   --gauge-band-3: oklch(0.76 0.09 160);
@@ -141,8 +141,6 @@
   --gauge-cool: oklch(0.78 0.13 160);
   --gauge-warm-soft: oklch(0.74 0.15 30 / 0.16);
   --gauge-cool-soft: oklch(0.76 0.13 160 / 0.14);
-  --gauge-eq-low: oklch(0.76 0.09 225);
-  --gauge-eq-high: oklch(0.55 0.11 235);
 
   /* Option scenario card (Feature 171): profit and loss ink, and one line per valuation date (today … expiry). */
   --scenario-gain: oklch(0.8 0.14 160);
@@ -206,8 +204,6 @@
   --gauge-cool: oklch(0.47 0.12 160);
   --gauge-warm-soft: oklch(0.62 0.17 35 / 0.12);
   --gauge-cool-soft: oklch(0.54 0.14 160 / 0.12);
-  --gauge-eq-low: oklch(0.84 0.07 225);
-  --gauge-eq-high: oklch(0.55 0.12 235);
 
   --scenario-gain: oklch(0.47 0.12 160);
   --scenario-loss: oklch(0.5 0.19 25);

@@ -297,6 +297,23 @@ describe("ValuationGaugeCards equilibrium distances from today's price", () => {
     );
   });
 
+  it("colours the price band green below the midpoint and red above it, with the dials' tokens", () => {
+    const card = withDistances({
+      lowerDistancePercent: "-7.8",
+      midpointDistancePercent: "6.8",
+      upperDistancePercent: "21.4",
+    });
+    render(<ValuationGaugeCards data={gaugeResult([card], "اخابر")} />);
+
+    const fill = screen.getByTestId("valuation-gauge-band-fill");
+    const style = fill.getAttribute("style") ?? "";
+    expect(style).toContain(
+      "var(--gauge-band-1) 0%, var(--gauge-band-2) 25%, var(--gauge-band-3) 50%, " +
+        "var(--gauge-band-4) 50%, var(--gauge-band-5) 75%, var(--gauge-band-6) 100%",
+    );
+    expect(style).not.toContain("--gauge-eq-");
+  });
+
   it("reads every level as a rise below the range, replacing «زیر حد پایین»", () => {
     const card = withDistances(
       {

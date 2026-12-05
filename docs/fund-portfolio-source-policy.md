@@ -53,3 +53,23 @@ symbol. Each run saves a stop point (newest publish time handled, or the oldest 
 paging there when the stop point covers its window, so a daily run reads only the new list pages. A one-fund run keeps the
 per-symbol search with the same skip rule. Bounds: `MaxListPages` (default 500) plus the existing pace, cool-down,
 breaker, file cap and time budget. See `specs/179-fund-portfolio-answers/changes/codal-fetch-skip-stored/`.
+
+## Funds with no exchange symbol (change 179 «unlisted-funds», 2026-12-05)
+
+An issue/redeem fund (no exchange symbol, e.g. «مشترک پیشرو مفید») is stored with `FundSymbol = NULL` and
+`TradingInstrumentId = NULL`; its Codal symbol, when known, is in `CodalSymbol` (the filtered unique index
+`UX_InvestmentFunds_FundSymbol` ignores null symbols, so any number of such funds coexist).
+
+- Manual upload: «صندوق جدید…» → «این صندوق نماد بورسی ندارد» (name, optional Codal symbol, other names). The confirm
+  refuses (`409 FUND_EXISTS` with `existingFundId`) when a registered fund already carries the new fund's name, Codal
+  symbol or an alias (compared after `FundSecurityName.Normalize`, without spaces). Rules: `UnlistedFundRules`.
+- Codal fetch: a fund with no single free catalog fund unit is registered the same way (`CodalSymbol` = the letter's Codal
+  symbol; a sub-fund's own symbol from the attachment description is kept as an alias). Before creating one, an existing
+  fund is looked up by symbol, alias, Codal symbol and report name, so the manual and Codal paths reach one record.
+- Preview auto-detect also matches an unlisted fund's Codal symbol; chat names an unlisted fund by its name, Codal symbol,
+  official name and aliases (listed funds keep their names unchanged).
+- Funds registered by older Codal runs with the Codal symbol in `FundSymbol` are moved by the admin's
+  «صندوق‌های بدون نماد معاملاتی» dry run / apply (`POST /api/v1/admin/fund-portfolio-imports/unlisted-fund-cleanup`).
+  Production on 2026-12-05 had none (147 funds, all with a symbol and an instrument).
+
+See `specs/179-fund-portfolio-answers/changes/unlisted-funds/`.

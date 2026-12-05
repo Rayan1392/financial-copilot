@@ -131,6 +131,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFundSymbolBackfillStore, EfCoreFundSymbolBackfillStore>();
         services.AddScoped<IBackfillFundSecuritySymbolsUseCase, BackfillFundSecuritySymbolsUseCase>();
         services.AddScoped<IApplyFundSymbolChoicesUseCase, ApplyFundSymbolChoicesUseCase>();
+        // Change unlisted-funds (OQ-373 a): Codal symbols moved out of FundSymbol for funds with no market instrument.
+        services.AddScoped<IUnlistedFundCleanupStore, EfCoreUnlistedFundCleanupStore>();
+        services.AddScoped<IRunUnlistedFundCleanupUseCase, RunUnlistedFundCleanupUseCase>();
         // Change portfolio-accuracy (BUG-107): reprocess of stored monthly reports (same store class).
         services.AddScoped<IFundReportReprocessStore>(provider => (EfCoreFundPortfolioImportStore)provider.GetRequiredService<IFundPortfolioImportStore>());
         services.AddScoped<IReprocessStoredFundReportsUseCase, ReprocessStoredFundReportsUseCase>();

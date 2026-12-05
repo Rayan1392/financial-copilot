@@ -20,6 +20,8 @@ import { jalaliMonthLabel, persianCount } from "@/lib/format/fund-portfolio";
 import { toPersianNumerals } from "@/lib/format/persian";
 import { CodalSymbolEditor } from "./codal-symbol-editor";
 import { FundInstrumentPicker } from "./fund-instrument-picker";
+import { fundShortName, isUnlisted } from "@/lib/fund-portfolio/fund-label";
+import { UnlistedBadge } from "./unlisted-badge";
 
 // Feature 179 — /admin/fund-portfolio/$fundId: the fund's symbol, official name and the names users type, and its reports.
 // Change delete-report: a report can be deleted for good after a confirmation.
@@ -104,7 +106,8 @@ export function FundAdminDetailPage({ fundId }: { fundId: string }) {
           پرتفوی صندوق‌ها
         </Link>
         <span className="text-muted-foreground">/</span>
-        <h1 className="font-bold">{fund.symbol ?? fund.nameInReports}</h1>
+        <h1 className="font-bold">{fundShortName(fund)}</h1>
+        {isUnlisted(fund) && <UnlistedBadge fund={fund} />}
       </div>
 
       <section
@@ -117,7 +120,7 @@ export function FundAdminDetailPage({ fundId }: { fundId: string }) {
           <span>{fund.nameInReports}</span>
           <span className="text-muted-foreground">نماد</span>
           <div className="flex flex-wrap items-center gap-2">
-            <strong>{fund.symbol ?? "—"}</strong>
+            {fund.symbol ? <strong>{fund.symbol}</strong> : <UnlistedBadge fund={fund} />}
             <span className="text-muted-foreground">تغییر به:</span>
             <FundInstrumentPicker kind="fund" value={instrument} onChange={setInstrument} />
           </div>

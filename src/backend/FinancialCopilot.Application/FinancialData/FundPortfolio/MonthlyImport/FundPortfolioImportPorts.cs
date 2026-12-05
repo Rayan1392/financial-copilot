@@ -51,13 +51,23 @@ public sealed record FundSecurityMapping(
     public string Key => TradingInstrumentId is { } id ? $"i:{id:N}" : $"n:{LinkedName ?? NormalizedName}";
 }
 
+/// <param name="Symbol">The fund's exchange symbol; null for a fund that has none (change «unlisted-funds»).</param>
+/// <param name="CodalSymbol">
+/// The Codal symbol its portfolio letters are published under: an umbrella fund's symbol for a sub-fund, or the only symbol
+/// of an unlisted fund. Null: its own symbol.
+/// </param>
 public sealed record FundIdentity(
     Guid FundId,
     string NameInReports,
     string? OfficialName,
     string? Symbol,
     Guid? TradingInstrumentId,
-    IReadOnlyList<string> Aliases);
+    IReadOnlyList<string> Aliases,
+    string? CodalSymbol = null)
+{
+    /// <summary>Change «unlisted-funds»: a fund with no exchange symbol, registered by its name.</summary>
+    public bool IsUnlisted => string.IsNullOrWhiteSpace(Symbol);
+}
 
 public sealed record StoredFundReportRef(
     Guid ReportId,

@@ -25,20 +25,31 @@ public sealed class EfCoreFundAliasCatalog(FinancialProviderDbContext db, IMemor
         var rows = await db.InvestmentFunds.AsNoTracking()
             .Where(fund => fund.ProviderName == provider && fund.IsActive &&
                            db.FundPortfolioReports.Any(report => report.FundId == fund.Id && report.ProviderName == provider && report.IsActive))
-            .Select(fund => new { fund.Id, fund.FundName, fund.FundSymbol, fund.OfficialName, fund.AliasesJson })
+            .Select(fund => new { fund.Id, fund.FundName, fund.FundSymbol, fund.OfficialName, fund.AliasesJson, fund.CodalSymbol })
             .ToListAsync(cancellationToken);
 
-        var entries = rows.Select(row =>
-        {
-            var names = new List<string?> { row.FundSymbol, row.OfficialName };
-            names.AddRange(ReadAliases(row.AliasesJson));
-            var aliases = names.Select(FundSecurityName.Normalize).Where(name => name.Length > 0)
-                .Distinct(StringComparer.Ordinal).ToArray();
-            return new FundAliasEntry(row.Id, row.FundSymbol ?? row.OfficialName ?? row.FundName, row.FundSymbol, aliases);
-        }).Where(entry => entry.Aliases.Count > 0).ToArray();
+        var entries = rows.Select(row => Entry(row.Id, row.FundName, row.FundSymbol, row.OfficialName, row.CodalSymbol, ReadAliases(row.AliasesJson)))
+            .Where(entry => entry.Aliases.Count > 0).ToArray();
 
         cache.Set(MemoryCacheFundPortfolioChangeNotifier.FundAliasCacheKey, (IReadOnlyList<FundAliasEntry>)entries, CacheDuration);
         return entries;
+    }
+
+    /// <summary>
+    /// The names chat recognizes for one fund: its symbol, official name and aliases. Change «unlisted-funds»: a fund with no
+    /// exchange symbol is also named by its name in reports and its Codal symbol (only such funds, so the routing of listed
+    /// funds stays as it is and an umbrella's Codal symbol shared by its sub-funds never names them).
+    /// </summary>
+    public static FundAliasEntry Entry(Guid fundId, string fundName, string? fundSymbol, string? officialName, string? codalSymbol, IEnumerable<string> aliases)
+    {
+        var unlisted = string.IsNullOrWhiteSpace(fundSymbol);
+        var names = new List<string?> { fundSymbol, officialName };
+        if (unlisted) names.AddRange([fundName, codalSymbol]);
+        names.AddRange(aliases);
+        var normalized = names.Select(FundSecurityName.Normalize).Where(name => name.Length > 0)
+            .Distinct(StringComparer.Ordinal).ToArray();
+        var display = !unlisted ? fundSymbol! : !string.IsNullOrWhiteSpace(officialName) ? officialName : fundName;
+        return new FundAliasEntry(fundId, display, unlisted ? null : fundSymbol, normalized);
     }
 
     private static IEnumerable<string> ReadAliases(string json)

@@ -37,6 +37,8 @@ import {
   type SortKey,
 } from "@/lib/fund-portfolio/funds-table";
 import { cn } from "@/lib/utils";
+import { fundDisplayName, fundShortName, isUnlisted } from "@/lib/fund-portfolio/fund-label";
+import { UnlistedBadge } from "./unlisted-badge";
 
 // Change 179 «funds-table-redesign» — /admin/fund-portfolio «صندوق‌ها»: count, search, sort, pages, and the live
 // progress of «دریافت از کدال» on the rows.
@@ -223,8 +225,9 @@ export function FundsTable({
                         params={{ fundId: item.fund.fundId }}
                         className="text-primary hover:underline"
                       >
-                        {item.fund.symbol ?? "—"}
+                        {item.fund.symbol ?? fundDisplayName(item.fund)}
                       </Link>
+                      {isUnlisted(item.fund) && <UnlistedBadge fund={item.fund} />}
                     </td>
                     <td className="min-w-48 px-3 py-2">
                       <span className="block">{name}</span>
@@ -407,7 +410,7 @@ function CodalStrip({
         ? `در حال خواندن فهرست گزارش‌های پورتفوی کدال — صفحهٔ ${persianCount(pages + 1)}`
         : "دریافت از کدال در صف اجراست…";
     else {
-      const names = reading.map((item) => item.fund.symbol ?? item.fund.nameInReports);
+      const names = reading.map((item) => fundShortName(item.fund));
       const fundText = names.length > 0 ? names.join("، ") : run.currentCodalSymbol;
       const codalText =
         names.length > 0 && !names.includes(run.currentCodalSymbol)

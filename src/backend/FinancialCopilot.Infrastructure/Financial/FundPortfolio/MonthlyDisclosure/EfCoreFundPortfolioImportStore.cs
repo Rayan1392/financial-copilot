@@ -184,6 +184,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
                     FundSymbol = commit.Fund.Symbol, ProviderName = Provider, IsActive = true,
                     TradingInstrumentId = commit.Fund.TradingInstrumentId, OfficialName = commit.Fund.OfficialName is null ? null : Truncate(commit.Fund.OfficialName, 512),
                     AliasesJson = JsonSerializer.Serialize(commit.Fund.Aliases, Json),
+                    CodalSymbol = string.IsNullOrWhiteSpace(commit.Fund.CodalSymbol) ? null : Truncate(commit.Fund.CodalSymbol, 40),
                     CreatedAtUtc = commit.ImportedAtUtc, UpdatedAtUtc = commit.ImportedAtUtc
                 });
 
@@ -500,7 +501,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
         IReadOnlyList<string> aliases;
         try { aliases = JsonSerializer.Deserialize<string[]>(row.AliasesJson, Json) ?? []; }
         catch (JsonException) { aliases = []; }
-        return new FundIdentity(row.Id, row.FundName, row.OfficialName, row.FundSymbol, row.TradingInstrumentId, aliases);
+        return new FundIdentity(row.Id, row.FundName, row.OfficialName, row.FundSymbol, row.TradingInstrumentId, aliases, row.CodalSymbol);
     }
 
     private IQueryable<FundPortfolioReportRow> Reports() =>

@@ -13,6 +13,7 @@ import { jalaliMonthLabel, persianCount } from "@/lib/format/fund-portfolio";
 import { OUTCOME_LABELS, OUTCOME_TONE } from "@/lib/fund-portfolio/codal-outcomes";
 import { toPersianNumerals } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
+import { compareFundsBySymbol, fundOptionLabel, isUnlisted } from "@/lib/fund-portfolio/fund-label";
 
 // Change 179 «codal-fetch» — /admin/fund-portfolio: «دریافت از کدال», the run's progress and one row per workbook.
 
@@ -152,10 +153,10 @@ export function CodalFetchPanel({
           >
             <option value="">همهٔ صندوق‌ها</option>
             {[...funds]
-              .sort((a, b) => (a.fund.symbol ?? "").localeCompare(b.fund.symbol ?? "", "fa"))
+              .sort((a, b) => compareFundsBySymbol(a.fund, b.fund))
               .map((item) => (
                 <option key={item.fund.fundId} value={item.fund.fundId}>
-                  {item.fund.symbol ?? item.fund.nameInReports}
+                  {isUnlisted(item.fund) ? fundOptionLabel(item.fund) : item.fund.symbol}
                 </option>
               ))}
           </select>

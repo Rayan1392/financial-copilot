@@ -115,6 +115,25 @@ public sealed class FundMonthlyDisclosureCodalVariants099Tests
         Assert.DoesNotContain(disclosure.Issues, issue => issue.Code == "ROW_NOT_RECONCILED");
     }
 
+    [Fact]
+    public void CarryOverPlaceholderAndMarkedTotalRows_AreNotHoldings()
+    {
+        // BUG-109: these labels were stored as holdings. A carry-over row repeats the running totals; «ندارد» is all dashes.
+        object[] steel = [1000, 5000, 6000, 100, 600, -50, 320, 1050, 7, 5300, 7350, 0.01];
+        object?[] carry = [1000, 5000, 6000, 100, 600, -50, 320, 1050, null, 5300, 7350, 0.01];
+        object[] none = ["-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"];
+        object?[] subheading = [400, 2000, 2400, 0, 0, 0, 0, 400, null, 2000, 2400, 0.003];
+        object[] drug = [400, 2000, 2400, 0, 0, 0, 0, 400, 6, 2000, 2400, 0.003];
+        object?[] markedTotal = [null, null, null, null, null, null, null, null, null, null, 9750, null];
+        object[] after = [10, 50, 60, 0, 0, 0, 0, 10, 6, 50, 60, 0.0001];
+        var disclosure = Read(Holdings("سهام", "صندوق سرمایه گذاری نمونه", EquityTitle,
+            names: ["فولاد مبارکه", "نقل به صفحه بعد", "ندارد", "واحدهای صندوق", "البرزدارو", "\u200Fجمع", "سهم بعد از جمع"],
+            rows: [steel, carry, none, subheading, drug, markedTotal, after]));
+
+        AssertNotBlocked(disclosure);
+        Assert.Equal(["فولاد مبارکه", "البرزدارو"], disclosure.Lines.Where(line => line.Section == FundDisclosureSection.Equity).Select(line => line.RawName));
+    }
+
     private static void AssertNotBlocked(FundMonthlyDisclosure disclosure) =>
         Assert.False(disclosure.IsBlocked, string.Join(" | ", disclosure.Issues.Select(issue => issue.Code + ":" + issue.Message)));
 
@@ -136,7 +155,7 @@ public sealed class FundMonthlyDisclosureCodalVariants099Tests
         string statement = "صورت وضعیت پرتفوی",
         string changesTitle = "تغییرات طی دوره",
         string[]? names = null,
-        object[][]? rows = null)
+        object?[][]? rows = null)
     {
         names ??= ["فولاد مبارکه", "البرزدارو"];
         rows ??=

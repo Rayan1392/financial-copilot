@@ -96,3 +96,14 @@ Owner, on «ح.گلتاش» (candidates شگل، شگلح، شگلح2–4): «ب
   duplicate rows of one symbol, rights from the base name's mapping and without it). Fund unit/integration tests pass;
   the 2 `FundPortfolioAdminEndpointTests` unauthorized-path failures fail the same on clean `develop`.
 - [ ] Owner reruns the dry-run on 1.58.2 and sends the CSV before applying.
+- [x] Released in v1.58.2 (PR #23). Owner applied; 401 names / 749 lines left.
+
+## Follow-up: non-holding rows, «گام بانک», candidate details (2026-12-05, owner approved design and plan and release 1.58.3 on a card)
+
+- [x] BUG-109: Domain `FundDisclosureRowLabel` judges the name on normalized text: «جمع…» is a total (ends the table);
+  «نقل به/از صفحه…» is a carry-over and «ندارد», «واحدهای صندوق» are placeholders (skipped, the table goes on).
+  Used by `MonthlyDisclosureWorkbookReader` for holdings and deposits. Stored reports: owner runs the stored-report reprocess.
+- [x] «گام بانک» is a bond kind word, so these certificates go by the numbers rule. Most of the 17 remaining ones are not
+  in the catalog at all (e.g. «(اگ051012)» is not found even by its symbol); the catalog gap is a separate package.
+- [x] Needs-review items carry `candidateDetails` («symbol · name · ISIN»); the CSV has a new column «جزئیات نامزدها».
+- [x] Tests: reader (carry-over, placeholder, marked total, rows after the total), label rules, «گام بانک», details; vitest CSV.

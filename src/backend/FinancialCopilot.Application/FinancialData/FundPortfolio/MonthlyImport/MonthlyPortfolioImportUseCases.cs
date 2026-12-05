@@ -18,7 +18,8 @@ public enum FundImportFailure
     AliasTaken,
     SymbolTaken,
     MonthExists,
-    ReportNotFound
+    ReportNotFound,
+    BackfillRunning
 }
 
 public sealed record FundImportCheck(string Code, string Status, string Message, int? Count = null);
@@ -132,18 +133,35 @@ public sealed record FundImportConfirmResult(
 }
 
 /// <summary>
-/// Feature 179: resolves the lines of a disclosure to a matching key. Order: the admin's saved mapping,
-/// then the market catalog (<see cref="FundSecurityMatchIndex"/>), else the line stays unresolved under its own name.
+/// Feature 179: resolves the lines of a disclosure to a matching key. Order: the admin's saved mapping, then the matching
+/// rules (<see cref="FundSecurityResolver"/>, change unresolved-backfill), else the line stays unresolved under its own name.
 /// </summary>
 public static class FundLineResolution
 {
-    public static async Task<(IReadOnlyDictionary<string, FundSecurityMapping> Mappings, IReadOnlyDictionary<string, Guid> Instruments)> ResolveAsync(
+    public static Task<(IReadOnlyDictionary<string, FundSecurityMapping> Mappings, IReadOnlyDictionary<string, Guid> Instruments)> ResolveAsync(
+        FundMonthlyDisclosure disclosure,
+        IFundPortfolioImportStore store,
+        IFundSecurityCatalog catalog,
+        CancellationToken cancellationToken) =>
+        ResolveAsync(disclosure.Lines.Select(line => (line.NormalizedName, (FundEquitySecurityType?)line.Kind)), store, catalog, cancellationToken);
+
+    public static Task<(IReadOnlyDictionary<string, FundSecurityMapping> Mappings, IReadOnlyDictionary<string, Guid> Instruments)> ResolveAsync(
         IEnumerable<string> normalizedNames,
+        IFundPortfolioImportStore store,
+        IFundSecurityCatalog catalog,
+        CancellationToken cancellationToken) =>
+        ResolveAsync(normalizedNames.Select(name => (name, (FundEquitySecurityType?)null)), store, catalog, cancellationToken);
+
+    private static async Task<(IReadOnlyDictionary<string, FundSecurityMapping> Mappings, IReadOnlyDictionary<string, Guid> Instruments)> ResolveAsync(
+        IEnumerable<(string Name, FundEquitySecurityType? Kind)> lines,
         IFundPortfolioImportStore store,
         IFundSecurityCatalog catalog,
         CancellationToken cancellationToken)
     {
-        var names = normalizedNames.Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        var kinds = new Dictionary<string, FundEquitySecurityType?>(StringComparer.Ordinal);
+        foreach (var (name, kind) in lines)
+            if (name.Length > 0 && (!kinds.TryGetValue(name, out var known) || known is null)) kinds[name] = kind;
+        var names = kinds.Keys.ToArray();
         var mappings = await store.GetMappingsAsync(names, cancellationToken);
         var instruments = new Dictionary<string, Guid>(StringComparer.Ordinal);
         foreach (var (name, mapping) in mappings)
@@ -152,8 +170,10 @@ public static class FundLineResolution
         var rest = names.Where(name => !mappings.ContainsKey(name)).ToArray();
         if (rest.Length > 0)
         {
-            var matched = await catalog.MatchAsync(rest, cancellationToken);
-            foreach (var (name, instrument) in matched) instruments[name] = instrument.TradingInstrumentId;
+            var resolver = await catalog.GetResolverAsync(await store.GetFundsAsync(cancellationToken), cancellationToken);
+            foreach (var name in rest)
+                if (resolver.Resolve(name, kinds[name]).Instrument is { } instrument)
+                    instruments[name] = instrument.TradingInstrumentId;
         }
 
         return (mappings, instruments);
@@ -227,7 +247,7 @@ public sealed class PreviewFundPortfolioImportUseCase(
         var alreadyImported = await store.FindReportByFileAsync(sha, cancellationToken);
 
         var (mappings, instruments) = await FundLineResolution.ResolveAsync(
-            disclosure.Lines.Select(line => line.NormalizedName), store, catalog, cancellationToken);
+            disclosure, store, catalog, cancellationToken);
         var context = await FundImportContextBuilder.BuildAsync(disclosure, proposed?.FundId, mappings, instruments, store, cancellationToken);
 
         var preview = new FundPortfolioImportPreviewRecord(Guid.NewGuid(), sha, originalFileName, content.LongLength, actorId,
@@ -284,7 +304,7 @@ public sealed class GetFundImportFundContextUseCase(
         catch (InvalidDataException exception) { return new(null, FundImportFailure.InvalidFile, exception.Message); }
 
         var (mappings, instruments) = await FundLineResolution.ResolveAsync(
-            disclosure.Lines.Select(line => line.NormalizedName), store, catalog, cancellationToken);
+            disclosure, store, catalog, cancellationToken);
         return new(await FundImportContextBuilder.BuildAsync(disclosure, fundId, mappings, instruments, store, cancellationToken), FundImportFailure.None);
     }
 }
@@ -371,7 +391,7 @@ public sealed class ConfirmFundPortfolioImportUseCase(
         if (mappingResult.Failure != FundImportFailure.None) return FundImportConfirmResult.Fail(mappingResult.Failure, mappingResult.Message!);
 
         var (savedMappings, instruments) = await FundLineResolution.ResolveAsync(
-            disclosure.Lines.Select(line => line.NormalizedName), store, catalog, cancellationToken);
+            disclosure, store, catalog, cancellationToken);
         var mappings = new Dictionary<string, FundSecurityMapping>(savedMappings, StringComparer.Ordinal);
         var resolvedInstruments = new Dictionary<string, Guid>(instruments, StringComparer.Ordinal);
         foreach (var choice in mappingResult.Mappings)

@@ -229,6 +229,23 @@ export interface FundBackfillReview {
   lines: number;
   /** One line per candidate: «symbol · name · ISIN». */
   candidateDetails?: string[] | null;
+  /** The catalog rows behind the candidates; the admin may pick one. */
+  candidateInstruments?: FundInstrumentRef[] | null;
+}
+
+/** Change manual-choices: one admin choice for a stored name — a symbol, or «نماد بورسی ندارد». */
+export interface FundSymbolChoice {
+  name: string;
+  tradingInstrumentId: string | null;
+  noListedSymbol: boolean;
+}
+
+export interface FundSymbolChoicesResult {
+  applied: FundBackfillMatched[];
+  noListedSymbol: string[];
+  rejected: { name: string; reason: string }[];
+  busy: boolean;
+  message?: string | null;
 }
 
 export interface FundSymbolBackfillReport {
@@ -249,6 +266,12 @@ export const fundPortfolioAdminApi = {
     financialCopilotApi<FundSymbolBackfillReport>(
       "/api/v1/admin/fund-portfolio-imports/symbol-backfill",
       json("POST", { apply, excludedNames }),
+    ),
+  /** Change manual-choices: at most 1,000 choices; 409 BACKFILL_RUNNING while an apply runs. */
+  symbolChoices: (choices: FundSymbolChoice[]) =>
+    financialCopilotApi<FundSymbolChoicesResult>(
+      "/api/v1/admin/fund-portfolio-imports/symbol-backfill/choices",
+      json("POST", { choices }),
     ),
   preview: (file: File) => {
     const form = new FormData();

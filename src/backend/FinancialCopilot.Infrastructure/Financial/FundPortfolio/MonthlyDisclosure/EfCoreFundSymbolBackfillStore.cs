@@ -58,8 +58,30 @@ public sealed class EfCoreFundSymbolBackfillStore(FinancialProviderDbContext db)
             .Select(row => row.RawValue).Distinct(StringComparer.Ordinal).ToArray();
     }
 
-    public async Task<FundBackfillApplyOutcome> ApplyAsync(
+    public Task<FundBackfillApplyOutcome> ApplyAsync(
         IReadOnlyList<FundBackfillWrite> writes,
+        string actorId,
+        string correlationId,
+        string auditSummary,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken) =>
+        ApplyCoreAsync(writes, [], BackfillFundSecuritySymbolsUseCase.ActorId, "SymbolBackfillApplied", actorId, correlationId, auditSummary, nowUtc, cancellationToken);
+
+    public Task<FundBackfillApplyOutcome> ApplyChoicesAsync(
+        IReadOnlyList<FundBackfillWrite> writes,
+        IReadOnlyList<string> noListedSymbolNames,
+        string actorId,
+        string correlationId,
+        string auditSummary,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken) =>
+        ApplyCoreAsync(writes, noListedSymbolNames, actorId, "SymbolBackfillChoicesApplied", actorId, correlationId, auditSummary, nowUtc, cancellationToken);
+
+    private async Task<FundBackfillApplyOutcome> ApplyCoreAsync(
+        IReadOnlyList<FundBackfillWrite> writes,
+        IReadOnlyList<string> noListedSymbolNames,
+        string mappingActorId,
+        string eventType,
         string actorId,
         string correlationId,
         string auditSummary,
@@ -100,12 +122,12 @@ public sealed class EfCoreFundSymbolBackfillStore(FinancialProviderDbContext db)
                     .Where(row => reportIds.Contains(row.ReportId) && row.TradingInstrumentId != null && row.ResolutionStatus == FundSecurityResolutionStatus.Unresolved)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ResolutionStatus, FundSecurityResolutionStatus.Resolved), cancellationToken);
 
-                await SaveMappingsAsync(writes.Where(write => write.SaveMapping).ToArray(), nowUtc, cancellationToken);
+                await SaveMappingsAsync(writes.Where(write => write.SaveMapping).ToArray(), noListedSymbolNames, mappingActorId, nowUtc, cancellationToken);
                 db.FundPortfolioOperationAudits.Add(new FundPortfolioOperationAuditRow
                 {
-                    Id = Guid.NewGuid(), EventType = "SymbolBackfillApplied", ActorId = Truncate(actorId, 256),
+                    Id = Guid.NewGuid(), EventType = eventType, ActorId = Truncate(actorId, 256),
                     CorrelationId = Truncate(correlationId, 128), CreatedAtUtc = nowUtc,
-                    Summary = Truncate($"names={writes.Count}; lines={written.Values.Sum(item => item.Lines)}; " +
+                    Summary = Truncate($"names={writes.Count}; no-listed-symbol={noListedSymbolNames.Count}; lines={written.Values.Sum(item => item.Lines)}; " +
                                        $"snapshots={written.Values.Sum(item => item.SnapshotRows)}; status-fixed={statusFixed}; {auditSummary}", 1000)
                 });
                 await db.SaveChangesAsync(cancellationToken);
@@ -119,10 +141,15 @@ public sealed class EfCoreFundSymbolBackfillStore(FinancialProviderDbContext db)
         });
     }
 
-    private async Task SaveMappingsAsync(IReadOnlyList<FundBackfillWrite> writes, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    private async Task SaveMappingsAsync(
+        IReadOnlyList<FundBackfillWrite> writes,
+        IReadOnlyList<string> noListedSymbolNames,
+        string mappingActorId,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
     {
-        if (writes.Count == 0) return;
-        var names = writes.Select(write => write.NormalizedName).Distinct(StringComparer.Ordinal).ToArray();
+        if (writes.Count == 0 && noListedSymbolNames.Count == 0) return;
+        var names = writes.Select(write => write.NormalizedName).Concat(noListedSymbolNames).Distinct(StringComparer.Ordinal).ToArray();
         var existing = await db.FundPortfolioGovernedMappings
             .Where(row => row.MappingType == FundPortfolioMappingReviewType.SecurityNameMapping && names.Contains(row.RawValue))
             .ToListAsync(cancellationToken);
@@ -147,7 +174,30 @@ public sealed class EfCoreFundSymbolBackfillStore(FinancialProviderDbContext db)
             row.ResolutionJson = JsonSerializer.Serialize(
                 new EfCoreFundPortfolioImportStore.MappingJson(write.TradingInstrumentId, write.Symbol, linked), EfCoreFundPortfolioImportStore.Json);
             row.IsApproved = true;
-            row.ResolvedByActorId = BackfillFundSecuritySymbolsUseCase.ActorId;
+            row.ResolvedByActorId = Truncate(mappingActorId, 256);
+            row.ResolvedAtUtc = nowUtc;
+        }
+
+        // Change manual-choices: «نماد بورسی ندارد» chosen by the admin; a name already saved to an instrument keeps it.
+        foreach (var name in noListedSymbolNames.Distinct(StringComparer.Ordinal))
+        {
+            var row = existing.FirstOrDefault(item => item.RawValue == name);
+            var saved = row is null ? null : EfCoreFundPortfolioImportStore.ReadMapping(row.RawValue, row.ResolutionJson);
+            if (saved is { TradingInstrumentId: not null } or { NoListedSymbol: true }) continue;
+            if (row is null)
+            {
+                row = new FundPortfolioGovernedMappingRow
+                {
+                    Id = Guid.NewGuid(), MappingType = FundPortfolioMappingReviewType.SecurityNameMapping, RawValue = name
+                };
+                db.FundPortfolioGovernedMappings.Add(row);
+                existing.Add(row);
+            }
+
+            row.NormalizedValue = name;
+            row.ResolutionJson = JsonSerializer.Serialize(new EfCoreFundPortfolioImportStore.MappingJson(null, null, null, true), EfCoreFundPortfolioImportStore.Json);
+            row.IsApproved = true;
+            row.ResolvedByActorId = Truncate(mappingActorId, 256);
             row.ResolvedAtUtc = nowUtc;
         }
     }

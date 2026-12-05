@@ -64,7 +64,6 @@ const navGroups: NavGroup[] = [
         label: "دریافت تولید و فروش ماهانه",
         to: "/admin/getCompanyId",
         icon: Factory,
-        external: true,
       },
     ],
   },

@@ -1,0 +1,72 @@
+import type { FundSymbolBackfillReport } from "@/integrations/financial-copilot/fund-portfolio-admin-client";
+
+// Change 179 «unresolved-backfill»: labels and the CSV of the report of «تطبیق اقلام بی‌نماد».
+
+export const BACKFILL_RULE_LABELS: Record<string, string> = {
+  "saved-mapping": "نگاشت ذخیره‌شده",
+  "linked-name": "پیوند به نام اصلی",
+  "parenthesized-symbol": "نماد داخل پرانتز",
+  "exact-name": "نام یکسان",
+  "fund-unit": "واحد صندوق",
+  "bond-numbers": "اعداد اوراق",
+  rights: "حق تقدم",
+  "needs-review": "نیاز به بررسی",
+};
+
+export const BACKFILL_REASON_LABELS: Record<string, string> = {
+  "no-candidate": "نامزدی پیدا نشد",
+  "several-candidates": "بیش از یک نامزد",
+  "fund-without-instrument": "صندوق ثبت‌شده نماد ندارد",
+  "no-number": "نام اوراق عدد ندارد",
+  "rights-row-missing": "نماد حق تقدم در جدول نمادها نیست",
+  "retired-symbol": "نماد قدیمی حذف‌شده",
+};
+
+/** The rule counts in a fixed order, «نیاز به بررسی» last. */
+export function ruleCountRows(
+  report: FundSymbolBackfillReport,
+): { rule: string; label: string; count: number }[] {
+  const order = Object.keys(BACKFILL_RULE_LABELS);
+  return Object.entries(report.ruleCounts)
+    .sort(([a], [b]) => rank(order, a) - rank(order, b))
+    .map(([rule, count]) => ({ rule, label: BACKFILL_RULE_LABELS[rule] ?? rule, count }));
+}
+
+function rank(order: string[], rule: string): number {
+  const index = order.indexOf(rule);
+  return index < 0 ? order.length : index;
+}
+
+/** One CSV field: quoted when it holds a comma, quote or line break; a leading «=+-@» is neutralised for spreadsheets. */
+export function csvField(value: string | number): string {
+  let text = String(value);
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/**
+ * The report as CSV: UTF-8 with a BOM so Excel shows Persian; columns نام، قاعده، نماد، تعداد ردیف، نامزدها، دلیل.
+ * Matched names first, then the names that need review.
+ */
+export function backfillCsv(report: FundSymbolBackfillReport): string {
+  const header = ["نام", "قاعده", "نماد", "تعداد ردیف", "نامزدها", "دلیل"];
+  const rows: (string | number)[][] = [
+    ...report.matched.map((item) => [
+      item.name,
+      BACKFILL_RULE_LABELS[item.rule] ?? item.rule,
+      item.symbol,
+      item.lines,
+      "",
+      "",
+    ]),
+    ...report.needsReview.map((item) => [
+      item.name,
+      BACKFILL_RULE_LABELS["needs-review"],
+      "",
+      item.lines,
+      item.candidates.join("، "),
+      BACKFILL_REASON_LABELS[item.reason] ?? item.reason,
+    ]),
+  ];
+  return "﻿" + [header, ...rows].map((row) => row.map(csvField).join(",")).join("\r\n") + "\r\n";
+}

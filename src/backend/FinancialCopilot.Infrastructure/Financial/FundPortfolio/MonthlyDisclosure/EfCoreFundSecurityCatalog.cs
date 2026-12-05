@@ -18,12 +18,12 @@ public sealed class EfCoreFundSecurityCatalog(FinancialIngestionDbContext db, IM
     private const string CacheKey = "fund-portfolio-179:security-catalog";
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(10);
 
-    public async Task<IReadOnlyDictionary<string, FundInstrumentRef>> MatchAsync(
-        IReadOnlyCollection<string> normalizedNames,
+    public async Task<FundSecurityResolver> GetResolverAsync(
+        IReadOnlyList<FundIdentity> funds,
         CancellationToken cancellationToken)
     {
         var index = await LoadAsync(cancellationToken);
-        return index.Matcher.Match(normalizedNames);
+        return new FundSecurityResolver(index.Matcher, funds);
     }
 
     public async Task<IReadOnlyList<FundInstrumentRef>> SearchAsync(

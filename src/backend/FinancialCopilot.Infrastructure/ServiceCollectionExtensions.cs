@@ -128,6 +128,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGetFundImportFundContextUseCase, GetFundImportFundContextUseCase>();
         services.AddScoped<IConfirmFundPortfolioImportUseCase, ConfirmFundPortfolioImportUseCase>();
         services.AddScoped<IFundAdminUseCases, FundAdminUseCases>();
+        services.AddScoped<IFundSymbolBackfillStore, EfCoreFundSymbolBackfillStore>();
+        services.AddScoped<IBackfillFundSecuritySymbolsUseCase, BackfillFundSecuritySymbolsUseCase>();
         AddCodalFundPortfolioFetch(services);
         // Feature 179 slice 2: the fund card, computed on read; the same store class serves both roles.
         services.AddScoped<IFundPortfolioCardStore>(provider => (EfCoreFundPortfolioImportStore)provider.GetRequiredService<IFundPortfolioImportStore>());

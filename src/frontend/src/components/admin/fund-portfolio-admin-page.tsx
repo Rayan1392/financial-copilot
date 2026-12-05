@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { CodalFetchPanel } from "./codal-fetch-panel";
 import { FundsTable } from "./fund-portfolio-funds-table";
 import { FundInstrumentPicker } from "./fund-instrument-picker";
+import { FundSymbolBackfillPanel } from "./fund-symbol-backfill-panel";
 
 // Feature 179 — /admin/fund-portfolio: import a monthly disclosure workbook (preview → confirm) and list the funds.
 
@@ -356,6 +357,8 @@ export function FundPortfolioAdminPage() {
       </section>
 
       <CodalFetchPanel funds={funds} onProgress={onCodalProgress} />
+
+      <FundSymbolBackfillPanel onApplied={loadFunds} />
 
       <FundsTable
         funds={funds}

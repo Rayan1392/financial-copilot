@@ -1,6 +1,6 @@
 # Design Proposal: Buyers Of All-Green Shares («کدام صندوق‌ها / سهامداران عمده سهام سه‌سبز خریدند؟»)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-05 (decision card «تأیید با پیشنهادها»: Q1–Q4 = OQ-375–OQ-378 as proposed)
 
 ## Feature Folder
 

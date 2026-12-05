@@ -4,6 +4,7 @@ import {
   type CodalFetchItem,
   type CodalFetchRunView,
 } from "@/integrations/financial-copilot/fund-portfolio-codal-client";
+import { compareFundsBySymbol } from "./fund-label";
 
 // Change 179 «funds-table-redesign» — search, sort and paging of the «صندوق‌ها» table, and what a Codal run means for
 // each fund row. Pure functions; the component only renders them.
@@ -34,7 +35,13 @@ export function filterFunds(funds: FundAdminSummary[], query: string): FundAdmin
   const needle = normalizeSearch(query);
   if (!needle) return funds;
   return funds.filter((item) =>
-    [item.fund.symbol, item.fund.officialName, item.fund.nameInReports, ...item.fund.aliases]
+    [
+      item.fund.symbol,
+      item.fund.officialName,
+      item.fund.nameInReports,
+      item.fund.codalSymbol,
+      ...item.fund.aliases,
+    ]
       .filter((value): value is string => !!value)
       .some((value) => normalizeSearch(value).includes(needle)),
   );
@@ -45,7 +52,8 @@ const collator = new Intl.Collator("fa");
 function compare(a: FundAdminSummary, b: FundAdminSummary, key: SortKey): number {
   switch (key) {
     case "symbol":
-      return collator.compare(a.fund.symbol ?? "", b.fund.symbol ?? "");
+      // Change unlisted-funds: funds without a symbol after the others, by name.
+      return compareFundsBySymbol(a.fund, b.fund);
     case "name":
       return collator.compare(fundName(a), fundName(b));
     case "months":

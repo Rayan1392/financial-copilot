@@ -66,24 +66,24 @@ registration of all Codal funds.
 
 ## Acceptance Criteria
 
-- [ ] AC-01 A preview of an unlisted fund's workbook can be confirmed with «این صندوق نماد بورسی ندارد»; the fund is stored
+- [x] AC-01 A preview of an unlisted fund's workbook can be confirmed with «این صندوق نماد بورسی ندارد»; the fund is stored
       with `FundSymbol` and `TradingInstrumentId` null and the given Codal symbol and aliases.
-- [ ] AC-02 The next month's workbook of that fund is proposed automatically (same report name, or a name equal to its
+- [x] AC-02 The next month's workbook of that fund is proposed automatically (same report name, or a name equal to its
       Codal symbol / an alias) and confirmed into the same fund.
-- [ ] AC-03 Creating an unlisted fund whose name equals an existing fund's name after normalization (ي/ك, ZWNJ, spaces),
+- [x] AC-03 Creating an unlisted fund whose name equals an existing fund's name after normalization (ي/ك, ZWNJ, spaces),
       or whose Codal symbol/alias equals an existing fund's name/Codal symbol/alias, is refused with «این صندوق از قبل با
       نام «…» ثبت شده؛ آن را انتخاب کنید.» and the existing fund's id; the UI offers to select it.
-- [ ] AC-04 Two unlisted funds coexist with `FundSymbol = NULL` (PostgreSQL, `UX_InvestmentFunds_FundSymbol`).
-- [ ] AC-05 A fund registered by the Codal fetch with no catalog unit has `FundSymbol = null` and `CodalSymbol` set; the
+- [x] AC-04 Two unlisted funds coexist with `FundSymbol = NULL` (PostgreSQL, `UX_InvestmentFunds_FundSymbol`).
+- [x] AC-05 A fund registered by the Codal fetch with no catalog unit has `FundSymbol = null` and `CodalSymbol` set; the
       same fund uploaded by hand (or the reverse order) resolves to one record.
-- [ ] AC-06 An umbrella sub-fund registered without a catalog unit is still found by the symbol in the attachment
+- [x] AC-06 An umbrella sub-fund registered without a catalog unit is still found by the symbol in the attachment
       description on the next run.
-- [ ] AC-07 The cleanup dry-run lists every affected fund (current symbol, Codal symbol after, alias added, whether the
+- [x] AC-07 The cleanup dry-run lists every affected fund (current symbol, Codal symbol after, alias added, whether the
       catalog now has a fund unit with that symbol) without writing; apply writes exactly those rows and a second apply
       changes nothing.
-- [ ] AC-08 Chat «پرتفوی پیشرو مفید» (alias) and a message with the Codal symbol answer with that unlisted fund's card;
+- [x] AC-08 Chat «پرتفوی پیشرو مفید» (alias) and a message with the Codal symbol answer with that unlisted fund's card;
       chat routing of listed funds is unchanged.
-- [ ] AC-09 Funds table, «همهٔ صندوق‌ها», candidate lists and the fund page show the name, «بدون نماد» and the Codal
+- [x] AC-09 Funds table, «همهٔ صندوق‌ها», candidate lists and the fund page show the name, «بدون نماد» and the Codal
       symbol for an unlisted fund; nothing shows «—» as its only identity.
 
 ## Assumptions

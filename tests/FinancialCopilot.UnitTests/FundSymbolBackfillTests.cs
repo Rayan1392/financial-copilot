@@ -196,6 +196,81 @@ public sealed class FundSymbolBackfillTests
         Assert.Equal(["البرز", "والبر"], result.Candidates.Order().ToArray());
     }
 
+    // ---- Board variants and rights rows are never candidates (owner, 2026-12-05) ----
+
+    [Fact]
+    public void RightsName_IgnoresTheNumberedBoardsOfTheRightsRow()
+    {
+        var goltash = Guid.NewGuid();
+        FundCatalogEntry[] catalog =
+        [
+            Row("شگل", "گلتاش", "IRO1GLTS0001", "گلتاش", goltash),
+            Row("شگلح", "ح . گلتاش", "", "گلتاش", goltash),
+            Row("شگلح2", "ح . گلتاش", "", "گلتاش", goltash),
+            Row("شگلح3", "ح . گلتاش", "", "گلتاش", goltash),
+            Row("شگلح4", "ح . گلتاش", "", "گلتاش", goltash)
+        ];
+
+        var rights = Resolver(catalog).Resolve(FundSecurityName.Normalize("ح.گلتاش"));
+        var share = Resolver(catalog).Resolve(FundSecurityName.Normalize("گلتاش"));
+
+        Assert.Equal("شگلح", rights.Instrument?.Symbol);
+        Assert.Equal("شگل", share.Instrument?.Symbol);
+    }
+
+    [Fact]
+    public void FundUnit_OnSeveralBoards_IsTheMainBoardSymbol()
+    {
+        const string name = "صندوق س.انارنماد ارزش-درسهام";
+        FundCatalogEntry[] catalog =
+        [
+            Row("انار", name, "IRTKANAR0001"), Row("انار2", name, "IRT3ANAR0001"),
+            Row("انار3", name, "IRT3ANAR0002"), Row("انار4", name, "IRT3ANAR0003")
+        ];
+
+        Assert.Equal("انار", Resolver(catalog).Resolve(FundSecurityName.Normalize(name)).Instrument?.Symbol);
+    }
+
+    [Fact]
+    public void Bond_OnSeveralBoards_IsTheMainBoardSymbol()
+    {
+        FundCatalogEntry[] catalog =
+        [
+            Row("فاران06", "مرابحه داروسازي فاران14060510", "IRB3FRN60001"),
+            Row("فاران062", "مرابحه داروسازي فاران14060510", "IRB3FRN60002"),
+            Row("فاران064", "مرابحه داروسازي فاران14060510", "IRB3FRN60004")
+        ];
+
+        Assert.Equal("فاران06", Resolver(catalog).Resolve(FundSecurityName.Normalize("مرابحه داروسازی فاران14060510")).Instrument?.Symbol);
+    }
+
+    [Fact]
+    public void NumberedSymbol_OfAnotherIssuer_IsStillACandidate()
+    {
+        FundCatalogEntry[] catalog =
+        [
+            Row("اراد19", "مرابحه عام دولت-ش.خ0512", "IRB5MF190001"),
+            Row("اراد193", "مرابحه عام دولت-ش.خ0512", "IRB5MK930001")
+        ];
+
+        var result = Resolver(catalog).Resolve(FundSecurityName.Normalize("مرابحه عام دولت-ش.خ0512"));
+
+        Assert.Null(result.Instrument);
+        Assert.Equal(["اراد19", "اراد193"], result.Candidates.Order().ToArray());
+    }
+
+    [Fact]
+    public void DuplicateRowsOfOneSymbolAndName_AreOneSecurity()
+    {
+        FundCatalogEntry[] catalog =
+        [
+            Row("پترول", "تكميلي پتروشيمي خليج فارس", "IRO1PTRL0001", "تکمیلی پتروشیمی خلیج فارس", Guid.NewGuid()),
+            Row("پترول", "تكميلي پتروشيمي خليج فارس", "IRO1PTRO0001", "تکمیلی پتروشیمی خلیج فارس", Guid.NewGuid(), active: false)
+        ];
+
+        Assert.Equal("IRO1PTRL0001", Resolver(catalog).Resolve(FundSecurityName.Normalize("تکمیلی پتروشیمی خلیج فارس (پترول)")).Instrument?.Isin);
+    }
+
     // ---- The use case ----
 
     [Fact]
@@ -284,6 +359,40 @@ public sealed class FundSymbolBackfillTests
         Assert.Empty(backfill.Applied);
         var review = Assert.Single(report.NeedsReview);
         Assert.Equal((FundSecurityReviewReasons.MappingPointsToShare, "ولانا"), (review.Reason, review.Candidates.Single()));
+    }
+
+    [Fact]
+    public async Task ARightsNameWithoutCandidates_TakesTheRightsOfItsBaseNamesSavedShare()
+    {
+        // 2026-12-05: «آریا دانا (تقدم)» had no candidate; «آریا دانا» is saved to the share, so its rights row is share + «ح».
+        var name = FundSecurityName.Normalize("آریا دانا (تقدم)");
+        var shareName = FundSecurityName.Normalize("آریا دانا");
+        var backfill = new FakeBackfillStore([new(name, FundEquitySecurityType.PreemptiveRight, 1, 2)], []);
+        var import = new FakeImportStore(Funds, new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal)
+        {
+            [shareName] = new(shareName, Catalog[0].Instrument.TradingInstrumentId, "فولاد", null)
+        });
+        var useCase = new BackfillFundSecuritySymbolsUseCase(backfill, import, new FakeCatalog(), new CountingNotifier(), TimeProvider.System);
+
+        var report = (await useCase.ExecuteAsync(apply: false, [], "admin", "corr", CancellationToken.None)).Report!;
+
+        var matched = Assert.Single(report.Matched);
+        Assert.Equal((name, "rights", "فولادح"), (matched.Name, matched.Rule, matched.Symbol));
+        Assert.Empty(report.NeedsReview);
+    }
+
+    [Fact]
+    public async Task ARightsNameWhoseBaseNameIsNotSaved_StillNeedsReview()
+    {
+        var name = FundSecurityName.Normalize("آریا دانا (تقدم)");
+        var backfill = new FakeBackfillStore([new(name, FundEquitySecurityType.PreemptiveRight, 1, 2)], []);
+        var import = new FakeImportStore(Funds, new Dictionary<string, FundSecurityMapping>(StringComparer.Ordinal));
+        var useCase = new BackfillFundSecuritySymbolsUseCase(backfill, import, new FakeCatalog(), new CountingNotifier(), TimeProvider.System);
+
+        var report = (await useCase.ExecuteAsync(apply: false, [], "admin", "corr", CancellationToken.None)).Report!;
+
+        Assert.Empty(report.Matched);
+        Assert.Equal(FundSecurityReviewReasons.NoCandidate, Assert.Single(report.NeedsReview).Reason);
     }
 
     private static (BackfillFundSecuritySymbolsUseCase UseCase, FakeBackfillStore Backfill, CountingNotifier Notifier) UseCase()

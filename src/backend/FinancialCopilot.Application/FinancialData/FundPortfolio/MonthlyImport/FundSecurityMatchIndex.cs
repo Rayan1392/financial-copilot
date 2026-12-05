@@ -123,7 +123,8 @@ public sealed class FundSecurityMatchIndex
         if (kinds.Count == 0 || numbers.Count == 0) return FundIndexMatch.None;
         var rows = _bonds.Where(bond => bond.Kinds.Any(kinds.Contains) && numbers.All(bond.Numbers.Contains)).Select(bond => bond.Entry).ToArray();
         if (rows.Length == 0) return FundIndexMatch.None;
-        var securities = rows.GroupBy(row => FundSecurityName.Normalize(row.Instrument.Symbol), StringComparer.Ordinal)
+        var securities = WithoutBoardVariantsAndRights(rows)
+            .GroupBy(row => SymbolKey(row.Instrument.Symbol), StringComparer.Ordinal)
             .Select(group => PreferredRow(group).Instrument).ToArray();
         return new FundIndexMatch(true, securities.Length == 1 ? securities[0] : null, securities);
     }
@@ -155,8 +156,75 @@ public sealed class FundSecurityMatchIndex
     private static FundIndexMatch Decide(IReadOnlyList<FundCatalogEntry> candidates)
     {
         if (candidates.Count == 0) return FundIndexMatch.None;
-        var securities = Securities(candidates).Select(rows => PreferredRow(rows).Instrument).ToArray();
+        var securities = OnePerSymbol(Securities(WithoutBoardVariantsAndRights(candidates)).Select(PreferredRow))
+            .Select(row => row.Instrument).ToArray();
         return new FundIndexMatch(true, securities.Length == 1 ? securities[0] : null, securities);
+    }
+
+    /// <summary>
+    /// Change unresolved-backfill, follow-up 2026-12-05 (owner: never offer numbered symbols): drops a candidate whose
+    /// symbol is another candidate's symbol plus one digit (TSETMC board variants such as شگلح۲, انار۳, فاران۰۶۲ next to
+    /// شگلح, انار, فاران۰۶) when both belong to one issuer, then a rights row («…ح») whose share is also a candidate.
+    /// The rights rule still finds the rights row through the share's symbol, and a name in parentheses still picks it.
+    /// </summary>
+    internal static IReadOnlyList<FundCatalogEntry> WithoutBoardVariantsAndRights(IReadOnlyList<FundCatalogEntry> candidates)
+    {
+        var rows = candidates.Distinct().ToArray();
+        var bySymbol = rows.GroupBy(row => SymbolKey(row.Instrument.Symbol), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
+
+        bool IsBoardVariant(FundCatalogEntry row)
+        {
+            var symbol = SymbolKey(row.Instrument.Symbol);
+            return symbol.Length > 1 && char.IsDigit(symbol[^1]) &&
+                   bySymbol.TryGetValue(symbol[..^1], out var mains) && mains.Any(main => SameIssuer(row, main));
+        }
+
+        var mainBoard = rows.Where(row => !IsBoardVariant(row)).ToArray();
+        var mainSymbols = mainBoard.Select(row => SymbolKey(row.Instrument.Symbol)).ToHashSet(StringComparer.Ordinal);
+        return mainBoard
+            .Where(row => SymbolKey(row.Instrument.Symbol) is var symbol &&
+                          !(symbol.Length > 1 && symbol.EndsWith(RightsSuffix, StringComparison.Ordinal) && mainSymbols.Contains(symbol[..^1])))
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Securities that came out with the same symbol and the same name (instrument or company name) are one security: the
+    /// catalog keeps duplicate rows of one share under two company records. A symbol whose rows carry different names
+    /// (an old company whose symbol was reused, BUG-095) stays several securities for the admin.
+    /// </summary>
+    private static IEnumerable<FundCatalogEntry> OnePerSymbol(IEnumerable<FundCatalogEntry> preferredRows)
+    {
+        var kept = new List<(FundCatalogEntry Row, HashSet<string> Names)>();
+        foreach (var row in preferredRows)
+        {
+            var names = NamesOf(row).Append(row.Instrument.Name).Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(FundSecurityName.CompactKey).Where(key => key.Length > 0).ToHashSet(StringComparer.Ordinal);
+            var same = kept.FindIndex(other => SymbolKey(other.Row.Instrument.Symbol) == SymbolKey(row.Instrument.Symbol) && other.Names.Overlaps(names));
+            if (same < 0) { kept.Add((row, names)); continue; }
+            names.UnionWith(kept[same].Names);
+            kept[same] = (PreferredRow([kept[same].Row, row]), names);
+        }
+
+        return kept.Select(entry => entry.Row);
+    }
+
+    private const string RightsSuffix = "ح";
+
+    private static string SymbolKey(string symbol) =>
+        new(FundSecurityName.Normalize(symbol)
+            .Where(character => !char.IsWhiteSpace(character) && character != '\u200c')
+            .Select(character => char.IsDigit(character) ? (char)('0' + (int)char.GetNumericValue(character)) : character)
+            .ToArray());
+
+    /// <summary>One issuer: the same catalog company, or the same ISIN issuer code (characters 5–8), or neither row has an ISIN.</summary>
+    private static bool SameIssuer(FundCatalogEntry variant, FundCatalogEntry main)
+    {
+        if (variant.CompanyId is { } company && main.CompanyId == company) return true;
+        var (isin, mainIsin) = (variant.Instrument.Isin ?? string.Empty, main.Instrument.Isin ?? string.Empty);
+        if (isin.Length == 0 && mainIsin.Length == 0) return true;
+        return isin.Length >= 8 && mainIsin.Length >= 8 &&
+               string.Equals(isin.Substring(4, 4), mainIsin.Substring(4, 4), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

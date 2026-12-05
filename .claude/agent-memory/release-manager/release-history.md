@@ -3,6 +3,14 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.61.0
+
+- Released on 2026-12-05 (MINOR: one Added, three Fixed). One tag for everything on develop at the owner's request:
+  BUG-110 multi-sheet fund workbook import and stored-report rebuild (PR #26, migration
+  `Change179MultiSheetRebuild`), BUG-111 subscription counts (PR #28), funds with no exchange symbol (PR #29), admin
+  data menu (PR #30). The Telegram `/ask` line stays held back under `[Unreleased]`.
+- After deploy: owner runs «بازخوانی کامل از فایل ذخیره‌شده» dry-run on `/admin/fund-portfolio` (BUG-110 Gate C).
+
 ## Releases 1.41.3–1.43.0 (moved from MEMORY.md on 2026-12-02)
 
 ### Release 1.43.0

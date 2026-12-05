@@ -166,6 +166,14 @@ go only to rule f (base symbol + «ح»); `RetiredSymbol` names never use rule c
 **non-null** wrong instruments (§3.6), which the backfill deliberately does not do. Merge order: backfill first, this
 change rebased on it.
 
+**Agreed with that thread (2026-12-05):** it adds Domain `FundSecurityNameRules.Clean(name)` → `FundCleanName(Name,
+IsRights, IsRetiredSymbol)` (file `FundSecurityNameCleanup.cs`; rights markers «ح.», «حق تقدم», «(تقدم)», «(حق تقدم)»;
+retired marker «نماد قدیمی»/«نمادقدیمی»/«حذف شده» in parentheses) and Application `FundSecurityResolver.Resolve(name, kind?)`
+(rights → symbol+«ح» only, else needs review «rights-row-missing»; retired → needs review «retired-symbol», never matched).
+This change reuses those instead of a separate `Qualifiers` helper (§3.1-1 becomes: `FundInstrumentKindRule` uses
+`Clean(name).IsRights`; `PartlyPaid` stays with the existing OQ-310 rule), and the live import and the reprocess (§3.6)
+call the same resolver.
+
 ## 4. Tests
 
 Golden dataset: the Ebtekar workbook as `tests/…/Fixtures/FundPortfolio/ebtekar-1405-08.xlsx` (public Codal report).

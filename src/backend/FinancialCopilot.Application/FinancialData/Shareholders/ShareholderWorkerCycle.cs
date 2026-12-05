@@ -59,11 +59,9 @@ public sealed class ShareholderWorkerCycle(
     /// <summary>Handles the due scheduled moment, if any and not yet recorded.</summary>
     public async Task<ShareholderCycleResult> RunDueSlotAsync(string owner, CancellationToken cancellationToken)
     {
-        if (!settings.Enabled || !settings.ScheduleEnabled) return new ShareholderCycleResult(ShareholderCycleOutcome.Idle);
-        var now = timeProvider.GetUtcNow();
-        if (settings.Schedule.DueSlot(now, ShareholderSyncSettings.CatchUpWindow) is not { } slot ||
-            await runs.IsSlotRecordedAsync(slot, cancellationToken))
+        if (await settings.PendingAttemptAsync(runs, timeProvider.GetUtcNow(), cancellationToken) is not { } attempt)
             return new ShareholderCycleResult(ShareholderCycleOutcome.Idle);
+        var slot = attempt.Moment;
         if (await runs.GetActiveAllSymbolsRunAsync(cancellationToken) is not null)
             return new ShareholderCycleResult(ShareholderCycleOutcome.Deferred, slot);
 

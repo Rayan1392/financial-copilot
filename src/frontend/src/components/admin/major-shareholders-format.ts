@@ -22,6 +22,12 @@ export function scheduleSlotLabel(slot: string) {
   return `${persianDays[day] ?? day} ${faDigits(time ?? "")}`.trim();
 }
 
+/** Change «schedule-retry»: the follow-up rule under the slot list; null when follow-ups are off. */
+export function scheduleRetryLabel(minutes: number | null | undefined) {
+  if (!minutes || minutes <= 0) return null;
+  return `اگر نوبتی دادهٔ تازه پیدا نکند، هر ${faDigits(String(minutes))} دقیقه تا ساعت ۲۴ همان روز دوباره تلاش می‌شود؛ با اولین دریافت موفق تا نوبت بعد متوقف می‌شود.`;
+}
+
 /** The backend answers refusals with `{ error }`, which the shared helper does not read; the status says enough. */
 export function describeShareholdersError(error: unknown): string {
   if (error instanceof FinancialCopilotApiError) {

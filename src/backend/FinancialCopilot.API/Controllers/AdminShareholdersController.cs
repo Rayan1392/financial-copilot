@@ -75,7 +75,8 @@ public sealed class AdminShareholdersController(
             backfill.Run is null ? null : ToResponse(backfill.Run),
             backfill.OrdinaryShares,
             (int)backfill.DelayBetweenRequests.TotalMilliseconds,
-            backfill.MaxDays));
+            backfill.MaxDays,
+            status.FollowUpMinutes));
     }
 
     /// <summary>Change «history-backfill»: queues the read of the lists of earlier days, for all symbols or one.</summary>

@@ -31,6 +31,7 @@ import {
   SHAREHOLDERS_SWITCH_KEY,
   describeShareholdersError,
   isBackfillActive,
+  scheduleRetryLabel,
   scheduleSlotLabel,
 } from "./major-shareholders-format";
 import {
@@ -304,6 +305,11 @@ export function MajorShareholdersPage() {
                   </li>
                 ))}
               </ul>
+              {scheduleRetryLabel(status.scheduleRetryMinutes) && (
+                <p className="mt-2 text-[11px] leading-5 text-slate-500">
+                  {scheduleRetryLabel(status.scheduleRetryMinutes)}
+                </p>
+              )}
             </div>
           </div>
         </SectionCard>

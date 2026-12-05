@@ -135,6 +135,25 @@ public sealed record FundImportConfirmResult(
 /// Feature 179: resolves the lines of a disclosure to a matching key. Order: the admin's saved mapping,
 /// then the market catalog (<see cref="FundSecurityMatchIndex"/>), else the line stays unresolved under its own name.
 /// </summary>
+/// <summary>
+/// Change portfolio-accuracy (BUG-107): a name whose words change the instrument never takes the company's share by
+/// name. A rights line («ح.», «حق تقدم», «(تقدم)») takes only a rights row (ISIN «IRR…», or a symbol ending in «ح»); a
+/// line marked as the old, removed symbol takes no catalog match at all (an admin mapping still applies).
+/// </summary>
+public static class FundIdentityGuard
+{
+    public static bool MayTake(string normalizedName, FundInstrumentRef instrument)
+    {
+        if (FundSecurityName.IsRetiredSymbol(normalizedName)) return false;
+        if (FundInstrumentKindRule.Classify(FundDisclosureSection.Equity, normalizedName) != FundEquitySecurityType.PreemptiveRight) return true;
+        return IsRightsRow(instrument);
+    }
+
+    public static bool IsRightsRow(FundInstrumentRef instrument) =>
+        instrument.Isin.StartsWith("IRR", StringComparison.OrdinalIgnoreCase) ||
+        FundSecurityName.Normalize(instrument.Symbol).EndsWith('ح');
+}
+
 public static class FundLineResolution
 {
     public static async Task<(IReadOnlyDictionary<string, FundSecurityMapping> Mappings, IReadOnlyDictionary<string, Guid> Instruments)> ResolveAsync(
@@ -153,7 +172,9 @@ public static class FundLineResolution
         if (rest.Length > 0)
         {
             var matched = await catalog.MatchAsync(rest, cancellationToken);
-            foreach (var (name, instrument) in matched) instruments[name] = instrument.TradingInstrumentId;
+            foreach (var (name, instrument) in matched)
+                if (FundIdentityGuard.MayTake(name, instrument))
+                    instruments[name] = instrument.TradingInstrumentId;
         }
 
         return (mappings, instruments);

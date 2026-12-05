@@ -1,6 +1,6 @@
 # Tasks: portfolio-accuracy
 
-Status: Gate A: Approved by Kamran on 2026-12-05 — plan proposed, Gate B not approved
+Status: Gate B: Approved by Kamran on 2026-12-05 (decision card «تأیید Gate B»)
 
 ## Feature Folder
 

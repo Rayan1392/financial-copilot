@@ -10,6 +10,7 @@ import {
   Database,
   Factory,
   History as HistoryIcon,
+  Landmark,
   Layers3,
   LoaderCircle,
   MessagesSquare,
@@ -259,6 +260,12 @@ export function AdminPage({ user }: { user: AuthUser }) {
       description: "ورود گزارش ماهانهٔ صندوق‌ها",
       icon: PieChart,
     },
+    hasPermission(user, adminPermissions.dataSyncManage) && {
+      to: "/admin/data/shareholders" as const,
+      label: "سهامداران عمده",
+      description: "دریافت و جست‌وجوی سهامداران عمدهٔ نمادها",
+      icon: Landmark,
+    },
     (hasPermission(user, adminPermissions.noavaranMonthlyBackfillExecute) ||
       hasPermission(user, adminPermissions.dataSyncManage)) && {
       to: "/admin/getCompanyId" as const,
@@ -267,7 +274,11 @@ export function AdminPage({ user }: { user: AuthUser }) {
       icon: Factory,
     },
   ].filter(Boolean) as {
-    to: "/admin/data" | "/admin/fund-portfolio" | "/admin/getCompanyId";
+    to:
+      | "/admin/data"
+      | "/admin/fund-portfolio"
+      | "/admin/data/shareholders"
+      | "/admin/getCompanyId";
     label: string;
     description: string;
     icon: typeof Users;

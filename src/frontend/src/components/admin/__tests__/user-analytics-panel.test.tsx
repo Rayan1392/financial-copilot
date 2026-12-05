@@ -44,6 +44,11 @@ const cube: AdminUserAnalyticsCube = {
   subscriptionBreakdownAvailable: true,
   reportingTimeZone: "Asia/Tehran",
   asOfUtc: "2026-11-09T08:00:00Z",
+  planSources: [
+    { plan: "Free", source: "tahlilapp", users: 10 },
+    { plan: "Plus", source: "manual", users: 1 },
+    { plan: "Plus", source: "tahlilapp", users: 3 },
+  ],
 };
 
 describe("UserAnalyticsPanel", () => {
@@ -97,6 +102,8 @@ describe("UserAnalyticsPanel", () => {
             planCode: "Plus",
             effectiveFromUtc: "2026-10-01T08:00:00Z",
             effectiveToUtc: null,
+            source: "tahlilapp",
+            lastExternalSyncAtUtc: "2026-11-09T07:00:00Z",
           },
         ],
         nextCursor: "next-plus-page",
@@ -115,6 +122,8 @@ describe("UserAnalyticsPanel", () => {
             planCode: "Plus",
             effectiveFromUtc: null,
             effectiveToUtc: null,
+            source: "manual",
+            lastExternalSyncAtUtc: null,
           },
         ],
         nextCursor: null,
@@ -123,10 +132,15 @@ describe("UserAnalyticsPanel", () => {
       });
 
     render(<UserAnalyticsPanel />);
-    fireEvent.click(await screen.findByRole("button", { name: /Plus.*مشاهدهٔ فهرست/ }));
+    const plusButton = await screen.findByRole("button", { name: /Plus.*مشاهدهٔ فهرست/ });
+    expect(within(plusButton).getByText("تحلیل‌اپ ۳ · دستی ۱")).toBeInTheDocument();
+    fireEvent.click(plusButton);
 
     expect(await screen.findByText("plus@example.test")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "تاریخ فعال‌سازی" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "منبع" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "آخرین همگام‌سازی" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "تحلیل‌اپ" })).toBeInTheDocument();
     expect(adminApi.subscriptionUsers).toHaveBeenNthCalledWith(1, "Plus", {
       pageSize: 20,
       cursor: null,
@@ -135,6 +149,8 @@ describe("UserAnalyticsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "صفحهٔ بعد" }));
     expect(await screen.findByText("plus-two@example.test")).toBeInTheDocument();
     expect(screen.getByText("نامشخص")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "دستی" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "—" })).toBeInTheDocument();
     expect(adminApi.subscriptionUsers).toHaveBeenNthCalledWith(2, "Plus", {
       pageSize: 20,
       cursor: "next-plus-page",

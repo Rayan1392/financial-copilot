@@ -173,6 +173,7 @@ describe("FundPortfolioAdminPage", () => {
     expect(fundPortfolioAdminApi.confirm).toHaveBeenCalledWith("preview-1", {
       fundId: "fund-1",
       newFund: null,
+      unlistedFund: null,
       mappings: [
         {
           rawName: "بیمه زندگی کاریزما50%تادیه",
@@ -269,6 +270,92 @@ describe("FundPortfolioAdminPage", () => {
       ),
     );
     expect(await screen.findByRole("status")).toHaveTextContent("گزارش جایگزین شد");
+  });
+
+  describe("change unlisted-funds", () => {
+    const pishro = "صندوق سرمایه گذاری مشترک پیشرو مفید";
+    const unlistedPreview = () =>
+      preview({
+        fundNameInReport: pishro,
+        proposedFund: null,
+        suggestedShortName: "پیشرو مفید",
+      });
+
+    it("«این صندوق نماد بورسی ندارد» swaps the symbol search for name, Codal symbol and other names", async () => {
+      vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(unlistedPreview());
+      vi.mocked(fundPortfolioAdminApi.fundContext).mockResolvedValue({
+        fundId: null,
+        existingMonth: null,
+        previousMonthOnFile: false,
+        checks: [],
+        issues: [],
+      });
+      vi.mocked(fundPortfolioAdminApi.confirm).mockResolvedValue({
+        outcome: "Imported",
+        reportId: "r1",
+        fundId: "fund-9",
+        revision: 1,
+        lineCount: 113,
+        unresolvedCount: 0,
+        message: null,
+      });
+      render(<FundPortfolioAdminPage />);
+      chooseFile();
+
+      fireEvent.click(await screen.findByLabelText("این صندوق نماد بورسی ندارد"));
+      expect(screen.getByTestId("unlisted-fund-fields")).toBeInTheDocument();
+      expect(screen.getByLabelText("نام صندوق")).toHaveValue(pishro);
+      expect(screen.getByLabelText("نام‌های دیگر")).toHaveValue("پیشرو مفید");
+      fireEvent.change(screen.getByLabelText("نماد کدال"), { target: { value: "پیشرو سهام" } });
+      fireEvent.click(screen.getByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" }));
+
+      await waitFor(() => expect(fundPortfolioAdminApi.confirm).toHaveBeenCalled());
+      expect(fundPortfolioAdminApi.confirm).toHaveBeenCalledWith(
+        "preview-1",
+        expect.objectContaining({
+          fundId: null,
+          newFund: null,
+          unlistedFund: {
+            fundName: pishro,
+            codalSymbol: "پیشرو سهام",
+            officialName: null,
+            aliases: ["پیشرو مفید"],
+          },
+        }),
+      );
+    });
+
+    it("a fund already registered is offered instead", async () => {
+      vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(unlistedPreview());
+      vi.mocked(fundPortfolioAdminApi.fundContext).mockResolvedValue({
+        fundId: "fund-1",
+        existingMonth: null,
+        previousMonthOnFile: false,
+        checks: [],
+        issues: [],
+      });
+      vi.mocked(fundPortfolioAdminApi.confirm).mockRejectedValueOnce(
+        new FinancialCopilotApiError(
+          "این صندوق از قبل با نام «اهرم» ثبت شده؛ آن را انتخاب کنید.",
+          409,
+          undefined,
+          undefined,
+          "FUND_EXISTS",
+          { existingFundId: "fund-1" },
+        ),
+      );
+      render(<FundPortfolioAdminPage />);
+      chooseFile();
+      fireEvent.click(await screen.findByLabelText("این صندوق نماد بورسی ندارد"));
+      fireEvent.click(screen.getByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" }));
+
+      fireEvent.click(await screen.findByRole("button", { name: "انتخاب همین صندوق" }));
+
+      expect(screen.getByRole("combobox", { name: "صندوق" })).toHaveValue("fund-1");
+      await waitFor(() =>
+        expect(fundPortfolioAdminApi.fundContext).toHaveBeenCalledWith("preview-1", "fund-1"),
+      );
+    });
   });
 
   describe("change fund-selection-by-symbol (BUG-101)", () => {

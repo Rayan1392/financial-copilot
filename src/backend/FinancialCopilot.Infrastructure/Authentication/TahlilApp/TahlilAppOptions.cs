@@ -80,6 +80,15 @@ public sealed class TahlilAppRevalidationOptions
 
     /// <summary>Maximum age of a successful sync before a last-known paid plan lapses to Free (Design §11: 6 h).</summary>
     public int StaleGraceHours { get; set; } = 6;
+
+    /// <summary>
+    /// Also revalidate Free (and never-synchronised) identities in the background, so a purchase made in TahlilApp
+    /// is observed without the buyer opening SapioAI again (BUG-111). Paid identities are always revalidated first.
+    /// </summary>
+    public bool IncludeFree { get; set; } = true;
+
+    /// <summary>A Free identity is revalidated in the background once its last successful sync is this old.</summary>
+    public int FreeStatusTtlHours { get; set; } = 6;
 }
 
 public sealed class TahlilAppOptionsValidator : IValidateOptions<TahlilAppOptions>
@@ -130,6 +139,11 @@ public sealed class TahlilAppOptionsValidator : IValidateOptions<TahlilAppOption
         if (revalidation.StaleGraceHours is < 1 or > 24)
         {
             failures.Add("Revalidation:StaleGraceHours must be between 1 and 24.");
+        }
+
+        if (revalidation.FreeStatusTtlHours is < 1 or > 24)
+        {
+            failures.Add("Revalidation:FreeStatusTtlHours must be between 1 and 24.");
         }
 
         foreach (var (externalPlan, sapinoPlan) in options.PlanMap)

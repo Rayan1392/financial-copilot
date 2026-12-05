@@ -39,14 +39,47 @@ import { CodalFetchPanel } from "./codal-fetch-panel";
 import { FundsTable } from "./fund-portfolio-funds-table";
 import { FundInstrumentPicker } from "./fund-instrument-picker";
 import { FundSymbolBackfillPanel } from "./fund-symbol-backfill-panel";
+import { FundStoredRebuildPanel } from "./fund-stored-rebuild-panel";
 import { FundStoredReprocessPanel } from "./fund-stored-reprocess-panel";
+import { UnlistedFundCleanupPanel } from "./unlisted-fund-cleanup-panel";
+import {
+  compareFundsBySymbol,
+  fundOptionLabel,
+  fundShortName,
+} from "@/lib/fund-portfolio/fund-label";
 
 // Feature 179 — /admin/fund-portfolio: import a monthly disclosure workbook (preview → confirm) and list the funds.
 
 type FundChoice =
   | { mode: "unset" }
   | { mode: "existing"; fundId: string }
-  | { mode: "new"; instrument: FundInstrumentRef | null; aliases: string };
+  | {
+      mode: "new";
+      instrument: FundInstrumentRef | null;
+      aliases: string;
+      /** Change unlisted-funds: «این صندوق نماد بورسی ندارد»; then name and Codal symbol replace the symbol search. */
+      unlisted: boolean;
+      name: string;
+      codalSymbol: string;
+    };
+
+function newFundChoice(preview: FundImportPreview | null): FundChoice {
+  return {
+    mode: "new",
+    instrument: null,
+    aliases: "",
+    unlisted: false,
+    name: preview?.fundNameInReport ?? "",
+    codalSymbol: "",
+  };
+}
+
+function splitAliases(value: string): string[] {
+  return value
+    .split(/[،,]/u)
+    .map((alias) => alias.trim())
+    .filter(Boolean);
+}
 
 const KIND_LABELS: Record<string, string> = {
   OrdinaryEquity: "سهم",
@@ -89,6 +122,8 @@ export function FundPortfolioAdminPage() {
   const [notice, setNotice] = useState<string | null>(null);
   // Change fund-selection-by-symbol: the fund-dependent checks are reloaded for the chosen fund; only the newest answer counts.
   const [fundContextLoading, setFundContextLoading] = useState(false);
+  // Change unlisted-funds: the registered fund a FUND_EXISTS refusal named, offered as the choice.
+  const [existingFundId, setExistingFundId] = useState<string | null>(null);
   const fundContextRequest = useRef(0);
 
   const [fundsLoading, setFundsLoading] = useState(true);
@@ -136,6 +171,7 @@ export function FundPortfolioAdminPage() {
     setError(null);
     setNeedsReplace(false);
     setNotice(null);
+    setExistingFundId(null);
   };
 
   // BUG-093: every change of the line choices is kept in this browser under the file's SHA-256.
@@ -164,7 +200,7 @@ export function FundPortfolioAdminPage() {
           ? { mode: "existing", fundId: value.proposedFund.fundId }
           : (value.fundCandidates?.length ?? 0) > 1
             ? { mode: "unset" }
-            : { mode: "new", instrument: null, aliases: "" },
+            : newFundChoice(value),
       );
       setNeedsReplace(value.existingMonth !== null);
     } catch (caught) {
@@ -224,24 +260,35 @@ export function FundPortfolioAdminPage() {
       setError("صندوق را با نماد انتخاب کنید.");
       return;
     }
-    if (fundChoice.mode === "new" && !fundChoice.instrument) {
-      setError("نماد صندوق را انتخاب کنید.");
+    if (fundChoice.mode === "new" && !fundChoice.unlisted && !fundChoice.instrument) {
+      setError("نماد صندوق را انتخاب کنید یا «این صندوق نماد بورسی ندارد» را بزنید.");
       return;
     }
+    if (fundChoice.mode === "new" && fundChoice.unlisted && !fundChoice.name.trim()) {
+      setError("نام صندوق را وارد کنید.");
+      return;
+    }
+    setExistingFundId(null);
     setBusy(true);
     setError(null);
     const send = (target: FundImportPreview, lineChoices: Record<string, LineChoice>) =>
       fundPortfolioAdminApi.confirm(target.previewId, {
         fundId: fundChoice.mode === "existing" ? fundChoice.fundId : null,
         newFund:
-          fundChoice.mode === "new" && fundChoice.instrument
+          fundChoice.mode === "new" && !fundChoice.unlisted && fundChoice.instrument
             ? {
                 tradingInstrumentId: fundChoice.instrument.tradingInstrumentId,
                 officialName: target.fundNameInReport,
-                aliases: fundChoice.aliases
-                  .split(/[،,]/u)
-                  .map((alias) => alias.trim())
-                  .filter(Boolean),
+                aliases: splitAliases(fundChoice.aliases),
+              }
+            : null,
+        unlistedFund:
+          fundChoice.mode === "new" && fundChoice.unlisted
+            ? {
+                fundName: fundChoice.name.trim() || null,
+                codalSymbol: fundChoice.codalSymbol.trim() || null,
+                officialName: null,
+                aliases: splitAliases(fundChoice.aliases),
               }
             : null,
         mappings: buildMappings(target.unresolved, lineChoices),
@@ -268,6 +315,12 @@ export function FundPortfolioAdminPage() {
     } catch (caught) {
       if (caught instanceof FinancialCopilotApiError && caught.code === "MONTH_EXISTS")
         setNeedsReplace(true);
+      if (
+        caught instanceof FinancialCopilotApiError &&
+        caught.code === "FUND_EXISTS" &&
+        typeof caught.extensions.existingFundId === "string"
+      )
+        setExistingFundId(caught.extensions.existingFundId);
       setError(caught instanceof Error ? caught.message : "ثبت گزارش انجام نشد.");
     } finally {
       setBusy(false);
@@ -338,6 +391,20 @@ export function FundPortfolioAdminPage() {
             className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
           >
             {error}
+            {existingFundId && preview && (
+              <button
+                type="button"
+                onClick={() => {
+                  const id = existingFundId;
+                  setExistingFundId(null);
+                  setError(null);
+                  void chooseFund({ mode: "existing", fundId: id });
+                }}
+                className="ms-2 rounded-md border border-destructive/40 px-2 py-0.5 text-xs font-medium hover:bg-destructive/10"
+              >
+                انتخاب همین صندوق
+              </button>
+            )}
           </p>
         )}
 
@@ -362,6 +429,9 @@ export function FundPortfolioAdminPage() {
       <FundSymbolBackfillPanel onApplied={loadFunds} />
 
       <FundStoredReprocessPanel onApplied={loadFunds} />
+      <FundStoredRebuildPanel onApplied={loadFunds} />
+
+      <UnlistedFundCleanupPanel onApplied={loadFunds} />
 
       <FundsTable
         funds={funds}
@@ -608,7 +678,7 @@ function FundChooser({
       {(preview.fundCandidates?.length ?? 0) > 1 && (
         <p className="rounded-lg border border-gold/40 bg-gold/10 px-2 py-1 text-[11px]">
           نام این گزارش با چند صندوق یکی است (
-          {preview.fundCandidates!.map((fund) => fund.symbol ?? fund.nameInReports).join("، ")}
+          {preview.fundCandidates!.map((fund) => fundShortName(fund)).join("، ")}
           )؛ صندوق را با نماد انتخاب کنید.
         </p>
       )}
@@ -618,7 +688,7 @@ function FundChooser({
         onChange={(event) =>
           onChoice(
             event.target.value === "new"
-              ? { mode: "new", instrument: null, aliases: "" }
+              ? newFundChoice(preview)
               : event.target.value === "unset"
                 ? { mode: "unset" }
                 : { mode: "existing", fundId: event.target.value },
@@ -628,10 +698,10 @@ function FundChooser({
       >
         {choice.mode === "unset" && <option value="unset">— صندوق را انتخاب کنید —</option>}
         {[...funds]
-          .sort((a, b) => (a.fund.symbol ?? "").localeCompare(b.fund.symbol ?? "", "fa"))
+          .sort((a, b) => compareFundsBySymbol(a.fund, b.fund))
           .map((item) => (
             <option key={item.fund.fundId} value={item.fund.fundId}>
-              {item.fund.symbol ?? "—"} · {item.fund.officialName ?? item.fund.nameInReports}
+              {fundOptionLabel(item.fund)}
             </option>
           ))}
         <option value="new">صندوق جدید…</option>
@@ -646,17 +716,72 @@ function FundChooser({
       )}
       {choice.mode === "new" && (
         <div className="space-y-2">
-          <FundInstrumentPicker
-            kind="fund"
-            value={choice.instrument}
-            onChange={(instrument) => onChoice({ ...choice, instrument })}
-          />
-          <input
-            value={choice.aliases}
-            onChange={(event) => onChoice({ ...choice, aliases: event.target.value })}
-            placeholder="نام‌هایی که کاربر تایپ می‌کند، با «،» جدا (مثلاً اهرم)"
-            className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs"
-          />
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={choice.unlisted}
+              onChange={(event) =>
+                onChoice({
+                  ...choice,
+                  unlisted: event.target.checked,
+                  // OQ-372: the short name is offered once, as a name users type in chat.
+                  aliases:
+                    event.target.checked && !choice.aliases.trim()
+                      ? (preview.suggestedShortName ?? "")
+                      : choice.aliases,
+                })
+              }
+            />
+            این صندوق نماد بورسی ندارد
+          </label>
+          {choice.unlisted ? (
+            <div className="space-y-2" data-testid="unlisted-fund-fields">
+              <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+                نام صندوق
+                <input
+                  aria-label="نام صندوق"
+                  value={choice.name}
+                  onChange={(event) => onChoice({ ...choice, name: event.target.value })}
+                  className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+                نماد کدال (اختیاری)
+                <input
+                  aria-label="نماد کدال"
+                  value={choice.codalSymbol}
+                  maxLength={40}
+                  onChange={(event) => onChoice({ ...choice, codalSymbol: event.target.value })}
+                  placeholder="مثلاً پیشرو سهام"
+                  className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+                نام‌های دیگر
+                <input
+                  aria-label="نام‌های دیگر"
+                  value={choice.aliases}
+                  onChange={(event) => onChoice({ ...choice, aliases: event.target.value })}
+                  placeholder="نام‌هایی که کاربر در چت تایپ می‌کند، با «،» جدا (مثلاً پیشرو مفید)"
+                  className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                />
+              </label>
+            </div>
+          ) : (
+            <>
+              <FundInstrumentPicker
+                kind="fund"
+                value={choice.instrument}
+                onChange={(instrument) => onChoice({ ...choice, instrument })}
+              />
+              <input
+                value={choice.aliases}
+                onChange={(event) => onChoice({ ...choice, aliases: event.target.value })}
+                placeholder="نام‌هایی که کاربر تایپ می‌کند، با «،» جدا (مثلاً اهرم)"
+                className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs"
+              />
+            </>
+          )}
         </div>
       )}
     </div>

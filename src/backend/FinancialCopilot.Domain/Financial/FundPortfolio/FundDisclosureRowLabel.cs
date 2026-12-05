@@ -9,8 +9,17 @@ public enum FundDisclosureRowKind
     /// <summary>The section total («جمع», «جمع کل»): it closes the table.</summary>
     Total,
 
-    /// <summary>A page carry-over line of a printed table («نقل به صفحه بعد», «نقل از صفحه قبل»): skipped, the table goes on.</summary>
-    CarryOver,
+    /// <summary>
+    /// The running total carried out to the next page («جمع نقل به صفحه بعد», «نقل به صفحه بعد»): not a holding and not
+    /// the end of the table; BUG-110 checks it against the sum of the lines read so far.
+    /// </summary>
+    CarryOut,
+
+    /// <summary>
+    /// The running total carried in from the previous page («جمع نقل از صفحه قبل»), usually the first row of a
+    /// continuation sheet: not a holding; BUG-110 checks it against the sum of the earlier pages.
+    /// </summary>
+    CarryIn,
 
     /// <summary>A row that holds no item («ندارد», a «واحدهای صندوق» subheading): skipped, the table goes on.</summary>
     Placeholder
@@ -23,15 +32,19 @@ public enum FundDisclosureRowKind
 /// </summary>
 public static class FundDisclosureRowLabel
 {
-    private static readonly string[] CarryOverPrefixes = ["نقلبهصفحه", "نقلازصفحه", "انتقالبهصفحه", "انتقالازصفحه"];
+    // BUG-110: «جمع نقل از صفحه قبل» starts with «جمع» too, so the carry words are tested first, with or without «جمع».
+    private static readonly string[] CarryOutPrefixes = ["نقلبهصفحه", "انتقالبهصفحه", "نقلبهبرگ", "انتقالبهبرگ"];
+    private static readonly string[] CarryInPrefixes = ["نقلازصفحه", "انتقالازصفحه", "نقلازبرگ", "انتقالازبرگ"];
     private static readonly string[] PlaceholderLabels = ["ندارد", "واحدهایصندوق", "واحدهاصندوق"];
 
     public static FundDisclosureRowKind Classify(string? name)
     {
         var compact = FundSecurityName.Normalize(name).Replace(" ", string.Empty, StringComparison.Ordinal).Trim('-', '–', '_', '.', ':');
         if (compact.Length == 0) return FundDisclosureRowKind.Placeholder;
+        var carry = compact.StartsWith("جمع", StringComparison.Ordinal) ? compact["جمع".Length..] : compact;
+        if (CarryInPrefixes.Any(prefix => carry.StartsWith(prefix, StringComparison.Ordinal))) return FundDisclosureRowKind.CarryIn;
+        if (CarryOutPrefixes.Any(prefix => carry.StartsWith(prefix, StringComparison.Ordinal))) return FundDisclosureRowKind.CarryOut;
         if (compact.StartsWith("جمع", StringComparison.Ordinal)) return FundDisclosureRowKind.Total;
-        if (CarryOverPrefixes.Any(prefix => compact.StartsWith(prefix, StringComparison.Ordinal))) return FundDisclosureRowKind.CarryOver;
         if (PlaceholderLabels.Contains(compact, StringComparer.Ordinal)) return FundDisclosureRowKind.Placeholder;
         return FundDisclosureRowKind.Item;
     }

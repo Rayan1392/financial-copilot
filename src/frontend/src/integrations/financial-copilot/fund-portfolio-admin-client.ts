@@ -9,6 +9,10 @@ export type FundIdentity = {
   symbol: string | null;
   tradingInstrumentId: string | null;
   aliases: string[];
+  /** Change unlisted-funds: the Codal symbol (an unlisted fund's only symbol). */
+  codalSymbol?: string | null;
+  /** Change unlisted-funds: the fund has no exchange symbol. */
+  isUnlisted?: boolean;
 };
 
 export type StoredFundReportRef = {
@@ -90,6 +94,8 @@ export type FundImportPreview = {
   previousMonthOnFile: boolean;
   /** Change fund-selection-by-symbol: funds whose report name equals this one, when there are several (no proposal then). */
   fundCandidates?: FundIdentity[] | null;
+  /** Change unlisted-funds (OQ-372): the report name without «صندوق سرمایه‌گذاری مشترک», offered as a chat name. */
+  suggestedShortName?: string | null;
   sections: {
     equityRows: number;
     heldAtMonthEnd: number;
@@ -126,8 +132,32 @@ export type FundImportMappingChoice = {
 export type FundImportConfirmBody = {
   fundId: string | null;
   newFund: { tradingInstrumentId: string; officialName: string | null; aliases: string[] } | null;
+  /** Change unlisted-funds: «این صندوق نماد بورسی ندارد». */
+  unlistedFund?: {
+    fundName: string | null;
+    codalSymbol: string | null;
+    officialName: string | null;
+    aliases: string[];
+  } | null;
   mappings: FundImportMappingChoice[];
   replaceExisting: boolean;
+};
+
+/** Change unlisted-funds: one fund the cleanup moves (dry run) or moved (apply). */
+export type UnlistedFundCleanupItem = {
+  fundId: string;
+  fundName: string;
+  currentSymbol: string;
+  codalSymbolBefore: string | null;
+  codalSymbolAfter: string;
+  aliasAdded: string | null;
+  catalogHasFundUnit: boolean;
+};
+
+export type UnlistedFundCleanupReport = {
+  applied: boolean;
+  changed: number;
+  items: UnlistedFundCleanupItem[];
 };
 
 export type FundImportConfirmResult = {
@@ -160,6 +190,8 @@ export type FundAdminReport = {
   lineCount: number;
   issueCount: number;
   unresolvedCount: number;
+  /** BUG-110: the items do not add up to the workbook's totals. */
+  isIncomplete?: boolean;
 };
 
 export type FundAdminDetail = { summary: FundAdminSummary; reports: FundAdminReport[] };
@@ -202,6 +234,30 @@ export type FundReprocessResult = {
   reportsChanged: number;
   rowsChanged: number;
   changes: FundReprocessChange[];
+  needsReview: FundReprocessReviewItem[];
+};
+
+/** BUG-110: one report «بازخوانی کامل» rebuilds (or would, in a dry run). Values are rial. */
+export type FundRebuildItem = {
+  reportId: string;
+  fundName: string;
+  month: string | null;
+  linesBefore: number;
+  linesAfter: number;
+  valueBefore: number;
+  valueAfter: number;
+  depositsBefore: number;
+  depositsAfter: number;
+  sheetsAdded: string[];
+  newIssueCodes: string[];
+  newReportId: string | null;
+};
+
+export type FundRebuildResult = {
+  mode: "dry-run" | "apply";
+  reports: number;
+  reportsChanged: number;
+  items: FundRebuildItem[];
   needsReview: FundReprocessReviewItem[];
 };
 
@@ -293,10 +349,22 @@ export const fundPortfolioAdminApi = {
       `/api/v1/admin/fund-portfolio-imports/${encodeURIComponent(previewId)}/confirm`,
       json("POST", body),
     ),
+  /** Change unlisted-funds: Codal symbols kept as a fund's symbol by older Codal runs (dry-run unless apply is true). */
+  unlistedFundCleanup: (apply: boolean) =>
+    financialCopilotApi<UnlistedFundCleanupReport>(
+      "/api/v1/admin/fund-portfolio-imports/unlisted-fund-cleanup",
+      json("POST", { apply }),
+    ),
   /** Change portfolio-accuracy: re-derives stored reports (dry-run unless apply is true). */
   reprocess: (apply: boolean) =>
     financialCopilotApi<FundReprocessResult>(
       "/api/v1/admin/fund-portfolio-imports/reprocess",
+      json("POST", { apply }),
+    ),
+  /** BUG-110: «بازخوانی کامل» of stored reports (dry-run unless apply is true). */
+  rebuild: (apply: boolean) =>
+    financialCopilotApi<FundRebuildResult>(
+      "/api/v1/admin/fund-portfolio-imports/rebuild",
       json("POST", { apply }),
     ),
   funds: () => financialCopilotApi<FundAdminSummary[]>("/api/v1/admin/funds"),

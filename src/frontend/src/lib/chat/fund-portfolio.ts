@@ -106,6 +106,8 @@ export interface FundPortfolioCard {
     deposits: number;
     other: number;
     equityIncludesRights?: boolean;
+    /** BUG-110: «گواهی سپرده کالایی», not part of equity. */
+    commodityCertificates?: number;
   };
   holdingsCount: number;
   topTenWeight: number;
@@ -136,6 +138,10 @@ export interface FundPortfolioCard {
   dataQuality?: { name: string; code: string; difference: number }[] | null;
   transferPurchases?: number;
   transferSales?: number;
+  /** BUG-110: commodity certificates, listed apart from the equity holdings. */
+  commodityCertificates?: FundPortfolioHolding[] | null;
+  /** BUG-110: completeness issue codes; non-empty when the report does not add up to the workbook's totals. */
+  completenessIssues?: string[] | null;
 }
 
 /** The result of loading another month for the chips inside the card. It never rejects. */

@@ -114,4 +114,6 @@ Ideas and deferred work that are not yet a spec.
 - Feature 183: a Bale bot reading the same catalog; the topic and question ids and the `ask.t.v1:` / `ask.q.v1:` callbacks do not depend on the messenger.
 - Telegram: the link prompt for a user without a linked account still says «حساب Financial Copilot»; other bot texts are English («Why», «Dismiss», «Confirm»). Review the bot's wording as one change.
 - Frontend lint: `npm run lint` reports about 1,100 formatting errors in 81 files not touched by Feature 183 (browser scripts, `get-company-id-page.tsx`, service worker files); seen 2026-12-04 with `endOfLine: auto`.
+- BUG-110 follow-up: the income sheet («درآمد سود سهام» and similar) may also continue on several sheets; the reader still reads its first page only.
+- BUG-110 follow-up: an empty template sheet (no items, only headers) raises an Error `HOLDINGS_HEADER_LAYOUT` (Ebtekar, Ahrom), which sets `NeedsReview`; it should be a Warning or nothing.
 - Feature 181 «schedule-retry»: a shareholder list TSETMC still had not published by 24:00 is never stored by the daily run, and the history backfill only reads days before each symbol's oldest list. A one-day gap backfill (owner raised 2026-12-05).

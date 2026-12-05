@@ -181,7 +181,10 @@ public enum FundDisclosureSection
 {
     Equity,
     FundUnits,
-    FixedIncome
+    FixedIncome,
+
+    /// <summary>BUG-110: «سرمایه‌گذاری در گواهی سپرده کالایی» (gold, silver, copper … certificates).</summary>
+    CommodityCertificates
 }
 
 /// <summary>Feature 179: the kind of a disclosed line, decided from its section and its name.</summary>
@@ -195,17 +198,25 @@ public static class FundInstrumentKindRule
                 return FundEquitySecurityType.InvestmentFundUnit;
             case FundDisclosureSection.FixedIncome:
                 return FundEquitySecurityType.FixedIncomeSecurity;
+            case FundDisclosureSection.CommodityCertificates:
+                return FundEquitySecurityType.CommodityCertificate;
         }
 
         var name = normalizedName.Trim();
         if (name.StartsWith("اختیار", StringComparison.Ordinal)) return FundEquitySecurityType.Option;
-        if (name.StartsWith("شمش", StringComparison.Ordinal) || name.StartsWith("گواهی سپرده", StringComparison.Ordinal) ||
-            name.StartsWith("سکه", StringComparison.Ordinal) || name.StartsWith("گواهی سکه", StringComparison.Ordinal))
-            return FundEquitySecurityType.CommodityCertificate;
+        if (IsCommodityName(name)) return FundEquitySecurityType.CommodityCertificate;
         if (name.StartsWith("ح.", StringComparison.Ordinal) || name.StartsWith("ح ", StringComparison.Ordinal) ||
             name.Contains("حق تقدم", StringComparison.Ordinal) || FundSecurityNameRules.Clean(name).IsRights)
             return FundEquitySecurityType.PreemptiveRight;
         return FundEquitySecurityType.OrdinaryEquity;
+    }
+
+    /// <summary>A commodity certificate by its name: «شمش …», «گواهی سپرده …», «سکه …», «گواهی سکه …».</summary>
+    public static bool IsCommodityName(string normalizedName)
+    {
+        var name = normalizedName.Trim();
+        return name.StartsWith("شمش", StringComparison.Ordinal) || name.StartsWith("گواهی سپرده", StringComparison.Ordinal) ||
+               name.StartsWith("سکه", StringComparison.Ordinal) || name.StartsWith("گواهی سکه", StringComparison.Ordinal);
     }
 }
 

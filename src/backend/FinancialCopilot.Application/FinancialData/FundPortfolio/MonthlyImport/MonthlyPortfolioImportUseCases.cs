@@ -19,7 +19,9 @@ public enum FundImportFailure
     SymbolTaken,
     MonthExists,
     ReportNotFound,
-    BackfillRunning
+    BackfillRunning,
+    /// <summary>Change «unlisted-funds»: a fund with this name, Codal symbol or alias is registered; the result names it.</summary>
+    FundExists
 }
 
 public sealed record FundImportCheck(string Code, string Status, string Message, int? Count = null);
@@ -72,7 +74,8 @@ public sealed record FundImportPreview(
     IReadOnlyList<FundImportUnresolvedLine> Unresolved,
     IReadOnlyList<string> Sheets,
     bool CanConfirm,
-    IReadOnlyList<FundIdentity>? FundCandidates = null);
+    IReadOnlyList<FundIdentity>? FundCandidates = null,
+    string? SuggestedShortName = null);
 
 /// <summary>
 /// Change fund-selection-by-symbol: what the preview says about one chosen fund, or about a new fund
@@ -96,7 +99,10 @@ public sealed record FundImportNewFund(Guid TradingInstrumentId, string? Officia
 /// 2026-12-04): its symbol (from the letter, or a sub-fund's from the workbook description) and Codal's company name.
 /// Linked to the catalog's fund unit when exactly one has that symbol; otherwise registered without a market instrument.
 /// </summary>
-public sealed record FundImportCodalFund(string Symbol, string? CompanyName);
+/// <param name="LetterCodalSymbol">
+/// Change «unlisted-funds»: the Codal symbol of the letter (an umbrella's symbol for a sub-fund); null: <c>Symbol</c>.
+/// </param>
+public sealed record FundImportCodalFund(string Symbol, string? CompanyName, string? LetterCodalSymbol = null);
 
 /// <summary>The admin's choice for one name: a symbol, a link to another name, or no listed symbol (BUG-095).</summary>
 public sealed record FundImportMappingChoice(string Name, Guid? TradingInstrumentId, string? LinkedName, bool NoListedSymbol = false);
@@ -109,7 +115,8 @@ public sealed record FundImportConfirmRequest(
     bool ReplaceExisting,
     string ActorId,
     string CorrelationId,
-    FundImportCodalFund? CodalFund = null);
+    FundImportCodalFund? CodalFund = null,
+    FundImportUnlistedFund? UnlistedFund = null);
 
 public enum FundImportOutcome
 {
@@ -128,8 +135,8 @@ public sealed record FundImportConfirmResult(
     FundImportFailure Failure,
     string? Message = null)
 {
-    public static FundImportConfirmResult Fail(FundImportFailure failure, string message) =>
-        new(null, null, null, null, 0, 0, failure, message);
+    public static FundImportConfirmResult Fail(FundImportFailure failure, string message, Guid? fundId = null) =>
+        new(null, null, fundId, null, 0, 0, failure, message);
 }
 
 /// <summary>
@@ -302,7 +309,8 @@ public sealed class PreviewFundPortfolioImportUseCase(
             FundImportSummary.Sections(disclosure), FundImportSummary.Changes(disclosure),
             context.Checks, context.Issues, unresolved, disclosure.Sheets.Select(sheet => sheet.Name).ToArray(),
             CanConfirm: !disclosure.IsBlocked && alreadyImported is null,
-            FundCandidates: candidates.Count > 1 ? candidates : []), FundImportFailure.None);
+            FundCandidates: candidates.Count > 1 ? candidates : [],
+            SuggestedShortName: UnlistedFundRules.SuggestShortName(disclosure.FundNameInReport)), FundImportFailure.None);
     }
 }
 
@@ -408,7 +416,8 @@ public sealed class ConfirmFundPortfolioImportUseCase(
 
         var funds = await store.GetFundsAsync(cancellationToken);
         var fundResult = await ResolveFundAsync(request, disclosure, funds, cancellationToken);
-        if (fundResult.Failure != FundImportFailure.None) return FundImportConfirmResult.Fail(fundResult.Failure, fundResult.Message!);
+        if (fundResult.Failure != FundImportFailure.None)
+            return FundImportConfirmResult.Fail(fundResult.Failure, fundResult.Message!, fundResult.Existing?.FundId);
         var (fund, isNewFund) = (fundResult.Fund!, fundResult.IsNew);
 
         var active = isNewFund ? null : await store.GetActiveReportAsync(fund.FundId, periodEnd, cancellationToken);
@@ -455,7 +464,7 @@ public sealed class ConfirmFundPortfolioImportUseCase(
         return new(outcome, reportId, fund.FundId, revision, disclosure.Lines.Count, unresolved, FundImportFailure.None);
     }
 
-    private async Task<(FundIdentity? Fund, bool IsNew, FundImportFailure Failure, string? Message)> ResolveFundAsync(
+    private async Task<(FundIdentity? Fund, bool IsNew, FundImportFailure Failure, string? Message, FundIdentity? Existing)> ResolveFundAsync(
         FundImportConfirmRequest request,
         FundMonthlyDisclosure disclosure,
         IReadOnlyList<FundIdentity> funds,
@@ -465,57 +474,91 @@ public sealed class ConfirmFundPortfolioImportUseCase(
         {
             var existing = funds.FirstOrDefault(fund => fund.FundId == fundId);
             return existing is null
-                ? (null, false, FundImportFailure.FundNotFound, "صندوق انتخاب‌شده پیدا نشد.")
-                : (existing, false, FundImportFailure.None, null);
+                ? (null, false, FundImportFailure.FundNotFound, "صندوق انتخاب‌شده پیدا نشد.", null)
+                : (existing, false, FundImportFailure.None, null, null);
+        }
+
+        if (request.NewFund is not null && request.UnlistedFund is not null)
+            return (null, false, FundImportFailure.FundRequired, "یا نماد صندوق را انتخاب کنید یا «این صندوق نماد بورسی ندارد» را.", null);
+        if (request.UnlistedFund is { } unlisted)
+        {
+            var registered = UnlistedFundRules.Register(unlisted, disclosure.FundNameInReport, funds);
+            return (registered.Fund, registered.Fund is not null, registered.Failure, registered.Message, registered.Existing);
         }
 
         if (request.NewFund is null && request.CodalFund is { } codalFund)
             return await ResolveCodalFundAsync(codalFund, disclosure, funds, cancellationToken);
         if (request.NewFund is not { } newFund)
-            return (null, false, FundImportFailure.FundRequired, "صندوق را انتخاب کنید یا نماد صندوق جدید را مشخص کنید.");
+            return (null, false, FundImportFailure.FundRequired, "صندوق را انتخاب کنید یا نماد صندوق جدید را مشخص کنید.", null);
         var instruments = await catalog.GetManyAsync([newFund.TradingInstrumentId], cancellationToken);
         if (!instruments.TryGetValue(newFund.TradingInstrumentId, out var instrument))
-            return (null, false, FundImportFailure.InstrumentNotFound, "نماد صندوق در کاتالوگ پیدا نشد.");
+            return (null, false, FundImportFailure.InstrumentNotFound, "نماد صندوق در کاتالوگ پیدا نشد.", null);
         if (funds.Any(fund => fund.TradingInstrumentId == instrument.TradingInstrumentId ||
                               string.Equals(fund.Symbol, instrument.Symbol, StringComparison.Ordinal)))
-            return (null, false, FundImportFailure.SymbolTaken, $"صندوقی با نماد {instrument.Symbol} از قبل وجود دارد؛ آن را انتخاب کنید.");
+            return (null, false, FundImportFailure.SymbolTaken, $"صندوقی با نماد {instrument.Symbol} از قبل وجود دارد؛ آن را انتخاب کنید.", null);
 
         var aliasCheck = FundMatching.ValidateAliases(newFund.Aliases.Append(instrument.Symbol), funds, exceptFundId: null);
-        if (aliasCheck.Failure != FundImportFailure.None) return (null, false, aliasCheck.Failure, aliasCheck.Message);
+        if (aliasCheck.Failure != FundImportFailure.None) return (null, false, aliasCheck.Failure, aliasCheck.Message, null);
         var nameInReport = disclosure.FundNameInReport?.Trim();
         return (new FundIdentity(Guid.NewGuid(), string.IsNullOrWhiteSpace(nameInReport) ? instrument.Name : nameInReport,
             string.IsNullOrWhiteSpace(newFund.OfficialName) ? nameInReport : newFund.OfficialName.Trim(),
-            instrument.Symbol, instrument.TradingInstrumentId, aliasCheck.Aliases), true, FundImportFailure.None, null);
+            instrument.Symbol, instrument.TradingInstrumentId, aliasCheck.Aliases), true, FundImportFailure.None, null, null);
     }
 
     /// <summary>
-    /// Change «codal-fetch-skip-stored»: the fund named by Codal. An existing fund with that symbol (or alias) is used as it is;
-    /// otherwise a new fund is made, linked to the catalog fund unit when exactly one has that symbol.
+    /// Change «codal-fetch-skip-stored», unified by «unlisted-funds»: the fund named by Codal. An existing fund is used as it
+    /// is when exactly one carries the symbol (own symbol, alias or Codal symbol) or, failing that, the report's name. A new
+    /// fund is linked to the catalog's fund unit when exactly one free unit has that symbol; otherwise it is an unlisted
+    /// fund: no exchange symbol, the letter's Codal symbol, and the symbol named in the attachment kept as an alias when it
+    /// differs (an umbrella sub-fund is found by it on the next run).
     /// </summary>
-    private async Task<(FundIdentity? Fund, bool IsNew, FundImportFailure Failure, string? Message)> ResolveCodalFundAsync(
+    private async Task<(FundIdentity? Fund, bool IsNew, FundImportFailure Failure, string? Message, FundIdentity? Existing)> ResolveCodalFundAsync(
         FundImportCodalFund codalFund,
         FundMonthlyDisclosure disclosure,
         IReadOnlyList<FundIdentity> funds,
         CancellationToken cancellationToken)
     {
-        var symbol = codalFund.Symbol.Trim();
-        var key = FundSecurityName.Normalize(symbol).Replace(" ", string.Empty, StringComparison.Ordinal);
-        if (key.Length == 0) return (null, false, FundImportFailure.FundRequired, "کدال نماد صندوق را نداد.");
-        static string Key(string? value) => FundSecurityName.Normalize(value).Replace(" ", string.Empty, StringComparison.Ordinal);
-        var existing = funds.Where(fund => Key(fund.Symbol) == key || fund.Aliases.Any(alias => Key(alias) == key)).ToArray();
-        if (existing.Length == 1) return (existing[0], false, FundImportFailure.None, null);
-        if (existing.Length > 1) return (null, false, FundImportFailure.SymbolTaken, $"نماد «{symbol}» به بیش از یک صندوق می‌خورد.");
+        var symbol = FundSecurityName.Normalize(codalFund.Symbol);
+        var key = UnlistedFundRules.Key(symbol);
+        if (key.Length == 0) return (null, false, FundImportFailure.FundRequired, "کدال نماد صندوق را نداد.", null);
+        var letterSymbol = FundSecurityName.Normalize(codalFund.LetterCodalSymbol);
+        if (letterSymbol.Length == 0) letterSymbol = symbol;
+        var letterKey = UnlistedFundRules.Key(letterSymbol);
+        var sameLetter = letterKey == key;
+
+        // A sub-fund is never found by its umbrella's Codal symbol: several sub-funds share it.
+        var existing = funds.Where(fund => UnlistedFundRules.Key(fund.Symbol) == key ||
+                                           fund.Aliases.Any(alias => UnlistedFundRules.Key(alias) == key) ||
+                                           (sameLetter && UnlistedFundRules.Key(fund.CodalSymbol) == key)).ToArray();
+        if (existing.Length == 1) return (existing[0], false, FundImportFailure.None, null, null);
+        if (existing.Length > 1) return (null, false, FundImportFailure.SymbolTaken, $"نماد «{symbol}» به بیش از یک صندوق می‌خورد.", null);
 
         var units = await catalog.SearchAsync(symbol, FundInstrumentSearchKind.Fund, 10, cancellationToken);
-        var unit = units.Where(item => Key(item.Symbol) == key).ToArray() is [var only] ? only : null;
+        var unit = units.Where(item => UnlistedFundRules.Key(item.Symbol) == key).ToArray() is [var only] ? only : null;
         if (unit is not null && funds.Any(fund => fund.TradingInstrumentId == unit.TradingInstrumentId)) unit = null;
+
         var nameInReport = disclosure.FundNameInReport?.Trim();
         var companyName = codalFund.CompanyName?.Trim();
+        if (unit is null)
+        {
+            // The same unlisted fund uploaded by hand first: one record (its report name is one of its names).
+            var byName = FundMatching.FindAllByReportName(funds, nameInReport).Where(fund => fund.IsUnlisted).ToArray();
+            if (byName.Length == 1) return (byName[0], false, FundImportFailure.None, null, null);
+            if (byName.Length > 1)
+                return (null, false, FundImportFailure.SymbolTaken, $"نام «{nameInReport}» به بیش از یک صندوق بدون نماد می‌خورد.", null);
+        }
+
         var name = !string.IsNullOrWhiteSpace(nameInReport) ? nameInReport
             : !string.IsNullOrWhiteSpace(companyName) ? companyName
             : unit?.Name ?? symbol;
-        return (new FundIdentity(Guid.NewGuid(), name, string.IsNullOrWhiteSpace(companyName) ? nameInReport : companyName,
-            unit?.Symbol ?? symbol, unit?.TradingInstrumentId, []), true, FundImportFailure.None, null);
+        var officialName = string.IsNullOrWhiteSpace(companyName) ? nameInReport : companyName;
+        if (unit is not null)
+            return (new FundIdentity(Guid.NewGuid(), name, officialName, unit.Symbol, unit.TradingInstrumentId, []),
+                true, FundImportFailure.None, null, null);
+
+        var aliases = sameLetter || !FundAlias.TryCreate(symbol, out var alias) ? [] : new[] { alias!.Value };
+        return (new FundIdentity(Guid.NewGuid(), name, officialName, null, null, aliases, letterSymbol),
+            true, FundImportFailure.None, null, null);
     }
 
     private async Task<(IReadOnlyList<FundSecurityMapping> Mappings, FundImportFailure Failure, string? Message)> ApplyMappingChoicesAsync(
@@ -599,7 +642,10 @@ public static class FundPreviousMonthCheck
 
 public static class FundMatching
 {
-    /// <summary>Every fund whose report name, official name or alias equals the name in the report.</summary>
+    /// <summary>
+    /// Every fund whose report name, official name or alias equals the name in the report, or (an unlisted fund) whose
+    /// Codal symbol does.
+    /// </summary>
     public static IReadOnlyList<FundIdentity> FindAllByReportName(IReadOnlyList<FundIdentity> funds, string? nameInReport)
     {
         var name = FundSecurityName.Normalize(nameInReport);
@@ -607,7 +653,10 @@ public static class FundMatching
         return funds.Where(fund =>
             string.Equals(FundSecurityName.Normalize(fund.NameInReports), name, StringComparison.Ordinal) ||
             string.Equals(FundSecurityName.Normalize(fund.OfficialName), name, StringComparison.Ordinal) ||
-            fund.Aliases.Any(alias => string.Equals(alias, name, StringComparison.Ordinal))).ToArray();
+            fund.Aliases.Any(alias => string.Equals(alias, name, StringComparison.Ordinal)) ||
+            // Change «unlisted-funds»: a report that names the fund by its Codal symbol.
+            (fund.IsUnlisted && UnlistedFundRules.Key(fund.CodalSymbol) is { Length: > 0 } codal &&
+             codal == UnlistedFundRules.Key(name))).ToArray();
     }
 
     public static (IReadOnlyList<string> Aliases, FundImportFailure Failure, string? Message) ValidateAliases(
@@ -628,9 +677,11 @@ public static class FundMatching
         foreach (var alias in aliases)
         {
             var owner = funds.FirstOrDefault(fund => fund.FundId != exceptFundId &&
-                (fund.Aliases.Contains(alias, StringComparer.Ordinal) || string.Equals(fund.Symbol, alias, StringComparison.Ordinal)));
+                (fund.Aliases.Contains(alias, StringComparer.Ordinal) || string.Equals(fund.Symbol, alias, StringComparison.Ordinal) ||
+                 // Change «unlisted-funds»: chat finds an unlisted fund by its Codal symbol.
+                 (fund.IsUnlisted && UnlistedFundRules.Key(fund.CodalSymbol) is { Length: > 0 } codal && codal == UnlistedFundRules.Key(alias))));
             if (owner is not null)
-                return ([], FundImportFailure.AliasTaken, $"نام «{alias}» برای صندوق {owner.Symbol ?? owner.NameInReports} ثبت شده است.");
+                return ([], FundImportFailure.AliasTaken, $"نام «{alias}» برای صندوق {UnlistedFundRules.DisplayName(owner)} ثبت شده است.");
         }
 
         return (aliases, FundImportFailure.None, null);
@@ -647,7 +698,8 @@ public static class FundImportSummary
             equity.Count(line => line.Kind == FundEquitySecurityType.OrdinaryEquity),
             equity.Count(line => line.Kind == FundEquitySecurityType.PreemptiveRight),
             equity.Count(line => line.Kind == FundEquitySecurityType.Option),
-            equity.Count(line => line.Kind == FundEquitySecurityType.CommodityCertificate),
+            // BUG-110: certificates of a «گواهی سپرده کالایی» sheet as well as those listed among the shares.
+            disclosure.Lines.Count(line => line.Kind == FundEquitySecurityType.CommodityCertificate),
             disclosure.Lines.Count(line => line.Section == FundDisclosureSection.FundUnits),
             disclosure.Lines.Count(line => line.Section == FundDisclosureSection.FixedIncome),
             disclosure.Deposits.Count);

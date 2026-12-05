@@ -53,3 +53,41 @@ symbol. Each run saves a stop point (newest publish time handled, or the oldest 
 paging there when the stop point covers its window, so a daily run reads only the new list pages. A one-fund run keeps the
 per-symbol search with the same skip rule. Bounds: `MaxListPages` (default 500) plus the existing pace, cool-down,
 breaker, file cap and time budget. See `specs/179-fund-portfolio-answers/changes/codal-fetch-skip-stored/`.
+
+## Multi-sheet workbooks and completeness (BUG-110, 2026-12-05)
+
+- A holdings table (equity, fund units, fixed income, commodity certificates) may continue on several sheets
+  («سهام»، «سهام1»، «سهام2»). The reader reads every page of a section; a page without its own header row takes the
+  layout of the page before it. «جمع نقل از صفحه قبل» / «جمع نقل به صفحه بعد» rows are never positions; they and the
+  final total (labeled or unlabeled) are checked against the item sums for month-end value, purchase cost and sale
+  proceeds. A mismatch is an Error (`CARRY_CHAIN_MISMATCH`, `SECTION_TOTAL_MISMATCH`, `HOLDINGS_SHEET_NOT_READ`); the
+  report is still stored, the card shows «این گزارش با جمع کل فایل کدال نمی‌خواند…» and the admin reports table shows
+  «جمع نمی‌خواند».
+- Unit rows under the headers («ریال»، «درصد») are not column labels; a table in a unit other than rial is an Error
+  (`HOLDINGS_UNIT_NOT_RIAL`).
+- «گواهی سپرده کالایی» is its own asset-mix bucket, outside equity counts, concentration and movements.
+- Repair of stored reports: `/admin/fund-portfolio` «بازخوانی کامل از فایل ذخیره‌شده» (API
+  `POST /api/v1/admin/fund-portfolio-imports/rebuild {apply}`) re-reads each active report's stored workbook and, on
+  apply, stores a report that reads differently as a new revision of the same month that supersedes the old one (same
+  file hash allowed only for the rebuild; the unique hash index is filtered on `IsActive`). Saved mappings are kept. A
+  second run changes nothing. Codal fetch items refused by the old reader are retried once by the next «دریافت از کدال».
+
+## Funds with no exchange symbol (change 179 «unlisted-funds», 2026-12-05)
+
+An issue/redeem fund (no exchange symbol, e.g. «مشترک پیشرو مفید») is stored with `FundSymbol = NULL` and
+`TradingInstrumentId = NULL`; its Codal symbol, when known, is in `CodalSymbol` (the filtered unique index
+`UX_InvestmentFunds_FundSymbol` ignores null symbols, so any number of such funds coexist).
+
+- Manual upload: «صندوق جدید…» → «این صندوق نماد بورسی ندارد» (name, optional Codal symbol, other names). The confirm
+  refuses (`409 FUND_EXISTS` with `existingFundId`) when a registered fund already carries the new fund's name, Codal
+  symbol or an alias (compared after `FundSecurityName.Normalize`, without spaces). Rules: `UnlistedFundRules`.
+- Codal fetch: a fund with no single free catalog fund unit is registered the same way (`CodalSymbol` = the letter's Codal
+  symbol; a sub-fund's own symbol from the attachment description is kept as an alias). Before creating one, an existing
+  fund is looked up by symbol, alias, Codal symbol and report name, so the manual and Codal paths reach one record.
+- Preview auto-detect also matches an unlisted fund's Codal symbol; chat names an unlisted fund by its name, Codal symbol,
+  official name and aliases (listed funds keep their names unchanged).
+- Funds registered by older Codal runs with the Codal symbol in `FundSymbol` are moved by the admin's
+  «صندوق‌های بدون نماد معاملاتی» dry run / apply (`POST /api/v1/admin/fund-portfolio-imports/unlisted-fund-cleanup`).
+  Production on 2026-12-05 had none (147 funds, all with a symbol and an instrument).
+
+See `specs/179-fund-portfolio-answers/changes/unlisted-funds/`.

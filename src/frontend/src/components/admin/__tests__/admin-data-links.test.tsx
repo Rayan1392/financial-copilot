@@ -39,6 +39,10 @@ describe("admin sidebar data links", () => {
       "href",
       "/admin/fund-portfolio",
     );
+    expect(links.getByRole("link", { name: /سهامداران عمده/ })).toHaveAttribute(
+      "href",
+      "/admin/data/shareholders",
+    );
     expect(links.getByRole("link", { name: /دریافت تولید و فروش ماهانه/ })).toHaveAttribute(
       "href",
       "/admin/getCompanyId",

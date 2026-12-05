@@ -51,13 +51,23 @@ public sealed record FundSecurityMapping(
     public string Key => TradingInstrumentId is { } id ? $"i:{id:N}" : $"n:{LinkedName ?? NormalizedName}";
 }
 
+/// <param name="Symbol">The fund's exchange symbol; null for a fund that has none (change «unlisted-funds»).</param>
+/// <param name="CodalSymbol">
+/// The Codal symbol its portfolio letters are published under: an umbrella fund's symbol for a sub-fund, or the only symbol
+/// of an unlisted fund. Null: its own symbol.
+/// </param>
 public sealed record FundIdentity(
     Guid FundId,
     string NameInReports,
     string? OfficialName,
     string? Symbol,
     Guid? TradingInstrumentId,
-    IReadOnlyList<string> Aliases);
+    IReadOnlyList<string> Aliases,
+    string? CodalSymbol = null)
+{
+    /// <summary>Change «unlisted-funds»: a fund with no exchange symbol, registered by its name.</summary>
+    public bool IsUnlisted => string.IsNullOrWhiteSpace(Symbol);
+}
 
 public sealed record StoredFundReportRef(
     Guid ReportId,
@@ -105,7 +115,8 @@ public sealed record FundPortfolioImportCommit(
     string CorrelationId,
     IReadOnlyDictionary<string, Guid> ResolvedInstruments,
     IReadOnlyList<FundSecurityMapping> NewMappings,
-    IReadOnlyList<FundDisclosureIssue> Issues);
+    IReadOnlyList<FundDisclosureIssue> Issues,
+    bool IsRebuild = false);
 
 public sealed record FundAdminSummary(
     FundIdentity Fund,
@@ -125,7 +136,8 @@ public sealed record FundAdminReport(
     DateTimeOffset ImportedAtUtc,
     int LineCount,
     int IssueCount,
-    int UnresolvedCount);
+    int UnresolvedCount,
+    bool IsIncomplete = false);
 
 /// <summary>A stored report as it was when an admin deleted it (change delete-report).</summary>
 public sealed record FundDeletedReport(

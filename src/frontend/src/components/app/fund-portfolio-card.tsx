@@ -49,6 +49,7 @@ const MIX: ReadonlyArray<{
   { key: "options", label: "اختیار معامله", color: "bg-gold" },
   { key: "fundUnits", label: "واحد صندوق", color: "bg-sky-500" },
   { key: "fixedIncome", label: "درآمد ثابت", color: "bg-violet-500" },
+  { key: "commodityCertificates", label: "گواهی سپرده کالایی", color: "bg-amber-500" },
   { key: "deposits", label: "سپرده بانکی", color: "bg-slate-400" },
   { key: "other", label: "سایر", color: "bg-muted-foreground/40" },
 ];
@@ -151,6 +152,15 @@ export function FundPortfolioCard({
         )}
       </header>
 
+      {data.completenessIssues && data.completenessIssues.length > 0 && (
+        <p
+          role="note"
+          className="rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-xs leading-5 text-foreground"
+        >
+          این گزارش با جمع کل فایل کدال نمی‌خواند؛ ارقام ممکن است ناقص باشد.
+        </p>
+      )}
+
       <dl className="grid grid-cols-2 gap-2">
         <Tile label="کل دارایی‌ها" value={fundAmount(data.totalAssets)} />
         <Tile
@@ -179,6 +189,9 @@ export function FundPortfolioCard({
       )}
 
       <AssetMix mix={data.mix} equity={equityLabel(data)} />
+      {data.commodityCertificates && data.commodityCertificates.length > 0 && (
+        <CommodityList items={data.commodityCertificates} />
+      )}
 
       {/* A new month (another report) starts the changes section afresh: no filter, no open details. */}
       <FundPortfolioChanges key={data.reportId} data={data} picture={picture} />
@@ -281,8 +294,27 @@ function ClosedTrades({ closed }: { closed: FundPortfolioClosedTrades }) {
   );
 }
 
+/** BUG-110: commodity certificates are their own asset class; listed apart from the equity holdings. */
+function CommodityList({ items }: { items: FundPortfolioHolding[] }) {
+  return (
+    <div className="space-y-1.5">
+      <h4 className="text-xs font-semibold text-foreground">گواهی سپرده کالایی</h4>
+      <ul className="space-y-1 text-[11px] text-muted-foreground">
+        {items.map((item) => (
+          <li key={item.key} className="flex items-center justify-between gap-2">
+            <span className="truncate">{item.symbol ?? item.name}</span>
+            <span className="tabular-nums font-fanum text-foreground">
+              {fundWeight(item.endingWeight)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function AssetMix({ mix, equity }: { mix: FundPortfolioCardData["mix"]; equity: string }) {
-  const parts = MIX.filter((part) => (mix[part.key] as number) > 0.0005);
+  const parts = MIX.filter((part) => (mix[part.key] ?? 0) > 0.0005);
   return (
     <div className="space-y-1.5">
       <h4 className="text-xs font-semibold text-foreground">ترکیب دارایی‌ها</h4>
@@ -291,7 +323,7 @@ function AssetMix({ mix, equity }: { mix: FundPortfolioCardData["mix"]; equity: 
           <div
             key={part.key}
             className={part.color}
-            style={{ width: `${(mix[part.key] as number) * 100}%` }}
+            style={{ width: `${(mix[part.key] ?? 0) * 100}%` }}
           />
         ))}
       </div>
@@ -301,7 +333,7 @@ function AssetMix({ mix, equity }: { mix: FundPortfolioCardData["mix"]; equity: 
             <span className={cn("size-2 shrink-0 rounded-sm", part.color)} aria-hidden="true" />
             {part.key === "equity" ? equity : part.label}{" "}
             <span className="tabular-nums font-fanum text-foreground">
-              {fundWeight(mix[part.key] as number)}
+              {fundWeight(mix[part.key] ?? 0)}
             </span>
           </li>
         ))}

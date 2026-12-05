@@ -465,4 +465,29 @@ describe("FundPortfolioCard — portfolio accuracy (BUG-107)", () => {
     expect(root).not.toHaveTextContent("تمرکز بر اساس شرکت ناشر");
     expect(screen.queryByTestId("fund-portfolio-closed-trades")).toBeNull();
   });
+
+  // BUG-110: commodity certificates are their own bucket; a report whose items miss the workbook totals says so.
+  it("shows the commodity bucket and list, and the completeness note only when the totals do not add up", () => {
+    const withCommodity = card({
+      mix: { ...card().mix, other: 0.02, commodityCertificates: 0.03 },
+      commodityCertificates: [
+        holding(30, {
+          name: "گواهی سپرده شمش طلا",
+          symbol: "طلا",
+          kind: "CommodityCertificate",
+          endingWeight: 0.03,
+        }),
+      ],
+    });
+    const { unmount } = render(<FundPortfolioCard data={withCommodity} />);
+
+    const root = screen.getByTestId("fund-portfolio-card");
+    expect(screen.getAllByText("گواهی سپرده کالایی").length).toBeGreaterThan(0);
+    expect(root).toHaveTextContent("گواهی سپرده کالاییطلا۳٫۰٪");
+    expect(screen.queryByRole("note")).toBeNull();
+    unmount();
+
+    render(<FundPortfolioCard data={card({ completenessIssues: ["SECTION_TOTAL_MISMATCH"] })} />);
+    expect(screen.getByRole("note")).toHaveTextContent("با جمع کل فایل کدال نمی‌خواند");
+  });
 });

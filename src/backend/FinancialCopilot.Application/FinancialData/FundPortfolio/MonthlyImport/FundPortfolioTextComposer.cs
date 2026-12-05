@@ -16,6 +16,9 @@ public static class FundPortfolioTextComposer
 
     public const int CorporateActionLines = 3;
 
+    /// <summary>BUG-110 (OQ-368): the note of a report whose lines do not add up to the workbook's totals.</summary>
+    public const string IncompleteNote = "این گزارش با جمع کل فایل کدال نمی‌خواند؛ ارقام ممکن است ناقص باشد.";
+
     public static string Compose(FundPortfolioCard card)
     {
         var builder = new StringBuilder();
@@ -23,6 +26,7 @@ public static class FundPortfolioTextComposer
             .Append(" — ").Append(MonthLabel(card.PeriodEndJalali)).Append('\n');
         builder.Append("گزارش ماهانهٔ صندوق، منتهی به ").Append(Digits(card.PeriodEndJalali ?? card.PeriodEndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)))
             .Append("؛ وضعیت لحظه‌ای نیست.").Append('\n').Append('\n');
+        if (card.IsIncomplete) builder.Append("⚠️ ").Append(IncompleteNote).Append('\n').Append('\n');
 
         if (card.TotalAssets is { } total)
             builder.Append("• کل دارایی‌ها: ").Append(FundAmountFormat.AmountText(total)).Append('\n');
@@ -51,6 +55,11 @@ public static class FundPortfolioTextComposer
             notes.Add($"شامل {FundAmountFormat.AmountText(Math.Max(card.TransferPurchases, card.TransferSales))} جابه‌جایی نماد");
         if (notes.Count > 0) builder.Append(" (").Append(string.Join("؛ ", notes)).Append(')');
         builder.Append('\n');
+
+        if (card.Mix.CommodityCertificates > 0)
+            builder.Append("• گواهی سپرده کالایی: ").Append(FundAmountFormat.Weight(card.Mix.CommodityCertificates))
+                .Append(card.CommodityCertificates is { Count: > 0 } commodities ? $" ({Integer(commodities.Count(item => item.EndingQuantity > 0))} گواهی)" : string.Empty)
+                .Append('\n');
 
         if (card.ClosedWithinPeriod is { Count: > 0 } closed)
             builder.Append("• معاملات بسته‌شده طی دوره: ").Append(Integer(closed.Count)).Append(" نماد؛ خرید ")

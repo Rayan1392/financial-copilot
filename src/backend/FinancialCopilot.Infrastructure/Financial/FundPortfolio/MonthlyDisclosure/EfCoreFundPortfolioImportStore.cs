@@ -144,8 +144,13 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
     private static bool QualifiesIdentity(string name) =>
         FundSecurityNameRules.Clean(name) is { IsRights: true } or { IsRetiredSymbol: true };
 
+    /// <summary>
+    /// BUG-110: a rebuild revision shares the file of the revision it supersedes, so the active one is preferred, then
+    /// the newest.
+    /// </summary>
     public async Task<StoredFundReportRef?> FindReportByFileAsync(string fileSha256, CancellationToken cancellationToken) =>
-        await Reports().Where(row => row.FileSha256 == fileSha256).Select(ToRef()).FirstOrDefaultAsync(cancellationToken);
+        await Reports().Where(row => row.FileSha256 == fileSha256).OrderByDescending(row => row.IsActive).ThenByDescending(row => row.ImportedAtUtc)
+            .Select(ToRef()).FirstOrDefaultAsync(cancellationToken);
 
     public async Task<StoredFundReportRef?> GetActiveReportAsync(Guid fundId, DateOnly periodEndDate, CancellationToken cancellationToken) =>
         await Reports().Where(row => row.FundId == fundId && row.PeriodEndDate == periodEndDate && row.IsActive)
@@ -184,6 +189,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
                     FundSymbol = commit.Fund.Symbol, ProviderName = Provider, IsActive = true,
                     TradingInstrumentId = commit.Fund.TradingInstrumentId, OfficialName = commit.Fund.OfficialName is null ? null : Truncate(commit.Fund.OfficialName, 512),
                     AliasesJson = JsonSerializer.Serialize(commit.Fund.Aliases, Json),
+                    CodalSymbol = string.IsNullOrWhiteSpace(commit.Fund.CodalSymbol) ? null : Truncate(commit.Fund.CodalSymbol, 40),
                     CreatedAtUtc = commit.ImportedAtUtc, UpdatedAtUtc = commit.ImportedAtUtc
                 });
 
@@ -194,7 +200,8 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
                 previous.ParseStatus = FundPortfolioParseStatus.Superseded;
                 // The old revision must stop being active before the new one is inserted (filtered unique index).
                 await SaveOrConflictAsync("گزارش این ماه هم‌زمان تغییر کرد.", cancellationToken);
-                db.FundPortfolioReportStatusHistory.Add(History(superseded, FundPortfolioParseStatus.Superseded, "MonthlyImportSuperseded", commit));
+                db.FundPortfolioReportStatusHistory.Add(History(superseded, FundPortfolioParseStatus.Superseded,
+                    commit.IsRebuild ? RebuildSupersededEvent : "MonthlyImportSuperseded", commit));
             }
 
             var hasErrors = commit.Issues.Any(issue => issue.Severity >= FundDisclosureIssueSeverity.Error);
@@ -246,7 +253,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
 
             await UpsertMappingsAsync(commit, cancellationToken);
             db.FundPortfolioReportStatusHistory.Add(History(commit.ReportId, status,
-                commit.SupersedesReportId is null ? "MonthlyImportConfirmed" : "MonthlyImportReplaced", commit));
+                commit.IsRebuild ? RebuildEvent : commit.SupersedesReportId is null ? "MonthlyImportConfirmed" : "MonthlyImportReplaced", commit));
 
             var preview = await db.FundPortfolioImportPreviews.FirstOrDefaultAsync(row => row.Id == commit.PreviewId, cancellationToken);
             if (preview is not null)
@@ -288,10 +295,14 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
             .GroupBy(row => row.ReportId).Select(group => new { group.Key, Count = group.Count() }).ToDictionaryAsync(row => row.Key, row => row.Count, cancellationToken);
         var issueCounts = await db.FundPortfolioExtractionIssues.AsNoTracking().Where(row => ids.Contains(row.ReportId))
             .GroupBy(row => row.ReportId).Select(group => new { group.Key, Count = group.Count() }).ToDictionaryAsync(row => row.Key, row => row.Count, cancellationToken);
+        // BUG-110: a report whose items do not add up to the workbook's totals («جمع نمی‌خواند»).
+        var incomplete = (await db.FundPortfolioExtractionIssues.AsNoTracking()
+            .Where(row => ids.Contains(row.ReportId) && FundDisclosureIssueCodes.Completeness.Contains(row.IssueCode))
+            .Select(row => row.ReportId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var unresolved = await UnresolvedCountsAsync(ids, cancellationToken);
         return reports.Select(row => new FundAdminReport(row.Id, row.PeriodEndDate ?? default, row.PeriodEndJalali, row.SourceRevision, row.IsActive,
             row.OriginalFileName, row.ImportedByActorId, row.ImportedAtUtc, lineCounts.GetValueOrDefault(row.Id), issueCounts.GetValueOrDefault(row.Id),
-            unresolved.GetValueOrDefault(row.Id))).ToArray();
+            unresolved.GetValueOrDefault(row.Id), incomplete.Contains(row.Id))).ToArray();
     }
 
     public async Task<FundDeletedReport?> DeleteReportAsync(
@@ -500,7 +511,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
         IReadOnlyList<string> aliases;
         try { aliases = JsonSerializer.Deserialize<string[]>(row.AliasesJson, Json) ?? []; }
         catch (JsonException) { aliases = []; }
-        return new FundIdentity(row.Id, row.FundName, row.OfficialName, row.FundSymbol, row.TradingInstrumentId, aliases);
+        return new FundIdentity(row.Id, row.FundName, row.OfficialName, row.FundSymbol, row.TradingInstrumentId, aliases, row.CodalSymbol);
     }
 
     private IQueryable<FundPortfolioReportRow> Reports() =>

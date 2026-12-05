@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { GetCompanyIdPage } from "@/components/admin/get-company-id-page";
+import { DataManagementShell } from "@/components/admin/data-management-shell";
 import {
   adminPermissions,
   hasPermission,
@@ -15,7 +16,7 @@ type AdminState =
   | { status: "loading" }
   | { status: "unauthenticated" }
   | { status: "denied"; user: AuthUser }
-  | { status: "ready" };
+  | { status: "ready"; user: AuthUser };
 
 function GetCompanyIdRoute() {
   const navigate = useNavigate();
@@ -31,7 +32,7 @@ function GetCompanyIdRoute() {
       ) {
         setState({ status: "denied", user });
       } else {
-        setState({ status: "ready" });
+        setState({ status: "ready", user });
       }
     });
   }, []);
@@ -60,7 +61,10 @@ function GetCompanyIdRoute() {
           <p className="mb-6 text-sm text-muted-foreground">
             حساب کاربری شما دسترسی مدیریتی ندارد.
           </p>
-          <Link to="/admin" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+          <Link
+            to="/admin"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
             بازگشت به مدیریت
           </Link>
         </div>
@@ -68,5 +72,10 @@ function GetCompanyIdRoute() {
     );
   }
 
-  return <GetCompanyIdPage />;
+  // BUG: the page opened without any admin menu (a dead end); it now lives in the data-operations console.
+  return (
+    <DataManagementShell email={state.user.email}>
+      <GetCompanyIdPage />
+    </DataManagementShell>
+  );
 }

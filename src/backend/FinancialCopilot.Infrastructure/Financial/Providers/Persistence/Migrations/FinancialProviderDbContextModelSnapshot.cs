@@ -1855,7 +1855,8 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                     b.HasIndex("FundId", "PeriodEndDate");
 
                     b.HasIndex("ProviderName", "FileSha256")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsActive\"");
 
                     b.HasIndex("FundId", "ProviderName", "PeriodEndDate", "ReportType", "SourceRevision")
                         .IsUnique();

@@ -25,7 +25,18 @@ public sealed record FundReprocessBody(bool Apply);
 public sealed record FundSymbolChoiceBody(string Name, Guid? TradingInstrumentId, bool NoListedSymbol = false);
 public sealed record FundSymbolChoicesBody(IReadOnlyList<FundSymbolChoiceBody>? Choices);
 
-public sealed record FundImportConfirmBody(Guid? FundId, FundImportNewFundBody? NewFund, IReadOnlyList<FundImportMappingBody>? Mappings, bool ReplaceExisting);
+/// <summary>Change unlisted-funds: a new fund with no exchange symbol («این صندوق نماد بورسی ندارد»).</summary>
+public sealed record FundImportUnlistedFundBody(string? FundName, string? CodalSymbol, string? OfficialName, IReadOnlyList<string>? Aliases);
+
+public sealed record FundImportConfirmBody(
+    Guid? FundId,
+    FundImportNewFundBody? NewFund,
+    IReadOnlyList<FundImportMappingBody>? Mappings,
+    bool ReplaceExisting,
+    FundImportUnlistedFundBody? UnlistedFund = null);
+
+/// <summary>Change unlisted-funds: <c>Apply</c> false is a dry run that writes nothing.</summary>
+public sealed record UnlistedFundCleanupBody(bool Apply);
 
 /// <summary>Feature 179: manual import of a monthly portfolio disclosure, in two steps (preview, then confirm).</summary>
 [ApiController]
@@ -38,6 +49,7 @@ public sealed class FundPortfolioImportController(
     IGetFundImportFundContextUseCase fundContext,
     IBackfillFundSecuritySymbolsUseCase backfill,
     IApplyFundSymbolChoicesUseCase symbolChoices,
+    IRunUnlistedFundCleanupUseCase unlistedCleanup,
     ICurrentActorContext actor,
     ILogger<FundPortfolioImportController> logger) : ControllerBase
 {
@@ -87,6 +99,31 @@ public sealed class FundPortfolioImportController(
         return FundAdminProblems.Json(result);
     }
 
+    /// <summary>
+    /// BUG-110 (OQ-370): «بازخوانی کامل» — re-reads every active monthly report from its stored workbook with today's
+    /// reader; a report that reads differently (pages of a multi-sheet table, a commodity sheet, deposits) is written
+    /// again as a new superseding revision. <c>apply = false</c> (default) only lists the reports.
+    /// </summary>
+    [HttpPost("rebuild")]
+    public async Task<ActionResult<FundRebuildResult>> Rebuild(
+        [FromBody] FundReprocessBody? body,
+        [FromServices] IRebuildStoredFundReportsUseCase rebuild,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ReprocessTimeout);
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var result = await rebuild.ExecuteAsync(body?.Apply == true, ActorId, HttpContext.TraceIdentifier, timeout.Token);
+        foreach (var item in result.Items)
+            logger.LogInformation("Fund report rebuild {Mode}: {Fund} {Month} lines {Before}→{After}, value {ValueBefore}→{ValueAfter}, sheets added {Sheets}. CorrelationId={CorrelationId}",
+                result.Mode, item.FundName, item.Month, item.LinesBefore, item.LinesAfter, item.ValueBefore, item.ValueAfter,
+                string.Join("، ", item.SheetsAdded), HttpContext.TraceIdentifier);
+        logger.LogInformation("Fund report rebuild {Mode} finished in {ElapsedMs} ms: {Reports} reports, {Changed} to rebuild, {Review} for review. CorrelationId={CorrelationId}",
+            result.Mode, (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds, result.Reports, result.ReportsChanged,
+            result.NeedsReview.Count, HttpContext.TraceIdentifier);
+        return FundAdminProblems.Json(result);
+    }
+
     [HttpPost("{previewId:guid}/confirm")]
     public async Task<ActionResult<FundImportConfirmResult>> Confirm(Guid previewId, [FromBody] FundImportConfirmBody body, CancellationToken cancellationToken)
     {
@@ -97,9 +134,33 @@ public sealed class FundPortfolioImportController(
             (body.Mappings ?? []).Take(1_000).Select(mapping => new FundImportMappingChoice(mapping.RawName, mapping.TradingInstrumentId, mapping.LinkedName, mapping.NoListedSymbol)).ToArray(),
             body.ReplaceExisting,
             ActorId,
-            HttpContext.TraceIdentifier);
+            HttpContext.TraceIdentifier,
+            UnlistedFund: body.UnlistedFund is { } unlisted
+                ? new FundImportUnlistedFund(unlisted.FundName, unlisted.CodalSymbol, unlisted.OfficialName, (unlisted.Aliases ?? []).Take(50).ToArray())
+                : null);
         var result = await confirm.ExecuteAsync(request, cancellationToken);
-        return result.Failure == FundImportFailure.None ? FundAdminProblems.Json(result) : FundAdminProblems.Refuse(this, result.Failure, result.Message);
+        if (result.Failure == FundImportFailure.None) return FundAdminProblems.Json(result);
+        return FundAdminProblems.Refuse(this, result.Failure, result.Message,
+            result.Failure == FundImportFailure.FundExists ? result.FundId : null);
+    }
+
+    /// <summary>
+    /// Change unlisted-funds (OQ-373 a): funds registered from Codal before this change with the Codal symbol in their
+    /// symbol and no market instrument. A dry run (<c>apply</c> false) only lists them; apply moves the symbol to the Codal
+    /// symbol (an umbrella sub-fund keeps it as an alias). Running it again changes nothing.
+    /// </summary>
+    [HttpPost("unlisted-fund-cleanup")]
+    public async Task<ActionResult<UnlistedFundCleanupReport>> UnlistedFundCleanup([FromBody] UnlistedFundCleanupBody body, CancellationToken cancellationToken)
+    {
+        var report = await unlistedCleanup.ExecuteAsync(body.Apply, cancellationToken);
+        foreach (var item in report.Items)
+            logger.LogInformation(
+                "Unlisted fund cleanup {Mode}: fund {FundId} symbol {Symbol} → Codal symbol {CodalSymbol}, alias added {Alias}, catalog has unit {HasUnit}. CorrelationId={CorrelationId}",
+                report.Applied ? "apply" : "dry-run", item.FundId, item.CurrentSymbol, item.CodalSymbolAfter, item.AliasAdded ?? "-",
+                item.CatalogHasFundUnit, HttpContext.TraceIdentifier);
+        logger.LogInformation("Unlisted fund cleanup {Mode}: {Count} funds listed, {Changed} changed. CorrelationId={CorrelationId}",
+            report.Applied ? "apply" : "dry-run", report.Items.Count, report.Changed, HttpContext.TraceIdentifier);
+        return FundAdminProblems.Json(report);
     }
 
     /// <summary>
@@ -163,18 +224,21 @@ internal static class FundAdminProblems
     /// <summary>200 with enums written as names («NewEntry», «Warning»), which the admin page reads.</summary>
     public static JsonResult Json(object? value) => new(value, SerializerOptions);
 
-    public static ObjectResult Refuse(ControllerBase controller, FundImportFailure failure, string? message)
+    /// <param name="existingFundId">Change unlisted-funds: the registered fund a <c>FUND_EXISTS</c> refusal names.</param>
+    public static ObjectResult Refuse(ControllerBase controller, FundImportFailure failure, string? message, Guid? existingFundId = null)
     {
         var status = failure switch
         {
             FundImportFailure.PreviewNotFound or FundImportFailure.FundNotFound or FundImportFailure.ReportNotFound => StatusCodes.Status404NotFound,
             FundImportFailure.PreviewNotYours => StatusCodes.Status403Forbidden,
             FundImportFailure.PreviewExpired => StatusCodes.Status410Gone,
-            FundImportFailure.MonthExists or FundImportFailure.AliasTaken or FundImportFailure.SymbolTaken or FundImportFailure.BackfillRunning => StatusCodes.Status409Conflict,
+            FundImportFailure.MonthExists or FundImportFailure.AliasTaken or FundImportFailure.SymbolTaken or FundImportFailure.BackfillRunning
+                or FundImportFailure.FundExists => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status400BadRequest
         };
         var problem = new ProblemDetails { Status = status, Title = message ?? failure.ToString(), Detail = message };
         problem.Extensions["code"] = Code(failure);
+        if (existingFundId is { } fundId) problem.Extensions["existingFundId"] = fundId;
         return controller.StatusCode(status, problem);
     }
 

@@ -9,39 +9,45 @@ acceptance criteria in [user-story.md](user-story.md).
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] This file's `Status:` line records Gate B approval by the owner.
 - [ ] `unresolved-backfill` (branch `claude/project-thread-0rz19m`) merged to develop; this branch rebased on it
   (`FundSecurityNameRules.Clean`, `FundSecurityResolver`). Until then tasks 1–4 run on a branch stacked on it.
-- [ ] No open question in `specs/open-questions.md` blocks this spec.
+- [x] No open question in `specs/open-questions.md` blocks this spec.
 
 ## Implementation Tasks
 
 ### PR 1 — backend (one PR to develop)
 
-- [ ] 0. Characterization: golden fixture `tests/FinancialCopilot.UnitTests/Fixtures/FundPortfolio/ebtekar-1405-08.xlsx`;
+- [x] 0. Characterization: golden fixture `tests/FinancialCopilot.UnitTests/Fixtures/FundPortfolio/ebtekar-1405-08.xlsx`;
   a test that records the **current** card figures (before values for Gate C), kept as a note in the Gate C report and
   then replaced by the new assertions.
-- [ ] 1. Domain: `FundInstrumentKindRule` uses `FundSecurityNameRules.Clean(name).IsRights`; `FundPositionMovement`
+- [x] 1. Domain: `FundInstrumentKindRule` uses `FundSecurityNameRules.Clean(name).IsRights`; `FundPositionMovement`
   (value object) with end state, events, cause, percents, unexplained quantity; `FundIssuerKey`. Unit tests (AC-03,
   AC-08, AC-10, AC-11 rules).
-- [ ] 2. Reader: «افزایش سرمایه» / «سهام جایزه» / «تجزیه» column → `FundDisclosureLine.CapitalIncreaseQuantity`;
+- [x] 2. Reader: «افزایش سرمایه» / «سهام جایزه» / «تجزیه» column → `FundDisclosureLine.CapitalIncreaseQuantity`;
   reconciliation includes it; profile v3. Reader tests on the golden file (46 lines, all reconcile) and on existing
   fixtures (no regression).
-- [ ] 3. Import: `FundLineResolution` calls `FundSecurityResolver` (rights / retired rules) — if the backfill already did,
+- [~] 3. Import: `FundLineResolution` calls `FundSecurityResolver` (rights / retired rules) — if the backfill already did,
   only verify; store writes `KnownCorporateActionAdjustment`, evidence keys, classification from `FundPositionMovement`.
-- [ ] 4. Card: `FundPortfolioStoredLine` gains `CapitalIncreaseQuantity`, `IssuerKey`, `IsRetiredSymbol`; grouping by
+- [x] 4. Card: `FundPortfolioStoredLine` gains `CapitalIncreaseQuantity`, `IssuerKey`, `IsRetiredSymbol`; grouping by
   instrument + kind; `FundIdentifierTransfer` rule (evidence a/b); payload: concentrations, `ClosedWithinPeriod`,
   per-holding movement fields, new counts, `DataQuality`, `Mix.EquityIncludesRights`, transfer note. Catalog read adds
   ISIN issuer code / CompanyId (`FundInstrumentRef`). Application tests with fakes.
-- [ ] 5. Text: `FundAmountFormat` (C#) + shared fixture `tests/fixtures/fund-amount-format.json`; composer lines for
+- [x] 5. Text: `FundAmountFormat` (C#) + shared fixture `tests/fixtures/fund-amount-format.json`; composer lines for
   both concentrations, round trips, corporate actions, transfers. Tests.
-- [ ] 6. Reprocess: `ReprocessStoredFundReportsUseCase` (Application) + `IFundReportReprocessStore` (Infrastructure, EF):
+- [x] 6. Reprocess: `ReprocessStoredFundReportsUseCase` (Application) + `IFundReportReprocessStore` (Infrastructure, EF):
   dry-run / apply, advisory lock, per-report transaction, audit row, `FundsChanged()`, structured logs; endpoint
   `POST /api/v1/admin/fund-portfolio-imports/reprocess` (Admin, 120 s). PostgreSQL tests (AC-12).
-- [ ] 7. Golden end-to-end integration test (PostgreSQL): import the golden workbook with a test catalog
+- [x] 7. Golden end-to-end integration test (PostgreSQL): import the golden workbook with a test catalog
   (شگل/شگلح/کاریز/… rows by ISIN), build the card and the text, assert AC-01–AC-09, AC-13.
-- [ ] 8. Docs: `docs/` fund-portfolio sections (movement model, concentrations, reprocess), `specs/README.md`, OQ rows,
+- [x] 8. Docs: `docs/` fund-portfolio sections (movement model, concentrations, reprocess), `specs/README.md`, OQ rows,
   BUG-107 status, backlog entry for features 105–108; CHANGELOG `[Unreleased]` Persian line.
+
+Progress notes (2026-12-05): task 0's before values (develop v1.57.0, same catalog) are in
+`/mnt/project-files/portfolio-accuracy/before-develop-v1.57.0.txt` and equal the owner's figures (33 / 66.1%, شگل 57 M, رپویا
++1300%). Task 3: `FundIdentityGuard` keeps rights lines off the share and retired-symbol lines off name matches today; the
+rights-row rule (base symbol + «ح») arrives with `unresolved-backfill`'s `FundSecurityResolver` — until then a rights line
+without a saved mapping stays unresolved, separate, of kind rights.
 
 ### PR 2 — frontend (one PR to develop, after PR 1)
 

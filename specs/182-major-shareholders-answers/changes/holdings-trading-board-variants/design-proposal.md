@@ -1,6 +1,6 @@
 # Change: holdings without trading-board variant symbols (BUG-106)
 
-Status: Proposed — not approved (Gate A and Gate B requested together, 2026-12-05)
+Status: Gate A and Gate B approved by the owner together on 2026-12-05 (decision card «تأیید Gate A و B با هم»); implemented 2026-12-05
 
 ## Feature Folder   `182-major-shareholders-answers/changes/holdings-trading-board-variants`
 ## Layers / Area    backend · FinancialData
@@ -44,8 +44,10 @@ question «سهامداران عمده شستا۲» is unchanged.
 
 ## Plan (Gate B)
 
-1. `TradingBoardVariant` in `Domain/Financial/Shareholders` with unit tests (AC-3, AC-4 cases).
-2. `EfCoreShareholderHoldingsReader.LoadCurrentAsync`: select `InstrumentIsin`, filter variants via the rule.
-3. Tests: unit tests of the rule and the reader's selection; PostgreSQL integration test with شستا/شستا۲/شستا۴ (AC-1–AC-3).
-4. `specs/bugs.md` BUG-106 row, CHANGELOG `Fixed` line in Persian, Release build and tests, PR to develop, release
+Done items are ticked; verification: Release build 0 warnings; unit tests 6575 passed (4 known in `specs/test-baseline.md`), `TradingBoardVariant106Tests` 12/12; `ShareholderHoldings182PostgreSqlTests` 3/3 on PostgreSQL 16; architecture 45/45.
+
+- [x] 1. `TradingBoardVariant` in `Domain/Financial/Shareholders` with unit tests (AC-3, AC-4 cases).
+- [x] 2. `EfCoreShareholderHoldingsReader.LoadCurrentAsync`: select `InstrumentIsin`, filter variants via the rule.
+- [x] 3. Tests: unit tests of the rule and the reader's selection; PostgreSQL integration test with شستا/شستا۲/شستا۴ (AC-1–AC-3).
+- [ ] 4. `specs/bugs.md` BUG-106 row, CHANGELOG `Fixed` line in Persian, Release build and tests, PR to develop, release
    as a PATCH under the standing permission, tag commands to the owner.

@@ -10,7 +10,14 @@ public sealed record AdminUserAnalyticsCube(
     IReadOnlyCollection<AdminUserAnalyticsPlan> Plans,
     bool SubscriptionBreakdownAvailable,
     string ReportingTimeZone,
-    DateTimeOffset AsOfUtc);
+    DateTimeOffset AsOfUtc,
+    IReadOnlyCollection<AdminUserAnalyticsPlanSource> PlanSources);
+
+/// <summary>
+/// Users per current plan and plan source, so the TahlilApp-sold part of a plan can be reconciled with the
+/// partner's sales report and manual grants are shown apart (BUG-111). Empty without subscription permission.
+/// </summary>
+public sealed record AdminUserAnalyticsPlanSource(string Plan, string Source, int Users);
 
 /// <param name="RegisteredOn">Registration day in the reporting time zone; null when no registration time was recorded.</param>
 public sealed record AdminUserAnalyticsCell(
@@ -30,7 +37,18 @@ public sealed record AdminUserAnalyticsFact(
     DateTimeOffset? LockoutEnd,
     DateTimeOffset? RegisteredAtUtc,
     DateTimeOffset? LastSuccessfulLoginAtUtc,
-    string? PlanCode);
+    string? PlanCode,
+    string? PlanSource = null);
+
+/// <summary>Where an account's current plan comes from (BUG-111).</summary>
+public static class AdminPlanSources
+{
+    /// <summary>The plan is managed by TahlilApp and read from its subscription windows.</summary>
+    public const string TahlilApp = "tahlilapp";
+
+    /// <summary>The plan was set on the Billing account by an administrator or a local flow.</summary>
+    public const string Manual = "manual";
+}
 
 /// <summary>Classification rules for the admin user analytics cube (one owner for each rule).</summary>
 public static class AdminUserAnalytics
@@ -95,6 +113,28 @@ public static class AdminUserAnalytics
             .First();
     }
 
+    /// <summary>
+    /// Same precedence as <see cref="ResolvePlan"/>; the source is the one of the account whose plan was chosen
+    /// (on a tie between accounts with the same plan, TahlilApp wins so sold plans are not reported as manual).
+    /// </summary>
+    public static (string Plan, string? Source) ResolvePlanWithSource(IEnumerable<(string? PlanCode, string Source)> accounts)
+    {
+        var candidates = accounts
+            .Where(account => !string.IsNullOrWhiteSpace(account.PlanCode))
+            .ToArray();
+        if (candidates.Length == 0)
+        {
+            return (NoPlan, null);
+        }
+
+        var winner = candidates
+            .OrderBy(account => PlanRank(account.PlanCode!))
+            .ThenBy(account => account.PlanCode, StringComparer.Ordinal)
+            .ThenBy(account => account.Source == AdminPlanSources.TahlilApp ? 0 : 1)
+            .First();
+        return (winner.PlanCode!, winner.Source);
+    }
+
     public static DateOnly? ToReportingDate(DateTimeOffset? instant) =>
         instant is { } value
             ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(value, ReportingTimeZone).DateTime)
@@ -106,6 +146,7 @@ public static class AdminUserAnalytics
         bool subscriptionBreakdownAvailable,
         DateTimeOffset asOfUtc)
     {
+        facts = facts as IReadOnlyCollection<AdminUserAnalyticsFact> ?? facts.ToArray();
         var cells = facts
             .GroupBy(fact => new CellKey(
                 fact.AcquisitionSource,
@@ -127,12 +168,23 @@ public static class AdminUserAnalytics
             .ThenBy(cell => cell.Activity, StringComparer.Ordinal)
             .ToArray();
 
+        var planSources = subscriptionBreakdownAvailable
+            ? facts
+                .Where(fact => fact.PlanCode is not null && fact.PlanSource is not null)
+                .GroupBy(fact => (Plan: fact.PlanCode!, Source: fact.PlanSource!))
+                .Select(group => new AdminUserAnalyticsPlanSource(group.Key.Plan, group.Key.Source, group.Count()))
+                .OrderBy(item => item.Plan, StringComparer.Ordinal)
+                .ThenBy(item => item.Source, StringComparer.Ordinal)
+                .ToArray()
+            : [];
+
         return new AdminUserAnalyticsCube(
             cells,
             subscriptionBreakdownAvailable ? plans : [],
             subscriptionBreakdownAvailable,
             ReportingTimeZoneId,
-            asOfUtc);
+            asOfUtc,
+            planSources);
     }
 
     private static int PlanRank(string code)

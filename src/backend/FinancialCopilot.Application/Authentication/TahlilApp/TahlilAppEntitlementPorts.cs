@@ -56,12 +56,18 @@ public interface ITahlilAppEntitlementStateStore : ITahlilAppSyncStateRecorder
     /// <summary>Sets Suspended or Revoked and records the check time. Clears the next due time.</summary>
     Task RecordIdentityStatusAsync(Guid localUserId, string status, DateTimeOffset checkedAtUtc, CancellationToken cancellationToken);
 
-    /// <summary>Claims up to <paramref name="batchSize"/> due, paid, Active identities whose lease is absent or expired.</summary>
+    /// <summary>
+    /// Claims up to <paramref name="batchSize"/> Active identities whose lease is absent or expired: due paid
+    /// identities first, then, when <paramref name="freeSyncedBefore"/> is given, Free or never-synchronised
+    /// identities whose last successful sync is older than it (oldest first), so a purchase made in TahlilApp is
+    /// observed even when the buyer does not come back (BUG-111).
+    /// </summary>
     Task<IReadOnlyList<TahlilAppDueIdentity>> ClaimDueAsync(
         string leaseOwner,
         DateTimeOffset now,
         DateTimeOffset leaseExpiresAt,
         int batchSize,
+        DateTimeOffset? freeSyncedBefore,
         CancellationToken cancellationToken);
 
     Task ExtendLeaseAsync(Guid localUserId, string leaseOwner, DateTimeOffset leaseExpiresAt, CancellationToken cancellationToken);

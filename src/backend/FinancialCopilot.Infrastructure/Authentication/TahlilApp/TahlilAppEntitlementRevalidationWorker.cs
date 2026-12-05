@@ -76,6 +76,7 @@ public sealed class TahlilAppEntitlementRevalidationWorker(
                 now,
                 now.AddSeconds(revalidation.LeaseSeconds),
                 revalidation.BatchSize,
+                revalidation.IncludeFree ? now.AddHours(-revalidation.FreeStatusTtlHours) : null,
                 cancellationToken);
         }
 

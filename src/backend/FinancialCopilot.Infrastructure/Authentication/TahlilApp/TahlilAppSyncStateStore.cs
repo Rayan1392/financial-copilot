@@ -110,9 +110,10 @@ public sealed class TahlilAppSyncStateStore(AuthDbContext dbContext) : ITahlilAp
         DateTimeOffset now,
         DateTimeOffset leaseExpiresAt,
         int batchSize,
+        DateTimeOffset? freeSyncedBefore,
         CancellationToken cancellationToken)
     {
-        // Paid, Active identities only: Free users are synchronised lazily on launch and login (Design §11).
+        // Paid, Active identities first (Design §11 due time).
         var candidates = await dbContext.TahlilAppExternalIdentities
             .AsNoTracking()
             .Where(row =>
@@ -127,6 +128,27 @@ public sealed class TahlilAppSyncStateStore(AuthDbContext dbContext) : ITahlilAp
             .Take(batchSize)
             .Select(row => new { row.Id, row.TenantId, row.LocalUserId })
             .ToListAsync(cancellationToken);
+
+        // Then Free or never-synchronised identities whose last successful sync is older than the Free TTL (BUG-111).
+        // A failed sync sets the next due time, so a failing identity waits for it instead of filling every batch.
+        if (freeSyncedBefore is { } cutoff && candidates.Count < batchSize)
+        {
+            var free = await dbContext.TahlilAppExternalIdentities
+                .AsNoTracking()
+                .Where(row =>
+                    row.Provider == ExternalUserId.Provider &&
+                    row.Status == TahlilAppIdentityStatus.Active &&
+                    (row.LastSyncedPlanCode == null || row.LastSyncedPlanCode == TahlilAppEntitlementSchedule.FreePlanCode) &&
+                    (row.LastEntitlementSyncAtUtc == null || row.LastEntitlementSyncAtUtc <= cutoff) &&
+                    (row.NextEntitlementSyncDueAtUtc == null || row.NextEntitlementSyncDueAtUtc <= now) &&
+                    (row.LeaseExpiresAtUtc == null || row.LeaseExpiresAtUtc < now))
+                .OrderBy(row => row.LastEntitlementSyncAtUtc ?? row.LinkedAtUtc)
+                .ThenBy(row => row.Id)
+                .Take(batchSize - candidates.Count)
+                .Select(row => new { row.Id, row.TenantId, row.LocalUserId })
+                .ToListAsync(cancellationToken);
+            candidates.AddRange(free);
+        }
 
         var claimed = new List<TahlilAppDueIdentity>(candidates.Count);
         foreach (var candidate in candidates)

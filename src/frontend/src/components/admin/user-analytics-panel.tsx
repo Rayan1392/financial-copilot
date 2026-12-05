@@ -19,6 +19,7 @@ import {
   adminApi,
   type AdminUserAnalyticsCube,
   type AdminSubscriptionUsersPage,
+  type AdminUserAnalyticsPlanSource,
 } from "@/integrations/financial-copilot/admin-client";
 import {
   buildDrillTree,
@@ -303,6 +304,7 @@ export function UserAnalyticsPanel() {
               <div className="flex flex-wrap gap-2">
                 {cube.plans.map((plan) => {
                   const count = sumUsers(cube.cells.filter((cell) => cell.plan === plan.code));
+                  const bySource = planSourceCounts(cube.planSources ?? [], plan.code);
                   const isSelected = selectedPlan?.code === plan.code;
                   return (
                     <button
@@ -321,6 +323,12 @@ export function UserAnalyticsPanel() {
                       <span className="mt-1 block text-xs text-slate-500">
                         {number(count)} کاربر · مشاهدهٔ فهرست
                       </span>
+                      {count > 0 && (
+                        <span className="mt-0.5 block text-[11px] text-slate-400">
+                          {PLAN_SOURCE_LABELS.tahlilapp} {number(bySource.tahlilapp)} ·{" "}
+                          {PLAN_SOURCE_LABELS.manual} {number(bySource.manual)}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -361,6 +369,8 @@ export function UserAnalyticsPanel() {
                                 <th className="px-3 py-2.5 font-medium">کاربر</th>
                                 <th className="px-3 py-2.5 font-medium">وضعیت حساب</th>
                                 <th className="px-3 py-2.5 font-medium">تاریخ فعال‌سازی</th>
+                                <th className="px-3 py-2.5 font-medium">منبع</th>
+                                <th className="px-3 py-2.5 font-medium">آخرین همگام‌سازی</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -390,6 +400,19 @@ export function UserAnalyticsPanel() {
                                           timeZone: cube.reportingTimeZone,
                                         })
                                       : "نامشخص"}
+                                  </td>
+                                  <td className="px-3 py-2.5 text-xs text-slate-600">
+                                    {PLAN_SOURCE_LABELS[item.source] ?? item.source}
+                                  </td>
+                                  <td className="px-3 py-2.5 text-xs text-slate-600">
+                                    {item.lastExternalSyncAtUtc
+                                      ? new Date(item.lastExternalSyncAtUtc).toLocaleString(
+                                          "fa-IR",
+                                          {
+                                            timeZone: cube.reportingTimeZone,
+                                          },
+                                        )
+                                      : "—"}
                                   </td>
                                 </tr>
                               ))}
@@ -1327,4 +1350,18 @@ function TrendSection({
       )}
     </Card>
   );
+}
+
+/** Persian labels of the plan sources the server reports (BUG-111). */
+const PLAN_SOURCE_LABELS: Record<string, string> = { tahlilapp: "تحلیل‌اپ", manual: "دستی" };
+
+/** Users of one plan split by source, so TahlilApp sales can be reconciled apart from manual grants. */
+function planSourceCounts(planSources: AdminUserAnalyticsPlanSource[], plan: string) {
+  const counts = { tahlilapp: 0, manual: 0 };
+  for (const item of planSources) {
+    if (item.plan !== plan) continue;
+    if (item.source === "tahlilapp") counts.tahlilapp += item.users;
+    else counts.manual += item.users;
+  }
+  return counts;
 }

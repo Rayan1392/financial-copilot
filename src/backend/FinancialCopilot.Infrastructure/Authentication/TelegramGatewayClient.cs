@@ -48,16 +48,19 @@ public sealed class TelegramGatewayClient(
         request.Headers.TryAddWithoutValidation("X-Gateway-Nonce", nonce);
         request.Headers.TryAddWithoutValidation("X-Gateway-Signature", Sign("POST", "/" + path, timestamp, nonce, json));
 
+        // BUG-113: bound every call by RequestTimeoutSeconds so a stalled link cannot hold a Telegram reply.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(settings.RequestTimeoutSeconds, 1, 120)));
         try
         {
-            using var response = await httpClient.SendAsync(request, cancellationToken);
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            using var response = await httpClient.SendAsync(request, timeout.Token);
+            var body = await response.Content.ReadAsStringAsync(timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("Telegram Gateway returned {StatusCode} for {Path}.", (int)response.StatusCode, path);
                 return Failure<T>(response.StatusCode == HttpStatusCode.TooManyRequests ? "RateLimited" : "GatewayUnavailable", "Telegram Gateway request failed.");
             }
-            return JsonSerializer.Deserialize<T>(body) ?? throw new InvalidOperationException("Telegram Gateway returned an empty response.");
+            return JsonSerializer.Deserialize<T>(body, ResponseJson) ?? throw new InvalidOperationException("Telegram Gateway returned an empty response.");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -68,6 +71,9 @@ public sealed class TelegramGatewayClient(
             return Failure<T>("GatewayUnavailable", "Telegram Gateway is unavailable.");
         }
     }
+
+    // BUG-113: the gateway answers with ASP.NET's camelCase JSON; a case-sensitive read left every result failed.
+    private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web);
 
     private static T Failure<T>(string code, string message) => typeof(T) == typeof(TelegramGatewayMembershipResult)
         ? (T)(object)new TelegramGatewayMembershipResult(false, ErrorCode: code, RedactedError: message)

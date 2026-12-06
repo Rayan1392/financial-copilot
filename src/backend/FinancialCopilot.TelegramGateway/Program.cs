@@ -44,6 +44,13 @@ app.Use(async (context, next) =>
     }
     await next();
 });
+app.Use(async (context, next) =>
+{
+    // BUG-113: the signature covers the raw body, which the controller re-reads after model binding.
+    if (context.Request.Path.StartsWithSegments("/v1", StringComparison.OrdinalIgnoreCase))
+        context.Request.EnableBuffering();
+    await next();
+});
 app.UseRateLimiter();
 app.MapHealthChecks("/health");
 if (gatewaySettings.HasInboundApiCredentials)

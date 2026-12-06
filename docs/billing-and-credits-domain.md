@@ -131,6 +131,15 @@ normal price × a multiplier. Nothing is blocked.
   `fund-fair-use: answer n of limit today (plan), xm`; the answer carries `usage.fundFairUseNote` (web, phone, Telegram).
 - A failed count settles at the normal price (warning log, counter `fund_fair_use_count_failed`).
 
+## Telegram Channel Gift (change 088, 2026-12-06)
+
+- Members of the required Telegram channel get a welcome gift (10 credits once per Telegram account) and a monthly gift
+  (5 credits per Persian month while a member); it replaced the Telegram daily free allowance.
+- A gift is a ledger `Adjustment` with `AllocationSource = TelegramChannelGift`, recorded in
+  `billing_telegram_channel_gift_grants` (unique per Telegram account, kind and period). It is ordinary non-expiring
+  wallet credit: subscription period and top-up expiry never remove it. Details:
+  [telegram-channel-membership-and-free-entitlement.md](telegram-channel-membership-and-free-entitlement.md).
+
 ## Reservation-Based Charging
 
 ```text

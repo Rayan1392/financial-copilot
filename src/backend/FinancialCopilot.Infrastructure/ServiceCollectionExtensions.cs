@@ -382,10 +382,13 @@ public static class ServiceCollectionExtensions
             .Bind(configuration.GetSection(TelegramMembershipOptions.SectionName))
             .Validate(options =>
                 options.DailyFreeCredits > 0 &&
+                options.WelcomeGiftCredits >= 0 &&
+                options.MonthlyGiftCredits >= 0 &&
                 options.VerificationCacheMinutes > 0 &&
                 options.ProviderFailureCacheMinutes > 0 &&
-                !string.IsNullOrWhiteSpace(options.PolicyVersion),
-                "Telegram membership options must define a positive allowance, cache lifetime, and policy version.")
+                !string.IsNullOrWhiteSpace(options.PolicyVersion) &&
+                !string.IsNullOrWhiteSpace(options.GiftPolicyVersion),
+                "Telegram membership options must define a positive allowance, non-negative channel gifts, cache lifetime, and policy versions.")
             .ValidateOnStart();
         services.AddOptions<TelegramGatewayOptions>()
             .BindConfiguration(TelegramGatewayOptions.SectionName)
@@ -403,6 +406,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<TelegramMembershipService>();
         services.AddScoped<ITelegramMembershipService>(provider => provider.GetRequiredService<TelegramMembershipService>());
         services.AddScoped<IDailyFreeAllowanceService>(provider => provider.GetRequiredService<TelegramMembershipService>());
+        services.AddScoped<ITelegramChannelGiftService>(provider => provider.GetRequiredService<TelegramMembershipService>());
         services.AddScoped<TelegramMembershipRevalidationProcessor>();
         services.AddSingleton<ITelegramMonthlyTrendChartRenderer, TelegramMonthlyTrendChartRenderer>();
         services.AddSingleton<ITelegramAssistantResponseRenderer, TelegramAssistantResponseRenderer>();

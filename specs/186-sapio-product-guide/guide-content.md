@@ -1,9 +1,9 @@
 # Guide Content Draft («راهنمای ساپیو»)
 
-Status: Draft for Gate B review. This is the hand-written part of the guide document (design-proposal §3, part 2).
+Status: Approved by Kamran on 2026-12-06 (the three «بررسی» items as drafted). Implemented in `ProductGuideContent.cs`, which is now the single owner of this text.
 The «چه بپرسم؟» part is generated from the Feature 183 catalog and is not repeated here. Implementation turns each
 section into one `ProductGuideSection` record; the record is the single owner after that, and this file is not kept in
-sync. Items marked «[بررسی]» are facts the owner should confirm.
+sync.
 
 ---
 
@@ -68,8 +68,8 @@ sync. Items marked «[بررسی]» are facts the owner should confirm.
 ## ۸. اعتبار و اشتراک
 
 - **کجا:** منوی حساب ← «اعتبار هوش مصنوعی» (اعتبار باقی‌مانده) و «پروفایل حساب» (`/profile`، اشتراک و خریدها).
-- **چطور کار می‌کند:** هر پاسخ بسته به نوعش اعتبار مصرف می‌کند. پرسشی که ساپیو به آن پاسخ نمی‌دهد اعتباری کم نمی‌کند. [بررسی: در Gate B با آزمون تأیید می‌شود] پاسخ‌های راهنما رایگان‌اند.
-- **خرید و افزایش اعتبار:** از طریق تحلیل‌اپ. پس از پرداخت، وضعیت در صفحهٔ بازگشت (`/top-up`) نشان داده می‌شود. [بررسی: مسیر دقیق خرید برای کاربر]
+- **چطور کار می‌کند:** هر پاسخ بسته به نوعش اعتبار مصرف می‌کند. پرسشی که ساپیو به آن پاسخ نمی‌دهد اعتباری کم نمی‌کند. پاسخ‌های راهنما رایگان‌اند.
+- **خرید و افزایش اعتبار:** از طریق تحلیل‌اپ. پس از پرداخت، وضعیت در صفحهٔ بازگشت (`/top-up`) نشان داده می‌شود.
 
 ## ۹. پیام‌ها و پشتیبانی
 
@@ -87,5 +87,5 @@ sync. Items marked «[بررسی]» are facts the owner should confirm.
 - توصیهٔ خرید، فروش یا نگه‌داشتن سهم، و پیش‌بینی قیمت.
 - تحلیل تکنیکال (سیگنال، اندیکاتور، الگوهای نموداری).
 - ثبت سفارش واقعی در کارگزاری، یا اتصال به حساب کارگزاری.
-- بازارهای خارج از بورس ایران (کریپتو، فارکس، طلا و ارز). [بررسی]
+- بازارهای خارج از بورس ایران (کریپتو، فارکس، طلا و ارز).
 - مقایسهٔ هم‌زمان چند نماد در یک پرسش، جز مقایسهٔ یک نماد با صنعتش.

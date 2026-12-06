@@ -46,7 +46,9 @@ public sealed class TelegramAiAssistantAdapter(
     TimeProvider timeProvider,
     ILogger<TelegramAiAssistantAdapter> logger,
     // Feature 183: the questions the assistant answers now; `/ask`, `/start`, `/help` and their buttons read it.
-    IAskableQuestionCatalog? askableQuestions = null) : ITelegramAiAssistantAdapter
+    IAskableQuestionCatalog? askableQuestions = null,
+    // Feature 186: the Sapio guide address added to `/ask`, `/start` and `/help`; empty = no line.
+    FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions? productGuide = null) : ITelegramAiAssistantAdapter
 {
     private const int TelegramMessageLimit = 3900;
     private static readonly ActivitySource DisclosurePaginationActivitySource = new("FinancialCopilot.Disclosures.Telegram", "1.0");
@@ -214,13 +216,13 @@ public sealed class TelegramAiAssistantAdapter(
 
         var text = NormalizeText(update.Text);
         return !string.IsNullOrWhiteSpace(text) && text.StartsWith('/') && IsAskableCatalogCommand(CommandOf(text))
-            ? TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: false)
+            ? TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: false, productGuide?.GuideUrl)
             : null;
     }
 
     private TelegramAssistantResult AskableCatalogResult(TelegramAssistantUpdate update, CurrentActor actor)
     {
-        var message = TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: true);
+        var message = TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: true, productGuide?.GuideUrl);
         return BuildResult(
             TelegramAssistantResultStatus.Accepted, actor.ActorId, actor.TenantId, null, update.CorrelationId, message.Text, message.Actions);
     }

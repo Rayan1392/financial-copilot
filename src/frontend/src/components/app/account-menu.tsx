@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
+import { PRODUCT_GUIDE_TITLE } from "@/lib/product-guide/guide";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
   Bell,
   ChevronDown,
+  CircleHelp,
   GraduationCap,
   LogOut,
   Mail,
@@ -189,6 +191,12 @@ export function AccountMenu({
             </Link>
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem asChild className={ITEM_CLASS}>
+          <Link to="/guide" search={{ source: "desktop" }}>
+            <CircleHelp className="size-4 text-muted-foreground" aria-hidden="true" />
+            {PRODUCT_GUIDE_TITLE}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild className={ITEM_CLASS}>
           <Link to="/telegram-link">
             <Send className="size-4 text-muted-foreground" aria-hidden="true" />

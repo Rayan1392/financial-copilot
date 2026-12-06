@@ -1,6 +1,6 @@
 # Design Proposal: Fair-Use Limit For Fund Questions («حد استفادهٔ منصفانهٔ بخش صندوق‌ها»)
 
-Status: Proposed — not approved
+Status: Gate A: Approved by Kamran on 2026-12-06 (decision card «تأیید با پیشنهادها»: OQ-379–OQ-386 as proposed)
 
 ## Feature Folder
 

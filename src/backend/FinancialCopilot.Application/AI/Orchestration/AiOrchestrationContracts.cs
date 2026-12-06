@@ -52,7 +52,8 @@ public enum DetectedIntent
     // Change 182 «holder-holdings»: which shares a holder is a major shareholder of (V2).
     ShareholderHoldings,
     // Feature 184: funds that bought today's all-green shares (V2).
-    GreenValueFundBuyers
+    GreenValueFundBuyers,
+    GreenValueMajorHolderBuyers
 }
 
 public sealed record IntentDetectionInput(

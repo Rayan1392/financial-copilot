@@ -560,6 +560,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
         MajorShareholdersCapability.Code => DetectedIntent.MajorShareholders,
         ShareholderHoldingsCapability.Code => DetectedIntent.ShareholderHoldings,
         GreenValueFundBuyersCapability.Code => DetectedIntent.GreenValueFundBuyers,
+        GreenValueMajorHolderBuyersCapability.Code => DetectedIntent.GreenValueMajorHolderBuyers,
         "product_sales_value" => DetectedIntent.MonthlyProductTrend,
         "product_sales_trend" => DetectedIntent.MonthlyProductTrend,
         "financial_statement_table" => DetectedIntent.FinancialStatementTableLookup,

@@ -492,6 +492,7 @@ public static class SemanticRouteMapping
         DetectedIntent.MajorShareholders => MajorShareholdersCapability.Code,
         DetectedIntent.ShareholderHoldings => ShareholderHoldingsCapability.Code,
         DetectedIntent.GreenValueFundBuyers => GreenValueFundBuyersCapability.Code,
+        DetectedIntent.GreenValueMajorHolderBuyers => GreenValueMajorHolderBuyersCapability.Code,
         DetectedIntent.OptionContractAnalysis => OptionAnalyticsCapability.ContractAnalysisCode,
         DetectedIntent.OptionVolatility => OptionAnalyticsCapability.VolatilityCode,
         DetectedIntent.OptionScenario => OptionAnalyticsCapability.ScenarioCode,

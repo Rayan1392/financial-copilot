@@ -208,7 +208,8 @@ public sealed class ConversationDialogueGate(
                 understandingOptions?.ModelCorrectionEnabled ?? false);
         // Feature 184: «which funds bought the all-green shares» names gauges («عقربه», «P/E») and no share, so it is
         // taken before every other fixed rule (the gauge rules would otherwise ask for a share).
-        var greenValueBuyers = isV2 && capabilityRegistry is not null && greenValueBuyersMatcher?.Match(request) == true;
+        var greenValueBuyersCode = isV2 && capabilityRegistry is not null ? greenValueBuyersMatcher?.Match(request) : null;
+        var greenValueBuyers = greenValueBuyersCode is not null;
         var otherRules = isV2 && !greenValueBuyers;
         var gaugeRequest = otherRules ? TryMatchValuationGauges(request) : null;
         // Feature 170: analytics wordings («تحلیل ضمخا9021», «نوسان اخابر», follow-ups) are tried before Feature 168's rules.
@@ -263,7 +264,7 @@ public sealed class ConversationDialogueGate(
         QueryInterpretation? salesReportInterpretation = null;
         var earlyInterpretation = (!greenValueBuyers || capabilityRegistry is null
                 ? null
-                : GreenValueBuyersIntentRules.BuildInterpretation(request.Message, capabilityRegistry.Version))
+                : GreenValueBuyersIntentRules.BuildInterpretation(request.Message, greenValueBuyersCode!, capabilityRegistry.Version))
             ?? (gaugeRequest is null || capabilityRegistry is null
                 ? null
                 : ValuationGaugeIntentRules.BuildInterpretation(request.Message, gaugeRequest, capabilityRegistry.Version))
@@ -1557,7 +1558,8 @@ public sealed class ConversationDialogueGate(
         FundHoldersCapability.Code,
         MajorShareholdersCapability.Code,
         ShareholderHoldingsCapability.Code,
-        GreenValueFundBuyersCapability.Code
+        GreenValueFundBuyersCapability.Code,
+        GreenValueMajorHolderBuyersCapability.Code
     };
 
     private static bool IsRecordedAsRouted(string? capability) =>

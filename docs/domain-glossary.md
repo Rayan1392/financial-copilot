@@ -470,6 +470,9 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
 - **Net buy (خرید خالص)** of a fund in a share: purchase cost of the month without zero-cost bonus lines minus sale proceeds,
   over every ordinary-share board of the issuer; a buyer has a net buy above zero. Only funds that filed the latest report
   month are read.
+- **Holder buyer (سهامدار خریدار)** of an all-green share: a major shareholder (Feature 181) that entered the list or raised
+  its holding within the window (default 30 days; 7, 90 days or the latest list change on request). The value of a raise is
+  the share delta × today's price; an entry, and a raise read in percent after a capital change, carry no value.
 
 ## Major Shareholders (Feature 181)
 

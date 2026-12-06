@@ -99,6 +99,8 @@ public static class CapabilityExecutionRoutes
     public const string ShareholderHoldings = "shareholder_holdings";
     // Feature 184: funds that bought today's all-green shares in the latest report month (V2, gate routed).
     public const string GreenValueFundBuyers = "green_value_fund_buyers";
+    // Feature 184 slice 2: major shareholders that entered or raised their holding of today's all-green shares (V2, gate routed).
+    public const string GreenValueMajorHolderBuyers = "green_value_major_holder_buyers";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -108,7 +110,8 @@ public static class CapabilityExecutionRoutes
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
         OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, ProductionSalesTrend,
-        FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers
+        FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers,
+        GreenValueMajorHolderBuyers
     };
 }
 
@@ -386,6 +389,14 @@ public static class InitialConversationalCapabilityCatalog
             [Example("en", "which funds bought shares with all three gauges green"),
                 Example("fa", "کدام صندوق‌ها سهامی خریدند که هر سه عقربه‌اش سبز است؟")],
             [], [], false) with { GateRoutedOnly = true },
+        // Feature 184 slice 2: major shareholders that entered or raised their holding of today's all-green shares over a
+        // window (30 days unless the question names another); gate routed only, no slot.
+        Definition(GreenValueMajorHolderBuyersCapability.Code, CapabilityExecutionRoutes.GreenValueMajorHolderBuyers, "list",
+            "green-value-major-holder-buyers",
+            [Alias("en", "major shareholders buying all-green shares"), Alias("fa", "سهامداران عمدهٔ خریدار سهام سه‌سبز")],
+            [Example("en", "which major shareholders bought shares with all three gauges green"),
+                Example("fa", "کدام سهامداران عمده سهام سه‌سبز خریدند؟")],
+            [], [], false) with { GateRoutedOnly = true },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -444,6 +455,8 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.MajorShareholders => ["canonical_company_identity", "tsetmc_major_shareholder_snapshots"],
         CapabilityExecutionRoutes.ShareholderHoldings => ["tsetmc_major_shareholder_snapshots"],
         CapabilityExecutionRoutes.GreenValueFundBuyers => ["cyclicalwaves_v2_gauge_snapshots", "canonical_trade_prices", "fund_monthly_portfolio_reports"],
+        CapabilityExecutionRoutes.GreenValueMajorHolderBuyers => ["cyclicalwaves_v2_gauge_snapshots", "canonical_trade_prices",
+            "tsetmc_major_shareholder_snapshots"],
         _ => throw new InvalidOperationException($"No governed data requirements exist for route '{route}'.")
     };
 

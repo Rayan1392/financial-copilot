@@ -112,7 +112,7 @@ so that I see where informed money went among shares that look cheap by all thre
 - [x] AC-04 Funds net buy: purchase with a bonus line, a buy-and-sell month with net < 0, a new entry, IRO1+IRO3 of one
       company merged, rights line ignored, a fund that did not file the latest month left out (integration test).
 - [x] AC-05 Both fund views ordered and truncated as requirement 5 (unit test).
-- [ ] AC-06 Major holders: entered, increased, decreased, `capitalChanged` with percent up and with percent down, 30-day
+- [x] AC-06 Major holders: entered, increased, decreased, `capitalChanged` with percent up and with percent down, 30-day
       default and «۷ روز» window (unit + integration test).
 - [x] AC-07 Routing: the examples of both capabilities route to them; the existing examples of `fund_holders`,
       `fund_portfolio`, `major_shareholders` and `valuation_gauges` keep their routes (unit tests).
@@ -129,6 +129,13 @@ line, IRO1+IRO3, rights, late fund) plus the builder unit test (net < 0 left out
 in `green-value-buyers-card.test.tsx`; the 375 px check is by layout (rows wrap, names truncate), not by a browser test.
 AC-06 and the holder half of AC-07 belong to slice 2.
 
+Slice 2 status (2026-12-06): AC-06 in `GreenValueBuyers184Tests` (entered, increased, sold, capital change with percent up,
+equal and down; 30-day default, 7- and 90-day windows, the latest-change window with a confirmed unchanged list) and in
+`GreenValueBuyers184HoldersPostgreSqlTests` (the reader loads only the newest list and the window's base of each green
+share). AC-07 holders: the holder examples route to `green_value_major_holder_buyers` with their window; fund, holder and
+`major_shareholders` questions keep their routes. AC-08 holders: one credit with rows, empty states free. Frontend holder
+card in `green-value-buyers-card.test.tsx`.
+
 ## Implementation Notes (slice 1)
 
 - Routing: `green_value_fund_buyers` is gate-routed only (`GateRoutedOnly`): the fixed rules in
@@ -139,6 +146,20 @@ AC-06 and the holder half of AC-07 belong to slice 2.
 - The vendor ticker ↔ share rule is applied in reverse in `EfCoreGreenValuationSourceReader` (a ticker stands for one share
   when no other active ticker has its ISIN); it shares `ValuationGaugeSnapshotReader.NormalizeIsin` with the single-company
   matcher instead of a new extracted function.
+
+## Implementation Notes (slice 2)
+
+- A holder buys when it entered the list or raised its holding in the window. An entry has no value (the holding below 1%
+  is not published), so its value is not counted; the card says so. When the share count changed (capital increase) the
+  rise is read in percent and carries no value either.
+- Value of a raise = share delta × today's canonical price (rial). Holders are grouped by the folded holder key; holder
+  rows are ordered by value, then by the number of shares bought.
+- The window base is chosen by Feature 182's `ShareholdingWindowBases.Choose` (the list in force at the window start); a
+  share tracked for less than the window is compared from its oldest list and counted as partial; a share with fewer than
+  two lists is counted as «without lists».
+- `EfCoreGreenValueMajorHolderBuyersQuery` reads at most 500 days back and only two lists per green share (the newest and
+  the base), for the active instrument of each ISIN with the newest list. Switch `GreenValueBuyers:MajorHoldersEnabled`
+  (default false).
 
 ## Assumptions
 

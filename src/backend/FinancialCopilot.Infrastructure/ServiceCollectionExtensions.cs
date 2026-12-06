@@ -161,6 +161,10 @@ public static class ServiceCollectionExtensions
             FinancialCopilot.Infrastructure.Financial.GreenValueBuyers.EfCoreGreenValueFundBuyersQuery>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGetGreenValueFundBuyersCardUseCase,
             FinancialCopilot.Application.FinancialData.GreenValueBuyers.GetGreenValueFundBuyersCardUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGreenValueMajorHolderBuyersQuery,
+            FinancialCopilot.Infrastructure.Financial.GreenValueBuyers.EfCoreGreenValueMajorHolderBuyersQuery>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGetGreenValueMajorHolderBuyersCardUseCase,
+            FinancialCopilot.Application.FinancialData.GreenValueBuyers.GetGreenValueMajorHolderBuyersCardUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IFundHoldersQuery, FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.EfCoreFundHoldersQuery>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IGetFundHoldersCardUseCase, FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.GetFundHoldersCardUseCase>();
         services.AddScoped<IInvestmentFundRepository, EfCoreInvestmentFundRepository>();

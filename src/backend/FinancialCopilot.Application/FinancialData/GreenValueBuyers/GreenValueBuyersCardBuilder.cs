@@ -1,4 +1,5 @@
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
+using FinancialCopilot.Domain.Financial.Shareholders;
 
 namespace FinancialCopilot.Application.FinancialData.GreenValueBuyers;
 
@@ -37,7 +38,7 @@ public static class GreenValueBuyersCardBuilder
                     .OrderByDescending(buyer => buyer.NetAmount).ThenBy(buyer => buyer.Name, StringComparer.Ordinal)
                     .ToArray();
                 return new GreenValueShareRow(share.Symbol, share.CompanyName, share.Isin, Gauges(share), buyers.Length,
-                    buyers.Sum(buyer => buyer.NetAmount), buyers);
+                    buyers.Sum(buyer => buyer.NetAmount ?? 0m), buyers);
             })
             .OrderByDescending(row => row.NetAmount).ThenByDescending(row => row.BuyerCount).ThenBy(row => row.Symbol, StringComparer.Ordinal)
             .ToArray();
@@ -51,7 +52,7 @@ public static class GreenValueBuyersCardBuilder
                     .OrderByDescending(share => share.NetAmount).ThenBy(share => share.Symbol, StringComparer.Ordinal)
                     .ToArray();
                 return new GreenValueBuyerRow(fund.FundId.ToString("D"), FundName(fund), fund.Symbol, bought.Length,
-                    bought.Sum(share => share.NetAmount), bought);
+                    bought.Sum(share => share.NetAmount ?? 0m), bought);
             })
             .OrderByDescending(row => row.NetAmount).ThenByDescending(row => row.ShareCount).ThenBy(row => row.Name, StringComparer.Ordinal)
             .ToArray();
@@ -73,6 +74,106 @@ public static class GreenValueBuyersCardBuilder
             funds.Take(ListLimit).ToArray(),
             Math.Max(0, funds.Length - ListLimit));
     }
+
+    /// <summary>
+    /// Requirement 7: each green share's newest list against the window's base (Feature 182 rules: the base is the list
+    /// in force N days before the newest session; for the latest change, no change when the latest session confirmed the
+    /// list unchanged), valued with today's price. Shares with fewer than two lists, or whose lists are gone, are left out.
+    /// </summary>
+    public static IReadOnlyList<GreenHolderComparison> CompareHolders(
+        GreenValuationScreenResult screen, IReadOnlyList<GreenHolderLists> lists, ShareholdingWindow window)
+    {
+        var shareByIsin = screen.Shares.ToDictionary(share => share.Isin, StringComparer.Ordinal);
+        var comparisons = new List<GreenHolderComparison>();
+        foreach (var item in lists)
+        {
+            if (!shareByIsin.TryGetValue(item.Isin, out var share) || item.SnapshotDays.Count == 0) continue;
+            var byDay = item.Snapshots.GroupBy(snapshot => snapshot.ObservedOn).ToDictionary(group => group.Key, group => group.First());
+            if (!byDay.TryGetValue(item.SnapshotDays.Max(), out var newest) || newest.Holdings.Count == 0) continue;
+            if (ShareholdingWindowBases.Choose(item.SnapshotDays, window, newest.ConfirmedThrough) is not { } chosen) continue;
+            if (window == ShareholdingWindow.Latest && !newest.Dates.ChangedOnLatestSession)
+                chosen = new ShareholdingWindowBase(newest.ObservedOn, false);
+            if (!byDay.TryGetValue(chosen.Date, out var @base)) continue;
+            var changes = ShareholdingChangeSet.Build(window, chosen, newest.ObservedOn, @base.Holdings, newest.Holdings, share.Price);
+            comparisons.Add(new GreenHolderComparison(share, changes, newest.Dates.AsOf.Date));
+        }
+
+        return comparisons;
+    }
+
+    /// <summary>
+    /// Requirements 7–8: a holder buys a share when it entered the list or raised its holding (in a capital change, its
+    /// percent). Value = shares bought × today's price, in rial; none for an entry or a capital change. Holders are one
+    /// row per folded name key. Ordered by total value, then buyer count, then symbol; holders likewise.
+    /// </summary>
+    public static GreenValueBuyersCard BuildForHolders(
+        GreenValuationScreenResult screen, IReadOnlyList<GreenHolderComparison> comparisons, ShareholdingWindow window)
+    {
+        var buys = comparisons
+            .SelectMany(comparison => comparison.Changes.Items
+                .Where(item => item.Kind is HolderChangeKind.Entered or HolderChangeKind.Increased)
+                .Select(item => (comparison.Share, Item: item)))
+            .ToArray();
+
+        var shares = buys.GroupBy(buy => buy.Share.Isin, StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var share = group.First().Share;
+                var buyers = group
+                    .Select(buy => new GreenValueShareBuyer(buy.Item.Key, buy.Item.Name, null, Rial(buy.Item), Fraction(buy.Item.CurrentPercent),
+                        Change(buy.Item), buy.Item.Kind == HolderChangeKind.Entered ? null : buy.Item.PercentDelta))
+                    .OrderByDescending(buyer => buyer.NetAmount ?? 0m).ThenByDescending(buyer => buyer.PercentDelta ?? 0m)
+                    .ThenByDescending(buyer => buyer.EndingWeight ?? 0m).ThenBy(buyer => buyer.Key, StringComparer.Ordinal)
+                    .ToArray();
+                return new GreenValueShareRow(share.Symbol, share.CompanyName, share.Isin, Gauges(share), buyers.Length,
+                    buyers.Sum(buyer => buyer.NetAmount ?? 0m), buyers);
+            })
+            .OrderByDescending(row => row.NetAmount).ThenByDescending(row => row.BuyerCount).ThenBy(row => row.Symbol, StringComparer.Ordinal)
+            .ToArray();
+
+        var holders = buys.GroupBy(buy => buy.Item.Key, StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var bought = group
+                    .Select(buy => new GreenValueBuyerShare(buy.Share.Symbol, Rial(buy.Item), Fraction(buy.Item.CurrentPercent), Change(buy.Item),
+                        buy.Item.Kind == HolderChangeKind.Entered ? null : buy.Item.PercentDelta))
+                    .OrderByDescending(share => share.NetAmount ?? 0m).ThenBy(share => share.Symbol, StringComparer.Ordinal)
+                    .ToArray();
+                return new GreenValueBuyerRow(group.Key, group.First().Item.Name, null, bought.Length, bought.Sum(share => share.NetAmount ?? 0m), bought);
+            })
+            .OrderByDescending(row => row.NetAmount).ThenByDescending(row => row.ShareCount).ThenBy(row => row.Key, StringComparer.Ordinal)
+            .ToArray();
+
+        var asOf = comparisons.Count == 0 ? (DateOnly?)null : comparisons.Max(comparison => comparison.AsOf);
+        return new GreenValueBuyersCard(
+            GreenValueBuyersCard.CurrentSchemaVersion,
+            GreenValueBuyerKinds.MajorHolders,
+            asOf,
+            asOf is { } day ? Ingestion.ShamsiMonthCalculator.FormatJalaliDate(day) : null,
+            screen.ValuedAtUtc,
+            TehranJalaliDay(screen.ValuedAtUtc),
+            screen.GaugesFetchedAtUtc,
+            new GreenValueTiles(screen.Shares.Count, shares.Length, holders.Length, shares.Sum(row => row.NetAmount)),
+            screen.Coverage,
+            comparisons.Count,
+            0,
+            shares.Take(ListLimit).ToArray(),
+            Math.Max(0, shares.Length - ListLimit),
+            holders.Take(ListLimit).ToArray(),
+            Math.Max(0, holders.Length - ListLimit),
+            ShareholdingWindows.Code(window),
+            screen.Shares.Count - comparisons.Count,
+            comparisons.Count(comparison => comparison.Changes.Partial));
+    }
+
+    private const decimal RialPerToman = 10m;
+
+    private static decimal? Rial(ShareholdingChangeItem item) => item.ValueToman * RialPerToman;
+
+    private static decimal? Fraction(decimal? percent) => percent / 100m;
+
+    private static string Change(ShareholdingChangeItem item) =>
+        item.Kind == HolderChangeKind.Entered ? GreenValueHolderChanges.Entered : GreenValueHolderChanges.Increased;
 
     /// <summary>The Tehran calendar day of an instant, as «1405/09/14».</summary>
     public static string TehranJalaliDay(DateTimeOffset instant) =>

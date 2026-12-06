@@ -1,4 +1,6 @@
 using FinancialCopilot.Application.FinancialData.FundPortfolio.Holders;
+using FinancialCopilot.Application.FinancialData.Shareholders.Answers;
+using FinancialCopilot.Domain.Financial.Shareholders;
 
 namespace FinancialCopilot.Application.FinancialData.GreenValueBuyers;
 
@@ -9,12 +11,16 @@ public sealed class GreenValueBuyersOptions
 
     /// <summary>Slice 1: funds that bought all-green shares in the latest report month.</summary>
     public bool FundsEnabled { get; set; }
+
+    /// <summary>Slice 2: major shareholders who entered or raised their holding of all-green shares in a window.</summary>
+    public bool MajorHoldersEnabled { get; set; }
 }
 
 /// <summary>Who the buyers of the answer are (requirement 9).</summary>
 public static class GreenValueBuyerKinds
 {
     public const string Funds = "funds";
+    public const string MajorHolders = "major_holders";
 }
 
 /// <summary>
@@ -48,7 +54,26 @@ public interface IGreenValueFundBuyersQuery
 public sealed record GreenValueGauges(decimal Pe, decimal PeMean, decimal Ps, decimal PsMean, decimal Price, decimal EquilibriumMedian);
 
 /// <summary>A buyer of one share: a fund (key = fund id) or, in slice 2, a holder (key = folded name).</summary>
-public sealed record GreenValueShareBuyer(string Key, string Name, string? Symbol, decimal NetAmount, decimal? EndingWeight);
+/// <param name="NetAmount">Rial. Null for a holder whose change has no value: it entered the list (its holding below 1%
+/// is not published) or the share's count changed (a capital increase), so only its percent is comparable.</param>
+/// <param name="EndingWeight">Funds: month-end weight of total assets. Holders: the holder's percent now, as a fraction.</param>
+/// <param name="Change">Holders only: <see cref="GreenValueHolderChanges"/>.</param>
+/// <param name="PercentDelta">Holders only: change of the percent in percentage points; null for an entry.</param>
+public sealed record GreenValueShareBuyer(
+    string Key,
+    string Name,
+    string? Symbol,
+    decimal? NetAmount,
+    decimal? EndingWeight,
+    string? Change = null,
+    decimal? PercentDelta = null);
+
+/// <summary>How a major holder bought (slice 2).</summary>
+public static class GreenValueHolderChanges
+{
+    public const string Entered = "entered";
+    public const string Increased = "increased";
+}
 
 public sealed record GreenValueShareRow(
     string Symbol,
@@ -60,7 +85,12 @@ public sealed record GreenValueShareRow(
     IReadOnlyList<GreenValueShareBuyer> Buyers);
 
 /// <summary>One all-green share a buyer bought.</summary>
-public sealed record GreenValueBuyerShare(string Symbol, decimal NetAmount, decimal? EndingWeight);
+public sealed record GreenValueBuyerShare(
+    string Symbol,
+    decimal? NetAmount,
+    decimal? EndingWeight,
+    string? Change = null,
+    decimal? PercentDelta = null);
 
 public sealed record GreenValueBuyerRow(
     string Key,
@@ -79,7 +109,10 @@ public sealed record GreenValueTiles(int GreenShares, int GreenSharesBought, int
 /// <param name="GaugesFetchedAtUtc">The newest gauge fetch time of the green shares.</param>
 /// <param name="Shares">By share, biggest net buy first; at most <see cref="GreenValueBuyersCardBuilder.ListLimit"/>.</param>
 /// <param name="Buyers">By buyer, biggest net buy first; at most <see cref="GreenValueBuyersCardBuilder.ListLimit"/>.</param>
-/// <param name="BuyersInPeriod">Funds that filed the month (slice 1).</param>
+/// <param name="BuyersInPeriod">Funds: the funds that filed the month. Major holders: the green shares with two lists to compare.</param>
+/// <param name="Window">Major holders: the window code (<c>latest</c>, <c>d7</c>, <c>d30</c>, <c>d90</c>); null for funds.</param>
+/// <param name="SharesWithoutLists">Major holders: green shares with fewer than two stored lists (not compared).</param>
+/// <param name="PartialShares">Major holders: green shares tracked for less than the window (compared from their oldest list).</param>
 public sealed record GreenValueBuyersCard(
     int SchemaVersion,
     string BuyerKind,
@@ -95,7 +128,10 @@ public sealed record GreenValueBuyersCard(
     IReadOnlyList<GreenValueShareRow> Shares,
     int MoreShares,
     IReadOnlyList<GreenValueBuyerRow> Buyers,
-    int MoreBuyers)
+    int MoreBuyers,
+    string? Window = null,
+    int SharesWithoutLists = 0,
+    int PartialShares = 0)
 {
     public const int CurrentSchemaVersion = 1;
 
@@ -108,7 +144,10 @@ public enum GreenValueBuyersFailure
     None,
     NoGreenShares,
     NoReports,
-    NoBuyers
+    NoBuyers,
+
+    /// <summary>Major holders: no green share has two stored lists to compare.</summary>
+    NoLists
 }
 
 /// <param name="Screen">The screen read (for the no-data sentences and the log).</param>
@@ -140,5 +179,55 @@ public sealed class GetGreenValueFundBuyersCardUseCase(IGreenValuationScreen scr
         return card.HasRows()
             ? new GreenValueBuyersResult(card, GreenValueBuyersFailure.None, green, source.Month.PeriodEndJalali, source.FundsFiled.Count)
             : new GreenValueBuyersResult(null, GreenValueBuyersFailure.NoBuyers, green, source.Month.PeriodEndJalali, source.FundsFiled.Count);
+    }
+}
+
+// ---- Slice 2: major shareholders ----
+
+/// <summary>
+/// The stored lists of one all-green share for a window (Feature 181 data): every snapshot day (newest first, bounded)
+/// and the snapshots the comparison needs (the newest and the window's base).
+/// </summary>
+public sealed record GreenHolderLists(
+    string Isin,
+    IReadOnlyList<DateOnly> SnapshotDays,
+    IReadOnlyList<MajorShareholdersSnapshot> Snapshots);
+
+/// <summary>Feature 184 requirement 7: the stored major-shareholder lists of the given shares (read only).</summary>
+public interface IGreenValueMajorHolderBuyersQuery
+{
+    /// <param name="isins">ISINs of the all-green shares; each stands for its main trading board.</param>
+    /// <returns>One entry per share with at least one stored list.</returns>
+    Task<IReadOnlyList<GreenHolderLists>> ReadAsync(
+        IReadOnlyCollection<string> isins, ShareholdingWindow window, CancellationToken cancellationToken);
+}
+
+/// <summary>Feature 184 slice 2: major shareholders who entered or raised their holding of today's all-green shares.</summary>
+public interface IGetGreenValueMajorHolderBuyersCardUseCase
+{
+    Task<GreenValueBuyersResult> ExecuteAsync(ShareholdingWindow window, CancellationToken cancellationToken);
+}
+
+/// <summary>One all-green share compared over the window (pure input of the builder).</summary>
+public sealed record GreenHolderComparison(GreenValuationShare Share, ShareholdingChangeSet Changes, DateOnly AsOf);
+
+public sealed class GetGreenValueMajorHolderBuyersCardUseCase(IGreenValuationScreen screen, IGreenValueMajorHolderBuyersQuery query)
+    : IGetGreenValueMajorHolderBuyersCardUseCase
+{
+    public async Task<GreenValueBuyersResult> ExecuteAsync(
+        ShareholdingWindow window, CancellationToken cancellationToken)
+    {
+        var green = await screen.ReadAsync(cancellationToken);
+        if (green.Shares.Count == 0) return new GreenValueBuyersResult(null, GreenValueBuyersFailure.NoGreenShares, green);
+
+        var lists = await query.ReadAsync(green.Shares.Select(share => share.Isin).ToArray(), window, cancellationToken);
+        var comparisons = GreenValueBuyersCardBuilder.CompareHolders(green, lists, window);
+        if (comparisons.Count == 0) return new GreenValueBuyersResult(null, GreenValueBuyersFailure.NoLists, green);
+
+        var card = GreenValueBuyersCardBuilder.BuildForHolders(green, comparisons, window);
+        var asOf = card.PeriodEndJalali;
+        return card.HasRows()
+            ? new GreenValueBuyersResult(card, GreenValueBuyersFailure.None, green, asOf, comparisons.Count)
+            : new GreenValueBuyersResult(null, GreenValueBuyersFailure.NoBuyers, green, asOf, comparisons.Count);
     }
 }

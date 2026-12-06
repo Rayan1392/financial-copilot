@@ -18,12 +18,21 @@ export interface GreenValueGauges {
   equilibriumMedian: number;
 }
 
+export type GreenValueBuyerKind = "funds" | "major_holders";
+/** Major holders only: entered the list (no value: the holding below 1% is not published) or raised the holding. */
+export type GreenValueHolderChange = "entered" | "increased";
+
 export interface GreenValueShareBuyer {
   key: string;
   name: string;
   symbol: string | null;
-  netAmount: number;
+  /** Rial; null for a holder whose change has no value (an entry, or a capital increase). */
+  netAmount: number | null;
+  /** Funds: month-end weight of total assets. Holders: their percent now. Both as fractions. */
   endingWeight: number | null;
+  change: GreenValueHolderChange | null;
+  /** Holders: change of the percent in percentage points; null for an entry. */
+  percentDelta: number | null;
 }
 
 export interface GreenValueShareRow {
@@ -38,8 +47,10 @@ export interface GreenValueShareRow {
 
 export interface GreenValueBuyerShare {
   symbol: string;
-  netAmount: number;
+  netAmount: number | null;
   endingWeight: number | null;
+  change: GreenValueHolderChange | null;
+  percentDelta: number | null;
 }
 
 export interface GreenValueBuyerRow {
@@ -62,7 +73,7 @@ export interface GreenValueCoverage {
 
 export interface GreenValueBuyersCard {
   schemaVersion: number;
-  buyerKind: "funds";
+  buyerKind: GreenValueBuyerKind;
   periodEndDate: string | null;
   periodEndJalali: string | null;
   valuedAtUtc: string;
@@ -75,6 +86,12 @@ export interface GreenValueBuyersCard {
   moreShares: number;
   buyers: GreenValueBuyerRow[];
   moreBuyers: number;
+  /** Major holders: the window code (latest, d7, d30, d90); null for funds. */
+  window: string | null;
+  /** Major holders: green shares with fewer than two stored lists. */
+  sharesWithoutLists: number;
+  /** Major holders: green shares tracked for less than the window. */
+  partialShares: number;
 }
 
 export type GreenValueView = "shares" | "buyers";
@@ -83,6 +100,8 @@ export const GREEN_VALUE_DEFINITION =
   "سه‌سبز: امروز P/E و P/S زیر میانگین تاریخی خود و قیمت زیر میانهٔ بازهٔ قیمت تعادلی است.";
 export const GREEN_VALUE_TIMING_NOTE =
   "ارزش‌گذاری مربوط به امروز است و خرید و فروش مربوط به گزارش ماهانهٔ صندوق‌ها؛ صندوق‌ها لزوماً به این دلیل نخریده‌اند.";
+export const GREEN_VALUE_HOLDER_TIMING_NOTE =
+  "ارزش‌گذاری مربوط به امروز است و تغییر سهامداران مربوط به بازهٔ گفته‌شده؛ سهامداران لزوماً به این دلیل نخریده‌اند.";
 export const GREEN_VALUE_NOT_ADVICE = "این فهرست توصیهٔ خرید یا فروش نیست.";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -104,13 +123,18 @@ const isGauges = (value: unknown): value is GreenValueGauges =>
   isNumber(value.price) &&
   isNumber(value.equilibriumMedian);
 
+const isChange = (value: unknown) =>
+  value === null || value === undefined || value === "entered" || value === "increased";
+
 const isShareBuyer = (value: unknown): value is GreenValueShareBuyer =>
   isRecord(value) &&
   isString(value.key) &&
   isString(value.name) &&
   isNullableString(value.symbol) &&
-  isNumber(value.netAmount) &&
-  isNullableNumber(value.endingWeight);
+  isNullableNumber(value.netAmount) &&
+  isNullableNumber(value.endingWeight) &&
+  isChange(value.change) &&
+  isNullableNumber(value.percentDelta);
 
 const isShareRow = (value: unknown): value is GreenValueShareRow =>
   isRecord(value) &&
@@ -126,8 +150,10 @@ const isShareRow = (value: unknown): value is GreenValueShareRow =>
 const isBuyerShare = (value: unknown): value is GreenValueBuyerShare =>
   isRecord(value) &&
   isString(value.symbol) &&
-  isNumber(value.netAmount) &&
-  isNullableNumber(value.endingWeight);
+  isNullableNumber(value.netAmount) &&
+  isNullableNumber(value.endingWeight) &&
+  isChange(value.change) &&
+  isNullableNumber(value.percentDelta);
 
 const isBuyerRow = (value: unknown): value is GreenValueBuyerRow =>
   isRecord(value) &&
@@ -147,7 +173,12 @@ const isCoverage = (value: unknown): value is GreenValueCoverage =>
 
 /** The card as the API sends it (schema version 1), or null for any other shape or an empty card. */
 export function parseGreenValueBuyersCard(value: unknown): GreenValueBuyersCard | null {
-  if (!isRecord(value) || value.schemaVersion !== 1 || value.buyerKind !== "funds") return null;
+  if (
+    !isRecord(value) ||
+    value.schemaVersion !== 1 ||
+    (value.buyerKind !== "funds" && value.buyerKind !== "major_holders")
+  )
+    return null;
   const tiles = value.tiles;
   if (
     !isNullableString(value.periodEndDate) ||
@@ -168,7 +199,10 @@ export function parseGreenValueBuyersCard(value: unknown): GreenValueBuyersCard 
     value.shares.length === 0 ||
     !value.shares.every(isShareRow) ||
     !Array.isArray(value.buyers) ||
-    !value.buyers.every(isBuyerRow)
+    !value.buyers.every(isBuyerRow) ||
+    !isNullableString(value.window) ||
+    !isNullableNumber(value.sharesWithoutLists) ||
+    !isNullableNumber(value.partialShares)
   )
     return null;
   const shares = (value.shares as GreenValueShareRow[]).map((row) => ({
@@ -176,17 +210,26 @@ export function parseGreenValueBuyersCard(value: unknown): GreenValueBuyersCard 
     buyers: row.buyers.map((buyer) => ({
       ...buyer,
       symbol: buyer.symbol ?? null,
+      netAmount: buyer.netAmount ?? null,
       endingWeight: buyer.endingWeight ?? null,
+      change: buyer.change ?? null,
+      percentDelta: buyer.percentDelta ?? null,
     })),
   }));
   const buyers = (value.buyers as GreenValueBuyerRow[]).map((row) => ({
     ...row,
     symbol: row.symbol ?? null,
-    shares: row.shares.map((share) => ({ ...share, endingWeight: share.endingWeight ?? null })),
+    shares: row.shares.map((share) => ({
+      ...share,
+      netAmount: share.netAmount ?? null,
+      endingWeight: share.endingWeight ?? null,
+      change: share.change ?? null,
+      percentDelta: share.percentDelta ?? null,
+    })),
   }));
   return {
     schemaVersion: 1,
-    buyerKind: "funds",
+    buyerKind: value.buyerKind as GreenValueBuyerKind,
     periodEndDate: (value.periodEndDate as string | null | undefined) ?? null,
     periodEndJalali: (value.periodEndJalali as string | null | undefined) ?? null,
     valuedAtUtc: value.valuedAtUtc as string,
@@ -204,6 +247,9 @@ export function parseGreenValueBuyersCard(value: unknown): GreenValueBuyersCard 
     moreShares: value.moreShares as number,
     buyers,
     moreBuyers: value.moreBuyers as number,
+    window: (value.window as string | null | undefined) ?? null,
+    sharesWithoutLists: (value.sharesWithoutLists as number | null | undefined) ?? 0,
+    partialShares: (value.partialShares as number | null | undefined) ?? 0,
   };
 }
 
@@ -227,6 +273,36 @@ export function coverageLine(coverage: GreenValueCoverage): string | null {
 
 /** The question a share row asks: that share's valuation gauges. */
 export const gaugesQuestion = (symbol: string) => `گیج‌های ارزش‌گذاری ${symbol}`;
+
+/** «آخرین تغییر فهرست», «۷ روز گذشته», «۳۰ روز گذشته», «۹۰ روز گذشته». */
+export function windowLabel(window: string | null): string {
+  switch (window) {
+    case "latest":
+      return "آخرین تغییر فهرست";
+    case "d7":
+      return "۷ روز گذشته";
+    case "d90":
+      return "۹۰ روز گذشته";
+    default:
+      return "۳۰ روز گذشته";
+  }
+}
+
+/** What a holder did: «ورود به فهرست (۳٪)» or «+۱٫۲ واحد درصد». */
+export function holderChangeText(
+  change: GreenValueHolderChange | null,
+  percentDelta: number | null,
+): string {
+  if (change === "entered") return "ورود به فهرست";
+  if (percentDelta === null) return "افزایش";
+  return `+${formatNumber(percentDelta, { maximumFractionDigits: 2 })} واحد درصد`;
+}
+
+export const HOLDER_ENTRY_NOTE =
+  "ورود به فهرست یعنی رسیدن به یک درصد یا بیشتر؛ مقدار پیش از آن منتشر نمی‌شود و ارزشش حساب نشد.";
+
+/** The question a holder's share asks: that share's major shareholders (Feature 182). */
+export const majorShareholdersQuestion = (symbol: string) => `سهامداران عمده ${symbol}`;
 
 /** The question a fund row asks: the fund's full portfolio card (Feature 179). */
 export const fundPortfolioQuestion = (symbol: string) => `پرتفوی صندوق ${symbol}`;

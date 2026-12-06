@@ -55,6 +55,8 @@ function card(extra: Partial<CardData> = {}): CardData {
             symbol: "ابتکار",
             netAmount: 20_000_000_000,
             endingWeight: 0.042,
+            change: null,
+            percentDelta: null,
           },
           {
             key: "f2",
@@ -62,6 +64,8 @@ function card(extra: Partial<CardData> = {}): CardData {
             symbol: null,
             netAmount: 5_000_000_000,
             endingWeight: null,
+            change: null,
+            percentDelta: null,
           },
         ],
       },
@@ -79,6 +83,8 @@ function card(extra: Partial<CardData> = {}): CardData {
             symbol: "ابتکار",
             netAmount: 5_000_000_000,
             endingWeight: 0.01,
+            change: null,
+            percentDelta: null,
           },
         ],
       },
@@ -92,8 +98,20 @@ function card(extra: Partial<CardData> = {}): CardData {
         shareCount: 2,
         netAmount: 25_000_000_000,
         shares: [
-          { symbol: "اخابر", netAmount: 20_000_000_000, endingWeight: 0.042 },
-          { symbol: "فولاد", netAmount: 5_000_000_000, endingWeight: 0.01 },
+          {
+            symbol: "اخابر",
+            netAmount: 20_000_000_000,
+            endingWeight: 0.042,
+            change: null,
+            percentDelta: null,
+          },
+          {
+            symbol: "فولاد",
+            netAmount: 5_000_000_000,
+            endingWeight: 0.01,
+            change: null,
+            percentDelta: null,
+          },
         ],
       },
       {
@@ -102,10 +120,21 @@ function card(extra: Partial<CardData> = {}): CardData {
         symbol: null,
         shareCount: 1,
         netAmount: 5_000_000_000,
-        shares: [{ symbol: "اخابر", netAmount: 5_000_000_000, endingWeight: null }],
+        shares: [
+          {
+            symbol: "اخابر",
+            netAmount: 5_000_000_000,
+            endingWeight: null,
+            change: null,
+            percentDelta: null,
+          },
+        ],
       },
     ],
     moreBuyers: 0,
+    window: null,
+    sharesWithoutLists: 0,
+    partialShares: 0,
     ...extra,
   };
 }
@@ -199,6 +228,74 @@ describe("GreenValueBuyersCard", () => {
     expect(screen.getByTestId("green-value-more")).toHaveTextContent("و ۷ سهم دیگر");
     fireEvent.click(screen.getAllByRole("button", { name: /صندوق‌های خریدار/u })[0]);
     expect(screen.queryByRole("button", { name: /گیج‌های ارزش‌گذاری/u })).toBeNull();
+  });
+});
+
+function holderCard(): CardData {
+  const base = card();
+  return {
+    ...base,
+    buyerKind: "major_holders",
+    periodEndDate: "2026-12-05",
+    periodEndJalali: "1405/09/14",
+    window: "d30",
+    buyersInPeriod: 9,
+    sharesWithoutLists: 2,
+    partialShares: 1,
+    shares: [
+      {
+        ...base.shares[0],
+        buyerCount: 2,
+        netAmount: 10_000_000_000,
+        buyers: [
+          {
+            key: "h1",
+            name: "سرمایه گذاری تامین اجتماعی",
+            symbol: null,
+            netAmount: 10_000_000_000,
+            endingWeight: 0.12,
+            change: "increased",
+            percentDelta: 1.5,
+          },
+          {
+            key: "h2",
+            name: "بانک ملت",
+            symbol: null,
+            netAmount: null,
+            endingWeight: 0.011,
+            change: "entered",
+            percentDelta: null,
+          },
+        ],
+      },
+    ],
+    buyers: [],
+  };
+}
+
+describe("GreenValueBuyersCard for major holders (AC-07)", () => {
+  it("parses the holder kind with its window and nullable values", () => {
+    const parsed = parseGreenValueBuyersCard(JSON.parse(JSON.stringify(holderCard())));
+    expect(parsed?.buyerKind).toBe("major_holders");
+    expect(parsed?.window).toBe("d30");
+    expect(parsed?.shares[0].buyers[1].netAmount).toBeNull();
+    expect(parsed?.shares[0].buyers[1].change).toBe("entered");
+  });
+
+  it("names the window, the holders and their change, and asks for the share's major shareholders", () => {
+    const ask = vi.fn();
+    render(<GreenValueBuyersCard data={holderCard()} onAsk={ask} />);
+
+    expect(screen.getByText("سهامداران عمدهٔ خریدار سهام سه‌سبز")).toBeInTheDocument();
+    expect(screen.getByTestId("green-value-dates")).toHaveTextContent("۳۰ روز گذشته");
+    expect(screen.getByTestId("green-value-without-lists")).toHaveTextContent("۲ سهم سه‌سبز");
+    expect(screen.getAllByRole("tab")[1]).toHaveTextContent("به تفکیک سهامدار");
+
+    fireEvent.click(screen.getByRole("button", { name: /سهامداران خریدار/u }));
+    expect(screen.getByText("بانک ملت")).toBeInTheDocument();
+    expect(screen.getByText("ورود به فهرست")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /سهامداران عمده اخابر/u }));
+    expect(ask).toHaveBeenCalledWith("سهامداران عمده اخابر");
   });
 });
 

@@ -18,6 +18,7 @@ import {
   DesktopIcon,
   DownloadIcon,
   MarketGuideIcon,
+  ProductGuideIcon,
   MessagesIcon,
   OptionPracticeIcon,
   SecurityIcon,
@@ -36,6 +37,7 @@ import { markExplicitSignOut } from "@/lib/session-end";
 import { cn } from "@/lib/utils";
 import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
 import { MARKET_GUIDE_TITLE } from "@/lib/market-guide/catalog";
+import { PRODUCT_GUIDE_TITLE } from "@/lib/product-guide/guide";
 import { PRACTICE_TITLE } from "@/lib/option-practice/wording";
 
 export const Route = createFileRoute("/m/account/")({
@@ -140,6 +142,13 @@ function MobileAccount() {
             <Link to="/telegram-link" className={ROW}>
               <IconTile icon={TelegramIcon} />
               <span className="flex-1">اتصال تلگرام</span>
+              {chevron}
+            </Link>
+          </li>
+          <li>
+            <Link to="/guide" search={{ source: "mobile" }} className={ROW}>
+              <IconTile icon={ProductGuideIcon} />
+              <span className="flex-1">{PRODUCT_GUIDE_TITLE}</span>
               {chevron}
             </Link>
           </li>

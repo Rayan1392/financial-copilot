@@ -8,6 +8,7 @@ using FinancialCopilot.Application.AI.Evaluation;
 using FinancialCopilot.Application.AI.GroundedAnalysis;
 using FinancialCopilot.Application.AI.ReportDiscussion;
 using FinancialCopilot.Application.AI.SymbolGroundedFallback;
+using FinancialCopilot.Application.AI.ProductGuide;
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.Conversations;
 using FinancialCopilot.Application.FinancialData.Insights;
@@ -92,7 +93,9 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     // Feature 081 change «period-analysis-feature-flag»: null keeps 081 on.
     FinancialStatementPeriodAnalysisOptions? periodAnalysisOptions = null,
     // Feature 173: the options guide address added as the last line of option no-data and clarifying texts.
-    FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions? optionAnswers = null)
+    FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions? optionAnswers = null,
+    // Feature 186: the guide answer on the generic non-answer; null or ProductGuide:Enabled false = no change.
+    ProductGuideFallbackHandler? productGuideFallbackHandler = null)
 {
     private string? OptionGuideUrl => optionAnswers?.GuideUrl;
 
@@ -1775,6 +1778,10 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         var confidenceScore = CalculateConfidenceScore(
             msg.Request.CorrelationId, groundedAnswer, msg.LookupResult?.Table, explainableAnswer);
 
+        // Feature 186: the generic non-answer, and only that text, may become a guide answer. Outcome, reason code,
+        // confidence, telemetry and billing inputs stay as they are; off (the default) this is a no-op.
+        groundedAnswer = await TryProductGuideAnswerAsync(msg, outcome, analysisOffer is not null, groundedAnswer, ct);
+
         // Feature 121 change «follow-up-suggestion-pipeline»: the former if/else chain of eight follow-up services is now
         // the first eight providers of one Chain of Responsibility (same conditions, same order); new providers follow.
         // When no provider owns the answer, MessagePersistenceFunction falls back to the guidance service as before.
@@ -1899,6 +1906,44 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 "Symbol-grounded fallback offer failed; keeping the original non-answer. FailureType={FailureType} CorrelationId={CorrelationId}",
                 exception.GetType().Name, request.CorrelationId);
             return SymbolGroundedFallbackResult.UnchangedBecause("handler_failed");
+        }
+    }
+
+    /// <summary>
+    /// Feature 186 entry point (design-proposal §1): runs after the Feature 163 offer and replaces the reply text only
+    /// when it is exactly the generic «این پرسش را نمی‌توانم…» text. Any unexpected failure keeps the text unchanged.
+    /// </summary>
+    private async Task<string?> TryProductGuideAnswerAsync(
+        AgentExecutedMessage msg, DialogueOutcomeResult outcome, bool analysisOfferAttached, string? reply, CancellationToken ct)
+    {
+        if (productGuideFallbackHandler is not { Enabled: true } handler ||
+            !ProductGuideFallbackEligibility.IsGenericNonAnswer(outcome.Outcome, reply))
+            return reply;
+
+        var request = msg.Request;
+        try
+        {
+            var result = await handler.TryAnswerAsync(
+                new ProductGuideFallbackRequest(
+                    request, outcome.Outcome, outcome.ReasonCode, outcome.ReplyLanguage,
+                    ReportDiscussionApplied: msg.ReportDiscussion is not null,
+                    AnalysisOfferAttached: analysisOfferAttached),
+                ct);
+            // Requirement 10: one line per evaluated turn; no user identity and no question text.
+            logger.LogInformation(
+                "Product guide answer evaluated. Replaced={Replaced} Reason={Reason} Disposition={Disposition} ElapsedMs={ElapsedMs} " +
+                "Channel={Channel} GuideVersion={GuideVersion} CorrelationId={CorrelationId}",
+                result.Replaced, result.Reason, result.Disposition, result.ElapsedMilliseconds,
+                request.ExternalUserId?.StartsWith("telegram:", StringComparison.Ordinal) == true ? "telegram" : "web-ai",
+                ProductGuideContent.Version, request.CorrelationId);
+            return result.Text ?? reply;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            logger.LogWarning(
+                "Product guide answer failed; keeping the original non-answer. FailureType={FailureType} CorrelationId={CorrelationId}",
+                exception.GetType().Name, request.CorrelationId);
+            return reply;
         }
     }
 

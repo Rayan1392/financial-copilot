@@ -83,6 +83,29 @@ export async function financialCopilotServerApi<T>(
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
+/**
+ * Feature 186: a read of an anonymous API endpoint (the public guide). No bearer token is sent; a failure is thrown as
+ * `FinancialCopilotApiError` like the signed-in reads.
+ */
+export async function financialCopilotPublicServerApi<T>(path: string): Promise<T> {
+  const headers = new Headers();
+  headers.set("X-Correlation-Id", crypto.randomUUID());
+  const response = await fetch(apiUrl(path), { headers });
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null);
+    const code = typeof problem?.code === "string" ? problem.code : problem?.title;
+    throw new FinancialCopilotApiError(
+      problem?.detail ??
+        problem?.title ??
+        `FinancialCopilot API request failed (${response.status}).`,
+      response.status,
+      typeof code === "string" ? code : null,
+      problem,
+    );
+  }
+  return response.json();
+}
+
 function apiUrl(path: string) {
   // TanStack Start runs through Wrangler/workerd in production. That runtime
   // does not reliably expose Docker variables through process.env, so keep

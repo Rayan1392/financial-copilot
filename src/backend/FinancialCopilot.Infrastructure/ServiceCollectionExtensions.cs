@@ -400,10 +400,13 @@ public static class ServiceCollectionExtensions
             .Bind(configuration.GetSection(TelegramMembershipOptions.SectionName))
             .Validate(options =>
                 options.DailyFreeCredits > 0 &&
+                options.WelcomeGiftCredits >= 0 &&
+                options.MonthlyGiftCredits >= 0 &&
                 options.VerificationCacheMinutes > 0 &&
                 options.ProviderFailureCacheMinutes > 0 &&
-                !string.IsNullOrWhiteSpace(options.PolicyVersion),
-                "Telegram membership options must define a positive allowance, cache lifetime, and policy version.")
+                !string.IsNullOrWhiteSpace(options.PolicyVersion) &&
+                !string.IsNullOrWhiteSpace(options.GiftPolicyVersion),
+                "Telegram membership options must define a positive allowance, non-negative channel gifts, cache lifetime, and policy versions.")
             .ValidateOnStart();
         services.AddOptions<TelegramGatewayOptions>()
             .BindConfiguration(TelegramGatewayOptions.SectionName)
@@ -421,6 +424,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<TelegramMembershipService>();
         services.AddScoped<ITelegramMembershipService>(provider => provider.GetRequiredService<TelegramMembershipService>());
         services.AddScoped<IDailyFreeAllowanceService>(provider => provider.GetRequiredService<TelegramMembershipService>());
+        services.AddScoped<ITelegramChannelGiftService>(provider => provider.GetRequiredService<TelegramMembershipService>());
         services.AddScoped<TelegramMembershipRevalidationProcessor>();
         services.AddSingleton<ITelegramMonthlyTrendChartRenderer, TelegramMonthlyTrendChartRenderer>();
         services.AddSingleton<ITelegramAssistantResponseRenderer, TelegramAssistantResponseRenderer>();
@@ -872,6 +876,17 @@ public static class ServiceCollectionExtensions
             provider.GetService<Feature161CashFlowRoutingScope>(),
             provider.GetService<FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions>(),
             provider.GetService<TimeProvider>()));
+        // Feature 186: the Sapio guide (page and chat guide answer) over the same catalog; the answer switch is off by default.
+        services.AddSingleton<FinancialCopilot.Application.AI.ProductGuide.IProductGuideDocument>(provider =>
+            new FinancialCopilot.Application.AI.ProductGuide.ProductGuideDocument(
+                provider.GetRequiredService<IAskableQuestionCatalog>(),
+                provider.GetService<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>()));
+        services.AddOptions<FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions>()
+            .BindConfiguration(FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions.SectionName)
+            .Validate(options => { options.Validate(); return true; })
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<IOptions<FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions>>().Value);
         services.AddSingleton<IAssistantHelpReplyComposer, AssistantHelpReplyComposer>();
         services.AddScoped<IConversationalCapabilityExecutor, AssistantHelpCapabilityExecutor>();
         services.AddScoped<IConversationalCapabilityExecutor, UnavailableTopicCapabilityExecutor>();
@@ -1171,6 +1186,12 @@ public static class ServiceCollectionExtensions
                 configuration.GetValue<bool>($"{CashFlowReportOptions.SectionName}:Enabled")));
             services.AddScoped<FinancialCopilot.Application.AI.SymbolGroundedFallback.ISymbolGroundedFallbackModel, FinancialCopilot.Application.AI.SymbolGroundedFallback.LlmSymbolGroundedFallbackModel>();
             services.AddScoped<FinancialCopilot.Application.AI.SymbolGroundedFallback.SymbolGroundedFallbackHandler>();
+            // Feature 186: the guide answer on the generic non-answer; a model call only while ProductGuide:Enabled is true.
+            services.AddSingleton<FinancialCopilot.Application.AI.ProductGuide.IProductGuideUsageCounter,
+                FinancialCopilot.Application.AI.ProductGuide.InMemoryProductGuideUsageCounter>();
+            services.AddScoped<FinancialCopilot.Application.AI.ProductGuide.IProductGuideAnswerModel,
+                FinancialCopilot.Application.AI.ProductGuide.LlmProductGuideAnswerModel>();
+            services.AddScoped<FinancialCopilot.Application.AI.ProductGuide.ProductGuideFallbackHandler>();
             services.AddScoped<FinancialCopilotWorkflowDefinition>();
             services.AddScoped<IAiQueryOrchestrationService,
                 MicrosoftAgentFrameworkAiQueryOrchestrationService>();

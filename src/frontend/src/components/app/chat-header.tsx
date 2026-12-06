@@ -1,6 +1,15 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { BookOpen, Eye, FileSearch, FileText, Home, Settings, Smartphone } from "lucide-react";
+import {
+  BookOpen,
+  CircleHelp,
+  Eye,
+  FileSearch,
+  FileText,
+  Home,
+  Settings,
+  Smartphone,
+} from "lucide-react";
 import { HeaderAccount } from "@/components/app/header-account";
 import { SapioMark } from "@/components/app/sapio-mark";
 import { ThemeToggle } from "@/components/app/theme-toggle";
@@ -15,6 +24,7 @@ import {
 } from "@/integrations/financial-copilot/auth";
 import { useExperienceSwitch } from "@/lib/experience/use-experience-switch";
 import { MARKET_GUIDE_TITLE } from "@/lib/market-guide/catalog";
+import { PRODUCT_GUIDE_TITLE } from "@/lib/product-guide/guide";
 
 const NAV_ITEM_BASE =
   "group flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl px-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40";
@@ -123,6 +133,12 @@ export function ChatHeader({ withSidebar = false }: { withSidebar?: boolean }) {
             search={{ source: "desktop" }}
             label={MARKET_GUIDE_TITLE}
             icon={<BookOpen className={ICON_CLASS} />}
+          />
+          <HeaderNavLink
+            to="/guide"
+            search={{ source: "desktop" }}
+            label={PRODUCT_GUIDE_TITLE}
+            icon={<CircleHelp className={ICON_CLASS} />}
           />
           {showMonthlyBackfill && (
             <HeaderNavLink

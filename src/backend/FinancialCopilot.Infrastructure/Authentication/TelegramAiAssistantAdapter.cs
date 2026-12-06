@@ -46,7 +46,9 @@ public sealed class TelegramAiAssistantAdapter(
     TimeProvider timeProvider,
     ILogger<TelegramAiAssistantAdapter> logger,
     // Feature 183: the questions the assistant answers now; `/ask`, `/start`, `/help` and their buttons read it.
-    IAskableQuestionCatalog? askableQuestions = null) : ITelegramAiAssistantAdapter
+    IAskableQuestionCatalog? askableQuestions = null,
+    // Feature 186: the Sapio guide address added to `/ask`, `/start` and `/help`; empty = no line.
+    FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions? productGuide = null) : ITelegramAiAssistantAdapter
 {
     private const int TelegramMessageLimit = 3900;
     private static readonly ActivitySource DisclosurePaginationActivitySource = new("FinancialCopilot.Disclosures.Telegram", "1.0");
@@ -214,13 +216,13 @@ public sealed class TelegramAiAssistantAdapter(
 
         var text = NormalizeText(update.Text);
         return !string.IsNullOrWhiteSpace(text) && text.StartsWith('/') && IsAskableCatalogCommand(CommandOf(text))
-            ? TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: false)
+            ? TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: false, productGuide?.GuideUrl)
             : null;
     }
 
     private TelegramAssistantResult AskableCatalogResult(TelegramAssistantUpdate update, CurrentActor actor)
     {
-        var message = TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: true);
+        var message = TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: true, productGuide?.GuideUrl);
         return BuildResult(
             TelegramAssistantResultStatus.Accepted, actor.ActorId, actor.TenantId, null, update.CorrelationId, message.Text, message.Actions);
     }
@@ -266,7 +268,7 @@ public sealed class TelegramAiAssistantAdapter(
             "/credits" => BuildCreditsResult(
                 actor,
                 update.CorrelationId,
-                await membershipService.GetMyTelegramEntitlementAsync(actor, update.CorrelationId, cancellationToken)),
+                await membershipService.GetMyTelegramCreditStatusAsync(actor, update.CorrelationId, cancellationToken)),
             "/plans" => await HandlePlansCommandAsync(update, actor, cancellationToken),
             "/buy" => await HandleBuyCommandAsync(text, update, actor, cancellationToken),
             "/receipt" => await HandleReceiptCommandAsync(text, update, actor, cancellationToken),
@@ -1538,8 +1540,8 @@ public sealed class TelegramAiAssistantAdapter(
 
         if (string.Equals(data, "tgm.recheck.v1", StringComparison.OrdinalIgnoreCase))
         {
-            var entitlement = await membershipService.GetMyTelegramEntitlementAsync(actor, update.CorrelationId, cancellationToken);
-            return BuildCreditsResult(actor, update.CorrelationId, entitlement);
+            var creditStatus = await membershipService.GetMyTelegramCreditStatusAsync(actor, update.CorrelationId, cancellationToken);
+            return BuildCreditsResult(actor, update.CorrelationId, creditStatus);
         }
 
         if (data is not null && data.StartsWith("tr.", StringComparison.OrdinalIgnoreCase))
@@ -1845,29 +1847,17 @@ public sealed class TelegramAiAssistantAdapter(
     private static TelegramAssistantResult BuildCreditsResult(
         CurrentActor actor,
         string correlationId,
-        TelegramEntitlementView entitlement)
-    {
-        var membership = entitlement.Membership is null
-            ? "ثبت نشده"
-            : entitlement.Membership.IsEligible
-                ? "معتبر"
-                : $"نامعتبر ({entitlement.Membership.Status})";
-        var text = $"""
-        وضعیت اعتبار تلگرام:
-
-        سهمیه رایگان امروز: {FormatDecimal(entitlement.FreeDailyAllowance.RemainingCredits)} از {FormatDecimal(entitlement.FreeDailyAllowance.TotalCredits)} اعتبار باقی مانده
-        ظرفیت پرداختی: {FormatDecimal(entitlement.PaidAvailableSpendingCapacity)} اعتبار
-        عضویت کانال: {membership}
-        اقدام بعدی: {entitlement.NextAction}
-        """;
-        return BuildResult(
+        TelegramCreditStatusView status) =>
+        BuildResult(
             TelegramAssistantResultStatus.Accepted,
             actor.ActorId,
             actor.TenantId,
             null,
             correlationId,
-            text);
-    }
+            TelegramCreditStatusText.Build(status),
+            TelegramCreditStatusText.OffersMembershipRecheck(status)
+                ? [new TelegramAssistantAction(TelegramCreditStatusText.RecheckLabel, TelegramCreditStatusText.RecheckCallbackData)]
+                : null);
 
     private async Task<TelegramAssistantResult?> TryReplayAsync(
         TelegramAssistantUpdate update,

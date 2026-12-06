@@ -34,7 +34,9 @@ public sealed class AiFacadeBillingHook(
     GroundedAnalysisPricing? groundedAnalysisPricing = null,
     // Feature 185: the fund fair-use limit. Optional so existing hosts and tests compile; absent means Off.
     IFundFairUseStandingReader? fundFairUseReader = null,
-    IOptions<FundFairUseOptions>? fundFairUseOptions = null) : IBillingFacadeHook
+    IOptions<FundFairUseOptions>? fundFairUseOptions = null,
+    // Change 088 channel-gift-and-credits-reply: the welcome/monthly channel gift that replaced the daily allowance.
+    ITelegramChannelGiftService? channelGifts = null) : IBillingFacadeHook
 {
     private static readonly Counter<long> FundFairUseCountFailedCounter = new Meter("FinancialCopilot.Billing.FundFairUse")
         .CreateCounter<long>("fund_fair_use_count_failed");
@@ -79,7 +81,10 @@ public sealed class AiFacadeBillingHook(
             account,
             operationKey,
             cancellationToken);
-        if (allowance?.Granted == true)
+        var gift = isUnlimited || existingReservation is not null || channelGifts is null
+            ? TelegramChannelGiftResult.None
+            : await channelGifts.EnsureAsync(actorContext, account, operationKey, cancellationToken);
+        if (allowance?.Granted == true || gift.Granted)
         {
             wallet = await wallets.GetSnapshotAsync(account.Id, cancellationToken);
         }

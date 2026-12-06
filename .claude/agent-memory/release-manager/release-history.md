@@ -3,6 +3,19 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.66.0
+
+- Released on 2026-12-06 (MINOR: Added). Feature 186 Sapio product guide (PR #38): public `/guide` page and
+  `GET api/ai/v1/guide`. The LLM guide answer for generic Unsupported turns is off by default; turn on with
+  `PRODUCT_GUIDE_URL=https://sapioai.ir/guide` and `PRODUCT_GUIDE_ENABLED=true` in the prod `.env` + `docker compose up -d api`.
+
+## Release 1.65.0
+
+- Released on 2026-12-06 (MINOR: Added + Changed). Change 088 `channel-gift-and-credits-reply` (PR #39): channel gift
+  (10 once per Telegram account, 5 per Persian month) replaces the daily allowance; readable `/credits`. Ships the held
+  Telegram `/ask` line: the Linode gateway was redeployed at 578fed12 on 2026-12-06. Needs
+  `TELEGRAM_REQUIRED_CHANNEL_ID=@sapioai_ir` in the prod `.env` (set before the tag so deploy-prod's api recreate picks it up).
+
 ## Release 1.64.0
 
 - Released on 2026-12-06 (MINOR: two Added). Feature 184 green-valuation buyers, funds (PR #34) and major holders

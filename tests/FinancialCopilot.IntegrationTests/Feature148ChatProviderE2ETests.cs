@@ -886,6 +886,14 @@ public sealed class Feature148ScriptedAiModelClient : IAiModelClient
     };
 
 
+    /// <summary>Feature 186: what the guide model answers in these hosts.</summary>
+    public const string ProductGuideAnswer = "برای این پرسش «راهنمای تحلیل و رصد بازار» (/market-guide) را ببینید.";
+
+    public static readonly string ProductGuideAnswerJson = JsonSerializer.Serialize(new
+    {
+        disposition = "Answered", answer = ProductGuideAnswer, pagePaths = new[] { "/market-guide" }
+    });
+
     /// <summary>Tool calls the model made, in order (agent route only).</summary>
     public ConcurrentQueue<string> ToolCalls { get; } = new();
 
@@ -934,6 +942,8 @@ public sealed class Feature148ScriptedAiModelClient : IAiModelClient
             "QueryInterpretationProposal_v2" or "QueryInterpretationProposal_v3" => turn?.Proposal ?? "{}",
             "ScannerParseOutput" => turn?.ScannerParse ?? "{}",
             "SymbolLookupParseOutput" => turn?.LookupParse ?? "{}",
+            // Feature 186: the guide answer, asked only while ProductGuide:Enabled is true.
+            "ProductGuideAnswer_v1" => ProductGuideAnswerJson,
             _ => "{}"
         };
         return Task.FromResult(new AiModelResult(null, json, [], usage));

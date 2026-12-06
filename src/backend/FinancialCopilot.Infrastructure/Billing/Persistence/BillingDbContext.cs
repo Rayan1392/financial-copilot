@@ -24,6 +24,7 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
     public DbSet<ExternalPlanSubscriptionRow> ExternalPlanSubscriptions => Set<ExternalPlanSubscriptionRow>();
     public DbSet<PaidExpiryCooldownRow> PaidExpiryCooldowns => Set<PaidExpiryCooldownRow>();
     public DbSet<DailyFreeAllowanceGrantRow> DailyFreeAllowanceGrants => Set<DailyFreeAllowanceGrantRow>();
+    public DbSet<TelegramChannelGiftGrantRow> TelegramChannelGiftGrants => Set<TelegramChannelGiftGrantRow>();
 
     public DbSet<FinancialTransactionRow> FinancialTransactions => Set<FinancialTransactionRow>();
 

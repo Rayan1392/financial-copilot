@@ -295,6 +295,31 @@ public sealed class DailyFreeAllowanceGrantRowConfiguration : IEntityTypeConfigu
     }
 }
 
+public sealed class TelegramChannelGiftGrantRowConfiguration : IEntityTypeConfiguration<TelegramChannelGiftGrantRow>
+{
+    public void Configure(EntityTypeBuilder<TelegramChannelGiftGrantRow> builder)
+    {
+        builder.ToTable("billing_telegram_channel_gift_grants");
+        builder.HasKey(row => row.Id);
+        builder.HasIndex(row => new { row.TelegramUserId, row.GiftKind, row.PeriodKey }).IsUnique();
+        builder.HasIndex(row => row.CustomerAccountId);
+        builder.Property(row => row.GiftKind).HasMaxLength(32).IsRequired();
+        builder.Property(row => row.PeriodKey).HasMaxLength(32).IsRequired();
+        builder.Property(row => row.MonthKey).HasMaxLength(16).IsRequired();
+        builder.Property(row => row.PolicyVersion).HasMaxLength(64).IsRequired();
+        builder.Property(row => row.Amount).HasPrecision(18, 4).IsRequired();
+        builder.Property(row => row.CorrelationId).HasMaxLength(160).IsRequired();
+        builder.HasOne<CustomerAccountRow>()
+            .WithMany()
+            .HasForeignKey(row => row.CustomerAccountId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<UsageLedgerEntryRow>()
+            .WithMany()
+            .HasForeignKey(row => row.LedgerEntryId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class FinancialTransactionRowConfiguration : IEntityTypeConfiguration<FinancialTransactionRow>
 {
     public void Configure(EntityTypeBuilder<FinancialTransactionRow> builder)

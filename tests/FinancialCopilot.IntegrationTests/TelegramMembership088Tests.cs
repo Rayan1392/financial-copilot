@@ -82,7 +82,7 @@ public sealed class TelegramMembership088Tests : IClassFixture<TelegramMembershi
     }
 
     [Fact]
-    public async Task EnsureDailyFreeAllowance_GrantsOnlyOnceAndStoresLedgerMetadata()
+    public async Task ChannelGift_GrantsWelcomeOnceAndStoresLedgerMetadata()
     {
         var telegramUserId = 883001L;
         FakeTelegramMembershipProvider.SetStatus(telegramUserId, TelegramChannelMembershipStatus.Administrator);
@@ -94,27 +94,29 @@ public sealed class TelegramMembership088Tests : IClassFixture<TelegramMembershi
 
         using var scope = _factory.Services.CreateScope();
         var account = await GetAccountAsync(scope, user);
-        var allowance = scope.ServiceProvider.GetRequiredService<IDailyFreeAllowanceService>();
+        var gifts = scope.ServiceProvider.GetRequiredService<ITelegramChannelGiftService>();
         var actor = user.ToBillingActor();
+        var balanceBefore = scope.ServiceProvider.GetRequiredService<BillingDbContext>().WalletProjections.AsNoTracking()
+            .Single(row => row.CustomerAccountId == account.Id).Balance;
 
-        var first = await allowance.EnsureAsync(actor, account, "first-grant", CancellationToken.None);
-        var replay = await allowance.EnsureAsync(actor, account, "replay-grant", CancellationToken.None);
-        var bucket = await allowance.GetBucketAsync(actor, account, CancellationToken.None);
+        var first = await gifts.EnsureAsync(actor, account, "first-gift", CancellationToken.None);
+        var replay = await gifts.EnsureAsync(actor, account, "replay-gift", CancellationToken.None);
         var billingDb = scope.ServiceProvider.GetRequiredService<BillingDbContext>();
-        var grant = Assert.Single(billingDb.DailyFreeAllowanceGrants.Where(row => row.ActorId == user.UserId));
-        var ledger = Assert.Single(billingDb.UsageLedgerEntries.Where(row => row.ActorId == user.UserId && row.OperationCode == "Telegram.DailyFreeAllowance"));
+        var grant = Assert.Single(billingDb.TelegramChannelGiftGrants.Where(row => row.TelegramUserId == telegramUserId));
+        var ledger = Assert.Single(billingDb.UsageLedgerEntries.Where(row => row.ActorId == user.UserId && row.OperationCode == "Telegram.ChannelGift"));
 
         Assert.True(first.Granted);
         Assert.False(replay.Granted);
-        Assert.Equal(5m, bucket.RemainingCredits);
+        Assert.Equal("Welcome", grant.GiftKind);
         Assert.Equal(grant.LedgerEntryId, ledger.Id);
-        Assert.Equal("TelegramDailyFreeAllowance", ledger.AllocationSource);
-        Assert.Equal(grant.AllowanceDateKey, ledger.AllowanceDateKey);
-        Assert.True(billingDb.WalletProjections.Single(row => row.CustomerAccountId == account.Id).Balance >= grant.Amount);
+        Assert.Equal("TelegramChannelGift", ledger.AllocationSource);
+        Assert.Equal($"telegram-channel-gift:{telegramUserId}:Welcome:welcome", ledger.IdempotencyKey);
+        Assert.Equal(balanceBefore + 10m, billingDb.WalletProjections.AsNoTracking().Single(row => row.CustomerAccountId == account.Id).Balance);
+        Assert.DoesNotContain(billingDb.DailyFreeAllowanceGrants, row => row.ActorId == user.UserId);
     }
 
     [Fact]
-    public async Task AiBillingReservation_UsesVerifiedTelegramAllowanceBeforePaidCapacity()
+    public async Task AiBillingReservation_GrantsChannelWelcomeGift_AndNoDailyAllowance()
     {
         var telegramUserId = 884001L;
         FakeTelegramMembershipProvider.SetStatus(telegramUserId, TelegramChannelMembershipStatus.Member);
@@ -128,7 +130,7 @@ public sealed class TelegramMembership088Tests : IClassFixture<TelegramMembershi
         var hook = scope.ServiceProvider.GetRequiredService<FinancialCopilot.Application.AI.Orchestration.IBillingFacadeHook>();
         var handle = await hook.TryReserveAsync(
             new FinancialCopilot.Application.AI.Orchestration.BillingReservationRequest(
-                "telegram-free-reservation",
+                "telegram-gift-reservation",
                 user.TenantId,
                 user.UserId,
                 "AiQuery.Scanner",
@@ -137,11 +139,12 @@ public sealed class TelegramMembership088Tests : IClassFixture<TelegramMembershi
             CancellationToken.None);
 
         Assert.NotNull(handle);
-        Assert.Equal("TelegramDailyFreeAllowance", handle.AllocationSource);
+        Assert.Null(handle.AllocationSource);
 
         using var billingDbScope = _factory.Services.CreateScope();
         var billingDb = billingDbScope.ServiceProvider.GetRequiredService<BillingDbContext>();
-        Assert.Single(billingDb.DailyFreeAllowanceGrants.Where(row => row.ActorId == user.UserId));
+        Assert.Empty(billingDb.DailyFreeAllowanceGrants.Where(row => row.ActorId == user.UserId));
+        Assert.Single(billingDb.TelegramChannelGiftGrants.Where(row => row.TelegramUserId == telegramUserId));
         Assert.Equal(1m, billingDb.WalletProjections.Single(row => row.CustomerAccountId == handle.CustomerAccountId).ReservedAmount);
     }
 

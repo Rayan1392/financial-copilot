@@ -3,6 +3,8 @@
 ## Status
 `[x]` Implemented and checklist-validated on 2026-07-13.
 
+> **Changed 2026-12-06:** the five daily free credits are replaced by a welcome gift (10 credits once per Telegram account) and a monthly gift (5 credits per Persian month while a member). See [changes/channel-gift-and-credits-reply](changes/channel-gift-and-credits-reply/user-story.md).
+
 ## Feature
 Require membership in the configured Telegram channel for free bot access and grant five daily free AI credits.
 

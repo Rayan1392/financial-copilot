@@ -125,3 +125,6 @@ Ideas and deferred work that are not yet a spec.
 - Feature 185: a fair-use rule for Max (Unlimited plans deduct nothing, so a multiplier cannot apply; a hard daily cap would be a different rule).
 - Feature 186: a `guide_answer` marker in the admin conversation log (payload field, admin API filter and column) for turns that got a guide answer; today the structured log line «Product guide answer evaluated» carries it.
 - Feature 186: a «باز کردن راهنمای ساپیو» follow-up action on guide answers, if the plain link line proves too easy to miss.
+- Feature 187 phase 2: a market map of fund categories (treemap of market value per category and fund), like the competitor screenshot the owner shared.
+- Feature 187 phase 3: fixed-income fund yields (simple and annualised return) in «فهرست صندوق‌های درآمد ثابت», once a NAV history source is chosen.
+- Feature 187: keep the official-name list (`fund-official-names.tsv`) current from Codal fund names instead of the owner's one-off file.

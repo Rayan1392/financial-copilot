@@ -13,6 +13,24 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="#">{children}</a>,
 }));
 
+// Feature 187: the «دسته‌بندی صندوق‌ها» panel on the same page has no classification yet.
+vi.mock("@/integrations/financial-copilot/fund-categories-admin-client", () => ({
+  fundCategoriesAdminApi: {
+    get: vi.fn().mockResolvedValue({
+      universe: 0,
+      classified: 0,
+      notYetClassified: 0,
+      categories: [],
+      sources: [],
+      rows: [],
+      totalRows: 0,
+    }),
+    dryRun: vi.fn(),
+    apply: vi.fn(),
+    override: vi.fn(),
+  },
+}));
+
 // Change codal-fetch: the «دریافت از کدال» panel on the same page has no run yet.
 vi.mock("@/integrations/financial-copilot/fund-portfolio-codal-client", () => ({
   fundPortfolioCodalApi: {

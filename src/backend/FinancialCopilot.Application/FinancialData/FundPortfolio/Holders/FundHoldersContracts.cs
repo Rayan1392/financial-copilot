@@ -160,7 +160,8 @@ public sealed record FundHoldersMonth(DateOnly PeriodEndDate, string? PeriodEndJ
 
 /// <summary>
 /// The lines of the asked share in one active report, added together (IRO1, IRO3 and mapped lines). Weight is a fraction
-/// of the fund's total assets; amounts are rial; purchases leave out zero-cost bonus lines.
+/// of the fund's total assets; amounts are rial; purchases leave out zero-cost bonus lines. <see cref="InstrumentId"/> is
+/// the line's instrument (the mapping's instrument for a mapped name), so a read of many shares can tell them apart.
 /// </summary>
 public sealed record FundHoldersLine(
     Guid FundId,
@@ -171,7 +172,8 @@ public sealed record FundHoldersLine(
     decimal? EndingWeight,
     decimal? EndingValue,
     decimal PurchaseAmount,
-    decimal SaleAmount);
+    decimal SaleAmount,
+    Guid? InstrumentId = null);
 
 /// <summary>A fund that has a report in the window.</summary>
 public sealed record FundHoldersFundRef(Guid FundId, string FundName, string? Symbol, string? OfficialName);

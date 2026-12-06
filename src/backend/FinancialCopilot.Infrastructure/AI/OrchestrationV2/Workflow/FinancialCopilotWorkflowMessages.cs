@@ -102,7 +102,9 @@ internal sealed record AgentExecutedMessage(
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
     FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null,
-    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null);
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null,
+    // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null);
 
 internal sealed record ResultsComputedMessage(
     AiQueryRequest Request,
@@ -156,7 +158,9 @@ internal sealed record ResultsComputedMessage(
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
     FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null,
-    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null);
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null,
+    // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null);
 
 /// <summary>Feature 163: what an answered symbol-grounded fallback adds to the persisted turn.</summary>
 internal sealed record SymbolGroundedFallbackAnswer(
@@ -212,4 +216,6 @@ internal sealed record PersistenceCompletedMessage(
     // Feature 180: the fund holders card; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
     FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null,
-    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null);
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null,
+    // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null);

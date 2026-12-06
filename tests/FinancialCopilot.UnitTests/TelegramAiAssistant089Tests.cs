@@ -44,7 +44,7 @@ public sealed class TelegramAiAssistant089Tests
         var message = Assert.Single(result.Messages);
 
         Assert.Equal(TelegramAssistantResultStatus.Accepted, result.Status);
-        Assert.Contains("الان به ۱۹ پرسش در ۶ موضوع پاسخ می‌دهم", message.Text);
+        Assert.Contains("الان به ۲۱ پرسش در ۶ موضوع پاسخ می‌دهم", message.Text);
         Assert.DoesNotContain("Financial Copilot", message.Text);
         Assert.DoesNotContain("وصل کنید", message.Text);
         Assert.Equal(
@@ -70,10 +70,10 @@ public sealed class TelegramAiAssistant089Tests
         Assert.Contains("صندوق‌ها", message.Text);
         Assert.Contains("روی یک نمونه بزنید", message.Text);
         Assert.Equal(
-            ["کدام صندوق‌ها فولاد دارند؟", "کدام صندوق‌ها وارد فملی شدند؟", "کدام صندوق‌ها از فملی خارج شدند؟", "پرتفوی اهرم"],
+            ["کدام صندوق‌ها فولاد دارند؟", "کدام صندوق‌ها وارد فملی شدند؟", "کدام صندوق‌ها از فملی خارج شدند؟", "کدام صندوق‌ها سهام سه‌سبز خریدند؟", "پرتفوی اهرم"],
             message.Actions!.Select(action => action.Text));
         Assert.Equal(
-            ["ask.q.v1:fund-holders", "ask.q.v1:fund-entered", "ask.q.v1:fund-exited", "ask.q.v1:fund-portfolio"],
+            ["ask.q.v1:fund-holders", "ask.q.v1:fund-entered", "ask.q.v1:fund-exited", "ask.q.v1:green-value-fund-buyers", "ask.q.v1:fund-portfolio"],
             message.Actions!.Select(action => action.CallbackData));
         Assert.Equal(0, ai.CallCount);
     }
@@ -142,7 +142,7 @@ public sealed class TelegramAiAssistant089Tests
         var topic = await adapter.HandleAsync(UnlinkedCallback("ask.t.v1:statements", 972), CancellationToken.None);
 
         Assert.Equal(TelegramAssistantResultStatus.Unlinked, catalog.Status);
-        Assert.Contains("الان به ۱۹ پرسش در ۶ موضوع پاسخ می‌دهم", catalog.Messages[0].Text);
+        Assert.Contains("الان به ۲۱ پرسش در ۶ موضوع پاسخ می‌دهم", catalog.Messages[0].Text);
         Assert.Contains("حساب تلگرام خود را از داخل ساپیو وصل کنید", catalog.Messages[0].Text);
         Assert.Equal(6, catalog.Messages[0].Actions!.Count);
         Assert.Equal(TelegramAssistantResultStatus.Unlinked, topic.Status);

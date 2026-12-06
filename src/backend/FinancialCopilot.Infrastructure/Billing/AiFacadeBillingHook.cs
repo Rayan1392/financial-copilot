@@ -31,8 +31,14 @@ public sealed class AiFacadeBillingHook(
     ILogger<AiFacadeBillingHook> logger,
     ISubscriptionPlanRepository? subscriptionPlans = null,
     // Change «sol-deep-analysis-web-search» (FR-11): the fixed analysis tiers. Optional so existing hosts compile.
-    GroundedAnalysisPricing? groundedAnalysisPricing = null) : IBillingFacadeHook
+    GroundedAnalysisPricing? groundedAnalysisPricing = null,
+    // Feature 185: the fund fair-use limit. Optional so existing hosts and tests compile; absent means Off.
+    IFundFairUseStandingReader? fundFairUseReader = null,
+    IOptions<FundFairUseOptions>? fundFairUseOptions = null) : IBillingFacadeHook
 {
+    private static readonly Counter<long> FundFairUseCountFailedCounter = new Meter("FinancialCopilot.Billing.FundFairUse")
+        .CreateCounter<long>("fund_fair_use_count_failed");
+    private readonly FundFairUseOptions fairUse = fundFairUseOptions?.Value ?? new FundFairUseOptions();
     private const string PricingPolicyVersion = "v1";
     private static readonly Meter Meter = new("FinancialCopilot.TelegramMembership");
     private static readonly Counter<long> BucketConsumptionCounter = Meter.CreateCounter<long>("telegram.membership.bucket_consumptions");
@@ -222,6 +228,110 @@ public sealed class AiFacadeBillingHook(
         return EnsureReservedCapacityCoreAsync(handle, capacity, cancellationToken);
     }
 
+    /// <summary>
+    /// Feature 185: before a fund turn runs, raise the hold to the multiplied price once the day's normal-price fund
+    /// answers are used up, so a short balance gets the insufficient-credit reply before any work. Enforced only; a
+    /// failed count leaves the hold as it is (fail open).
+    /// </summary>
+    public async Task<BillingReservationHandle> EnsureFundFairUseCapacityAsync(
+        BillingReservationHandle handle,
+        CancellationToken cancellationToken)
+    {
+        if (fairUse.Mode != FundFairUseMode.Enforced || fundFairUseReader is null ||
+            string.Equals(handle.QuotaMode, "Unlimited", StringComparison.Ordinal))
+            return handle;
+
+        var standing = await TryReadFundFairUseStandingAsync(handle, cancellationToken);
+        if (standing is null || FundFairUsePolicy.RequiredHold(standing, fairUse.Multiplier) is not { } required ||
+            handle.ReservedCredits >= required)
+            return handle;
+
+        return await EnsureReservedCapacityCoreAsync(handle, required, cancellationToken);
+    }
+
+    private async Task<FundFairUseStanding?> TryReadFundFairUseStandingAsync(
+        BillingReservationHandle handle,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await fundFairUseReader!.ReadAsync(handle.CustomerAccountId, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            FundFairUseCountFailedCounter.Add(1);
+            logger.LogWarning(exception,
+                "Fund fair-use count failed; the fund answer keeps its normal price. OperationId={OperationId} CorrelationId={CorrelationId}",
+                GetBillingOperationId(handle), handle.CorrelationId);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Feature 185 at settlement: the fund answer's ordinal today against the plan limit. Enforced multiplies the fixed
+    /// fund price and returns the note and audit line; Shadow only logs the charge it would make.
+    /// </summary>
+    private async Task<(UsageChargeResult Charge, BillingReservationHandle Handle, string? Note, string? Audit)> ApplyFundFairUseAsync(
+        BillingReservationHandle handle,
+        string completionStatus,
+        UsageChargeResult charge,
+        CancellationToken cancellationToken)
+    {
+        if (fairUse.Mode == FundFairUseMode.Off || fundFairUseReader is null || !FundFairUsePolicy.IsCounted(completionStatus) ||
+            string.Equals(handle.QuotaMode, "Unlimited", StringComparison.Ordinal))
+            return (charge, handle, null, null);
+
+        var standing = await TryReadFundFairUseStandingAsync(handle, cancellationToken);
+        if (standing?.DailyLimit is null)
+            return (charge, handle, null, null);
+
+        var decision = FundFairUsePolicy.Decide(standing, fairUse.Multiplier, charge.CreditsCharged);
+        if (decision.Multiplied)
+        {
+            logger.LogInformation(
+                "Fund fair-use limit passed. Mode={Mode} CustomerAccountId={CustomerAccountId} Plan={Plan} Ordinal={Ordinal} " +
+                "DailyLimit={DailyLimit} Multiplier={Multiplier} NormalCredits={NormalCredits} MultipliedCredits={MultipliedCredits} " +
+                "OperationId={OperationId} CorrelationId={CorrelationId}",
+                fairUse.Mode, handle.CustomerAccountId, standing.PlanCode, decision.Ordinal, decision.DailyLimit,
+                decision.Multiplier, charge.CreditsCharged, decision.Credits, GetBillingOperationId(handle), handle.CorrelationId);
+        }
+        if (fairUse.Mode != FundFairUseMode.Enforced)
+        {
+            if (decision.Multiplied)
+                logger.LogInformation("FundFairUseWouldMultiply CustomerAccountId={CustomerAccountId} Plan={Plan} Ordinal={Ordinal} DailyLimit={DailyLimit}",
+                    handle.CustomerAccountId, standing.PlanCode, decision.Ordinal, decision.DailyLimit);
+            return (charge, handle, null, null);
+        }
+
+        if (!decision.Multiplied)
+            return (charge, handle, FundFairUsePolicy.Note(decision), null);
+
+        if (handle.ReservedCredits < decision.Credits)
+        {
+            // The hold is normally raised before execution; two fund turns sent at once can both pass that check.
+            // Raise it here without releasing the reservation, and keep the normal price if the balance is short:
+            // the user already has the answer and is never charged more than they hold.
+            try
+            {
+                var account = await accounts.FindAsync(handle.CustomerAccountId, cancellationToken) ??
+                    throw new KeyNotFoundException("Billing account is not configured.");
+                var reservation = await reservationUpgrader.EnsureReservedCapacityAsync(
+                    account, handle.ReservationId, decision.Credits, cancellationToken);
+                handle = handle with { ReservedCredits = reservation.ReservedCredits };
+            }
+            catch (FinancialCopilot.Billing.InsufficientCreditException)
+            {
+                logger.LogInformation(
+                    "Fund fair-use multiplied charge skipped for a short balance. CustomerAccountId={CustomerAccountId} Ordinal={Ordinal} CorrelationId={CorrelationId}",
+                    handle.CustomerAccountId, decision.Ordinal, handle.CorrelationId);
+                return (charge, handle, null, null);
+            }
+        }
+
+        return (charge with { CreditsCharged = decision.Credits }, handle, FundFairUsePolicy.Note(decision),
+            FundFairUsePolicy.AuditDescription(decision, standing.PlanCode));
+    }
+
     public async Task<BillingReservationHandle> EnsureCurrentUsageCapacityAsync(
         BillingReservationHandle handle,
         CancellationToken cancellationToken)
@@ -313,10 +423,15 @@ public sealed class AiFacadeBillingHook(
             ?? FundPortfolioBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? FundHoldersBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? MajorShareholdersBillingPolicy.FixedCredits(request.CompletionStatus)
-            ?? ShareholderHoldingsBillingPolicy.FixedCredits(request.CompletionStatus);
+            ?? ShareholderHoldingsBillingPolicy.FixedCredits(request.CompletionStatus)
+            ?? GreenValueBuyersBillingPolicy.FixedCredits(request.CompletionStatus);
+        string? fundFairUseNote = null;
+        string? auditDescription = null;
         if (fixedCredits is { } tierCredits)
         {
             charge = charge with { CreditsCharged = tierCredits };
+            (charge, handle, fundFairUseNote, auditDescription) =
+                await ApplyFundFairUseAsync(handle, request.CompletionStatus, charge, cancellationToken);
         }
         else if (!EnforcesUsageBasedCredits(handle.OperationCode))
         {
@@ -372,7 +487,8 @@ public sealed class AiFacadeBillingHook(
                 request.TotalTokens ?? usage?.TotalTokens,
                 request.EstimatedCost ?? usage?.ProviderReportedCost,
                 handle.AllocationSource,
-                handle.AllowanceDateKey),
+                handle.AllowanceDateKey,
+                auditDescription),
                 cancellationToken);
         }
         catch (Exception exception) when (exception is DbUpdateException or InvalidOperationException)
@@ -423,7 +539,8 @@ public sealed class AiFacadeBillingHook(
             usage?.OutputTokens,
             usage?.TotalTokens,
             EstimatedCost: null,
-            request.ExecutionRoute);
+            request.ExecutionRoute,
+            fundFairUseNote);
     }
 
     public async Task ReleaseAsync(

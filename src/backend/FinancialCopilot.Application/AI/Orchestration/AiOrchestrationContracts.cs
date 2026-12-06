@@ -50,7 +50,10 @@ public enum DetectedIntent
     // Feature 182: the major shareholders of one share and what changed (V2).
     MajorShareholders,
     // Change 182 «holder-holdings»: which shares a holder is a major shareholder of (V2).
-    ShareholderHoldings
+    ShareholderHoldings,
+    // Feature 184: funds that bought today's all-green shares (V2).
+    GreenValueFundBuyers,
+    GreenValueMajorHolderBuyers
 }
 
 public sealed record IntentDetectionInput(
@@ -221,7 +224,9 @@ public sealed record AiQueryResponse(
     FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard? FundHoldersCard = null,
     FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard? MajorShareholdersCard = null,
     // Change 182 «holder-holdings»: the reverse card; null on every other turn and on old payloads.
-    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null);
+    FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null,
+    // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,
@@ -236,7 +241,9 @@ public sealed record UsageAccountingResult(
     int? CompletionTokens = null,
     int? TotalTokens = null,
     decimal? EstimatedCost = null,
-    string? ExecutionRoute = null);
+    string? ExecutionRoute = null,
+    // Feature 185: the fair-use line under a fund answer (Enforced mode only); null on every other turn.
+    string? FundFairUseNote = null);
 
 // Integration point for mandatory Billing reservation/finalization.
 // Story 007 defines this boundary; Story 010 provides the real implementation.
@@ -308,6 +315,11 @@ public interface IBillingFacadeHook
         CancellationToken cancellationToken) => EnsureReservedCapacityAsync(handle, cancellationToken);
 
     Task<BillingReservationHandle> EnsureCurrentUsageCapacityAsync(
+        BillingReservationHandle handle,
+        CancellationToken cancellationToken) => Task.FromResult(handle);
+
+    // Feature 185: raises the hold of a fund turn to the multiplied price once the day's fair-use limit is used up.
+    Task<BillingReservationHandle> EnsureFundFairUseCapacityAsync(
         BillingReservationHandle handle,
         CancellationToken cancellationToken) => Task.FromResult(handle);
 

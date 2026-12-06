@@ -461,6 +461,19 @@ anti-corruption layer and never writes them. Details: `docs/option-practice.md`.
   quarterly report calculates EPS: item 153 of the newest selected statement, or the market's total shares when that is larger or the
   statement has no usable count (switch `QuarterlyFinancialReports:MarketShareBasis:Enabled`). Money rows are never adjusted.
 
+## Buyers Of All-Green Shares (Feature 184)
+
+- **All-green share (سهم سه‌سبز)**: a share whose three valuation gauges are green today: P/E and P/S below their historical
+  mean (provider status 1 «below the lower bound» or 2 «lower bound to mean»; equal to the mean is not green) and the canonical
+  price strictly below the median of the equilibrium price range. A share missing a gauge, a ratio status or a price of the last
+  7 days is not judged and is counted in the coverage line. The rule lives in Domain `ValuationVerdict`.
+- **Net buy (خرید خالص)** of a fund in a share: purchase cost of the month without zero-cost bonus lines minus sale proceeds,
+  over every ordinary-share board of the issuer; a buyer has a net buy above zero. Only funds that filed the latest report
+  month are read.
+- **Holder buyer (سهامدار خریدار)** of an all-green share: a major shareholder (Feature 181) that entered the list or raised
+  its holding within the window (default 30 days; 7, 90 days or the latest list change on request). The value of a raise is
+  the share delta × today's price; an entry, and a raise read in percent after a capital change, carry no value.
+
 ## Major Shareholders (Feature 181)
 
 - **Major shareholder (سهامدار عمده)**: a holder of 1% or more of a company's shares as TSETMC lists them. Names are TSETMC's;

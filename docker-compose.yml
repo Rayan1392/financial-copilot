@@ -116,6 +116,9 @@ services:
         Authentication__TahlilApp__Revalidation__Enabled: ${TAHLILAPP_REVALIDATION_ENABLED:-true}
         Authentication__TahlilApp__Revalidation__IncludeFree: ${TAHLILAPP_REVALIDATION_INCLUDE_FREE:-true}
         Authentication__TahlilApp__Revalidation__FreeStatusTtlHours: ${TAHLILAPP_REVALIDATION_FREE_STATUS_TTL_HOURS:-6}
+        # Feature 185: fund fair-use limit. Off | Shadow (log only) | Enforced (charge past the daily plan limit).
+        Billing__FundFairUse__Mode: ${FUND_FAIR_USE_MODE:-Off}
+        Billing__FundFairUse__Multiplier: ${FUND_FAIR_USE_MULTIPLIER:-3}
         DataProtection__KeyRingPath: ${DATA_PROTECTION_KEY_RING_PATH:-/var/lib/sapioai/dpkeys}
         TAHLILAPP_CLIENT_SECRET: ${TAHLILAPP_CLIENT_SECRET:-}
         # Feature 151 top-up signing credentials are passed to the API only.

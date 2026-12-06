@@ -197,7 +197,8 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 fundPortfolioCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard,
                 fundHoldersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard,
                 majorShareholdersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard,
-                shareholderHoldingsCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard);
+                shareholderHoldingsCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard,
+                greenValueBuyersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard);
             await dialogueGate.RecordOutcomeAsync(request, conversationId, clarification, semantic.Execution.ReasonCode, cancellationToken);
             return new AiQueryResponse(
                 conversationId, persisted.UserMessageId, persisted.AssistantMessageId,
@@ -223,6 +224,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 FundHoldersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard,
                 MajorShareholdersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard,
                 ShareholderHoldingsCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard,
+                GreenValueBuyersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard,
                 SemanticCapabilityCode: semanticFrame.CapabilityCode,
                 SemanticRegistryVersion: semanticFrame.RegistryVersion);
         }
@@ -557,6 +559,8 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
         FundHoldersCapability.Code => DetectedIntent.FundHolders,
         MajorShareholdersCapability.Code => DetectedIntent.MajorShareholders,
         ShareholderHoldingsCapability.Code => DetectedIntent.ShareholderHoldings,
+        GreenValueFundBuyersCapability.Code => DetectedIntent.GreenValueFundBuyers,
+        GreenValueMajorHolderBuyersCapability.Code => DetectedIntent.GreenValueMajorHolderBuyers,
         "product_sales_value" => DetectedIntent.MonthlyProductTrend,
         "product_sales_trend" => DetectedIntent.MonthlyProductTrend,
         "financial_statement_table" => DetectedIntent.FinancialStatementTableLookup,

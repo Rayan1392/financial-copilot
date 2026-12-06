@@ -52,7 +52,8 @@ public static class AiFacadeHttpMapper
                 result.Usage.PromptTokens,
                 result.Usage.CompletionTokens,
                 result.Usage.TotalTokens,
-                result.Usage.EstimatedCost),
+                result.Usage.EstimatedCost,
+                result.Usage.FundFairUseNote),
             result.MemoryDisclosures?.Select(d => new MemoryDisclosureResponse(
                 d.Type.ToString(), d.Purpose.ToString(), d.Explanation)).ToList(),
             result.AiOrchestrationMode,
@@ -89,7 +90,8 @@ public static class AiFacadeHttpMapper
              FundPortfolioCard: result.FundPortfolioCard,
              FundHoldersCard: result.FundHoldersCard,
              MajorShareholdersCard: result.MajorShareholdersCard,
-             ShareholderHoldingsCard: result.ShareholderHoldingsCard);
+             ShareholderHoldingsCard: result.ShareholderHoldingsCard,
+             GreenValueBuyersCard: result.GreenValueBuyersCard);
 
     internal static string DepthName(AnalysisDepth depth) => depth == AnalysisDepth.Simple ? "simple" : "deep";
 
@@ -347,7 +349,8 @@ public static class AiFacadeHttpMapper
                     payload.Usage.CreditsCharged,
                     payload.Usage.RemainingSpendingCapacity,
                     payload.Usage.PricingPolicyVersion,
-                    payload.Usage.Cached),
+                    payload.Usage.Cached,
+                    FundFairUseNote: payload.Usage.FundFairUseNote),
                 payload.MemoryDisclosures?.Select(d => new MemoryDisclosureResponse(
                     d.Type.ToString(), d.Purpose.ToString(), d.Explanation)).ToList(),
                 MapComprehensiveAnalysisResult(payload.ComprehensiveAnalysisResult),
@@ -378,7 +381,8 @@ public static class AiFacadeHttpMapper
                 FundPortfolioCard: payload.FundPortfolioCard,
                 FundHoldersCard: payload.FundHoldersCard,
                 MajorShareholdersCard: payload.MajorShareholdersCard,
-                ShareholderHoldingsCard: payload.ShareholderHoldingsCard);
+                ShareholderHoldingsCard: payload.ShareholderHoldingsCard,
+                GreenValueBuyersCard: payload.GreenValueBuyersCard);
 
     internal static MonthlyProductComparisonHttpResponse? MapMonthlyProductComparisonResult(MonthlyProductComparisonResponse? result)
     {

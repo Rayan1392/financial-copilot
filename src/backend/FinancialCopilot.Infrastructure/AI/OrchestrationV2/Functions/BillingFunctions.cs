@@ -67,6 +67,11 @@ internal sealed class BillingFunctions(
         CancellationToken cancellationToken) =>
         billingHook.EnsureReservedCapacityAsync(handle, requiredCredits, cancellationToken);
 
+    internal Task<BillingReservationHandle> EnsureFundFairUseCapacityAsync(
+        BillingReservationHandle handle,
+        CancellationToken cancellationToken) =>
+        billingHook.EnsureFundFairUseCapacityAsync(handle, cancellationToken);
+
     internal Task<BillingReservationHandle> EnsureCurrentUsageCapacityAsync(
         BillingReservationHandle handle,
         CancellationToken cancellationToken) =>

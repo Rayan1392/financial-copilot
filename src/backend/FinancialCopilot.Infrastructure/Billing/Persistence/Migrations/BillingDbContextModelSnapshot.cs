@@ -1174,6 +1174,30 @@ namespace FinancialCopilot.Infrastructure.Billing.Persistence.Migrations
                             CapabilityCode = "Notifications.Telegram",
                             PolicyVersion = "v1",
                             IsEnabled = true
+                        },
+                        new
+                        {
+                            PlanCode = "Free",
+                            CapabilityCode = "FundQuestions.FairUseDaily",
+                            PolicyVersion = "v1",
+                            IsEnabled = true,
+                            Limit = 2m
+                        },
+                        new
+                        {
+                            PlanCode = "Plus",
+                            CapabilityCode = "FundQuestions.FairUseDaily",
+                            PolicyVersion = "v1",
+                            IsEnabled = true,
+                            Limit = 5m
+                        },
+                        new
+                        {
+                            PlanCode = "Pro",
+                            CapabilityCode = "FundQuestions.FairUseDaily",
+                            PolicyVersion = "v1",
+                            IsEnabled = true,
+                            Limit = 10m
                         });
                 });
 

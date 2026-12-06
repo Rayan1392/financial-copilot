@@ -1,6 +1,7 @@
 import { parseFundHoldersCard } from "@/lib/chat/fund-holders";
 import { parseMajorShareholdersCard } from "@/lib/chat/major-shareholders";
 import { parseShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
+import { parseGreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import { parseFundPortfolioCard } from "@/lib/chat/fund-portfolio";
 import { parseProductionSalesTrend } from "@/lib/chat/production-sales-trend";
 import type {
@@ -43,6 +44,7 @@ export function mapAssistantBlock(
     questionRewrite: content?.questionRewrite,
     confidence: content?.confidenceScore?.score ?? explanation?.confidence?.score,
     creditsUsed: content?.usage?.creditsCharged ?? 0,
+    fundFairUseNote: content?.usage?.fundFairUseNote ?? undefined,
     suggestedQuestions: explanation?.suggestedFollowUpQuestions ?? [],
     suggestedActions: content?.suggestedActions ?? [],
     filters:
@@ -66,6 +68,7 @@ export function mapAssistantBlock(
     majorShareholders: parseMajorShareholdersCard(content?.majorShareholdersCard) ?? undefined,
     shareholderHoldings:
       parseShareholderHoldingsCard(content?.shareholderHoldingsCard) ?? undefined,
+    greenValueBuyers: parseGreenValueBuyersCard(content?.greenValueBuyersCard) ?? undefined,
     disclosureListingResult: content?.disclosureListingResult,
     psVisualizationResult: content?.psVisualizationResult,
     financialStatementAnalysisResult,

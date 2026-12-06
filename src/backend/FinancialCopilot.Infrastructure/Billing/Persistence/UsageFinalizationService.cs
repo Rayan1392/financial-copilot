@@ -141,6 +141,7 @@ public sealed class UsageFinalizationService(
             command.LedgerIdempotencyKey.Trim(),
             now,
             command.ExternalUserId,
+            AuditDescription: command.AuditDescription,
             RelatedEntryId: subscriptionCreditApplications.FirstOrDefault()?.GrantLedgerEntryId,
             CompletionStatus: command.CompletionStatus,
             ProviderName: command.ProviderName,

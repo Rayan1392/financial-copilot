@@ -890,6 +890,9 @@ public sealed class TelegramAssistantResponseRenderer(
         {
             builder.AppendLine();
             builder.AppendLine($"اعتبار: {FormatDecimal(response.Usage.CreditsCharged)} مصرف شد | {FormatDecimal(response.Usage.RemainingSpendingCapacity)} باقی‌مانده");
+            // Feature 185: the fund fair-use line, on its own line under the usage line.
+            if (!string.IsNullOrWhiteSpace(response.Usage.FundFairUseNote))
+                builder.AppendLine(response.Usage.FundFairUseNote);
         }
     }
 

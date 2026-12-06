@@ -73,7 +73,7 @@ public sealed class EfCoreFundHoldersQuery(FinancialProviderDbContext db) : IFun
                 .Select(row => new
                 {
                     row.ReportId, row.SourceSheetId, row.SourceLogicalRow, row.PurchasedQuantity, row.PurchaseCostAmount,
-                    row.SaleProceedsAmount
+                    row.SaleProceedsAmount, row.TradingInstrumentId, row.NormalizedSecurityName
                 })
                 .ToListAsync(cancellationToken))
             .Where(row => windowReports.ContainsKey(row.ReportId))
@@ -101,7 +101,8 @@ public sealed class EfCoreFundHoldersQuery(FinancialProviderDbContext db) : IFun
             return new FundHoldersLine(
                 report.FundId, report.Month, window.First(month => month.PeriodEndDate == report.Month).PeriodEndJalali,
                 beginning?.Quantity ?? 0m, ending?.Quantity ?? 0m, ending?.WeightOfTotalAssetsPercentage / 100m,
-                ending?.MarketOrNetSaleValue, purchase, row.SaleProceedsAmount ?? 0m);
+                ending?.MarketOrNetSaleValue, purchase, row.SaleProceedsAmount ?? 0m,
+                row.TradingInstrumentId ?? mappings.GetValueOrDefault(row.NormalizedSecurityName)?.TradingInstrumentId);
         }).ToArray();
 
         var fundIds = windowReports.Values.Select(row => row.FundId).Distinct().ToArray();

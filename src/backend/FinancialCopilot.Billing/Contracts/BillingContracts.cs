@@ -243,7 +243,9 @@ public sealed record UsageCommitCommand(
     int? TotalTokens = null,
     decimal? EstimatedCost = null,
     string? AllocationSource = null,
-    string? AllowanceDateKey = null);
+    string? AllowanceDateKey = null,
+    // Feature 185: why the charge differs from the normal price (fund fair-use), shown in the admin ledger.
+    string? AuditDescription = null);
 
 public sealed record UsageReleaseCommand(
     Guid CustomerAccountId,

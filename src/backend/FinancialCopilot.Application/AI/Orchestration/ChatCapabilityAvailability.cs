@@ -62,7 +62,8 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool cyclicalWavesV2RelativeValuationEnabled = false, bool valuationGaugeCardsEnabled = false,
     bool optionAnswersEnabled = false, bool optionContractAnalysisEnabled = false, bool optionVolatilityEnabled = false,
     bool optionScenarioEnabled = false, bool optionScreenEnabled = false, bool productionSalesTrendEnabled = false,
-    bool fundPortfolioEnabled = false, bool fundHoldersEnabled = false, bool majorShareholdersEnabled = false)
+    bool fundPortfolioEnabled = false, bool fundHoldersEnabled = false, bool majorShareholdersEnabled = false,
+    bool greenValueFundBuyersEnabled = false, bool greenValueMajorHolderBuyersEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -92,6 +93,9 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     public const string FundPortfolioUnavailableMessageFa = "پرتفوی ماهانهٔ صندوق‌ها در حال حاضر فعال نیست.";
     public const string FundPortfolioUnavailableMessageEn = "Monthly fund portfolios are not enabled.";
 
+    public const string GreenValueBuyersUnavailableReasonCode = "green_value_buyers_unavailable";
+    public const string GreenValueBuyersUnavailableMessageFa = "پاسخ خریداران سهام سه‌سبز در حال حاضر فعال نیست.";
+    public const string GreenValueBuyersUnavailableMessageEn = "Answers about buyers of all-green shares are not enabled.";
     public const string FundHoldersUnavailableReasonCode = "fund_holders_unavailable";
     public const string FundHoldersUnavailableMessageFa = "پاسخ صندوق‌های دارندهٔ یک سهم در حال حاضر فعال نیست.";
     public const string FundHoldersUnavailableMessageEn = "Answers about the funds holding a share are not enabled.";
@@ -174,6 +178,12 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         FundHoldersUnavailableMessageFa,
         FundHoldersUnavailableMessageEn);
 
+    private static readonly ChatCapabilityAvailabilityOutcome GreenValueBuyersUnavailable = new(
+        ChatCapabilityAvailabilityStatus.UnavailableForProvider,
+        GreenValueBuyersUnavailableReasonCode,
+        GreenValueBuyersUnavailableMessageFa,
+        GreenValueBuyersUnavailableMessageEn);
+
     private static readonly ChatCapabilityAvailabilityOutcome MajorShareholdersUnavailable = new(
         ChatCapabilityAvailabilityStatus.UnavailableForProvider,
         MajorShareholdersUnavailableReasonCode,
@@ -244,6 +254,14 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         if (executionRoute is CapabilityExecutionRoutes.MajorShareholders or CapabilityExecutionRoutes.ShareholderHoldings)
             return majorShareholdersEnabled ? ChatCapabilityAvailabilityOutcome.Available : MajorShareholdersUnavailable;
 
+        // Feature 184: buyers of all-green shares read the stored gauges, prices and fund reports, whatever the chat
+        // provider; behind GreenValueBuyers:FundsEnabled.
+        if (executionRoute == CapabilityExecutionRoutes.GreenValueFundBuyers)
+            return greenValueFundBuyersEnabled ? ChatCapabilityAvailabilityOutcome.Available : GreenValueBuyersUnavailable;
+        // Slice 2: the same for major shareholders; behind GreenValueBuyers:MajorHoldersEnabled.
+        if (executionRoute == CapabilityExecutionRoutes.GreenValueMajorHolderBuyers)
+            return greenValueMajorHolderBuyersEnabled ? ChatCapabilityAvailabilityOutcome.Available : GreenValueBuyersUnavailable;
+
         // Feature 159: an overridden capability is judged by its own source's matrix.
         return SourceFor(executionRoute) switch
         {
@@ -273,6 +291,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         ProductionSalesTrendUnavailableReasonCode => persian ? ProductionSalesTrendUnavailableMessageFa : ProductionSalesTrendUnavailableMessageEn,
         FundPortfolioUnavailableReasonCode => persian ? FundPortfolioUnavailableMessageFa : FundPortfolioUnavailableMessageEn,
         FundHoldersUnavailableReasonCode => persian ? FundHoldersUnavailableMessageFa : FundHoldersUnavailableMessageEn,
+        GreenValueBuyersUnavailableReasonCode => persian ? GreenValueBuyersUnavailableMessageFa : GreenValueBuyersUnavailableMessageEn,
         MajorShareholdersUnavailableReasonCode => persian ? MajorShareholdersUnavailableMessageFa : MajorShareholdersUnavailableMessageEn,
         UnavailableForProviderReasonCode => persian ? UnavailableForProviderMessageFa : UnavailableForProviderMessageEn,
         ComprehensiveAnalysisUnavailableReasonCode => persian

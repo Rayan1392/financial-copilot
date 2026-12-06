@@ -130,7 +130,9 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         FundPortfolioCapability.Code,
         FundHoldersCapability.Code,
         MajorShareholdersCapability.Code,
-        ShareholderHoldingsCapability.Code
+        ShareholderHoldingsCapability.Code,
+        GreenValueFundBuyersCapability.Code,
+        GreenValueMajorHolderBuyersCapability.Code
     };
 
     private static bool HasNoFeature141Fallback(string capability) =>
@@ -617,6 +619,12 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
                     semanticReservation, requiredGaugeCredits, ct);
             }
+            // Feature 185: a fund turn past the day's fair-use limit holds the multiplied price before any read, so a short
+            // balance gets the insufficient-credit outcome and no card. Below the limit the hold is unchanged.
+            if (semanticReservation is not null && FundFairUsePolicy.CapabilityCodes.Contains(semanticFrame.CapabilityCode))
+            {
+                semanticReservation = await billingFunctions.EnsureFundFairUseCapacityAsync(semanticReservation, ct);
+            }
             var semantic = await semanticExecutionCoordinator.ExecuteWithReservationAsync(
                 semanticFrame,
                 new QueryExecutionContext(
@@ -770,6 +778,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                     FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersTextComposer.Compose(shareholdersCard),
                 FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard holdingsCard =>
                     FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsTextComposer.Compose(holdingsCard),
+                FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard greenCard =>
+                    FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersTextComposer.Compose(greenCard),
                 FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult productionSales =>
                     FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendTextComposer.Compose(productionSales),
                 FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendUnavailable productionUnavailable =>
@@ -841,7 +851,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 FundPortfolioCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard,
                 FundHoldersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard,
                 MajorShareholdersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard,
-                ShareholderHoldingsCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard);
+                ShareholderHoldingsCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard,
+                GreenValueBuyersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard);
         }
 
         if (request.SemanticFrame is null && request.SemanticRoutingDisposition is "Unsupported" or "Clarification")
@@ -1815,7 +1826,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             FundPortfolioCard: msg.FundPortfolioCard,
             FundHoldersCard: msg.FundHoldersCard,
             MajorShareholdersCard: msg.MajorShareholdersCard,
-            ShareholderHoldingsCard: msg.ShareholderHoldingsCard);
+            ShareholderHoldingsCard: msg.ShareholderHoldingsCard,
+            GreenValueBuyersCard: msg.GreenValueBuyersCard);
     }
 
     /// <summary>
@@ -2338,10 +2350,10 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     {
         using var stepActivity = ActivitySource.StartActivity("Step6.Persistence");
 
-        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings
+        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers
             ? msg.AgentResponseText
             : null;
-        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings
+        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers
             ? msg.GroundedAnswer
             : textAnswer;
 
@@ -2396,6 +2408,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              fundHoldersCard: msg.FundHoldersCard,
              majorShareholdersCard: msg.MajorShareholdersCard,
              shareholderHoldingsCard: msg.ShareholderHoldingsCard,
+             greenValueBuyersCard: msg.GreenValueBuyersCard,
              disclosureListingResult: msg.DisclosureListingResult,
              psVisualizationResult: msg.PsVisualizationResult,
              deterministicSuggestedActions: msg.SuggestedActions,
@@ -2445,6 +2458,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              FundHoldersCard: msg.FundHoldersCard,
              MajorShareholdersCard: msg.MajorShareholdersCard,
              ShareholderHoldingsCard: msg.ShareholderHoldingsCard,
+             GreenValueBuyersCard: msg.GreenValueBuyersCard,
              GroundedAnalysis: groundedAnalysisHint,
              Sources: AnswerSources(msg));
     }
@@ -2514,6 +2528,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             FundHoldersCard: msg.FundHoldersCard,
             MajorShareholdersCard: msg.MajorShareholdersCard,
             ShareholderHoldingsCard: msg.ShareholderHoldingsCard,
+            GreenValueBuyersCard: msg.GreenValueBuyersCard,
             DisclosureListingResult: msg.DisclosureListingResult,
             PsVisualizationResult: msg.PsVisualizationResult,
             Outcome: msg.Outcome,
@@ -2768,6 +2783,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         FundHoldersCapability.Code => DetectedIntent.FundHolders,
         MajorShareholdersCapability.Code => DetectedIntent.MajorShareholders,
         ShareholderHoldingsCapability.Code => DetectedIntent.ShareholderHoldings,
+        GreenValueFundBuyersCapability.Code => DetectedIntent.GreenValueFundBuyers,
+        GreenValueMajorHolderBuyersCapability.Code => DetectedIntent.GreenValueMajorHolderBuyers,
         OptionAnalyticsCapability.ContractAnalysisCode => DetectedIntent.OptionContractAnalysis,
         OptionAnalyticsCapability.VolatilityCode => DetectedIntent.OptionVolatility,
         OptionAnalyticsCapability.ScenarioCode => DetectedIntent.OptionScenario,

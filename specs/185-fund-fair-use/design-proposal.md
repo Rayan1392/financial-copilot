@@ -75,7 +75,7 @@ Stored as one row per plan in the existing plan feature matrix, capability code 
 answers per day at the normal price. **No row = no fair-use limit for that plan.** The owner edits the numbers in admin
 «اشتراک و اعتبار» → plan features; the existing reason field and «رویدادهای ممیزی» record who changed what.
 
-Proposed starting numbers: **Free 3 · Plus 15 · Pro 40 · Max no row (exempt).**
+Proposed starting numbers: **Free 3 · Plus 15 · Pro 40 · Max no row (exempt).** Amended at Gate B by the owner (2026-12-06): **Free 2 · Plus 5 · Pro 10 · Max no row (unlimited, no deduction)**; past the limit each answer costs 3 credits.
 
 Max is Unlimited: a multiplier on zero deducted credits changes nothing. Options for Max: (a) exempt in v1 and watch
 its counts in Shadow mode (recommended); (b) a hard daily cap with a polite refusal, which is a different rule from
@@ -84,7 +84,7 @@ the one asked for.
 ### 4. Multiplier (OQ-382)
 
 One multiplier for every plan, **×3**, in configuration `Billing:FundFairUse:Multiplier` (validated 1 ≤ m ≤ 10 at
-startup). With today's 1-credit fund card, answer 16 of a Plus user on one day costs 3 credits. Alternative: tiered
+startup). With today's 1-credit fund card, answer 6 of a Plus user on one day costs 3 credits. Alternative: tiered
 (×2 up to twice the limit, ×4 beyond); proposed as backlog if ×3 proves too blunt.
 
 ### 5. Where the charge changes
@@ -98,7 +98,7 @@ Billing stays the one owner of the price; executors are untouched.
 - **At settlement** (`AiFacadeBillingHook.FinalizeAsync`): after the fixed fund amount is chosen, a new
   `IFundFairUseCharge` port (Billing) returns the ordinal n of this answer today and the plan limit; if n > limit the
   charge is `fixed × multiplier`. The ledger row keeps the normal status (`FundPortfolioAnswered`), and its
-  `AuditDescription` says `fund-fair-use: answer 16 of 15 today (Pro), ×3`.
+  `AuditDescription` says `fund-fair-use: answer 6 of 5 today (Plus), ×3`.
 - Counting is one indexed query on `billing_usage_ledger_entries` for the account and the Tehran day, minus refunded
   entries. No new table and no migration (the plan rows are inserted by the admin, or by a seed migration if the owner
   wants the starting numbers shipped).

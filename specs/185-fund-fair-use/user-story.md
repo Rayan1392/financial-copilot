@@ -71,7 +71,7 @@ changing the 1-credit base price; Max limits (Max is exempt) → `specs/backlog.
    are not counted.
 2. **Day** (OQ-379): Tehran calendar day 00:00–24:00 Asia/Tehran, one shared helper with the Telegram free allowance.
 3. **Limit** (OQ-380, OQ-386): plan feature `FundQuestions.FairUseDaily`, `Limit` = normal-price answers per day; the
-   newest enabled policy version wins; no row or a null `Limit` = no limit. Seed: Free 3, Plus 15, Pro 40; no Max row.
+   newest enabled policy version wins; no row or a null `Limit` = no limit. Seed (owner, Gate B 2026-12-06): Free 2, Plus 5, Pro 10; no Max row (Max: unlimited, no deduction).
 4. **Multiplier** (OQ-382): `Billing:FundFairUse:Multiplier`, default 3, validated 1 ≤ m ≤ 10 at startup (startup
    fails on an invalid value while Mode ≠ Off).
 5. **Ordinal**: the answer being settled is answer n = counted answers today + 1. If n > limit, the answer is over the
@@ -97,7 +97,7 @@ changing the 1-credit base price; Max limits (Max is exempt) → `specs/backlog.
 
 ## Data / Schema
 
-- No new table, no column. `billing_plan_capabilities` rows for `FundQuestions.FairUseDaily` (Free 3, Plus 15, Pro 40,
+- No new table, no column. `billing_plan_capabilities` rows for `FundQuestions.FairUseDaily` (Free 2, Plus 5, Pro 10,
   policy version `v1`) via `HasData` → one `BillingDbContext` migration `Feature185FundFairUseLimits` (data only).
 - Counting query uses the existing index `(CustomerAccountId, OccurredAt)`.
 
@@ -127,16 +127,16 @@ V2 only. Capabilities `fund_portfolio` and `fund_holders`; executors unchanged. 
 
 ## Acceptance Criteria
 
-- [ ] AC-1: Mode Off: a Pro user's 41st fund answer of the day costs 1 credit and shows no note.
-- [ ] AC-2: Mode Enforced, Plus (limit 15): answers 1–13 cost 1 with no note; 14 and 15 cost 1 with the near-limit note;
-      16 costs 3 with the over-limit note and its ledger row has the fund-fair-use audit description.
+- [ ] AC-1: Mode Off: a Pro user's 11th fund answer of the day costs 1 credit and shows no note.
+- [ ] AC-2: Mode Enforced, Plus (limit 5): answers 1–3 cost 1 with no note; 4 and 5 cost 1 with the near-limit note;
+      6 costs 3 with the over-limit note and its ledger row has the fund-fair-use audit description.
 - [ ] AC-3: A free outcome (no report, did-you-mean, insufficient credit) and a month chip do not change the count.
 - [ ] AC-4: A refunded fund answer does not count.
 - [ ] AC-5: The count resets at 00:00 Tehran (answer at 23:59 and 00:01 Tehran are on different days).
 - [ ] AC-6: Over the limit with a balance below 3, the user gets the insufficient-credit reply, no card, no charge.
 - [ ] AC-7: Max (Unlimited, no row) never gets a note and is never multiplied.
-- [ ] AC-8: Changing Plus's limit in admin to 20 takes effect on the next answer and appears in «رویدادهای ممیزی».
-- [ ] AC-9: Mode Shadow: charges and replies are unchanged; `FundFairUseWouldMultiply` is logged for answer 16 of Plus.
+- [ ] AC-8: Changing Plus's limit in admin to 8 takes effect on the next answer and appears in «رویدادهای ممیزی».
+- [ ] AC-9: Mode Shadow: charges and replies are unchanged; `FundFairUseWouldMultiply` is logged for answer 6 of Plus.
 - [ ] AC-10: If the count query throws, the answer costs 1, no note, warning logged.
 - [ ] AC-11: Telegram shows the note under the usage line; web and phone show it under the fund card.
 - [ ] AC-12: A test fails if a catalog question in topic `funds` maps to a capability whose answered status is not in

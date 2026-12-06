@@ -1,6 +1,6 @@
 # Tasks: Fair-Use Limit For Fund Questions
 
-Status: Gate A: Approved by Kamran on 2026-12-06 — plan proposed, Gate B not approved
+Status: Gate B: Approved by Kamran on 2026-12-06 (decision card «تأیید با تغییر»: daily limits Free 2, Plus 5, Pro 10, 3 credits per answer past the limit, Max unlimited with no deduction)
 
 ## Feature Folder
 
@@ -50,7 +50,7 @@ One PR to `develop`, Mode `Off` by default, so merging changes nothing until the
 
 ### 5. Plan limits seed
 
-- [ ] `PlanCapabilityRow` seed: Free 3, Plus 15, Pro 40 (`v1`), no Max row; migration `Feature185FundFairUseLimits`
+- [ ] `PlanCapabilityRow` seed: Free 2, Plus 5, Pro 10 (`v1`), no Max row; migration `Feature185FundFairUseLimits`
       (data only) on `BillingDbContext`.
 - [ ] Check the admin plan-features form shows and saves the new rows (no UI change expected).
 

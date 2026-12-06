@@ -128,6 +128,13 @@ public static class MajorShareholdersIntentRules
             company.Count == 0 ? null : string.Join(' ', company.Select(index => tokens[index])));
     }
 
+    /// <summary>The period a message names («۷ روز», «یک ماه», «سه ماه»); null when it names none or two (Feature 184).</summary>
+    public static ShareholdingWindow? WindowNamed(string message)
+    {
+        var tokens = OptionComparisonIntentRules.Tokens(message);
+        return ReadWindow(tokens, new bool[tokens.Count], out var window) && window != ShareholdingWindow.Latest ? window : null;
+    }
+
     /// <summary>The request of a question the model sent to this capability: its operations, its words and its period.</summary>
     public static MajorShareholdersRequest RequestFrom(string message, QueryInterpretation interpretation)
     {

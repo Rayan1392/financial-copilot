@@ -142,6 +142,8 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<IGreenValueBuyersMatcher, GreenValueBuyersMatcher>();
         services.AddSingleton<IGreenValueBuyersObserver, FinancialCopilot.Infrastructure.Financial.GreenValueBuyers.GreenValueBuyersTelemetry>();
         services.AddScoped<IConversationalCapabilityExecutor, GreenValueFundBuyersCapabilityExecutor>();
+        // Slice 2: the same for major shareholders; behind GreenValueBuyers:MajorHoldersEnabled.
+        services.AddScoped<IConversationalCapabilityExecutor, GreenValueMajorHolderBuyersCapabilityExecutor>();
         var optionAnalyticsSection = FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName;
         services.AddSingleton<IChatCapabilityAvailability>(new ChatCapabilityAvailability(
             financialData.ChatProvider, capabilitySources, relativeValuationEnabled, valuationGaugeCardsEnabled,
@@ -159,7 +161,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             configuration.GetValue<bool>(
                 $"{FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersAnswersOptions.SectionName}:Enabled"),
             configuration.GetValue<bool>(
-                $"{FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersOptions.SectionName}:FundsEnabled")));
+                $"{FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersOptions.SectionName}:FundsEnabled"),
+            configuration.GetValue<bool>(
+                $"{FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersOptions.SectionName}:MajorHoldersEnabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

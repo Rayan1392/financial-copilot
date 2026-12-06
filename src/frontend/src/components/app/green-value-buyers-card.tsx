@@ -3,11 +3,16 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
 import {
   GREEN_VALUE_DEFINITION,
+  GREEN_VALUE_HOLDER_TIMING_NOTE,
   GREEN_VALUE_NOT_ADVICE,
   GREEN_VALUE_TIMING_NOTE,
+  HOLDER_ENTRY_NOTE,
   coverageLine,
   fundPortfolioQuestion,
   gaugesQuestion,
+  holderChangeText,
+  majorShareholdersQuestion,
+  windowLabel,
   priceText,
   ratioText,
   valuedOnText,
@@ -16,6 +21,7 @@ import {
   type GreenValueShareRow,
   type GreenValueView,
 } from "@/lib/chat/green-value-buyers";
+import { jalaliDayText } from "@/lib/chat/major-shareholders";
 import {
   billionToman,
   fundWeightText,
@@ -59,19 +65,34 @@ export function GreenValueBuyersCard({
   };
   const coverage = coverageLine(data.coverage);
   const ask = picture ? undefined : onAsk;
+  const holders = data.buyerKind === "major_holders";
+  const title = holders ? "سهامداران عمدهٔ خریدار سهام سه‌سبز" : "صندوق‌های خریدار سهام سه‌سبز";
 
   return (
     <section
       className="min-w-0 space-y-4 rounded-xl bg-surface p-3 ring-1 ring-hairline"
-      aria-label="صندوق‌های خریدار سهام سه‌سبز"
+      aria-label={title}
       data-testid="green-value-buyers-card"
     >
       <header className="min-w-0 space-y-1">
-        <h3 className="text-sm font-semibold text-foreground">صندوق‌های خریدار سهام سه‌سبز</h3>
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         <p className="text-[11px] leading-5 text-muted-foreground" data-testid="green-value-dates">
-          ارزش‌گذاری: <span className="whitespace-nowrap">امروز، {valuedOnText(data)}</span> · خرید
-          و فروش: <span className="whitespace-nowrap">گزارش {month}</span> (
-          {persianCount(data.buyersInPeriod)} صندوق)
+          ارزش‌گذاری: <span className="whitespace-nowrap">امروز، {valuedOnText(data)}</span> ·{" "}
+          {holders ? (
+            <>
+              تغییر سهامداران:{" "}
+              <span className="whitespace-nowrap">
+                {windowLabel(data.window)}
+                {data.periodEndJalali ? ` تا ${jalaliDayText(data.periodEndJalali)}` : ""}
+              </span>{" "}
+              ({persianCount(data.buyersInPeriod)} سهم با فهرست)
+            </>
+          ) : (
+            <>
+              خرید و فروش: <span className="whitespace-nowrap">گزارش {month}</span> (
+              {persianCount(data.buyersInPeriod)} صندوق)
+            </>
+          )}
         </p>
         <ul className="flex flex-wrap gap-1.5 pt-1" aria-label="شرط سه‌سبز">
           {["P/E زیر میانگین", "P/S زیر میانگین", "قیمت زیر میانهٔ بازهٔ تعادلی"].map((label) => (
@@ -89,13 +110,17 @@ export function GreenValueBuyersCard({
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="green-value-tiles">
         <Tile label="سهم سه‌سبز امروز" value={persianCount(data.tiles.greenShares)} unit="سهم" />
         <Tile
-          label="خریده‌شده در ماه"
+          label={holders ? "خریده‌شده در بازه" : "خریده‌شده در ماه"}
           value={persianCount(data.tiles.greenSharesBought)}
           unit="سهم"
         />
-        <Tile label="صندوق خریدار" value={persianCount(data.tiles.buyers)} unit="صندوق" />
         <Tile
-          label="خرید خالص"
+          label={holders ? "سهامدار خریدار" : "صندوق خریدار"}
+          value={persianCount(data.tiles.buyers)}
+          unit={holders ? "سهامدار" : "صندوق"}
+        />
+        <Tile
+          label={holders ? "ارزش خریدهای محاسبه‌پذیر" : "خرید خالص"}
           value={billionToman(data.tiles.netAmount)}
           unit="میلیارد تومان"
           tone="up"
@@ -111,16 +136,28 @@ export function GreenValueBuyersCard({
         className="min-w-0"
       >
         {view === "shares" ? (
-          <ShareRows data={data} picture={picture} onAsk={ask} />
+          <ShareRows data={data} picture={picture} onAsk={ask} holders={holders} />
         ) : (
-          <BuyerRows data={data} onAsk={ask} />
+          <BuyerRows data={data} onAsk={ask} holders={holders} />
         )}
       </div>
 
       <footer className="space-y-1 text-[11px] leading-5 text-muted-foreground">
         <p>{GREEN_VALUE_DEFINITION}</p>
-        <p>{GREEN_VALUE_TIMING_NOTE}</p>
+        <p>{holders ? GREEN_VALUE_HOLDER_TIMING_NOTE : GREEN_VALUE_TIMING_NOTE}</p>
         {coverage && <p data-testid="green-value-coverage">{coverage}</p>}
+        {holders && data.sharesWithoutLists > 0 && (
+          <p data-testid="green-value-without-lists">
+            {persianCount(data.sharesWithoutLists)} سهم سه‌سبز دو فهرست سهامداران برای مقایسه ندارد.
+          </p>
+        )}
+        {holders && data.partialShares > 0 && (
+          <p>
+            {persianCount(data.partialShares)} سهم کمتر از این بازه پیگیری شده و از قدیمی‌ترین
+            فهرستش مقایسه شد.
+          </p>
+        )}
+        {holders && <p>{HOLDER_ENTRY_NOTE}</p>}
         {data.unresolvedNotCounted > 0 && (
           <p>
             {persianCount(data.unresolvedNotCounted)} ردیف گزارش صندوق‌ها بدون نماد است و شمرده نشد.
@@ -172,7 +209,11 @@ function ViewTabs({
 }) {
   const tabs: { id: GreenValueView; label: string; count: number }[] = [
     { id: "shares", label: "به تفکیک سهم", count: data.tiles.greenSharesBought },
-    { id: "buyers", label: "به تفکیک صندوق", count: data.tiles.buyers },
+    {
+      id: "buyers",
+      label: data.buyerKind === "major_holders" ? "به تفکیک سهامدار" : "به تفکیک صندوق",
+      count: data.tiles.buyers,
+    },
   ];
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
@@ -264,11 +305,14 @@ function ShareRows({
   data,
   picture,
   onAsk,
+  holders,
 }: {
   data: GreenValueBuyersCardData;
   picture: boolean;
   onAsk?: (question: string) => void;
+  holders: boolean;
 }) {
+  const buyerNoun = holders ? "سهامدار" : "صندوق";
   const [open, setOpen] = useState<string | null>(null);
   const rows = picture ? data.shares.slice(0, PICTURE_ROWS) : data.shares;
   const max = Math.max(...rows.map((row) => row.netAmount), 0);
@@ -301,7 +345,7 @@ function ShareRows({
                     </span>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    {persianCount(row.buyerCount)} صندوق خریدار
+                    {persianCount(row.buyerCount)} {buyerNoun} خریدار
                   </div>
                 </div>
               </div>
@@ -323,7 +367,7 @@ function ShareRows({
                     className={cn("size-3.5 transition-transform", expanded && "rotate-180")}
                     aria-hidden
                   />
-                  {expanded ? "بستن" : "صندوق‌های خریدار"}
+                  {expanded ? "بستن" : holders ? "سهامداران خریدار" : "صندوق‌های خریدار"}
                 </button>
               )}
               {expanded && (
@@ -339,7 +383,9 @@ function ShareRows({
                           {buyer.name}
                         </span>
                         <span className="shrink-0 tabular-nums font-fanum text-emerald">
-                          {billionToman(buyer.netAmount)}
+                          {buyer.netAmount !== null
+                            ? billionToman(buyer.netAmount)
+                            : holderChangeText(buyer.change, buyer.percentDelta)}
                         </span>
                         <span className="w-14 shrink-0 text-end tabular-nums font-fanum text-muted-foreground">
                           {fundWeightText(buyer.endingWeight)}
@@ -348,7 +394,9 @@ function ShareRows({
                     ))}
                   </ul>
                   <p className="text-[10px] text-muted-foreground">
-                    خرید خالص به میلیارد تومان · وزن در پایان ماه
+                    {holders
+                      ? "ارزش خرید به میلیارد تومان یا نوع تغییر · درصد مالکیت اکنون"
+                      : "خرید خالص به میلیارد تومان · وزن در پایان ماه"}
                   </p>
                   {onAsk && (
                     <button
@@ -361,6 +409,19 @@ function ShareRows({
                     >
                       <Gauge className="size-3.5" aria-hidden />
                       گیج‌های ارزش‌گذاری {row.symbol}
+                    </button>
+                  )}
+                  {onAsk && holders && (
+                    <button
+                      type="button"
+                      onClick={() => onAsk(majorShareholdersQuestion(row.symbol))}
+                      className={cn(
+                        "ms-1.5 inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs text-emerald ring-1 ring-emerald/30",
+                        focusRing,
+                      )}
+                    >
+                      <Landmark className="size-3.5" aria-hidden />
+                      سهامداران عمده {row.symbol}
                     </button>
                   )}
                 </div>
@@ -377,9 +438,11 @@ function ShareRows({
 function BuyerRows({
   data,
   onAsk,
+  holders,
 }: {
   data: GreenValueBuyersCardData;
   onAsk?: (question: string) => void;
+  holders: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const max = Math.max(...data.buyers.map((row) => row.netAmount), 0);
@@ -439,7 +502,9 @@ function BuyerRows({
                       >
                         <span className="font-bold text-foreground">{share.symbol}</span>{" "}
                         <span className="tabular-nums font-fanum text-emerald">
-                          {billionToman(share.netAmount)}
+                          {share.netAmount !== null
+                            ? billionToman(share.netAmount)
+                            : holderChangeText(share.change, share.percentDelta)}
                         </span>
                       </li>
                     ))}
@@ -463,7 +528,7 @@ function BuyerRows({
           );
         })}
       </ul>
-      <More count={data.moreBuyers} noun="صندوق" />
+      <More count={data.moreBuyers} noun={holders ? "سهامدار" : "صندوق"} />
     </div>
   );
 }

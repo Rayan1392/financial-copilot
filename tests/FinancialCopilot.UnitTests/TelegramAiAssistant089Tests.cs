@@ -44,7 +44,7 @@ public sealed class TelegramAiAssistant089Tests
         var message = Assert.Single(result.Messages);
 
         Assert.Equal(TelegramAssistantResultStatus.Accepted, result.Status);
-        Assert.Contains("الان به ۲۰ پرسش در ۶ موضوع پاسخ می‌دهم", message.Text);
+        Assert.Contains("الان به ۲۱ پرسش در ۶ موضوع پاسخ می‌دهم", message.Text);
         Assert.DoesNotContain("Financial Copilot", message.Text);
         Assert.DoesNotContain("وصل کنید", message.Text);
         Assert.Equal(
@@ -142,7 +142,7 @@ public sealed class TelegramAiAssistant089Tests
         var topic = await adapter.HandleAsync(UnlinkedCallback("ask.t.v1:statements", 972), CancellationToken.None);
 
         Assert.Equal(TelegramAssistantResultStatus.Unlinked, catalog.Status);
-        Assert.Contains("الان به ۲۰ پرسش در ۶ موضوع پاسخ می‌دهم", catalog.Messages[0].Text);
+        Assert.Contains("الان به ۲۱ پرسش در ۶ موضوع پاسخ می‌دهم", catalog.Messages[0].Text);
         Assert.Contains("حساب تلگرام خود را از داخل ساپیو وصل کنید", catalog.Messages[0].Text);
         Assert.Equal(6, catalog.Messages[0].Actions!.Count);
         Assert.Equal(TelegramAssistantResultStatus.Unlinked, topic.Status);

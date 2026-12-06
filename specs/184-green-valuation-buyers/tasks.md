@@ -40,12 +40,12 @@ Status: Gate A: Approved by Kamran on 2026-12-05. Gate B: Approved by Kamran on 
 
 ### 3. Slice 2: major shareholders (PR 2, after PR 1 merges)
 
-- [ ] Application port `IGreenValueMajorHolderBuyersQuery` (window base and newest list per green main-board instrument,
+- [x] Application port `IGreenValueMajorHolderBuyersQuery` (window base and newest list per green main-board instrument,
       `ShareholdingComparison`, `capitalChanged` rule, price value) over `EfCoreMajorShareholdersReader` data, bounded reads.
-- [ ] Card builder and text composer for `buyerKind = MajorHolders` (same card, holder grouping by folded key).
-- [ ] Capability `green_value_major_holder_buyers`: registry, window words, fallback rules, executor, switch
+- [x] Card builder and text composer for `buyerKind = MajorHolders` (same card, holder grouping by folded key).
+- [x] Capability `green_value_major_holder_buyers`: registry, window words, fallback rules, executor, switch
       `GreenValueBuyers:MajorHoldersEnabled` (default false), billing, catalog example.
-- [ ] Frontend: holder labels and window line on the same card.
+- [x] Frontend: holder labels and window line on the same card.
 
 ## Tests
 
@@ -61,5 +61,5 @@ Status: Gate A: Approved by Kamran on 2026-12-05. Gate B: Approved by Kamran on 
 - [~] In `src/frontend`: `npm run build` green; `npm run typecheck` adds no error (37 = baseline); the touched files are lint-clean; `npm run lint` (1 118 problems) and `npm run test` (3 tests + 3 browser scripts) fail the same on develop.
 - [ ] Acceptance criteria in `user-story.md` checked (AC-11 by the owner on production, switch then turned on).
 - [x] `specs/README.md` index entry; `docs/` capability list updated.
-- [~] (slice 1 done) Persian user-facing line under `## [Unreleased]` in `CHANGELOG.md` per slice.
+- [x] Persian user-facing line under `## [Unreleased]` in `CHANGELOG.md` per slice.
 - [x] OQ-377 and «green at month end» rows in `specs/backlog.md`.

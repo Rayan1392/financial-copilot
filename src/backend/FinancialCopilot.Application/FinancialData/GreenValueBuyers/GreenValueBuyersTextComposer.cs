@@ -19,6 +19,7 @@ public static class GreenValueBuyersTextComposer
 
     public static string Compose(GreenValueBuyersCard card)
     {
+        if (card.BuyerKind == GreenValueBuyerKinds.MajorHolders) return ComposeForHolders(card);
         var month = FundPortfolioTextComposer.MonthLabel(card.PeriodEndJalali);
         var builder = new StringBuilder();
         builder.Append("صندوق‌های خریدار سهام سه‌سبز — ").Append(month).Append('\n');
@@ -44,6 +45,62 @@ public static class GreenValueBuyersTextComposer
         builder.Append(NoAdviceLine);
         return builder.ToString();
     }
+
+    /// <summary>Slice 2: the same answer for major shareholders over a window.</summary>
+    private static string ComposeForHolders(GreenValueBuyersCard card)
+    {
+        var window = WindowLabel(card.Window);
+        var builder = new StringBuilder();
+        builder.Append("سهامداران عمدهٔ خریدار سهام سه‌سبز — ").Append(window).Append('\n');
+        builder.Append("ارزش‌گذاری: امروز، ").Append(Digits(card.ValuedOnJalali))
+            .Append(" · تغییر سهامداران: ").Append(window);
+        if (card.PeriodEndJalali is { } asOf) builder.Append(" تا ").Append(Digits(asOf));
+        builder.Append(" (").Append(Integer(card.BuyersInPeriod)).Append(" سهم با فهرست)").Append('\n');
+        builder.Append(GreenDefinitionLine).Append('\n').Append('\n');
+
+        builder.Append("• ").Append(Integer(card.Tiles.GreenShares)).Append(" سهم امروز سه‌سبز است؛ ")
+            .Append(Integer(card.Tiles.Buyers)).Append(" سهامدار عمده در ").Append(Integer(card.Tiles.GreenSharesBought))
+            .Append(" سهم از آن‌ها وارد فهرست شدند یا سهمشان را بیشتر کردند");
+        if (card.Tiles.NetAmount > 0)
+            builder.Append("؛ ارزش خریدهای قابل محاسبه حدود ").Append(FundPortfolioTextComposer.BillionToman(card.Tiles.NetAmount))
+                .Append(" میلیارد تومان");
+        builder.Append('.').Append('\n');
+
+        var rank = 0;
+        foreach (var share in card.Shares.Take(NamedShares))
+        {
+            builder.Append(Integer(++rank)).Append(". ").Append(share.Symbol).Append(" — ").Append(Integer(share.BuyerCount)).Append(" سهامدار");
+            if (share.NetAmount > 0)
+                builder.Append("، حدود ").Append(FundPortfolioTextComposer.BillionToman(share.NetAmount)).Append(" میلیارد تومان");
+            builder.Append('\n');
+        }
+
+        var more = card.Shares.Count + card.MoreShares - NamedShares;
+        if (more > 0) builder.Append("و ").Append(Integer(more)).Append(" سهم دیگر").Append('\n');
+        if (CoverageLine(card.Coverage) is { } coverage) builder.Append(coverage).Append('\n');
+        if (card.SharesWithoutLists > 0)
+            builder.Append(Integer(card.SharesWithoutLists)).Append(" سهم سه‌سبز دو فهرست سهامداران برای مقایسه ندارد.").Append('\n');
+        if (card.PartialShares > 0)
+            builder.Append(Integer(card.PartialShares)).Append(" سهم کمتر از این بازه پیگیری شده و از قدیمی‌ترین فهرستش مقایسه شد.").Append('\n');
+        builder.Append("ورود به فهرست یعنی رسیدن به یک درصد یا بیشتر؛ مقدار پیش از آن منتشر نمی‌شود و ارزشش حساب نشد.").Append('\n');
+        builder.Append(NoAdviceLine);
+        return builder.ToString();
+    }
+
+    /// <summary>«آخرین تغییر فهرست», «۷ روز گذشته», «۳۰ روز گذشته», «۹۰ روز گذشته».</summary>
+    public static string WindowLabel(string? window) => window switch
+    {
+        "latest" => "آخرین تغییر فهرست",
+        "d7" => "۷ روز گذشته",
+        "d90" => "۹۰ روز گذشته",
+        _ => "۳۰ روز گذشته"
+    };
+
+    public static string NoListsText(GreenValuationScreenResult? screen) =>
+        $"برای هیچ‌کدام از {Integer(screen?.Coverage.Green ?? 0)} سهم سه‌سبز امروز دو فهرست سهامداران عمده برای مقایسه ثبت نشده است.";
+
+    public static string NoHolderBuyersText(string? window, int compared, int greenShares) =>
+        $"در {WindowLabel(window)}، هیچ سهامدار عمده‌ای در {Integer(greenShares)} سهم سه‌سبز امروز ({Integer(compared)} سهم با فهرست) وارد فهرست نشد یا سهمش را بیشتر نکرد.";
 
     /// <summary>«۱۲ سهم به‌دلیل نداشتن یکی از سه عقربه یا قیمت روز بررسی نشد.» Null when none was left out.</summary>
     public static string? CoverageLine(GreenValuationCoverage coverage)

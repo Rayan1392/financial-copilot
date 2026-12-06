@@ -378,7 +378,10 @@ function AssistantBlock({
     ? {
         content: <GreenValueBuyersCard data={greenValueBuyers} />,
         width: 560,
-        fileName: greenValueBuyersImageFileName(greenValueBuyers.valuedOnJalali),
+        fileName: greenValueBuyersImageFileName(
+          greenValueBuyers.valuedOnJalali,
+          greenValueBuyers.buyerKind,
+        ),
       }
     : undefined;
   const financialStatementAnalysis = block.financialStatementAnalysisResult;

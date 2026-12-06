@@ -90,8 +90,12 @@ export function shareholderHoldingsImageFileName(holder: string, jalali: string)
 }
 
 /** Feature 184: file name of a shared all-green buyers picture: the buyers' kind and the day the shares were valued. */
-export function greenValueBuyersImageFileName(valuedOnJalali: string): string {
-  return `خرید-صندوق‌ها-در-سهم‌های-سبز-${valuedOnJalali.replaceAll("/", "-")}.png`;
+export function greenValueBuyersImageFileName(
+  valuedOnJalali: string,
+  kind: "funds" | "major_holders" = "funds",
+): string {
+  const buyers = kind === "major_holders" ? "سهامداران-عمده" : "صندوق‌ها";
+  return `خرید-${buyers}-در-سهم‌های-سبز-${valuedOnJalali.replaceAll("/", "-")}.png`;
 }
 
 /**

@@ -41,7 +41,7 @@ public sealed class AskableQuestionCatalog183Tests
             ["صندوق‌ها", "سهامداران", "ارزش‌گذاری", "صورت‌های مالی", "تولید و فروش", "اختیار معامله"],
             AskableQuestionCatalogContent.Topics.OrderBy(topic => topic.Order).Select(topic => topic.Title));
         // OQ-348 approved 18 questions; the owner added «سهامداران عمده ‹نماد›» on 2026-12-04.
-        Assert.Equal(20, AskableQuestionCatalogContent.Questions.Count);
+        Assert.Equal(21, AskableQuestionCatalogContent.Questions.Count);
     }
 
     // ---- Change funds-experimental-mark: «آزمایشی» topics ----
@@ -144,7 +144,7 @@ public sealed class AskableQuestionCatalog183Tests
     {
         var view = Catalog(EverythingOn()).Read();
 
-        Assert.Equal(20, view.QuestionCount);
+        Assert.Equal(21, view.QuestionCount);
         Assert.Equal(6, view.TopicCount);
         Assert.Equal(view.QuestionCount, view.Topics.Sum(topic => topic.Questions.Count));
     }
@@ -301,6 +301,8 @@ public sealed class AskableQuestionCatalog183Tests
             ["fund-exited"] = message => FundMeasure(message, FundHoldersMeasure.Exits),
             ["fund-portfolio"] = message => FundPortfolioIntentRules.TryMatch(
                 message, [new FundAliasEntry(Guid.NewGuid(), "صندوق اهرمی نمونه", "اهرم", ["اهرم"])]) is null ? null : FundPortfolioCapability.Code,
+            ["green-value-major-holder-buyers"] = message => GreenValueBuyersIntentRules.TryMatchHolders(message) is null
+                ? null : GreenValueMajorHolderBuyersCapability.Code,
             ["green-value-fund-buyers"] = message => GreenValueBuyersIntentRules.TryMatch(message) ? GreenValueFundBuyersCapability.Code : null,
             ["major-shareholders"] = message => MajorShareholdersIntentRules.TryMatch(message) is null ? null : MajorShareholdersCapability.Code,
             ["valuation-gauges"] = message => ValuationGaugeIntentRules.TryMatch(message) is null ? null : ValuationGaugeCapability.Code,
@@ -368,7 +370,8 @@ public sealed class AskableQuestionCatalog183Tests
             fundPortfolioEnabled: true,
             fundHoldersEnabled: true,
             majorShareholdersEnabled: true,
-            greenValueFundBuyersEnabled: true);
+            greenValueFundBuyersEnabled: true,
+            greenValueMajorHolderBuyersEnabled: true);
 
     internal static AskableQuestionCatalog Catalog(
         IChatCapabilityAvailability availability,

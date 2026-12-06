@@ -63,7 +63,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool optionAnswersEnabled = false, bool optionContractAnalysisEnabled = false, bool optionVolatilityEnabled = false,
     bool optionScenarioEnabled = false, bool optionScreenEnabled = false, bool productionSalesTrendEnabled = false,
     bool fundPortfolioEnabled = false, bool fundHoldersEnabled = false, bool majorShareholdersEnabled = false,
-    bool greenValueFundBuyersEnabled = false)
+    bool greenValueFundBuyersEnabled = false, bool greenValueMajorHolderBuyersEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -258,6 +258,9 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         // provider; behind GreenValueBuyers:FundsEnabled.
         if (executionRoute == CapabilityExecutionRoutes.GreenValueFundBuyers)
             return greenValueFundBuyersEnabled ? ChatCapabilityAvailabilityOutcome.Available : GreenValueBuyersUnavailable;
+        // Slice 2: the same for major shareholders; behind GreenValueBuyers:MajorHoldersEnabled.
+        if (executionRoute == CapabilityExecutionRoutes.GreenValueMajorHolderBuyers)
+            return greenValueMajorHolderBuyersEnabled ? ChatCapabilityAvailabilityOutcome.Available : GreenValueBuyersUnavailable;
 
         // Feature 159: an overridden capability is judged by its own source's matrix.
         return SourceFor(executionRoute) switch

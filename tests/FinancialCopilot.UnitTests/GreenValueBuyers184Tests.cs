@@ -4,9 +4,11 @@ using FinancialCopilot.Application.Conversations;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.Holders;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Application.FinancialData.GreenValueBuyers;
+using FinancialCopilot.Application.FinancialData.Shareholders.Answers;
 using FinancialCopilot.Application.FinancialData.ValuationGauges;
 using FinancialCopilot.Application.Scanner;
 using FinancialCopilot.Domain.Financial.Metrics;
+using FinancialCopilot.Domain.Financial.Shareholders;
 using FinancialCopilot.Domain.Financial.Valuation;
 using FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters;
 using FinancialCopilot.Infrastructure.Financial.GreenValueBuyers;
@@ -321,6 +323,154 @@ public sealed class GreenValueBuyers184Tests
         Assert.Equal(GreenValueFundBuyersCapability.Code, SemanticRouteMapping.FromIntent(DetectedIntent.GreenValueFundBuyers));
     }
 
+    // ---- Slice 2: major shareholders (AC-06, AC-07, AC-08, AC-10) ----
+
+    [Fact]
+    public void AHolderBuys_WhenItEnteredOrRaisedItsHolding_AndACapitalChangeIsReadInPercent()
+    {
+        var lists = new[]
+        {
+            // اخابر: X raised 1,000 → 1,200 shares, Y sold, Z entered. Price 1,000 rial: X bought 200 000 rial.
+            Lists(Akhaber, (Today.AddDays(-40), [H("X", 1_000, 10), H("Y", 500, 5)]), (Today.AddDays(-1), [H("X", 1_200, 12), H("Y", 400, 4), H("Z", 300, 3)])),
+            // فولاد: the share count doubled (capital increase): X's percent rose, W's stayed and V's fell although its shares rose.
+            Lists(Folad, (Today.AddDays(-40), [H("X", 1_000, 10), H("W", 1_000, 10), H("V", 1_000, 10)]),
+                (Today.AddDays(-1), [H("X", 2_200, 11), H("W", 2_000, 10), H("V", 1_500, 7.5m)])),
+            // شستا: one list only, nothing to compare.
+            Lists(Shasta, (Today.AddDays(-3), [H("X", 10, 1)]))
+        };
+
+        var comparisons = GreenValueBuyersCardBuilder.CompareHolders(Screen(), lists, ShareholdingWindow.Days30);
+        var card = GreenValueBuyersCardBuilder.BuildForHolders(Screen(), comparisons, ShareholdingWindow.Days30);
+
+        Assert.Equal(("major_holders", "d30", 2, 1, 0), (card.BuyerKind, card.Window, card.BuyersInPeriod, card.SharesWithoutLists, card.PartialShares));
+        Assert.Equal(new GreenValueTiles(3, 2, 2, 200_000m), card.Tiles);
+        Assert.Equal(["اخابر", "فولاد"], card.Shares.Select(row => row.Symbol));
+        var akhaber = card.Shares[0];
+        Assert.Equal([("x", "increased", (decimal?)200_000m, (decimal?)2m), ("z", "entered", null, null)],
+            akhaber.Buyers.Select(buyer => (buyer.Key, buyer.Change!, buyer.NetAmount, buyer.PercentDelta)));
+        Assert.Equal(0.03m, akhaber.Buyers[1].EndingWeight);
+        var folad = Assert.Single(card.Shares[1].Buyers);
+        Assert.Equal(("x", (decimal?)null, (decimal?)1m), (folad.Key, folad.NetAmount, folad.PercentDelta));
+        Assert.Equal([("x", 2, 200_000m), ("z", 1, 0m)], card.Buyers.Select(row => (row.Key, row.ShareCount, row.NetAmount)));
+        Assert.Equal(Today.AddDays(-1), card.PeriodEndDate);
+    }
+
+    [Fact]
+    public void TheWindow_ComparesWithTheListInForceThen_AndAnUnchangedLatestSessionIsNoChange()
+    {
+        var lists = new[]
+        {
+            Lists(Akhaber, (Today.AddDays(-60), [H("X", 900, 9)]), (Today.AddDays(-40), [H("X", 1_000, 10)]),
+                (Today.AddDays(-10), [H("X", 1_100, 11)]), (Today.AddDays(-2), [H("X", 1_150, 11.5m)]))
+        };
+
+        var d30 = Assert.Single(GreenValueBuyersCardBuilder.CompareHolders(Screen(), lists, ShareholdingWindow.Days30));
+        var d7 = Assert.Single(GreenValueBuyersCardBuilder.CompareHolders(Screen(), lists, ShareholdingWindow.Days7));
+        var d90 = Assert.Single(GreenValueBuyersCardBuilder.CompareHolders(Screen(), lists, ShareholdingWindow.Days90));
+
+        Assert.Equal((Today.AddDays(-40), 150m), (d30.Changes.BaseDay, d30.Changes.Items[0].SharesDelta!.Value));
+        Assert.Equal((Today.AddDays(-10), 50m), (d7.Changes.BaseDay, d7.Changes.Items[0].SharesDelta!.Value));
+        Assert.True(d90.Changes.Partial);
+
+        // A later session confirmed the newest list unchanged: the latest change is none.
+        var confirmed = new[]
+        {
+            new GreenHolderLists(Akhaber, [Today.AddDays(-5), Today.AddDays(-9)],
+            [
+                new MajorShareholdersSnapshot(Today.AddDays(-5), null, null, [H("X", 1_200, 12)], Today.AddDays(-1)),
+                new MajorShareholdersSnapshot(Today.AddDays(-9), null, null, [H("X", 1_000, 10)])
+            ])
+        };
+        var latest = Assert.Single(GreenValueBuyersCardBuilder.CompareHolders(Screen(), confirmed, ShareholdingWindow.Latest));
+        Assert.Empty(latest.Changes.Items);
+    }
+
+    [Fact]
+    public async Task TheHolderAnswer_SettlesAtOneCredit_ReadsItsWindow_AndItsEmptyStatesAreFree()
+    {
+        var observer = new Observer();
+        var query = new FixedHolderQuery([Lists(Akhaber, (Today.AddDays(-40), [H("X", 1_000, 10)]), (Today.AddDays(-1), [H("X", 1_200, 12)]))]);
+        var executor = new GreenValueMajorHolderBuyersCapabilityExecutor(
+            new GetGreenValueMajorHolderBuyersCardUseCase(new FixedScreen(Screen()), query), observer);
+
+        var result = await executor.ExecuteAsync(HolderFrame("کدام سهامداران عمده در ۷ روز اخیر سهام سه‌سبز خریدند؟"), Context(), default);
+
+        Assert.Equal(ShareholdingWindow.Days7, query.Window);
+        Assert.Equal(GreenValueBuyersBillingPolicy.AnsweredStatus, SemanticBillingCompletionStatus.For(result));
+        Assert.Equal(("major_holders", "d7", "None"), (observer.Logs[0].Kind, observer.Logs[0].Period, observer.Logs[0].Outcome));
+
+        var noLists = await new GreenValueMajorHolderBuyersCapabilityExecutor(
+                new GetGreenValueMajorHolderBuyersCardUseCase(new FixedScreen(Screen()), new FixedHolderQuery([])))
+            .ExecuteAsync(HolderFrame("کدام سهامداران عمده سهام سه‌سبز خریدند؟"), Context(), default);
+        var noBuyers = await new GreenValueMajorHolderBuyersCapabilityExecutor(
+                new GetGreenValueMajorHolderBuyersCardUseCase(new FixedScreen(Screen()),
+                    new FixedHolderQuery([Lists(Akhaber, (Today.AddDays(-40), [H("X", 1_000, 10)]), (Today.AddDays(-1), [H("X", 900, 9)]))])))
+            .ExecuteAsync(HolderFrame("کدام سهامداران عمده سهام سه‌سبز خریدند؟"), Context(), default);
+
+        Assert.Equal(GreenValueMajorHolderBuyersCapabilityExecutor.NoListsReasonCode, noLists.ReasonCode);
+        Assert.Equal("برای هیچ‌کدام از ۳ سهم سه‌سبز امروز دو فهرست سهامداران عمده برای مقایسه ثبت نشده است.", noLists.Payload);
+        Assert.Equal("در ۳۰ روز گذشته، هیچ سهامدار عمده‌ای در ۳ سهم سه‌سبز امروز (۱ سهم با فهرست) وارد فهرست نشد یا سهمش را بیشتر نکرد.", noBuyers.Payload);
+        Assert.All([noLists, noBuyers], item => Assert.Equal(SemanticBillingCompletionStatus.NoData, SemanticBillingCompletionStatus.For(item)));
+    }
+
+    [Fact]
+    public void TheHolderText_NamesTheWindow_TheShares_AndTheEntryNote()
+    {
+        var lists = new[]
+        {
+            // The share count stays 10 billion: X bought 100 million shares × 1,000 rial = 10 billion toman.
+            Lists(Akhaber, (Today.AddDays(-40), [H("X", 1_000_000_000, 10)]), (Today.AddDays(-1), [H("X", 1_100_000_000, 11), H("Z", 300_000_000, 3)]))
+        };
+        var card = GreenValueBuyersCardBuilder.BuildForHolders(Screen(), GreenValueBuyersCardBuilder.CompareHolders(Screen(), lists, ShareholdingWindow.Days30),
+            ShareholdingWindow.Days30);
+
+        var text = GreenValueBuyersTextComposer.Compose(card);
+
+        Assert.StartsWith("سهامداران عمدهٔ خریدار سهام سه‌سبز — ۳۰ روز گذشته\nارزش‌گذاری: امروز، ۱۴۰۵/۰۹/۱۴ · تغییر سهامداران: ۳۰ روز گذشته تا ۱۴۰۵/۰۹/۱۳ (۱ سهم با فهرست)\n", text);
+        Assert.Contains("۱. اخابر — ۲ سهامدار، حدود ۱۰ میلیارد تومان", text);
+        Assert.Contains("۲ سهم سه‌سبز دو فهرست سهامداران برای مقایسه ندارد.", text);
+        Assert.Contains("ورود به فهرست یعنی رسیدن به یک درصد یا بیشتر", text);
+        Assert.EndsWith(GreenValueBuyersTextComposer.NoAdviceLine, text);
+    }
+
+    [Theory]
+    [InlineData("کدام سهامداران عمده سهام سه‌سبز خریدند؟", ShareholdingWindow.Days30)]
+    [InlineData("سهامداران عمده در ۷ روز اخیر کدام سهم‌های سه سبز را خریدند", ShareholdingWindow.Days7)]
+    [InlineData("کدام سهامدارها در سه ماه گذشته سهامی خریدند که هر سه عقربه‌اش سبز است؟", ShareholdingWindow.Days90)]
+    [InlineData("آخرین تغییر سهامداران عمده در سهام سه‌سبز: چه کسی خرید؟", ShareholdingWindow.Latest)]
+    [InlineData("which major shareholders bought all-green stocks", ShareholdingWindow.Days30)]
+    public void TheHolderQuestion_IsMatched_WithItsWindow(string message, ShareholdingWindow window)
+    {
+        Assert.Equal(window, GreenValueBuyersIntentRules.TryMatchHolders(message));
+        Assert.False(GreenValueBuyersIntentRules.TryMatch(message));
+        Assert.Equal(GreenValueMajorHolderBuyersCapability.Code, GreenValueBuyersIntentRules.CapabilityOf(message));
+    }
+
+    [Theory]
+    [InlineData("سهامداران عمده فولاد")]
+    [InlineData("کدام صندوق‌ها سهام سه‌سبز خریدند؟")]
+    [InlineData("صندوق‌ها و سهامداران عمده کدام سهام سه‌سبز را خریدند؟")]
+    [InlineData("کدام سهامداران عمده سهام سه‌سبز فروختند؟")]
+    public void OtherQuestions_AreNotTheHolderQuestion(string message) => Assert.Null(GreenValueBuyersIntentRules.TryMatchHolders(message));
+
+    [Fact]
+    public async Task TheHolderQuestion_IsRoutedHere_WithoutAskingTheModel_AndOnlyWithItsSwitchOn()
+    {
+        var provider = new ProposalProvider(new QueryInterpretationProposal([MajorShareholdersCapability.Code], [], null, 0.9m, ["holders"]));
+
+        var on = await RunGateAsync("کدام سهامداران عمده سهام سه‌سبز خریدند؟", Hybrid(provider));
+        var off = await RunGateAsync("کدام سهامداران عمده سهام سه‌سبز خریدند؟", hybrid: null, enabled: true, holdersEnabled: false);
+        var funds = await RunGateAsync("کدام صندوق‌ها سهام سه‌سبز خریدند؟", hybrid: null, enabled: false, holdersEnabled: true);
+
+        Assert.Equal(0, provider.Calls);
+        Assert.Equal(GreenValueMajorHolderBuyersCapability.Code, on.Request.SemanticFrame?.CapabilityCode);
+        Assert.NotEqual(GreenValueMajorHolderBuyersCapability.Code, off.Request.SemanticFrame?.CapabilityCode);
+        Assert.NotEqual(GreenValueFundBuyersCapability.Code, funds.Request.SemanticFrame?.CapabilityCode);
+        var definition = Registry.Find(GreenValueMajorHolderBuyersCapability.Code);
+        Assert.True(definition!.GateRoutedOnly);
+        Assert.Equal(GreenValueMajorHolderBuyersCapability.Code, SemanticRouteMapping.FromIntent(DetectedIntent.GreenValueMajorHolderBuyers));
+    }
+
     // ---- helpers ----
 
     private static GreenValuationSourceRow Row(string ticker, string isin, int? pe, int? ps, decimal? median) =>
@@ -360,14 +510,38 @@ public sealed class GreenValueBuyers184Tests
 
     private static QueryExecutionContext Context() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "184", "fa");
 
-    private static ChatCapabilityAvailability Availability(bool enabled) =>
+    private static ChatCapabilityAvailability Availability(bool enabled, bool holdersEnabled = true) =>
         new(FinancialDataChatProvider.CyclicalWaves, ChatCapabilitySourceMap.Empty, fundPortfolioEnabled: true, fundHoldersEnabled: true,
-            majorShareholdersEnabled: true, greenValueFundBuyersEnabled: enabled);
+            majorShareholdersEnabled: true, greenValueFundBuyersEnabled: enabled, greenValueMajorHolderBuyersEnabled: holdersEnabled);
+
+    private static MajorShareholding H(string name, decimal shares, decimal percent) =>
+        new(ShareholderName.Stored(name, name.ToLowerInvariant()), shares, percent);
+
+    private static GreenHolderLists Lists(string isin, params (DateOnly Day, MajorShareholding[] Holdings)[] snapshots) =>
+        new(isin, snapshots.Select(item => item.Day).OrderDescending().ToArray(),
+            snapshots.OrderByDescending(item => item.Day).Select(item => new MajorShareholdersSnapshot(item.Day, null, null, item.Holdings)).ToArray());
+
+    private static ValidatedQueryFrame HolderFrame(string message) =>
+        new(GreenValueMajorHolderBuyersCapability.Code, Registry.Version, [],
+            GreenValueBuyersIntentRules.BuildInterpretation(message, GreenValueMajorHolderBuyersCapability.Code, Registry.Version));
+
+    private sealed class FixedHolderQuery(IReadOnlyList<GreenHolderLists> lists) : IGreenValueMajorHolderBuyersQuery
+    {
+        public ShareholdingWindow? Window { get; private set; }
+
+        public Task<IReadOnlyList<GreenHolderLists>> ReadAsync(
+            IReadOnlyCollection<string> isins, ShareholdingWindow window, CancellationToken cancellationToken)
+        {
+            Window = window;
+            return Task.FromResult(lists);
+        }
+    }
 
     private static HybridCapabilityInterpreter Hybrid(IQueryInterpretationProposalProvider provider) =>
         new(new DeterministicCapabilityInterpreter(Registry), Registry, new QueryInterpretationValidator(Registry), provider);
 
-    private static async Task<ConversationDialogueGateResult> RunGateAsync(string message, HybridCapabilityInterpreter? hybrid, bool enabled = true)
+    private static async Task<ConversationDialogueGateResult> RunGateAsync(
+        string message, HybridCapabilityInterpreter? hybrid, bool enabled = true, bool holdersEnabled = true)
     {
         var resolver = new CanonicalQueryEntityResolver(
             new FinancialIngestionDbContext(
@@ -375,7 +549,7 @@ public sealed class GreenValueBuyers184Tests
             Microsoft.Extensions.Options.Options.Create(ResolutionOptions),
             null,
             new FixedCatalog(SymbolCatalog.Value));
-        var availability = Availability(enabled);
+        var availability = Availability(enabled, holdersEnabled);
         var gate = new ConversationDialogueGate(
             new ConversationTaskStateService(new InMemoryTaskStateRepository(), TimeProvider.System, new ConversationTaskStateOptions()),
             new DeterministicCapabilityInterpreter(Registry),

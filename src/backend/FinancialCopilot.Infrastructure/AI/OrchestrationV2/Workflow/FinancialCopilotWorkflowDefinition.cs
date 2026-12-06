@@ -619,6 +619,12 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
                     semanticReservation, requiredGaugeCredits, ct);
             }
+            // Feature 185: a fund turn past the day's fair-use limit holds the multiplied price before any read, so a short
+            // balance gets the insufficient-credit outcome and no card. Below the limit the hold is unchanged.
+            if (semanticReservation is not null && FundFairUsePolicy.CapabilityCodes.Contains(semanticFrame.CapabilityCode))
+            {
+                semanticReservation = await billingFunctions.EnsureFundFairUseCapacityAsync(semanticReservation, ct);
+            }
             var semantic = await semanticExecutionCoordinator.ExecuteWithReservationAsync(
                 semanticFrame,
                 new QueryExecutionContext(

@@ -428,7 +428,12 @@ internal static class BaselinePlanCapabilities
         Enabled("Plus", "Radar.Symbols", 50),
         Enabled("Plus", "MarketPulse.Read"),
         Enabled("Plus", "AiQuery.PersonalDigest"),
-        Enabled("Plus", "Notifications.Telegram")
+        Enabled("Plus", "Notifications.Telegram"),
+        // Feature 185 (owner, Gate B 2026-12-06): fund answers per Tehran day at the normal price. Max has no row:
+        // it is Unlimited and never multiplied.
+        Enabled("Free", "FundQuestions.FairUseDaily", 2),
+        Enabled("Plus", "FundQuestions.FairUseDaily", 5),
+        Enabled("Pro", "FundQuestions.FairUseDaily", 10)
     ];
 
     private static PlanCapabilityRow Enabled(string planCode, string capabilityCode, decimal? limit = null) =>

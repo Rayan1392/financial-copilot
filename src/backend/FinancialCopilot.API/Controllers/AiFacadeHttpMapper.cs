@@ -52,7 +52,8 @@ public static class AiFacadeHttpMapper
                 result.Usage.PromptTokens,
                 result.Usage.CompletionTokens,
                 result.Usage.TotalTokens,
-                result.Usage.EstimatedCost),
+                result.Usage.EstimatedCost,
+                result.Usage.FundFairUseNote),
             result.MemoryDisclosures?.Select(d => new MemoryDisclosureResponse(
                 d.Type.ToString(), d.Purpose.ToString(), d.Explanation)).ToList(),
             result.AiOrchestrationMode,
@@ -348,7 +349,8 @@ public static class AiFacadeHttpMapper
                     payload.Usage.CreditsCharged,
                     payload.Usage.RemainingSpendingCapacity,
                     payload.Usage.PricingPolicyVersion,
-                    payload.Usage.Cached),
+                    payload.Usage.Cached,
+                    FundFairUseNote: payload.Usage.FundFairUseNote),
                 payload.MemoryDisclosures?.Select(d => new MemoryDisclosureResponse(
                     d.Type.ToString(), d.Purpose.ToString(), d.Explanation)).ToList(),
                 MapComprehensiveAnalysisResult(payload.ComprehensiveAnalysisResult),

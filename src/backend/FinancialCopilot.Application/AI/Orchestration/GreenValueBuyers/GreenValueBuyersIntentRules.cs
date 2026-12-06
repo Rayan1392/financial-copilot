@@ -245,6 +245,18 @@ public static class GreenValueBuyersBillingPolicy
     public const decimal CreditsPerAnswer = 1m;
     public const string AnsweredStatus = "GreenValueBuyersAnswered";
 
+    /// <summary>
+    /// Feature 185 (OQ-381): the funds answer settles with its own status so it counts toward the fund fair-use limit;
+    /// the major-holders answer keeps <see cref="AnsweredStatus"/> and is not counted.
+    /// </summary>
+    public const string FundsAnsweredStatus = "GreenValueFundBuyersAnswered";
+
+    public static string AnsweredStatusFor(string buyerKind) =>
+        buyerKind == GreenValueBuyerKinds.Funds ? FundsAnsweredStatus : AnsweredStatus;
+
     public static decimal? FixedCredits(string? completionStatus) =>
-        string.Equals(completionStatus, AnsweredStatus, StringComparison.OrdinalIgnoreCase) ? CreditsPerAnswer : null;
+        string.Equals(completionStatus, AnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(completionStatus, FundsAnsweredStatus, StringComparison.OrdinalIgnoreCase)
+            ? CreditsPerAnswer
+            : null;
 }

@@ -106,6 +106,27 @@ public sealed class PlanCapabilityService(BillingDbContext dbContext, TimeProvid
         return newest == true;
     }
 
+    /// <summary>
+    /// Feature 185: the effective plan code and the newest enabled limit of a capability for an account, by id. Null
+    /// limit when the plan has no enabled row or the row has no limit.
+    /// </summary>
+    public async Task<(string? PlanCode, decimal? Limit)> GetEffectivePlanLimitAsync(
+        Guid customerAccountId,
+        string capabilityCode,
+        CancellationToken cancellationToken)
+    {
+        var planCode = await ReadEffectivePlanCodeAsync(customerAccountId, cancellationToken);
+        if (string.IsNullOrWhiteSpace(planCode))
+            return (null, null);
+
+        var limit = await dbContext.PlanCapabilities.AsNoTracking()
+            .Where(row => row.PlanCode == planCode && row.CapabilityCode == capabilityCode && row.IsEnabled)
+            .OrderByDescending(row => row.PolicyVersion)
+            .Select(row => row.Limit)
+            .FirstOrDefaultAsync(cancellationToken);
+        return (planCode, limit);
+    }
+
     public async Task<decimal?> GetLimitAsync(
         CustomerAccount account,
         string capabilityCode,

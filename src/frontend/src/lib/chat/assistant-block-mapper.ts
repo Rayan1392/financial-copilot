@@ -44,6 +44,7 @@ export function mapAssistantBlock(
     questionRewrite: content?.questionRewrite,
     confidence: content?.confidenceScore?.score ?? explanation?.confidence?.score,
     creditsUsed: content?.usage?.creditsCharged ?? 0,
+    fundFairUseNote: content?.usage?.fundFairUseNote ?? undefined,
     suggestedQuestions: explanation?.suggestedFollowUpQuestions ?? [],
     suggestedActions: content?.suggestedActions ?? [],
     filters:

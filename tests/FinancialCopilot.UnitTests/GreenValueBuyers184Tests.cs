@@ -205,7 +205,9 @@ public sealed class GreenValueBuyers184Tests
         Assert.Equal(CapabilityExecutionStatus.Executed, result.Status);
         Assert.IsType<GreenValueBuyersCard>(result.Payload);
         var status = SemanticBillingCompletionStatus.For(result);
-        Assert.Equal(GreenValueBuyersBillingPolicy.AnsweredStatus, status);
+        // Feature 185: the funds answer has its own status, counted toward the fund fair-use limit.
+        Assert.Equal(GreenValueBuyersBillingPolicy.FundsAnsweredStatus, status);
+        Assert.True(FundFairUsePolicy.IsCounted(status));
         Assert.Equal(1m, GreenValueBuyersBillingPolicy.FixedCredits(status));
         Assert.Null(GreenValueBuyersBillingPolicy.FixedCredits("Completed"));
         Assert.Equal(AiQueryBillingOperationSelector.DefaultOperationCode,
@@ -397,6 +399,7 @@ public sealed class GreenValueBuyers184Tests
 
         Assert.Equal(ShareholdingWindow.Days7, query.Window);
         Assert.Equal(GreenValueBuyersBillingPolicy.AnsweredStatus, SemanticBillingCompletionStatus.For(result));
+        Assert.False(FundFairUsePolicy.IsCounted(SemanticBillingCompletionStatus.For(result)));
         Assert.Equal(("major_holders", "d7", "None"), (observer.Logs[0].Kind, observer.Logs[0].Period, observer.Logs[0].Outcome));
 
         var noLists = await new GreenValueMajorHolderBuyersCapabilityExecutor(

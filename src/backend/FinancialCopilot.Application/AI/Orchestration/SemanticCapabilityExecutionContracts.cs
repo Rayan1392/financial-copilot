@@ -336,7 +336,7 @@ public static class SemanticBillingCompletionStatus
         // Feature 184: a card that lists a share settles at one credit.
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard greenCard } when greenCard.HasRows()
-            => GreenValueBuyersBillingPolicy.AnsweredStatus,
+            => GreenValueBuyersBillingPolicy.AnsweredStatusFor(greenCard.BuyerKind),
         _ => For(result.Status)
     };
 

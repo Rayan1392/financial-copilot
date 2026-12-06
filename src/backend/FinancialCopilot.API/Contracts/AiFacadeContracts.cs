@@ -249,7 +249,9 @@ public sealed record UsageAccountingResponse(
     int? PromptTokens = null,
     int? CompletionTokens = null,
     int? TotalTokens = null,
-    decimal? EstimatedCost = null);
+    decimal? EstimatedCost = null,
+    // Feature 185: the fund fair-use line under a fund answer; absent on every other turn.
+    string? FundFairUseNote = null);
 
 public sealed record ScannerPlanResponse(
     Guid PlanId,

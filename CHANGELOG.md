@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.66.1] - 2026-12-06
+
 ### Fixed
 
 - ربات تلگرام: بررسی عضویت در کانال [@sapioai_ir](https://t.me/sapioai_ir) و هدیهٔ عضویت دوباره کار می‌کند. پیش از این، `/credits` همیشه می‌گفت عضویت «الان قابل بررسی نیست» و گاهی تا یک دقیقه طول می‌کشید تا جواب بدهد.
@@ -1125,7 +1127,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.1...develop
+[1.66.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.0...v1.66.1
 [1.66.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.65.0...v1.66.0
 [1.65.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.64.1...v1.65.0
 [1.64.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.64.0...v1.64.1

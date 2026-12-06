@@ -317,6 +317,24 @@ public sealed class DailyFreeAllowanceGrantRow
     public decimal ExpiredCredits { get; set; }
 }
 
+/// <summary>A credit gift for membership of the required Telegram channel; unique per Telegram account, kind and period.</summary>
+public sealed class TelegramChannelGiftGrantRow
+{
+    public Guid Id { get; set; }
+    public long TelegramUserId { get; set; }
+    public string GiftKind { get; set; } = string.Empty;
+    public string PeriodKey { get; set; } = string.Empty;
+    public string MonthKey { get; set; } = string.Empty;
+    public Guid CustomerAccountId { get; set; }
+    public Guid ActorId { get; set; }
+    public Guid TenantId { get; set; }
+    public decimal Amount { get; set; }
+    public string PolicyVersion { get; set; } = string.Empty;
+    public Guid LedgerEntryId { get; set; }
+    public DateTimeOffset GrantedAtUtc { get; set; }
+    public string CorrelationId { get; set; } = string.Empty;
+}
+
 public sealed class FinancialTransactionRow
 {
     public Guid Id { get; set; }

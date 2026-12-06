@@ -1,6 +1,7 @@
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Billing.Accounts;
 using FinancialCopilot.Billing.Contracts;
+using FinancialCopilot.Billing.Services;
 using FinancialCopilot.Billing.Usage;
 using FinancialCopilot.Domain.Identity;
 using FinancialCopilot.Domain.Identity.Telegram;
@@ -22,14 +23,20 @@ public sealed class TelegramMembershipService(
     IWalletService wallets,
     IOptions<TelegramMembershipOptions> options,
     TimeProvider timeProvider,
-    ILogger<TelegramMembershipService> logger) : ITelegramMembershipService, IDailyFreeAllowanceService
+    ILogger<TelegramMembershipService> logger,
+    IExpiryAwareWalletReadService? spendableWallets = null,
+    ISubscriptionPlanRepository? subscriptionPlans = null)
+    : ITelegramMembershipService, IDailyFreeAllowanceService, ITelegramChannelGiftService
 {
+    private const string GiftOperationCode = "Telegram.ChannelGift";
+    private const string GiftAllocationSource = "TelegramChannelGift";
     private const string GrantOperationCode = "Telegram.DailyFreeAllowance";
     private const string ExpiryOperationCode = "Telegram.DailyFreeAllowanceExpiry";
     private const string AllocationSource = "TelegramDailyFreeAllowance";
     private static readonly Meter Meter = new("FinancialCopilot.TelegramMembership");
     private static readonly Counter<long> VerificationCounter = Meter.CreateCounter<long>("telegram.membership.verifications");
     private static readonly Counter<long> GrantCounter = Meter.CreateCounter<long>("telegram.membership.daily_grants");
+    private static readonly Counter<long> GiftGrantCounter = Meter.CreateCounter<long>("telegram.membership.channel_gift_grants");
     private static readonly Counter<long> DuplicateGrantPreventionCounter = Meter.CreateCounter<long>("telegram.membership.duplicate_grant_prevented");
     private static readonly Counter<long> CacheHitCounter = Meter.CreateCounter<long>("telegram.membership.cache_hits");
     private static readonly Counter<long> CacheMissCounter = Meter.CreateCounter<long>("telegram.membership.cache_misses");
@@ -61,13 +68,19 @@ public sealed class TelegramMembershipService(
     {
         var link = await GetActiveLinkAsync(actorId, tenantId, cancellationToken) ??
             throw new InvalidOperationException("A linked Telegram account is required before membership verification.");
-        return await VerifyAndPersistAsync(
+        var result = await VerifyAndPersistAsync(
             actorId,
             tenantId,
             link.TelegramUserId,
             correlationId,
             updateSchedule: false,
             cancellationToken);
+        if (result.IsEligible)
+        {
+            await TryGrantGiftAsync(new BillableActorContext(actorId, tenantId, actorId, null, null), correlationId, cancellationToken);
+        }
+
+        return result;
     }
 
     public async Task<TelegramEntitlementView> GetMyTelegramEntitlementAsync(
@@ -104,6 +117,10 @@ public sealed class TelegramMembershipService(
             timeProvider.GetUtcNow());
     }
 
+    /// <summary>
+    /// The daily allowance was retired on 2026-12-06 (replaced by the channel gift). This only expires leftover daily
+    /// grants and reports a bucket granted before the change, so a reservation can still draw on it the same day.
+    /// </summary>
     public async Task<DailyFreeAllowanceGrantResult> EnsureAsync(
         BillableActorContext actor,
         CustomerAccount account,
@@ -115,18 +132,10 @@ public sealed class TelegramMembershipService(
             return EmptyGrant();
         }
 
-        var verification = await GetLatestVerificationAsync(actor.ActorId, actor.TenantId, cancellationToken);
         var now = timeProvider.GetUtcNow();
-        if (verification is null ||
-            !verification.IsEligible ||
-            verification.ValidUntilUtc <= now)
-        {
-            return EmptyGrant();
-        }
-
         await ExpireOldAllowancesAsync(account.Id, actor.ActorId, actor.TenantId, now, cancellationToken);
 
-        var (dateKey, expiresAt) = GetTehranDay(now);
+        var (dateKey, _) = GetTehranDay(now);
         var existing = await billingDbContext.DailyFreeAllowanceGrants
             .AsNoTracking()
             .SingleOrDefaultAsync(row =>
@@ -135,17 +144,68 @@ public sealed class TelegramMembershipService(
                 row.AllowanceDateKey == dateKey &&
                 row.PolicyVersion == options.Value.PolicyVersion,
                 cancellationToken);
-        if (existing is not null)
+        if (existing is null)
         {
-            var bucket = await GetBucketAsync(actor, account, cancellationToken);
-            DuplicateGrantPreventionCounter.Add(1);
-            return new DailyFreeAllowanceGrantResult(false, existing.Amount, dateKey, existing.PolicyVersion, existing.ExpiresAtUtc, bucket.RemainingCredits);
+            return EmptyGrant();
+        }
+
+        var bucket = await GetBucketAsync(actor, account, cancellationToken);
+        return new DailyFreeAllowanceGrantResult(false, existing.Amount, dateKey, existing.PolicyVersion, existing.ExpiresAtUtc, bucket.RemainingCredits);
+    }
+
+    /// <summary>
+    /// Grants the welcome or monthly channel gift when the actor's linked Telegram account has a fresh eligible
+    /// membership check and <see cref="TelegramChannelGiftPolicy"/> says one is due. Unique per Telegram account.
+    /// </summary>
+    async Task<TelegramChannelGiftResult> ITelegramChannelGiftService.EnsureAsync(
+        BillableActorContext actor,
+        CustomerAccount account,
+        string correlationId,
+        CancellationToken cancellationToken) =>
+        await GrantGiftAsync(actor, account, correlationId, cancellationToken);
+
+    private async Task<TelegramChannelGiftResult> GrantGiftAsync(
+        BillableActorContext actor,
+        CustomerAccount account,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        if (actor.UserId is null || actor.ActorId == Guid.Empty || string.IsNullOrWhiteSpace(options.Value.RequiredChannelId))
+        {
+            return TelegramChannelGiftResult.None;
+        }
+
+        var link = await GetActiveLinkAsync(actor.ActorId, actor.TenantId, cancellationToken);
+        if (link is null)
+        {
+            return TelegramChannelGiftResult.None;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var verification = await GetLatestVerificationAsync(actor.ActorId, actor.TenantId, cancellationToken);
+        var isVerifiedMember = verification is not null && verification.IsEligible && verification.ValidUntilUtc > now;
+        if (!isVerifiedMember)
+        {
+            return TelegramChannelGiftResult.None;
+        }
+
+        var history = await LoadGiftHistoryAsync(link.TelegramUserId, cancellationToken);
+        var decision = TelegramChannelGiftPolicy.Decide(
+            isVerifiedMember,
+            history,
+            TehranPersianMonth.Containing(now),
+            options.Value.WelcomeGiftCredits,
+            options.Value.MonthlyGiftCredits);
+        if (decision is null)
+        {
+            return TelegramChannelGiftResult.None;
         }
 
         var walletRow = await billingDbContext.WalletProjections.SingleAsync(
             row => row.CustomerAccountId == account.Id,
             cancellationToken);
-        var amount = options.Value.DailyFreeCredits;
+        var policyVersion = options.Value.GiftPolicyVersion;
+        var kind = decision.Kind.ToString();
         var entry = new UsageLedgerEntry(
             Guid.NewGuid(),
             account.Id,
@@ -153,55 +213,197 @@ public sealed class TelegramMembershipService(
             actor.TenantId,
             ApiClientId: null,
             UsageLedgerEntryType.Adjustment,
-            GrantOperationCode,
-            amount,
-            options.Value.PolicyVersion,
-            $"telegram-free:{actor.ActorId:N}:{dateKey}:{options.Value.PolicyVersion}",
+            GiftOperationCode,
+            decision.Amount,
+            policyVersion,
+            $"telegram-channel-gift:{link.TelegramUserId}:{kind}:{decision.PeriodKey}",
             now,
-            AuditDescription: "Daily Telegram channel membership free allowance.",
-            AllocationSource: AllocationSource,
-            AllowanceDateKey: dateKey);
+            AuditDescription: decision.Kind == TelegramChannelGiftKind.Welcome
+                ? "Telegram channel membership welcome gift."
+                : "Telegram channel membership monthly gift.",
+            AllocationSource: GiftAllocationSource);
         var currentWallet = new WalletSnapshot(walletRow.CustomerAccountId, walletRow.Balance, walletRow.ReservedAmount, walletRow.UpdatedAt, walletRow.Revision);
-        var updatedWallet = currentWallet.AddCredits(amount, now);
-
-        billingDbContext.UsageLedgerEntries.Add(MapLedgerRow(entry));
-        billingDbContext.DailyFreeAllowanceGrants.Add(new DailyFreeAllowanceGrantRow
+        var ledgerRow = MapLedgerRow(entry);
+        var giftRow = new TelegramChannelGiftGrantRow
         {
             Id = Guid.NewGuid(),
+            TelegramUserId = link.TelegramUserId,
+            GiftKind = kind,
+            PeriodKey = decision.PeriodKey,
+            MonthKey = decision.MonthKey,
             CustomerAccountId = account.Id,
             ActorId = actor.ActorId,
             TenantId = actor.TenantId,
-            AllowanceDateKey = dateKey,
-            PolicyVersion = options.Value.PolicyVersion,
-            Amount = amount,
-            GrantedAtUtc = now,
-            ExpiresAtUtc = expiresAt,
+            Amount = decision.Amount,
+            PolicyVersion = policyVersion,
             LedgerEntryId = entry.Id,
-            CorrelationId = correlationId
-        });
-        ApplyWallet(walletRow, updatedWallet);
+            GrantedAtUtc = now,
+            CorrelationId = correlationId.Length > 160 ? correlationId[..160] : correlationId
+        };
+        billingDbContext.UsageLedgerEntries.Add(ledgerRow);
+        billingDbContext.TelegramChannelGiftGrants.Add(giftRow);
+        ApplyWallet(walletRow, currentWallet.AddCredits(decision.Amount, now));
         BillingOutboxWriter.Add(
             billingDbContext,
             "UsageLedgerEntry",
             entry.Id,
-            "Billing.TelegramDailyFreeAllowanceGranted",
+            "Billing.TelegramChannelGiftGranted",
             $"{entry.IdempotencyKey}:granted",
-            new { entry.CustomerAccountId, entry.ActorId, entry.CreditsCharged, entry.AllowanceDateKey },
+            new { entry.CustomerAccountId, entry.ActorId, entry.CreditsCharged, GiftKind = kind, decision.PeriodKey },
             now);
 
         try
         {
             await billingDbContext.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception)
         {
-            var bucket = await GetBucketAsync(actor, account, cancellationToken);
-            DuplicateGrantPreventionCounter.Add(1);
-            return new DailyFreeAllowanceGrantResult(false, amount, dateKey, options.Value.PolicyVersion, expiresAt, bucket.RemainingCredits);
+            // Another request granted the same gift first (unique Telegram account, kind and period). Drop this
+            // attempt's pending changes so a later save in the same scope does not retry them.
+            foreach (var tracked in billingDbContext.ChangeTracker.Entries().Where(item => item.State == EntityState.Added).ToList())
+            {
+                tracked.State = EntityState.Detached;
+            }
+
+            await billingDbContext.Entry(walletRow).ReloadAsync(cancellationToken);
+            DuplicateGrantPreventionCounter.Add(1, new KeyValuePair<string, object?>("gift", kind));
+            logger.LogInformation(
+                exception,
+                "Telegram channel gift {GiftKind} for period {PeriodKey} was already granted; correlation {CorrelationId}.",
+                kind,
+                decision.PeriodKey,
+                correlationId);
+            return TelegramChannelGiftResult.None;
         }
 
-        GrantCounter.Add(1, new KeyValuePair<string, object?>("policyVersion", options.Value.PolicyVersion));
-        return new DailyFreeAllowanceGrantResult(true, amount, dateKey, options.Value.PolicyVersion, expiresAt, amount);
+        GiftGrantCounter.Add(1, new KeyValuePair<string, object?>("gift", kind));
+        logger.LogInformation(
+            "Telegram channel gift {GiftKind} of {Amount} credits granted to actor {ActorId}; correlation {CorrelationId}.",
+            kind,
+            decision.Amount,
+            actor.ActorId,
+            correlationId);
+        return new TelegramChannelGiftResult(true, decision.Kind, decision.Amount, decision.MonthKey);
+    }
+
+    /// <summary>Grants a due gift and never fails the caller: a gift is a bonus, not part of the caller's work.</summary>
+    private async Task<TelegramChannelGiftResult> TryGrantGiftAsync(
+        BillableActorContext actor,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var account = await accountResolver.ResolveAsync(actor, cancellationToken);
+            return await GrantGiftAsync(actor, account, correlationId, cancellationToken);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or DbUpdateException)
+        {
+            logger.LogWarning(exception, "Telegram channel gift could not be granted; correlation {CorrelationId}.", correlationId);
+            return TelegramChannelGiftResult.None;
+        }
+    }
+
+    private async Task<IReadOnlyCollection<TelegramChannelGiftHistoryItem>> LoadGiftHistoryAsync(
+        long telegramUserId,
+        CancellationToken cancellationToken)
+    {
+        var rows = await billingDbContext.TelegramChannelGiftGrants.AsNoTracking()
+            .Where(row => row.TelegramUserId == telegramUserId)
+            .Select(row => new { row.GiftKind, row.MonthKey })
+            .ToListAsync(cancellationToken);
+        return rows
+            .Select(row => new TelegramChannelGiftHistoryItem(Enum.Parse<TelegramChannelGiftKind>(row.GiftKind), row.MonthKey))
+            .ToArray();
+    }
+
+    public async Task<TelegramCreditStatusView> GetMyTelegramCreditStatusAsync(
+        CurrentActor actor,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        RequireWebUser(actor);
+        var billableActor = new BillableActorContext(actor.ActorId, actor.TenantId, actor.UserId, null, null);
+        var account = await accountResolver.ResolveAsync(billableActor, cancellationToken);
+        var link = await linkReader.GetCurrentAsync(actor, cancellationToken);
+        var channelId = options.Value.RequiredChannelId?.Trim() ?? string.Empty;
+
+        var membership = TelegramChannelMembershipOutcome.NotLinked;
+        var gift = TelegramChannelGiftResult.None;
+        if (link is not null && string.IsNullOrWhiteSpace(channelId))
+        {
+            membership = TelegramChannelMembershipOutcome.NoChannel;
+        }
+        else if (link is not null)
+        {
+            membership = await RefreshMembershipOutcomeAsync(actor, link.TelegramUserId, correlationId, cancellationToken);
+            if (membership == TelegramChannelMembershipOutcome.Member)
+            {
+                gift = await TryGrantGiftAsync(billableActor, correlationId, cancellationToken);
+            }
+        }
+
+        var giftReceivedThisMonth = false;
+        if (link is not null && membership == TelegramChannelMembershipOutcome.Member)
+        {
+            var monthKey = TehranPersianMonth.Containing(timeProvider.GetUtcNow()).Key;
+            giftReceivedThisMonth = await billingDbContext.TelegramChannelGiftGrants.AsNoTracking()
+                .AnyAsync(row => row.TelegramUserId == link.TelegramUserId && row.MonthKey == monthKey, cancellationToken);
+        }
+
+        var wallet = spendableWallets is null
+            ? await wallets.GetSnapshotAsync(account.Id, cancellationToken)
+            : await spendableWallets.GetSpendableSnapshotAsync(account.Id, cancellationToken);
+        var plan = subscriptionPlans is null ? null : await subscriptionPlans.FindForCustomerAsync(account.Id, cancellationToken);
+        return new TelegramCreditStatusView(
+            plan?.Name,
+            plan?.SubscriptionExpiresAtUtc,
+            plan?.QuotaMode == CreditQuotaMode.Unlimited,
+            plan?.IncludedCredits,
+            account.GetAvailableSpendingCapacity(wallet),
+            membership,
+            string.IsNullOrWhiteSpace(channelId) ? null : BuildJoinUrl(channelId),
+            gift.Granted
+                ? gift.Kind == TelegramChannelGiftKind.Welcome ? TelegramChannelGiftGranted.Welcome : TelegramChannelGiftGranted.Monthly
+                : TelegramChannelGiftGranted.None,
+            gift.Amount,
+            giftReceivedThisMonth,
+            options.Value.WelcomeGiftCredits,
+            options.Value.MonthlyGiftCredits);
+    }
+
+    /// <summary>Uses a fresh cached check, otherwise asks Telegram; any failure is reported as unknown.</summary>
+    private async Task<TelegramChannelMembershipOutcome> RefreshMembershipOutcomeAsync(
+        CurrentActor actor,
+        long telegramUserId,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var verification = await GetLatestVerificationAsync(actor.ActorId, actor.TenantId, cancellationToken);
+            if (verification is null || verification.ValidUntilUtc <= timeProvider.GetUtcNow())
+            {
+                verification = await VerifyAndPersistAsync(
+                    actor.ActorId,
+                    actor.TenantId,
+                    telegramUserId,
+                    correlationId,
+                    updateSchedule: true,
+                    cancellationToken);
+            }
+
+            return verification.Status == TelegramChannelMembershipStatus.UnknownProviderFailure
+                ? TelegramChannelMembershipOutcome.Unknown
+                : verification.IsEligible
+                    ? TelegramChannelMembershipOutcome.Member
+                    : TelegramChannelMembershipOutcome.NotMember;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or HttpRequestException or DbUpdateException)
+        {
+            logger.LogWarning(exception, "Telegram membership could not be refreshed; correlation {CorrelationId}.", correlationId);
+            return TelegramChannelMembershipOutcome.Unknown;
+        }
     }
 
     public async Task<DailyFreeAllowanceBucket> GetBucketAsync(

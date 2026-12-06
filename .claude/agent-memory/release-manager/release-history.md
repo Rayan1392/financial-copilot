@@ -3,6 +3,12 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.66.0
+
+- Released on 2026-12-06 (MINOR: Added). Feature 186 Sapio product guide (PR #38): public `/guide` page and
+  `GET api/ai/v1/guide`. The LLM guide answer for generic Unsupported turns is off by default; turn on with
+  `PRODUCT_GUIDE_URL=https://sapioai.ir/guide` and `PRODUCT_GUIDE_ENABLED=true` in the prod `.env` + `docker compose up -d api`.
+
 ## Release 1.65.0
 
 - Released on 2026-12-06 (MINOR: Added + Changed). Change 088 `channel-gift-and-credits-reply` (PR #39): channel gift

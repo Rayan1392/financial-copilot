@@ -85,8 +85,11 @@ public static class TelegramAskableQuestionMessages
     public const string EmptyCatalog = "پرسش خود را دربارهٔ نمادهای بورسی همین‌جا بنویسید.";
     public const string NewMark = " · تازه";
 
-    /// <summary>The answer to <c>/ask</c>, <c>/start</c> and <c>/help</c>: the size of the catalog and one button per topic.</summary>
-    public static TelegramAskableMessage Catalog(AskableQuestionCatalogView view, bool linked)
+    /// <summary>
+    /// The answer to <c>/ask</c>, <c>/start</c> and <c>/help</c>: the size of the catalog and one button per topic.
+    /// Feature 186: the Sapio guide line follows when a guide address is configured; without one the text is unchanged.
+    /// </summary>
+    public static TelegramAskableMessage Catalog(AskableQuestionCatalogView view, bool linked, string? guideUrl = null)
     {
         var text = view.TopicCount == 0
             ? EmptyCatalog
@@ -96,7 +99,9 @@ public static class TelegramAskableQuestionMessages
                 topic.Topic.Title + (topic.IsNew ? NewMark : string.Empty),
                 AskableQuestionCallbacks.ForTopic(topic.Topic.Id)))
             .ToArray();
-        return new TelegramAskableMessage(WithLinkLine(text, linked), actions);
+        return new TelegramAskableMessage(
+            FinancialCopilot.Application.AI.ProductGuide.ProductGuideReplyComposer.WithLink(WithLinkLine(text, linked), guideUrl),
+            actions);
     }
 
     /// <summary>The questions of one topic, each with its example; null when the topic is not listed.</summary>

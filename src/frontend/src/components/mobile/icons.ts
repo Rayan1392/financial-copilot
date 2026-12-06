@@ -49,6 +49,7 @@ export { Gauge as ValuationGaugesIcon } from "@phosphor-icons/react/dist/csr/Gau
 export { EnvelopeSimple as MessagesIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 export { Bell as AlertsIcon } from "@phosphor-icons/react/dist/csr/Bell";
 export { BookOpen as MarketGuideIcon } from "@phosphor-icons/react/dist/csr/BookOpen";
+export { Question as ProductGuideIcon } from "@phosphor-icons/react/dist/csr/Question";
 export { GraduationCap as OptionPracticeIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
 export { ShieldCheck as SecurityIcon } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 export { TelegramLogo as TelegramIcon } from "@phosphor-icons/react/dist/csr/TelegramLogo";

@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.66.0] - 2026-12-06
+
+### Added
+
+- صفحهٔ «راهنمای ساپیو» اضافه شد: هر امکان ساپیو چیست، کجاست و چطور از آن استفاده کنید، همراه با نمونه پرسش‌هایی که با یک کلیک در گفتگو باز می‌شوند و فهرست چیزهایی که هنوز پشتیبانی نمی‌شوند. از منوی بالای صفحه، منوی حساب یا بخش «حساب» در گوشی بازش کنید؛ بدون ورود هم باز می‌شود.
+
 ## [1.65.0] - 2026-12-06
 
 ### Added
@@ -1115,7 +1121,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.65.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.0...develop
+[1.66.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.65.0...v1.66.0
 [1.65.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.64.1...v1.65.0
 [1.64.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.64.0...v1.64.1
 [1.64.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.63.0...v1.64.0

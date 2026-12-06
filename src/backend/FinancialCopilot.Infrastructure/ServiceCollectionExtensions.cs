@@ -858,6 +858,17 @@ public static class ServiceCollectionExtensions
             provider.GetService<Feature161CashFlowRoutingScope>(),
             provider.GetService<FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions>(),
             provider.GetService<TimeProvider>()));
+        // Feature 186: the Sapio guide (page and chat guide answer) over the same catalog; the answer switch is off by default.
+        services.AddSingleton<FinancialCopilot.Application.AI.ProductGuide.IProductGuideDocument>(provider =>
+            new FinancialCopilot.Application.AI.ProductGuide.ProductGuideDocument(
+                provider.GetRequiredService<IAskableQuestionCatalog>(),
+                provider.GetService<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>()));
+        services.AddOptions<FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions>()
+            .BindConfiguration(FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions.SectionName)
+            .Validate(options => { options.Validate(); return true; })
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<IOptions<FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions>>().Value);
         services.AddSingleton<IAssistantHelpReplyComposer, AssistantHelpReplyComposer>();
         services.AddScoped<IConversationalCapabilityExecutor, AssistantHelpCapabilityExecutor>();
         services.AddScoped<IConversationalCapabilityExecutor, UnavailableTopicCapabilityExecutor>();
@@ -1157,6 +1168,12 @@ public static class ServiceCollectionExtensions
                 configuration.GetValue<bool>($"{CashFlowReportOptions.SectionName}:Enabled")));
             services.AddScoped<FinancialCopilot.Application.AI.SymbolGroundedFallback.ISymbolGroundedFallbackModel, FinancialCopilot.Application.AI.SymbolGroundedFallback.LlmSymbolGroundedFallbackModel>();
             services.AddScoped<FinancialCopilot.Application.AI.SymbolGroundedFallback.SymbolGroundedFallbackHandler>();
+            // Feature 186: the guide answer on the generic non-answer; a model call only while ProductGuide:Enabled is true.
+            services.AddSingleton<FinancialCopilot.Application.AI.ProductGuide.IProductGuideUsageCounter,
+                FinancialCopilot.Application.AI.ProductGuide.InMemoryProductGuideUsageCounter>();
+            services.AddScoped<FinancialCopilot.Application.AI.ProductGuide.IProductGuideAnswerModel,
+                FinancialCopilot.Application.AI.ProductGuide.LlmProductGuideAnswerModel>();
+            services.AddScoped<FinancialCopilot.Application.AI.ProductGuide.ProductGuideFallbackHandler>();
             services.AddScoped<FinancialCopilotWorkflowDefinition>();
             services.AddScoped<IAiQueryOrchestrationService,
                 MicrosoftAgentFrameworkAiQueryOrchestrationService>();

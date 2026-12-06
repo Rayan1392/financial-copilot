@@ -475,8 +475,10 @@ public sealed class TelegramAiAssistant089Tests
 
         Assert.Equal(TelegramAssistantResultStatus.Accepted, result.Status);
         Assert.Equal(0, ai.CallCount);
-        Assert.Equal(1, membership.EntitlementCallCount);
-        Assert.Contains("سهمیه", result.Messages[0].Text);
+        Assert.Equal(1, membership.CreditStatusCallCount);
+        Assert.Contains("اشتراک: Pro", result.Messages[0].Text);
+        Assert.Contains("۱۲", result.Messages[0].Text);
+        Assert.DoesNotContain("سهمیه", result.Messages[0].Text);
     }
 
     [Fact]
@@ -847,6 +849,28 @@ public sealed class TelegramAiAssistant089Tests
     private sealed class FakeTelegramMembershipService : ITelegramMembershipService
     {
         public int EntitlementCallCount { get; private set; }
+        public int CreditStatusCallCount { get; private set; }
+
+        public Task<TelegramCreditStatusView> GetMyTelegramCreditStatusAsync(
+            CurrentActor actor,
+            string correlationId,
+            CancellationToken cancellationToken)
+        {
+            CreditStatusCallCount++;
+            return Task.FromResult(new TelegramCreditStatusView(
+                "Pro",
+                null,
+                false,
+                2600m,
+                12m,
+                TelegramChannelMembershipOutcome.Member,
+                "https://t.me/channel",
+                TelegramChannelGiftGranted.None,
+                0m,
+                true,
+                10m,
+                5m));
+        }
 
         public Task<TelegramMembershipVerificationResult> VerifyRequiredChannelMembershipAsync(
             CurrentActor actor,

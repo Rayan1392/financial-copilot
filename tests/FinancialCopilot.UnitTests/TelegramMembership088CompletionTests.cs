@@ -1,6 +1,7 @@
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Billing.Accounts;
 using FinancialCopilot.Billing.Contracts;
+using FinancialCopilot.Billing.Services;
 using FinancialCopilot.Domain.Identity.Telegram;
 using FinancialCopilot.Infrastructure.Authentication;
 using FinancialCopilot.Infrastructure.Authentication.Persistence;
@@ -57,98 +58,232 @@ public sealed class TelegramMembership088CompletionTests
     }
 
     [Fact]
-    public async Task EnsureAsync_ConcurrentFirstRequests_PersistsSingleDailyGrant()
+    public async Task DailyAllowance_IsNoLongerGranted_AfterChannelGiftChange()
     {
         using var fixture = new SqliteFixture();
         var actorId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
-        var now = DateTimeOffset.Parse("2026-07-13T08:00:00Z");
+        var now = DateTimeOffset.Parse("2026-12-06T08:00:00Z");
         await SeedVerificationAsync(fixture.AuthOptions, actorId, tenantId, TelegramChannelMembershipStatus.Member, true, now.AddHours(1));
         await SeedBillingAccountAsync(fixture.BillingOptions, accountId, actorId, tenantId, balance: 0m);
+        var service = CreateService(fixture, new MutableTimeProvider(now));
 
-        var account = new CustomerAccount(accountId, tenantId, CustomerAccountType.Individual, BillingMode.Prepaid);
-        var actor = new BillableActorContext(actorId, tenantId, actorId, null, null);
-        var timeProvider = new MutableTimeProvider(now);
-
-        var firstService = CreateService(fixture, timeProvider);
-        var secondService = CreateService(fixture, timeProvider);
-
-        var firstTask = firstService.EnsureAsync(actor, account, "concurrent-a", CancellationToken.None);
-        var secondTask = secondService.EnsureAsync(actor, account, "concurrent-b", CancellationToken.None);
-        var results = await Task.WhenAll(firstTask, secondTask);
-
-        await using var billingDb = new BillingDbContext(fixture.BillingOptions);
-        Assert.Single(billingDb.DailyFreeAllowanceGrants);
-        Assert.Single(billingDb.UsageLedgerEntries.Where(row => row.OperationCode == "Telegram.DailyFreeAllowance"));
-        Assert.Equal(5m, billingDb.WalletProjections.Single(row => row.CustomerAccountId == accountId).Balance);
-        Assert.Equal(1, results.Count(result => result.Granted));
-        Assert.Equal(1, results.Count(result => !result.Granted));
-    }
-
-    [Fact]
-    public async Task EnsureAsync_ExpiresUnusedAllowanceAtTehranMidnight_AndGrantsNewDay()
-    {
-        using var fixture = new SqliteFixture();
-        var actorId = Guid.NewGuid();
-        var tenantId = Guid.NewGuid();
-        var accountId = Guid.NewGuid();
-        var timeProvider = new MutableTimeProvider(DateTimeOffset.Parse("2026-07-13T20:20:00Z"));
-        await SeedVerificationAsync(fixture.AuthOptions, actorId, tenantId, TelegramChannelMembershipStatus.Member, true, timeProvider.UtcNow.AddHours(2));
-        await SeedBillingAccountAsync(fixture.BillingOptions, accountId, actorId, tenantId, balance: 0m);
-
-        var service = CreateService(fixture, timeProvider);
-        var actor = new BillableActorContext(actorId, tenantId, actorId, null, null);
-        var account = new CustomerAccount(accountId, tenantId, CustomerAccountType.Individual, BillingMode.Prepaid);
-
-        var first = await service.EnsureAsync(actor, account, "day-one", CancellationToken.None);
-        timeProvider.Advance(TimeSpan.FromMinutes(20));
-        var second = await service.EnsureAsync(actor, account, "day-two", CancellationToken.None);
-
-        await using var billingDb = new BillingDbContext(fixture.BillingOptions);
-        var grants = billingDb.DailyFreeAllowanceGrants.ToList().OrderBy(row => row.GrantedAtUtc).ToArray();
-        Assert.Equal(2, grants.Length);
-        Assert.NotEqual(grants[0].AllowanceDateKey, grants[1].AllowanceDateKey);
-        Assert.NotNull(grants[0].ExpiredAtUtc);
-        Assert.Equal(5m, grants[0].ExpiredCredits);
-        Assert.True(first.Granted);
-        Assert.True(second.Granted);
-        Assert.Equal(5m, billingDb.WalletProjections.Single(row => row.CustomerAccountId == accountId).Balance);
-    }
-
-    [Fact]
-    public async Task EnsureAsync_ExpiredEligibleVerification_DoesNotGrant_UntilReverified()
-    {
-        using var fixture = new SqliteFixture();
-        var actorId = Guid.NewGuid();
-        var tenantId = Guid.NewGuid();
-        var telegramUserId = 99000L;
-        var accountId = Guid.NewGuid();
-        var now = DateTimeOffset.Parse("2026-07-13T09:00:00Z");
-        var timeProvider = new MutableTimeProvider(now);
-        await SeedVerificationAsync(fixture.AuthOptions, actorId, tenantId, TelegramChannelMembershipStatus.Member, true, now.AddMinutes(-1));
-        await SeedBillingAccountAsync(fixture.BillingOptions, accountId, actorId, tenantId, balance: 0m);
-
-        var actor = new BillableActorContext(actorId, tenantId, actorId, null, null);
-        var account = new CustomerAccount(accountId, tenantId, CustomerAccountType.Individual, BillingMode.Prepaid);
-        var linkReader = new StubLinkReader(new TelegramLinkView(telegramUserId, telegramUserId, "member", now, now));
-        var provider = new StubMembershipProvider((_, _, _, _) =>
-            Task.FromResult(new TelegramProviderMembershipObservation(TelegramChannelMembershipStatus.Member, timeProvider.UtcNow)));
-        var service = CreateService(fixture, timeProvider, linkReader, provider);
-
-        var stale = await service.EnsureAsync(actor, account, "stale-cache", CancellationToken.None);
-        var verified = await service.VerifyRequiredChannelMembershipAsync(
-            new CurrentActor(ActorType.User, actorId, tenantId, AuthenticationMode.WebAppUser, actorId),
-            "refresh-cache",
+        var result = await service.EnsureAsync(
+            new BillableActorContext(actorId, tenantId, actorId, null, null),
+            new CustomerAccount(accountId, tenantId, CustomerAccountType.Individual, BillingMode.Prepaid),
+            "daily-retired",
             CancellationToken.None);
-        var refreshed = await service.EnsureAsync(actor, account, "fresh-cache", CancellationToken.None);
 
-        Assert.False(stale.Granted);
-        Assert.True(verified.IsEligible);
-        Assert.True(refreshed.Granted);
+        Assert.False(result.Granted);
+        Assert.Equal(0m, result.RemainingCredits);
+        await using var billingDb = new BillingDbContext(fixture.BillingOptions);
+        Assert.Empty(billingDb.DailyFreeAllowanceGrants);
+        Assert.Equal(0m, billingDb.WalletProjections.Single(row => row.CustomerAccountId == accountId).Balance);
+    }
+
+    [Fact]
+    public async Task ChannelGift_ConcurrentFirstRequests_GrantWelcomeOnce()
+    {
+        using var fixture = new SqliteFixture();
+        var actorId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var now = DateTimeOffset.Parse("2026-12-06T08:00:00Z");
+        await SeedLinkAsync(fixture.AuthOptions, actorId, tenantId, 501L, now);
+        await SeedVerificationAsync(fixture.AuthOptions, actorId, tenantId, TelegramChannelMembershipStatus.Member, true, now.AddHours(1));
+        await SeedBillingAccountAsync(fixture.BillingOptions, accountId, actorId, tenantId, balance: 0m);
+        var account = new CustomerAccount(accountId, tenantId, CustomerAccountType.Individual, BillingMode.Prepaid);
+        var actor = new BillableActorContext(actorId, tenantId, actorId, null, null);
+        var timeProvider = new MutableTimeProvider(now);
+        ITelegramChannelGiftService first = CreateService(fixture, timeProvider);
+        ITelegramChannelGiftService second = CreateService(fixture, timeProvider);
+
+        var results = await Task.WhenAll(
+            first.EnsureAsync(actor, account, "gift-a", CancellationToken.None),
+            second.EnsureAsync(actor, account, "gift-b", CancellationToken.None));
 
         await using var billingDb = new BillingDbContext(fixture.BillingOptions);
-        Assert.Single(billingDb.DailyFreeAllowanceGrants);
+        var grant = Assert.Single(billingDb.TelegramChannelGiftGrants);
+        Assert.Equal("Welcome", grant.GiftKind);
+        Assert.Equal("welcome", grant.PeriodKey);
+        Assert.Equal("1405-09", grant.MonthKey);
+        var ledger = Assert.Single(billingDb.UsageLedgerEntries.Where(row => row.OperationCode == "Telegram.ChannelGift"));
+        Assert.Equal("TelegramChannelGift", ledger.AllocationSource);
+        Assert.Equal(10m, ledger.CreditsCharged);
+        Assert.Equal(10m, billingDb.WalletProjections.Single(row => row.CustomerAccountId == accountId).Balance);
+        Assert.Equal(1, results.Count(result => result.Granted));
+    }
+
+    [Fact]
+    public async Task ChannelGift_WelcomeMonthGetsNoMonthly_NextPersianMonthGetsFive()
+    {
+        using var fixture = new SqliteFixture();
+        var actorId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        // 2026-12-21T20:00Z is 23:30 on 30 Azar 1405 in Tehran; Dey 1405 starts at 20:30Z.
+        var timeProvider = new MutableTimeProvider(DateTimeOffset.Parse("2026-12-21T20:00:00Z"));
+        await SeedLinkAsync(fixture.AuthOptions, actorId, tenantId, 502L, timeProvider.UtcNow);
+        await SeedVerificationAsync(fixture.AuthOptions, actorId, tenantId, TelegramChannelMembershipStatus.Member, true, timeProvider.UtcNow.AddHours(3));
+        await SeedBillingAccountAsync(fixture.BillingOptions, accountId, actorId, tenantId, balance: 0m);
+        ITelegramChannelGiftService service = CreateService(fixture, timeProvider);
+        var actor = new BillableActorContext(actorId, tenantId, actorId, null, null);
+        var account = new CustomerAccount(accountId, tenantId, CustomerAccountType.Individual, BillingMode.Prepaid);
+
+        var welcome = await service.EnsureAsync(actor, account, "azar-1", CancellationToken.None);
+        var sameMonth = await service.EnsureAsync(actor, account, "azar-2", CancellationToken.None);
+        timeProvider.Advance(TimeSpan.FromMinutes(45));
+        var nextMonth = await service.EnsureAsync(actor, account, "dey-1", CancellationToken.None);
+        var nextMonthAgain = await service.EnsureAsync(actor, account, "dey-2", CancellationToken.None);
+
+        Assert.True(welcome.Granted);
+        Assert.False(sameMonth.Granted);
+        Assert.True(nextMonth.Granted);
+        Assert.Equal(TelegramChannelGiftKind.Monthly, nextMonth.Kind);
+        Assert.Equal("1405-10", nextMonth.MonthKey);
+        Assert.False(nextMonthAgain.Granted);
+        await using var billingDb = new BillingDbContext(fixture.BillingOptions);
+        Assert.Equal(2, billingDb.TelegramChannelGiftGrants.Count());
+        Assert.Equal(15m, billingDb.WalletProjections.Single(row => row.CustomerAccountId == accountId).Balance);
+    }
+
+    [Fact]
+    public async Task ChannelGift_SameTelegramAccountLinkedToAnotherSapioAccount_GetsNoSecondWelcome()
+    {
+        using var fixture = new SqliteFixture();
+        var actorId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var now = DateTimeOffset.Parse("2026-12-06T08:00:00Z");
+        await SeedLinkAsync(fixture.AuthOptions, actorId, tenantId, 503L, now);
+        await SeedVerificationAsync(fixture.AuthOptions, actorId, tenantId, TelegramChannelMembershipStatus.Member, true, now.AddHours(1));
+        await SeedBillingAccountAsync(fixture.BillingOptions, accountId, actorId, tenantId, balance: 0m);
+        await SeedGiftAsync(fixture.BillingOptions, 503L, "Welcome", "welcome", "1405-09", accountId);
+
+        ITelegramChannelGiftService service = CreateService(fixture, new MutableTimeProvider(now));
+        var result = await service.EnsureAsync(
+            new BillableActorContext(actorId, tenantId, actorId, null, null),
+            new CustomerAccount(accountId, tenantId, CustomerAccountType.Individual, BillingMode.Prepaid),
+            "relinked",
+            CancellationToken.None);
+
+        Assert.False(result.Granted);
+        await using var billingDb = new BillingDbContext(fixture.BillingOptions);
+        Assert.Single(billingDb.TelegramChannelGiftGrants);
+    }
+
+    [Fact]
+    public async Task ChannelGift_StaysSpendable_AfterSubscriptionPeriodExpires()
+    {
+        using var fixture = new SqliteFixture();
+        var actorId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var now = DateTimeOffset.Parse("2026-12-06T08:00:00Z");
+        await SeedLinkAsync(fixture.AuthOptions, actorId, tenantId, 506L, now);
+        await SeedVerificationAsync(fixture.AuthOptions, actorId, tenantId, TelegramChannelMembershipStatus.Member, true, now.AddHours(1));
+        // 20 plan credits left in a period that has already expired, plus the welcome gift granted below.
+        await SeedBillingAccountAsync(fixture.BillingOptions, accountId, actorId, tenantId, balance: 20m);
+        await using (var seedDb = new BillingDbContext(fixture.BillingOptions))
+        {
+            seedDb.SubscriptionCreditPeriods.Add(new SubscriptionCreditPeriodRow
+            {
+                Id = Guid.NewGuid(),
+                CustomerAccountId = accountId,
+                PlanCode = "Pro",
+                SubscriptionIdentity = "pro:test",
+                IdempotencyKey = "period-1",
+                AnchorAtUtc = now.AddDays(-31),
+                StartsAtUtc = now.AddDays(-31),
+                ExpiresAtUtc = now.AddDays(-1),
+                GrantedCredits = 20m,
+                AllowanceCredits = 20m,
+                RemainingCredits = 20m,
+                GrantLedgerEntryId = Guid.NewGuid(),
+                Status = FinancialCopilot.Infrastructure.Billing.Persistence.SubscriptionCreditLifecycleService.ActiveStatus,
+                CreatedAtUtc = now.AddDays(-31)
+            });
+            await seedDb.SaveChangesAsync();
+        }
+
+        var timeProvider = new MutableTimeProvider(now);
+        ITelegramChannelGiftService service = CreateService(fixture, timeProvider);
+        await service.EnsureAsync(
+            new BillableActorContext(actorId, tenantId, actorId, null, null),
+            new CustomerAccount(accountId, tenantId, CustomerAccountType.Individual, BillingMode.Prepaid),
+            "gift-before-expiry-read",
+            CancellationToken.None);
+
+        await using var readDb = new BillingDbContext(fixture.BillingOptions);
+        var spendable = await new WalletProjectionRepository(readDb, timeProvider).GetSpendableSnapshotAsync(accountId, CancellationToken.None);
+
+        Assert.Equal(10m, spendable.Balance);
+    }
+
+    [Theory]
+    [InlineData(TelegramChannelMembershipStatus.Member, -1)]
+    [InlineData(TelegramChannelMembershipStatus.Left, 60)]
+    [InlineData(TelegramChannelMembershipStatus.UnknownProviderFailure, 5)]
+    public async Task ChannelGift_StaleOrNonMemberOrFailedCheck_GrantsNothing(TelegramChannelMembershipStatus status, int minutesValid)
+    {
+        using var fixture = new SqliteFixture();
+        var actorId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var now = DateTimeOffset.Parse("2026-12-06T08:00:00Z");
+        await SeedLinkAsync(fixture.AuthOptions, actorId, tenantId, 504L, now);
+        await SeedVerificationAsync(fixture.AuthOptions, actorId, tenantId, status, status.IsEligible(), now.AddMinutes(minutesValid));
+        await SeedBillingAccountAsync(fixture.BillingOptions, accountId, actorId, tenantId, balance: 0m);
+
+        ITelegramChannelGiftService service = CreateService(fixture, new MutableTimeProvider(now));
+        var result = await service.EnsureAsync(
+            new BillableActorContext(actorId, tenantId, actorId, null, null),
+            new CustomerAccount(accountId, tenantId, CustomerAccountType.Individual, BillingMode.Prepaid),
+            "no-gift",
+            CancellationToken.None);
+
+        Assert.False(result.Granted);
+        await using var billingDb = new BillingDbContext(fixture.BillingOptions);
+        Assert.Empty(billingDb.TelegramChannelGiftGrants);
+    }
+
+    [Theory]
+    [InlineData(TelegramChannelMembershipStatus.Member, TelegramChannelMembershipOutcome.Member, TelegramChannelGiftGranted.Welcome)]
+    [InlineData(TelegramChannelMembershipStatus.Left, TelegramChannelMembershipOutcome.NotMember, TelegramChannelGiftGranted.None)]
+    [InlineData(TelegramChannelMembershipStatus.UnknownProviderFailure, TelegramChannelMembershipOutcome.Unknown, TelegramChannelGiftGranted.None)]
+    public async Task CreditStatus_RefreshesMembership_AndGrantsDueGift(
+        TelegramChannelMembershipStatus providerStatus,
+        TelegramChannelMembershipOutcome expectedOutcome,
+        TelegramChannelGiftGranted expectedGift)
+    {
+        using var fixture = new SqliteFixture();
+        var actorId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        const long telegramUserId = 505L;
+        var now = DateTimeOffset.Parse("2026-12-06T08:00:00Z");
+        var timeProvider = new MutableTimeProvider(now);
+        await SeedLinkAsync(fixture.AuthOptions, actorId, tenantId, telegramUserId, now);
+        await SeedBillingAccountAsync(fixture.BillingOptions, accountId, actorId, tenantId, balance: 3m);
+        var provider = new StubMembershipProvider((_, _, _, _) =>
+            Task.FromResult(new TelegramProviderMembershipObservation(providerStatus, timeProvider.UtcNow)));
+        var service = CreateService(
+            fixture,
+            timeProvider,
+            new StubLinkReader(new TelegramLinkView(telegramUserId, telegramUserId, "member", now, now)),
+            provider,
+            accountId);
+
+        var status = await service.GetMyTelegramCreditStatusAsync(
+            new CurrentActor(ActorType.User, actorId, tenantId, AuthenticationMode.WebAppUser, actorId),
+            "credits",
+            CancellationToken.None);
+
+        Assert.Equal(expectedOutcome, status.Membership);
+        Assert.Equal(expectedGift, status.GiftGranted);
+        Assert.Equal("https://t.me/test_channel", status.ChannelJoinUrl);
+        Assert.Equal(expectedGift == TelegramChannelGiftGranted.Welcome ? 10m : 0m, status.GiftAmount);
     }
 
     [Fact]
@@ -302,7 +437,8 @@ public sealed class TelegramMembership088CompletionTests
         SqliteFixture fixture,
         TimeProvider timeProvider,
         ITelegramIdentityLinkReader? linkReader = null,
-        ITelegramChannelMembershipProvider? provider = null)
+        ITelegramChannelMembershipProvider? provider = null,
+        Guid? accountId = null)
     {
         var authDb = new AuthDbContext(fixture.AuthOptions);
         var billingDb = new BillingDbContext(fixture.BillingOptions);
@@ -313,7 +449,7 @@ public sealed class TelegramMembership088CompletionTests
             billingDb,
             linkReader ?? new StubLinkReader(),
             provider ?? new StubMembershipProvider((_, _, _, _) => Task.FromResult(new TelegramProviderMembershipObservation(TelegramChannelMembershipStatus.Member, timeProvider.GetUtcNow()))),
-            new StubAccountResolver(),
+            new StubAccountResolver(accountId),
             new StubWalletService(),
             Options.Create(new TelegramMembershipOptions
             {
@@ -354,6 +490,58 @@ public sealed class TelegramMembership088CompletionTests
             IsLatest = true
         });
         await authDb.SaveChangesAsync();
+    }
+
+    private static async Task SeedLinkAsync(
+        DbContextOptions<AuthDbContext> options,
+        Guid actorId,
+        Guid tenantId,
+        long telegramUserId,
+        DateTimeOffset linkedAtUtc)
+    {
+        await using var authDb = new AuthDbContext(options);
+        await authDb.Database.EnsureCreatedAsync();
+        authDb.Set<TelegramAccountLinkRow>().Add(new TelegramAccountLinkRow
+        {
+            Id = Guid.NewGuid(),
+            ActorId = actorId,
+            TenantId = tenantId,
+            TelegramUserId = telegramUserId,
+            TelegramChatId = telegramUserId,
+            LinkedAtUtc = linkedAtUtc,
+            LastVerifiedAtUtc = linkedAtUtc,
+            Version = 1
+        });
+        await authDb.SaveChangesAsync();
+    }
+
+    private static async Task SeedGiftAsync(
+        DbContextOptions<BillingDbContext> options,
+        long telegramUserId,
+        string kind,
+        string periodKey,
+        string monthKey,
+        Guid accountId)
+    {
+        await using var billingDb = new BillingDbContext(options);
+        await billingDb.Database.EnsureCreatedAsync();
+        billingDb.TelegramChannelGiftGrants.Add(new TelegramChannelGiftGrantRow
+        {
+            Id = Guid.NewGuid(),
+            TelegramUserId = telegramUserId,
+            GiftKind = kind,
+            PeriodKey = periodKey,
+            MonthKey = monthKey,
+            CustomerAccountId = accountId,
+            ActorId = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            Amount = 10m,
+            PolicyVersion = "telegram-channel-gift-v1",
+            LedgerEntryId = Guid.NewGuid(),
+            GrantedAtUtc = DateTimeOffset.Parse("2026-12-01T08:00:00Z"),
+            CorrelationId = "seed"
+        });
+        await billingDb.SaveChangesAsync();
     }
 
     private static async Task SeedBillingAccountAsync(
@@ -423,7 +611,10 @@ public sealed class TelegramMembership088CompletionTests
 
         public SqliteFixture()
         {
-            AuthOptions = new DbContextOptionsBuilder<AuthDbContext>().UseSqlite(_authConnection).Options;
+            AuthOptions = new DbContextOptionsBuilder<AuthDbContext>()
+                .UseSqlite(_authConnection)
+                .ReplaceService<IModelCustomizer, SqliteRowVersionModelCustomizer>()
+                .Options;
             BillingOptions = new DbContextOptionsBuilder<BillingDbContext>()
                 .UseSqlite(_billingConnection)
                 .ReplaceService<IModelCustomizer, SqliteComparableDateTimeOffsetModelCustomizer>()
@@ -459,6 +650,22 @@ public sealed class TelegramMembership088CompletionTests
         }
     }
 
+    /// <summary>PostgreSQL generates row versions (xmin); SQLite needs the value written by the client.</summary>
+    private sealed class SqliteRowVersionModelCustomizer(ModelCustomizerDependencies dependencies)
+        : ModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            foreach (var property in modelBuilder.Model.GetEntityTypes()
+                         .SelectMany(entity => entity.GetProperties())
+                         .Where(property => property.IsConcurrencyToken && property.ValueGenerated == Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAddOrUpdate))
+            {
+                property.ValueGenerated = Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never;
+            }
+        }
+    }
+
     private sealed class MutableTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public DateTimeOffset UtcNow { get; private set; } = utcNow;
@@ -486,10 +693,10 @@ public sealed class TelegramMembership088CompletionTests
             handler(telegramUserId, channelId, correlationId, cancellationToken);
     }
 
-    private sealed class StubAccountResolver : IBillableAccountResolver
+    private sealed class StubAccountResolver(Guid? accountId = null) : IBillableAccountResolver
     {
         public Task<CustomerAccount> ResolveAsync(BillableActorContext actor, CancellationToken cancellationToken) =>
-            Task.FromResult(new CustomerAccount(Guid.NewGuid(), actor.TenantId, CustomerAccountType.Individual, BillingMode.Prepaid));
+            Task.FromResult(new CustomerAccount(accountId ?? Guid.NewGuid(), actor.TenantId, CustomerAccountType.Individual, BillingMode.Prepaid));
     }
 
     private sealed class StubWalletService : IWalletService

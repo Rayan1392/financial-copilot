@@ -37,6 +37,42 @@ public sealed record TelegramEntitlementView(
     IReadOnlyList<TelegramInlineAction> Actions,
     DateTimeOffset GeneratedAtUtc);
 
+/// <summary>The member's standing in the required channel, as the Telegram credit status shows it.</summary>
+public enum TelegramChannelMembershipOutcome
+{
+    NotLinked,
+    NoChannel,
+    Member,
+    NotMember,
+    Unknown
+}
+
+/// <summary>A channel gift granted while the credit status was read.</summary>
+public enum TelegramChannelGiftGranted
+{
+    None,
+    Welcome,
+    Monthly
+}
+
+/// <summary>
+/// What the Telegram <c>/credits</c> reply shows: the plan and spendable credit (same sources as
+/// <c>GET /api/v1/usage/me</c>) and the channel gift standing.
+/// </summary>
+public sealed record TelegramCreditStatusView(
+    string? PlanName,
+    DateTimeOffset? PlanExpiresAtUtc,
+    bool IsUnlimited,
+    decimal? PlanIncludedCredits,
+    decimal AvailableCredits,
+    TelegramChannelMembershipOutcome Membership,
+    string? ChannelJoinUrl,
+    TelegramChannelGiftGranted GiftGranted,
+    decimal GiftAmount,
+    bool GiftReceivedThisMonth,
+    decimal WelcomeGiftCredits,
+    decimal MonthlyGiftCredits);
+
 public sealed record TelegramProviderMembershipObservation(
     TelegramChannelMembershipStatus Status,
     DateTimeOffset ObservedAtUtc,
@@ -59,6 +95,15 @@ public interface ITelegramMembershipService
         CancellationToken cancellationToken);
 
     Task<TelegramEntitlementView> GetMyTelegramEntitlementAsync(
+        CurrentActor actor,
+        string correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Refreshes a missing or stale membership check, grants a channel gift when one is due, and returns the credit
+    /// status for the Telegram <c>/credits</c> reply. A failed membership check never throws.
+    /// </summary>
+    Task<TelegramCreditStatusView> GetMyTelegramCreditStatusAsync(
         CurrentActor actor,
         string correlationId,
         CancellationToken cancellationToken);

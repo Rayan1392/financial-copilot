@@ -308,6 +308,26 @@ public interface IDailyFreeAllowanceService
         CancellationToken cancellationToken);
 }
 
+/// <summary>The outcome of a channel gift check; <see cref="Granted"/> is true only when credits were added now.</summary>
+public sealed record TelegramChannelGiftResult(
+    bool Granted,
+    FinancialCopilot.Billing.Services.TelegramChannelGiftKind? Kind,
+    decimal Amount,
+    string? MonthKey)
+{
+    public static TelegramChannelGiftResult None { get; } = new(false, null, 0m, null);
+}
+
+/// <summary>Grants the welcome or monthly gift for membership of the required Telegram channel when one is due.</summary>
+public interface ITelegramChannelGiftService
+{
+    Task<TelegramChannelGiftResult> EnsureAsync(
+        BillableActorContext actor,
+        CustomerAccount account,
+        string correlationId,
+        CancellationToken cancellationToken);
+}
+
 public interface IPlanCapabilityService
 {
     Task ValidateCanExecuteAsync(

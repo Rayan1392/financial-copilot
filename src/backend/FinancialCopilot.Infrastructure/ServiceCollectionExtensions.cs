@@ -540,6 +540,14 @@ public static class ServiceCollectionExtensions
                 "and non-negative per-million token prices with provider and model keys.")
             .ValidateOnStart();
         services.AddSingleton<UsageBasedCreditCalculator>();
+        // Feature 185: fund fair-use limit, Off unless Billing:FundFairUse:Mode says otherwise.
+        services
+            .AddOptions<FundFairUseOptions>()
+            .Bind(configuration.GetSection(FundFairUseOptions.SectionName))
+            .Validate(options => options.IsValid(),
+                "Billing:FundFairUse:Multiplier must be between 1 and 10 when Mode is Shadow or Enforced.")
+            .ValidateOnStart();
+        services.AddScoped<IFundFairUseStandingReader, EfFundFairUseStandingReader>();
         AddGroundedAnalysis(services, configuration);
 
         services

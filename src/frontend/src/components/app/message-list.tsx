@@ -654,6 +654,12 @@ function AssistantBlock({
           <span>{toPersianDigits(block.creditsUsed)} اعتبار مصرف شد</span>
         </div>
 
+        {block.fundFairUseNote && (
+          <p className="text-[11px] text-muted-foreground" data-testid="fund-fair-use-note">
+            {block.fundFairUseNote}
+          </p>
+        )}
+
         {!readOnly && (
           <AnswerActions
             text={displayMessage}

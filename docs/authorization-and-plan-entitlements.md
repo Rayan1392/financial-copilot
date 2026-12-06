@@ -65,6 +65,10 @@ as versioned policy data.
 | Portfolio AI analysis | No | Bounded quota | Larger quota | Largest quota |
 | Deep research | No | No | Bounded quota | Largest quota |
 
+Feature 185 adds the plan feature `FundQuestions.FairUseDaily`: its `Limit` is the number of fund answers per Tehran
+day at the normal price (Free 2, Plus 5, Pro 10; no Max row). It never refuses a request; past the limit the fund answer
+is charged at a multiple of its price (see `docs/billing-and-credits-domain.md`, "Fund Fair Use").
+
 Organization/API plans may define a separate matrix while reusing the same permission codes and
 Billing enforcement flow.
 

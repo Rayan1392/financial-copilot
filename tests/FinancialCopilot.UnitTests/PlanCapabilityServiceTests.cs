@@ -22,7 +22,10 @@ public sealed class PlanCapabilityServiceTests
 
         Assert.NotEmpty(pro);
         Assert.Equal((true, (decimal?)null), max["ComprehensiveAnalysis.FullText"]);
-        Assert.Equal(pro.OrderBy(item => item.Key),
+        // Feature 185: Max is Unlimited, so it has no fund fair-use limit row; Pro has one.
+        Assert.Equal((true, (decimal?)10m), pro["FundQuestions.FairUseDaily"]);
+        Assert.False(max.ContainsKey("FundQuestions.FairUseDaily"));
+        Assert.Equal(pro.Where(item => item.Key != "FundQuestions.FairUseDaily").OrderBy(item => item.Key),
             max.Where(item => item.Key != "ComprehensiveAnalysis.FullText").OrderBy(item => item.Key));
         Assert.Single(seedRows, row => Equals(row[nameof(PlanCapabilityRow.CapabilityCode)], "ComprehensiveAnalysis.FullText"));
     }

@@ -236,7 +236,9 @@ public sealed record UsageAccountingResult(
     int? CompletionTokens = null,
     int? TotalTokens = null,
     decimal? EstimatedCost = null,
-    string? ExecutionRoute = null);
+    string? ExecutionRoute = null,
+    // Feature 185: the fair-use line under a fund answer (Enforced mode only); null on every other turn.
+    string? FundFairUseNote = null);
 
 // Integration point for mandatory Billing reservation/finalization.
 // Story 007 defines this boundary; Story 010 provides the real implementation.
@@ -308,6 +310,11 @@ public interface IBillingFacadeHook
         CancellationToken cancellationToken) => EnsureReservedCapacityAsync(handle, cancellationToken);
 
     Task<BillingReservationHandle> EnsureCurrentUsageCapacityAsync(
+        BillingReservationHandle handle,
+        CancellationToken cancellationToken) => Task.FromResult(handle);
+
+    // Feature 185: raises the hold of a fund turn to the multiplied price once the day's fair-use limit is used up.
+    Task<BillingReservationHandle> EnsureFundFairUseCapacityAsync(
         BillingReservationHandle handle,
         CancellationToken cancellationToken) => Task.FromResult(handle);
 

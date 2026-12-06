@@ -225,6 +225,11 @@ app.Logger.LogInformation(
     activeAiProvider.ProviderKey ?? "none",
     activeAiProvider.ModelKey ?? "none",
     activeAiProvider.Available);
+var fundFairUse = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Infrastructure.Billing.FundFairUseOptions>>().Value;
+app.Logger.LogInformation(
+    "Fund fair-use limit (Feature 185). Mode: {Mode}; Multiplier: {Multiplier}",
+    fundFairUse.Mode,
+    fundFairUse.Multiplier);
 
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 {

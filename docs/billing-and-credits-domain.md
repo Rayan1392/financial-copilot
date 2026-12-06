@@ -112,6 +112,25 @@ The backend can account for different LLM providers, local models, caching, embe
 
 AI model integrations are defined by `014-ai-model-provider-abstraction`. Billing consumes normalized execution facts from cloud adapters such as OpenAI or Anthropic/Claude, a future contract-defined Abravran adapter, or local runtimes such as Ollama; Billing does not reference their SDKs or assume equivalent provider-reported cost data.
 
+## Fund Fair Use (Feature 185)
+
+Each plan gets a daily number of fund answers at the normal price; every further fund answer that Tehran day costs its
+normal price × a multiplier. Nothing is blocked.
+
+- Counted: charged, not-refunded ledger entries with status `FundPortfolioAnswered` or `FundHoldersAnswered`
+  (`FundFairUsePolicy.CountedStatuses`). Free outcomes, the free month chips inside a fund card and shareholder answers
+  are not counted.
+- Day: Tehran calendar day (`TehranCalendarDay`), the same boundary as the Telegram free daily allowance.
+- Limits: plan feature `FundQuestions.FairUseDaily` (`billing_plan_capabilities.Limit`), seeded Free 2, Plus 5, Pro 10;
+  Max has no row (Unlimited). Edited in admin «اشتراک و اعتبار» with a reason, recorded in «رویدادهای ممیزی».
+- Multiplier and switch: `Billing:FundFairUse:Mode` (`Off` default, `Shadow` logs `FundFairUseWouldMultiply` only,
+  `Enforced` charges) and `Billing:FundFairUse:Multiplier` (default 3, 1–10); compose variables `FUND_FAIR_USE_MODE`,
+  `FUND_FAIR_USE_MULTIPLIER`.
+- Enforced: past the limit the hold is raised to the multiplied price before the fund turn runs (short balance → the
+  free insufficient-credit reply); the ledger row keeps its status and gets `AuditDescription`
+  `fund-fair-use: answer n of limit today (plan), xm`; the answer carries `usage.fundFairUseNote` (web, phone, Telegram).
+- A failed count settles at the normal price (warning log, counter `fund_fair_use_count_failed`).
+
 ## Reservation-Based Charging
 
 ```text

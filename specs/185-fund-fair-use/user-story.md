@@ -127,19 +127,19 @@ V2 only. Capabilities `fund_portfolio` and `fund_holders`; executors unchanged. 
 
 ## Acceptance Criteria
 
-- [ ] AC-1: Mode Off: a Pro user's 11th fund answer of the day costs 1 credit and shows no note.
-- [ ] AC-2: Mode Enforced, Plus (limit 5): answers 1–3 cost 1 with no note; 4 and 5 cost 1 with the near-limit note;
+- [x] AC-1: Mode Off: a Pro user's 11th fund answer of the day costs 1 credit and shows no note.
+- [x] AC-2: Mode Enforced, Plus (limit 5): answers 1–3 cost 1 with no note; 4 and 5 cost 1 with the near-limit note;
       6 costs 3 with the over-limit note and its ledger row has the fund-fair-use audit description.
-- [ ] AC-3: A free outcome (no report, did-you-mean, insufficient credit) and a month chip do not change the count.
-- [ ] AC-4: A refunded fund answer does not count.
-- [ ] AC-5: The count resets at 00:00 Tehran (answer at 23:59 and 00:01 Tehran are on different days).
-- [ ] AC-6: Over the limit with a balance below 3, the user gets the insufficient-credit reply, no card, no charge.
-- [ ] AC-7: Max (Unlimited, no row) never gets a note and is never multiplied.
-- [ ] AC-8: Changing Plus's limit in admin to 8 takes effect on the next answer and appears in «رویدادهای ممیزی».
-- [ ] AC-9: Mode Shadow: charges and replies are unchanged; `FundFairUseWouldMultiply` is logged for answer 6 of Plus.
-- [ ] AC-10: If the count query throws, the answer costs 1, no note, warning logged.
-- [ ] AC-11: Telegram shows the note under the usage line; web and phone show it under the fund card.
-- [ ] AC-12: A test fails if a catalog question in topic `funds` maps to a capability whose answered status is not in
+- [x] AC-3: A free outcome (no report, did-you-mean, insufficient credit) and a month chip do not change the count.
+- [x] AC-4: A refunded fund answer does not count.
+- [x] AC-5: The count resets at 00:00 Tehran (answer at 23:59 and 00:01 Tehran are on different days).
+- [x] AC-6: Over the limit with a balance below 3, the user gets the insufficient-credit reply, no card, no charge.
+- [x] AC-7: Max (Unlimited, no row) never gets a note and is never multiplied.
+- [x] AC-8: Changing Plus's limit in admin to 8 takes effect on the next answer and appears in «رویدادهای ممیزی».
+- [x] AC-9: Mode Shadow: charges and replies are unchanged; `FundFairUseWouldMultiply` is logged for answer 6 of Plus.
+- [x] AC-10: If the count query throws, the answer costs 1, no note, warning logged.
+- [x] AC-11: Telegram shows the note under the usage line; web and phone show it under the fund card.
+- [x] AC-12: A test fails if a catalog question in topic `funds` maps to a capability whose answered status is not in
       `FundFairUsePolicy.CountedStatuses`.
 - [ ] AC-13 (owner, after release): 7 days of Shadow logs reviewed before switching to Enforced.
 

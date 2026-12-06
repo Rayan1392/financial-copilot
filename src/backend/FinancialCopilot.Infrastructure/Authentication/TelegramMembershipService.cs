@@ -579,26 +579,11 @@ public sealed class TelegramMembershipService(
                 : $"https://t.me/{value.TrimStart('+')}";
     }
 
-    private (string DateKey, DateTimeOffset ExpiresAtUtc) GetTehranDay(DateTimeOffset utcNow)
+    // Feature 185: the day boundary has one owner, shared with the fund fair-use limit.
+    private static (string DateKey, DateTimeOffset ExpiresAtUtc) GetTehranDay(DateTimeOffset utcNow)
     {
-        var zone = GetTehranTimeZone();
-        var local = TimeZoneInfo.ConvertTime(utcNow, zone);
-        var localDate = DateOnly.FromDateTime(local.DateTime);
-        var nextLocalMidnight = localDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
-        var expiresAt = TimeZoneInfo.ConvertTimeToUtc(nextLocalMidnight, zone);
-        return (localDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), expiresAt);
-    }
-
-    private static TimeZoneInfo GetTehranTimeZone()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran");
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("Iran Standard Time");
-        }
+        var day = FinancialCopilot.Billing.Services.TehranCalendarDay.Containing(utcNow);
+        return (day.DateKey, day.EndUtc);
     }
 
     private static DailyFreeAllowanceGrantResult EmptyGrant() =>

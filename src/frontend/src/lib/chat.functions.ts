@@ -66,6 +66,8 @@ export interface AssistantChatBlock {
   questionRewrite?: QuestionRewrite | null;
   confidence?: number;
   creditsUsed: number;
+  /** Feature 185: the fund fair-use line under a fund answer, when the server sends one. */
+  fundFairUseNote?: string;
   suggestedQuestions: string[];
   suggestedActions: SuggestedAction[];
   filters: Array<{ label: string; value: string }>;
@@ -548,7 +550,7 @@ export interface AssistantContentResponse {
     suggestedFollowUpQuestions: string[];
     explanationText?: string;
   };
-  usage?: { creditsCharged: number };
+  usage?: { creditsCharged: number; fundFairUseNote?: string | null };
   aiOrchestrationMode?: string;
   workflowVersion?: string;
   providerSelection?: string;

@@ -36,5 +36,7 @@ export function guideDestination(action: GuideAction, source: GuideSource) {
       return { to: mobile ? "/m/account/messages" : "/messages" } as const;
     case "options-guide":
       return { to: "/options-guide", search: { source } } as const;
+    case "funds-guide":
+      return { to: "/funds-guide" } as const;
   }
 }

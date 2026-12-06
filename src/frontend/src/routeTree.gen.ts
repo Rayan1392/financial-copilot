@@ -18,6 +18,7 @@ import { Route as MarketGuideRouteImport } from './routes/market-guide'
 import { Route as MRouteImport } from './routes/m'
 import { Route as LaunchFailedRouteImport } from './routes/launch-failed'
 import { Route as LaunchRouteImport } from './routes/launch'
+import { Route as FundsGuideRouteImport } from './routes/funds-guide'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ConfirmEmailChangeRouteImport } from './routes/confirm-email-change'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -104,6 +105,11 @@ const LaunchFailedRoute = LaunchFailedRouteImport.update({
 const LaunchRoute = LaunchRouteImport.update({
   id: '/launch',
   path: '/launch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FundsGuideRoute = FundsGuideRouteImport.update({
+  id: '/funds-guide',
+  path: '/funds-guide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -327,6 +333,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/funds-guide': typeof FundsGuideRoute
   '/launch': typeof LaunchRoute
   '/launch-failed': typeof LaunchFailedRoute
   '/m': typeof MRouteWithChildren
@@ -379,6 +386,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/funds-guide': typeof FundsGuideRoute
   '/launch': typeof LaunchRoute
   '/launch-failed': typeof LaunchFailedRoute
   '/market-guide': typeof MarketGuideRoute
@@ -432,6 +440,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/funds-guide': typeof FundsGuideRoute
   '/launch': typeof LaunchRoute
   '/launch-failed': typeof LaunchFailedRoute
   '/m': typeof MRouteWithChildren
@@ -486,6 +495,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/confirm-email-change'
     | '/forgot-password'
+    | '/funds-guide'
     | '/launch'
     | '/launch-failed'
     | '/m'
@@ -538,6 +548,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/confirm-email-change'
     | '/forgot-password'
+    | '/funds-guide'
     | '/launch'
     | '/launch-failed'
     | '/market-guide'
@@ -590,6 +601,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/confirm-email-change'
     | '/forgot-password'
+    | '/funds-guide'
     | '/launch'
     | '/launch-failed'
     | '/m'
@@ -644,6 +656,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ConfirmEmailChangeRoute: typeof ConfirmEmailChangeRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  FundsGuideRoute: typeof FundsGuideRoute
   LaunchRoute: typeof LaunchRoute
   LaunchFailedRoute: typeof LaunchFailedRoute
   MRoute: typeof MRouteWithChildren
@@ -731,6 +744,13 @@ declare module '@tanstack/react-router' {
       path: '/launch'
       fullPath: '/launch'
       preLoaderRoute: typeof LaunchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/funds-guide': {
+      id: '/funds-guide'
+      path: '/funds-guide'
+      fullPath: '/funds-guide'
+      preLoaderRoute: typeof FundsGuideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -1099,6 +1119,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ConfirmEmailChangeRoute: ConfirmEmailChangeRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  FundsGuideRoute: FundsGuideRoute,
   LaunchRoute: LaunchRoute,
   LaunchFailedRoute: LaunchFailedRoute,
   MRoute: MRouteWithChildren,

@@ -27,6 +27,7 @@ import type { FundHoldersCard } from "@/lib/chat/fund-holders";
 import type { MajorShareholdersCard } from "@/lib/chat/major-shareholders";
 import type { ShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
 import type { GreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
+import type { FundCategoryListCard } from "@/lib/chat/fund-category-list";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
 
 export interface ChatThread {
@@ -96,6 +97,8 @@ export interface AssistantChatBlock {
   shareholderHoldings?: ShareholderHoldingsCard | null;
   /** Feature 184: funds with a net buy in all-green shares (P/E, P/S, equilibrium price). */
   greenValueBuyers?: GreenValueBuyersCard | null;
+  /** Feature 187: the funds of one category («فهرست صندوق‌های درآمد ثابت»). */
+  fundCategoryList?: FundCategoryListCard | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -535,6 +538,8 @@ export interface AssistantContentResponse {
   shareholderHoldingsCard?: unknown;
   /** Feature 184: parsed by `parseGreenValueBuyersCard`; an unknown shape shows the text answer. */
   greenValueBuyersCard?: unknown;
+  /** Feature 187: parsed by `parseFundCategoryListCard`; an unknown shape shows the text answer. */
+  fundCategoryListCard?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;

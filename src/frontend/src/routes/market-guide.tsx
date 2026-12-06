@@ -43,6 +43,7 @@ const workflowLabels = {
   telegram: "باز کردن اتصال تلگرام",
   support: "باز کردن پیام‌ها",
   "options-guide": "باز کردن راهنمای اختیار معامله",
+  "funds-guide": "باز کردن راهنمای انواع صندوق‌ها",
 };
 
 function MarketGuideRoute() {

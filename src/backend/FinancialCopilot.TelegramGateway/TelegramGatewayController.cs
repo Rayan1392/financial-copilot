@@ -65,7 +65,10 @@ public sealed class TelegramGatewayController(
 
     private async Task<bool> IsAuthenticatedAsync(CancellationToken cancellationToken)
     {
-        Request.EnableBuffering();
+        // Model binding has already read the body. Program.cs enables buffering for /v1 before
+        // routing, so rewind and sign the exact bytes the caller sent (BUG-113).
+        if (!Request.Body.CanSeek) return false;
+        Request.Body.Position = 0;
         using var reader = new StreamReader(Request.Body, leaveOpen: true);
         var body = await reader.ReadToEndAsync(cancellationToken);
         Request.Body.Position = 0;

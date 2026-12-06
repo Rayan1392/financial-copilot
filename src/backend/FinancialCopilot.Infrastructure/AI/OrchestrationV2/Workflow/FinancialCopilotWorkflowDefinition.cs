@@ -142,6 +142,9 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     private static bool HasNoFeature141Fallback(string capability) =>
         CapabilitiesWithoutFeature141Fallback.Contains(capability) || OptionAnalyticsCapability.IsAnalyticsCode(capability);
 
+    /// <summary>BUG-114: the zero-charge status of a generic non-answer, the one the semantic route uses for Unsupported.</summary>
+    internal const string NotAnsweredCompletionStatus = "ValidationFailed";
+
     internal static readonly ActivitySource ActivitySource =
         new("FinancialCopilot.AI.OrchestrationV2.Workflow", "2.0");
 
@@ -1561,6 +1564,14 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             fromCache = scannerResult?.FromCache ?? false;
             completionStatus = scannerResult?.CompletionStatus ?? lookupResult?.CompletionStatus
                 ?? feature141TurnStatus ?? "Completed";
+            // BUG-114: a turn whose reply will be the generic non-answer is not charged (the agent's prose is discarded).
+            if (feature141TurnStatus is null && feature141FallbackOutcome is null && EndsAsGenericNonAnswer(new AgentExecutedMessage(
+                    msg.Request, msg.ConversationId, msg.CreateConversation, msg.Now, msg.MemoryContext, executionReservation,
+                    agentResponseText, scannerResult, lookupResult, comprehensiveAnalysisResult,
+                    financialStatementAnalysisResult, financialStatementTableResult, productRevenueMixResult,
+                    monthlyActivityTrendResult, monthlySalesQualityRankingResult,
+                    completionStatus, fromCache, modelClient, null)))
+                completionStatus = NotAnsweredCompletionStatus;
 
             if (executionReservation is not null)
                 usage = await billingFunctions.FinalizeAsync(
@@ -1613,52 +1624,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         if (msg.OfferTurn is { } offerTurn)
             return ComputeOfferTurnResult(msg, offerTurn, stepActivity);
 
-        var isMonthlyProductComparison = msg.Request.SemanticFrame is null &&
-            MonthlyProductComparisonIntentRules.LooksLikeMonthlyProductComparisonQuery(msg.Request.Message);
-        var isMonthlyProductTrend = msg.Request.SemanticFrame is null &&
-            !ProductRevenueMixIntentRules.LooksLikeProductRevenueMixQuery(msg.Request.Message, isV2: true) &&
-            MonthlyProductTrendIntentRules.LooksLikeMonthlyProductTrendQuery(msg.Request.Message);
-        var detectedIntent = msg.ExecutedFrame is { } executedFrame
-            ? SemanticIntent(executedFrame.CapabilityCode)
-            : msg.Request.SemanticFrame is { } semanticFrame
-            ? SemanticIntent(semanticFrame.CapabilityCode)
-            : isMonthlyProductComparison
-            ? DetectedIntent.MonthlyProductComparison
-            : isMonthlyProductTrend
-            ? DetectedIntent.MonthlyProductTrend
-            : msg.Request.Context?.InsightEventId is not null
-                ? DetectedIntent.PersonalizedInsightExplanation
-                : msg.MonthlySalesQualityRankingResult is not null ||
-            MonthlySalesQualityRankingIntentRules.LooksLikeMonthlySalesQualityRankingQuery(msg.Request.Message)
-                ? DetectedIntent.MonthlySalesQualityRanking
-                : DisclosureListingIntentRules.LooksLikeDisclosureListingQuery(msg.Request.Message)
-                ? DetectedIntent.DisclosureListing
-                : msg.MonthlyActivityTrendResult is not null ||
-            MonthlyActivityTrendIntentRules.LooksLikeMonthlyActivityTrendQuery(msg.Request.Message)
-                ? DetectedIntent.MonthlyActivityTrend
-                : msg.FinancialStatementTableResult is not null ||
-            FinancialStatementTableIntentRules.LooksLikeV2FinancialStatementTableQuery(msg.Request.Message)
-                ? DetectedIntent.FinancialStatementTableLookup
-            : msg.FinancialStatementAnalysisResult is not null ||
-            FinancialStatementAnalysisIntentRules.LooksLikeV2FinancialStatementAnalysisQuery(msg.Request.Message)
-                ? DetectedIntent.FinancialStatementPeriodAnalysis
-                : msg.PsVisualizationResult is not null || PsGaugeIntentRules.LooksLikeQuery(msg.Request.Message)
-                ? DetectedIntent.PsGaugeVisualization
-                : DetermineIntent(
-                    msg.ScannerResult,
-                    msg.LookupResult,
-                    msg.ComprehensiveAnalysisResult,
-                    msg.FinancialStatementAnalysisResult,
-                    msg.FinancialStatementTableResult,
-                    msg.ProductRevenueMixResult,
-                    msg.MonthlyActivityTrendResult,
-                    msg.MonthlySalesQualityRankingResult,
-                    msg.MonthlyProductComparisonResult);
-        // Feature 081 change «period-analysis-feature-flag» (FR-5): a switched-off 081 turn is an ordinary unsupported turn,
-        // whether its label came from the semantic frame or from the message text.
-        if (!PeriodAnalysisEnabled && detectedIntent == DetectedIntent.FinancialStatementPeriodAnalysis &&
-            msg.FinancialStatementAnalysisResult is null)
-            detectedIntent = DetectedIntent.Unknown;
+        var detectedIntent = DetectIntent(msg);
         var clarificationRequired =
             msg.ScannerResult?.ClarificationRequired ?? msg.LookupResult?.ClarificationRequired ?? false;
         var clarificationMessage =
@@ -1778,9 +1744,19 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         var confidenceScore = CalculateConfidenceScore(
             msg.Request.CorrelationId, groundedAnswer, msg.LookupResult?.Table, explainableAnswer);
 
-        // Feature 186: the generic non-answer, and only that text, may become a guide answer. Outcome, reason code,
-        // confidence, telemetry and billing inputs stay as they are; off (the default) this is a no-op.
-        groundedAnswer = await TryProductGuideAnswerAsync(msg, outcome, analysisOffer is not null, groundedAnswer, ct);
+        // Feature 186: the generic non-answer, and (change «free-non-answers-and-where-questions») a where-question's
+        // non-answer, may become a guide answer. Outcome, reason code, confidence, telemetry and billing inputs stay as
+        // they are; off (the default) this is a no-op.
+        var guideAnswer = await TryProductGuideAnswerAsync(msg, outcome, analysisOffer is not null, groundedAnswer, ct);
+        if (!ReferenceEquals(guideAnswer, groundedAnswer) && clarificationRequired)
+        {
+            // Change «free-non-answers-and-where-questions»: the guide answer replaced a clarification, so the turn no
+            // longer asks for a symbol. Clients show a clarification text before the answer, so it is cleared; the
+            // outcome and reason code stay for telemetry.
+            clarificationRequired = false;
+            clarificationMessage = null;
+        }
+        groundedAnswer = guideAnswer;
 
         // Feature 121 change «follow-up-suggestion-pipeline»: the former if/else chain of eight follow-up services is now
         // the first eight providers of one Chain of Responsibility (same conditions, same order); new providers follow.
@@ -1917,7 +1893,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         AgentExecutedMessage msg, DialogueOutcomeResult outcome, bool analysisOfferAttached, string? reply, CancellationToken ct)
     {
         if (productGuideFallbackHandler is not { Enabled: true } handler ||
-            !ProductGuideFallbackEligibility.IsGenericNonAnswer(outcome.Outcome, reply))
+            ProductGuideFallbackEligibility.CandidateKind(outcome.Outcome, reply, msg.Request) is not { } kind)
             return reply;
 
         var request = msg.Request;
@@ -1927,13 +1903,15 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 new ProductGuideFallbackRequest(
                     request, outcome.Outcome, outcome.ReasonCode, outcome.ReplyLanguage,
                     ReportDiscussionApplied: msg.ReportDiscussion is not null,
-                    AnalysisOfferAttached: analysisOfferAttached),
+                    AnalysisOfferAttached: analysisOfferAttached,
+                    Kind: kind),
                 ct);
-            // Requirement 10: one line per evaluated turn; no user identity and no question text.
+            // Requirement 10 and change R5: one line per evaluated turn, with the reason a where-question was not
+            // answered (answered_turn, symbol_present, …); no user identity and no question text.
             logger.LogInformation(
-                "Product guide answer evaluated. Replaced={Replaced} Reason={Reason} Disposition={Disposition} ElapsedMs={ElapsedMs} " +
+                "Product guide answer evaluated. Kind={Kind} Outcome={Outcome} Replaced={Replaced} Reason={Reason} Disposition={Disposition} ElapsedMs={ElapsedMs} " +
                 "Channel={Channel} GuideVersion={GuideVersion} CorrelationId={CorrelationId}",
-                result.Replaced, result.Reason, result.Disposition, result.ElapsedMilliseconds,
+                kind, outcome.Outcome, result.Replaced, result.Reason, result.Disposition, result.ElapsedMilliseconds,
                 request.ExternalUserId?.StartsWith("telegram:", StringComparison.Ordinal) == true ? "telegram" : "web-ai",
                 ProductGuideContent.Version, request.CorrelationId);
             return result.Text ?? reply;
@@ -3101,6 +3079,77 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             "نسبت قیمت به سود",
             "price to earnings",
             "price-to-earnings");
+    }
+
+    /// <summary>
+    /// The one rule for a V2 turn's detected intent, read from the executed message. The outcome step and the agent
+    /// step's settlement (BUG-114) both use it, so they cannot disagree on whether a turn ends as the generic non-answer.
+    /// </summary>
+    private DetectedIntent DetectIntent(AgentExecutedMessage msg)
+    {
+        var isMonthlyProductComparison = msg.Request.SemanticFrame is null &&
+            MonthlyProductComparisonIntentRules.LooksLikeMonthlyProductComparisonQuery(msg.Request.Message);
+        var isMonthlyProductTrend = msg.Request.SemanticFrame is null &&
+            !ProductRevenueMixIntentRules.LooksLikeProductRevenueMixQuery(msg.Request.Message, isV2: true) &&
+            MonthlyProductTrendIntentRules.LooksLikeMonthlyProductTrendQuery(msg.Request.Message);
+        var detectedIntent = msg.ExecutedFrame is { } executedFrame
+            ? SemanticIntent(executedFrame.CapabilityCode)
+            : msg.Request.SemanticFrame is { } semanticFrame
+            ? SemanticIntent(semanticFrame.CapabilityCode)
+            : isMonthlyProductComparison
+            ? DetectedIntent.MonthlyProductComparison
+            : isMonthlyProductTrend
+            ? DetectedIntent.MonthlyProductTrend
+            : msg.Request.Context?.InsightEventId is not null
+                ? DetectedIntent.PersonalizedInsightExplanation
+                : msg.MonthlySalesQualityRankingResult is not null ||
+            MonthlySalesQualityRankingIntentRules.LooksLikeMonthlySalesQualityRankingQuery(msg.Request.Message)
+                ? DetectedIntent.MonthlySalesQualityRanking
+                : DisclosureListingIntentRules.LooksLikeDisclosureListingQuery(msg.Request.Message)
+                ? DetectedIntent.DisclosureListing
+                : msg.MonthlyActivityTrendResult is not null ||
+            MonthlyActivityTrendIntentRules.LooksLikeMonthlyActivityTrendQuery(msg.Request.Message)
+                ? DetectedIntent.MonthlyActivityTrend
+                : msg.FinancialStatementTableResult is not null ||
+            FinancialStatementTableIntentRules.LooksLikeV2FinancialStatementTableQuery(msg.Request.Message)
+                ? DetectedIntent.FinancialStatementTableLookup
+            : msg.FinancialStatementAnalysisResult is not null ||
+            FinancialStatementAnalysisIntentRules.LooksLikeV2FinancialStatementAnalysisQuery(msg.Request.Message)
+                ? DetectedIntent.FinancialStatementPeriodAnalysis
+                : msg.PsVisualizationResult is not null || PsGaugeIntentRules.LooksLikeQuery(msg.Request.Message)
+                ? DetectedIntent.PsGaugeVisualization
+                : DetermineIntent(
+                    msg.ScannerResult,
+                    msg.LookupResult,
+                    msg.ComprehensiveAnalysisResult,
+                    msg.FinancialStatementAnalysisResult,
+                    msg.FinancialStatementTableResult,
+                    msg.ProductRevenueMixResult,
+                    msg.MonthlyActivityTrendResult,
+                    msg.MonthlySalesQualityRankingResult,
+                    msg.MonthlyProductComparisonResult);
+        // Feature 081 change «period-analysis-feature-flag» (FR-5): a switched-off 081 turn is an ordinary unsupported turn,
+        // whether its label came from the semantic frame or from the message text.
+        if (!PeriodAnalysisEnabled && detectedIntent == DetectedIntent.FinancialStatementPeriodAnalysis &&
+            msg.FinancialStatementAnalysisResult is null)
+            detectedIntent = DetectedIntent.Unknown;
+        return detectedIntent;
+    }
+
+    /// <summary>
+    /// BUG-114: true when the outcome step will reply with the generic «این پرسش را نمی‌توانم…» non-answer
+    /// (no structured result, intent Unknown). Such a turn settles at zero, like the semantic route's Unsupported.
+    /// </summary>
+    private bool EndsAsGenericNonAnswer(AgentExecutedMessage msg)
+    {
+        if (msg.SemanticOutcome is not null) return false;
+        var clarificationRequired =
+            msg.ScannerResult?.ClarificationRequired ?? msg.LookupResult?.ClarificationRequired ?? false;
+        var clarificationMessage =
+            msg.ScannerResult?.ClarificationMessage ?? msg.LookupResult?.ClarificationMessage;
+        var outcome = DetermineDialogueOutcome(msg, DetectIntent(msg), clarificationRequired, clarificationMessage);
+        return outcome.Outcome == DialogueOutcome.Unsupported &&
+            outcome.ReasonCode == DialogueOutcomeReasonCodes.CapabilityNotRecognized;
     }
 
     private static DialogueOutcomeResult DetermineDialogueOutcome(

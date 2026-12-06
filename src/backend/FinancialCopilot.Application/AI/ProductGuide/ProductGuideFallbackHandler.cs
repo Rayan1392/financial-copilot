@@ -24,21 +24,29 @@ public sealed class ProductGuideFallbackHandler(
 
         var request = turn.Request;
         var started = Stopwatch.GetTimestamp();
+        // R3: a where-question keeps its own reply on every path but a model answer about Sapio.
+        var whereQuestion = turn.Kind == ProductGuideTurnKind.WhereQuestion;
         if (!usage.TryTake(UserKey(request), options.DailyLimitPerUser))
-            return Timed(new ProductGuideFallbackResult(ProductGuideReplyComposer.Fallback(options.GuideUrl), "daily_limit"), started);
+            return Timed(whereQuestion
+                ? ProductGuideFallbackResult.Unchanged("daily_limit")
+                : new ProductGuideFallbackResult(ProductGuideReplyComposer.Fallback(options.GuideUrl), "daily_limit"), started);
 
         try
         {
             var guide = document.Read();
             var reply = await model.AnswerAsync(
                 ProductGuideFallbackEligibility.QuestionOf(request), guide, request.TenantId, request.CorrelationId, cancellationToken);
+            if (whereQuestion && reply.Disposition == ProductGuideDisposition.NotAboutSapio)
+                return Timed(ProductGuideFallbackResult.Unchanged("not_about_sapio") with { Disposition = reply.Disposition }, started);
             return Timed(new ProductGuideFallbackResult(
                 ProductGuideReplyComposer.Compose(reply, options.GuideUrl), "answered", reply.Disposition), started);
         }
         catch (ProductGuideModelUnavailableException exception)
         {
-            return Timed(new ProductGuideFallbackResult(
-                ProductGuideReplyComposer.Fallback(options.GuideUrl), $"model_unavailable:{exception.Reason}"), started);
+            return Timed(whereQuestion
+                ? ProductGuideFallbackResult.Unchanged($"model_unavailable:{exception.Reason}")
+                : new ProductGuideFallbackResult(
+                    ProductGuideReplyComposer.Fallback(options.GuideUrl), $"model_unavailable:{exception.Reason}"), started);
         }
     }
 

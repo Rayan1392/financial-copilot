@@ -62,8 +62,7 @@ public static class GreenValueBuyersTextComposer
             .Append(Integer(card.Tiles.Buyers)).Append(" سهامدار عمده در ").Append(Integer(card.Tiles.GreenSharesBought))
             .Append(" سهم از آن‌ها وارد فهرست شدند یا سهمشان را بیشتر کردند");
         if (card.Tiles.NetAmount > 0)
-            builder.Append("؛ ارزش خریدهای قابل محاسبه حدود ").Append(FundPortfolioTextComposer.BillionToman(card.Tiles.NetAmount))
-                .Append(" میلیارد تومان");
+            builder.Append("؛ ارزش خریدهای قابل محاسبه ").Append(About(card.Tiles.NetAmount)).Append(" میلیارد تومان");
         builder.Append('.').Append('\n');
 
         var rank = 0;
@@ -71,7 +70,7 @@ public static class GreenValueBuyersTextComposer
         {
             builder.Append(Integer(++rank)).Append(". ").Append(share.Symbol).Append(" — ").Append(Integer(share.BuyerCount)).Append(" سهامدار");
             if (share.NetAmount > 0)
-                builder.Append("، حدود ").Append(FundPortfolioTextComposer.BillionToman(share.NetAmount)).Append(" میلیارد تومان");
+                builder.Append("، ").Append(About(share.NetAmount)).Append(" میلیارد تومان");
             builder.Append('\n');
         }
 
@@ -86,6 +85,13 @@ public static class GreenValueBuyersTextComposer
         builder.Append(NoAdviceLine);
         return builder.ToString();
     }
+
+    /// <summary>A positive value that would round to «۰» reads «کمتر از ۰٫۱»; others «حدود ۱۰».</summary>
+    public static string About(decimal rial) =>
+        rial > 0m && rial < SmallestShownRial ? "کمتر از ۰٫۱" : "حدود " + FundPortfolioTextComposer.BillionToman(rial);
+
+    /// <summary>0.05 billion toman in rial: below it one decimal of billion toman shows «۰».</summary>
+    private const decimal SmallestShownRial = 500_000_000m;
 
     /// <summary>«آخرین تغییر فهرست», «۷ روز گذشته», «۳۰ روز گذشته», «۹۰ روز گذشته».</summary>
     public static string WindowLabel(string? window) => window switch

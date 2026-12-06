@@ -1,6 +1,7 @@
 import { toPersianNumerals } from "@/lib/format/persian";
 import { formatNumber } from "@/lib/format/persian";
 import { jalaliDayText } from "@/lib/chat/major-shareholders";
+import { billionToman } from "@/lib/format/fund-portfolio";
 
 /*
  * Feature 184: funds that bought, in the latest report month, the shares whose P/E, P/S and equilibrium gauges are all
@@ -269,6 +270,11 @@ export function coverageLine(coverage: GreenValueCoverage): string | null {
   return left > 0
     ? `${toPersianNumerals(left)} سهم به‌دلیل نداشتن یکی از سه عقربه یا قیمت روز بررسی نشد.`
     : null;
+}
+
+/** A buy value in billion toman; a positive value that would round to «۰» reads «کمتر از ۰٫۱». */
+export function buyAmountText(rial: number): string {
+  return rial > 0 && rial < 500_000_000 ? "کمتر از ۰٫۱" : billionToman(rial);
 }
 
 /** The question a share row asks: that share's valuation gauges. */

@@ -19,7 +19,7 @@ As a Sapio user, when Sapio cannot answer my question I am not charged, and when
 ## Context (owner's reports, 2026-12-06, after v1.66.0 with the guide switch on)
 
 1. «برای آپشن کدوم قسمت از ساپیو بایستی برم؟» got a correct guide answer but showed «۱ اعتبار مصرف شد»;
-   «پرتفوی صندوق‌ها را کجا ببینم؟» showed ۰. Cause (BUG-114): on the agent route the turn is settled in the agent step
+   «پرتفوی صندوق‌ها را کجا ببینم؟» showed ۰. Cause (BUG-115): on the agent route the turn is settled in the agent step
    with completion status `Completed` before the outcome step decides the reply. When the agent finds no tool result,
    the outcome is the generic `Unsupported` («این پرسش را نمی‌توانم…»), the agent's prose is discarded, and the user
    still pays. This predates Feature 186 and contradicts guide-content §8 («پرسشی که ساپیو به آن پاسخ نمی‌دهد اعتباری کم نمی‌کند»).
@@ -28,7 +28,7 @@ As a Sapio user, when Sapio cannot answer my question I am not charged, and when
 
 ## Scope
 
-- R1 (BUG-114): an agent-route turn whose outcome will be the generic `Unsupported` (no structured result, intent
+- R1 (BUG-115): an agent-route turn whose outcome will be the generic `Unsupported` (no structured result, intent
   `Unknown`, no Feature 141 answer) settles with completion status `ValidationFailed` (0 credits), the status the semantic
   route already uses for `Unsupported`. Independent of the guide switch. Outcome, reason code, reply and telemetry unchanged.
 - R2: a "where" question may get a guide answer over a clarification, disambiguation, no-data or fixed-availability reply when

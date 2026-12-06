@@ -14,14 +14,14 @@ Status: Gate B: Approved by Kamran on 2026-12-06 (decision card «تأیید و 
 
 ## Implementation Tasks
 
-### 1. BUG-114: free generic non-answers on the agent route (R1)
+### 1. BUG-115: free generic non-answers on the agent route (R1)
 
 - [x] 1.1 Extract the outcome step's intent detection into one method `DetectIntent(AgentExecutedMessage)` used by the
       outcome step (no behavior change), so the agent step and the outcome step share one rule.
 - [x] 1.2 In the agent step, build the message before settlement; when `feature141TurnStatus` is null and
       `DetermineDialogueOutcome(message, DetectIntent(message))` is `Unsupported`/`CapabilityNotRecognized`, settle with
       `ValidationFailed` (named constant) instead of `Completed`. Log `ExecutionRoute=agent_tool_selection` as today.
-- [x] 1.3 `specs/bugs.md`: BUG-114 entry.
+- [x] 1.3 `specs/bugs.md`: BUG-115 entry.
 
 ### 2. Where-questions (R2, R3, R5)
 

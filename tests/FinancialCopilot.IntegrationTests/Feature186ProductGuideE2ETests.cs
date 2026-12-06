@@ -64,7 +64,7 @@ public sealed class Feature186ProductGuideE2ETests(
         Assert.Equal(Usage(off, "completionStatus"), Usage(on, "completionStatus"));
         Assert.Equal(Usage(off, "operationCode"), Usage(on, "operationCode"));
         Assert.Equal(off.GetProperty("outcomeReasonCode").GetString(), on.GetProperty("outcomeReasonCode").GetString());
-        // BUG-114: a generic non-answer costs nothing, with the guide switch on and off.
+        // BUG-115: a generic non-answer costs nothing, with the guide switch on and off.
         Assert.Equal("0", Usage(off, "creditsCharged"));
     }
 
@@ -104,7 +104,7 @@ public sealed class Feature186ProductGuideE2ETests(
     {
         switchedOff.EnsureSeeded();
 
-        // BUG-114 AC-1: the agent route found no tool result, so the reply is the generic text and the charge is zero.
+        // BUG-115 AC-1: the agent route found no tool result, so the reply is the generic text and the charge is zero.
         var root = await Feature148Chat.AskAsync(switchedOff, "اختیار معامله کجاست؟");
 
         Assert.StartsWith("این پرسش را نمی‌توانم به‌صورت قابل اتکا پاسخ بدهم.", Feature148Chat.Text(root));

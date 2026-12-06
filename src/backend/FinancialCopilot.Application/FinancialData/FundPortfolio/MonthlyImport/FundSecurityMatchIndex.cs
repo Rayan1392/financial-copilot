@@ -33,6 +33,7 @@ public sealed class FundSecurityMatchIndex
     private readonly Dictionary<string, List<FundCatalogEntry>> _bySymbol = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, FundCatalogEntry> _byId = new();
     private readonly Dictionary<string, List<FundCatalogEntry>> _fundUnitsBySymbol = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<FundCatalogEntry>> _fundUnitsByCore = new(StringComparer.Ordinal);
     private readonly List<BondRow> _bonds = [];
     private readonly Dictionary<string, List<FundCatalogEntry>> _activeByName = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<FundCatalogEntry>> _activeByCompact = new(StringComparer.Ordinal);
@@ -47,7 +48,11 @@ public sealed class FundSecurityMatchIndex
             var symbol = FundSecurityName.Normalize(entry.Instrument.Symbol);
             Add(_bySymbol, symbol, entry);
             _byId.TryAdd(entry.Instrument.TradingInstrumentId, entry);
-            if (entry.Instrument.Isin.StartsWith("IRT", StringComparison.OrdinalIgnoreCase)) Add(_fundUnitsBySymbol, symbol, entry);
+            if (entry.Instrument.Isin.StartsWith("IRT", StringComparison.OrdinalIgnoreCase))
+            {
+                Add(_fundUnitsBySymbol, symbol, entry);
+                if (FundUnitName.CoreKey(entry.Instrument.Name) is { Length: > 0 } core) Add(_fundUnitsByCore, core, entry);
+            }
             else if (!IsOrdinaryShare(entry.Instrument) && FundSecurityNameRules.BondKinds(entry.Instrument.Name) is { Count: > 0 } kinds)
                 _bonds.Add(new BondRow(entry, kinds, FundSecurityNameRules.Numbers(entry.Instrument.Name + " " + entry.Instrument.Symbol).ToHashSet(StringComparer.Ordinal)));
             if (!entry.IsActive && !IsOrdinaryShare(entry.Instrument) && !IsCompanyShareRow(entry)) continue;
@@ -113,6 +118,13 @@ public sealed class FundSecurityMatchIndex
     /// <summary>Change unresolved-backfill (Q1): fund-unit rows («IRT…») whose symbol is one of the words.</summary>
     public FundIndexMatch FundUnitBySymbolWord(IEnumerable<string> words) =>
         Decide(words.Select(FundSecurityName.Normalize).Distinct(StringComparer.Ordinal).SelectMany(word => Lookup(_fundUnitsBySymbol, word)).ToArray());
+
+    /// <summary>
+    /// BUG-114: catalog fund-unit rows («IRT…») whose name has this <see cref="FundUnitName.CoreKey"/>, decided as one
+    /// security (numbered board variants such as «اهرم2» are never candidates).
+    /// </summary>
+    public FundIndexMatch FundUnitByCore(string coreKey) =>
+        coreKey.Length == 0 ? FundIndexMatch.None : Decide(Lookup(_fundUnitsByCore, coreKey));
 
     /// <summary>
     /// Change unresolved-backfill rule e: bond rows that share a kind word with the name and whose name or symbol holds every

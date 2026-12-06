@@ -40,6 +40,8 @@ public static class FundSecurityReviewReasons
     public const string RightsRowMissing = "rights-row-missing";
     public const string RetiredSymbol = "retired-symbol";
     public const string MappingPointsToShare = "mapping-points-to-share";
+    /// <summary>BUG-114 / OQ-396 (a): a «ممتاز» fund unit is not the traded unit and is left to the admin.</summary>
+    public const string PreferredUnit = "preferred-unit";
 }
 
 /// <summary>The decision for one name: the instrument when exactly one security fits, else the reason and candidates.</summary>
@@ -77,7 +79,9 @@ public sealed record FundSecurityResolution(
 /// rules b/c and the row whose symbol is the share's symbol + «ح» (rule f). The name rule never matches the share itself;</item>
 /// <item>bonds (a bond kind word): rule b, an exact unique name, else every number of the name in one bond's name or symbol (rule e);</item>
 /// <item>other names: rule b (parenthesized symbol), rule c (<see cref="FundSecurityMatchIndex.ByName"/>), and for fund
-/// units rule d: a registered fund by name, alias or symbol word, else a catalog fund unit whose symbol is a word (Q1).</item>
+/// units rule d: a registered fund by <see cref="FundUnitName"/> core (BUG-114), else exactly one catalog fund unit by core,
+/// else a registered fund by name, alias or symbol word, else a catalog fund unit whose symbol is a word (Q1). A «ممتاز»
+/// unit is never matched (OQ-396 a).</item>
 /// </list>
 /// </summary>
 public sealed class FundSecurityResolver(FundSecurityMatchIndex index, IReadOnlyList<FundIdentity> funds)
@@ -92,6 +96,9 @@ public sealed class FundSecurityResolver(FundSecurityMatchIndex index, IReadOnly
         // «(نماد قدیمی حذف شده)»: the old company's symbol is gone; a name match would point at another security.
         if (clean.IsRetiredSymbol) return FundSecurityResolution.Review(name, FundSecurityReviewReasons.RetiredSymbol);
 
+        var isFundUnit = FundSecurityNameRules.LooksLikeFundUnit(name) || kind == FundEquitySecurityType.InvestmentFundUnit;
+        if (isFundUnit && FundUnitName.IsPreferredUnit(name)) return FundSecurityResolution.Review(name, FundSecurityReviewReasons.PreferredUnit);
+
         if (clean.IsRights || kind == FundEquitySecurityType.PreemptiveRight) return ResolveRights(name, clean.Name);
 
         var bySymbol = index.ByParenthesizedSymbol(clean.Name);
@@ -103,8 +110,7 @@ public sealed class FundSecurityResolver(FundSecurityMatchIndex index, IReadOnly
         var byName = index.ByName(clean.Name);
         if (byName.Found) return From(name, FundSecurityRule.ExactName, byName);
 
-        if (FundSecurityNameRules.LooksLikeFundUnit(name) || kind == FundEquitySecurityType.InvestmentFundUnit)
-            return ResolveFundUnit(name, clean.Name);
+        if (isFundUnit) return ResolveFundUnit(name, clean.Name);
 
         return FundSecurityResolution.Review(name, FundSecurityReviewReasons.NoCandidate);
     }
@@ -175,28 +181,42 @@ public sealed class FundSecurityResolver(FundSecurityMatchIndex index, IReadOnly
             .Select(FundSecurityName.CompactKey).Where(key => key.Length > 0).ToHashSet(StringComparer.Ordinal);
         var words = FundSecurityNameRules.Words(cleanName).Where(word => word != "صندوق").ToHashSet(StringComparer.Ordinal);
 
+        // BUG-114: first the core of the name («اهرمی کاریزما -عادی» = «س.اهرمی کاریزما-واحد عادی»), against registered funds,
+        // then against the catalog's own fund-unit names; only then the looser rules below.
+        var core = FundUnitName.CoreKey(cleanName);
+        bool CoreFits(string? value) => core.Length > 0 && !string.IsNullOrWhiteSpace(value) && FundUnitName.CoreKey(value) == core;
+        var byCore = funds
+            .Where(fund => CoreFits(fund.NameInReports) || CoreFits(fund.OfficialName) || fund.Aliases.Any(CoreFits))
+            .DistinctBy(fund => fund.FundId)
+            .ToArray();
+        if (byCore.Length > 0) return FromFunds(name, byCore);
+
+        var unitByCore = index.FundUnitByCore(core);
+        if (unitByCore.Found) return From(name, FundSecurityRule.FundUnit, unitByCore);
+
         bool NameFits(string? value) => !string.IsNullOrWhiteSpace(value) && keys.Contains(FundSecurityName.CompactKey(value));
         var matched = funds
             .Where(fund => NameFits(fund.NameInReports) || NameFits(fund.OfficialName) || fund.Aliases.Any(NameFits) ||
                            (!string.IsNullOrWhiteSpace(fund.Symbol) && words.Contains(FundSecurityName.Normalize(fund.Symbol))))
             .DistinctBy(fund => fund.FundId)
             .ToArray();
-
-        if (matched.Length > 1)
-            return FundSecurityResolution.Review(name, FundSecurityReviewReasons.SeveralCandidates, matched.Select(fund => fund.Symbol ?? fund.NameInReports));
-        if (matched.Length == 1)
-        {
-            var fund = matched[0];
-            if (fund.TradingInstrumentId is not { } id)
-                return FundSecurityResolution.Review(name, FundSecurityReviewReasons.FundWithoutInstrument, [fund.Symbol ?? fund.NameInReports]);
-            var instrument = index.Instrument(id) ?? new FundInstrumentRef(id, fund.Symbol ?? string.Empty, fund.NameInReports, string.Empty);
-            return new(name, FundSecurityRule.FundUnit, instrument, [instrument.Symbol], null);
-        }
+        if (matched.Length > 0) return FromFunds(name, matched);
 
         var unit = index.FundUnitBySymbolWord(words);
         return unit.Found
             ? From(name, FundSecurityRule.FundUnit, unit)
             : FundSecurityResolution.Review(name, FundSecurityReviewReasons.NoCandidate);
+    }
+
+    private FundSecurityResolution FromFunds(string name, IReadOnlyList<FundIdentity> matched)
+    {
+        if (matched.Count > 1)
+            return FundSecurityResolution.Review(name, FundSecurityReviewReasons.SeveralCandidates, matched.Select(fund => fund.Symbol ?? fund.NameInReports));
+        var fund = matched[0];
+        if (fund.TradingInstrumentId is not { } id)
+            return FundSecurityResolution.Review(name, FundSecurityReviewReasons.FundWithoutInstrument, [fund.Symbol ?? fund.NameInReports]);
+        var instrument = index.Instrument(id) ?? new FundInstrumentRef(id, fund.Symbol ?? string.Empty, fund.NameInReports, string.Empty);
+        return new(name, FundSecurityRule.FundUnit, instrument, [instrument.Symbol], null);
     }
 
     private static FundSecurityResolution From(string name, FundSecurityRule rule, FundIndexMatch match) =>

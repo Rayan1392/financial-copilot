@@ -142,7 +142,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     private static bool HasNoFeature141Fallback(string capability) =>
         CapabilitiesWithoutFeature141Fallback.Contains(capability) || OptionAnalyticsCapability.IsAnalyticsCode(capability);
 
-    /// <summary>BUG-114: the zero-charge status of a generic non-answer, the one the semantic route uses for Unsupported.</summary>
+    /// <summary>BUG-115: the zero-charge status of a generic non-answer, the one the semantic route uses for Unsupported.</summary>
     internal const string NotAnsweredCompletionStatus = "ValidationFailed";
 
     internal static readonly ActivitySource ActivitySource =
@@ -1564,7 +1564,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             fromCache = scannerResult?.FromCache ?? false;
             completionStatus = scannerResult?.CompletionStatus ?? lookupResult?.CompletionStatus
                 ?? feature141TurnStatus ?? "Completed";
-            // BUG-114: a turn whose reply will be the generic non-answer is not charged (the agent's prose is discarded).
+            // BUG-115: a turn whose reply will be the generic non-answer is not charged (the agent's prose is discarded).
             if (feature141TurnStatus is null && feature141FallbackOutcome is null && EndsAsGenericNonAnswer(new AgentExecutedMessage(
                     msg.Request, msg.ConversationId, msg.CreateConversation, msg.Now, msg.MemoryContext, executionReservation,
                     agentResponseText, scannerResult, lookupResult, comprehensiveAnalysisResult,
@@ -3083,7 +3083,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
 
     /// <summary>
     /// The one rule for a V2 turn's detected intent, read from the executed message. The outcome step and the agent
-    /// step's settlement (BUG-114) both use it, so they cannot disagree on whether a turn ends as the generic non-answer.
+    /// step's settlement (BUG-115) both use it, so they cannot disagree on whether a turn ends as the generic non-answer.
     /// </summary>
     private DetectedIntent DetectIntent(AgentExecutedMessage msg)
     {
@@ -3137,7 +3137,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     }
 
     /// <summary>
-    /// BUG-114: true when the outcome step will reply with the generic «این پرسش را نمی‌توانم…» non-answer
+    /// BUG-115: true when the outcome step will reply with the generic «این پرسش را نمی‌توانم…» non-answer
     /// (no structured result, intent Unknown). Such a turn settles at zero, like the semantic route's Unsupported.
     /// </summary>
     private bool EndsAsGenericNonAnswer(AgentExecutedMessage msg)

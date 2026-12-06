@@ -3,6 +3,13 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.66.1
+
+- Released on 2026-12-06 (PATCH: Fixed, hotfix cut from prod, not develop, because develop holds unreleased
+  Feature 187). BUG-113 (PR #42): gateway rejected every signed API call (body consumed before HMAC); API client
+  read camelCase gateway answers case-sensitively and ignored RequestTimeoutSeconds. Needs the Telegram gateway
+  image rebuilt on the Linode host as well as the normal deploy. prod merged back into develop.
+
 ## Release 1.66.0
 
 - Released on 2026-12-06 (MINOR: Added). Feature 186 Sapio product guide (PR #38): public `/guide` page and

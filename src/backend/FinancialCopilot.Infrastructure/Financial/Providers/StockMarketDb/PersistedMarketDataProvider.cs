@@ -166,6 +166,93 @@ public sealed class PersistedMarketDataProvider(
     }
 
     /// <summary>
+    /// Feature 184: <see cref="GetSessionTradeCandidatesAsync"/> for many ISINs in three bounded reads: the instruments,
+    /// today's intraday snapshots and the daily trades of the last <paramref name="dailyLookbackDays"/> days. Same choice
+    /// per ISIN (latest TradingTime then ReceivedAt; latest TradingDate then SourceInsertedAt); an ISIN with neither row is
+    /// left out.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, (MarketQuoteObservation? TodayIntraday, MarketQuoteObservation? LatestDaily)>>
+        GetSessionTradeCandidatesManyAsync(
+            IReadOnlyCollection<string> isins,
+            DateTimeOffset now,
+            int dailyLookbackDays,
+            CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, (MarketQuoteObservation?, MarketQuoteObservation?)>(StringComparer.Ordinal);
+        if (isins.Count == 0) return result;
+        var wanted = isins.Distinct(StringComparer.Ordinal).ToArray();
+        var instruments = await dbContext.TradingInstruments.AsNoTracking()
+            .Where(row => row.IsActive && wanted.Contains(row.InstrumentIsin.Trim().ToUpper()))
+            .Select(row => new { row.Id, Isin = row.InstrumentIsin.Trim().ToUpper() })
+            .ToListAsync(cancellationToken);
+        if (instruments.Count == 0) return result;
+        var isinOf = instruments.ToDictionary(row => row.Id, row => row.Isin);
+        var ids = isinOf.Keys.ToArray();
+        var today = DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(3.5)).DateTime);
+        var since = today.AddDays(-Math.Max(1, dailyLookbackDays));
+
+        var intraday = (await dbContext.IntradayTradeSnapshots.AsNoTracking()
+                .Where(row => ids.Contains(row.TradingInstrumentId) && row.TradingDate == today &&
+                    row.LastTradedPrice > 0 && row.TradingTime != null && row.ReceivedAt <= now)
+                .Select(row => new
+                {
+                    row.TradingInstrumentId, row.TradingTime, row.ReceivedAt, row.LastTradedPrice, row.PriceYesterday,
+                    row.ProviderName, row.TradingDate
+                })
+                .ToListAsync(cancellationToken))
+            .GroupBy(row => isinOf[row.TradingInstrumentId], StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(row => row.TradingTime).ThenByDescending(row => row.ReceivedAt).First(),
+                StringComparer.Ordinal);
+        var daily = (await dbContext.DailyInstrumentTrades.AsNoTracking()
+                .Where(row => ids.Contains(row.TradingInstrumentId) && row.LastTradedPrice > 0 &&
+                    row.TradingDate >= since && row.TradingDate <= today && row.SourceInsertedAt <= now)
+                .Select(row => new
+                {
+                    row.TradingInstrumentId, row.TradingDate, row.SourceInsertedAt, row.LastTradedPrice, row.PriceYesterday,
+                    row.ProviderName
+                })
+                .ToListAsync(cancellationToken))
+            .GroupBy(row => isinOf[row.TradingInstrumentId], StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(row => row.TradingDate).ThenByDescending(row => row.SourceInsertedAt).First(),
+                StringComparer.Ordinal);
+
+        foreach (var isin in isinOf.Values.Distinct(StringComparer.Ordinal))
+        {
+            var symbol = new SymbolCode(isin);
+            var live = intraday.GetValueOrDefault(isin);
+            var last = daily.GetValueOrDefault(isin);
+            if (live is null && last is null) continue;
+            result[isin] = (
+                live is null ? null : new MarketQuoteObservation(
+                    symbol,
+                    live.LastTradedPrice,
+                    CalculatePriceChangePercentage(live.LastTradedPrice, live.PriceYesterday),
+                    live.ReceivedAt,
+                    MarketQuoteSource.LiveQuote,
+                    new FinancialSourceEvidence(live.ProviderName, live.ReceivedAt, live.ReceivedAt),
+                    live.TradingDate,
+                    "IntradayToday",
+                    live.TradingInstrumentId),
+                last is null ? null : new MarketQuoteObservation(
+                    symbol,
+                    last.LastTradedPrice,
+                    CalculatePriceChangePercentage(last.LastTradedPrice, last.PriceYesterday),
+                    last.SourceInsertedAt,
+                    MarketQuoteSource.PreviousTradingDay,
+                    new FinancialSourceEvidence(last.ProviderName, last.SourceInsertedAt, last.SourceInsertedAt),
+                    last.TradingDate,
+                    "LatestDailyFallback",
+                    last.TradingInstrumentId));
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Latest canonical trade per symbol, for all symbols in two aggregate queries: today's latest intraday
     /// snapshot per instrument, else the latest daily trade per instrument. Same precedence as before (intraday
     /// today wins; latest TradingTime/TradingDate, then latest ReceivedAt/SourceInsertedAt), but the "latest per

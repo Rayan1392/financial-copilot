@@ -117,7 +117,8 @@ Ideas and deferred work that are not yet a spec.
 - BUG-110 follow-up: the income sheet («درآمد سود سهام» and similar) may also continue on several sheets; the reader still reads its first page only.
 - BUG-110 follow-up: an empty template sheet (no items, only headers) raises an Error `HOLDINGS_HEADER_LAYOUT` (Ebtekar, Ahrom), which sets `NeedsReview`; it should be a Warning or nothing.
 - Feature 181 «schedule-retry»: a shareholder list TSETMC still had not published by 24:00 is never stored by the daily run, and the history backfill only reads days before each symbol's oldest list. A one-day gap backfill (owner raised 2026-12-05).
+| 14 | Feature 184 OQ-377: the plain screener question «کدام سهم‌ها هر سه عقربه‌شان سبز است؟» (all-green shares without buyers). | OQ-377, Feature 184 Gate A, 2026-12-05 | The screen (`IGreenValuationScreen`) already gives the list; needs its own card and wording. |
+| 15 | Feature 184: judge «green» at the report month end instead of today. | Feature 184 design, 2026-12-05 | Needs a stored history of the gauges (Feature 148 keeps only the latest state). |
 - Feature 185: a tiered fund fair-use multiplier (for example ×2 up to twice the limit, ×4 beyond) if one ×3 proves too blunt.
 - Feature 185: a «پرسش صندوق امروز: ۳ از ۵» counter in the sidebar credit panel.
 - Feature 185: a fair-use rule for Max (Unlimited plans deduct nothing, so a multiplier cannot apply; a hard daily cap would be a different rule).
-- Feature 185: count the Feature 184 funds answer («کدام صندوق‌ها سهم سه‌سبز خریدند») once it ships, by adding its answered status to `FundFairUsePolicy.CountedStatuses`.

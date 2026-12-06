@@ -55,18 +55,22 @@ public static class FundFairUsePolicy
     public static IReadOnlySet<string> CountedStatuses { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         FundPortfolioBillingPolicy.AnsweredStatus,
-        FundHoldersBillingPolicy.AnsweredStatus
+        FundHoldersBillingPolicy.AnsweredStatus,
+        // Feature 184 slice 1: «کدام صندوق‌ها سهام سه‌سبز خریدند؟».
+        GreenValueBuyersBillingPolicy.FundsAnsweredStatus
     };
 
     /// <summary>The capabilities whose answers settle with a counted status.</summary>
     public static IReadOnlySet<string> CapabilityCodes { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         FundPortfolioCapability.Code,
-        FundHoldersCapability.Code
+        FundHoldersCapability.Code,
+        GreenValueFundBuyersCapability.Code
     };
 
     /// <summary>The normal price of one fund answer, used for the hold before execution.</summary>
-    public static decimal NormalCredits => Math.Max(FundPortfolioBillingPolicy.CreditsPerAnswer, FundHoldersBillingPolicy.CreditsPerAnswer);
+    public static decimal NormalCredits => Math.Max(Math.Max(FundPortfolioBillingPolicy.CreditsPerAnswer, FundHoldersBillingPolicy.CreditsPerAnswer),
+        GreenValueBuyersBillingPolicy.CreditsPerAnswer);
 
     public static bool IsCounted(string? completionStatus) =>
         completionStatus is not null && CountedStatuses.Contains(completionStatus);

@@ -281,6 +281,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Feature 184: buyers of all-green shares are behind GreenValueBuyers:FundsEnabled, off by default in both modes.
+            if (route is CapabilityExecutionRoutes.GreenValueFundBuyers or CapabilityExecutionRoutes.GreenValueMajorHolderBuyers)
+            {
+                Assert.Equal(ChatCapabilityAvailability.GreenValueBuyersUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.GreenValueBuyersUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             Assert.True(inNoavaran.IsAvailable, route);
             Assert.Equal(ChatCapabilityAvailability.CyclicalWavesSupportedRoutes.Contains(route), inCyclicalWaves.IsAvailable);
             if (!inCyclicalWaves.IsAvailable)

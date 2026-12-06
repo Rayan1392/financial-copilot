@@ -117,8 +117,8 @@ AI model integrations are defined by `014-ai-model-provider-abstraction`. Billin
 Each plan gets a daily number of fund answers at the normal price; every further fund answer that Tehran day costs its
 normal price × a multiplier. Nothing is blocked.
 
-- Counted: charged, not-refunded ledger entries with status `FundPortfolioAnswered` or `FundHoldersAnswered`
-  (`FundFairUsePolicy.CountedStatuses`). Free outcomes, the free month chips inside a fund card and shareholder answers
+- Counted: charged, not-refunded ledger entries with status `FundPortfolioAnswered`, `FundHoldersAnswered` or
+  `GreenValueFundBuyersAnswered` (Feature 184 funds answer) (`FundFairUsePolicy.CountedStatuses`). Free outcomes, the free month chips inside a fund card and shareholder answers
   are not counted.
 - Day: Tehran calendar day (`TehranCalendarDay`), the same boundary as the Telegram free daily allowance.
 - Limits: plan feature `FundQuestions.FairUseDaily` (`billing_plan_capabilities.Limit`), seeded Free 2, Plus 5, Pro 10;

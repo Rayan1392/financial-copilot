@@ -29,6 +29,10 @@ public static class AskableQuestionCatalogContent
             slot: AskableQuestionSlot.Symbol, example: "فملی", v2Only: true, addedOn: new DateOnly(2026, 12, 3)),
         new("fund-exited", "funds", FundHoldersCapability.Code, $"کدام صندوق‌ها از {Slot} خارج شدند؟",
             slot: AskableQuestionSlot.Symbol, example: "فملی", v2Only: true, addedOn: new DateOnly(2026, 12, 3)),
+        // Feature 184 slice 1. The catalog shows it only while the switch GreenValueBuyers:FundsEnabled is on.
+        new("green-value-fund-buyers", "funds", GreenValueFundBuyersCapability.Code, "کدام صندوق‌ها سهام سه‌سبز خریدند؟",
+            "کدام صندوق‌ها در آخرین ماه سهامی خریدند که هر سه عقربه‌اش سبز است؟", detail: "P/E · P/S · قیمت تعادلی",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 5)),
         // Feature 179, released in v1.48.0.
         new("fund-portfolio", "funds", FundPortfolioCapability.Code, $"پرتفوی {Slot}",
             slot: AskableQuestionSlot.Fund, example: "اهرم", v2Only: true, addedOn: new DateOnly(2026, 12, 2)),
@@ -37,6 +41,10 @@ public static class AskableQuestionCatalogContent
         // the symbol menu sends.
         new("major-shareholders", "shareholders", MajorShareholdersCapability.Code, $"سهامداران عمده {Slot}",
             slot: AskableQuestionSlot.Symbol, example: "فولاد", v2Only: true, addedOn: new DateOnly(2026, 12, 4)),
+        // Feature 184 slice 2. Shown only while the switch GreenValueBuyers:MajorHoldersEnabled is on.
+        new("green-value-major-holder-buyers", "shareholders", GreenValueMajorHolderBuyersCapability.Code,
+            "کدام سهامداران عمده سهام سه‌سبز خریدند؟", detail: "۳۰ روز گذشته · P/E · P/S · قیمت تعادلی",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 6)),
 
         new("valuation-gauges", "valuation", ValuationGaugeCapability.Code, $"گیج‌های ارزش‌گذاری {Slot}",
             slot: AskableQuestionSlot.Symbol, example: "گدنا", detail: "P/E · P/S · قیمت تعادلی", v2Only: true),

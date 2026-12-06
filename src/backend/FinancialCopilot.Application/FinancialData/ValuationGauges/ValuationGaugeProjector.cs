@@ -300,12 +300,13 @@ public static class ValuationGaugeProjector
         return new ValuationGaugeCard(kind, state, reason, Source, snapshot.FetchedAtUtc, Equilibrium: facts, Geometry: geometry, Insights: insights);
     }
 
+    /// <summary>The provider status, read through the one owner of its meaning (Feature 184 <c>RatioGaugeStatus</c>).</summary>
     public static ValuationRatioPosition PositionFor(int? providerStatus) => providerStatus switch
     {
-        1 => ValuationRatioPosition.BelowMin,
-        2 => ValuationRatioPosition.MinToAverage,
-        3 => ValuationRatioPosition.AverageToMax,
-        4 => ValuationRatioPosition.AboveMax,
+        FinancialCopilot.Domain.Financial.Valuation.RatioGaugeStatus.BelowLowerBound => ValuationRatioPosition.BelowMin,
+        FinancialCopilot.Domain.Financial.Valuation.RatioGaugeStatus.LowerBoundToMean => ValuationRatioPosition.MinToAverage,
+        FinancialCopilot.Domain.Financial.Valuation.RatioGaugeStatus.MeanToUpperBound => ValuationRatioPosition.AverageToMax,
+        FinancialCopilot.Domain.Financial.Valuation.RatioGaugeStatus.AboveUpperBound => ValuationRatioPosition.AboveMax,
         _ => ValuationRatioPosition.Unranked
     };
 

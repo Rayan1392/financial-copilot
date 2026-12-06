@@ -145,7 +145,26 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFundAliasCatalog, EfCoreFundAliasCatalog>();
         services.AddScoped<IGetFundPortfolioCardUseCase, GetFundPortfolioCardUseCase>();
         // Feature 180: the funds that hold one share, from the same disclosures and the market catalog.
-        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IFundShareInstruments, FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.EfCoreFundShareInstruments>();
+        services.AddScoped<FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.EfCoreFundShareInstruments>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IFundShareInstruments>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.EfCoreFundShareInstruments>());
+        // Feature 184: funds that bought today's all-green shares; the screen through one shared ten-minute copy.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGreenValuationSourceReader,
+            FinancialCopilot.Infrastructure.Financial.GreenValueBuyers.EfCoreGreenValuationSourceReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IValuationGaugeBulkQuoteReader,
+            FinancialCopilot.Infrastructure.Financial.GreenValueBuyers.ValuationGaugeBulkQuoteReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValuationScreen>();
+        services.AddSingleton<FinancialCopilot.Infrastructure.Financial.GreenValueBuyers.GreenValuationScreenCache>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGreenValuationScreen,
+            FinancialCopilot.Infrastructure.Financial.GreenValueBuyers.CachedGreenValuationScreen>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGreenValueFundBuyersQuery,
+            FinancialCopilot.Infrastructure.Financial.GreenValueBuyers.EfCoreGreenValueFundBuyersQuery>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGetGreenValueFundBuyersCardUseCase,
+            FinancialCopilot.Application.FinancialData.GreenValueBuyers.GetGreenValueFundBuyersCardUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGreenValueMajorHolderBuyersQuery,
+            FinancialCopilot.Infrastructure.Financial.GreenValueBuyers.EfCoreGreenValueMajorHolderBuyersQuery>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGetGreenValueMajorHolderBuyersCardUseCase,
+            FinancialCopilot.Application.FinancialData.GreenValueBuyers.GetGreenValueMajorHolderBuyersCardUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IFundHoldersQuery, FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.EfCoreFundHoldersQuery>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IGetFundHoldersCardUseCase, FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.GetFundHoldersCardUseCase>();
         services.AddScoped<IInvestmentFundRepository, EfCoreInvestmentFundRepository>();

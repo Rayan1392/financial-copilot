@@ -99,6 +99,8 @@ public sealed class FundFairUse185Tests
     {
         Assert.True(FundFairUsePolicy.IsCounted(FundPortfolioBillingPolicy.AnsweredStatus));
         Assert.True(FundFairUsePolicy.IsCounted(FundHoldersBillingPolicy.AnsweredStatus));
+        Assert.True(FundFairUsePolicy.IsCounted(GreenValueBuyersBillingPolicy.FundsAnsweredStatus));
+        Assert.False(FundFairUsePolicy.IsCounted(GreenValueBuyersBillingPolicy.AnsweredStatus));
         Assert.False(FundFairUsePolicy.IsCounted(MajorShareholdersBillingPolicy.AnsweredStatus));
         Assert.False(FundFairUsePolicy.IsCounted(ShareholderHoldingsBillingPolicy.AnsweredStatus));
         Assert.False(FundFairUsePolicy.IsCounted(SemanticBillingCompletionStatus.NoData));

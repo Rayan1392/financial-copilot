@@ -66,7 +66,9 @@ changing the 1-credit base price; Max limits (Max is exempt) → `specs/backlog.
 ## Functional Requirements
 
 1. **Counted fund answer** (OQ-381): a `Charge` ledger entry of the account with `CompletionStatus` in
-   `FundFairUsePolicy.CountedStatuses` = {`FundPortfolioAnswered`, `FundHoldersAnswered`} on the current Tehran day,
+   `FundFairUsePolicy.CountedStatuses` = {`FundPortfolioAnswered`, `FundHoldersAnswered`,
+   `GreenValueFundBuyersAnswered` (Feature 184 funds answer, merged to develop 2026-12-06; the major-holders answer keeps
+   `GreenValueBuyersAnswered` and is not counted)} on the current Tehran day,
    that has no `Refund` entry pointing to it. Free outcomes, month chips, shareholders and the reverse holder question
    are not counted.
 2. **Day** (OQ-379): Tehran calendar day 00:00–24:00 Asia/Tehran, one shared helper with the Telegram free allowance.

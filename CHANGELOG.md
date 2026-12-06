@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.65.0] - 2026-12-06
+
 ### Added
 
 - ربات تلگرام: آیتم «از ساپیو چه می‌توانم بپرسم؟» به منوی ربات اضافه شد (فرمان `/ask`). یک موضوع را انتخاب کنید و روی یکی از نمونه‌ها بزنید، یا پرسش خودتان را بنویسید. `/start` و `/help` هم همین فهرست را نشان می‌دهند.
@@ -1113,7 +1115,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.64.1...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.65.0...develop
+[1.65.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.64.1...v1.65.0
 [1.64.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.64.0...v1.64.1
 [1.64.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.63.0...v1.64.0
 [1.63.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.62.0...v1.63.0

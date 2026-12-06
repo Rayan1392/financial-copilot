@@ -131,7 +131,9 @@ public static class GreenValueBuyersCardBuilder
             .OrderByDescending(row => row.NetAmount).ThenByDescending(row => row.BuyerCount).ThenBy(row => row.Symbol, StringComparer.Ordinal)
             .ToArray();
 
-        var holders = buys.GroupBy(buy => buy.Item.Key, StringComparer.Ordinal)
+        // An unnamed individual («شخص حقیقی») is a different person in each share: one row per share, named with it.
+        var holders = buys.GroupBy(buy => ShareholderName.IsUnnamedIndividual(buy.Item.Key) ? $"{buy.Item.Key}:{buy.Share.Isin}" : buy.Item.Key,
+                StringComparer.Ordinal)
             .Select(group =>
             {
                 var bought = group
@@ -139,7 +141,9 @@ public static class GreenValueBuyersCardBuilder
                         buy.Item.Kind == HolderChangeKind.Entered ? null : buy.Item.PercentDelta))
                     .OrderByDescending(share => share.NetAmount ?? 0m).ThenBy(share => share.Symbol, StringComparer.Ordinal)
                     .ToArray();
-                return new GreenValueBuyerRow(group.Key, group.First().Item.Name, null, bought.Length, bought.Sum(share => share.NetAmount ?? 0m), bought);
+                var first = group.First();
+                var name = ShareholderName.IsUnnamedIndividual(first.Item.Key) ? $"{first.Item.Name} ({first.Share.Symbol})" : first.Item.Name;
+                return new GreenValueBuyerRow(group.Key, name, null, bought.Length, bought.Sum(share => share.NetAmount ?? 0m), bought);
             })
             .OrderByDescending(row => row.NetAmount).ThenByDescending(row => row.ShareCount).ThenBy(row => row.Key, StringComparer.Ordinal)
             .ToArray();

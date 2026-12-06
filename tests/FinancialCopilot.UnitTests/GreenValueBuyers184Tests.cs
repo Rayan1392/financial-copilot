@@ -358,6 +358,30 @@ public sealed class GreenValueBuyers184Tests
     }
 
     [Fact]
+    public void AnUnnamedIndividual_IsOneHolderRowPerShare_AndASmallValueIsNotZero()
+    {
+        var individual = ShareholderName.Create("شخص حقيقي")!;
+        Assert.True(ShareholderName.IsUnnamedIndividual(individual.Key));
+        Assert.False(ShareholderName.IsUnnamedIndividual(ShareholderName.Create("بانک ملت")!.Key));
+        MajorShareholding I(decimal shares, decimal percent) => new(individual, shares, percent);
+
+        var lists = new[]
+        {
+            Lists(Akhaber, (Today.AddDays(-40), [I(1_000, 10), H("X", 1_000, 10)]), (Today.AddDays(-1), [I(1_100, 11), H("X", 1_100, 11)])),
+            Lists(Folad, (Today.AddDays(-40), [I(1_000, 10), H("X", 1_000, 10)]), (Today.AddDays(-1), [I(1_300, 13), H("X", 1_100, 11)]))
+        };
+
+        var card = GreenValueBuyersCardBuilder.BuildForHolders(
+            Screen(), GreenValueBuyersCardBuilder.CompareHolders(Screen(), lists, ShareholdingWindow.Days30), ShareholdingWindow.Days30);
+
+        Assert.Equal(3, card.Tiles.Buyers);
+        Assert.Equal(["شخص حقیقی (فولاد)", "X", "شخص حقیقی (اخابر)"], card.Buyers.Select(row => row.Name));
+        Assert.Equal(2, card.Buyers.Single(row => row.Name == "X").ShareCount);
+        Assert.Equal("کمتر از ۰٫۱", GreenValueBuyersTextComposer.About(300_000_000m));
+        Assert.Equal("حدود ۱۰", GreenValueBuyersTextComposer.About(100_000_000_000m));
+    }
+
+    [Fact]
     public void TheWindow_ComparesWithTheListInForceThen_AndAnUnchangedLatestSessionIsNoChange()
     {
         var lists = new[]

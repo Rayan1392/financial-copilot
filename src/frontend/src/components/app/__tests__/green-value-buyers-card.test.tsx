@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AssistantChatBlock } from "@/lib/chat.functions";
 import {
+  buyAmountText,
   coverageLine,
   parseGreenValueBuyersCard,
   type GreenValueBuyersCard as CardData,
@@ -272,6 +273,14 @@ function holderCard(): CardData {
     buyers: [],
   };
 }
+
+describe("buyAmountText", () => {
+  it("shows a positive value that would round to zero as less than 0.1", () => {
+    expect(buyAmountText(300_000_000)).toBe("کمتر از ۰٫۱");
+    expect(buyAmountText(1_000_000_000)).toBe("۰٫۱");
+    expect(buyAmountText(0)).toBe("۰");
+  });
+});
 
 describe("GreenValueBuyersCard for major holders (AC-07)", () => {
   it("parses the holder kind with its window and nullable values", () => {

@@ -10,6 +10,7 @@ import {
   coverageLine,
   fundPortfolioQuestion,
   gaugesQuestion,
+  buyAmountText,
   holderChangeText,
   majorShareholdersQuestion,
   windowLabel,
@@ -22,12 +23,7 @@ import {
   type GreenValueView,
 } from "@/lib/chat/green-value-buyers";
 import { jalaliDayText } from "@/lib/chat/major-shareholders";
-import {
-  billionToman,
-  fundWeightText,
-  jalaliMonthLabel,
-  persianCount,
-} from "@/lib/format/fund-portfolio";
+import { fundWeightText, jalaliMonthLabel, persianCount } from "@/lib/format/fund-portfolio";
 import { cn } from "@/lib/utils";
 
 /*
@@ -121,7 +117,7 @@ export function GreenValueBuyersCard({
         />
         <Tile
           label={holders ? "ارزش خریدهای محاسبه‌پذیر" : "خرید خالص"}
-          value={billionToman(data.tiles.netAmount)}
+          value={buyAmountText(data.tiles.netAmount)}
           unit="میلیارد تومان"
           tone="up"
         />
@@ -339,7 +335,7 @@ function ShareRows({
                 </div>
                 <div className="shrink-0 text-end">
                   <div className="text-sm font-semibold tabular-nums font-fanum text-emerald">
-                    {billionToman(row.netAmount)}
+                    {buyAmountText(row.netAmount)}
                     <span className="ms-1 text-[10px] font-normal text-muted-foreground">
                       میلیارد تومان
                     </span>
@@ -384,7 +380,7 @@ function ShareRows({
                         </span>
                         <span className="shrink-0 tabular-nums font-fanum text-emerald">
                           {buyer.netAmount !== null
-                            ? billionToman(buyer.netAmount)
+                            ? buyAmountText(buyer.netAmount)
                             : holderChangeText(buyer.change, buyer.percentDelta)}
                         </span>
                         <span className="w-14 shrink-0 text-end tabular-nums font-fanum text-muted-foreground">
@@ -473,7 +469,7 @@ function BuyerRows({
                   </div>
                 </div>
                 <div className="shrink-0 text-end text-sm font-semibold tabular-nums font-fanum text-emerald">
-                  {billionToman(row.netAmount)}
+                  {buyAmountText(row.netAmount)}
                   <span className="ms-1 text-[10px] font-normal text-muted-foreground">
                     میلیارد تومان
                   </span>
@@ -503,12 +499,17 @@ function BuyerRows({
                         <span className="font-bold text-foreground">{share.symbol}</span>{" "}
                         <span className="tabular-nums font-fanum text-emerald">
                           {share.netAmount !== null
-                            ? billionToman(share.netAmount)
+                            ? buyAmountText(share.netAmount)
                             : holderChangeText(share.change, share.percentDelta)}
                         </span>
                       </li>
                     ))}
                   </ul>
+                  <p className="text-[10px] text-muted-foreground">
+                    {holders
+                      ? "ارزش خرید به میلیارد تومان یا نوع تغییر"
+                      : "خرید خالص به میلیارد تومان"}
+                  </p>
                   {onAsk && row.symbol && (
                     <button
                       type="button"

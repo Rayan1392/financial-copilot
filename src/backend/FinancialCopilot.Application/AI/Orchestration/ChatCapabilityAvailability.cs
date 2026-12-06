@@ -63,7 +63,8 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool optionAnswersEnabled = false, bool optionContractAnalysisEnabled = false, bool optionVolatilityEnabled = false,
     bool optionScenarioEnabled = false, bool optionScreenEnabled = false, bool productionSalesTrendEnabled = false,
     bool fundPortfolioEnabled = false, bool fundHoldersEnabled = false, bool majorShareholdersEnabled = false,
-    bool greenValueFundBuyersEnabled = false, bool greenValueMajorHolderBuyersEnabled = false)
+    bool greenValueFundBuyersEnabled = false, bool greenValueMajorHolderBuyersEnabled = false,
+    bool fundCategoryListEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -96,6 +97,9 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     public const string GreenValueBuyersUnavailableReasonCode = "green_value_buyers_unavailable";
     public const string GreenValueBuyersUnavailableMessageFa = "پاسخ خریداران سهام سه‌سبز در حال حاضر فعال نیست.";
     public const string GreenValueBuyersUnavailableMessageEn = "Answers about buyers of all-green shares are not enabled.";
+    public const string FundCategoryListUnavailableReasonCode = "fund_category_list_unavailable";
+    public const string FundCategoryListUnavailableMessageFa = "فهرست صندوق‌ها بر اساس دسته در حال حاضر فعال نیست.";
+    public const string FundCategoryListUnavailableMessageEn = "Fund lists by category are not enabled.";
     public const string FundHoldersUnavailableReasonCode = "fund_holders_unavailable";
     public const string FundHoldersUnavailableMessageFa = "پاسخ صندوق‌های دارندهٔ یک سهم در حال حاضر فعال نیست.";
     public const string FundHoldersUnavailableMessageEn = "Answers about the funds holding a share are not enabled.";
@@ -177,6 +181,12 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         FundHoldersUnavailableReasonCode,
         FundHoldersUnavailableMessageFa,
         FundHoldersUnavailableMessageEn);
+
+    private static readonly ChatCapabilityAvailabilityOutcome FundCategoryListUnavailable = new(
+        ChatCapabilityAvailabilityStatus.UnavailableForProvider,
+        FundCategoryListUnavailableReasonCode,
+        FundCategoryListUnavailableMessageFa,
+        FundCategoryListUnavailableMessageEn);
 
     private static readonly ChatCapabilityAvailabilityOutcome GreenValueBuyersUnavailable = new(
         ChatCapabilityAvailabilityStatus.UnavailableForProvider,
@@ -262,6 +272,11 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         if (executionRoute == CapabilityExecutionRoutes.GreenValueMajorHolderBuyers)
             return greenValueMajorHolderBuyersEnabled ? ChatCapabilityAvailabilityOutcome.Available : GreenValueBuyersUnavailable;
 
+        // Feature 187: the category list reads the stored classifications and quotes, whatever the chat provider; behind
+        // FundCategories:ChatEnabled.
+        if (executionRoute == CapabilityExecutionRoutes.FundCategoryList)
+            return fundCategoryListEnabled ? ChatCapabilityAvailabilityOutcome.Available : FundCategoryListUnavailable;
+
         // Feature 159: an overridden capability is judged by its own source's matrix.
         return SourceFor(executionRoute) switch
         {
@@ -291,6 +306,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         ProductionSalesTrendUnavailableReasonCode => persian ? ProductionSalesTrendUnavailableMessageFa : ProductionSalesTrendUnavailableMessageEn,
         FundPortfolioUnavailableReasonCode => persian ? FundPortfolioUnavailableMessageFa : FundPortfolioUnavailableMessageEn,
         FundHoldersUnavailableReasonCode => persian ? FundHoldersUnavailableMessageFa : FundHoldersUnavailableMessageEn,
+        FundCategoryListUnavailableReasonCode => persian ? FundCategoryListUnavailableMessageFa : FundCategoryListUnavailableMessageEn,
         GreenValueBuyersUnavailableReasonCode => persian ? GreenValueBuyersUnavailableMessageFa : GreenValueBuyersUnavailableMessageEn,
         MajorShareholdersUnavailableReasonCode => persian ? MajorShareholdersUnavailableMessageFa : MajorShareholdersUnavailableMessageEn,
         UnavailableForProviderReasonCode => persian ? UnavailableForProviderMessageFa : UnavailableForProviderMessageEn,

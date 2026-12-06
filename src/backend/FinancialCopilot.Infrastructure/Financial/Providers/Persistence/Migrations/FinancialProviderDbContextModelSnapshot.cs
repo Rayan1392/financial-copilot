@@ -236,6 +236,69 @@ namespace FinancialCopilot.Infrastructure.Financial.Providers.Persistence.Migrat
                     b.ToTable("FundBankDepositPositions", (string)null);
                 });
 
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundClassificationRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("ClassifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid?>("InvestmentFundId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReviewReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ReviewedByActorId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("SuggestedCategory")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("TradingInstrumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Category");
+
+                    b.HasIndex(new[] { "InvestmentFundId" }, "UX_FundClassifications_InvestmentFundId")
+                        .IsUnique()
+                        .HasFilter("\"InvestmentFundId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "TradingInstrumentId" }, "UX_FundClassifications_TradingInstrumentId")
+                        .IsUnique()
+                        .HasFilter("\"TradingInstrumentId\" IS NOT NULL");
+
+                    b.ToTable("FundClassifications", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FundClassifications_OneKey", "(\"TradingInstrumentId\" IS NULL) <> (\"InvestmentFundId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FundCommodityCertificatePositionRow", b =>
                 {
                     b.Property<Guid>("Id")

@@ -114,6 +114,8 @@ public sealed class FundFairUse185Tests
         var fundCapabilities = AskableQuestionCatalogContent.Questions
             .Where(question => question.TopicId == "funds")
             .Select(question => question.CapabilityCode)
+            // Feature 187 (OQ-394, owner 2026-12-06): the category list reads no fund portfolio and is not counted.
+            .Where(code => code != FundCategoryListCapability.Code)
             .Distinct()
             .ToArray();
 

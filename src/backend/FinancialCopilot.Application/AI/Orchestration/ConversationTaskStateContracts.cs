@@ -174,7 +174,8 @@ public sealed class ConversationDialogueGate(
     IFundHoldersMatcher? fundHoldersMatcher = null,
     IMajorShareholdersMatcher? majorShareholdersMatcher = null,
     IShareholderHoldingsMatcher? shareholderHoldingsMatcher = null,
-    IGreenValueBuyersMatcher? greenValueBuyersMatcher = null) : IConversationDialogueGate
+    IGreenValueBuyersMatcher? greenValueBuyersMatcher = null,
+    IFundCategoryMatcher? fundCategoryMatcher = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -210,7 +211,12 @@ public sealed class ConversationDialogueGate(
         // taken before every other fixed rule (the gauge rules would otherwise ask for a share).
         var greenValueBuyersCode = isV2 && capabilityRegistry is not null ? greenValueBuyersMatcher?.Match(request) : null;
         var greenValueBuyers = greenValueBuyersCode is not null;
-        var otherRules = isV2 && !greenValueBuyers;
+        // Feature 187: «فهرست صندوق‌های درآمد ثابت» before the fund portfolio rules, whose BUG-100 typo path would read
+        // «درآمد ثابت» as a mistyped fund name. The rule matches only category words with framing words around them.
+        var fundCategory = isV2 && !greenValueBuyers && capabilityRegistry is not null && fundCategoryMatcher is not null
+            ? await fundCategoryMatcher.MatchAsync(request, cancellationToken)
+            : null;
+        var otherRules = isV2 && !greenValueBuyers && fundCategory is null;
         var gaugeRequest = otherRules ? TryMatchValuationGauges(request) : null;
         // Feature 170: analytics wordings («تحلیل ضمخا9021», «نوسان اخابر», follow-ups) are tried before Feature 168's rules.
         var analyticsRequest = otherRules && gaugeRequest is null
@@ -265,6 +271,9 @@ public sealed class ConversationDialogueGate(
         var earlyInterpretation = (!greenValueBuyers || capabilityRegistry is null
                 ? null
                 : GreenValueBuyersIntentRules.BuildInterpretation(request.Message, greenValueBuyersCode!, capabilityRegistry.Version))
+            ?? (fundCategory is null || capabilityRegistry is null
+                ? null
+                : FundCategoryIntentRules.BuildInterpretation(request.Message, capabilityRegistry.Version))
             ?? (gaugeRequest is null || capabilityRegistry is null
                 ? null
                 : ValuationGaugeIntentRules.BuildInterpretation(request.Message, gaugeRequest, capabilityRegistry.Version))
@@ -1559,7 +1568,8 @@ public sealed class ConversationDialogueGate(
         MajorShareholdersCapability.Code,
         ShareholderHoldingsCapability.Code,
         GreenValueFundBuyersCapability.Code,
-        GreenValueMajorHolderBuyersCapability.Code
+        GreenValueMajorHolderBuyersCapability.Code,
+        FundCategoryListCapability.Code
     };
 
     private static bool IsRecordedAsRouted(string? capability) =>

@@ -165,6 +165,24 @@ public static class ServiceCollectionExtensions
             FinancialCopilot.Infrastructure.Financial.GreenValueBuyers.EfCoreGreenValueMajorHolderBuyersQuery>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGetGreenValueMajorHolderBuyersCardUseCase,
             FinancialCopilot.Application.FinancialData.GreenValueBuyers.GetGreenValueMajorHolderBuyersCardUseCase>();
+        // Feature 187: fund categories (stored classification, admin tab, daily run, category list in chat).
+        services.AddOptions<FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoriesOptions>()
+            .BindConfiguration(FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoriesOptions.SectionName)
+            .Validate(options => options.ListCacheSeconds is >= 0 and <= 86400, "FundCategories:ListCacheSeconds must be 0-86400.")
+            .ValidateOnStart();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundCatalog.IFundClassificationStore,
+            FinancialCopilot.Infrastructure.Financial.Providers.Persistence.EfCoreFundClassificationStore>();
+        services.AddScoped<FinancialCopilot.Infrastructure.Financial.FundCatalog.EfCoreFundCatalogReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundCatalog.IFundUniverseReader>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.FundCatalog.EfCoreFundCatalogReader>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundCatalog.IFundCategoryCatalogReader>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.FundCatalog.EfCoreFundCatalogReader>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundCatalog.IFundCategoryCatalogCache>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.FundCatalog.EfCoreFundCatalogReader>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundCatalog.IFundCategoryAdminUseCases,
+            FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryAdminUseCases>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundCatalog.IGetFundCategoryListCardUseCase,
+            FinancialCopilot.Application.FinancialData.FundCatalog.GetFundCategoryListCardUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IFundHoldersQuery, FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.EfCoreFundHoldersQuery>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IGetFundHoldersCardUseCase, FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.GetFundHoldersCardUseCase>();
         services.AddScoped<IInvestmentFundRepository, EfCoreInvestmentFundRepository>();

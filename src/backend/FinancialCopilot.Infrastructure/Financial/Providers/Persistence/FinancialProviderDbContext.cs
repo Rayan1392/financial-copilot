@@ -38,6 +38,9 @@ public sealed class FinancialProviderDbContext(DbContextOptions<FinancialProvide
     public DbSet<FundPortfolioImportPreviewRow> FundPortfolioImportPreviews => Set<FundPortfolioImportPreviewRow>();
     public DbSet<FundPortfolioCodalFetchRunRow> FundPortfolioCodalFetchRuns => Set<FundPortfolioCodalFetchRunRow>();
     public DbSet<FundPortfolioCodalFetchItemRow> FundPortfolioCodalFetchItems => Set<FundPortfolioCodalFetchItemRow>();
+    /// <summary>Feature 187: the category of each fund.</summary>
+    public DbSet<FundClassificationRow> FundClassifications =>
+        Set<FundClassificationRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(

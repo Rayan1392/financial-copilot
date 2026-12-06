@@ -35,6 +35,7 @@ import {
   fundHoldersImageFileName,
   shareholderHoldingsImageFileName,
   greenValueBuyersImageFileName,
+  fundCategoryListImageFileName,
   fundPortfolioImageFileName,
   gaugeImageFileName,
   productMixImageFileName,
@@ -55,6 +56,7 @@ import { FundHoldersCard } from "@/components/app/fund-holders-card";
 import { MajorShareholdersCard } from "@/components/app/major-shareholders-card";
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
 import { GreenValueBuyersCard } from "@/components/app/green-value-buyers-card";
+import { FundCategoryListCard } from "@/components/app/fund-category-list-card";
 import type { GreenValueView } from "@/lib/chat/green-value-buyers";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
 import type { MajorShareholdersView, MajorShareholdersWindow } from "@/lib/chat/major-shareholders";
@@ -384,6 +386,18 @@ function AssistantBlock({
         ),
       }
     : undefined;
+  // Feature 187: the fund category list replaces its text on screen; the picture shows the first page.
+  const fundCategoryList = block.fundCategoryList ?? null;
+  const fundCategoryImage = fundCategoryList
+    ? {
+        content: <FundCategoryListCard data={fundCategoryList} />,
+        width: 560,
+        fileName: fundCategoryListImageFileName(
+          fundCategoryList.categoryLabel,
+          fundCategoryList.pricesAsOfJalali,
+        ),
+      }
+    : undefined;
   const financialStatementAnalysis = block.financialStatementAnalysisResult;
   const dailyTradesSource = "منبع: آمار معاملات روزانه";
   const sourceMatch = message.match(/\s*(منبع: آمار معاملات روزانه)[.。]?\s*$/u);
@@ -429,7 +443,8 @@ function AssistantBlock({
     !fundHolders &&
     !majorShareholders &&
     !shareholderHoldings &&
-    !greenValueBuyers;
+    !greenValueBuyers &&
+    !fundCategoryList;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
   // comparison renders its full table, also where the screen shows cards.
@@ -452,6 +467,7 @@ function AssistantBlock({
     fundHoldersImage ??
     holdingsImage ??
     greenValueImage ??
+    fundCategoryImage ??
     (markdownPicture
       ? {
           ...markdownPicture,
@@ -511,7 +527,8 @@ function AssistantBlock({
           fundHolders ||
           majorShareholders ||
           shareholderHoldings ||
-          greenValueBuyers) && (
+          greenValueBuyers ||
+          fundCategoryList) && (
           <div className="space-y-1">
             {showsMarkdown && (
               <MarkdownMessage content={displayMessage} direction={isRtlMessage ? "rtl" : "ltr"} />
@@ -563,6 +580,14 @@ function AssistantBlock({
                 data={greenValueBuyers}
                 view={greenValueView}
                 onViewChange={setGreenValueView}
+                onAsk={
+                  readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
+                }
+              />
+            )}
+            {fundCategoryList && (
+              <FundCategoryListCard
+                data={fundCategoryList}
                 onAsk={
                   readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
                 }

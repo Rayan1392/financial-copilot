@@ -26,6 +26,7 @@ export const BACKFILL_REASON_LABELS: Record<string, string> = {
   "rights-row-missing": "نماد حق تقدم در جدول نمادها نیست",
   "retired-symbol": "نماد قدیمی حذف‌شده",
   "mapping-points-to-share": "نگاشت ذخیره‌شده حق تقدم را به خود سهم وصل کرده",
+  "preferred-unit": "واحد ممتاز صندوق؛ واحد معاملاتی نیست",
 };
 
 /** The rule counts in a fixed order, «نیاز به بررسی» last. */

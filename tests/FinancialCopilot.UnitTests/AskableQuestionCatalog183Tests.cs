@@ -40,8 +40,9 @@ public sealed class AskableQuestionCatalog183Tests
         Assert.Equal(
             ["صندوق‌ها", "سهامداران", "ارزش‌گذاری", "صورت‌های مالی", "تولید و فروش", "اختیار معامله"],
             AskableQuestionCatalogContent.Topics.OrderBy(topic => topic.Order).Select(topic => topic.Title));
-        // OQ-348 approved 18 questions; the owner added «سهامداران عمده ‹نماد›» on 2026-12-04.
-        Assert.Equal(21, AskableQuestionCatalogContent.Questions.Count);
+        // OQ-348 approved 18 questions; the owner added «سهامداران عمده ‹نماد›» on 2026-12-04; Feature 187 added the
+        // fixed-income and leveraged fund lists (Gate B, 2026-12-06).
+        Assert.Equal(23, AskableQuestionCatalogContent.Questions.Count);
     }
 
     // ---- Change funds-experimental-mark: «آزمایشی» topics ----
@@ -305,6 +306,8 @@ public sealed class AskableQuestionCatalog183Tests
                 ? null : GreenValueMajorHolderBuyersCapability.Code,
             ["green-value-fund-buyers"] = message => GreenValueBuyersIntentRules.TryMatch(message) ? GreenValueFundBuyersCapability.Code : null,
             ["major-shareholders"] = message => MajorShareholdersIntentRules.TryMatch(message) is null ? null : MajorShareholdersCapability.Code,
+            ["fund-category-fixed-income"] = message => FundCategoryIntentRules.TryMatch(message, []) is null ? null : FundCategoryListCapability.Code,
+            ["fund-category-leveraged"] = message => FundCategoryIntentRules.TryMatch(message, []) is null ? null : FundCategoryListCapability.Code,
             ["valuation-gauges"] = message => ValuationGaugeIntentRules.TryMatch(message) is null ? null : ValuationGaugeCapability.Code,
             ["industry-comparison"] = message => PeerComparisonIntentRules.IsExplicitComparison(message)
                 ? ChatCapabilityAvailability.PeerComparisonCapabilityCode : null,

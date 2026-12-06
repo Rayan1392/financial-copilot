@@ -1,6 +1,6 @@
 # Tasks: Fund Categories, Category Lists In Chat, And A Fund-Types Guide
 
-Status: Gate A: Approved by Kamran on 2026-12-06 — plan proposed, Gate B not approved
+Status: Gate B: Approved by Kamran on 2026-12-06 (decision card «تأیید Gate B»)
 
 ## Feature Folder
 

@@ -33,6 +33,11 @@ public static class AskableQuestionCatalogContent
         new("green-value-fund-buyers", "funds", GreenValueFundBuyersCapability.Code, "کدام صندوق‌ها سهام سه‌سبز خریدند؟",
             "کدام صندوق‌ها در آخرین ماه سهامی خریدند که هر سه عقربه‌اش سبز است؟", detail: "P/E · P/S · قیمت تعادلی",
             v2Only: true, addedOn: new DateOnly(2026, 12, 5)),
+        // Feature 187. Shown only while the switch FundCategories:ChatEnabled is on.
+        new("fund-category-fixed-income", "funds", FundCategoryListCapability.Code, "فهرست صندوق‌های درآمد ثابت",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 6)),
+        new("fund-category-leveraged", "funds", FundCategoryListCapability.Code, "فهرست صندوق‌های اهرمی",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 6)),
         // Feature 179, released in v1.48.0.
         new("fund-portfolio", "funds", FundPortfolioCapability.Code, $"پرتفوی {Slot}",
             slot: AskableQuestionSlot.Fund, example: "اهرم", v2Only: true, addedOn: new DateOnly(2026, 12, 2)),

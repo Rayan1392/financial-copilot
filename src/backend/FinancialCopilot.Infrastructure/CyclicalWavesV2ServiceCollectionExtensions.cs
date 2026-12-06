@@ -144,6 +144,10 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<IConversationalCapabilityExecutor, GreenValueFundBuyersCapabilityExecutor>();
         // Slice 2: the same for major shareholders; behind GreenValueBuyers:MajorHoldersEnabled.
         services.AddScoped<IConversationalCapabilityExecutor, GreenValueMajorHolderBuyersCapabilityExecutor>();
+        // Feature 187: «فهرست صندوق‌های X» from the stored fund categories; behind FundCategories:ChatEnabled.
+        services.AddScoped<IFundCategoryMatcher, FundCategoryMatcher>();
+        services.AddSingleton<IFundCategoryListObserver, FinancialCopilot.Infrastructure.Financial.FundCatalog.FundCategoryListTelemetry>();
+        services.AddScoped<IConversationalCapabilityExecutor, FundCategoryListCapabilityExecutor>();
         var optionAnalyticsSection = FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsOptions.SectionName;
         services.AddSingleton<IChatCapabilityAvailability>(new ChatCapabilityAvailability(
             financialData.ChatProvider, capabilitySources, relativeValuationEnabled, valuationGaugeCardsEnabled,
@@ -163,7 +167,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             configuration.GetValue<bool>(
                 $"{FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersOptions.SectionName}:FundsEnabled"),
             configuration.GetValue<bool>(
-                $"{FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersOptions.SectionName}:MajorHoldersEnabled")));
+                $"{FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersOptions.SectionName}:MajorHoldersEnabled"),
+            configuration.GetValue<bool>(
+                $"{FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoriesOptions.SectionName}:ChatEnabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

@@ -213,6 +213,13 @@ services:
         OptionAnswers__RefreshMinimumGapSeconds: ${OPTION_ANSWERS_REFRESH_MINIMUM_GAP_SECONDS:-15}
         # Feature 173: public options guide address, the last line of option text answers; empty = no line.
         OptionAnswers__GuideUrl: ${OPTION_GUIDE_URL:-}
+        # Feature 186: the Sapio guide answer on the generic «نمی‌توانم پاسخ بدهم» reply; off until turned on. Free for the
+        # user; at most ProductGuide__DailyLimitPerUser answers per user and Tehran day.
+        ProductGuide__Enabled: ${PRODUCT_GUIDE_ENABLED:-false}
+        ProductGuide__Model: ${PRODUCT_GUIDE_MODEL:-gpt-6-luna}
+        ProductGuide__DailyLimitPerUser: ${PRODUCT_GUIDE_DAILY_LIMIT_PER_USER:-20}
+        # Absolute https address of the guide page, the last line of guide answers and Telegram /help; empty = no line.
+        ProductGuide__GuideUrl: ${PRODUCT_GUIDE_URL:-}
         # Feature 170: option contract analytics and underlying volatility answers; each off until turned on.
         OptionAnalytics__ContractAnalysisEnabled: ${OPTION_ANALYTICS_CONTRACT_ANALYSIS_ENABLED:-false}
         OptionAnalytics__VolatilityEnabled: ${OPTION_ANALYTICS_VOLATILITY_ENABLED:-false}

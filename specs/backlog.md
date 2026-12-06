@@ -123,3 +123,5 @@ Ideas and deferred work that are not yet a spec.
 - Feature 185: a tiered fund fair-use multiplier (for example ×2 up to twice the limit, ×4 beyond) if one ×3 proves too blunt.
 - Feature 185: a «پرسش صندوق امروز: ۳ از ۵» counter in the sidebar credit panel.
 - Feature 185: a fair-use rule for Max (Unlimited plans deduct nothing, so a multiplier cannot apply; a hard daily cap would be a different rule).
+- Feature 186: a `guide_answer` marker in the admin conversation log (payload field, admin API filter and column) for turns that got a guide answer; today the structured log line «Product guide answer evaluated» carries it.
+- Feature 186: a «باز کردن راهنمای ساپیو» follow-up action on guide answers, if the plain link line proves too easy to miss.

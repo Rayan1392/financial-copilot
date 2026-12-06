@@ -101,6 +101,8 @@ public static class CapabilityExecutionRoutes
     public const string GreenValueFundBuyers = "green_value_fund_buyers";
     // Feature 184 slice 2: major shareholders that entered or raised their holding of today's all-green shares (V2, gate routed).
     public const string GreenValueMajorHolderBuyers = "green_value_major_holder_buyers";
+    // Feature 187: the funds of one category («فهرست صندوق‌های درآمد ثابت») (V2, gate routed).
+    public const string FundCategoryList = "fund_category_list";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -111,7 +113,7 @@ public static class CapabilityExecutionRoutes
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
         OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, ProductionSalesTrend,
         FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers,
-        GreenValueMajorHolderBuyers
+        GreenValueMajorHolderBuyers, FundCategoryList
     };
 }
 
@@ -397,6 +399,11 @@ public static class InitialConversationalCapabilityCatalog
             [Example("en", "which major shareholders bought shares with all three gauges green"),
                 Example("fa", "کدام سهامداران عمده سهام سه‌سبز خریدند؟")],
             [], [], false) with { GateRoutedOnly = true },
+        // Feature 187: the funds of one category, sorted by market value; gate routed only, the category is read from the text.
+        Definition(FundCategoryListCapability.Code, CapabilityExecutionRoutes.FundCategoryList, "list", "fund-category-list",
+            [Alias("en", "funds of one category"), Alias("fa", "فهرست صندوق‌های یک دسته")],
+            [Example("en", "list of fixed income funds"), Example("fa", "فهرست صندوق‌های درآمد ثابت")],
+            [], [], false) with { GateRoutedOnly = true },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -455,6 +462,7 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.MajorShareholders => ["canonical_company_identity", "tsetmc_major_shareholder_snapshots"],
         CapabilityExecutionRoutes.ShareholderHoldings => ["tsetmc_major_shareholder_snapshots"],
         CapabilityExecutionRoutes.GreenValueFundBuyers => ["cyclicalwaves_v2_gauge_snapshots", "canonical_trade_prices", "fund_monthly_portfolio_reports"],
+        CapabilityExecutionRoutes.FundCategoryList => ["fund_classifications", "canonical_trade_prices"],
         CapabilityExecutionRoutes.GreenValueMajorHolderBuyers => ["cyclicalwaves_v2_gauge_snapshots", "canonical_trade_prices",
             "tsetmc_major_shareholder_snapshots"],
         _ => throw new InvalidOperationException($"No governed data requirements exist for route '{route}'.")

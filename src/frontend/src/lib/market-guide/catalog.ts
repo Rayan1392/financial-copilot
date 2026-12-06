@@ -4,7 +4,8 @@ export type GuideAction =
   | "events"
   | "telegram"
   | "support"
-  | "options-guide";
+  | "options-guide"
+  | "funds-guide";
 
 export interface GuideImage {
   alt: string;
@@ -243,6 +244,21 @@ export const marketGuideGroups: readonly GuideGroup[] = [
           "اختیار معامله را از پایه یاد بگیرید: اجزای قرارداد، اهرم، نوسان، مدل بلک\u2060–\u2060شولز و یونانی‌ها، با مثال فرضی و پرسش نمونه در هر بخش.",
         prompt: "اختیار معامله اخابر را نشان بده",
         action: "options-guide",
+      },
+    ],
+  },
+  {
+    // Feature 187: the fund types guide has its own page; this entry opens it.
+    id: "funds",
+    title: "صندوق‌ها",
+    examples: [
+      {
+        id: "funds-guide",
+        title: "راهنمای انواع صندوق‌ها",
+        description:
+          "سهامی عادی، شاخصی، بخشی، اهرمی، مختلط، درآمد ثابت، طلا و دسته‌های دیگر را بشناسید و فهرست صندوق‌های هر دسته را در چت بپرسید.",
+        prompt: "فهرست صندوق‌های درآمد ثابت",
+        action: "funds-guide",
       },
     ],
   },

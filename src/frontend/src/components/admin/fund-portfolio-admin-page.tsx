@@ -42,6 +42,7 @@ import { FundSymbolBackfillPanel } from "./fund-symbol-backfill-panel";
 import { FundStoredRebuildPanel } from "./fund-stored-rebuild-panel";
 import { FundStoredReprocessPanel } from "./fund-stored-reprocess-panel";
 import { UnlistedFundCleanupPanel } from "./unlisted-fund-cleanup-panel";
+import { FundCategoriesPanel } from "./fund-categories-panel";
 import {
   compareFundsBySymbol,
   fundOptionLabel,
@@ -432,6 +433,8 @@ export function FundPortfolioAdminPage() {
       <FundStoredRebuildPanel onApplied={loadFunds} />
 
       <UnlistedFundCleanupPanel onApplied={loadFunds} />
+
+      <FundCategoriesPanel />
 
       <FundsTable
         funds={funds}

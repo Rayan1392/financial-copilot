@@ -38,6 +38,8 @@ public static class AiQueryBillingOperationSelector
                 // Feature 184: one credit per card that lists a share.
                 GreenValueFundBuyersCapability.Code => DefaultOperationCode,
                 GreenValueMajorHolderBuyersCapability.Code => DefaultOperationCode,
+                // Feature 187: one credit per category list with a fund (OQ-394).
+                FundCategoryListCapability.Code => DefaultOperationCode,
                 _ => DefaultOperationCode
             };
         }

@@ -4,16 +4,21 @@ import { guideDestination, guideReturnPath, parseGuideSearch } from "./navigatio
 import { safeInternalPath } from "@/lib/safe-redirect";
 
 describe("market guide navigation", () => {
-  it("contains six groups, sixteen unique examples and fourteen captures", () => {
+  it("contains seven groups, seventeen unique examples and fourteen captures", () => {
     const examples = marketGuideGroups.flatMap((group) => group.examples);
-    expect(marketGuideGroups).toHaveLength(6);
-    expect(examples).toHaveLength(16);
-    expect(new Set(examples.map((example) => example.id)).size).toBe(16);
+    expect(marketGuideGroups).toHaveLength(7);
+    expect(examples).toHaveLength(17);
+    expect(new Set(examples.map((example) => example.id)).size).toBe(17);
     expect(examples.filter((example) => example.image)).toHaveLength(14);
     expect(examples.filter((example) => !example.image).map((example) => example.id)).toEqual([
       "options-guide",
+      "funds-guide",
       "telegram",
     ]);
+  });
+
+  it("opens the fund types guide (Feature 187)", () => {
+    expect(guideDestination("funds-guide", "desktop")).toEqual({ to: "/funds-guide" });
   });
 
   it("opens the options learning guide in the reader's workspace (Feature 173)", () => {

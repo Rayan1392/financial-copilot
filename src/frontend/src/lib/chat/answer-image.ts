@@ -125,3 +125,12 @@ export function comparisonImageFileName(): string {
 export function productMixImageFileName(symbol: string): string {
   return `ترکیب-فروش-${safeFileSymbol(symbol)}-${exportDate().replaceAll("/", "-")}.png`;
 }
+
+/** Feature 187: file name of a shared fund category list picture: the category and the day of its prices. */
+export function fundCategoryListImageFileName(
+  categoryLabel: string,
+  pricesAsOfJalali: string | null,
+): string {
+  const day = pricesAsOfJalali ? `-${pricesAsOfJalali.replaceAll("/", "-")}` : "";
+  return `صندوق‌های-${categoryLabel.replaceAll(" ", "-")}${day}.png`;
+}

@@ -126,6 +126,8 @@ builder.Services
 builder.Services
     .AddOptions<ComprehensiveAnalysisBlogOptions>()
     .BindConfiguration(ComprehensiveAnalysisBlogOptions.SectionName);
+// Feature 187: the daily fund category run lives in the worker process only (the API shares the infrastructure).
+builder.Services.AddHostedService<FinancialCopilot.Infrastructure.Financial.FundCatalog.FundCategoryClassificationWorker>();
 builder.Services.AddHostedService<Worker>();
 builder.Services.AddHostedService<DataSyncConsumerWorker>();
 builder.Services.AddHostedService<MonthlyActivityBackfillOutboxWorker>();

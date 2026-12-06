@@ -289,6 +289,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Feature 187: fund lists by category are behind FundCategories:ChatEnabled, off by default in both modes.
+            if (route == CapabilityExecutionRoutes.FundCategoryList)
+            {
+                Assert.Equal(ChatCapabilityAvailability.FundCategoryListUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.FundCategoryListUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             Assert.True(inNoavaran.IsAvailable, route);
             Assert.Equal(ChatCapabilityAvailability.CyclicalWavesSupportedRoutes.Contains(route), inCyclicalWaves.IsAvailable);
             if (!inCyclicalWaves.IsAvailable)

@@ -207,7 +207,21 @@ public sealed record ProductGuideFallbackRequest(
     string ReasonCode,
     string ReplyLanguage,
     bool ReportDiscussionApplied,
-    bool AnalysisOfferAttached);
+    bool AnalysisOfferAttached,
+    ProductGuideTurnKind Kind = ProductGuideTurnKind.GenericNonAnswer);
+
+/// <summary>Which reply the guide answer may replace.</summary>
+public enum ProductGuideTurnKind
+{
+    /// <summary>The generic «این پرسش را نمی‌توانم…» reply (Feature 186).</summary>
+    GenericNonAnswer,
+
+    /// <summary>
+    /// Change «free-non-answers-and-where-questions» R2: a «… کجاست؟» question without a symbol whose reply is a
+    /// clarification, a disambiguation, a no-data or a fixed text. Only a model answer about Sapio replaces it.
+    /// </summary>
+    WhereQuestion
+}
 
 /// <summary>The handler's result: <see cref="Text"/> is null when the reply stays unchanged.</summary>
 public sealed record ProductGuideFallbackResult(

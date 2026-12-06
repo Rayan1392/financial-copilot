@@ -3,6 +3,14 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.64.0
+
+- Released on 2026-12-06 (MINOR: two Added). Feature 184 green-valuation buyers, funds (PR #34) and major holders
+  (PR #35), switches `GreenValueBuyers:FundsEnabled` / `MajorHoldersEnabled` default off until the owner's AC-11 check;
+  the lines ship now because turning a switch on needs no release. Feature 185 fund fair-use (PR #36,
+  `FUND_FAIR_USE_MODE` default Off, data-only seed migration) has no user-facing line until Enforced. Telegram `/ask`
+  line still held back under `[Unreleased]`.
+
 ## Release 1.61.0
 
 - Released on 2026-12-05 (MINOR: one Added, three Fixed). One tag for everything on develop at the owner's request:

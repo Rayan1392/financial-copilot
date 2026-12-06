@@ -1,6 +1,6 @@
 # Design Proposal: Sapio Product Guide («راهنمای ساپیو») and Guide-Grounded Answer to Unsupported Questions
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-06 (decision card «تأیید با پیشنهادها»: OQ-387–OQ-390 as proposed)
 
 ## Feature Folder
 

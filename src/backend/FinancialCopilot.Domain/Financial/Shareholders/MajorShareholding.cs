@@ -37,6 +37,14 @@ public sealed record ShareholderName
         return new ShareholderName(display, key);
     }
 
+    /// <summary>
+    /// TSETMC lists every natural person as «شخص حقیقی» without a name, so one such key stands for different people in
+    /// different shares; across shares it must not be read as one holder.
+    /// </summary>
+    public static bool IsUnnamedIndividual(string key) => string.Equals(key, UnnamedIndividualKey, StringComparison.Ordinal);
+
+    private static readonly string UnnamedIndividualKey = PersianSymbolNormalizer.Normalize("شخص حقیقی");
+
     public bool Equals(ShareholderName? other) => other is not null && other.Key == Key;
 
     public override int GetHashCode() => Key.GetHashCode(StringComparison.Ordinal);

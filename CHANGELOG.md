@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.67.0] - 2026-12-06
+
 ### Added
 
 - صفحهٔ «راهنمای انواع صندوق‌ها» اضافه شد: صندوق‌های سهامی عادی، شاخصی، بخشی، اهرمی، مختلط، درآمد ثابت، طلا، نقره، املاک و دسته‌های دیگر به زبان ساده، همراه با تفاوت صندوق قابل معامله و صدور و ابطالی و فاصلهٔ قیمت با ارزش خالص دارایی. از «راهنمای بازار» و «راهنمای ساپیو» بازش کنید؛ بدون ورود هم باز می‌شود.
@@ -1137,7 +1139,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.1...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.67.0...develop
+[1.67.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.1...v1.67.0
 [1.66.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.0...v1.66.1
 [1.66.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.65.0...v1.66.0
 [1.65.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.64.1...v1.65.0

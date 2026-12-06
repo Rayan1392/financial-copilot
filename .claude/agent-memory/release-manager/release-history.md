@@ -3,6 +3,12 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.67.0
+
+- Released on 2026-12-06 (MINOR: Added + Fixed). Feature 187 fund categories (PR #41, #43; switches off; only the
+  /funds-guide page line ships, the chat line waits for ChatEnabled), BUG-114 fund-unit symbols (PR #44), Feature 186
+  change free non-answers (BUG-115) + guide answers for where-questions (PR #45). Prod also carries the v1.66.1 hotfix.
+
 ## Release 1.66.1
 
 - Released on 2026-12-06 (PATCH: Fixed, hotfix cut from prod, not develop, because develop holds unreleased

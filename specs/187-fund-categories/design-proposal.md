@@ -1,6 +1,6 @@
 # Design Proposal: Fund Categories, Category Lists In Chat, And A Fund-Types Guide («دسته‌بندی صندوق‌ها»)
 
-Status: Proposed — not approved (waiting for Gate A)
+Status: Gate A: Approved by Kamran on 2026-12-06 (decision card «تأیید با پیشنهادها»: OQ-391–OQ-395 as proposed)
 
 ## Feature Folder
 
@@ -144,7 +144,7 @@ The owner reviews the text before it ships (content gate in Gate B).
   route with the switch on; plus negative cases («پرتفوی اهرم», «صندوق اهرمی کاریزما», «اهرم مؤثر ضمخا9021»).
 - Architecture tests stay green; the domain module references no Infrastructure type.
 
-## Open Questions (to be numbered OQ-391+ in `specs/open-questions.md` after Gate A)
+## Open Questions (OQ-391–OQ-395 in `specs/open-questions.md`; answered at Gate A as proposed)
 
 - OQ-A: the category list above (16 incl. Unknown), or merge some (e.g. silver into commodity, drop «پروژه»)?
 - OQ-B: phase 1 sources A+B+C only (exchange-traded funds + Sapio's funds), or also add an external fund-list provider
@@ -159,7 +159,20 @@ The owner reviews the text before it ships (content gate in Gate B).
 - `FundTypeTitle` may be empty or coarse for funds → then source C carries more weight; D1 tells us before Gate B.
 - Category words collide with fund names («اهرم» is a symbol) → the yield-to-catalog rule and the regression set.
 
-## Discovery Tasks Before Gate B
+## Discovery After Gate A (2026-12-06, prod admin instrument search, read-only)
+
+- Instrument names carry the type in most cases: «صندوق س سهامي كاريزما- اهرمي», «ص.س.د.ثابت آبي هامون ايرانيان»,
+  «صندوق شاخص50نمادبزرگ رئيس-سهام», «صندوق س.بخشي گستره فيروزه3», «ص.س.صندوق در صندوق صنم», «صندوق تضمين اصل سرمايه دماوند»,
+  «ص س. پروژه برق خورشيدي», «ص.س.جسورانه فيروزه», «ص.س.خصوصي كمان كاريزما», «صندوق س كاخ-املاك», «صندوق س.بازده نقره نوا».
+- Names use Arabic «ي/ك» and abbreviations («د.ثابت», «درآمد.ث», «درآمدثابت»): normalization is required.
+- Every fund appears on several boards with symbols «X», «X2», «X3», «X4» and the same name: they must collapse to one fund.
+- Most gold funds are named «كالاي ...» without «طلا» («صندوق س. كالاي پارسيان» = symbol «طلا»), and «كالاي گنجينه زمين»
+  (saffron) is a non-gold commodity fund: «کالای» alone cannot tell gold from other commodities → suggestion + portfolio
+  evidence + admin.
+- Generic names with no type word exist («ص.س.مشترك گنجينه ارمغان الماس») → Unknown queue.
+- `Companies.FundTypeTitle` cannot be read from Claude's environment (no API exposes it); the dry run reports its coverage.
+
+## Discovery Tasks Before Gate B (done in part; the rest is the dry run in tasks T18)
 
 - D1: read-only prod query: `IRT…` instruments count, `FundTypeTitle` distribution joined through `NormalizedCompanyId`.
 - D2: dry run of the name rules over prod instrument names → counts per category and the Unknown list for the owner.

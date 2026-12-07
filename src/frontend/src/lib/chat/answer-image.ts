@@ -98,6 +98,11 @@ export function greenValueBuyersImageFileName(
   return `خرید-${buyers}-در-سهم‌های-سبز-${valuedOnJalali.replaceAll("/", "-")}.png`;
 }
 
+/** Feature 190: file name of a shared all-green ranking picture: the day the shares were valued. */
+export function greenValuationRankingImageFileName(valuedOnJalali: string): string {
+  return `سهام-سه‌سبز-${valuedOnJalali.replaceAll("/", "-")}.png`;
+}
+
 /**
  * Feature 182: file name of a shared major shareholders picture: the share, the day of the list («1405-09-11») and,
  * for every picture but the whole card, what it shows.

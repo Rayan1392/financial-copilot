@@ -537,9 +537,14 @@ public sealed class GreenValueBuyers184Tests
 
     private static QueryExecutionContext Context() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "184", "fa");
 
-    private static ChatCapabilityAvailability Availability(bool enabled, bool holdersEnabled = true) =>
+    private static ChatCapabilityAvailability Availability(bool enabled, bool holdersEnabled = true, bool rankingEnabled = false) =>
         new(FinancialDataChatProvider.CyclicalWaves, ChatCapabilitySourceMap.Empty, fundPortfolioEnabled: true, fundHoldersEnabled: true,
-            majorShareholdersEnabled: true, greenValueFundBuyersEnabled: enabled, greenValueMajorHolderBuyersEnabled: holdersEnabled);
+            majorShareholdersEnabled: true, greenValueFundBuyersEnabled: enabled, greenValueMajorHolderBuyersEnabled: holdersEnabled,
+            greenValuationRankingEnabled: rankingEnabled, valuationGaugeCardsEnabled: rankingEnabled);
+
+    /// <summary>Feature 190: the same gate with the ranking switch set (the buyer switches on).</summary>
+    internal static Task<ConversationDialogueGateResult> RunGateForRankingAsync(string message, bool rankingEnabled) =>
+        RunGateAsync(message, hybrid: null, rankingEnabled: rankingEnabled);
 
     private static MajorShareholding H(string name, decimal shares, decimal percent) =>
         new(ShareholderName.Stored(name, name.ToLowerInvariant()), shares, percent);
@@ -568,7 +573,7 @@ public sealed class GreenValueBuyers184Tests
         new(new DeterministicCapabilityInterpreter(Registry), Registry, new QueryInterpretationValidator(Registry), provider);
 
     private static async Task<ConversationDialogueGateResult> RunGateAsync(
-        string message, HybridCapabilityInterpreter? hybrid, bool enabled = true, bool holdersEnabled = true)
+        string message, HybridCapabilityInterpreter? hybrid, bool enabled = true, bool holdersEnabled = true, bool rankingEnabled = false)
     {
         var resolver = new CanonicalQueryEntityResolver(
             new FinancialIngestionDbContext(
@@ -576,7 +581,7 @@ public sealed class GreenValueBuyers184Tests
             Microsoft.Extensions.Options.Options.Create(ResolutionOptions),
             null,
             new FixedCatalog(SymbolCatalog.Value));
-        var availability = Availability(enabled, holdersEnabled);
+        var availability = Availability(enabled, holdersEnabled, rankingEnabled);
         var gate = new ConversationDialogueGate(
             new ConversationTaskStateService(new InMemoryTaskStateRepository(), TimeProvider.System, new ConversationTaskStateOptions()),
             new DeterministicCapabilityInterpreter(Registry),

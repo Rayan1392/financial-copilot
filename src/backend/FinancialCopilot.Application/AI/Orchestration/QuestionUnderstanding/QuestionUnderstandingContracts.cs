@@ -328,7 +328,8 @@ public sealed class LlmQuestionRewriteProvider(
         "If the question needs a share and names none, and no answer above that needs no share fits, return the question " +
         "unchanged with confidence 0. «ارزان», «ارزنده» or «زیر ارزش» with one named share and no buyer is the valuation " +
         "gauges question; with buyers («خریدند», «در حال خرید», «بزرگان بازار», «صندوق‌ها») and no share it is a green " +
-        "value buyers question: funds when the user says funds, otherwise major shareholders.";
+        "value buyers question: funds when the user says funds, otherwise major shareholders. With no share and no " +
+        "buyer it is the all-green ranking question (Feature 190), when that answer is listed above.";
 
     private static QuestionRewriteProposal? Parse(string? json)
     {

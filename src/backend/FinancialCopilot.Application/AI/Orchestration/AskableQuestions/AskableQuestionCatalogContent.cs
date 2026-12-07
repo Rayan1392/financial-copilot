@@ -53,6 +53,9 @@ public static class AskableQuestionCatalogContent
 
         new("valuation-gauges", "valuation", ValuationGaugeCapability.Code, $"گیج‌های ارزش‌گذاری {Slot}",
             slot: AskableQuestionSlot.Symbol, example: "گدنا", detail: "P/E · P/S · قیمت تعادلی", v2Only: true),
+        // Feature 190. Shown only while the switch GreenValuationRanking:Enabled is on.
+        new("green-valuation-ranking", "valuation", GreenValuationRankingCapability.Code, "کدام سهم‌ها سه‌سبزند؟",
+            detail: "P/E · P/S · قیمت تعادلی", v2Only: true, addedOn: new DateOnly(2026, 12, 7)),
         new("industry-comparison", "valuation", ChatCapabilityAvailability.PeerComparisonCapabilityCode,
             $"{Slot} را با صنعت خودش مقایسه کن",
             slot: AskableQuestionSlot.Symbol, example: "شاراک", v2Only: true),

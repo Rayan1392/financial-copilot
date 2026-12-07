@@ -64,6 +64,25 @@ One request budget covers item building, bounds and search, in this order (B.4.5
 zero loss, the user's budget and loss limit, then the frontier of the open expiry and of the others. When the guard
 fires or the nodes are spent, the remaining work is reported as not determined.
 
+## Card (web)
+
+`components/app/option-hedge-card.tsx` shows the header, the expiry summary, the open expiry's results, then the chart
+«هزینهٔ بیمه در مقابل حداکثر زیان سرمایه» (`option-hedge-frontier-chart.tsx`, change
+`specs/188-protective-put-planner/changes/frontier-chart-redesign`):
+
+- Every drawn point of the open expiry's `sampledFrontier`; x = required budget in toman, y = maximum net loss at
+  expiry against today's price in percent of today's value (signed; a gain is below 0). Linear scales from 0 with
+  round ticks (`lib/chat/option-hedge-frontier-chart.ts`), axis titles, units and grid lines.
+- Certified points solid, approximate points hollow; a dashed line joins them in cost order only. The unhedged loss is a
+  diamond at cost 0, pinned to the top edge with an arrow when it is above the scale (OQ-426).
+- Hover, focus or tap shows cost, maximum loss in rial and percent (and against the entry price when given), the
+  minimum net value at expiry (holding × today's price − loss) and coverage. Click, tap, Enter or a quick-select chip
+  shows the point's contract mix in a result block; nothing is selected at first (OQ-427).
+- The solver terms (Sampled Pareto Frontier, certification, gaps, undetermined samples, the six listed points with
+  marginal cost) are under the collapsible «جزئیات فنی». In an answer picture the chart is static and that section
+  is open.
+- Browser check: `npm run test:option-hedge-chart-browser` (light/dark, 1280–320 px, answer picture).
+
 ## Switches and settings
 
 | Setting | Default | Meaning |

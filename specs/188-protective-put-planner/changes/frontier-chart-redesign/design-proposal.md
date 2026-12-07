@@ -1,6 +1,6 @@
 # Change: frontier chart redesign (Feature 188, part B)
 
-Status: **Proposed — not approved** (Gate A and Gate B asked together, 2026-12-07)
+Status: **Gate A and Gate B approved 2026-12-07 by Kamran** (decision card «تأیید طرح و برنامه», with OQ-426 and OQ-427 as proposed)
 
 ## Feature Folder   `188-protective-put-planner/changes/frontier-chart-redesign`
 ## Layers / Area    frontend · FinancialData (options)
@@ -82,3 +82,20 @@ per expiry → backlog if wanted).
 
 - **OQ-426** Unhedged reference: off-scale marker at the top edge (proposed) or 100% inside the scale.
 - **OQ-427** Default selection: none with a hint (proposed) or maximum protection selected.
+
+## Implementation notes (2026-12-07)
+
+All six plan steps are done. Deviations from the text above, none of them changes the approved behaviour:
+
+- **Custom SVG instead of Recharts** (items 3 and 8, plan step 2): the chart is a plain SVG sized by a
+  `ResizeObserver`, so jsdom tests can check ticks, marks and interaction, and the unhedged marker, tick placement in
+  RTL text and the touch targets need no Recharts workarounds. Scales stay linear and come from the payload only.
+- **Height breakpoint** by the chart's own width (300 px from 520 px wide, else 240 px) instead of the viewport's `sm`,
+  because the card sits in a narrower chat column.
+- **Tooltip loss in rial** (item 6): the owner's request names rial and percent; the proposal said toman.
+- **Selected point's statement**: «محاسبهٔ قطعی» or the approximate text with its gaps, instead of the
+  maximum-protection sentence, which would describe a different result.
+- **AC-B10**: content unchanged; the Sampled Pareto Frontier name, certification and gaps are now inside «جزئیات فنی».
+
+Evidence: `evidence/browser/` (light, dark, 1280/700/390/320 px, selected point, answer picture).
+

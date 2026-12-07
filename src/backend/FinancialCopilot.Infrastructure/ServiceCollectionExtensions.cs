@@ -1655,6 +1655,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFollowUpSuggestionProvider, FinancialStatementAnalysisFollowUpProvider>();
         services.AddScoped<ProductionSalesTrendFollowUpAction>();
         services.AddScoped<IFollowUpSuggestionProvider, ProductionSalesTrendFollowUpProvider>();
+        // Feature 189 (OQ-397): each green-value card offers the other green-value question.
+        services.AddScoped<IFollowUpSuggestionProvider, GreenValueBuyersFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, BalanceSheetReportFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, IndustryComparisonFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, SingleSymbolFollowUpProvider>();

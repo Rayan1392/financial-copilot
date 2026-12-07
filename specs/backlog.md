@@ -128,3 +128,4 @@ Ideas and deferred work that are not yet a spec.
 - Feature 187 phase 2: a market map of fund categories (treemap of market value per category and fund), like the competitor screenshot the owner shared.
 - Feature 187 phase 3: fixed-income fund yields (simple and annualised return) in «فهرست صندوق‌های درآمد ثابت», once a NAV history source is chosen.
 - Feature 187: keep the official-name list (`fund-official-names.tsv`) current from Codal fund names instead of the owner's one-off file.
+- Feature 189 (OQ-398): an admin chat-history filter for turns where a question rewrite was tried but the turn was not answered (rewrite outcome + dialogue outcome), so new paraphrase misses are visible without user reports.

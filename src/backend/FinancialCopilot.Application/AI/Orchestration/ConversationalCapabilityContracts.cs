@@ -54,7 +54,15 @@ public sealed record CapabilityDefinition(
     string? PolicyCode = null,
     string? RolloutKey = null,
     bool GateRoutedOnly = false,
-    IReadOnlyList<string>? PromptOperations = null);
+    IReadOnlyList<string>? PromptOperations = null,
+    IReadOnlyList<string>? RewriteHints = null)
+{
+    /// <summary>
+    /// Feature 189: a gate-routed answer the question rewrite may target. The rewrite model sees its Persian example
+    /// and these meaning words; only the answer's own fixed rules accept the rewritten question.
+    /// </summary>
+    public bool IsRewriteTarget => GateRoutedOnly && RewriteHints is { Count: > 0 };
+}
 
 public static class CapabilityExecutionRoutes
 {
@@ -126,6 +134,16 @@ public interface IConversationalCapabilityRegistry
     IReadOnlyCollection<CapabilityDefinition> GetEnabled();
 
     CapabilityDefinition? Find(string code);
+}
+
+/// <summary>Feature 189: the gate-routed answers a not-understood question may be rewritten into.</summary>
+public static class CapabilityRewriteTargets
+{
+    public static IReadOnlyList<CapabilityDefinition> GetRewriteTargets(this IConversationalCapabilityRegistry registry) =>
+        registry.GetAll()
+            .Where(definition => definition.Enabled && definition.IsRewriteTarget)
+            .OrderBy(definition => definition.Code, StringComparer.Ordinal)
+            .ToArray();
 }
 
 public sealed class ConversationalCapabilityRegistry : IConversationalCapabilityRegistry
@@ -317,7 +335,7 @@ public static class InitialConversationalCapabilityCatalog
         Definition(SymbolSnapshotCapability.Code, CapabilityExecutionRoutes.SymbolSnapshot, "summary", "symbol-snapshot",
             [Alias("en", "symbol snapshot"), Alias("fa", "خلاصه نماد")],
             [Example("en", "فولاد"), Example("fa", "فولاد")],
-            [Slot("symbol", "symbol", true)], [], false) with { GateRoutedOnly = true },
+            [Slot("symbol", "symbol", true)], [], false) with { GateRoutedOnly = true, RewriteHints = ["وضعیت یک نماد", "خلاصهٔ سهم"] },
         Definition(AssistantHelpCapability.Code, CapabilityExecutionRoutes.AssistantHelp, "summary", "assistant-help",
             [Alias("en", "assistant help"), Alias("fa", "راهنمای دستیار")],
             [Example("en", "hello"), Example("fa", "سلام")],
@@ -326,43 +344,43 @@ public static class InitialConversationalCapabilityCatalog
         Definition(ValuationGaugeCapability.Code, CapabilityExecutionRoutes.ValuationGauges, "summary", "valuation-gauges",
             [Alias("en", "valuation gauges"), Alias("fa", "گیج‌های ارزش‌گذاری")],
             [Example("en", "P/E gauge شاراک"), Example("fa", "گیج‌های ارزش‌گذاری شاراک")],
-            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true, RewriteHints = ["ارزان است یا گران", "ارزنده است؟", "P/E و P/S و قیمت تعادلی یک سهم"] },
         // Feature 168: explicit option questions only (gate routed, V2). The view, quantity and expiry travel in metricSet.
         Definition(OptionComparisonCapability.Code, CapabilityExecutionRoutes.OptionComparison, "summary", "option-comparison",
             [Alias("en", "option comparison"), Alias("fa", "مقایسهٔ اختیار معامله")],
             [Example("en", "call options اخابر"), Example("fa", "اختیار خرید اخابر")],
-            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true, RewriteHints = ["آپشن خرید", "کال", "اختیار خرید یک سهم"] },
         // Feature 170: one contract's figures; the underlying is the symbol, the contract and quantity travel in metricSet.
         Definition(OptionAnalyticsCapability.ContractAnalysisCode, CapabilityExecutionRoutes.OptionContractAnalysis, "summary", "option-contract-analysis",
             [Alias("en", "option contract analysis"), Alias("fa", "تحلیل قرارداد اختیار معامله")],
             [Example("en", "delta ضمخا9021"), Example("fa", "تحلیل ضمخا9021")],
-            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true, RewriteHints = ["دلتا و یونانی‌های یک قرارداد"] },
         // Feature 170: historical and ATM implied volatility of an underlying with listed options.
         Definition(OptionAnalyticsCapability.VolatilityCode, CapabilityExecutionRoutes.OptionVolatility, "summary", "option-volatility",
             [Alias("en", "option volatility"), Alias("fa", "نوسان ضمنی و تاریخی")],
             [Example("en", "volatility اخابر"), Example("fa", "نوسان ضمنی و تاریخی اخابر")],
-            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true, RewriteHints = ["نوسان‌پذیری", "IV"] },
         // Feature 171: the P&L grid of one position; the contract, position and axes travel in metricSet.
         Definition(OptionAnalyticsCapability.ScenarioCode, CapabilityExecutionRoutes.OptionScenario, "summary", "option-scenario",
             [Alias("en", "option scenario"), Alias("fa", "سناریوی سود و زیان اختیار معامله")],
             [Example("en", "payoff ضمخا9021"), Example("fa", "سود و زیان ضمخا9021 در سررسید")],
-            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true, RewriteHints = ["سود و زیان در سررسید", "اگر قیمت به X برسد"] },
         // Feature 172: a screen of listed contracts; the underlying is optional (the whole market without one), the
         // filters and order travel in metricSet.
         Definition(OptionAnalyticsCapability.ScreenCode, CapabilityExecutionRoutes.OptionScreen, "summary", "option-screen",
             [Alias("en", "option screen"), Alias("fa", "غربال اختیار معامله")],
             [Example("en", "call options with spread below 5%"), Example("fa", "اختیار خریدهای اخابر با اسپرد کمتر از ۵٪")],
-            [], [Slot("symbol", "symbol", false), Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+            [], [Slot("symbol", "symbol", false), Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true, RewriteHints = ["فیلتر یا غربال آپشن‌ها"] },
         // Change 077 «production-sales-quantity-chart»: explicit production questions; the window travels in metricSet.
         Definition(ProductionSalesTrendCapability.Code, CapabilityExecutionRoutes.ProductionSalesTrend, "timeseries", "production-sales-trend",
             [Alias("en", "monthly production and sales quantities"), Alias("fa", "تولید و فروش ماهانه")],
             [Example("en", "production trend کگل"), Example("fa", "روند تولید و فروش کگل")],
-            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true, RewriteHints = ["مقدار تولید", "تولید ماهانه"] },
         // Feature 179: a fund named after «صندوق» or a portfolio word, or alone; the fund and month travel in metricSet.
         Definition(FundPortfolioCapability.Code, CapabilityExecutionRoutes.FundPortfolio, "summary", "fund-portfolio",
             [Alias("en", "monthly fund portfolio"), Alias("fa", "پرتفوی ماهانهٔ صندوق")],
             [Example("en", "portfolio of fund اهرم"), Example("fa", "پرتفوی صندوق اهرم")],
-            [], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+            [], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true, RewriteHints = ["سبد صندوق", "صندوق X چه سهم‌هایی دارد"] },
         // Feature 180: chosen by the model (not gate-only); the measure travels in operations, the window in period.
         // The fixed rules of FundHoldersIntentRules are the fallback when the model gives no proposal.
         Definition(FundHoldersCapability.Code, CapabilityExecutionRoutes.FundHolders, "list", "fund-holders",
@@ -383,14 +401,14 @@ public static class InitialConversationalCapabilityCatalog
         Definition(ShareholderHoldingsCapability.Code, CapabilityExecutionRoutes.ShareholderHoldings, "list", "shareholder-holdings",
             [Alias("en", "shares a major shareholder holds"), Alias("fa", "سهم‌هایی که یک سهامدار عمده دارد")],
             [Example("en", "which stocks does Iran Mineral hold"), Example("fa", "سازمان توسعه ونوسازی معادن سهامدار چه سهم‌هایی است؟")],
-            [], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+            [], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true, RewriteHints = ["X سهامدار چه شرکت‌هایی است", "سهم‌های یک سهامدار"] },
         // Feature 184: funds that bought today's all-green shares (P/E, P/S and equilibrium below their middles) in the
         // latest report month; gate routed only, no slot.
         Definition(GreenValueFundBuyersCapability.Code, CapabilityExecutionRoutes.GreenValueFundBuyers, "list", "green-value-fund-buyers",
             [Alias("en", "funds buying all-green shares"), Alias("fa", "صندوق‌های خریدار سهام سه‌سبز"), Alias("fa", "هر سه عقربه سبز")],
             [Example("en", "which funds bought shares with all three gauges green"),
                 Example("fa", "کدام صندوق‌ها سهامی خریدند که هر سه عقربه‌اش سبز است؟")],
-            [], [], false) with { GateRoutedOnly = true },
+            [], [], false) with { GateRoutedOnly = true, RewriteHints = ["صندوق‌ها چه سهم ارزانی خریدند", "سهام ارزنده یا زیر ارزش در خرید صندوق‌ها"] },
         // Feature 184 slice 2: major shareholders that entered or raised their holding of today's all-green shares over a
         // window (30 days unless the question names another); gate routed only, no slot.
         Definition(GreenValueMajorHolderBuyersCapability.Code, CapabilityExecutionRoutes.GreenValueMajorHolderBuyers, "list",
@@ -398,12 +416,12 @@ public static class InitialConversationalCapabilityCatalog
             [Alias("en", "major shareholders buying all-green shares"), Alias("fa", "سهامداران عمدهٔ خریدار سهام سه‌سبز")],
             [Example("en", "which major shareholders bought shares with all three gauges green"),
                 Example("fa", "کدام سهامداران عمده سهام سه‌سبز خریدند؟")],
-            [], [], false) with { GateRoutedOnly = true },
+            [], [], false) with { GateRoutedOnly = true, RewriteHints = ["بزرگان بازار", "سهامداران بزرگ", "نهنگ‌ها", "سهام ارزان یا ارزنده یا زیر ارزش که خریدند"] },
         // Feature 187: the funds of one category, sorted by market value; gate routed only, the category is read from the text.
         Definition(FundCategoryListCapability.Code, CapabilityExecutionRoutes.FundCategoryList, "list", "fund-category-list",
             [Alias("en", "funds of one category"), Alias("fa", "فهرست صندوق‌های یک دسته")],
             [Example("en", "list of fixed income funds"), Example("fa", "فهرست صندوق‌های درآمد ثابت")],
-            [], [], false) with { GateRoutedOnly = true },
+            [], [], false) with { GateRoutedOnly = true, RewriteHints = ["صندوق‌های طلا", "صندوق‌های اهرمی", "صندوق‌های درآمد ثابت", "صندوق‌های سهامی"] },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],

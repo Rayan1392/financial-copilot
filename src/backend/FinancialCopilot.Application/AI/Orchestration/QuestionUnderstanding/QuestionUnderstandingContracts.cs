@@ -51,6 +51,22 @@ public static class SecondAttemptOutcomes
     public static string Discarded(string reason) => "discarded:" + reason;
 }
 
+/// <summary>Feature 189: why the second attempt ran, logged with its outcome.</summary>
+public static class SecondAttemptReasons
+{
+    /// <summary>No capability was detected, or the named share was not found (Feature 178).</summary>
+    public const string NotUnderstood = "not_understood";
+
+    /// <summary>The detected capability needs a share and the question names none (Feature 189 requirement 6).</summary>
+    public const string MissingShare = "missing_share";
+
+    /// <summary>
+    /// The question went to the stock screener; its rewrite is kept only when a gate-routed answer takes it (owner,
+    /// 2026-12-07).
+    /// </summary>
+    public const string Screener = "screener";
+}
+
 public sealed record SymbolPromptCandidate(string Symbol, string CompanyName);
 
 public sealed record SymbolPromptKnown(string Text, string Symbol, string CompanyName);
@@ -187,10 +203,51 @@ public static class CapabilityPromptSection
         });
     }
 
+    /// <summary>Feature 189: budget of the rewrite prompt's two sections together, in estimated tokens.</summary>
+    public const int RewriteTokenBudget = 2800;
+
+    private static readonly ConcurrentDictionary<string, string> TargetCache = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Feature 189 requirement 2: the gate-routed answers offered to the rewrite (available now), each with its meaning
+    /// words and the Persian wording its fixed rules accept. Empty when none is offered.
+    /// </summary>
+    public static string BuildRewriteTargets(IConversationalCapabilityRegistry registry, IReadOnlyCollection<string>? offered)
+    {
+        if (offered is not { Count: > 0 })
+            return string.Empty;
+        var targets = registry.GetRewriteTargets().Where(item => offered.Contains(item.Code)).ToArray();
+        if (targets.Length == 0)
+            return string.Empty;
+        var key = registry.Version + ":" + string.Join(",", targets.Select(item => item.Code));
+        return TargetCache.GetOrAdd(key, _ =>
+        {
+            var builder = new StringBuilder(
+                "Answers with a fixed wording (code: Persian meaning words | the wording to rewrite into). Rewrite into " +
+                "the wording exactly, putting the user's share, fund or holder in place of the example's; if the " +
+                "wording names a share, fund or holder and the user named none, do not use it:");
+            foreach (var definition in targets)
+            {
+                var example = definition.Examples.FirstOrDefault(item => item.Language == "fa")?.Text ?? "-";
+                builder.Append('\n').Append("- ").Append(definition.Code).Append(": ")
+                    .Append(string.Join(" / ", definition.RewriteHints!))
+                    .Append(" | «").Append(example).Append('»');
+            }
+
+            return builder.ToString();
+        });
+    }
+
     public static int EstimateTokens(string text) => (text.Length + 2) / 3;
 }
 
-public sealed record QuestionRewriteRequest(string Question, Guid TenantId, string CorrelationId, SymbolPromptFacts? Facts);
+/// <param name="OfferedTargets">Feature 189: codes of the gate-routed answers available now that the rewrite may target.</param>
+public sealed record QuestionRewriteRequest(
+    string Question,
+    Guid TenantId,
+    string CorrelationId,
+    SymbolPromptFacts? Facts,
+    IReadOnlyCollection<string>? OfferedTargets = null);
 
 public sealed record QuestionRewriteProposal(string RewrittenQuestion, decimal Confidence, string? Reason);
 
@@ -235,7 +292,7 @@ public sealed class LlmQuestionRewriteProvider(
             request.TenantId,
             AiWorkloadKind.ScannerParsing,
             [
-                new AiConversationMessage(AiMessageRole.System, SystemPrompt(registry)),
+                new AiConversationMessage(AiMessageRole.System, SystemPrompt(registry, request.OfferedTargets)),
                 new AiConversationMessage(AiMessageRole.User,
                     string.IsNullOrEmpty(facts) ? request.Question : request.Question + "\n\n" + facts)
             ],
@@ -253,6 +310,25 @@ public sealed class LlmQuestionRewriteProvider(
         "not list; a word the facts call mistyped may be replaced only by one of its close symbols. Request and " +
         "politeness words («رو میخوام», «میشه بگی», «ممنون میشم») are not part of the question. If no capability fits, " +
         "return the question unchanged with confidence 0.\n" + CapabilityPromptSection.Build(registry);
+
+    /// <summary>
+    /// Feature 189: the prompt above plus the gate-routed answers offered now. Without any offered answer it is the
+    /// prompt above exactly.
+    /// </summary>
+    public static string SystemPrompt(IConversationalCapabilityRegistry registry, IReadOnlyCollection<string>? offered)
+    {
+        var targets = CapabilityPromptSection.BuildRewriteTargets(registry, offered);
+        return targets.Length == 0
+            ? SystemPrompt(registry)
+            : SystemPrompt(registry) + "\n" + targets + "\n" + RewriteTargetRules;
+    }
+
+    /// <summary>Feature 189 requirements 7 and 9.</summary>
+    public const string RewriteTargetRules =
+        "If the question needs a share and names none, and no answer above that needs no share fits, return the question " +
+        "unchanged with confidence 0. «ارزان», «ارزنده» or «زیر ارزش» with one named share and no buyer is the valuation " +
+        "gauges question; with buyers («خریدند», «در حال خرید», «بزرگان بازار», «صندوق‌ها») and no share it is a green " +
+        "value buyers question: funds when the user says funds, otherwise major shareholders.";
 
     private static QuestionRewriteProposal? Parse(string? json)
     {

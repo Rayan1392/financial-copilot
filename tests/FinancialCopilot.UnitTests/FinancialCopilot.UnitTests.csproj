@@ -28,6 +28,9 @@
     <Content Include="Fixtures\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="..\fixtures\free-form-routing\paraphrases.json" Link="Fixtures\FreeFormRouting\paraphrases.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="..\fixtures\fund-amount-format.json" Link="Fixtures\Shared\fund-amount-format.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

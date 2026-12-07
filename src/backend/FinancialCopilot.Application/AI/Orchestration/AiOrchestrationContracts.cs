@@ -105,7 +105,11 @@ public sealed record AiQueryRequest(
     // Feature 178 slice 2: set by the dialogue gate when the turn runs on a rewritten question (Message is then the
     // rewrite and OriginalUserMessage the user's text), and the second attempt's outcome for the log. Server-derived.
     QuestionRewrite? QuestionRewrite = null,
-    string? SecondAttemptOutcome = null);
+    string? SecondAttemptOutcome = null,
+    // Feature 189: why the second attempt ran (SecondAttemptReasons) and how many gate-routed answers the rewrite was
+    // offered, for the log. Server-derived.
+    string? SecondAttemptReason = null,
+    int? RewriteTargetsOffered = null);
 
 public static class AiQueryRequestFingerprint
 {

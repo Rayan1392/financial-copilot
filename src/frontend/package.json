@@ -27,6 +27,7 @@
     "test:option-answer-refresh-browser": "node scripts/option-answer-refresh.browser.mjs",
     "test:option-analytics-browser": "node scripts/option-analytics-card.browser.mjs",
     "test:option-scenario-browser": "node scripts/option-scenario-card.browser.mjs",
+    "test:option-hedge-chart-browser": "node scripts/option-hedge-frontier-chart.browser.mjs",
     "test:option-screen-browser": "node scripts/option-screen-card.browser.mjs",
     "test:options-guide-browser": "node scripts/options-guide.browser.mjs",
     "test:answer-image-browser": "node scripts/answer-image-share.browser.mjs",

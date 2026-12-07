@@ -936,7 +936,7 @@ public static class ServiceCollectionExtensions
         // Feature 178 slice 2: prompt v3, the model's corrected symbols and the one question rewrite. Defaults live in code.
         services.AddOptions<QuestionUnderstandingOptions>()
             .BindConfiguration(QuestionUnderstandingOptions.SectionName)
-            .Validate(options => options.IsValid(out _), "QuestionUnderstanding settings are invalid: RewriteTimeoutMilliseconds 500-15000, RewriteMinimumConfidence 0-1.")
+            .Validate(options => options.IsValid(out _), "QuestionUnderstanding settings are invalid: RewriteTimeoutMilliseconds 500-15000, RewriteMinimumConfidence 0-1, RewriteMaxOutputTokens 100-4000.")
             .ValidateOnStart();
         services.AddSingleton<QuestionUnderstandingOptions>(provider =>
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<QuestionUnderstandingOptions>>().Value);

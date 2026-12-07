@@ -509,6 +509,8 @@ Unit and golden: G1–G11 to the rial; label mapping of B.3 (loss, break-even, g
 - **AC-B09** The engine accepts any number of legs; G11 (7 legs) and property test 3 pass; 171 tests unchanged.
 - **AC-B10** The frontier is named Sampled Pareto Frontier with 1% steps; only points with both steps `Optimal` are
   labelled certified Pareto-optimal; approximate points carry their gap; undetermined samples are counted, not drawn.
+  (Change `frontier-chart-redesign`, 2026-12-07: on the web card these terms live under «جزئیات فنی» below the chart
+  «هزینهٔ بیمه در مقابل حداکثر زیان سرمایه».)
 - **AC-B11** Each result reports book fillability, position-limit status and settlement conditions separately; a
   configured limit caps the aggregate per contract across levels (property test 11); the card says existing positions are
   not checked; nothing is called guaranteed or fully executable.

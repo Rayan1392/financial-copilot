@@ -83,7 +83,28 @@ No mismatch between the two optima in these runs.
   for mixed-size chains or a longer guard was not chosen. Until then, guard-cut frontier samples are shown as not
   determined, as B.4.6 requires.
 
-## Representative snapshot (pending the owner's read)
+## Representative run on the production snapshot (2026-12-07)
+
+Snapshot exported by the owner with `export-snapshot.sql` on 2026-12-07: 32 underlyings, up to 9 expiries (median 3),
+up to 21 puts per expiry (median 12); only 269 of 1,101 puts had an ask (0.66 ask levels per put on average); contract
+sizes 1,000, 1,254 and 1,675, never mixed within one expiry. 96 requests (holdings 0.1×, 1× and 10× each underlying's
+median put OI), 30 runs each, same machine.
+
+- p50 2 ms, p95 250 ms, max 251 ms over all requests.
+- 81 of 96 requests finish with every result `Optimal` (or a valid gap) and no undetermined sample.
+- 15 requests (شستا, اهرم, وبملت, فزر, فملی at 1× and 10×, خساپا at 1×) hit the 250 ms guard on every run; up to 267
+  frontier samples stay undetermined. Maximum protection (P1) is `Optimal` in every request.
+- Cause: P2 (minimum cost for a target) on deep, one-size books of many near-equal puts. On the first شستا expiry
+  (53 items) the custom solver needs 60 million nodes and 138 s for the 98 samples without a guard.
+- CP-SAT (one worker, fixed seed) proves every sample `Optimal` on the same expiries: 200–640 ms for all P2 samples of
+  one expiry (about 2–7 ms per solve), e.g. شستا 321 ms, وبملت 241–288 ms, اهرم 641 ms, فزر 415 ms.
+
+**S1 result:** the custom solver fails S1 on real data ("every result Optimal" fails for 15 of 96 requests).
+CP-SAT solves them all, but a whole request (P2 and P3 for every sample of every expiry) would take about 1–2 s
+(estimate from the P2 timings), above the 300 ms target. The next step is the owner's choice (decision card of
+2026-12-07).
+
+## Representative snapshot
 
 `tests/FinancialCopilot.Benchmarks/Hedging/export-snapshot.sql` is a read-only query over `OptionContracts`,
 `OptionOrderBookLevels`, `TradingInstruments` and `LatestMarketQuotes` (market data only, no user data) that prints

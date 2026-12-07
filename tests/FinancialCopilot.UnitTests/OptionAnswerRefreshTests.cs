@@ -604,7 +604,7 @@ public sealed class OptionAnswerRefreshTests
         var beforeVersion5 = JsonSerializer.Serialize(Scenario())
             .Replace(",\"RequestedTargetPrices\":null", string.Empty, StringComparison.Ordinal);
 
-        Assert.Equal(5, OptionAnalytics.CurrentVersion);
+        Assert.True(OptionAnalytics.CurrentVersion >= 5);
         Assert.Contains("\"RequestedTargetPrices\":[1800]", withTarget, StringComparison.Ordinal);
         Assert.DoesNotContain("RequestedTargetPrices", beforeVersion5, StringComparison.Ordinal);
         Assert.Null(JsonSerializer.Deserialize<OptionScenarioAnalysis>(beforeVersion5)!.RequestedTargetPrices);

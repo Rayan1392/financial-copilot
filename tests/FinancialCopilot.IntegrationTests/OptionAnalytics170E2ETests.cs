@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.FinancialData.Options.Analytics;
 using System.Net;
 using System.Text.Json;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
@@ -32,7 +33,7 @@ public sealed class OptionAnalytics170E2ETests : IClassFixture<OptionAnalyticsAp
         Assert.Equal("option_contract_analysis", root.GetProperty("semanticCapabilityCode").GetString());
         var analytics = root.GetProperty("optionAnalytics");
         // Version 4 since Feature 172; older rows still read.
-        Assert.Equal(5, analytics.GetProperty("version").GetInt32());
+        Assert.Equal(OptionAnalytics.CurrentVersion, analytics.GetProperty("version").GetInt32());
         var contract = analytics.GetProperty("contract");
         Assert.Equal("ضشارا2", contract.GetProperty("contractSymbol").GetString());
         Assert.Equal("شاراک", contract.GetProperty("underlyingSymbol").GetString());

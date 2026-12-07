@@ -7,6 +7,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="ExcelDataReader" Version="3.9.0" />
     <PackageReference Include="Microsoft.Agents.AI" Version="1.7.0" />
     <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.0.0-rc1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.13" />
@@ -51,12 +52,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\..\..\docs\samim-font-v2.0.1\Samim.ttf"
-                      LogicalName="FinancialCopilot.Assets.Samim.ttf" />
-    <EmbeddedResource Include="..\..\..\docs\samim-font-v2.0.1\Samim-Bold.ttf"
-                      LogicalName="FinancialCopilot.Assets.Samim-Bold.ttf" />
-    <EmbeddedResource Include="Financial\FundCatalog\Data\fund-official-names.tsv"
-                      LogicalName="FinancialCopilot.FundCatalog.fund-official-names.tsv" />
+    <EmbeddedResource Include="..\..\..\docs\samim-font-v2.0.1\Samim.ttf" LogicalName="FinancialCopilot.Assets.Samim.ttf" />
+    <EmbeddedResource Include="..\..\..\docs\samim-font-v2.0.1\Samim-Bold.ttf" LogicalName="FinancialCopilot.Assets.Samim-Bold.ttf" />
+    <EmbeddedResource Include="Financial\FundCatalog\Data\fund-official-names.tsv" LogicalName="FinancialCopilot.FundCatalog.fund-official-names.tsv" />
   </ItemGroup>
 
 </Project>

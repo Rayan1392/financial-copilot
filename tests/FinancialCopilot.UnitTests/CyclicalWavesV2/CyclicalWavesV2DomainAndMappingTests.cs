@@ -230,7 +230,7 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
-            // Features 168, 170, 171 and 172: option answers sit behind their own switches, off by default in both modes.
+            // Features 168, 170, 171, 172 and 188: option answers sit behind their own switches, off by default in both modes.
             if (route == CapabilityExecutionRoutes.OptionComparison)
             {
                 Assert.Equal(ChatCapabilityAvailability.OptionComparisonUnavailableReasonCode, inNoavaran.ReasonCode);
@@ -241,7 +241,8 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
             if (route == CapabilityExecutionRoutes.OptionContractAnalysis ||
                 route == CapabilityExecutionRoutes.OptionVolatility ||
                 route == CapabilityExecutionRoutes.OptionScenario ||
-                route == CapabilityExecutionRoutes.OptionScreen)
+                route == CapabilityExecutionRoutes.OptionScreen ||
+                route == CapabilityExecutionRoutes.OptionUnderlyings)
             {
                 Assert.Equal(ChatCapabilityAvailability.OptionAnalyticsUnavailableReasonCode, inNoavaran.ReasonCode);
                 Assert.Equal(ChatCapabilityAvailability.OptionAnalyticsUnavailableReasonCode, inCyclicalWaves.ReasonCode);
@@ -294,6 +295,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
             {
                 Assert.Equal(ChatCapabilityAvailability.FundCategoryListUnavailableReasonCode, inNoavaran.ReasonCode);
                 Assert.Equal(ChatCapabilityAvailability.FundCategoryListUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
+            // Feature 190: the all-green ranking is behind GreenValuationRanking:Enabled, off by default in both modes.
+            if (route == CapabilityExecutionRoutes.GreenValuationRanking)
+            {
+                Assert.Equal(ChatCapabilityAvailability.GreenValuationRankingUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.GreenValuationRankingUnavailableReasonCode, inCyclicalWaves.ReasonCode);
                 continue;
             }
 

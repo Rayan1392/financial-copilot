@@ -11,6 +11,7 @@ import {
 import { OptionGuideLink } from "@/components/app/option-guide-link";
 import { FigureText, Flags, TermHelp } from "@/components/app/option-analytics-parts";
 import { OptionScenarioCard } from "@/components/app/option-scenario-card";
+import { OptionUnderlyingsCard } from "@/components/app/option-underlyings-card";
 import { OptionScreenCard } from "@/components/app/option-screen-card";
 import {
   OPTION_ANALYTICS_ATM_TITLE,
@@ -790,5 +791,7 @@ export function OptionAnalyticsCard({ data }: { data: OptionAnalytics }) {
     return <OptionVolatilityCard data={data.volatility} />;
   if (data.kind === "Scenario" && data.scenario) return <OptionScenarioCard data={data.scenario} />;
   if (data.kind === "Screen" && data.screen) return <OptionScreenCard data={data.screen} />;
+  if (data.kind === "Underlyings" && data.underlyings)
+    return <OptionUnderlyingsCard data={data.underlyings} />;
   return null;
 }

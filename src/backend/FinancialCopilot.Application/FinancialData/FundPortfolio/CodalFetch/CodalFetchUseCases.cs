@@ -78,6 +78,7 @@ public sealed class CodalFetchRunner(
     TimeProvider clock)
 {
     private const string WorkbookContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private const string XlsContentType = "application/vnd.ms-excel";
 
     /// <summary>The Codal symbol shown for a failed page of the market-wide list.</summary>
     public const string ListSymbol = "فهرست کدال";
@@ -428,10 +429,12 @@ public sealed class CodalFetchRunner(
             return (Item(CodalFetchOutcome.DownloadFailed, Reason(exception), match.Fund?.FundId, namedSymbol), exception);
         }
 
-        var fileName = Path.GetExtension(file.FileName).Equals(".xlsx", StringComparison.OrdinalIgnoreCase)
+        // BUG-116: the stored name carries the extension of the content (.xlsx or .xls), whatever Codal called the file.
+        var extension = FundWorkbookFormat.Extension(file.Content) ?? ".xlsx";
+        var fileName = Path.GetExtension(file.FileName).Equals(extension, StringComparison.OrdinalIgnoreCase)
             ? file.FileName
-            : $"codal-{letter.TracingNo}-{attachment.AttachmentId}.xlsx";
-        var previewed = await preview.ExecuteAsync(file.Content, fileName, WorkbookContentType, run.RequestedBy, cancellationToken);
+            : $"codal-{letter.TracingNo}-{attachment.AttachmentId}{extension}";
+        var previewed = await preview.ExecuteAsync(file.Content, fileName, extension == ".xls" ? XlsContentType : WorkbookContentType, run.RequestedBy, cancellationToken);
         if (previewed.Preview is not { } p) return (Item(CodalFetchOutcome.ImportRefused, previewed.Message, match.Fund?.FundId, namedSymbol), null);
         if (p.AlreadyImported is { } stored)
             return (Item(CodalFetchOutcome.AlreadyImported, "همین فایل قبلاً ثبت شده است.", stored.FundId, namedSymbol, stored.ReportId, stored.Revision), null);

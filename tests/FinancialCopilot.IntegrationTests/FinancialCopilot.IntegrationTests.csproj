@@ -50,4 +50,12 @@
     </Content>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Feature 189: the paraphrase set and the rewrite targets' fixed rules, kept once in the unit tests. -->
+    <Content Include="..\fixtures\free-form-routing\paraphrases.json" Link="Fixtures\FreeFormRouting\paraphrases.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Compile Include="..\FinancialCopilot.UnitTests\FreeFormRouting\FreeFormRoutingFixtures.cs" Link="FreeFormRouting\FreeFormRoutingFixtures.cs" />
+  </ItemGroup>
+
 </Project>

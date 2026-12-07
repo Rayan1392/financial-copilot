@@ -19,6 +19,13 @@ public sealed class OptionAnswersOptions
     /// </summary>
     public bool StarterCardEnabled { get; init; }
 
+    /// <summary>
+    /// Feature 188 part A: «نمادهای دارای اختیار فروش» in chat (capability <c>option_underlyings</c>, free). Off by
+    /// default; independent of <see cref="Enabled"/>. The detail rows of <c>underlyings?detail=true</c> are market data
+    /// and do not depend on it.
+    /// </summary>
+    public bool UnderlyingsListEnabled { get; init; }
+
     /// <summary>The starter card is offered only while the capability itself is available.</summary>
     public bool ShowsStarterCard(bool capabilityAvailable) => capabilityAvailable && Enabled && StarterCardEnabled;
 

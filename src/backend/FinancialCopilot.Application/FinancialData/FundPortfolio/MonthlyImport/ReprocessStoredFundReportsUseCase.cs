@@ -146,7 +146,7 @@ public sealed class ReprocessStoredFundReportsUseCase(
         var content = await importStore.GetWorkbookFileAsync(report.FileSha256, cancellationToken);
         if (content is null) return ([], [], [Review("workbook-missing")]);
         FundMonthlyDisclosure disclosure;
-        try { disclosure = reader.Read(content, report.FileSha256 + ".xlsx"); }
+        try { disclosure = reader.Read(content, report.FileSha256 + (FundWorkbookFormat.Extension(content) ?? ".xlsx")); }
         catch (InvalidDataException) { return ([], [], [Review("workbook-unreadable")]); }
 
         var lines = await reprocessStore.GetLinesAsync(report.ReportId, cancellationToken);

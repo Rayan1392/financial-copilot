@@ -11,7 +11,7 @@ import {
 import { symbolAnalysisPrompts } from "@/lib/chat/symbol-prompts";
 import { useOpenNewChat } from "@/lib/chat/new-chat-intent";
 import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
-import { useHasListedOptions } from "@/lib/chat/use-option-underlyings";
+import { useListedOptions } from "@/lib/chat/use-option-underlyings";
 
 /**
  * Desktop counterpart of the mobile symbol sheet: the same analysis prompts (one owner, `symbol-prompts.ts`) and a
@@ -29,7 +29,7 @@ export function SymbolActionsMenu({
   const { ask, askAbout } = useOpenNewChat("/chat");
   const { valuationGaugeCards, productionSalesTrend, majorShareholders } =
     useChatCapabilityAvailability();
-  const optionCalls = useHasListedOptions(symbol);
+  const listedOptions = useListedOptions(symbol);
   return (
     <DropdownMenu dir="rtl">
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
@@ -45,7 +45,8 @@ export function SymbolActionsMenu({
         <DropdownMenuSeparator />
         {symbolAnalysisPrompts(symbol, {
           valuationGauges: valuationGaugeCards,
-          optionCalls,
+          optionCalls: listedOptions.any,
+          optionPuts: listedOptions.puts,
           productionSales: productionSalesTrend,
           majorShareholders,
         }).map((prompt) => (

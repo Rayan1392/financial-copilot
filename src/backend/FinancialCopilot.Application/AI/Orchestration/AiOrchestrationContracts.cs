@@ -55,7 +55,11 @@ public enum DetectedIntent
     GreenValueFundBuyers,
     GreenValueMajorHolderBuyers,
     // Feature 187: the funds of one category (V2).
-    FundCategoryList
+    FundCategoryList,
+    // Feature 188 part A: the underlyings that have listed options (V2).
+    OptionUnderlyings,
+    // Feature 190: the ranking of all-green shares (V2).
+    GreenValuationRanking
 }
 
 public sealed record IntentDetectionInput(
@@ -105,7 +109,11 @@ public sealed record AiQueryRequest(
     // Feature 178 slice 2: set by the dialogue gate when the turn runs on a rewritten question (Message is then the
     // rewrite and OriginalUserMessage the user's text), and the second attempt's outcome for the log. Server-derived.
     QuestionRewrite? QuestionRewrite = null,
-    string? SecondAttemptOutcome = null);
+    string? SecondAttemptOutcome = null,
+    // Feature 189: why the second attempt ran (SecondAttemptReasons) and how many gate-routed answers the rewrite was
+    // offered, for the log. Server-derived.
+    string? SecondAttemptReason = null,
+    int? RewriteTargetsOffered = null);
 
 public static class AiQueryRequestFingerprint
 {
@@ -229,7 +237,8 @@ public sealed record AiQueryResponse(
     FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null,
     // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null,
-    FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null);
+    FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
+    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,

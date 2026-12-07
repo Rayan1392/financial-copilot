@@ -62,7 +62,10 @@ public enum OptionAnalyticsKind
     Scenario,
 
     /// <summary>Contracts filtered and ordered across underlyings (Feature 172).</summary>
-    Screen
+    Screen,
+
+    /// <summary>The underlyings that have listed options, with their counts (Feature 188 part A). Free.</summary>
+    Underlyings
 }
 
 /// <summary>
@@ -75,7 +78,8 @@ public enum OptionAnalyticsKind
 /// <c>scenario-direct-answer-and-feasibility</c>) adds optional scenario members (feasibility, percent, threshold,
 /// headline, curves); version 4 (Feature 172) adds the optional <see cref="Screen"/> and the optional implied
 /// volatility history of <see cref="OptionVolatilityAnalysis"/>; version 5 (change 168 <c>option-answer-refresh</c>) adds
-/// the optional asked target prices of <see cref="OptionScenarioAnalysis"/>. Older payloads still read.
+/// the optional asked target prices of <see cref="OptionScenarioAnalysis"/>; version 6 (Feature 188 part A) adds the optional
+/// <see cref="Underlyings"/>. Older payloads still read.
 /// </remarks>
 public sealed record OptionAnalytics(
     int Version,
@@ -83,9 +87,10 @@ public sealed record OptionAnalytics(
     OptionContractAnalysis? Contract = null,
     OptionVolatilityAnalysis? Volatility = null,
     OptionScenarioAnalysis? Scenario = null,
-    OptionScreenAnalysis? Screen = null)
+    OptionScreenAnalysis? Screen = null,
+    OptionUnderlyingsAnalysis? Underlyings = null)
 {
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     /// <summary>An answer is charged only when it carries figures (OQ-196).</summary>
     public bool HasFigures() => Kind switch
@@ -96,6 +101,7 @@ public sealed record OptionAnalytics(
              Volatility.AtTheMoney.Any(row => row.ImpliedVolatility.Value is not null)),
         OptionAnalyticsKind.Scenario => Scenario is { Nodes.Count: > 0 },
         OptionAnalyticsKind.Screen => Screen is { Rows.Count: > 0 },
+        OptionAnalyticsKind.Underlyings => Underlyings is { Rows.Count: > 0 },
         _ => false
     };
 }

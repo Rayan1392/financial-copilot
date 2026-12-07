@@ -37,6 +37,8 @@ public static class OptionGuideLine
         OptionAnalyticsKind.Volatility => VolatilityAnchor,
         OptionAnalyticsKind.Scenario => ScenarioAnchor,
         OptionAnalyticsKind.Screen => ScreenAnchor,
+        // Feature 188 part A: which symbols have options is introduced in the comparison section.
+        OptionAnalyticsKind.Underlyings => ComparisonAnchor,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No guide section for this option analytics kind.")
     };
 

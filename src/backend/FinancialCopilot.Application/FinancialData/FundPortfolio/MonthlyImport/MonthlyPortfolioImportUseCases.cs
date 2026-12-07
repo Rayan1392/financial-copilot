@@ -258,8 +258,7 @@ public sealed class PreviewFundPortfolioImportUseCase(
     {
         if (content.Length == 0 || content.LongLength > FundMonthlyDisclosureProfile.MaxFileBytes)
             return new(null, FundImportFailure.InvalidFile, "حجم فایل باید بین ۱ بایت و ۱۰ مگابایت باشد.");
-        if (!string.Equals(Path.GetExtension(originalFileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
-            return new(null, FundImportFailure.InvalidFile, "فقط فایل ‎.xlsx‎ پذیرفته می‌شود.");
+        // BUG-116: no check of the file's name; the reader tells .xlsx and .xls apart by their content and refuses anything else.
 
         FundMonthlyDisclosure disclosure;
         try

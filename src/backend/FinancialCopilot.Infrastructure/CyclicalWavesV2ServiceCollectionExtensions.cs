@@ -114,6 +114,13 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionScreenerUseCase,
             FinancialCopilot.Application.FinancialData.Options.Analytics.OptionScreenerUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, OptionScreenCapabilityExecutor>();
+        // Feature 188 part A: the underlyings with listed options; free, behind OptionAnswers:UnderlyingsListEnabled.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionUnderlyingFactsReader>(provider =>
+            (FinancialCopilot.Infrastructure.Financial.Options.EfCoreOptionChainReader)provider
+                .GetRequiredService<FinancialCopilot.Application.FinancialData.Options.IOptionChainReader>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionUnderlyingsUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Analytics.OptionUnderlyingsUseCase>();
+        services.AddScoped<IConversationalCapabilityExecutor, OptionUnderlyingsCapabilityExecutor>();
         // Change 077 «production-sales-quantity-chart»: off by default, read-only over the stored product reports.
         services.AddOptions<FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions>()
             .BindConfiguration(FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions.SectionName);
@@ -144,6 +151,10 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<IConversationalCapabilityExecutor, GreenValueFundBuyersCapabilityExecutor>();
         // Slice 2: the same for major shareholders; behind GreenValueBuyers:MajorHoldersEnabled.
         services.AddScoped<IConversationalCapabilityExecutor, GreenValueMajorHolderBuyersCapabilityExecutor>();
+        // Feature 190: today's all-green shares in order; behind GreenValuationRanking:Enabled (routed by the same matcher).
+        services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValuationRanking.IGetGreenValuationRankingUseCase,
+            FinancialCopilot.Application.FinancialData.GreenValuationRanking.GetGreenValuationRankingUseCase>();
+        services.AddScoped<IConversationalCapabilityExecutor, GreenValuationRankingCapabilityExecutor>();
         // Feature 187: «فهرست صندوق‌های X» from the stored fund categories; behind FundCategories:ChatEnabled.
         services.AddScoped<IFundCategoryMatcher, FundCategoryMatcher>();
         services.AddSingleton<IFundCategoryListObserver, FinancialCopilot.Infrastructure.Financial.FundCatalog.FundCategoryListTelemetry>();
@@ -169,7 +180,11 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             configuration.GetValue<bool>(
                 $"{FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersOptions.SectionName}:MajorHoldersEnabled"),
             configuration.GetValue<bool>(
-                $"{FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoriesOptions.SectionName}:ChatEnabled")));
+                $"{FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoriesOptions.SectionName}:ChatEnabled"),
+            configuration.GetValue<bool>(
+                $"{FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName}:UnderlyingsListEnabled"),
+            configuration.GetValue<bool>(
+                $"{FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingOptions.SectionName}:Enabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

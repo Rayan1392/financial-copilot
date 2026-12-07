@@ -1,3 +1,4 @@
+import type { OptionUnderlyingsAnalysis } from "@/lib/chat/option-underlyings";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -28,6 +29,7 @@ import type { MajorShareholdersCard } from "@/lib/chat/major-shareholders";
 import type { ShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
 import type { GreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import type { FundCategoryListCard } from "@/lib/chat/fund-category-list";
+import type { GreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
 
 export interface ChatThread {
@@ -99,6 +101,8 @@ export interface AssistantChatBlock {
   greenValueBuyers?: GreenValueBuyersCard | null;
   /** Feature 187: the funds of one category («فهرست صندوق‌های درآمد ثابت»). */
   fundCategoryList?: FundCategoryListCard | null;
+  /** Feature 190: today's all-green shares in an order («سه سهم سه‌سبز اول»). */
+  greenValuationRanking?: GreenValuationRankingCard | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -540,6 +544,8 @@ export interface AssistantContentResponse {
   greenValueBuyersCard?: unknown;
   /** Feature 187: parsed by `parseFundCategoryListCard`; an unknown shape shows the text answer. */
   fundCategoryListCard?: unknown;
+  /** Feature 190: parsed by `parseGreenValuationRankingCard`; an unknown shape shows the text answer. */
+  greenValuationRankingCard?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -846,6 +852,8 @@ export interface ChatCapabilityAvailability {
   fundPortfolio?: boolean;
   /** Feature 182: major shareholders answers and their symbol shortcut; absent on an older API. */
   majorShareholders?: boolean;
+  /** Feature 188 part A: «نمادهای دارای اختیار فروش» in chat; absent on an older API. */
+  optionUnderlyings?: boolean;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })
@@ -869,6 +877,19 @@ export const getOptionUnderlyings = createServerFn({ method: "GET" })
   .middleware([requireFinancialCopilotAuth])
   .handler(async ({ context }) =>
     financialCopilotServerApi<string[]>(context, "/api/v1/market/options/underlyings"),
+  );
+
+/**
+ * Feature 188 part A: one row per underlying with listed options (call and put counts, expiries, put open interest);
+ * decides the «اختیار فروش X» shortcut. An older API answers with the plain symbol list.
+ */
+export const getOptionUnderlyingsDetail = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .handler(async ({ context }) =>
+    financialCopilotServerApi<OptionUnderlyingsAnalysis | string[]>(
+      context,
+      "/api/v1/market/options/underlyings?detail=true",
+    ),
   );
 
 /**

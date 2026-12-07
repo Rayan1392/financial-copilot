@@ -115,7 +115,8 @@ const isString = (value: unknown): value is string => typeof value === "string";
 const isNullableString = (value: unknown): value is string | null =>
   value === null || value === undefined || isString(value);
 
-const isGauges = (value: unknown): value is GreenValueGauges =>
+/** Shared with Feature 190's ranking card. */
+export const isGreenValueGauges = (value: unknown): value is GreenValueGauges =>
   isRecord(value) &&
   isNumber(value.pe) &&
   isNumber(value.peMean) &&
@@ -142,7 +143,7 @@ const isShareRow = (value: unknown): value is GreenValueShareRow =>
   isString(value.symbol) &&
   isString(value.companyName) &&
   isString(value.isin) &&
-  isGauges(value.gauges) &&
+  isGreenValueGauges(value.gauges) &&
   isNumber(value.buyerCount) &&
   isNumber(value.netAmount) &&
   Array.isArray(value.buyers) &&
@@ -166,7 +167,8 @@ const isBuyerRow = (value: unknown): value is GreenValueBuyerRow =>
   Array.isArray(value.shares) &&
   value.shares.every(isBuyerShare);
 
-const isCoverage = (value: unknown): value is GreenValueCoverage =>
+/** Shared with Feature 190's ranking card. */
+export const isGreenValueCoverage = (value: unknown): value is GreenValueCoverage =>
   isRecord(value) &&
   ["tickersRead", "unmatched", "missingGauge", "noPrice", "notGreen", "green"].every((key) =>
     isNumber(value[key]),
@@ -191,7 +193,7 @@ export function parseGreenValueBuyersCard(value: unknown): GreenValueBuyersCard 
     !isNumber(tiles.greenSharesBought) ||
     !isNumber(tiles.buyers) ||
     !isNumber(tiles.netAmount) ||
-    !isCoverage(value.coverage) ||
+    !isGreenValueCoverage(value.coverage) ||
     !isNumber(value.buyersInPeriod) ||
     !isNumber(value.unresolvedNotCounted) ||
     !isNumber(value.moreShares) ||

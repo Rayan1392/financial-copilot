@@ -72,7 +72,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     // Feature 179: the fund portfolio card, behind FundPortfolioAnswers:Enabled.
     bool FundPortfolio = false,
     // Feature 182: the major shareholders answer, behind MajorShareholdersAnswers:Enabled.
-    bool MajorShareholders = false);
+    bool MajorShareholders = false,
+    // Feature 188 part A: the underlyings list, behind OptionAnswers:UnderlyingsListEnabled.
+    bool OptionUnderlyings = false);
 
 /// <summary>
 /// Change 168 «option-answer-refresh»: the option payload of a message computed from the data stored now; the member
@@ -150,7 +152,8 @@ public sealed record AiQueryHttpResponse(
     // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null,
     // Feature 187: the funds of one category; null on every other turn and on old payloads.
-    FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null);
+    FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
+    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -462,7 +465,8 @@ public sealed record AssistantMessageContentResponse(
     // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null,
     // Feature 187: the funds of one category; null on every other turn and on old payloads.
-    FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null);
+    FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
+    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,

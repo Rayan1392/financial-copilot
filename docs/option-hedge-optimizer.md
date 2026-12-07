@@ -35,8 +35,30 @@ the entry price) and horizon are optional and never asked for.
 
 Pure Domain code in `src/backend/FinancialCopilot.Domain/Financial/Options/Hedging` behind the `IHedgeSolver` port:
 an exact branch and bound in `Int128` arithmetic with Dantzig and Lagrangian bounds, reduced-value fixing and the tie
-rules of B.4.7. CP-SAT (Google OR-Tools) is a test oracle only (`tests/FinancialCopilot.SolverOracleTests`); whether
-production keeps the custom solver is the open S1/S2 decision recorded in `verification.md` (OQ-412).
+rules of B.4.7.
+
+On production data the custom solver alone fails S1 (`verification.md`), so the owner chose CP-SAT with a 2 s budget
+(OQ-412). Google OR-Tools ships glibc-only native code and the API image is Alpine, so CP-SAT runs in a separate
+service:
+
+- `src/backend/FinancialCopilot.HedgeSolver`: an ASP.NET service on an Ubuntu (noble) image
+  (`docker/hedge-solver.Dockerfile`, compose service `hedge-solver`, internal network only). `POST /v1/hedge-plans`
+  takes the whole planning input in the body and returns the plan; `GET /health`. A bulkhead
+  (`HedgeSolver:MaxConcurrentPlans`) answers 503 when every slot is busy. It logs counts, nodes, CP-SAT solves and
+  duration only, never the holding or the quotes.
+- Its solver (`CpSatHedgeSolver`) is a hybrid: each problem first runs the custom branch and bound within
+  `HedgeSolver:QuickNodesPerProblem` nodes; if that does not finish, CP-SAT (one worker, fixed seed) solves the same
+  integer program with coefficients divided by their gcd (sums above 2^62 keep the custom result). After the optimum
+  value is proven, tie rounds fix it and ask CP-SAT for a hedge that wins the B.4.7 tie rules against the incumbent,
+  until none exists (`Optimal`); if time runs out first the hedge keeps the optimum value as `WithinGap` with gap 0.
+  CP-SAT FEASIBLE becomes `WithinGap` with an outward-rounded bound; UNKNOWN keeps the custom result.
+- `src/backend/FinancialCopilot.HedgeSolver.Contracts`: the wire DTOs and mapping. Both sides build the items from the
+  same quotes with the same Domain code; the answer carries a SHA-256 fingerprint of each expiry's items and every hedge
+  is rebuilt from its counts and checked against the holding and its target, budget or loss limit.
+- The API calls it through the `IHedgePlanner` port (`RemoteHedgePlanner`): one POST with a 2,000 ms budget, abandoned
+  after the budget plus a 1,000 ms margin. A busy answer, an error, a timeout or a mismatched answer falls back to the
+  in-process planner (custom solver, 250 ms guard), so a user always gets an answer; three failures in a row skip the
+  service for 30 s. With `OptionHedge:SolverServiceUrl` empty the API plans in process only.
 
 One request budget covers item building, bounds and search, in this order (B.4.5): maximum protection of every expiry,
 zero loss, the user's budget and loss limit, then the frontier of the open expiry and of the others. When the guard
@@ -51,6 +73,14 @@ fires or the nodes are spent, the remaining work is reported as not determined.
 | `OptionHedge:MaxSearchNodes` | 20,000 | Cap of one problem |
 | `OptionHedge:RequestTimeBudgetMilliseconds` | 250 | Wall-clock guard of one request |
 | `OptionHedge:PositionLimitContracts` | empty | Aggregate limit per put across its book levels (OQ-407); empty = not checked |
+| `OptionHedge:SolverServiceUrl` (`OPTION_HEDGE_SOLVER_SERVICE_URL`) | `http://hedge-solver:8080` in compose | The solver service; empty = in process only |
+| `OptionHedge:SolverServiceTimeBudgetMilliseconds` | 2,000 | Time budget of one plan in the service |
+| `OptionHedge:SolverServiceTimeoutMarginMilliseconds` | 1,000 | Transport margin before the call is abandoned |
+| `HedgeSolver:MaxConcurrentPlans` (`HEDGE_SOLVER_MAX_CONCURRENT_PLANS`) | 2 in compose | Plans computed at once in the service |
+| `HedgeSolver:QuickNodesPerProblem` | 5,000 | Custom solver nodes per problem before CP-SAT |
+| `HedgeSolver:CpSat:ProblemTimeLimitMilliseconds` | 300 | Cap of one CP-SAT solve |
+
+The `RequestNodeBudget`, `MaxSearchNodes` and `RequestTimeBudgetMilliseconds` settings apply to the in-process fallback.
 
 The menu item also needs the listed-options lookup of Feature 168 (`OptionAnswers:Enabled`).
 
@@ -63,5 +93,10 @@ One credit (`OptionHedgeAnswered`) when some expiry has a maximum-protection hed
 
 - Log line per API request: `Hedge plan computed: {Expiries} expiries, {Items} items, {Nodes} nodes, guard
   {GuardFired}, emptiness {Emptiness}, {Duration} ms`. A rising share of `guard True` means chains outgrow the budget.
-- Benchmarks: `dotnet run -c Release --project tests/FinancialCopilot.Benchmarks -- p95 [snapshot.json]`; the snapshot
+- Solver service log lines: `Hedge plan: … {CpSatSolves} CP-SAT solves …` per plan in `hedge-solver`; in the API,
+  `Hedge solver service failed ({Reason})`, `busy` or `skipped: circuit open` mean the in-process fallback answered.
+- Deploy: `ops/deploy/prod-deploy.sh` builds and recreates `hedge-solver` after api, worker and frontend are healthy;
+  a failed build or an unhealthy solver container is a warning only and never rolls the deploy back.
+- Benchmarks: `dotnet run -c Release --project tests/FinancialCopilot.Benchmarks -- p95 [snapshot.json]` (in-process
+  solver) or `p95-service [snapshot.json]` (the service's hybrid and budget); the snapshot
   comes from `tests/FinancialCopilot.Benchmarks/Hedging/export-snapshot.sql` (read-only, market data only).

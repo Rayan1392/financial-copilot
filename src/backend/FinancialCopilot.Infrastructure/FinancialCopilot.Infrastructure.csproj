@@ -4,6 +4,7 @@
     <ProjectReference Include="..\FinancialCopilot.Application\FinancialCopilot.Application.csproj" />
     <ProjectReference Include="..\FinancialCopilot.Billing\FinancialCopilot.Billing.csproj" />
     <ProjectReference Include="..\FinancialCopilot.Domain\FinancialCopilot.Domain.csproj" />
+    <ProjectReference Include="..\FinancialCopilot.HedgeSolver.Contracts\FinancialCopilot.HedgeSolver.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -235,6 +235,11 @@ services:
         OptionHedge__MaxSearchNodes: ${OPTION_HEDGE_MAX_SEARCH_NODES:-20000}
         OptionHedge__RequestTimeBudgetMilliseconds: ${OPTION_HEDGE_REQUEST_TIME_BUDGET_MILLISECONDS:-250}
         OptionHedge__PositionLimitContracts: ${OPTION_HEDGE_POSITION_LIMIT_CONTRACTS:-}
+        # OQ-412: the separate CP-SAT solver service (hedge-solver below); empty = in-process solver only. A down, busy
+        # or slow service falls back to the in-process solver with the budget above.
+        OptionHedge__SolverServiceUrl: ${OPTION_HEDGE_SOLVER_SERVICE_URL-http://hedge-solver:8080}
+        OptionHedge__SolverServiceTimeBudgetMilliseconds: ${OPTION_HEDGE_SOLVER_SERVICE_TIME_BUDGET_MILLISECONDS:-2000}
+        OptionHedge__SolverServiceTimeoutMarginMilliseconds: ${OPTION_HEDGE_SOLVER_SERVICE_TIMEOUT_MARGIN_MILLISECONDS:-1000}
         TsetmcWebService__DailyTradeFromDate: ${TSETMC_DAILY_TRADE_FROM_DATE:-20260601}
         TsetmcWebService__DailyIndexFromDate: ${TSETMC_DAILY_INDEX_FROM_DATE:-20260601}
         CyclicalWaves__BaseAddress: ${CYCLICAL_WAVES_BASE_ADDRESS:-https://back1.cyclicalwaves.com/api/}
@@ -762,6 +767,26 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+  # Feature 188 (OQ-412): the hedge solver service (CP-SAT needs glibc, so it is not inside the Alpine API image).
+  # Internal only: no published port; the API calls http://hedge-solver:8080 and falls back to its own solver.
+  hedge-solver:
+    image: ${HEDGE_SOLVER_IMAGE:-financial-copilot-hedge-solver}:${IMAGE_TAG:-latest}
+    pull_policy: never
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      HedgeSolver__MaxConcurrentPlans: ${HEDGE_SOLVER_MAX_CONCURRENT_PLANS:-2}
+      HedgeSolver__QueueWaitMilliseconds: ${HEDGE_SOLVER_QUEUE_WAIT_MILLISECONDS:-250}
+      HedgeSolver__CpSat__ProblemTimeLimitMilliseconds: ${HEDGE_SOLVER_CPSAT_PROBLEM_TIME_LIMIT_MILLISECONDS:-300}
+    cpus: ${HEDGE_SOLVER_CPUS:-2}
+    mem_limit: ${HEDGE_SOLVER_MEMORY:-1g}
+    healthcheck:
+      test: ["CMD", "dotnet", "FinancialCopilot.HedgeSolver.dll", "--healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
 
   frontend:
     image: ${FRONTEND_IMAGE:-financial-copilot-frontend}:${IMAGE_TAG:-latest}

@@ -161,7 +161,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
     public async Task AnUnknownSymbol_HasNoOptionContracts()
     {
         var outcome = await new ProtectivePutHedgeUseCase(new FakeReader(null), Calculator(), new OptionHedgeOptions(),
-                new BranchAndBoundHedgeSolver(), TimeProvider.System)
+                new LocalHedgePlanner(new BranchAndBoundHedgeSolver(), new OptionHedgeOptions(), TimeProvider.System), TimeProvider.System)
             .ExecuteAsync(new OptionHedgeQuery("وبملت", new OptionHedgeHolding(1_000)), default);
 
         Assert.Equal(OptionHedgeFailure.NoOptionContracts, outcome.Failure);
@@ -379,7 +379,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
     public async Task ASymbolWithoutPuts_IsOneFreeSentence()
     {
         var executor = new OptionHedgeCapabilityExecutor(
-            new ProtectivePutHedgeUseCase(new FakeReader(null), Calculator(), new OptionHedgeOptions(), new BranchAndBoundHedgeSolver(), TimeProvider.System),
+            new ProtectivePutHedgeUseCase(new FakeReader(null), Calculator(), new OptionHedgeOptions(), new LocalHedgePlanner(new BranchAndBoundHedgeSolver(), new OptionHedgeOptions(), TimeProvider.System), TimeProvider.System),
             Resolver());
 
         var result = await executor.ExecuteAsync(Frame("اخابر", "kind=hedge;qty=1;sh=1000"), Context(), default);
@@ -525,7 +525,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
     // ── Fixtures ─────────────────────────────────────────────────────────────
 
     private static ProtectivePutHedgeUseCase UseCase(OptionMarketSnapshot? snapshot = null) =>
-        new(new FakeReader(snapshot ?? Snapshot()), Calculator(), new OptionHedgeOptions(), new BranchAndBoundHedgeSolver(), TimeProvider.System);
+        new(new FakeReader(snapshot ?? Snapshot()), Calculator(), new OptionHedgeOptions(), new LocalHedgePlanner(new BranchAndBoundHedgeSolver(), new OptionHedgeOptions(), TimeProvider.System), TimeProvider.System);
 
     private static OptionAnalyticsCalculator Calculator()
     {

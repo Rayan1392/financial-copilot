@@ -17,7 +17,7 @@ public sealed class OptionHedge188GoldenTests
         new(symbol, strike, size, asks.Select(level => new HedgeAskLevel(level.Price, level.Contracts)).ToList());
 
     internal static HedgePlan Plan(HedgeRequest request, params HedgePutQuote[] puts) =>
-        new ProtectivePutHedgeOptimizer(new BranchAndBoundHedgeSolver()).Optimize(
+        new ProtectivePutHedgeOptimizer(GoldenSolver.Create()).Optimize(
             request,
             Scale,
             [new HedgeExpiry(new DateOnly(2027, 2, 5), 60, HedgeItemSet.Create(Scale, puts))],

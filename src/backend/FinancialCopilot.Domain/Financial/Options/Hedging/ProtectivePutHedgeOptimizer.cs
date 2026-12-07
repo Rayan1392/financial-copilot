@@ -262,8 +262,11 @@ public sealed class ProtectivePutHedgeOptimizer(IHedgeSolver solver)
         return (withItems.FirstOrDefault(expiry => expiry.DaysToExpiry >= OpenExpiryMinimumDays) ?? withItems[^1]).Expiry;
     }
 
-    private static HedgeEmptiness EmptinessOf(HedgeRequest request, IReadOnlyList<HedgeExpiry> expiries)
+    /// <summary>Why the request has no hedge at all, from the request and the items only (B.4.7).</summary>
+    public static HedgeEmptiness EmptinessOf(HedgeRequest request, IReadOnlyList<HedgeExpiry> expiries)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(expiries);
         var items = expiries.SelectMany(expiry => expiry.Items.Items).Where(item => item.Depth > 0).ToList();
         if (items.Count == 0)
         {
@@ -365,6 +368,16 @@ public sealed class ProtectivePutHedgeOptimizer(IHedgeSolver solver)
             if (cheapest.Solution is null)
             {
                 UndeterminedSamples++;
+                return;
+            }
+
+            // Step 2 is implied when step 1 is Optimal: a hedge with cost ≤ C* and more benefit (or equal benefit and
+            // lower cost) than the P2 winner would reach the target more cheaply, or would win P2's own tie rules (lower
+            // cost, then lower loss, coverage, contracts, order are P3's rules once cost and benefit are fixed). So P3
+            // at C* returns the P2 winner, and the point is certified without a second solve.
+            if (cheapest.Status == HedgeSolveStatus.Optimal)
+            {
+                _points.Add(new FrontierPoint(Math.Max(percent, 0), percent < 0, cheapest.Solution, true, 0, 0));
                 return;
             }
 

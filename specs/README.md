@@ -537,3 +537,4 @@ public `POST /api/ai/v1/query` facade.
 - Web and Telegram may render differently but must preserve the same semantic outcome and actions.
 - No spec in this pack introduces a public parser/tool endpoint or synchronous external provider
   call from the AI response path.
+- `190-green-valuation-ranking` — **Gate A approved 2026-12-07 (OQ-401–405 as proposed); Gate B pending.** Chat answer «سه سهم سه‌سبز اول رو بگو» / «کدام سهم‌ها سه‌سبزند؟»: today's all-green shares (Feature 184 screen) ordered by how far each gauge sits below its middle (average of the three discounts by default; weakest gauge, P/E, P/S or equilibrium on the card), first N from the question, neutral wording, switch `GreenValuationRanking:Enabled` off by default. [Design](190-green-valuation-ranking/design-proposal.md), [Story](190-green-valuation-ranking/user-story.md), [Tasks](190-green-valuation-ranking/tasks.md)

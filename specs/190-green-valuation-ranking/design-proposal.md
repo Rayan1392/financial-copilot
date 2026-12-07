@@ -1,6 +1,6 @@
 # Design Proposal: Ranking Of All-Green Shares («سه سهم سه‌سبز اول رو بگو»)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-07 (decision card «تأیید با پیشنهادها»: Q1–Q5 = OQ-401–OQ-405 as proposed)
 
 ## Feature Folder
 

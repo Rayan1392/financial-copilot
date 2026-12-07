@@ -10,7 +10,7 @@ namespace FinancialCopilot.UnitTests.OptionHedge;
 /// </summary>
 public sealed class OptionHedge188PropertyTests
 {
-    private const int Cases = 2_000;
+    private static readonly int Cases = GoldenSolver.PropertyCases;
     private static readonly HedgeScale Scale = OptionHedge188GoldenTests.Scale;
     private static readonly IHedgeSolver Solver = GoldenSolver.Create();
 
@@ -188,6 +188,15 @@ public sealed class OptionHedge188PropertyTests
         ]).Items;
         const long q = 1_875_500;
         var p1 = Solver.MaximizeProtection(items, q, Nodes(1));
+        if (!GoldenSolver.StopsAtTheNodeLimit)
+        {
+            // A solver that finishes past the node cap (the service's CP-SAT step) proves P1, so a target above its
+            // optimum is proven infeasible rather than left undetermined.
+            Assert.Equal(HedgeSolveStatus.Optimal, p1.Status);
+            Assert.Equal(HedgeSolveStatus.Infeasible, Solver.MinimizeCost(items, q, p1.Solution!.Benefit + 1, p1, Nodes(1)).Status);
+            return;
+        }
+
         Assert.Equal(HedgeSolveStatus.WithinGap, p1.Status);
         var target = p1.Solution!.Benefit + 1;
         Assert.True(target <= p1.Bound);

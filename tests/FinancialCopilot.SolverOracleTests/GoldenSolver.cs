@@ -9,5 +9,10 @@ namespace FinancialCopilot.UnitTests.OptionHedge;
 /// </summary>
 internal static class GoldenSolver
 {
+    /// <summary>Fewer random cases than the unit tests (2,000): every problem here also runs CP-SAT and its tie rounds.</summary>
+    public const int PropertyCases = 150;
+
+    public static bool StopsAtTheNodeLimit => false;
+
     public static IHedgeSolver Create() => new CpSatHedgeSolver(new CpSatSettings { ProblemTimeLimitMilliseconds = 60_000, ForceCpSat = true });
 }

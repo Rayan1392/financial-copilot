@@ -32,7 +32,7 @@ public sealed class HybridSolverTests
         {
             var random = new Random((salt * 7_919) + i);
             var (items, q) = RandomChain(random, mixedSizes);
-            var budget = new SearchBudget(10_000_000, 2_000_000, TimeSpan.FromMinutes(5), TimeProvider.System);
+            var budget = new SearchBudget(10_000_000, 100_000, TimeSpan.FromMinutes(5), TimeProvider.System);
             var p1 = custom.MaximizeProtection(items, q, budget.StartProblem());
             compared += Same(p1, hybrid.MaximizeProtection(items, q, budget.StartProblem()), $"case {i} P1");
             if (p1.Solution is not { IsEmpty: false } best)

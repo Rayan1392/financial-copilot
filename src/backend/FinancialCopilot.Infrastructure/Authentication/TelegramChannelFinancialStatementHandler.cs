@@ -263,6 +263,9 @@ public sealed class TelegramChannelFinancialStatementHandler(
 
     // Called only by the bounded API reconciliation worker. The normal Partial CAS in
     // HandleRecognizedAsync prevents duplicate workers or a Telegram redelivery from racing.
+    /// <summary>Terminal status of a Partial checkpoint whose income statement can no longer be reconciled.</summary>
+    public const string PartialClosedStatus = "Feature143:PartialClosed";
+
     public async Task<bool> ReconcilePendingAsync(Guid checkpointId, CancellationToken cancellationToken)
     {
         var checkpoint = await auth.TelegramProcessedUpdates.AsNoTracking()
@@ -273,7 +276,17 @@ public sealed class TelegramChannelFinancialStatementHandler(
         var outcomes = ReadCategoryOutcomes(checkpoint.ResponseJson);
         if (!outcomes.TryGetValue(nameof(ManualNoavaranFinancialStatementType.IncomeStatement), out var income) ||
             income.Outcome != "ReconcilePending" || income.Attempts is < 1 or >= 3)
+        {
+            // Nothing left to reconcile: close the row so it leaves the worker's scan for good (BUG-122). It stays
+            // recoverable through the admin recovery path.
+            await auth.TelegramProcessedUpdates
+                .Where(x => x.Id == checkpointId && x.Status == "Feature143:Partial")
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, PartialClosedStatus), cancellationToken);
+            logger.LogInformation(
+                "Feature 143 closed partial checkpoint {CheckpointId}: income statement outcome {Outcome} after {Attempts} attempts cannot be reconciled.",
+                checkpointId, income?.Outcome ?? "Missing", income?.Attempts ?? 0);
             return false;
+        }
         var delay = income.Attempts == 1 ? TimeSpan.FromMinutes(30) : TimeSpan.FromMinutes(60);
         if (checkpoint.ProcessedAtUtc.Add(delay) > clock.GetUtcNow()) return false;
         var announcement = ReadAnnouncement(checkpoint.ResponseJson);

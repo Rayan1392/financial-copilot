@@ -26,31 +26,38 @@ public sealed class TelegramFinancialStatementReconciliationWorker(
     {
         await using var scanScope = scopes.CreateAsyncScope();
         var auth = scanScope.ServiceProvider.GetRequiredService<AuthDbContext>();
-        var now = clock.GetUtcNow();
-        var scheduledCutoff = now.AddMinutes(-configured.Value.InitialDelayMinutes);
-        var reconciliationCutoff = now.AddMinutes(-30);
-        var checkpoints = await auth.TelegramProcessedUpdates.AsNoTracking()
-            .Where(x => x.IdempotencyKey.StartsWith("channel-financial-statement:") &&
-                ((x.Status == "Feature143:Scheduled" && x.ProcessedAtUtc <= scheduledCutoff) ||
-                 (x.Status == "Feature143:Partial" && x.ProcessedAtUtc <= reconciliationCutoff)))
-            .OrderBy(x => x.ProcessedAtUtc).Select(x => new { x.Id, x.Status }).Take(100).ToArrayAsync(cancellationToken);
-        foreach (var checkpoint in checkpoints)
+        var delay = configured.Value.InitialDelayMinutes;
+        var due = await TelegramChannelFinancialStatementReconciliationScan.DueAsync(auth, clock.GetUtcNow(), delay, cancellationToken);
+
+        foreach (var id in due.Scheduled)
+            await RunAsync(id, scheduled: true, cancellationToken);
+        foreach (var id in due.Partial)
+            await RunAsync(id, scheduled: false, cancellationToken);
+
+        var overdue = await TelegramChannelFinancialStatementReconciliationScan.OverdueAsync(auth, clock.GetUtcNow(), delay, cancellationToken);
+        if (overdue.Count > 0)
+            logger.LogWarning(
+                "Feature 143 has {OverdueCount} scheduled financial statement fetches overdue by more than {OverdueMinutes} minutes; oldest received at {OldestReceivedAtUtc}.",
+                overdue.Count, (int)TelegramChannelFinancialStatementReconciliationScan.OverdueAfter.TotalMinutes,
+                overdue.OldestReceivedAtUtc);
+    }
+
+    private async Task RunAsync(Guid checkpointId, bool scheduled, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                var handler = scope.ServiceProvider.GetRequiredService<TelegramChannelFinancialStatementHandler>();
-                if (checkpoint.Status == "Feature143:Scheduled")
-                    await handler.ProcessScheduledAsync(checkpoint.Id, cancellationToken);
-                else
-                    await handler.ReconcilePendingAsync(checkpoint.Id, cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-            catch (Exception exception)
-            {
-                logger.LogError(exception, "Feature 143 scheduled processing failed for checkpoint {CheckpointId}.", checkpoint.Id);
-            }
+            await using var scope = scopes.CreateAsyncScope();
+            var handler = scope.ServiceProvider.GetRequiredService<TelegramChannelFinancialStatementHandler>();
+            if (scheduled)
+                await handler.ProcessScheduledAsync(checkpointId, cancellationToken);
+            else
+                await handler.ReconcilePendingAsync(checkpointId, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Feature 143 scheduled processing failed for checkpoint {CheckpointId}.", checkpointId);
         }
     }
 }

@@ -27,6 +27,31 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
 
     public FundMonthlyDisclosure Read(byte[] workbook, string originalFileName)
     {
+        try
+        {
+            return ReadWorkbook(workbook);
+        }
+        catch (InvalidDataException exception)
+        {
+            // BUG-116: the admin sees a Persian reason, never the package reader's English text («Sheet '…' exceeds …»).
+            throw new InvalidDataException(PersianReason(exception.Message), exception);
+        }
+    }
+
+    private static string PersianReason(string message) => message switch
+    {
+        _ when message.Contains("size limit", StringComparison.Ordinal) => "حجم فایل بیش از ۱۰ مگابایت است.",
+        _ when message.Contains("Macros", StringComparison.Ordinal) => "فایل دارای ماکرو، شیء جاسازی‌شده یا ActiveX پذیرفته نمی‌شود.",
+        _ when message.Contains("sheet limit", StringComparison.Ordinal) => $"فایل بیش از {Limits.MaxSheets} شیت دارد.",
+        _ when message.Contains("parsed-cell", StringComparison.Ordinal) => "تعداد سلول‌های پر فایل بیش از حد مجاز است.",
+        _ when message.Contains("Cell text", StringComparison.Ordinal) => "متن یکی از سلول‌های فایل بیش از حد مجاز است.",
+        _ when message.Contains("compression", StringComparison.Ordinal) => "اندازهٔ بازشدهٔ فایل بیش از حد مجاز است.",
+        _ when message.Contains("not an Excel", StringComparison.Ordinal) => FundWorkbookFormat.NotAWorkbookMessage,
+        _ => "فایل اکسل خوانده نشد؛ فایل ‎.xlsx‎ یا ‎.xls‎ سالم بارگذاری کنید."
+    };
+
+    private static FundMonthlyDisclosure ReadWorkbook(byte[] workbook)
+    {
         using var package = WorkbookFiles.Open(workbook, Limits);
         var issues = new List<FundDisclosureIssue>();
         var sheets = new List<FundDisclosureSheet>();

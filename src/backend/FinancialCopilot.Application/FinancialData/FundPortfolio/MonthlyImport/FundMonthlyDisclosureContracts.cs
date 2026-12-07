@@ -10,6 +10,25 @@ public static class FundMonthlyDisclosureProfile
     public const long MaxFileBytes = 10 * 1024 * 1024;
 }
 
+/// <summary>
+/// BUG-116: the workbook formats the monthly import accepts, told apart by the file's first bytes and never by its name:
+/// an .xlsx package (ZIP, «PK») or an Excel 97–2003 .xls (OLE compound file, «D0 CF 11 E0»).
+/// </summary>
+public static class FundWorkbookFormat
+{
+    private static readonly byte[] ZipSignature = [0x50, 0x4B, 0x03, 0x04];
+    private static readonly byte[] CompoundFileSignature = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+
+    public const string NotAWorkbookMessage = "فایل اکسل (‎.xlsx‎ یا ‎.xls‎) نیست.";
+
+    public static bool IsXlsx(ReadOnlySpan<byte> content) => content.StartsWith(ZipSignature);
+
+    public static bool IsXls(ReadOnlySpan<byte> content) => content.StartsWith(CompoundFileSignature);
+
+    /// <summary>".xlsx" or ".xls" for a workbook, null for any other content.</summary>
+    public static string? Extension(ReadOnlySpan<byte> content) => IsXlsx(content) ? ".xlsx" : IsXls(content) ? ".xls" : null;
+}
+
 /// <summary>Issue codes that more than one layer reads.</summary>
 public static class FundDisclosureIssueCodes
 {

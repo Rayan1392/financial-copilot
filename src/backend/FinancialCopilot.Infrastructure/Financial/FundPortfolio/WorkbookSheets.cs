@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using ExcelDataReader;
+using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 
 namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio;
 
@@ -37,22 +38,11 @@ internal sealed class WorkbookSheetLimitException(string sheetName, WorkbookShee
 
 internal static class WorkbookFiles
 {
-    private static readonly byte[] ZipSignature = [0x50, 0x4B, 0x03, 0x04];
-    private static readonly byte[] CompoundFileSignature = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
-
-    /// <summary>The format from the file's first bytes, never from its name (BUG-116).</summary>
+    /// <summary>The format from the file's first bytes, never from its name (BUG-116; rule owned by <see cref="FundWorkbookFormat"/>).</summary>
     public static WorkbookFormat Detect(ReadOnlySpan<byte> content) =>
-        content.StartsWith(ZipSignature) ? WorkbookFormat.Xlsx
-        : content.StartsWith(CompoundFileSignature) ? WorkbookFormat.Xls
+        FundWorkbookFormat.IsXlsx(content) ? WorkbookFormat.Xlsx
+        : FundWorkbookFormat.IsXls(content) ? WorkbookFormat.Xls
         : WorkbookFormat.Unknown;
-
-    /// <summary>The file extension that matches the content: ".xlsx", ".xls", or null for anything else.</summary>
-    public static string? Extension(ReadOnlySpan<byte> content) => Detect(content) switch
-    {
-        WorkbookFormat.Xlsx => ".xlsx",
-        WorkbookFormat.Xls => ".xls",
-        _ => null
-    };
 
     public static IWorkbookSheets Open(byte[] content, FundPortfolioWorkbookLimits limits) => Detect(content) switch
     {

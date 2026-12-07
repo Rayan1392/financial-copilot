@@ -86,13 +86,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// The page renders 21 sections and 10 diagrams; under a full parallel run each render takes a few seconds.
+// The page renders 22 sections (21 before Feature 188 part B added «protective-put») and 10 diagrams; under a full parallel run each render takes a few seconds.
 describe("options guide page", { timeout: 30_000 }, () => {
   it("shows the whole guide without calling the server", async () => {
     renderGuide(["/options-guide"]);
     await guideHeading();
 
-    expect(screen.getAllByTestId("options-guide-section")).toHaveLength(21);
+    expect(screen.getAllByTestId("options-guide-section")).toHaveLength(22);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "مبتدی",
       "متوسط",
@@ -102,7 +102,7 @@ describe("options guide page", { timeout: 30_000 }, () => {
     ]);
     expect(screen.getByText(OPTIONS_GUIDE_TEXT.closing)).toBeTruthy();
     expect(screen.getByText(/این صفحه آموزشی است و توصیهٔ سرمایه‌گذاری نیست/)).toBeTruthy();
-    expect(screen.getAllByTestId("options-guide-question")).toHaveLength(21);
+    expect(screen.getAllByTestId("options-guide-question")).toHaveLength(22);
     // Long call is drawn twice (calls and puts, then payoffs); every diagram is an image with a text alternative.
     const diagrams = document.querySelectorAll('[data-testid^="options-guide-diagram-"]');
     expect(diagrams).toHaveLength(10);

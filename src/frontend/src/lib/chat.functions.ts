@@ -849,6 +849,8 @@ export interface ChatCapabilityAvailability {
   majorShareholders?: boolean;
   /** Feature 188 part A: «نمادهای دارای اختیار فروش» in chat; absent on an older API. */
   optionUnderlyings?: boolean;
+  /** Feature 188 part B: the protective put hedge in chat and its «پوشش ریسک X» shortcut; absent on an older API. */
+  optionHedge?: boolean;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })

@@ -27,7 +27,7 @@ export function SymbolActionsMenu({
   trigger: ReactNode;
 }) {
   const { ask, askAbout } = useOpenNewChat("/chat");
-  const { valuationGaugeCards, productionSalesTrend, majorShareholders } =
+  const { valuationGaugeCards, productionSalesTrend, majorShareholders, optionHedge } =
     useChatCapabilityAvailability();
   const listedOptions = useListedOptions(symbol);
   return (
@@ -47,6 +47,7 @@ export function SymbolActionsMenu({
           valuationGauges: valuationGaugeCards,
           optionCalls: listedOptions.any,
           optionPuts: listedOptions.puts,
+          optionHedge: optionHedge && listedOptions.puts,
           productionSales: productionSalesTrend,
           majorShareholders,
         }).map((prompt) => (

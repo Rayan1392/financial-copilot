@@ -1,6 +1,6 @@
 # Change: paged, paid list of all-green shares
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-07 (decision card «تأیید با پیشنهادها»: OQ-422–OQ-425 as proposed)
 Feature: `190-green-valuation-ranking` · Layers: backend, frontend · Area: AI, Billing
 
 ## Request

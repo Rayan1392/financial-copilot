@@ -64,7 +64,38 @@ One request budget covers item building, bounds and search, in this order (B.4.5
 zero loss, the user's budget and loss limit, then the frontier of the open expiry and of the others. When the guard
 fires or the nodes are spent, the remaining work is reported as not determined.
 
+## Investor's answer (payload version 2)
+
+Change `specs/188-protective-put-planner/changes/investor-centric-hedge-answer` adds `insight` to the payload without
+changing the engine. For every engine result of an expiry (maximum protection, zero loss, budget, loss limit, frontier
+samples), the Domain layer (`Domain/Financial/Options/Hedging/HedgeAssessment.cs`, `HedgePresentation.cs`) computes at
+expiry, with `StrategyScenarioCalculator.ProfitLossAtExpiry` and fees:
+
+- cost if the price stays unchanged C₀ (for an in-the-money put less than the cash paid), its share of today's value
+  and its annual rate (C₀ / value × 365 / days); cash paid today; covered shares;
+- the effective floor per covered share and its ratio to today's price; the breakeven drop;
+- the loss without and with the hedge after drops of 10/20/30/50% and the loss reduction R; R(−30%) is the stress
+  figure.
+
+Verdict (OQ-428): **effective** when coverage ≥ 50%, floor ≥ 80% of today, annual cost ≤ 30% and R(−30%) ≥ 60%;
+**limited** when coverage ≥ 50% and R(−30%) ≥ 30%; otherwise **not effective**, with one reason per failed gate
+(`illiquid`, `far_strike`, `expensive`, `weak_effect`) and its figure. The main plan of an expiry is the user's budget or
+loss-limit result, else the effective result with the highest R, else the limited one. The expiry shown first is the
+nearest with at least 14 days that is effective, else limited (OQ-429). The cost/R chart points are sent only when at
+least three results differ by real steps (OQ-430). With an entry price the answer states capital preservation and
+today's profit separately; a worst case is stated only for a cover of the whole holding (no zero-price figures in the
+answer). The chat text (`OptionHedgeTextComposer`) follows the same order.
+
 ## Card (web)
+
+Version-2 payloads render `components/app/option-hedge-insight.tsx` first: verdict and reasons, the plan in one line,
+four facts, the drop table, the payoff chart at expiry (`option-hedge-payoff-chart.tsx`, hedged vs unhedged, today /
+entry / floor marked), the entry answers, expiry chips with verdicts, and the cost / loss-reduction chart
+(`option-hedge-options-chart.tsx`). Everything below (engine results, frontier chart, zero-price worst case, model
+scenario, contract table, thresholds, notes) is under the collapsed «جزئیات محاسبه»; answer pictures omit it. Version-1
+messages keep the layout below. Browser check: `npm run test:option-hedge-answer-browser`.
+
+Version-1 layout and the details section:
 
 `components/app/option-hedge-card.tsx` shows the header, the expiry summary, the open expiry's results, then the chart
 «هزینهٔ بیمه در مقابل حداکثر زیان سرمایه» (`option-hedge-frontier-chart.tsx`, change
@@ -95,6 +126,14 @@ fires or the nodes are spent, the remaining work is reported as not determined.
 | `OptionHedge:SolverServiceUrl` (`OPTION_HEDGE_SOLVER_SERVICE_URL`) | `http://hedge-solver:8080` in compose | The solver service; empty = in process only |
 | `OptionHedge:SolverServiceTimeBudgetMilliseconds` | 2,000 | Time budget of one plan in the service |
 | `OptionHedge:SolverServiceTimeoutMarginMilliseconds` | 1,000 | Transport margin before the call is abandoned |
+| `OptionHedge:Effectiveness:MinimumCoverage` | 0.50 | Gate G1: covered share of the holding |
+| `OptionHedge:Effectiveness:MinimumFloorRatio` | 0.80 | Gate G2: effective floor ÷ today's price |
+| `OptionHedge:Effectiveness:MaximumAnnualCost` | 0.30 | Gate G3: annualised cost if unchanged |
+| `OptionHedge:Effectiveness:MinimumStressReduction` | 0.60 | Gate G4: loss reduction in the stress drop |
+| `OptionHedge:Effectiveness:LimitedStressReduction` | 0.30 | Lowest stress reduction for «limited» |
+| `OptionHedge:Effectiveness:StressDrop` | 0.30 | The stress drop (must be one of `Drops`) |
+| `OptionHedge:Effectiveness:Drops` | 0.10, 0.20, 0.30, 0.50 | Drop scenarios of the answer |
+| `OptionHedge:Effectiveness:WideSpread` | 0.15 | Spread warning on a plan's contracts |
 | `HedgeSolver:MaxConcurrentPlans` (`HEDGE_SOLVER_MAX_CONCURRENT_PLANS`) | 2 in compose | Plans computed at once in the service |
 | `HedgeSolver:QuickNodesPerProblem` | 5,000 | Custom solver nodes per problem before CP-SAT |
 | `HedgeSolver:CpSat:ProblemTimeLimitMilliseconds` | 300 | Cap of one CP-SAT solve |

@@ -3,9 +3,11 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
-## Release 1.68.2
+## Release 1.69.0
 
-- Released on 2026-12-07 (PATCH: Fixed only, so 1.68.2 rather than 1.69.0). BUG-117 needs_input rewrite (PR #50),
+- Released on 2026-12-07 as MINOR on the owner's decision (contents are Fixed only, but the owner wanted the
+  hedge solver release to bump the minor). First cut as 1.68.2 (prod 6d43b690, then e1ffdfde); 1.68.2 was never
+  tagged and is not a version. BUG-117 needs_input rewrite (PR #50),
   BUG-119 leaked credit holds (PR #58 on prod / #59 on develop), BUG-120 monthly report wording (PR #60), BUG-121 Persian
   Codal alert card (PR #61), BUG-122 Feature 143 fetch starvation (PR #63). Shipped with switches off and no CHANGELOG
   line: Feature 190 paged paid list + gauge cells (PR #51, #62; `GreenValuationRanking__Enabled`), Feature 188 hedge

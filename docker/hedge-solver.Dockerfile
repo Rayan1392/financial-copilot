@@ -7,7 +7,6 @@ WORKDIR /src
 COPY src/backend/FinancialCopilot.HedgeSolver/FinancialCopilot.HedgeSolver.csproj src/backend/FinancialCopilot.HedgeSolver/
 COPY src/backend/FinancialCopilot.HedgeSolver.Contracts/FinancialCopilot.HedgeSolver.Contracts.csproj src/backend/FinancialCopilot.HedgeSolver.Contracts/
 COPY src/backend/FinancialCopilot.Domain/FinancialCopilot.Domain.csproj src/backend/FinancialCopilot.Domain/
-COPY Directory.Build.props ./
 RUN dotnet restore src/backend/FinancialCopilot.HedgeSolver/FinancialCopilot.HedgeSolver.csproj --runtime linux-x64
 
 COPY src/backend/FinancialCopilot.HedgeSolver/ src/backend/FinancialCopilot.HedgeSolver/

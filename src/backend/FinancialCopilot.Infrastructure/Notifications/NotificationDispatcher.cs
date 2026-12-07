@@ -525,11 +525,10 @@ public sealed class NotificationDispatcher(
     private static string RenderGeneric(NotificationIntentRow row)
     {
         var result = new StringBuilder();
-        result.AppendLine($"{row.EventType} — {row.EntityKey}");
+        // Entity key, evidence reference and payload identifiers are internal (BUG-121): they never reach the user.
+        result.AppendLine(row.EventType);
         result.AppendLine($"Severity: {row.Severity}");
         foreach (var fact in ExtractFacts(row.PayloadJson).Take(12)) result.AppendLine(fact);
-        if (!string.IsNullOrWhiteSpace(row.EvidenceReference))
-            result.AppendLine($"Evidence: {row.EvidenceReference}");
         result.Append("Informational and evidence-based; not financial advice.");
         return result.ToString();
     }
@@ -544,8 +543,7 @@ public sealed class NotificationDispatcher(
             if (document.RootElement.ValueKind != JsonValueKind.Object) yield break;
             foreach (var property in document.RootElement.EnumerateObject())
             {
-                if (property.Name.Contains("token", StringComparison.OrdinalIgnoreCase) ||
-                    property.Name.Contains("credential", StringComparison.OrdinalIgnoreCase)) continue;
+                if (IsInternalProperty(property.Name)) continue;
                 var value = property.Value.ValueKind switch
                 {
                     JsonValueKind.String => property.Value.GetString(),
@@ -557,6 +555,19 @@ public sealed class NotificationDispatcher(
             }
         }
     }
+
+    /// <summary>Secrets and identifiers that mean nothing to a reader (ids, keys, correlation, evidence, checksums).</summary>
+    internal static bool IsInternalProperty(string name) =>
+        name.EndsWith("Id", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith("Ids", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith("Key", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("id", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("token", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("credential", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("correlation", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("evidence", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("checksum", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("hash", StringComparison.OrdinalIgnoreCase);
 
     private static IReadOnlyList<string> Split(string value, int maximumLength)
     {

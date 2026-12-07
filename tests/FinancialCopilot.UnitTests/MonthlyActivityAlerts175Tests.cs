@@ -409,8 +409,8 @@ public sealed class MonthlyActivityAlerts175Tests
             """
             📊 کگل — گزارش تولید و فروش مهر ۱۴۰۵
             • مبلغ فروش شرکت: ۳٫۳۶ برابر میانگین ۱۲ ماهه (میانه‌ی بازار در این ماه: ۱٫۶ برابر)
-            • تولید گندله: ۰٫۳ برابر میانگین ۱۲ ماهه (ماه قبل: ۰٫۴ برابر، ماه مشابه پارسال: ۰٫۳۵ برابر)
-            • مقدار فروش کنسانتره: ۱٫۶ برابر میانگین ۱۲ ماهه (ماه قبل: ۱٫۵ برابر، ماه مشابه پارسال: ۱٫۴ برابر)
+            • تولید «گندله»: ۰٫۳ برابر میانگین ۱۲ ماهه (ماه قبل: ۰٫۴ برابر، ماه مشابه پارسال: ۰٫۳۵ برابر)
+            • مقدار فروش «کنسانتره»: ۱٫۶ برابر میانگین ۱۲ ماهه (ماه قبل: ۱٫۵ برابر، ماه مشابه پارسال: ۱٫۴ برابر)
             و ۱ مورد دیگر
             https://app.example/x
             این پیام فقط اطلاع‌رسانی بر پایه‌ی گزارش ماهانه‌ی شرکت است و توصیه‌ی خرید یا فروش نیست.
@@ -422,6 +422,37 @@ public sealed class MonthlyActivityAlerts175Tests
         {
             Assert.DoesNotContain(word, text);
         }
+    }
+
+    [Fact]
+    public void Message_MergesProductionAndSalesOfTheSameProduct_WhenTheirFiguresMatch()
+    {
+        // BUG-121: a power plant reports the same production and sales quantity; two identical lines read as a bug.
+        var contracts = new ProductLineKey("فروش قراردادهای دوجانبه", "مگاوات ساعت");
+        var signals = new List<MonthlyActivitySignal>
+        {
+            new(MonthlyActivitySignalKind.ProductionQuantity, MonthlyActivitySignalLevel.Big, MonthlyActivitySignalDirection.Fall,
+                contracts, "فروش قراردادهای دوجانبه", "مگاوات ساعت", 0.31m, 0.72m, 0.41m),
+            new(MonthlyActivitySignalKind.SalesQuantity, MonthlyActivitySignalLevel.Important, MonthlyActivitySignalDirection.Fall,
+                contracts, "فروش قراردادهای دوجانبه", "مگاوات ساعت", 0.31m, 0.72m, 0.41m),
+            new(MonthlyActivitySignalKind.ProductionQuantity, MonthlyActivitySignalLevel.Big, MonthlyActivitySignalDirection.Fall,
+                Pellet, "گندله", "تن", 0.3m, 0.4m, 0.35m),
+            new(MonthlyActivitySignalKind.SalesQuantity, MonthlyActivitySignalLevel.Important, MonthlyActivitySignalDirection.Fall,
+                Pellet, "گندله", "تن", 0.5m, 0.4m, 0.35m)
+        };
+        var evaluation = new StoredMonthlyActivityEvaluation(
+            Guid.NewGuid(), "NoavaranCurrentApi", "4", "بپیوند", null, new DateOnly(2026, 11, 21), Current, "f",
+            MonthlyActivityEvaluationOrigin.Live,
+            new CompanyMonthMeasure(MonthlyActivityEvaluationStatus.Evaluated, 100m, 30m, 12, 3.36m),
+            new MarketMedian(null, MarketMedianSource.None), signals, DateTimeOffset.UnixEpoch);
+
+        var text = MonthlyActivityAlertMessageComposer.ComposeAlert(evaluation, isCorrection: false, maxProducts: 5, null);
+
+        Assert.Contains("• تولید و فروش «فروش قراردادهای دوجانبه»: ۰٫۳۱ برابر میانگین ۱۲ ماهه (ماه قبل: ۰٫۷۲ برابر، ماه مشابه پارسال: ۰٫۴۱ برابر)", text);
+        Assert.DoesNotContain("مقدار فروش «فروش قراردادهای دوجانبه»", text);
+        Assert.Contains("• تولید «گندله»: ۰٫۳ برابر", text);
+        Assert.Contains("• مقدار فروش «گندله»: ۰٫۵ برابر", text);
+        Assert.Equal(3, text.Split('\n').Count(line => line.StartsWith("• ", StringComparison.Ordinal)));
     }
 
     [Fact]

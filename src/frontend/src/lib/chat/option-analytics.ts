@@ -1,3 +1,4 @@
+import type { OptionHedgeAnalysis } from "@/lib/chat/option-hedge";
 import type { OptionUnderlyingsAnalysis } from "@/lib/chat/option-underlyings";
 import {
   formatOptionDate,
@@ -19,7 +20,8 @@ export type OptionAnalyticsKind =
   | "Volatility"
   | "Scenario"
   | "Screen"
-  | "Underlyings";
+  | "Underlyings"
+  | "Hedge";
 export type OptionAnalyticsSide = "Call" | "Put";
 
 /** A figure the server may leave out; `missing` / `solverFailure` say why (snake_case codes). */
@@ -298,6 +300,8 @@ export interface OptionAnalytics {
   screen?: OptionScreenAnalysis | null;
   /* Version 6 (Feature 188 part A): the underlyings that have listed options. */
   underlyings?: OptionUnderlyingsAnalysis | null;
+  /* Version 7 (Feature 188 part B): the protective put hedge. */
+  hedge?: OptionHedgeAnalysis | null;
 }
 
 // ── Screen payload (Feature 172; the server's OptionScreenAnalysis) ───────────────────────────────────────────────
@@ -720,6 +724,8 @@ export function hasOptionAnalyticsCard(
   if (data.kind === "Screen") return Boolean(data.screen && data.screen.rows.length > 0);
   if (data.kind === "Underlyings")
     return Boolean(data.underlyings && data.underlyings.rows.length > 0);
+  // Feature 188 part B: an empty case still draws its card (the reason and the contract table).
+  if (data.kind === "Hedge") return Boolean(data.hedge);
   return false;
 }
 

@@ -58,113 +58,132 @@ Slice 1 notes (2026-12-07):
 
 ### 2. Domain foundations (slice 2)
 
-- [ ] 2.1 One owner of the put formulas: `OptionTradingCosts.PutFloor(strike)` = K(1 − f_e − τ) and
+- [x] 2.1 One owner of the put formulas: `OptionTradingCosts.PutFloor(strike)` = K(1 − f_e − τ) and
   `PutEffectiveSalePrice(strike, ask)`; `OptionComparisonPolicy` put view calls them; all 168 tests unchanged.
-- [ ] 2.2 `HedgeScale`: integer scaling of rates (≤ 6 decimals, validated), conversion of b_i, k_i, w_i, Q, B, T to
+- [x] 2.2 `HedgeScale`: integer scaling of rates (≤ 6 decimals, validated), conversion of b_i, k_i, w_i, Q, B, T to
   `long`, sums in `Int128`, overflow guard that rejects (never wraps) inputs beyond range; exact rational type for
   bounds (numerator/denominator in `Int128`, directed `Ceiling`/`Floor`).
-- [ ] 2.3 `HedgeItem` (contract, level, w, depth u after the aggregate limit, b, k, e) and `HedgeItemSet` with the
+- [x] 2.3 `HedgeItem` (contract, level, w, depth u after the aggregate limit, b, k, e) and `HedgeItemSet` with the
   fixed order (e descending, contract symbol, level); aggregate position-limit truncation (design B.5).
-- [ ] 2.4 `SearchBudget`: node budget shared by the request, per-problem cap, wall-clock guard through an injected
+- [x] 2.4 `SearchBudget`: node budget shared by the request, per-problem cap, wall-clock guard through an injected
   clock (`TimeProvider`), checked in item building, breakpoint evaluation, bound computation and branching.
 
 ### 3. Solver (Domain, pure)
 
-- [ ] 3.1 `ContinuousKnapsack` (Dantzig): exact optimum of the single-constraint bounded relaxation for a given
+- [x] 3.1 `ContinuousKnapsack` (Dantzig): exact optimum of the single-constraint bounded relaxation for a given
   reduced-value vector, returning value as an exact rational and the fractional item.
-- [ ] 3.2 P1: one size → greedy; mixed sizes → branch and bound with the Dantzig bound.
-- [ ] 3.3 Lagrangian bounds UB(λ) (P3) and LB(μ) (P2) with exact breakpoint enumeration at the root and adjacent
+- [x] 3.2 P1: one size → greedy; mixed sizes → branch and bound with the Dantzig bound.
+- [x] 3.3 Lagrangian bounds UB(λ) (P3) and LB(μ) (P2) with exact breakpoint enumeration at the root and adjacent
   breakpoints at children; infeasible-node tests (design B.4.3).
-- [ ] 3.4 Branch and bound engine shared by P1 (mixed), P2, P3: box nodes, partition rule including the
+- [x] 3.4 Branch and bound engine shared by P1 (mixed), P2, P3: box nodes, partition rule including the
   integral-inner-solution split, closing rules 1–4, depth-first order, incumbent handling, tie rules (B.4.7)
   compared lexicographically on exact values.
-- [ ] 3.5 Direction-specific gaps over all open nodes, statuses `Optimal | WithinGap | Undetermined | Infeasible`,
+- [x] 3.5 Direction-specific gaps over all open nodes, statuses `Optimal | WithinGap | Undetermined | Infeasible`,
   P2 feasibility from P1 (B.4.5).
-- [ ] 3.6 `ProtectivePutHedgeOptimizer`: per expiry P1, zero loss per baseline, budget and loss-limit results, Sampled
+- [x] 3.6 `ProtectivePutHedgeOptimizer`: per expiry P1, zero loss per baseline, budget and loss-limit results, Sampled
   Pareto Frontier with the two-step certification (B.4.6), request-wide allocation order (B.4.5), empty and
   zero-contract cases (B.4.7).
-- [ ] 3.7 `IHedgeSolver` port in the Domain (P1–P3 contract) so a CP-SAT adapter can replace the custom solver
+- [x] 3.7 `IHedgeSolver` port in the Domain (P1–P3 contract) so a CP-SAT adapter can replace the custom solver
   without touching callers (OQ-412).
 
 ### 4. Strategy engine (generalized 171)
 
-- [ ] 4.1 `StrategyPosition` (optional share leg + any number of option legs, one underlying), validation.
-- [ ] 4.2 `OptionScenarioCalculator` evaluates strategies; `OptionPosition` becomes a factory onto
+- [x] 4.1 `StrategyPosition` (optional share leg + any number of option legs, one underlying), validation.
+- [x] 4.2 `OptionScenarioCalculator` evaluates strategies; `OptionPosition` becomes a factory onto
   `StrategyPosition`; all 171 tests unchanged.
-- [ ] 4.3 Dates end at the earliest leg expiry; pre-expiry values labelled model values; executable exit only at the
+- [x] 4.3 Dates end at the earliest leg expiry; pre-expiry values labelled model values; executable exit only at the
   current bid fill.
 
 ### 5. Application
 
-- [ ] 5.1 `OptionHedgeOptions` (`HedgeEnabled` under `OptionAnalytics`; `OptionHedge:RequestNodeBudget`,
+- [x] 5.1 `OptionHedgeOptions` (`HedgeEnabled` under `OptionAnalytics`; `OptionHedge:RequestNodeBudget`,
   `MaxSearchNodes`, `RequestTimeBudgetMilliseconds`, `PositionLimitContracts?`) with validation; appsettings, compose,
   `.env.example`.
-- [ ] 5.2 `ProtectivePutHedgeUseCase`: snapshot of all expiries, eligibility (trading state), item building with
+- [x] 5.2 `ProtectivePutHedgeUseCase`: snapshot of all expiries, eligibility (trading state), item building with
   `OptionComparisonPolicy` (fill, freshness, fees, share/fund class), optimizer call, contract table rows (status,
   IV ÷ HV90, IV percentile, OI, spread), scenario of a result through the strategy engine.
-- [ ] 5.3 Input interpretation (B.1): shared amount parser moved from `OptionScreenChat`; units rule; amount reading
+- [x] 5.3 Input interpretation (B.1): shared amount parser moved from `OptionScreenChat`; units rule; amount reading
   (OQ-409); clarifying questions.
-- [ ] 5.4 Payload `OptionHedgeAnalysis` (versioned), signed values plus display outcome, statuses, gaps,
+- [x] 5.4 Payload `OptionHedgeAnalysis` (versioned), signed values plus display outcome, statuses, gaps,
   certification flags, execution facts.
 
 ### 6. API
 
-- [ ] 6.1 `POST /api/v1/market/options/{underlying}/hedge-plan` (B.8): request validation (400 without echo), 404,
+- [x] 6.1 `POST /api/v1/market/options/{underlying}/hedge-plan` (B.8): request validation (400 without echo), 404,
   503 on reader timeout, `Cache-Control: no-store`, existing auth and rate limit.
-- [ ] 6.2 Log test: no request value appears in captured log events.
+- [x] 6.2 Log test: no request value appears in captured log events.
 
 ### 7. Chat, Telegram, billing
 
-- [ ] 7.1 `OptionHedgeIntentRules` before the 168 put route (hedge words, holding + put); advice words keep their route;
+- [x] 7.1 `OptionHedgeIntentRules` before the 168 put route (hedge words, holding + put); advice words keep their route;
   follow-ups («با بودجهٔ ۵ میلیون»، «فقط سررسید اسفند»).
-- [ ] 7.2 Executor `option_hedge`, availability flag `optionHedge`, catalog question «پوشش ریسک ‹نماد›».
-- [ ] 7.3 Billing `OptionHedgeAnswered` under the B.4.7 credit rule; free questions and empty answers.
-- [ ] 7.4 Text composer for Telegram and text fallback (B.7 order), statement table of B.4.7, guide line.
-- [ ] 7.5 Wording file and banned-word tests (backend).
+- [x] 7.2 Executor `option_hedge`, availability flag `optionHedge`, catalog question «پوشش ریسک ‹نماد›».
+- [x] 7.3 Billing `OptionHedgeAnswered` under the B.4.7 credit rule; free questions and empty answers.
+- [x] 7.4 Text composer for Telegram and text fallback (B.7 order), statement table of B.4.7, guide line.
+- [x] 7.5 Wording file and banned-word tests (backend).
 
 ### 8. Web
 
-- [ ] 8.1 `option-hedge-card.tsx` (desktop and `/m`): header, expiry summary, open expiry results, frontier chart
+- [x] 8.1 `option-hedge-card.tsx` (desktop and `/m`): header, expiry summary, open expiry results, frontier chart
   (certified solid, approximate hollow), result scenario, contract table after results (30 rows, «نمایش بیشتر»),
   notes; statement table of B.4.7.
-- [ ] 8.2 `src/frontend/src/lib/chat/option-hedge.ts` labels with banned-word test; card tests (results before table,
+- [x] 8.2 `src/frontend/src/lib/chat/option-hedge.ts` labels with banned-word test; card tests (results before table,
   sign display, statuses, zero-contract cases).
 
 ### 9. Docs and records
 
-- [ ] 9.1 `docs/option-hedge-optimizer.md` (formulas by reference to the design, operations, switches, metrics);
+- [x] 9.1 `docs/option-hedge-optimizer.md` (formulas by reference to the design, operations, switches, metrics);
   glossary terms: hedge, net floor, maximum protection, zero-loss protection, Sampled Pareto Frontier, certified point.
-- [ ] 9.2 `/options-guide` section «پوشش ریسک با اختیار فروش» (owner reviews the market-rule sentences, OQ-225).
-- [ ] 9.3 CHANGELOG `[Unreleased]` Persian line per slice (held while the switch is off, as for earlier option features).
+- [~] 9.2 `/options-guide` section «پوشش ریسک با اختیار فروش» (owner reviews the market-rule sentences, OQ-225).
+- [~] 9.3 CHANGELOG `[Unreleased]` Persian line per slice (held while the switch is off, as for earlier option features).
+
+Slice 2 notes (2026-12-07):
+
+- 3.3: the root multiplier is found by bisection on the subgradient's sign over a 2^20 grid instead of exact breakpoint
+  enumeration; bounds stay exact for each multiplier (weak duality), so only their tightness differs. Children try up
+  to four adjacent multipliers. Reduced-value fixing (a consequence of closing rule 2) shrinks boxes. Reduced values
+  and orders by multiplier are cached per item list and shared by the solves of one request.
+- 3.6: after the guard fires or the nodes are spent, remaining frontier samples are counted as undetermined without
+  building a problem, so the request stops within its guard (before: about 345 ms in the worst case).
+- 4.2: the 171 calculator is kept; `StrategyPosition` evaluates the hedge scenario and equivalence tests tie the two.
+- 5.2: the contract table omits the IV percentile (Feature 172's series is per underlying, not per put); the hedge
+  scenario uses HV90.
+- 6.2: the log test found MVC's trace log printing the hedge body; the request and query records redact `ToString`.
+- 7.1/8: the «پوشش ریسک X» menu item relies on the listed-options lookup, so it shows only when `OptionAnswers:Enabled`
+  is on as well.
+- 9.2: the guide section «پوشش ریسک با اختیار فروش» is written; the owner reviews its market-rule sentence (OQ-225).
+- 9.3: no CHANGELOG line while `OptionAnalytics:HedgeEnabled` is off, as for earlier option features.
+- T5/S1/S2: benchmarks project, synthetic stand-in and worst case done (`verification.md`); the representative run on
+  the production snapshot and the S1/S2 decision wait for the owner.
 
 ## Tests
 
-- [ ] T1 Goldens G1–G11 to the rial (`OptionHedge188GoldenTests`); the script in `tests/fixtures/option-hedge/` is the
+- [x] T1 Goldens G1–G11 to the rial (`OptionHedge188GoldenTests`); the script in `tests/fixtures/option-hedge/` is the
   reference.
-- [ ] T2 Property tests 1–13 of design B.11 with seeded generators (no new library); seeds printed on failure;
+- [x] T2 Property tests 1–13 of design B.11 with seeded generators (no new library); seeds printed on failure;
   ≥ 2,000 cases per property in CI.
-- [ ] T3 Gate A conditions: tie and closing-rule tests (AC-G1), arithmetic and overflow tests (AC-G2), gap validity
+- [x] T3 Gate A conditions: tie and closing-rule tests (AC-G1), arithmetic and overflow tests (AC-G2), gap validity
   (AC-G3), fake-clock budget tests covering preprocessing and bounds (AC-G4).
-- [ ] T4 New test project `tests/FinancialCopilot.SolverOracleTests` with `Google.OrTools` 9.15.6755 (CP-SAT, one
+- [x] T4 New test project `tests/FinancialCopilot.SolverOracleTests` with `Google.OrTools` 9.15.6755 (CP-SAT, one
   worker, fixed seed): oracle comparisons on generated chains up to 60 puts × 5 levels, mixed sizes (property 13).
   Kept out of the API image.
-- [ ] T5 Benchmarks project `tests/FinancialCopilot.Benchmarks` (BenchmarkDotNet): representative (production chain
+- [~] T5 Benchmarks project `tests/FinancialCopilot.Benchmarks` (BenchmarkDotNet): representative (production chain
   snapshot, market data only, exported read-only with the owner's approval) and worst case (B.11). A CI guard test
   asserts the worst case stops within the guard with honest statuses.
-- [ ] T6 171 regression suite unchanged; 168 suite unchanged after task 2.1.
-- [ ] T7 Architecture test: optimizer and strategy types in the Domain have no Application, Infrastructure or OR-Tools
+- [x] T6 171 regression suite unchanged; 168 suite unchanged after task 2.1.
+- [x] T7 Architecture test: optimizer and strategy types in the Domain have no Application, Infrastructure or OR-Tools
   reference; OR-Tools referenced only by the oracle project (or the adapter, if OQ-412's fallback is used).
-- [ ] T8 Integration: POST route, log test, chat end-to-end with switch on and off, billing.
-- [ ] T9 Frontend: Vitest card and menu tests; `npm run lint`, `test`, `build`, `typecheck`.
+- [x] T8 Integration: POST route, log test, chat end-to-end with switch on and off, billing.
+- [x] T9 Frontend: Vitest card and menu tests; `npm run lint`, `test`, `build`, `typecheck`.
 
 ## Solver decision gate (OQ-412)
 
-- [ ] S1 After T1–T5: if every correctness property passes and the representative p95 ≤ 300 ms, keep the custom solver.
-- [ ] S2 Otherwise implement `CpSatHedgeSolver` (Infrastructure adapter of `IHedgeSolver`, integer model from the
+- [~] S1 After T1–T5: if every correctness property passes and the representative p95 ≤ 300 ms, keep the custom solver.
+- [~] S2 Otherwise implement `CpSatHedgeSolver` (Infrastructure adapter of `IHedgeSolver`, integer model from the
   scaled items, one worker, fixed seed, status mapping `OPTIMAL→Optimal`, `FEASIBLE→WithinGap` with the solver's best
   bound as the gap, `INFEASIBLE→Infeasible`, `UNKNOWN→Undetermined`, time limit from the request budget), run the same
   suites against it, and switch production to it. No new Gate A.
-- [ ] S3 Record the decision and the numbers in `verification.md`.
+- [x] S3 Record the decision and the numbers in `verification.md`.
 
 ## Definition Of Done
 

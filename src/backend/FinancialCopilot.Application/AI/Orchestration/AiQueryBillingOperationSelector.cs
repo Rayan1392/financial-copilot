@@ -29,6 +29,8 @@ public static class AiQueryBillingOperationSelector
                     OptionAnalyticsCapability.ScenarioCode or OptionAnalyticsCapability.ScreenCode => DefaultOperationCode,
                 // Feature 188 part A: the underlyings list settles as an informational reply (free, OQ-401).
                 OptionAnalyticsCapability.UnderlyingsCode => DefaultOperationCode,
+                // Feature 188 part B: one credit only under the B.4.7 rule; questions and empty answers are free.
+                OptionAnalyticsCapability.HedgeCode => DefaultOperationCode,
                 // Feature 179: one credit per fund card with rows (OQ-307).
                 FundPortfolioCapability.Code => DefaultOperationCode,
                 // Feature 180: one credit per fund holders card that lists a fund.

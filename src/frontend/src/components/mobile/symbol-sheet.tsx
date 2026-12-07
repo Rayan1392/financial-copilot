@@ -38,6 +38,7 @@ const PROMPT_ICONS: Record<SymbolPrompt["id"], MobileIcon> = {
   "valuation-gauges": ValuationGaugesIcon,
   "option-calls": ValuationGaugesIcon,
   "option-puts": ValuationGaugesIcon,
+  "option-hedge": ValuationGaugesIcon,
   "major-shareholders": IndustryComparisonIcon,
 };
 const chevron = <ChevronIcon className="size-4 text-muted-foreground" aria-hidden="true" />;
@@ -58,7 +59,7 @@ export function SymbolSheet({
   onAskOther: (symbol: string) => void;
 }) {
   const { unfollow, followBySymbol } = useFollowActions();
-  const { valuationGaugeCards, productionSalesTrend, majorShareholders } =
+  const { valuationGaugeCards, productionSalesTrend, majorShareholders, optionHedge } =
     useChatCapabilityAvailability();
   const symbol = subject?.symbol ?? "";
   const listedOptions = useListedOptions(symbol);
@@ -88,6 +89,7 @@ export function SymbolSheet({
               valuationGauges: valuationGaugeCards,
               optionCalls: listedOptions.any,
               optionPuts: listedOptions.puts,
+              optionHedge: optionHedge && listedOptions.puts,
               productionSales: productionSalesTrend,
               majorShareholders,
             }).map((prompt) => (

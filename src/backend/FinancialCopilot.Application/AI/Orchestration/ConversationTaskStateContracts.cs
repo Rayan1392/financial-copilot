@@ -980,7 +980,9 @@ public sealed class ConversationDialogueGate(
             CapabilityExecutionRoutes.OptionScenario, OptionAnalyticsCapability.ScenarioCode).IsAvailable;
         var screenOn = capabilityAvailability.EvaluateForV2(
             CapabilityExecutionRoutes.OptionScreen, OptionAnalyticsCapability.ScreenCode).IsAvailable;
-        if (!contractOn && !volatilityOn && !scenarioOn && !screenOn)
+        var underlyingsOn = capabilityAvailability.EvaluateForV2(
+            CapabilityExecutionRoutes.OptionUnderlyings, OptionAnalyticsCapability.UnderlyingsCode).IsAvailable;
+        if (!contractOn && !volatilityOn && !scenarioOn && !screenOn && !underlyingsOn)
             return null;
 
         // Feature 171: scenario wording («سود و زیان ضمخا9021 در سررسید») is tried before the analysis wordings.
@@ -994,6 +996,11 @@ public sealed class ConversationDialogueGate(
         if (screenOn && OptionScreenIntentRules.TryMatch(request.Message) is { } screen &&
             (screen.SubjectText.Length == 0 || await HasListedOptionsAsync(screen.SubjectText, cancellationToken)))
             return screen;
+
+        // Feature 188 part A: «نمادهای دارای اختیار فروش»، «آیا شگل اختیار فروش دارد؟». Before the analysis and Feature 168
+        // wordings; a named symbol without options gets the no-options sentence (AC-A02), so it is not checked here.
+        if (underlyingsOn && OptionUnderlyingsIntentRules.TryMatch(request.Message) is { } underlyingsMatch)
+            return OptionUnderlyingsIntentRules.ToRequest(underlyingsMatch);
 
         if (OptionAnalyticsIntentRules.TryMatch(request.Message) is { } direct)
         {

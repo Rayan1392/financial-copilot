@@ -206,6 +206,8 @@ services:
         OptionAnswers__Enabled: ${OPTION_ANSWERS_ENABLED:-false}
         # The «اختیار خرید نماد» new-chat card; typed option questions work without it.
         OptionAnswers__StarterCardEnabled: ${OPTION_ANSWERS_STARTER_CARD_ENABLED:-false}
+        # Feature 188 part A: «نمادهای دارای اختیار فروش» in chat (free); off until turned on.
+        OptionAnswers__UnderlyingsListEnabled: ${OPTION_ANSWERS_UNDERLYINGS_LIST_ENABLED:-false}
         OptionAnswers__RiskFreeAnnualRate: ${OPTION_ANSWERS_RISK_FREE_ANNUAL_RATE:-0.415}
         # Change 168 option-answer-refresh: the «به‌روزرسانی» button of option cards (free, reads stored data only). On by
         # default; false stops it. The gap is the seconds a card waits between two refreshes (5 to 300).

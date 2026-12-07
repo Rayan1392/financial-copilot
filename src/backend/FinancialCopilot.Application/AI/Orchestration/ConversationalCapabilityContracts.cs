@@ -87,6 +87,8 @@ public static class CapabilityExecutionRoutes
     public const string OptionScenario = "option_scenario";
     // Feature 172: contracts filtered and ordered from the daily snapshot (V2, gate routed).
     public const string OptionScreen = "option_screen";
+    // Feature 188 part A: the underlyings that have listed options (V2, gate routed, free).
+    public const string OptionUnderlyings = "option_underlyings";
     // Change 077 «production-sales-quantity-chart»: monthly production and sales quantities (V2, gate routed).
     public const string ProductionSalesTrend = "production_sales_trend";
     // Feature 179: the monthly portfolio card of one fund (V2, gate routed).
@@ -111,7 +113,7 @@ public static class CapabilityExecutionRoutes
         FinancialStatementTable, FinancialStatementPeriodAnalysis, DisclosureListing,
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
-        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, ProductionSalesTrend,
+        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, OptionUnderlyings, ProductionSalesTrend,
         FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers,
         GreenValueMajorHolderBuyers, FundCategoryList
     };
@@ -353,6 +355,11 @@ public static class InitialConversationalCapabilityCatalog
             [Alias("en", "option screen"), Alias("fa", "غربال اختیار معامله")],
             [Example("en", "call options with spread below 5%"), Example("fa", "اختیار خریدهای اخابر با اسپرد کمتر از ۵٪")],
             [], [Slot("symbol", "symbol", false), Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
+        // Feature 188 part A: the underlyings with listed options; one symbol is optional, the side travels in metricSet.
+        Definition(OptionAnalyticsCapability.UnderlyingsCode, CapabilityExecutionRoutes.OptionUnderlyings, "list", "option-underlyings",
+            [Alias("en", "underlyings with options"), Alias("fa", "نمادهای دارای اختیار معامله")],
+            [Example("en", "which symbols have put options"), Example("fa", "نمادهای دارای اختیار فروش")],
+            [], [Slot("symbol", "symbol", false), Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
         // Change 077 «production-sales-quantity-chart»: explicit production questions; the window travels in metricSet.
         Definition(ProductionSalesTrendCapability.Code, CapabilityExecutionRoutes.ProductionSalesTrend, "timeseries", "production-sales-trend",
             [Alias("en", "monthly production and sales quantities"), Alias("fa", "تولید و فروش ماهانه")],
@@ -457,6 +464,7 @@ public static class InitialConversationalCapabilityCatalog
             "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
         CapabilityExecutionRoutes.OptionScreen => ["tsetmc_option_contracts", "tsetmc_option_order_book", "option_daily_analytics",
             "instrument_trading_states"],
+        CapabilityExecutionRoutes.OptionUnderlyings => ["tsetmc_option_contracts", "tsetmc_option_order_book"],
         CapabilityExecutionRoutes.FundPortfolio => ["fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.FundHolders => ["canonical_company_identity", "fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.MajorShareholders => ["canonical_company_identity", "tsetmc_major_shareholder_snapshots"],

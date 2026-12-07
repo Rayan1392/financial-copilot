@@ -12,6 +12,7 @@ export interface SymbolPrompt {
     | "industry-comparison"
     | "valuation-gauges"
     | "option-calls"
+    | "option-puts"
     | "major-shareholders";
   text: string;
 }
@@ -27,6 +28,11 @@ export interface SymbolPromptOptions {
    * sends the same phrase a user can type.
    */
   optionCalls?: boolean;
+  /**
+   * Feature 188 part A: the Feature 168 put view, offered only when option answers are available and the symbol has
+   * at least one unexpired listed put (AC-A04).
+   */
+  optionPuts?: boolean;
   /** Change 077: offered only when the API says production and sales quantity answers are available. */
   productionSales?: boolean;
   /** Feature 182: offered only when the API says major shareholders answers are available. */
@@ -53,6 +59,7 @@ export function symbolAnalysisPrompts(
     ...(options.optionCalls
       ? [{ id: "option-calls" as const, text: `اختیار خرید ${ticker}` }]
       : []),
+    ...(options.optionPuts ? [{ id: "option-puts" as const, text: `اختیار فروش ${ticker}` }] : []),
     ...(options.majorShareholders
       ? [{ id: "major-shareholders" as const, text: `سهامداران عمده ${ticker}` }]
       : []),

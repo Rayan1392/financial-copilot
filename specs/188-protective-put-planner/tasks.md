@@ -21,22 +21,36 @@ Delivery order (OQ-407): **slice 1 = part A** (tasks 0–1), released on its own
 
 ### 0. Records
 
-- [ ] 0.1 Add OQ-400 … OQ-411 to `specs/open-questions.md` with the owner's answers (design "Open Questions").
-- [ ] 0.2 `specs/README.md` index entry for 188.
+- [x] 0.1 Add OQ-400 … OQ-411 to `specs/open-questions.md` with the owner's answers (design "Open Questions").
+- [x] 0.2 `specs/README.md` index entry for 188.
 
 ### 1. Part A — underlyings with options (slice 1)
 
-- [ ] 1.1 `IOptionMarketSnapshotReader.ListUnderlyingSummariesAsync`: per underlying with an unexpired listed
+- [x] 1.1 `IOptionMarketSnapshotReader.ListUnderlyingSummariesAsync`: per underlying with an unexpired listed
   contract: symbol, share / fund unit (OQ-177 classifier), active calls, active puts, nearest and farthest expiry, put
   OI, puts with an ask in a current book. EF implementation in `EfCoreOptionChainReader.Snapshot`.
-- [ ] 1.2 `GET underlyings?detail=true` in `MarketOptionsController`; without `detail` the response is unchanged
+- [x] 1.2 `GET underlyings?detail=true` in `MarketOptionsController`; without `detail` the response is unchanged
   (AC-A03 byte-for-byte test).
-- [ ] 1.3 `OptionUnderlyingsIntentRules` + executor + text composer + card payload; capability `option_underlyings`,
+- [x] 1.3 `OptionUnderlyingsIntentRules` + executor + text composer + card payload; capability `option_underlyings`,
   free; switch `OptionAnswers:UnderlyingsListEnabled` (appsettings, compose, `.env.example`, validation, availability).
-- [ ] 1.4 Web: list card; symbol menu «اختیار فروش X» for symbols with an unexpired put (extend
+- [x] 1.4 Web: list card; symbol menu «اختیار فروش X» for symbols with an unexpired put (extend
   `useHasListedOptions` to the detail rows); «پوشش ریسک X» only when `optionHedge` is available.
-- [ ] 1.5 Telegram text.
-- [ ] 1.6 Tests: AC-A01..A05 (unit, controller, chat route with switch on/off, frontend menu).
+- [x] 1.5 Telegram text.
+- [x] 1.6 Tests: AC-A01..A05 (unit, controller, chat route with switch on/off, frontend menu).
+
+Slice 1 notes (2026-12-07):
+
+- 1.1 is a separate port `IOptionUnderlyingFactsReader` (implemented by `EfCoreOptionChainReader`) instead of a new member
+  of `IOptionMarketSnapshotReader`, so the existing implementations and test fakes of that interface stay unchanged. The
+  application (`OptionUnderlyingsUseCase`) owns the class (OQ-177 classifier), the book rule (Feature 168
+  `IsOrderBookCurrent`: a stale book gives no «puts with an ask» count) and the order.
+- 1.3: the answer travels as `OptionAnalytics` kind `Underlyings` (payload version 6), so the existing option card,
+  persistence, history and Telegram plumbing carry it; billing settles as `InformationalReply` (free, OQ-400); a symbol
+  without contracts is a no-data answer with the sentence «X اختیار معامله ندارد…» (free, AC-A02). The
+  `underlyings?detail=true` rows are market data and do not depend on the chat switch.
+- 1.4: «پوشش ریسک X» waits for part B (its availability flag `optionHedge` arrives with slice 2).
+- 9.3: no CHANGELOG line yet: it is held while `OptionAnswers:UnderlyingsListEnabled` is off, as for earlier option
+  features.
 
 ### 2. Domain foundations (slice 2)
 

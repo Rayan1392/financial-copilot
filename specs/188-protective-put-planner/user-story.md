@@ -133,7 +133,7 @@ link (173). Persian labels in one wording file per side with the banned-word tes
 
 Part A: AC-A01..AC-A05 of the design (checked here when done).
 
-- [ ] AC-A01 … AC-A05
+- [x] AC-A01 … AC-A05 (2026-12-07: `OptionUnderlyings188Tests`, `OptionUnderlyings188E2ETests`, `option-underlyings-card.test.tsx`)
 
 Part B: AC-B01..AC-B17 of the design, plus:
 

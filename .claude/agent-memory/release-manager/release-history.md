@@ -3,6 +3,13 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.68.0
+
+- Released on 2026-12-07 (MINOR: Added + Fixed). Feature 189 free-form questions reach gate-routed answers (PR #46),
+  BUG-116 non-equity fund workbooks + .xls + Codal attachment-page `&#39;` fix (PR #48). Shipped with switches off and
+  no CHANGELOG line: Feature 188 slice 1 underlyings with listed options (PR #47), Feature 190 all-green ranking
+  (PR #49). Feature 188 part B (hedge optimizer) was still in progress and is not included.
+
 ## Release 1.67.0
 
 - Released on 2026-12-06 (MINOR: Added + Fixed). Feature 187 fund categories (PR #41, #43; switches off; only the

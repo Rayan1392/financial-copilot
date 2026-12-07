@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.68.0] - 2026-12-07
+
 ### Added
 
 - ساپیو حالا پرسش‌هایی را که با کلمات خودتان می‌پرسید بهتر به پاسخ‌های آمادهٔ خودش می‌رساند. مثلاً «بزرگان بازار در حال خریدن کدام سهام ارزان هستند؟» به پاسخ «کدام سهامداران عمده سهام سه‌سبز خریدند؟» می‌رسد و بالای پاسخ می‌نویسد پرسش را چطور فهمیده است. کارت سهامداران عمده هم پرسش صندوق‌ها را پیشنهاد می‌دهد و برعکس.
@@ -1147,7 +1149,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.67.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.68.0...develop
+[1.68.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.67.0...v1.68.0
 [1.67.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.1...v1.67.0
 [1.66.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.0...v1.66.1
 [1.66.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.65.0...v1.66.0

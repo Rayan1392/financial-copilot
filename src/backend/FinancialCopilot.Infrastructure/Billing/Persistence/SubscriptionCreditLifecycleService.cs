@@ -806,11 +806,14 @@ public sealed class SubscriptionCreditLifecycleService(BillingDbContext dbContex
 
     public async Task<decimal> ReleaseHoldsAsync(Guid reservationId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var holds = await dbContext.UsageCreditHolds.Where(row => row.UsageReservationId == reservationId)
-            .ToListAsync(cancellationToken);
+        // BUG-119: also called after a commit; holds the charge already consumed are tracked as Deleted and skipped.
+        var holds = (await dbContext.UsageCreditHolds.Where(row => row.UsageReservationId == reservationId)
+            .ToListAsync(cancellationToken))
+            .Where(row => dbContext.Entry(row).State != EntityState.Deleted).ToList();
         dbContext.UsageCreditHolds.RemoveRange(holds);
-        var topUpHolds = await dbContext.TopUpUsageCreditHolds.Where(row => row.UsageReservationId == reservationId)
-            .ToListAsync(cancellationToken);
+        var topUpHolds = (await dbContext.TopUpUsageCreditHolds.Where(row => row.UsageReservationId == reservationId)
+            .ToListAsync(cancellationToken))
+            .Where(row => dbContext.Entry(row).State != EntityState.Deleted).ToList();
         decimal expiredCredits = 0m;
         foreach (var hold in topUpHolds)
         {

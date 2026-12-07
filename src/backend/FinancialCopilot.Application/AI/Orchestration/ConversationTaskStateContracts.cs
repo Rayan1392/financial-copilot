@@ -1632,7 +1632,8 @@ public sealed class ConversationDialogueGate(
         ShareholderHoldingsCapability.Code,
         GreenValueFundBuyersCapability.Code,
         GreenValueMajorHolderBuyersCapability.Code,
-        FundCategoryListCapability.Code
+        FundCategoryListCapability.Code,
+        GreenValuationRankingCapability.Code
     };
 
     private static bool IsRecordedAsRouted(string? capability) =>

@@ -35,13 +35,13 @@ so that these funds get portfolio cards like equity funds, and no report is stor
 - Workbook format detection by content; `.xls` (BIFF8) through ExcelDataReader into the same cell grid.
 - Manual upload, «دریافت از کدال», «بازخوانی کامل از فایل ذخیره‌شده» and «بازپردازش» accept and re-read `.xls`.
 - `CodalAttachmentPageParser` accepts HTML-encoded quotes.
-- Fixtures and tests (OQ-413).
+- Fixtures and tests (OQ-418).
 
 ## Out Of Scope
 
 - New card sections for real-estate or project assets; sheets the reader does not classify stay unread (Info).
 - The v1 workbook parser (`XlsxFundPortfolioWorkbookParser`, legacy admin manual run) — `.xlsx` only, unchanged.
-- بنکر، امگا، یاس files (OQ-416) — added as fixtures later if the owner sends them.
+- بنکر، امگا، یاس files (OQ-421) — added as fixtures later if the owner sends them.
 - Re-importing production reports; the owner runs «دریافت از کدال» / upload after release.
 
 ## Functional Requirements
@@ -123,5 +123,5 @@ texts appear in the existing preview list.
 
 ## Assumptions
 
-- The 36 Codal files of 2026-12-06 represent the 34 failing funds (OQ-416 for the three missing).
+- The 36 Codal files of 2026-12-06 represent the 34 failing funds (OQ-421 for the three missing).
 - Real-estate and project assets on sheets the reader does not classify remain outside the card (Info), as today.

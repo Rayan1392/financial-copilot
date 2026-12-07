@@ -3,6 +3,7 @@ import { parseMajorShareholdersCard } from "@/lib/chat/major-shareholders";
 import { parseShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
 import { parseGreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import { parseFundCategoryListCard } from "@/lib/chat/fund-category-list";
+import { parseGreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
 import { parseFundPortfolioCard } from "@/lib/chat/fund-portfolio";
 import { parseProductionSalesTrend } from "@/lib/chat/production-sales-trend";
 import type {
@@ -71,6 +72,8 @@ export function mapAssistantBlock(
       parseShareholderHoldingsCard(content?.shareholderHoldingsCard) ?? undefined,
     greenValueBuyers: parseGreenValueBuyersCard(content?.greenValueBuyersCard) ?? undefined,
     fundCategoryList: parseFundCategoryListCard(content?.fundCategoryListCard) ?? undefined,
+    greenValuationRanking:
+      parseGreenValuationRankingCard(content?.greenValuationRankingCard) ?? undefined,
     disclosureListingResult: content?.disclosureListingResult,
     psVisualizationResult: content?.psVisualizationResult,
     financialStatementAnalysisResult,

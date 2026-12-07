@@ -41,8 +41,8 @@ public sealed class AskableQuestionCatalog183Tests
             ["صندوق‌ها", "سهامداران", "ارزش‌گذاری", "صورت‌های مالی", "تولید و فروش", "اختیار معامله"],
             AskableQuestionCatalogContent.Topics.OrderBy(topic => topic.Order).Select(topic => topic.Title));
         // OQ-348 approved 18 questions; the owner added «سهامداران عمده ‹نماد›» on 2026-12-04; Feature 187 added the
-        // fixed-income and leveraged fund lists (Gate B, 2026-12-06).
-        Assert.Equal(23, AskableQuestionCatalogContent.Questions.Count);
+        // fixed-income and leveraged fund lists (Gate B, 2026-12-06); Feature 190 the all-green ranking (2026-12-07).
+        Assert.Equal(24, AskableQuestionCatalogContent.Questions.Count);
     }
 
     // ---- Change funds-experimental-mark: «آزمایشی» topics ----
@@ -145,7 +145,7 @@ public sealed class AskableQuestionCatalog183Tests
     {
         var view = Catalog(EverythingOn()).Read();
 
-        Assert.Equal(21, view.QuestionCount);
+        Assert.Equal(22, view.QuestionCount);
         Assert.Equal(6, view.TopicCount);
         Assert.Equal(view.QuestionCount, view.Topics.Sum(topic => topic.Questions.Count));
     }
@@ -305,6 +305,8 @@ public sealed class AskableQuestionCatalog183Tests
             ["green-value-major-holder-buyers"] = message => GreenValueBuyersIntentRules.TryMatchHolders(message) is null
                 ? null : GreenValueMajorHolderBuyersCapability.Code,
             ["green-value-fund-buyers"] = message => GreenValueBuyersIntentRules.TryMatch(message) ? GreenValueFundBuyersCapability.Code : null,
+            ["green-valuation-ranking"] = message => GreenValuationRankingIntentRules.TryMatch(message) is null
+                ? null : GreenValuationRankingCapability.Code,
             ["major-shareholders"] = message => MajorShareholdersIntentRules.TryMatch(message) is null ? null : MajorShareholdersCapability.Code,
             ["fund-category-fixed-income"] = message => FundCategoryIntentRules.TryMatch(message, []) is null ? null : FundCategoryListCapability.Code,
             ["fund-category-leveraged"] = message => FundCategoryIntentRules.TryMatch(message, []) is null ? null : FundCategoryListCapability.Code,
@@ -374,7 +376,8 @@ public sealed class AskableQuestionCatalog183Tests
             fundHoldersEnabled: true,
             majorShareholdersEnabled: true,
             greenValueFundBuyersEnabled: true,
-            greenValueMajorHolderBuyersEnabled: true);
+            greenValueMajorHolderBuyersEnabled: true,
+            greenValuationRankingEnabled: true);
 
     internal static AskableQuestionCatalog Catalog(
         IChatCapabilityAvailability availability,

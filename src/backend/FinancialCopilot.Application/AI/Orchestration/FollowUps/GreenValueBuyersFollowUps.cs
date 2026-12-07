@@ -6,7 +6,8 @@ namespace FinancialCopilot.Application.AI.Orchestration;
 /// <summary>
 /// Feature 189 (OQ-397): «بزرگان بازار» is rewritten to the major-shareholder green-value question, so each green-value
 /// card offers the other one («کدام صندوق‌ها سهام سه‌سبز خریدند؟» on the holders card and the reverse), only while that
-/// answer is available. The texts are the catalog wordings; the green-value rules route them.
+/// answer is available. The texts are the catalog wordings; the green-value rules route them. Feature 190: the
+/// all-green ranking card offers both.
 /// </summary>
 public sealed class GreenValueBuyersFollowUpProvider(
     IConversationalCapabilityRegistry registry,
@@ -22,17 +23,22 @@ public sealed class GreenValueBuyersFollowUpProvider(
     public bool CanHandle(FollowUpSuggestionContext context) =>
         matcher is not null &&
         context.IsAnsweredOrPartial &&
-        context.Intent is DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers;
+        context.Intent is DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers
+            or DetectedIntent.GreenValuationRanking;
 
     public Task<IReadOnlyCollection<SuggestedAction>> BuildAsync(FollowUpSuggestionContext context, CancellationToken cancellationToken)
     {
-        var (code, message) = context.Intent == DetectedIntent.GreenValueFundBuyers
-            ? (GreenValueMajorHolderBuyersCapability.Code, HoldersQuestion)
-            : (GreenValueFundBuyersCapability.Code, FundsQuestion);
-        IReadOnlyCollection<SuggestedAction> actions =
-            matcher!.Match(context.Request with { Message = message, Context = null }) == code
-                ? [Build(code, message, registry.Version)]
-                : [];
+        // Feature 190 (OQ-414): the ranking card offers both buyer questions; buying is not part of its order.
+        (string Code, string Message)[] candidates = context.Intent switch
+        {
+            DetectedIntent.GreenValueFundBuyers => [(GreenValueMajorHolderBuyersCapability.Code, HoldersQuestion)],
+            DetectedIntent.GreenValueMajorHolderBuyers => [(GreenValueFundBuyersCapability.Code, FundsQuestion)],
+            _ => [(GreenValueFundBuyersCapability.Code, FundsQuestion), (GreenValueMajorHolderBuyersCapability.Code, HoldersQuestion)]
+        };
+        IReadOnlyCollection<SuggestedAction> actions = candidates
+            .Where(candidate => matcher!.Match(context.Request with { Message = candidate.Message, Context = null }) == candidate.Code)
+            .Select(candidate => Build(candidate.Code, candidate.Message, registry.Version))
+            .ToArray();
         return Task.FromResult(actions);
     }
 

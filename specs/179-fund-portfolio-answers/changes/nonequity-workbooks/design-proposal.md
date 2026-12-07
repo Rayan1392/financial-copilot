@@ -1,6 +1,6 @@
 # Design Proposal: Read Monthly Portfolio Workbooks of Non-Equity Funds (BUG-116)
 
-Status: Gate A: Approved by Kamran on 2026-12-07 (thread message «Gate A مورد تایید است»; OQ-413–OQ-415 as recommended)
+Status: Gate A: Approved by Kamran on 2026-12-07 (thread message «Gate A مورد تایید است»; OQ-418–OQ-420 as recommended)
 
 ## Feature Folder   `179-fund-portfolio-answers/changes/nonequity-workbooks`
 ## Layers / Area    backend · frontend · FinancialData · Administration
@@ -22,7 +22,7 @@ correctly and must stay so.
 
 36 of 39 requested files were downloaded from Codal on the owner's PC (`.tmp\codal-portfolio-1405-08\`, manifest.csv),
 all «منتهی به ۱۴۰۵/۰۸/۳۰». هورسان and زرگر are BIFF8 `.xls`. بنکر and امگا have no Codal letter under that symbol; the
-search for یاس hit another fund (OQ-416).
+search for یاس hit another fund (OQ-421).
 
 | Cause | Funds | Current effect |
 |---|---|---|
@@ -59,12 +59,12 @@ search for یاس hit another fund (OQ-416).
 
 ## Decisions (open-questions.md)
 
-- OQ-413 fixtures: commit about 12 files (at least one per category + دریا، رخش، سلام) plus an opt-in test over all 36
+- OQ-418 fixtures: commit about 12 files (at least one per category + دریا، رخش، سلام) plus an opt-in test over all 36
   from a local folder. **Answered 2026-12-07 (Gate A): as recommended.**
-- OQ-414 dependency: ExcelDataReader 3.9.0 (MIT). On net10.0 `CodePagesEncodingProvider` is in-box, so no extra
+- OQ-419 dependency: ExcelDataReader 3.9.0 (MIT). On net10.0 `CodePagesEncodingProvider` is in-box, so no extra
   package. **Answered 2026-12-07 (Gate A): yes.**
-- OQ-415 Codal attachments page fix in this change. **Answered 2026-12-07 (Gate A): yes.**
-- OQ-416 بنکر، امگا، یاس: full Codal name or file from the owner. **Open**; not blocking.
+- OQ-420 Codal attachments page fix in this change. **Answered 2026-12-07 (Gate A): yes.**
+- OQ-421 بنکر، امگا، یاس: full Codal name or file from the owner. **Open**; not blocking.
 
 ## Risks
 

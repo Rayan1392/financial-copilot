@@ -11,7 +11,7 @@ Status: Gate B: Approved by Kamran on 2026-12-07 (decision card «تأیید Gat
 - [x] This file's `Status:` line records Gate B approval by the owner.
 - [x] `multi-sheet-import` and `unlisted-funds` are released (v1.61.0).
 - [x] Read `user-story.md`, `design-proposal.md`, the referenced code.
-- [x] No open question blocks this spec (OQ-416 does not).
+- [x] No open question blocks this spec (OQ-421 does not).
 
 ## Implementation Tasks
 
@@ -58,7 +58,7 @@ Status: Gate B: Approved by Kamran on 2026-12-07 (decision card «تأیید Gat
 
 ### 5. Docs
 
-- [x] T19 `specs/bugs.md` BUG-116, `specs/open-questions.md` OQ-413–416, `specs/README.md` index line,
+- [x] T19 `specs/bugs.md` BUG-116, `specs/open-questions.md` OQ-418–416, `specs/README.md` index line,
       `docs/fund-portfolio-source-policy.md` (`.xls`, hidden sheets, period rule), CHANGELOG `[Unreleased]` Persian line.
 
 ## Tests
@@ -71,6 +71,10 @@ Status: Gate B: Approved by Kamran on 2026-12-07 (decision card «تأیید Gat
 - [x] Frontend: upload accept / text.
 
 ## Deviations From The Plan (found on the real files, same approved scope)
+
+- Open questions renumbered OQ-413–416 → OQ-418–421 when merging develop (Feature 190 took OQ-413–417).
+
+- Open questions renumbered OQ-413–416 → OQ-418–421 when merging develop (Feature 190 took OQ-413–417).
 
 - FR-10 is stricter than written: an equity sheet that has share rows but unreadable columns still blocks (storing the
   report without its shares would be wrong); only an empty or missing equity table is non-blocking.
@@ -88,7 +92,7 @@ Status: Gate B: Approved by Kamran on 2026-12-07 (decision card «تأیید Gat
 - Jahesh «سرمایه گذاری کالایی و سایر»: the beginning «تعداد» label is a date in the file; the sheet stays an Error.
 - Pirooz: six `CARRY_CHAIN_MISMATCH` errors on its equity pages, unchanged from before this change.
 - Ravaj: four income-like sheets under a copied portfolio title still raise `HOLDINGS_SHEET_NOT_READ` (fewer than before).
-- OQ-416 (بنکر، امگا، یاس) open.
+- OQ-421 (بنکر، امگا، یاس) open.
 
 ## Definition Of Done
 

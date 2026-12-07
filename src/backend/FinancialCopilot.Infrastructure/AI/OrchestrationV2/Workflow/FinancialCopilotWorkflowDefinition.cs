@@ -627,6 +627,14 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
                     semanticReservation, requiredGaugeCredits, ct);
             }
+            // Feature 190 change «paged-paid-list»: a page of the all-green list holds its price before the read, so a
+            // short balance gets the insufficient-credit outcome and no rows (as OQ-140 does for gauge cards).
+            if (semanticReservation is not null && semanticFrame.CapabilityCode == GreenValuationRankingCapability.Code
+                && semanticReservation.ReservedCredits < GreenValuationRankingBillingPolicy.CreditsPerPage)
+            {
+                semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
+                    semanticReservation, GreenValuationRankingBillingPolicy.CreditsPerPage, ct);
+            }
             // Feature 185: a fund turn past the day's fair-use limit holds the multiplied price before any read, so a short
             // balance gets the insufficient-credit outcome and no card. Below the limit the hold is unchanged.
             if (semanticReservation is not null && FundFairUsePolicy.CapabilityCodes.Contains(semanticFrame.CapabilityCode))

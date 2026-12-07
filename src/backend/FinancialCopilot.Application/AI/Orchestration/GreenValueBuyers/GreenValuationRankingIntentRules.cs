@@ -16,7 +16,8 @@ public static class GreenValuationRankingCapability
 /// <list type="bullet">
 /// <item>the Feature 184 green phrase (<see cref="GreenValueBuyersIntentRules.IsGreenPhrase"/>, shared),</item>
 /// <item>no buyer, fund or major-shareholder word (those belong to the buyer answers), and</item>
-/// <item>a list word («کدام», «فهرست», «رتبه», «اول», «سهم‌ها» …) or a count («سه سهم», «۵ تا»).</item>
+/// <item>a list word («کدام», «فهرست», «رتبه», «اول», «سهم‌ها» …), a count («سه سهم», «۵ تا») or a row range
+/// («ردیف ۶ تا ۱۰», change «paged-paid-list»).</item>
 /// </list>
 /// The list word keeps a one-share question («اخابر سه‌سبز است؟») with the valuation gauges answer.
 /// </summary>
@@ -50,9 +51,28 @@ public static class GreenValuationRankingIntentRules
         if (string.IsNullOrWhiteSpace(message) || message.Length > GreenValueBuyersIntentRules.MaxMessageLength) return null;
         var text = GreenValueBuyersIntentRules.Fold(message);
         if (!GreenValueBuyersIntentRules.IsGreenPhrase(text) || GreenValueBuyersIntentRules.HasBuyerOrOwnerWord(text)) return null;
+        var order = OrderOf(text);
+        if (RangeOf(message) is var (from, to)) return GreenRankingRequest.Range(order, from, to);
         var count = CountOf(message);
         if (count is null && !ListWords.Any(text.Contains)) return null;
-        return new GreenRankingRequest(OrderOf(text), GreenRankingRequest.Clamp(count ?? GreenRankingRequest.DefaultCount));
+        return GreenRankingRequest.FirstPage(order, count);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex RangePattern = new(
+        @"(?:^|[^0-9])(?:ردیف(?:\s*های)?\s*)?([0-9]{1,3})\s*(?:تا|-|–)\s*([0-9]{1,3})(?![0-9])",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+
+    /// <summary>
+    /// Change «paged-paid-list»: «ردیف ۶ تا ۱۰» or «۶ تا ۱۰» (digits in any script) → rows 6–10. Null when the message
+    /// names no range, or the range is empty (a start of 0 or an end before the start).
+    /// </summary>
+    internal static (int From, int To)? RangeOf(string message)
+    {
+        var match = RangePattern.Match(FinancialStatementTableIntentRules.NormalizeText(message));
+        if (!match.Success) return null;
+        var from = int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        var to = int.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+        return from >= 1 && to >= from ? (from, to) : null;
     }
 
     /// <summary>
@@ -105,6 +125,9 @@ public sealed class GreenValuationRankingCapabilityExecutor(
 {
     public const string LogKind = "ranking";
 
+    /// <summary>Change «paged-paid-list»: the rows asked lie past the end of today's list (free).</summary>
+    public const string PageOutOfRangeReasonCode = "green_ranking_page_out_of_range";
+
     public string CapabilityCode => GreenValuationRankingCapability.Code;
 
     public async Task<CapabilityExecutionResult> ExecuteAsync(
@@ -118,28 +141,36 @@ public sealed class GreenValuationRankingCapabilityExecutor(
         // Requirement 14: the period column carries «order/count»; buyers are not part of this answer.
         observer?.Answered(new GreenValueBuyersAnswerLog(
             LogKind,
-            $"{GreenRankingOrders.Code(request.Order)}/{request.Count}",
+            $"{GreenRankingOrders.Code(request.Order)}/{request.Offset + 1}-{request.Offset + request.Size}",
             result.Screen.Coverage.Green,
             0,
             result.Card?.Rows.Count ?? 0,
-            result.Card is null ? GreenValueBuyersFailure.NoGreenShares.ToString() : GreenValueBuyersFailure.None.ToString(),
+            result.Card is null ? GreenValueBuyersFailure.NoGreenShares.ToString()
+                : result.Card.HasRows() ? GreenValueBuyersFailure.None.ToString() : PageOutOfRangeReasonCode,
             Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             context.CorrelationId));
 
-        return result.Card is { } card
-            ? SemanticExecutionResultFactory.Success(frame, card)
-            : new CapabilityExecutionResult(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData,
+        if (result.Card is { } card)
+            return card.HasRows()
+                ? SemanticExecutionResultFactory.Success(frame, card)
+                : new CapabilityExecutionResult(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData,
+                    PageOutOfRangeReasonCode,
+                    GreenValuationRankingTextComposer.PageOutOfRangeText(request, card.GreenShares));
+        return new CapabilityExecutionResult(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData,
                 GreenValueFundBuyersCapabilityExecutor.NoGreenSharesReasonCode,
                 GreenValuationRankingTextComposer.NoGreenSharesText(result.Screen));
     }
 }
 
-/// <summary>Feature 190 requirement 12: a card that lists a share settles at one credit; no green share is free.</summary>
+/// <summary>
+/// Feature 190 requirement 12, change «paged-paid-list» (OQ-425): a page that lists a share settles at
+/// <see cref="GreenValuationRankingPricing.CreditsPerPage"/>; no green share, or a page past the end, is free.
+/// </summary>
 public static class GreenValuationRankingBillingPolicy
 {
-    public const decimal CreditsPerAnswer = 1m;
+    public const decimal CreditsPerPage = GreenValuationRankingPricing.CreditsPerPage;
     public const string AnsweredStatus = "GreenValuationRankingAnswered";
 
     public static decimal? FixedCredits(string? completionStatus) =>
-        string.Equals(completionStatus, AnsweredStatus, StringComparison.OrdinalIgnoreCase) ? CreditsPerAnswer : null;
+        string.Equals(completionStatus, AnsweredStatus, StringComparison.OrdinalIgnoreCase) ? CreditsPerPage : null;
 }

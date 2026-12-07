@@ -433,11 +433,11 @@ public static class InitialConversationalCapabilityCatalog
             [Example("en", "list of fixed income funds"), Example("fa", "فهرست صندوق‌های درآمد ثابت")],
             [], [], false) with { GateRoutedOnly = true, RewriteHints = ["صندوق‌های طلا", "صندوق‌های اهرمی", "صندوق‌های درآمد ثابت", "صندوق‌های سهامی"] },
         // Feature 190: today's all-green shares ordered by how far each gauge sits below its middle; gate routed only,
-        // the order and the count are read from the text (OQ-413, OQ-415).
+        // the order, the count and the row range are read from the text (OQ-413, OQ-415, OQ-422).
         Definition(GreenValuationRankingCapability.Code, CapabilityExecutionRoutes.GreenValuationRanking, "list", "green-valuation-ranking",
             [Alias("en", "ranking of all-green shares"), Alias("fa", "فهرست و رتبه‌بندی سهام سه‌سبز")],
             [Example("en", "which shares have all three gauges green"), Example("fa", "کدام سهم‌ها سه‌سبزند؟")],
-            [], [], false) with { GateRoutedOnly = true, RewriteHints = ["سهام ارزان یا زیر ارزش یا ارزنده بازار، بدون نام سهم و بدون خریدار", "کدام سهم‌ها سه‌سبزند", "رتبه‌بندی یا فهرست سه‌سبزها"] },
+            [], [], false) with { GateRoutedOnly = true, RewriteHints = ["سهام ارزان یا زیر ارزش یا ارزنده بازار، بدون نام سهم و بدون خریدار", "کدام سهم‌ها سه‌سبزند", "رتبه‌بندی یا فهرست سه‌سبزها", "صفحهٔ بعد با «ردیف a تا b»؛ اعداد ردیف همان‌طور بمانند"] },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],

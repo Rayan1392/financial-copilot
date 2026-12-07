@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useAnswerDensity } from "@/components/app/answer-density";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
 import { OptionGuideLink } from "@/components/app/option-guide-link";
+import { OptionHedgeFrontierChart } from "@/components/app/option-hedge-frontier-chart";
 import { fillWording } from "@/lib/chat/option-analytics";
 import {
   formatOptionCount,
@@ -24,13 +25,9 @@ import {
   formatBoth,
   formatRial,
   formatToman,
-  frontierCertificationText,
-  frontierSampleLabel,
   hedgeHoldingText,
   hedgeTitle,
   legText,
-  listedFrontierPoints,
-  marginalCostPerPercent,
   maximumStatement,
   outcomeText,
   scenarioColumn,
@@ -39,7 +36,6 @@ import {
   type OptionHedgeAnalysis,
   type OptionHedgeContractRow,
   type OptionHedgeExpiryView,
-  type OptionHedgeFrontierPoint,
   type OptionHedgeResultView,
 } from "@/lib/chat/option-hedge";
 import { cn } from "@/lib/utils";
@@ -47,7 +43,7 @@ import { cn } from "@/lib/utils";
 /*
  * Feature 188 part B: the protective put hedge card (B.7). Order: header (holding and its reading, prices, book time,
  * unhedged outcome), the expiry summary in date order with no cross-expiry ranking, the open expiry's results and its
- * Sampled Pareto Frontier, then the contract table, then the notes. Every statement follows the status of the result
+ * insurance-cost chart (Sampled Pareto Frontier, technical details collapsed), then the contract table, then the notes. Every statement follows the status of the result
  * it describes (B.4.7); a status other than `optimal` is shown next to its figure.
  */
 export function OptionHedgeCard({ data }: { data: OptionHedgeAnalysis }) {
@@ -105,7 +101,13 @@ export function OptionHedgeCard({ data }: { data: OptionHedgeAnalysis }) {
             {OPTION_HEDGE.qualifier}
           </p>
           <ExpirySummary expiries={data.expiries} />
-          {open && <OpenExpiry expiry={open} budgetRial={data.holding.budgetRial ?? null} />}
+          {open && (
+            <OpenExpiry
+              analysis={data}
+              expiry={open}
+              budgetRial={data.holding.budgetRial ?? null}
+            />
+          )}
         </>
       )}
 
@@ -185,13 +187,14 @@ function ExpirySummary({ expiries }: { expiries: OptionHedgeExpiryView[] }) {
 }
 
 function OpenExpiry({
+  analysis,
   expiry,
   budgetRial,
 }: {
+  analysis: OptionHedgeAnalysis;
   expiry: OptionHedgeExpiryView;
   budgetRial: number | null;
 }) {
-  const points = listedFrontierPoints(expiry);
   return (
     <div className="mt-4" data-testid="hedge-open-expiry">
       <h4 className="text-xs font-medium text-foreground">
@@ -244,7 +247,18 @@ function OpenExpiry({
           />
         )}
       </div>
-      {points.length > 0 && <Frontier points={points} expiry={expiry} />}
+      <OptionHedgeFrontierChart
+        analysis={analysis}
+        expiry={expiry}
+        renderSelected={(title, statement, result) => (
+          <ResultBlock
+            title={title}
+            statement={statement}
+            result={result}
+            days={expiry.daysToExpiry}
+          />
+        )}
+      />
     </div>
   );
 }
@@ -361,101 +375,6 @@ function signedToman(rial: number): string {
   if (rial > 0) return `+${formatToman(rial)}`;
   if (rial < 0) return `−${formatToman(Math.abs(rial))}`;
   return formatToman(0);
-}
-
-/** Cost against loss on today's value: certified points solid, approximate points hollow (AC-B10). */
-function Frontier({
-  points,
-  expiry,
-}: {
-  points: OptionHedgeFrontierPoint[];
-  expiry: OptionHedgeExpiryView;
-}) {
-  const width = 280;
-  const height = 140;
-  const pad = 16;
-  const values = points.map((point) => ({
-    point,
-    cost: point.result.requiredBudgetRial,
-    loss:
-      point.result.outcomes.find((outcome) => outcome.baseline === "current")?.maxNetLossRial ?? 0,
-  }));
-  const maxCost = Math.max(1, ...values.map((value) => value.cost));
-  const losses = values.map((value) => value.loss);
-  const minLoss = Math.min(0, ...losses);
-  const maxLoss = Math.max(1, ...losses);
-  const x = (cost: number) => pad + ((width - 2 * pad) * cost) / maxCost;
-  const y = (loss: number) =>
-    pad + ((height - 2 * pad) * (maxLoss - loss)) / (maxLoss - minLoss || 1);
-
-  return (
-    <div className="mt-3" data-testid="hedge-frontier">
-      <h5 className="text-xs font-medium text-foreground">{OPTION_HEDGE.frontierTitle}</h5>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="mt-1 h-36 w-full max-w-sm"
-        role="img"
-        aria-label={`${OPTION_HEDGE.frontierTitle}. ${OPTION_HEDGE.frontierAxes}`}
-      >
-        <line
-          x1={pad}
-          y1={height - pad}
-          x2={width - pad}
-          y2={height - pad}
-          className="stroke-border"
-        />
-        <line x1={pad} y1={pad} x2={pad} y2={height - pad} className="stroke-border" />
-        {values.map(({ point, cost, loss }) => (
-          <circle
-            key={`${point.samplePercent}-${point.isMaximumProtectionSample}`}
-            cx={x(cost)}
-            cy={y(loss)}
-            r={4}
-            data-certified={point.certifiedParetoOptimal}
-            className={cn(
-              "stroke-emerald",
-              point.certifiedParetoOptimal ? "fill-emerald" : "fill-card",
-            )}
-            strokeWidth={1.5}
-          />
-        ))}
-      </svg>
-      <p className="text-[11px] leading-5 text-muted-foreground">
-        {OPTION_HEDGE.frontierLegend} {OPTION_HEDGE.frontierAxes}
-      </p>
-      <ul className="mt-1 space-y-1 text-xs leading-6">
-        {points.map((point, index) => {
-          const marginal = marginalCostPerPercent(points, index);
-          return (
-            <li
-              key={`${point.samplePercent}-${point.isMaximumProtectionSample}`}
-              data-testid="hedge-frontier-point"
-            >
-              <span className="font-medium text-foreground">{frontierSampleLabel(point)}: </span>
-              {costText(point.result)}؛{" "}
-              {point.result.outcomes
-                .map((outcome) => `${baselineText(outcome.baseline)}: ${outcomeText(outcome)}`)
-                .join("؛ ")}
-              ؛ {coverageText(point.result)}
-              {marginal != null &&
-                `؛ ${fillWording(OPTION_HEDGE.marginalCost, formatToman(marginal))}`}
-              <span className="block text-[11px] text-muted-foreground">
-                {frontierCertificationText(point)}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      {expiry.undeterminedSamples > 0 && (
-        <p className="text-[11px] text-muted-foreground">
-          {fillWording(
-            OPTION_HEDGE.undeterminedSamples,
-            formatOptionCount(expiry.undeterminedSamples),
-          )}
-        </p>
-      )}
-    </div>
-  );
 }
 
 function ContractTable({ rows }: { rows: OptionHedgeContractRow[] }) {

@@ -218,12 +218,99 @@ describe("option hedge card", () => {
   it("draws certified points solid and approximate points hollow", () => {
     renderWith(<OptionAnalyticsCard data={{ version: 7, kind: "Hedge", hedge: analysis() }} />);
 
-    const circles = [...screen.getByTestId("hedge-frontier").querySelectorAll("circle")];
+    const circles = [
+      ...screen.getByTestId("hedge-frontier").querySelectorAll("circle[data-certified]"),
+    ];
+    // In cost order: the 20% point costs 10M rial, the 10% point 20M rial.
+    expect(circles.map((circle) => circle.getAttribute("data-key"))).toEqual(["p20", "p10"]);
     expect(circles.map((circle) => circle.getAttribute("data-certified"))).toEqual([
-      "true",
       "false",
+      "true",
     ]);
     expect(screen.getByTestId("hedge-frontier").textContent).toContain("تقریبی");
+  });
+
+  it("titles the chart and both axes in toman and percent of today's value", () => {
+    renderWith(<OptionAnalyticsCard data={{ version: 7, kind: "Hedge", hedge: analysis() }} />);
+
+    const chart = screen.getByTestId("hedge-frontier");
+    expect(chart.textContent).toContain(OPTION_HEDGE.chartTitle);
+    expect(screen.getByTestId("hedge-chart-axis-x").textContent).toBe(OPTION_HEDGE.chartAxisX);
+    expect(screen.getByTestId("hedge-chart-axis-y").textContent).toBe(OPTION_HEDGE.chartAxisY);
+    const yTicks = screen.getAllByTestId("hedge-chart-ytick").map((tick) => tick.textContent);
+    expect(yTicks[0]).toBe("۰٪");
+    expect(yTicks.at(-1)).toMatch(/٪$/);
+    const xTicks = screen.getAllByTestId("hedge-chart-xtick").map((tick) => tick.textContent);
+    expect(xTicks[0]).toBe("۰");
+    expect(xTicks.at(-1)).toContain("میلیون");
+    expect(screen.getByTestId("hedge-chart-connector").getAttribute("stroke-dasharray")).toBe(
+      "4 4",
+    );
+  });
+
+  it("pins the unhedged loss to the top edge when it lies above the scale", () => {
+    renderWith(<OptionAnalyticsCard data={{ version: 7, kind: "Hedge", hedge: analysis() }} />);
+
+    const marker = screen.getByTestId("hedge-chart-unhedged");
+    expect(marker.querySelector("text")?.textContent).toBe("بدون پوشش: زیان تا ۱۰۰٪، هزینه ۰");
+    expect(marker.querySelector("path")).not.toBeNull();
+  });
+
+  it("shows a point's figures on hover and its contract mix on selection", () => {
+    renderWith(<OptionAnalyticsCard data={{ version: 7, kind: "Hedge", hedge: analysis() }} />);
+
+    const chart = screen.getByTestId("hedge-frontier");
+    expect(screen.getByTestId("hedge-chart-selection").textContent).toBe(
+      OPTION_HEDGE.chartSelectHint,
+    );
+    const target = chart.querySelector('circle[data-key="p10"]')!;
+    fireEvent.mouseEnter(target);
+    const tooltip = screen.getByTestId("hedge-chart-tooltip").textContent ?? "";
+    expect(tooltip).toContain(OPTION_HEDGE.chartCost);
+    expect(tooltip).toContain("۲٬۰۰۰٬۰۰۰ تومان");
+    expect(tooltip).toContain("۱۰۰٬۰۰۰٬۰۰۰ ریال (۱۰٫۰٪)");
+    expect(tooltip).toContain(OPTION_HEDGE.chartMinimumNetValue);
+    expect(tooltip).toContain("۹۰٬۰۰۰٬۰۰۰ تومان");
+    expect(tooltip).toContain("۱۰۰٫۰٪");
+    fireEvent.mouseLeave(target);
+    expect(screen.queryByTestId("hedge-chart-tooltip")).toBeNull();
+
+    fireEvent.click(target);
+    const selection = screen.getByTestId("hedge-chart-selection");
+    expect(selection.textContent).toContain(OPTION_HEDGE.chartSelected);
+    expect(selection.textContent).toContain("طمخا1002");
+    expect(target.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(target);
+    expect(selection.textContent).toBe(OPTION_HEDGE.chartSelectHint);
+  });
+
+  it("selects a point from its chip or with the keyboard", () => {
+    renderWith(<OptionAnalyticsCard data={{ version: 7, kind: "Hedge", hedge: analysis() }} />);
+
+    const chips = screen.getByTestId("hedge-chart-chips").querySelectorAll("button");
+    expect(chips).toHaveLength(2);
+    fireEvent.click(chips[1]);
+    expect(screen.getByTestId("hedge-chart-selection").textContent).toContain("طمخا1002");
+
+    const point = screen.getByTestId("hedge-frontier").querySelector('circle[data-key="p10"]')!;
+    expect(point.getAttribute("tabindex")).toBe("0");
+    fireEvent.keyDown(point, { key: "Enter" });
+    expect(point.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("keeps the solver terms under technical details", () => {
+    renderWith(<OptionAnalyticsCard data={{ version: 7, kind: "Hedge", hedge: analysis() }} />);
+
+    const technical = screen.getByTestId("hedge-technical");
+    expect(technical.tagName).toBe("DETAILS");
+    expect(technical.hasAttribute("open")).toBe(false);
+    expect(technical.textContent).toContain("Sampled Pareto Frontier");
+    expect(technical.textContent).toContain("۱ نقطهٔ قطعی و ۱ نقطهٔ تقریبی");
+    expect(technical.querySelectorAll('[data-testid="hedge-frontier-point"]')).toHaveLength(2);
+    const outside = screen
+      .getByTestId("hedge-frontier")
+      .textContent!.replace(technical.textContent!, "");
+    expect(outside).not.toContain("Pareto");
   });
 
   it("opens the scenario of a result on request", () => {

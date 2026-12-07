@@ -58,13 +58,13 @@ internal sealed class OptionHedgeInsightMapper(
         }
     }
 
-    public const string VerdictNone = "none";
+    public const string VerdictNone = OptionHedgeInsightCodes.None;
 
     public static string Code(HedgeVerdict verdict) => verdict switch
     {
-        HedgeVerdict.Effective => "effective",
-        HedgeVerdict.Limited => "limited",
-        _ => "not_effective"
+        HedgeVerdict.Effective => OptionHedgeInsightCodes.Effective,
+        HedgeVerdict.Limited => OptionHedgeInsightCodes.Limited,
+        _ => OptionHedgeInsightCodes.NotEffective
     };
 
     public static string Code(HedgeShortfall shortfall) => shortfall switch
@@ -190,7 +190,9 @@ internal sealed class OptionHedgeInsightMapper(
         var capitalPossible = Possible(entryZero);
         var capitalPlan = Same(entryZero);
         decimal? minimumLoss = null;
-        if (capitalPossible == false && expiryPlan.MaximumProtection is { Status: HedgeSolveStatus.Optimal, Solution: { } best })
+        // AC-1: only a full cover has a worst case above the zero price; a partial one would restate the zero-price loss.
+        if (capitalPossible == false && expiryPlan.MaximumProtection is { Status: HedgeSolveStatus.Optimal, Solution: { } best } &&
+            best.CoveredShares >= request.HoldingShares)
         {
             minimumLoss = Money(plan.Scale.ToRial(plan.Scale.HoldingValue(request.HoldingShares, entry) - best.Benefit));
         }
@@ -206,7 +208,7 @@ internal sealed class OptionHedgeInsightMapper(
         {
             var profitRial = (decimal)request.HoldingShares * (request.CurrentPriceRial - entry);
             decimal? kept = null;
-            if (main is not null)
+            if (main is not null && main.Assessment.CoveredShares >= request.HoldingShares)
             {
                 var loss = Math.Max(0, plan.Scale.ToRial(plan.SignedLoss(main.Hedge, HedgeBaseline.Current)));
                 kept = Ratio(Math.Clamp((profitRial - loss) / profitRial, 0, 1));

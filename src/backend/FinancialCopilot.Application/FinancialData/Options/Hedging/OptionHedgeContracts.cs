@@ -382,17 +382,28 @@ public sealed record OptionHedgeEntryInsight(
 /// <summary>
 /// Keeping the capital at the entry price. <see cref="Possible"/>: zero loss on the entry baseline (null when not
 /// determined); <see cref="ByMainPlan"/>: the main plan alone keeps it; <see cref="Plan"/>: the cheapest such hedge;
-/// <see cref="MinimumLossRial"/>: when impossible, the smallest worst-case loss under the entry price.
+/// <see cref="MinimumLossRial"/>: when impossible, the smallest worst-case loss under the entry price (null unless the
+/// maximum protection covers the whole holding, AC-1).
 /// </summary>
 public sealed record OptionHedgeCapitalView(bool? Possible, bool ByMainPlan, OptionHedgePlanView? Plan, decimal? MinimumLossRial);
 
 /// <summary>
 /// Today's unrealised profit Q·(S − E), only when S &gt; E. <see cref="KeptByMainPlan"/>: the share the main plan keeps in
-/// the worst case; <see cref="FullPossible"/>: keeping all of it (zero loss on today's price); <see cref="Plan"/>: its hedge.
+/// the worst case (null unless
+/// the main plan covers the whole holding, AC-1); <see cref="FullPossible"/>: keeping all of it (zero loss on today's price); <see cref="Plan"/>: its hedge.
 /// </summary>
 public sealed record OptionHedgeProfitView(decimal ProfitRial, decimal? KeptByMainPlan, bool? FullPossible, OptionHedgePlanView? Plan);
 
 public sealed record OptionHedgeMetrics(int Items, int Expiries, long NodesUsed, bool GuardFired, long DurationMilliseconds);
+
+/// <summary>Verdict codes of <see cref="OptionHedgeInsight"/> and <see cref="OptionHedgeExpiryInsight"/>.</summary>
+public static class OptionHedgeInsightCodes
+{
+    public const string Effective = "effective";
+    public const string Limited = "limited";
+    public const string NotEffective = "not_effective";
+    public const string None = "none";
+}
 
 /// <summary>Codes of the hedge payload.</summary>
 public static class OptionHedgeCodes

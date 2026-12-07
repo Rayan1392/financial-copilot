@@ -400,50 +400,96 @@ public sealed class OptionHedge188UseCaseAndChatTests
     // ── Text (B.7, B.4.7, OQ-410) ───────────────────────────────────────────
 
     [Fact]
-    public async Task TheText_PutsResultsBeforeTheTable_AndUsesNoBannedWord()
+    public async Task TheText_OpensWithTheVerdict_ThenThePlanAndTheDrops_WithoutTheZeroPriceLoss()
     {
-        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000), EntryPriceRial: 12_000), default)).Analysis!;
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
 
         var text = OptionAnalyticsTextComposer.Compose(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Hedge, Hedge: a));
+        var lines = text.Split('\n');
 
-        Assert.StartsWith("پوشش ریسک 100,000 سهم اخابر با اختیار فروش", text);
-        Assert.Contains(OptionHedgeWording.Qualifier, text);
-        Assert.Contains(OptionHedgeWording.BaselineEntry, text);
-        Assert.True(text.IndexOf(OptionHedgeWording.MaximumProtection, StringComparison.Ordinal) <
-                    text.IndexOf("جدول", StringComparison.Ordinal));
-        Assert.Contains("این محاسبه است، نه توصیه به خرید یا فروش.", text);
+        Assert.Equal("پوشش ریسک ۱۰۰٬۰۰۰ سهم اخابر با اختیار فروش", lines[0]);
+        Assert.StartsWith("قیمت امروز ۱۰٬۰۰۰ ریال · ارزش ۱۰۰ میلیون تومان", lines[1]);
+        Assert.StartsWith("✓ پوشش مؤثر هست، تا سررسید ۲۱ بهمن ۱۴۰۵ (۷۳ روز).", lines[3]);
+        Assert.StartsWith("خرید: ۶۰ قرارداد طمخا1002 (اعمال ۱۰٬۰۰۰ ریال، ۷۰۰ تا ۷۶۰ ریال) + ۴۰ قرارداد طمخا1001", lines[4]);
+        Assert.Contains("هزینه اگر قیمت ثابت بماند ۵٫۴۷ میلیون تومان", text);
+        Assert.Contains("سهام تحت پوشش ۱۰۰٪", text);
+        Assert.Contains("ریزش ۳۰٪: بدون پوشش زیان ۳۰ میلیون تومان", text);
+        Assert.Contains("سررسیدهای دیگر: ۸ اردیبهشت مؤثر", text);
+        Assert.EndsWith(OptionHedgeWording.Footer, text);
+        Assert.DoesNotContain("صفر", text);
+        Assert.DoesNotContain("بهینه", text);
         Assert.All(BannedWords, word => Assert.DoesNotContain(word, text));
+        Assert.True(lines.Length <= 18, text);
     }
 
     [Fact]
-    public async Task AResultWithinItsGap_IsNeverCalledTheMinimum()
+    public async Task TheText_AnswersCapitalAndProfitSeparately_WithAnEntryPrice()
     {
-        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
-        var open = a.Expiries.Single(expiry => expiry.IsOpen);
-        var gapped = open with
-        {
-            MaximumProtection = open.MaximumProtection with { Status = OptionHedgeCodes.WithinGap, GapRial = 12_340, GapKind = "protection" }
-        };
-        var text = OptionHedgeTextComposer.Compose(a with { Expiries = [gapped] });
+        var below = OptionHedgeTextComposer.Compose((await UseCase().ExecuteAsync(
+            new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000), EntryPriceRial: 8_000), default)).Analysis!);
+        var above = OptionHedgeTextComposer.Compose((await UseCase().ExecuteAsync(
+            new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000), EntryPriceRial: 12_000), default)).Analysis!);
 
-        Assert.Contains("با این ترکیب؛ کمترین زیان ممکن تا 1,234 تومان کمتر است", text);
-        Assert.DoesNotContain("بیشترین حفاظت: کمترین زیان ممکن", text);
+        Assert.Contains("با قیمت خرید ۸٬۰۰۰ ریال:", below);
+        Assert.Contains(OptionHedgeWording.CapitalByMainPlan, below);
+        Assert.Contains("حفظ سود فعلی (۲۰ میلیون تومان): با همین پوشش در بدترین حالت دست‌کم ۵۰٪ آن می‌ماند؛ حفظ کامل آن ممکن نیست.", below);
+        Assert.Contains("حفظ اصل سرمایه: در این سررسید ممکن نیست؛ کمترین زیان ممکن نسبت به قیمت خرید ۲۶٫۸ میلیون تومان.", above);
+        Assert.Contains(OptionHedgeWording.NoProfit, above);
     }
 
     [Fact]
-    public async Task AnUndeterminedResult_ShowsNoFigure()
+    public async Task TheText_ForNoEffectiveHedge_GivesTheReasonsWithTheirFigures()
     {
-        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
-        var open = a.Expiries.Single(expiry => expiry.IsOpen);
-        var undetermined = open with
-        {
-            MaximumProtection = open.MaximumProtection with { Status = OptionHedgeCodes.Undetermined, Legs = [], Outcomes = [] }
-        };
+        var snapshot = Snapshot(contracts: [Put("طمخا1009", 7_000m, TradingDate.AddDays(73), (100m, 200))]);
+        var a = (await UseCase(snapshot).ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
 
-        var text = OptionHedgeTextComposer.Compose(a with { Expiries = [undetermined] });
+        var text = OptionHedgeTextComposer.Compose(a);
 
-        Assert.Contains("بیشترین حفاظت: " + OptionHedgeWording.NotDetermined, text);
+        Assert.Contains("✕ در شرایط فعلی پوشش مؤثری برای اخابر نیست.", text);
+        Assert.Contains("کف قیمت مؤثر", text);
+        Assert.Contains("زیر قیمت امروز است (آستانه ۲۰٪)", text);
+        Assert.Contains("بیشترین کاهش زیان در سررسید", text);
+        Assert.DoesNotContain("خرید:", text);
     }
+
+    [Fact]
+    public async Task APartialCover_StatesNoWorstCaseFromTheZeroPrice()
+    {
+        var snapshot = Snapshot(contracts:
+        [
+            Put("طمخا1009", 7_000m, TradingDate.AddDays(73), (100m, 200)),
+            Put("طمخا1002", 10_000m, TradingDate.AddDays(30), (700m, 50))
+        ]);
+        var a = (await UseCase(snapshot).ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000), EntryPriceRial: 8_000), default)).Analysis!;
+
+        var shown = a.Insight!.Expiries.Single(expiry => expiry.Expiry == a.Insight.DisplayExpiry);
+        Assert.Equal("limited", shown.Verdict);
+        Assert.Equal(0.5m, shown.MainPlan!.Coverage);
+        Assert.Null(shown.Entry!.Profit!.KeptByMainPlan);
+        Assert.Null(shown.Entry.Capital.MinimumLossRial);
+        var text = OptionHedgeTextComposer.Compose(a);
+        Assert.Contains("◐ پوشش محدود است", text);
+        Assert.Contains("سهام تحت پوشش ۵۰٪", text);
+        Assert.Contains("حفظ سود فعلی (۲۰ میلیون تومان): حفظ کامل آن ممکن نیست.", text);
+        Assert.Contains(OptionHedgeWording.CapitalNotPossibleNoFigure, text);
+    }
+
+    [Theory]
+    [InlineData(54_654_600, "۵٫۴۷ میلیون تومان")]
+    [InlineData(1_000_000_000, "۱۰۰ میلیون تومان")]
+    [InlineData(9_997_000, "۱ میلیون تومان")]
+    [InlineData(12_345_678_900, "۱٫۲۳ میلیارد تومان")]
+    [InlineData(5_000, "۵۰۰ تومان")]
+    public void Totals_AreTomanWithThreeSignificantDigits(long rial, string expected) =>
+        Assert.Equal(expected, OptionHedgeTextComposer.Toman(rial));
+
+    [Theory]
+    [InlineData(0.0966, "۹٫۷٪")]
+    [InlineData(0.2733, "۲۷٪")]
+    [InlineData(0.0003, "کمتر از ۰٫۱٪")]
+    [InlineData(0, "۰٪")]
+    public void Percents_HaveOneDecimalBelowTen(double fraction, string expected) =>
+        Assert.Equal(expected, OptionHedgeTextComposer.Percent((decimal)fraction));
 
     [Fact]
     public async Task AnEmptyCase_SaysWhy_WithoutAHedge()
@@ -453,7 +499,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
         var text = OptionHedgeTextComposer.Compose(a);
 
         Assert.Contains(OptionHedgeWording.Emptiness[OptionHedgeCodes.EmptinessHoldingBelowOneContract], text);
-        Assert.DoesNotContain(OptionHedgeWording.ExpiriesTitle, text);
+        Assert.DoesNotContain(OptionHedgeWording.Footer, text);
     }
 
     [Fact]

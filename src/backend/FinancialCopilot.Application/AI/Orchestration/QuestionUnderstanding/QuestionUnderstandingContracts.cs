@@ -23,10 +23,17 @@ public sealed class QuestionUnderstandingOptions
 
     public decimal RewriteMinimumConfidence { get; set; } = 0.6m;
 
+    /// <summary>BUG-124: includes the model's reasoning tokens; 160 left no room for a reasoning model's answer.</summary>
+    public int RewriteMaxOutputTokens { get; set; } = 600;
+
+    /// <summary>BUG-124: sent to providers that support it; empty sends none.</summary>
+    public string? RewriteReasoningEffort { get; set; } = "low";
+
     public bool IsValid(out string? error)
     {
         error = RewriteTimeoutMilliseconds is < 500 or > 15000 ? "RewriteTimeoutMilliseconds must be 500-15000."
             : RewriteMinimumConfidence is < 0 or > 1 ? "RewriteMinimumConfidence must be 0-1."
+            : RewriteMaxOutputTokens is < 100 or > 4000 ? "RewriteMaxOutputTokens must be 100-4000."
             : null;
         return error is null;
     }
@@ -265,7 +272,8 @@ public interface IQuestionRewriteProvider
 
 public sealed class LlmQuestionRewriteProvider(
     IAiModelExecutionService executionService,
-    IConversationalCapabilityRegistry registry) : IQuestionRewriteProvider
+    IConversationalCapabilityRegistry registry,
+    QuestionUnderstandingOptions? options = null) : IQuestionRewriteProvider
 {
     public const string ContractName = "QuestionRewrite_v1";
 
@@ -303,7 +311,9 @@ public sealed class LlmQuestionRewriteProvider(
                     string.IsNullOrEmpty(facts) ? request.Question : request.Question + "\n\n" + facts)
             ],
             StructuredOutput: Contract,
-            MaxOutputTokens: 160);
+            MaxOutputTokens: options?.RewriteMaxOutputTokens ?? 600,
+            ReasoningEffort: options is null ? "low"
+                : string.IsNullOrWhiteSpace(options.RewriteReasoningEffort) ? null : options.RewriteReasoningEffort);
         var result = await executionService.ExecuteAsync(selection, modelRequest, cancellationToken);
         return Parse(result.StructuredJson);
     }

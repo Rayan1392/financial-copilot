@@ -1,4 +1,5 @@
 using System.Text;
+using FinancialCopilot.Application.AI.ModelProviders;
 using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.Conversations;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
@@ -78,6 +79,35 @@ public sealed class FreeFormRouting189Tests
         var rewriter = new FakeRewriter(_ => throw new InvalidOperationException("must not be called"));
 
         await RunGateAsync("فروش فولاد چقدر بود؟", rewriter, Hybrid(provider));
+
+        Assert.Equal(0, rewriter.Calls);
+    }
+
+    // ---- BUG-124: the model's first answer was cut off at the output-token limit ----
+
+    [Fact]
+    public async Task OwnersQuestion_ReachesTheHoldersAnswer_WhenTheFirstModelAnswerWasCutOff()
+    {
+        var provider = new ThrowingProposalProvider(AiExecutionStatus.InvalidStructuredOutput, "ModelOutputTruncated");
+        var rewriter = new FakeRewriter(_ => new(HoldersQuestion, 0.9m, null));
+
+        var result = await RunGateAsync(Paraphrase, rewriter, Hybrid(provider));
+
+        Assert.Equal(1, rewriter.Calls);
+        Assert.Equal(GreenValueMajorHolderBuyersCapability.Code, result.Request.SemanticFrame?.CapabilityCode);
+        Assert.Equal(new QuestionRewrite(Paraphrase, HoldersQuestion), result.Request.QuestionRewrite);
+    }
+
+    [Theory]
+    [InlineData(AiExecutionStatus.TimedOut, "semantic_interpretation_timeout")]
+    [InlineData(AiExecutionStatus.InvalidStructuredOutput, "schema_violation")]
+    [InlineData(AiExecutionStatus.RuntimeUnavailable, "down")]
+    public async Task FirstModelCallThatFailedOtherwise_IsNeverFollowedByARewrite(AiExecutionStatus status, string code)
+    {
+        var provider = new ThrowingProposalProvider(status, code);
+        var rewriter = new FakeRewriter(_ => throw new InvalidOperationException("must not be called"));
+
+        await RunGateAsync(Paraphrase, rewriter, Hybrid(provider));
 
         Assert.Equal(0, rewriter.Calls);
     }
@@ -402,6 +432,12 @@ public sealed class FreeFormRouting189Tests
     {
         public Task<QueryInterpretationProposal?> ProposeAsync(string originalText, Guid tenantId, string correlationId, CancellationToken cancellationToken) =>
             Task.FromResult<QueryInterpretationProposal?>(proposal);
+    }
+
+    private sealed class ThrowingProposalProvider(AiExecutionStatus status, string code) : IQueryInterpretationProposalProvider
+    {
+        public Task<QueryInterpretationProposal?> ProposeAsync(string originalText, Guid tenantId, string correlationId, CancellationToken cancellationToken) =>
+            throw new AiModelProviderException(status, code, code);
     }
 
     private sealed class Aliases : IFundAliasCatalog

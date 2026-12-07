@@ -1274,7 +1274,8 @@ public sealed class ConversationDialogueGate(
             request.Context?.InsightEventId is not null ||
             earlyInterpretation is not null ||
             active?.PendingAction is not null ||
-            hybridResult is { ModelProposalUsed: false, SemanticStatus: "Timeout" or "ProviderError" or "InvalidStructuredOutput" or "Unavailable" })
+            hybridResult is { ModelProposalUsed: false, SemanticStatus: "Timeout" or "ProviderError" or "InvalidStructuredOutput" or "Unavailable" } &&
+            !IsTruncatedAnswer(hybridResult))
             return null;
         if (capability is null || entity is EntityResolutionResult.NotFound)
             return SecondAttemptReasons.NotUnderstood;
@@ -1300,6 +1301,14 @@ public sealed class ConversationDialogueGate(
             return null;
         }
     }
+
+    /// <summary>
+    /// BUG-124: the model answered but its answer was cut off at the output-token limit. The model is reachable, so the
+    /// one short rewrite call is still worth making; screener and needs-input rewrites are kept only when a rewrite target
+    /// takes them, so a question that the deterministic reading answers is unchanged.
+    /// </summary>
+    private static bool IsTruncatedAnswer(HybridInterpretationResult hybridResult) =>
+        hybridResult is { SemanticStatus: "InvalidStructuredOutput", ProviderFailureCode: "ModelOutputTruncated" };
 
     /// <summary>Feature 189: the stock screener reads any «کدام سهام …» question, so a paraphrase of a gate-routed answer lands there.</summary>
     private const string ScreenerCapabilityCode = "stock_screening";

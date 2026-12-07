@@ -111,6 +111,8 @@ public static class CapabilityExecutionRoutes
     public const string GreenValueMajorHolderBuyers = "green_value_major_holder_buyers";
     // Feature 187: the funds of one category («فهرست صندوق‌های درآمد ثابت») (V2, gate routed).
     public const string FundCategoryList = "fund_category_list";
+    // Feature 190: today's all-green shares ordered by how far each gauge is below its middle (V2, gate routed).
+    public const string GreenValuationRanking = "green_valuation_ranking";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -121,7 +123,7 @@ public static class CapabilityExecutionRoutes
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
         OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, ProductionSalesTrend,
         FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers,
-        GreenValueMajorHolderBuyers, FundCategoryList
+        GreenValueMajorHolderBuyers, FundCategoryList, GreenValuationRanking
     };
 }
 
@@ -422,6 +424,12 @@ public static class InitialConversationalCapabilityCatalog
             [Alias("en", "funds of one category"), Alias("fa", "فهرست صندوق‌های یک دسته")],
             [Example("en", "list of fixed income funds"), Example("fa", "فهرست صندوق‌های درآمد ثابت")],
             [], [], false) with { GateRoutedOnly = true, RewriteHints = ["صندوق‌های طلا", "صندوق‌های اهرمی", "صندوق‌های درآمد ثابت", "صندوق‌های سهامی"] },
+        // Feature 190: today's all-green shares ordered by how far each gauge sits below its middle; gate routed only,
+        // the order and the count are read from the text (OQ-401, OQ-403).
+        Definition(GreenValuationRankingCapability.Code, CapabilityExecutionRoutes.GreenValuationRanking, "list", "green-valuation-ranking",
+            [Alias("en", "ranking of all-green shares"), Alias("fa", "فهرست و رتبه‌بندی سهام سه‌سبز")],
+            [Example("en", "which shares have all three gauges green"), Example("fa", "کدام سهم‌ها سه‌سبزند؟")],
+            [], [], false) with { GateRoutedOnly = true, RewriteHints = ["سهام ارزان یا زیر ارزش یا ارزنده بازار، بدون نام سهم و بدون خریدار", "کدام سهم‌ها سه‌سبزند", "رتبه‌بندی یا فهرست سه‌سبزها"] },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -481,6 +489,7 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.ShareholderHoldings => ["tsetmc_major_shareholder_snapshots"],
         CapabilityExecutionRoutes.GreenValueFundBuyers => ["cyclicalwaves_v2_gauge_snapshots", "canonical_trade_prices", "fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.FundCategoryList => ["fund_classifications", "canonical_trade_prices"],
+        CapabilityExecutionRoutes.GreenValuationRanking => ["cyclicalwaves_v2_gauge_snapshots", "canonical_trade_prices"],
         CapabilityExecutionRoutes.GreenValueMajorHolderBuyers => ["cyclicalwaves_v2_gauge_snapshots", "canonical_trade_prices",
             "tsetmc_major_shareholder_snapshots"],
         _ => throw new InvalidOperationException($"No governed data requirements exist for route '{route}'.")

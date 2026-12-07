@@ -140,24 +140,38 @@ Web `/chat` and phone `/m`: the card in requirement 8. Telegram: the text answer
 
 ## Acceptance Criteria
 
-- [ ] AC-01 `ValuationDiscount`: اخابر 1405/09/14 values give 0.266 / 0.382 / 0.651, average 0.433, weakest 0.266
+- [x] AC-01 `ValuationDiscount`: اخابر 1405/09/14 values give 0.266 / 0.382 / 0.651, average 0.433, weakest 0.266
       (rounded); a non-green verdict throws; boundary price just below median gives a small positive discount.
-- [ ] AC-02 Each of the five orders sorts a fixed set as expected, ties by symbol (unit test).
-- [ ] AC-03 Count: «سه سهم سه‌سبز اول» → 3, «۵ سهم سه‌سبز» → 5, «۳۰ سهم سه‌سبز» → 20, none → 10; card keeps all rows
+- [x] AC-02 Each of the five orders sorts a fixed set as expected, ties by symbol (unit test).
+- [x] AC-03 Count: «سه سهم سه‌سبز اول» → 3, «۵ سهم سه‌سبز» → 5, «۳۰ سهم سه‌سبز» → 20, none → 10; card keeps all rows
       (≤ 100) and `MoreRows` beyond.
-- [ ] AC-04 Routing: «سه سهم سه‌سبز اول رو بگو», «کدام سهم‌ها سه‌سبزند؟», «رتبه‌بندی سهام سه‌سبز بر اساس ضعیف‌ترین
+- [x] AC-04 Routing: «سه سهم سه‌سبز اول رو بگو», «کدام سهم‌ها سه‌سبزند؟», «رتبه‌بندی سهام سه‌سبز بر اساس ضعیف‌ترین
       عقربه» route here with the right order; the existing examples of `valuation_gauges`, both F184 capabilities and
       `stock_screening` route as before; with the switch off the question is not taken.
-- [ ] AC-05 F189 round-trip: the target's example routes to `green_valuation_ranking`; with the switch off the target is
+- [x] AC-05 F189 round-trip: the target's example routes to `green_valuation_ranking`; with the switch off the target is
       not offered.
-- [ ] AC-06 Text answer matches requirement 9; neutral-word test of requirement 10 passes for card labels, text and
+- [x] AC-06 Text answer matches requirement 9; neutral-word test of requirement 10 passes for card labels, text and
       follow-ups.
-- [ ] AC-07 Billing: card with rows settles 1 credit; empty state free.
-- [ ] AC-08 Frontend: card renders, sort selector re-orders without a request, symbol tap sends the gauges question,
+- [x] AC-07 Billing: card with rows settles 1 credit; empty state free.
+- [x] AC-08 Frontend: card renders, sort selector re-orders without a request, symbol tap sends the gauges question,
       375 px has no sideways scroll, light and dark (Vitest).
-- [ ] AC-09 Catalog shows the question only with the switch on; guide content has the line.
+- [x] AC-09 Catalog shows the question only with the switch on; guide content has the line.
 - [ ] AC-10 Owner check on production before the switch is turned on: «سه سهم سه‌سبز اول رو بگو» lists three shares
       with their three discounts, and the order matches a manual check of one row.
+
+## Implementation Notes (2026-12-07)
+
+- **Named share (requirement 5).** The gate does not resolve shares before the green rules run, so a one-share question
+  is kept out by requiring a list word («کدام», «فهرست», «رتبه», «اول», «سهم‌ها», «سهام سه‌سبز» …) or a count («سه سهم»,
+  «۵ تا»). «اخابر سه‌سبز است؟» has neither and keeps its route (unit test).
+- **Routing.** The Feature 184 matcher (`GreenValueBuyersMatcher`) also returns `green_valuation_ranking` when no buyer
+  rule matches, so the ranking runs at the same point of the gate, before the gauge rules.
+- **Log (requirement 14).** The answer reuses the Feature 184 log line (`IGreenValueBuyersObserver`) with
+  `Kind = ranking` and `Period = <order>/<count>`; no new log type.
+- **Guide (requirement 13).** The product guide's «ارزش‌گذاری» section lists its catalog topic's questions, so the new
+  catalog question appears in the guide only while the switch is on; no hand-written guide line was added (it would
+  show while the answer is off).
+- **Picture.** The shared answer picture shows the first 10 rows in the order on screen (`سهام-سه‌سبز-<day>.png`).
 
 ## Assumptions
 

@@ -28,6 +28,7 @@ import type { MajorShareholdersCard } from "@/lib/chat/major-shareholders";
 import type { ShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
 import type { GreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import type { FundCategoryListCard } from "@/lib/chat/fund-category-list";
+import type { GreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
 
 export interface ChatThread {
@@ -99,6 +100,8 @@ export interface AssistantChatBlock {
   greenValueBuyers?: GreenValueBuyersCard | null;
   /** Feature 187: the funds of one category («فهرست صندوق‌های درآمد ثابت»). */
   fundCategoryList?: FundCategoryListCard | null;
+  /** Feature 190: today's all-green shares in an order («سه سهم سه‌سبز اول»). */
+  greenValuationRanking?: GreenValuationRankingCard | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -540,6 +543,8 @@ export interface AssistantContentResponse {
   greenValueBuyersCard?: unknown;
   /** Feature 187: parsed by `parseFundCategoryListCard`; an unknown shape shows the text answer. */
   fundCategoryListCard?: unknown;
+  /** Feature 190: parsed by `parseGreenValuationRankingCard`; an unknown shape shows the text answer. */
+  greenValuationRankingCard?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;

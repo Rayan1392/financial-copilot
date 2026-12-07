@@ -35,6 +35,7 @@ import {
   fundHoldersImageFileName,
   shareholderHoldingsImageFileName,
   greenValueBuyersImageFileName,
+  greenValuationRankingImageFileName,
   fundCategoryListImageFileName,
   fundPortfolioImageFileName,
   gaugeImageFileName,
@@ -56,6 +57,8 @@ import { FundHoldersCard } from "@/components/app/fund-holders-card";
 import { MajorShareholdersCard } from "@/components/app/major-shareholders-card";
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
 import { GreenValueBuyersCard } from "@/components/app/green-value-buyers-card";
+import { GreenValuationRankingCard } from "@/components/app/green-valuation-ranking-card";
+import type { GreenRankingOrder } from "@/lib/chat/green-valuation-ranking";
 import { FundCategoryListCard } from "@/components/app/fund-category-list-card";
 import type { GreenValueView } from "@/lib/chat/green-value-buyers";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
@@ -386,6 +389,22 @@ function AssistantBlock({
         ),
       }
     : undefined;
+  // Feature 190: the all-green ranking replaces its text on screen; the picture shows the first rows in the order shown.
+  const greenRanking = block.greenValuationRanking ?? null;
+  const [greenRankingOrder, setGreenRankingOrder] = useState<GreenRankingOrder | undefined>(
+    undefined,
+  );
+  const greenRankingImage = greenRanking
+    ? {
+        content: (
+          <GreenValuationRankingCard
+            data={{ ...greenRanking, order: greenRankingOrder ?? greenRanking.order }}
+          />
+        ),
+        width: 560,
+        fileName: greenValuationRankingImageFileName(greenRanking.valuedOnJalali),
+      }
+    : undefined;
   // Feature 187: the fund category list replaces its text on screen; the picture shows the first page.
   const fundCategoryList = block.fundCategoryList ?? null;
   const fundCategoryImage = fundCategoryList
@@ -444,6 +463,7 @@ function AssistantBlock({
     !majorShareholders &&
     !shareholderHoldings &&
     !greenValueBuyers &&
+    !greenRanking &&
     !fundCategoryList;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
@@ -467,6 +487,7 @@ function AssistantBlock({
     fundHoldersImage ??
     holdingsImage ??
     greenValueImage ??
+    greenRankingImage ??
     fundCategoryImage ??
     (markdownPicture
       ? {
@@ -528,6 +549,7 @@ function AssistantBlock({
           majorShareholders ||
           shareholderHoldings ||
           greenValueBuyers ||
+          greenRanking ||
           fundCategoryList) && (
           <div className="space-y-1">
             {showsMarkdown && (
@@ -580,6 +602,16 @@ function AssistantBlock({
                 data={greenValueBuyers}
                 view={greenValueView}
                 onViewChange={setGreenValueView}
+                onAsk={
+                  readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
+                }
+              />
+            )}
+            {greenRanking && (
+              <GreenValuationRankingCard
+                data={greenRanking}
+                order={greenRankingOrder}
+                onOrderChange={setGreenRankingOrder}
                 onAsk={
                   readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
                 }

@@ -40,6 +40,7 @@ public static class AiQueryBillingOperationSelector
                 GreenValueMajorHolderBuyersCapability.Code => DefaultOperationCode,
                 // Feature 187: one credit per category list with a fund (OQ-394).
                 FundCategoryListCapability.Code => DefaultOperationCode,
+                GreenValuationRankingCapability.Code => DefaultOperationCode,
                 _ => DefaultOperationCode
             };
         }

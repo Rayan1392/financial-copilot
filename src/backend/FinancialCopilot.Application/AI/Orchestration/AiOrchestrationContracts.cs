@@ -55,7 +55,8 @@ public enum DetectedIntent
     GreenValueFundBuyers,
     GreenValueMajorHolderBuyers,
     // Feature 187: the funds of one category (V2).
-    FundCategoryList
+    FundCategoryList,
+    GreenValuationRanking
 }
 
 public sealed record IntentDetectionInput(
@@ -233,7 +234,8 @@ public sealed record AiQueryResponse(
     FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard? ShareholderHoldingsCard = null,
     // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null,
-    FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null);
+    FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
+    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,

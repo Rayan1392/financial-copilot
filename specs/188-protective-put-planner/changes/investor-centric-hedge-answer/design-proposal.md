@@ -282,3 +282,19 @@ POST route, the inputs and questions, the contract table content, the switch `Op
 4. Web: card v2 layout, payoff chart, frontier chart axes and rule, details section; v1 fallback; component tests.
 5. Browser check (light/dark, 320–1280 px, picture), lint/typecheck, backend and frontend test suites.
 6. PR into develop; CHANGELOG line under [Unreleased] (the switch is on, so the change is user-visible).
+
+## Implementation record (2026-12-07)
+
+- Domain: `HedgeAssessment.cs` (policy, metrics, verdict, reasons), `HedgePresentation.cs` (main plan, default expiry,
+  alternatives, Pareto rule). Engine untouched.
+- Application: payload version 2 (`OptionHedgeInsight`), `OptionHedgeOptions.Effectiveness` with validation,
+  `OptionHedgeInsightMapper`; the open expiry follows the display expiry when there is one.
+- Text: `OptionHedgeTextComposer` rewritten (verdict, plan, facts, drops, entry, other expiries, footer).
+- Web: `option-hedge-insight.tsx`, `option-hedge-payoff-chart.tsx`, `option-hedge-options-chart.tsx`; version-1
+  layout moved under «جزئیات محاسبه»; v1 messages keep the old card.
+- Deviations: (1) a partially covering plan gets no worst-case figure in the entry answers (capital minimum loss and
+  profit kept are null), since its worst case is the zero price (AC-1). (2) Payload grows by 6–86 KB on the test chain
+  (proposal estimated 2–4 KB): every Pareto point carries its legs and worst case; the version-1 part is 58–193 KB.
+- Verification: 140 hedge unit tests (Domain, use case, text), architecture tests, 26 card tests,
+  `npm run test:option-hedge-answer-browser` (14 cases, light/dark, 1280–320 px, picture); evidence in
+  `evidence/browser/`.

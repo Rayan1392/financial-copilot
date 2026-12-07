@@ -111,6 +111,57 @@ public sealed class TelegramChannelFinancialStatementHandler143Tests
     }
 
     [Fact]
+    public async Task Partial_that_cannot_be_reconciled_is_closed_and_leaves_the_scan()
+    {
+        // BUG-122: a Partial row whose income outcome is not ReconcilePending stayed Partial forever.
+        using var f = new Fixture(enabled: true);
+        f.FailIncomeOnce = true;
+        await f.CallAndFetch();
+        var checkpoint = f.Auth.TelegramProcessedUpdates.Single();
+        Assert.Equal("Feature143:Partial", checkpoint.Status);
+
+        f.Clock.Advance(TimeSpan.FromMinutes(31));
+        Assert.False(await f.Handler.ReconcilePendingAsync(checkpoint.Id, default));
+
+        f.Auth.ChangeTracker.Clear();
+        Assert.Equal(TelegramChannelFinancialStatementHandler.PartialClosedStatus, f.Auth.TelegramProcessedUpdates.Single().Status);
+    }
+
+    [Fact]
+    public async Task Old_partial_rows_never_starve_due_scheduled_fetches()
+    {
+        // BUG-122: 100 old Partial rows filled the single Take(100) batch, so no Scheduled fetch ran for a day.
+        // SQLite cannot compare DateTimeOffset in SQL; the in-memory provider evaluates the same LINQ.
+        await using var auth = new AuthDbContext(new DbContextOptionsBuilder<AuthDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var now = new DateTimeOffset(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < 100; i++)
+            auth.TelegramProcessedUpdates.Add(Checkpoint(i, "Feature143:Partial", now.AddDays(-50).AddMinutes(i)));
+        var due = Checkpoint(1000, "Feature143:Scheduled", now.AddMinutes(-6));
+        var overdue = Checkpoint(1001, "Feature143:Scheduled", now.AddHours(-12));
+        var notYetDue = Checkpoint(1002, "Feature143:Scheduled", now.AddMinutes(-1));
+        auth.TelegramProcessedUpdates.AddRange(due, overdue, notYetDue);
+        auth.SaveChanges();
+
+        var scan = await TelegramChannelFinancialStatementReconciliationScan.DueAsync(auth, now, 5, default);
+        var late = await TelegramChannelFinancialStatementReconciliationScan.OverdueAsync(auth, now, 5, default);
+
+        Assert.Equal([overdue.Id, due.Id], scan.Scheduled);
+        Assert.Equal(TelegramChannelFinancialStatementReconciliationScan.BatchSize, scan.Partial.Count);
+        Assert.Equal(1, late.Count);
+        Assert.Equal(overdue.ProcessedAtUtc, late.OldestReceivedAtUtc);
+    }
+
+    private static Infrastructure.Authentication.Persistence.TelegramProcessedUpdateRow Checkpoint(
+        int messageId, string status, DateTimeOffset receivedAt) => new()
+    {
+        Id = Guid.NewGuid(), IdempotencyKey = $"channel-financial-statement:-100123:{messageId}",
+        TelegramUpdateId = messageId, TelegramUserId = 0, TelegramChatId = -100123, TenantId = null,
+        Status = status, ResponseJson = "{}", ProcessedAtUtc = receivedAt,
+        ExpiresAtUtc = receivedAt.AddDays(3650), CorrelationId = $"test-{messageId}"
+    };
+
+    [Fact]
     public async Task Six_month_income_with_fewer_approved_items_than_matching_three_month_report_is_not_completed()
     {
         using var f = new Fixture(enabled: true, interim: true, resolveInterimFiscal: true);

@@ -4,32 +4,48 @@ using FinancialCopilot.Domain.Financial.Valuation;
 namespace FinancialCopilot.Application.FinancialData.GreenValuationRanking;
 
 /// <summary>
-/// Feature 190 requirements 2, 4 and 7: orders today's all-green shares by the requested discount (biggest first, ties
-/// by symbol) and keeps at most <see cref="ListLimit"/> rows. Every row carries all five discounts so the card can be
-/// re-sorted on the client.
+/// Feature 190 requirements 2, 4 and 7, change «paged-paid-list»: orders today's all-green shares by the requested
+/// discount (biggest first, ties by symbol) and keeps only the requested page, with ranks in the whole list. The other
+/// rows never leave the server, so a later page is always a new (paid) question.
 /// </summary>
 public static class GreenValuationRankingCardBuilder
 {
-    public const int ListLimit = 100;
+    public static readonly IReadOnlyList<ValuationDiscountOrder> ChipOrders =
+    [
+        ValuationDiscountOrder.Average, ValuationDiscountOrder.Weakest, ValuationDiscountOrder.Pe,
+        ValuationDiscountOrder.Ps, ValuationDiscountOrder.Equilibrium
+    ];
 
     public static GreenValuationRankingCard Build(GreenValuationScreenResult screen, GreenRankingRequest request)
     {
         var ordered = Order(screen.Shares, request.Order);
         var rows = ordered
-            .Take(ListLimit)
-            .Select((entry, index) => Row(index + 1, entry.Share, entry.Discount))
+            .Skip(request.Offset)
+            .Take(GreenRankingRequest.ClampSize(request.Size))
+            .Select((entry, index) => Row(request.Offset + index + 1, entry.Share, entry.Discount))
             .ToArray();
+        var shown = request.Offset + rows.Length;
+        var next = rows.Length > 0 && shown < ordered.Count
+            ? GreenRankingQuestions.Page(request.Order, shown + 1, shown + GreenRankingRequest.PageSize)
+            : null;
         return new GreenValuationRankingCard(
             GreenValuationRankingCard.CurrentSchemaVersion,
             GreenRankingOrders.Code(request.Order),
-            GreenRankingRequest.Clamp(request.Count),
+            request.Offset,
             screen.ValuedAtUtc,
             GreenValueBuyersCardBuilder.TehranJalaliDay(screen.ValuedAtUtc),
             screen.GaugesFetchedAtUtc,
             screen.Shares.Count,
             screen.Coverage,
             rows,
-            Math.Max(0, ordered.Count - rows.Length));
+            next,
+            ChipOrders
+                .Select(order => new GreenRankingOrderChoice(
+                    GreenRankingOrders.Code(order),
+                    GreenRankingOrders.LabelFa(order),
+                    GreenRankingQuestions.Page(order, 1, GreenRankingRequest.PageSize)))
+                .ToArray(),
+            GreenValuationRankingPricing.CreditsPerPage);
     }
 
     /// <summary>The shares with their discounts, in the order: biggest discount first, then symbol (ordinal).</summary>

@@ -124,11 +124,12 @@ const TERM_LABELS: readonly string[] = [
 ];
 
 describe("options guide content", () => {
-  it("has the three levels and 21 sections in anchor order", () => {
+  it("has the three levels and 22 sections in anchor order", () => {
     expect(OPTIONS_GUIDE_LEVELS.map((level) => level.title)).toEqual(["مبتدی", "متوسط", "پیشرفته"]);
     expect(OPTIONS_GUIDE_SECTIONS.map((section) => section.anchor)).toEqual(OPTIONS_GUIDE_ANCHORS);
     expect(OPTIONS_GUIDE_SECTIONS.filter((s) => s.level === "beginner")).toHaveLength(8);
-    expect(OPTIONS_GUIDE_SECTIONS.filter((s) => s.level === "intermediate")).toHaveLength(7);
+    // 8 since Feature 188 part B added «protective-put».
+    expect(OPTIONS_GUIDE_SECTIONS.filter((s) => s.level === "intermediate")).toHaveLength(8);
     expect(OPTIONS_GUIDE_SECTIONS.filter((s) => s.level === "advanced")).toHaveLength(6);
     // Levels do not interleave.
     const levels = OPTIONS_GUIDE_SECTIONS.map((section) => section.level);
@@ -145,7 +146,7 @@ describe("options guide content", () => {
       for (const index of section.marketRules ?? [])
         expect(section.paragraphs[index], `${section.anchor} rule ${index}`).toBeDefined();
     }
-    expect(new Set(OPTIONS_GUIDE_SECTIONS.map((section) => section.title)).size).toBe(21);
+    expect(new Set(OPTIONS_GUIDE_SECTIONS.map((section) => section.title)).size).toBe(22);
   });
 
   it("never presents exercise as automatic or as tied to one settlement (OQ-237)", () => {

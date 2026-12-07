@@ -115,11 +115,15 @@ public static class OptionAnalyticsBillingPolicy
     /// <summary>Feature 172: a screen that returned rows.</summary>
     public const string ScreenAnsweredStatus = "OptionScreenAnswered";
 
+    /// <summary>Feature 188 part B: a hedge with a maximum-protection result (B.4.7 credit rule).</summary>
+    public const string HedgeAnsweredStatus = "OptionHedgeAnswered";
+
     public static string AnsweredStatus(OptionAnalyticsKind kind) => kind switch
     {
         OptionAnalyticsKind.Volatility => VolatilityAnsweredStatus,
         OptionAnalyticsKind.Scenario => ScenarioAnsweredStatus,
         OptionAnalyticsKind.Screen => ScreenAnsweredStatus,
+        OptionAnalyticsKind.Hedge => HedgeAnsweredStatus,
         _ => ContractAnalysisAnsweredStatus
     };
 
@@ -127,7 +131,8 @@ public static class OptionAnalyticsBillingPolicy
         string.Equals(completionStatus, ContractAnalysisAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(completionStatus, VolatilityAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(completionStatus, ScenarioAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(completionStatus, ScreenAnsweredStatus, StringComparison.OrdinalIgnoreCase)
+        string.Equals(completionStatus, ScreenAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(completionStatus, HedgeAnsweredStatus, StringComparison.OrdinalIgnoreCase)
             ? CreditsPerAnswer
             : null;
 }

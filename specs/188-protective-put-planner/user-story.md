@@ -137,17 +137,17 @@ Part A: AC-A01..AC-A05 of the design (checked here when done).
 
 Part B: AC-B01..AC-B17 of the design, plus:
 
-- [ ] AC-B01 … AC-B17
-- [ ] AC-G1 Tie-breaking and closing-rule tests (requirement 11.1) pass, including equal-objective instances.
-- [ ] AC-G2 Arithmetic tests (11.2): scaling of every configured rate, `Int128` sums, overflow guard (inputs that would
+- [x] AC-B01 … AC-B17 (2026-12-07: `OptionHedge188*` unit, property and E2E tests, `option-hedge-card.test.tsx`)
+- [x] AC-G1 Tie-breaking and closing-rule tests (requirement 11.1) pass, including equal-objective instances.
+- [x] AC-G2 Arithmetic tests (11.2): scaling of every configured rate, `Int128` sums, overflow guard (inputs that would
   overflow are rejected with a validation error, never wrapped), breakpoint values exact.
-- [ ] AC-G3 Gap tests (11.3): for every stopped search in the property suites, the exhaustive or CP-SAT optimum lies
+- [x] AC-G3 Gap tests (11.3): for every stopped search in the property suites, the exhaustive or CP-SAT optimum lies
   within the reported gap.
-- [ ] AC-G4 Time guard (11.4) measured from the start of item building; a test with a fake clock shows it stops
+- [x] AC-G4 Time guard (11.4) measured from the start of item building; a test with a fake clock shows it stops
   preprocessing and bounds as well as branching.
-- [ ] AC-G5 Verification report `specs/188-protective-put-planner/verification.md` lists golden, property, oracle and
+- [~] AC-G5 Verification report `specs/188-protective-put-planner/verification.md` lists golden, property, oracle and
   benchmark results with machine and commit (11.5).
-- [ ] AC-G6 Solver decision recorded in `verification.md`; if CP-SAT is used in production, the adapter passes the same
+- [~] AC-G6 Solver decision recorded in `verification.md`; if CP-SAT is used in production, the adapter passes the same
   suites (11.6).
 
 ## Assumptions

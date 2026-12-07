@@ -174,8 +174,10 @@ public static class OptionComparisonPolicy
             case OptionComparisonView.Put:
             {
                 // The put holder delivers the underlying at exercise and pays the transfer tax on a share.
-                var paid = price * (1 + context.Fees.Trade);
-                var sale = strike * (1 - context.Fees.Exercise - context.TransferTax) - paid;
+                var costs = new FinancialCopilot.Domain.Financial.Options.Analytics.OptionTradingCosts(
+                    context.Fees.Trade, context.Fees.Exercise, context.TransferTax);
+                var paid = costs.PremiumPaid(price);
+                var sale = costs.PutEffectiveSalePrice(strike, price);
                 return row with
                 {
                     EffectiveSalePrice = sale,

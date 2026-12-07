@@ -33,6 +33,12 @@ public sealed class OptionAnalyticsOptions
     /// and separate from <see cref="ScreenEnabled"/>, because it adds a model call to such questions.
     /// </summary>
     public bool ScreenModelFiltersEnabled { get; init; }
+
+    /// <summary>
+    /// «پوشش ریسک اخابر»: the protective put hedge optimizer (Feature 188 part B), its chat capability, its API route and
+    /// the «پوشش ریسک X» symbol menu. Off by default; computation limits are under <c>OptionHedge</c>.
+    /// </summary>
+    public bool HedgeEnabled { get; init; }
 }
 
 /// <summary>Stored trading state of instruments (Feature 169 sync), read by the option analytics.</summary>
@@ -65,7 +71,10 @@ public enum OptionAnalyticsKind
     Screen,
 
     /// <summary>The underlyings that have listed options, with their counts (Feature 188 part A). Free.</summary>
-    Underlyings
+    Underlyings,
+
+    /// <summary>The protective put hedge optimizer's results for one holding (Feature 188 part B).</summary>
+    Hedge
 }
 
 /// <summary>
@@ -79,7 +88,7 @@ public enum OptionAnalyticsKind
 /// headline, curves); version 4 (Feature 172) adds the optional <see cref="Screen"/> and the optional implied
 /// volatility history of <see cref="OptionVolatilityAnalysis"/>; version 5 (change 168 <c>option-answer-refresh</c>) adds
 /// the optional asked target prices of <see cref="OptionScenarioAnalysis"/>; version 6 (Feature 188 part A) adds the optional
-/// <see cref="Underlyings"/>. Older payloads still read.
+/// <see cref="Underlyings"/>; version 7 (Feature 188 part B) adds the optional <see cref="Hedge"/>. Older payloads still read.
 /// </remarks>
 public sealed record OptionAnalytics(
     int Version,
@@ -88,9 +97,10 @@ public sealed record OptionAnalytics(
     OptionVolatilityAnalysis? Volatility = null,
     OptionScenarioAnalysis? Scenario = null,
     OptionScreenAnalysis? Screen = null,
-    OptionUnderlyingsAnalysis? Underlyings = null)
+    OptionUnderlyingsAnalysis? Underlyings = null,
+    FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeAnalysis? Hedge = null)
 {
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
 
     /// <summary>An answer is charged only when it carries figures (OQ-196).</summary>
     public bool HasFigures() => Kind switch
@@ -102,6 +112,8 @@ public sealed record OptionAnalytics(
         OptionAnalyticsKind.Scenario => Scenario is { Nodes.Count: > 0 },
         OptionAnalyticsKind.Screen => Screen is { Rows.Count: > 0 },
         OptionAnalyticsKind.Underlyings => Underlyings is { Rows.Count: > 0 },
+        // Feature 188 B.4.7: only a maximum-protection hedge with contracts, Optimal or WithinGap, is charged.
+        OptionAnalyticsKind.Hedge => Hedge is { IsChargeable: true },
         _ => false
     };
 }

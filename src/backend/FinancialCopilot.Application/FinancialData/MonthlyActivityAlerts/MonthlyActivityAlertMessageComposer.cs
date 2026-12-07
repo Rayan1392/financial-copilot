@@ -63,15 +63,15 @@ public static class MonthlyActivityAlertMessageComposer
             text.AppendLine();
         }
 
-        var productSignals = ordered.Where(signal => signal.Kind != MonthlyActivitySignalKind.CompanySalesAmount).ToArray();
-        foreach (var signal in productSignals.Take(maxProducts))
+        var productLines = ProductLines(ordered.Where(signal => signal.Kind != MonthlyActivitySignalKind.CompanySalesAmount).ToArray());
+        foreach (var line in productLines.Take(maxProducts))
         {
-            text.Append("• ").AppendLine(ProductLine(signal));
+            text.Append("• ").AppendLine(line);
         }
 
-        if (productSignals.Length > maxProducts)
+        if (productLines.Count > maxProducts)
         {
-            text.Append("و ").Append(Digits((productSignals.Length - maxProducts).ToString(CultureInfo.InvariantCulture))).AppendLine(" مورد دیگر");
+            text.Append("و ").Append(Digits((productLines.Count - maxProducts).ToString(CultureInfo.InvariantCulture))).AppendLine(" مورد دیگر");
         }
 
         if (!string.IsNullOrWhiteSpace(appUrl))
@@ -90,7 +90,50 @@ public static class MonthlyActivityAlertMessageComposer
     public static string ComposeNoCredits() =>
         "اعتبار شما برای هشدار گزارش تولید و فروش کافی نیست. تا زمانی که اعتبار اضافه نشود، پیام هشداری فرستاده نمی‌شود. این پیام رایگان است.";
 
-    private static string ProductLine(MonthlyActivitySignal signal)
+    /// <summary>
+    /// One line per product signal, except that a product whose production and sales quantity read the same
+    /// (for example a power plant that sells all it produces) gets one «تولید و فروش» line instead of two identical
+    /// ones (BUG-121).
+    /// </summary>
+    private static List<string> ProductLines(IReadOnlyList<MonthlyActivitySignal> signals)
+    {
+        var lines = new List<string>(signals.Count);
+        var merged = new HashSet<MonthlyActivitySignal>(ReferenceEqualityComparer.Instance);
+        foreach (var signal in signals)
+        {
+            if (merged.Contains(signal))
+            {
+                continue;
+            }
+
+            var twin = signal.Kind is MonthlyActivitySignalKind.ProductionQuantity or MonthlyActivitySignalKind.SalesQuantity
+                ? signals.FirstOrDefault(other =>
+                    !ReferenceEquals(other, signal)
+                    && !merged.Contains(other)
+                    && other.Kind != signal.Kind
+                    && other.Kind is MonthlyActivitySignalKind.ProductionQuantity or MonthlyActivitySignalKind.SalesQuantity
+                    && other.Product == signal.Product
+                    && SameFigures(other, signal))
+                : null;
+            if (twin is not null)
+            {
+                merged.Add(twin);
+            }
+
+            lines.Add(ProductLine(signal, twin is null ? null : "تولید و فروش"));
+        }
+
+        return lines;
+    }
+
+    private static bool SameFigures(MonthlyActivitySignal first, MonthlyActivitySignal second) =>
+        Times(first.Ratio) == Times(second.Ratio)
+        && OptionalTimes(first.PreviousMonthRatio) == OptionalTimes(second.PreviousMonthRatio)
+        && OptionalTimes(first.LastYearRatio) == OptionalTimes(second.LastYearRatio);
+
+    private static string? OptionalTimes(decimal? ratio) => ratio is { } value ? Times(value) : null;
+
+    private static string ProductLine(MonthlyActivitySignal signal, string? subjectOverride = null)
     {
         var title = signal.ProductTitle ?? "محصول";
         if (title.Length > MaxProductTitleLength)
@@ -102,9 +145,10 @@ public static class MonthlyActivityAlertMessageComposer
             return $"محصول جدید: {title} با سهم {Percent(signal.Ratio)} از فروش این ماه";
         }
 
-        var subject = signal.Kind == MonthlyActivitySignalKind.ProductionQuantity ? "تولید" : "مقدار فروش";
+        var subject = subjectOverride
+                      ?? (signal.Kind == MonthlyActivitySignalKind.ProductionQuantity ? "تولید" : "مقدار فروش");
         var line = new StringBuilder()
-            .Append(subject).Append(' ').Append(title).Append(": ").Append(Times(signal.Ratio)).Append(" میانگین ۱۲ ماهه");
+            .Append(subject).Append(" «").Append(title).Append("»: ").Append(Times(signal.Ratio)).Append(" میانگین ۱۲ ماهه");
         if (signal.PreviousMonthRatio is { } previous && signal.LastYearRatio is { } lastYear)
         {
             line.Append(" (ماه قبل: ").Append(Times(previous)).Append("، ماه مشابه پارسال: ").Append(Times(lastYear)).Append(')');

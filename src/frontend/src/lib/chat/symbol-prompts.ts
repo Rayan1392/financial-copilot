@@ -13,6 +13,7 @@ export interface SymbolPrompt {
     | "valuation-gauges"
     | "option-calls"
     | "option-puts"
+    | "option-hedge"
     | "major-shareholders";
   text: string;
 }
@@ -33,6 +34,11 @@ export interface SymbolPromptOptions {
    * at least one unexpired listed put (AC-A04).
    */
   optionPuts?: boolean;
+  /**
+   * Feature 188 part B: «پوشش ریسک X», offered only when the hedge answer is available and the symbol has at least one
+   * unexpired listed put. The shortcut sends the same phrase a user can type; the holding is asked once, free.
+   */
+  optionHedge?: boolean;
   /** Change 077: offered only when the API says production and sales quantity answers are available. */
   productionSales?: boolean;
   /** Feature 182: offered only when the API says major shareholders answers are available. */
@@ -60,6 +66,7 @@ export function symbolAnalysisPrompts(
       ? [{ id: "option-calls" as const, text: `اختیار خرید ${ticker}` }]
       : []),
     ...(options.optionPuts ? [{ id: "option-puts" as const, text: `اختیار فروش ${ticker}` }] : []),
+    ...(options.optionHedge ? [{ id: "option-hedge" as const, text: `پوشش ریسک ${ticker}` }] : []),
     ...(options.majorShareholders
       ? [{ id: "major-shareholders" as const, text: `سهامداران عمده ${ticker}` }]
       : []),

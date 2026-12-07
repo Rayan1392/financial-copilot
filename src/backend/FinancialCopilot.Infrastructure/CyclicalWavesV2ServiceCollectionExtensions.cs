@@ -101,6 +101,19 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionScenarioUseCase,
             FinancialCopilot.Application.FinancialData.Options.Analytics.OptionScenarioUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, OptionScenarioCapabilityExecutor>();
+        // Feature 188 part B: the protective put hedge optimizer, behind OptionAnalytics:HedgeEnabled; limits under OptionHedge.
+        services.AddOptions<FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions>()
+            .BindConfiguration(FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions.SectionName)
+            .Validate(options => options.Validate().Count == 0,
+                "OptionHedge settings are invalid: RequestNodeBudget 1-10,000,000, MaxSearchNodes 1-RequestNodeBudget, RequestTimeBudgetMilliseconds 10-10,000, PositionLimitContracts positive when set.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<IOptions<FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions>>().Value);
+        services.AddSingleton<FinancialCopilot.Domain.Financial.Options.Hedging.IHedgeSolver,
+            FinancialCopilot.Domain.Financial.Options.Hedging.BranchAndBoundHedgeSolver>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Hedging.IProtectivePutHedgeUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Hedging.ProtectivePutHedgeUseCase>();
         // Feature 172: the daily option analytics snapshot, its backfill and the stored history behind them.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionDailyAnalyticsStore,
             FinancialCopilot.Infrastructure.Financial.Options.EfCoreOptionDailyAnalyticsStore>();
@@ -121,6 +134,8 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionUnderlyingsUseCase,
             FinancialCopilot.Application.FinancialData.Options.Analytics.OptionUnderlyingsUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, OptionUnderlyingsCapabilityExecutor>();
+        // Feature 188 part B: the hedge optimizer in chat, behind OptionAnalytics:HedgeEnabled.
+        services.AddScoped<IConversationalCapabilityExecutor, OptionHedgeCapabilityExecutor>();
         // Change 077 «production-sales-quantity-chart»: off by default, read-only over the stored product reports.
         services.AddOptions<FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions>()
             .BindConfiguration(FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions.SectionName);
@@ -183,6 +198,7 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
                 $"{FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoriesOptions.SectionName}:ChatEnabled"),
             configuration.GetValue<bool>(
                 $"{FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName}:UnderlyingsListEnabled"),
+            configuration.GetValue<bool>($"{optionAnalyticsSection}:HedgeEnabled"),
             configuration.GetValue<bool>(
                 $"{FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingOptions.SectionName}:Enabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();

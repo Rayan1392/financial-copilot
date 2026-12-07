@@ -27,6 +27,8 @@ export function useChatCapabilityAvailability(): {
   fundPortfolio: boolean;
   /** Feature 182: the symbol menu offers «سهامداران عمده». */
   majorShareholders: boolean;
+  /** Feature 188 part B: the symbol menu offers «پوشش ریسک X» (with listed puts). */
+  optionHedge: boolean;
 } {
   const { data } = useQuery({
     queryKey: CHAT_CAPABILITY_AVAILABILITY_QUERY_KEY,
@@ -52,5 +54,6 @@ export function useChatCapabilityAvailability(): {
     optionAnswerRefreshGapSeconds: data?.optionAnswerRefreshGapSeconds ?? 0,
     fundPortfolio: data?.fundPortfolio === true,
     majorShareholders: data?.majorShareholders === true,
+    optionHedge: data?.optionHedge === true,
   };
 }

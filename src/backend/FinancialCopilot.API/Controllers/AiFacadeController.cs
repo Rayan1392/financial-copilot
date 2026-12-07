@@ -75,7 +75,8 @@ public sealed class AiFacadeController(
             OptionAnswerRefreshGapSeconds: optionAnswers?.RefreshEnabled == true ? optionAnswers.RefreshMinimumGapSeconds : 0,
             FundPortfolio: IsOffered(CapabilityExecutionRoutes.FundPortfolio, FundPortfolioCapability.Code),
             MajorShareholders: IsOffered(CapabilityExecutionRoutes.MajorShareholders, MajorShareholdersCapability.Code),
-            OptionUnderlyings: IsOffered(CapabilityExecutionRoutes.OptionUnderlyings, OptionAnalyticsCapability.UnderlyingsCode)));
+            OptionUnderlyings: IsOffered(CapabilityExecutionRoutes.OptionUnderlyings, OptionAnalyticsCapability.UnderlyingsCode),
+            OptionHedge: IsOffered(CapabilityExecutionRoutes.OptionHedge, OptionAnalyticsCapability.HedgeCode)));
     }
 
     /// <summary>

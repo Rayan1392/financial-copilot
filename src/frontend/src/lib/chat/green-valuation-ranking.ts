@@ -9,8 +9,9 @@ import {
 
 /*
  * Feature 190: today's all-green shares («سه‌سبز») ordered by how far each gauge sits below its middle. The server
- * computes every discount (fractions: 0.382 is 38.2% below); this module validates the payload, re-sorts it on the
- * client (no request, no credit) and words it. An unknown shape gives null, and the chat then shows the text answer.
+ * computes every discount (fractions: 0.382 is 38.2% below). Change «paged-paid-list»: the card holds one page (≤ 5
+ * rows) with ranks in the whole list; the next page and another order are new chat questions that the server words and
+ * prices, so nothing is re-sorted here. This module validates the payload and words it. An unknown shape gives null, and the chat then shows the text answer.
  * Neutral wording only: the list is «sorted by», never «best» (OQ-193).
  */
 
@@ -38,17 +39,25 @@ export interface GreenValuationRankingRow {
   weakestDiscount: number;
 }
 
+export interface GreenRankingOrderChoice {
+  order: GreenRankingOrder;
+  label: string;
+  question: string;
+}
+
 export interface GreenValuationRankingCard {
   schemaVersion: number;
   order: GreenRankingOrder;
-  count: number;
+  offset: number;
   valuedAtUtc: string;
   valuedOnJalali: string;
   gaugesFetchedAtUtc: string | null;
   greenShares: number;
   coverage: GreenValueCoverage;
   rows: GreenValuationRankingRow[];
-  moreRows: number;
+  nextQuestion: string | null;
+  orderChoices: GreenRankingOrderChoice[];
+  creditsPerPage: number;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -75,13 +84,16 @@ const isRow = (value: unknown): value is GreenValuationRankingRow =>
   isNumber(value.averageDiscount) &&
   isNumber(value.weakestDiscount);
 
-/** The card as the API sends it (schema version 1), or null for any other shape or an empty list. */
+const isChoice = (value: unknown): value is GreenRankingOrderChoice =>
+  isRecord(value) && isOrder(value.order) && isString(value.label) && isString(value.question);
+
+/** The card as the API sends it (schema version 2), or null for any other shape or an empty page. */
 export function parseGreenValuationRankingCard(value: unknown): GreenValuationRankingCard | null {
   if (
     !isRecord(value) ||
-    value.schemaVersion !== 1 ||
+    value.schemaVersion !== 2 ||
     !isOrder(value.order) ||
-    !isNumber(value.count) ||
+    !isNumber(value.offset) ||
     !isString(value.valuedAtUtc) ||
     !isString(value.valuedOnJalali) ||
     !isNullableString(value.gaugesFetchedAtUtc) ||
@@ -90,7 +102,10 @@ export function parseGreenValuationRankingCard(value: unknown): GreenValuationRa
     !Array.isArray(value.rows) ||
     value.rows.length === 0 ||
     !value.rows.every(isRow) ||
-    !isNumber(value.moreRows)
+    !isNullableString(value.nextQuestion) ||
+    !Array.isArray(value.orderChoices) ||
+    !value.orderChoices.every(isChoice) ||
+    !isNumber(value.creditsPerPage)
   )
     return null;
   return value as unknown as GreenValuationRankingCard;
@@ -112,19 +127,7 @@ export function discountOf(row: GreenValuationRankingRow, order: GreenRankingOrd
   }
 }
 
-/** The server's rule: biggest discount first, ties by symbol (code-point order, as the server's ordinal compare). */
-export function sortRows(
-  rows: readonly GreenValuationRankingRow[],
-  order: GreenRankingOrder,
-): GreenValuationRankingRow[] {
-  return [...rows].sort((left, right) => {
-    const byDiscount = discountOf(right, order) - discountOf(left, order);
-    if (byDiscount !== 0) return byDiscount;
-    return left.symbol < right.symbol ? -1 : left.symbol > right.symbol ? 1 : 0;
-  });
-}
-
-/** The selector's short labels. */
+/** The order chips' short labels. */
 export const ORDER_LABELS: Record<GreenRankingOrder, string> = {
   average: "میانگین فاصله",
   weakest: "ضعیف‌ترین عقربه",
@@ -154,7 +157,35 @@ export function discountText(fraction: number): string {
 
 export { coverageLine };
 
-/** «و ۱۲ سهم سه‌سبز دیگر» or null. */
-export function moreRowsLine(count: number): string | null {
-  return count > 0 ? `و ${toPersianNumerals(count)} سهم سه‌سبز دیگر` : null;
+/** «ردیف ۶ تا ۱۰ از ۲۳». */
+export function pageLine(card: GreenValuationRankingCard): string {
+  const first = card.offset + 1;
+  const last = card.offset + card.rows.length;
+  return `ردیف ${toPersianNumerals(first)} تا ${toPersianNumerals(last)} از ${toPersianNumerals(card.greenShares)}`;
+}
+
+/** The next button: «۵ سهم بعدی (۳ اعتبار)» (OQ-424). */
+export function nextButtonLabel(card: GreenValuationRankingCard): string {
+  return `۵ سهم بعدی (${toPersianNumerals(card.creditsPerPage)} اعتبار)`;
+}
+
+/**
+ * A gauge ratio on the ranking card: two decimals under 10 (P/S 1.12 against 1.15 must not both read «۱٫۱»), one under
+ * 100, none above.
+ */
+export function gaugeRatioText(value: number): string {
+  const abs = Math.abs(value);
+  return formatNumber(value, { maximumFractionDigits: abs >= 100 ? 0 : abs >= 10 ? 1 : 2 });
+}
+
+export type GaugeKey = "pe" | "ps" | "equilibrium";
+
+/** The gauge with the smallest discount (the one «ضعیف‌ترین عقربه» sorts by); P/E first on a tie. */
+export function weakestGauge(row: GreenValuationRankingRow): GaugeKey {
+  const candidates: [GaugeKey, number][] = [
+    ["pe", row.peDiscount],
+    ["ps", row.psDiscount],
+    ["equilibrium", row.equilibriumDiscount],
+  ];
+  return candidates.reduce((low, next) => (next[1] < low[1] ? next : low))[0];
 }

@@ -29,19 +29,30 @@ public static class GreenValuationRankingTextComposer
         builder.Append("ارزش‌گذاری: امروز، ").Append(Digits(card.ValuedOnJalali)).Append('\n');
         builder.Append(GreenValueBuyersTextComposer.GreenDefinitionLine).Append('\n').Append('\n');
 
-        foreach (var row in card.Rows.Take(card.Count))
+        builder.Append(PageLine(card)).Append('\n');
+        foreach (var row in card.Rows)
             builder.Append(Integer(row.Rank)).Append(". ").Append(row.Symbol).Append(" — ")
                 .Append("P/E ").Append(Percent(row.PeDiscount)).Append("، ")
                 .Append("P/S ").Append(Percent(row.PsDiscount)).Append("، ")
                 .Append("قیمت تعادلی ").Append(Percent(row.EquilibriumDiscount)).Append(" زیر میانگین؛ ")
                 .Append("میانگین ").Append(Percent(row.AverageDiscount)).Append('\n');
-        var more = card.GreenShares - Math.Min(card.Count, card.Rows.Count);
-        if (more > 0) builder.Append("و ").Append(Integer(more)).Append(" سهم سه‌سبز دیگر").Append('\n');
+        if (card.NextQuestion is { } next)
+            builder.Append("برای ").Append(Integer(GreenRankingRequest.PageSize)).Append(" سهم بعدی بنویسید: ")
+                .Append(next).Append(" (").Append(Integer(card.CreditsPerPage)).Append(" اعتبار)").Append('\n');
 
         if (GreenValueBuyersTextComposer.CoverageLine(card.Coverage) is { } coverage) builder.Append(coverage).Append('\n');
         builder.Append(GreenValueBuyersTextComposer.NoAdviceLine);
         return builder.ToString();
     }
+
+    /// <summary>«ردیف ۶ تا ۱۰ از ۲۳».</summary>
+    public static string PageLine(GreenValuationRankingCard card) =>
+        $"ردیف {Integer(card.Offset + 1)} تا {Integer(card.Offset + card.Rows.Count)} از {Integer(card.GreenShares)}";
+
+    /// <summary>Change «paged-paid-list»: the rows asked lie past the end of today's list (free, no card).</summary>
+    public static string PageOutOfRangeText(GreenRankingRequest request, int greenShares) =>
+        $"ردیف‌های {Integer(request.Offset + 1)} تا {Integer(request.Offset + request.Size)} وجود ندارد؛ " +
+        $"امروز {Integer(greenShares)} سهم سه‌سبز است.";
 
     /// <summary>Requirement 3: no share is all-green today (free, no card).</summary>
     public static string NoGreenSharesText(GreenValuationScreenResult screen) =>

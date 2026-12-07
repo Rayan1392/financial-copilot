@@ -84,7 +84,7 @@ Reading a mistyped symbol as the symbol it is one typing slip away from («ثب�
 
 ### Question Rewrite (بازنویسی پرسش)
 
-One retry of a chat question that was not understood (no capability recognized, or a company the catalog does not know and has no close symbol for): the model rewrites it once into the wording of a supported capability («فولاد چه خبر؟» → «روند فروش فولاد»), and the rewrite is used only when it keeps the question's symbols and adds none (Feature 178 slice 2, `IQuestionRewriteProvider`, `QuestionRewriteValidator`). An answer computed for a rewrite says how the question was understood («پرسش را این‌طور فهمیدم: «…»»). Never twice in one turn, never on a pending question or a button reply. Feature 189: the rewrite is also offered the gate-routed answers available now (**rewrite targets**: each one's Persian wording and meaning words, `CapabilityDefinition.RewriteHints`), so «بزرگان بازار در حال خریدن کدام سهام ارزان هستند؟» can become «کدام سهامداران عمده سهام سه‌سبز خریدند؟»; only that answer's fixed rules accept the rewrite. It also runs when the model's answer needs a share and none is named, and on stock-screener turns, where it is kept only when a rewrite target takes it.
+One retry of a chat question that was not understood (no capability recognized, or a company the catalog does not know and has no close symbol for): the model rewrites it once into the wording of a supported capability («فولاد چه خبر؟» → «روند فروش فولاد»), and the rewrite is used only when it keeps the question's symbols and adds none (Feature 178 slice 2, `IQuestionRewriteProvider`, `QuestionRewriteValidator`). An answer computed for a rewrite says how the question was understood («پرسش را این‌طور فهمیدم: «…»»). Never twice in one turn, never on a pending question or a button reply. Feature 189: the rewrite is also offered the gate-routed answers available now (**rewrite targets**: each one's Persian wording and meaning words, `CapabilityDefinition.RewriteHints`), so «بزرگان بازار در حال خریدن کدام سهام ارزان هستند؟» can become «کدام سهامداران عمده سهام سه‌سبز خریدند؟»; only that answer's fixed rules accept the rewrite. It also runs when the model's answer needs a share and none is named, and on stock-screener turns, where it is kept only when a rewrite target takes it. BUG-117: it also runs when the model's answer would ask for more input (a needed detail is missing or unclear) and the question names no exact share (`needs_input`); this rewrite too is kept only when a rewrite target takes it.
 
 ### Askable Question Catalog (فهرست پرسش‌ها)
 
@@ -434,6 +434,15 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **IV rank (رتبهٔ نوسان ضمنی):** where the latest implied volatility sits between the lowest and highest of the window: (latest − min) ÷ (max − min), from 0% to 100%. The window is the last 240 snapshot days and needs at least 60 values; a flat range has no rank.
 - **IV percentile (صدک نوسان ضمنی):** the share of the window's values that are strictly below the latest.
 - **Option screen (غربال اختیار معامله):** a list of contracts from the latest snapshot that pass the user's filters, sorted by one figure (by default open interest, descending). It describes contracts; it does not recommend them.
+
+## Protective Put Hedge (Feature 188)
+
+- **Hedge (پوشش ریسک):** puts bought against a holding of the underlying so that the position's loss at expiry is limited. Details: `docs/option-hedge-optimizer.md`.
+- **Net floor (کف خالص):** per share, what a bought put guarantees at expiry after fees: K(1 − f_e − τ) − p(1 + f_t), Feature 168's effective sale price.
+- **Maximum protection (بیشترین پوشش):** the hedge with the lowest achievable maximum loss of the whole position at expiry, within the holding and the book's ask depth.
+- **Zero-loss protection (پوشش بدون زیان):** the cheapest hedge whose maximum loss at expiry is zero on a baseline (today's value or the entry price), or the minimum achievable loss when that is impossible.
+- **Sampled Pareto Frontier (مرز کارای نمونه‌برداری‌شده):** hedges sampled every 1% of today's value, each the cheapest for its loss and then the most protective for that cost.
+- **Certified point (نقطهٔ اثبات‌شده):** a frontier point whose two solves are both proven optimal; other points are approximate and carry their gap.
 
 ## Option Practice (Feature 174)
 

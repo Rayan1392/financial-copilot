@@ -49,6 +49,10 @@ Slice 1 notes (2026-12-07):
   without contracts is a no-data answer with the sentence «X اختیار معامله ندارد…» (free, AC-A02). The
   `underlyings?detail=true` rows are market data and do not depend on the chat switch.
 - 1.4: «پوشش ریسک X» waits for part B (its availability flag `optionHedge` arrives with slice 2).
+- Open questions are OQ-401–OQ-412: Feature 189 took OQ-397–OQ-400 on `develop`, so this feature's numbers moved by one
+  (old 400 → 401 … old 411 → 412) in every file of this folder.
+- `option_underlyings` is a Feature 189 rewrite target (meaning words «کدام نمادها اختیار معامله دارند»، «نمادهای
+  آپشن‌دار»), so paraphrases can reach the fixed wording «نمادهای دارای اختیار فروش».
 - 9.3: no CHANGELOG line yet: it is held while `OptionAnswers:UnderlyingsListEnabled` is off, as for earlier option
   features.
 

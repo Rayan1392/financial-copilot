@@ -65,6 +65,12 @@ public static class SecondAttemptReasons
     /// 2026-12-07).
     /// </summary>
     public const string Screener = "screener";
+
+    /// <summary>
+    /// BUG-117: the first reading would ask the user for more (a missing input or a word read as a mistyped share) and
+    /// the message names no exact share; the rewrite is kept only when a gate-routed answer takes it.
+    /// </summary>
+    public const string NeedsInput = "needs_input";
 }
 
 public sealed record SymbolPromptCandidate(string Symbol, string CompanyName);

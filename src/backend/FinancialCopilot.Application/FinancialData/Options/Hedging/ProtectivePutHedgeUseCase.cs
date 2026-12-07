@@ -106,7 +106,7 @@ public sealed class ProtectivePutHedgeUseCase(
         var plan = await planner.PlanAsync(
             new HedgePlanningInput(request, costs, expiries, options.PositionLimitContracts), cancellationToken);
         var emptiness = Emptiness(plan, puts.Count, underlyingTradable, rows);
-        var analysis = Map(plan, snapshot, context, costs, query, reading, rows, evaluated, emptiness, clock.GetElapsedTime(started));
+        var analysis = Map(plan, snapshot, context, costs, query, reading, rows, evaluated, emptiness, options.Effectiveness, clock.GetElapsedTime(started));
 
         return new OptionHedgeOutcome(analysis, OptionHedgeFailure.None);
     }
@@ -257,6 +257,7 @@ public sealed class ProtectivePutHedgeUseCase(
         IReadOnlyList<OptionHedgeContractRow> rows,
         IReadOnlyDictionary<DateOnly, (int Evaluated, int Executable)> counts,
         string emptiness,
+        OptionHedgeEffectivenessOptions effectiveness,
         TimeSpan duration)
     {
         var request = plan.Request;
@@ -264,9 +265,14 @@ public sealed class ProtectivePutHedgeUseCase(
             ? OptionHedgeCodes.PositionLimitWithinConfigured
             : OptionHedgeCodes.PositionLimitNotChecked;
         var mapper = new ResultMapper(plan, positionLimit, costs, context);
+
+        // Version 2 (change investor-centric-hedge-answer): the investor view decides the expiry opened first (OQ-429);
+        // with no effective or limited expiry the engine's open expiry stays the one the details show.
+        var insight = new OptionHedgeInsightMapper(plan, costs, effectiveness, rows, mapper.Outcomes).Map(emptiness);
+        var openExpiry = insight.DisplayExpiry ?? plan.OpenExpiry;
         var expiries = plan.Expiries.Select(expiry =>
         {
-            var isOpen = expiry.Expiry == plan.OpenExpiry;
+            var isOpen = expiry.Expiry == openExpiry;
             var count = counts.GetValueOrDefault(expiry.Expiry);
             var maximum = mapper.Map(expiry, expiry.MaximumProtection, gapIsCost: false, withScenario: isOpen);
             var zeroLoss = expiry.ZeroLoss.Select(zero => new OptionHedgeZeroLossView(
@@ -328,7 +334,7 @@ public sealed class ProtectivePutHedgeUseCase(
             mapper.Outcomes(null),
             emptiness,
             expiries,
-            plan.OpenExpiry,
+            openExpiry,
             executableFirst,
             positionLimit,
             notes,
@@ -337,7 +343,8 @@ public sealed class ProtectivePutHedgeUseCase(
                 plan.Expiries.Count,
                 plan.NodesUsed,
                 plan.GuardFired,
-                (long)duration.TotalMilliseconds));
+                (long)duration.TotalMilliseconds),
+            insight);
     }
 
     /// <summary>Maps solver results to the payload: legs, outcomes per baseline (B.3), execution facts (B.5), scenario (B.7).</summary>

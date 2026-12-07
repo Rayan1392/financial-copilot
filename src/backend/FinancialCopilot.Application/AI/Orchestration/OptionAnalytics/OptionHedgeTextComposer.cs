@@ -5,72 +5,76 @@ using FinancialCopilot.Application.FinancialData.Options.Hedging;
 namespace FinancialCopilot.Application.AI.Orchestration;
 
 /// <summary>
-/// Persian text of the hedge answer (Feature 188 part B). Labels name the objective; «بهترین»، «مناسب»، «پیشنهاد» and
-/// «فرصت» are never used (OQ-410), and «کمترین» or «تضمین» never describe a result that is not <c>optimal</c> (B.4.7).
+/// Persian text of the hedge answer (Feature 188, change investor-centric-hedge-answer D9/D10). The verdict words
+/// «مؤثر / محدود / مؤثر نیست» are verdicts on stated thresholds (OQ-431); «بهترین»، «مناسب»، «پیشنهاد» and «فرصت» are
+/// never used (OQ-410), «تضمین» never, and the text states no solver status, gap or zero-price loss (D9, AC-1).
 /// </summary>
 public static class OptionHedgeWording
 {
     public const string Title = "پوشش ریسک {0} سهم {1} با اختیار فروش";
-    public const string HoldingShares = "داشته: {0} سهم";
-    public const string HoldingMarketValue = "داشته: {0} به ارزش روز، یعنی {1} سهم";
-    public const string HoldingAcquisitionCost = "داشته: {0} به بهای خرید، یعنی {1} سهم";
-    public const string SharePrice = "قیمت سهم: {0} ({1})";
-    public const string EntryPrice = "قیمت خرید: {0}";
-    public const string BookTime = "دفتر سفارش: {0}";
-    public const string BookNotCurrent = "دفتر سفارش جلسهٔ جاری در دست نیست؛ هیچ قراردادی قابل اجرا شمرده نشده است.";
-    public const string Unhedged = "بدون پوشش، اگر قیمت سهم در سررسید به صفر برسد: زیان {0}";
-    public const string Qualifier = "همهٔ ارقام برای روز سررسید است، به شرط درخواست اعمال و تسویهٔ موفق.";
+    public const string Today = "قیمت امروز {0} · ارزش {1}";
+    public const string HoldingMarketValue = "داشته: {0} به ارزش روز";
+    public const string HoldingAcquisitionCost = "داشته: {0} به بهای خرید";
+    public const string BookTime = "دفتر سفارش {0}";
 
-    public const string ExpiriesTitle = "خلاصهٔ هر سررسید (به ترتیب تاریخ، بدون مقایسه میان سررسیدها):";
-    public const string ExpiryLine = "سررسید {0} ({1} روز): {2} از {3} اختیار فروش قابل اجرا";
-    public const string MoreExpiries = "و {0} سررسید دیگر در کارت.";
-    public const string OpenExpiryTitle = "جزئیات سررسید {0} ({1} روز؛ نزدیک‌ترین سررسید با دست‌کم ۱۴ روز مانده):";
+    public const string VerdictEffective = "✓ پوشش مؤثر هست، تا سررسید {0} ({1} روز).";
+    public const string VerdictLimited = "◐ پوشش محدود است، تا سررسید {0} ({1} روز).";
+    public const string VerdictNone = "✕ در شرایط فعلی پوشش مؤثری برای {0} نیست.";
+    public const string Reasons = "دلیل: {0}.";
 
-    public const string MaximumProtection = "بیشترین حفاظت";
-    public const string ZeroLoss = "زیان صفر با کمترین هزینه";
-    public const string FrontierTitle = "مرز کارای نمونه‌برداری‌شده (Sampled Pareto Frontier):";
-    public const string BudgetResult = "با بودجهٔ {0}";
-    public const string LossLimitResult = "با حد زیان داده‌شده";
-    public const string BaselineCurrent = "نسبت به قیمت امروز";
-    public const string BaselineEntry = "نسبت به قیمت خرید";
+    public const string Plan = "خرید: {0}";
+    public const string Leg = "{0} قرارداد {1} (اعمال {2}، {3})";
+    public const string Floor = "کف قیمت مؤثر {0} ({1}) · سهام تحت پوشش {2}";
+    public const string CostIfUnchanged = "هزینه اگر قیمت ثابت بماند {0} ({1} ارزش، سالانه {2}) · پول لازم {3}";
+    public const string DropsTitle = "اثر پوشش در ریزش قیمت تا سررسید:";
+    public const string Drop = "ریزش {0}: بدون پوشش {1}، با پوشش {2}؛ کاهش زیان {3}";
+    public const string Breakeven = "پوشش از ریزش بیش از {0} به بعد سود می‌دهد.";
+    public const string WideSpread = "فاصلهٔ قیمت خرید و فروش این قرارداد زیاد است؛ قیمت واقعی خرید ممکن است بیشتر باشد.";
+    public const string Strongest = "بیشترین کاهش زیان در سررسید {0}: {1} در ریزش {2}، با هزینه اگر قیمت ثابت بماند {3} (سالانه {4}).";
 
-    // Statements, by status (B.4.7).
-    public const string MinimumLoss = "کمترین زیان ممکن {0}";
-    public const string MinimumProfit = "کمترین سود {0}";
-    public const string NoLoss = "بدون زیان";
-    public const string LossWithinGap = "زیان {0} با این ترکیب؛ کمترین زیان ممکن تا {1} کمتر است";
-    public const string ProfitWithinGap = "سود {0} با این ترکیب؛ ممکن است تا {1} بیشتر شود";
-    public const string ZeroLossOptimal = "زیان صفر با کمترین هزینهٔ {0}";
-    public const string ZeroLossWithinGap = "زیان صفر با هزینهٔ {0} ممکن است؛ کمترین هزینه ممکن است تا {1} کمتر باشد";
-    public const string ZeroLossInfeasible = "زیان صفر در این سررسید ممکن نیست؛ کمترین زیان ممکن {0}";
-    public const string ZeroLossInfeasibleRange = "زیان صفر ممکن نیست؛ کمترین زیان ممکن بین {0} و {1}";
-    public const string ZeroLossNotDetermined = "امکان زیان صفر در زمان محاسبه تعیین نشد";
-    public const string NotDetermined = "تعیین نشد";
-    public const string WorstLoss = "بیشترین زیان {0}";
-    public const string WorstProfit = "کمترین سود {0}";
-    public const string Cost = "هزینهٔ لازم {0}";
-    public const string Coverage = "پوشش {0} سهم ({1})";
-    public const string MarginalCost = "هزینه برای هر ۱٪ زیان کمتر: {0}";
-    public const string Certified = "بهینهٔ پارتو (اثبات‌شده)";
-    public const string Approximate = "تقریبی: هزینه تا {0} و زیان تا {1} قابل بهبود";
-    public const string SampleZeroLoss = "زیان صفر";
-    public const string SampleLoss = "زیان تا {0}٪ ارزش امروز";
-    public const string SampleMaximum = "بیشترین حفاظت";
-    public const string UndeterminedSamples = "{0} نمونه در زمان محاسبه تعیین نشد.";
-    public const string BudgetTooSmall = "این بودجه برای خرید یک قرارداد کافی نیست.";
-    public const string LossLimitNotAchievable = "این حد زیان در این سررسید با اختیار فروش‌های قابل اجرا ممکن نیست.";
-    public const string NoHedgeInExpiry = "در این سررسید پوششی که زیان را کم کند نیست";
-    public const string Leg = "{0} قرارداد {1} (اعمال {2}، فروشنده {3}{4})";
-    public const string LegLevel = "، سطح {0} دفتر";
-    public const string Contracts = "جدول {0} اختیار فروش ارزیابی‌شده ({1} قابل اجرا) در کارت آمده است.";
-    public const string Fillability = "تعداد هر قرارداد از سفارش‌های فروش دفتر جاری پر می‌شود و تا لحظهٔ خرید ممکن است تغییر کند.";
+    public const string EntryTitle = "با قیمت خرید {0}:";
+    public const string CapitalByMainPlan = "حفظ اصل سرمایه: ممکن است، با همین پوشش.";
+    public const string CapitalByOtherPlan = "حفظ اصل سرمایه: ممکن است، با هزینه اگر قیمت ثابت بماند {0} (ترکیب آن در کارت).";
+    public const string CapitalPossible = "حفظ اصل سرمایه: ممکن است (ترکیب آن در کارت).";
+    public const string CapitalNotPossible = "حفظ اصل سرمایه: در این سررسید ممکن نیست؛ کمترین زیان ممکن نسبت به قیمت خرید {0}.";
+    public const string CapitalNotPossibleNoFigure = "حفظ اصل سرمایه: در این سررسید ممکن نیست.";
+    public const string CapitalNotDetermined = "حفظ اصل سرمایه: در زمان محاسبه تعیین نشد.";
+    public const string ProfitKept = "حفظ سود فعلی ({0}): با همین پوشش در بدترین حالت دست‌کم {1} آن می‌ماند";
+    public const string ProfitTitle = "حفظ سود فعلی ({0})";
+    public const string ProfitFull = "حفظ کامل آن ممکن است، با هزینه اگر قیمت ثابت بماند {0}";
+    public const string ProfitFullNoFigure = "حفظ کامل آن ممکن است";
+    public const string ProfitFullNotPossible = "حفظ کامل آن ممکن نیست";
+    public const string ProfitFullNotDetermined = "امکان حفظ کامل آن تعیین نشد";
+    public const string NoProfit = "قیمت امروز از قیمت خرید بیشتر نیست؛ سودی برای حفظ نیست.";
 
-    public static readonly IReadOnlyDictionary<string, string> Statuses = new Dictionary<string, string>(StringComparer.Ordinal)
+    public const string OtherExpiries = "سررسیدهای دیگر: {0}";
+    public const string Footer = "محاسبه برای روز سررسید و با اعمال موفق است، نه توصیه به خرید یا فروش. جزئیات و نمودارها در کارت.";
+    public const string NotAdvice = "این محاسبه است، نه توصیه به خرید یا فروش.";
+
+    public static readonly IReadOnlyDictionary<string, string> Verdicts = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [OptionHedgeCodes.Optimal] = "بهینه",
-        [OptionHedgeCodes.WithinGap] = "در محدودهٔ خطای اعلام‌شده",
-        [OptionHedgeCodes.Undetermined] = "تعیین نشد",
-        [OptionHedgeCodes.Infeasible] = "ممکن نیست"
+        ["effective"] = "مؤثر",
+        ["limited"] = "محدود",
+        ["not_effective"] = "مؤثر نیست",
+        ["none"] = "بدون پوشش"
+    };
+
+    /// <summary>One reason per failed gate, with its figure and threshold (AC-2).</summary>
+    public static readonly IReadOnlyDictionary<string, string> ShortfallReasons = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["illiquid"] = "با دفتر سفارش فعلی فقط {0} سهام پوشش‌پذیر است (آستانه {1})",
+        ["far_strike"] = "کف قیمت مؤثر {0} زیر قیمت امروز است (آستانه {1})",
+        ["expensive"] = "هزینهٔ سالانهٔ پوشش {0} ارزش سهم است (آستانه {1})",
+        ["weak_effect"] = "در ریزش {2} فقط {0} از زیان کم می‌شود (آستانه {1})"
+    };
+
+    /// <summary>Short reasons for the other-expiries line.</summary>
+    public static readonly IReadOnlyDictionary<string, string> ShortfallTags = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["illiquid"] = "دفتر کم‌عمق",
+        ["far_strike"] = "اعمال دور",
+        ["expensive"] = "هزینهٔ سالانه {0}",
+        ["weak_effect"] = "اثر کم"
     };
 
     public static readonly IReadOnlyDictionary<string, string> Emptiness = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -79,17 +83,6 @@ public static class OptionHedgeWording
         [OptionHedgeCodes.EmptinessNoCurrentBook] = "اختیار فروش هست، ولی دفتر سفارش هیچ‌کدام به‌روز نیست؛ جدول قراردادها فقط برای آگاهی است.",
         [OptionHedgeCodes.EmptinessHoldingBelowOneContract] = "داشتهٔ شما از یک قرارداد کمتر است؛ پوشش بدون پوشش اضافه ممکن نیست.",
         [OptionHedgeCodes.EmptinessNoPutLowersLoss] = "هیچ اختیار فروشی با قیمت امروز زیان را کم نمی‌کند."
-    };
-
-    public static readonly IReadOnlyDictionary<string, string> Notes = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["at_expiry_only"] = Qualifier,
-        ["before_expiry_loss_can_be_larger"] = "پیش از سررسید، ارزش موقعیت ممکن است زیان بیشتری نشان دهد.",
-        ["share_sale_fees_not_included"] = "کارمزد اعمال و مالیات فروش در اعمال حساب شده‌اند؛ کارمزد فروش سهم در بازار حساب نشده است.",
-        ["calculation_not_advice"] = "این محاسبه است، نه توصیه به خرید یا فروش.",
-        ["position_limit_not_checked"] = "سقف موقعیت باز هر قرارداد و موقعیت‌های فعلی شما بررسی نشده است.",
-        ["existing_positions_not_considered"] = "تعداد هر قرارداد در سقف موقعیت تنظیم‌شده است؛ موقعیت‌های فعلی شما در نظر نیست.",
-        ["entry_price_can_be_added"] = "با گفتن قیمت خرید، نتیجه نسبت به آن هم نشان داده می‌شود."
     };
 
     public static readonly IReadOnlyDictionary<OptionHedgeQuestion, string> Questions = new Dictionary<OptionHedgeQuestion, string>
@@ -117,80 +110,75 @@ public static class OptionHedgeWording
     public static IEnumerable<string> All =>
         new[]
         {
-            Title, HoldingShares, HoldingMarketValue, HoldingAcquisitionCost, SharePrice, EntryPrice, BookTime, BookNotCurrent, Unhedged,
-            Qualifier, ExpiriesTitle, ExpiryLine, MoreExpiries, OpenExpiryTitle, MaximumProtection, ZeroLoss, FrontierTitle,
-            BudgetResult, LossLimitResult, BaselineCurrent, BaselineEntry, MinimumLoss, MinimumProfit, NoLoss, LossWithinGap,
-            ProfitWithinGap, ZeroLossOptimal, ZeroLossWithinGap, ZeroLossInfeasible, ZeroLossInfeasibleRange, ZeroLossNotDetermined,
-            NotDetermined, WorstLoss, WorstProfit, Cost, Coverage, MarginalCost, Certified, Approximate, SampleZeroLoss, SampleLoss,
-            SampleMaximum, UndeterminedSamples, BudgetTooSmall, LossLimitNotAchievable, NoHedgeInExpiry, Leg, LegLevel, Contracts,
-            Fillability, NoPuts, InvalidInput, NoExpiryInHorizon
+            Title, Today, HoldingMarketValue, HoldingAcquisitionCost, BookTime, VerdictEffective, VerdictLimited, VerdictNone, Reasons,
+            Plan, Leg, Floor, CostIfUnchanged, DropsTitle, Drop, Breakeven, WideSpread, Strongest, EntryTitle, CapitalByMainPlan,
+            CapitalByOtherPlan, CapitalPossible, CapitalNotPossible, CapitalNotPossibleNoFigure, CapitalNotDetermined, ProfitKept,
+            ProfitTitle, ProfitFull, ProfitFullNoFigure, ProfitFullNotPossible, ProfitFullNotDetermined, NoProfit, OtherExpiries,
+            Footer, NotAdvice, NoPuts, InvalidInput, NoExpiryInHorizon
         }
-        .Concat(Statuses.Values).Concat(Emptiness.Values).Concat(Notes.Values).Concat(Questions.Values);
+        .Concat(Verdicts.Values).Concat(ShortfallReasons.Values).Concat(ShortfallTags.Values).Concat(Emptiness.Values)
+        .Concat(Questions.Values);
 }
 
 /// <summary>
 /// The one text rendering of the hedge payload: the persisted message text, the text fallback and the Telegram reply
-/// (B.7 order: header, expiry summary, the open expiry's results and three frontier points, notes). Deterministic.
-/// Every statement follows the status of the result it describes (B.4.7).
+/// (D9 order: header, verdict, plan, the four facts, drops, entry, other expiries, footer). Deterministic. Totals are
+/// toman with a scale word and three significant digits; per-share prices are rial (D10).
 /// </summary>
 public static class OptionHedgeTextComposer
 {
-    /// <summary>Expiries listed in the text; the card shows all.</summary>
-    public const int TextExpiries = 4;
-
-    /// <summary>Frontier points listed for the open expiry, besides zero loss and maximum protection.</summary>
-    public const int TextFrontierPoints = 3;
+    /// <summary>Other expiries listed in one line; the card shows all.</summary>
+    public const int OtherExpiries = 4;
 
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     private static readonly TimeSpan TehranOffset = TimeSpan.FromHours(3.5);
+    private static readonly string[] Months =
+        ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
 
     public static string Compose(OptionHedgeAnalysis a)
     {
         var builder = new StringBuilder();
-        builder.AppendLine(Format(OptionHedgeWording.Title, a.Holding.Shares.ToString("N0", Invariant), a.UnderlyingSymbol));
-        builder.AppendLine(a.Holding.Reading switch
-        {
-            "market_value" when a.Holding.AmountRial is { } amount =>
-                Format(OptionHedgeWording.HoldingMarketValue, Both(amount), a.Holding.Shares.ToString("N0", Invariant)),
-            "acquisition_cost" when a.Holding.AmountRial is { } amount =>
-                Format(OptionHedgeWording.HoldingAcquisitionCost, Both(amount), a.Holding.Shares.ToString("N0", Invariant)),
-            _ => Format(OptionHedgeWording.HoldingShares, a.Holding.Shares.ToString("N0", Invariant))
-        });
-        builder.AppendLine(Format(OptionHedgeWording.SharePrice, Both(a.UnderlyingPrice), JalaliDateTime(a.UnderlyingObservedAt)));
-        if (a.Holding.EntryPriceRial is { } entry)
-            builder.AppendLine(Format(OptionHedgeWording.EntryPrice, Both(entry)));
-        builder.AppendLine(a.OrderBookIsCurrent && a.OrderBookObservedAt is { } book
-            ? Format(OptionHedgeWording.BookTime, JalaliDateTime(book))
-            : OptionHedgeWording.BookNotCurrent);
-        builder.AppendLine(Format(OptionHedgeWording.Unhedged, string.Join("؛ ", a.Unhedged.Select(outcome =>
-            Baseline(outcome.Baseline) + " " + Toman(outcome.AmountRial) + " (" + Percent(outcome.PercentOfBaseline) + ")"))));
-
-        if (a.Emptiness != OptionHedgeCodes.EmptinessNone)
+        AppendHeader(builder, a);
+        if (a.Emptiness != OptionHedgeCodes.EmptinessNone || a.Insight is not { } insight)
         {
             builder.AppendLine().AppendLine(OptionHedgeWording.Emptiness.GetValueOrDefault(a.Emptiness, OptionHedgeWording.Emptiness[OptionHedgeCodes.EmptinessNoPut]));
-            AppendTableAndNotes(builder, a);
+            builder.AppendLine(OptionHedgeWording.NotAdvice);
             return builder.ToString().TrimEnd();
         }
 
-        builder.AppendLine().AppendLine(OptionHedgeWording.Qualifier);
-        builder.AppendLine().AppendLine(OptionHedgeWording.ExpiriesTitle);
-        foreach (var expiry in a.Expiries.Take(TextExpiries))
+        var shown = insight.Expiries.FirstOrDefault(expiry => expiry.Expiry == insight.DisplayExpiry);
+        builder.AppendLine();
+        if (shown?.MainPlan is { } main)
         {
-            builder.AppendLine(Format(OptionHedgeWording.ExpiryLine, JalaliDate(expiry.Expiry), expiry.DaysToExpiry.ToString(Invariant),
-                expiry.Executable.ToString(Invariant), expiry.Evaluated.ToString(Invariant)));
-            builder.Append("   ").Append(OptionHedgeWording.MaximumProtection).Append(": ").AppendLine(MaximumStatement(expiry.MaximumProtection));
-            foreach (var zero in expiry.ZeroLoss)
-                builder.Append("   ").Append(OptionHedgeWording.ZeroLoss).Append(" (").Append(Baseline(zero.Baseline)).Append("): ")
-                    .AppendLine(ZeroLossStatement(zero.Result));
+            builder.AppendLine(Format(shown.Verdict == OptionHedgeInsightCodes.Effective ? OptionHedgeWording.VerdictEffective : OptionHedgeWording.VerdictLimited,
+                LongDate(shown.Expiry), Number(shown.DaysToExpiry)));
+            if (shown.Verdict != OptionHedgeInsightCodes.Effective)
+                AppendReasons(builder, shown.Shortfalls, insight.Policy);
+            AppendPlan(builder, a, main);
+            if (shown.Entry is { } entry && a.Holding.EntryPriceRial is { } entryPrice)
+                AppendEntry(builder, a, entry, entryPrice);
+        }
+        else
+        {
+            builder.AppendLine(Format(OptionHedgeWording.VerdictNone, a.UnderlyingSymbol));
+            var reference = insight.Expiries.FirstOrDefault(expiry => expiry.DaysToExpiry >= 14 && expiry.Strongest is not null)
+                            ?? insight.Expiries.FirstOrDefault(expiry => expiry.Strongest is not null);
+            if (reference is not null)
+            {
+                AppendReasons(builder, reference.Shortfalls, insight.Policy);
+                var strongest = reference.Strongest!;
+                builder.AppendLine(Format(OptionHedgeWording.Strongest, LongDate(reference.Expiry), Percent(strongest.StressReduction),
+                    Percent(insight.Policy.StressDrop), Toman(strongest.CostIfUnchangedRial), Percent(strongest.AnnualCostRatio)));
+            }
         }
 
-        if (a.Expiries.Count > TextExpiries)
-            builder.AppendLine(Format(OptionHedgeWording.MoreExpiries, (a.Expiries.Count - TextExpiries).ToString(Invariant)));
+        var others = insight.Expiries.Where(expiry => expiry.Expiry != shown?.Expiry && expiry.Verdict != OptionHedgeInsightCodes.None).ToList();
+        if (others.Count > 0)
+        {
+            builder.AppendLine().AppendLine(Format(OptionHedgeWording.OtherExpiries, string.Join(" · ", others.Take(OtherExpiries).Select(ExpiryTag))));
+        }
 
-        if (a.Expiries.FirstOrDefault(expiry => expiry.IsOpen) is { } open)
-            AppendOpenExpiry(builder, open, a.Holding.BudgetRial);
-
-        AppendTableAndNotes(builder, a);
+        builder.AppendLine().AppendLine(OptionHedgeWording.Footer);
         return builder.ToString().TrimEnd();
     }
 
@@ -204,176 +192,187 @@ public static class OptionHedgeTextComposer
     public static string Question(OptionHedgeClarification clarification) =>
         Format(OptionHedgeWording.Questions[clarification.Question], clarification.Underlying);
 
-    private static void AppendOpenExpiry(StringBuilder builder, OptionHedgeExpiryView open, long? budgetRial)
+    private static void AppendHeader(StringBuilder builder, OptionHedgeAnalysis a)
     {
-        builder.AppendLine().AppendLine(Format(OptionHedgeWording.OpenExpiryTitle, JalaliDate(open.Expiry), open.DaysToExpiry.ToString(Invariant)));
-        builder.Append("• ").Append(OptionHedgeWording.MaximumProtection).Append(": ").AppendLine(MaximumStatement(open.MaximumProtection));
-        AppendDetails(builder, open.MaximumProtection);
-        foreach (var zero in open.ZeroLoss)
+        builder.AppendLine(Format(OptionHedgeWording.Title, Number(a.Holding.Shares), a.UnderlyingSymbol));
+        if (a.Holding.AmountRial is { } amount)
         {
-            builder.Append("• ").Append(OptionHedgeWording.ZeroLoss).Append(" (").Append(Baseline(zero.Baseline)).Append("): ")
-                .AppendLine(ZeroLossStatement(zero.Result));
-            if (zero.Result.Status is OptionHedgeCodes.Optimal or OptionHedgeCodes.WithinGap)
-                AppendDetails(builder, zero.Result);
+            builder.AppendLine(Format(a.Holding.Reading == "acquisition_cost" ? OptionHedgeWording.HoldingAcquisitionCost : OptionHedgeWording.HoldingMarketValue,
+                Toman(amount)));
         }
 
-        var samples = open.SampledFrontier
-            .Where(point => !point.IsMaximumProtectionSample && point.SamplePercent > 0)
-            .OrderBy(point => point.SamplePercent)
-            .Take(TextFrontierPoints)
-            .ToList();
-        if (samples.Count > 0)
-        {
-            builder.AppendLine(OptionHedgeWording.FrontierTitle);
-            foreach (var point in samples)
-            {
-                builder.Append("• ").Append(Format(OptionHedgeWording.SampleLoss, point.SamplePercent.ToString(Invariant))).Append(": ")
-                    .Append(Format(OptionHedgeWording.Cost, Toman(point.Result.RequiredBudgetRial))).Append("؛ ")
-                    .Append(Outcomes(point.Result)).Append("؛ ")
-                    .Append(point.CertifiedParetoOptimal
-                        ? OptionHedgeWording.Certified
-                        : Format(OptionHedgeWording.Approximate, Toman(point.CostGapRial ?? 0), Toman(point.LossGapRial ?? 0)))
-                    .AppendLine();
-                AppendLegs(builder, point.Result, "  ");
-            }
-        }
-
-        if (open.UndeterminedSamples > 0)
-            builder.AppendLine(Format(OptionHedgeWording.UndeterminedSamples, open.UndeterminedSamples.ToString(Invariant)));
-
-        if (open.BudgetResult is { } budget)
-        {
-            builder.Append("• ").Append(Format(OptionHedgeWording.BudgetResult, Toman(budgetRial ?? budget.RequiredBudgetRial))).Append(": ");
-            builder.AppendLine(budget.Legs.Count == 0 && budget.Status != OptionHedgeCodes.Undetermined
-                ? OptionHedgeWording.BudgetTooSmall
-                : MaximumStatement(budget));
-            if (budget.Legs.Count > 0) AppendDetails(builder, budget);
-        }
-
-        if (open.LossLimitResult is { } limit)
-        {
-            builder.Append("• ").Append(OptionHedgeWording.LossLimitResult).Append(": ");
-            builder.AppendLine(limit.Status switch
-            {
-                OptionHedgeCodes.Infeasible => OptionHedgeWording.LossLimitNotAchievable,
-                OptionHedgeCodes.Undetermined => OptionHedgeWording.NotDetermined,
-                _ => Format(OptionHedgeWording.Cost, Toman(limit.RequiredBudgetRial)) + "؛ " + Outcomes(limit) + StatusSuffix(limit)
-            });
-            if (limit.Legs.Count > 0) AppendLegs(builder, limit, "  ");
-        }
+        var line = Format(OptionHedgeWording.Today, Rial(a.UnderlyingPrice), Toman(a.Holding.Shares * a.UnderlyingPrice));
+        if (a.OrderBookIsCurrent && a.OrderBookObservedAt is { } book)
+            line += " · " + Format(OptionHedgeWording.BookTime, DateTimeText(book));
+        builder.AppendLine(line);
     }
 
-    private static void AppendTableAndNotes(StringBuilder builder, OptionHedgeAnalysis a)
+    private static void AppendReasons(StringBuilder builder, IReadOnlyList<OptionHedgeShortfallView> shortfalls, OptionHedgePolicyView policy)
     {
-        builder.AppendLine();
-        if (a.Contracts.Count > 0)
-            builder.AppendLine(Format(OptionHedgeWording.Contracts, a.Contracts.Count.ToString(Invariant),
-                a.Contracts.Count(row => row.Status == "executable").ToString(Invariant)));
-        if (a.Emptiness == OptionHedgeCodes.EmptinessNone)
-            builder.AppendLine(OptionHedgeWording.Fillability);
-        foreach (var note in a.Notes)
-            if (OptionHedgeWording.Notes.TryGetValue(note, out var text) && (note != "at_expiry_only" || a.Emptiness != OptionHedgeCodes.EmptinessNone))
-                builder.AppendLine(text);
+        if (shortfalls.Count == 0) return;
+        builder.AppendLine(Format(OptionHedgeWording.Reasons, string.Join("؛ ", shortfalls.Take(3).Select(shortfall => Reason(shortfall, policy)))));
     }
 
-    /// <summary>The maximum-protection (or budget) statement by status and the sign of the outcome on today's price.</summary>
-    private static string MaximumStatement(OptionHedgeResultView result)
+    private static string Reason(OptionHedgeShortfallView shortfall, OptionHedgePolicyView policy) => shortfall.Code switch
     {
-        if (result.Status == OptionHedgeCodes.Undetermined)
-            return OptionHedgeWording.NotDetermined;
-        if (result.Legs.Count == 0)
-            return OptionHedgeWording.NoHedgeInExpiry;
-        var current = result.Outcomes.FirstOrDefault(outcome => outcome.Baseline == OptionHedgeCodes.Current) ?? result.Outcomes[0];
-        var statement = result.Status == OptionHedgeCodes.Optimal
-            ? current.Outcome switch
-            {
-                OptionHedgeCodes.Loss => Format(OptionHedgeWording.MinimumLoss, Toman(current.AmountRial)),
-                OptionHedgeCodes.Gain => Format(OptionHedgeWording.MinimumProfit, Toman(current.AmountRial)),
-                _ => OptionHedgeWording.NoLoss
-            }
-            : current.Outcome == OptionHedgeCodes.Gain
-                ? Format(OptionHedgeWording.ProfitWithinGap, Toman(current.AmountRial), Toman(result.GapRial ?? 0))
-                : Format(OptionHedgeWording.LossWithinGap, Toman(current.AmountRial), Toman(result.GapRial ?? 0));
-        return statement + " " + OptionHedgeWording.BaselineCurrent + "؛ " +
-               Format(OptionHedgeWording.Cost, Toman(result.RequiredBudgetRial)) + EntryOutcome(result);
-    }
-
-    private static string ZeroLossStatement(OptionHedgeResultView result) => result.Status switch
-    {
-        OptionHedgeCodes.Optimal when result.Legs.Count > 0 => Format(OptionHedgeWording.ZeroLossOptimal, Toman(result.RequiredBudgetRial)),
-        OptionHedgeCodes.WithinGap => Format(OptionHedgeWording.ZeroLossWithinGap, Toman(result.RequiredBudgetRial), Toman(result.GapRial ?? 0)),
-        OptionHedgeCodes.Infeasible when result is { MinimumLossRial: { } low, MinimumLossUpperRial: { } high } =>
-            Format(OptionHedgeWording.ZeroLossInfeasibleRange, Toman(Math.Max(low, 0)), Toman(Math.Max(high, 0))),
-        OptionHedgeCodes.Infeasible when result.MinimumLossRial is { } minimum =>
-            Format(OptionHedgeWording.ZeroLossInfeasible, Toman(Math.Max(minimum, 0))),
-        OptionHedgeCodes.Optimal => OptionHedgeWording.NoLoss,
-        _ => OptionHedgeWording.ZeroLossNotDetermined
+        // The floor gate is a ratio of today's price; the text states the distance below today.
+        "far_strike" => Format(OptionHedgeWording.ShortfallReasons["far_strike"], Percent(1 - shortfall.Value), Percent(1 - shortfall.Threshold)),
+        "weak_effect" => Format(OptionHedgeWording.ShortfallReasons["weak_effect"], Percent(shortfall.Value), Percent(shortfall.Threshold), Percent(policy.StressDrop)),
+        _ => Format(OptionHedgeWording.ShortfallReasons.GetValueOrDefault(shortfall.Code, "{0}"), Percent(shortfall.Value), Percent(shortfall.Threshold))
     };
 
-    private static void AppendDetails(StringBuilder builder, OptionHedgeResultView result)
+    private static void AppendPlan(StringBuilder builder, OptionHedgeAnalysis a, OptionHedgePlanView plan)
     {
-        if (result.Legs.Count == 0) return;
-        builder.Append("  ").Append(Format(OptionHedgeWording.Coverage, result.CoveredShares.ToString("N0", Invariant), Percent(result.Coverage)))
-            .Append("؛ ").AppendLine(Outcomes(result));
-        AppendLegs(builder, result, "  ");
-    }
-
-    private static void AppendLegs(StringBuilder builder, OptionHedgeResultView result, string indent)
-    {
-        foreach (var leg in result.Legs)
-            builder.Append(indent).Append("- ").AppendLine(Format(OptionHedgeWording.Leg,
-                leg.Contracts.ToString("N0", Invariant), leg.ContractSymbol, Rial(leg.StrikeRial), Rial(leg.PriceRial),
-                leg.Level > 1 ? Format(OptionHedgeWording.LegLevel, leg.Level.ToString(Invariant)) : string.Empty));
-    }
-
-    /// <summary>«بیشترین زیان X» / «بدون زیان» / «کمترین سود X» on each baseline (B.3).</summary>
-    private static string Outcomes(OptionHedgeResultView result) =>
-        string.Join("؛ ", result.Outcomes.Select(outcome => Baseline(outcome.Baseline) + ": " + outcome.Outcome switch
-        {
-            OptionHedgeCodes.Loss => Format(OptionHedgeWording.WorstLoss, Toman(outcome.AmountRial)) + " (" + Percent(outcome.PercentOfBaseline) + ")",
-            OptionHedgeCodes.Gain => Format(OptionHedgeWording.WorstProfit, Toman(outcome.AmountRial)),
-            _ => OptionHedgeWording.NoLoss
-        }));
-
-    private static string EntryOutcome(OptionHedgeResultView result) =>
-        result.Outcomes.FirstOrDefault(outcome => outcome.Baseline == OptionHedgeCodes.Entry) is { } entry
-            ? "؛ " + OptionHedgeWording.BaselineEntry + ": " + entry.Outcome switch
+        builder.AppendLine(Format(OptionHedgeWording.Plan, string.Join(" + ", plan.Legs
+            .GroupBy(leg => (leg.ContractSymbol, leg.StrikeRial))
+            .Select(group =>
             {
-                OptionHedgeCodes.Loss => Format(OptionHedgeWording.WorstLoss, Toman(entry.AmountRial)),
-                OptionHedgeCodes.Gain => Format(OptionHedgeWording.WorstProfit, Toman(entry.AmountRial)),
-                _ => OptionHedgeWording.NoLoss
+                var low = group.Min(leg => leg.PriceRial);
+                var high = group.Max(leg => leg.PriceRial);
+                return Format(OptionHedgeWording.Leg, Number(group.Sum(leg => leg.Contracts)), group.Key.ContractSymbol, Rial(group.Key.StrikeRial),
+                    low == high ? Rial(low) : Number(low) + " تا " + Rial(high));
+            }))));
+        builder.AppendLine(Format(OptionHedgeWording.Floor, Rial(plan.FloorPerShareRial), SignedPercent(plan.FloorRatio - 1), Percent(plan.Coverage)));
+        builder.AppendLine(Format(OptionHedgeWording.CostIfUnchanged, Toman(plan.CostIfUnchangedRial), Percent(plan.CostIfUnchangedRatio),
+            Percent(plan.AnnualCostRatio), Toman(plan.CashRial)));
+        if (plan.Warnings.Contains("wide_spread"))
+            builder.AppendLine(OptionHedgeWording.WideSpread);
+        if (plan.Scenarios is { Count: > 0 } scenarios)
+        {
+            builder.AppendLine(OptionHedgeWording.DropsTitle);
+            foreach (var s in scenarios)
+            {
+                builder.AppendLine(Format(OptionHedgeWording.Drop, Percent(s.Drop), LossOrGain(s.UnhedgedProfitLossRial), LossOrGain(s.HedgedProfitLossRial),
+                    Percent(s.Reduction)));
             }
-            : string.Empty;
+        }
 
-    private static string StatusSuffix(OptionHedgeResultView result) =>
-        result.Status == OptionHedgeCodes.Optimal ? string.Empty : " (" + OptionHedgeWording.Statuses.GetValueOrDefault(result.Status, result.Status) + ")";
+        if (plan.BreakevenDrop is { } breakeven)
+            builder.AppendLine(Format(OptionHedgeWording.Breakeven, Percent(breakeven)));
+    }
 
-    private static string Baseline(string code) => code == OptionHedgeCodes.Entry ? OptionHedgeWording.BaselineEntry : OptionHedgeWording.BaselineCurrent;
+    private static void AppendEntry(StringBuilder builder, OptionHedgeAnalysis a, OptionHedgeEntryInsight entry, long entryPrice)
+    {
+        builder.AppendLine().AppendLine(Format(OptionHedgeWording.EntryTitle, Rial(entryPrice)));
+        var capital = entry.Capital;
+        builder.AppendLine(capital switch
+        {
+            { Possible: true, ByMainPlan: true } => OptionHedgeWording.CapitalByMainPlan,
+            { Possible: true, Plan: { } plan } => Format(OptionHedgeWording.CapitalByOtherPlan, Toman(plan.CostIfUnchangedRial)),
+            { Possible: true } => OptionHedgeWording.CapitalPossible,
+            { Possible: false, MinimumLossRial: { } loss } => Format(OptionHedgeWording.CapitalNotPossible, Toman(loss)),
+            { Possible: false } => OptionHedgeWording.CapitalNotPossibleNoFigure,
+            _ => OptionHedgeWording.CapitalNotDetermined
+        });
+
+        if (entry.Profit is not { } profit)
+        {
+            builder.AppendLine(OptionHedgeWording.NoProfit);
+            return;
+        }
+
+        var first = profit.KeptByMainPlan is { } kept
+            ? Format(OptionHedgeWording.ProfitKept, Toman(profit.ProfitRial), Percent(kept))
+            : Format(OptionHedgeWording.ProfitTitle, Toman(profit.ProfitRial));
+        var full = profit switch
+        {
+            { FullPossible: true, Plan: { } plan } => Format(OptionHedgeWording.ProfitFull, Toman(plan.CostIfUnchangedRial)),
+            { FullPossible: true } => OptionHedgeWording.ProfitFullNoFigure,
+            { FullPossible: false } => OptionHedgeWording.ProfitFullNotPossible,
+            _ => OptionHedgeWording.ProfitFullNotDetermined
+        };
+        builder.AppendLine(first + (profit.KeptByMainPlan is null ? ": " : "؛ ") + full + ".");
+    }
+
+    private static string ExpiryTag(OptionHedgeExpiryInsight expiry)
+    {
+        var tag = ShortDate(expiry.Expiry) + " " + OptionHedgeWording.Verdicts.GetValueOrDefault(expiry.Verdict, expiry.Verdict);
+        if (expiry.Verdict == OptionHedgeInsightCodes.Effective || expiry.Shortfalls.Count == 0) return tag;
+        var shortfall = expiry.Shortfalls[0];
+        return tag + " (" + Format(OptionHedgeWording.ShortfallTags.GetValueOrDefault(shortfall.Code, shortfall.Code), Percent(shortfall.Value)) + ")";
+    }
 
     private static string Format(string template, params object[] values) => string.Format(Invariant, template, values);
 
-    /// <summary>Toman, whole.</summary>
-    private static string Toman(decimal rial) =>
-        Math.Round(rial / 10m, 0, MidpointRounding.AwayFromZero).ToString("N0", Invariant) + " تومان";
+    /// <summary>A loss or a gain at expiry, as a positive amount with its word.</summary>
+    private static string LossOrGain(decimal profitLossRial) =>
+        profitLossRial < 0 ? "زیان " + Toman(-profitLossRial) : profitLossRial > 0 ? "سود " + Toman(profitLossRial) : "بدون زیان";
 
-    private static string Rial(decimal rial) => Math.Round(rial, 0, MidpointRounding.AwayFromZero).ToString("N0", Invariant) + " ریال";
+    /// <summary>D10: toman with a scale word and three significant digits.</summary>
+    public static string Toman(decimal rial)
+    {
+        var toman = Math.Abs(rial) / 10m;
+        (decimal Size, string Word)[] scales = [(1_000_000_000_000m, "هزار میلیارد"), (1_000_000_000m, "میلیارد"), (1_000_000m, "میلیون"), (1_000m, "هزار")];
+        foreach (var (size, word) in scales)
+        {
+            if (toman < size) continue;
+            var scaled = ThreeDigits(toman / size);
+            // 999.7 thousand rounds to 1000: shown as 1 million by the larger scale.
+            if (scaled >= 1_000m && size < scales[0].Size)
+                return Persian(ThreeDigits(toman / (size * 1_000m)).ToString("0.##", Invariant)) + " " + scales[Array.FindIndex(scales, s => s.Size == size) - 1].Word + " تومان";
+            return Persian(scaled.ToString("0.##", Invariant)) + " " + word + " تومان";
+        }
 
-    /// <summary>An input restated in toman and rial (B.1).</summary>
-    private static string Both(decimal rial) => Toman(rial) + " (" + Rial(rial) + ")";
+        return Persian(Math.Round(toman, 0, MidpointRounding.AwayFromZero).ToString("0", Invariant)) + " تومان";
+    }
 
-    private static string Percent(decimal fraction) =>
-        Math.Round(fraction * 100, 1, MidpointRounding.AwayFromZero).ToString("0.#", Invariant) + "٪";
+    private static decimal ThreeDigits(decimal value) =>
+        value >= 100m ? Math.Round(value, 0, MidpointRounding.AwayFromZero)
+        : value >= 10m ? Math.Round(value, 1, MidpointRounding.AwayFromZero)
+        : Math.Round(value, 2, MidpointRounding.AwayFromZero);
 
-    private static string JalaliDate(DateOnly date)
+    private static string Rial(decimal rial) => Number(Math.Round(rial, 0, MidpointRounding.AwayFromZero)) + " ریال";
+
+    private static string Number(decimal value) => Persian(value.ToString("N0", Invariant));
+
+    private static string Number(long value) => Persian(value.ToString("N0", Invariant));
+
+    /// <summary>D10: one decimal below 10%, none above; never «۰٪» for a non-zero value.</summary>
+    public static string Percent(decimal fraction)
+    {
+        var percent = Math.Abs(fraction) * 100m;
+        if (percent > 0 && percent < 0.05m) return "کمتر از ۰٫۱٪";
+        var rounded = percent < 9.95m ? Math.Round(percent, 1, MidpointRounding.AwayFromZero) : Math.Round(percent, 0, MidpointRounding.AwayFromZero);
+        return Persian(rounded.ToString("0.#", Invariant)) + "٪";
+    }
+
+    private static string SignedPercent(decimal fraction) => (fraction < 0 ? "−" : fraction > 0 ? "+" : string.Empty) + Percent(fraction);
+
+    private static string Persian(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        foreach (var c in text)
+        {
+            builder.Append(c switch
+            {
+                >= '0' and <= '9' => (char)('۰' + (c - '0')),
+                ',' => '٬',
+                '.' => '٫',
+                _ => c
+            });
+        }
+
+        return builder.ToString();
+    }
+
+    private static string LongDate(DateOnly date)
     {
         var calendar = new PersianCalendar();
         var value = date.ToDateTime(TimeOnly.MinValue);
-        return string.Create(Invariant, $"{calendar.GetYear(value):0000}/{calendar.GetMonth(value):00}/{calendar.GetDayOfMonth(value):00}");
+        return Persian(calendar.GetDayOfMonth(value).ToString(Invariant)) + " " + Months[calendar.GetMonth(value) - 1] + " " +
+               Persian(calendar.GetYear(value).ToString(Invariant));
     }
 
-    private static string JalaliDateTime(DateTimeOffset instant)
+    private static string ShortDate(DateOnly date)
+    {
+        var calendar = new PersianCalendar();
+        var value = date.ToDateTime(TimeOnly.MinValue);
+        return Persian(calendar.GetDayOfMonth(value).ToString(Invariant)) + " " + Months[calendar.GetMonth(value) - 1];
+    }
+
+    private static string DateTimeText(DateTimeOffset instant)
     {
         var local = instant.ToOffset(TehranOffset);
-        return JalaliDate(DateOnly.FromDateTime(local.DateTime)) + " " + local.ToString("HH:mm", Invariant);
+        return ShortDate(DateOnly.FromDateTime(local.DateTime)) + " " + Persian(local.ToString("HH:mm", Invariant));
     }
 }

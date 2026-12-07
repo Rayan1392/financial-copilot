@@ -36,10 +36,14 @@ public sealed class OptionHedgeOptions
     /// <summary>Transport margin on top of the service's time budget before the call is abandoned.</summary>
     public int SolverServiceTimeoutMarginMilliseconds { get; init; } = 1_000;
 
+    /// <summary>Thresholds of the investor verdict (change investor-centric-hedge-answer, OQ-428, OQ-433).</summary>
+    public OptionHedgeEffectivenessOptions Effectiveness { get; init; } = new();
+
     /// <summary>Configuration errors, empty when valid.</summary>
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();
+        errors.AddRange(Effectiveness.Validate());
         if (RequestNodeBudget is < 1 or > 10_000_000) errors.Add("OptionHedge:RequestNodeBudget must be 1–10,000,000.");
         if (MaxSearchNodes < 1 || MaxSearchNodes > RequestNodeBudget) errors.Add("OptionHedge:MaxSearchNodes must be 1–RequestNodeBudget.");
         if (RequestTimeBudgetMilliseconds is < 10 or > 10_000) errors.Add("OptionHedge:RequestTimeBudgetMilliseconds must be 10–10,000.");
@@ -52,6 +56,52 @@ public sealed class OptionHedgeOptions
 
         if (SolverServiceTimeBudgetMilliseconds is < 100 or > 10_000) errors.Add("OptionHedge:SolverServiceTimeBudgetMilliseconds must be 100–10,000.");
         if (SolverServiceTimeoutMarginMilliseconds is < 100 or > 10_000) errors.Add("OptionHedge:SolverServiceTimeoutMarginMilliseconds must be 100–10,000.");
+        return errors;
+    }
+}
+
+/// <summary>Thresholds of the investor verdict; fractions (0.30 = 30%). Defaults are the owner's OQ-428/OQ-433 answers.</summary>
+public sealed class OptionHedgeEffectivenessOptions
+{
+    /// <summary>G1: covered shares ÷ holding.</summary>
+    public decimal MinimumCoverage { get; init; } = 0.50m;
+
+    /// <summary>G2: effective floor ÷ today's price.</summary>
+    public decimal MinimumFloorRatio { get; init; } = 0.80m;
+
+    /// <summary>G3: cost if the price does not move, per year, ÷ value.</summary>
+    public decimal MaximumAnnualCost { get; init; } = 0.30m;
+
+    /// <summary>G4: loss removed in the stress drop for «مؤثر».</summary>
+    public decimal MinimumStressReduction { get; init; } = 0.60m;
+
+    /// <summary>Loss removed in the stress drop still counted as «محدود».</summary>
+    public decimal LimitedStressReduction { get; init; } = 0.30m;
+
+    public decimal StressDrop { get; init; } = 0.30m;
+
+    /// <summary>Drops of the scenario table.</summary>
+    public decimal[] Drops { get; init; } = [0.10m, 0.20m, 0.30m, 0.50m];
+
+    /// <summary>A used put with a relative bid–ask spread above this carries a warning.</summary>
+    public decimal WideSpread { get; init; } = 0.15m;
+
+    public HedgeEffectivenessPolicy ToPolicy() => new(
+        MinimumCoverage, MinimumFloorRatio, MaximumAnnualCost, MinimumStressReduction, LimitedStressReduction, StressDrop, Drops);
+
+    public IReadOnlyList<string> Validate()
+    {
+        var errors = new List<string>();
+        try
+        {
+            _ = ToPolicy();
+        }
+        catch (ArgumentException exception)
+        {
+            errors.Add("OptionHedge:Effectiveness is invalid: " + exception.Message);
+        }
+
+        if (WideSpread is <= 0 or > 1) errors.Add("OptionHedge:Effectiveness:WideSpread must be in (0, 1].");
         return errors;
     }
 }
@@ -152,9 +202,11 @@ public sealed record OptionHedgeAnalysis(
     IReadOnlyList<OptionHedgeContractRow> Contracts,
     string PositionLimit,
     IReadOnlyList<string> Notes,
-    OptionHedgeMetrics Metrics)
+    OptionHedgeMetrics Metrics,
+    OptionHedgeInsight? Insight = null)
 {
-    public const int CurrentVersion = 1;
+    /// <summary>2: <see cref="Insight"/> (change investor-centric-hedge-answer); version-1 members unchanged.</summary>
+    public const int CurrentVersion = 2;
 
     /// <summary>Credit rule (B.4.7): a maximum-protection hedge with contracts, Optimal or WithinGap, in some expiry.</summary>
     public bool IsChargeable => Emptiness == OptionHedgeCodes.EmptinessNone && Expiries.Any(expiry =>
@@ -244,6 +296,101 @@ public sealed record OptionHedgeContractRow(
     decimal? LastPriceRial,
     decimal? ImpliedVolatility,
     decimal? ImpliedToHistorical90);
+
+// ── Version 2: the investor view (change investor-centric-hedge-answer, D1–D7) ─────────────────────────────
+
+/// <summary>
+/// What the investor reads first. <see cref="Verdict"/>: <c>effective</c>, <c>limited</c>, <c>not_effective</c> or
+/// <c>none</c> (no hedge at all). <see cref="DisplayExpiry"/> follows OQ-429 and is null when no expiry is effective or
+/// limited. Every figure is computed at expiry from the engine's own hedges; nothing here is a new optimum.
+/// </summary>
+public sealed record OptionHedgeInsight(
+    string Verdict,
+    DateOnly? DisplayExpiry,
+    decimal HoldingValueRial,
+    OptionHedgePolicyView Policy,
+    IReadOnlyList<OptionHedgeExpiryInsight> Expiries);
+
+/// <summary>The thresholds in force, for the details section.</summary>
+public sealed record OptionHedgePolicyView(
+    decimal MinimumCoverage,
+    decimal MinimumFloorRatio,
+    decimal MaximumAnnualCost,
+    decimal MinimumStressReduction,
+    decimal LimitedStressReduction,
+    decimal StressDrop,
+    decimal WideSpread);
+
+/// <summary>
+/// One expiry: its verdict with reasons, the main plan (null when not effective), the strongest result, at most two
+/// alternatives, the meaningful cost–protection points (empty: no chart) and, with an entry price, the two entry answers.
+/// </summary>
+public sealed record OptionHedgeExpiryInsight(
+    DateOnly Expiry,
+    int DaysToExpiry,
+    string Verdict,
+    IReadOnlyList<OptionHedgeShortfallView> Shortfalls,
+    OptionHedgePlanView? MainPlan,
+    OptionHedgePlanView? Strongest,
+    IReadOnlyList<OptionHedgePlanView> Alternatives,
+    IReadOnlyList<OptionHedgePlanView> ParetoPoints,
+    OptionHedgeEntryInsight? Entry);
+
+/// <summary>A failed gate with the figure that failed it. <see cref="Code"/>: <c>illiquid</c>, <c>far_strike</c>, <c>expensive</c>, <c>weak_effect</c>.</summary>
+public sealed record OptionHedgeShortfallView(string Code, decimal Value, decimal Threshold);
+
+/// <summary>
+/// One engine result, assessed. <see cref="Kind"/>: <c>maximum_protection</c>, <c>zero_loss</c>, <c>budget</c>,
+/// <c>loss_limit</c>, <c>frontier</c>. Money is rial; ratios are fractions. <see cref="WorstCase"/> is the engine's
+/// maximum net loss per baseline (the zero-price loss for a partial hedge); the main body shows it only for full cover.
+/// <see cref="Scenarios"/> and <see cref="Payoff"/> are filled for the main plan, the strongest result and the alternatives.
+/// </summary>
+public sealed record OptionHedgePlanView(
+    string Kind,
+    string? Baseline,
+    int? SamplePercent,
+    string Status,
+    string Verdict,
+    IReadOnlyList<string> Shortfalls,
+    IReadOnlyList<OptionHedgeLegView> Legs,
+    long CoveredShares,
+    decimal Coverage,
+    decimal CashRial,
+    decimal CostIfUnchangedRial,
+    decimal CostIfUnchangedRatio,
+    decimal AnnualCostRatio,
+    decimal FloorPerShareRial,
+    decimal FloorRatio,
+    decimal? BreakevenDrop,
+    decimal StressReduction,
+    IReadOnlyList<OptionHedgeOutcomeView> WorstCase,
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<OptionHedgeDropView>? Scenarios = null,
+    IReadOnlyList<OptionHedgePayoffPoint>? Payoff = null);
+
+/// <summary>At expiry after a drop: P&amp;L in rial without and with the hedge, and the share of the loss removed.</summary>
+public sealed record OptionHedgeDropView(decimal Drop, decimal PriceRial, decimal UnhedgedProfitLossRial, decimal HedgedProfitLossRial, decimal Reduction);
+
+/// <summary>One point of the payoff chart at expiry (D7): share price and P&amp;L in rial against today's value.</summary>
+public sealed record OptionHedgePayoffPoint(decimal PriceRial, decimal UnhedgedProfitLossRial, decimal HedgedProfitLossRial);
+
+/// <summary>D5: with an entry price, capital preservation and today's profit, answered separately.</summary>
+public sealed record OptionHedgeEntryInsight(
+    OptionHedgeCapitalView Capital,
+    OptionHedgeProfitView? Profit);
+
+/// <summary>
+/// Keeping the capital at the entry price. <see cref="Possible"/>: zero loss on the entry baseline (null when not
+/// determined); <see cref="ByMainPlan"/>: the main plan alone keeps it; <see cref="Plan"/>: the cheapest such hedge;
+/// <see cref="MinimumLossRial"/>: when impossible, the smallest worst-case loss under the entry price.
+/// </summary>
+public sealed record OptionHedgeCapitalView(bool? Possible, bool ByMainPlan, OptionHedgePlanView? Plan, decimal? MinimumLossRial);
+
+/// <summary>
+/// Today's unrealised profit Q·(S − E), only when S &gt; E. <see cref="KeptByMainPlan"/>: the share the main plan keeps in
+/// the worst case; <see cref="FullPossible"/>: keeping all of it (zero loss on today's price); <see cref="Plan"/>: its hedge.
+/// </summary>
+public sealed record OptionHedgeProfitView(decimal ProfitRial, decimal? KeptByMainPlan, bool? FullPossible, OptionHedgePlanView? Plan);
 
 public sealed record OptionHedgeMetrics(int Items, int Expiries, long NodesUsed, bool GuardFired, long DurationMilliseconds);
 

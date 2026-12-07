@@ -105,7 +105,7 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddOptions<FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions>()
             .BindConfiguration(FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions.SectionName)
             .Validate(options => options.Validate().Count == 0,
-                "OptionHedge settings are invalid: RequestNodeBudget 1-10,000,000, MaxSearchNodes 1-RequestNodeBudget, RequestTimeBudgetMilliseconds 10-10,000, PositionLimitContracts positive when set, SolverServiceUrl absolute http(s) when set, SolverService time budget and margin 100-10,000.")
+                "OptionHedge settings are invalid: RequestNodeBudget 1-10,000,000, MaxSearchNodes 1-RequestNodeBudget, RequestTimeBudgetMilliseconds 10-10,000, PositionLimitContracts positive when set, SolverServiceUrl absolute http(s) when set, SolverService time budget and margin 100-10,000, Effectiveness thresholds consistent fractions.")
             .ValidateOnStart();
         services.AddSingleton(provider => provider
             .GetRequiredService<IOptions<FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions>>().Value);

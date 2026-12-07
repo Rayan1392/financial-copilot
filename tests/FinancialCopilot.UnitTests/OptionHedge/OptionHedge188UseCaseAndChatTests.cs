@@ -522,6 +522,126 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.Equal(12_000, spec.EntryPrice!.Rial);
     }
 
+    // ── Investor-centric answer (payload v2, change investor-centric-hedge-answer) ─
+
+    [Fact]
+    public async Task TheInsight_OpensTheNearestEffectiveExpiry_WithAnEffectiveMainPlan()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+
+        Assert.Equal(2, a.Version);
+        var insight = Assert.IsType<OptionHedgeInsight>(a.Insight);
+        Assert.Equal("effective", insight.Verdict);
+        Assert.Equal(TradingDate.AddDays(73), insight.DisplayExpiry);
+        Assert.Equal(insight.DisplayExpiry, a.OpenExpiry);
+        Assert.Equal(1_000_000_000m, insight.HoldingValueRial);
+        var near = insight.Expiries.Single(expiry => expiry.Expiry == insight.DisplayExpiry);
+        var main = Assert.IsType<OptionHedgePlanView>(near.MainPlan);
+        Assert.Equal("effective", main.Verdict);
+        Assert.Empty(main.Shortfalls);
+        Assert.True(main.Coverage >= insight.Policy.MinimumCoverage);
+        Assert.True(main.FloorRatio >= insight.Policy.MinimumFloorRatio);
+        Assert.True(main.AnnualCostRatio <= insight.Policy.MaximumAnnualCost);
+        Assert.True(main.StressReduction >= insight.Policy.MinimumStressReduction);
+        Assert.True(main.CostIfUnchangedRial > 0);
+        Assert.True(near.ParetoPoints.Count >= 3);
+        Assert.Null(near.Entry);
+    }
+
+    [Fact]
+    public async Task TheMainPlanScenarios_CompareTheSameDropWithAndWithoutTheHedge()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+        var main = a.Insight!.Expiries.First().MainPlan!;
+
+        Assert.Equal([0.10m, 0.20m, 0.30m, 0.50m], main.Scenarios!.Select(s => s.Drop));
+        foreach (var s in main.Scenarios!)
+        {
+            Assert.Equal(10_000m * (1 - s.Drop), s.PriceRial);
+            Assert.Equal(-100_000m * 10_000m * s.Drop, s.UnhedgedProfitLossRial);
+            Assert.True(s.HedgedProfitLossRial > s.UnhedgedProfitLossRial);
+            Assert.Equal(1 - s.HedgedProfitLossRial / s.UnhedgedProfitLossRial, s.Reduction, 3);
+        }
+
+        Assert.Equal(main.StressReduction, main.Scenarios!.Single(s => s.Drop == 0.30m).Reduction);
+    }
+
+    [Fact]
+    public async Task ThePayoff_CoversMinusSixtyToPlusFortyPercent_WithTheKinks()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+        var main = a.Insight!.Expiries.First().MainPlan!;
+        var payoff = main.Payoff!;
+
+        Assert.Equal(4_000m, payoff[0].PriceRial);
+        Assert.Equal(14_000m, payoff[^1].PriceRial);
+        Assert.Equal(payoff.Select(point => point.PriceRial).Order(), payoff.Select(point => point.PriceRial));
+        Assert.All(payoff, point => Assert.Equal(100_000m * (point.PriceRial - 10_000m), point.UnhedgedProfitLossRial));
+        Assert.Contains(payoff, point => point.PriceRial % 250m != 0);
+        var today = payoff.Single(point => point.PriceRial == 10_000m);
+        Assert.Equal(-main.CostIfUnchangedRial, today.HedgedProfitLossRial);
+        var breakeven = 10_000m * (1 - main.BreakevenDrop!.Value);
+        Assert.Contains(payoff, point => Math.Abs(point.PriceRial - breakeven) < 1m && Math.Abs(point.HedgedProfitLossRial - point.UnhedgedProfitLossRial) < 1_000_000m);
+    }
+
+    [Fact]
+    public async Task AnEntryBelowToday_AnswersCapitalAndProfitSeparately()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000), EntryPriceRial: 8_000), default)).Analysis!;
+        var entry = a.Insight!.Expiries.First().Entry!;
+
+        Assert.True(entry.Capital.Possible);
+        Assert.True(entry.Capital.ByMainPlan);
+        Assert.Null(entry.Capital.MinimumLossRial);
+        var profit = Assert.IsType<OptionHedgeProfitView>(entry.Profit);
+        Assert.Equal(200_000_000m, profit.ProfitRial);
+        Assert.InRange(profit.KeptByMainPlan!.Value, 0.01m, 0.99m);
+        Assert.False(profit.FullPossible);
+        Assert.Null(profit.Plan);
+    }
+
+    [Fact]
+    public async Task AnEntryAboveToday_HasNoProfit_AndGivesTheSmallestLossWhenCapitalCannotBeKept()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000), EntryPriceRial: 12_000), default)).Analysis!;
+        var entry = a.Insight!.Expiries.First().Entry!;
+
+        Assert.Null(entry.Profit);
+        Assert.False(entry.Capital.Possible);
+        Assert.False(entry.Capital.ByMainPlan);
+        Assert.Null(entry.Capital.Plan);
+        Assert.True(entry.Capital.MinimumLossRial > 200_000_000m);
+    }
+
+    [Fact]
+    public async Task OnlyFarPuts_AreNoEffectiveHedge_WithReasons_AndKeepTheEngineResults()
+    {
+        var near = TradingDate.AddDays(73);
+        var snapshot = Snapshot(contracts: [Put("طمخا1009", 7_000m, near, (100m, 200))]);
+
+        var a = (await UseCase(snapshot).ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+
+        Assert.Equal(OptionHedgeCodes.EmptinessNone, a.Emptiness);
+        Assert.Equal("not_effective", a.Insight!.Verdict);
+        Assert.Null(a.Insight.DisplayExpiry);
+        Assert.Equal(near, a.OpenExpiry);
+        var expiry = Assert.Single(a.Insight.Expiries);
+        Assert.Null(expiry.MainPlan);
+        Assert.NotNull(expiry.Strongest);
+        Assert.Contains(expiry.Shortfalls, shortfall => shortfall.Code == "far_strike" && shortfall.Value < shortfall.Threshold);
+        Assert.Empty(expiry.ParetoPoints);
+        Assert.NotEmpty(a.Expiries.Single().MaximumProtection.Legs);
+    }
+
+    [Fact]
+    public async Task NoHedge_HasTheVerdictNone()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(500)), default)).Analysis!;
+
+        Assert.Equal("none", a.Insight!.Verdict);
+        Assert.Null(a.Insight.DisplayExpiry);
+    }
+
     // ── Fixtures ─────────────────────────────────────────────────────────────
 
     private static ProtectivePutHedgeUseCase UseCase(OptionMarketSnapshot? snapshot = null) =>
@@ -537,7 +657,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
             new FixedSeries(Closes(91)), states, new OptionAnswersOptions(), new FixedRate(new DateOnly(2026, 11, 1), 0.415m));
     }
 
-    private static OptionMarketSnapshot Snapshot(DateTimeOffset? orderBookObservedAt = null)
+    private static OptionMarketSnapshot Snapshot(DateTimeOffset? orderBookObservedAt = null, IReadOnlyList<OptionMarketContract>? contracts = null)
     {
         var near = TradingDate.AddDays(73);
         var far = TradingDate.AddDays(150);
@@ -545,7 +665,8 @@ public sealed class OptionHedge188UseCaseAndChatTests
             "اخابر",
             "IRO1MKBT0001",
             new OptionUnderlyingQuote(10_000m, TradingDate, ObservedAt),
-            [near, far],
+            contracts is null ? [near, far] : contracts.Select(contract => contract.ExpiryDate).Distinct().Order().ToList(),
+            contracts ??
             [
                 Put("طمخا1001", 9_000m, near, (300m, 40), (320m, 60)),
                 Put("طمخا1002", 10_000m, near, (700m, 50), (760m, 80)),

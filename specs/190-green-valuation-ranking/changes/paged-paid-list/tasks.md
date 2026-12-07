@@ -1,6 +1,6 @@
 # Tasks: paged, paid list of all-green shares
 
-Status: Gate A: Approved by Kamran on 2026-12-07 (OQ-422–OQ-425 as proposed). Gate B: pending.
+Status: Gate A: Approved by Kamran on 2026-12-07 (OQ-422–OQ-425 as proposed). Gate B: Approved by Kamran on 2026-12-07 (decision card «تأیید Gate B»).
 
 1. [ ] Application: `GreenRankingRequest(Order, Offset, Size)`, `PageSize = 5`; builder returns the page rows with
        global ranks, `Total`, `Offset`, `HasNext`; card schema version 2 (drop the full list); unit tests.

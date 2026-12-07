@@ -83,8 +83,12 @@ describe("parseGreenValuationRankingCard", () => {
       3,
     );
     expect(parseGreenValuationRankingCard({ ...card(), schemaVersion: 1 })).toBeNull();
-    expect(parseGreenValuationRankingCard({ ...card(), nextQuestion: null })?.nextQuestion).toBeNull();
-    expect(parseGreenValuationRankingCard({ ...card(), orderChoices: [{ order: "x" }] })).toBeNull();
+    expect(
+      parseGreenValuationRankingCard({ ...card(), nextQuestion: null })?.nextQuestion,
+    ).toBeNull();
+    expect(
+      parseGreenValuationRankingCard({ ...card(), orderChoices: [{ order: "x" }] }),
+    ).toBeNull();
     expect(parseGreenValuationRankingCard({ ...card(), order: "best" })).toBeNull();
     expect(parseGreenValuationRankingCard({ ...card(), rows: [] })).toBeNull();
     expect(parseGreenValuationRankingCard({ ...card(), rows: [{ symbol: "x" }] })).toBeNull();
@@ -120,7 +124,20 @@ describe("GreenValuationRankingCard", () => {
     expect(symbols()).toEqual(["اخابر", "فولاد", "خودرو"]);
     const rows = screen.getAllByTestId("green-ranking-row");
     expect(rows[0]).toHaveTextContent("۶");
-    expect(rows[0]).toHaveTextContent("۶۵٫۱٪ زیر");
+    const price = within(rows[0]).getByTestId("green-ranking-gauge-equilibrium");
+    expect(price).toHaveTextContent("۶۵٫۱٪");
+    expect(price).toHaveAccessibleName(
+      /قیمت: ۶۵٫۱٪ زیر میانهٔ تعادلی؛ امروز ۱٬۶۴۷، میانهٔ تعادلی ۴٬۷۱۳/u,
+    );
+    // Each number is isolated, so «today» and «middle» never run together in right-to-left text.
+    expect(price.querySelectorAll("bdi")).toHaveLength(3);
+    expect(within(rows[0]).getByTestId("green-ranking-gauge-pe")).toHaveTextContent(
+      "امروز۱۰میانگین۱۴",
+    );
+    expect(within(rows[0]).getByTestId("green-ranking-headline")).toHaveTextContent(
+      "میانگین سه فاصله",
+    );
+    expect(rows[0].querySelector("[data-marked]")).toBeNull();
     expect(screen.getByTestId("green-ranking-coverage")).toHaveTextContent("۲ سهم");
     expect(screen.getByText("این فهرست توصیهٔ خرید یا فروش نیست.")).toBeInTheDocument();
     expect(screen.getByTestId("green-valuation-ranking-card").textContent).not.toMatch(
@@ -144,6 +161,29 @@ describe("GreenValuationRankingCard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /اخابر/u }));
     expect(ask).toHaveBeenLastCalledWith("گیج‌های ارزش‌گذاری اخابر");
+  });
+
+  it("in the weakest order, names and outlines the gauge with the smallest distance", () => {
+    render(<GreenValuationRankingCard data={card({ order: "weakest" })} />);
+    const first = screen.getAllByTestId("green-ranking-row")[0];
+
+    // اخابر: P/E 26.6%, P/S 38.2%, price 65.1% → P/E is the smallest.
+    expect(within(first).getByTestId("green-ranking-headline")).toHaveTextContent("۲۶٫۶٪");
+    expect(within(first).getByTestId("green-ranking-headline")).toHaveTextContent("کمترین: P/E");
+    expect(within(first).getByTestId("green-ranking-gauge-pe")).toHaveAttribute(
+      "data-marked",
+      "true",
+    );
+    expect(within(first).getByTestId("green-ranking-gauge-ps")).not.toHaveAttribute("data-marked");
+  });
+
+  it("shows ratios under ten with two decimals", () => {
+    const data = card();
+    data.rows[0] = { ...data.rows[0], gauges: { ...data.rows[0].gauges, ps: 1.12, psMean: 1.15 } };
+    render(<GreenValuationRankingCard data={data} />);
+    expect(screen.getAllByTestId("green-ranking-gauge-ps")[0]).toHaveTextContent(
+      "امروز۱٫۱۲میانگین۱٫۱۵",
+    );
   });
 
   it("has no next button on the last page", () => {

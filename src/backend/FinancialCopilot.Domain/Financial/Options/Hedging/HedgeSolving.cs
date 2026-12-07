@@ -109,9 +109,10 @@ public interface IHedgeSolver
 
     /// <summary>
     /// P2(T): min Σ k n s.t. Σ b n ≥ T, Σ w n ≤ Q and the depths. <paramref name="maximumProtection"/> is the P1 result
-    /// of the same items: it proves infeasibility and seeds the incumbent.
+    /// of the same items: it proves infeasibility and seeds the incumbent. <paramref name="seeds"/> are known hedges
+    /// (for example neighbouring frontier points); those that reach the target start the search.
     /// </summary>
-    HedgeSolveResult MinimizeCost(IReadOnlyList<HedgeItem> items, long capacityShares, Int128 targetBenefit, HedgeSolveResult maximumProtection, ProblemBudget budget);
+    HedgeSolveResult MinimizeCost(IReadOnlyList<HedgeItem> items, long capacityShares, Int128 targetBenefit, HedgeSolveResult maximumProtection, ProblemBudget budget, IReadOnlyList<HedgeSolution>? seeds = null);
 
     /// <summary>P3(B): max Σ b n s.t. Σ k n ≤ B, Σ w n ≤ Q and the depths. <paramref name="seed"/> is a known feasible hedge.</summary>
     HedgeSolveResult MaximizeProtectionWithinCost(IReadOnlyList<HedgeItem> items, long capacityShares, Int128 costLimit, HedgeSolution? seed, ProblemBudget budget);

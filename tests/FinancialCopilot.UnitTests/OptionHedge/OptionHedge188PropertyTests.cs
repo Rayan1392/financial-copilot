@@ -485,3 +485,47 @@ public sealed class OptionHedge188PropertyTests
         public override long GetTimestamp() => _ticks += step.Ticks;
     }
 }
+
+/// <summary>
+/// Regression found by the CP-SAT oracle (2026-12-07): with the capacity exactly used by an item left strictly inside its
+/// bounds, reduced-value fixing priced capacity with the wrong item and cut off the optimum. CP-SAT's optimum is the
+/// expected value.
+/// </summary>
+public sealed class OptionHedge188OracleRegressionTests
+{
+    [Fact]
+    public void ExactlyUsedCapacity_WithAnInteriorItem_KeepsTheOptimum()
+    {
+        var scale = OptionHedge188GoldenTests.Scale;
+        var random = new Random(2);
+        var spot = (long)random.Next(800, 3000);
+        var quotes = new List<HedgePutQuote>();
+        for (var p = 0; p < 15; p++)
+        {
+            var strike = (long)(spot * (0.7 + (random.NextDouble() * 0.5)));
+            var ask = Math.Max(strike - spot, 0) + random.Next(1, Math.Max(2, (int)(spot * 0.08)));
+            var levels = new List<HedgeAskLevel>();
+            for (var l = 0; l < 5; l++)
+            {
+                levels.Add(new HedgeAskLevel(ask, random.NextInt64(1, 50)));
+                ask += random.Next(1, 15);
+            }
+
+            quotes.Add(new HedgePutQuote($"P{p:D2}", strike, 1_000, levels));
+        }
+
+        var items = HedgeItemSet.Create(scale, quotes).Items;
+        const long q = 300_000;
+        var solver = new BranchAndBoundHedgeSolver();
+        var budget = new SearchBudget(1_000_000, 1_000_000, TimeSpan.FromMinutes(5), TimeProvider.System);
+        var p1 = solver.MaximizeProtection(items, q, budget.StartProblem());
+        var value = scale.HoldingValue(q, spot);
+
+        var atTwo = solver.MinimizeCost(items, q, value - (value * 2 / 100), p1, budget.StartProblem());
+        var atThree = solver.MinimizeCost(items, q, value - (value * 3 / 100), p1, budget.StartProblem());
+
+        Assert.Equal(HedgeSolveStatus.Optimal, atTwo.Status);
+        Assert.Equal((Int128)197_517_320_000, atTwo.Solution!.Cost);
+        Assert.Equal((Int128)169_028_860_000, atThree.Solution!.Cost);
+    }
+}

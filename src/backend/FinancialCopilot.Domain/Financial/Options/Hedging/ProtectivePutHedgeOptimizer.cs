@@ -346,7 +346,9 @@ public sealed class ProtectivePutHedgeOptimizer(IHedgeSolver solver)
                 return;
             }
 
-            var cheapest = solver.MinimizeCost(items, holding, target, maximum, budget.StartProblem());
+            // Every point found so far that reaches this target is a feasible start (the cheapest of them is kept).
+            var seeds = _points.Select(point => point.Hedge).Where(hedge => hedge.Benefit >= target).ToList();
+            var cheapest = solver.MinimizeCost(items, holding, target, maximum, budget.StartProblem(), seeds);
             if (cheapest.Status == HedgeSolveStatus.Infeasible)
             {
                 return;

@@ -43,7 +43,7 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
         return new Search(problem, SearchKind.MaximumBenefit, 0, budget).Run(problem.GreedyByBenefitPerShare());
     }
 
-    public HedgeSolveResult MinimizeCost(IReadOnlyList<HedgeItem> items, long capacityShares, Int128 targetBenefit, HedgeSolveResult maximumProtection, ProblemBudget budget)
+    public HedgeSolveResult MinimizeCost(IReadOnlyList<HedgeItem> items, long capacityShares, Int128 targetBenefit, HedgeSolveResult maximumProtection, ProblemBudget budget, IReadOnlyList<HedgeSolution>? seeds = null)
     {
         ArgumentNullException.ThrowIfNull(maximumProtection);
         ArgumentNullException.ThrowIfNull(budget);
@@ -64,18 +64,26 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
             return new HedgeSolveResult(HedgeSolveStatus.Infeasible, null, 0, null, 0);
         }
 
-        var seeds = new List<long[]>();
+        var starts = new List<long[]>();
         if (maximumProtection.Solution is { } p1 && p1.Benefit >= targetBenefit)
         {
-            seeds.Add(problem.Restrict(p1));
+            starts.Add(problem.Restrict(p1));
         }
 
         if (problem.GreedyTowardsTarget(targetBenefit) is { } greedy)
         {
-            seeds.Add(greedy);
+            starts.Add(greedy);
         }
 
-        return new Search(problem, SearchKind.MinimumCost, targetBenefit, budget).Run(seeds.ToArray());
+        foreach (var known in seeds ?? [])
+        {
+            if (known.Benefit >= targetBenefit && known.Contracts.Count == items.Count)
+            {
+                starts.Add(problem.Restrict(known));
+            }
+        }
+
+        return new Search(problem, SearchKind.MinimumCost, targetBenefit, budget).Run(starts.ToArray());
     }
 
     public HedgeSolveResult MaximizeProtectionWithinCost(IReadOnlyList<HedgeItem> items, long capacityShares, Int128 costLimit, HedgeSolution? seed, ProblemBudget budget)
@@ -327,7 +335,10 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
         /// <summary>Fractional part's numerator over w_f.</summary>
         public Int128 FractionalValue { get; set; }
 
-        /// <summary>The last item filled to its upper bound when no item is fractional; −1 when none.</summary>
+        /// <summary>
+        /// With no fractional item and the capacity exactly used: the item that sets the capacity price (the item left
+        /// strictly inside its bounds, else the last one filled to its upper bound); −1 when none.
+        /// </summary>
         public int LastTaken { get; set; } = -1;
 
         /// <summary>Capacity left unused by the inner solution.</summary>
@@ -986,6 +997,12 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
                         into.Fractional = j;
                         into.Remainder = capacity;
                         fractionalValue = checked(reduced[j] * capacity);
+                    }
+                    else
+                    {
+                        // Exactly used, with this item strictly inside its bounds: it is the basic item, so the
+                        // capacity price must be its ratio (reduced-value fixing relies on that).
+                        into.LastTaken = j;
                     }
 
                     break;

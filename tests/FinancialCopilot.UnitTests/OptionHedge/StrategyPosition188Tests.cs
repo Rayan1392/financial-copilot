@@ -58,7 +58,12 @@ public sealed class StrategyPosition188Tests
             var generator = new ChainGenerator(30_000 + seed);
             var chain = generator.Chain(50, 2, 20, mixedSizes: false);
             var q = generator.Holding(chain, 600);
-            var plan = OptionHedge188PropertyTests.Optimize(new HedgeRequest(Math.Max(q, 1), generator.Spot), chain);
+            // One size: P1 is the exact greedy (no nodes); a tiny budget skips the frontier this property does not need.
+            var scale = OptionHedge188GoldenTests.Scale;
+            var plan = new ProtectivePutHedgeOptimizer(new BranchAndBoundHedgeSolver()).Optimize(
+                new HedgeRequest(Math.Max(q, 1), generator.Spot), scale,
+                [new HedgeExpiry(new DateOnly(2027, 1, 1), 30, HedgeItemSet.Create(scale, chain))],
+                new SearchBudget(1, 1, TimeSpan.FromMinutes(1), TimeProvider.System));
             var hedge = plan.Expiries[0].MaximumProtection.Solution!;
             if (hedge.IsEmpty)
             {

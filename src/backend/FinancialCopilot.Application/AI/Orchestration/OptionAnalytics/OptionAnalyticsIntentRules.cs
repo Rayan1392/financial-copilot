@@ -13,13 +13,18 @@ public static class OptionAnalyticsCapability
     /// <summary>Feature 172: contracts filtered and ordered across underlyings.</summary>
     public const string ScreenCode = "option_screen";
 
-    public static bool IsAnalyticsCode(string? code) => code is ContractAnalysisCode or VolatilityCode or ScenarioCode or ScreenCode;
+    /// <summary>Feature 188 part A: the underlyings that have listed options. Free (OQ-401).</summary>
+    public const string UnderlyingsCode = "option_underlyings";
+
+    public static bool IsAnalyticsCode(string? code) =>
+        code is ContractAnalysisCode or VolatilityCode or ScenarioCode or ScreenCode or UnderlyingsCode;
 
     public static string CodeFor(OptionAnalyticsKind kind) => kind switch
     {
         OptionAnalyticsKind.Volatility => VolatilityCode,
         OptionAnalyticsKind.Scenario => ScenarioCode,
         OptionAnalyticsKind.Screen => ScreenCode,
+        OptionAnalyticsKind.Underlyings => UnderlyingsCode,
         _ => ContractAnalysisCode
     };
 }
@@ -37,7 +42,8 @@ public sealed record OptionAnalyticsRequest(
     int Quantity = 1,
     string? ContractSymbol = null,
     OptionScenarioSpec? Scenario = null,
-    OptionScreenSpec? Screen = null)
+    OptionScreenSpec? Screen = null,
+    OptionUnderlyingsSide UnderlyingsSide = OptionUnderlyingsSide.Any)
 {
     public string CapabilityCode => OptionAnalyticsCapability.CodeFor(Kind);
 
@@ -49,13 +55,29 @@ public sealed record OptionAnalyticsRequest(
             OptionAnalyticsKind.Volatility => "volatility",
             OptionAnalyticsKind.Scenario => "scenario",
             OptionAnalyticsKind.Screen => "screen",
+            OptionAnalyticsKind.Underlyings => "underlyings",
             _ => "contract"
         },
         "qty=" + Quantity.ToString(CultureInfo.InvariantCulture),
         ContractSymbol is { Length: > 0 } contract ? "contract=" + contract : null,
         Kind == OptionAnalyticsKind.Scenario && Scenario?.SlotParts is { Length: > 0 } scenario ? scenario : null,
-        Kind == OptionAnalyticsKind.Screen && Screen?.SlotParts is { Length: > 0 } screen ? screen : null
+        Kind == OptionAnalyticsKind.Screen && Screen?.SlotParts is { Length: > 0 } screen ? screen : null,
+        Kind == OptionAnalyticsKind.Underlyings && UnderlyingsSide != OptionUnderlyingsSide.Any
+            ? "side=" + (UnderlyingsSide == OptionUnderlyingsSide.Puts ? "put" : "call")
+            : null
     }.Where(part => part is not null));
+
+    /// <summary>Feature 188 part A: the side of an underlyings slot («side=put»); any side without one.</summary>
+    public static OptionUnderlyingsSide ParseUnderlyingsSide(string? value)
+    {
+        foreach (var part in (value ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (part == "side=put") return OptionUnderlyingsSide.Puts;
+            if (part == "side=call") return OptionUnderlyingsSide.Calls;
+        }
+
+        return OptionUnderlyingsSide.Any;
+    }
 
     /// <summary>Reads an analytics slot, or the contract of a Feature 168 slot («contract=…»).</summary>
     public static (int Quantity, string? ContractSymbol) ParseSlot(string? value)

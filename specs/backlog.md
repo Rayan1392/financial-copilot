@@ -120,8 +120,8 @@ Ideas and deferred work that are not yet a spec.
 | 14 | **Done by Feature 190 (2026-12-07).** Feature 184 OQ-377: the plain screener question «کدام سهم‌ها هر سه عقربه‌شان سبز است؟» (all-green shares without buyers). | OQ-377, Feature 184 Gate A, 2026-12-05 | The screen (`IGreenValuationScreen`) already gives the list; needs its own card and wording. |
 | 15 | Feature 184: judge «green» at the report month end instead of today. | Feature 184 design, 2026-12-05 | Needs a stored history of the gauges (Feature 148 keeps only the latest state). |
 | 16 | Telegram gateway: support URL inline buttons so `/credits` can show an «عضویت در کانال» button instead of a link in the text. | Change 088 channel-gift-and-credits-reply, 2026-12-06 | Needs a gateway contract change and a Linode gateway redeploy. |
-- Feature 190 (OQ-402): a «bought by funds / major holders» column on the all-green ranking card.
-- Feature 190 (OQ-404): a liquidity filter (minimum trading value over the last 20 days) and a P/E-outlier note for the ranking.
+- Feature 190 (OQ-414): a «bought by funds / major holders» column on the all-green ranking card.
+- Feature 190 (OQ-416): a liquidity filter (minimum trading value over the last 20 days) and a P/E-outlier note for the ranking.
 - Feature 190 alternative (c): a band-relative distance ((mean − today) ÷ (mean − min)) as a sixth order on the ranking card.
 - Feature 185: a tiered fund fair-use multiplier (for example ×2 up to twice the limit, ×4 beyond) if one ×3 proves too blunt.
 - Feature 185: a «پرسش صندوق امروز: ۳ از ۵» counter in the sidebar credit panel.

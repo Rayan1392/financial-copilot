@@ -28,7 +28,7 @@ public sealed class GreenValueBuyersFollowUpProvider(
 
     public Task<IReadOnlyCollection<SuggestedAction>> BuildAsync(FollowUpSuggestionContext context, CancellationToken cancellationToken)
     {
-        // Feature 190 (OQ-402): the ranking card offers both buyer questions; buying is not part of its order.
+        // Feature 190 (OQ-414): the ranking card offers both buyer questions; buying is not part of its order.
         (string Code, string Message)[] candidates = context.Intent switch
         {
             DetectedIntent.GreenValueFundBuyers => [(GreenValueMajorHolderBuyersCapability.Code, HoldersQuestion)],

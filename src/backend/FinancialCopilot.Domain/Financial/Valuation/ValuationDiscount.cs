@@ -24,7 +24,7 @@ public sealed record ValuationDiscount
     /// <summary>(median − price) ÷ median; in (0, 1) for a green equilibrium gauge.</summary>
     public decimal Equilibrium { get; }
 
-    /// <summary>The arithmetic mean of the three discounts (the default order, OQ-401).</summary>
+    /// <summary>The arithmetic mean of the three discounts (the default order, OQ-413).</summary>
     public decimal Average => (Pe + Ps + Equilibrium) / 3m;
 
     /// <summary>The smallest of the three discounts: how cheap the share is on its least cheap gauge.</summary>

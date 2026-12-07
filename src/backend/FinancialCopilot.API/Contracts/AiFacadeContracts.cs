@@ -72,7 +72,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     // Feature 179: the fund portfolio card, behind FundPortfolioAnswers:Enabled.
     bool FundPortfolio = false,
     // Feature 182: the major shareholders answer, behind MajorShareholdersAnswers:Enabled.
-    bool MajorShareholders = false);
+    bool MajorShareholders = false,
+    // Feature 188 part A: the underlyings list, behind OptionAnswers:UnderlyingsListEnabled.
+    bool OptionUnderlyings = false);
 
 /// <summary>
 /// Change 168 «option-answer-refresh»: the option payload of a message computed from the data stored now; the member

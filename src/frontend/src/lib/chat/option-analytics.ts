@@ -1,3 +1,4 @@
+import type { OptionUnderlyingsAnalysis } from "@/lib/chat/option-underlyings";
 import {
   formatOptionDate,
   formatOptionDistance,
@@ -13,7 +14,12 @@ import { toPersianNumerals } from "@/lib/format/persian";
  * recommend, so no string here may contain «بهترین», «مناسب», «پیشنهاد» or «فرصت».
  */
 
-export type OptionAnalyticsKind = "ContractAnalysis" | "Volatility" | "Scenario" | "Screen";
+export type OptionAnalyticsKind =
+  | "ContractAnalysis"
+  | "Volatility"
+  | "Scenario"
+  | "Screen"
+  | "Underlyings";
 export type OptionAnalyticsSide = "Call" | "Put";
 
 /** A figure the server may leave out; `missing` / `solverFailure` say why (snake_case codes). */
@@ -290,6 +296,8 @@ export interface OptionAnalytics {
   scenario?: OptionScenarioAnalysis | null;
   /* Version 4 (Feature 172). */
   screen?: OptionScreenAnalysis | null;
+  /* Version 6 (Feature 188 part A): the underlyings that have listed options. */
+  underlyings?: OptionUnderlyingsAnalysis | null;
 }
 
 // ── Screen payload (Feature 172; the server's OptionScreenAnalysis) ───────────────────────────────────────────────
@@ -710,6 +718,8 @@ export function hasOptionAnalyticsCard(
   if (data.kind === "Volatility") return Boolean(data.volatility);
   if (data.kind === "Scenario") return Boolean(data.scenario && data.scenario.nodes.length > 0);
   if (data.kind === "Screen") return Boolean(data.screen && data.screen.rows.length > 0);
+  if (data.kind === "Underlyings")
+    return Boolean(data.underlyings && data.underlyings.rows.length > 0);
   return false;
 }
 

@@ -1,3 +1,4 @@
+import type { OptionUnderlyingsAnalysis } from "@/lib/chat/option-underlyings";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -851,6 +852,8 @@ export interface ChatCapabilityAvailability {
   fundPortfolio?: boolean;
   /** Feature 182: major shareholders answers and their symbol shortcut; absent on an older API. */
   majorShareholders?: boolean;
+  /** Feature 188 part A: «نمادهای دارای اختیار فروش» in chat; absent on an older API. */
+  optionUnderlyings?: boolean;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })
@@ -874,6 +877,19 @@ export const getOptionUnderlyings = createServerFn({ method: "GET" })
   .middleware([requireFinancialCopilotAuth])
   .handler(async ({ context }) =>
     financialCopilotServerApi<string[]>(context, "/api/v1/market/options/underlyings"),
+  );
+
+/**
+ * Feature 188 part A: one row per underlying with listed options (call and put counts, expiries, put open interest);
+ * decides the «اختیار فروش X» shortcut. An older API answers with the plain symbol list.
+ */
+export const getOptionUnderlyingsDetail = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .handler(async ({ context }) =>
+    financialCopilotServerApi<OptionUnderlyingsAnalysis | string[]>(
+      context,
+      "/api/v1/market/options/underlyings?detail=true",
+    ),
   );
 
 /**

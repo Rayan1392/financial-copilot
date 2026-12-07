@@ -54,7 +54,7 @@ public static class GreenRankingOrders
 /// <summary>
 /// Feature 190 requirements 2 and 4: the order of the list and how many shares the text names.
 /// </summary>
-/// <param name="Count">1–<see cref="MaximumCount"/>; the question's number, else <see cref="DefaultCount"/> (OQ-403).</param>
+/// <param name="Count">1–<see cref="MaximumCount"/>; the question's number, else <see cref="DefaultCount"/> (OQ-415).</param>
 public sealed record GreenRankingRequest(ValuationDiscountOrder Order, int Count)
 {
     public const int DefaultCount = 10;

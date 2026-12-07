@@ -1,6 +1,6 @@
 # Design Proposal: Ranking Of All-Green Shares («سه سهم سه‌سبز اول رو بگو»)
 
-Status: Gate A: Approved by Kamran on 2026-12-07 (decision card «تأیید با پیشنهادها»: Q1–Q5 = OQ-401–OQ-405 as proposed)
+Status: Gate A: Approved by Kamran on 2026-12-07 (decision card «تأیید با پیشنهادها»: Q1–Q5 = OQ-413–OQ-417 as proposed)
 
 ## Feature Folder
 
@@ -152,13 +152,13 @@ Orders (`GreenRankingOrder`): `Average` (default, Q1), `Weakest`, `Pe`, `Ps`, `E
 
 ## Open Questions (for Gate A)
 
-- **Q1 (OQ-401)** Default order: proposal (a) average of the three discounts. Alternatives: (b) weakest gauge, (c) band-
+- **Q1 (OQ-413)** Default order: proposal (a) average of the three discounts. Alternatives: (b) weakest gauge, (c) band-
   relative distance.
-- **Q2 (OQ-402)** Fund/major-holder buying: proposal not in the score; follow-up questions to F184, «bought by funds»
+- **Q2 (OQ-414)** Fund/major-holder buying: proposal not in the score; follow-up questions to F184, «bought by funds»
   column to backlog. Alternative: a combined score now.
-- **Q3 (OQ-403)** Count: proposal the number in the question (1–20), else 10 in text; the card lists all green shares
+- **Q3 (OQ-415)** Count: proposal the number in the question (1–20), else 10 in text; the card lists all green shares
   (≤100). Alternative: card shows only the first N.
-- **Q4 (OQ-404)** Extra filters (liquidity, P/E outliers): proposal none beyond F184's 7-day price rule; backlog.
+- **Q4 (OQ-416)** Extra filters (liquidity, P/E outliers): proposal none beyond F184's 7-day price rule; backlog.
   Alternative: minimum trading value of the last 20 days.
-- **Q5 (OQ-405)** Generic «سهام ارزان / زیر ارزش» paraphrases (no buyer, no share) go to this answer through F189:
+- **Q5 (OQ-417)** Generic «سهام ارزان / زیر ارزش» paraphrases (no buyer, no share) go to this answer through F189:
   proposal yes. Alternative: only questions that say «سه‌سبز» or «عقربه».

@@ -25,7 +25,8 @@ public sealed class MarketOptionsController(
     IOptionChainAnalyticsUseCase? chainAnalytics = null,
     IUnderlyingVolatilityUseCase? volatility = null,
     IOptionScenarioUseCase? scenarios = null,
-    IOptionScreenerUseCase? screener = null) : ControllerBase
+    IOptionScreenerUseCase? screener = null,
+    IOptionUnderlyingsUseCase? underlyings = null) : ControllerBase
 {
     /// <summary>
     /// Feature 172: listed contracts filtered and ordered from the latest daily snapshot, with the current book and open
@@ -278,10 +279,24 @@ public sealed class MarketOptionsController(
         };
     }
 
-    /// <summary>Feature 168: symbols that have at least one unexpired listed option; used to show option entry points.</summary>
+    /// <summary>
+    /// Feature 168: symbols that have at least one unexpired listed option; used to show option entry points. Feature 188
+    /// part A: with <c>detail=true</c>, one row per underlying with its call and put counts, expiries, put open interest
+    /// and puts with an ask in a current book, ordered by put open interest. Without it the response is unchanged.
+    /// Read-only market data, not charged.
+    /// </summary>
     [HttpGet("underlyings")]
-    public async Task<ActionResult<IReadOnlyList<string>>> GetUnderlyings(CancellationToken cancellationToken) =>
-        Ok(await snapshotReader.ListUnderlyingSymbolsAsync(cancellationToken));
+    [ProducesResponseType<IReadOnlyList<string>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<OptionUnderlyingsAnalysis>(StatusCodes.Status200OK)]
+    public async Task<ActionResult> GetUnderlyings(
+        [FromQuery] bool detail = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (!detail || underlyings is null)
+            return Ok(await snapshotReader.ListUnderlyingSymbolsAsync(cancellationToken));
+        var outcome = await underlyings.ExecuteAsync(new OptionUnderlyingsQuery(), cancellationToken);
+        return Ok(outcome.Analysis ?? new OptionUnderlyingsAnalysis(OptionUnderlyingsSide.Any, null, [], 0, null));
+    }
 
     private const int MaxQuantity = 100_000;
 

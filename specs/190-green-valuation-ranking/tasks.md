@@ -1,6 +1,6 @@
 # Tasks: Ranking Of All-Green Shares
 
-Status: Gate A: Approved by Kamran on 2026-12-07 (decision card «تأیید با پیشنهادها»: OQ-401–OQ-405 as proposed). Gate B: Approved by Kamran on 2026-12-07 (decision card «تأیید Gate B»)
+Status: Gate A: Approved by Kamran on 2026-12-07 (decision card «تأیید با پیشنهادها»: OQ-413–OQ-417 as proposed). Gate B: Approved by Kamran on 2026-12-07 (decision card «تأیید Gate B»)
 
 ## Feature Folder
 
@@ -66,7 +66,7 @@ One PR into `develop`.
       baseline; none in touched files); `npm run test` 3 failures + 3 browser-script suites, all in files this feature
       does not touch (markdown-message, monthly-product-trend-chart, fa-terminology; esbuild browser scripts).
 - [x] Acceptance criteria AC-01–AC-09 checked; AC-10 left for the owner's production check.
-- [x] `specs/README.md` index entry; `specs/backlog.md` item 14 closed by this feature; new backlog lines (OQ-402 column,
-      OQ-404 filters, band-relative distance).
+- [x] `specs/README.md` index entry; `specs/backlog.md` item 14 closed by this feature; new backlog lines (OQ-414 column,
+      OQ-416 filters, band-relative distance).
 - [~] `CHANGELOG.md` `[Unreleased]`: a Persian user-facing line, held until the switch is turned on (the answer is not
       visible while `GreenValuationRanking:Enabled` is off).

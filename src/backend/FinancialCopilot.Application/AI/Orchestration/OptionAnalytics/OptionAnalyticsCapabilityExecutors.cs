@@ -66,6 +66,40 @@ public sealed class OptionVolatilityCapabilityExecutor(
 }
 
 /// <summary>
+/// Feature 188 part A: the underlyings that have listed options («نمادهای دارای اختیار فروش»), or the row of one named
+/// symbol («آیا شگل اختیار فروش دارد؟»). Free (OQ-401): the billing status of a list is an informational reply, and a
+/// symbol without options gets the no-options sentence (no data, not charged; AC-A02).
+/// </summary>
+public sealed class OptionUnderlyingsCapabilityExecutor(
+    IOptionUnderlyingsUseCase useCase,
+    ICanonicalQueryEntityResolver entityResolver) : IConversationalCapabilityExecutor
+{
+    public string CapabilityCode => OptionAnalyticsCapability.UnderlyingsCode;
+
+    public async Task<CapabilityExecutionResult> ExecuteAsync(
+        ValidatedQueryFrame frame,
+        QueryExecutionContext context,
+        CancellationToken cancellationToken)
+    {
+        var side = OptionAnalyticsRequest.ParseUnderlyingsSide(frame.Value(QuerySlotType.MetricSet));
+        var symbolText = frame.Value(QuerySlotType.CompanyOrSymbol);
+        string? symbol = null;
+        if (!string.IsNullOrWhiteSpace(symbolText))
+        {
+            var entity = frame.Slots.FirstOrDefault(slot => slot.Type == QuerySlotType.CompanyOrSymbol)?.CanonicalEntity;
+            if (entity is null && await entityResolver.ResolveMentionAsync(symbolText, cancellationToken) is EntityResolutionResult.Resolved resolved)
+                entity = resolved.Entity;
+            symbol = entity?.DisplaySymbol ?? symbolText;
+        }
+
+        var outcome = await useCase.ExecuteAsync(new OptionUnderlyingsQuery(side, symbol), cancellationToken);
+        return outcome.Analysis is { } analysis
+            ? Success(frame, new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Underlyings, Underlyings: analysis))
+            : NoData(frame, new OptionAnalyticsUnavailable(symbol ?? string.Empty, OptionAnalyticsKind.Underlyings, OptionAnalyticsFailure.NoOptionContracts));
+    }
+}
+
+/// <summary>
 /// OQ-196: an option analytics answer with figures costs one credit, per capability. Clarifications and answers
 /// without figures are free.
 /// </summary>

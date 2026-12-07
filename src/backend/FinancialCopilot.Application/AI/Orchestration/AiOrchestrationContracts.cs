@@ -56,6 +56,9 @@ public enum DetectedIntent
     GreenValueMajorHolderBuyers,
     // Feature 187: the funds of one category (V2).
     FundCategoryList,
+    // Feature 188 part A: the underlyings that have listed options (V2).
+    OptionUnderlyings,
+    // Feature 190: the ranking of all-green shares (V2).
     GreenValuationRanking
 }
 

@@ -27,7 +27,7 @@ M
 - `specs/190-green-valuation-ranking/design-proposal.md` (approved at Gate A on 2026-12-07)
 - `specs/184-green-valuation-buyers/user-story.md` (all-green rule, screen, card conventions, billing)
 - `specs/189-free-form-question-routing/user-story.md` (rewrite targets, meaning words, round-trip test)
-- `specs/open-questions.md`: OQ-193 (neutral wording), OQ-377 (screener question), OQ-401–OQ-405 (this feature)
+- `specs/open-questions.md`: OQ-193 (neutral wording), OQ-377 (screener question), OQ-413–OQ-417 (this feature)
 - Code: `Domain/Financial/Valuation/ValuationVerdict.cs`, `Application/FinancialData/GreenValueBuyers/GreenValuationScreen.cs`,
   `Application/AI/Orchestration/GreenValueBuyers/GreenValueBuyersIntentRules.cs`,
   `Application/AI/Orchestration/FollowUps/GreenValueBuyersFollowUps.cs`,
@@ -60,8 +60,8 @@ answers it on web `/chat`, phone `/m` and Telegram.
 
 ## Out Of Scope
 
-- Fund or major-holder buying in the score (OQ-402) → backlog («bought by funds» column).
-- Band-relative distance (alternative (c)), liquidity or P/E-outlier filters (OQ-404) → backlog.
+- Fund or major-holder buying in the score (OQ-414) → backlog («bought by funds» column).
+- Band-relative distance (alternative (c)), liquidity or P/E-outlier filters (OQ-416) → backlog.
 - Gauge history («green last month») — backlog item 15.
 - Stock screener (`stock_screening`) changes.
 
@@ -72,13 +72,13 @@ answers it on web `/chat`, phone `/m` and Telegram.
    `Pe = (peMean − pe) / peMean`, `Ps = (psMean − ps) / psMean`, `Equilibrium = (median − price) / median`, each a
    fraction in (0, 1]; `Average` = arithmetic mean of the three; `Weakest` = the smallest. Exact decimals; rounding only
    at display (one decimal of a percent).
-2. **Orders.** `GreenRankingOrder`: `Average` (default, OQ-401), `Weakest`, `Pe`, `Ps`, `Equilibrium`. Each orders by its
+2. **Orders.** `GreenRankingOrder`: `Average` (default, OQ-413), `Weakest`, `Pe`, `Ps`, `Equilibrium`. Each orders by its
    discount descending; ties by symbol (ordinal). The order is the only ranking rule; no other weight.
 3. **Use case.** `GetGreenValuationRankingUseCase.ExecuteAsync(GreenRankingRequest(order, count), ct)` reads
    `IGreenValuationScreen` (no new data source, same cache), builds one discount per share, orders them and returns the
    card and the first `count` rows for the text. Empty state: no green share today → a free sentence without a card
    («امروز هیچ سهمی هر سه عقربه‌اش سبز نیست.») with the coverage line.
-4. **Count (OQ-403).** The number named in the question (Persian/Arabic/Latin digits and the words یک…بیست, e.g. «سه»,
+4. **Count (OQ-415).** The number named in the question (Persian/Arabic/Latin digits and the words یک…بیست, e.g. «سه»,
    «۵», «ده»), clamped to 1–20; none named → 10. The card always lists all green shares up to 100 rows, then
    «و n سهم دیگر»; the first `count` rows are marked.
 5. **Routing (fixed rules).** `GreenValuationRankingIntentRules.TryMatch(message)` returns (order, count) when the
@@ -88,7 +88,7 @@ answers it on web `/chat`, phone `/m` and Telegram.
    that gauge; otherwise `Average`. The rules run right after the F184 rules. A message naming a resolvable share is
    not taken (it stays with `valuation_gauges`). Existing examples of `valuation_gauges`, `green_value_fund_buyers`,
    `green_value_major_holder_buyers`, `stock_screening` route as before.
-6. **Rewrite target (Feature 189, OQ-405).** Registry definition with `RewriteHints`: «سهام ارزان / زیر ارزش / ارزنده
+6. **Rewrite target (Feature 189, OQ-417).** Registry definition with `RewriteHints`: «سهام ارزان / زیر ارزش / ارزنده
    بازار (بدون نام سهم و بدون خریدار)» · «کدام سهم‌ها سه‌سبزند» · «رتبه‌بندی یا فهرست سه‌سبزها»; example
    «کدام سهم‌ها سه‌سبزند؟». Listed only while the switch is on. The F189 round-trip test covers it. The prompt's
    «ارزان» note gains: with no share and no buyer word → this answer.
@@ -105,7 +105,7 @@ answers it on web `/chat`, phone `/m` and Telegram.
    میانگین؛ میانگین ۴۳٫۳٪»), coverage line, valuation-time line, no-advice line. Used for Telegram, history and copy.
 10. **Neutral wording (OQ-193).** Card, text and follow-ups never contain «بهترین», «برترین», «پیشنهاد», «توصیه به خرید»,
     «بخرید», «فرصت خرید». A unit test checks the composer and card labels against this list.
-11. **Follow-ups (OQ-402).** «کدام صندوق‌ها سهام سه‌سبز خریدند؟» and «کدام سهامداران عمده سهام سه‌سبز خریدند؟», each
+11. **Follow-ups (OQ-414).** «کدام صندوق‌ها سهام سه‌سبز خریدند؟» and «کدام سهامداران عمده سهام سه‌سبز خریدند؟», each
     only when its F184 switch is on.
 12. **Billing and switch.** 1 credit when the card has at least one row; the empty state is free. Switch
     `GreenValuationRanking:Enabled` (default false) through `ChatCapabilityAvailability`.
@@ -177,4 +177,4 @@ Web `/chat` and phone `/m`: the card in requirement 8. Telegram: the text answer
 
 - The screen's green set (Feature 184) is correct; this feature does not re-judge green.
 - Price-vs-median discounts are usually larger than ratio discounts, so the average leans on the equilibrium gauge;
-  accepted at Gate A (OQ-401), the card's sort selector is the remedy.
+  accepted at Gate A (OQ-413), the card's sort selector is the remedy.

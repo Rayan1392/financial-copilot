@@ -14,6 +14,12 @@
 
 - پرسش‌هایی مثل «بزرگان بازار در حال خریدن کدام سهام ارزان هستند؟» دیگر به پاسخ کلی «لطفاً اطلاعات بیشتری … بنویسید» ختم نمی‌شوند و به پاسخ آمادهٔ سهامداران عمده و سهام سه‌سبز می‌رسند.
 
+## [1.68.1] - 2026-12-07
+
+### Fixed
+
+- ورود از تحلیل‌اپ: کاربری که اشتراک پولی خریده بود و اعتبار رایگانش با موجودی کیف پولش نمی‌خواند، به‌جای ورود به Sapio صفحهٔ «ورود ناموفق» می‌دید. این کاربران حالا بدون خطا وارد می‌شوند و اشتراک پولی‌شان فعال می‌شود.
+
 ## [1.68.0] - 2026-12-07
 
 ### Added
@@ -1153,7 +1159,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.68.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.68.1...develop
+[1.68.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.68.0...v1.68.1
 [1.68.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.67.0...v1.68.0
 [1.67.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.1...v1.67.0
 [1.66.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.66.0...v1.66.1

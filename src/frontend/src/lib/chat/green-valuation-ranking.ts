@@ -130,7 +130,7 @@ export function discountOf(row: GreenValuationRankingRow, order: GreenRankingOrd
 /** The order chips' short labels. */
 export const ORDER_LABELS: Record<GreenRankingOrder, string> = {
   average: "میانگین فاصله",
-  weakest: "ضعیف‌ترین عقربه",
+  weakest: "کمترین فاصله",
   pe: "P/E",
   ps: "P/S",
   equilibrium: "قیمت تعادلی",
@@ -139,7 +139,7 @@ export const ORDER_LABELS: Record<GreenRankingOrder, string> = {
 /** The sort line's labels (the same wording as the text answer). */
 export const ORDER_SORT_LINES: Record<GreenRankingOrder, string> = {
   average: "میانگین فاصله از میانگین تاریخی",
-  weakest: "ضعیف‌ترین عقربه",
+  weakest: "کمترین فاصله از سه عقربه",
   pe: "فاصلهٔ P/E از میانگین",
   ps: "فاصلهٔ P/S از میانگین",
   equilibrium: "فاصله از قیمت تعادلی",
@@ -180,7 +180,7 @@ export function gaugeRatioText(value: number): string {
 
 export type GaugeKey = "pe" | "ps" | "equilibrium";
 
-/** The gauge with the smallest discount (the one «ضعیف‌ترین عقربه» sorts by); P/E first on a tie. */
+/** The gauge with the smallest discount (the one «کمترین فاصله» sorts by); P/E first on a tie. */
 export function weakestGauge(row: GreenValuationRankingRow): GaugeKey {
   const candidates: [GaugeKey, number][] = [
     ["pe", row.peDiscount],

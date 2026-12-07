@@ -435,6 +435,15 @@ This list is illustrative only. EPS, P/E, margins, growth measures, and cash-flo
 - **IV percentile (صدک نوسان ضمنی):** the share of the window's values that are strictly below the latest.
 - **Option screen (غربال اختیار معامله):** a list of contracts from the latest snapshot that pass the user's filters, sorted by one figure (by default open interest, descending). It describes contracts; it does not recommend them.
 
+## Protective Put Hedge (Feature 188)
+
+- **Hedge (پوشش ریسک):** puts bought against a holding of the underlying so that the position's loss at expiry is limited. Details: `docs/option-hedge-optimizer.md`.
+- **Net floor (کف خالص):** per share, what a bought put guarantees at expiry after fees: K(1 − f_e − τ) − p(1 + f_t), Feature 168's effective sale price.
+- **Maximum protection (بیشترین پوشش):** the hedge with the lowest achievable maximum loss of the whole position at expiry, within the holding and the book's ask depth.
+- **Zero-loss protection (پوشش بدون زیان):** the cheapest hedge whose maximum loss at expiry is zero on a baseline (today's value or the entry price), or the minimum achievable loss when that is impossible.
+- **Sampled Pareto Frontier (مرز کارای نمونه‌برداری‌شده):** hedges sampled every 1% of today's value, each the cheapest for its loss and then the most protective for that cost.
+- **Certified point (نقطهٔ اثبات‌شده):** a frontier point whose two solves are both proven optimal; other points are approximate and carry their gap.
+
 ## Option Practice (Feature 174)
 
 Own bounded context. Virtual rial and simulated orders for learning; it reads the option tables through an

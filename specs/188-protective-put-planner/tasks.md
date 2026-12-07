@@ -58,7 +58,7 @@ Slice 1 notes (2026-12-07):
 
 ### 2. Domain foundations (slice 2)
 
-- [ ] 2.1 One owner of the put formulas: `OptionTradingCosts.PutFloor(strike)` = K(1 − f_e − τ) and
+- [x] 2.1 One owner of the put formulas: `OptionTradingCosts.PutFloor(strike)` = K(1 − f_e − τ) and
   `PutEffectiveSalePrice(strike, ask)`; `OptionComparisonPolicy` put view calls them; all 168 tests unchanged.
 - [ ] 2.2 `HedgeScale`: integer scaling of rates (≤ 6 decimals, validated), conversion of b_i, k_i, w_i, Q, B, T to
   `long`, sums in `Int128`, overflow guard that rejects (never wraps) inputs beyond range; exact rational type for

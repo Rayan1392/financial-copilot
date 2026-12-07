@@ -61,20 +61,21 @@ Other table answers (ratios, value search, multi-company statement comparison), 
       typed result (same drawing function, same chart setting `QuarterlyFinancialTable:ShowChart`; banks always with chart).
 - [ ] AC2: «صورت وضعیت مالی فاذر» sends the web balance-sheet download picture (default view, no comparison column).
 - [ ] AC3: «جریان وجه نقد اخابر» sends the web cash-flow download picture.
-- [ ] AC4: The caption has the title, period and unit lines only, plus the same suggested-action buttons as today, and fits
+- [x] AC4: The caption has the title, period and unit lines only, plus the same suggested-action buttons as today, and fits
       1024 characters; no `<br>` and no `|` appears in any message.
-- [ ] AC5: When the PNG is over 10 MB, or width + height > 10000 px, or the aspect ratio > 20, it is sent with
+- [ ] AC5 (switch `TelegramStatementImages:DocumentDeliveryEnabled`, off until the gateway is redeployed): When the PNG is over 10 MB, or width + height > 10000 px, or the aspect ratio > 20, it is sent with
       `sendDocument` as `<symbol>-<kind>.png` with the same caption and buttons.
-- [ ] AC6: When the bundle is missing, Chromium is busy beyond its wait, times out (20 s), or returns no valid PNG, a
+- [x] AC6: When the bundle is missing, Chromium is busy beyond its wait, times out (20 s), or returns no valid PNG, a
       warning is logged with the statement kind and failure reason, and a text fallback without `|` or `<br>` is sent.
-- [ ] AC7: The web «دانلود تصویر» buttons produce the same file as before (existing frontend tests and browser PNG
+- [x] AC7: The web «دانلود تصویر» buttons produce the same file as before (existing frontend tests and browser PNG
       scripts pass unchanged).
-- [ ] AC8: The rendered page loads nothing from the network (CSP `default-src 'none'`, all script/fonts/data inline).
-- [ ] AC9: The monthly trend Telegram image works as before (shared browser runner refactor keeps its behavior).
+- [x] AC8: The rendered page loads nothing from the network (CSP `default-src 'none'`, all script/fonts/data inline).
+- [x] AC9: The monthly trend Telegram image works as before (shared browser runner refactor keeps its behavior).
 
 ## Assumptions
 
 - Telegram answers are rendered in the API container (as `TelegramAssistantController` runs there), which already has
   `chromium-headless-shell`.
-- The gateway on the Linode host must be redeployed for AC5; until then a document send fails and the text fallback of
-  AC6 is used for those rare images.
+- The gateway on the Linode host must be redeployed for AC5. The gateway, not the API, sends the reply, so the API cannot
+  see a failed send: while `TelegramStatementImages:DocumentDeliveryEnabled` is off (default), a picture too large for a
+  photo is not attempted and the text fallback of AC6 is sent.

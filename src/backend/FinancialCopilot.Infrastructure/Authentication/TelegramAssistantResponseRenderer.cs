@@ -15,7 +15,9 @@ public sealed class TelegramAssistantResponseRenderer(
     ILogger<TelegramAssistantResponseRenderer> logger,
     IOptions<ComprehensiveAnalysisPresentationOptions>? comprehensiveAnalysisPresentation = null,
     // Feature 173: the options guide address added as the last line of option answers; null or empty adds none.
-    IOptions<FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions>? optionAnswers = null) : ITelegramAssistantResponseRenderer
+    IOptions<FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions>? optionAnswers = null,
+    // Feature 191: the web download picture of a statement answer; null sends the readable text instead.
+    ITelegramFinancialStatementImageRenderer? statementImageRenderer = null) : ITelegramAssistantResponseRenderer
 {
     private string? OptionGuideUrl => optionAnswers?.Value.GuideUrl;
 
@@ -162,6 +164,13 @@ public sealed class TelegramAssistantResponseRenderer(
         if (response.ScannerTable?.SalesGrowthMetadata is not null)
         {
             return RenderSalesGrowthScanner(response, response.ScannerTable);
+        }
+
+        // Feature 191: a statement answer the web shows as a card goes out as the card's download picture.
+        if (FinancialStatementImageSelection.Select(response.FinancialStatementTableResult) is { } statementKind &&
+            !response.ClarificationRequired)
+        {
+            return RenderFinancialStatement(response, response.FinancialStatementTableResult!, statementKind);
         }
 
         var builder = new StringBuilder();
@@ -533,6 +542,46 @@ public sealed class TelegramAssistantResponseRenderer(
                 parts.Count,
                 part,
                 Media: index == 0 ? media : null))
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Feature 191: the web «دانلود تصویر» picture with a caption of title, period and unit (then usage and
+    /// suggestions); when the picture cannot be made, the text answer without markdown tables or `<br>`.
+    /// </summary>
+    private IReadOnlyList<TelegramAssistantRenderedMessage> RenderFinancialStatement(
+        AiQueryResponse response,
+        FinancialStatementTableResult result,
+        FinancialStatementImageKind kind)
+    {
+        TelegramAssistantMediaAttachment? media = null;
+        if (statementImageRenderer is not null)
+        {
+            try
+            {
+                media = statementImageRenderer.Render(result, kind);
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    exception,
+                    "Telegram {StatementKind} statement image rendering failed ({FailureType}); returning the text fallback.",
+                    kind,
+                    exception.GetType().Name);
+            }
+        }
+
+        var builder = new StringBuilder(media is null
+            ? TelegramFinancialStatementText.PlainText(response.TextAnswer ?? result.RenderedAnswer)
+            : TelegramFinancialStatementText.Caption(result, kind)).AppendLine();
+        AppendUsage(builder, response);
+        AppendSuggestedActions(builder, response);
+
+        var parts = SplitText(EscapeMarkdownV2(builder.ToString().Trim()),
+            media is null ? TelegramMessageLimit : TelegramPhotoCaptionLimit);
+        return parts
+            .Select((part, index) => new TelegramAssistantRenderedMessage(
+                index + 1, parts.Count, part, Media: index == 0 ? media : null))
             .ToArray();
     }
 

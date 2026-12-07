@@ -169,7 +169,27 @@ function strokeMonotoneCurve(context: CanvasRenderingContext2D, run: { x: number
 }
 
 export async function downloadQuarterlyFinancialTableImage(model: QuarterlyFinancialTableModel, showChart = false) {
-  const scale = Math.max(2, window.devicePixelRatio || 1);
+  const date = exportDate();
+  const canvas = renderQuarterlyFinancialTableCanvas(
+    model,
+    showChart,
+    Math.max(2, window.devicePixelRatio || 1),
+    date,
+  );
+  const safeSymbol = safeFileSymbol(model.symbol);
+  await downloadCanvasPng(
+    canvas,
+    `\u062c\u062f\u0648\u0644-\u0645\u0627\u0644\u06cc-\u0641\u0635\u0644\u06cc${safeSymbol ? `-${safeSymbol}` : ""}-${date.replaceAll("/", "-")}.png`,
+  );
+}
+
+/** Draws the quarterly report download picture; the web download and the Telegram image both use it. */
+export function renderQuarterlyFinancialTableCanvas(
+  model: QuarterlyFinancialTableModel,
+  showChart: boolean,
+  scale: number,
+  date: string = exportDate(),
+): HTMLCanvasElement {
   const rowHeight = 54;
   const headerHeight = 104;
   const periodHeaderHeight = 78;
@@ -200,7 +220,6 @@ export async function downloadQuarterlyFinancialTableImage(model: QuarterlyFinan
   context.fillStyle = "#fffdf8";
   context.fillRect(0, 0, WIDTH, height);
 
-  const date = exportDate();
   drawBrandHeader(context, WIDTH, PAD, date);
 
   const headerTop = PAD + BRAND_HEIGHT;
@@ -322,8 +341,5 @@ export async function downloadQuarterlyFinancialTableImage(model: QuarterlyFinan
 
   const footerTop = tableBottom + noteHeight + 25;
   drawBrandFooter(context, WIDTH, PAD, footerTop, "گزارش مالی فصلی");
-
-  const safeSymbol = safeFileSymbol(model.symbol);
-  await downloadCanvasPng(canvas,
-    `\u062c\u062f\u0648\u0644-\u0645\u0627\u0644\u06cc-\u0641\u0635\u0644\u06cc${safeSymbol ? `-${safeSymbol}` : ""}-${date.replaceAll("/", "-")}.png`);
+  return canvas;
 }

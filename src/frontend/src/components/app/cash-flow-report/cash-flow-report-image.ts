@@ -232,6 +232,15 @@ function hasFlowChart(result: CashFlowReportResult) {
 }
 
 export async function downloadCashFlowReportImage(result: CashFlowReportResult) {
+  const outputCanvas = await renderCashFlowReportCanvas(result);
+  const symbol = safeFileSymbol(result.company.symbol ?? "report") || "report";
+  await downloadCanvasPng(outputCanvas, `cash-flow-${toPersianDigits(symbol)}.png`);
+}
+
+/** Draws the cash flow download picture; the web download and the Telegram image both use it. */
+export async function renderCashFlowReportCanvas(
+  result: CashFlowReportResult,
+): Promise<HTMLCanvasElement> {
   await document.fonts?.ready;
   const pad = 28;
   const labelWidth = 250;
@@ -562,6 +571,5 @@ export async function downloadCashFlowReportImage(result: CashFlowReportResult) 
     width,
     outputHeight,
   );
-  const symbol = safeFileSymbol(result.company.symbol ?? "report") || "report";
-  await downloadCanvasPng(outputCanvas, `cash-flow-${toPersianDigits(symbol)}.png`);
+  return outputCanvas;
 }

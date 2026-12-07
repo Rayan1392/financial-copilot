@@ -18,6 +18,7 @@ import {
   cashFlowStateLabel,
   formatCashFlowAmount,
   formatCashFlowPercent,
+  isRenderableCashFlowReport,
 } from "./cash-flow-report-model";
 import type { CashFlowReportResult, CashFlowReportRow } from "./cash-flow-report-types";
 
@@ -356,7 +357,7 @@ export function CashFlowReport({ result }: { result: CashFlowReportResult }) {
     });
   }, [columns, result.sections]);
 
-  if (result.outcome !== "available") {
+  if (!isRenderableCashFlowReport(result)) {
     return (
       <section
         className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700"

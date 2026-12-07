@@ -109,17 +109,17 @@ texts appear in the existing preview list.
 
 ## Acceptance Criteria
 
-- [ ] AC-01 Each committed fixture of the 7 categories (A empty equity, A «طی آبان ماه», B no equity sheet, C date
+- [x] AC-01 Each committed fixture of the 7 categories (A empty equity, A «طی آبان ماه», B no equity sheet, C date
       forms, C hidden stale sheet, D oversized sheet, E `.xls`) previews with no Blocking issue, period 1405/08/30.
-- [ ] AC-02 The opt-in test over all 36 local files: no Blocking issue and period in Aban 1405 for every file.
-- [ ] AC-03 فرا الگوریتم and ریتون get period 1405/08/30 and `HIDDEN_SHEETS_IGNORED`.
-- [ ] AC-04 Dara Yekom: period 1405/08/30 from the portfolio sheets; Warning for the helper sheet's 1404/03/31.
-- [ ] AC-05 صدف and جهش: no raw English message; sheets read; a skipped sheet (if any) named in Persian.
-- [ ] AC-06 هورسان and زرگر `.xls`: lines and period equal to the same workbook re-saved as `.xlsx` (test-only conversion).
-- [ ] AC-07 Equity regression (FR-12) green for 7 equity fixtures.
-- [ ] AC-08 Consistency checks still fire: a fixture row edited in a test copy raises `ROW_NOT_RECONCILED` / `SECTION_TOTAL_MISMATCH`.
-- [ ] AC-09 Codal fetch accepts an `.xls` download; attachment parser reads the saved 2026-12-06 page.
-- [ ] AC-10 Rebuild of a stored `.xls` report re-reads it.
+- [x] AC-02 The opt-in test over all 36 local files: no Blocking issue and period in Aban 1405 for every file.
+- [x] AC-03 فرا الگوریتم and ریتون get period 1405/08/30 and `HIDDEN_SHEETS_IGNORED`.
+- [x] AC-04 Dara Yekom: period 1405/08/30 from the portfolio sheets; Warning for the helper sheet's 1404/03/31.
+- [x] AC-05 صدف and جهش: no raw English message; sheets read; a skipped sheet (if any) named in Persian.
+- [x] AC-06 هورسان and زرگر `.xls`: lines and period equal to the same workbook re-saved as `.xlsx` (test-only conversion).
+- [x] AC-07 Equity regression (FR-12) green for 7 equity fixtures.
+- [x] AC-08 Consistency checks still fire: a fixture row edited in a test copy raises `ROW_NOT_RECONCILED` / `SECTION_TOTAL_MISMATCH`.
+- [x] AC-09 Codal fetch accepts an `.xls` download; attachment parser reads the saved 2026-12-06 page.
+- [x] AC-10 Rebuild of a stored `.xls` report re-reads it.
 
 ## Assumptions
 

@@ -91,3 +91,21 @@ An issue/redeem fund (no exchange symbol, e.g. «مشترک پیشرو مفید�
   Production on 2026-12-05 had none (147 funds, all with a symbol and an instrument).
 
 See `specs/179-fund-portfolio-answers/changes/unlisted-funds/`.
+
+## Monthly workbook reading rules (BUG-116, 2026-12-07)
+
+- **Formats.** The monthly import reads `.xlsx` and Excel 97–2003 `.xls` (BIFF8, through ExcelDataReader). The format is
+  told by the first bytes (`PK` / `D0 CF 11 E0`), never by the file name; manual upload, «دریافت از کدال», reprocess
+  and rebuild all go through the same reader. A `.xls` has no formula text, so total assets come from value ÷ weight.
+- **Hidden sheets** are never read: Codal workbooks keep old copies of holdings sheets (1403–1404) hidden. An Info issue
+  `HIDDEN_SHEETS_IGNORED` names them.
+- **Period.** The period end is the date most visible holdings and deposits sheets give, from titles with «منتهی به» or
+  «به تاریخ» (numeric or «۳۰ آبان (ماه) ۱۴۰۵»), else from the table's date row. A cover or other title-only sheet is
+  used only when no such sheet has a date. Disagreement → Warning `PERIOD_CONFLICT`; a day past the month's end is
+  read as the last day (Warning `PERIOD_DAY_CLAMPED`).
+- **Non-equity funds.** A file is blocked only when no section (holdings or deposits) is read, or when an equity
+  sheet with share rows cannot be read. A missing or empty equity table is a Warning. Real-estate and project tables
+  are not read (Warning `UNSUPPORTED_ASSET_TABLE`).
+- **Limits** count real cells (a value or a formula). A sheet still over a limit is skipped with Error
+  `SHEET_SKIPPED_LIMIT`; the rest of the file is read.
+- **Codal attachments page.** Since December 2026 the `onclick` quotes are written as `&#39;`; both forms are read.

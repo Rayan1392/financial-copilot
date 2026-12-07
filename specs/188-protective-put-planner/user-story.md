@@ -33,7 +33,7 @@ L (part A: S; part B: L+)
   `ContractAnalyticsCalculator.cs` (`OptionTradingCosts`, `ListedOptionTerms`), `Application/AI/Orchestration/OptionAnalytics/*`,
   `API/Controllers/MarketOptionsController.cs`, `src/frontend/src/lib/chat/use-option-underlyings.ts`,
   `src/frontend/src/lib/chat/symbol-prompts.ts`
-- Open questions: OQ-400 to OQ-411 in `specs/open-questions.md`
+- Open questions: OQ-401 to OQ-412 in `specs/open-questions.md`
 - Golden script: `tests/fixtures/option-hedge/golden-search.py`
 
 ## Standards Source Of Truth
@@ -55,7 +55,7 @@ And, as any user, I want to ask which symbols have options (part A).
 A user asked (2026-12-06) which put to buy, how many, and at what cost to protect «۳۰۰ میلیون اخابر»; many traders and
 fund managers skip hedging because choosing among many puts takes calculation. Sapio already stores every contract,
 the five-level book and the fees (167–172). This feature turns that data into exact, certified hedge results, neutral
-in wording (OQ-193, OQ-409).
+in wording (OQ-193, OQ-410).
 
 ## Scope
 
@@ -63,7 +63,7 @@ Part A (design "Part A"): underlyings list capability, `underlyings?detail=true`
 Part B (design B.1–B.11): inputs and units, items from current books, exact solver for P1–P3 with statuses and gaps,
 Sampled Pareto Frontier with certification, aggregate position limit, request budget, strategy-position engine
 (generalized 171), use case, POST API, chat capability `option_hedge`, web card, Telegram text, billing, benchmarks,
-CP-SAT oracle tests, CP-SAT production adapter only if the custom solver fails (OQ-411).
+CP-SAT oracle tests, CP-SAT production adapter only if the custom solver fails (OQ-412).
 
 ## Out Of Scope
 
@@ -75,7 +75,7 @@ reminders, refresh button, model-written text.
 
 1. **Part A** exactly as design "Part A" and AC-A01..A05.
 2. **Inputs** as design B.1: only underlying and holding required; budget, acceptable loss, horizon optional and never
-   asked; amount reading OQ-408; units OQ-402.
+   asked; amount reading OQ-409; units OQ-403.
 3. **Items and eligibility** as B.2; all eligible puts of all expiries evaluated; only current-book ask levels are items.
 4. **Objective, signed outcome and display** as B.3.
 5. **Problems, arithmetic, bounds, search, gaps, statuses, budget, frontier, ties, empty cases, statements** as B.4.1–B.4.7.
@@ -156,4 +156,4 @@ Part B: AC-B01..AC-B17 of the design, plus:
 - A production snapshot of option chains (market data only, no user data) can be exported read-only for the
   representative benchmark; the owner runs or approves that read.
 - `Google.OrTools` 9.15.6755 (Apache-2.0) is acceptable as a test dependency, and as a production dependency only under
-  OQ-411's fallback.
+  OQ-412's fallback.

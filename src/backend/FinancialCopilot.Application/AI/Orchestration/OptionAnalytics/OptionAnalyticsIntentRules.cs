@@ -13,7 +13,7 @@ public static class OptionAnalyticsCapability
     /// <summary>Feature 172: contracts filtered and ordered across underlyings.</summary>
     public const string ScreenCode = "option_screen";
 
-    /// <summary>Feature 188 part A: the underlyings that have listed options. Free (OQ-400).</summary>
+    /// <summary>Feature 188 part A: the underlyings that have listed options. Free (OQ-401).</summary>
     public const string UnderlyingsCode = "option_underlyings";
 
     public static bool IsAnalyticsCode(string? code) =>

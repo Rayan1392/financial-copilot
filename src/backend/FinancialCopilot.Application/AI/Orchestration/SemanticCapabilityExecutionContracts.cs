@@ -313,7 +313,7 @@ public static class SemanticBillingCompletionStatus
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.Options.OptionComparison options } when options.HasRows()
             => OptionComparisonBillingPolicy.AnsweredStatus,
-        // Feature 188 part A (OQ-400): the list of underlyings with options is free.
+        // Feature 188 part A (OQ-401): the list of underlyings with options is free.
         { Payload: FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics
             {
                 Kind: FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Underlyings

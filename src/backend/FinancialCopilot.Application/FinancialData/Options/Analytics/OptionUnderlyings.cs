@@ -3,7 +3,7 @@ using FinancialCopilot.Domain.Financial.Services;
 
 namespace FinancialCopilot.Application.FinancialData.Options.Analytics;
 
-// Feature 188 part A: the underlyings that have listed options, with their counts. Read-only, free (OQ-400).
+// Feature 188 part A: the underlyings that have listed options, with their counts. Read-only, free (OQ-401).
 
 /// <summary>
 /// Stored facts of one underlying with at least one unexpired listed contract, as the reader counts them. The

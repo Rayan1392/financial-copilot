@@ -27,7 +27,7 @@ public static class AiQueryBillingOperationSelector
                 // Option analytics: one credit per answer with figures (OQ-196).
                 OptionAnalyticsCapability.ContractAnalysisCode or OptionAnalyticsCapability.VolatilityCode or
                     OptionAnalyticsCapability.ScenarioCode or OptionAnalyticsCapability.ScreenCode => DefaultOperationCode,
-                // Feature 188 part A: the underlyings list settles as an informational reply (free, OQ-400).
+                // Feature 188 part A: the underlyings list settles as an informational reply (free, OQ-401).
                 OptionAnalyticsCapability.UnderlyingsCode => DefaultOperationCode,
                 // Feature 179: one credit per fund card with rows (OQ-307).
                 FundPortfolioCapability.Code => DefaultOperationCode,

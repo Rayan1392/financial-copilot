@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCopilot.UnitTests;
 
-/// <summary>Feature 188 part A: the underlyings that have listed options (AC-A01, A02, A05; OQ-400 free).</summary>
+/// <summary>Feature 188 part A: the underlyings that have listed options (AC-A01, A02, A05; OQ-401 free).</summary>
 public sealed class OptionUnderlyings188Tests
 {
     private static readonly ConversationalCapabilityRegistry Registry = new(InitialConversationalCapabilityCatalog.Create());

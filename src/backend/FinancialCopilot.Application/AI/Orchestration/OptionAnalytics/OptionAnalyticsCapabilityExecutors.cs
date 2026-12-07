@@ -67,7 +67,7 @@ public sealed class OptionVolatilityCapabilityExecutor(
 
 /// <summary>
 /// Feature 188 part A: the underlyings that have listed options («نمادهای دارای اختیار فروش»), or the row of one named
-/// symbol («آیا شگل اختیار فروش دارد؟»). Free (OQ-400): the billing status of a list is an informational reply, and a
+/// symbol («آیا شگل اختیار فروش دارد؟»). Free (OQ-401): the billing status of a list is an informational reply, and a
 /// symbol without options gets the no-options sentence (no data, not charged; AC-A02).
 /// </summary>
 public sealed class OptionUnderlyingsCapabilityExecutor(

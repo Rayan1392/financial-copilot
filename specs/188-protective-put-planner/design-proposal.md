@@ -1,7 +1,7 @@
 # Design Proposal: Protective Put Hedge Optimizer and Underlyings With Options («بهینه‌سازی پوشش ریسک سهم با اختیار فروش»)
 
 Status: Gate A: Approved by Kamran — Part A on 2026-12-06; Part B (revision 5) on 2026-12-07 («Gate A for Feature 188 —
-Protective Put Hedge Optimizer, Revision 5, is approved. OQ-411 is approved as proposed.»). Earlier revisions of part B
+Protective Put Hedge Optimizer, Revision 5, is approved. OQ-412 is approved as proposed.»). Earlier revisions of part B
 were returned on 2026-12-06 and 2026-12-07; their review trace is kept below. Implementation follows Gate B.
 
 Source: product plan in the project's shared files (`options-hedging/plan.md`). Phase 1 of that plan: F1 (underlyings with
@@ -105,10 +105,10 @@ As approved on 2026-12-06: capability `option_underlyings`, free, switch `Option
 | Acceptable loss ℓ | optional input | never asked; when given, adds a constrained result |
 | Horizon | optional input | never asked; when given, only those expiries are optimized |
 
-- **Amount reading (OQ-408, approved):** cost word + entry price → acquisition cost, Q = ⌊A ÷ E⌋; otherwise market
+- **Amount reading (OQ-409, approved):** cost word + entry price → acquisition cost, Q = ⌊A ÷ E⌋; otherwise market
   value, Q = ⌊A ÷ S⌋; amount + entry + no basis word with E and S more than 2% apart → one free question. The header
   states the reading.
-- **Units (OQ-402):** «تومان» and «ریال» are never ambiguous; a unitless price is used only when exactly one reading lies in
+- **Units (OQ-403):** «تومان» and «ریال» are never ambiguous; a unitless price is used only when exactly one reading lies in
   [0.5 S, 2 S], otherwise one free question; a unitless amount is asked once, free. Every money input is restated in
   toman and rial.
 
@@ -311,7 +311,7 @@ Each result reports three separate facts; none is called "executable" as a whole
 The card label is «قابل خرید از دفتر سفارش امروز (ساعت X)», followed by «سقف موقعیت باز بررسی نشده» when `NotChecked`,
 and the settlement conditions. A hedge is never described as guaranteed or fully executable.
 
-**Aggregate position limit (OQ-410, revision-5 correction 4).** The configured limit L_j applies to the **total**
+**Aggregate position limit (OQ-411, revision-5 correction 4).** The configured limit L_j applies to the **total**
 contracts bought of contract j across all its book levels: Σ_{levels of j} n_i ≤ L_j. It is applied exactly by truncating
 the contract's cumulative depth: level 1 keeps min(v₁, L_j), level 2 keeps min(v₂, L_j − kept so far), and so on; later
 levels get 0. Proof of equivalence: every solution within the truncated depths respects the aggregate limit; conversely,
@@ -351,7 +351,7 @@ is «فروش اختیار اکنون» at today's bid fill when the book is cur
 
 Telegram / text: header; expiry summary (up to 4); for the open expiry: maximum protection, zero loss, three frontier
 points; notes; guide address. Labels name the objective («کمترین زیان ممکن», «زیان صفر با کمترین هزینه», «مرز کارای
-نمونه‌برداری‌شده»), never «بهترین», «مناسب», «پیشنهاد», «فرصت» (OQ-409, approved).
+نمونه‌برداری‌شده»), never «بهترین», «مناسب», «پیشنهاد», «فرصت» (OQ-410, approved).
 
 Every statement on the card and in Telegram follows the status table of B.4.7; a status other than `Optimal` is
 visible next to its figure.
@@ -532,7 +532,7 @@ Unit and golden: G1–G11 to the rial; label mapping of B.3 (loss, break-even, g
    coefficients (our scaled data already is), and returns `OPTIMAL`, `FEASIBLE`, `INFEASIBLE`, `UNKNOWN`, which map
    one-to-one to our statuses, with a deterministic search under a fixed seed and a single worker. Cost: a native
    dependency of tens of MB in the API image, an Application port plus an Infrastructure adapter (the Domain stays
-   free of it), and solver start-up overhead per call. **Decision proposed (OQ-411):** the custom exact solver in
+   free of it), and solver start-up overhead per call. **Decision proposed (OQ-412):** the custom exact solver in
    production, CP-SAT in the test project as the oracle at scale (property test 13); if the representative benchmark or
    any correctness property fails and cannot be fixed, production switches to the CP-SAT adapter behind the same port
    before release, without a new Gate A.
@@ -549,7 +549,7 @@ Unit and golden: G1–G11 to the rial; label mapping of B.3 (loss, break-even, g
 
 ## Out Of Scope
 
-Delta mode (OQ-406), share sale fees (D5), an official position-limit source (D6), hedges mixing expiries, collar,
+Delta mode (OQ-407), share sale fees (D5), an official position-limit source (D6), hedges mixing expiries, collar,
 conversion and covered-call screen (phase 2), several holdings, stored portfolio, fund hedging, proxy hedge (phase 3),
 embedded puts, exercise reminders and roll (phase 4), answer refresh button, model-written explanation.
 
@@ -557,15 +557,15 @@ embedded puts, exercise reminders and roll (phase 4), answer refresh button, mod
 
 | OQ | Question | Status |
 |---|---|---|
-| OQ-400 | Price of the underlyings list | Answered 2026-12-06: free |
-| OQ-401 | Coverage when Q is not a multiple of z | Decided 2026-12-06: ⌊Q ÷ z⌋, no over-hedging |
-| OQ-402 | Units of money inputs | Decided 2026-12-06: ask when genuinely ambiguous |
-| OQ-403 | Strike window | Decided 2026-12-06: none |
-| OQ-404 | «بیمه» in labels | Answered 2026-12-06: proposal accepted |
-| OQ-405 | Credit | Answered 2026-12-06: one credit with a result |
-| OQ-406 | Delta mode | Answered 2026-12-06: no |
-| OQ-407 | Release order | Answered 2026-12-06: part A first |
-| OQ-408 | Holding amount: market value or acquisition cost | **Approved 2026-12-07:** proposal of B.1 |
-| OQ-409 | Optimizer vs OQ-193 neutrality | **Approved 2026-12-07:** results named by their objective; banned words unchanged |
-| OQ-410 | Position limit source | **Accepted 2026-12-07 with correction:** `NotChecked` by default; an optional configured limit applies to the aggregate per contract across levels (B.5); existing positions not checked. |
-| OQ-411 | Production solver | **Approved 2026-12-07:** custom exact branch and bound; CP-SAT as test oracle; switch production to a CP-SAT adapter if benchmarks or correctness properties fail (Alternatives 4). |
+| OQ-401 | Price of the underlyings list | Answered 2026-12-06: free |
+| OQ-402 | Coverage when Q is not a multiple of z | Decided 2026-12-06: ⌊Q ÷ z⌋, no over-hedging |
+| OQ-403 | Units of money inputs | Decided 2026-12-06: ask when genuinely ambiguous |
+| OQ-404 | Strike window | Decided 2026-12-06: none |
+| OQ-405 | «بیمه» in labels | Answered 2026-12-06: proposal accepted |
+| OQ-406 | Credit | Answered 2026-12-06: one credit with a result |
+| OQ-407 | Delta mode | Answered 2026-12-06: no |
+| OQ-408 | Release order | Answered 2026-12-06: part A first |
+| OQ-409 | Holding amount: market value or acquisition cost | **Approved 2026-12-07:** proposal of B.1 |
+| OQ-410 | Optimizer vs OQ-193 neutrality | **Approved 2026-12-07:** results named by their objective; banned words unchanged |
+| OQ-411 | Position limit source | **Accepted 2026-12-07 with correction:** `NotChecked` by default; an optional configured limit applies to the aggregate per contract across levels (B.5); existing positions not checked. |
+| OQ-412 | Production solver | **Approved 2026-12-07:** custom exact branch and bound; CP-SAT as test oracle; switch production to a CP-SAT adapter if benchmarks or correctness properties fail (Alternatives 4). |

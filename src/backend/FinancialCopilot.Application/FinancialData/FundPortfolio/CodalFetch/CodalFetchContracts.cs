@@ -31,7 +31,7 @@ public enum CodalSourceFailure
     Blocked,
     /// <summary>A response that does not have the verified shape: the run reports it, the manual upload still works.</summary>
     UnexpectedResponse,
-    /// <summary>A download that is not an .xlsx workbook or is larger than the import accepts.</summary>
+    /// <summary>A download that is not an .xlsx or .xls workbook or is larger than the import accepts.</summary>
     InvalidFile,
     /// <summary>
     /// BUG-104: Codal answered HTTP 200 with its «تأیید کاربر» verification page (it throttles bursts). The client cools down

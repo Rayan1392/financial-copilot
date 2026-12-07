@@ -27,7 +27,6 @@ public sealed class CodalFundDisclosureClient(
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static DateTimeOffset _lastRequestAt = DateTimeOffset.MinValue;
 
-    private static readonly byte[] ZipSignature = [0x50, 0x4B, 0x03, 0x04];
 
     private CodalFundPortfolioOptions Settings => options.Value;
 
@@ -102,14 +101,15 @@ public sealed class CodalFundDisclosureClient(
         return await WithThrottleCooldownAsync(url, async () =>
         {
             var (body, contentType, disposition) = await SendWithHeadersAsync(url, "*/*", FundMonthlyDisclosureProfile.MaxFileBytes, cancellationToken);
-            if (body.Length < ZipSignature.Length || !body.AsSpan(0, ZipSignature.Length).SequenceEqual(ZipSignature))
+            // BUG-116: an old .xls is read too; the content decides, not the name Codal gives.
+            if (FundWorkbookFormat.Extension(body) is not { } extension)
             {
                 if (CodalVerificationPage.IsVerificationPage(body))
                     throw new CodalSourceException(CodalSourceFailure.Throttled, "verification page instead of the file");
-                throw new CodalSourceException(CodalSourceFailure.InvalidFile, "فایل پیوست ‎.xlsx‎ نیست (احتمالاً ‎.xls‎ قدیمی).");
+                throw new CodalSourceException(CodalSourceFailure.InvalidFile, "فایل پیوست اکسل (‎.xlsx‎ یا ‎.xls‎) نیست.");
             }
 
-            return new CodalDownloadedFile(body, CodalFileName.FromContentDisposition(disposition) ?? $"{attachment.AttachmentId}.xlsx", contentType ?? string.Empty);
+            return new CodalDownloadedFile(body, CodalFileName.FromContentDisposition(disposition) ?? $"{attachment.AttachmentId}{extension}", contentType ?? string.Empty);
         }, cancellationToken);
     }
 
@@ -262,11 +262,12 @@ public static class CodalSearchParser
 
 /// <summary>
 /// The attachments page: rows of <c>#dgAttachmentList</c> with <c>onclick="window.open('DownloadFile.aspx?id=…')"</c>,
-/// an icon (<c>Images/xls.gif</c>) and the description in the second cell.
+/// an icon (<c>Images/xls.gif</c>) and the description in the second cell. BUG-116: since December 2026 Codal writes the
+/// quotes inside <c>onclick</c> as <c>&amp;#39;</c>; both forms are read.
 /// </summary>
 public static partial class CodalAttachmentPageParser
 {
-    [GeneratedRegex("""<tr\b[^>]*onclick="window\.open\('DownloadFile\.aspx\?id=(?<id>[^'"]+)'\);?"[^>]*>(?<body>.*?)</tr>""", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    [GeneratedRegex("""<tr\b[^>]*onclick="window\.open\((?:'|&\#39;)DownloadFile\.aspx\?id=(?<id>[^'"&]+)(?:'|&\#39;)\);?"[^>]*>(?<body>.*?)</tr>""", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex Row();
 
     [GeneratedRegex("""Images/(?<type>[a-z0-9]+)\.gif""", RegexOptions.IgnoreCase)]

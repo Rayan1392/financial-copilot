@@ -172,6 +172,19 @@ describe("FundPortfolioAdminPage", () => {
     expect(screen.getByRole("button", { name: "ثبت گزارش آبان ۱۴۰۵" })).toBeEnabled();
   });
 
+  it("accepts old .xls workbooks as well as .xlsx (BUG-116)", async () => {
+    vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(preview());
+    render(<FundPortfolioAdminPage />);
+
+    const input = screen.getByTestId("fund-portfolio-file");
+    expect(input.getAttribute("accept")?.split(",")).toEqual(
+      expect.arrayContaining([".xlsx", ".xls", "application/vnd.ms-excel"]),
+    );
+    expect(screen.getByText(/فایل ‎.xlsx‎ یا ‎.xls‎ را اینجا رها کنید/)).toBeInTheDocument();
+    fireEvent.change(input, { target: { files: [new File(["x"], "hoorsan.xls")] } });
+    expect(await screen.findByTestId("fund-portfolio-preview")).toBeInTheDocument();
+  });
+
   it("sends the fund and the link choice, then shows the outcome", async () => {
     vi.mocked(fundPortfolioAdminApi.preview).mockResolvedValue(preview());
     vi.mocked(fundPortfolioAdminApi.confirm).mockResolvedValue({

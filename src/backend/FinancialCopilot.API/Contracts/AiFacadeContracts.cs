@@ -648,11 +648,21 @@ public sealed record OptionHedgeHttpRequest(
     long? EntryPriceRial = null,
     long? BudgetRial = null,
     OptionHedgeMaxLossHttp? MaxLoss = null,
-    IReadOnlyList<DateOnly>? Expiries = null);
+    IReadOnlyList<DateOnly>? Expiries = null)
+{
+    /// <summary>Redacted: MVC's trace log prints action arguments, and a holding is personal (B.8).</summary>
+    public override string ToString() => nameof(OptionHedgeHttpRequest) + " { redacted }";
+}
 
-public sealed record OptionHedgeHoldingHttp(long? Shares = null, long? AmountRial = null, string? Reading = null);
+public sealed record OptionHedgeHoldingHttp(long? Shares = null, long? AmountRial = null, string? Reading = null)
+{
+    public override string ToString() => nameof(OptionHedgeHoldingHttp) + " { redacted }";
+}
 
-public sealed record OptionHedgeMaxLossHttp(decimal? Percent = null, long? AmountRial = null, string? Baseline = null);
+public sealed record OptionHedgeMaxLossHttp(decimal? Percent = null, long? AmountRial = null, string? Baseline = null)
+{
+    public override string ToString() => nameof(OptionHedgeMaxLossHttp) + " { redacted }";
+}
 
 /// <summary>
 /// Feature 172: the query of <c>GET /api/v1/market/options/screener</c>. Every filter is optional. <c>side</c> is

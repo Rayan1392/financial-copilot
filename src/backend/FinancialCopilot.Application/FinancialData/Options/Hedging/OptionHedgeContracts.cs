@@ -47,10 +47,17 @@ public enum OptionHedgeAmountReading
 }
 
 /// <summary>The holding: shares, or an amount in rial with its reading (null reading = decide by B.1).</summary>
-public sealed record OptionHedgeHolding(long? Shares, long? AmountRial = null, OptionHedgeAmountReading? Reading = null);
+public sealed record OptionHedgeHolding(long? Shares, long? AmountRial = null, OptionHedgeAmountReading? Reading = null)
+{
+    /// <summary>Redacted: a holding is personal and never reaches a log (B.8).</summary>
+    public override string ToString() => nameof(OptionHedgeHolding) + " { redacted }";
+}
 
 /// <summary>An acceptable loss: a percent or an amount, on a baseline.</summary>
-public sealed record OptionHedgeLossLimitInput(decimal? Percent, long? AmountRial, HedgeBaseline Baseline);
+public sealed record OptionHedgeLossLimitInput(decimal? Percent, long? AmountRial, HedgeBaseline Baseline)
+{
+    public override string ToString() => nameof(OptionHedgeLossLimitInput) + " { redacted }";
+}
 
 /// <summary>What the caller asked. Only the underlying and the holding are required (AC-B01).</summary>
 public sealed record OptionHedgeQuery(
@@ -66,6 +73,9 @@ public sealed record OptionHedgeQuery(
     // EntryPriceUnitless (chat, OQ-403): EntryPriceRial holds the number as written; it is read as rial or toman when
     // exactly one reading lies in [0.5 S, 2 S], otherwise one free question. JalaliExpiryMonths (chat horizon): only
     // expiries in these Jalali months are optimized.
+
+    /// <summary>Redacted: only the underlying, which the route already carries.</summary>
+    public override string ToString() => $"{nameof(OptionHedgeQuery)} {{ UnderlyingSymbol = {UnderlyingSymbol}, redacted }}";
 }
 
 public enum OptionHedgeFailure

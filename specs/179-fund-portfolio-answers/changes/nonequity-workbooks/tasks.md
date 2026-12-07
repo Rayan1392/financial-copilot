@@ -1,6 +1,6 @@
 # Tasks: Read Monthly Portfolio Workbooks of Non-Equity Funds (BUG-116)
 
-Status: Gate A: Approved by Kamran on 2026-12-07 — plan proposed, Gate B not approved
+Status: Gate B: Approved by Kamran on 2026-12-07 (decision card «تأیید Gate B»)
 
 ## Feature Folder
 

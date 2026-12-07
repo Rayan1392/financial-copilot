@@ -229,6 +229,12 @@ services:
         OptionAnalytics__ScenarioEnabled: ${OPTION_ANALYTICS_SCENARIO_ENABLED:-false}
         # Feature 172: option screens from the daily snapshot; off until turned on.
         OptionAnalytics__ScreenEnabled: ${OPTION_ANALYTICS_SCREEN_ENABLED:-false}
+        # Feature 188 part B: protective put hedge optimizer («پوشش ریسک اخابر»); off until turned on. Limits per request.
+        OptionAnalytics__HedgeEnabled: ${OPTION_ANALYTICS_HEDGE_ENABLED:-false}
+        OptionHedge__RequestNodeBudget: ${OPTION_HEDGE_REQUEST_NODE_BUDGET:-200000}
+        OptionHedge__MaxSearchNodes: ${OPTION_HEDGE_MAX_SEARCH_NODES:-20000}
+        OptionHedge__RequestTimeBudgetMilliseconds: ${OPTION_HEDGE_REQUEST_TIME_BUDGET_MILLISECONDS:-250}
+        OptionHedge__PositionLimitContracts: ${OPTION_HEDGE_POSITION_LIMIT_CONTRACTS:-}
         TsetmcWebService__DailyTradeFromDate: ${TSETMC_DAILY_TRADE_FROM_DATE:-20260601}
         TsetmcWebService__DailyIndexFromDate: ${TSETMC_DAILY_INDEX_FROM_DATE:-20260601}
         CyclicalWaves__BaseAddress: ${CYCLICAL_WAVES_BASE_ADDRESS:-https://back1.cyclicalwaves.com/api/}

@@ -101,6 +101,19 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionScenarioUseCase,
             FinancialCopilot.Application.FinancialData.Options.Analytics.OptionScenarioUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, OptionScenarioCapabilityExecutor>();
+        // Feature 188 part B: the protective put hedge optimizer, behind OptionAnalytics:HedgeEnabled; limits under OptionHedge.
+        services.AddOptions<FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions>()
+            .BindConfiguration(FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions.SectionName)
+            .Validate(options => options.Validate().Count == 0,
+                "OptionHedge settings are invalid: RequestNodeBudget 1-10,000,000, MaxSearchNodes 1-RequestNodeBudget, RequestTimeBudgetMilliseconds 10-10,000, PositionLimitContracts positive when set.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<IOptions<FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions>>().Value);
+        services.AddSingleton<FinancialCopilot.Domain.Financial.Options.Hedging.IHedgeSolver,
+            FinancialCopilot.Domain.Financial.Options.Hedging.BranchAndBoundHedgeSolver>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Hedging.IProtectivePutHedgeUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Hedging.ProtectivePutHedgeUseCase>();
         // Feature 172: the daily option analytics snapshot, its backfill and the stored history behind them.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionDailyAnalyticsStore,
             FinancialCopilot.Infrastructure.Financial.Options.EfCoreOptionDailyAnalyticsStore>();

@@ -636,6 +636,23 @@ public sealed record OptionScenarioHttpRequest(
     IReadOnlyList<decimal>? VolatilityShifts = null);
 
 /// <summary>
+/// Feature 188 part B: the body of <c>POST /api/v1/market/options/{underlying}/hedge-plan</c> (design B.8). Only
+/// <c>holding</c> is required: <c>{ "shares": n }</c> or <c>{ "amountRial": a, "reading": "marketValue" | "acquisitionCost" }</c>.
+/// <c>maxLoss</c> is <c>{ "percent": p }</c> or <c>{ "amountRial": a }</c> with <c>"baseline": "entry" | "current"</c>.
+/// Personal values travel only in the body and are never logged or echoed.
+/// </summary>
+public sealed record OptionHedgeHttpRequest(
+    OptionHedgeHoldingHttp? Holding,
+    long? EntryPriceRial = null,
+    long? BudgetRial = null,
+    OptionHedgeMaxLossHttp? MaxLoss = null,
+    IReadOnlyList<DateOnly>? Expiries = null);
+
+public sealed record OptionHedgeHoldingHttp(long? Shares = null, long? AmountRial = null, string? Reading = null);
+
+public sealed record OptionHedgeMaxLossHttp(decimal? Percent = null, long? AmountRial = null, string? Baseline = null);
+
+/// <summary>
 /// Feature 172: the query of <c>GET /api/v1/market/options/screener</c>. Every filter is optional. <c>side</c> is
 /// <c>call</c> or <c>put</c>; <c>moneyness</c> a comma list of <c>in_the_money</c>, <c>at_the_money</c>,
 /// <c>out_of_the_money</c>; spreads, volatilities and differences are fractions (0.05 = 5%); <c>sort</c> one of

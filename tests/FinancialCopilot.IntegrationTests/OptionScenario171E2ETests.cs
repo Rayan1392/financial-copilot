@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.FinancialData.Options.Analytics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -29,7 +30,7 @@ public sealed class OptionScenario171E2ETests : IClassFixture<OptionScenarioApiF
 
         Assert.Equal("option_scenario", root.GetProperty("semanticCapabilityCode").GetString());
         var analytics = root.GetProperty("optionAnalytics");
-        Assert.Equal(5, analytics.GetProperty("version").GetInt32());
+        Assert.Equal(OptionAnalytics.CurrentVersion, analytics.GetProperty("version").GetInt32());
         Assert.Equal("Scenario", analytics.GetProperty("kind").GetString());
         var scenario = analytics.GetProperty("scenario");
         Assert.Equal("ضشارا2", scenario.GetProperty("contractSymbol").GetString());

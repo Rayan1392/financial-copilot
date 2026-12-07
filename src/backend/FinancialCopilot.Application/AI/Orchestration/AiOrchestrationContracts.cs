@@ -55,7 +55,9 @@ public enum DetectedIntent
     GreenValueFundBuyers,
     GreenValueMajorHolderBuyers,
     // Feature 187: the funds of one category (V2).
-    FundCategoryList
+    FundCategoryList,
+    // Feature 188 part A: the underlyings that have listed options (V2).
+    OptionUnderlyings
 }
 
 public sealed record IntentDetectionInput(

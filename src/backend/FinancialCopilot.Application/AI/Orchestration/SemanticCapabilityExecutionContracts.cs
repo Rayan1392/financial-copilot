@@ -313,6 +313,12 @@ public static class SemanticBillingCompletionStatus
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.Options.OptionComparison options } when options.HasRows()
             => OptionComparisonBillingPolicy.AnsweredStatus,
+        // Feature 188 part A (OQ-401): the list of underlyings with options is free.
+        { Payload: FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics
+            {
+                Kind: FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Underlyings
+            } }
+            => InformationalReply,
         // Feature 170 (OQ-196): an option analytics answer with figures settles at one credit.
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics analytics } when analytics.HasFigures()
@@ -502,6 +508,7 @@ public static class SemanticRouteMapping
         DetectedIntent.OptionVolatility => OptionAnalyticsCapability.VolatilityCode,
         DetectedIntent.OptionScenario => OptionAnalyticsCapability.ScenarioCode,
         DetectedIntent.OptionScreen => OptionAnalyticsCapability.ScreenCode,
+        DetectedIntent.OptionUnderlyings => OptionAnalyticsCapability.UnderlyingsCode,
         _ => "unknown"
     };
 }

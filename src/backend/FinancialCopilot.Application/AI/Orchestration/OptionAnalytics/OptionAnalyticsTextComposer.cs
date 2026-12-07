@@ -309,6 +309,40 @@ public static class OptionAnalyticsWording
             : figure.Missing is { } missing ? Missing.GetValueOrDefault(missing, missing) : string.Empty;
 }
 
+/// <summary>Feature 188 part A: Persian text of the underlyings list. Neutral (OQ-193): no ranking or advice words.</summary>
+public static class OptionUnderlyingsWording
+{
+    public static readonly IReadOnlyDictionary<OptionUnderlyingsSide, string> Titles = new Dictionary<OptionUnderlyingsSide, string>
+    {
+        [OptionUnderlyingsSide.Any] = "نمادهای دارای اختیار معامله: {0} نماد",
+        [OptionUnderlyingsSide.Puts] = "نمادهای دارای اختیار فروش: {0} نماد (از {1} نماد دارای اختیار معامله)",
+        [OptionUnderlyingsSide.Calls] = "نمادهای دارای اختیار خرید: {0} نماد (از {1} نماد دارای اختیار معامله)"
+    };
+
+    public static readonly IReadOnlyDictionary<OptionUnderlyingClass, string> Classes = new Dictionary<OptionUnderlyingClass, string>
+    {
+        [OptionUnderlyingClass.Share] = "سهم",
+        [OptionUnderlyingClass.FundUnit] = "واحد صندوق",
+        [OptionUnderlyingClass.Unknown] = "نوع نامعلوم"
+    };
+
+    public const string Order = "ترتیب: موقعیت باز اختیار فروش، از بیشتر به کمتر. فقط قراردادهای سررسیدنشده شمرده شده‌اند.";
+    public const string MoreRows = "و {0} نماد دیگر در کارت.";
+    public const string SymbolHas = "{0} اختیار معامله دارد: {1} اختیار فروش و {2} اختیار خرید سررسیدنشده.";
+    public const string NoPutsButCalls = "{0} اکنون اختیار فروش سررسیدنشده‌ای ندارد؛ {2} اختیار خرید دارد.";
+    public const string NoCallsButPuts = "{0} اکنون اختیار خرید سررسیدنشده‌ای ندارد؛ {1} اختیار فروش دارد.";
+    public const string SymbolHasNone = "{0} اختیار معامله ندارد؛ هیچ قرارداد اختیار سررسیدنشده‌ای برای این نماد ثبت نشده است.";
+    public const string NoneListed = "اکنون هیچ قرارداد اختیار معاملهٔ سررسیدنشده‌ای ثبت نشده است.";
+    public const string BookTime = "اختیارهای فروش با سفارش فروش از دفتر سفارش {0} شمرده شده‌اند.";
+    public const string BookNotCurrent = "دفتر سفارش جلسهٔ جاری در دست نیست؛ شمار اختیارهای فروش با سفارش فروش نشان داده نشده است.";
+
+    public static IEnumerable<string> All =>
+        Titles.Values.Concat(Classes.Values).Concat(
+        [
+            Order, MoreRows, SymbolHas, NoPutsButCalls, NoCallsButPuts, SymbolHasNone, NoneListed, BookTime, BookNotCurrent
+        ]);
+}
+
 /// <summary>
 /// The one text rendering of <see cref="OptionAnalytics"/>: the persisted message text, the text fallback and the
 /// Telegram reply all come from here. Deterministic: the same payload gives the same text.
@@ -324,8 +358,66 @@ public static class OptionAnalyticsTextComposer
         { Kind: OptionAnalyticsKind.Volatility, Volatility: { } volatility } => Volatility(volatility),
         { Kind: OptionAnalyticsKind.Scenario, Scenario: { } scenario } => Scenario(scenario),
         { Kind: OptionAnalyticsKind.Screen, Screen: { } screen } => Screen(screen),
+        { Kind: OptionAnalyticsKind.Underlyings, Underlyings: { } underlyings } => Underlyings(underlyings),
         _ => OptionAnalyticsWording.Disclaimer
     };
+
+    /// <summary>Rows listed in the text answer and Telegram; the card shows all.</summary>
+    public const int UnderlyingsTextRows = 40;
+
+    /// <summary>Feature 188 part A: the list, or the facts of one symbol. No model figure, so no Black–Scholes note.</summary>
+    private static string Underlyings(OptionUnderlyingsAnalysis a)
+    {
+        var builder = new StringBuilder();
+        if (a.RequestedSymbol is { } symbol && a.Rows.Count == 1)
+        {
+            var row = a.Rows[0];
+            var sentence = a.Side switch
+            {
+                OptionUnderlyingsSide.Puts when row.ActivePuts == 0 => OptionUnderlyingsWording.NoPutsButCalls,
+                OptionUnderlyingsSide.Calls when row.ActiveCalls == 0 => OptionUnderlyingsWording.NoCallsButPuts,
+                _ => OptionUnderlyingsWording.SymbolHas
+            };
+            builder.AppendLine(string.Format(Invariant, sentence, row.Symbol,
+                row.ActivePuts.ToString("N0", Invariant), row.ActiveCalls.ToString("N0", Invariant)));
+            AppendUnderlyingRow(builder, row, null);
+        }
+        else
+        {
+            builder.AppendLine(string.Format(Invariant, OptionUnderlyingsWording.Titles[a.Side],
+                a.Rows.Count.ToString("N0", Invariant), a.TotalUnderlyings.ToString("N0", Invariant)));
+            builder.AppendLine(OptionUnderlyingsWording.Order);
+            var number = 0;
+            foreach (var row in a.Rows.Take(UnderlyingsTextRows))
+                AppendUnderlyingRow(builder, row, ++number);
+            if (a.Rows.Count > UnderlyingsTextRows)
+                builder.AppendLine(string.Format(Invariant, OptionUnderlyingsWording.MoreRows, (a.Rows.Count - UnderlyingsTextRows).ToString("N0", Invariant)));
+        }
+
+        builder.Append(a.OrderBookObservedAt is { } book && a.Rows.Any(row => row.PutsWithAsk is not null)
+            ? string.Format(Invariant, OptionUnderlyingsWording.BookTime, JalaliDateTime(book))
+            : OptionUnderlyingsWording.BookNotCurrent);
+        return builder.ToString();
+    }
+
+    private static void AppendUnderlyingRow(StringBuilder builder, OptionUnderlyingsRow row, int? number)
+    {
+        if (number is { } index)
+            builder.Append(index.ToString(Invariant)).Append(". ").Append(row.Symbol)
+                .Append(" (").Append(OptionUnderlyingsWording.Classes[row.UnderlyingClass]).AppendLine(")");
+        var indent = number is null ? string.Empty : "   ";
+        builder.Append(indent)
+            .Append("اختیار خرید ").Append(row.ActiveCalls.ToString("N0", Invariant))
+            .Append(" | اختیار فروش ").Append(row.ActivePuts.ToString("N0", Invariant))
+            .Append(" | نزدیک‌ترین سررسید ").Append(JalaliDate(row.NearestExpiry))
+            .Append(" | دورترین سررسید ").Append(JalaliDate(row.FarthestExpiry))
+            .AppendLine();
+        builder.Append(indent)
+            .Append("موقعیت باز اختیار فروش ").Append(row.PutOpenInterest.ToString("N0", Invariant))
+            .Append(" | اختیار فروش با سفارش فروش در دفتر جاری ")
+            .Append(row.PutsWithAsk is { } withAsk ? withAsk.ToString("N0", Invariant) : "—")
+            .AppendLine();
+    }
 
     /// <summary>Rows listed in the text answer and Telegram (requirement 22); the card shows more.</summary>
     public const int ScreenTextRows = 10;
@@ -653,7 +745,11 @@ public static class OptionAnalyticsTextComposer
     private static string Price(decimal value) => value.ToString(value == decimal.Truncate(value) ? "N0" : "N2", Invariant);
 
     public static string Unavailable(OptionAnalyticsUnavailable unavailable) =>
-        string.Format(Invariant,
+        unavailable.Kind == OptionAnalyticsKind.Underlyings
+            ? string.IsNullOrWhiteSpace(unavailable.Subject)
+                ? OptionUnderlyingsWording.NoneListed
+                : string.Format(Invariant, OptionUnderlyingsWording.SymbolHasNone, unavailable.Subject)
+            : string.Format(Invariant,
             OptionAnalyticsWording.Failures.GetValueOrDefault(unavailable.Failure, OptionAnalyticsWording.Failures[OptionAnalyticsFailure.NoOptionContracts]),
             unavailable.Subject);
 

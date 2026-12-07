@@ -16,7 +16,7 @@ import { formatNumber, relativeTime } from "@/lib/format/persian";
 import { symbolAnalysisPrompts, type SymbolPrompt } from "@/lib/chat/symbol-prompts";
 import { useFollowActions } from "@/lib/workspace/follow-actions";
 import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
-import { useHasListedOptions } from "@/lib/chat/use-option-underlyings";
+import { useListedOptions } from "@/lib/chat/use-option-underlyings";
 
 export interface SymbolSheetSubject {
   symbol: string;
@@ -37,6 +37,7 @@ const PROMPT_ICONS: Record<SymbolPrompt["id"], MobileIcon> = {
   "industry-comparison": IndustryComparisonIcon,
   "valuation-gauges": ValuationGaugesIcon,
   "option-calls": ValuationGaugesIcon,
+  "option-puts": ValuationGaugesIcon,
   "major-shareholders": IndustryComparisonIcon,
 };
 const chevron = <ChevronIcon className="size-4 text-muted-foreground" aria-hidden="true" />;
@@ -60,7 +61,7 @@ export function SymbolSheet({
   const { valuationGaugeCards, productionSalesTrend, majorShareholders } =
     useChatCapabilityAvailability();
   const symbol = subject?.symbol ?? "";
-  const optionCalls = useHasListedOptions(symbol);
+  const listedOptions = useListedOptions(symbol);
   const title = subject?.companyName ? `${symbol} · ${subject.companyName}` : symbol;
   const close = () => onOpenChange(false);
 
@@ -85,7 +86,8 @@ export function SymbolSheet({
           <div className="py-1">
             {symbolAnalysisPrompts(symbol, {
               valuationGauges: valuationGaugeCards,
-              optionCalls,
+              optionCalls: listedOptions.any,
+              optionPuts: listedOptions.puts,
               productionSales: productionSalesTrend,
               majorShareholders,
             }).map((prompt) => (

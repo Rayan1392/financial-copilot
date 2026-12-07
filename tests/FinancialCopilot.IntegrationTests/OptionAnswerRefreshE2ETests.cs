@@ -281,7 +281,7 @@ public sealed class OptionAnswerRefreshAnalyticsE2ETests : IClassFixture<OptionA
         Assert.Equal(186m, newAsk);
         var analytics = body.GetProperty("optionAnalytics");
         Assert.Equal("ContractAnalysis", analytics.GetProperty("kind").GetString());
-        Assert.Equal(5, analytics.GetProperty("version").GetInt32());
+        Assert.Equal(OptionAnalytics.CurrentVersion, analytics.GetProperty("version").GetInt32());
         var contract = analytics.GetProperty("contract");
         Assert.Equal("ضشارا2", contract.GetProperty("contractSymbol").GetString());
         Assert.Equal(3, contract.GetProperty("quantity").GetInt32());
@@ -357,7 +357,7 @@ public sealed class OptionAnswerRefreshAnalyticsE2ETests : IClassFixture<OptionA
         Assert.Equal(HttpStatusCode.OK, status);
         var analytics = body.GetProperty("optionAnalytics");
         Assert.Equal("Scenario", analytics.GetProperty("kind").GetString());
-        Assert.Equal(5, analytics.GetProperty("version").GetInt32());
+        Assert.Equal(OptionAnalytics.CurrentVersion, analytics.GetProperty("version").GetInt32());
         var scenario = analytics.GetProperty("scenario");
         Assert.Equal("short_call", scenario.GetProperty("position").GetString());
         Assert.Equal(2, scenario.GetProperty("quantity").GetInt32());

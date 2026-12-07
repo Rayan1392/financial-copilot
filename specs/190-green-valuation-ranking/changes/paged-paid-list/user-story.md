@@ -42,15 +42,15 @@ Turning the switch on (owner, Feature 190 AC-10); stored snapshots for consisten
 
 ## Acceptance criteria
 
-- [ ] AC-01 «کدام سهم‌ها سه‌سبزند؟» with 23 green shares → rows 1–5, «ردیف ۱ تا ۵ از ۲۳», next button; 3 credits.
-- [ ] AC-02 «سه سهم سه‌سبز اول» → rows 1–3; 3 credits. «ده سهم سه‌سبز» → rows 1–5 with next button.
-- [ ] AC-03 «سهام سه‌سبز، ردیف ۶ تا ۱۰» → rows ranked 6–10; 3 credits; the last page (21–23) has no next button and costs 3.
-- [ ] AC-04 Offset past the end, or no green share → no charge, the sentence above.
-- [ ] AC-05 Balance under 3 → insufficient-credit outcome, no rows, no charge.
-- [ ] AC-06 The card payload holds only the page's rows (≤ 5).
-- [ ] AC-07 Order chip asks page 1 in that order; next button keeps the order in its question.
-- [ ] AC-08 Telegram/text answer ends with the next-page sentence while more rows exist.
-- [ ] AC-09 No forbidden wording (OQ-193); existing Feature 190/184/189 tests updated and green.
+- [x] AC-01 «کدام سهم‌ها سه‌سبزند؟» with 23 green shares → rows 1–5, «ردیف ۱ تا ۵ از ۲۳», next button; 3 credits.
+- [x] AC-02 «سه سهم سه‌سبز اول» → rows 1–3; 3 credits. «ده سهم سه‌سبز» → rows 1–5 with next button.
+- [x] AC-03 «سهام سه‌سبز، ردیف ۶ تا ۱۰» → rows ranked 6–10; 3 credits; the last page (21–23) has no next button and costs 3.
+- [x] AC-04 Offset past the end, or no green share → no charge, the sentence above.
+- [x] AC-05 Balance under 3 → insufficient-credit outcome, no rows, no charge.
+- [x] AC-06 The card payload holds only the page's rows (≤ 5).
+- [x] AC-07 Order chip asks page 1 in that order; next button keeps the order in its question.
+- [x] AC-08 Telegram/text answer ends with the next-page sentence while more rows exist.
+- [x] AC-09 No forbidden wording (OQ-193); existing Feature 190/184/189 tests updated and green.
 - [ ] AC-10 Owner's production check after the switch is on.
 
 ## Assumptions

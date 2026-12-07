@@ -159,6 +159,11 @@ Web `/chat` and phone `/m`: the card in requirement 8. Telegram: the text answer
 - [ ] AC-10 Owner check on production before the switch is turned on: «سه سهم سه‌سبز اول رو بگو» lists three shares
       with their three discounts, and the order matches a manual check of one row.
 
+> **Changed 2026-12-07 by [paged-paid-list](changes/paged-paid-list/user-story.md):** requirements 4, 7, 8, 9 and 12
+> are superseded there. A page holds at most 5 rows (count ≤ 5 kept, larger cut to 5; «ردیف a تا b» picks a page),
+> the card carries only that page (schema version 2) with a paid next button and order chips, and each page with a
+> row costs 3 credits, held before the read.
+
 ## Implementation Notes (2026-12-07)
 
 - **Named share (requirement 5).** The gate does not resolve shares before the green rules run, so a one-share question

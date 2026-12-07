@@ -5,7 +5,6 @@ import {
   GREEN_VALUE_NOT_ADVICE,
   gaugesQuestion,
   priceText,
-  ratioText,
 } from "@/lib/chat/green-value-buyers";
 import {
   GREEN_RANKING_TITLE,
@@ -14,7 +13,10 @@ import {
   coverageLine,
   discountOf,
   discountText,
+  gaugeRatioText,
   nextButtonLabel,
+  weakestGauge,
+  type GaugeKey,
   pageLine,
   type GreenRankingOrder,
   type GreenValuationRankingCard as RankingCardData,
@@ -152,6 +154,13 @@ export function GreenValuationRankingCard({
   );
 }
 
+/*
+ * One share: rank, symbol and company on the first line with the figure the list is ordered by; under it three equal
+ * gauge cells (P/E, P/S, price), each with its distance in large type and two small labelled lines, «امروز» and
+ * «میانگین» (or «میانه» for the price). Every number
+ * sits in its own <bdi> with words between, so right-to-left text never runs two numbers together. The cell the order
+ * reads is outlined: the named gauge, or for «ضعیف‌ترین عقربه» the gauge with the smallest distance.
+ */
 function Row({
   row,
   order,
@@ -161,9 +170,12 @@ function Row({
   order: GreenRankingOrder;
   onAsk?: (question: string) => void;
 }) {
-  const items: {
-    key: GreenRankingOrder;
+  const weakest = weakestGauge(row);
+  const cells: {
+    key: GaugeKey;
     label: string;
+    middleLabel: string;
+    middleShort: string;
     now: string;
     middle: string;
     value: number;
@@ -171,87 +183,121 @@ function Row({
     {
       key: "pe",
       label: "P/E",
-      now: ratioText(row.gauges.pe),
-      middle: ratioText(row.gauges.peMean),
+      middleLabel: "میانگین",
+      middleShort: "میانگین",
+      now: gaugeRatioText(row.gauges.pe),
+      middle: gaugeRatioText(row.gauges.peMean),
       value: row.peDiscount,
     },
     {
       key: "ps",
       label: "P/S",
-      now: ratioText(row.gauges.ps),
-      middle: ratioText(row.gauges.psMean),
+      middleLabel: "میانگین",
+      middleShort: "میانگین",
+      now: gaugeRatioText(row.gauges.ps),
+      middle: gaugeRatioText(row.gauges.psMean),
       value: row.psDiscount,
     },
     {
       key: "equilibrium",
       label: "قیمت",
+      middleLabel: "میانهٔ تعادلی",
+      middleShort: "میانه",
       now: priceText(row.gauges.price),
       middle: priceText(row.gauges.equilibriumMedian),
       value: row.equilibriumDiscount,
     },
   ];
+  const marked: GaugeKey | null =
+    order === "average" ? null : order === "weakest" ? weakest : order;
+  const weakestLabel = cells.find((cell) => cell.key === weakest)!.label;
   // The figure the row is ordered by, with its name.
   const headline =
-    order === "average" ? "میانگین" : order === "weakest" ? "ضعیف‌ترین" : ORDER_LABELS[order];
+    order === "average"
+      ? "میانگین سه فاصله"
+      : order === "weakest"
+        ? `کمترین: ${weakestLabel}`
+        : `فاصلهٔ ${ORDER_LABELS[order]}`;
   return (
-    <li className="min-w-0 py-2" data-testid="green-ranking-row">
+    <li className="min-w-0 space-y-2 py-2.5" data-testid="green-ranking-row">
       <div className="flex min-w-0 items-start gap-2">
-        <span
-          className={cn(
-            "mt-0.5 w-6 shrink-0 text-center text-xs tabular-nums font-fanum text-muted-foreground",
-          )}
-        >
+        <span className="mt-1 w-6 shrink-0 text-center text-xs tabular-nums font-fanum text-muted-foreground">
           {persianCount(row.rank)}
         </span>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            {onAsk ? (
-              <button
-                type="button"
-                onClick={() => onAsk(gaugesQuestion(row.symbol))}
-                title={gaugesQuestion(row.symbol)}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-md text-[17px] font-bold leading-6 text-foreground hover:text-emerald",
-                  focusRing,
-                )}
-              >
-                {row.symbol}
-                <Gauge className="size-3.5 text-muted-foreground" aria-hidden />
-              </button>
-            ) : (
-              <span className="text-[17px] font-bold leading-6 text-foreground">{row.symbol}</span>
-            )}
-            <span className="truncate text-[11px] text-muted-foreground">{row.companyName}</span>
-          </div>
-          <ul className="flex flex-wrap gap-1" aria-label={`فاصلهٔ عقربه‌های ${row.symbol}`}>
-            {items.map((item) => (
-              <li
-                key={item.key}
-                className={cn(
-                  "rounded-md px-1.5 py-0.5 text-[10px] leading-4 text-muted-foreground ring-1",
-                  order === item.key
-                    ? "bg-emerald/10 ring-emerald/40"
-                    : "bg-emerald/5 ring-emerald/20",
-                )}
-              >
-                <span className="text-foreground">{item.label}</span>{" "}
-                <span className="tabular-nums font-fanum">{item.now}</span>
-                <span className="mx-0.5">از</span>
-                <span className="tabular-nums font-fanum">{item.middle}</span>
-                <span className="ms-1 tabular-nums font-fanum font-semibold text-emerald">
-                  {discountText(item.value)} زیر
-                </span>
-              </li>
-            ))}
-          </ul>
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+          {onAsk ? (
+            <button
+              type="button"
+              onClick={() => onAsk(gaugesQuestion(row.symbol))}
+              title={gaugesQuestion(row.symbol)}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md text-[17px] font-bold leading-6 text-foreground hover:text-emerald",
+                focusRing,
+              )}
+            >
+              {row.symbol}
+              <Gauge className="size-3.5 text-muted-foreground" aria-hidden />
+            </button>
+          ) : (
+            <span className="text-[17px] font-bold leading-6 text-foreground">{row.symbol}</span>
+          )}
+          <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+            {row.companyName}
+          </span>
         </div>
-        <div className="shrink-0 text-end">
-          <div className="text-sm font-semibold tabular-nums font-fanum text-emerald">
-            {discountText(discountOf(row, order))}
+        <div className="shrink-0 text-end" data-testid="green-ranking-headline">
+          <div className="text-base font-semibold leading-6 tabular-nums font-fanum text-emerald">
+            <bdi>{discountText(discountOf(row, order))}</bdi>
           </div>
-          <div className="text-[11px] text-muted-foreground">{headline}</div>
+          <div className="text-[10px] leading-4 text-muted-foreground">{headline}</div>
         </div>
       </div>
+      <ul
+        className="grid max-w-xl grid-cols-3 gap-1.5 sm:ps-8"
+        aria-label={`فاصلهٔ عقربه‌های ${row.symbol}`}
+      >
+        {cells.map((cell) => {
+          const isMarked = marked === cell.key;
+          return (
+            <li
+              key={cell.key}
+              data-testid={`green-ranking-gauge-${cell.key}`}
+              data-marked={isMarked || undefined}
+              aria-label={`${cell.label}: ${discountText(cell.value)} زیر ${cell.middleLabel}؛ امروز ${cell.now}، ${cell.middleLabel} ${cell.middle}`}
+              className={cn(
+                "min-w-0 rounded-lg px-2 py-1.5 ring-1",
+                isMarked ? "bg-emerald/10 ring-emerald/50" : "bg-emerald/5 ring-emerald/15",
+              )}
+            >
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-[10px] leading-4 text-muted-foreground">{cell.label}</span>
+                <span className="text-[10px] leading-4 text-muted-foreground">زیر</span>
+              </div>
+              <div className="text-sm font-semibold leading-5 tabular-nums font-fanum text-emerald">
+                <bdi>{discountText(cell.value)}</bdi>
+              </div>
+              <dl
+                className="space-y-0.5 text-[10px] leading-4 tabular-nums font-fanum text-muted-foreground"
+                data-testid="green-ranking-gauge-values"
+                aria-hidden
+              >
+                <div className="flex justify-between gap-1">
+                  <dt>امروز</dt>
+                  <dd className="text-foreground">
+                    <bdi>{cell.now}</bdi>
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-1">
+                  <dt className="truncate">{cell.middleShort}</dt>
+                  <dd>
+                    <bdi>{cell.middle}</bdi>
+                  </dd>
+                </div>
+              </dl>
+            </li>
+          );
+        })}
+      </ul>
     </li>
   );
 }

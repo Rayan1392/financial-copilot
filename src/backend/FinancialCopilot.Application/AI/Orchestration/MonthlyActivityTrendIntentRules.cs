@@ -36,6 +36,11 @@ public static class MonthlyActivityTrendIntentRules
         "میانگین دوازده ماهه فروش",
         "گزارش تولید و فروش با نمودار",
         "گزارش فروش با نمودار",
+        // BUG-120: the monthly activity report («گزارش فعالیت ماهانه» on Codal) is the same monthly sales result.
+        "گزارش عملکرد ماهانه",
+        "گزارش فعالیت ماهانه",
+        "عملکرد ماهانه",
+        "فعالیت ماهانه",
         "تولید و فروش نسبت به سال قبل",
         "تولید و فروش در سال جاری",
         "monthly sales trend",

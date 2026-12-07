@@ -257,7 +257,8 @@ public static class InitialConversationalCapabilityCatalog
             [Slot("symbol", "symbol", true)],
             [Slot("topic", "topic", false), Slot("period", "period", false), Slot("limit", "integer", false)]),
         Definition("monthly_activity_trend", CapabilityExecutionRoutes.MonthlyActivityTrend, "chart", "trend",
-            [Alias("en", "monthly sales trend"), Alias("fa", "روند فروش ماهانه")],
+            // BUG-120: «(گزارش) فعالیت ماهانه», the Codal name of the monthly report, and its common form «(گزارش) عملکرد ماهانه».
+            [Alias("en", "monthly sales trend"), Alias("fa", "روند فروش ماهانه"), Alias("fa", "عملکرد ماهانه"), Alias("fa", "فعالیت ماهانه")],
             [Example("en", "chart monthly sales for فولاد"), Example("fa", "چارت روند فروش فولاد")],
             [Slot("symbol", "symbol", true)], [Slot("period", "period", false), Slot("presentation", "presentation", false)]),
         Definition("monthly_product_comparison", CapabilityExecutionRoutes.MonthlyProductComparison, "comparison", "product-comparison",

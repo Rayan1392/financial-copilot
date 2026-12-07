@@ -97,6 +97,8 @@ public sealed class DeterministicCapabilityInterpreter(
         // «متوسط فروش 12 ماهه کچاد»: the measure qualifiers are not entities.
         NonEntityWords.UnionWith(["متوسط", "میانگین", "ماهه"]);
         NonEntityWords.UnionWith(["گزارش", "گزارشات", "گزارشهای", "گزارش‌های", "های", "ها", "فصلی"]);
+        // BUG-120: «گزارش عملکرد/فعالیت ماهانه فباهنر» names one entity, فباهنر; the report words are glue.
+        NonEntityWords.UnionWith(["عملکرد", "فعالیت"]);
         NonEntityWords.UnionWith(["industry", "group", "صنعت", "گروه", "با", "در", "داخل", "compare", "rank", "ranking", "pair", "دو", "نمادها", "symbol", "symbols", "its", "relative", "valuation"]);
     }
 

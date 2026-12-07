@@ -3,6 +3,15 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.72.0
+
+- Released on 2026-12-07 (MINOR: Changed). Feature 191 (PR #68): Telegram sends the quarterly report, balance sheet and
+  cash flow answers as the web download picture (web canvas code bundled by `npm run build:telegram-image`, run in the
+  API container's Chromium). PR 68 was merged into develop after the v1.71.0 release commit, and the merge put its
+  CHANGELOG line under 1.71.0; this release moves it to 1.72.0 (prod v1.71.0 does not contain Feature 191).
+  `api.Dockerfile` gained a Node stage. `TelegramStatementImages:DocumentDeliveryEnabled` stays off until the Linode
+  gateway is rebuilt with sendDocument support. No migration. Tag pushed by the owner.
+
 ## Release 1.71.0
 
 - Released on 2026-12-07 (MINOR: Changed). Feature 188 change «investor-centric-hedge-answer» (PR #69): hedge payload

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using SkiaSharp;
 
@@ -12,50 +11,21 @@ internal static class MonthlyTrendBrowserText
     internal sealed record Explanation(string BeforeValue, string? ValueLabel, string AfterValue, string Color);
     internal sealed record Content(string Title, string Unit, Label[] Legend, Explanation[] Explanations);
 
-    private static readonly SemaphoreSlim Slots = new(2);
-
-    internal static byte[] Render(byte[] background, int width, int height, Content content)
-    {
-        if (!Slots.Wait(TimeSpan.FromSeconds(20)))
-            throw new TimeoutException("Monthly chart browser renderer is busy.");
-        var directory = Directory.CreateTempSubdirectory("monthly-chart-");
-        try
+    internal static byte[] Render(byte[] background, int width, int height, Content content) =>
+        HeadlessChromiumRunner.WithSlot("Monthly chart", directory =>
         {
             var page = Path.Combine(directory.FullName, "chart.html");
             var outputPath = Path.Combine(directory.FullName, "chart.png");
             File.WriteAllText(page, BuildHtml(background, width, height, content));
-            var start = new ProcessStartInfo(FindBrowser())
-            {
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true
-            };
-            // Only generated local HTML is loaded. CSP disallows network access;
-            // all report text is JSON-encoded and all assets are embedded data URLs.
-            foreach (var argument in new[] {
-                "--headless", "--no-sandbox", "--disable-dev-shm-usage",
-                "--disable-gpu", "--disable-background-networking", "--no-first-run",
-                "--no-default-browser-check", "--disable-extensions",
-                "--user-data-dir=" + Path.Combine(directory.FullName, "profile"),
+            // All report text is JSON-encoded and all assets are embedded data URLs.
+            var result = HeadlessChromiumRunner.Run(directory, "Monthly chart", new Uri(page), [
                 "--virtual-time-budget=5000", "--run-all-compositor-stages-before-draw",
                 "--hide-scrollbars", "--window-size=" + width + "," + height,
-                "--screenshot=" + outputPath, new Uri(page).AbsoluteUri })
-                start.ArgumentList.Add(argument);
-            using var process = Process.Start(start)
-                ?? throw new InvalidOperationException("Cannot start chart browser.");
-            var stdout = process.StandardOutput.ReadToEndAsync();
-            var errors = process.StandardError.ReadToEndAsync();
-            if (!process.WaitForExit(20000))
-            {
-                process.Kill(entireProcessTree: true);
-                process.WaitForExit();
-                throw new TimeoutException("Monthly chart browser rendering timed out.");
-            }
-            _ = stdout.GetAwaiter().GetResult();
-            var errorText = errors.GetAwaiter().GetResult();
-            if (process.ExitCode != 0 || !File.Exists(outputPath))
-                throw new InvalidOperationException($"Monthly chart browser did not produce a PNG (exit={process.ExitCode}, stderr={errorText.Trim()}).");
+                "--screenshot=" + outputPath]);
+            if (result.ExitCode != 0 || !File.Exists(outputPath))
+                throw new InvalidOperationException($"Monthly chart browser did not produce a PNG (exit={result.ExitCode}, stderr={result.StandardError.Trim()}).");
             var bytes = File.ReadAllBytes(outputPath);
-            if (bytes.Length < 8 || bytes[0] != 137 || bytes[1] != 80 || bytes[2] != 78 || bytes[3] != 71)
+            if (!HeadlessChromiumRunner.IsPng(bytes))
                 throw new InvalidOperationException("Monthly chart browser returned invalid image data.");
             using var bitmap = SKBitmap.Decode(bytes);
             if (bitmap is null || bitmap.Width != width || bitmap.Height != height ||
@@ -67,15 +37,7 @@ internal static class MonthlyTrendBrowserText
             if (source is null || !ContainsChartPlot(bitmap, source))
                 return background;
             return bytes;
-        }
-        finally
-        {
-            try { directory.Delete(recursive: true); }
-            catch (IOException) { /* A browser child may still be releasing its profile. */ }
-            catch (UnauthorizedAccessException) { }
-            Slots.Release();
-        }
-    }
+        });
 
     private static bool ContainsChartPlot(SKBitmap screenshot, SKBitmap source)
     {
@@ -97,22 +59,6 @@ internal static class MonthlyTrendBrowserText
                 preserved++;
         }
         return occupied > 0 && preserved >= occupied / 2;
-    }
-
-    private static string FindBrowser()
-    {
-        var configured = Environment.GetEnvironmentVariable("TELEGRAM_CHART_BROWSER");
-        if (!string.IsNullOrWhiteSpace(configured)) return configured;
-        if (OperatingSystem.IsLinux())
-        {
-            if (File.Exists("/usr/bin/chromium-headless-shell")) return "/usr/bin/chromium-headless-shell";
-            return "/usr/bin/chromium";
-        }
-        foreach (var path in new[] {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Google/Chrome/Application/chrome.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft/Edge/Application/msedge.exe") })
-            if (File.Exists(path)) return path;
-        throw new InvalidOperationException("Set TELEGRAM_CHART_BROWSER to an installed Chromium executable.");
     }
 
     internal static string BuildHtml(byte[] background, int width, int height, Content content)

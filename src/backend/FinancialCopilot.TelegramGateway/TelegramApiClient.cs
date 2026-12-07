@@ -56,6 +56,9 @@ public sealed class TelegramApiClient(IHttpClientFactory factory, IOptions<Teleg
         return result;
     }
 
+    private const int MaximumPhotoBytes = 10 * 1024 * 1024;
+    private const int MaximumDocumentBytes = 20 * 1024 * 1024;
+
     public async Task<TelegramGatewayOperationResult> SendPhotoAsync(long chatId, string caption, string? parseMode, IReadOnlyList<TelegramAssistantAction>? actions, TelegramAssistantMediaAttachment media, CancellationToken cancellationToken)
     {
         if (!string.Equals(media.ContentType, "image/png", StringComparison.OrdinalIgnoreCase))
@@ -63,7 +66,10 @@ public sealed class TelegramApiClient(IHttpClientFactory factory, IOptions<Teleg
         byte[] bytes;
         try { bytes = Convert.FromBase64String(media.ContentBase64); }
         catch (FormatException) { return new(false, ErrorCode: "InvalidMedia", RedactedError: "Photo attachment validation failed."); }
-        if (bytes.Length == 0 || bytes.Length > 10 * 1024 * 1024 || !string.Equals(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)), media.Sha256, StringComparison.OrdinalIgnoreCase))
+        // Feature 191: a picture too large for a Telegram photo arrives as "document" and goes out as a PNG file.
+        var asDocument = string.Equals(media.Kind, "document", StringComparison.OrdinalIgnoreCase);
+        var maximumBytes = asDocument ? MaximumDocumentBytes : MaximumPhotoBytes;
+        if (bytes.Length == 0 || bytes.Length > maximumBytes || !string.Equals(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)), media.Sha256, StringComparison.OrdinalIgnoreCase))
             return new(false, ErrorCode: "InvalidMedia", RedactedError: "Photo attachment validation failed.");
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent(chatId.ToString(CultureInfo.InvariantCulture)), "chat_id");
@@ -71,8 +77,8 @@ public sealed class TelegramApiClient(IHttpClientFactory factory, IOptions<Teleg
         if (!string.IsNullOrWhiteSpace(parseMode)) form.Add(new StringContent(parseMode), "parse_mode");
         if (Markup(actions) is { } markup) form.Add(new StringContent(JsonSerializer.Serialize(markup)), "reply_markup");
         var photo = new ByteArrayContent(bytes); photo.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
-        form.Add(photo, "photo", media.FileName);
-        return await SendOperationAsync<TelegramMessageResult>("sendPhoto", form, response => response?.MessageId?.ToString(CultureInfo.InvariantCulture), cancellationToken);
+        form.Add(photo, asDocument ? "document" : "photo", media.FileName);
+        return await SendOperationAsync<TelegramMessageResult>(asDocument ? "sendDocument" : "sendPhoto", form, response => response?.MessageId?.ToString(CultureInfo.InvariantCulture), cancellationToken);
     }
 
     public Task<TelegramGatewayOperationResult> SendChatActionAsync(long chatId, string action, CancellationToken cancellationToken) =>

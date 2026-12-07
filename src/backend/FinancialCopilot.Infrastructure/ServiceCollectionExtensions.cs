@@ -427,6 +427,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITelegramChannelGiftService>(provider => provider.GetRequiredService<TelegramMembershipService>());
         services.AddScoped<TelegramMembershipRevalidationProcessor>();
         services.AddSingleton<ITelegramMonthlyTrendChartRenderer, TelegramMonthlyTrendChartRenderer>();
+        // Feature 191: statement answers as the web download picture; the quarterly chart follows the web's switch.
+        services.AddOptions<TelegramStatementImageOptions>()
+            .BindConfiguration(TelegramStatementImageOptions.SectionName)
+            .Configure(options => options.QuarterlyShowChart = configuration.GetValue("QuarterlyFinancialTable:ShowChart", true))
+            .Validate(options => !string.IsNullOrWhiteSpace(options.BundleDirectory),
+                "TelegramStatementImages:BundleDirectory must name the statement picture bundle folder.")
+            .ValidateOnStart();
+        services.AddSingleton<ITelegramFinancialStatementImageRenderer, TelegramFinancialStatementImageRenderer>();
         services.AddSingleton<ITelegramAssistantResponseRenderer, TelegramAssistantResponseRenderer>();
         services.AddSingleton<ITelegramDisclosurePaginationStateStore, TelegramDisclosurePaginationStateStore>();
         services.AddScoped<ITelegramAiAssistantAdapter, TelegramAiAssistantAdapter>();

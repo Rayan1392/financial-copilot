@@ -59,6 +59,19 @@ function isQuarterlyCellAvailable(state: string | number | undefined): boolean {
   return state === "Available" || state === 0;
 }
 
+/** The typed quarterly result the web shows as a table (and Telegram sends as its picture). */
+export function isRenderableQuarterlyResult(
+  result: QuarterlyFinancialReportTableResult | null | undefined,
+): result is QuarterlyFinancialReportTableResult {
+  return Boolean(
+    result &&
+    (result.templateId === "BankingIncomeStatement" ||
+      (result.templateId === "GeneralIncomeStatement" &&
+        result.status !== "Unavailable" &&
+        result.periodsNewestFirst.length > 0)),
+  );
+}
+
 export function quarterlyFinancialTableModelFromTypedResult(
   result: QuarterlyFinancialReportTableResult,
 ): QuarterlyFinancialTableModel {

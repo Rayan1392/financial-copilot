@@ -19,6 +19,7 @@ import { replaceProviderDisplayNames } from "@/lib/format/provider-display";
 import { MarkdownMessage } from "@/components/app/markdown-message";
 import {
   QuarterlyFinancialTable,
+  isRenderableQuarterlyResult,
   quarterlyFinancialTableModelFromTypedResult,
 } from "@/components/app/quarterly-financial-table";
 import { BalanceSheetReport } from "@/components/app/balance-sheet-report/balance-sheet-report";
@@ -261,14 +262,9 @@ function AssistantBlock({
         ? ""
         : withInlineSources(replaceProviderDisplayNames(block.message), block.sources);
   const typedQuarterly = block.financialStatementTableResult?.quarterlyResult;
-  const typedQuarterlyTable =
-    typedQuarterly &&
-    (typedQuarterly.templateId === "BankingIncomeStatement" ||
-      (typedQuarterly.templateId === "GeneralIncomeStatement" &&
-        typedQuarterly.status !== "Unavailable" &&
-        typedQuarterly.periodsNewestFirst.length > 0))
-      ? quarterlyFinancialTableModelFromTypedResult(typedQuarterly)
-      : null;
+  const typedQuarterlyTable = isRenderableQuarterlyResult(typedQuarterly)
+    ? quarterlyFinancialTableModelFromTypedResult(typedQuarterly)
+    : null;
   // Feature 154: the typed balance-sheet report replaces its text rendering on screen (the text stays for Telegram/history).
   const typedBalanceSheet = isRenderableBalanceSheet(
     block.financialStatementTableResult?.balanceSheetReport,

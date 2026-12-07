@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.72.0] - 2026-12-07
+
+### Changed
+
+- تلگرام: پاسخ «عملکرد مالی فصلی»، «صورت وضعیت مالی» و «جریان وجه نقد» حالا همان تصویری است که دکمهٔ «دانلود تصویر» در وب می‌سازد، با عنوان، دوره و واحد زیر آن؛ دیگر جدول به‌هم‌ریخته با `<br>` فرستاده نمی‌شود.
+
 ## [1.71.0] - 2026-12-07
 
 ### Changed
@@ -1182,7 +1188,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.71.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.72.0...develop
+[1.72.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.71.0...v1.72.0
 [1.71.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.70.0...v1.71.0
 [1.70.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.69.0...v1.70.0
 [1.69.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.68.1...v1.69.0

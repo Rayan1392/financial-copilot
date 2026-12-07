@@ -5,6 +5,7 @@
 **/obj
 **/node_modules
 **/dist
+**/dist-telegram-image
 **/.env
 **/.env.*
 !**/.env.example

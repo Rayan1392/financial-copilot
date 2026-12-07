@@ -10,6 +10,10 @@
 # rolled back: migrations applied at API startup stay applied). postgres, redis, rabbitmq and the Telegram
 # gateway are never touched. The only file it edits is the IMAGE_TAG line of .env.
 #
+# The hedge solver service (Feature 188, OQ-412) is optional: the API falls back to its own solver without it. It is
+# built and recreated after the three services are healthy; a failed build or an unhealthy container is logged as a
+# warning and never fails or rolls back the deploy.
+#
 # Output goes to the public Actions log: never print .env values, container logs or remote URLs here.
 
 set -euo pipefail
@@ -17,6 +21,8 @@ set -euo pipefail
 readonly COMPOSE_DIR="${FINANCIAL_COPILOT_COMPOSE_DIR:-/opt/sapio/financial-copilot}"
 readonly LOCK_FILE="/run/lock/financial-copilot-deploy.lock"
 readonly SERVICES=(api worker frontend)
+readonly OPTIONAL_SERVICES=(hedge-solver)
+readonly OPTIONAL_HEALTH_TIMEOUT_SECONDS=120
 readonly BUILD_FILES=(-f docker-compose.yml -f docker-compose.local-build.yml)
 readonly MIN_FREE_GB=4
 readonly KEEP_TAGS_PER_IMAGE=3
@@ -107,6 +113,12 @@ done
 log "building ${SERVICES[*]} as $new_tag"
 IMAGE_TAG="$new_tag" docker compose "${BUILD_FILES[@]}" build "${SERVICES[@]}"
 
+optional_built=true
+if ! IMAGE_TAG="$new_tag" docker compose "${BUILD_FILES[@]}" build "${OPTIONAL_SERVICES[@]}"; then
+  optional_built=false
+  log "WARNING: ${OPTIONAL_SERVICES[*]} build failed; the API plans hedges in process until the next deploy"
+fi
+
 # 5. Switch, verify, and roll the containers back if the new version is not healthy.
 set_env_tag "$new_tag"
 log "recreating ${SERVICES[*]}"
@@ -120,8 +132,29 @@ if ! recreate || ! wait_healthy; then
   fail "deploy of $new_tag rolled back, but $prev_tag is not healthy either; intervene on the server"
 fi
 
+# 5b. The optional services: recreate and wait for their container healthcheck; failures are warnings only.
+if [[ "$optional_built" == true ]]; then
+  for service in "${OPTIONAL_SERVICES[@]}"; do
+    if ! docker compose up -d --no-deps "$service"; then
+      log "WARNING: $service did not start; the API falls back to its own solver"
+      continue
+    fi
+    deadline=$((SECONDS + OPTIONAL_HEALTH_TIMEOUT_SECONDS))
+    until [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$service")" 2>/dev/null)" == "healthy" ]]; do
+      if ((SECONDS >= deadline)); then
+        log "WARNING: $service not healthy after ${OPTIONAL_HEALTH_TIMEOUT_SECONDS}s; the API falls back to its own solver"
+        break
+      fi
+      sleep 5
+    done
+    if [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$service")" 2>/dev/null)" == "healthy" ]]; then
+      log "$service healthy"
+    fi
+  done
+fi
+
 # 6. Keep the newest images per service (always the current and previous tags), drop dangling layers.
-for service in "${SERVICES[@]}"; do
+for service in "${SERVICES[@]}" "${OPTIONAL_SERVICES[@]}"; do
   repository="financial-copilot-$service"
   # grep exits 1 when only the current and previous tags exist; that is not a failure.
   docker images "$repository" --format '{{.Tag}}' |

@@ -213,6 +213,7 @@ public sealed class GreenValuationRanking190Tests
     [InlineData("کدام سهم‌ها سه‌سبزند؟", ValuationDiscountOrder.Average)]
     [InlineData("فهرست سهام سه‌سبز", ValuationDiscountOrder.Average)]
     [InlineData("رتبه‌بندی سهام سه‌سبز بر اساس ضعیف‌ترین عقربه", ValuationDiscountOrder.Weakest)]
+    [InlineData("سهام سه‌سبز به ترتیب کمترین فاصله", ValuationDiscountOrder.Weakest)]
     [InlineData("سهم‌های سه سبز را بر اساس P/E مرتب کن", ValuationDiscountOrder.Pe)]
     [InlineData("سهم‌های سه سبز را بر اساس قیمت تعادلی مرتب کن", ValuationDiscountOrder.Equilibrium)]
     [InlineData("کدام سهم‌ها هر سه عقربه‌شان سبز است؟", ValuationDiscountOrder.Average)]

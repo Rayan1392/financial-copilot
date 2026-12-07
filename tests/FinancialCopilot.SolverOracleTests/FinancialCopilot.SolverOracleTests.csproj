@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Feature 188 T4: CP-SAT (Google OR-Tools) as the oracle of the custom hedge solver. Test-only; never referenced by
-       the API, the Worker or their images (architecture test). -->
+  <!-- Feature 188 T4: CP-SAT (Google OR-Tools) as the oracle of the custom hedge solver, and (OQ-412) the tests of the
+       separate solver service: its hybrid solver runs the goldens and property tests linked from the unit tests, the
+       wire contract and the HTTP endpoint. Never referenced by the API, the Worker or their images (architecture test). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -11,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="Google.OrTools" Version="9.15.6755" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.13" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
@@ -22,6 +24,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\backend\FinancialCopilot.Domain\FinancialCopilot.Domain.csproj" />
+    <ProjectReference Include="..\..\src\backend\FinancialCopilot.HedgeSolver\FinancialCopilot.HedgeSolver.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\FinancialCopilot.UnitTests\OptionHedge\HedgeReference.cs" Link="Linked\HedgeReference.cs" />
+    <Compile Include="..\FinancialCopilot.UnitTests\OptionHedge\OptionHedge188GoldenTests.cs" Link="Linked\OptionHedge188GoldenTests.cs" />
+    <Compile Include="..\FinancialCopilot.UnitTests\OptionHedge\OptionHedge188PropertyTests.cs" Link="Linked\OptionHedge188PropertyTests.cs" />
   </ItemGroup>
 
 </Project>

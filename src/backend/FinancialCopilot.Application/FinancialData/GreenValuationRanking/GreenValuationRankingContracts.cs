@@ -49,7 +49,7 @@ public static class GreenRankingOrders
     public static string LabelFa(ValuationDiscountOrder order) => order switch
     {
         ValuationDiscountOrder.Average => "میانگین فاصله از میانگین تاریخی",
-        ValuationDiscountOrder.Weakest => "ضعیف‌ترین عقربه",
+        ValuationDiscountOrder.Weakest => "کمترین فاصله از سه عقربه",
         ValuationDiscountOrder.Pe => "فاصلهٔ P/E از میانگین",
         ValuationDiscountOrder.Ps => "فاصلهٔ P/S از میانگین",
         ValuationDiscountOrder.Equilibrium => "فاصله از قیمت تعادلی",
@@ -99,7 +99,7 @@ public static class GreenRankingQuestions
     /// <summary>The words that make the rules read <paramref name="order"/>; null for the default (average).</summary>
     public static string? OrderWords(ValuationDiscountOrder order) => order switch
     {
-        ValuationDiscountOrder.Weakest => "به ترتیب ضعیف‌ترین عقربه",
+        ValuationDiscountOrder.Weakest => "به ترتیب کمترین فاصله",
         ValuationDiscountOrder.Pe => "مرتب بر اساس P/E",
         ValuationDiscountOrder.Ps => "مرتب بر اساس P/S",
         ValuationDiscountOrder.Equilibrium => "مرتب بر اساس قیمت تعادلی",

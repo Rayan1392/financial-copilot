@@ -48,6 +48,21 @@ public sealed class SearchBudget
     /// <summary>True when no more search can run (no nodes left or the guard fired).</summary>
     public bool IsExhausted => GuardFired || _remainingNodes <= 0;
 
+    /// <summary>Time left before the wall-clock guard fires; zero once it has fired.</summary>
+    public TimeSpan RemainingTime
+    {
+        get
+        {
+            if (GuardFired)
+            {
+                return TimeSpan.Zero;
+            }
+
+            var left = _timeLimit - _clock.GetElapsedTime(_startedAt);
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+        }
+    }
+
     /// <summary>The allowance of the next problem: min(remaining, per-problem cap).</summary>
     public ProblemBudget StartProblem() => new(this, Math.Min(_remainingNodes, PerProblemNodes));
 
@@ -115,4 +130,7 @@ public sealed class ProblemBudget
 
     /// <summary>Reads the request's time guard without taking a node.</summary>
     public bool CheckTime() => _request.CheckTime();
+
+    /// <summary>Time left in the request before its guard fires (an external solver uses it as its time limit).</summary>
+    public TimeSpan RemainingTime => _request.RemainingTime;
 }

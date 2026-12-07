@@ -11,6 +11,11 @@ services:
       context: .
       dockerfile: docker/worker.Dockerfile
 
+  hedge-solver:
+    build:
+      context: .
+      dockerfile: docker/hedge-solver.Dockerfile
+
   frontend:
     build:
       context: .

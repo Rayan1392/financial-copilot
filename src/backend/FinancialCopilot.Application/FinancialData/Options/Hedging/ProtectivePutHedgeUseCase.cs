@@ -9,7 +9,7 @@ namespace FinancialCopilot.Application.FinancialData.Options.Hedging;
 /// <summary>
 /// Use case (Feature 188 part B): the protective put hedge optimizer for one holding. Reads the stored chain of every
 /// unexpired expiry (one snapshot read plus the Feature 170 context), builds items from current-book ask levels
-/// (B.2), runs <see cref="ProtectivePutHedgeOptimizer"/> within the request budget (B.4.5) and maps the plan to the
+/// (B.2), asks the <see cref="IHedgePlanner"/> for the plan (request budget B.4.5) and maps the plan to the
 /// payload. Stored data only; no provider and no model call. It logs nothing: the payload's metrics (counts, nodes, guard,
 /// duration; no input) are logged by the adapters.
 /// </summary>
@@ -17,7 +17,7 @@ public sealed class ProtectivePutHedgeUseCase(
     IOptionMarketSnapshotReader reader,
     OptionAnalyticsCalculator calculator,
     OptionHedgeOptions options,
-    IHedgeSolver solver,
+    IHedgePlanner planner,
     TimeProvider clock) : IProtectivePutHedgeUseCase
 {
     /// <summary>All listed expiries are read (no strike or expiry window, OQ-404).</summary>
@@ -70,11 +70,8 @@ public sealed class ProtectivePutHedgeUseCase(
             return new OptionHedgeOutcome(null, OptionHedgeFailure.InvalidInput);
         }
 
-        var budget = new SearchBudget(
-            options.RequestNodeBudget, options.MaxSearchNodes, TimeSpan.FromMilliseconds(options.RequestTimeBudgetMilliseconds), clock);
         var context = await calculator.LoadAsync(snapshot, cancellationToken);
         var costs = new OptionTradingCosts(context.Fees.Trade, context.Fees.Exercise, context.Fees.TransferTaxFor(context.UnderlyingClass));
-        var scale = HedgeScale.For(costs);
         var underlyingTradable = context.UnderlyingState.Status is not { } status || status == InstrumentTradingStatus.Unknown || status.IsTradable();
 
         var puts = snapshot.Contracts
@@ -87,11 +84,10 @@ public sealed class ProtectivePutHedgeUseCase(
             return new OptionHedgeOutcome(null, OptionHedgeFailure.NoExpiryInHorizon);
         }
         var rows = new List<OptionHedgeContractRow>();
-        var expiries = new List<HedgeExpiry>();
+        var expiries = new List<HedgeExpiryQuotes>();
         var evaluated = new Dictionary<DateOnly, (int Evaluated, int Executable)>();
         foreach (var group in puts.GroupBy(contract => contract.ExpiryDate).OrderBy(group => group.Key))
         {
-            budget.CheckTime();
             var quotes = new List<HedgePutQuote>();
             foreach (var contract in group.OrderBy(contract => contract.StrikePrice).ThenBy(contract => contract.Symbol, StringComparer.Ordinal))
             {
@@ -104,11 +100,11 @@ public sealed class ProtectivePutHedgeUseCase(
             }
 
             evaluated[group.Key] = (group.Count(), quotes.Count);
-            expiries.Add(new HedgeExpiry(group.Key, group.Key.DayNumber - context.TradingDate.DayNumber,
-                HedgeItemSet.Create(scale, quotes, options.PositionLimitContracts)));
+            expiries.Add(new HedgeExpiryQuotes(group.Key, group.Key.DayNumber - context.TradingDate.DayNumber, quotes));
         }
 
-        var plan = new ProtectivePutHedgeOptimizer(solver).Optimize(request, scale, expiries, budget);
+        var plan = await planner.PlanAsync(
+            new HedgePlanningInput(request, costs, expiries, options.PositionLimitContracts), cancellationToken);
         var emptiness = Emptiness(plan, puts.Count, underlyingTradable, rows);
         var analysis = Map(plan, snapshot, context, costs, query, reading, rows, evaluated, emptiness, clock.GetElapsedTime(started));
 

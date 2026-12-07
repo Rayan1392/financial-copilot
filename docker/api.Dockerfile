@@ -5,6 +5,7 @@ COPY src/backend/FinancialCopilot.API/FinancialCopilot.API.csproj src/backend/Fi
 COPY src/backend/FinancialCopilot.Application/FinancialCopilot.Application.csproj src/backend/FinancialCopilot.Application/
 COPY src/backend/FinancialCopilot.Billing/FinancialCopilot.Billing.csproj src/backend/FinancialCopilot.Billing/
 COPY src/backend/FinancialCopilot.Domain/FinancialCopilot.Domain.csproj src/backend/FinancialCopilot.Domain/
+COPY src/backend/FinancialCopilot.HedgeSolver.Contracts/FinancialCopilot.HedgeSolver.Contracts.csproj src/backend/FinancialCopilot.HedgeSolver.Contracts/
 COPY src/backend/FinancialCopilot.Infrastructure/FinancialCopilot.Infrastructure.csproj src/backend/FinancialCopilot.Infrastructure/
 RUN dotnet restore src/backend/FinancialCopilot.API/FinancialCopilot.API.csproj
 

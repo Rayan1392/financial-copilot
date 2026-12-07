@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\backend\FinancialCopilot.Domain\FinancialCopilot.Domain.csproj" />
+    <ProjectReference Include="..\..\src\backend\FinancialCopilot.HedgeSolver\FinancialCopilot.HedgeSolver.csproj" />
   </ItemGroup>
 
 </Project>

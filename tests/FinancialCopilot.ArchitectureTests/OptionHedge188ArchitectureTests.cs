@@ -6,8 +6,8 @@ namespace FinancialCopilot.ArchitectureTests;
 /// <summary>
 /// Feature 188 part B (T7): the hedge optimizer and the strategy engine are pure Domain code. They reference no
 /// Application, Infrastructure, delivery or OR-Tools code and do no I/O; the wall-clock guard reads only the
-/// <see cref="TimeProvider"/> it is given. Google OR-Tools (CP-SAT) is referenced only by the oracle test project
-/// (OQ-412): no production project carries it.
+/// <see cref="TimeProvider"/> it is given. Google OR-Tools (CP-SAT, glibc only) is referenced only by the separate
+/// hedge solver service and its test projects (OQ-412): the API, Worker and their Alpine images never carry it.
 /// </summary>
 public sealed class OptionHedge188ArchitectureTests
 {
@@ -68,7 +68,7 @@ public sealed class OptionHedge188ArchitectureTests
     }
 
     [Fact]
-    public void OrTools_IsReferencedOnlyByTheOracleTestProject()
+    public void OrTools_IsReferencedOnlyByTheSolverServiceAndItsTests()
     {
         var repository = Directory.GetParent(FindBackendRoot())!.Parent!.FullName;
         var carriers = Directory.EnumerateFiles(repository, "*.csproj", SearchOption.AllDirectories)
@@ -78,7 +78,37 @@ public sealed class OptionHedge188ArchitectureTests
             .Select(path => Path.GetFileNameWithoutExtension(path))
             .ToArray();
 
-        Assert.Equal(new[] { "FinancialCopilot.SolverOracleTests" }, carriers);
+        Assert.Equal(new[] { "FinancialCopilot.HedgeSolver", "FinancialCopilot.SolverOracleTests" }, carriers.Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [Theory]
+    [InlineData("FinancialCopilot.API")]
+    [InlineData("FinancialCopilot.Worker")]
+    [InlineData("FinancialCopilot.Infrastructure")]
+    [InlineData("FinancialCopilot.Application")]
+    [InlineData("FinancialCopilot.Domain")]
+    [InlineData("FinancialCopilot.HedgeSolver.Contracts")]
+    public void ProductionProjects_DoNotReferenceTheSolverService(string project)
+    {
+        var path = Path.Combine(FindBackendRoot(), project, project + ".csproj");
+        var references = XDocument.Load(path).Descendants("ProjectReference")
+            .Select(reference => Path.GetFileNameWithoutExtension(((string?)reference.Attribute("Include") ?? string.Empty).Replace('\\', Path.DirectorySeparatorChar)))
+            .ToArray();
+
+        Assert.DoesNotContain("FinancialCopilot.HedgeSolver", references);
+    }
+
+    [Fact]
+    public void TheWireContract_ReferencesOnlyTheDomain()
+    {
+        var path = Path.Combine(FindBackendRoot(), "FinancialCopilot.HedgeSolver.Contracts", "FinancialCopilot.HedgeSolver.Contracts.csproj");
+        var document = XDocument.Load(path);
+        var references = document.Descendants("ProjectReference")
+            .Select(reference => Path.GetFileNameWithoutExtension(((string?)reference.Attribute("Include") ?? string.Empty).Replace('\\', Path.DirectorySeparatorChar)))
+            .ToArray();
+
+        Assert.Equal(new[] { "FinancialCopilot.Domain" }, references);
+        Assert.Empty(document.Descendants("PackageReference"));
     }
 
     private static string FindBackendRoot()

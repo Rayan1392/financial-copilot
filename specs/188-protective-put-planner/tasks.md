@@ -1,7 +1,7 @@
 # Tasks: Protective Put Hedge Optimizer and Underlyings With Options
 
-Status: Gate A: Approved by Kamran (part A 2026-12-06; part B revision 5 2026-12-07, OQ-408 approved) — plan proposed,
-Gate B not approved
+Status: Gate A: Approved by Kamran (part A 2026-12-06; part B revision 5 2026-12-07, OQ-411 approved) — Gate B: Approved
+by Kamran on 2026-12-07 (decision card «تأیید Gate B، شروع کن»)
 
 ## Feature Folder
 
@@ -9,19 +9,19 @@ Gate B not approved
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] This file's `Status:` line records Gate B approval by the owner.
 - [x] The features in `Depends On` are released (167–173 and 183).
 - [x] Read `user-story.md`, `design-proposal.md` and the references they list.
-- [x] No open question blocks this spec (OQ-397–OQ-408 answered or approved; recorded in task 0.1).
+- [x] No open question blocks this spec (OQ-400–OQ-411 answered or approved; recorded in task 0.1).
 
-Delivery order (OQ-404): **slice 1 = part A** (tasks 0–1), released on its own behind its switch; **slice 2 = part B**
+Delivery order (OQ-407): **slice 1 = part A** (tasks 0–1), released on its own behind its switch; **slice 2 = part B**
 (tasks 2–9). Each slice is one PR into `develop`.
 
 ## Implementation Tasks
 
 ### 0. Records
 
-- [ ] 0.1 Add OQ-397 … OQ-408 to `specs/open-questions.md` with the owner's answers (design "Open Questions").
+- [ ] 0.1 Add OQ-400 … OQ-411 to `specs/open-questions.md` with the owner's answers (design "Open Questions").
 - [ ] 0.2 `specs/README.md` index entry for 188.
 
 ### 1. Part A — underlyings with options (slice 1)
@@ -66,7 +66,7 @@ Delivery order (OQ-404): **slice 1 = part A** (tasks 0–1), released on its own
   Pareto Frontier with the two-step certification (B.4.6), request-wide allocation order (B.4.5), empty and
   zero-contract cases (B.4.7).
 - [ ] 3.7 `IHedgeSolver` port in the Domain (P1–P3 contract) so a CP-SAT adapter can replace the custom solver
-  without touching callers (OQ-408).
+  without touching callers (OQ-411).
 
 ### 4. Strategy engine (generalized 171)
 
@@ -85,7 +85,7 @@ Delivery order (OQ-404): **slice 1 = part A** (tasks 0–1), released on its own
   `OptionComparisonPolicy` (fill, freshness, fees, share/fund class), optimizer call, contract table rows (status,
   IV ÷ HV90, IV percentile, OI, spread), scenario of a result through the strategy engine.
 - [ ] 5.3 Input interpretation (B.1): shared amount parser moved from `OptionScreenChat`; units rule; amount reading
-  (OQ-405); clarifying questions.
+  (OQ-408); clarifying questions.
 - [ ] 5.4 Payload `OptionHedgeAnalysis` (versioned), signed values plus display outcome, statuses, gaps,
   certification flags, execution facts.
 
@@ -135,11 +135,11 @@ Delivery order (OQ-404): **slice 1 = part A** (tasks 0–1), released on its own
   asserts the worst case stops within the guard with honest statuses.
 - [ ] T6 171 regression suite unchanged; 168 suite unchanged after task 2.1.
 - [ ] T7 Architecture test: optimizer and strategy types in the Domain have no Application, Infrastructure or OR-Tools
-  reference; OR-Tools referenced only by the oracle project (or the adapter, if OQ-408's fallback is used).
+  reference; OR-Tools referenced only by the oracle project (or the adapter, if OQ-411's fallback is used).
 - [ ] T8 Integration: POST route, log test, chat end-to-end with switch on and off, billing.
 - [ ] T9 Frontend: Vitest card and menu tests; `npm run lint`, `test`, `build`, `typecheck`.
 
-## Solver decision gate (OQ-408)
+## Solver decision gate (OQ-411)
 
 - [ ] S1 After T1–T5: if every correctness property passes and the representative p95 ≤ 300 ms, keep the custom solver.
 - [ ] S2 Otherwise implement `CpSatHedgeSolver` (Infrastructure adapter of `IHedgeSolver`, integer model from the

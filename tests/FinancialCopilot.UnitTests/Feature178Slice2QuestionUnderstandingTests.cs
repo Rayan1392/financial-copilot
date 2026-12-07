@@ -149,6 +149,52 @@ public sealed class Feature178Slice2QuestionUnderstandingTests
         Assert.Equal("روند فروش فولاذ", request.Messages.Last().Content);
     }
 
+    // ---- BUG-124: the output cap counts reasoning tokens ----------------------------------------------------
+
+    [Fact]
+    public async Task ProposalProvider_AsksForLowReasoning_WithRoomForTheAnswer()
+    {
+        var execution = new RecordingExecution("""{"capabilityCodes":[],"confidence":0.2,"entities":[]}""");
+        var provider = new LlmQueryInterpretationProposalProvider(execution, Registry(), new SemanticRoutingOptions(), new QuestionUnderstandingOptions());
+
+        await provider.ProposeAsync("روند فروش فولاذ", Guid.NewGuid(), "c-124", Facts("روند فروش فولاذ"), CancellationToken.None);
+
+        var request = Assert.Single(execution.Requests);
+        Assert.Equal(1200, request.MaxOutputTokens);
+        Assert.Equal("low", request.ReasoningEffort);
+    }
+
+    [Fact]
+    public async Task ProposalProvider_WithEmptyReasoningSetting_SendsNoReasoningEffort()
+    {
+        var execution = new RecordingExecution("""{"capabilityCodes":[],"confidence":0.2,"entities":[]}""");
+        var provider = new LlmQueryInterpretationProposalProvider(execution, Registry(),
+            new SemanticRoutingOptions(SemanticInterpretationMaxOutputTokens: 384, SemanticInterpretationReasoningEffort: ""), new QuestionUnderstandingOptions());
+
+        await provider.ProposeAsync("روند فروش فولاذ", Guid.NewGuid(), "c-124", Facts("روند فروش فولاذ"), CancellationToken.None);
+
+        var request = Assert.Single(execution.Requests);
+        Assert.Equal(384, request.MaxOutputTokens);
+        Assert.Null(request.ReasoningEffort);
+    }
+
+    [Fact]
+    public async Task RewriteProvider_AsksForLowReasoning_WithRoomForTheAnswer()
+    {
+        var execution = new RecordingExecution("""{"rewrittenQuestion":"روند فروش فولاد","confidence":0.9,"reason":"x"}""");
+        var provider = new LlmQuestionRewriteProvider(execution, Registry(), new QuestionUnderstandingOptions());
+
+        await provider.RewriteAsync(new QuestionRewriteRequest("فولاد چه خبر؟", Guid.NewGuid(), "c-124", null), CancellationToken.None);
+
+        var request = Assert.Single(execution.Requests);
+        Assert.Equal(600, request.MaxOutputTokens);
+        Assert.Equal("low", request.ReasoningEffort);
+    }
+
+    [Fact]
+    public void RewriteOutputCap_OutsideItsRange_IsInvalid() =>
+        Assert.False(new QuestionUnderstandingOptions { RewriteMaxOutputTokens = 50 }.IsValid(out _));
+
     // ---- The model's corrected symbol (requirement 6, AC-03, OQ-314) ---------------------------------------
 
     [Fact]

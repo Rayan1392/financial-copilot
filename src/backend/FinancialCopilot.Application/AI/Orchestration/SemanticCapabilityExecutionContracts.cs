@@ -376,9 +376,19 @@ public sealed record SemanticRoutingOptions(
     SemanticRoutingMode DefaultMode = SemanticRoutingMode.SemanticPrimary,
     int CanaryPercentage = 10,
     int SemanticInterpretationTimeoutMilliseconds = 5000,
-    int SemanticInterpretationMaxOutputTokens = 384)
+    int SemanticInterpretationMaxOutputTokens = SemanticRoutingOptions.DefaultInterpretationMaxOutputTokens,
+    string? SemanticInterpretationReasoningEffort = SemanticRoutingOptions.DefaultInterpretationReasoningEffort)
 {
-    public SemanticRoutingOptions() : this((IReadOnlyDictionary<string, SemanticRoutingMode>?)null, SemanticRoutingMode.SemanticPrimary, 10, 5000, 384) { }
+    /// <summary>
+    /// BUG-124: the cap counts the model's reasoning tokens too; at 384 the reasoning model's answer was cut off
+    /// (ModelOutputTruncated) on ordinary questions. Low reasoning effort keeps the call short and inside the cap.
+    /// </summary>
+    public const int DefaultInterpretationMaxOutputTokens = 1200;
+
+    public const string DefaultInterpretationReasoningEffort = "low";
+
+    public SemanticRoutingOptions() : this((IReadOnlyDictionary<string, SemanticRoutingMode>?)null, SemanticRoutingMode.SemanticPrimary, 10, 5000,
+        DefaultInterpretationMaxOutputTokens, DefaultInterpretationReasoningEffort) { }
 
     public const string SectionName = "SemanticRouting";
     public SemanticRoutingMode ModeFor(string capabilityCode) => Capabilities?.TryGetValue(capabilityCode, out var mode) == true ? mode : DefaultMode;

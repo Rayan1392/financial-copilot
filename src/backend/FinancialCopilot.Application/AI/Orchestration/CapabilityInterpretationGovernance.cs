@@ -303,7 +303,10 @@ public sealed class LlmQueryInterpretationProposalProvider(
                 new AiConversationMessage(AiMessageRole.User, UserMessage(originalText, PromptV3 ? facts : null))
             ],
             StructuredOutput: PromptV3 ? ContractV3 : Contract,
-            MaxOutputTokens: Math.Max(32, routingOptions?.SemanticInterpretationMaxOutputTokens ?? 384));
+            MaxOutputTokens: Math.Max(32, routingOptions?.SemanticInterpretationMaxOutputTokens ?? SemanticRoutingOptions.DefaultInterpretationMaxOutputTokens),
+            ReasoningEffort: routingOptions is null
+                ? SemanticRoutingOptions.DefaultInterpretationReasoningEffort
+                : string.IsNullOrWhiteSpace(routingOptions.SemanticInterpretationReasoningEffort) ? null : routingOptions.SemanticInterpretationReasoningEffort);
 
         var result = await executionService.ExecuteAsync(selection, request, cancellationToken);
         return Parse(result.StructuredJson);
@@ -424,7 +427,8 @@ public sealed record HybridInterpretationResult(
     bool ModelProposalUsed,
     string SemanticStatus = "Completed",
     string? LegacyCapability = null,
-    decimal? LegacyConfidence = null);
+    decimal? LegacyConfidence = null,
+    string? ProviderFailureCode = null);
 
 public sealed class HybridCapabilityInterpreter(
     ICapabilityInterpreter deterministicInterpreter,
@@ -607,7 +611,8 @@ public sealed class HybridCapabilityInterpreter(
                 false,
                 SemanticStatus(exception.Status),
                 deterministic.CapabilityCandidates.FirstOrDefault()?.CapabilityCode,
-                deterministic.CapabilityCandidates.FirstOrDefault()?.Confidence);
+                deterministic.CapabilityCandidates.FirstOrDefault()?.Confidence,
+                exception.Code);
         }
         catch (OperationCanceledException exception)
         {

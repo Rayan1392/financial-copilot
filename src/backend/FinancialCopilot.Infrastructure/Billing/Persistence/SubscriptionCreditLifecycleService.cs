@@ -1255,14 +1255,14 @@ public sealed class SubscriptionCreditLifecycleService(BillingDbContext dbContex
         string closedStatus,
         string operationCode)
     {
-        var unused = period.RemainingCredits;
+        // BUG-118: the wallet is the authoritative balance. When it holds less than the period's
+        // remaining credits (drift from other debits), close only what the wallet still holds above
+        // its reserved amount instead of failing; a throw here blocked every TahlilApp launch of an
+        // upgrading user. The shortfall is recorded in the ledger audit text and the outbox event.
+        var unused = Math.Min(period.RemainingCredits, Math.Max(0m, wallet.Balance - wallet.ReservedAmount));
+        var shortfall = Math.Max(0m, period.RemainingCredits - Math.Max(0m, unused));
         if (unused > 0)
         {
-            if (wallet.Balance - unused < wallet.ReservedAmount)
-            {
-                throw new InvalidOperationException("Subscription credits cannot be closed while reserved wallet credits remain.");
-            }
-
             var key = $"{period.IdempotencyKey}:{closedStatus.ToLowerInvariant()}";
             dbContext.UsageLedgerEntries.Add(new UsageLedgerEntryRow
             {
@@ -1276,7 +1276,9 @@ public sealed class SubscriptionCreditLifecycleService(BillingDbContext dbContex
                 PricingPolicyVersion = PolicyVersion,
                 IdempotencyKey = key,
                 OccurredAt = now,
-                AuditDescription = $"Unused {period.PlanCode} subscription credits {closedStatus.ToLowerInvariant()} at the source expiration.",
+                AuditDescription = shortfall > 0
+                    ? $"Unused {period.PlanCode} subscription credits {closedStatus.ToLowerInvariant()} at the source expiration; {shortfall} period credits were not held by the wallet (BUG-118)."
+                    : $"Unused {period.PlanCode} subscription credits {closedStatus.ToLowerInvariant()} at the source expiration.",
                 RelatedEntryId = period.GrantLedgerEntryId,
                 AllocationSource = SubscriptionAllocationSource,
                 AllowanceDateKey = period.Id.ToString("N")
@@ -1295,6 +1297,7 @@ public sealed class SubscriptionCreditLifecycleService(BillingDbContext dbContex
                     AccountId = account.Id,
                     period.PlanCode,
                     Credits = unused,
+                    UnheldCredits = shortfall,
                     PeriodId = period.Id,
                     period.ExpiresAtUtc
                 },

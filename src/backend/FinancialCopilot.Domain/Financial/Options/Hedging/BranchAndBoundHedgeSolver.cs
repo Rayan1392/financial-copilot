@@ -301,6 +301,9 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
     /// <summary>An open node: the box and the bound inherited from its parent (valid for every point of the box).</summary>
     private sealed record Node(long[] Lower, long[] Upper, Int128 InheritedBound, long Multiplier);
 
+    /// <summary>Reduced values of one multiplier and the positive items in decreasing value per share.</summary>
+    private sealed record Prepared(Int128[] Reduced, int[] Order);
+
     /// <summary>The continuous inner solution of one bound evaluation.</summary>
     private sealed class Inner
     {
@@ -318,8 +321,24 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
 
         public int Direction { get; set; }
 
+        /// <summary>Integer part of the inner LP value.</summary>
+        public Int128 Integral { get; set; }
+
+        /// <summary>Fractional part's numerator over w_f.</summary>
+        public Int128 FractionalValue { get; set; }
+
+        /// <summary>The last item filled to its upper bound when no item is fractional; −1 when none.</summary>
+        public int LastTaken { get; set; } = -1;
+
+        /// <summary>Capacity left unused by the inner solution.</summary>
+        public long CapacityLeft { get; set; }
+
         public void CopyFrom(Inner other)
         {
+            Integral = other.Integral;
+            FractionalValue = other.FractionalValue;
+            LastTaken = other.LastTaken;
+            CapacityLeft = other.CapacityLeft;
             Array.Copy(other.Counts, Counts, Counts.Length);
             Fractional = other.Fractional;
             Remainder = other.Remainder;
@@ -333,14 +352,15 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
     {
         private const int ChildMultiplierSteps = 4;
         private const int RootMultiplierIterations = 128;
+        private const int PreparedCacheSize = 256;
+        private const long BenefitKey = -1;
 
         private readonly ProblemBudget _budget;
         private readonly Inner _best;
         private readonly Inner _current;
         private readonly SearchKind _kind;
-        private readonly int[] _order;
         private readonly HedgeProblem _p;
-        private readonly Int128[] _reduced;
+        private readonly Dictionary<long, Prepared> _prepared = [];
         private readonly Int128 _rhs;
         private Int128 _incumbentBenefit;
         private long _incumbentContracts;
@@ -355,8 +375,6 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
             _kind = kind;
             _rhs = rhs;
             _budget = budget;
-            _reduced = new Int128[problem.Count];
-            _order = new int[problem.Count];
             _best = new Inner(problem.Count);
             _current = new Inner(problem.Count);
         }
@@ -503,6 +521,26 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
                 return;
             }
 
+            if (hasInner && _incumbent is not null && FixByReducedValues(lower, upper))
+            {
+                // The box shrank: points it lost are proven strictly worse than the incumbent.
+                free = -1;
+                for (var j = 0; j < _p.Count; j++)
+                {
+                    if (lower[j] < upper[j])
+                    {
+                        free = j;
+                        break;
+                    }
+                }
+
+                if (free < 0)
+                {
+                    Offer(lower);
+                    return;
+                }
+            }
+
             if (hasInner)
             {
                 var inner = _best;
@@ -557,6 +595,93 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
             {
                 stack.Push(up);
                 stack.Push(down);
+            }
+        }
+
+        /// <summary>
+        /// Reduced-value fixing (a consequence of closing rule 2): with the inner LP's capacity price ν, an item at its
+        /// upper bound with reduced value d_j &gt; 0 loses at least d_j·δ of the bound when lowered by δ (and symmetrically
+        /// at its lower bound). Values of δ that would push the bound strictly below the incumbent are removed from the
+        /// box; equal points are kept for the tie rules. Exact integer arithmetic; on overflow nothing is fixed.
+        /// Returns true when the box changed. The node's arrays are its own (children copy them).
+        /// </summary>
+        private bool FixByReducedValues(long[] lower, long[] upper)
+        {
+            var inner = _best;
+            try
+            {
+                var prepared = _kind == SearchKind.MaximumBenefit ? Prepare(0) : Prepare(inner.Multiplier);
+                var reduced = prepared.Reduced;
+                Int128 d = MultiplierDenominator;
+                Int128 a = inner.Multiplier;
+                var f = inner.Fractional;
+                Int128 gw = f >= 0 ? _p.W[f] : 1;
+                var slack = _kind switch
+                {
+                    SearchKind.MaximumBenefit => checked((inner.Integral * gw) + inner.FractionalValue - (_incumbentBenefit * gw)),
+                    SearchKind.MaximumBenefitWithinCost => checked((((a * _rhs) + inner.Integral) * gw) + inner.FractionalValue - (d * _incumbentBenefit * gw)),
+                    _ => checked((d * _incumbentCost * gw) - (((a * _rhs) - inner.Integral) * gw) + inner.FractionalValue)
+                };
+                if (slack < 0)
+                {
+                    return false;
+                }
+
+                // Capacity price ν = priceNum ÷ dw: the fractional item's ratio, else the last item filled when the
+                // capacity is exactly used, else 0.
+                Int128 priceNum = 0;
+                Int128 dw = 1;
+                if (f >= 0)
+                {
+                    priceNum = reduced[f];
+                    dw = _p.W[f];
+                }
+                else if (inner.CapacityLeft == 0 && inner.LastTaken >= 0)
+                {
+                    priceNum = reduced[inner.LastTaken];
+                    dw = _p.W[inner.LastTaken];
+                }
+
+                var changed = false;
+                var counts = inner.Counts;
+                for (var j = 0; j < _p.Count; j++)
+                {
+                    if (lower[j] >= upper[j] || j == f)
+                    {
+                        continue;
+                    }
+
+                    var dnum = checked((reduced[j] * dw) - (priceNum * _p.W[j]));
+                    if (dnum == 0)
+                    {
+                        continue;
+                    }
+
+                    var magnitude = dnum > 0 ? dnum : -dnum;
+                    var room = (Int128)(upper[j] - lower[j]);
+                    var allowed = checked(slack * dw) / checked(magnitude * gw);
+                    if (allowed >= room)
+                    {
+                        continue;
+                    }
+
+                    if (dnum > 0 && counts[j] == upper[j])
+                    {
+                        lower[j] = upper[j] - (long)allowed;
+                        changed = true;
+                    }
+                    else if (dnum < 0 && counts[j] == lower[j])
+                    {
+                        upper[j] = lower[j] + (long)allowed;
+                        changed = true;
+                    }
+                }
+
+                return changed;
+            }
+            catch (OverflowException)
+            {
+                return false;
             }
         }
 
@@ -706,12 +831,8 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
         {
             try
             {
-                for (var j = 0; j < _p.Count; j++)
-                {
-                    _reduced[j] = _p.B[j];
-                }
-
-                Relax(lower, upper, _current, out var integral, out var fractionalValue);
+                var prepared = Prepare(BenefitKey);
+                Relax(lower, upper, prepared, _current, out var integral, out var fractionalValue);
                 var wf = _current.Fractional >= 0 ? _p.W[_current.Fractional] : 1;
                 _current.Bound = CeilingDivide(checked((integral * wf) + fractionalValue), wf);
                 return true;
@@ -723,23 +844,60 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
             }
         }
 
+        /// <summary>
+        /// The reduced values of multiplier a and the items with a positive reduced value in decreasing order of reduced
+        /// value per share. The order depends only on the multiplier, never on the node, so it is computed once per
+        /// multiplier and reused by every node (a bounded cache).
+        /// </summary>
+        private Prepared Prepare(long a)
+        {
+            if (_prepared.TryGetValue(a, out var cached))
+            {
+                return cached;
+            }
+
+            Int128 d = MultiplierDenominator;
+            var reduced = new Int128[_p.Count];
+            var positive = new List<int>(_p.Count);
+            for (var j = 0; j < _p.Count; j++)
+            {
+                reduced[j] = a == BenefitKey || _kind == SearchKind.MaximumBenefit
+                    ? _p.B[j]
+                    : _kind == SearchKind.MaximumBenefitWithinCost
+                        ? checked((d * _p.B[j]) - (a * _p.K[j]))
+                        : checked((a * _p.B[j]) - (d * _p.K[j]));
+                if (reduced[j] > 0)
+                {
+                    positive.Add(j);
+                }
+            }
+
+            var sizes = _p.W;
+            var order = positive.ToArray();
+            Array.Sort(order, Comparer<int>.Create((left, right) =>
+            {
+                var byRatio = checked(reduced[right] * sizes[left]).CompareTo(checked(reduced[left] * sizes[right]));
+                return byRatio != 0 ? byRatio : left.CompareTo(right);
+            }));
+
+            if (_prepared.Count >= PreparedCacheSize)
+            {
+                _prepared.Clear();
+            }
+
+            var prepared = new Prepared(reduced, order);
+            _prepared[a] = prepared;
+            return prepared;
+        }
+
         /// <summary>Evaluates the bound of multiplier a ÷ D exactly; false on overflow.</summary>
         private bool TryEvaluate(long a, long[] lower, long[] upper, Inner into)
         {
             try
             {
                 Int128 d = MultiplierDenominator;
-                for (var j = 0; j < _p.Count; j++)
-                {
-                    _reduced[j] = _kind switch
-                    {
-                        SearchKind.MaximumBenefit => _p.B[j],
-                        SearchKind.MaximumBenefitWithinCost => checked((d * _p.B[j]) - (a * _p.K[j])),
-                        _ => checked((a * _p.B[j]) - (d * _p.K[j]))
-                    };
-                }
-
-                Relax(lower, upper, into, out var integral, out var fractionalValue);
+                var prepared = Prepare(a);
+                Relax(lower, upper, prepared, into, out var integral, out var fractionalValue);
                 into.Multiplier = a;
                 var f = into.Fractional;
                 Int128 wf = f >= 0 ? _p.W[f] : 1;
@@ -778,42 +936,49 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
         /// Dantzig's fractional greedy: max Σ r x s.t. Σ w x ≤ Q, lower ≤ x ≤ upper. Writes the integer part of x to
         /// <paramref name="into"/>; the value is <paramref name="integral"/> + <paramref name="fractionalValue"/> ÷ w_f.
         /// </summary>
-        private void Relax(long[] lower, long[] upper, Inner into, out Int128 integral, out Int128 fractionalValue)
+        private void Relax(long[] lower, long[] upper, Prepared prepared, Inner into, out Int128 integral, out Int128 fractionalValue)
         {
             var counts = into.Counts;
+            var reduced = prepared.Reduced;
+            var sizes = _p.W;
             Int128 value = 0;
             var capacity = _p.Capacity;
-            var candidates = 0;
             for (var j = 0; j < _p.Count; j++)
             {
                 counts[j] = lower[j];
-                value = checked(value + (_reduced[j] * lower[j]));
-                capacity -= _p.W[j] * lower[j];
-                if (_reduced[j] > 0 && upper[j] > lower[j])
+                if (lower[j] != 0)
                 {
-                    _order[candidates++] = j;
+                    value = checked(value + (reduced[j] * lower[j]));
+                    capacity -= sizes[j] * lower[j];
                 }
             }
 
-            var reduced = _reduced;
-            var sizes = _p.W;
-            Array.Sort(_order, 0, candidates, Comparer<int>.Create((left, right) =>
-            {
-                var byRatio = checked(reduced[right] * sizes[left]).CompareTo(checked(reduced[left] * sizes[right]));
-                return byRatio != 0 ? byRatio : left.CompareTo(right);
-            }));
-
             into.Fractional = -1;
             into.Remainder = 0;
+            into.LastTaken = -1;
             fractionalValue = 0;
-            for (var c = 0; c < candidates && capacity > 0; c++)
+            foreach (var j in prepared.Order)
             {
-                var j = _order[c];
+                if (capacity <= 0)
+                {
+                    break;
+                }
+
                 var room = upper[j] - lower[j];
+                if (room <= 0)
+                {
+                    continue;
+                }
+
                 var whole = Math.Min(room, capacity / sizes[j]);
                 counts[j] += whole;
                 value = checked(value + (reduced[j] * whole));
                 capacity -= whole * sizes[j];
+                if (whole == room)
+                {
+                    into.LastTaken = j;
+                }
+
                 if (whole < room)
                 {
                     if (capacity > 0)
@@ -828,6 +993,9 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
             }
 
             integral = value;
+            into.Integral = value;
+            into.FractionalValue = fractionalValue;
+            into.CapacityLeft = into.Fractional >= 0 ? 0 : capacity;
         }
 
         private void Offer(long[] counts)

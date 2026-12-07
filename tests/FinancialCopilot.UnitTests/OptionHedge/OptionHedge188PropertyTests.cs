@@ -12,7 +12,7 @@ public sealed class OptionHedge188PropertyTests
 {
     private const int Cases = 2_000;
     private static readonly HedgeScale Scale = OptionHedge188GoldenTests.Scale;
-    private static readonly BranchAndBoundHedgeSolver Solver = new();
+    private static readonly IHedgeSolver Solver = GoldenSolver.Create();
 
     private static ProblemBudget Unlimited() => new SearchBudget(10_000_000, 10_000_000, TimeSpan.FromMinutes(5), TimeProvider.System).StartProblem();
 

@@ -262,8 +262,11 @@ public sealed class ProtectivePutHedgeOptimizer(IHedgeSolver solver)
         return (withItems.FirstOrDefault(expiry => expiry.DaysToExpiry >= OpenExpiryMinimumDays) ?? withItems[^1]).Expiry;
     }
 
-    private static HedgeEmptiness EmptinessOf(HedgeRequest request, IReadOnlyList<HedgeExpiry> expiries)
+    /// <summary>Why the request has no hedge at all, from the request and the items only (B.4.7).</summary>
+    public static HedgeEmptiness EmptinessOf(HedgeRequest request, IReadOnlyList<HedgeExpiry> expiries)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(expiries);
         var items = expiries.SelectMany(expiry => expiry.Items.Items).Where(item => item.Depth > 0).ToList();
         if (items.Count == 0)
         {

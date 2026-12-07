@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Feature 188 (OQ-412, owner's choice 2026-12-07): the separate hedge solver service. It runs the Domain optimizer
+       with the custom solver first and CP-SAT (Google OR-Tools, glibc only) for the problems the custom solver does not
+       finish quickly. Runs in its own Ubuntu image next to the API (docker/hedge-solver.Dockerfile). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.OrTools" Version="9.15.6755" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FinancialCopilot.Domain\FinancialCopilot.Domain.csproj" />
+    <ProjectReference Include="..\FinancialCopilot.HedgeSolver.Contracts\FinancialCopilot.HedgeSolver.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FinancialCopilot.SolverOracleTests" />
+  </ItemGroup>
+
+</Project>

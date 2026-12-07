@@ -23,6 +23,19 @@ public sealed class OptionHedgeOptions
     /// <summary>Configured limit on the total contracts of one put across its book levels; null = not checked.</summary>
     public long? PositionLimitContracts { get; init; }
 
+    /// <summary>
+    /// Base address of the separate CP-SAT solver service (OQ-412), for example <c>http://hedge-solver:8080</c>. Empty =
+    /// plan in process with the custom solver only. When set, an unreachable, slow or invalid service falls back to the
+    /// in-process planner with its own <see cref="RequestTimeBudgetMilliseconds"/>.
+    /// </summary>
+    public string? SolverServiceUrl { get; init; }
+
+    /// <summary>Time budget of one plan in the solver service; the call's timeout adds <see cref="SolverServiceTimeoutMarginMilliseconds"/>.</summary>
+    public int SolverServiceTimeBudgetMilliseconds { get; init; } = 2_000;
+
+    /// <summary>Transport margin on top of the service's time budget before the call is abandoned.</summary>
+    public int SolverServiceTimeoutMarginMilliseconds { get; init; } = 1_000;
+
     /// <summary>Configuration errors, empty when valid.</summary>
     public IReadOnlyList<string> Validate()
     {
@@ -31,6 +44,14 @@ public sealed class OptionHedgeOptions
         if (MaxSearchNodes < 1 || MaxSearchNodes > RequestNodeBudget) errors.Add("OptionHedge:MaxSearchNodes must be 1–RequestNodeBudget.");
         if (RequestTimeBudgetMilliseconds is < 10 or > 10_000) errors.Add("OptionHedge:RequestTimeBudgetMilliseconds must be 10–10,000.");
         if (PositionLimitContracts is < 1) errors.Add("OptionHedge:PositionLimitContracts must be positive when set.");
+        if (!string.IsNullOrWhiteSpace(SolverServiceUrl)
+            && (!Uri.TryCreate(SolverServiceUrl, UriKind.Absolute, out var url) || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps)))
+        {
+            errors.Add("OptionHedge:SolverServiceUrl must be an absolute http(s) address when set.");
+        }
+
+        if (SolverServiceTimeBudgetMilliseconds is < 100 or > 10_000) errors.Add("OptionHedge:SolverServiceTimeBudgetMilliseconds must be 100–10,000.");
+        if (SolverServiceTimeoutMarginMilliseconds is < 100 or > 10_000) errors.Add("OptionHedge:SolverServiceTimeoutMarginMilliseconds must be 100–10,000.");
         return errors;
     }
 }

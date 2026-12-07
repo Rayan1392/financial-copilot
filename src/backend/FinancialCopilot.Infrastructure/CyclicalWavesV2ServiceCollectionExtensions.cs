@@ -105,12 +105,35 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddOptions<FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions>()
             .BindConfiguration(FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions.SectionName)
             .Validate(options => options.Validate().Count == 0,
-                "OptionHedge settings are invalid: RequestNodeBudget 1-10,000,000, MaxSearchNodes 1-RequestNodeBudget, RequestTimeBudgetMilliseconds 10-10,000, PositionLimitContracts positive when set.")
+                "OptionHedge settings are invalid: RequestNodeBudget 1-10,000,000, MaxSearchNodes 1-RequestNodeBudget, RequestTimeBudgetMilliseconds 10-10,000, PositionLimitContracts positive when set, SolverServiceUrl absolute http(s) when set, SolverService time budget and margin 100-10,000.")
             .ValidateOnStart();
         services.AddSingleton(provider => provider
             .GetRequiredService<IOptions<FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions>>().Value);
         services.AddSingleton<FinancialCopilot.Domain.Financial.Options.Hedging.IHedgeSolver,
             FinancialCopilot.Domain.Financial.Options.Hedging.BranchAndBoundHedgeSolver>();
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Options.Hedging.LocalHedgePlanner>();
+        // OQ-412: with OptionHedge:SolverServiceUrl the plan runs in the separate CP-SAT solver service, else in process.
+        var hedgeSolverServiceUrl = configuration[$"{FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions.SectionName}:SolverServiceUrl"];
+        if (string.IsNullOrWhiteSpace(hedgeSolverServiceUrl))
+        {
+            services.AddSingleton<FinancialCopilot.Application.FinancialData.Options.Hedging.IHedgePlanner>(provider =>
+                provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Options.Hedging.LocalHedgePlanner>());
+        }
+        else
+        {
+            services.TryAddSingleton(TimeProvider.System);
+            services.AddSingleton<FinancialCopilot.Infrastructure.Financial.Options.Hedging.HedgeSolverCircuit>();
+            services.AddHttpClient<FinancialCopilot.Application.FinancialData.Options.Hedging.IHedgePlanner,
+                    FinancialCopilot.Infrastructure.Financial.Options.Hedging.RemoteHedgePlanner>((provider, client) =>
+                {
+                    client.BaseAddress = new Uri(provider
+                        .GetRequiredService<FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOptions>().SolverServiceUrl!);
+                    client.Timeout = Timeout.InfiniteTimeSpan;
+                    client.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+        }
+
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Hedging.IProtectivePutHedgeUseCase,
             FinancialCopilot.Application.FinancialData.Options.Hedging.ProtectivePutHedgeUseCase>();

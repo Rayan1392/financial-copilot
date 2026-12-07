@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Feature 188 (OQ-412): the wire contract between the API and the separate CP-SAT hedge solver service. Plain DTOs
+       and their mapping to the Domain hedge types; no OR-Tools, no ASP.NET. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FinancialCopilot.Domain\FinancialCopilot.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

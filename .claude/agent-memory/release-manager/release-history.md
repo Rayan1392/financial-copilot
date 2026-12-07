@@ -9,7 +9,9 @@ remains the source of truth for what each version contains.
   BUG-119 leaked credit holds (PR #58 on prod / #59 on develop), BUG-120 monthly report wording (PR #60), BUG-121 Persian
   Codal alert card (PR #61), BUG-122 Feature 143 fetch starvation (PR #63). Shipped with switches off and no CHANGELOG
   line: Feature 190 paged paid list + gauge cells (PR #51, #62; `GreenValuationRanking__Enabled`), Feature 188 hedge
-  part 2 (PR #52; `OptionAnalytics__HedgeEnabled`). No migration, no Telegram gateway change. After deploy: BUG-119
+  part 2 (PR #52; `OptionAnalytics__HedgeEnabled`) and its CP-SAT `hedge-solver` service (PR #64, optional compose
+  service built by prod-deploy.sh; build/health failures are warnings, API falls back in process), F190 label
+  «کمترین فاصله» (PR #65). No migration, no Telegram gateway change. After deploy: BUG-119
   data repair (815 stale holds, 15 periods). Tag pushed by the owner.
 
 ## Release 1.68.0

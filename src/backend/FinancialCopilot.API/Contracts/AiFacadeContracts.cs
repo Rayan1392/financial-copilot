@@ -74,7 +74,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     // Feature 182: the major shareholders answer, behind MajorShareholdersAnswers:Enabled.
     bool MajorShareholders = false,
     // Feature 188 part A: the underlyings list, behind OptionAnswers:UnderlyingsListEnabled.
-    bool OptionUnderlyings = false);
+    bool OptionUnderlyings = false,
+    // Feature 188 part B: the hedge optimizer, behind OptionAnalytics:HedgeEnabled.
+    bool OptionHedge = false);
 
 /// <summary>
 /// Change 168 «option-answer-refresh»: the option payload of a message computed from the data stored now; the member
@@ -636,6 +638,33 @@ public sealed record OptionScenarioHttpRequest(
     IReadOnlyList<decimal>? TargetPrices = null,
     IReadOnlyList<int>? Days = null,
     IReadOnlyList<decimal>? VolatilityShifts = null);
+
+/// <summary>
+/// Feature 188 part B: the body of <c>POST /api/v1/market/options/{underlying}/hedge-plan</c> (design B.8). Only
+/// <c>holding</c> is required: <c>{ "shares": n }</c> or <c>{ "amountRial": a, "reading": "marketValue" | "acquisitionCost" }</c>.
+/// <c>maxLoss</c> is <c>{ "percent": p }</c> or <c>{ "amountRial": a }</c> with <c>"baseline": "entry" | "current"</c>.
+/// Personal values travel only in the body and are never logged or echoed.
+/// </summary>
+public sealed record OptionHedgeHttpRequest(
+    OptionHedgeHoldingHttp? Holding,
+    long? EntryPriceRial = null,
+    long? BudgetRial = null,
+    OptionHedgeMaxLossHttp? MaxLoss = null,
+    IReadOnlyList<DateOnly>? Expiries = null)
+{
+    /// <summary>Redacted: MVC's trace log prints action arguments, and a holding is personal (B.8).</summary>
+    public override string ToString() => nameof(OptionHedgeHttpRequest) + " { redacted }";
+}
+
+public sealed record OptionHedgeHoldingHttp(long? Shares = null, long? AmountRial = null, string? Reading = null)
+{
+    public override string ToString() => nameof(OptionHedgeHoldingHttp) + " { redacted }";
+}
+
+public sealed record OptionHedgeMaxLossHttp(decimal? Percent = null, long? AmountRial = null, string? Baseline = null)
+{
+    public override string ToString() => nameof(OptionHedgeMaxLossHttp) + " { redacted }";
+}
 
 /// <summary>
 /// Feature 172: the query of <c>GET /api/v1/market/options/screener</c>. Every filter is optional. <c>side</c> is

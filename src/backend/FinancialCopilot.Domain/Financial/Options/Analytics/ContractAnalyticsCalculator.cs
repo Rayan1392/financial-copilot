@@ -56,7 +56,20 @@ public sealed record ListedOptionTerms(OptionRight Right, decimal Strike, int Co
 /// Fee rates applied to a position (Feature 168's formulas): the trade fee on the premium, the exercise fee on the
 /// strike, and the transfer tax on the strike paid by the side that delivers the underlying (zero for fund units).
 /// </summary>
-public sealed record OptionTradingCosts(decimal TradeRate, decimal ExerciseRate, decimal TransferTaxAtExercise);
+public sealed record OptionTradingCosts(decimal TradeRate, decimal ExerciseRate, decimal TransferTaxAtExercise)
+{
+    /// <summary>Per-share premium paid for a bought option, fees included: p(1 + f_t).</summary>
+    public decimal PremiumPaid(decimal premium) => premium * (1 + TradeRate);
+
+    /// <summary>
+    /// Feature 188: per-share amount a put holder receives at exercise after the exercise fee and the transfer tax on the
+    /// delivered underlying: F = K(1 − f_e − τ). The one owner of this formula (Feature 168 put view and the hedge optimizer).
+    /// </summary>
+    public decimal PutFloor(decimal strike) => strike * (1 - ExerciseRate - TransferTaxAtExercise);
+
+    /// <summary>Feature 168's effective sale price of a bought put: F − p(1 + f_t) (the hedge optimizer's net floor e).</summary>
+    public decimal PutEffectiveSalePrice(decimal strike, decimal premium) => PutFloor(strike) - PremiumPaid(premium);
+}
 
 /// <summary>Everything one contract's figures are computed from. The valuation date is an input, never a clock.</summary>
 /// <param name="AnnualEffectiveRate">The risk-free rate in force on the valuation date (0.30 = 30%); null when none.</param>

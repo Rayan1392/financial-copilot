@@ -26,8 +26,61 @@ public sealed class MarketOptionsController(
     IUnderlyingVolatilityUseCase? volatility = null,
     IOptionScenarioUseCase? scenarios = null,
     IOptionScreenerUseCase? screener = null,
-    IOptionUnderlyingsUseCase? underlyings = null) : ControllerBase
+    IOptionUnderlyingsUseCase? underlyings = null,
+    FinancialCopilot.Application.FinancialData.Options.Hedging.IProtectivePutHedgeUseCase? hedges = null,
+    ILogger<MarketOptionsController>? logger = null) : ControllerBase
 {
+    /// <summary>
+    /// Feature 188 part B: the protective put hedge optimizer for one holding (design B.8). POST only: the path holds
+    /// only the public symbol; holding, prices, budget and loss limit stay in the body, are never logged and are never
+    /// echoed (a 400 carries field codes only). <c>Cache-Control: no-store</c>. Not charged. 503 while
+    /// <c>OptionAnalytics:HedgeEnabled</c> is off or when the stored book cannot be read in time; 404 for an underlying
+    /// without listed puts; 409 without an underlying price.
+    /// </summary>
+    [HttpPost("{underlying}/hedge-plan")]
+    public async Task<ActionResult<FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeAnalysis>> PostHedgePlan(
+        string underlying,
+        [FromBody] OptionHedgeHttpRequest? request,
+        CancellationToken cancellationToken = default)
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (analyticsOptions is not { HedgeEnabled: true } || hedges is null)
+            return AnalyticsOff();
+
+        if (OptionHedgeHttpMapping.TryMap(underlying, request, out var query) is { } invalid)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "The hedge request is not valid.", detail: invalid);
+
+        FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeOutcome outcome;
+        try
+        {
+            outcome = await hedges.ExecuteAsync(query!, cancellationToken);
+        }
+        catch (TimeoutException)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The stored order book could not be read in time.");
+        }
+
+        if (outcome.Analysis is { } analysis)
+        {
+            // Counts, nodes, statuses and timing only; never an input value (AC-B14).
+            logger?.LogInformation(
+                "Hedge plan computed: {Expiries} expiries, {Items} items, {Nodes} nodes, guard {GuardFired}, emptiness {Emptiness}, {Duration} ms",
+                analysis.Metrics.Expiries, analysis.Metrics.Items, analysis.Metrics.NodesUsed, analysis.Metrics.GuardFired,
+                analysis.Emptiness, analysis.Metrics.DurationMilliseconds);
+            return Ok(analysis);
+        }
+
+        return outcome.Failure switch
+        {
+            FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeFailure.NoOptionContracts => NotFound(),
+            FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeFailure.NoUnderlyingPrice => Problem(
+                statusCode: StatusCodes.Status409Conflict, title: "The underlying has no stored price."),
+            FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeFailure.AmountReadingNeeded => Problem(
+                statusCode: StatusCodes.Status400BadRequest, title: "The hedge request is not valid.", detail: "holding.reading_required"),
+            _ => Problem(statusCode: StatusCodes.Status400BadRequest, title: "The hedge request is not valid.", detail: "holding.out_of_range")
+        };
+    }
+
     /// <summary>
     /// Feature 172: listed contracts filtered and ordered from the latest daily snapshot, with the current book and open
     /// interest. The same versioned payload as the assistant answer. Read-only, not charged; 503 while the screen switch

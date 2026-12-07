@@ -29,6 +29,59 @@ public sealed class FreeFormRouting189Tests
 
     private static IReadOnlyList<FundAliasEntry> Funds => FreeFormParaphrases.Funds;
 
+    // ---- BUG-117: whatever the model picks, a first reading that would ask for more input gets the rewrite ----
+
+    public static TheoryData<string> ModelPicks()
+    {
+        var data = new TheoryData<string>();
+        foreach (var definition in Registry.GetEnabled().Where(item => item.Code != "monthly_sales_quality_ranking"))
+            data.Add(definition.Code);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(ModelPicks))]
+    public async Task OwnersQuestion_ReachesTheHoldersAnswer_WhateverTheModelPicks(string pick)
+    {
+        var provider = new ProposalProvider(new QueryInterpretationProposal([pick], [], null, 0.9m, ["x"]));
+        var rewriter = new FakeRewriter(_ => new(HoldersQuestion, 0.9m, null));
+
+        var result = await RunGateAsync(Paraphrase, rewriter, Hybrid(provider));
+
+        Assert.Equal(1, rewriter.Calls);
+        Assert.Equal(GreenValueMajorHolderBuyersCapability.Code, result.Request.SemanticFrame?.CapabilityCode);
+        Assert.Equal(new QuestionRewrite(Paraphrase, HoldersQuestion), result.Request.QuestionRewrite);
+    }
+
+    [Fact]
+    public async Task FirstReadingThatAsksForInput_KeepsItsQuestion_WhenNoFixedAnswerTakesTheRewrite()
+    {
+        var provider = new ProposalProvider(new QueryInterpretationProposal(["industry_relative_valuation_ranking"], [], null, 0.9m, ["x"]));
+        var before = await RunGateAsync(Paraphrase, rewrite: null, Hybrid(provider));
+        var rewriter = new FakeRewriter(_ => new("روند فروش ماهانه سهام ارزان", 0.9m, null));
+
+        var after = await RunGateAsync(Paraphrase, rewriter, Hybrid(provider));
+
+        Assert.Equal(1, rewriter.Calls);
+        Assert.Equal(SecondAttemptReasons.NeedsInput, after.Request.SecondAttemptReason);
+        Assert.Equal(SecondAttemptOutcomes.Discarded("not_a_rewrite_target"), after.Request.SecondAttemptOutcome);
+        Assert.Equal(before.Request.SemanticFrame?.CapabilityCode, after.Request.SemanticFrame?.CapabilityCode);
+        Assert.Equal(before.Request.SemanticFrame?.Slots.Select(slot => slot.ValidationState),
+            after.Request.SemanticFrame?.Slots.Select(slot => slot.ValidationState));
+        Assert.Null(after.Request.QuestionRewrite);
+    }
+
+    [Fact]
+    public async Task QuestionNamingAnExactShare_IsNeverRewrittenForMissingInput()
+    {
+        var provider = new ProposalProvider(new QueryInterpretationProposal(["product_sales_value"], [], null, 0.9m, ["x"]));
+        var rewriter = new FakeRewriter(_ => throw new InvalidOperationException("must not be called"));
+
+        await RunGateAsync("فروش فولاد چقدر بود؟", rewriter, Hybrid(provider));
+
+        Assert.Equal(0, rewriter.Calls);
+    }
+
     // ---- AC-1: the owner's question reaches the green-value holders answer ----
 
     [Fact]
@@ -109,8 +162,9 @@ public sealed class FreeFormRouting189Tests
 
         Assert.DoesNotContain(AssistantHelpCapability.Code, targets);
         Assert.DoesNotContain(UnavailableTopicCapability.Code, targets);
-        // 14 since Feature 188 part A made option_underlyings a target; 15 since Feature 190 added green_valuation_ranking.
-        Assert.Equal(15, targets.Length);
+        // 14 since Feature 188 part A made option_underlyings a target; 15 since Feature 190 added green_valuation_ranking;
+        // 16 since Feature 188 part B made option_hedge a target.
+        Assert.Equal(16, targets.Length);
         Assert.All(Registry.GetRewriteTargets(), item => Assert.True(item.GateRoutedOnly));
         var prompt = LlmQuestionRewriteProvider.SystemPrompt(Registry, Registry.GetAll().Select(item => item.Code).ToArray());
         Assert.DoesNotContain(AssistantHelpCapability.Code + ":", prompt);

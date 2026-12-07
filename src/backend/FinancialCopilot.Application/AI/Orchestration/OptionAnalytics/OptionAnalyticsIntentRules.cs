@@ -16,8 +16,11 @@ public static class OptionAnalyticsCapability
     /// <summary>Feature 188 part A: the underlyings that have listed options. Free (OQ-401).</summary>
     public const string UnderlyingsCode = "option_underlyings";
 
+    /// <summary>Feature 188 part B: the protective put hedge optimizer. One credit under the B.4.7 rule.</summary>
+    public const string HedgeCode = "option_hedge";
+
     public static bool IsAnalyticsCode(string? code) =>
-        code is ContractAnalysisCode or VolatilityCode or ScenarioCode or ScreenCode or UnderlyingsCode;
+        code is ContractAnalysisCode or VolatilityCode or ScenarioCode or ScreenCode or UnderlyingsCode or HedgeCode;
 
     public static string CodeFor(OptionAnalyticsKind kind) => kind switch
     {
@@ -25,6 +28,7 @@ public static class OptionAnalyticsCapability
         OptionAnalyticsKind.Scenario => ScenarioCode,
         OptionAnalyticsKind.Screen => ScreenCode,
         OptionAnalyticsKind.Underlyings => UnderlyingsCode,
+        OptionAnalyticsKind.Hedge => HedgeCode,
         _ => ContractAnalysisCode
     };
 }
@@ -43,7 +47,8 @@ public sealed record OptionAnalyticsRequest(
     string? ContractSymbol = null,
     OptionScenarioSpec? Scenario = null,
     OptionScreenSpec? Screen = null,
-    OptionUnderlyingsSide UnderlyingsSide = OptionUnderlyingsSide.Any)
+    OptionUnderlyingsSide UnderlyingsSide = OptionUnderlyingsSide.Any,
+    OptionHedgeSpec? Hedge = null)
 {
     public string CapabilityCode => OptionAnalyticsCapability.CodeFor(Kind);
 
@@ -56,6 +61,7 @@ public sealed record OptionAnalyticsRequest(
             OptionAnalyticsKind.Scenario => "scenario",
             OptionAnalyticsKind.Screen => "screen",
             OptionAnalyticsKind.Underlyings => "underlyings",
+            OptionAnalyticsKind.Hedge => "hedge",
             _ => "contract"
         },
         "qty=" + Quantity.ToString(CultureInfo.InvariantCulture),
@@ -64,7 +70,8 @@ public sealed record OptionAnalyticsRequest(
         Kind == OptionAnalyticsKind.Screen && Screen?.SlotParts is { Length: > 0 } screen ? screen : null,
         Kind == OptionAnalyticsKind.Underlyings && UnderlyingsSide != OptionUnderlyingsSide.Any
             ? "side=" + (UnderlyingsSide == OptionUnderlyingsSide.Puts ? "put" : "call")
-            : null
+            : null,
+        Kind == OptionAnalyticsKind.Hedge && Hedge?.SlotParts is { Length: > 0 } hedge ? hedge : null
     }.Where(part => part is not null));
 
     /// <summary>Feature 188 part A: the side of an underlyings slot («side=put»); any side without one.</summary>

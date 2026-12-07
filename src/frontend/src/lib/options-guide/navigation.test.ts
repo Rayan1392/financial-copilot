@@ -24,6 +24,7 @@ describe("options guide navigation", () => {
       "order-book",
       "buying-through-options",
       "covered-call",
+      "protective-put",
       "leverage",
       "historical-volatility",
       "implied-volatility",
@@ -44,6 +45,7 @@ describe("options guide navigation", () => {
       volatility: "implied-volatility",
       scenario: "scenarios",
       screen: "screening",
+      hedge: "protective-put",
     });
   });
 

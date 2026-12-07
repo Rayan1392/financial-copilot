@@ -66,6 +66,22 @@ public sealed record OptionPosition
 
         return new OptionPosition(stance, right, quantity, entryPremium, null);
     }
+
+    /// <summary>
+    /// Feature 188 (design B.6): the same position as a strategy. Long and short are one option leg; a covered call is
+    /// a share leg of quantity × size shares at the share's entry price plus a short call leg.
+    /// </summary>
+    public StrategyPosition ToStrategy(string contractSymbol, ListedOptionTerms terms)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+        if (terms.Right != Right) throw new ArgumentException("The position's right differs from the contract's.", nameof(terms));
+        var stance = Stance == OptionStance.Covered ? OptionStance.Short : Stance;
+        var leg = new StrategyOptionLeg(contractSymbol, terms, stance, Quantity, (decimal)EntryPremium);
+        var shares = Stance == OptionStance.Covered
+            ? new StrategyShareLeg((long)Quantity * terms.ContractSize, (decimal)ShareEntryPrice!.Value)
+            : null;
+        return StrategyPosition.Create(shares, [leg]);
+    }
 }
 
 /// <summary>Why a set of scenario axes was refused.</summary>

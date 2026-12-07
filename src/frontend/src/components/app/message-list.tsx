@@ -58,7 +58,6 @@ import { MajorShareholdersCard } from "@/components/app/major-shareholders-card"
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
 import { GreenValueBuyersCard } from "@/components/app/green-value-buyers-card";
 import { GreenValuationRankingCard } from "@/components/app/green-valuation-ranking-card";
-import type { GreenRankingOrder } from "@/lib/chat/green-valuation-ranking";
 import { FundCategoryListCard } from "@/components/app/fund-category-list-card";
 import type { GreenValueView } from "@/lib/chat/green-value-buyers";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
@@ -389,18 +388,11 @@ function AssistantBlock({
         ),
       }
     : undefined;
-  // Feature 190: the all-green ranking replaces its text on screen; the picture shows the first rows in the order shown.
+  // Feature 190: the all-green ranking replaces its text on screen; the picture shows the page without buttons.
   const greenRanking = block.greenValuationRanking ?? null;
-  const [greenRankingOrder, setGreenRankingOrder] = useState<GreenRankingOrder | undefined>(
-    undefined,
-  );
   const greenRankingImage = greenRanking
     ? {
-        content: (
-          <GreenValuationRankingCard
-            data={{ ...greenRanking, order: greenRankingOrder ?? greenRanking.order }}
-          />
-        ),
+        content: <GreenValuationRankingCard data={greenRanking} />,
         width: 560,
         fileName: greenValuationRankingImageFileName(greenRanking.valuedOnJalali),
       }
@@ -610,8 +602,6 @@ function AssistantBlock({
             {greenRanking && (
               <GreenValuationRankingCard
                 data={greenRanking}
-                order={greenRankingOrder}
-                onOrderChange={setGreenRankingOrder}
                 onAsk={
                   readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
                 }

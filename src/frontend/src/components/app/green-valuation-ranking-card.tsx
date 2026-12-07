@@ -1,5 +1,4 @@
-import { Gauge, TrendingDown } from "lucide-react";
-import { useId, useMemo, useState, type KeyboardEvent } from "react";
+import { ChevronLeft, Gauge, TrendingDown } from "lucide-react";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
 import {
   GREEN_VALUE_DEFINITION,
@@ -9,60 +8,47 @@ import {
   ratioText,
 } from "@/lib/chat/green-value-buyers";
 import {
-  GREEN_RANKING_ORDERS,
   GREEN_RANKING_TITLE,
   ORDER_LABELS,
   ORDER_SORT_LINES,
   coverageLine,
   discountOf,
   discountText,
-  moreRowsLine,
-  sortRows,
+  nextButtonLabel,
+  pageLine,
   type GreenRankingOrder,
   type GreenValuationRankingCard as RankingCardData,
   type GreenValuationRankingRow,
 } from "@/lib/chat/green-valuation-ranking";
 import { jalaliDayText } from "@/lib/chat/major-shareholders";
 import { persianCount } from "@/lib/format/fund-portfolio";
+import { toPersianNumerals } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
 
 /*
- * Feature 190: today's all-green shares, ordered by how far each gauge sits below its middle. Header with the sort line,
- * a five-way sort selector (client side: no request, no credit), rows with the three discounts (each with its value
- * and middle), the coverage, definition and no-advice lines. The first rows the question asked for («سه سهم اول») are
- * marked. Rows wrap; nothing scrolls sideways at 360 px. The answer picture shows the first ten rows without controls.
- * Neutral wording: «مرتب‌شده بر اساس», never «بهترین» (OQ-193).
+ * Feature 190, change «paged-paid-list»: one page (≤ 5 rows) of today's all-green shares, ranked in the whole list.
+ * Header with the sort line and «ردیف ۶ تا ۱۰ از ۲۳», order chips (each asks page 1 in that order, a new paid question,
+ * OQ-423), rows with the three discounts (each with its value and middle), the next button «۵ سهم بعدی (۳ اعتبار)»
+ * (OQ-424), and the coverage, definition and no-advice lines. Questions and prices come from the server. Rows wrap;
+ * nothing scrolls sideways at 360 px. The answer picture shows the page without buttons. Neutral wording: «مرتب‌شده بر
+ * اساس», never «بهترین» (OQ-193).
  */
 
 const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40";
-const PICTURE_ROWS = 10;
 
 export function GreenValuationRankingCard({
   data,
-  order: controlledOrder,
-  onOrderChange,
   onAsk,
 }: {
   data: RankingCardData;
-  /** The order shown; without it the card keeps its own, starting with the server's. */
-  order?: GreenRankingOrder;
-  onOrderChange?: (order: GreenRankingOrder) => void;
-  /** Sends a follow-up question (a share's gauges); without it the symbols are plain text. */
+  /** Sends a question (a share's gauges, the next page, another order); without it there are no buttons. */
   onAsk?: (question: string) => void;
 }) {
   const picture = useIsAnswerPicture();
-  const [ownOrder, setOwnOrder] = useState<GreenRankingOrder>(data.order);
-  const order = picture ? data.order : (controlledOrder ?? ownOrder);
-  const choose = (next: GreenRankingOrder) => {
-    setOwnOrder(next);
-    onOrderChange?.(next);
-  };
-  const sorted = useMemo(() => sortRows(data.rows, order), [data.rows, order]);
-  const rows = picture ? sorted.slice(0, PICTURE_ROWS) : sorted;
-  const more = moreRowsLine(data.moreRows + (sorted.length - rows.length));
+  const order = data.order;
   const coverage = coverageLine(data.coverage);
   const ask = picture ? undefined : onAsk;
-  const selectorId = useId();
+  const price = `${toPersianNumerals(data.creditsPerPage)} اعتبار`;
 
   return (
     <section
@@ -98,24 +84,62 @@ export function GreenValuationRankingCard({
         </ul>
       </header>
 
-      {!picture && <OrderSelector id={selectorId} order={order} onChange={choose} />}
+      {ask && (
+        <div className="space-y-1">
+          <p className="text-[11px] leading-5 text-muted-foreground">
+            مرتب‌سازی دیگر (پرسش تازه، {price}):
+          </p>
+          <ul className="flex flex-wrap gap-1.5" aria-label="مرتب‌سازی بر اساس">
+            {data.orderChoices.map((choice) => {
+              const current = choice.order === order;
+              return (
+                <li key={choice.order}>
+                  <button
+                    type="button"
+                    disabled={current}
+                    aria-current={current || undefined}
+                    onClick={() => ask(choice.question)}
+                    title={current ? undefined : `${choice.question} (${price})`}
+                    data-testid={`green-ranking-order-${choice.order}`}
+                    className={cn(
+                      "min-h-9 rounded-lg px-2.5 py-1 text-xs leading-5 ring-1",
+                      current
+                        ? "bg-emerald/10 text-foreground ring-emerald/40"
+                        : "text-muted-foreground ring-hairline hover:text-foreground",
+                      focusRing,
+                    )}
+                  >
+                    {ORDER_LABELS[choice.order]}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
+      <p className="text-[11px] leading-5 text-muted-foreground" data-testid="green-ranking-page">
+        {pageLine(data)}
+      </p>
       <ol className="divide-y divide-hairline" data-testid="green-ranking-rows">
-        {rows.map((row, index) => (
-          <Row
-            key={row.isin}
-            row={row}
-            position={index + 1}
-            order={order}
-            asked={index < data.count}
-            onAsk={ask}
-          />
+        {data.rows.map((row) => (
+          <Row key={row.isin} row={row} order={order} onAsk={ask} />
         ))}
       </ol>
-      {more && (
-        <p className="text-[11px] leading-5 text-muted-foreground" data-testid="green-ranking-more">
-          {more}
-        </p>
+      {ask && data.nextQuestion && (
+        <button
+          type="button"
+          onClick={() => ask(data.nextQuestion!)}
+          title={data.nextQuestion}
+          data-testid="green-ranking-next"
+          className={cn(
+            "inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-foreground ring-1 ring-emerald/40 hover:bg-emerald/10",
+            focusRing,
+          )}
+        >
+          {nextButtonLabel(data)}
+          <ChevronLeft className="size-3.5" aria-hidden />
+        </button>
       )}
 
       <footer className="space-y-1 text-[11px] leading-5 text-muted-foreground">
@@ -128,69 +152,13 @@ export function GreenValuationRankingCard({
   );
 }
 
-function OrderSelector({
-  id,
-  order,
-  onChange,
-}: {
-  id: string;
-  order: GreenRankingOrder;
-  onChange: (order: GreenRankingOrder) => void;
-}) {
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-    event.preventDefault();
-    const index = GREEN_RANKING_ORDERS.indexOf(order);
-    // RTL: the left arrow moves to the next option.
-    const step = event.key === "ArrowLeft" ? 1 : -1;
-    const next =
-      GREEN_RANKING_ORDERS[
-        (index + step + GREEN_RANKING_ORDERS.length) % GREEN_RANKING_ORDERS.length
-      ];
-    onChange(next);
-    document.getElementById(`${id}-${next}`)?.focus();
-  };
-  return (
-    <div role="radiogroup" aria-label="مرتب‌سازی بر اساس" className="flex flex-wrap gap-1.5">
-      {GREEN_RANKING_ORDERS.map((option) => {
-        const active = option === order;
-        return (
-          <button
-            key={option}
-            id={`${id}-${option}`}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            tabIndex={active ? 0 : -1}
-            onClick={() => onChange(option)}
-            onKeyDown={onKeyDown}
-            className={cn(
-              "min-h-9 rounded-lg px-2.5 py-1 text-xs leading-5 ring-1",
-              active
-                ? "bg-emerald/10 text-foreground ring-emerald/40"
-                : "text-muted-foreground ring-hairline hover:text-foreground",
-              focusRing,
-            )}
-          >
-            {ORDER_LABELS[option]}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function Row({
   row,
-  position,
   order,
-  asked,
   onAsk,
 }: {
   row: GreenValuationRankingRow;
-  position: number;
   order: GreenRankingOrder;
-  asked: boolean;
   onAsk?: (question: string) => void;
 }) {
   const items: {
@@ -226,15 +194,14 @@ function Row({
   const headline =
     order === "average" ? "میانگین" : order === "weakest" ? "ضعیف‌ترین" : ORDER_LABELS[order];
   return (
-    <li className="min-w-0 py-2" data-testid="green-ranking-row" data-asked={asked || undefined}>
+    <li className="min-w-0 py-2" data-testid="green-ranking-row">
       <div className="flex min-w-0 items-start gap-2">
         <span
           className={cn(
-            "mt-0.5 w-6 shrink-0 text-center text-xs tabular-nums font-fanum",
-            asked ? "font-semibold text-emerald" : "text-muted-foreground",
+            "mt-0.5 w-6 shrink-0 text-center text-xs tabular-nums font-fanum text-muted-foreground",
           )}
         >
-          {persianCount(position)}
+          {persianCount(row.rank)}
         </span>
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">

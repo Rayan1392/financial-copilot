@@ -627,6 +627,14 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
                     semanticReservation, requiredGaugeCredits, ct);
             }
+            // Feature 190 change «paged-paid-list»: a page of the all-green list holds its price before the read, so a
+            // short balance gets the insufficient-credit outcome and no rows (as OQ-140 does for gauge cards).
+            if (semanticReservation is not null && semanticFrame.CapabilityCode == GreenValuationRankingCapability.Code
+                && semanticReservation.ReservedCredits < GreenValuationRankingBillingPolicy.CreditsPerPage)
+            {
+                semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
+                    semanticReservation, GreenValuationRankingBillingPolicy.CreditsPerPage, ct);
+            }
             // Feature 185: a fund turn past the day's fair-use limit holds the multiplied price before any read, so a short
             // balance gets the insufficient-credit outcome and no card. Below the limit the hold is unchanged.
             if (semanticReservation is not null && FundFairUsePolicy.CapabilityCodes.Contains(semanticFrame.CapabilityCode))
@@ -780,6 +788,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 OptionAnalyticsUnavailable analyticsUnavailable => OptionGuideLine.Append(OptionAnalyticsTextComposer.Unavailable(analyticsUnavailable), OptionGuideUrl),
                 OptionScenarioUnavailable scenarioUnavailable => OptionGuideLine.Append(OptionAnalyticsTextComposer.Unavailable(scenarioUnavailable), OptionGuideUrl),
                 OptionScreenUnavailable screenUnavailable => OptionGuideLine.Append(OptionAnalyticsTextComposer.Unavailable(screenUnavailable), OptionGuideUrl),
+                OptionHedgeUnavailable hedgeUnavailable => OptionGuideLine.Append(OptionHedgeTextComposer.Unavailable(hedgeUnavailable), OptionGuideUrl),
+                OptionHedgeClarification hedgeQuestion => OptionHedgeTextComposer.Question(hedgeQuestion),
                 FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard fundCard => FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioTextComposer.Compose(fundCard),
                 FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard holdersCard => FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersTextComposer.Compose(holdersCard),
                 FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard shareholdersCard =>
@@ -805,7 +815,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                     false))
             };
             // Feature 170: what an option analytics answer was computed from (no personal data).
-            if (semantic.Execution.Payload is FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics { Scenario: null, Screen: null, Underlyings: null } loggedAnalytics)
+            if (semantic.Execution.Payload is FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics { Scenario: null, Screen: null, Underlyings: null, Hedge: null } loggedAnalytics)
                 logger.LogInformation(
                     "Option analytics answered. Capability={Capability} Symbol={Symbol} Basis={Basis} Flags={Flags} CorrelationId={CorrelationId}",
                     semanticFrame.CapabilityCode,
@@ -2385,10 +2395,10 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     {
         using var stepActivity = ActivitySource.StartActivity("Step6.Persistence");
 
-        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking
+        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.OptionHedge or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking
             ? msg.AgentResponseText
             : null;
-        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking
+        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.OptionHedge or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking
             ? msg.GroundedAnswer
             : textAnswer;
 
@@ -2833,6 +2843,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         OptionAnalyticsCapability.ScenarioCode => DetectedIntent.OptionScenario,
         OptionAnalyticsCapability.ScreenCode => DetectedIntent.OptionScreen,
         OptionAnalyticsCapability.UnderlyingsCode => DetectedIntent.OptionUnderlyings,
+        OptionAnalyticsCapability.HedgeCode => DetectedIntent.OptionHedge,
         "symbol_vs_industry_relative_valuation" or "industry_relative_valuation_ranking" or
             "industry_relative_valuation_summary" or "symbol_pair_within_industry" => DetectedIntent.ComprehensiveAnalysis,
         _ => DetectedIntent.Unknown

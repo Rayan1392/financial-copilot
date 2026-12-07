@@ -415,12 +415,13 @@ public sealed class ConversationDialogueGate(
         // Feature 178 slice 2 (requirements 7–10): one rewrite when the question was not understood. It runs before
         // any task state is written, so only the turn that is finally answered changes the conversation's state.
         if (isV2 && !secondAttempt && snapshot is not null &&
-            SecondAttemptReason(request, earlyInterpretation, hybridResult, capability, entity, active) is { } secondAttemptReason)
+            SecondAttemptReason(request, earlyInterpretation, hybridResult, capability, entity, active, interpretation, grounding) is { } secondAttemptReason)
         {
             // Feature 189: the gate-routed answers available now are offered to the rewrite; their fixed rules decide.
             var offered = OfferedRewriteTargets();
-            // A screener question keeps its screener answer unless the rewrite reaches a gate-routed answer.
-            var screener = secondAttemptReason == SecondAttemptReasons.Screener;
+            // A screener question, or one whose first reading still needs input, keeps its first reading unless the
+            // rewrite reaches a gate-routed answer.
+            var screener = secondAttemptReason is SecondAttemptReasons.Screener or SecondAttemptReasons.NeedsInput;
             var (rewrite, outcome) = screener && offered.Count == 0
                 ? (null, SecondAttemptOutcomes.NoProposal)
                 : await TryRewriteQuestionAsync(request, promptFacts, snapshot, resolutionOptions, offered, cancellationToken);
@@ -1008,8 +1009,19 @@ public sealed class ConversationDialogueGate(
             CapabilityExecutionRoutes.OptionScreen, OptionAnalyticsCapability.ScreenCode).IsAvailable;
         var underlyingsOn = capabilityAvailability.EvaluateForV2(
             CapabilityExecutionRoutes.OptionUnderlyings, OptionAnalyticsCapability.UnderlyingsCode).IsAvailable;
-        if (!contractOn && !volatilityOn && !scenarioOn && !screenOn && !underlyingsOn)
+        var hedgeOn = capabilityAvailability.EvaluateForV2(
+            CapabilityExecutionRoutes.OptionHedge, OptionAnalyticsCapability.HedgeCode).IsAvailable;
+        if (!contractOn && !volatilityOn && !scenarioOn && !screenOn && !underlyingsOn && !hedgeOn)
             return null;
+
+        // Feature 188 part B: «پوشش ریسک شستا»، «۱۰۰ هزار سهم فملی دارم؛ با اختیار فروش جلوی ضرر را بگیرم». Before every
+        // other option wording, so «اختیار فروش X» with a hedge word never reaches Feature 168. A hedge word routes even a
+        // symbol without options (its answer says so); the weaker form needs an underlying with listed options.
+        if (hedgeOn && OptionHedgeIntentRules.TryMatch(request.Message) is { } hedge &&
+            (hedge.Strong || await HasListedOptionsAsync(hedge.SymbolText, cancellationToken)))
+            return OptionHedgeIntentRules.ToRequest(hedge.SymbolText, hedge.Spec);
+        if (hedgeOn && await TryMatchHedgeFollowUpAsync(request, scope, cancellationToken) is { } hedgeFollowUp)
+            return hedgeFollowUp;
 
         // Feature 171: scenario wording («سود و زیان ضمخا9021 در سررسید») is tried before the analysis wordings.
         if (scenarioOn && OptionScenarioIntentRules.TryMatch(request.Message) is { } scenario &&
@@ -1084,6 +1096,25 @@ public sealed class ConversationDialogueGate(
                 earlier.FollowedBy(followUp.Spec)),
             contract,
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Feature 188 part B: a follow-up to a hedge answer or question («۱۰۰ هزار سهم»، «با بودجهٔ ۵ میلیون تومان»، «فقط
+    /// سررسید اسفند»، «تومان»), applied to the inputs kept in the task state.
+    /// </summary>
+    private async Task<OptionAnalyticsRequest?> TryMatchHedgeFollowUpAsync(
+        AiQueryRequest request, ConversationTaskStateScope scope, CancellationToken cancellationToken)
+    {
+        if (OptionHedgeIntentRules.TryMatchFollowUp(request.Message) is not { } followUp)
+            return null;
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        if (active?.ActiveCapability != OptionAnalyticsCapability.HedgeCode)
+            return null;
+        var underlying = active.FindSlot(QuerySlotType.CompanyOrSymbol)?.Value;
+        if (string.IsNullOrWhiteSpace(underlying))
+            return null;
+        var earlier = OptionHedgeSpec.Parse(active.FindSlot(QuerySlotType.MetricSet)?.Value);
+        return OptionHedgeIntentRules.ToRequest(underlying, earlier.FollowedBy(followUp));
     }
 
     /// <summary>The request about a listed, unexpired contract, with its underlying as the subject; null otherwise.</summary>
@@ -1232,7 +1263,9 @@ public sealed class ConversationDialogueGate(
         HybridInterpretationResult? hybridResult,
         string? capability,
         EntityResolutionResult entity,
-        ConversationTaskState? active)
+        ConversationTaskState? active,
+        QueryInterpretation interpretation,
+        SymbolGrounding? grounding)
     {
         if (questionRewriteProvider is null ||
             understandingOptions is not { SecondAttemptEnabled: true } ||
@@ -1247,10 +1280,25 @@ public sealed class ConversationDialogueGate(
             return SecondAttemptReasons.NotUnderstood;
         if (capability == ScreenerCapabilityCode)
             return SecondAttemptReasons.Screener;
-        return entity is EntityResolutionResult.Missing &&
-               capabilityRegistry?.Find(capability)?.RequiredSlots.Any(slot => slot.Name == "symbol") == true
-            ? SecondAttemptReasons.MissingShare
-            : null;
+        if (entity is EntityResolutionResult.Missing &&
+            capabilityRegistry?.Find(capability)?.RequiredSlots.Any(slot => slot.Name == "symbol") == true)
+            return SecondAttemptReasons.MissingShare;
+        // BUG-117: the first reading would end in a question back to the user (a required input missing, or a word
+        // read as a mistyped share) and the message names no exact share. The rewrite is kept only when a gate-routed
+        // answer takes it, so a real typo or a real "which share?" is unchanged.
+        if (grounding?.HasExactCompany == true)
+            return null;
+        try
+        {
+            return slotValidator.Validate(capability, interpretation, entity, null).Slots.Any(slot =>
+                    slot.ValidationState is QuerySlotValidationState.Missing or QuerySlotValidationState.Ambiguous)
+                ? SecondAttemptReasons.NeedsInput
+                : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Feature 189: the stock screener reads any «کدام سهام …» question, so a paraphrase of a gate-routed answer lands there.</summary>

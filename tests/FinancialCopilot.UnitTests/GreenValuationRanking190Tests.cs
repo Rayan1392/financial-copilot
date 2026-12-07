@@ -59,40 +59,72 @@ public sealed class GreenValuationRanking190Tests
     [InlineData(ValuationDiscountOrder.Equilibrium, "اخابر,خودرو,فولاد,شستا")]
     public void EachOrder_SortsByItsDiscount_BiggestFirst_TiesBySymbol(ValuationDiscountOrder order, string expected)
     {
-        var card = GreenValuationRankingCardBuilder.Build(Screen(), new GreenRankingRequest(order, 10));
+        var card = GreenValuationRankingCardBuilder.Build(Screen(), new GreenRankingRequest(order, 0, 5));
 
         Assert.Equal(expected.Split(','), card.Rows.Select(row => row.Symbol));
         Assert.Equal([1, 2, 3, 4], card.Rows.Select(row => row.Rank));
         Assert.Equal(GreenRankingOrders.Code(order), card.Order);
     }
 
-    // ---- AC-03: the count and the limit ----
+    // ---- AC-03 / change «paged-paid-list» AC-01–AC-03: the page ----
 
     [Theory]
-    [InlineData("سه سهم سه‌سبز اول رو بگو", 3)]
-    [InlineData("۵ سهم سه‌سبز اول", 5)]
-    [InlineData("۳۰ سهم سه‌سبز", 20)]
-    [InlineData("ده تا سهم سه سبز رو بگو", 10)]
-    [InlineData("کدام سهم‌ها سه‌سبزند؟", 10)]
-    [InlineData("فهرست سهم‌های سه‌تا سبز", 10)]
-    public void TheCount_IsTheQuestionsNumber_UpToTwenty_ElseTen(string message, int count) =>
-        Assert.Equal(count, GreenValuationRankingIntentRules.TryMatch(message)?.Count);
+    [InlineData("سه سهم سه‌سبز اول رو بگو", 0, 3)]
+    [InlineData("۵ سهم سه‌سبز اول", 0, 5)]
+    [InlineData("۳۰ سهم سه‌سبز", 0, 5)]
+    [InlineData("ده تا سهم سه سبز رو بگو", 0, 5)]
+    [InlineData("کدام سهم‌ها سه‌سبزند؟", 0, 5)]
+    [InlineData("فهرست سهم‌های سه‌تا سبز", 0, 5)]
+    [InlineData("سهام سه‌سبز، ردیف ۶ تا ۱۰", 5, 5)]
+    [InlineData("سهام سه‌سبز ردیف 11 تا 30", 10, 5)]
+    [InlineData("سهم‌های سه‌سبز ۲۱ تا ۲۳", 20, 3)]
+    public void ThePage_IsTheQuestionsCountOrRange_AtMostFive(string message, int offset, int size)
+    {
+        var request = GreenValuationRankingIntentRules.TryMatch(message);
+
+        Assert.Equal((offset, size), (request?.Offset, request?.Size));
+    }
+
+    [Theory]
+    [InlineData(ValuationDiscountOrder.Average)]
+    [InlineData(ValuationDiscountOrder.Weakest)]
+    [InlineData(ValuationDiscountOrder.Pe)]
+    [InlineData(ValuationDiscountOrder.Ps)]
+    [InlineData(ValuationDiscountOrder.Equilibrium)]
+    public void TheOfferedQuestions_ReadBack_AsTheirPageAndOrder(ValuationDiscountOrder order)
+    {
+        var next = GreenValuationRankingIntentRules.TryMatch(GreenRankingQuestions.Page(order, 6, 10));
+        var first = GreenValuationRankingIntentRules.TryMatch(GreenRankingQuestions.Page(order, 1, 5));
+
+        Assert.Equal(new GreenRankingRequest(order, 5, 5), next);
+        Assert.Equal(new GreenRankingRequest(order, 0, 5), first);
+    }
 
     [Fact]
-    public void TheCard_KeepsAHundredRows_AndCountsTheRest()
+    public void ThePage_HoldsOnlyItsRows_WithGlobalRanks_AndOffersTheNextPage()
     {
-        var shares = Enumerable.Range(1, 130)
+        var shares = Enumerable.Range(1, 23)
             .Select(index => Share($"S{index:000}", 10m, 20m, 3m, 6m, 100m - index * 0.5m, 200m))
             .ToArray();
-        var screen = new GreenValuationScreenResult(shares, Coverage(130), Now, Now);
+        var screen = new GreenValuationScreenResult(shares, Coverage(23), Now, Now);
 
-        var card = GreenValuationRankingCardBuilder.Build(screen, new GreenRankingRequest(ValuationDiscountOrder.Average, 3));
+        var first = GreenValuationRankingCardBuilder.Build(screen, GreenRankingRequest.Default);
+        var second = GreenValuationRankingCardBuilder.Build(screen, GreenRankingRequest.Range(ValuationDiscountOrder.Average, 6, 10));
+        var last = GreenValuationRankingCardBuilder.Build(screen, GreenRankingRequest.Range(ValuationDiscountOrder.Average, 21, 25));
+        var past = GreenValuationRankingCardBuilder.Build(screen, GreenRankingRequest.Range(ValuationDiscountOrder.Average, 26, 30));
 
-        Assert.Equal(GreenValuationRankingCardBuilder.ListLimit, card.Rows.Count);
-        Assert.Equal(30, card.MoreRows);
-        Assert.Equal(130, card.GreenShares);
-        Assert.Equal(3, card.Count);
-        Assert.Equal("S130", card.Rows[0].Symbol);
+        Assert.Equal(["S023", "S022", "S021", "S020", "S019"], first.Rows.Select(row => row.Symbol));
+        Assert.Equal([1, 2, 3, 4, 5], first.Rows.Select(row => row.Rank));
+        Assert.Equal("سهام سه‌سبز، ردیف ۶ تا ۱۰", first.NextQuestion);
+        Assert.Equal([6, 7, 8, 9, 10], second.Rows.Select(row => row.Rank));
+        Assert.Equal("سهام سه‌سبز، ردیف ۱۱ تا ۱۵", second.NextQuestion);
+        Assert.Equal([21, 22, 23], last.Rows.Select(row => row.Rank));
+        Assert.False(last.HasNext);
+        Assert.False(past.HasRows());
+        Assert.Equal(23, first.GreenShares);
+        Assert.Equal(3, first.CreditsPerPage);
+        Assert.Equal(5, first.OrderChoices.Count);
+        Assert.Equal("سهام سه‌سبز مرتب بر اساس P/E", first.OrderChoices.Single(choice => choice.Order == "pe").Question);
     }
 
     // ---- AC-06: the text and the wording ----
@@ -100,7 +132,7 @@ public sealed class GreenValuationRanking190Tests
     [Fact]
     public void TheText_NamesTheOrder_TheFirstShares_AndTheNoAdviceLine()
     {
-        var card = GreenValuationRankingCardBuilder.Build(Screen(), new GreenRankingRequest(ValuationDiscountOrder.Average, 3));
+        var card = GreenValuationRankingCardBuilder.Build(Screen(), new GreenRankingRequest(ValuationDiscountOrder.Average, 0, 3));
 
         var text = GreenValuationRankingTextComposer.Compose(card);
 
@@ -108,7 +140,8 @@ public sealed class GreenValuationRanking190Tests
         Assert.Contains("۱. اخابر — P/E ۲۶٫۶٪، P/S ۳۸٫۲٪، قیمت تعادلی ۶۵٫۱٪ زیر میانگین؛ میانگین ۴۳٫۳٪\n", text);
         Assert.Contains("۳. خودرو — ", text);
         Assert.DoesNotContain("۴. ", text);
-        Assert.Contains("و ۱ سهم سه‌سبز دیگر", text);
+        Assert.Contains("ردیف ۱ تا ۳ از ۴\n", text);
+        Assert.Contains("برای ۵ سهم بعدی بنویسید: سهام سه‌سبز، ردیف ۴ تا ۸ (۳ اعتبار)\n", text);
         Assert.Contains("۲ سهم به‌دلیل نداشتن یکی از سه عقربه یا قیمت روز بررسی نشد.", text);
         Assert.EndsWith(GreenValueBuyersTextComposer.NoAdviceLine, text);
     }
@@ -126,7 +159,7 @@ public sealed class GreenValuationRanking190Tests
         {
             texts.Add(GreenRankingOrders.LabelFa(order));
             texts.Add(GreenValuationRankingTextComposer.Compose(
-                GreenValuationRankingCardBuilder.Build(Screen(), new GreenRankingRequest(order, 20))));
+                GreenValuationRankingCardBuilder.Build(Screen(), new GreenRankingRequest(order, 0, 5))));
         }
 
         Assert.All(texts, text => Assert.All(GreenValuationRankingTextComposer.ForbiddenWords,
@@ -136,7 +169,7 @@ public sealed class GreenValuationRanking190Tests
     // ---- AC-07: billing, empty state, log ----
 
     [Fact]
-    public async Task ACard_SettlesAtOneCredit_NoGreenShareIsFree_AndBothAreLogged()
+    public async Task APage_SettlesAtThreeCredits_NoGreenShareOrAPagePastTheEndIsFree_AndAllAreLogged()
     {
         var observer = new Observer();
         var answered = await new GreenValuationRankingCapabilityExecutor(
@@ -146,12 +179,15 @@ public sealed class GreenValuationRanking190Tests
         var none = await new GreenValuationRankingCapabilityExecutor(
                 new GetGreenValuationRankingUseCase(new FixedScreen(empty)), observer)
             .ExecuteAsync(Frame("کدام سهم‌ها سه‌سبزند؟"), Context(), default);
+        var past = await new GreenValuationRankingCapabilityExecutor(
+                new GetGreenValuationRankingUseCase(new FixedScreen(Screen())), observer)
+            .ExecuteAsync(Frame("سهام سه‌سبز، ردیف ۶ تا ۱۰"), Context(), default);
 
         var card = Assert.IsType<GreenValuationRankingCard>(answered.Payload);
-        Assert.Equal(3, card.Count);
+        Assert.Equal(3, card.Rows.Count);
         var status = SemanticBillingCompletionStatus.For(answered);
         Assert.Equal(GreenValuationRankingBillingPolicy.AnsweredStatus, status);
-        Assert.Equal(1m, GreenValuationRankingBillingPolicy.FixedCredits(status));
+        Assert.Equal(3m, GreenValuationRankingBillingPolicy.FixedCredits(status));
         Assert.Null(GreenValuationRankingBillingPolicy.FixedCredits("Completed"));
         Assert.Equal(AiQueryBillingOperationSelector.DefaultOperationCode,
             AiQueryBillingOperationSelector.Select(GreenValuationRankingCapability.Code, "کدام سهم‌ها سه‌سبزند؟"));
@@ -160,8 +196,13 @@ public sealed class GreenValuationRanking190Tests
         Assert.Equal(SemanticBillingCompletionStatus.NoData, SemanticBillingCompletionStatus.For(none));
         Assert.StartsWith("امروز هیچ سهمی هر سه عقربه‌اش", Assert.IsType<string>(none.Payload));
 
+        Assert.Equal(CapabilityExecutionStatus.NoData, past.Status);
+        Assert.Equal(SemanticBillingCompletionStatus.NoData, SemanticBillingCompletionStatus.For(past));
+        Assert.Equal("ردیف‌های ۶ تا ۱۰ وجود ندارد؛ امروز ۴ سهم سه‌سبز است.", Assert.IsType<string>(past.Payload));
+
         Assert.Equal(
-            [("ranking", "average/3", 4, 4, "None"), ("ranking", "average/10", 0, 0, "NoGreenShares")],
+            [("ranking", "average/1-3", 4, 3, "None"), ("ranking", "average/1-5", 0, 0, "NoGreenShares"),
+                ("ranking", "average/6-10", 4, 0, GreenValuationRankingCapabilityExecutor.PageOutOfRangeReasonCode)],
             observer.Logs.Select(log => (log.Kind, log.Period, log.GreenShares, log.Rows, log.Outcome)));
     }
 

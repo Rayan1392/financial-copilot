@@ -168,3 +168,24 @@ export function pageLine(card: GreenValuationRankingCard): string {
 export function nextButtonLabel(card: GreenValuationRankingCard): string {
   return `۵ سهم بعدی (${toPersianNumerals(card.creditsPerPage)} اعتبار)`;
 }
+
+/**
+ * A gauge ratio on the ranking card: two decimals under 10 (P/S 1.12 against 1.15 must not both read «۱٫۱»), one under
+ * 100, none above.
+ */
+export function gaugeRatioText(value: number): string {
+  const abs = Math.abs(value);
+  return formatNumber(value, { maximumFractionDigits: abs >= 100 ? 0 : abs >= 10 ? 1 : 2 });
+}
+
+export type GaugeKey = "pe" | "ps" | "equilibrium";
+
+/** The gauge with the smallest discount (the one «ضعیف‌ترین عقربه» sorts by); P/E first on a tie. */
+export function weakestGauge(row: GreenValuationRankingRow): GaugeKey {
+  const candidates: [GaugeKey, number][] = [
+    ["pe", row.peDiscount],
+    ["ps", row.psDiscount],
+    ["equilibrium", row.equilibriumDiscount],
+  ];
+  return candidates.reduce((low, next) => (next[1] < low[1] ? next : low))[0];
+}

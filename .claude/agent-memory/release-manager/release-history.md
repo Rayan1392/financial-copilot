@@ -3,6 +3,15 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.68.2
+
+- Released on 2026-12-07 (PATCH: Fixed only, so 1.68.2 rather than 1.69.0). BUG-117 needs_input rewrite (PR #50),
+  BUG-119 leaked credit holds (PR #58 on prod / #59 on develop), BUG-120 monthly report wording (PR #60), BUG-121 Persian
+  Codal alert card (PR #61), BUG-122 Feature 143 fetch starvation (PR #63). Shipped with switches off and no CHANGELOG
+  line: Feature 190 paged paid list + gauge cells (PR #51, #62; `GreenValuationRanking__Enabled`), Feature 188 hedge
+  part 2 (PR #52; `OptionAnalytics__HedgeEnabled`). No migration, no Telegram gateway change. After deploy: BUG-119
+  data repair (815 stale holds, 15 periods). Tag pushed by the owner.
+
 ## Release 1.68.0
 
 - Released on 2026-12-07 (MINOR: Added + Fixed). Feature 189 free-form questions reach gate-routed answers (PR #46),

@@ -228,6 +228,52 @@ public sealed class SubscriptionCreditLifecycleTests
     }
 
     [Fact]
+    public async Task ZeroChargeCommit_ReleasesItsHold_SoTheNextFullChargeKeepsPeriodAndWalletEqual()
+    {
+        // BUG-119 production sequence: a scanner answer with no data held 1 credit and committed 0; the
+        // hold leaked, the next 25-credit answer held only 24, and the wallet lost 25 while the period lost 24.
+        await using var db = CreateDbContext();
+        await SeedPlansAsync(db);
+        var time = new MutableTimeProvider(InitialAt);
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var provisioner = new OwnedIdentityBillingProvisioner(db, time);
+        var synchronizer = new ExternalSubscriptionSynchronizer(db, provisioner, time);
+        var plus = Subscription("sapio_plus", "Plus", InitialAt, InitialAt.AddDays(90));
+        await synchronizer.SynchronizeAsync(tenantId, userId, Decide([plus], InitialAt), 1, CancellationToken.None);
+        var accountRow = await db.CustomerAccounts.SingleAsync(row => row.UserId == userId);
+        var account = new FinancialCopilot.Billing.Accounts.CustomerAccount(accountRow.Id, tenantId,
+            FinancialCopilot.Billing.Accounts.CustomerAccountType.Individual,
+            FinancialCopilot.Billing.Accounts.BillingMode.Prepaid);
+        var period = await db.SubscriptionCreditPeriods.SingleAsync(row => row.CustomerAccountId == accountRow.Id && row.PlanCode == "Plus");
+        var granted = period.RemainingCredits;
+
+        async Task CommitAsync(string key, decimal reserved, decimal charged)
+        {
+            var walletRow = await db.WalletProjections.SingleAsync(row => row.CustomerAccountId == accountRow.Id);
+            var wallet = new WalletSnapshot(walletRow.CustomerAccountId, walletRow.Balance, walletRow.ReservedAmount,
+                walletRow.UpdatedAt, walletRow.Revision);
+            await new UsageReservationAuthorizationService(db, new CreditLinePolicyService(), time)
+                .ReserveAsync(account, wallet, "AiQuery.Test", reserved, key, CancellationToken.None);
+            await new UsageFinalizationService(db, time).CommitAsync(new UsageCommitCommand(
+                accountRow.Id, userId, tenantId, null, null, key, $"{key}-charge",
+                new UsageChargeResult(charged, "test-v1", Cached: false)), CancellationToken.None);
+        }
+
+        await CommitAsync("scanner-no-data", 1m, 0m);
+        Assert.Empty(await db.UsageCreditHolds.ToListAsync());
+
+        await CommitAsync("grounded-answer", 25m, 25m);
+        Assert.Empty(await db.UsageCreditHolds.ToListAsync());
+        period = await db.SubscriptionCreditPeriods.SingleAsync(row => row.Id == period.Id);
+        var balance = (await db.WalletProjections.SingleAsync(row => row.CustomerAccountId == accountRow.Id)).Balance;
+        Assert.Equal(granted - 25m, period.RemainingCredits);
+        Assert.Equal(period.RemainingCredits, balance);
+        Assert.Equal(25m, (await db.UsageLedgerEntries.SingleAsync(row => row.IdempotencyKey == "grounded-answer-charge"))
+            .SubscriptionCreditsApplied);
+    }
+
+    [Fact]
     public async Task LegacyPendingReservationWithoutSourceHoldSettlesByPersistedWindowBeforeExpiryCleanup()
     {
         await using var db = CreateDbContext();
@@ -466,6 +512,41 @@ public sealed class SubscriptionCreditLifecycleTests
                 .Where(row => row.OperationCode == "Billing.SubscriptionCreditGrant" &&
                               row.CustomerAccountId == account.Id && row.CreditsCharged == newAllowance)
                 .SumAsync(row => row.CreditsCharged));
+    }
+
+    [Fact]
+    public async Task FreeToPaid_WhenWalletHoldsLessThanFreeRemainder_ForfeitsOnlyWalletCreditsInsteadOfFailing()
+    {
+        // BUG-118: production wallets drifted one credit below their Free period's remainder; the
+        // forfeiture threw and every TahlilApp launch of an upgrading user failed.
+        await using var db = CreateDbContext();
+        await SeedPlansAsync(db);
+        var time = new MutableTimeProvider(InitialAt);
+        var provisioner = new OwnedIdentityBillingProvisioner(db, time);
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        await provisioner.EnsureProvisionedAsync(tenantId, userId, CancellationToken.None);
+        var account = await db.CustomerAccounts.SingleAsync(row => row.UserId == userId);
+        var wallet = await db.WalletProjections.SingleAsync(row => row.CustomerAccountId == account.Id);
+        var freePeriod = await db.SubscriptionCreditPeriods.SingleAsync(row =>
+            row.CustomerAccountId == account.Id && row.PlanCode == "Free");
+        var freeRemaining = freePeriod.RemainingCredits;
+        wallet.Balance = freeRemaining - 1m;
+        await db.SaveChangesAsync();
+
+        var sync = new ExternalSubscriptionSynchronizer(db, provisioner, time);
+        var paid = Subscription("sapio_plus", "Plus", InitialAt, InitialAt.AddDays(90));
+        await sync.SynchronizeAsync(tenantId, userId, Decide([paid], InitialAt), 1, CancellationToken.None);
+
+        wallet = await db.WalletProjections.SingleAsync(row => row.CustomerAccountId == account.Id);
+        Assert.Equal(260m, wallet.Balance);
+        Assert.Equal(freeRemaining - 1m,
+            -await db.UsageLedgerEntries
+                .Where(row => row.OperationCode == "Billing.SubscriptionCreditForfeiture")
+                .SumAsync(row => row.CreditsCharged));
+        freePeriod = await db.SubscriptionCreditPeriods.SingleAsync(row => row.Id == freePeriod.Id);
+        Assert.Equal(SubscriptionCreditLifecycleService.ForfeitedStatus, freePeriod.Status);
+        Assert.Equal(0m, freePeriod.RemainingCredits);
     }
 
     [Fact]

@@ -15,6 +15,10 @@ public static partial class FinancialStatementTableIntentRules
                          ContainsAny(normalized, QuarterlyReportAliases);
         if (!hasQuarter)
             return false;
+        // BUG-120: «گزارش عملکرد ماهانه X» asks for the monthly activity report, not the quarterly income table.
+        // «ماهانه» (monthly) is a different word from «ماهه» («۱۲ ماهه»), which keeps its current reading.
+        if (HasMonthlyCue(normalized) && !HasExplicitQuarterCue(normalized))
+            return false;
 
         var hasIncomeStatement = ResolveStatementType(normalized) == FinancialStatementType.IncomeStatement ||
                                  ContainsAny(normalized, QuarterlyReportAliases) ||
@@ -32,6 +36,12 @@ public static partial class FinancialStatementTableIntentRules
         // Preserve established Persian shorthand such as "گزارش فصلی" and "عملکرد ۵ فصل اخیر".
         return ContainsAny(normalized, "گزارش", "جدول", "عملکرد") && !hasAnalysisIntent;
     }
+
+    private static bool HasMonthlyCue(string normalized) =>
+        Regex.IsMatch(normalized, @"(?<![\p{L}\p{N}])(?:ماهانه|monthly)(?![\p{L}\p{N}])", RegexOptions.CultureInvariant);
+
+    private static bool HasExplicitQuarterCue(string normalized) =>
+        Regex.IsMatch(normalized, @"(?<![\p{L}\p{N}])(?:فصلی|فصل|quarterly|quarters?)(?![\p{L}\p{N}])", RegexOptions.CultureInvariant);
 
     public static int ResolveQuarterCount(string? query)
     {
@@ -176,7 +186,8 @@ public static partial class FinancialStatementTableIntentRules
 
     // Question and copula words that end a question («سود خالص آخرین فصل فولاد چقدر بوده؟») are never part of the
     // company entity named by a quarterly company hint.
-    private static readonly string[] QuarterlyHintQuestionWords = ["چقدر", "چقدره", "بوده", "بود", "است", "هست", "چطور", "چگونه"];
+    // BUG-120: the period word «ماهانه» is never part of the company entity either.
+    private static readonly string[] QuarterlyHintQuestionWords = ["چقدر", "چقدره", "بوده", "بود", "است", "هست", "چطور", "چگونه", "ماهانه"];
 
     /// <summary>
     /// The company entity span inside a quarterly company hint («5 غالبر», «فولاد چقدر بوده» → «غالبر», «فولاد»):

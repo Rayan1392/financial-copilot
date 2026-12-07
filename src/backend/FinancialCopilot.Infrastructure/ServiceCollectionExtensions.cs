@@ -2125,6 +2125,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertRunner, FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.MonthlyActivityAlertRunner>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.IMonthlyActivityAlertSettingsUseCases, FinancialCopilot.Application.FinancialData.MonthlyActivityAlerts.MonthlyActivityAlertSettingsUseCases>();
         services.AddSingleton<INotificationTextRenderer, FinancialCopilot.Infrastructure.Financial.MonthlyActivityAlerts.MonthlyActivityAlertTextRenderer>();
+        services.AddSingleton<INotificationTextRenderer, FinancialCopilot.Infrastructure.Financial.CodalAlerts.CodalAnnouncementTextRenderer>();
         services.AddScoped<INotificationOperations, NotificationOperations>();
         services.AddScoped<AlertHistoryUseCases>();
         services.AddScoped<IAlertHistoryUseCases>(provider => provider.GetRequiredService<AlertHistoryUseCases>());

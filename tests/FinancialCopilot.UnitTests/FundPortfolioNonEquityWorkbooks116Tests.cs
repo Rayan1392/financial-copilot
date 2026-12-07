@@ -63,6 +63,8 @@ public sealed class FundPortfolioNonEquityWorkbooks116Tests
             {
                 var disclosure = Reader.Read(File.ReadAllBytes(path), name);
                 report.AppendLine(Summary(name, disclosure));
+                if (Environment.GetEnvironmentVariable("FUND_PORTFOLIO_SAMPLES_EQUITY_DIR") is { Length: > 0 } equityDirectory)
+                    File.WriteAllText(Path.Combine(equityDirectory, name + ".equity.json"), EquitySnapshot(disclosure), new UTF8Encoding(false));
                 if (disclosure.IsBlocked || disclosure.PeriodEndJalali?.StartsWith("1405/08/", StringComparison.Ordinal) != true)
                     failures.Add($"{name}: {disclosure.PeriodEndJalali ?? "—"} {Codes(disclosure, FundDisclosureIssueSeverity.Blocking)}");
             }
@@ -86,7 +88,10 @@ public sealed class FundPortfolioNonEquityWorkbooks116Tests
             .Select(group => $"{group.Key}:{group.Count()}/{group.Sum(line => line.EndingValue ?? 0m).ToString("N0", CultureInfo.InvariantCulture)}"));
         var issues = string.Join("; ", disclosure.Issues.Where(issue => issue.Severity >= FundDisclosureIssueSeverity.Warning)
             .Select(issue => $"{issue.Severity}:{issue.Code}@{issue.SheetName}"));
-        return $"{name}: period {disclosure.PeriodEndJalali ?? "—"} start {disclosure.PeriodStartJalali ?? "—"} | {sections} | deposits {disclosure.Deposits.Count} | {issues}";
+        var roles = Environment.GetEnvironmentVariable("FUND_PORTFOLIO_SAMPLES_ROLES") == "1"
+            ? " | sheets " + string.Join(", ", disclosure.Sheets.Select(sheet => $"{sheet.Name.Trim()}={sheet.Role}"))
+            : string.Empty;
+        return $"{name}: period {disclosure.PeriodEndJalali ?? "—"} start {disclosure.PeriodStartJalali ?? "—"} | {sections} | deposits {disclosure.Deposits.Count} | {issues}{roles}";
     }
 
     private static string Codes(FundMonthlyDisclosure disclosure, FundDisclosureIssueSeverity severity) =>

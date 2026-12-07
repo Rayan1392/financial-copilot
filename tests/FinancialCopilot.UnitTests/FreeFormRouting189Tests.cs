@@ -29,6 +29,19 @@ public sealed class FreeFormRouting189Tests
 
     private static IReadOnlyList<FundAliasEntry> Funds => FreeFormParaphrases.Funds;
 
+    [Fact]
+    public async Task DBG_Picks()
+    {
+        var dbg = new StringBuilder();
+        foreach (var code in Registry.GetEnabled().Select(d => d.Code))
+        {
+            var rewriter = new FakeRewriter(_ => new(HoldersQuestion, 0.9m, null));
+            var r = await RunGateAsync(Paraphrase, rewriter, Hybrid(new ProposalProvider(new QueryInterpretationProposal([code], [], null, 0.9m, ["x"]))));
+            dbg.AppendLine($"{code} -> cap={r.Request.SemanticFrame?.CapabilityCode} calls={rewriter.Calls} reason={r.Request.SecondAttemptReason} out={r.Request.SecondAttemptOutcome} slots={string.Join(",", r.Request.SemanticFrame?.Slots.Select(x => x.Type + ":" + x.ValidationState) ?? [])} trans={r.Transition?.Current?.PendingAction?.Kind}");
+        }
+        Assert.Fail(dbg.ToString());
+    }
+
     // ---- AC-1: the owner's question reaches the green-value holders answer ----
 
     [Fact]

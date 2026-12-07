@@ -1,6 +1,6 @@
 # Change: investor-centric protective put answer (Feature 188, part B)
 
-Status: **Proposed — not approved** (Gate A; a Gate B plan sketch is included so both can be decided together)
+Status: **Gate A and Gate B approved 2026-12-07 by Kamran** (decision card «تأیید طرح و برنامه», with OQ-428 to OQ-433 as proposed)
 
 ## Feature Folder   `188-protective-put-planner/changes/investor-centric-hedge-answer`
 ## Layers / Area    backend · frontend · telegram (text) · FinancialData (options)

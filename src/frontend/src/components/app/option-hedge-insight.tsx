@@ -1,0 +1,449 @@
+import { useState, type ReactNode } from "react";
+import { useIsAnswerPicture } from "@/components/app/answer-picture";
+import { OptionHedgeOptionsChart } from "@/components/app/option-hedge-options-chart";
+import { OptionHedgePayoffChart } from "@/components/app/option-hedge-payoff-chart";
+import { fillWording } from "@/lib/chat/option-analytics";
+import { formatOptionDate } from "@/lib/chat/option-comparison";
+import type { OptionHedgeAnalysis } from "@/lib/chat/option-hedge";
+import {
+  HEDGE_INSIGHT,
+  HEDGE_VERDICT,
+  formatCount,
+  formatPercentShort,
+  formatRialPrice,
+  formatTomanShort,
+  initialExpiry,
+  lossOrGainCell,
+  planLinePrice,
+  planLines,
+  shortfallTag,
+  shortfallText,
+  switchablePlans,
+  type OptionHedgeExpiryInsight,
+  type OptionHedgeInsight,
+  type OptionHedgePlanView,
+} from "@/lib/chat/option-hedge-insight";
+import { cn } from "@/lib/utils";
+
+/*
+ * Change «investor-centric-hedge-answer» D8: the investor's answer, above the calculation details. Order: verdict with
+ * its reasons, the plan in one line, four facts (floor, cost if unchanged with its annual rate, cash, covered shares),
+ * the drop table, the payoff chart, the entry-price answers, the expiries with their verdicts and, only when the server
+ * sends meaningful points, the cost against loss-reduction chart. The figures, verdicts and reasons are the server's.
+ */
+export function OptionHedgeInsightAnswer({
+  analysis,
+  insight,
+}: {
+  analysis: OptionHedgeAnalysis;
+  insight: OptionHedgeInsight;
+}) {
+  const picture = useIsAnswerPicture();
+  const first = initialExpiry(insight);
+  const [expiryKey, setExpiryKey] = useState(first?.expiry ?? null);
+  const [planIndex, setPlanIndex] = useState(0);
+  const [chosenPoint, setChosenPoint] = useState<number | null>(null);
+  const expiry = insight.expiries.find((item) => item.expiry === expiryKey) ?? first;
+  if (!expiry) return null;
+
+  const plans = switchablePlans(expiry);
+  const plan = plans[Math.min(planIndex, plans.length - 1)]?.plan ?? null;
+  const verdict = expiry.mainPlan ? expiry.verdict : "not_effective";
+  const pickExpiry = (key: string) => {
+    setExpiryKey(key);
+    setPlanIndex(0);
+    setChosenPoint(null);
+  };
+
+  return (
+    <div className="mt-3 space-y-3" data-testid="hedge-insight">
+      <VerdictBanner analysis={analysis} insight={insight} expiry={expiry} verdict={verdict} />
+
+      {plan && (
+        <section
+          className="rounded-xl border border-border p-3"
+          data-testid="hedge-plan"
+          data-kind={plan.kind}
+        >
+          {plans.length > 1 && !picture && (
+            <div
+              className="mb-2 flex flex-wrap gap-1.5"
+              role="group"
+              data-testid="hedge-plan-switch"
+            >
+              {plans.map((item, index) => (
+                <Chip key={index} pressed={plan === item.plan} onClick={() => setPlanIndex(index)}>
+                  {item.label}
+                </Chip>
+              ))}
+            </div>
+          )}
+          {!expiry.mainPlan && (
+            <p className="mb-1 text-xs font-medium text-foreground">
+              {HEDGE_INSIGHT.strongestTitle}
+            </p>
+          )}
+          <PlanLine plan={plan} />
+          <Facts plan={plan} />
+          {plan.warnings.includes("wide_spread") && (
+            <p
+              className="mt-2 text-[11px] leading-5 text-muted-foreground"
+              data-testid="hedge-wide-spread"
+            >
+              {HEDGE_INSIGHT.wideSpread}
+            </p>
+          )}
+          {plan.scenarios && plan.scenarios.length > 0 && <Drops plan={plan} />}
+          {plan.payoff && plan.payoff.length > 1 && (
+            <OptionHedgePayoffChart
+              points={plan.payoff}
+              todayPriceRial={analysis.underlyingPrice}
+              entryPriceRial={analysis.holding.entryPriceRial}
+              floorRial={plan.floorPerShareRial}
+            />
+          )}
+        </section>
+      )}
+
+      {expiry.mainPlan && expiry.entry && analysis.holding.entryPriceRial != null && (
+        <EntryAnswers expiry={expiry} entryPriceRial={analysis.holding.entryPriceRial} />
+      )}
+
+      {insight.expiries.length > 1 && (
+        <section data-testid="hedge-expiry-list">
+          <h4 className="text-xs font-medium text-foreground">{HEDGE_INSIGHT.expiriesTitle}</h4>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {insight.expiries
+              .filter((item) => item.verdict !== "none")
+              .map((item) => (
+                <Chip
+                  key={item.expiry}
+                  pressed={item.expiry === expiry.expiry}
+                  onClick={picture ? undefined : () => pickExpiry(item.expiry)}
+                  verdict={item.verdict}
+                >
+                  {fillWording(
+                    HEDGE_INSIGHT.expiryChip,
+                    formatOptionDate(item.expiry),
+                    HEDGE_VERDICT[item.verdict] ?? item.verdict,
+                  )}
+                  {item.verdict !== "effective" &&
+                    item.shortfalls[0] &&
+                    ` (${shortfallTag(item.shortfalls[0])})`}
+                </Chip>
+              ))}
+          </div>
+        </section>
+      )}
+
+      {expiry.paretoPoints.length > 0 && (
+        <section data-testid="hedge-options-section">
+          <h4 className="text-xs font-medium text-foreground">{HEDGE_INSIGHT.optionsTitle}</h4>
+          <OptionHedgeOptionsChart
+            points={expiry.paretoPoints}
+            shown={plan}
+            stressDrop={insight.policy.stressDrop}
+            chosen={chosenPoint}
+            onChoose={setChosenPoint}
+          />
+          {chosenPoint !== null && expiry.paretoPoints[chosenPoint] && (
+            <div
+              className="mt-2 rounded-xl border border-border p-3"
+              data-testid="hedge-options-chosen"
+            >
+              <PlanLine plan={expiry.paretoPoints[chosenPoint]} />
+              <Facts plan={expiry.paretoPoints[chosenPoint]} />
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function VerdictBanner({
+  analysis,
+  insight,
+  expiry,
+  verdict,
+}: {
+  analysis: OptionHedgeAnalysis;
+  insight: OptionHedgeInsight;
+  expiry: OptionHedgeExpiryInsight;
+  verdict: string;
+}) {
+  const date = formatOptionDate(expiry.expiry);
+  const days = formatCount(expiry.daysToExpiry);
+  const text =
+    verdict === "effective"
+      ? fillWording(HEDGE_INSIGHT.verdictEffective, date, days)
+      : verdict === "limited"
+        ? fillWording(HEDGE_INSIGHT.verdictLimited, date, days)
+        : insight.verdict === "not_effective" || insight.verdict === "none"
+          ? fillWording(HEDGE_INSIGHT.verdictNone, analysis.underlyingSymbol)
+          : fillWording(HEDGE_INSIGHT.verdictNotEffectiveHere, date, days);
+  return (
+    <div
+      className={cn(
+        "rounded-xl border p-3 text-sm leading-7",
+        verdict === "effective"
+          ? "border-emerald/50 bg-emerald-soft"
+          : verdict === "limited"
+            ? "border-gold/60 bg-gold/10"
+            : "border-border bg-muted/40",
+      )}
+      data-testid="hedge-verdict"
+      data-verdict={verdict}
+    >
+      <p className="font-semibold text-foreground">
+        <span aria-hidden="true" className="me-1.5">
+          {verdict === "effective" ? "✓" : verdict === "limited" ? "◐" : "✕"}
+        </span>
+        {text}
+      </p>
+      {verdict !== "effective" && expiry.shortfalls.length > 0 && (
+        <ul
+          className="mt-1 list-inside list-disc text-xs leading-6 text-foreground"
+          data-testid="hedge-reasons"
+        >
+          {expiry.shortfalls.slice(0, 3).map((shortfall) => (
+            <li key={shortfall.code}>{shortfallText(shortfall, insight.policy)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function PlanLine({ plan }: { plan: OptionHedgePlanView }) {
+  return (
+    <p className="text-sm leading-7 text-foreground" data-testid="hedge-plan-line">
+      <span className="font-medium">{HEDGE_INSIGHT.plan}: </span>
+      {planLines(plan).map((line, index) => (
+        <span key={line.contractSymbol + line.strikeRial}>
+          {index > 0 && " + "}
+          <bdi className="font-medium">
+            {fillWording(HEDGE_INSIGHT.leg, formatCount(line.contracts), line.contractSymbol)}
+          </bdi>{" "}
+          <span className="text-xs text-muted-foreground">
+            (
+            {fillWording(
+              HEDGE_INSIGHT.legDetail,
+              formatRialPrice(line.strikeRial),
+              planLinePrice(line),
+            )}
+            )
+          </span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Facts({ plan }: { plan: OptionHedgePlanView }) {
+  return (
+    <dl className="mt-2 grid grid-cols-2 gap-2 @lg:grid-cols-4" data-testid="hedge-facts">
+      <Fact
+        label={HEDGE_INSIGHT.floor}
+        value={formatRialPrice(plan.floorPerShareRial)}
+        note={fillWording(HEDGE_INSIGHT.floorNote, formatPercentShort(1 - plan.floorRatio))}
+      />
+      <Fact
+        label={HEDGE_INSIGHT.costIfUnchanged}
+        value={formatTomanShort(plan.costIfUnchangedRial)}
+        note={fillWording(
+          HEDGE_INSIGHT.costNote,
+          formatPercentShort(plan.costIfUnchangedRatio),
+          formatPercentShort(plan.annualCostRatio),
+        )}
+      />
+      <Fact
+        label={HEDGE_INSIGHT.cash}
+        value={formatTomanShort(plan.cashRial)}
+        note={HEDGE_INSIGHT.cashNote}
+      />
+      <Fact
+        label={HEDGE_INSIGHT.coverage}
+        value={formatPercentShort(plan.coverage)}
+        note={fillWording(HEDGE_INSIGHT.coverageNote, formatCount(plan.coveredShares))}
+      />
+    </dl>
+  );
+}
+
+function Fact({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="rounded-lg bg-muted/40 p-2">
+      <dt className="text-[11px] leading-5 text-muted-foreground">{label}</dt>
+      <dd className="text-sm font-semibold tabular-nums text-foreground">{value}</dd>
+      <dd className="text-[11px] leading-5 text-muted-foreground">{note}</dd>
+    </div>
+  );
+}
+
+function Drops({ plan }: { plan: OptionHedgePlanView }) {
+  const scenarios = plan.scenarios ?? [];
+  return (
+    <div className="mt-3" data-testid="hedge-drops">
+      <h5 className="text-xs font-medium text-foreground">{HEDGE_INSIGHT.dropsTitle}</h5>
+      <div className="mt-1 overflow-x-auto">
+        <table className="w-full text-xs leading-6">
+          <thead className="text-muted-foreground">
+            <tr>
+              <th className="px-1.5 text-start font-medium">{HEDGE_INSIGHT.dropColumn}</th>
+              <th className="px-1.5 text-start font-medium">{HEDGE_INSIGHT.unhedgedColumn}</th>
+              <th className="px-1.5 text-start font-medium">{HEDGE_INSIGHT.hedgedColumn}</th>
+              <th className="px-1.5 text-start font-medium">{HEDGE_INSIGHT.reductionColumn}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {scenarios.map((row) => (
+              <tr key={row.drop} className="border-t border-border" data-drop={row.drop}>
+                <td className="px-1.5 tabular-nums">{formatPercentShort(row.drop)}</td>
+                <td className="px-1.5 whitespace-nowrap tabular-nums">
+                  {lossOrGainCell(row.unhedgedProfitLossRial)}
+                </td>
+                <td className="px-1.5 whitespace-nowrap tabular-nums">
+                  {lossOrGainCell(row.hedgedProfitLossRial)}
+                </td>
+                <td className="px-1.5 font-medium tabular-nums">
+                  {formatPercentShort(row.reduction)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+        {plan.breakevenDrop != null
+          ? fillWording(HEDGE_INSIGHT.breakeven, formatPercentShort(plan.breakevenDrop))
+          : HEDGE_INSIGHT.noBreakeven}
+      </p>
+    </div>
+  );
+}
+
+function EntryAnswers({
+  expiry,
+  entryPriceRial,
+}: {
+  expiry: OptionHedgeExpiryInsight;
+  entryPriceRial: number;
+}) {
+  const entry = expiry.entry!;
+  const capital = entry.capital;
+  const capitalText =
+    capital.possible === true
+      ? capital.byMainPlan
+        ? HEDGE_INSIGHT.capitalByMainPlan
+        : capital.plan
+          ? fillWording(
+              HEDGE_INSIGHT.capitalByOtherPlan,
+              formatTomanShort(capital.plan.costIfUnchangedRial),
+            )
+          : HEDGE_INSIGHT.capitalPossible
+      : capital.possible === false
+        ? capital.minimumLossRial != null
+          ? fillWording(HEDGE_INSIGHT.capitalNotPossible, formatTomanShort(capital.minimumLossRial))
+          : HEDGE_INSIGHT.capitalNotPossibleNoFigure
+        : HEDGE_INSIGHT.capitalNotDetermined;
+  const profit = entry.profit;
+  return (
+    <section
+      className="rounded-xl border border-border p-3 text-xs leading-6"
+      data-testid="hedge-entry"
+    >
+      <h4 className="font-medium text-foreground">
+        {fillWording(HEDGE_INSIGHT.entryTitle, formatRialPrice(entryPriceRial))}
+      </h4>
+      <p data-testid="hedge-entry-capital">
+        <span className="text-muted-foreground">{HEDGE_INSIGHT.capitalTitle}: </span>
+        {capitalText}
+      </p>
+      <p data-testid="hedge-entry-profit">
+        {profit ? (
+          <>
+            <span className="text-muted-foreground">
+              {fillWording(HEDGE_INSIGHT.profitTitle, formatTomanShort(profit.profitRial))}:{" "}
+            </span>
+            {profit.keptByMainPlan != null
+              ? fillWording(HEDGE_INSIGHT.profitKept, formatPercentShort(profit.keptByMainPlan))
+              : expiry.mainPlan && expiry.mainPlan.coverage < 1
+                ? HEDGE_INSIGHT.profitPartial
+                : null}{" "}
+            {profit.fullPossible === true
+              ? profit.plan
+                ? fillWording(
+                    HEDGE_INSIGHT.profitFull,
+                    formatTomanShort(profit.plan.costIfUnchangedRial),
+                  )
+                : HEDGE_INSIGHT.profitFullNoFigure
+              : profit.fullPossible === false
+                ? HEDGE_INSIGHT.profitFullNotPossible
+                : HEDGE_INSIGHT.profitFullNotDetermined}
+          </>
+        ) : (
+          HEDGE_INSIGHT.noProfit
+        )}
+      </p>
+    </section>
+  );
+}
+
+function Chip({
+  pressed,
+  onClick,
+  verdict,
+  children,
+}: {
+  pressed: boolean;
+  onClick?: () => void;
+  verdict?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      disabled={!onClick}
+      data-verdict={verdict}
+      className={cn(
+        "rounded-full border px-2.5 py-0.5 text-[11px] leading-5 disabled:cursor-default",
+        pressed
+          ? "border-emerald bg-emerald-soft text-foreground"
+          : "border-border text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The thresholds in force, for the details section. */
+export function HedgeThresholds({ insight }: { insight: OptionHedgeInsight }) {
+  const p = insight.policy;
+  return (
+    <div className="text-xs leading-6" data-testid="hedge-thresholds">
+      <p className="font-medium text-foreground">{HEDGE_INSIGHT.thresholdsTitle}</p>
+      <ul className="list-inside list-disc text-muted-foreground">
+        <li>
+          {fillWording(HEDGE_INSIGHT.thresholdCoverage, formatPercentShort(p.minimumCoverage))}
+        </li>
+        <li>
+          {fillWording(HEDGE_INSIGHT.thresholdFloor, formatPercentShort(p.minimumFloorRatio))}
+        </li>
+        <li>{fillWording(HEDGE_INSIGHT.thresholdCost, formatPercentShort(p.maximumAnnualCost))}</li>
+        <li>
+          {fillWording(
+            HEDGE_INSIGHT.thresholdStress,
+            formatPercentShort(p.stressDrop),
+            formatPercentShort(p.minimumStressReduction),
+            formatPercentShort(p.limitedStressReduction),
+          )}
+        </li>
+        <li>{fillWording(HEDGE_INSIGHT.thresholdSpread, formatPercentShort(p.wideSpread))}</li>
+      </ul>
+    </div>
+  );
+}

@@ -346,6 +346,14 @@ public sealed class ProtectivePutHedgeOptimizer(IHedgeSolver solver)
                 return;
             }
 
+            // Once the request's guard has fired or its nodes are spent, no further problem is built: the sample is
+            // counted as not determined, so the request stops within its time guard (AC-G4, B.11 worst case).
+            if (budget.IsExhausted)
+            {
+                UndeterminedSamples++;
+                return;
+            }
+
             // Every point found so far that reaches this target is a feasible start (the cheapest of them is kept).
             var seeds = _points.Select(point => point.Hedge).Where(hedge => hedge.Benefit >= target).ToList();
             var cheapest = solver.MinimizeCost(items, holding, target, maximum, budget.StartProblem(), seeds);

@@ -1,3 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+
 namespace FinancialCopilot.Domain.Financial.Options.Hedging;
 
 /// <summary>
@@ -146,7 +149,11 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
 
             HasOneSize = Count > 0 && W.All(size => size == W[0]);
             IsTrivial = U.All(depth => depth == 0);
+            Orders = PreparedOrders.For(all);
         }
+
+        /// <summary>Reduced values and orders by multiplier, shared by every problem over the same item list.</summary>
+        public PreparedOrders Orders { get; }
 
         public IReadOnlyList<HedgeItem> All { get; }
 
@@ -312,6 +319,43 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
     /// <summary>Reduced values of one multiplier and the positive items in decreasing value per share.</summary>
     private sealed record Prepared(Int128[] Reduced, int[] Order);
 
+    /// <summary>
+    /// A bounded cache of <see cref="Prepared"/> by kind and multiplier for one item list. The reduced values and their
+    /// order depend only on the items (never on capacity, target or node), and every solve of a frontier starts its
+    /// multiplier bisection on the same grid, so the solves of one request share it. The list is the key of a weak
+    /// table: the cache lives as long as the request's item set. Pure memoization: results are unchanged.
+    /// </summary>
+    private sealed class PreparedOrders
+    {
+        private const int Capacity = 2048;
+        private static readonly ConditionalWeakTable<IReadOnlyList<HedgeItem>, PreparedOrders> Tables = new();
+        private readonly Dictionary<(SearchKind Kind, long Multiplier), Prepared> _entries = [];
+        private readonly Lock _gate = new();
+
+        public static PreparedOrders For(IReadOnlyList<HedgeItem> items) => Tables.GetValue(items, _ => new PreparedOrders());
+
+        public bool TryGet(SearchKind kind, long multiplier, [NotNullWhen(true)] out Prepared? prepared)
+        {
+            lock (_gate)
+            {
+                return _entries.TryGetValue((kind, multiplier), out prepared);
+            }
+        }
+
+        public void Add(SearchKind kind, long multiplier, Prepared prepared)
+        {
+            lock (_gate)
+            {
+                if (_entries.Count >= Capacity)
+                {
+                    _entries.Clear();
+                }
+
+                _entries[(kind, multiplier)] = prepared;
+            }
+        }
+    }
+
     /// <summary>The continuous inner solution of one bound evaluation.</summary>
     private sealed class Inner
     {
@@ -363,7 +407,6 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
     {
         private const int ChildMultiplierSteps = 4;
         private const int RootMultiplierIterations = 128;
-        private const int PreparedCacheSize = 256;
         private const long BenefitKey = -1;
 
         private readonly ProblemBudget _budget;
@@ -371,7 +414,6 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
         private readonly Inner _current;
         private readonly SearchKind _kind;
         private readonly HedgeProblem _p;
-        private readonly Dictionary<long, Prepared> _prepared = [];
         private readonly Int128 _rhs;
         private Int128 _incumbentBenefit;
         private long _incumbentContracts;
@@ -862,7 +904,8 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
         /// </summary>
         private Prepared Prepare(long a)
         {
-            if (_prepared.TryGetValue(a, out var cached))
+            var kind = a == BenefitKey ? SearchKind.MaximumBenefit : _kind;
+            if (_p.Orders.TryGet(kind, a, out var cached))
             {
                 return cached;
             }
@@ -891,13 +934,8 @@ public sealed class BranchAndBoundHedgeSolver : IHedgeSolver
                 return byRatio != 0 ? byRatio : left.CompareTo(right);
             }));
 
-            if (_prepared.Count >= PreparedCacheSize)
-            {
-                _prepared.Clear();
-            }
-
             var prepared = new Prepared(reduced, order);
-            _prepared[a] = prepared;
+            _p.Orders.Add(kind, a, prepared);
             return prepared;
         }
 

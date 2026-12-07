@@ -37,6 +37,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Feature 188 T5: the worst-case chain has one owner, the benchmarks project; the CI guard test compiles it. -->
+    <Compile Include="..\FinancialCopilot.Benchmarks\Hedging\HedgeBenchmarkChains.cs" Link="OptionHedge\HedgeBenchmarkChains.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\backend\FinancialCopilot.Domain\FinancialCopilot.Domain.csproj" />
     <ProjectReference Include="..\..\src\backend\FinancialCopilot.Application\FinancialCopilot.Application.csproj" />
     <ProjectReference Include="..\..\src\backend\FinancialCopilot.Billing\FinancialCopilot.Billing.csproj" />

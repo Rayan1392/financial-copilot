@@ -3,6 +3,13 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.70.0
+
+- Released on 2026-12-07 (MINOR). Added: Feature 188 protective-put hedge optimizer CHANGELOG line, now that the
+  owner turned `OptionAnalytics:HedgeEnabled` on in prod (shipped earlier with the switch off: PR #52, #64 hedge-solver
+  service, #65), plus the frontier chart redesign (PR #67). Fixed: BUG-124 cut-off model answer in question
+  understanding (PR #66). Owner pushes the tag.
+
 ## Release 1.69.0
 
 - Released on 2026-12-07 as MINOR on the owner's decision (contents are Fixed only, but the owner wanted the

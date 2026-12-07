@@ -69,7 +69,8 @@ recite questions.
 
 ## Functional Requirements
 
-1. **Rewrite targets.** `CapabilityDefinition` gets `RewriteTarget` (bool, default false). It is true for gate-routed
+1. **Rewrite targets.** `CapabilityDefinition` gets `RewriteHints` (Persian meaning words); `IsRewriteTarget` is true
+   when a gate-routed definition has them (one owner instead of a separate flag). It is true for gate-routed
    answers that a paraphrase may be rewritten into: symbol card, valuation gauges, option comparison, option contract
    analysis, option volatility, option scenario, option screen, production-sales trend, fund portfolio, shareholder
    holdings, green-value fund buyers, green-value major-holder buyers, fund category list. False for assistant help and
@@ -89,6 +90,11 @@ recite questions.
 6. **Missing share.** `SecondAttemptApplies` is also true when the detected capability has a required `symbol` slot and
    the entity result is `Missing` (the question names no share). Today that turn ends in "which share?". If the rewrite
    is discarded or returns the question unchanged, the turn ends as today.
+6a. **Screener questions (OQ-400, owner 2026-12-07).** Any «کدام سهام …» question is read as the stock screener
+   (`stock_screening`), which counts as understood, so the owner's question never reached the rewrite. A screener turn
+   also gets one rewrite, but the rewrite is kept only when one of the offered gate-routed answers takes it by its fixed
+   rules; otherwise nothing is written and the screener answers exactly as before (outcome
+   `discarded:not_a_rewrite_target`). Cost: one rewrite call per screener turn (4 s limit).
 7. **Prompt instruction for the missing-share case.** The rewrite prompt says: if the question needs a share and names
    none, and no fixed-wording answer without a share fits, return the question unchanged with confidence 0.
 8. **Notice.** The existing notice «پرسش را این‌طور فهمیدم: «…»» is shown on the answer (F178, unchanged), so the user
@@ -100,7 +106,7 @@ recite questions.
 10. **Prompt budget.** The rewrite prompt has its own budget `CapabilityPromptSection.RewriteTokenBudget` (measured,
     proposed 2,800 estimated tokens) with a test; the interpretation budget (1,600) is unchanged.
 11. **Telemetry.** The existing "Question rewrite" log line gets `RewriteTargetsOffered` (count) and
-    `SecondAttemptReason` (`not_understood` | `missing_share`). No user text beyond what is logged today.
+    `SecondAttemptReason` (`not_understood` | `missing_share` | `screener`). No user text beyond what is logged today.
 
 ### Meaning words (OQ-399, draft for owner review)
 
@@ -150,23 +156,27 @@ None new. The F178 rewrite notice and the follow-up chips are existing UI (web a
 
 ## Acceptance Criteria
 
-- [ ] AC-1: With a fake rewrite model that returns «کدام سهامداران عمده سهام سه‌سبز خریدند؟» for
+- [x] AC-1: With a fake rewrite model that returns «کدام سهامداران عمده سهام سه‌سبز خریدند؟» for
       «بزرگان بازار در حال خریدن کدام سهام ارزان هستند؟», the turn is answered by `green_value_major_holder_buyers` and
       carries the rewrite notice.
-- [ ] AC-2: The rewrite prompt lists every available rewrite target and none whose switch is off (test with
+- [x] AC-2: The rewrite prompt lists every available rewrite target and none whose switch is off (test with
       `GreenValueBuyers:MajorHoldersEnabled` off: no green holder line).
-- [ ] AC-3: Assistant help and unavailable topic are never in the rewrite prompt's fixed-wording section.
-- [ ] AC-4: Every rewrite target's Persian example routes to its own capability through the gate (round-trip test).
-- [ ] AC-5: The interpretation prompt text is byte-identical before and after this change (snapshot test).
-- [ ] AC-6: A question whose detected capability needs a share and names none gets one rewrite; when the fake model
+- [x] AC-3: Assistant help and unavailable topic are never in the rewrite prompt's fixed-wording section.
+- [x] AC-4: Every rewrite target's Persian example routes to its own capability through the gate (round-trip test).
+- [x] AC-5: The interpretation prompt text is byte-identical before and after this change (snapshot test).
+- [x] AC-6: A question whose detected capability needs a share and names none gets one rewrite; when the fake model
       returns it unchanged, the reply is the same "which share?" as before.
-- [ ] AC-7: A rewrite that adds a share the user did not name is discarded (`added_symbol`), as today.
-- [ ] AC-8: The holders green-value card carries the funds green-value question as a follow-up when the funds answer
+- [x] AC-7: A rewrite that adds a share the user did not name is discarded (`added_symbol`), as today.
+- [x] AC-8: The holders green-value card carries the funds green-value question as a follow-up when the funds answer
       is available, and not when it is off; and the reverse.
-- [ ] AC-9: Rewrite prompt within `RewriteTokenBudget`; interpretation prompt within 1,600.
-- [ ] AC-10: The paraphrase set (≥ 5 paraphrases for each of: green holders, green funds, fund portfolio, shareholder
+- [x] AC-9: Rewrite prompt within `RewriteTokenBudget`; interpretation prompt within 1,600.
+- [~] AC-10: The paraphrase set (≥ 5 paraphrases for each of: green holders, green funds, fund portfolio, shareholder
       holdings, fund category list, valuation gauges) runs in the opt-in live evaluation and prints a hit rate per
-      answer; the result of the first run is recorded in this spec (no pass threshold in CI).
+      answer; the result of the first run is recorded in this spec (no pass threshold in CI). Built
+      (`FreeFormRewriteLiveEvaluation189Tests`, opt-in `SAPIO_LIVE_REWRITE_EVAL=1`); not run yet: the cloud environment
+      has no model provider key. First run: owner or a session with the provider configured.
+- [x] AC-6a: The owner's question, read as the screener, reaches the green-value holders answer through the rewrite;
+      a screener question whose rewrite no fixed rule takes stays with the screener, unchanged.
 - [ ] AC-11 (owner, production): «بزرگان بازار در حال خریدن کدام سهام ارزان هستند؟» gets the green-value holders card
       with the notice, after release with `GreenValueBuyers__MajorHoldersEnabled` on.
 
@@ -174,4 +184,6 @@ None new. The F178 rewrite notice and the follow-up chips are existing UI (web a
 
 - The rewrite model (`ScannerParsing` workload) is good enough at Persian paraphrase; AC-10 measures it.
 - Both green-value switches are on in production (not verified from the cloud environment).
+- The live evaluation lives in the integration tests (they have `Xunit.SkippableFact`) and checks rewrite + fixed rule,
+  not the whole gate.
 - The F178 second attempt is on in production (`QuestionUnderstanding:SecondAttemptEnabled` true in appsettings).

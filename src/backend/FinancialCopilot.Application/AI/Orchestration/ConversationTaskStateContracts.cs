@@ -182,18 +182,23 @@ public sealed class ConversationDialogueGate(
     private readonly Feature161CashFlowRoutingScope _cashFlowScope = feature161 ?? new(false, Feature154RoutingScope.V2);
     private bool _feature161 => _cashFlowScope.IsActive;
 
-    public Task<ConversationDialogueGateResult> PrepareAsync(AiQueryRequest request, Guid conversationId, CancellationToken cancellationToken) =>
-        PrepareAsync(request, conversationId, isV2: false, cancellationToken);
+    public async Task<ConversationDialogueGateResult> PrepareAsync(AiQueryRequest request, Guid conversationId, CancellationToken cancellationToken) =>
+        (await PrepareAsync(request, conversationId, isV2: false, cancellationToken))!;
 
-    public Task<ConversationDialogueGateResult> PrepareForV2Async(AiQueryRequest request, Guid conversationId, CancellationToken cancellationToken) =>
-        PrepareAsync(request, conversationId, isV2: true, cancellationToken);
+    public async Task<ConversationDialogueGateResult> PrepareForV2Async(AiQueryRequest request, Guid conversationId, CancellationToken cancellationToken) =>
+        (await PrepareAsync(request, conversationId, isV2: true, cancellationToken))!;
 
     /// <param name="secondAttempt">
     /// Feature 178 slice 2: the turn runs on a rewritten question. The model is not asked again (the rewrite was the
     /// one extra call, OQ-302) and no further rewrite is tried.
     /// </param>
-    private async Task<ConversationDialogueGateResult> PrepareAsync(AiQueryRequest request, Guid conversationId, bool isV2,
-        CancellationToken cancellationToken, bool secondAttempt = false)
+    /// <param name="requiredTargets">
+    /// Feature 189 (owner, 2026-12-07): a screener question's rewrite is kept only when one of these gate-routed answers
+    /// takes it by its fixed rules; otherwise this returns null before anything is written, and the first reading stands.
+    /// Null for every other turn, which never returns null.
+    /// </param>
+    private async Task<ConversationDialogueGateResult?> PrepareAsync(AiQueryRequest request, Guid conversationId, bool isV2,
+        CancellationToken cancellationToken, bool secondAttempt = false, IReadOnlyCollection<string>? requiredTargets = null)
     {
         var scope = new ConversationTaskStateScope(conversationId, request.TenantId, request.ActorId);
         // Feature 178: the company mentions the symbol catalog finds in the message, computed once per turn.
@@ -301,6 +306,10 @@ public sealed class ConversationDialogueGate(
                 : null)
             ?? await TryInterpretSymbolSnapshotAsync(request, scope, cancellationToken)
             ?? await TryInterpretTechnicalAnalysisAsync(request, scope, cancellationToken);
+        if (requiredTargets is not null &&
+            (earlyInterpretation?.CapabilityCandidates.FirstOrDefault()?.CapabilityCode is not { } routedCode ||
+             !requiredTargets.Contains(routedCode)))
+            return null;
         if (earlyInterpretation is null &&
             await TryPrepareUnavailableTopicAsync(request, scope, cancellationToken) is { } unavailableTopic)
             return unavailableTopic;
@@ -406,20 +415,37 @@ public sealed class ConversationDialogueGate(
         // Feature 178 slice 2 (requirements 7–10): one rewrite when the question was not understood. It runs before
         // any task state is written, so only the turn that is finally answered changes the conversation's state.
         if (isV2 && !secondAttempt && snapshot is not null &&
-            SecondAttemptApplies(request, earlyInterpretation, hybridResult, capability, entity, active))
+            SecondAttemptReason(request, earlyInterpretation, hybridResult, capability, entity, active) is { } secondAttemptReason)
         {
-            var (rewrite, outcome) = await TryRewriteQuestionAsync(request, promptFacts, snapshot, resolutionOptions, cancellationToken);
-            if (rewrite is not null)
-                return await PrepareAsync(
+            // Feature 189: the gate-routed answers available now are offered to the rewrite; their fixed rules decide.
+            var offered = OfferedRewriteTargets();
+            // A screener question keeps its screener answer unless the rewrite reaches a gate-routed answer.
+            var screener = secondAttemptReason == SecondAttemptReasons.Screener;
+            var (rewrite, outcome) = screener && offered.Count == 0
+                ? (null, SecondAttemptOutcomes.NoProposal)
+                : await TryRewriteQuestionAsync(request, promptFacts, snapshot, resolutionOptions, offered, cancellationToken);
+            if (rewrite is not null &&
+                await PrepareAsync(
                     request with
                     {
                         Message = rewrite.Rewritten,
                         OriginalUserMessage = request.OriginalUserMessage ?? request.Message,
                         QuestionRewrite = rewrite,
-                        SecondAttemptOutcome = outcome
+                        SecondAttemptOutcome = outcome,
+                        SecondAttemptReason = secondAttemptReason,
+                        RewriteTargetsOffered = offered.Count
                     },
-                    conversationId, isV2, cancellationToken, secondAttempt: true);
-            request = request with { SecondAttemptOutcome = outcome };
+                    conversationId, isV2, cancellationToken, secondAttempt: true,
+                    requiredTargets: screener ? offered : null) is { } rewritten)
+                return rewritten;
+            if (rewrite is not null && screener)
+                outcome = SecondAttemptOutcomes.Discarded("not_a_rewrite_target");
+            request = request with
+            {
+                SecondAttemptOutcome = outcome,
+                SecondAttemptReason = secondAttemptReason,
+                RewriteTargetsOffered = offered.Count
+            };
         }
         // Feature 178 slice 2 (requirement 6): the model's symbol for an ambiguous typed word becomes the first button.
         if (entity is EntityResolutionResult.Ambiguous { TypedMention: { } typedWord } ambiguousTypo &&
@@ -1188,22 +1214,51 @@ public sealed class ConversationDialogueGate(
     /// catalog does not know and has no close symbol for. Never during a pending question, on a button reply, after an
     /// early matcher recognized the question, or when the model could not be asked on the first try.
     /// </summary>
-    private bool SecondAttemptApplies(
+    /// <returns>
+    /// The reason the second attempt runs (<see cref="SecondAttemptReasons"/>), or null when it does not: no capability
+    /// was detected or its share was not found (Feature 178), or the detected capability needs a share and the question
+    /// names none (Feature 189 requirement 6).
+    /// </returns>
+    private string? SecondAttemptReason(
         AiQueryRequest request,
         QueryInterpretation? earlyInterpretation,
         HybridInterpretationResult? hybridResult,
         string? capability,
         EntityResolutionResult entity,
-        ConversationTaskState? active) =>
-        questionRewriteProvider is not null &&
-        understandingOptions is { SecondAttemptEnabled: true } &&
-        request.QuestionRewrite is null &&
-        string.IsNullOrWhiteSpace(request.SuggestedActionId) &&
-        request.Context?.InsightEventId is null &&
-        earlyInterpretation is null &&
-        active?.PendingAction is null &&
-        hybridResult is not { ModelProposalUsed: false, SemanticStatus: "Timeout" or "ProviderError" or "InvalidStructuredOutput" or "Unavailable" } &&
-        (capability is null || entity is EntityResolutionResult.NotFound);
+        ConversationTaskState? active)
+    {
+        if (questionRewriteProvider is null ||
+            understandingOptions is not { SecondAttemptEnabled: true } ||
+            request.QuestionRewrite is not null ||
+            !string.IsNullOrWhiteSpace(request.SuggestedActionId) ||
+            request.Context?.InsightEventId is not null ||
+            earlyInterpretation is not null ||
+            active?.PendingAction is not null ||
+            hybridResult is { ModelProposalUsed: false, SemanticStatus: "Timeout" or "ProviderError" or "InvalidStructuredOutput" or "Unavailable" })
+            return null;
+        if (capability is null || entity is EntityResolutionResult.NotFound)
+            return SecondAttemptReasons.NotUnderstood;
+        if (capability == ScreenerCapabilityCode)
+            return SecondAttemptReasons.Screener;
+        return entity is EntityResolutionResult.Missing &&
+               capabilityRegistry?.Find(capability)?.RequiredSlots.Any(slot => slot.Name == "symbol") == true
+            ? SecondAttemptReasons.MissingShare
+            : null;
+    }
+
+    /// <summary>Feature 189: the stock screener reads any «کدام سهام …» question, so a paraphrase of a gate-routed answer lands there.</summary>
+    private const string ScreenerCapabilityCode = "stock_screening";
+
+    /// <summary>Feature 189 requirement 3: rewrite targets whose answer is available now (switches on).</summary>
+    private IReadOnlyCollection<string> OfferedRewriteTargets()
+    {
+        if (capabilityRegistry is null || capabilityAvailability is null)
+            return [];
+        return capabilityRegistry.GetRewriteTargets()
+            .Where(definition => capabilityAvailability.EvaluateForV2(definition.ExecutionRoute, definition.Code).IsAvailable)
+            .Select(definition => definition.Code)
+            .ToArray();
+    }
 
     /// <summary>One rewrite call within its time limit, validated (requirement 8). No retry.</summary>
     private async Task<(QuestionRewrite? Rewrite, string Outcome)> TryRewriteQuestionAsync(
@@ -1211,6 +1266,7 @@ public sealed class ConversationDialogueGate(
         SymbolPromptFacts? facts,
         SymbolCatalogSnapshot snapshot,
         CanonicalEntityResolutionOptions resolutionOptions,
+        IReadOnlyCollection<string> offeredTargets,
         CancellationToken cancellationToken)
     {
         var options = understandingOptions!;
@@ -1221,7 +1277,7 @@ public sealed class ConversationDialogueGate(
             try
             {
                 proposal = await questionRewriteProvider!.RewriteAsync(
-                    new QuestionRewriteRequest(request.Message, request.TenantId, request.CorrelationId, facts), timeout.Token);
+                    new QuestionRewriteRequest(request.Message, request.TenantId, request.CorrelationId, facts, offeredTargets), timeout.Token);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {

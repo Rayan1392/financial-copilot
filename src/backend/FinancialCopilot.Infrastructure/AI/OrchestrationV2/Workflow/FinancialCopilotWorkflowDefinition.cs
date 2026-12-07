@@ -1692,8 +1692,10 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         // question text; no user identity is logged.
         if (msg.Request.SecondAttemptOutcome is { } secondAttemptOutcome)
             logger.LogInformation(
-                "Question rewrite. Outcome={Outcome} Rewritten={Rewritten} Capability={Capability} DialogueOutcome={DialogueOutcome} NoticeShown={NoticeShown} CorrelationId={CorrelationId}",
+                "Question rewrite. Outcome={Outcome} Reason={Reason} TargetsOffered={TargetsOffered} Rewritten={Rewritten} Capability={Capability} DialogueOutcome={DialogueOutcome} NoticeShown={NoticeShown} CorrelationId={CorrelationId}",
                 secondAttemptOutcome,
+                msg.Request.SecondAttemptReason,
+                msg.Request.RewriteTargetsOffered,
                 msg.Request.QuestionRewrite?.Rewritten,
                 msg.Request.SemanticFrame?.CapabilityCode,
                 outcome.Outcome,

@@ -95,3 +95,10 @@ routing decision (the rules) and adds no new execution path.
 - OQ-397 (was OQ-A): «بزرگان بازار» → major shareholders + follow-up for funds. Answered at Gate A: as proposed.
 - OQ-398 (was OQ-B): admin filter for unanswered rewrites — proposed: backlog.
 - OQ-399 (was OQ-C): meaning words — drafted in `user-story.md`, owner reviews at Gate B.
+
+## 7. Addendum after Gate B (OQ-400, approved by the owner 2026-12-07)
+
+During implementation the owner's question turned out to be read as the stock screener (`stock_screening`: «کدام سهام …»,
+whole sentence as conditions), which counts as understood, so the rewrite never ran. Screener turns now get one rewrite
+too, kept only when an offered gate-routed answer takes it by its fixed rules; otherwise the gate returns before writing
+any state and the screener answers as before. Cost: one rewrite call (4 s limit) per screener turn.

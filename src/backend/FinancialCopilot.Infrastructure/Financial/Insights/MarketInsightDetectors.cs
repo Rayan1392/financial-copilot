@@ -627,12 +627,32 @@ internal sealed class SubscribedCodalAnnouncementDetector(
             .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
         var events = new List<InsightEvent>();
 
-        foreach (var row in statementRows)
+        // One Codal publication arrives as several statement rows (income statement, balance sheet, cash flow, each
+        // separate and consolidated). Each row stays an insight for the feed, but the subscriber gets one alert per
+        // publication (BUG-121): same company, period, period type, audit state and publication date.
+        var publications = statementRows
+            .GroupBy(row => new
+            {
+                row.statement.ProviderName,
+                row.statement.ExternalCompanyId,
+                row.statement.PeriodEnd,
+                row.statement.PeriodType,
+                row.statement.IsAudited,
+                PublishedAt = row.statement.PublishedAt!.Value
+            })
+            .OrderBy(group => group.Key.ExternalCompanyId, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.PeriodEnd);
+        foreach (var publication in publications)
         {
-            var score = ScoreStatement(row.statement);
+            var members = publication
+                .OrderBy(row => StatementOrder(row.statement.StatementType))
+                .ThenBy(row => row.statement.ExternalStatementId, StringComparer.Ordinal)
+                .ToArray();
+            var lead = members[0];
+            var score = ScoreStatement(lead.statement);
             var matching = MatchingSubscriptions(
                 subscriptionLookup,
-                row.statement.ExternalCompanyId,
+                publication.Key.ExternalCompanyId,
                 CodalAnnouncementType.FinancialStatement,
                 score.Severity);
             if (matching.Count == 0)
@@ -640,38 +660,57 @@ internal sealed class SubscribedCodalAnnouncementDetector(
                 continue;
             }
 
-            var period = Period(row.statement.PeriodEnd);
-            var symbol = DisplaySymbol(row.company, row.statement.ExternalCompanyId);
-            var insight = CreateInsight(
-                row.statement.ExternalCompanyId,
-                symbol,
-                IndustryCode(row.company),
-                InsightType.CodalAnnouncementMatched,
-                score,
-                $"Codal announcement matched for {symbol}",
-                $"{row.statement.StatementType} announcement for period ending {period} matched an active Codal alert subscription.",
-                "A subscribed Codal financial-statement announcement was synchronized from the authoritative ingestion boundary.",
-                [
-                    new InsightEvidenceItem("Announcement type", CodalAnnouncementType.FinancialStatement.ToString(), row.statement.ProviderName, period, row.statement.LastSynchronizedAt),
-                    new InsightEvidenceItem("Statement type", row.statement.StatementType, row.statement.ProviderName, period, row.statement.LastSynchronizedAt),
-                    new InsightEvidenceItem("Period type", row.statement.PeriodType, row.statement.ProviderName, period, row.statement.LastSynchronizedAt),
-                    new InsightEvidenceItem("Source checksum", row.statement.SourcePayloadChecksum, row.statement.ProviderName, period, row.statement.LastSynchronizedAt)
-                ],
-                row.statement.ProviderName,
-                InsightSourceEntityType.FinancialStatement,
-                row.statement.ExternalStatementId,
-                period,
-                context.DetectedAtUtc,
-                InsightSourceFreshness.StatementEventTime(row.statement.PublishedAt!.Value)
-                    .Add(InsightSourceFreshness.PublicationEventLifetime));
-            events.Add(insight);
+            var period = Period(publication.Key.PeriodEnd);
+            InsightEvent? leadInsight = null;
+            foreach (var row in members)
+            {
+                var symbol = DisplaySymbol(row.company, row.statement.ExternalCompanyId);
+                var insight = CreateInsight(
+                    row.statement.ExternalCompanyId,
+                    symbol,
+                    IndustryCode(row.company),
+                    InsightType.CodalAnnouncementMatched,
+                    score,
+                    $"Codal announcement matched for {symbol}",
+                    $"{row.statement.StatementType} announcement for period ending {period} matched an active Codal alert subscription.",
+                    "A subscribed Codal financial-statement announcement was synchronized from the authoritative ingestion boundary.",
+                    [
+                        new InsightEvidenceItem("Announcement type", CodalAnnouncementType.FinancialStatement.ToString(), row.statement.ProviderName, period, row.statement.LastSynchronizedAt),
+                        new InsightEvidenceItem("Statement type", row.statement.StatementType, row.statement.ProviderName, period, row.statement.LastSynchronizedAt),
+                        new InsightEvidenceItem("Period type", row.statement.PeriodType, row.statement.ProviderName, period, row.statement.LastSynchronizedAt),
+                        new InsightEvidenceItem("Source checksum", row.statement.SourcePayloadChecksum, row.statement.ProviderName, period, row.statement.LastSynchronizedAt)
+                    ],
+                    row.statement.ProviderName,
+                    InsightSourceEntityType.FinancialStatement,
+                    row.statement.ExternalStatementId,
+                    period,
+                    context.DetectedAtUtc,
+                    InsightSourceFreshness.StatementEventTime(row.statement.PublishedAt!.Value)
+                        .Add(InsightSourceFreshness.PublicationEventLifetime));
+                events.Add(insight);
+                leadInsight ??= insight;
+            }
+
+            var publishedOn = Period(publication.Key.PublishedAt);
             await PublishIntentsAsync(
                 matching,
-                insight,
-                CodalAnnouncementType.FinancialStatement,
-                row.statement.ProviderName,
-                row.statement.ExternalStatementId,
-                period,
+                leadInsight!,
+                new AnnouncementAlert(
+                    CodalAnnouncementType.FinancialStatement,
+                    publication.Key.ProviderName,
+                    lead.statement.ExternalStatementId,
+                    period,
+                    PublicationKey: string.Join(
+                        ':',
+                        publication.Key.ExternalCompanyId,
+                        period,
+                        publication.Key.PeriodType,
+                        publication.Key.IsAudited ? "audited" : "unaudited",
+                        publishedOn),
+                    LegacySourceEntityIds: members.Select(row => row.statement.ExternalStatementId).ToArray(),
+                    PeriodType: publication.Key.PeriodType,
+                    IsAudited: publication.Key.IsAudited,
+                    PublishedOn: publishedOn),
                 context,
                 cancellationToken);
         }
@@ -716,10 +755,18 @@ internal sealed class SubscribedCodalAnnouncementDetector(
             await PublishIntentsAsync(
                 matching,
                 insight,
-                CodalAnnouncementType.MonthlyActivity,
-                row.report.ProviderName,
-                row.report.ExternalReportId,
-                period,
+                new AnnouncementAlert(
+                    CodalAnnouncementType.MonthlyActivity,
+                    row.report.ProviderName,
+                    row.report.ExternalReportId,
+                    period,
+                    PublicationKey: null,
+                    LegacySourceEntityIds: [],
+                    PeriodType: null,
+                    IsAudited: null,
+                    PublishedOn: row.report.ProviderPublishedAtUtc is { } published
+                        ? Period(DateOnly.FromDateTime(published.ToOffset(TehranOffset).DateTime))
+                        : null),
                 context,
                 cancellationToken);
         }
@@ -737,19 +784,53 @@ internal sealed class SubscribedCodalAnnouncementDetector(
         return Scoring.Score(new InsightScoringInput(magnitude, 92m, 90m, 95m, rarity));
     }
 
+    private static readonly TimeSpan TehranOffset = TimeSpan.FromMinutes(210);
+
+    private static int StatementOrder(string statementType) => statementType switch
+    {
+        "IncomeStatement" => 0,
+        "BalanceSheet" => 1,
+        "CashFlow" => 2,
+        _ => 3
+    };
+
+    /// <summary>
+    /// One alert to send. <see cref="PublicationKey"/> names a financial-statement publication (all its statement
+    /// rows); null keeps the per-source-entity key. <see cref="LegacySourceEntityIds"/> are the rows whose
+    /// pre-BUG-121 per-statement alert, if already queued, means the publication was alerted.
+    /// </summary>
+    private sealed record AnnouncementAlert(
+        CodalAnnouncementType Type,
+        string ProviderName,
+        string SourceEntityId,
+        string SourcePeriod,
+        string? PublicationKey,
+        IReadOnlyCollection<string> LegacySourceEntityIds,
+        string? PeriodType,
+        bool? IsAudited,
+        string? PublishedOn);
+
     private async Task PublishIntentsAsync(
         IReadOnlyCollection<CodalAlertSubscription> subscriptions,
         InsightEvent insight,
-        CodalAnnouncementType type,
-        string providerName,
-        string sourceEntityId,
-        string sourcePeriod,
+        AnnouncementAlert alert,
         InsightDetectionContext context,
         CancellationToken cancellationToken)
     {
         foreach (var subscription in subscriptions)
         {
-            var dedup = $"codal-alert:v1:{subscription.Id}:{type}:{providerName}:{sourceEntityId}:{sourcePeriod}:raw";
+            var legacyKeys = alert.LegacySourceEntityIds
+                .Select(id => LegacyDeduplicationKey(subscription.Id, alert.Type, alert.ProviderName, id, alert.SourcePeriod))
+                .ToArray();
+            if (legacyKeys.Length > 0 && await DbContext.NotificationIntents.AsNoTracking()
+                    .AnyAsync(row => legacyKeys.Contains(row.DeduplicationKey), cancellationToken))
+            {
+                continue;
+            }
+
+            var dedup = alert.PublicationKey is null
+                ? LegacyDeduplicationKey(subscription.Id, alert.Type, alert.ProviderName, alert.SourceEntityId, alert.SourcePeriod)
+                : $"codal-alert:v2:{subscription.Id}:{alert.Type}:{alert.ProviderName}:{alert.PublicationKey}:raw";
             var payload = JsonSerializer.Serialize(new
             {
                 insightEventId = insight.Id,
@@ -757,13 +838,17 @@ internal sealed class SubscribedCodalAnnouncementDetector(
                 subscriptionId = subscription.Id,
                 externalCompanyId = insight.ExternalCompanyId,
                 symbol = insight.Symbol,
-                announcementType = type.ToString(),
+                announcementType = alert.Type.ToString(),
                 title = insight.Title,
                 summary = insight.Summary,
                 evidence = insight.Evidence,
-                sourceProvider = providerName,
-                sourceEntityId,
-                sourcePeriod,
+                sourceProvider = alert.ProviderName,
+                sourceEntityId = alert.SourceEntityId,
+                sourcePeriod = alert.SourcePeriod,
+                periodEnd = alert.SourcePeriod,
+                periodType = alert.PeriodType,
+                isAudited = alert.IsAudited,
+                publishedOn = alert.PublishedOn,
                 sourceFreshnessUtc = insight.DetectedAtUtc,
                 correlationId = insight.Id.ToString()
             }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
@@ -773,7 +858,7 @@ internal sealed class SubscribedCodalAnnouncementDetector(
                     new NotificationActor(subscription.Actor.TenantId, subscription.Actor.ActorId, subscription.Actor.ActorType),
                     NotificationChannel.Telegram,
                     "CodalAnnouncementMatched",
-                    $"{insight.ExternalCompanyId}:{sourceEntityId}:{sourcePeriod}",
+                    $"{insight.ExternalCompanyId}:{alert.SourceEntityId}:{alert.SourcePeriod}",
                     dedup,
                     insight.Severity,
                     payload,
@@ -783,7 +868,7 @@ internal sealed class SubscribedCodalAnnouncementDetector(
                     SourceEventId: insight.Id,
                     EvidenceReference: insight.DeduplicationKey,
                     Category: "Codal",
-                    CooldownKey: $"Codal:{insight.ExternalCompanyId}:{type}"),
+                    CooldownKey: $"Codal:{insight.ExternalCompanyId}:{alert.Type}"),
                 cancellationToken);
 
             if (subscription.AiSummaryEnabled)
@@ -792,6 +877,10 @@ internal sealed class SubscribedCodalAnnouncementDetector(
             }
         }
     }
+
+    private static string LegacyDeduplicationKey(
+        Guid subscriptionId, CodalAnnouncementType type, string providerName, string sourceEntityId, string sourcePeriod) =>
+        $"codal-alert:v1:{subscriptionId}:{type}:{providerName}:{sourceEntityId}:{sourcePeriod}:raw";
 
     private async Task EnsurePendingSummaryAsync(
         CodalAlertSubscription subscription,

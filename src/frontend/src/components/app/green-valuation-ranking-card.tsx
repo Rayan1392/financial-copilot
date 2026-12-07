@@ -159,7 +159,7 @@ export function GreenValuationRankingCard({
  * gauge cells (P/E, P/S, price), each with its distance in large type and two small labelled lines, «امروز» and
  * «میانگین» (or «میانه» for the price). Every number
  * sits in its own <bdi> with words between, so right-to-left text never runs two numbers together. The cell the order
- * reads is outlined: the named gauge, or for «ضعیف‌ترین عقربه» the gauge with the smallest distance.
+ * reads is outlined: the named gauge, or for «کمترین فاصله» the gauge with the smallest distance.
  */
 function Row({
   row,

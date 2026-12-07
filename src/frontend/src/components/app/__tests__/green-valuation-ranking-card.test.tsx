@@ -62,7 +62,7 @@ function card(extra: Partial<CardData> = {}): CardData {
     nextQuestion: "سهام سه‌سبز، ردیف ۱۱ تا ۱۵",
     orderChoices: [
       { order: "average", label: "میانگین", question: "سهام سه‌سبز" },
-      { order: "weakest", label: "ضعیف‌ترین", question: "سهام سه‌سبز به ترتیب ضعیف‌ترین عقربه" },
+      { order: "weakest", label: "کمترین فاصله", question: "سهام سه‌سبز به ترتیب کمترین فاصله" },
       { order: "pe", label: "P/E", question: "سهام سه‌سبز مرتب بر اساس P/E" },
       { order: "ps", label: "P/S", question: "سهام سه‌سبز مرتب بر اساس P/S" },
       { order: "equilibrium", label: "تعادلی", question: "سهام سه‌سبز مرتب بر اساس قیمت تعادلی" },

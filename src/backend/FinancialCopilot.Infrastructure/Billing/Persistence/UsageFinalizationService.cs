@@ -128,6 +128,12 @@ public sealed class UsageFinalizationService(
             : wallet.Commit(reservation.ReservedCredits, creditsCharged, now);
         if (topUpCharge.ExpiredRemainderCredits > 0)
             updatedWallet = updatedWallet with { Balance = Math.Max(0m, updatedWallet.Balance - topUpCharge.ExpiredRemainderCredits), UpdatedAt = now, Revision = updatedWallet.Revision + 1 };
+        // BUG-119: a commit below the held amount (a zero charge, or one the Telegram allowance or the
+        // subscription source covered) left the unconsumed holds behind; they blocked later holds and the
+        // wallet was then debited for credits no source recorded. Release whatever this reservation still holds.
+        var expiredLeftoverHoldCredits = await creditLifecycle.ReleaseHoldsAsync(reservationRow.Id, now, cancellationToken);
+        if (expiredLeftoverHoldCredits > 0)
+            updatedWallet = updatedWallet with { Balance = Math.Max(0m, updatedWallet.Balance - expiredLeftoverHoldCredits), UpdatedAt = now, Revision = updatedWallet.Revision + 1 };
         var entry = new UsageLedgerEntry(
             Guid.NewGuid(),
             command.CustomerAccountId,

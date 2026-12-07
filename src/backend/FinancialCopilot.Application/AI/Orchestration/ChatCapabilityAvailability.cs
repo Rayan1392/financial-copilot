@@ -64,7 +64,8 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool optionScenarioEnabled = false, bool optionScreenEnabled = false, bool productionSalesTrendEnabled = false,
     bool fundPortfolioEnabled = false, bool fundHoldersEnabled = false, bool majorShareholdersEnabled = false,
     bool greenValueFundBuyersEnabled = false, bool greenValueMajorHolderBuyersEnabled = false,
-    bool fundCategoryListEnabled = false, bool optionUnderlyingsEnabled = false)
+    bool fundCategoryListEnabled = false, bool optionUnderlyingsEnabled = false,
+    bool optionHedgeEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -245,6 +246,9 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         // Feature 188 part A: the underlyings list, behind OptionAnswers:UnderlyingsListEnabled.
         if (executionRoute == CapabilityExecutionRoutes.OptionUnderlyings)
             return optionUnderlyingsEnabled ? ChatCapabilityAvailabilityOutcome.Available : OptionAnalyticsUnavailable;
+        // Feature 188 part B: the hedge optimizer, behind OptionAnalytics:HedgeEnabled.
+        if (executionRoute == CapabilityExecutionRoutes.OptionHedge)
+            return optionHedgeEnabled ? ChatCapabilityAvailabilityOutcome.Available : OptionAnalyticsUnavailable;
 
         // Change 077 «production-sales-quantity-chart»: behind ProductionSalesTrend:Enabled, from Noavaran reports only.
         if (executionRoute == CapabilityExecutionRoutes.ProductionSalesTrend)

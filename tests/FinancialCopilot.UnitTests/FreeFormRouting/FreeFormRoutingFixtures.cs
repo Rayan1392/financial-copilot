@@ -36,6 +36,7 @@ public static class FreeFormParaphrases
         _ when code == OptionAnalyticsCapability.ScenarioCode => OptionScenarioIntentRules.TryMatch(text) is not null,
         _ when code == OptionAnalyticsCapability.ScreenCode => OptionScreenIntentRules.TryMatch(text) is not null,
         _ when code == OptionAnalyticsCapability.UnderlyingsCode => OptionUnderlyingsIntentRules.TryMatch(text) is not null,
+        _ when code == OptionAnalyticsCapability.HedgeCode => OptionHedgeIntentRules.TryMatch(text) is not null,
         _ when code == ProductionSalesTrendCapability.Code => ProductionSalesTrendIntentRules.TryMatch(text) is not null,
         _ when code == FundPortfolioCapability.Code => FundPortfolioIntentRules.TryMatch(text, Funds) is not null,
         _ when code == ShareholderHoldingsCapability.Code => ShareholderHoldingsIntentRules.TryMatch(text) is not null,

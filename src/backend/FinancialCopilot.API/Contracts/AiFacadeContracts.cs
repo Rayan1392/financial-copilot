@@ -74,7 +74,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     // Feature 182: the major shareholders answer, behind MajorShareholdersAnswers:Enabled.
     bool MajorShareholders = false,
     // Feature 188 part A: the underlyings list, behind OptionAnswers:UnderlyingsListEnabled.
-    bool OptionUnderlyings = false);
+    bool OptionUnderlyings = false,
+    // Feature 188 part B: the hedge optimizer, behind OptionAnalytics:HedgeEnabled.
+    bool OptionHedge = false);
 
 /// <summary>
 /// Change 168 «option-answer-refresh»: the option payload of a message computed from the data stored now; the member

@@ -19,7 +19,8 @@ public sealed class ConversationalCapabilityRegistryTests
         // change «holder-holdings» added the gate-routed shareholder_holdings; 35 since Feature 184 added the gate-routed
         // green_value_fund_buyers; 36 since its slice 2 added green_value_major_holder_buyers; 37 since Feature 187 added
         // the gate-routed fund_category_list; 38 since Feature 188 part A added the gate-routed option_underlyings.
-        Assert.Equal(38, registry.GetAll().Count);
+        // 39 since Feature 188 part B added the gate-routed option_hedge.
+        Assert.Equal(39, registry.GetAll().Count);
         Assert.DoesNotContain(registry.GetAll(), definition => definition.Code is "unknown" or "clarification");
         Assert.All(registry.GetAll(), definition =>
         {

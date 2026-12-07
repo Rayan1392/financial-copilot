@@ -44,6 +44,16 @@ public sealed class ProtectivePutHedgeUseCase(
         }
 
         var spot = (long)Math.Round(underlying.LastPrice, MidpointRounding.AwayFromZero);
+        if (query.EntryPriceUnitless && query.EntryPriceRial is { } written)
+        {
+            if (ReadUnitlessPrice(written, spot) is not { } entryRial)
+            {
+                return new OptionHedgeOutcome(null, OptionHedgeFailure.EntryPriceUnitNeeded);
+            }
+
+            query = query with { EntryPriceRial = entryRial, EntryPriceUnitless = false };
+        }
+
         var reading = ReadHolding(query, spot, out var shares);
         if (reading is null)
         {
@@ -70,7 +80,12 @@ public sealed class ProtectivePutHedgeUseCase(
         var puts = snapshot.Contracts
             .Where(contract => contract.Side == OptionSide.Put && contract.ExpiryDate > context.TradingDate)
             .Where(contract => query.Expiries is not { Count: > 0 } wanted || wanted.Contains(contract.ExpiryDate))
+            .Where(contract => query.JalaliExpiryMonths is not { Count: > 0 } months || months.Contains(JalaliMonth(contract.ExpiryDate)))
             .ToList();
+        if (puts.Count == 0 && (query.Expiries is { Count: > 0 } || query.JalaliExpiryMonths is { Count: > 0 }))
+        {
+            return new OptionHedgeOutcome(null, OptionHedgeFailure.NoExpiryInHorizon);
+        }
         var rows = new List<OptionHedgeContractRow>();
         var expiries = new List<HedgeExpiry>();
         var evaluated = new Dictionary<DateOnly, (int Evaluated, int Executable)>();
@@ -99,6 +114,23 @@ public sealed class ProtectivePutHedgeUseCase(
 
         return new OptionHedgeOutcome(analysis, OptionHedgeFailure.None);
     }
+
+    /// <summary>OQ-403: a unitless price as rial or toman, when exactly one reading lies in [0.5 S, 2 S].</summary>
+    internal static long? ReadUnitlessPrice(long written, long spot)
+    {
+        if (written <= 0 || written > HedgeScale.MaxPriceRial / 10)
+        {
+            return null;
+        }
+
+        bool Near(long price) => 2 * price >= spot && price <= 2 * spot;
+        var asRial = Near(written);
+        var asToman = Near(written * 10);
+        return asRial == asToman ? null : asRial ? written : written * 10;
+    }
+
+    private static int JalaliMonth(DateOnly date) =>
+        new System.Globalization.PersianCalendar().GetMonth(date.ToDateTime(TimeOnly.MinValue));
 
     /// <summary>B.1 and OQ-409: shares as given; an amount by its reading; null when a question is needed (shares &lt; 0 = invalid).</summary>
     internal static string? ReadHolding(OptionHedgeQuery query, long spot, out long shares)

@@ -151,8 +151,6 @@ public static class OptionScreenIntentRules
     public const int MaxMessageLength = 220;
     private const int MaxUnderlyingTokens = 3;
 
-    private static readonly Regex DecimalPoint = new(@"(\d)[\.٫/](\d)", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-    private static readonly Regex Thousands = new(@"(\d)[,٬](\d{3})", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
     private enum Metric
     {
@@ -201,12 +199,6 @@ public static class OptionScreenIntentRules
     private static readonly HashSet<string> DescendingWords = new(StringComparer.Ordinal) { "نزولی", "بیشترین", "بالاترین", "بزرگترین", "descending", "highest" };
     private static readonly HashSet<string> AscendingWords = new(StringComparer.Ordinal) { "صعودی", "کمترین", "پایینترین", "کوچکترین", "نزدیکترین", "ascending", "lowest" };
 
-    private static readonly Dictionary<string, decimal> Multipliers = new(StringComparer.Ordinal)
-    {
-        ["هزار"] = 1_000m, ["میلیون"] = 1_000_000m, ["میلیارد"] = 1_000_000_000m,
-        ["thousand"] = 1_000m, ["million"] = 1_000_000m, ["billion"] = 1_000_000_000m
-    };
-
     private static readonly HashSet<string> Fillers = new(StringComparer.Ordinal)
     {
         "با", "که", "دارای", "دارند", "دارد", "داره", "دارن", "باشد", "باشه", "باشند", "باشن", "کدام", "کدامند", "کدوم",
@@ -224,9 +216,7 @@ public static class OptionScreenIntentRules
     {
         if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength)
             return null;
-        var prepared = DecimalPoint.Replace(Thousands.Replace(Thousands.Replace(AsciiDigits(message), "$1$2"), "$1$2"), "$1point$2")
-            .Replace("٪", " درصد ", StringComparison.Ordinal)
-            .Replace("%", " درصد ", StringComparison.Ordinal)
+        var prepared = OptionChatNumbers.Prepare(message)
             .Replace(">", " بیشتر ", StringComparison.Ordinal)
             .Replace("<", " کمتر ", StringComparison.Ordinal)
             .Replace("iv/hv", "ivhv", StringComparison.OrdinalIgnoreCase);
@@ -261,7 +251,7 @@ public static class OptionScreenIntentRules
                 consumed[index] = true;
                 var percent = next is "درصد";
                 var days = next is "روز" or "روزه";
-                if (next is not null && Multipliers.TryGetValue(next, out var multiplier))
+                if (next is not null && OptionChatNumbers.Multipliers.TryGetValue(next, out var multiplier))
                 {
                     number *= multiplier;
                     consumed[++index] = true;
@@ -488,19 +478,9 @@ public static class OptionScreenIntentRules
         };
     }
 
-    private static decimal? Number(string token)
-    {
-        if (token.Length == 0 || !char.IsAsciiDigit(token[0])) return null;
-        var text = token.Replace("point", ".", StringComparison.Ordinal);
-        return decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : null;
-    }
+    private static decimal? Number(string token) => OptionChatNumbers.Number(token);
 
-    private static string AsciiDigits(string text) => string.Concat(text.Select(character => character switch
-    {
-        >= '۰' and <= '۹' => (char)('0' + character - '۰'),
-        >= '٠' and <= '٩' => (char)('0' + character - '٠'),
-        _ => character
-    }));
+    private static string AsciiDigits(string text) => OptionChatNumbers.AsciiDigits(text);
 }
 
 /// <summary>Why a screen answer has no rows; rendered as text and not charged.</summary>

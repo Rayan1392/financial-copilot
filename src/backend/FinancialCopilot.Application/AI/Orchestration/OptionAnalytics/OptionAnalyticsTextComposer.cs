@@ -359,6 +359,7 @@ public static class OptionAnalyticsTextComposer
         { Kind: OptionAnalyticsKind.Scenario, Scenario: { } scenario } => Scenario(scenario),
         { Kind: OptionAnalyticsKind.Screen, Screen: { } screen } => Screen(screen),
         { Kind: OptionAnalyticsKind.Underlyings, Underlyings: { } underlyings } => Underlyings(underlyings),
+        { Kind: OptionAnalyticsKind.Hedge, Hedge: { } hedge } => OptionHedgeTextComposer.Compose(hedge),
         _ => OptionAnalyticsWording.Disclaimer
     };
 

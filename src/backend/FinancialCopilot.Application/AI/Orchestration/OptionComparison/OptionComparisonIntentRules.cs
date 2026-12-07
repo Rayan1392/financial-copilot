@@ -115,7 +115,7 @@ public static class OptionComparisonIntentRules
         "خرید", "فروش"
     };
 
-    private static readonly Dictionary<string, int> JalaliMonths = new(StringComparer.Ordinal)
+    internal static readonly Dictionary<string, int> JalaliMonths = new(StringComparer.Ordinal)
     {
         ["فروردین"] = 1, ["اردیبهشت"] = 2, ["خرداد"] = 3, ["تیر"] = 4, ["مرداد"] = 5, ["امرداد"] = 5, ["شهریور"] = 6,
         ["مهر"] = 7, ["آبان"] = 8, ["ابان"] = 8, ["آذر"] = 9, ["اذر"] = 9, ["دی"] = 10, ["بهمن"] = 11, ["اسفند"] = 12

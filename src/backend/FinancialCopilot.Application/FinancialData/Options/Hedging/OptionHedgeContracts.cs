@@ -59,7 +59,14 @@ public sealed record OptionHedgeQuery(
     long? EntryPriceRial = null,
     long? BudgetRial = null,
     OptionHedgeLossLimitInput? MaxLoss = null,
-    IReadOnlyList<DateOnly>? Expiries = null);
+    IReadOnlyList<DateOnly>? Expiries = null,
+    bool EntryPriceUnitless = false,
+    IReadOnlyList<int>? JalaliExpiryMonths = null)
+{
+    // EntryPriceUnitless (chat, OQ-403): EntryPriceRial holds the number as written; it is read as rial or toman when
+    // exactly one reading lies in [0.5 S, 2 S], otherwise one free question. JalaliExpiryMonths (chat horizon): only
+    // expiries in these Jalali months are optimized.
+}
 
 public enum OptionHedgeFailure
 {
@@ -74,7 +81,13 @@ public enum OptionHedgeFailure
     AmountReadingNeeded,
 
     /// <summary>The holding or a constraint is outside the accepted range.</summary>
-    InvalidInput
+    InvalidInput,
+
+    /// <summary>A unitless entry price with no single reading in [0.5 S, 2 S]: one free question (OQ-403).</summary>
+    EntryPriceUnitNeeded,
+
+    /// <summary>The asked horizon has no unexpired put; the answer names the listed expiries.</summary>
+    NoExpiryInHorizon
 }
 
 public sealed record OptionHedgeOutcome(OptionHedgeAnalysis? Analysis, OptionHedgeFailure Failure);

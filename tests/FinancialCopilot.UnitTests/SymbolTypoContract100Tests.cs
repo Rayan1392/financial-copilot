@@ -85,6 +85,7 @@ public sealed class SymbolTypoContract100Tests
         [OptionAnalyticsCapability.ScenarioCode] = OptionRulesRow,
         [OptionAnalyticsCapability.ScreenCode] = OptionRulesRow,
         [OptionAnalyticsCapability.UnderlyingsCode] = OptionRulesRow,
+        [OptionAnalyticsCapability.HedgeCode] = OptionRulesRow,
         // The industry adapter's ambiguity reaches the frame without candidates (a pair), and «ارزش» of «ارزش گذاری» is
         // read as a company (the summary).
         ["symbol_pair_within_industry"] = IndustryRelativeValuationRow,

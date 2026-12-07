@@ -57,7 +57,9 @@ public enum DetectedIntent
     // Feature 187: the funds of one category (V2).
     FundCategoryList,
     // Feature 188 part A: the underlyings that have listed options (V2).
-    OptionUnderlyings
+    OptionUnderlyings,
+    // Feature 188 part B: the protective put hedge optimizer (V2).
+    OptionHedge
 }
 
 public sealed record IntentDetectionInput(

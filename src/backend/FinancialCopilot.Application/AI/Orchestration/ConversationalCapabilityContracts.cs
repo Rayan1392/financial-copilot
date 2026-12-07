@@ -97,6 +97,9 @@ public static class CapabilityExecutionRoutes
     public const string OptionScreen = "option_screen";
     // Feature 188 part A: the underlyings that have listed options (V2, gate routed, free).
     public const string OptionUnderlyings = "option_underlyings";
+
+    // Feature 188 part B: the protective put hedge optimizer (V2, gate routed, one credit under the B.4.7 rule).
+    public const string OptionHedge = "option_hedge";
     // Change 077 «production-sales-quantity-chart»: monthly production and sales quantities (V2, gate routed).
     public const string ProductionSalesTrend = "production_sales_trend";
     // Feature 179: the monthly portfolio card of one fund (V2, gate routed).
@@ -121,7 +124,7 @@ public static class CapabilityExecutionRoutes
         FinancialStatementTable, FinancialStatementPeriodAnalysis, DisclosureListing,
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
-        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, OptionUnderlyings, ProductionSalesTrend,
+        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, OptionUnderlyings, OptionHedge, ProductionSalesTrend,
         FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers,
         GreenValueMajorHolderBuyers, FundCategoryList
     };
@@ -374,6 +377,13 @@ public static class InitialConversationalCapabilityCatalog
             [Example("en", "call options with spread below 5%"), Example("fa", "اختیار خریدهای اخابر با اسپرد کمتر از ۵٪")],
             [], [Slot("symbol", "symbol", false), Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true, RewriteHints = ["فیلتر یا غربال آپشن‌ها"] },
         // Feature 188 part A: the underlyings with listed options; one symbol is optional, the side travels in metricSet.
+        // Feature 188 part B: the protective put hedge of one holding; the holding, entry price, budget, loss limit and
+        // expiry months travel in metricSet. A missing holding is one free question.
+        Definition(OptionAnalyticsCapability.HedgeCode, CapabilityExecutionRoutes.OptionHedge, "summary", "option-hedge",
+            [Alias("en", "protective put hedge"), Alias("fa", "پوشش ریسک سهم با اختیار فروش")],
+            [Example("en", "hedge 100000 shares of شستا"), Example("fa", "پوشش ریسک ۱۰۰ هزار سهم شستا")],
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false)
+            with { GateRoutedOnly = true, RewriteHints = ["پوشش ریسک سهم", "هج سهم با اختیار فروش"] },
         Definition(OptionAnalyticsCapability.UnderlyingsCode, CapabilityExecutionRoutes.OptionUnderlyings, "list", "option-underlyings",
             [Alias("en", "underlyings with options"), Alias("fa", "نمادهای دارای اختیار معامله")],
             [Example("en", "which symbols have put options"), Example("fa", "نمادهای دارای اختیار فروش")],
@@ -484,6 +494,8 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.OptionScreen => ["tsetmc_option_contracts", "tsetmc_option_order_book", "option_daily_analytics",
             "instrument_trading_states"],
         CapabilityExecutionRoutes.OptionUnderlyings => ["tsetmc_option_contracts", "tsetmc_option_order_book"],
+        CapabilityExecutionRoutes.OptionHedge => ["canonical_company_identity", "tsetmc_option_contracts", "tsetmc_option_order_book",
+            "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
         CapabilityExecutionRoutes.FundPortfolio => ["fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.FundHolders => ["canonical_company_identity", "fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.MajorShareholders => ["canonical_company_identity", "tsetmc_major_shareholder_snapshots"],

@@ -319,6 +319,33 @@ public sealed class TelegramGateway130Tests
         Assert.DoesNotContain("text", result.RedactedError ?? string.Empty, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("photo", "sendPhoto", "photo")]
+    [InlineData("document", "sendDocument", "document")]
+    public async Task TelegramApiClient_sends_document_media_as_a_file_feature191(string kind, string method, string field)
+    {
+        string? path = null;
+        string? body = null;
+        var client = new TelegramApiClient(
+            new NamedHttpClientFactory(async (_, request) =>
+            {
+                path = request.RequestUri!.AbsolutePath;
+                body = await request.Content!.ReadAsStringAsync();
+                return TelegramSuccess();
+            }),
+            Options.Create(Settings()));
+        var png = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3 };
+        var media = new TelegramAssistantMediaAttachment(kind, "image/png", "fold-balance-sheet.png",
+            Convert.ToBase64String(png), Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(png)), "v");
+
+        var result = await client.SendPhotoAsync(1, "caption", null, null, media, CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.EndsWith("/" + method, path);
+        Assert.Contains($"name={field}", body);
+        Assert.Contains("fold-balance-sheet.png", body);
+    }
+
     [Fact]
     public async Task TelegramApiClient_omits_null_optional_send_message_fields()
     {

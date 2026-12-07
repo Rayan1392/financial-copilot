@@ -1,3 +1,5 @@
+import type { CashFlowReportResult } from "./cash-flow-report-types";
+
 const amount = new Intl.NumberFormat("fa-IR-u-nu-arabext", { maximumFractionDigits: 0 });
 const percent = new Intl.NumberFormat("fa-IR-u-nu-arabext", {
   minimumFractionDigits: 2,
@@ -66,4 +68,11 @@ export function cashFlowReasonText(reason?: string | null): string {
       } as Record<string, string>
     )[reason] ?? "جزئیات دلیل محاسبه در دسترس نیست."
   );
+}
+
+/** The report draws its table and download picture only for an available outcome (Telegram sends the same picture). */
+export function isRenderableCashFlowReport(
+  result: CashFlowReportResult | null | undefined,
+): boolean {
+  return Boolean(result && result.outcome === "available");
 }

@@ -1,3 +1,11 @@
+# Feature 191: the web's statement picture code, run by the API's headless Chromium for Telegram answers.
+FROM node:22-bookworm-slim AS telegram-images
+WORKDIR /repo/src/frontend
+COPY src/frontend/package.json src/frontend/package-lock.json ./
+RUN npm ci
+COPY src/frontend/ ./
+RUN npm run build:telegram-image
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
@@ -25,6 +33,7 @@ WORKDIR /app
 RUN apk add --no-cache krb5-libs chromium-headless-shell tzdata icu-libs
 RUN mkdir -p /var/lib/sapioai/dpkeys && chown app /var/lib/sapioai/dpkeys
 COPY --from=build /app/publish ./
+COPY --from=telegram-images /repo/src/frontend/dist-telegram-image/ ./telegram-images/
 COPY docker/appsettings.Production.json ./appsettings.Production.json
 USER app
 EXPOSE 8080

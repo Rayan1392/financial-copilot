@@ -3,6 +3,13 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.71.0
+
+- Released on 2026-12-07 (MINOR: Changed). Feature 188 change «investor-centric-hedge-answer» (PR #69): hedge payload
+  version 2 (`insight`: verdict, reasons, main plan, drops, payoff, entry answers), new chat text and web card,
+  `OptionHedge:Effectiveness:*` settings (defaults in code). Hedge switch already on. No migration, no Telegram gateway
+  change, no hedge-solver change. Tag pushed by the owner.
+
 ## Release 1.70.0
 
 - Released on 2026-12-07 (MINOR). Added: Feature 188 protective-put hedge optimizer CHANGELOG line, now that the

@@ -6,6 +6,7 @@ import {
   formatOptionPercent,
 } from "@/lib/chat/option-comparison";
 import { toPersianNumerals } from "@/lib/format/persian";
+import type { OptionHedgeInsight } from "@/lib/chat/option-hedge-insight";
 
 /*
  * Feature 188 part B: the protective put hedge answer (the server's OptionHedgeAnalysis, payload version 1 inside
@@ -146,6 +147,8 @@ export interface OptionHedgeAnalysis {
   contracts: OptionHedgeContractRow[];
   positionLimit: string;
   notes: string[];
+  /** Version 2 (change «investor-centric-hedge-answer»): the investor's answer; absent in version-1 messages. */
+  insight?: OptionHedgeInsight | null;
 }
 
 export const OPTION_HEDGE = {

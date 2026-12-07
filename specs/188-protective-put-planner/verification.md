@@ -139,7 +139,7 @@ JSON mapping, about 1–3 ms, are not included):
   103 and 23 undetermined samples.
 
 **S1 with the service:** p95 1.5 s within the owner's 2 s cap; "every result Optimal" holds for 93 of 96 requests.
-The remaining three are shown honestly as not determined (B.4.6). Next step is the owner's choice (decision card).
+The remaining three are shown honestly as not determined (B.4.6). **Decision (Kamran, 2026-12-07, decision card «همین را نگه دار»):** keep the 2 s cap and the exact B.4.7 tie rounds; S1 is closed with these numbers.
 
 ## Representative snapshot
 

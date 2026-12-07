@@ -368,6 +368,16 @@ public sealed class ProtectivePutHedgeOptimizer(IHedgeSolver solver)
                 return;
             }
 
+            // Step 2 is implied when step 1 is Optimal: a hedge with cost ≤ C* and more benefit (or equal benefit and
+            // lower cost) than the P2 winner would reach the target more cheaply, or would win P2's own tie rules (lower
+            // cost, then lower loss, coverage, contracts, order are P3's rules once cost and benefit are fixed). So P3
+            // at C* returns the P2 winner, and the point is certified without a second solve.
+            if (cheapest.Status == HedgeSolveStatus.Optimal)
+            {
+                _points.Add(new FrontierPoint(Math.Max(percent, 0), percent < 0, cheapest.Solution, true, 0, 0));
+                return;
+            }
+
             var richest = solver.MaximizeProtectionWithinCost(items, holding, cheapest.Solution.Cost, cheapest.Solution, budget.StartProblem());
             var hedge = richest.Solution is { } better && better.Benefit >= cheapest.Solution.Benefit ? better : cheapest.Solution;
             var certified = cheapest.Status == HedgeSolveStatus.Optimal && richest.Status == HedgeSolveStatus.Optimal;

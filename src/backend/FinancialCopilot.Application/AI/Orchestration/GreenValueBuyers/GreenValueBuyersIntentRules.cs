@@ -68,6 +68,13 @@ public static class GreenValueBuyersIntentRules
         return IsGreenPhrase(text);
     }
 
+    /// <summary>
+    /// Feature 190: a buyer, fund or major-shareholder word; with any of them a green question belongs to the buyer
+    /// answers above, never to the ranking.
+    /// </summary>
+    internal static bool HasBuyerOrOwnerWord(string folded) =>
+        FundWords.Any(folded.Contains) || HolderWords.Any(folded.Contains) || BuyWords.Any(folded.Contains);
+
     /// <summary>«سه‌سبز», «هر سه عقربه سبز», «گیج‌های سبز», «زیر میانگین … قیمت تعادلی».</summary>
     internal static bool IsGreenPhrase(string folded) =>
         AllGreenWords.Any(folded.Contains) ||
@@ -105,7 +112,10 @@ public static class GreenValueBuyersIntentRules
     }
 }
 
-/// <summary>Which green-value buyers question a message is by the fixed rules (V2 only, its switch on).</summary>
+/// <summary>
+/// Which green-value question a message is by the fixed rules (V2 only, its switch on): the two Feature 184 buyer
+/// answers, or the Feature 190 ranking when the message has no buyer word.
+/// </summary>
 public interface IGreenValueBuyersMatcher
 {
     /// <summary>The capability code, or null: the message keeps the route it has without these answers.</summary>
@@ -117,11 +127,13 @@ public sealed class GreenValueBuyersMatcher(IChatCapabilityAvailability availabi
     public string? Match(AiQueryRequest request)
     {
         if (request.Context?.InsightEventId is not null) return null;
-        var code = GreenValueBuyersIntentRules.CapabilityOf(request.Message);
+        var code = GreenValueBuyersIntentRules.CapabilityOf(request.Message)
+            ?? (GreenValuationRankingIntentRules.TryMatch(request.Message) is not null ? GreenValuationRankingCapability.Code : null);
         var route = code switch
         {
             GreenValueFundBuyersCapability.Code => CapabilityExecutionRoutes.GreenValueFundBuyers,
             GreenValueMajorHolderBuyersCapability.Code => CapabilityExecutionRoutes.GreenValueMajorHolderBuyers,
+            GreenValuationRankingCapability.Code => CapabilityExecutionRoutes.GreenValuationRanking,
             _ => null
         };
         return route is not null && availability.EvaluateForV2(route, code!).IsAvailable ? code : null;

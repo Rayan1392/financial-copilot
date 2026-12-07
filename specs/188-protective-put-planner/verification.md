@@ -1,7 +1,7 @@
 # Verification: Protective Put Hedge Optimizer (Feature 188, slice 2)
 
-Status: in progress — solver decision S1/S2 waits for the owner (decision card of 2026-12-07) and the representative
-production snapshot.
+Status: correctness verified; S1 closes when the representative run on the production snapshot is recorded (owner's
+decision 2026-12-07: keep the custom solver and measure on real data).
 
 Machine: cloud container, Intel Xeon @ 2.10 GHz, 4 logical CPUs, Ubuntu 24.04.5, .NET 10.0.15, Release build.
 Branch `claude/option-hedge-optimizer-179661816217661`; numbers below from commit `dadf7dd` (2026-12-07).
@@ -78,8 +78,10 @@ No mismatch between the two optima in these runs.
   250 ms, but "every result Optimal" fails for chains from about 3×10×3 with large holdings and for 4×15×5 and larger.
   The synthetic books (every put with 2–5 filled ask levels) are likely deeper than real put books.
 - **S2:** a full switch to CP-SAT would be 3–5× slower on one-size chains; it is faster only on mixed sizes.
-- The owner chooses between: keep the custom solver and measure on the production snapshot; a hybrid (CP-SAT for
-  mixed-size chains, adds OR-Tools to the API image); or a longer guard. Recorded here when decided.
+- **Decision (Kamran, 2026-12-07, decision card «فعلی + داده واقعی»):** production keeps the custom solver; the
+  owner runs the read-only export on production and the representative numbers are recorded here. A hybrid with CP-SAT
+  for mixed-size chains or a longer guard was not chosen. Until then, guard-cut frontier samples are shown as not
+  determined, as B.4.6 requires.
 
 ## Representative snapshot (pending the owner's read)
 

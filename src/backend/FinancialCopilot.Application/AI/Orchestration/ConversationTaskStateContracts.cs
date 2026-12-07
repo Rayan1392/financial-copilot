@@ -415,12 +415,13 @@ public sealed class ConversationDialogueGate(
         // Feature 178 slice 2 (requirements 7–10): one rewrite when the question was not understood. It runs before
         // any task state is written, so only the turn that is finally answered changes the conversation's state.
         if (isV2 && !secondAttempt && snapshot is not null &&
-            SecondAttemptReason(request, earlyInterpretation, hybridResult, capability, entity, active) is { } secondAttemptReason)
+            SecondAttemptReason(request, earlyInterpretation, hybridResult, capability, entity, active, interpretation, grounding) is { } secondAttemptReason)
         {
             // Feature 189: the gate-routed answers available now are offered to the rewrite; their fixed rules decide.
             var offered = OfferedRewriteTargets();
-            // A screener question keeps its screener answer unless the rewrite reaches a gate-routed answer.
-            var screener = secondAttemptReason == SecondAttemptReasons.Screener;
+            // A screener question, or one whose first reading still needs input, keeps its first reading unless the
+            // rewrite reaches a gate-routed answer.
+            var screener = secondAttemptReason is SecondAttemptReasons.Screener or SecondAttemptReasons.NeedsInput;
             var (rewrite, outcome) = screener && offered.Count == 0
                 ? (null, SecondAttemptOutcomes.NoProposal)
                 : await TryRewriteQuestionAsync(request, promptFacts, snapshot, resolutionOptions, offered, cancellationToken);
@@ -1262,7 +1263,9 @@ public sealed class ConversationDialogueGate(
         HybridInterpretationResult? hybridResult,
         string? capability,
         EntityResolutionResult entity,
-        ConversationTaskState? active)
+        ConversationTaskState? active,
+        QueryInterpretation interpretation,
+        SymbolGrounding? grounding)
     {
         if (questionRewriteProvider is null ||
             understandingOptions is not { SecondAttemptEnabled: true } ||
@@ -1277,10 +1280,25 @@ public sealed class ConversationDialogueGate(
             return SecondAttemptReasons.NotUnderstood;
         if (capability == ScreenerCapabilityCode)
             return SecondAttemptReasons.Screener;
-        return entity is EntityResolutionResult.Missing &&
-               capabilityRegistry?.Find(capability)?.RequiredSlots.Any(slot => slot.Name == "symbol") == true
-            ? SecondAttemptReasons.MissingShare
-            : null;
+        if (entity is EntityResolutionResult.Missing &&
+            capabilityRegistry?.Find(capability)?.RequiredSlots.Any(slot => slot.Name == "symbol") == true)
+            return SecondAttemptReasons.MissingShare;
+        // BUG-117: the first reading would end in a question back to the user (a required input missing, or a word
+        // read as a mistyped share) and the message names no exact share. The rewrite is kept only when a gate-routed
+        // answer takes it, so a real typo or a real "which share?" is unchanged.
+        if (grounding?.HasExactCompany == true)
+            return null;
+        try
+        {
+            return slotValidator.Validate(capability, interpretation, entity, null).Slots.Any(slot =>
+                    slot.ValidationState is QuerySlotValidationState.Missing or QuerySlotValidationState.Ambiguous)
+                ? SecondAttemptReasons.NeedsInput
+                : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Feature 189: the stock screener reads any «کدام سهام …» question, so a paraphrase of a gate-routed answer lands there.</summary>
@@ -1662,7 +1680,8 @@ public sealed class ConversationDialogueGate(
         ShareholderHoldingsCapability.Code,
         GreenValueFundBuyersCapability.Code,
         GreenValueMajorHolderBuyersCapability.Code,
-        FundCategoryListCapability.Code
+        FundCategoryListCapability.Code,
+        GreenValuationRankingCapability.Code
     };
 
     private static bool IsRecordedAsRouted(string? capability) =>

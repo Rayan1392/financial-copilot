@@ -299,6 +299,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Feature 190: the all-green ranking is behind GreenValuationRanking:Enabled, off by default in both modes.
+            if (route == CapabilityExecutionRoutes.GreenValuationRanking)
+            {
+                Assert.Equal(ChatCapabilityAvailability.GreenValuationRankingUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.GreenValuationRankingUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             Assert.True(inNoavaran.IsAvailable, route);
             Assert.Equal(ChatCapabilityAvailability.CyclicalWavesSupportedRoutes.Contains(route), inCyclicalWaves.IsAvailable);
             if (!inCyclicalWaves.IsAvailable)

@@ -362,14 +362,14 @@ export function FundPortfolioAdminPage() {
           <span>
             {file
               ? `${file.name} · ${fileSize(file.size)}`
-              : "فایل ‎.xlsx‎ را اینجا رها کنید یا کلیک کنید"}
+              : "فایل ‎.xlsx‎ یا ‎.xls‎ را اینجا رها کنید یا کلیک کنید"}
           </span>
           <span className="text-xs text-muted-foreground">
             حداکثر ۱۰ مگابایت؛ فقط مقادیر ذخیره‌شده خوانده می‌شود.
           </span>
           <input
             type="file"
-            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
             className="sr-only"
             data-testid="fund-portfolio-file"
             onChange={(event) => {

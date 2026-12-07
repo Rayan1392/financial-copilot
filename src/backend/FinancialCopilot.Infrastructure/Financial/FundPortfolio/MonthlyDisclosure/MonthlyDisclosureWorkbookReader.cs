@@ -27,28 +27,79 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
 
     public FundMonthlyDisclosure Read(byte[] workbook, string originalFileName)
     {
-        using var package = XlsxWorkbookPackage.Open(workbook, Limits);
+        try
+        {
+            return ReadWorkbook(workbook);
+        }
+        catch (InvalidDataException exception)
+        {
+            // BUG-116: the admin sees a Persian reason, never the package reader's English text («Sheet '…' exceeds …»).
+            throw new InvalidDataException(PersianReason(exception.Message), exception);
+        }
+    }
+
+    private static string PersianReason(string message) => message switch
+    {
+        _ when message.Contains("size limit", StringComparison.Ordinal) => "حجم فایل بیش از ۱۰ مگابایت است.",
+        _ when message.Contains("Macros", StringComparison.Ordinal) => "فایل دارای ماکرو، شیء جاسازی‌شده یا ActiveX پذیرفته نمی‌شود.",
+        _ when message.Contains("sheet limit", StringComparison.Ordinal) => $"فایل بیش از {Limits.MaxSheets} شیت دارد.",
+        _ when message.Contains("parsed-cell", StringComparison.Ordinal) => "تعداد سلول‌های پر فایل بیش از حد مجاز است.",
+        _ when message.Contains("Cell text", StringComparison.Ordinal) => "متن یکی از سلول‌های فایل بیش از حد مجاز است.",
+        _ when message.Contains("compression", StringComparison.Ordinal) => "اندازهٔ بازشدهٔ فایل بیش از حد مجاز است.",
+        _ when message.Contains("not an Excel", StringComparison.Ordinal) => FundWorkbookFormat.NotAWorkbookMessage,
+        _ => "فایل اکسل خوانده نشد؛ فایل ‎.xlsx‎ یا ‎.xls‎ سالم بارگذاری کنید."
+    };
+
+    private static FundMonthlyDisclosure ReadWorkbook(byte[] workbook)
+    {
+        using var package = WorkbookFiles.Open(workbook, Limits);
         var issues = new List<FundDisclosureIssue>();
         var sheets = new List<FundDisclosureSheet>();
         var lines = new List<FundDisclosureLine>();
         var deposits = new List<FundDisclosureDeposit>();
         var weightDenominators = new List<decimal>();
         string? fundName = null, coverPeriodText = null;
-        (string Jalali, DateOnly Date)? periodEnd = null, periodStart = null;
+        (string Jalali, DateOnly Date)? periodStart = null;
         var equitySheets = 0;
         var otherHoldingSheetsRead = 0;
+        var depositSheetsRead = 0;
+        // BUG-116: the period is read from every visible portfolio sheet, not taken from the first one that has it.
+        var periodCandidates = new List<PeriodCandidate>();
+        var hiddenSheets = new List<string>();
         // BUG-110: a holdings table may go on over several sheets («سهام», «سهام1», «سهام2»), each page ending with
         // «جمع نقل به صفحه بعد» and the next one starting with «جمع نقل از صفحه قبل». Every sheet of a role is read and
         // the pages of one role form one run, checked against the workbook's own carry and total rows.
         var runs = new Dictionary<SheetRole, SectionRun>();
-        var unreadSheets = new List<(SheetRole Role, string Name)>();
+        var unreadSheets = new List<(SheetRole Role, string Name, bool HasItems)>();
         SheetRole? lastHoldingsRole = null;
         if (package.ExternalLinksIgnored)
             issues.Add(new(FundDisclosureIssueSeverity.Info, FundDisclosureIssueCodes.ExternalLinksIgnored, FundDisclosureIssueCodes.ExternalLinksIgnoredMessage));
 
-        foreach (var (name, _, index) in package.Sheets)
+        foreach (var (index, name, hidden) in package.Sheets)
         {
-            var grid = new SheetGrid(name, index, package.ReadCells(index));
+            // BUG-116: a hidden sheet is an old copy or a helper (Riton, Fara Algorithm: hidden holdings sheets of 1403–1404);
+            // it never gives the period or holdings.
+            if (hidden)
+            {
+                sheets.Add(new FundDisclosureSheet(index, name, "Hidden"));
+                hiddenSheets.Add(DisplayName(name));
+                continue;
+            }
+
+            IReadOnlyList<XlsxCell> cells;
+            try
+            {
+                cells = package.ReadCells(index);
+            }
+            catch (WorkbookSheetLimitException exception)
+            {
+                sheets.Add(new FundDisclosureSheet(index, name, "Skipped"));
+                issues.Add(new(FundDisclosureIssueSeverity.Error, FundDisclosureIssueCodes.SheetSkippedLimit,
+                    $"شیت «{DisplayName(name)}» بیش از حد مجاز {(exception.Limit == WorkbookSheetLimit.Rows ? "ردیف" : "ستون")} دارد و خوانده نشد.", name));
+                continue;
+            }
+
+            var grid = new SheetGrid(name, index, cells);
             var role = Classify(grid);
             // A continuation page without its own title: it starts with the carried-in total of the role read last.
             if (role == SheetRole.Other && lastHoldingsRole is { } previousRole && CarryInRow(grid) is not null) role = previousRole;
@@ -57,54 +108,93 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
             {
                 case SheetRole.Cover:
                     fundName ??= grid.TopTexts(40).FirstOrDefault(text => text.StartsWith("صندوق", StringComparison.Ordinal));
-                    coverPeriodText ??= grid.TopTexts(40).FirstOrDefault(text => text.Contains("منتهی به", StringComparison.Ordinal));
+                    var coverText = grid.TopTexts(40).FirstOrDefault(IsPeriodText);
+                    coverPeriodText ??= coverText;
+                    if (coverText is not null && PeriodDate(coverText) is { } coverDate)
+                        periodCandidates.Add(new PeriodCandidate(name, IsCover: true, coverDate.Jalali, coverDate.Date, coverDate.Clamped));
                     break;
                 case SheetRole.Equity or SheetRole.FundUnits or SheetRole.FixedIncome or SheetRole.CommodityCertificates:
-                    if (role == SheetRole.Equity) equitySheets++;
                     fundName ??= grid.TopTexts(3).FirstOrDefault(text => text.StartsWith("صندوق", StringComparison.Ordinal));
-                    var title = TitlePeriod(grid);
-                    if (title is not null) periodEnd ??= title;
-                    var dates = DateRow(grid);
-                    if (dates is { } dateRow && dateRow.Dates.Count >= 2) periodStart ??= dateRow.Dates[0];
-                    if (!runs.TryGetValue(role, out var run)) runs[role] = run = new SectionRun();
-                    var page = ReadHoldings(grid, Section(role), run.Layout, issues, weightDenominators);
-                    if (page is null)
-                    {
-                        unreadSheets.Add((role, name));
-                        break;
-                    }
-
-                    CheckPage(grid, run, page, issues);
-                    lines.AddRange(page.Lines);
-                    lastHoldingsRole = role;
-                    if (role != SheetRole.Equity) otherHoldingSheetsRead++;
+                    AddPeriodCandidate(grid, periodCandidates);
+                    ReadHoldingsSheet(grid, role);
                     break;
                 case SheetRole.Deposits:
-                    ReadDeposits(grid, deposits, issues, weightDenominators);
+                    AddPeriodCandidate(grid, periodCandidates);
+                    if (ReadDeposits(grid, deposits, issues, weightDenominators)) depositSheetsRead++;
+                    break;
+                case SheetRole.Other:
+                    // BUG-116: a sheet with several numbered tables, none of them on top (Malek Atiyeh: «املاک» then
+                    // «واحدهای صندوق» on one sheet); each table that names a holdings section is read on its own.
+                    var tables = SubTables(grid);
+                    foreach (var (tableRole, table) in tables)
+                    {
+                        AddPeriodCandidate(table, periodCandidates);
+                        ReadHoldingsSheet(table, tableRole);
+                    }
+
+                    if (tables.Count == 0) AddTitlePeriodFallback(grid, periodCandidates);
+                    break;
+                case SheetRole.Derivatives:
+                    AddTitlePeriodFallback(grid, periodCandidates);
                     break;
             }
+
+            foreach (var assetTitle in role == SheetRole.Income ? [] : UnsupportedAssetTitles(grid))
+                issues.Add(new(FundDisclosureIssueSeverity.Warning, FundDisclosureIssueCodes.UnsupportedAssetTable,
+                    $"جدول «{assetTitle}» در شیت «{DisplayName(name)}» در ساپیو خوانده نمی‌شود؛ ارزش آن در ترکیب دارایی‌ها نیست.", name));
         }
 
-        foreach (var (role, name) in unreadSheets)
+        void ReadHoldingsSheet(SheetGrid grid, SheetRole role)
+        {
+            if (role == SheetRole.Equity) equitySheets++;
+            var dates = DateRow(grid);
+            if (dates is { } dateRow && dateRow.Dates.Count >= 2) periodStart ??= dateRow.Dates[0];
+            if (!runs.TryGetValue(role, out var run)) runs[role] = run = new SectionRun();
+            var page = ReadHoldings(grid, Section(role), run.Layout, issues, weightDenominators);
+            if (page is null)
+            {
+                unreadSheets.Add((role, grid.Name, HasItemRows(grid)));
+                return;
+            }
+
+            CheckPage(grid, run, page, issues);
+            if (page.Lines.Count == 0 && page.CarryIn is null)
+                issues.Add(new(FundDisclosureIssueSeverity.Warning, FundDisclosureIssueCodes.HoldingsTableEmpty,
+                    $"جدول شیت «{DisplayName(grid.Name)}» خالی است.", grid.Name));
+            lines.AddRange(page.Lines);
+            lastHoldingsRole = role;
+            if (role != SheetRole.Equity) otherHoldingSheetsRead++;
+        }
+
+        // BUG-116: a commodity, real-estate or fixed-income fund has no equity table, or an empty one; the report is
+        // blocked only when no section at all (holdings or deposits) was read.
+        var anySectionRead = runs.Values.Any(run => run.Pages > 0) || depositSheetsRead > 0;
+        foreach (var (role, name, hasItems) in unreadSheets)
         {
             var anyRead = runs.TryGetValue(role, out var run) && run.Pages > 0;
+            // An equity sheet with share rows whose columns are not understood still blocks: storing the report without
+            // its shares would be wrong. Without such rows (an empty table) it is an error when another section was read.
             issues.Add(role == SheetRole.Equity && !anyRead
-                ? new(FundDisclosureIssueSeverity.Blocking, "HOLDINGS_HEADER_LAYOUT",
-                    $"ستون‌های شیت «{name}» شناخته نشد: باید چهار ستون «تعداد» (اول دوره، خرید، فروش، پایان دوره) و «خالص ارزش فروش» پایان دوره داشته باشد.", name)
+                ? new(anySectionRead && !hasItems ? FundDisclosureIssueSeverity.Error : FundDisclosureIssueSeverity.Blocking, "HOLDINGS_HEADER_LAYOUT",
+                    $"ستون‌های شیت «{DisplayName(name)}» شناخته نشد: باید چهار ستون «تعداد» (اول دوره، خرید، فروش، پایان دوره) و «خالص ارزش فروش» پایان دوره داشته باشد.", name)
                 : anyRead
                     ? new(FundDisclosureIssueSeverity.Error, FundDisclosureIssueCodes.HoldingsSheetNotRead,
-                        $"شیت «{name}» بخشی از همین جدول است ولی ستون‌هایش شناخته نشد و خوانده نشد؛ گزارش ناقص است.", name)
+                        $"شیت «{DisplayName(name)}» بخشی از همین جدول است ولی ستون‌هایش شناخته نشد و خوانده نشد؛ گزارش ناقص است.", name)
                     : new(FundDisclosureIssueSeverity.Error, "HOLDINGS_HEADER_LAYOUT",
-                        $"ستون‌های شیت «{name}» شناخته نشد: باید چهار ستون «تعداد» (اول دوره، خرید، فروش، پایان دوره) و «خالص ارزش فروش» پایان دوره داشته باشد.", name));
+                        $"ستون‌های شیت «{DisplayName(name)}» شناخته نشد: باید چهار ستون «تعداد» (اول دوره، خرید، فروش، پایان دوره) و «خالص ارزش فروش» پایان دوره داشته باشد.", name));
         }
 
-        // A fund of funds or a fixed-income fund without shares has no equity sheet; only a file without any holdings sheet is blocked.
         if (equitySheets == 0)
-            issues.Add(otherHoldingSheetsRead > 0
+            issues.Add(anySectionRead
                 ? new(FundDisclosureIssueSeverity.Warning, "EQUITY_SHEET_NOT_FOUND",
-                    "شیت سهام در فایل نیست؛ فقط واحدهای صندوق و اوراق با درآمد ثابت خوانده شد.")
+                    "شیت سهام در فایل نیست؛ بخش‌های دیگر فایل (واحد صندوق، اوراق، گواهی سپردهٔ کالایی، سپرده) خوانده شد.")
                 : new(FundDisclosureIssueSeverity.Blocking, "EQUITY_SHEET_NOT_FOUND",
-                    "شیت سهام (صورت وضعیت پرتفوی با ستون‌های اول دوره، خرید، فروش و پایان دوره) پیدا نشد."));
+                    "هیچ جدول پرتفویی (سهام، واحد صندوق، اوراق، گواهی سپردهٔ کالایی یا سپرده) در فایل خوانده نشد."));
+        if (hiddenSheets.Count > 0)
+            issues.Add(new(FundDisclosureIssueSeverity.Info, FundDisclosureIssueCodes.HiddenSheetsIgnored,
+                $"شیت‌های پنهان فایل خوانده نشد: {string.Join("، ", hiddenSheets.Select(sheet => $"«{sheet}»"))}."));
+
+        var periodEnd = ChoosePeriod(periodCandidates, issues);
         if (periodEnd is null)
             issues.Add(new(FundDisclosureIssueSeverity.Blocking, "PERIOD_NOT_FOUND", "تاریخ «برای ماه منتهی به …» پیدا نشد."));
         else if (coverPeriodText is not null && !CoverAgrees(coverPeriodText, periodEnd.Value.Jalali))
@@ -131,11 +221,17 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         if (!isPortfolio)
             return grid.TopTexts(40).Any(IsPortfolioWord) ? SheetRole.Cover : SheetRole.Other;
 
+        // BUG-116: an income table under a copied portfolio title («2-1- درآمد حاصل از سرمایه‌گذاری در سهام», Ravaj).
+        if (top.Any(text => SectionNumberRegex().IsMatch(text) && text.Contains("درآمد حاصل", StringComparison.Ordinal)))
+            return SheetRole.Income;
         var header = grid.TopTexts(12);
         if (!header.Any(IsChangesTitle))
             return SheetRole.Derivatives;
-        if (header.Any(text => text == "افزایش") && header.Any(text => text == "کاهش")) return SheetRole.Deposits;
-        if (SectionTitleRole(grid) is { } fromTitle) return fromTitle;
+        var titleRole = SectionTitleRole(grid);
+        // BUG-116: a commodity or fixed-income table may name its change columns «افزایش» and «کاهش» like deposits (Sadaf).
+        if (header.Any(text => text == "افزایش") && header.Any(text => text == "کاهش"))
+            return titleRole is SheetRole.CommodityCertificates or SheetRole.FixedIncome ? titleRole.Value : SheetRole.Deposits;
+        if (titleRole is { } fromTitle) return fromTitle;
 
         // No numbered section title: read the top texts, but not the fund's name (first row, or a text that starts
         // with «صندوق»), which can itself say «درآمد ثابت» or «اوراق بهادار».
@@ -149,9 +245,17 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
     private static bool IsPortfolioWord(string text) =>
         text.Contains("پرتفو", StringComparison.Ordinal) || text.Contains("پورتفو", StringComparison.Ordinal);
 
-    /// <summary>The block header over purchases and sales: «تغییرات طی دوره», or only «طی دوره».</summary>
+    /// <summary>
+    /// The block header over purchases and sales: «تغییرات طی دوره», or only «طی دوره». BUG-116: the month may stand for
+    /// the period («تغییرات طی آبان ماه», Vbazar, Zarfam).
+    /// </summary>
     private static bool IsChangesTitle(string text) =>
-        text.Contains("تغییرات طی دوره", StringComparison.Ordinal) || Compact(text) == "طیدوره";
+        text.Contains("تغییرات طی دوره", StringComparison.Ordinal) || Compact(text) == "طیدوره" ||
+        ChangesTitleRegex().IsMatch(Compact(text));
+
+    /// <summary>A block title («خرید طی دوره», «فروش/ابطال طی آبان ماه», …), never a column label.</summary>
+    private static bool IsBlockTitle(string text) =>
+        BlockTitles.Any(title => string.Equals(Compact(title), Compact(text), StringComparison.Ordinal)) || BlockTitleRegex().IsMatch(Compact(text));
 
     /// <summary>
     /// The role written in the sheet's numbered section title, such as «1-1- سرمایه گذاری در سهام و حق تقدم سهام» or
@@ -170,6 +274,35 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
 
         return null;
     }
+
+    /// <summary>
+    /// BUG-116: the numbered holdings tables of a sheet that is not itself a holdings sheet, each as its own grid from
+    /// its title row to the next numbered title. Empty when the sheet has none.
+    /// </summary>
+    private static IReadOnlyList<(SheetRole Role, SheetGrid Table)> SubTables(SheetGrid grid)
+    {
+        var titles = grid.RowNumbers.Select(row => (Row: row, Text: string.Join(' ', grid.RowCells(row).Select(grid.Text).Where(value => value is not null))))
+            .Where(title => Compact(title.Text).Contains("سرمایهگذاریدر", StringComparison.Ordinal) && SectionNumberRegex().IsMatch(title.Text))
+            .ToArray();
+        var tables = new List<(SheetRole, SheetGrid)>();
+        for (var i = 0; i < titles.Length; i++)
+        {
+            if (RoleOfTitle(titles[i].Text) is not { } role) continue;
+            var end = i + 1 < titles.Length ? titles[i + 1].Row : int.MaxValue;
+            var cells = grid.Cells.Where(cell => cell.Row >= titles[i].Row && cell.Row < end).ToArray();
+            tables.Add((role, new SheetGrid(grid.Name, grid.Index, cells)));
+        }
+
+        return tables;
+    }
+
+    /// <summary>BUG-116: numbered tables of assets Sapio does not read (real estate, projects), by their title.</summary>
+    private static IEnumerable<string> UnsupportedAssetTitles(SheetGrid grid) =>
+        grid.RowNumbers.Select(row => string.Join(' ', grid.RowCells(row).Select(grid.Text).Where(value => value is not null)))
+            .Where(text => SectionNumberRegex().IsMatch(text) && Compact(text).Contains("سرمایهگذاری", StringComparison.Ordinal) &&
+                           (text.Contains("املاک", StringComparison.Ordinal) || text.Contains("مستغلات", StringComparison.Ordinal) ||
+                            text.Contains("پروژه", StringComparison.Ordinal)))
+            .Select(text => SectionNumberRegex().Replace(text, " ").Trim());
 
     private static SheetRole? RoleOfTitle(string title)
     {
@@ -389,6 +522,11 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         grid.RowsAfter(row).Any(next => grid.NameOf(next, firstNumericColumn) is { } name && grid.NumericCount(next) >= 2 &&
                                         FundDisclosureRowLabel.Classify(name) == FundDisclosureRowKind.Item);
 
+    /// <summary>BUG-116: the sheet has at least one named row with numbers that is not a total or carry row.</summary>
+    private static bool HasItemRows(SheetGrid grid) =>
+        grid.RowNumbers.Any(row => grid.NumericCount(row) >= 2 && grid.NameOf(row, int.MaxValue) is { } name &&
+                                   FundDisclosureRowLabel.Classify(name) == FundDisclosureRowKind.Item && JalaliDate(name) is null);
+
     /// <summary>The «جمع نقل از صفحه قبل» row near the top of a sheet, if any.</summary>
     private static int? CarryInRow(SheetGrid grid)
     {
@@ -450,7 +588,8 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         Compare("مبلغ فروش", inFile.Sale, sums => sums.Sale, columns[Block.Sale, Field.Proceeds] ?? columns[Block.Sale, Field.Value]);
     }
 
-    private static void ReadDeposits(SheetGrid grid, List<FundDisclosureDeposit> deposits, List<FundDisclosureIssue> issues, List<decimal> weightDenominators)
+    /// <returns>False when the deposit columns were not recognised and nothing was read.</returns>
+    private static bool ReadDeposits(SheetGrid grid, List<FundDisclosureDeposit> deposits, List<FundDisclosureIssue> issues, List<decimal> weightDenominators)
     {
         var layout = HeaderLayout(grid, issues);
         int? beginning = null, increase = null, decrease = null, ending = null, weight = null;
@@ -465,8 +604,8 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         if (layout is null || beginning is null || ending is null)
         {
             issues.Add(new(FundDisclosureIssueSeverity.Error, "DEPOSIT_HEADER_LAYOUT",
-                $"ستون‌های «مبلغ» اول و پایان دوره در شیت «{grid.Name}» پیدا نشد؛ سپرده‌ها خوانده نشد.", grid.Name));
-            return;
+                $"ستون‌های «مبلغ» اول و پایان دوره در شیت «{DisplayName(grid.Name)}» پیدا نشد؛ سپرده‌ها خوانده نشد.", grid.Name));
+            return false;
         }
 
         var firstNumeric = new[] { beginning, increase, decrease, ending, weight }.Where(value => value is not null).Min()!.Value;
@@ -503,6 +642,7 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
 
         var scale = rows.Sum(item => item.EndingWeight ?? 0m) > 1.5m ? 0.01m : 1m;
         deposits.AddRange(rows.Select(item => item with { EndingWeight = item.EndingWeight * scale }));
+        return true;
     }
 
     /// <summary>
@@ -557,13 +697,19 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
     {
         if (DateRow(grid) is not { } dates) return null;
         var firstData = grid.RowsAfter(dates.Row).FirstOrDefault(row => grid.NumericCount(row) >= 2 && grid.NameOf(row, int.MaxValue) is not null);
-        if (firstData == 0) return null;
+        // BUG-116: a table without any line (Silver, Soodban: an empty equity table) still has its header: the rows under
+        // the dates up to a total row, at most six.
+        if (firstData == 0)
+            firstData = grid.RowsAfter(dates.Row).Take(7)
+                .FirstOrDefault(row => grid.NameOf(row, int.MaxValue) is { } name && FundDisclosureRowLabel.Classify(name) != FundDisclosureRowKind.Item,
+                    grid.RowsAfter(dates.Row).Skip(6).FirstOrDefault(int.MaxValue));
+        if (firstData == int.MaxValue && !grid.RowsAfter(dates.Row).Any()) return null;
         var labels = new SortedDictionary<int, string>();
         foreach (var row in grid.RowsAfter(dates.Row).TakeWhile(row => row < firstData))
         foreach (var cell in grid.RowCells(row))
         {
             var text = grid.Text(cell);
-            if (text is null || BlockTitles.Any(title => string.Equals(Compact(title), Compact(text), StringComparison.Ordinal))) continue;
+            if (text is null || IsBlockTitle(text)) continue;
             // BUG-110: a unit row («ریال», «درصد») under the labels never replaces a column's label.
             if (UnitOf(text) is { } unit)
             {
@@ -573,6 +719,9 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
                 if (labels.ContainsKey(cell.Column)) continue;
             }
 
+            // BUG-116: «افزایش سرمایه» over a «تعداد» (Diba, Petrosaba) stays the column's label: it is not a fifth quantity.
+            // A purchase column that also names capital increases («خرید / افزایش سرمایه», Petroagah) keeps its «تعداد».
+            if (labels.TryGetValue(cell.Column, out var upper) && IsCapitalIncreaseLabel(upper) && !upper.Contains("خرید", StringComparison.Ordinal)) continue;
             labels[cell.Column] = text;
         }
 
@@ -580,29 +729,131 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
         return new Layout(dates.Row, lastHeader, labels.Select(pair => (pair.Key, pair.Value)).ToArray());
     }
 
+    /// <summary>
+    /// The row of the table's dates: two Jalali dates (start and end of the period). BUG-116: a new fund has no start
+    /// date, so a row whose only text is one date is accepted when no row has two.
+    /// </summary>
     private static (int Row, IReadOnlyList<(string Jalali, DateOnly Date)> Dates)? DateRow(SheetGrid grid)
     {
-        foreach (var row in grid.RowNumbers.Where(row => row <= 15))
+        (int Row, IReadOnlyList<(string Jalali, DateOnly Date)> Dates)? single = null;
+        var firstRow = grid.RowNumbers.FirstOrDefault();
+        foreach (var row in grid.RowNumbers.Where(row => row <= Math.Max(15, firstRow + 14)))
         {
-            var dates = grid.RowCells(row).Select(cell => grid.Text(cell)).Where(text => text is not null)
-                .Select(text => JalaliDate(text!)).Where(date => date is not null).Select(date => date!.Value).ToArray();
+            var texts = grid.RowCells(row).Select(cell => grid.Text(cell)).Where(text => text is not null).Select(text => text!).ToArray();
+            var dates = texts.Select(JalaliDate).Where(date => date is not null).Select(date => date!.Value).ToArray();
             if (dates.Length >= 2) return (row, dates);
+            // A mistyped start date («145/07/30», Zargar) is still the date row's start column.
+            if (single is null && dates.Length == 1 && texts.All(text => IsChangesTitle(text) || IsBlockTitle(text) || JalaliDate(text) is not null ||
+                                                                         BrokenDateRegex().IsMatch(text)) &&
+                JalaliDateRegex().Replace(texts.First(text => JalaliDate(text) is not null), string.Empty).Trim().Length == 0)
+                single = (row, dates);
+        }
+
+        return single;
+    }
+
+    /// <summary>A period end, the sheet it came from, and whether its day was past the month's last day.</summary>
+    private sealed record PeriodCandidate(string SheetName, bool IsCover, string Jalali, DateOnly Date, bool Clamped);
+
+    /// <summary>«برای ماه منتهی به 1405/08/30», «به تاریخ 30 آبان 1405»: a title that states the period's end.</summary>
+    private static bool IsPeriodText(string text) =>
+        text.Contains("منتهی به", StringComparison.Ordinal) || text.Contains("به تاریخ", StringComparison.Ordinal);
+
+    /// <summary>
+    /// BUG-116: the period end of a holdings or deposits sheet: the date of its title, else the last date of its date
+    /// row (a sheet whose title has no date, as in Andookhteh).
+    /// </summary>
+    private static void AddPeriodCandidate(SheetGrid grid, List<PeriodCandidate> candidates)
+    {
+        var title = grid.TopTexts(8).Where(IsPeriodText).Select(PeriodDate).FirstOrDefault(date => date is not null);
+        if (title is { } fromTitle)
+        {
+            candidates.Add(new PeriodCandidate(grid.Name, IsCover: false, fromTitle.Jalali, fromTitle.Date, fromTitle.Clamped));
+            return;
+        }
+
+        if (DateRow(grid) is { } dates)
+        {
+            var end = dates.Dates[^1];
+            candidates.Add(new PeriodCandidate(grid.Name, IsCover: false, end.Jalali, end.Date, false));
+        }
+    }
+
+    /// <summary>
+    /// BUG-116: the title date of another portfolio sheet (a cover read as derivatives, as in Malek Atiyeh). Used like a
+    /// cover date: only when no holdings or deposits sheet gives one.
+    /// </summary>
+    private static void AddTitlePeriodFallback(SheetGrid grid, List<PeriodCandidate> candidates)
+    {
+        if (grid.TopTexts(8).Any(IsPortfolioWord) && grid.TopTexts(8).FirstOrDefault(IsPeriodText) is { } title && PeriodDate(title) is { } date)
+            candidates.Add(new PeriodCandidate(grid.Name, IsCover: true, date.Jalali, date.Date, date.Clamped));
+    }
+
+    /// <summary>
+    /// BUG-116: the period is the date most holdings and deposits sheets give (ties: the first such sheet); the cover's
+    /// date is used only when no such sheet has one. Sheets that disagree raise a warning naming both dates.
+    /// </summary>
+    private static (string Jalali, DateOnly Date)? ChoosePeriod(IReadOnlyList<PeriodCandidate> candidates, List<FundDisclosureIssue> issues)
+    {
+        var portfolio = candidates.Where(candidate => !candidate.IsCover).ToArray();
+        // Covers and other title-only sheets: the first one, in sheet order.
+        var pool = portfolio.Length > 0 ? portfolio : candidates.Where(candidate => candidate.IsCover).Take(1).ToArray();
+        if (pool.Length == 0) return null;
+        var chosen = pool.GroupBy(candidate => candidate.Jalali)
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => Array.IndexOf(pool, group.First()))
+            .First();
+        var others = pool.Where(candidate => candidate.Jalali != chosen.Key).ToArray();
+        if (others.Length > 0)
+            issues.Add(new(FundDisclosureIssueSeverity.Warning, FundDisclosureIssueCodes.PeriodConflict,
+                $"تاریخ شیت‌ها یکی نیست: {chosen.Key} در {string.Join("، ", chosen.Select(candidate => $"«{DisplayName(candidate.SheetName)}»"))} " +
+                $"و {string.Join("، ", others.Select(candidate => $"{candidate.Jalali} در «{DisplayName(candidate.SheetName)}»"))}؛ {chosen.Key} ملاک شد.",
+                others[0].SheetName, RawValue: others[0].Jalali));
+        if (chosen.Any(candidate => candidate.Clamped))
+            issues.Add(new(FundDisclosureIssueSeverity.Warning, FundDisclosureIssueCodes.PeriodDayClamped,
+                $"روز تاریخ پایان دوره در فایل از روزهای ماه بیشتر است؛ آخر ماه ({chosen.Key}) ملاک شد.", chosen.First().SheetName));
+        var first = chosen.First();
+        return (first.Jalali, first.Date);
+    }
+
+    /// <summary>A period date written as numbers («1405/08/30», «۱۴۰۵-۸-۳۰») or in words («30 آبان ماه 1405»).</summary>
+    private static (string Jalali, DateOnly Date, bool Clamped)? PeriodDate(string text)
+    {
+        var numeric = JalaliDateRegex().Match(text);
+        if (numeric.Success) return Resolve(numeric.Groups[1].Value, numeric.Groups[2].Value, numeric.Groups[3].Value);
+        var written = CoverDateRegex().Match(text);
+        if (!written.Success) return null;
+        var month = Array.IndexOf(JalaliMonths, written.Groups[2].Value) + 1;
+        return month == 0 ? null : Resolve(written.Groups[3].Value, month.ToString(CultureInfo.InvariantCulture), written.Groups[1].Value);
+    }
+
+    private static (string Jalali, DateOnly Date)? JalaliDate(string text)
+    {
+        var match = JalaliDateRegex().Match(text);
+        return match.Success && Resolve(match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value) is { } date ? (date.Jalali, date.Date) : null;
+    }
+
+    /// <summary>
+    /// A Jalali date; BUG-116: a day past the month's last day (۱۴۰۵/۰۸/۳۱ in Narin; Aban has 30 days) is read as the
+    /// month's last day and marked clamped.
+    /// </summary>
+    private static (string Jalali, DateOnly Date, bool Clamped)? Resolve(string yearText, string monthText, string dayText)
+    {
+        var year = int.Parse(yearText, CultureInfo.InvariantCulture);
+        var month = int.Parse(monthText, CultureInfo.InvariantCulture);
+        var day = int.Parse(dayText, CultureInfo.InvariantCulture);
+        if (month is < 1 or > 12 || day is < 1 or > 31) return null;
+        for (var candidate = day; candidate >= Math.Min(day, 29); candidate--)
+        {
+            var jalali = $"{year}/{month:00}/{candidate:00}";
+            if (JalaliDateResolver.TryResolveDate(jalali, out var date)) return (jalali, date, candidate != day);
         }
 
         return null;
     }
 
-    private static (string Jalali, DateOnly Date)? TitlePeriod(SheetGrid grid) =>
-        grid.TopTexts(5).Where(text => text.Contains("منتهی به", StringComparison.Ordinal))
-            .Select(JalaliDate).FirstOrDefault(date => date is not null);
-
-    private static (string Jalali, DateOnly Date)? JalaliDate(string text)
-    {
-        var match = JalaliDateRegex().Match(text);
-        if (!match.Success) return null;
-        var jalali = $"{match.Groups[1].Value}/{int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture):00}/{int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture):00}";
-        return JalaliDateResolver.TryResolveDate(jalali, out var date) ? (jalali, date) : null;
-    }
+    /// <summary>BUG-116: a sheet's name as shown in messages: trimmed, normalized letters, without direction marks.</summary>
+    private static string DisplayName(string sheetName) => FundSecurityName.Normalize(sheetName);
 
     private static readonly string[] JalaliMonths = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
 
@@ -643,8 +894,19 @@ public sealed partial class MonthlyDisclosureWorkbookReader : IFundMonthlyDisclo
     [GeneratedRegex(@"(1[34]\d{2})\s*[/\-]\s*(\d{1,2})\s*[/\-]\s*(\d{1,2})")]
     private static partial Regex JalaliDateRegex();
 
-    [GeneratedRegex(@"(\d{1,2})\s+(\S+)\s+(1[34]\d{2})")]
+    [GeneratedRegex(@"^\d{1,4}\s*/\s*\d{1,2}\s*/\s*\d{1,2}$")]
+    private static partial Regex BrokenDateRegex();
+
+    [GeneratedRegex(@"(\d{1,2})\s+(\S+)\s+(?:ماه\s+)?(1[34]\d{2})")]
     private static partial Regex CoverDateRegex();
+
+    /// <summary>A compact block title: «تغییرات طی آبان ماه», «طی آبانماه».</summary>
+    [GeneratedRegex(@"^(?:تغییرات)?طی(?:فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند)(?:ماه)?$")]
+    private static partial Regex ChangesTitleRegex();
+
+    /// <summary>A compact purchase or sale block title: «خرید طی دوره», «فروش/ابطال طی آبان ماه».</summary>
+    [GeneratedRegex(@"^(?:تغییرات|خرید|فروش)?(?:/?(?:صدور|ابطال))?طی(?:دوره|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند)(?:ماه)?$")]
+    private static partial Regex BlockTitleRegex();
 
     [GeneratedRegex(@"^=?\$?[A-Z]+\$?\d+/([0-9]+(?:\.[0-9]+)?(?:E[+-]?\d+)?)$", RegexOptions.IgnoreCase)]
     private static partial Regex DenominatorRegex();

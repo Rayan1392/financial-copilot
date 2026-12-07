@@ -12,7 +12,7 @@ internal sealed record XlsxCell(int Row, int Column, string Address, string? Val
 /// External links (formulas such as <c>'[1]Sheet1'!A1</c>, parts under <c>xl/externalLinks/</c>) are accepted and ignored:
 /// only the cached cell values are read and the link parts are never opened (BUG-096).
 /// </summary>
-internal sealed class XlsxWorkbookPackage : IDisposable
+internal sealed class XlsxWorkbookPackage : IWorkbookSheets
 {
     private readonly ZipArchive archive;
     private readonly IReadOnlyList<string> sharedStrings;
@@ -26,9 +26,16 @@ internal sealed class XlsxWorkbookPackage : IDisposable
         sharedStrings = ReadSharedStrings(archive);
         Sheets = ReadSheets(archive);
         if (Sheets.Count > limits.MaxSheets) throw new InvalidDataException("Workbook exceeds the sheet limit.");
+        HiddenSheets = ReadHiddenSheets(archive);
     }
 
     public IReadOnlyList<(string Name, string Path, int Index)> Sheets { get; }
+
+    /// <summary>BUG-116: indexes of sheets marked <c>state="hidden"</c> or <c>"veryHidden"</c> in the workbook.</summary>
+    public IReadOnlySet<int> HiddenSheets { get; }
+
+    IReadOnlyList<WorkbookSheetInfo> IWorkbookSheets.Sheets =>
+        Sheets.Select(sheet => new WorkbookSheetInfo(sheet.Index, sheet.Name, HiddenSheets.Contains(sheet.Index))).ToArray();
 
     /// <summary>The workbook has external links, which are not read.</summary>
     public bool ExternalLinksIgnored => HasExternalLinks(archive);
@@ -89,13 +96,17 @@ internal sealed class XlsxWorkbookPackage : IDisposable
         var entry = archive.GetEntry(sheet.Path) ?? throw new InvalidDataException($"Sheet '{sheet.Name}' is missing.");
         using var stream = entry.Open();
         var document = XDocument.Load(stream);
-        var rows = document.Descendants(SpreadsheetNamespace + "row").ToArray();
-        if (rows.Length > limits.MaxRowsPerSheet) throw new InvalidDataException($"Sheet '{sheet.Name}' exceeds the row limit.");
+        // BUG-116: only real cells (a value or a formula) count against the limits; a sheet formatted down to row 1,048,576 or
+        // across to column XEO (Sadaf, Jahesh) is not refused for its empty, styled cells.
+        var rows = document.Descendants(SpreadsheetNamespace + "row")
+            .Select(row => row.Elements(SpreadsheetNamespace + "c").Where(HasContent).ToArray())
+            .Where(cells => cells.Length > 0)
+            .ToArray();
+        if (rows.Length > limits.MaxRowsPerSheet) throw new WorkbookSheetLimitException(sheet.Name, WorkbookSheetLimit.Rows);
         var cells = new List<XlsxCell>();
-        foreach (var row in rows)
+        foreach (var rowCells in rows)
         {
-            var rowCells = row.Elements(SpreadsheetNamespace + "c").ToArray();
-            if (rowCells.Length > limits.MaxColumnsPerSheet) throw new InvalidDataException($"Sheet '{sheet.Name}' exceeds the column limit.");
+            if (rowCells.Length > limits.MaxColumnsPerSheet) throw new WorkbookSheetLimitException(sheet.Name, WorkbookSheetLimit.Columns);
             foreach (var cell in rowCells)
             {
                 if (++parsedCells > limits.MaxParsedCells) throw new InvalidDataException("Workbook exceeds the parsed-cell limit.");
@@ -114,6 +125,20 @@ internal sealed class XlsxWorkbookPackage : IDisposable
     }
 
     public void Dispose() => archive.Dispose();
+
+    private static bool HasContent(XElement cell) =>
+        cell.Element(SpreadsheetNamespace + "v") is not null || cell.Element(SpreadsheetNamespace + "f") is not null ||
+        cell.Element(SpreadsheetNamespace + "is") is not null;
+
+    private static HashSet<int> ReadHiddenSheets(ZipArchive archive)
+    {
+        using var workbook = (archive.GetEntry("xl/workbook.xml") ?? throw new InvalidDataException("Workbook metadata is missing.")).Open();
+        return XDocument.Load(workbook).Descendants(SpreadsheetNamespace + "sheet")
+            .Select((sheet, index) => (State: (string?)sheet.Attribute("state"), Index: index))
+            .Where(sheet => sheet.State is "hidden" or "veryHidden")
+            .Select(sheet => sheet.Index)
+            .ToHashSet();
+    }
 
     public static string? ReadCellValue(XElement cell, IReadOnlyList<string> sharedStrings)
     {

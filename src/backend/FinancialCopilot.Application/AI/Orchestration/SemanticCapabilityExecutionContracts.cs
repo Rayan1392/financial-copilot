@@ -353,6 +353,10 @@ public static class SemanticBillingCompletionStatus
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard categoryCard } when categoryCard.HasRows()
             => FundCategoryListBillingPolicy.AnsweredStatus,
+        // Feature 190: a ranking card that lists a share settles at one credit.
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
+            Payload: FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard rankingCard } when rankingCard.HasRows()
+            => GreenValuationRankingBillingPolicy.AnsweredStatus,
         _ => For(result.Status)
     };
 
@@ -510,6 +514,7 @@ public static class SemanticRouteMapping
         DetectedIntent.GreenValueFundBuyers => GreenValueFundBuyersCapability.Code,
         DetectedIntent.GreenValueMajorHolderBuyers => GreenValueMajorHolderBuyersCapability.Code,
         DetectedIntent.FundCategoryList => FundCategoryListCapability.Code,
+        DetectedIntent.GreenValuationRanking => GreenValuationRankingCapability.Code,
         DetectedIntent.OptionContractAnalysis => OptionAnalyticsCapability.ContractAnalysisCode,
         DetectedIntent.OptionVolatility => OptionAnalyticsCapability.VolatilityCode,
         DetectedIntent.OptionScenario => OptionAnalyticsCapability.ScenarioCode,

@@ -55,12 +55,15 @@ Alternative (Gate A text): move all guide content to backend Markdown and make t
 
 ### 2. Web UI (slice 2, PR 2)
 
-- [ ] 2.1 API client + query hooks (`lib/help-assistant/`), sessionStorage history (≤ 6), status query.
-- [ ] 2.2 `components/app/help-assistant/` panel (desktop) and sheet (phone): starter questions, messages (plain text),
+- [x] 2.1 API client + query hooks (`lib/help-assistant/`), sessionStorage history (≤ 6), status query.
+- [x] 2.2 `components/app/help-assistant/` panel (desktop) and sheet (phone): starter questions, messages (plain text),
       link chips, 👍/👎, «پرسیدن در چت اصلی» (new chat, pre-filled, unsent), remaining counter, errors, «گفت‌وگوی تازه».
-- [ ] 2.3 Floating button in `_app.tsx` and `m.tsx` layouts (hidden when off; does not cover the composer on phone).
-- [ ] 2.4 Inline embed on `/support` and `/guide` (guest → sign-in prompt).
-- [ ] 2.5 Screenshots light/dark, 1280 px and 390 px (AC-11).
+- [x] 2.3 Floating button in the desktop `_app.tsx` layout; on the phone an app-bar button in `TopAppBar` (a floating
+      button would cover the composer), opening a bottom sheet. Both hidden when off. `GET status` is public so a
+      guest's guide page can offer «وارد شوید».
+- [x] 2.4 Inline embed on `/support` and `/guide` (guest → sign-in prompt).
+- [x] 2.5 Screenshots light/dark, 1280 px and 390 px (AC-11): project files `help-chatbot/screens/`, mockup source
+      `help-chatbot/mockup-source/`.
 
 ### 3. Corpus of all guides (slice 3, PR 3)
 

@@ -21,11 +21,13 @@ public sealed class HelpAssistantController(
     ICurrentActorContext actorContext,
     ILogger<HelpAssistantController> logger) : ControllerBase
 {
+    /// <summary>Public, so a guest's guide page knows whether to offer «وارد شوید» (FR-13); only a user gets a count.</summary>
     [HttpGet("status")]
+    [AllowAnonymous]
     public ActionResult<HelpAssistantStatusHttpResponse> Status()
     {
-        if (actorContext.Actor.UserId is not { } userId)
-            return Ok(new HelpAssistantStatusHttpResponse(false, 0));
+        if (User.Identity?.IsAuthenticated != true || actorContext.Actor.UserId is not { } userId)
+            return Ok(new HelpAssistantStatusHttpResponse(helper.Enabled, 0));
         var status = helper.Status(userId);
         return Ok(new HelpAssistantStatusHttpResponse(status.Enabled, status.RemainingToday));
     }

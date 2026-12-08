@@ -59,6 +59,14 @@ public sealed class MonthlyActivityAlertOptions
     public decimal BigNewProductShare { get; set; } = MonthlyActivitySignalThresholds.Default.BigNewProductShare;
     public int MinimumEarlierMonths { get; set; } = MonthlyActivitySignalThresholds.Default.MinimumEarlierMonths;
 
+    /// <summary>BUG-133: a report received more than this many hours after its Codal publication is announced as late.</summary>
+    public int LateAfterHours { get; set; } = 24;
+
+    /// <summary>BUG-133: a report received more than this many days after its Codal publication is not announced.</summary>
+    public int SuppressAfterDays { get; set; } = 7;
+
+    public LateReportThresholds ToLateReportThresholds() => new(LateAfterHours, SuppressAfterDays);
+
     public MonthlyActivitySignalThresholds ToThresholds() => new(
         ImportantRatio, BigAmountRatio, BigQuantityRatio, LastYearConfirmRatio, PreviousMonthConfirmRatio,
         MajorProductShare, ImportantNewProductShare, BigNewProductShare, MinimumEarlierMonths);
@@ -77,6 +85,9 @@ public sealed class MonthlyActivityAlertOptions
         && EstimateMonths is >= 1 and <= 12
         && MaxProductsInMessage is >= 1 and <= 20
         && MessageLifetimeHours is >= 1 and <= 720
+        && LateAfterHours is >= 1 and <= 720
+        && SuppressAfterDays is >= 1 and <= 60
+        && SuppressAfterDays * 24 > LateAfterHours
         && (string.IsNullOrWhiteSpace(AppUrl) || Uri.TryCreate(AppUrl, UriKind.Absolute, out _));
 }
 
@@ -103,7 +114,8 @@ public sealed record UnevaluatedMonthlyReport(
     string ProviderName,
     string ExternalCompanyId,
     DateOnly PeriodEnd,
-    string RevisionFingerprint);
+    string RevisionFingerprint,
+    DateTimeOffset? ReceivedAtUtc = null);
 
 public sealed record CompanyReportFigures(
     string? Symbol,
@@ -123,6 +135,12 @@ public interface IMonthlyActivityReportReader
 
     /// <summary>The report's product lines and those of the company's previous 12 months.</summary>
     Task<CompanyReportFigures> GetFiguresAsync(UnevaluatedMonthlyReport report, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// BUG-133: the newest Codal letter of the report's company and month published at or before the report was
+    /// received; null when none is known.
+    /// </summary>
+    Task<CodalReportPublication?> GetPublicationAsync(UnevaluatedMonthlyReport report, CancellationToken cancellationToken);
 }
 
 public enum MonthlyActivityEvaluationOrigin
@@ -147,8 +165,12 @@ public sealed record StoredMonthlyActivityEvaluation(
     CompanyMonthMeasure Measure,
     MarketMedian MarketMedian,
     IReadOnlyList<MonthlyActivitySignal> Signals,
-    DateTimeOffset EvaluatedAtUtc)
+    DateTimeOffset EvaluatedAtUtc,
+    ReportTimeliness? Timeliness = null)
 {
+    /// <summary>BUG-133: lateness of the report; unknown (normal delivery) for evaluations stored before the change.</summary>
+    public ReportTimeliness EffectiveTimeliness => Timeliness ?? ReportTimeliness.Unknown;
+
     public MonthlyActivitySignalLevel HighestLevel =>
         Signals.Count == 0 ? MonthlyActivitySignalLevel.None : Signals.Max(signal => signal.Level);
 }

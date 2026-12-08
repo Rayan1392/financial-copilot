@@ -5,6 +5,9 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
+using FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp;
+using FinancialCopilot.Domain.Financial.FundPortfolio;
+using FinancialCopilot.Domain.Financial.MonthlyReportCatchUp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -22,7 +25,7 @@ public sealed class CodalFundDisclosureClient(
     HttpClient http,
     IOptions<CodalFundPortfolioOptions> options,
     TimeProvider clock,
-    ILogger<CodalFundDisclosureClient> logger) : ICodalFundDisclosureSource
+    ILogger<CodalFundDisclosureClient> logger) : ICodalFundDisclosureSource, IMonthlyActivityLetterSource
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static DateTimeOffset _lastRequestAt = DateTimeOffset.MinValue;
@@ -84,6 +87,40 @@ public sealed class CodalFundDisclosureClient(
         }
 
         return new CodalLetterPage(letters, result.PageCount);
+    }
+
+    /// <summary>
+    /// BUG-133: one page of Codal's list of monthly activity letters («LetterType=58», verified 2026-12-08: «گزارش فعالیت
+    /// ماهانه دوره ۱ ماهه منتهی به …» of every publisher, 20 a page, newest first, same DTO). Shares this client's pacing,
+    /// timeouts and block handling, so the fund fetch and the catch-up never burst Codal together.
+    /// </summary>
+    public async Task<MonthlyActivityLetterPage> ListMonthlyActivityLettersAsync(int page, CancellationToken cancellationToken)
+    {
+        if (page < 1) throw new ArgumentOutOfRangeException(nameof(page));
+        var url = new Uri(new Uri(Settings.SearchBaseUrl),
+            $"api/search/v2/q?Audited=true&AuditorRef=-1&Category=-1&Childs=true&CompanyState=-1&CompanyType=-1&Consolidatable=true" +
+            $"&IsNotAudited=false&LetterType=58&Mains=true&NotAudited=true&NotConsolidatable=true&PageNumber={page}&Publisher=false&ReportingType=-1");
+        var body = await SendAsync(url, "application/json", cancellationToken);
+        var result = CodalSearchParser.Parse(Encoding.UTF8.GetString(body));
+        var letters = new List<MonthlyActivityLetter>(result.Letters.Count);
+        var skipped = 0;
+        foreach (var letter in result.Letters)
+        {
+            if (!CodalMonthlyActivityTitle.TryParse(letter.Title, out var period, out var correction)
+                || string.IsNullOrWhiteSpace(letter.Symbol))
+            {
+                skipped++;
+                continue;
+            }
+
+            if (letter.TracingNo <= 0) throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, "letter without TracingNo");
+            var key = CodalJalali.PublishKey(letter.PublishDateTime)
+                      ?? throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, $"publish date «{letter.PublishDateTime}» is not a Jalali date");
+            letters.Add(new MonthlyActivityLetter(letter.TracingNo, FundSecurityName.Normalize(letter.Symbol).Trim(),
+                letter.CompanyName?.Trim() ?? string.Empty, period, correction, CodalMonthlyActivityTitle.TehranToUtc(key), key));
+        }
+
+        return new MonthlyActivityLetterPage(letters, result.PageCount, skipped);
     }
 
     public async Task<IReadOnlyList<CodalAttachment>> GetAttachmentsAsync(CodalPortfolioLetter letter, CancellationToken cancellationToken)
@@ -345,5 +382,40 @@ public static class CodalFileName
 
         name = Path.GetFileName(name.Replace('\\', '/'));
         return name.Length is 0 or > 200 ? null : name;
+    }
+}
+
+/// <summary>
+/// BUG-133: a monthly activity letter is recognised by its title, «گزارش فعالیت ماهانه دوره ۱ ماهه منتهی به ۱۴۰۵/۰۸/۳۰»,
+/// with «(اصلاحیه)» on a correction. The report month is the month of the period end.
+/// </summary>
+public static class CodalMonthlyActivityTitle
+{
+    private static readonly System.Globalization.PersianCalendar Jalali = new();
+    private static readonly Regex Pattern = new(
+        @"^گزارش\s*فعالیت\s*ماهانه\s*دوره\s*1\s*ماهه\s*منتهی\s*به\s*(?<date>1[34]\d\d/\d{1,2}/\d{1,2})\s*(?<rest>.*)$",
+        RegexOptions.CultureInvariant);
+
+    public static bool TryParse(string? title, out JalaliReportMonth period, out bool isCorrection)
+    {
+        period = default;
+        isCorrection = false;
+        var text = FundSecurityName.Normalize(title).Trim();
+        var match = Pattern.Match(text);
+        if (!match.Success || !CodalJalali.TryFindDate(match.Groups["date"].Value, out var year, out var month, out _))
+            return false;
+        var rest = match.Groups["rest"].Value.Trim();
+        isCorrection = rest.Contains("اصلاحیه", StringComparison.Ordinal);
+        if (rest.Length > 0 && !isCorrection) return false;
+        period = new JalaliReportMonth(year, month);
+        return true;
+    }
+
+    /// <summary>A Codal publish key («1405/09/07 18:10:58», Tehran time, UTC+03:30 without daylight saving) as UTC.</summary>
+    public static DateTimeOffset TehranToUtc(string publishKey)
+    {
+        int Part(int start, int length) => int.Parse(publishKey.AsSpan(start, length), System.Globalization.CultureInfo.InvariantCulture);
+        var local = Jalali.ToDateTime(Part(0, 4), Part(5, 2), Part(8, 2), Part(11, 2), Part(14, 2), Part(17, 2), 0);
+        return new DateTimeOffset(local, TimeSpan.FromMinutes(210)).ToUniversalTime();
     }
 }

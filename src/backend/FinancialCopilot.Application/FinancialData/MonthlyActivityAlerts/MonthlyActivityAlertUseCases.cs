@@ -69,6 +69,7 @@ public sealed class MonthlyActivityAlertRunner(
         }
 
         var thresholds = options.ToThresholds();
+        var lateThresholds = options.ToLateReportThresholds();
 
         // The first live month needs last month's median: evaluate the months before it, without any delivery.
         foreach (var month in fresh.Select(report => ReportMonthCalendar.Of(report.PeriodEnd)).Distinct().Order())
@@ -98,8 +99,13 @@ public sealed class MonthlyActivityAlertRunner(
                 options.MinimumMarketReports);
             var evaluation = MonthlyActivitySignalPolicy.Evaluate(figures.Current, figures.History, median.Value, thresholds);
 
+            // BUG-133: a report that reached us long after Codal published it is announced as late, or not at all.
+            var timeliness = LateReportPolicy.Classify(
+                await reports.GetPublicationAsync(report, cancellationToken),
+                report.ReceivedAtUtc ?? now,
+                lateThresholds);
             var stored = await evaluations.TryAddAsync(
-                ToStored(report, month, figures, evaluation, median, MonthlyActivityEvaluationOrigin.Live),
+                ToStored(report, month, figures, evaluation, median, MonthlyActivityEvaluationOrigin.Live, timeliness),
                 cancellationToken);
             if (stored)
             {
@@ -156,10 +162,11 @@ public sealed class MonthlyActivityAlertRunner(
         CompanyReportFigures figures,
         MonthlyActivityEvaluation evaluation,
         MarketMedian median,
-        MonthlyActivityEvaluationOrigin origin) =>
+        MonthlyActivityEvaluationOrigin origin,
+        ReportTimeliness? timeliness = null) =>
         new(Guid.NewGuid(), report.ProviderName, report.ExternalCompanyId, figures.Symbol, figures.CompanyName,
             report.PeriodEnd, month, report.RevisionFingerprint, origin, evaluation.Measure, median,
-            evaluation.Signals, timeProvider.GetUtcNow());
+            evaluation.Signals, timeProvider.GetUtcNow(), timeliness);
 
     // ── 2. Fan-out ───────────────────────────────────────────────────────────
 
@@ -170,6 +177,13 @@ public sealed class MonthlyActivityAlertRunner(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var reason = FirstMessageReason;
+            if (evaluation.EffectiveTimeliness.Delivery == ReportDeliveryClass.Suppressed)
+            {
+                // Stored before the persistence marked it completed (it normally never waits); nobody is told.
+                await evaluations.MarkFanOutCompletedAsync(evaluation.Id, timeProvider.GetUtcNow(), cancellationToken);
+                continue;
+            }
+
             var previous = await evaluations.GetPreviousRevisionAsync(evaluation, cancellationToken);
             if (previous is not null)
             {

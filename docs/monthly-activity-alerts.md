@@ -91,6 +91,47 @@ messages queued, cap and no-credit stops, charged, not delivered, unpaid, in-app
   or a message past the 2,000-character body limit of «پیام‌ها» (the composer is written to stay well under it).
 - `not_evaluated` rows are reports with fewer than six earlier months or without product lines.
 
+## Late reports and the Codal catch-up (BUG-133)
+
+Monthly reports otherwise reach us only through the Noavaran channel posts (Feature 133) or a manual admin fetch; a
+missing or failed post was never retried, and no stored report knew its Codal publish time. Since BUG-133
+([change](../specs/175-monthly-production-sales-alerts/changes/late-monthly-reports/user-story.md)):
+
+- `MonthlyReportCatchUpWorker` (Worker host) reads Codal's market-wide list of monthly activity letters
+  (`LetterType=58`, newest first, through the fund Codal client: same pacing, timeouts and block handling) every
+  `MonthlyReportCatchUp:IntervalSeconds` (1800), down to the newest letter of the previous complete pass or
+  `LookbackDays` (10; the first pass `InitialLookbackDays`, 25). Each letter is stored once in
+  `MonthlyReportPublications` (TracingNo, symbol, company, Jalali month, correction, publish time).
+- A letter is first checked `GraceMinutes` (20) after publication, leaving room for the channel post. If the report is
+  missing it is fetched with the single-company direct ingestion (the Feature 133 path), at most `MaxFetchesPerPass` (20)
+  companies a pass. A fetch that does not bring it is retried after 30 min, 1, 2, 4, 8 h, then every 12 h, until
+  `GiveUpAfterHours` (72) after publication (`GaveUp`, one warning).
+- Feature 175 takes, for each live report, the newest letter of its company and month published before the report was
+  received. Received within `MonthlyActivityAlerts:LateAfterHours` (24) of publication: normal message. Within
+  `SuppressAfterDays` (7): message with «این گزارش … در کدال منتشر شده و با تأخیر به دست ما رسیده است.». Later: stored
+  and counted in the market median, never announced or charged (`Delivery = 'Suppressed'`). When the first report we
+  stored came from a correction letter, the message says «این پیام بر پایه‌ی اصلاحیه‌ی گزارش این ماه است.». A report
+  without a known letter is announced as before.
+
+| Setting | Env var | Default |
+|---|---|---|
+| `MonthlyReportCatchUp:Enabled` | `MONTHLY_REPORT_CATCHUP_ENABLED` | false |
+| `MonthlyReportCatchUp:IntervalSeconds`, `LookbackDays`, `InitialLookbackDays`, `MaxPagesPerPass`, `MaxFetchesPerPass`, `GraceMinutes`, `GiveUpAfterHours` | `MonthlyReportCatchUp__…` | 1800, 10, 25, 60, 20, 20, 72 |
+| `MonthlyActivityAlerts:LateAfterHours`, `SuppressAfterDays` | `MonthlyActivityAlerts__…` | 24, 7 |
+
+Turning it on: set `MONTHLY_REPORT_CATCHUP_ENABLED=true` and recreate the worker. The log line
+«Monthly report catch-up: pages …» appears every pass. Read-only checks:
+
+```sql
+-- Letters by status (Waiting/GaveUp are reports the provider has not returned).
+SELECT "Status", count(*), min("PublishedAtUtc") FROM "MonthlyReportPublications" GROUP BY 1 ORDER BY 1;
+-- Live evaluations by delivery class since the switch.
+SELECT "Delivery", count(*), max("LateHours") FROM "MonthlyActivityEvaluations"
+WHERE "Origin" = 'Live' AND "EvaluatedAtUtc" > now() - interval '7 days' GROUP BY 1;
+```
+
+Turning it off stops the worker at the next start; letters and evaluation columns stay and change nothing.
+
 ## Known limits
 
 - A report among the first thirty of its month is measured against the previous month's market median.

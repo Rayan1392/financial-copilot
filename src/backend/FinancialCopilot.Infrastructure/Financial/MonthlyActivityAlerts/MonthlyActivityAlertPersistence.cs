@@ -39,9 +39,26 @@ public sealed class EfCoreMonthlyActivityReportReader(FinancialIngestionDbContex
             .ThenBy(report => report.ExternalCompanyId)
             .Take(take)
             .Select(report => new UnevaluatedMonthlyReport(
-                report.ProviderName, report.ExternalCompanyId, report.PeriodEnd, report.RevisionFingerprint))
+                report.ProviderName, report.ExternalCompanyId, report.PeriodEnd, report.RevisionFingerprint,
+                report.LastSynchronizedAt))
             .ToListAsync(cancellationToken);
         return rows;
+    }
+
+    public async Task<CodalReportPublication?> GetPublicationAsync(
+        UnevaluatedMonthlyReport report, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        if (report.ReceivedAtUtc is not { } receivedAt) return null;
+        var month = ReportMonthCalendar.Of(report.PeriodEnd);
+        var row = await dbContext.MonthlyReportPublications.AsNoTracking()
+            .Where(letter => letter.ExternalCompanyId == report.ExternalCompanyId
+                             && letter.JalaliYear == month.Year && letter.JalaliMonth == month.Month
+                             && letter.PublishedAtUtc <= receivedAt)
+            .OrderByDescending(letter => letter.PublishedAtUtc)
+            .Select(letter => new { letter.CodalTracingNo, letter.PublishedAtUtc, letter.IsCorrection })
+            .FirstOrDefaultAsync(cancellationToken);
+        return row is null ? null : new CodalReportPublication(row.CodalTracingNo, row.PublishedAtUtc, row.IsCorrection);
     }
 
     public async Task<IReadOnlyList<UnevaluatedMonthlyReport>> GetUnevaluatedReportsOfMonthAsync(
@@ -176,8 +193,14 @@ public sealed class EfCoreMonthlyActivityEvaluationStore(FinancialIngestionDbCon
             HighestLevel = (int)evaluation.HighestLevel,
             RuleVersion = RuleVersion,
             EvaluatedAtUtc = evaluation.EvaluatedAtUtc,
-            // Only a live evaluation with a signal waits for fan-out.
+            CodalPublishedAtUtc = evaluation.Timeliness?.Publication?.PublishedAtUtc,
+            CodalTracingNo = evaluation.Timeliness?.Publication?.TracingNo,
+            BasedOnCorrection = evaluation.Timeliness?.Publication?.IsCorrection ?? false,
+            LateHours = evaluation.Timeliness?.LateHours,
+            Delivery = evaluation.EffectiveTimeliness.Delivery.ToString(),
+            // Only a live evaluation with a signal waits for fan-out; BUG-133: a suppressed (too late) one never does.
             FanOutCompletedAtUtc = evaluation.Origin == MonthlyActivityEvaluationOrigin.Live && evaluation.Signals.Count > 0
+                                   && evaluation.EffectiveTimeliness.Delivery != ReportDeliveryClass.Suppressed
                 ? null
                 : evaluation.EvaluatedAtUtc,
             Signals = evaluation.Signals.Select(signal => new MonthlyActivitySignalRow
@@ -317,7 +340,16 @@ public sealed class EfCoreMonthlyActivityEvaluationStore(FinancialIngestionDbCon
                     signal.NormalizedTitle is null ? null : new ProductLineKey(signal.NormalizedTitle, signal.NormalizedUnit ?? string.Empty),
                     signal.ProductTitle, signal.ProductUnit, signal.Ratio, signal.PreviousMonthRatio, signal.LastYearRatio))
                 .ToArray(),
-            row.EvaluatedAtUtc);
+            row.EvaluatedAtUtc,
+            ToTimeliness(row));
+
+    private static ReportTimeliness ToTimeliness(MonthlyActivityEvaluationRow row) =>
+        row.CodalPublishedAtUtc is { } published && row.CodalTracingNo is { } tracingNo
+            ? new ReportTimeliness(
+                new CodalReportPublication(tracingNo, published, row.BasedOnCorrection),
+                row.LateHours,
+                Enum.TryParse<ReportDeliveryClass>(row.Delivery, out var delivery) ? delivery : ReportDeliveryClass.Normal)
+            : ReportTimeliness.Unknown;
 
     /// <summary>Keeps a ratio inside numeric(18,6); a product that starts from almost nothing can exceed it.</summary>
     private static decimal? Bounded(decimal? value) =>

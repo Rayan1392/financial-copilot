@@ -106,6 +106,59 @@ public sealed class MonthlyActivityAlerts175PostgreSqlTests(PostgreSqlIntegratio
     }
 
     [SkippableFact]
+    public async Task Bug133_TheCodalLetterDecidesLateness_TooLateIsNotAnnounced()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateContext();
+        SeedMarket(db);
+        // Each current report is received at Now - 1 h.
+        SeedCompany(db, "ontime", currentAmount: 2500m);
+        SeedCompany(db, "late", currentAmount: 2600m);
+        SeedCompany(db, "toolate", currentAmount: 2700m);
+        SeedCompany(db, "unknown", currentAmount: 2800m);
+        var received = Now.AddHours(-1);
+        AddLetter(db, 101, "ontime", received.AddHours(-2), correction: false);
+        AddLetter(db, 102, "late", received.AddDays(-3), correction: true);
+        AddLetter(db, 103, "toolate", received.AddDays(-9), correction: false);
+        // A letter published after the report was received belongs to a later revision: ignored.
+        AddLetter(db, 104, "unknown", received.AddMinutes(10), correction: true);
+        var everything = Subscribe(db, MonthlyActivityAlertScope.AllCompanies, MonthlyActivityAlertMode.BigMoves);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await Runner(db, new CountingCredits()).RunAsync(default);
+
+        var live = await db.MonthlyActivityEvaluations.AsNoTracking()
+            .Where(row => row.Origin == "Live" && row.HighestLevel > 0)
+            .ToDictionaryAsync(row => row.ExternalCompanyId);
+        Assert.Equal(("Normal", 2, 101L, false), (live["ontime"].Delivery, live["ontime"].LateHours!.Value, live["ontime"].CodalTracingNo!.Value, live["ontime"].BasedOnCorrection));
+        Assert.Equal(("Late", 72, true), (live["late"].Delivery, live["late"].LateHours!.Value, live["late"].BasedOnCorrection));
+        Assert.Equal(("Suppressed", 216), (live["toolate"].Delivery, live["toolate"].LateHours!.Value));
+        Assert.NotNull(live["toolate"].FanOutCompletedAtUtc);
+        Assert.Equal(("Normal", (long?)null), (live["unknown"].Delivery, live["unknown"].CodalTracingNo));
+
+        var deliveries = await db.MonthlyActivityAlertDeliveries.AsNoTracking().Where(row => row.ActorId == everything).ToListAsync();
+        Assert.Equal(["late", "ontime", "unknown"], deliveries.Select(row => row.ExternalCompanyId).Order());
+        var intents = await db.NotificationIntents.AsNoTracking().Where(row => row.ActorId == everything).ToListAsync();
+        var renderer = new MonthlyActivityAlertTextRenderer();
+        var lateText = renderer.Render(MonthlyActivityAlertEventTypes.Alert, "late",
+            intents.Single(row => row.EntityKey == "late").PayloadJson);
+        Assert.Contains("با تأخیر به دست ما رسیده است", lateText);
+        Assert.Contains("بر پایه‌ی اصلاحیه‌ی گزارش این ماه", lateText);
+        var onTimeText = renderer.Render(MonthlyActivityAlertEventTypes.Alert, "ontime",
+            intents.Single(row => row.EntityKey == "ontime").PayloadJson);
+        Assert.DoesNotContain("با تأخیر", onTimeText);
+    }
+
+    private static void AddLetter(FinancialIngestionDbContext db, long tracingNo, string company, DateTimeOffset published, bool correction) =>
+        db.MonthlyReportPublications.Add(new MonthlyReportPublicationRow
+        {
+            Id = Guid.NewGuid(), CodalTracingNo = tracingNo, Symbol = $"نماد {company}", CompanyName = $"شرکت {company}",
+            ExternalCompanyId = company, JalaliYear = Year, JalaliMonth = Month, IsCorrection = correction,
+            PublishedAtUtc = published, Status = "Stored", CreatedAtUtc = Now, UpdatedAtUtc = Now
+        });
+
+    [SkippableFact]
     public async Task TheSpendingCapStopsMessages_WithOneFreeNoticeAMonth()
     {
         await using var database = await fixture.CreateDatabaseAsync();

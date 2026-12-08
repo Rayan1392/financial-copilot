@@ -85,16 +85,16 @@ retried, and no stored report knows its Codal publish time. See the design propo
 
 ## Acceptance Criteria
 
-- [ ] AC-01 A letter on Codal whose report we do not have is fetched within one pass, and the report row and an evaluation exist afterwards (integration test with fake Codal source and fake ingestion).
-- [ ] AC-02 A letter already delivered by Feature 133 causes no vendor call.
-- [ ] AC-03 Provider without data: the letter waits with the backoff schedule and becomes `GaveUp` after 72 h; never more than `MaxFetchesPerPass` calls per pass.
-- [ ] AC-04 Codal block / malformed response: pass ends, warning logged, stop point not moved, next pass retries.
-- [ ] AC-05 Unknown symbol or non-eligible company: `Unresolved`/`NotEligible`, no fetch.
-- [ ] AC-06 A report stored 2 days after its Codal publish time alerts with the «با تأخیر» line; one stored 9 days after (بپیوند case) is evaluated, fan-out completed, no delivery, no charge.
-- [ ] AC-07 غالبر case: first stored version comes from a correction letter → the message has the «بر پایه‌ی اصلاحیه» line and no «اصلاحیه:» line.
-- [ ] AC-08 Report with no known letter behaves exactly as today (regression tests of Feature 175 pass unchanged).
-- [ ] AC-09 Title parser accepts the verified titles (with/without «(اصلاحیه)», Persian digits) and rejects others.
-- [ ] AC-10 With `Enabled=false` nothing runs and no table is read by the worker.
+- [x] AC-01 A letter on Codal whose report we do not have is fetched within one pass, and the report row and an evaluation exist afterwards (integration test with fake Codal source and fake ingestion).
+- [x] AC-02 A letter already delivered by Feature 133 causes no vendor call.
+- [x] AC-03 Provider without data: the letter waits with the backoff schedule and becomes `GaveUp` after 72 h; never more than `MaxFetchesPerPass` calls per pass.
+- [x] AC-04 Codal block / malformed response: pass ends, warning logged, stop point not moved, next pass retries.
+- [x] AC-05 Unknown symbol or non-eligible company: `Unresolved`/`NotEligible`, no fetch.
+- [x] AC-06 A report stored 2 days after its Codal publish time alerts with the «با تأخیر» line; one stored 9 days after (بپیوند case) is evaluated, fan-out completed, no delivery, no charge.
+- [x] AC-07 غالبر case: first stored version comes from a correction letter → the message has the «بر پایه‌ی اصلاحیه» line and no «اصلاحیه:» line.
+- [x] AC-08 Report with no known letter behaves exactly as today (regression tests of Feature 175 pass unchanged).
+- [x] AC-09 Title parser accepts the verified titles (with/without «(اصلاحیه)», Persian digits) and rejects others.
+- [x] AC-10 With `Enabled=false` nothing runs and no table is read by the worker.
 - [ ] AC-11 After deploy and switch-on in production, the first pass stores the Aban 1405 letters, and the owner sees no alert older than 7 days (checked read-only by query, owner runs the switch).
 
 ## Assumptions

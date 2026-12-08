@@ -42,6 +42,8 @@ public static partial class FinancialStatementTableIntentRules
     ];
 
     private const string BareStatementOfPositionAlias = "صورت وضعیت";
+    private const string InterpretCue = "تفسیر";
+    private const string AnalysisCanonical = "تحلیل";
 
     private const string OtherStatementHeadGuard = @"(?!\s*(?:جریان|سود|درآمد|عملکرد|تغییرات))";
 
@@ -63,6 +65,10 @@ public static partial class FinancialStatementTableIntentRules
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 
+        // BUG-135: «تفسیر» asks for the same thing as «تحلیل» («ترازنامه X را تفسیر کن» is the Feature 162
+        // interpretation suggestion typed by hand). Without this the word stayed in the company hint («رمپنا تفسیر»).
+        normalized = Regex.Replace(normalized, $"(?<![\\p{{L}}\\p{{N}}]){InterpretCue}(?![\\p{{L}}\\p{{N}}])", AnalysisCanonical,
+            RegexOptions.CultureInvariant);
         return normalized;
     }
 

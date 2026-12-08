@@ -28,7 +28,8 @@ public static partial class FinancialStatementTableIntentRules
                              ContainsAny(normalized, "trend", "\u0631\u0648\u0646\u062f") || ContainsAny(normalized,
             "\u062c\u062f\u0648\u0644", "\u06af\u0632\u0627\u0631\u0634", "\u0635\u0648\u0631\u062a \u0633\u0648\u062f", "\u0635\u0648\u0631\u062a \u062f\u0631\u0622\u0645\u062f", "\u062c\u062f\u0648\u0644 \u062f\u0631\u0622\u0645\u062f", "\u0686\u0642\u062f\u0631", "\u0628\u0648\u062f\u0647", "\u0686\u0637\u0648\u0631 \u0628\u0648\u062f\u0647", "\u0622\u062e\u0631\u06cc\u0646",
             "table", "report", "show", "display", "give me", "latest", "last");
-        var hasAnalysisIntent = ContainsAny(normalized, "تحلیل", "بررسی", "ارزیابی", "analyze", "analyse", "analysis", "review");
+        // BUG-135: «تفسیر» («صورت سود و زیان X را تفسیر کن») is an analysis request like «تحلیل».
+        var hasAnalysisIntent = ContainsAny(normalized, "تحلیل", "تفسیر", "بررسی", "ارزیابی", "analyze", "analyse", "analysis", "review");
         if (hasIncomeStatement)
             return hasTableIntent && (!hasAnalysisIntent || ContainsAny(normalized,
                 "\u06af\u0632\u0627\u0631\u0634", "\u062c\u062f\u0648\u0644", "table", "report", "show", "display"));

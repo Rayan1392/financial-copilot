@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.79.0] - 2026-12-08
+
 ### Fixed
 
 - راهنمای ساپیو و صفحه‌های دیگر: اگر صفحه در زبانهٔ تازه باز می‌شد و هم‌زمان نشست شما تازه‌سازی می‌شد، گاهی روی «در حال دریافت…» می‌ماند با اینکه داده رسیده بود. حالا داده در هر حال نمایش داده می‌شود.
@@ -1238,7 +1240,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.78.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.79.0...develop
+[1.79.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.77.0...v1.78.0
 [1.77.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.75.0...v1.76.0

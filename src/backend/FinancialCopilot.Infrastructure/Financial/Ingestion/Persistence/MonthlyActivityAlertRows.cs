@@ -30,6 +30,15 @@ public sealed class MonthlyActivityEvaluationRow
     public string RuleVersion { get; set; } = string.Empty;
     public DateTimeOffset EvaluatedAtUtc { get; set; }
     public DateTimeOffset? FanOutCompletedAtUtc { get; set; }
+
+    /// <summary>BUG-133: Codal publication of the report, when known.</summary>
+    public DateTimeOffset? CodalPublishedAtUtc { get; set; }
+    public long? CodalTracingNo { get; set; }
+    public bool BasedOnCorrection { get; set; }
+    public int? LateHours { get; set; }
+
+    /// <summary>BUG-133: Normal | Late | Suppressed.</summary>
+    public string Delivery { get; set; } = "Normal";
     public List<MonthlyActivitySignalRow> Signals { get; set; } = [];
 }
 
@@ -107,6 +116,8 @@ public sealed class MonthlyActivityEvaluationRowConfiguration : IEntityTypeConfi
         builder.Property(row => row.Average12MonthSalesAmount).HasPrecision(28, 4);
         builder.Property(row => row.RatioToAverage).HasPrecision(18, 6);
         builder.Property(row => row.MarketMedian).HasPrecision(18, 6);
+        builder.Property(row => row.Delivery).HasMaxLength(16).IsRequired().HasDefaultValue("Normal");
+        builder.Property(row => row.BasedOnCorrection).HasDefaultValue(false);
         builder.HasIndex(row => new { row.ProviderName, row.ExternalCompanyId, row.PeriodEnd, row.RevisionFingerprint }).IsUnique();
         builder.HasIndex(row => row.MonthOrdinal);
         builder.HasIndex(row => row.FanOutCompletedAtUtc)

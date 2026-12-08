@@ -199,6 +199,8 @@ services:
         MonthlyActivityAlerts__DeliveryEnabled: ${MONTHLY_ACTIVITY_ALERTS_DELIVERY_ENABLED:-false}
         MonthlyActivityAlerts__InAppEnabled: ${MONTHLY_ACTIVITY_ALERTS_IN_APP_ENABLED:-false}
         MonthlyActivityAlerts__AppUrl: ${MONTHLY_ACTIVITY_ALERTS_APP_URL:-}
+        # BUG-133: Codal-driven catch-up of monthly production/sales reports (worker); off until the owner turns it on.
+        MonthlyReportCatchUp__Enabled: ${MONTHLY_REPORT_CATCHUP_ENABLED:-false}
         # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
         ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}
         # Feature 168: option comparison answers. Off until an operator turns the switch on. The

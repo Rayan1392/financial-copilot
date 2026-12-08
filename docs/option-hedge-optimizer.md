@@ -144,8 +144,12 @@ The menu item also needs the listed-options lookup of Feature 168 (`OptionAnswer
 
 ## Billing
 
-One credit (`OptionHedgeAnswered`) when some expiry has a maximum-protection hedge with contracts, `Optimal` or
-`WithinGap`. Questions, no-data answers and answers without any contract are free.
+Three credits (`OptionHedgeAnswered`, `OptionAnalyticsBillingPolicy.HedgeCreditsPerAnswer`; change
+`specs/188-protective-put-planner/changes/hedge-beta-launch`, owner 2026-12-08; was one) when some expiry has a
+maximum-protection hedge with contracts, `Optimal` or `WithinGap`. Questions, no-data answers and answers without any
+contract are free. When the question names a symbol and a holding, the V2 workflow raises the credit hold to three
+before the optimizer runs (`HedgeRequiredCredits`), so a user without three credits is stopped before the solver
+work; a clarification for a missing holding takes no hold beyond the usual one.
 
 ## Operations
 

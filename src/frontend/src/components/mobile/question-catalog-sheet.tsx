@@ -139,9 +139,13 @@ export function QuestionCatalogSheet({
                     .getElementById(topicElementId(topic.id))
                     ?.scrollIntoView?.({ block: "start" })
                 }
-                className="flex min-h-11 shrink-0 items-center rounded-full bg-surface px-4 text-m-sub font-medium text-foreground ring-1 ring-hairline active:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40"
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-4 text-m-sub font-medium text-foreground ring-1 ring-hairline active:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40"
+                data-testid="question-topic-chip"
               >
                 {topic.title}
+                {/* The same marks as the desktop topic chips, so a new or experimental topic is visible before scrolling. */}
+                {topic.isNew && <QuestionNewMark />}
+                {topic.experimentalNote && <TopicExperimentalMark />}
               </button>
             ))}
           </nav>

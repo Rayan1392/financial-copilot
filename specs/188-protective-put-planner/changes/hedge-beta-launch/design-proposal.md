@@ -1,6 +1,6 @@
 # Change: protective put hedge as a «تازه / آزمایشی» feature at 3 credits (Feature 188)
 
-Status: **Proposed — not approved** (Gate A and Gate B together)
+Status: **Approved** — Gates A and B together, by the owner on 2026-12-08 (card «تأیید طرح و برنامه»); OQ-434 as proposed.
 
 ## Feature Folder   `188-protective-put-planner/changes/hedge-beta-launch`
 ## Layers / Area    backend · frontend · Billing · AI (question catalog)

@@ -24,6 +24,9 @@ public sealed class HelpAssistantOptions
 
     public int MaxOutputTokens { get; set; } = 1500;
     public int TimeoutSeconds { get; set; } = 20;
+
+    /// <summary>Repeats of the same model after a quick refusal such as OpenAI's region 403 (BUG-136); 0 = none.</summary>
+    public int QuickRefusalRetries { get; set; } = 4;
     public int DailyLimitPerUser { get; set; } = 30;
     public int BurstPerMinute { get; set; } = 5;
     public int GlobalDailyLimit { get; set; } = 3000;
@@ -46,6 +49,7 @@ public sealed class HelpAssistantOptions
         Fallback.Validate("HelpAssistant:Fallback", required: false);
         Range(MaxOutputTokens, 100, 4000, nameof(MaxOutputTokens));
         Range(TimeoutSeconds, 2, 60, nameof(TimeoutSeconds));
+        Range(QuickRefusalRetries, 0, 6, nameof(QuickRefusalRetries));
         Range(DailyLimitPerUser, 0, 1000, nameof(DailyLimitPerUser));
         Range(BurstPerMinute, 1, 120, nameof(BurstPerMinute));
         Range(GlobalDailyLimit, 0, 1_000_000, nameof(GlobalDailyLimit));

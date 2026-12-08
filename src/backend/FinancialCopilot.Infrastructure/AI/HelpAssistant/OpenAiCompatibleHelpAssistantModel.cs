@@ -18,6 +18,7 @@ public sealed class OpenAiCompatibleHelpAssistantModel(IHttpClientFactory httpCl
 {
     public const string PrimaryClient = "HelpAssistant.Primary";
     public const string FallbackClient = "HelpAssistant.Fallback";
+    internal const string RegionRefusalCode = "unsupported_country_region_territory";
 
     public async Task<HelpModelReply> CompleteAsync(
         HelpModelTarget target, IReadOnlyList<HelpPromptMessage> messages, CancellationToken cancellationToken)
@@ -62,7 +63,11 @@ public sealed class OpenAiCompatibleHelpAssistantModel(IHttpClientFactory httpCl
                 var status = (int)response.StatusCode;
                 var retryable = response.StatusCode == HttpStatusCode.TooManyRequests || status >= 500;
                 var code = ErrorCode(body);
-                throw new HelpModelException(code is null ? $"http_{status}" : $"http_{status}:{code}", retryable);
+                // BUG-136: OpenAI refuses some calls from the production IP by region and accepts the same call a moment
+                // later, so that refusal is repeated (bounded) and may also go to the fallback.
+                var regionRefusal = response.StatusCode == HttpStatusCode.Forbidden && code == RegionRefusalCode;
+                throw new HelpModelException(code is null ? $"http_{status}" : $"http_{status}:{code}",
+                    retryable || regionRefusal, quickRefusal: regionRefusal);
             }
 
             return responsesApi ? ReadResponses(body, settings) : Read(body, settings);

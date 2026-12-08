@@ -157,11 +157,42 @@ public interface IHelpAssistantModel
 /// A failed model call. <see cref="Retryable"/> (timeout, 429, 5xx, network) lets the use case try the fallback once;
 /// a 4xx or an unreadable answer does not.
 /// </summary>
-public sealed class HelpModelException(string reason, bool retryable, Exception? inner = null)
+public sealed class HelpModelException(string reason, bool retryable, Exception? inner = null, bool quickRefusal = false)
     : Exception($"Help assistant model call failed: {reason}", inner)
 {
     public string Reason { get; } = reason;
     public bool Retryable { get; } = retryable;
+
+    /// <summary>
+    /// A fast refusal that a repeat of the same call often passes (BUG-136: OpenAI answers some calls from the
+    /// production IP with 403 unsupported_country_region_territory and the same call moments later with 200). The same
+    /// target is asked again up to <see cref="HelpAssistantOptions.QuickRefusalRetries"/> times before any fallback.
+    /// </summary>
+    public bool QuickRefusal { get; } = quickRefusal;
+}
+
+/// <summary>One model call, repeated on a quick refusal (bounded, short jittered pause); other failures pass through.</summary>
+public static class HelpModelCalls
+{
+    public static async Task<HelpModelReply> CompleteAsync(
+        IHelpAssistantModel model,
+        HelpModelTarget target,
+        IReadOnlyList<HelpPromptMessage> messages,
+        int quickRefusalRetries,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await model.CompleteAsync(target, messages, cancellationToken);
+            }
+            catch (HelpModelException exception) when (exception.QuickRefusal && attempt < quickRefusalRetries)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(200 + Random.Shared.Next(0, 300)), cancellationToken);
+            }
+        }
+    }
 }
 
 /// <summary>A stored helper exchange (FR-10).</summary>

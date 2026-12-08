@@ -484,7 +484,15 @@ public sealed class HelpAssistant194Tests
             new OpenAiCompatibleHelpAssistantModel(new SingleClientFactory(refused), openAi)
                 .CompleteAsync(HelpModelTarget.Primary, [new HelpPromptMessage(null, "s")], CancellationToken.None));
         Assert.Equal("http_403:unsupported_country_region_territory", failure.Reason);
-        Assert.False(failure.Retryable);
+        Assert.True(failure.Retryable);
+        Assert.True(failure.QuickRefusal);
+
+        var otherForbidden = new RecordingHandler(HttpStatusCode.Forbidden, """{"error":{"code":"insufficient_permissions"}}""");
+        var permanent = await Assert.ThrowsAsync<HelpModelException>(() =>
+            new OpenAiCompatibleHelpAssistantModel(new SingleClientFactory(otherForbidden), openAi)
+                .CompleteAsync(HelpModelTarget.Primary, [new HelpPromptMessage(null, "s")], CancellationToken.None));
+        Assert.False(permanent.Retryable);
+        Assert.False(permanent.QuickRefusal);
     }
 
     [Theory]
@@ -495,6 +503,35 @@ public sealed class HelpAssistant194Tests
     [InlineData("not json", null)]
     public void Adapter_KeepsOnlyTheProvidersErrorCode(string body, string? expected) =>
         Assert.Equal(expected, OpenAiCompatibleHelpAssistantModel.ErrorCode(body));
+
+    // ---- BUG-136: OpenAI's intermittent region refusal ----
+
+    [Fact]
+    public async Task QuickRefusal_IsRepeatedOnTheSameModelThenAnswered()
+    {
+        var harness = new Harness();
+        harness.Model.Fail(new HelpModelException("http_403:unsupported_country_region_territory", true, quickRefusal: true));
+        harness.Model.Fail(new HelpModelException("http_403:unsupported_country_region_territory", true, quickRefusal: true));
+        harness.Model.Reply(Valid);
+
+        var result = await harness.Helper.AskAsync(Ask("آپشن کجاست؟"), CancellationToken.None);
+
+        Assert.Equal(HelpOutcomes.Answered, result.Outcome);
+        Assert.Equal([HelpModelTarget.Primary, HelpModelTarget.Primary, HelpModelTarget.Primary], harness.Model.Calls);
+    }
+
+    [Fact]
+    public async Task QuickRefusal_RepeatsAreBounded()
+    {
+        var harness = new Harness(options => options.QuickRefusalRetries = 1);
+        harness.Model.Fail(new HelpModelException("http_403:unsupported_country_region_territory", true, quickRefusal: true));
+        harness.Model.Fail(new HelpModelException("http_403:unsupported_country_region_territory", true, quickRefusal: true));
+
+        var result = await harness.Helper.AskAsync(Ask("آپشن کجاست؟"), CancellationToken.None);
+
+        Assert.Equal(HelpOutcomes.ModelFailed, result.Outcome);
+        Assert.Equal(2, harness.Model.Calls.Count);
+    }
 
     // ---- Helpers ----
 

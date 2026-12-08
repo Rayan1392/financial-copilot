@@ -112,6 +112,32 @@ public sealed class EfCoreCodalFetchStore(FinancialProviderDbContext db, ILogger
         db.ChangeTracker.Clear();
     }
 
+    public async Task<CodalFetchItem?> GetItemAsync(Guid itemId, CancellationToken cancellationToken)
+    {
+        var item = await db.FundPortfolioCodalFetchItems.AsNoTracking().FirstOrDefaultAsync(row => row.Id == itemId, cancellationToken);
+        return item is null ? null : new CodalFetchItem(item.Id, item.RunId, item.TracingNo, item.AttachmentId, item.CodalSymbol,
+            item.AttachmentDescription, item.PeriodEndJalali, item.IsCorrection, item.FundId, item.FundSymbol, item.Outcome, item.Message,
+            item.ReportId, item.Revision, item.UnresolvedCount, item.LetterUrl, item.CreatedAtUtc);
+    }
+
+    public async Task<bool> UpdateUnsettledItemAsync(CodalFetchItem item, CancellationToken cancellationToken)
+    {
+        var settled = CodalFetchOutcomes.IsSettled(item.Outcome);
+        var fundSymbol = item.FundSymbol is null ? null : Truncate(item.FundSymbol, 64);
+        var message = item.Message is null ? null : Truncate(item.Message, 1000);
+        var updated = await db.FundPortfolioCodalFetchItems.Where(row => row.Id == item.Id && !row.IsSettled)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.FundId, item.FundId)
+                .SetProperty(row => row.FundSymbol, fundSymbol)
+                .SetProperty(row => row.Outcome, item.Outcome)
+                .SetProperty(row => row.IsSettled, settled)
+                .SetProperty(row => row.Message, message)
+                .SetProperty(row => row.ReportId, item.ReportId)
+                .SetProperty(row => row.Revision, item.Revision)
+                .SetProperty(row => row.UnresolvedCount, item.UnresolvedCount), cancellationToken);
+        return updated == 1;
+    }
+
     public async Task<IReadOnlySet<string>> GetSettledKeysAsync(IReadOnlyCollection<long> tracingNos, CancellationToken cancellationToken)
     {
         if (tracingNos.Count == 0) return new HashSet<string>();

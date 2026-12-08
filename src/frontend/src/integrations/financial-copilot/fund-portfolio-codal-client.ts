@@ -105,12 +105,23 @@ export const fundPortfolioCodalApi = {
     financialCopilotApi<CodalFetchRunView>(`${base}/runs/${encodeURIComponent(runId)}`),
   funds: () => financialCopilotApi<CodalFund[]>(`${base}/funds`),
   schedule: () => financialCopilotApi<CodalSchedule>(`${base}/schedule`),
+  /** BUG-127: the admin's fund for a review row; the server downloads that workbook again and imports it. */
+  assign: (itemId: string, fundId: string) =>
+    financialCopilotApi<CodalFetchItem>(
+      `${base}/items/${encodeURIComponent(itemId)}/assign`,
+      json("POST", { fundId }),
+    ),
   setCodalSymbol: (fundId: string, codalSymbol: string | null) =>
     financialCopilotApi<void>(
       `${base}/funds/${encodeURIComponent(fundId)}/codal-symbol`,
       json("PUT", { codalSymbol }),
     ),
 };
+
+/** BUG-127: rows the admin can give a fund by hand («صندوق تشخیص داده نشد», «صندوق ثبت نشده»). */
+export const isAssignable = (item: CodalFetchItem) =>
+  (item.outcome === "FundNotDetected" || item.outcome === "FundNotRegistered") &&
+  item.attachmentId.length > 0;
 
 export const isActiveRun = (run: CodalFetchRun | null | undefined) =>
   run?.status === "Queued" || run?.status === "Running";

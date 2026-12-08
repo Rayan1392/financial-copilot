@@ -2265,7 +2265,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.ICodalFetchStore,
             FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.EfCoreCodalFetchStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchAdminUseCases>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.ICodalFundUnitCatalog, EfCoreFundSecurityCatalog>();
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.IFundWorkbookTextReader,
+            FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.WorkbookTextReader>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchRunner>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchAssignUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchCycle>();
     }
 

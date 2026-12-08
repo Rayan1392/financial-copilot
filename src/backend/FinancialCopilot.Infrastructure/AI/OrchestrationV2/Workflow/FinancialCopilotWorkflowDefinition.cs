@@ -3331,7 +3331,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             AiWorkloadCapabilities.RequiredFor(AiWorkloadKind.ResearchTool),
             request.CorrelationId);
 
-        return providerResolver.ResolveCandidates(selectionRequest).FirstOrDefault()
+        // Feature 195 (FR-7): the run may fall back once on its first call, then stays on the provider that answered.
+        return PinnedFallbackAiModelClient.Create(providerResolver.ResolveCandidates(selectionRequest))
             ?? throw new AiModelProviderException(
                 AiExecutionStatus.CapabilityUnavailable,
                 "compatible_provider_not_configured",

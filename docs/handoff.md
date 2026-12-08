@@ -111,6 +111,7 @@ config keys (`ProductGuide__Enabled`); `.env.example` lists them. Last known pro
 | `FUND_FAIR_USE_MODE` (F185) | `Off` | 7 days `Shadow`, then `Enforced` + CHANGELOG line |
 | `FundCategories__ClassificationEnabled` / `__ChatEnabled` (F187) | off | owner's dry run on `/admin/fund-portfolio` |
 | `OptionAnswers__UnderlyingsListEnabled` (F188 part A) | off at release | owner |
+| `AI_MODEL_ROUTE_PROVIDER` (F195: OpenAI models via `OpenAI` or `Arvan`) | `OpenAI` | owner sets `ARVAN_AI_API_KEY`, then `Arvan` + `docker compose up -d api worker`; startup log line "AI model route" shows the route |
 
 Rule: a feature whose switch is off gets **no** CHANGELOG line; add the line in the release after the owner turns it
 on.
@@ -203,6 +204,9 @@ Watch for:
   late report from a new one (see section 4).
 - Major shareholders: history backfill fills only days before the oldest list, not a missing day in between.
 - Credits: some Free accounts had wallet/period drift (BUG-118/119); the drift's original source is not proven.
+- OpenAI refuses ~45 % of calls from the prod IP (403 `unsupported_country_region_territory`, BUG-136). Feature 195
+  routes the OpenAI models to ArvanCloud (`AI_MODEL_ROUTE_PROVIDER=Arvan`) with one fallback call to the other provider;
+  web-search analysis stays on OpenAI unless `ARVAN_AI_CAPABILITIES` includes `WebSearch`.
 - Hedge solver: a few deep option books (e.g. اهرم, فزر) hit the 2 s cap; accepted by the owner.
 - Test baseline: 2 `Feature141DeveloperUatAuthorizationTests` fail; in cloud containers about 37 integration tests,
   `TelegramAssistantResponseRenderer089Tests` (2) fail on clean `develop` and `FundPortfolioAdminEndpointTests` flap;

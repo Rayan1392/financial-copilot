@@ -36,7 +36,8 @@ public sealed class OpenAiCompatibleHelpAssistantModel(IHttpClientFactory httpCl
                 ? BuildResponsesBody(settings, messages, options.MaxOutputTokens)
                 : BuildBody(settings, messages, options.MaxOutputTokens))
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            HelpAssistantProviders.AuthScheme(settings.Provider), settings.ApiKey);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
@@ -75,7 +76,7 @@ public sealed class OpenAiCompatibleHelpAssistantModel(IHttpClientFactory httpCl
     }
 
     internal static bool UsesResponsesApi(HelpAssistantModelOptions settings) =>
-        settings.Provider == HelpAssistantProviders.OpenAI;
+        HelpAssistantProviders.UsesResponsesApi(settings.Provider);
 
     internal static JsonObject BuildResponsesBody(HelpAssistantModelOptions settings, IReadOnlyList<HelpPromptMessage> messages, int maxOutputTokens)
     {
@@ -91,7 +92,7 @@ public sealed class OpenAiCompatibleHelpAssistantModel(IHttpClientFactory httpCl
 
         var body = new JsonObject
         {
-            ["model"] = settings.Model,
+            ["model"] = HelpAssistantProviders.ProviderModelName(settings.Provider, settings.Model),
             ["input"] = input,
             ["text"] = new JsonObject { ["format"] = new JsonObject { ["type"] = "json_object" } },
             // Includes reasoning tokens, as max_completion_tokens does.

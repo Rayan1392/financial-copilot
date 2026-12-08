@@ -86,7 +86,8 @@ the model call changes.
    that serves the logical models. With `OpenAI` nothing changes: same requests, same headers, same model names.
 2. FR-2 Logical model names stay. Features keep naming `gpt-6-luna` / `gpt-6.2-sol` (descriptor model key,
    `ModelKeyOverride`, `GroundedAnalysis:Model`, `ProductGuide:Model`). The routed client maps the logical name to the
-   provider's name through `AiModelRoutes:Models:<logical>:<provider>`; an unmapped name is sent unchanged.
+   provider's name through the provider registration's `ModelNames` map
+   (`AiModelProviders:Providers:N:ModelNames:<logical>`); an unmapped name is sent unchanged.
 3. FR-3 Provider selection. Where selection today asks for provider `OpenAI` (`AiProvider:DefaultProvider`,
    `GroundedAnalysis:ProviderKey`, `ProductGuide:ProviderKey`), the resolver returns the routed provider first and
    OpenAI second (fallback candidate). Other provider keys (DeepSeek, Ollama, Fake) are not affected.
@@ -100,8 +101,10 @@ the model call changes.
 6. FR-6 Web search (D2). A call that needs `WebSearch` goes to a provider that declares it. If Arvan does not declare
    it, "with web" grounded analysis stays on OpenAI (with OpenAI's own behaviour), the "no web" analysis goes to Arvan.
 7. FR-7 Fallback (D4). When the routed call fails with 403 region refusal, 401/403 auth, 408/429, 5xx, timeout or
-   network error, one call is made on the other provider (OpenAI ↔ Arvan). Validation, structured-output and
-   truncation failures do not fall back. `AiModelRoutes:FallbackEnabled` (default `true`) turns it off. Applies to the
+   network error, one call is made on the other provider (OpenAI ↔ Arvan). Truncation and client bugs do not fall
+   back. In the execution service a structured answer that fails validation still moves to the next candidate, as it
+   did before this feature (existing contract kept; implementation note 2026-12-08); the V2 tool loop has no
+   structured output. `AiModelRoutes:FallbackEnabled` (default `true`) turns it off. Applies to the
    execution service (all non-V2 calls) and to the first turn of the V2 tool loop; the rest of that loop is pinned to
    the provider that answered.
 8. FR-8 Credits (D3). Usage records keep the logical model key and the provider actually called; `ModelPrices` gets
@@ -132,7 +135,7 @@ No public API change. Admin AI-provider diagnostics response gains route fields 
   replay per the registration flag (tests for both).
 - [ ] AC-4 "With web" analysis on route Arvan: goes to OpenAI when Arvan lacks `WebSearch`; goes to Arvan when it has it.
 - [ ] AC-5 Routed call fails with 403 `unsupported_country_region_territory` / 429 / 5xx / timeout → exactly one call
-  on the other provider; a structured-output failure → no fallback; `FallbackEnabled=false` → no fallback.
+  on the other provider; a truncated answer or a 400 → no fallback; `FallbackEnabled=false` → no fallback.
 - [ ] AC-6 Usage of an Arvan call is priced with the same credits as the OpenAI call of the same logical model.
 - [ ] AC-7 `HELP_ASSISTANT_PROVIDER=Arvan` sends to Arvan's `/responses` with the `apikey` header.
 - [ ] AC-8 Missing `ARVAN_AI_API_KEY` with route Arvan: the app starts, logs a warning, and calls go to OpenAI.

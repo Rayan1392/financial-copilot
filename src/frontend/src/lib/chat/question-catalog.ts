@@ -4,7 +4,7 @@ import { isRightsIssueSymbol } from "@/lib/market/instrument-kind";
  * Feature 183: the askable question catalog as the API returns it (`GET /api/ai/v1/questions/catalog`). The server
  * is the only owner of the questions and their wording; this file only reads, fills and describes them.
  */
-export type QuestionSlot = "none" | "symbol" | "fund" | "contract";
+export type QuestionSlot = "none" | "symbol" | "fund" | "contract" | "hedge";
 
 export interface CatalogQuestion {
   id: string;
@@ -50,6 +50,7 @@ export const QUESTION_SLOT_LABELS: Record<Exclude<QuestionSlot, "none">, string>
   symbol: "نماد",
   fund: "صندوق",
   contract: "قرارداد",
+  hedge: "نماد",
 };
 
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -106,6 +107,7 @@ export interface ComposerSeed {
  * What selecting a row does, the same on web and phone (OQ-352):
  * - no slot: the question is sent;
  * - symbol slot: the symbol picker opens;
+ * - hedge slot (change 188 hedge-input-form): the same host opens the hedge form instead of the picker;
  * - fund or contract slot: the composer is filled with the question and its example, the example selected, so
  *   typing replaces it. Nothing is sent.
  */
@@ -116,7 +118,7 @@ export type QuestionAction =
 
 export function questionAction(question: CatalogQuestion, slotToken: string): QuestionAction {
   if (question.slot === "none") return { kind: "send", text: question.question };
-  if (question.slot === "symbol") return { kind: "pick-symbol" };
+  if (question.slot === "symbol" || question.slot === "hedge") return { kind: "pick-symbol" };
   const example = question.example ?? "";
   const start = Math.max(question.question.indexOf(slotToken), 0);
   return {

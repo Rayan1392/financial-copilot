@@ -49,12 +49,13 @@ public sealed partial class EfCoreOptionChainReader : IOptionUnderlyingFactsRead
                 .Select(row => row.TradingInstrumentId)
                 .ToListAsync(cancellationToken))
             .ToHashSet();
-        var sessions = (await dbContext.LatestMarketQuotes.AsNoTracking()
+        // The latest quote per instrument, as the chain snapshot picks it (newest AsOf).
+        var quotes = (await dbContext.LatestMarketQuotes.AsNoTracking()
                 .Where(row => underlyingIds.Contains(row.TradingInstrumentId))
-                .Select(row => new { row.TradingInstrumentId, row.TradingDate })
+                .Select(row => new { row.TradingInstrumentId, row.TradingDate, row.LatestPrice, row.AsOf })
                 .ToListAsync(cancellationToken))
             .GroupBy(row => row.TradingInstrumentId)
-            .ToDictionary(group => group.Key, group => group.Max(row => row.TradingDate));
+            .ToDictionary(group => group.Key, group => group.OrderByDescending(row => row.AsOf).First());
 
         // The plain list's display symbol (the company's exchange symbol when known); rows of one symbol are merged.
         string DisplaySymbol(Guid id) =>
@@ -75,9 +76,12 @@ public sealed partial class EfCoreOptionChainReader : IOptionUnderlyingFactsRead
                     .OrderByDescending(row => row!.IsActive)
                     .Select(row => row!.InstrumentIsin)
                     .FirstOrDefault() ?? string.Empty;
-                var session = ids
-                    .Select(id => sessions.TryGetValue(id, out var date) ? date : (DateOnly?)null)
-                    .Max();
+                var quote = ids
+                    .Select(id => quotes.GetValueOrDefault(id))
+                    .Where(row => row is not null)
+                    .OrderByDescending(row => row!.AsOf)
+                    .FirstOrDefault();
+                var session = quote?.TradingDate;
                 return new OptionUnderlyingFacts(
                     group.Key,
                     isin,
@@ -87,7 +91,8 @@ public sealed partial class EfCoreOptionChainReader : IOptionUnderlyingFactsRead
                     group.Min(row => row.ExpiryDate),
                     group.Max(row => row.ExpiryDate),
                     puts.Sum(row => row.OpenInterest),
-                    puts.Count(row => putsWithAsk.Contains(row.TradingInstrumentId)));
+                    puts.Count(row => putsWithAsk.Contains(row.TradingInstrumentId)),
+                    quote?.LatestPrice);
             })
             .OrderBy(row => row.Symbol, StringComparer.Ordinal)
             .ToArray();

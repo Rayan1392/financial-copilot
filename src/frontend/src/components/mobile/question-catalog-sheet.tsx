@@ -8,6 +8,7 @@ import {
   TopicExperimentalMark,
   QuestionPhrase,
 } from "@/components/app/question-phrase";
+import { HedgeQuestionForm } from "@/components/app/hedge-question-form";
 import { QuestionSymbolPicker } from "@/components/app/question-symbol-picker";
 import {
   QUESTION_CATALOG_TITLE,
@@ -111,16 +112,28 @@ export function QuestionCatalogSheet({
             <BackIcon weight="bold" className="size-5" aria-hidden="true" />
             بازگشت به فهرست
           </button>
-          <QuestionSymbolPicker
-            key={picking.id}
-            question={picking}
-            slotToken={slotToken}
-            watchlistSymbols={watchlistSymbols}
-            onPick={(symbol) => {
-              onAsk(askQuestion(picking, slotToken, symbol));
-              onOpenChange(false);
-            }}
-          />
+          {picking.slot === "hedge" ? (
+            // Change 188 hedge-input-form: the hedge question opens the hedge form in the same sheet.
+            <HedgeQuestionForm
+              key={picking.id}
+              disabled={disabled}
+              onAsk={(text) => {
+                onAsk(text);
+                onOpenChange(false);
+              }}
+            />
+          ) : (
+            <QuestionSymbolPicker
+              key={picking.id}
+              question={picking}
+              slotToken={slotToken}
+              watchlistSymbols={watchlistSymbols}
+              onPick={(symbol) => {
+                onAsk(askQuestion(picking, slotToken, symbol));
+                onOpenChange(false);
+              }}
+            />
+          )}
         </>
       ) : catalog ? (
         <>

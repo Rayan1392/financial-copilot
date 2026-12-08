@@ -6,7 +6,13 @@ public enum AskableQuestionSlot
     None,
     Symbol,
     Fund,
-    Contract
+    Contract,
+    /// <summary>
+    /// A symbol slot for the protective put hedge (change hedge-input-form): the web and phone clients open the hedge
+    /// form (underlying with puts + share count or amount) instead of the symbol picker. Telegram and the help reply use
+    /// the example like any slot.
+    /// </summary>
+    Hedge
 }
 
 /// <summary>A switch a question follows on top of its capability's availability.</summary>

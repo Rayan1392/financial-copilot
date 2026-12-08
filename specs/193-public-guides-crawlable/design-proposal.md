@@ -1,6 +1,6 @@
 # Design proposal — Public guide pages readable by search engines and AI assistants
 
-Status: **Proposed — not approved** (Gate A pending)
+Status: **Gate A approved by Kamran on 2026-12-08** (card «تأیید با پیشنهادها»: OQ-441 allow training crawlers, OQ-442 llms-full.txt yes, OQ-443 /releases not in sitemap)
 
 ## Feature Folder   `193-public-guides-crawlable` (provisional number)
 ## Layers / Area    frontend · ops · cross-cutting

@@ -67,17 +67,18 @@ public sealed class AskHelpAssistant(
         {
             var text = limit == HelpOutcomes.GlobalLimit ? HelpAssistantTexts.GlobalLimit : HelpAssistantTexts.DailyLimit;
             return await FinishAsync(request, channel, userKey, question, history, view, text, null, [GuidePath], limit!, limit,
-                null, null, false, Zero, started, null, cancellationToken);
+                null, null, false, Zero, started, null, 0, cancellationToken);
         }
 
         var messages = HelpAssistantPrompt.Build(view, history, question);
-        var attempt = await CallAsync(messages, cancellationToken);
+        var counter = new HelpCallCounter();
+        var attempt = await CallAsync(messages, counter, cancellationToken);
         if (attempt.Reply is null)
         {
             allowance.Refund(ticket);
             return await FinishAsync(request, channel, userKey, question, history, view, HelpAssistantTexts.Unavailable, null,
                 [GuidePath], attempt.Outcome, null, attempt.Provider, attempt.Model, attempt.UsedFallback, Zero, started,
-                attempt.Reason, cancellationToken);
+                attempt.Reason, counter.Calls, cancellationToken);
         }
 
         try
@@ -85,14 +86,14 @@ public sealed class AskHelpAssistant(
             var answer = HelpAssistantPrompt.Parse(attempt.Reply.Content, view);
             return await FinishAsync(request, channel, userKey, question, history, view, answer.Text, answer.Disposition,
                 answer.PagePaths, HelpOutcomes.Answered, null, attempt.Reply.Provider, attempt.Reply.Model,
-                attempt.UsedFallback, attempt.Reply.Usage, started, null, cancellationToken);
+                attempt.UsedFallback, attempt.Reply.Usage, started, null, counter.Calls, cancellationToken);
         }
         catch (HelpOutputException exception)
         {
             // The call was made and paid for: the unit is not given back.
             return await FinishAsync(request, channel, userKey, question, history, view, HelpAssistantTexts.Unavailable, null,
                 [GuidePath], HelpOutcomes.InvalidOutput, null, attempt.Reply.Provider, attempt.Reply.Model,
-                attempt.UsedFallback, attempt.Reply.Usage, started, exception.Reason, cancellationToken);
+                attempt.UsedFallback, attempt.Reply.Usage, started, exception.Reason, counter.Calls, cancellationToken);
         }
     }
 
@@ -108,14 +109,15 @@ public sealed class AskHelpAssistant(
 
     private sealed record Attempt(HelpModelReply? Reply, string Outcome, string? Reason, bool UsedFallback, string? Provider, string? Model);
 
-    private async Task<Attempt> CallAsync(IReadOnlyList<HelpPromptMessage> messages, CancellationToken cancellationToken)
+    private async Task<Attempt> CallAsync(
+        IReadOnlyList<HelpPromptMessage> messages, HelpCallCounter counter, CancellationToken cancellationToken)
     {
         HelpModelException? primaryFailure = null;
         if (!breaker.IsOpen)
         {
             try
             {
-                var reply = await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Primary, messages, options.QuickRefusalRetries, cancellationToken);
+                var reply = await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Primary, messages, options.QuickRefusalRetries, cancellationToken, counter);
                 breaker.Success();
                 return new Attempt(reply, HelpOutcomes.Answered, null, false, reply.Provider, reply.Model);
             }
@@ -137,7 +139,7 @@ public sealed class AskHelpAssistant(
 
         try
         {
-            var reply = await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Fallback, messages, options.QuickRefusalRetries, cancellationToken);
+            var reply = await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Fallback, messages, options.QuickRefusalRetries, cancellationToken, counter);
             return new Attempt(reply, HelpOutcomes.Answered, null, true, reply.Provider, reply.Model);
         }
         catch (HelpModelException exception)
@@ -170,17 +172,21 @@ public sealed class AskHelpAssistant(
         HelpModelUsage usage,
         long started,
         string? failureReason,
+        int attempts,
         CancellationToken cancellationToken)
     {
         var latency = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        var interaction = new HelpAssistantInteraction(
-            Guid.NewGuid(), time.GetUtcNow(), channel, userKey, question.Text, history.Turns.Count, text, disposition, outcome,
-            provider, modelName, usedFallback, view.Hash, usage.InputTokens, usage.CachedInputTokens, usage.OutputTokens, latency);
-        await log.AddAsync(interaction, cancellationToken);
         var links = paths
             .Where(view.IsKnownRoute)
             .Select(path => new HelpLink(view.RouteLabels[path], path))
             .ToArray();
+        // Only a model answer cites pages; the fixed texts (limits, unavailable) always point at /guide.
+        var citedPaths = disposition is null ? [] : links.Select(link => link.Path).ToArray();
+        var interaction = new HelpAssistantInteraction(
+            Guid.NewGuid(), time.GetUtcNow(), channel, userKey, question.Text, history.Turns.Count, text, disposition, outcome,
+            provider, modelName, usedFallback, view.Hash, usage.InputTokens, usage.CachedInputTokens, usage.OutputTokens, latency,
+            request.UserId, citedPaths, attempts, failureReason);
+        await log.AddAsync(interaction, cancellationToken);
         return new HelpAskResult(interaction.Id, text, disposition, links,
             allowance.Remaining(userKey, options.DailyLimitPerUser), outcome, limit, provider, modelName, usedFallback, usage,
             latency, failureReason);

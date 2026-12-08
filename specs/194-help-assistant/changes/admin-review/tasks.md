@@ -1,6 +1,6 @@
 # Tasks: Admin review page for help-assistant questions
 
-Status: Gate A: Approved by Kamran on 2026-12-08 — plan proposed, Gate B not approved
+Status: Gate A: Approved by Kamran on 2026-12-08 — Gate B: Approved by Kamran on 2026-12-08 (card «تأیید برنامه، ساخت و PR»)
 
 ## Feature Folder
 

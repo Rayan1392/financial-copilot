@@ -276,7 +276,9 @@ public sealed class AdminConversationLog164PostgreSqlTests(PostgreSqlIntegration
     }
 
     private EfCoreAdminConversationLogQueries Queries(ConversationDbContext conversations, AuthDbContext auth) =>
-        new(conversations, auth, new TahlilAppProfileProtector(dataProtection), dataProtection, new FixedApiClientDirectory(),
+        new(conversations, auth,
+            new AdminUserLookup(auth, new TahlilAppProfileProtector(dataProtection), dataProtection, NullLogger<AdminUserLookup>.Instance),
+            new FixedApiClientDirectory(),
             TimeProvider.System,
             NullLogger<EfCoreAdminConversationLogQueries>.Instance);
 

@@ -179,12 +179,14 @@ public static class HelpModelCalls
         HelpModelTarget target,
         IReadOnlyList<HelpPromptMessage> messages,
         int quickRefusalRetries,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        HelpCallCounter? counter = null)
     {
         for (var attempt = 0; ; attempt++)
         {
             try
             {
+                counter?.Add();
                 return await model.CompleteAsync(target, messages, cancellationToken);
             }
             catch (HelpModelException exception) when (exception.QuickRefusal && attempt < quickRefusalRetries)
@@ -195,7 +197,15 @@ public static class HelpModelCalls
     }
 }
 
-/// <summary>A stored helper exchange (FR-10).</summary>
+/// <summary>Counts the model calls made for one exchange (primary, retries and fallback), for the admin review page.</summary>
+public sealed class HelpCallCounter
+{
+    public int Calls { get; private set; }
+
+    internal void Add() => Calls++;
+}
+
+/// <summary>A stored helper exchange (FR-10; review columns from change 194/admin-review).</summary>
 public sealed record HelpAssistantInteraction(
     Guid Id,
     DateTimeOffset CreatedAt,
@@ -213,7 +223,11 @@ public sealed record HelpAssistantInteraction(
     int InputTokens,
     int CachedInputTokens,
     int OutputTokens,
-    long LatencyMilliseconds);
+    long LatencyMilliseconds,
+    Guid? UserId = null,
+    IReadOnlyList<string>? PagePaths = null,
+    int Attempts = 0,
+    string? FailureReason = null);
 
 public interface IHelpAssistantInteractionLog
 {

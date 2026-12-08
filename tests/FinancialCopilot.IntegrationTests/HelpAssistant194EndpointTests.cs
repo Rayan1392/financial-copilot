@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.Authentication;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -127,6 +128,29 @@ public sealed class HelpAssistant194EndpointTests(HelpAssistant194ApiFactory fac
         Assert.Contains("generativelanguage.googleapis.com", raw);
         Assert.DoesNotContain("test-key", raw);
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/admin/help-assistant/provider")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Review_endpoints_need_admin_users_read_and_valid_filters()
+    {
+        using var user = Client(factory);
+        using var reviewer = new HttpClient(factory.Server.CreateHandler()) { BaseAddress = factory.Server.BaseAddress };
+        reviewer.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            factory.CreateWebAppToken(includeTenant: true, permissions: [FinancialCopilotPermissions.AdminUsersRead]));
+        const string range = "fromUtc=2026-12-01T20:30:00Z&toUtc=2026-12-08T20:30:00Z";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync($"/api/v1/admin/help-assistant/interactions?{range}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/v1/admin/help-assistant/status")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await reviewer.GetAsync(
+            "/api/v1/admin/help-assistant/interactions?fromUtc=2026-01-01T00:00:00Z&toUtc=2026-12-08T00:00:00Z")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await reviewer.GetAsync(
+            $"/api/v1/admin/help-assistant/interactions?{range}&pageSize=500")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await reviewer.GetAsync(
+            $"/api/v1/admin/help-assistant/interactions?{range}&result=maybe")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await reviewer.GetAsync(
+            "/api/v1/admin/help-assistant/summary?fromUtc=2026-12-08T00:00:00Z&toUtc=2026-12-01T00:00:00Z")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await reviewer.GetAsync(
+            "/api/v1/admin/help-assistant/gaps?fromUtc=2026-01-01T00:00:00Z&toUtc=2026-12-08T00:00:00Z")).StatusCode);
     }
 
     private static HttpClient Client(HelpAssistant194ApiFactory host)

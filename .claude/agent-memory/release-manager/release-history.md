@@ -3,6 +3,12 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.78.0
+
+- Released on 2026-12-08 (MINOR: Added). Feature 186 change «telegram-connect-illustrated» (PR #78): /guide «تلگرام»
+  section with six steps and pictures (light/dark), `/guide#section` scrolls after load, copy-link per section; API
+  guide sections gain optional `images`. No migration, no gateway or hedge-solver change. Tag pushed by the owner.
+
 ## Release 1.77.0
 
 - Released on 2026-12-08 (MINOR by the owner's rule for develop releases; Fixed only). BUG-127 (PR #77): «دریافت از کدال»

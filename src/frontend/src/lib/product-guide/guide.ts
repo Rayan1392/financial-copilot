@@ -15,6 +15,14 @@ export interface ProductGuidePlace {
   path: string;
 }
 
+/** A picture under one step (counted from 1); `darkPath` null = the same picture in both themes. */
+export interface ProductGuideImage {
+  step: number;
+  path: string;
+  darkPath: string | null;
+  alt: string;
+}
+
 export interface ProductGuideSection {
   id: string;
   title: string;
@@ -26,6 +34,8 @@ export interface ProductGuideSection {
   /** `public` opens without signing in. */
   audience: "public" | "signed-in";
   catalogTopicId: string | null;
+  /** Absent from servers older than the «telegram-connect-illustrated» change. */
+  images?: ProductGuideImage[];
 }
 
 export interface ProductGuide {
@@ -44,6 +54,23 @@ export function sectionQuestions(
 ): CatalogQuestion[] {
   if (!section.catalogTopicId) return [];
   return guide.catalog.topics.find((topic) => topic.id === section.catalogTopicId)?.questions ?? [];
+}
+
+/** The pictures under one step, counted from 1. */
+export function stepImages(section: ProductGuideSection, step: number): ProductGuideImage[] {
+  return (section.images ?? []).filter((image) => image.step === step);
+}
+
+/** The id of the section that `hash` (e.g. `#telegram`) names, when the guide has it. */
+export function sectionIdFromHash(guide: ProductGuide, hash: string): string | null {
+  let id: string;
+  try {
+    id = decodeURIComponent(hash.replace(/^#/, ""));
+  } catch {
+    return null;
+  }
+  if (id === "not-supported") return id;
+  return guide.sections.some((section) => section.id === id) ? id : null;
 }
 
 /** The text put into the composer for a guide question: the question with its example, ready to edit. */

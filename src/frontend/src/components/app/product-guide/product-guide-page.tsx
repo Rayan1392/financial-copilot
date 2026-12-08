@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { ArrowRight, ChevronLeft, Headset, MessageSquareText } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Check, ChevronLeft, Headset, Link2, MessageSquareText } from "lucide-react";
+import { useEffect, useState } from "react";
 import { SapioMark } from "@/components/app/sapio-mark";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { isAuthenticated } from "@/integrations/financial-copilot/auth";
@@ -10,8 +10,11 @@ import {
   guideQuestionText,
   placePath,
   PRODUCT_GUIDE_TITLE,
+  sectionIdFromHash,
   sectionQuestions,
+  stepImages,
   type ProductGuide,
+  type ProductGuideImage,
   type ProductGuideSection,
 } from "@/lib/product-guide/guide";
 import { useProductGuide } from "@/lib/product-guide/use-product-guide";
@@ -88,7 +91,24 @@ export function ProductGuidePage({ source }: { source?: ProductGuideSource }) {
   );
 }
 
+/**
+ * The sections are drawn only after the guide is read, so the browser's own jump to `/guide#telegram` finds no
+ * element yet. Scroll to the named section once the guide is on screen, and again when the hash changes.
+ */
+function useScrollToHashSection(guide: ProductGuide) {
+  useEffect(() => {
+    const scroll = () => {
+      const id = sectionIdFromHash(guide, window.location.hash);
+      if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
+    };
+    scroll();
+    window.addEventListener("hashchange", scroll);
+    return () => window.removeEventListener("hashchange", scroll);
+  }, [guide]);
+}
+
 function GuideBody({ guide, mobile }: { guide: ProductGuide; mobile: boolean }) {
+  useScrollToHashSection(guide);
   if (guide.sections.length === 0)
     return <p className="mt-8 text-muted-foreground">راهنما فعلاً خالی است.</p>;
   return (
@@ -144,9 +164,12 @@ function GuideSection({
       aria-labelledby={`${section.id}-title`}
       className="scroll-mt-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6"
     >
-      <h2 id={`${section.id}-title`} className="text-xl font-bold">
-        {section.title}
-      </h2>
+      <div className="flex items-start justify-between gap-2">
+        <h2 id={`${section.id}-title`} className="text-xl font-bold">
+          {section.title}
+        </h2>
+        <CopySectionLink id={section.id} title={section.title} />
+      </div>
       <p className="mt-2 leading-7 text-muted-foreground">{section.summary}</p>
 
       <div className="mt-3 flex flex-wrap gap-2" aria-label="کجا">
@@ -162,8 +185,13 @@ function GuideSection({
         <>
           <h3 className="mt-4 text-sm font-semibold">طرز استفاده</h3>
           <ol className="mt-2 list-decimal space-y-1 ps-5 leading-7">
-            {section.steps.map((step) => (
-              <li key={step}>{step}</li>
+            {section.steps.map((step, index) => (
+              <li key={step}>
+                {step}
+                {stepImages(section, index + 1).map((image) => (
+                  <StepPicture key={image.path} image={image} />
+                ))}
+              </li>
             ))}
           </ol>
         </>
@@ -199,6 +227,70 @@ function GuideSection({
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * A step picture: the dark file in the dark theme, the light one otherwise (the theme is the `light` class). Every
+ * guide picture is drawn at twice its size on screen (`2x`), so it stays sharp on phones and keeps the app's scale.
+ */
+function StepPicture({ image }: { image: ProductGuideImage }) {
+  const frame =
+    "mt-2 mb-3 block h-auto w-auto max-w-full rounded-xl border border-border bg-background shadow-sm";
+  const picture = (src: string, className: string) => (
+    <img
+      src={src}
+      srcSet={`${src} 2x`}
+      alt={image.alt}
+      loading="lazy"
+      decoding="async"
+      className={className}
+    />
+  );
+  if (!image.darkPath) return picture(image.path, frame);
+  return (
+    <>
+      {picture(image.darkPath, `${frame} [.light_&]:hidden`)}
+      {picture(image.path, `${frame} hidden [.light_&]:block`)}
+    </>
+  );
+}
+
+/** Copies the address of a section (`/guide#id`), so a user or support can send a link that opens right there. */
+function CopySectionLink({ id, title }: { id: string; title: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  async function copy() {
+    const url = `${window.location.origin}${window.location.pathname}#${id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      window.location.hash = id;
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      aria-label={`کپی پیوند بخش «${title}»`}
+    >
+      {copied ? (
+        <>
+          <Check className="size-4 text-emerald" aria-hidden="true" />
+          <span role="status">کپی شد</span>
+        </>
+      ) : (
+        <Link2 className="size-4" aria-hidden="true" />
+      )}
+    </button>
   );
 }
 

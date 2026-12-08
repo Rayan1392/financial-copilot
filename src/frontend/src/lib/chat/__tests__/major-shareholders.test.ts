@@ -8,6 +8,7 @@ import {
   jalaliDayText,
   parseMajorShareholdersCard,
   percentagePoints,
+  percentMove,
   periodLine,
   shareCount,
   shareParts,
@@ -91,6 +92,13 @@ describe("wording", () => {
   it("writes percents, percentage points and Toman values", () => {
     expect(sharePercent(17.2)).toBe("۱۷٫۲٪");
     expect(sharePercent(8.314)).toBe("۸٫۳۱٪");
+  });
+
+  it("shows three decimals when two would hide a change of percent (BUG-126, شگل «شخص حقیقی»)", () => {
+    expect(percentMove(2.261, 2.263)).toBe("۲٫۲۶۱٪ ← ۲٫۲۶۳٪");
+    expect(percentMove(1.25, 1.342)).toBe("۱٫۲۵٪ ← ۱٫۳۴٪");
+    expect(percentMove(69.328, 69.328)).toBe("۶۹٫۳۳٪ ← ۶۹٫۳۳٪");
+    expect(percentMove(null, 1.102)).toBe("— ← ۱٫۱٪");
     expect(sharePercent(null)).toBe("—");
     expect(percentagePoints(-0.5)).toBe("۰٫۵ واحد درصد");
     expect(tomanValue(6_200_000_000)).toBe("۶٫۲ میلیارد تومان");

@@ -602,6 +602,19 @@ Every 15 seconds, when `Enabled` is on:
 5. Change «dated-daily-read»: a `Completed` run that left shares Waiting does not stop the follow-ups. While the publication is
    the same, each follow-up starts a run over only the shares with no snapshot held through `AfterSession`; one with no share
    waiting stops them. A halted share stays Waiting until 24:00 and keeps its last list.
+6. Change «partial-publication» (BUG-126, owner 2026-12-08): TSETMC writes a session's dated lists **row by row** over a while
+   (the rows of one list carry increasing `shareHolderShareID`s); a list read right after the new `dEven` first shows can hold
+   only the rows written so far (1405/09/15: شگل without «گروه صنایع بهشهر», خزامیا without سایپا and نیوان), and the next
+   session then shows the missing holders as «ورود». So:
+   - **Settle time.** A newer published date seen less than `PublicationSettleMinutes` (default 60) ago is recorded as
+     `Settling` (no read); the first sighting is the earliest `Settling` row of that `PublishedFor`. With 30-minute follow-ups a
+     list first seen at 21:30 is read at 22:30.
+   - **Morning re-read.** `VerifyTehran` (default Sunday–Thursday 08:00) are slots too. At one of them, when no newer list is out,
+     the session the last completed run read is read again for all shares (trigger `Verify`, once per `PublishedFor`): a
+     different list replaces the day's snapshot (`ReplaceDay`), one equal to the earlier day's removes it (`RemoveDay`), an equal
+     one is confirmed. When a newer list is out, the moment is an ordinary scheduled run.
+   - **No list while publishing.** In a run with a publication, a share whose stored list has holders and that gets no dated list
+     at all is `Waiting` (the follow-ups read it again), not `Empty`.
 
 A run reads one instrument at a time with `DelayBetweenRequestsMilliseconds` between them; one instrument's failure never stops
 it, `MaxConsecutiveFailures` failures in a row stop it as `Aborted` (what it stored stays). A worker shutdown leaves it `Abandoned`.
@@ -617,6 +630,7 @@ Page «سهامداران عمده» (`/admin/data/shareholders`, «عملیات
 |---|---|---|
 | POST | `/sync` with `{}` | Queues an all-symbols run for the worker (202), or returns the active one (200). |
 | POST | `/sync` with `{"instrumentCode":"…"}` | Reads one share now (200; 503 when TSETMC fails, 404 when not an ordinary share). |
+| POST | `/repair-sessions` with `{"sessions":["2026-12-05","2026-12-06"],"dryRun":true,"checkInstrumentCodes":["…"]}` | Change «partial-publication»: queues a re-read of 1–5 sessions (oldest first) for all shares (202; 409 while an all-symbols run is active). For each session the list dated after it is read and the storage rule applied to that session's day; `dryRun` (default `true`) writes nothing. Per-session counts (inserted, replaced, removed, unchanged, waiting, empty, failed) and the read lists of up to 5 check shares are on the run's `repair` in `/status`. |
 | GET | `/status` | Switches, schedule, next attempt, last published data, active run, 20 recent runs. |
 | GET | `/instruments?query=فولا` | Symbol search over ordinary shares. |
 | GET | `/{instrumentCode}` | The stored list, the changes against the snapshot before it, and the stored dates. |
@@ -638,13 +652,15 @@ With `Enabled` off every request to TSETMC is refused (409); the stored data can
   "RetryDelayMilliseconds": 1000,
   "MaxConsecutiveFailures": 20,
   "BackfillMaxDays": 400,
-  "ScheduleRetryMinutes": 30
+  "ScheduleRetryMinutes": 30,
+  "VerifyTehran": [ "Sunday 08:00", "Monday 08:00", "Tuesday 08:00", "Wednesday 08:00", "Thursday 08:00" ],
+  "PublicationSettleMinutes": 60
 }
 ```
 
 Optional: `ProbeInstrumentCodes` (default the three above), `MaxResponseBytes`. A list in the environment replaces the default
 list (`TsetmcShareholders__ScheduleTehran__0=…`). Start-up refuses a base URL that is not absolute `https` ending in `/`, a slot
-that is not `<English day> HH:mm`, a timeout outside 1–60 s, a pause below 100 ms, more than 3 retries, a failure limit below 5, a `BackfillMaxDays` outside 1–400, and a `ScheduleRetryMinutes` other than 0 (off) or 5–180.
+that is not `<English day> HH:mm`, a timeout outside 1–60 s, a pause below 100 ms, more than 3 retries, a failure limit below 5, a `BackfillMaxDays` outside 1–400, a `ScheduleRetryMinutes` other than 0 (off) or 5–180, and a `PublicationSettleMinutes` outside 0 (off)–240.
 
 ### Runbook
 

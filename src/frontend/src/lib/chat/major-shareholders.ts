@@ -219,6 +219,27 @@ export function sharePercent(value: number | null | undefined): string {
   return value == null ? "—" : `${number(value, 2)}٪`;
 }
 
+/**
+ * «۲٫۲۶۱٪ ← ۲٫۲۶۳٪»: a holder's percent before and after. BUG-126 (owner 2026-12-08): when two decimals show the same
+ * percent for two different ones, both get three decimals, so a real change never reads «۲٫۲۶٪ ← ۲٫۲۶٪».
+ */
+export function percentMove(
+  previous: number | null | undefined,
+  current: number | null | undefined,
+): string {
+  const round = (value: number) => Math.round(value * 100);
+  const digits =
+    previous != null &&
+    current != null &&
+    previous !== current &&
+    round(previous) === round(current)
+      ? 3
+      : 2;
+  const show = (value: number | null | undefined) =>
+    value == null ? "—" : `${number(value, digits)}٪`;
+  return `${show(previous)} ← ${show(current)}`;
+}
+
 /** «۰٫۵ واحد درصد», without the sign. */
 export const percentagePoints = (value: number | null | undefined) =>
   value == null ? "—" : `${number(Math.abs(value), 2)} واحد درصد`;

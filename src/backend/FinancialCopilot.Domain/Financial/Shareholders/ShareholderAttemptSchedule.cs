@@ -10,6 +10,8 @@ namespace FinancialCopilot.Domain.Financial.Shareholders;
 /// Iran keeps UTC+03:30 all year.
 /// Change «schedule-retry» (owner, 2026-12-05): with a follow-up interval, a moment that finds nothing new is tried again
 /// every interval until 24:00 Tehran of its day; the caller skips the follow-ups once a run of that moment completed.
+/// Change «partial-publication» (BUG-126, owner 2026-12-08): verify moments (default Sunday to Thursday 08:00) are slots
+/// too; at one of them the session the last run stored is read once more, after TSETMC has finished writing it.
 /// </summary>
 public sealed class ShareholderAttemptSchedule
 {
@@ -21,17 +23,24 @@ public sealed class ShareholderAttemptSchedule
         "Wednesday 22:00", "Thursday 00:00", "Thursday 08:00", "Thursday 20:00", "Friday 20:00"
     ];
 
+    /// <summary>Change «partial-publication»: the morning re-read, before the market opens.</summary>
+    public static readonly IReadOnlyList<string> DefaultVerifySlots =
+        ["Sunday 08:00", "Monday 08:00", "Tuesday 08:00", "Wednesday 08:00", "Thursday 08:00"];
+
     /// <summary>Change «schedule-retry»: the owner's interval between follow-ups of a moment.</summary>
     public static readonly TimeSpan DefaultFollowUpInterval = TimeSpan.FromMinutes(30);
 
     public static readonly TimeSpan MinimumFollowUpInterval = TimeSpan.FromMinutes(5);
 
     private readonly (DayOfWeek Day, TimeOnly Time)[] _slots;
+    private readonly (DayOfWeek Day, TimeOnly Time)[] _verifySlots;
 
-    private ShareholderAttemptSchedule((DayOfWeek Day, TimeOnly Time)[] slots, TimeSpan followUpInterval)
+    private ShareholderAttemptSchedule(
+        (DayOfWeek Day, TimeOnly Time)[] slots, TimeSpan followUpInterval, (DayOfWeek Day, TimeOnly Time)[]? verifySlots = null)
     {
         _slots = slots;
         FollowUpInterval = followUpInterval;
+        _verifySlots = verifySlots ?? [];
     }
 
     public IReadOnlyList<(DayOfWeek Day, TimeOnly Time)> Slots => _slots;
@@ -47,7 +56,24 @@ public sealed class ShareholderAttemptSchedule
     {
         if (interval != TimeSpan.Zero && (interval < MinimumFollowUpInterval || interval > TimeSpan.FromDays(1)))
             throw new ArgumentOutOfRangeException(nameof(interval), interval, "A follow-up interval is zero or 5 minutes to a day.");
-        return new ShareholderAttemptSchedule(_slots, interval);
+        return new ShareholderAttemptSchedule(_slots, interval, _verifySlots);
+    }
+
+    /// <summary>
+    /// Change «partial-publication»: the same moments plus the moments of <paramref name="verify"/>, which become the
+    /// verify moments (<see cref="IsVerifySlot"/>). A moment in both lists is one slot.
+    /// </summary>
+    public ShareholderAttemptSchedule WithVerifySlots(ShareholderAttemptSchedule verify) =>
+        new([.. _slots.Concat(verify._slots).Distinct()], FollowUpInterval, [.. verify._slots]);
+
+    public IReadOnlyList<(DayOfWeek Day, TimeOnly Time)> VerifySlots => _verifySlots;
+
+    /// <summary>Change «partial-publication»: the slot moment is one of the verify moments (Tehran day and time).</summary>
+    public bool IsVerifySlot(DateTimeOffset slot)
+    {
+        var local = slot.ToOffset(TehranOffset);
+        var time = TimeOnly.FromDateTime(local.DateTime);
+        return _verifySlots.Any(item => item.Day == local.DayOfWeek && item.Time == time);
     }
 
     /// <summary>Each slot is «Day HH:mm» with an English day name. False for an empty list or any invalid entry.</summary>

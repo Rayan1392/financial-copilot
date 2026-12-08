@@ -353,7 +353,8 @@ public sealed class MajorShareholders181UseCaseTests
         var failed = await test.RunAllAsync(session: new DateOnly(2026, 12, 2));
 
         Assert.Equal(ShareholderReadOutcome.Unchanged, single.Read);
-        Assert.Equal((1, 1), (emptyAndRefused.Counts.Empty, emptyAndRefused.Counts.Refused));
+        // Change «partial-publication» (BUG-126): no dated list for a share with stored holders waits instead of Empty.
+        Assert.Equal((0, 1, 1), (emptyAndRefused.Counts.Empty, emptyAndRefused.Counts.Waiting, emptyAndRefused.Counts.Refused));
         Assert.Equal(2, failed.Counts.Failed);
         Assert.Empty(test.Snapshots.Confirmations);
         Assert.All(test.Snapshots.Rows, row => Assert.Equal(new DateOnly(2026, 12, 1), row.ConfirmedThrough));
@@ -546,8 +547,9 @@ public sealed class MajorShareholders181UseCaseTests
             Clock = new MutableClock(now);
             Assert.True(ShareholderAttemptSchedule.TryParse(ShareholderAttemptSchedule.DefaultSlots, out var schedule));
             schedule = schedule.WithFollowUps(TimeSpan.FromMinutes(followUpMinutes));
+            // These tests predate change «partial-publication»: a newly published list is read at once.
             var settings = new ShareholderSyncSettings(enabled, scheduleEnabled, schedule, [Foolad, Shepna], TimeSpan.Zero,
-                maxConsecutiveFailures);
+                maxConsecutiveFailures) { PublicationSettle = TimeSpan.Zero };
             Runs = new InMemoryRuns(Clock);
             Sync = new MajorShareholdersSyncUseCase(Source, Source, Catalog, Snapshots, Runs, settings, Clock);
             Cycle = new ShareholderWorkerCycle(Sync, Source, Runs, settings, Clock);
@@ -763,7 +765,7 @@ public sealed class MajorShareholders181UseCaseTests
             Task.FromResult(Rows.Any(row => row.Slot == slot));
 
         public Task<bool> HasCompletedScheduledRunSinceAsync(DateTimeOffset slot, CancellationToken cancellationToken) =>
-            Task.FromResult(Rows.Any(row => row.Trigger == ShareholderSyncTrigger.Scheduled &&
+            Task.FromResult(Rows.Any(row => row.Trigger is ShareholderSyncTrigger.Scheduled or ShareholderSyncTrigger.Verify &&
                                             row.Scope == ShareholderSyncScope.AllSymbols &&
                                             row.Status == ShareholderSyncStatus.Completed && row.Slot >= slot &&
                                             row.Counts.Waiting == 0));
@@ -802,6 +804,33 @@ public sealed class MajorShareholders181UseCaseTests
 
         public Task<IReadOnlyList<ShareholderSyncRun>> ListRecentAsync(int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ShareholderSyncRun>>(Rows.AsEnumerable().Reverse().Take(count).ToArray());
+
+        public Task<DateTimeOffset?> GetFirstSightingAsync(DateOnly publishedFor, CancellationToken cancellationToken) =>
+            Task.FromResult(Rows
+                .Where(run => run.Status == ShareholderSyncStatus.Settling && run.Publication?.PublishedFor == publishedFor)
+                .Select(run => (DateTimeOffset?)run.RequestedAt)
+                .Min());
+
+        public Task<bool> HasCompletedVerifyRunAsync(DateOnly publishedFor, CancellationToken cancellationToken) =>
+            Task.FromResult(Rows.Any(run => run.Trigger == ShareholderSyncTrigger.Verify && run.Status == ShareholderSyncStatus.Completed &&
+                                            run.Publication?.PublishedFor == publishedFor));
+
+        public async Task<ShareholderSyncRun?> QueueRepairAsync(
+            string requestedBy, ShareholderRepairRequest request, CancellationToken cancellationToken)
+        {
+            var run = await AddAsync(new NewShareholderSyncRun(ShareholderSyncTrigger.Repair, ShareholderSyncScope.AllSymbols, null, null,
+                requestedBy, ShareholderSyncStatus.Queued, null), null, ShareholderSyncSettings.Lease, cancellationToken);
+            if (run is null) return null;
+            Update(run.Id, row => row with { Repair = request });
+            return Rows.Single(row => row.Id == run.Id);
+        }
+
+        public Task RecordRepairResultsAsync(
+            Guid runId, IReadOnlyList<ShareholderRepairSessionResult> results, CancellationToken cancellationToken)
+        {
+            Update(runId, run => run with { RepairResults = results.ToArray() });
+            return Task.CompletedTask;
+        }
 
         private void Update(Guid id, Func<ShareholderSyncRun, ShareholderSyncRun> change)
         {

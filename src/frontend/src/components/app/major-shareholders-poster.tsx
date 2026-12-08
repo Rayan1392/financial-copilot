@@ -9,6 +9,7 @@ import {
   isUp,
   jalaliDayText,
   percentagePoints,
+  percentMove,
   persianInteger,
   shareParts,
   sharePercent,
@@ -57,7 +58,7 @@ function metaOf(change: MajorShareholdersChange): string {
   const word = changeWord(change);
   if (change.kind === "entered") return `${word} · ${sharePercent(change.currentPercent)}`;
   if (change.kind === "left") return `${word} · آخرین ثبت ${sharePercent(change.previousPercent)}`;
-  return `${word} · ${sharePercent(change.previousPercent)} ← ${sharePercent(change.currentPercent)}`;
+  return `${word} · ${percentMove(change.previousPercent, change.currentPercent)}`;
 }
 
 export function MajorShareholdersPoster({

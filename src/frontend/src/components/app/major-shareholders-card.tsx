@@ -15,6 +15,7 @@ import {
   isUp,
   jalaliDayText,
   percentagePoints,
+  percentMove,
   periodLine,
   persianInteger,
   shareCount,
@@ -533,7 +534,7 @@ function changeMeta(change: MajorShareholdersChange): string {
   const word = changeWord(change);
   if (change.kind === "entered") return `${word} · اکنون ${sharePercent(change.currentPercent)}`;
   if (change.kind === "left") return `${word} · آخرین ثبت ${sharePercent(change.previousPercent)}`;
-  return `${word} · ${sharePercent(change.previousPercent)} ← ${sharePercent(change.currentPercent)}`;
+  return `${word} · ${percentMove(change.previousPercent, change.currentPercent)}`;
 }
 
 function ChangeRow({ change }: { change: MajorShareholdersChange }) {

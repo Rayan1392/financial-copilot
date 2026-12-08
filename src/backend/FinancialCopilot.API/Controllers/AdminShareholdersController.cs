@@ -58,6 +58,30 @@ public sealed class AdminShareholdersController(
         };
     }
 
+    /// <summary>
+    /// Change «partial-publication» (BUG-126): queues a re-read of the given sessions for all shares. A dry run (the default)
+    /// writes nothing and reports what would change; the result is on the run in the status.
+    /// </summary>
+    [HttpPost("repair-sessions")]
+    public async Task<IActionResult> RepairSessions([FromBody] AdminShareholderRepairRequest? request, CancellationToken cancellationToken)
+    {
+        var (repair, error) = ShareholderRepairRequest.Create(request?.Sessions, request?.DryRun ?? true, request?.CheckInstrumentCodes);
+        if (repair is null) return BadRequest(new { error });
+
+        var actor = currentActor.Actor;
+        var requestedBy = $"{actor.ActorType}:{actor.ActorId}";
+        var (outcome, run) = await queries.QueueRepairAsync(requestedBy, repair, cancellationToken);
+        logger.LogInformation(
+            "Admin {Actor} asked for a major shareholders repair of {Sessions} (dry run {DryRun}): {Outcome}.",
+            requestedBy, string.Join(",", repair.Sessions), repair.DryRun, outcome);
+        return outcome switch
+        {
+            QueueAllSymbolsOutcome.SwitchedOff => Conflict(new { error = SwitchedOff }),
+            QueueAllSymbolsOutcome.Queued => Accepted(ToResponse(run!)),
+            _ => Conflict(new { error = "An all-symbols run is queued or running; try again after it ends." })
+        };
+    }
+
     [HttpGet("status")]
     public async Task<ActionResult<AdminShareholderStatusResponse>> Status(CancellationToken cancellationToken)
     {
@@ -160,7 +184,8 @@ public sealed class AdminShareholdersController(
         run.Id, run.Trigger.ToString(), run.Scope.ToString(), run.InstrumentCode, run.Slot, run.RequestedBy, run.Status.ToString(),
         run.Publication?.PublishedFor, run.Publication?.AfterSession,
         run.Counts.Planned, run.Counts.Processed, run.Counts.Changed, run.Counts.Unchanged, run.Counts.Empty, run.Counts.Refused,
-        run.Counts.Failed, run.Counts.RowsDropped, run.Counts.Waiting, run.RequestedAt, run.StartedAt, run.CompletedAt, run.LastError);
+        run.Counts.Failed, run.Counts.RowsDropped, run.Counts.Waiting, run.RequestedAt, run.StartedAt, run.CompletedAt, run.LastError,
+        run.Repair is { } repair ? new AdminShareholderRepairResponse(repair.Sessions, repair.DryRun, run.RepairResults ?? []) : null);
 
     private static AdminInstrumentShareholdersResponse ToResponse(InstrumentShareholdersView view) => new(
         view.Instrument.InstrumentCode,

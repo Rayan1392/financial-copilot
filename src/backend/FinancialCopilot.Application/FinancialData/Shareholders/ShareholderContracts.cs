@@ -110,7 +110,16 @@ public sealed class ShareholdingWriteConflictException(string message, Exception
 public enum ShareholderSyncTrigger
 {
     Scheduled,
-    Manual
+    Manual,
+
+    /// <summary>
+    /// Change «partial-publication» (BUG-126): the morning re-read, at a verify moment, of the session the last run
+    /// stored; once per published date.
+    /// </summary>
+    Verify,
+
+    /// <summary>Change «partial-publication»: an admin's re-read of given sessions (<see cref="ShareholderSyncRun.Repair"/>).</summary>
+    Repair
 }
 
 public enum ShareholderSyncScope
@@ -142,7 +151,13 @@ public enum ShareholderSyncStatus
     NoNewData,
 
     /// <summary>A scheduled moment whose publication check got no answer from any probe instrument.</summary>
-    CheckFailed
+    CheckFailed,
+
+    /// <summary>
+    /// Change «partial-publication» (BUG-126): a scheduled moment that saw a newer list, published for less than the
+    /// settle time; TSETMC may still be writing it, so no instrument was read.
+    /// </summary>
+    Settling
 }
 
 public sealed record ShareholderRunCounts(int Planned, int Processed, int Changed, int Unchanged, int Empty, int Failed, int Refused, int RowsDropped)
@@ -169,6 +184,96 @@ public sealed record ShareholderSyncRun(
     string? LastError)
 {
     public bool IsActive => Status is ShareholderSyncStatus.Queued or ShareholderSyncStatus.Running;
+
+    /// <summary>Change «partial-publication»: what a <see cref="ShareholderSyncTrigger.Repair"/> run re-reads.</summary>
+    public ShareholderRepairRequest? Repair { get; init; }
+
+    /// <summary>Change «partial-publication»: a repair run's result per session read so far.</summary>
+    public IReadOnlyList<ShareholderRepairSessionResult>? RepairResults { get; init; }
+}
+
+/// <summary>
+/// Change «partial-publication» (BUG-126): sessions to read again, oldest first, and a few shares whose read list the
+/// result shows. A dry run writes nothing.
+/// </summary>
+public sealed record ShareholderRepairRequest(
+    IReadOnlyList<DateOnly> Sessions,
+    bool DryRun,
+    IReadOnlyList<long> CheckInstrumentCodes)
+{
+    public const int MaximumSessions = 5;
+    public const int MaximumChecks = 5;
+
+    /// <summary>Null, with the reason, unless 1–5 distinct sessions in ascending order and at most 5 check shares.</summary>
+    public static (ShareholderRepairRequest? Request, string? Error) Create(
+        IReadOnlyList<DateOnly>? sessions, bool dryRun, IReadOnlyList<long>? checkInstrumentCodes)
+    {
+        if (sessions is not { Count: > 0 } || sessions.Count > MaximumSessions)
+            return (null, $"Give 1 to {MaximumSessions} sessions.");
+        for (var i = 1; i < sessions.Count; i++)
+            if (sessions[i] <= sessions[i - 1])
+                return (null, "Sessions must be distinct and oldest first.");
+        var checks = (checkInstrumentCodes ?? []).Distinct().ToArray();
+        if (checks.Length > MaximumChecks || checks.Any(code => code <= 0))
+            return (null, $"Give at most {MaximumChecks} positive check instrument codes.");
+        return (new ShareholderRepairRequest(sessions.ToArray(), dryRun, checks), null);
+    }
+}
+
+/// <summary>One share the repair was asked to show: what it read and what it did (or would do) with it.</summary>
+public sealed record ShareholderRepairCheck(
+    long InstrumentCode,
+    string Symbol,
+    string Outcome,
+    string Action,
+    IReadOnlyList<ShareholderRepairCheckHolder> Holders);
+
+public sealed record ShareholderRepairCheckHolder(string Name, decimal Shares, decimal Percent);
+
+/// <summary>Per session: how many snapshots were (or would be) inserted, replaced or removed, and the rest.</summary>
+public sealed record ShareholderRepairSessionResult(
+    DateOnly Session,
+    int Inserted,
+    int Replaced,
+    int Removed,
+    int Unchanged,
+    int Waiting,
+    int Empty,
+    int Failed,
+    IReadOnlyList<ShareholderRepairCheck> Checks);
+
+/// <summary>Counts one session of a repair run.</summary>
+public sealed class ShareholderRepairTally(DateOnly session)
+{
+    private readonly Dictionary<ShareholdingSnapshotAction, int> _actions = new();
+    private readonly List<ShareholderRepairCheck> _checks = [];
+    private int _unchanged, _waiting, _empty, _failed;
+
+    public void Add(
+        ShareholderInstrument instrument,
+        ShareholderReadOutcome outcome,
+        ShareholdingSnapshotAction action,
+        ShareholderList? list,
+        IReadOnlyList<long> checkInstrumentCodes)
+    {
+        if (action != ShareholdingSnapshotAction.None) _actions[action] = _actions.GetValueOrDefault(action) + 1;
+        else if (outcome == ShareholderReadOutcome.Unchanged) _unchanged++;
+        else if (outcome == ShareholderReadOutcome.Waiting) _waiting++;
+        else if (outcome == ShareholderReadOutcome.Empty) _empty++;
+        else if (outcome is ShareholderReadOutcome.Failed or ShareholderReadOutcome.Refused) _failed++;
+
+        if (checkInstrumentCodes.Contains(instrument.InstrumentCode))
+            _checks.Add(new ShareholderRepairCheck(instrument.InstrumentCode, instrument.Symbol, outcome.ToString(), action.ToString(),
+                list?.Holdings.Select(holding => new ShareholderRepairCheckHolder(holding.Name.Display, holding.Shares, holding.Percent))
+                    .ToArray() ?? []));
+    }
+
+    public ShareholderRepairSessionResult ToResult() => new(
+        session,
+        _actions.GetValueOrDefault(ShareholdingSnapshotAction.Insert),
+        _actions.GetValueOrDefault(ShareholdingSnapshotAction.ReplaceDay),
+        _actions.GetValueOrDefault(ShareholdingSnapshotAction.RemoveDay),
+        _unchanged, _waiting, _empty, _failed, _checks.ToArray());
 }
 
 /// <summary>A new run row, written as <see cref="ShareholderSyncStatus.Running"/> or as a finished scheduled moment.</summary>
@@ -206,7 +311,7 @@ public interface IShareholderSyncRunStore
     Task<bool> IsSlotRecordedAsync(DateTimeOffset slot, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Change «schedule-retry»: a scheduled all-symbols run of a moment at or after <paramref name="slot"/> completed with no
+    /// Change «schedule-retry»: a scheduled (or, change «partial-publication», morning re-read) all-symbols run of a moment at or after <paramref name="slot"/> completed with no
     /// share left waiting (change «dated-daily-read»), so the follow-ups of that slot are no longer needed.
     /// </summary>
     Task<bool> HasCompletedScheduledRunSinceAsync(DateTimeOffset slot, CancellationToken cancellationToken);
@@ -235,6 +340,24 @@ public interface IShareholderSyncRunStore
     Task<ShareholderPublication?> GetLastCompletedPublicationAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ShareholderSyncRun>> ListRecentAsync(int count, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Change «partial-publication» (BUG-126): when a scheduled moment first saw <paramref name="publishedFor"/> as a
+    /// newer list (its earliest Settling record); null when none has.
+    /// </summary>
+    Task<DateTimeOffset?> GetFirstSightingAsync(DateOnly publishedFor, CancellationToken cancellationToken);
+
+    /// <summary>Change «partial-publication»: a morning re-read of <paramref name="publishedFor"/> has completed.</summary>
+    Task<bool> HasCompletedVerifyRunAsync(DateOnly publishedFor, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Change «partial-publication»: queues a repair as a manual all-symbols run; null when an all-symbols run is already
+    /// queued or running.
+    /// </summary>
+    Task<ShareholderSyncRun?> QueueRepairAsync(string requestedBy, ShareholderRepairRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Stores a repair run's results so far (they replace the earlier ones).</summary>
+    Task RecordRepairResultsAsync(Guid runId, IReadOnlyList<ShareholderRepairSessionResult> results, CancellationToken cancellationToken);
 }
 
 /// <summary>Plain settings of the feature; the infrastructure maps its configuration section to this.</summary>
@@ -254,6 +377,12 @@ public sealed record ShareholderSyncSettings(
 
     /// <summary>Change «history-backfill»: the furthest day back a backfill may ask for.</summary>
     public int BackfillMaxDays { get; init; } = 400;
+
+    /// <summary>
+    /// Change «partial-publication» (BUG-126): how long a newly published date must have shown before a scheduled run reads
+    /// it; zero reads at once.
+    /// </summary>
+    public TimeSpan PublicationSettle { get; init; } = ShareholderPublicationSettle.Default;
 
     /// <summary>
     /// Change «schedule-retry»: the scheduled moment the worker still has to handle now, if any — a due moment not yet

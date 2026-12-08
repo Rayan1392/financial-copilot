@@ -3,6 +3,12 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.79.0
+
+- Released on 2026-12-08 (MINOR by the owner's rule; Fixed only). BUG-129 (PR #79): `AuthSync` uses `resetQueries()`
+  instead of `clear()`, so a page loading while the session refreshes (new tab on /guide) no longer stays pending.
+  Frontend only. Tag pushed by the owner.
+
 ## Release 1.78.0
 
 - Released on 2026-12-08 (MINOR: Added). Feature 186 change «telegram-connect-illustrated» (PR #78): /guide «تلگرام»

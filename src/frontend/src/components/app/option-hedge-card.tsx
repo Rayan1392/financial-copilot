@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useAnswerDensity } from "@/components/app/answer-density";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
 import { HedgeGuideLink } from "@/components/app/hedge-guide-link";
+import { HedgeUnitContext, useUnitText } from "@/components/app/hedge-unit";
 import { OptionHedgeFrontierChart } from "@/components/app/option-hedge-frontier-chart";
 import { HedgeThresholds, OptionHedgeInsightAnswer } from "@/components/app/option-hedge-insight";
 import { fillWording } from "@/lib/chat/option-analytics";
@@ -43,6 +44,7 @@ import {
   HEDGE_INSIGHT,
   formatRialPrice,
   formatTomanShort,
+  unitText,
   type OptionHedgeInsight,
 } from "@/lib/chat/option-hedge-insight";
 import { cn } from "@/lib/utils";
@@ -73,6 +75,7 @@ function InsightCard({
   data: OptionHedgeAnalysis;
   insight: OptionHedgeInsight;
 }) {
+  const unit = (text: string) => unitText(text, data.underlyingClass);
   const titleId = useId();
   const picture = useIsAnswerPicture();
   const open = data.expiries.find((expiry) => expiry.isOpen);
@@ -83,102 +86,104 @@ function InsightCard({
       : null;
 
   return (
-    <section
-      aria-labelledby={titleId}
-      data-testid="option-hedge-card"
-      data-version="2"
-      className="@container w-full rounded-2xl border border-border bg-card p-4 text-card-foreground sm:p-5"
-    >
-      <header className="flex flex-col gap-0.5 text-xs leading-6">
-        <h3 id={titleId} className="text-sm font-semibold text-foreground">
-          {hedgeTitle(data)}
-        </h3>
-        <p className="text-muted-foreground" data-testid="hedge-today">
-          {fillWording(
-            HEDGE_INSIGHT.today,
-            formatRialPrice(data.underlyingPrice),
-            formatTomanShort(data.holding.shares * data.underlyingPrice),
-          )}
-          {book && ` · ${fillWording(HEDGE_INSIGHT.bookTime, book)}`}
-        </p>
-        {data.holding.amountRial != null && data.holding.reading !== "shares" && (
-          <p className="text-muted-foreground">
+    <HedgeUnitContext.Provider value={data.underlyingClass}>
+      <section
+        aria-labelledby={titleId}
+        data-testid="option-hedge-card"
+        data-version="2"
+        className="@container w-full rounded-2xl border border-border bg-card p-4 text-card-foreground sm:p-5"
+      >
+        <header className="flex flex-col gap-0.5 text-xs leading-6">
+          <h3 id={titleId} className="text-sm font-semibold text-foreground">
+            {unitText(hedgeTitle(data), data.underlyingClass)}
+          </h3>
+          <p className="text-muted-foreground" data-testid="hedge-today">
             {fillWording(
-              data.holding.reading === "acquisition_cost"
-                ? HEDGE_INSIGHT.holdingAcquisitionCost
-                : HEDGE_INSIGHT.holdingMarketValue,
-              formatTomanShort(data.holding.amountRial),
+              HEDGE_INSIGHT.today,
+              formatRialPrice(data.underlyingPrice),
+              formatTomanShort(data.holding.shares * data.underlyingPrice),
             )}
+            {book && ` · ${fillWording(HEDGE_INSIGHT.bookTime, book)}`}
           </p>
-        )}
-        {data.holding.entryPriceRial != null && (
-          <p className="text-muted-foreground">
-            {fillWording(HEDGE_INSIGHT.entryPrice, formatRialPrice(data.holding.entryPriceRial))}
-          </p>
-        )}
-        {!data.orderBookIsCurrent && (
-          <p className="text-muted-foreground">{OPTION_HEDGE.bookNotCurrent}</p>
-        )}
-      </header>
-
-      {empty ? (
-        <p
-          className="mt-3 rounded-xl border border-border p-3 text-sm leading-7"
-          data-testid="hedge-emptiness"
-        >
-          {OPTION_HEDGE_EMPTINESS[data.emptiness] ?? OPTION_HEDGE_EMPTINESS.no_put}
-        </p>
-      ) : (
-        <OptionHedgeInsightAnswer analysis={data} insight={insight} />
-      )}
-
-      {!picture && (
-        <details className="mt-4 rounded-xl border border-border p-3" data-testid="hedge-details">
-          <summary className="cursor-pointer text-xs font-medium text-foreground">
-            {HEDGE_INSIGHT.detailsTitle}
-          </summary>
-          <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-            {HEDGE_INSIGHT.detailsNote}
-          </p>
-          <p className="mt-2 text-xs leading-6 text-foreground" data-testid="hedge-unhedged">
-            {OPTION_HEDGE.unhedged}:{" "}
-            {data.unhedged
-              .map((outcome) => `${baselineText(outcome.baseline)} ${outcomeText(outcome)}`)
-              .join("؛ ")}
-          </p>
-          {!empty && (
-            <>
-              <p className="mt-2 text-xs leading-6 text-foreground">{OPTION_HEDGE.qualifier}</p>
-              <ExpirySummary expiries={data.expiries} />
-              {open && (
-                <OpenExpiry
-                  analysis={data}
-                  expiry={open}
-                  budgetRial={data.holding.budgetRial ?? null}
-                />
+          {data.holding.amountRial != null && data.holding.reading !== "shares" && (
+            <p className="text-muted-foreground">
+              {fillWording(
+                data.holding.reading === "acquisition_cost"
+                  ? HEDGE_INSIGHT.holdingAcquisitionCost
+                  : HEDGE_INSIGHT.holdingMarketValue,
+                formatTomanShort(data.holding.amountRial),
               )}
-            </>
+            </p>
           )}
-          <ContractTable rows={data.contracts} />
-          <div className="mt-3">
-            <HedgeThresholds insight={insight} />
-          </div>
-          <div className="mt-3 space-y-1.5 text-xs leading-6 text-muted-foreground">
-            {!empty && <p>{OPTION_HEDGE.fillability}</p>}
-            {data.notes
-              .filter((note) => note !== "calculation_not_advice" && note !== "at_expiry_only")
-              .map((note) =>
-                OPTION_HEDGE_NOTES[note] ? <p key={note}>{OPTION_HEDGE_NOTES[note]}</p> : null,
-              )}
-          </div>
-        </details>
-      )}
+          {data.holding.entryPriceRial != null && (
+            <p className="text-muted-foreground">
+              {fillWording(HEDGE_INSIGHT.entryPrice, formatRialPrice(data.holding.entryPriceRial))}
+            </p>
+          )}
+          {!data.orderBookIsCurrent && (
+            <p className="text-muted-foreground">{OPTION_HEDGE.bookNotCurrent}</p>
+          )}
+        </header>
 
-      <footer className="mt-3 space-y-1.5 border-t border-border pt-3 text-xs leading-6 text-muted-foreground">
-        <p>{HEDGE_INSIGHT.footer}</p>
-        <HedgeGuideLink anchor="answer" />
-      </footer>
-    </section>
+        {empty ? (
+          <p
+            className="mt-3 rounded-xl border border-border p-3 text-sm leading-7"
+            data-testid="hedge-emptiness"
+          >
+            {OPTION_HEDGE_EMPTINESS[data.emptiness] ?? OPTION_HEDGE_EMPTINESS.no_put}
+          </p>
+        ) : (
+          <OptionHedgeInsightAnswer analysis={data} insight={insight} />
+        )}
+
+        {!picture && (
+          <details className="mt-4 rounded-xl border border-border p-3" data-testid="hedge-details">
+            <summary className="cursor-pointer text-xs font-medium text-foreground">
+              {HEDGE_INSIGHT.detailsTitle}
+            </summary>
+            <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+              {HEDGE_INSIGHT.detailsNote}
+            </p>
+            <p className="mt-2 text-xs leading-6 text-foreground" data-testid="hedge-unhedged">
+              {unit(OPTION_HEDGE.unhedged)}:{" "}
+              {data.unhedged
+                .map((outcome) => `${baselineText(outcome.baseline)} ${outcomeText(outcome)}`)
+                .join("؛ ")}
+            </p>
+            {!empty && (
+              <>
+                <p className="mt-2 text-xs leading-6 text-foreground">{OPTION_HEDGE.qualifier}</p>
+                <ExpirySummary expiries={data.expiries} />
+                {open && (
+                  <OpenExpiry
+                    analysis={data}
+                    expiry={open}
+                    budgetRial={data.holding.budgetRial ?? null}
+                  />
+                )}
+              </>
+            )}
+            <ContractTable rows={data.contracts} />
+            <div className="mt-3">
+              <HedgeThresholds insight={insight} />
+            </div>
+            <div className="mt-3 space-y-1.5 text-xs leading-6 text-muted-foreground">
+              {!empty && <p>{OPTION_HEDGE.fillability}</p>}
+              {data.notes
+                .filter((note) => note !== "calculation_not_advice" && note !== "at_expiry_only")
+                .map((note) =>
+                  OPTION_HEDGE_NOTES[note] ? <p key={note}>{OPTION_HEDGE_NOTES[note]}</p> : null,
+                )}
+            </div>
+          </details>
+        )}
+
+        <footer className="mt-3 space-y-1.5 border-t border-border pt-3 text-xs leading-6 text-muted-foreground">
+          <p>{HEDGE_INSIGHT.footer}</p>
+          <HedgeGuideLink anchor="answer" />
+        </footer>
+      </section>
+    </HedgeUnitContext.Provider>
   );
 }
 
@@ -411,6 +416,7 @@ function ResultBlock({
   result: OptionHedgeResultView;
   days: number;
 }) {
+  const unit = useUnitText();
   const [showScenario, setShowScenario] = useState(false);
   const picture = useIsAnswerPicture();
   const hasHedge =
@@ -427,7 +433,7 @@ function ResultBlock({
       {hasHedge && (
         <>
           <p className="text-muted-foreground">
-            {costText(result)}؛ {coverageText(result)}
+            {costText(result)}؛ {unit(coverageText(result))}
           </p>
           <p>
             {result.outcomes

@@ -66,6 +66,17 @@ export interface OptionHedgePlanView {
   warnings: string[];
   scenarios?: OptionHedgeDropView[] | null;
   payoff?: OptionHedgePayoffPoint[] | null;
+  /** Change «hedge-answer-clarity»: this plan's own failed gates with figures (absent in older answers). */
+  reasons?: OptionHedgeShortfallView[] | null;
+  /** Change «hedge-answer-clarity» D4: cash today against the loss if unchanged (absent in older answers). */
+  cashBreakdown?: OptionHedgeCashBreakdownView | null;
+}
+
+export interface OptionHedgeCashBreakdownView {
+  premiumRial: number;
+  tradeFeeRial: number;
+  exerciseValueRial: number;
+  exerciseCostsRial: number;
 }
 
 export interface OptionHedgeCapitalView {
@@ -105,6 +116,15 @@ export interface OptionHedgeInsight {
   holdingValueRial: number;
   policy: OptionHedgePolicyView;
   expiries: OptionHedgeExpiryInsight[];
+  /** Change «hedge-answer-clarity» D1: why `displayExpiry` is shown first (absent in older answers). */
+  displayReason?:
+    | "nearest_effective_min_days"
+    | "nearest_limited_min_days"
+    | "nearest_effective"
+    | "nearest_limited"
+    | string
+    | null;
+  minimumDisplayDays?: number | null;
 }
 
 export const HEDGE_INSIGHT = {
@@ -126,13 +146,16 @@ export const HEDGE_INSIGHT = {
   planStronger: "کاهش زیان بیشتر",
   strongestTitle: "بیشترین کاهش زیان در این سررسید",
   floor: "کف قیمت مؤثر",
+  maxLoss: "حداکثر زیان در سررسید",
+  maxLossNote: "نسبت به قیمت امروز",
+  maxLossPartialNote: "با قیمت صفر برای سهام بی‌پوشش",
   floorNote: "{0} زیر قیمت امروز",
-  costIfUnchanged: "هزینه اگر قیمت ثابت بماند",
+  costIfUnchanged: "زیان اگر قیمت ثابت بماند",
   costNote: "{0} ارزش، سالانه {1}",
-  cash: "پول لازم",
+  cash: "پول لازم امروز",
   cashNote: "پرداخت امروز با کارمزد",
   coverage: "سهام تحت پوشش",
-  coverageNote: "{0} سهم",
+  coverageNote: "{0} سهم؛ تعداد تحت پوشش، نه حذف زیان",
   wideSpread: "فاصلهٔ قیمت خرید و فروش این قرارداد زیاد است؛ قیمت واقعی خرید ممکن است بیشتر باشد.",
   dropsTitle: "اثر پوشش در ریزش قیمت تا سررسید (تومان)",
   dropColumn: "ریزش",
@@ -140,6 +163,9 @@ export const HEDGE_INSIGHT = {
   unhedgedColumn: "بدون پوشش",
   hedgedColumn: "با این پوشش",
   reductionColumn: "کاهش زیان",
+  reductionCell: "{0} کاهش",
+  increaseCell: "{0} افزایش زیان",
+  noChangeCell: "بدون تغییر",
   breakeven: "پوشش از ریزش بیش از {0} به بعد سود می‌دهد.",
   noBreakeven: "در بازهٔ ریزش‌های بالا، پوشش هزینه‌اش را برنمی‌گرداند.",
   payoffTitle: "سود و زیان در سررسید",
@@ -171,6 +197,27 @@ export const HEDGE_INSIGHT = {
   profitFullNotDetermined: "امکان حفظ کامل آن تعیین نشد.",
   noProfit: "قیمت امروز از قیمت خرید بیشتر نیست؛ سودی برای حفظ نیست.",
   expiriesTitle: "سررسیدها",
+  displayReasonEffective:
+    "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر است.",
+  displayReasonLimited:
+    "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر یا محدود است.",
+  displayReasonNearestEffective:
+    "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر است.",
+  displayReasonNearestLimited:
+    "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر یا محدود است.",
+  shorterTitle: "سررسید کوتاه‌تر",
+  shorterLine: "{0} ({1} روز، {2}): پول لازم امروز {3} · حداکثر زیان در سررسید {4}",
+  shorterShow: "نمایش این سررسید",
+  breakdownTitle: "پول لازم امروز و زیان اگر قیمت ثابت بماند",
+  breakdownPremium: "قیمت خرید اختیارها",
+  breakdownTradeFee: "کارمزد خرید",
+  breakdownCash: "پول لازم امروز",
+  breakdownExerciseValue: "ارزش اعمال با قیمت امروز (اعمال منهای قیمت)",
+  breakdownExerciseCosts: "کارمزد اعمال و مالیات",
+  breakdownNet: "دریافتی خالص از اعمال",
+  breakdownLoss: "زیان اگر قیمت ثابت بماند",
+  breakdownNote:
+    "نسبت به قیمت امروز و به شرط اعمال و تسویهٔ موفق در سررسید. پول لازم امروز منهای دریافتی خالص از اعمال، همان زیان اگر قیمت ثابت بماند است.",
   expiryChip: "{0} · {1}",
   optionsTitle: "گزینه‌های این سررسید",
   optionsNote:
@@ -200,6 +247,19 @@ export const HEDGE_VERDICT: Record<string, string> = {
   not_effective: "مؤثر نیست",
   none: "بدون پوشش",
 };
+
+/**
+ * Change «hedge-answer-clarity» D4: «سهم/سهام» become «واحد صندوق/واحدهای صندوق» for a fund underlying (the server's
+ * `underlyingClass`). The input «سهم اهرم» stays accepted; this is output wording only.
+ */
+export function isFundUnderlying(underlyingClass: string | null | undefined): boolean {
+  return (underlyingClass ?? "").toLowerCase() === "fundunit";
+}
+
+export function unitText(text: string, underlyingClass: string | null | undefined): string {
+  if (!isFundUnderlying(underlyingClass)) return text;
+  return text.replace(/سهام/g, "واحدهای صندوق").replace(/سهم/g, "واحد صندوق");
+}
 
 /** One reason per failed gate, with its figure and threshold (AC-2). */
 export const HEDGE_SHORTFALL: Record<string, string> = {
@@ -301,6 +361,74 @@ export function shortfallText(
 export function shortfallTag(shortfall: OptionHedgeShortfallView): string {
   const template = HEDGE_SHORTFALL_TAG[shortfall.code] ?? shortfall.code;
   return fillWording(template, formatPercentShort(shortfall.value));
+}
+
+/**
+ * Change «hedge-answer-clarity» D2: the selected plan's own reasons. Older answers carry only the codes; the figures
+ * are the plan's own (coverage, floor, annual cost, stress reduction) against the policy, the same rule as the server.
+ */
+export function planReasons(
+  plan: OptionHedgePlanView,
+  policy: OptionHedgePolicyView,
+): OptionHedgeShortfallView[] {
+  if (plan.reasons) return plan.reasons;
+  return plan.shortfalls.map((code) => {
+    switch (code) {
+      case "illiquid":
+        return { code, value: plan.coverage, threshold: policy.minimumCoverage };
+      case "far_strike":
+        return { code, value: plan.floorRatio, threshold: policy.minimumFloorRatio };
+      case "expensive":
+        return { code, value: plan.annualCostRatio, threshold: policy.maximumAnnualCost };
+      default:
+        return { code, value: plan.stressReduction, threshold: policy.minimumStressReduction };
+    }
+  });
+}
+
+/** D3: a drop-table cell; a negative reduction is a loss increase, never an unsigned percent. */
+export function reductionCell(reduction: number): string {
+  if (reduction > 0) return fillWording(HEDGE_INSIGHT.reductionCell, formatPercentShort(reduction));
+  if (reduction < 0) return fillWording(HEDGE_INSIGHT.increaseCell, formatPercentShort(-reduction));
+  return HEDGE_INSIGHT.noChangeCell;
+}
+
+/** D4: the plan's maximum loss at expiry against today's price (the engine's worst case); null when unknown. */
+export function maxLossRial(plan: OptionHedgePlanView): number | null {
+  return plan.worstCase.find((outcome) => outcome.baseline === "current")?.maxNetLossRial ?? null;
+}
+
+export function maxLossText(plan: OptionHedgePlanView): string {
+  const loss = maxLossRial(plan);
+  if (loss === null) return "—";
+  return loss > 0 ? formatTomanShort(loss) : HEDGE_INSIGHT.noLoss;
+}
+
+/** D1: the sentence saying why the shown expiry was chosen; null for older answers or another expiry. */
+export function displayReasonText(insight: OptionHedgeInsight, shownExpiry: string): string | null {
+  if (shownExpiry !== insight.displayExpiry) return null;
+  const days = formatCount(insight.minimumDisplayDays ?? 0);
+  switch (insight.displayReason) {
+    case "nearest_effective_min_days":
+      return fillWording(HEDGE_INSIGHT.displayReasonEffective, days);
+    case "nearest_limited_min_days":
+      return fillWording(HEDGE_INSIGHT.displayReasonLimited, days);
+    case "nearest_effective":
+      return HEDGE_INSIGHT.displayReasonNearestEffective;
+    case "nearest_limited":
+      return HEDGE_INSIGHT.displayReasonNearestLimited;
+    default:
+      return null;
+  }
+}
+
+/** D1: nearer expiries with a plan, shown beside the default as facts (never ranked). */
+export function shorterExpiries(
+  insight: OptionHedgeInsight,
+  shownExpiry: string,
+): OptionHedgeExpiryInsight[] {
+  if (displayReasonText(insight, shownExpiry) === null) return [];
+  return insight.expiries.filter((expiry) => expiry.expiry < shownExpiry && expiry.mainPlan);
 }
 
 /** The legs of a plan grouped by contract, with the price range over the book levels taken. */

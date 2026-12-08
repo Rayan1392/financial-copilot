@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useUnitText } from "@/components/app/hedge-unit";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
 import { fillWording } from "@/lib/chat/option-analytics";
 import { formatOptionCount, formatOptionPercent } from "@/lib/chat/option-comparison";
@@ -7,7 +8,6 @@ import {
   baselineText,
   costText,
   coverageText,
-  formatRial,
   formatToman,
   frontierCertificationText,
   frontierSampleLabel,
@@ -188,7 +188,7 @@ export function OptionHedgeFrontierChart({
           {unhedged && (
             <g data-testid="hedge-chart-unhedged">
               <title>
-                {`${OPTION_HEDGE.chartUnhedged}: ${OPTION_HEDGE.chartCost} ${formatToman(0)}؛ ${OPTION_HEDGE.chartMaxLoss} ${formatRial(unhedged.lossRial)} (${formatOptionPercent(unhedged.lossPercent / 100)})`}
+                {`${OPTION_HEDGE.chartUnhedged}: ${OPTION_HEDGE.chartCost} ${formatToman(0)}؛ ${OPTION_HEDGE.chartMaxLoss} ${formatToman(unhedged.lossRial)} (${formatOptionPercent(unhedged.lossPercent / 100)})`}
               </title>
               <line
                 x1={MARGIN.left}
@@ -397,12 +397,12 @@ function tooltipLines(point: FrontierChartPoint, todayValueRial: number): [strin
   if (point.lossRial >= 0) {
     lines.push([
       OPTION_HEDGE.chartMaxLoss,
-      `${formatRial(point.lossRial)} (${formatOptionPercent(point.lossPercent / 100)})`,
+      `${formatToman(point.lossRial)} (${formatOptionPercent(point.lossPercent / 100)})`,
     ]);
   } else {
     lines.push([
       OPTION_HEDGE.chartMaxGain,
-      `${formatRial(-point.lossRial)} (${formatOptionPercent(-point.lossPercent / 100)})`,
+      `${formatToman(-point.lossRial)} (${formatOptionPercent(-point.lossPercent / 100)})`,
     ]);
   }
 
@@ -473,6 +473,7 @@ function TechnicalDetails({
   certified: number;
   approximate: number;
 }) {
+  const unit = useUnitText();
   const picture = useIsAnswerPicture();
   const points = listedFrontierPoints(expiry);
   return (
@@ -505,7 +506,7 @@ function TechnicalDetails({
                 {point.result.outcomes
                   .map((outcome) => `${baselineText(outcome.baseline)}: ${outcomeText(outcome)}`)
                   .join("؛ ")}
-                ؛ {coverageText(point.result)}
+                ؛ {unit(coverageText(point.result))}
                 {marginal != null &&
                   `؛ ${fillWording(OPTION_HEDGE.marginalCost, formatToman(marginal))}`}
                 <span className="block text-[11px] text-muted-foreground">

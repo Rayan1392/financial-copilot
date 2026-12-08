@@ -3,7 +3,8 @@
 read [README](README.md)
 
 `CLAUDE.md` is the primer for every agent (rules to read before coding and the lifecycle summary);
-this file adds agent-neutral pointers and does not duplicate it.
+this file adds agent-neutral pointers and does not duplicate it. Agents new to the project start with
+[`docs/handoff.md`](docs/handoff.md) (product, infrastructure, release flow, current state, environment limits).
 
 ## Agent Communication Language
 

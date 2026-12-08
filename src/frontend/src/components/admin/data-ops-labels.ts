@@ -50,6 +50,8 @@ const runStatuses: Record<string, Label> = {
   Abandoned: { label: "نیمه‌کاره رها شد", tone: "warning" },
   NoNewData: { label: "دادهٔ تازه‌ای نبود", tone: "neutral" },
   CheckFailed: { label: "بررسی دادهٔ تازه ناموفق", tone: "warning" },
+  // Change 181 «partial-publication» (BUG-126).
+  Settling: { label: "در انتظار تکمیل انتشار", tone: "neutral" },
 };
 
 const triggers: Record<string, string> = {
@@ -67,6 +69,9 @@ const triggers: Record<string, string> = {
   BulkBackfill: "تکمیل گروهی",
   ScheduledDiscovery: "یافتن زمان‌بندی‌شده",
   Reprocess: "پردازش دوباره",
+  // ShareholderSyncTrigger, change 181 «partial-publication» (BUG-126).
+  Verify: "بازخوانی صبح",
+  Repair: "اصلاح جلسه‌ها",
 };
 
 // FundPortfolioMappingReviewType (Application/FinancialData/FundPortfolio/FundPortfolioImportContracts.cs).

@@ -32,6 +32,21 @@ public sealed class TsetmcShareholdersOptions
     /// </summary>
     public int ScheduleRetryMinutes { get; init; } = (int)ShareholderAttemptSchedule.DefaultFollowUpInterval.TotalMinutes;
 
+    /// <summary>
+    /// Change «partial-publication» (BUG-126): «Day HH:mm» morning moments (Tehran) at which the session the last run
+    /// stored is read once more. Empty: <see cref="ShareholderAttemptSchedule.DefaultVerifySlots"/>.
+    /// </summary>
+    public string[]? VerifyTehran { get; init; }
+
+    public IReadOnlyList<string> EffectiveVerifySchedule =>
+        VerifyTehran is { Length: > 0 } ? VerifyTehran : ShareholderAttemptSchedule.DefaultVerifySlots;
+
+    /// <summary>
+    /// Change «partial-publication» (BUG-126, owner 2026-12-08): minutes a newly published date must have shown before a
+    /// scheduled run reads it, because TSETMC writes a session's lists row by row. 0 reads at once; at most 240.
+    /// </summary>
+    public int PublicationSettleMinutes { get; init; } = (int)ShareholderPublicationSettle.Default.TotalMinutes;
+
     public string BaseUrl { get; init; } = "https://cdn.tsetmc.com/api/";
 
     public int RequestTimeoutSeconds { get; init; } = 10;
@@ -74,19 +89,26 @@ public sealed class TsetmcShareholdersOptions
         MaxResponseBytes >= 16 * 1024 &&
         BackfillMaxDays is >= 1 and <= 400 &&
         ScheduleRetryMinutes is 0 or (>= 5 and <= 180) &&
+        PublicationSettleMinutes is >= 0 and <= 240 &&
         EffectiveProbeInstrumentCodes.All(code => code > 0);
 
-    public bool HasValidSchedule => ShareholderAttemptSchedule.TryParse(EffectiveSchedule, out _);
+    public bool HasValidSchedule =>
+        ShareholderAttemptSchedule.TryParse(EffectiveSchedule, out _) &&
+        ShareholderAttemptSchedule.TryParse(EffectiveVerifySchedule, out _);
 
     public ShareholderSyncSettings ToSettings()
     {
         if (!ShareholderAttemptSchedule.TryParse(EffectiveSchedule, out var schedule))
             throw new InvalidOperationException("TsetmcShareholders:ScheduleTehran is not valid.");
+        if (!ShareholderAttemptSchedule.TryParse(EffectiveVerifySchedule, out var verify))
+            throw new InvalidOperationException("TsetmcShareholders:VerifyTehran is not valid.");
         return new ShareholderSyncSettings(
-            Enabled, ScheduleEnabled, schedule.WithFollowUps(TimeSpan.FromMinutes(ScheduleRetryMinutes)), EffectiveProbeInstrumentCodes,
+            Enabled, ScheduleEnabled,
+            schedule.WithVerifySlots(verify).WithFollowUps(TimeSpan.FromMinutes(ScheduleRetryMinutes)), EffectiveProbeInstrumentCodes,
             TimeSpan.FromMilliseconds(DelayBetweenRequestsMilliseconds), MaxConsecutiveFailures)
         {
-            BackfillMaxDays = BackfillMaxDays
+            BackfillMaxDays = BackfillMaxDays,
+            PublicationSettle = TimeSpan.FromMinutes(PublicationSettleMinutes)
         };
     }
 }

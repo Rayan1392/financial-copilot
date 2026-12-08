@@ -86,7 +86,7 @@ public static class MajorShareholdersTextComposer
 
     private static string ChangeLine(MajorShareholdersChange change)
     {
-        var moved = $"{Percent(change.PreviousPercent)} ← {Percent(change.CurrentPercent)}";
+        var moved = PercentMove(change.PreviousPercent, change.CurrentPercent);
         return change.Kind switch
         {
             "entered" => $"ورود به فهرست: {change.Name} ({Percent(change.CurrentPercent)})",
@@ -111,6 +111,20 @@ public static class MajorShareholdersTextComposer
 
     /// <summary>«۱۶٫۷۱٪».</summary>
     public static string Percent(decimal? value) => value is { } percent ? Number(percent, 2) + "٪" : "—";
+
+    /// <summary>
+    /// «۲٫۲۶۱٪ ← ۲٫۲۶۳٪». BUG-126 (owner 2026-12-08): when two decimals show the same percent for two different ones, both
+    /// get three, so a real change never reads «۲٫۲۶٪ ← ۲٫۲۶٪».
+    /// </summary>
+    public static string PercentMove(decimal? previous, decimal? current)
+    {
+        var digits = previous is { } before && current is { } after && before != after &&
+                     Math.Round(before, 2, MidpointRounding.AwayFromZero) == Math.Round(after, 2, MidpointRounding.AwayFromZero)
+            ? 3
+            : 2;
+        string Show(decimal? value) => value is { } percent ? Number(percent, digits) + "٪" : "—";
+        return $"{Show(previous)} ← {Show(current)}";
+    }
 
     private static string Points(decimal? value) => value is { } points ? Number(Math.Abs(points), 2) + " واحد درصد" : "—";
 

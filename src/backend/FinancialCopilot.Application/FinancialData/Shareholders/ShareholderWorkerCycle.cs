@@ -16,6 +16,12 @@ public enum ShareholderCycleOutcome
     /// <summary>No probe instrument answered at the due moment (recorded).</summary>
     CheckFailed,
 
+    /// <summary>
+    /// Change «partial-publication» (BUG-126): the due moment saw a newer list published for less than the settle time
+    /// (recorded); a later moment reads it.
+    /// </summary>
+    Settling,
+
     /// <summary>An all-symbols run happened (see <see cref="ShareholderCycleResult.Run"/>).</summary>
     Ran
 }
@@ -50,6 +56,10 @@ public sealed class ShareholderWorkerCycle(
         var run = await runs.ClaimQueuedAsync(owner, ShareholderSyncSettings.Lease, cancellationToken);
         if (run is null) return new ShareholderCycleResult(ShareholderCycleOutcome.Idle);
 
+        // Change «partial-publication»: a repair re-reads given sessions and stands for no new publication.
+        if (run.Trigger == ShareholderSyncTrigger.Repair)
+            return new ShareholderCycleResult(ShareholderCycleOutcome.Ran, null, null, await sync.RepairSessionsAsync(run, cancellationToken));
+
         // A manual run makes no publication check; it still records the newest published date for the next check.
         var publication = (await CheckPublicationAsync(cancellationToken)).Publication;
         var result = await sync.RunAllAsync(run with { Publication = publication }, cancellationToken);
@@ -75,21 +85,40 @@ public sealed class ShareholderWorkerCycle(
 
         var last = await runs.GetLastCompletedAllSymbolsRunAsync(cancellationToken);
         var onlyWaiting = false;
+        var trigger = ShareholderSyncTrigger.Scheduled;
         if (!publication.IsNewerThan(last?.Publication?.PublishedFor))
         {
             // Change «dated-daily-read»: a follow-up of the evening whose run left shares waiting for this publication reads
             // only those; otherwise there is nothing new.
             onlyWaiting = attempt.IsFollowUp && last is { Counts.Waiting: > 0, Slot: { } lastSlot } &&
                           lastSlot >= attempt.Slot && last.Publication!.PublishedFor == publication.PublishedFor;
-            if (!onlyWaiting)
+            // Change «partial-publication» (BUG-126): at a verify moment, the session the last run stored is read once more,
+            // all shares, now that TSETMC has finished writing it; a part list stored in the evening is replaced.
+            if (!onlyWaiting && settings.Schedule.IsVerifySlot(attempt.Slot) &&
+                !await runs.HasCompletedVerifyRunAsync(publication.PublishedFor, cancellationToken))
+                trigger = ShareholderSyncTrigger.Verify;
+            else if (!onlyWaiting)
             {
                 await runs.AddAsync(Attempt(slot, ShareholderSyncStatus.NoNewData, publication, null), null,
                     ShareholderSyncSettings.Lease, cancellationToken);
                 return new ShareholderCycleResult(ShareholderCycleOutcome.NoNewData, slot, publication);
             }
         }
+        else
+        {
+            // Change «partial-publication» (BUG-126): a session first seen less than the settle time ago may still be
+            // half written; record the sighting and let a later moment read it.
+            var now = timeProvider.GetUtcNow();
+            var firstSeen = await runs.GetFirstSightingAsync(publication.PublishedFor, cancellationToken);
+            if (!ShareholderPublicationSettle.IsSettled(firstSeen, now, settings.PublicationSettle))
+            {
+                await runs.AddAsync(Attempt(slot, ShareholderSyncStatus.Settling, publication, null), null,
+                    ShareholderSyncSettings.Lease, cancellationToken);
+                return new ShareholderCycleResult(ShareholderCycleOutcome.Settling, slot, publication);
+            }
+        }
 
-        var run = await runs.AddAsync(Attempt(slot, ShareholderSyncStatus.Running, publication, null), owner,
+        var run = await runs.AddAsync(Attempt(slot, ShareholderSyncStatus.Running, publication, null, trigger), owner,
             ShareholderSyncSettings.Lease, cancellationToken);
         if (run is null)
             return new ShareholderCycleResult(ShareholderCycleOutcome.Deferred, slot, publication);
@@ -117,6 +146,7 @@ public sealed class ShareholderWorkerCycle(
     }
 
     private static NewShareholderSyncRun Attempt(
-        DateTimeOffset slot, ShareholderSyncStatus status, ShareholderPublication? publication, string? error) =>
-        new(ShareholderSyncTrigger.Scheduled, ShareholderSyncScope.AllSymbols, null, slot, ScheduledRequester, status, publication, error);
+        DateTimeOffset slot, ShareholderSyncStatus status, ShareholderPublication? publication, string? error,
+        ShareholderSyncTrigger trigger = ShareholderSyncTrigger.Scheduled) =>
+        new(trigger, ShareholderSyncScope.AllSymbols, null, slot, ScheduledRequester, status, publication, error);
 }

@@ -240,7 +240,10 @@ public sealed class MajorShareholders181PostgreSqlTests(PostgreSqlIntegrationFix
         await db.SaveChangesAsync();
         var clock = new MutableClock(Now);
         Assert.True(ShareholderAttemptSchedule.TryParse(ShareholderAttemptSchedule.DefaultSlots, out var schedule));
-        var settings = new ShareholderSyncSettings(true, true, schedule, [46348559193224090], TimeSpan.Zero, 20);
+        var settings = new ShareholderSyncSettings(true, true, schedule, [46348559193224090], TimeSpan.Zero, 20)
+        {
+            PublicationSettle = TimeSpan.Zero
+        };
         var catalog = new EfCoreShareholderInstrumentCatalog(db);
         var snapshots = new EfCoreShareholdingSnapshotStore(db);
         var runs = new EfCoreShareholderSyncRunStore(db, clock);
@@ -262,6 +265,55 @@ public sealed class MajorShareholders181PostgreSqlTests(PostgreSqlIntegrationFix
         Assert.Equal([("Scheduled", "AllSymbols", "Completed"), ("Manual", "SingleSymbol", "Completed")],
             stored.Select(run => (run.Trigger, run.Scope, run.Status)).ToArray());
         Assert.Equal((new DateOnly(2026, 12, 2), (DateOnly?)Tuesday), (stored[0].PublishedFor!.Value, stored[0].AfterSession));
+    }
+
+    /// <summary>
+    /// Change «partial-publication» (BUG-126) with the real stores: the first sighting is the earliest Settling record, a
+    /// run starts after the settle time, and a repair's request and results survive the database.
+    /// </summary>
+    [SkippableFact]
+    public async Task Settle_ThenRun_AndARepairDryRun_WithTheRealStores()
+    {
+        Skip.If(fixture.UnavailableReason is not null, fixture.UnavailableReason);
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateContext();
+        AddInstrument(db, 46348559193224090, "فولاد", "IRO1FOLD0009");
+        await db.SaveChangesAsync();
+        var clock = new MutableClock(Now);
+        Assert.True(ShareholderAttemptSchedule.TryParse(ShareholderAttemptSchedule.DefaultSlots, out var schedule));
+        Assert.True(ShareholderAttemptSchedule.TryParse(ShareholderAttemptSchedule.DefaultVerifySlots, out var verify));
+        var settings = new ShareholderSyncSettings(true, true,
+            schedule.WithVerifySlots(verify).WithFollowUps(TimeSpan.FromMinutes(30)), [46348559193224090], TimeSpan.Zero, 20);
+        var runs = new EfCoreShareholderSyncRunStore(db, clock);
+        var source = new Source();
+        var sync = new MajorShareholdersSyncUseCase(source, source, new EfCoreShareholderInstrumentCatalog(db),
+            new EfCoreShareholdingSnapshotStore(db), runs, settings, clock);
+        var cycle = new ShareholderWorkerCycle(sync, source, runs, settings, clock);
+
+        var first = await cycle.RunDueSlotAsync("worker", default);
+        clock.Now = Now.AddMinutes(30);
+        var second = await cycle.RunDueSlotAsync("worker", default);
+        clock.Now = Now.AddMinutes(60);
+        var third = await cycle.RunDueSlotAsync("worker", default);
+
+        Assert.Equal((ShareholderCycleOutcome.Settling, ShareholderCycleOutcome.Settling, ShareholderCycleOutcome.Ran),
+            (first.Outcome, second.Outcome, third.Outcome));
+        Assert.Equal(Now, await runs.GetFirstSightingAsync(new DateOnly(2026, 12, 2), default));
+        Assert.False(await runs.HasCompletedVerifyRunAsync(new DateOnly(2026, 12, 2), default));
+
+        var request = ShareholderRepairRequest.Create([Tuesday], true, [46348559193224090]).Request!;
+        var queued = await runs.QueueRepairAsync("User:admin", request, default);
+        Assert.Null(await runs.QueueRepairAsync("User:admin", request, default));
+        var repaired = await cycle.RunQueuedAsync("worker", default);
+        var stored = Assert.Single(await runs.ListRecentAsync(10, default), run => run.Id == queued!.Id);
+
+        Assert.Equal((ShareholderSyncTrigger.Repair, ShareholderSyncStatus.Completed), (stored.Trigger, stored.Status));
+        Assert.Equal(ShareholderSyncStatus.Completed, repaired.Run!.Status);
+        Assert.Equal([Tuesday], stored.Repair!.Sessions);
+        Assert.True(stored.Repair.DryRun);
+        var result = Assert.Single(stored.RepairResults!);
+        Assert.Equal((Tuesday, 1), (result.Session, result.Waiting));    // this source has no list dated after the session
+        Assert.Null(stored.Publication);
     }
 
     [SkippableFact]

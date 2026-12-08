@@ -19,11 +19,14 @@ export type ShareholderRunStatus =
   | "Abandoned"
   | "Failed"
   | "NoNewData"
-  | "CheckFailed";
+  | "CheckFailed"
+  /** Change «partial-publication»: a newer list seen, published too recently to read. */
+  | "Settling";
 
 export type ShareholderRun = {
   id: string;
-  trigger: "Scheduled" | "Manual";
+  /** `Verify`: the morning re-read; `Repair`: an admin's re-read of given sessions (change «partial-publication»). */
+  trigger: "Scheduled" | "Manual" | "Verify" | "Repair";
   /** `Backfill`: lists of earlier days (change «history-backfill»), for all symbols or the one in `instrumentCode`. */
   scope: "AllSymbols" | "SingleSymbol" | "Backfill";
   instrumentCode: InstrumentCode | null;
@@ -48,6 +51,33 @@ export type ShareholderRun = {
   startedAt: string | null;
   completedAt: string | null;
   lastError: string | null;
+  /** Change «partial-publication»: set for a `Repair` run. */
+  repair?: ShareholderRepair | null;
+};
+
+export type ShareholderRepairSessionResult = {
+  session: string;
+  inserted: number;
+  replaced: number;
+  removed: number;
+  unchanged: number;
+  waiting: number;
+  empty: number;
+  failed: number;
+  checks: {
+    /** Sent as a JSON number; read it for display only (codes can exceed exact JavaScript numbers). */
+    instrumentCode: number;
+    symbol: string;
+    outcome: string;
+    action: string;
+    holders: { name: string; shares: number; percent: number }[];
+  }[];
+};
+
+export type ShareholderRepair = {
+  sessions: string[];
+  dryRun: boolean;
+  results: ShareholderRepairSessionResult[];
 };
 
 export type ShareholderStatus = {

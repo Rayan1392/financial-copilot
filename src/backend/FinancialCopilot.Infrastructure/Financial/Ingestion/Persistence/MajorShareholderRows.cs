@@ -91,6 +91,15 @@ public sealed class MajorShareholderSyncRunRow
     public DateTimeOffset? LeaseExpiresAt { get; set; }
     public string? LastError { get; set; }
 
+    /// <summary>
+    /// Change «partial-publication» (BUG-126): a repair run's request (sessions, dry run, check shares) as JSON; null for
+    /// other runs.
+    /// </summary>
+    public string? RepairRequest { get; set; }
+
+    /// <summary>Change «partial-publication»: a repair run's result per session as JSON.</summary>
+    public string? RepairResults { get; set; }
+
     /// <summary>Change «history-backfill»: the first day a backfill asks for; null for other runs.</summary>
     public DateOnly? BackfillFrom { get; set; }
 
@@ -158,6 +167,7 @@ public sealed class MajorShareholderSyncRunRowConfiguration : IEntityTypeConfigu
         builder.Property(row => row.RequestedBy).HasMaxLength(200).IsRequired();
         builder.Property(row => row.LeaseOwner).HasMaxLength(200);
         builder.Property(row => row.LastError).HasMaxLength(2000);
+        builder.Property(row => row.RepairRequest).HasMaxLength(1000);
         builder.HasIndex(row => row.RequestedAt);
         builder.HasIndex(row => new { row.Status, row.RequestedAt });
         builder.HasIndex(row => row.SlotAt).IsUnique().HasFilter("\"SlotAt\" IS NOT NULL");

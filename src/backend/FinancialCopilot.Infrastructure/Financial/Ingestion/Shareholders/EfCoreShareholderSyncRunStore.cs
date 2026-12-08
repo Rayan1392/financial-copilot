@@ -3,6 +3,7 @@ using FinancialCopilot.Domain.Financial.Shareholders;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Text.Json;
 
 namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders;
 
@@ -20,6 +21,9 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
     private static readonly string Completed = nameof(ShareholderSyncStatus.Completed);
     private static readonly string Abandoned = nameof(ShareholderSyncStatus.Abandoned);
     private static readonly string Scheduled = nameof(ShareholderSyncTrigger.Scheduled);
+    private static readonly string Verify = nameof(ShareholderSyncTrigger.Verify);
+    private static readonly string Settling = nameof(ShareholderSyncStatus.Settling);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<ShareholderSyncRun?> GetActiveAllSymbolsRunAsync(CancellationToken cancellationToken)
     {
@@ -90,7 +94,8 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
     {
         var at = slot.ToUniversalTime();
         return db.MajorShareholderSyncRuns.AsNoTracking().AnyAsync(
-            run => run.Trigger == Scheduled && run.Scope == AllSymbols && run.Status == Completed && run.SlotAt >= at &&
+            run => (run.Trigger == Scheduled || run.Trigger == Verify) && run.Scope == AllSymbols && run.Status == Completed &&
+                   run.SlotAt >= at &&
                    run.Waiting == 0,
             cancellationToken);
     }
@@ -204,6 +209,36 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
         return rows.Select(ToRun).ToArray();
     }
 
+    public async Task<DateTimeOffset?> GetFirstSightingAsync(DateOnly publishedFor, CancellationToken cancellationToken) =>
+        await db.MajorShareholderSyncRuns.AsNoTracking()
+            .Where(run => run.Status == Settling && run.PublishedFor == publishedFor)
+            .OrderBy(run => run.RequestedAt)
+            .Select(run => (DateTimeOffset?)run.RequestedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<bool> HasCompletedVerifyRunAsync(DateOnly publishedFor, CancellationToken cancellationToken) =>
+        db.MajorShareholderSyncRuns.AsNoTracking().AnyAsync(
+            run => run.Trigger == Verify && run.Status == Completed && run.PublishedFor == publishedFor, cancellationToken);
+
+    public async Task<ShareholderSyncRun?> QueueRepairAsync(
+        string requestedBy, ShareholderRepairRequest request, CancellationToken cancellationToken)
+    {
+        if (await GetActiveAllSymbolsRunAsync(cancellationToken) is not null) return null;
+        var row = NewRow(ShareholderSyncTrigger.Repair, ShareholderSyncScope.AllSymbols, null, null, requestedBy,
+            ShareholderSyncStatus.Queued, null, null);
+        row.RepairRequest = JsonSerializer.Serialize(request, Json);
+        return await InsertAsync(row, cancellationToken);
+    }
+
+    public async Task RecordRepairResultsAsync(
+        Guid runId, IReadOnlyList<ShareholderRepairSessionResult> results, CancellationToken cancellationToken)
+    {
+        var text = JsonSerializer.Serialize(results, Json);
+        await db.MajorShareholderSyncRuns
+            .Where(run => run.Id == runId)
+            .ExecuteUpdateAsync(set => set.SetProperty(run => run.RepairResults, text), cancellationToken);
+    }
+
     private MajorShareholderSyncRunRow NewRow(
         ShareholderSyncTrigger trigger, ShareholderSyncScope scope, long? instrumentCode, DateTimeOffset? slot, string requestedBy,
         ShareholderSyncStatus status, ShareholderPublication? publication, string? lastError) => new()
@@ -255,7 +290,13 @@ public sealed class EfCoreShareholderSyncRunStore(FinancialIngestionDbContext db
         row.RequestedAt,
         row.StartedAt,
         row.CompletedAt,
-        row.LastError);
+        row.LastError)
+    {
+        Repair = row.RepairRequest is { } request ? JsonSerializer.Deserialize<ShareholderRepairRequest>(request, Json) : null,
+        RepairResults = row.RepairResults is { } results
+            ? JsonSerializer.Deserialize<ShareholderRepairSessionResult[]>(results, Json)
+            : null
+    };
 
     internal static string? Truncate(string? value) => value is null || value.Length <= 2000 ? value : value[..1999] + "…";
 }

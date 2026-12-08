@@ -116,11 +116,17 @@ public static class ShareholdingStorageRule
 {
     /// <param name="earlier">The latest snapshot of a day before <paramref name="day"/>; null when none.</param>
     /// <param name="sameDay">The snapshot of <paramref name="day"/>; null when none.</param>
+    /// <param name="datedRead">
+    /// Change «partial-publication» (BUG-126): the list was read from the dated service for a run's published date. There an
+    /// empty answer for a share whose stored list has holders is the provider still writing the session, not a share
+    /// without major holders: <see cref="ShareholderReadOutcome.Waiting"/>.
+    /// </param>
     public static ShareholdingDecision Decide(
         ShareholderList list,
         DateOnly day,
         StoredShareholdingSnapshot? earlier,
-        StoredShareholdingSnapshot? sameDay)
+        StoredShareholdingSnapshot? sameDay,
+        bool datedRead = false)
     {
         if (earlier is not null && earlier.ObservedOn >= day)
             throw new ArgumentException("The earlier snapshot must be of a day before the read.", nameof(earlier));
@@ -128,7 +134,10 @@ public static class ShareholdingStorageRule
             throw new ArgumentException("The same-day snapshot must be of the day of the read.", nameof(sameDay));
 
         if (list.ExceedsTotal) return new(ShareholderReadOutcome.Refused, ShareholdingSnapshotAction.None);
-        if (list.IsEmpty) return new(ShareholderReadOutcome.Empty, ShareholdingSnapshotAction.None);
+        if (list.IsEmpty)
+            return datedRead && (sameDay ?? earlier) is { HolderCount: > 0 }
+                ? new(ShareholderReadOutcome.Waiting, ShareholdingSnapshotAction.None)
+                : new(ShareholderReadOutcome.Empty, ShareholdingSnapshotAction.None);
 
         var matchesEarlier = earlier?.Fingerprint == list.Fingerprint;
         if (sameDay is null)

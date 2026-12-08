@@ -97,6 +97,12 @@ public sealed class MajorShareholdersSyncWorker(
                     "Major shareholders: scheduled moment {Slot:O} found no newer list (newest {PublishedFor}).",
                     result.Slot, result.Publication?.PublishedFor);
                 break;
+            case ShareholderCycleOutcome.Settling:
+                logger.LogInformation(
+                    "Major shareholders: scheduled moment {Slot:O} saw the list for {PublishedFor}, published too recently; " +
+                    "waiting for TSETMC to finish writing it.",
+                    result.Slot, result.Publication?.PublishedFor);
+                break;
             case ShareholderCycleOutcome.CheckFailed:
                 logger.LogWarning(
                     "Major shareholders: scheduled moment {Slot:O} could not check for new lists: {Error}",

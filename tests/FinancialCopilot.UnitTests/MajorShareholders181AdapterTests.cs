@@ -159,7 +159,10 @@ public sealed class MajorShareholders181AdapterTests
         Assert.True(options.HasValidBaseUrl && options.HasValidLimits && options.HasValidSchedule);
         var settings = options.ToSettings();
         Assert.False(settings.Enabled || settings.ScheduleEnabled);
-        Assert.Equal(9, settings.Schedule.Slots.Count);
+        // Change «partial-publication»: the 9 moments plus the morning re-reads Sunday to Wednesday (Thursday 08:00 is one).
+        Assert.Equal(13, settings.Schedule.Slots.Count);
+        Assert.Equal(5, settings.Schedule.VerifySlots.Count);
+        Assert.Equal(TimeSpan.FromMinutes(60), settings.PublicationSettle);
         Assert.Equal([Foolad, 35425587644337450, 2400322364771558], settings.ProbeInstrumentCodes);
     }
 
@@ -172,9 +175,11 @@ public sealed class MajorShareholders181AdapterTests
         Assert.False(new TsetmcShareholdersOptions { MaxRetries = 5 }.HasValidLimits);
         Assert.False(new TsetmcShareholdersOptions { ProbeInstrumentCodes = [0] }.HasValidLimits);
         Assert.False(new TsetmcShareholdersOptions { ScheduleTehran = ["Wednesday 25:00"] }.HasValidSchedule);
-        Assert.Equal(["Monday 19:30"],
-            new TsetmcShareholdersOptions { ScheduleTehran = ["Monday 19:30"] }.ToSettings().Schedule.Slots
-                .Select(slot => $"{slot.Day} {slot.Time:HH\\:mm}"));
+        Assert.False(new TsetmcShareholdersOptions { VerifyTehran = ["Sunday 8"] }.HasValidSchedule);
+        Assert.False(new TsetmcShareholdersOptions { PublicationSettleMinutes = -1 }.HasValidLimits);
+        Assert.False(new TsetmcShareholdersOptions { PublicationSettleMinutes = 241 }.HasValidLimits);
+        var custom = new TsetmcShareholdersOptions { ScheduleTehran = ["Monday 19:30"], VerifyTehran = ["Tuesday 07:30"] }.ToSettings();
+        Assert.Equal(["Monday 19:30", "Tuesday 07:30"], custom.Schedule.Slots.Select(slot => $"{slot.Day} {slot.Time:HH\\:mm}"));
     }
 
     [Fact]

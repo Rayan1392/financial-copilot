@@ -4354,6 +4354,13 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.Property<int>("Refused")
                         .HasColumnType("integer");
 
+                    b.Property<string>("RepairRequest")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("RepairResults")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("RequestedAt")
                         .HasColumnType("timestamp with time zone");
 

@@ -692,6 +692,7 @@ remains the source of truth for what each version contains.
 
 | Version | Date | Commit (prod) | Deploy | Notes |
 |---|---|---|---|---|
+| 1.86.0 | 2026-12-08 | (see prod merge "Merge develop into prod for v1.86.0") | owner pushes tag | PR 98 (BUG-136 help assistant repeats OpenAI intermittent region 403, QuickRefusalRetries=4) + PR 97 (BUG-135 «… را تفسیر کن» routing). No migration/gateway/solver change. |
 | 1.85.0 | 2026-12-08 | (see prod merge "Merge develop into prod for v1.85.0") | owner pushes tag | PR 96 (BUG-134 help assistant 403: OpenAI via Responses API, provider error code in log, 1500 tokens / 20 s) + PR 94 (F186 guide answer on the help engine once HELP_ASSISTANT_API_KEY is set) + PR 95 (BUG-133 late monthly reports, switch MonthlyReportCatchUp off, CHANGELOG line held). Migration 20261208185732_Bug133LateMonthlyReports (Financial ingestion, additive). No gateway/solver change. |
 | 1.84.0 | 2026-12-08 | (see prod merge "Merge develop into prod for v1.84.0") | owner pushes tag | Feature 194 help assistant (PR 91–94). CHANGELOG Added line ships with this release because the owner turns `HELP_ASSISTANT_ENABLED=true` (OpenAI, gpt-6-luna) on right after deploy. No migration listed here; no gateway/solver change. |
 | 1.24.0 | 2026-11-23 | 3f2d361a | run 45256376423 success (10m20s) | admin conversation log identifies actors without a user account (API client name or unknown ID, actor dialog) |

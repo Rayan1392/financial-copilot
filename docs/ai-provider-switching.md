@@ -116,6 +116,7 @@ the chat's model never changes the helper's, and the other way round.
 | `HELP_ASSISTANT_BASE_URL` | optional override, e.g. a gateway or proxy reachable from the server |
 | `HELP_ASSISTANT_API_KEY`, `HELP_ASSISTANT_MODEL`, `HELP_ASSISTANT_REASONING_EFFORT` | key, any model name of that provider, optional effort |
 | `HELP_ASSISTANT_FALLBACK_*` | optional second provider/model, called once on timeout, 429, 5xx or network failure |
+| `HELP_ASSISTANT_QUICK_REFUSAL_RETRIES` | repeats of the same model after OpenAI's intermittent region 403 (`unsupported_country_region_territory`) from the production IP (4) |
 | `HELP_ASSISTANT_MAX_OUTPUT_TOKENS`, `HELP_ASSISTANT_TIMEOUT_SECONDS` | output budget incl. reasoning tokens (1500), time limit per call (20 s; the corpus is ~20k input tokens) |
 | `HELP_ASSISTANT_DAILY_LIMIT_PER_USER`, `HELP_ASSISTANT_GLOBAL_DAILY_LIMIT` | free questions per user and Tehran day (30), total calls per day (3000) |
 

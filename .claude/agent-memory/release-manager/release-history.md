@@ -8,8 +8,11 @@ remains the source of truth for what each version contains.
 - Released on 2026-12-08 (MINOR by the owner's rule; Fixed only). BUG-130 / Feature 188 change «hedge-answer-clarity»
   (PR #82): expiry reason + shorter expiry beside it (never ranked), selected plan drives verdict/reasons/table/chart,
   «افزایش زیان» label, cash today vs max loss at expiry with a traceable breakdown, «واحد صندوق» for fund underlyings,
-  toman in table/tooltips. Payload v2 optional fields only; no migration, gateway or hedge-solver change. Tag pushed by
-  the owner.
+  toman in table/tooltips. Payload v2 optional fields only; no migration, gateway or hedge-solver change.
+- The 1.82.0 tag was not pushed before the next fix landed, so on the owner's word (2026-12-08) the release was redone
+  as 1.82.0 and also carries BUG-126 follow-up PR #86 (morning re-read learns its session; waiting-only follow-ups
+  read nothing without a session) and PR #85 (docs/handoff.md, no CHANGELOG line). A 1.83.0 cut of PR #86 was pushed
+  to prod (85be76f4) but never tagged; its CHANGELOG section was folded into 1.82.0. Tag pushed by the owner.
 
 ## Release 1.81.0
 

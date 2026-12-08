@@ -1,6 +1,6 @@
 # Change 188 «hedge-answer-clarity» — expiry reason, per-plan card, cash vs loss (BUG-130)
 
-Status: **Approved 2026-12-08** (Gates A and B together, card «تأیید طرح و برنامه»; OQ-443/444 as proposed). Implemented: all plan steps; release v1.81.0.
+Status: **Approved 2026-12-08** (Gates A and B together, card «تأیید طرح و برنامه»; OQ-443/444 as proposed). Implemented: all plan steps; release v1.82.0.
 
 ## Feature Folder   `188-protective-put-planner/changes/hedge-answer-clarity`
 ## Layers / Area    backend (Domain assessment, payload v2 additive) · frontend (hedge card v2) · AI (text answer)
@@ -77,7 +77,7 @@ Payload: version 2 stays; new fields are optional (`displayReason`, `minimumDisp
 3. Frontend: plan-owned banner/reasons, signed reduction, facts order, shorter-expiry line, breakdown in details, unit
    word; fixture + vitest for AC-1..5; browser check `test:option-hedge-answer-browser`.
 4. Integration: retry without double charge (AC-6), saved message round-trip (AC-5).
-5. bugs.md BUG-130, OQ-443..444, docs, CHANGELOG Fixed line; PR, merge, release v1.81.0 (standing ask), tag command.
+5. bugs.md BUG-130, OQ-443..444, docs, CHANGELOG Fixed line; PR, merge, release v1.82.0 (standing ask), tag command.
 
 ## Open questions
 

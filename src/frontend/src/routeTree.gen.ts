@@ -19,6 +19,7 @@ import { Route as MarketGuideRouteImport } from './routes/market-guide'
 import { Route as MRouteImport } from './routes/m'
 import { Route as LaunchFailedRouteImport } from './routes/launch-failed'
 import { Route as LaunchRouteImport } from './routes/launch'
+import { Route as HedgeGuideRouteImport } from './routes/hedge-guide'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as FundsGuideRouteImport } from './routes/funds-guide'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
@@ -112,6 +113,11 @@ const LaunchFailedRoute = LaunchFailedRouteImport.update({
 const LaunchRoute = LaunchRouteImport.update({
   id: '/launch',
   path: '/launch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HedgeGuideRoute = HedgeGuideRouteImport.update({
+  id: '/hedge-guide',
+  path: '/hedge-guide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuideRoute = GuideRouteImport.update({
@@ -347,6 +353,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/funds-guide': typeof FundsGuideRoute
   '/guide': typeof GuideRoute
+  '/hedge-guide': typeof HedgeGuideRoute
   '/launch': typeof LaunchRoute
   '/launch-failed': typeof LaunchFailedRoute
   '/m': typeof MRouteWithChildren
@@ -402,6 +409,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/funds-guide': typeof FundsGuideRoute
   '/guide': typeof GuideRoute
+  '/hedge-guide': typeof HedgeGuideRoute
   '/launch': typeof LaunchRoute
   '/launch-failed': typeof LaunchFailedRoute
   '/market-guide': typeof MarketGuideRoute
@@ -458,6 +466,7 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/funds-guide': typeof FundsGuideRoute
   '/guide': typeof GuideRoute
+  '/hedge-guide': typeof HedgeGuideRoute
   '/launch': typeof LaunchRoute
   '/launch-failed': typeof LaunchFailedRoute
   '/m': typeof MRouteWithChildren
@@ -515,6 +524,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/funds-guide'
     | '/guide'
+    | '/hedge-guide'
     | '/launch'
     | '/launch-failed'
     | '/m'
@@ -570,6 +580,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/funds-guide'
     | '/guide'
+    | '/hedge-guide'
     | '/launch'
     | '/launch-failed'
     | '/market-guide'
@@ -625,6 +636,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/funds-guide'
     | '/guide'
+    | '/hedge-guide'
     | '/launch'
     | '/launch-failed'
     | '/m'
@@ -682,6 +694,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   FundsGuideRoute: typeof FundsGuideRoute
   GuideRoute: typeof GuideRoute
+  HedgeGuideRoute: typeof HedgeGuideRoute
   LaunchRoute: typeof LaunchRoute
   LaunchFailedRoute: typeof LaunchFailedRoute
   MRoute: typeof MRouteWithChildren
@@ -777,6 +790,13 @@ declare module '@tanstack/react-router' {
       path: '/launch'
       fullPath: '/launch'
       preLoaderRoute: typeof LaunchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hedge-guide': {
+      id: '/hedge-guide'
+      path: '/hedge-guide'
+      fullPath: '/hedge-guide'
+      preLoaderRoute: typeof HedgeGuideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guide': {
@@ -1161,6 +1181,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   FundsGuideRoute: FundsGuideRoute,
   GuideRoute: GuideRoute,
+  HedgeGuideRoute: HedgeGuideRoute,
   LaunchRoute: LaunchRoute,
   LaunchFailedRoute: LaunchFailedRoute,
   MRoute: MRouteWithChildren,

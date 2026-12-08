@@ -123,8 +123,11 @@ public sealed class TelegramAssistantResponseRenderer(
         // Feature 170: contract analytics or underlying volatility as text; no image.
         if (response.OptionAnalytics is { } optionAnalytics)
         {
-            var analyticsText = new StringBuilder(OptionGuideLine.Append(
-                OptionAnalyticsTextComposer.Compose(optionAnalytics), OptionGuideUrl, OptionGuideLine.AnchorFor(optionAnalytics.Kind))).AppendLine();
+            var analyticsBody = OptionAnalyticsTextComposer.Compose(optionAnalytics);
+            // Change 188 hedge-guide: the hedge answer points to «راهنمای پوشش ریسک», the others to the options guide.
+            var analyticsText = new StringBuilder(optionAnalytics.Kind == FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Hedge
+                ? OptionGuideLine.AppendHedge(analyticsBody, OptionGuideUrl)
+                : OptionGuideLine.Append(analyticsBody, OptionGuideUrl, OptionGuideLine.AnchorFor(optionAnalytics.Kind))).AppendLine();
             AppendUsage(analyticsText, response);
             AppendSuggestedActions(analyticsText, response);
             return Split(EscapeMarkdownV2(analyticsText.ToString().Trim()));

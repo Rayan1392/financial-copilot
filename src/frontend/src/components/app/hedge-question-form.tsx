@@ -2,6 +2,7 @@ import { useId, useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Command as CommandPrimitive } from "cmdk";
 import { Search, X } from "lucide-react";
+import { HedgeGuideLink } from "@/components/app/hedge-guide-link";
 import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { getOptionUnderlyingsDetail } from "@/lib/chat.functions";
 import { fillWording } from "@/lib/chat/option-analytics";
@@ -216,6 +217,7 @@ export function HedgeQuestionForm({
           {HEDGE_FORM.send}
         </button>
         <p className="text-center text-xs text-muted-foreground">{HEDGE_FORM.cost}</p>
+        <HedgeGuideLink anchor="ask" className="text-center" />
       </div>
     </form>
   );

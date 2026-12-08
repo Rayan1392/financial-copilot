@@ -51,4 +51,5 @@ public sealed record HelpAssistantProviderHttpResponse(
     int CallsToday,
     int GlobalDailyLimit,
     string CorpusHash,
-    int CorpusCharacters);
+    int CorpusCharacters,
+    bool ProductGuideUsesHelpEngine);

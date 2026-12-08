@@ -13,6 +13,9 @@ public sealed class ProductGuideOptions
 
     public bool Enabled { get; set; }
 
+    // Feature 194 slice 4: Model, ProviderKey and ReasoningEffort apply only while HelpAssistant:Primary has no ApiKey.
+    // Once it has one, the guide answer runs on the help assistant's provider and model and these are ignored.
+
     /// <summary>Model key of the configured provider; empty = the provider's default model.</summary>
     public string Model { get; set; } = "gpt-6-luna";
 

@@ -1,6 +1,6 @@
 # Design proposal: the other answer cards as images in Telegram
 
-Status: Proposed — not approved (Gate A)
+Status: Gate A: Approved by Kamran on 2026-12-08 (with the three recommendations)
 
 ## Feature Folder
 

@@ -25,11 +25,12 @@ import {
   parseGuideSearch,
   type GuideSource,
 } from "@/lib/market-guide/navigation";
+import { publicPageHead } from "@/lib/seo/head";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/market-guide")({
   validateSearch: parseGuideSearch,
-  head: () => ({ meta: [{ title: `${MARKET_GUIDE_TITLE} — ساپیو` }] }),
+  head: () => publicPageHead("/market-guide"),
   component: MarketGuideRoute,
 });
 

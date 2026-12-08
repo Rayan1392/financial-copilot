@@ -3,6 +3,13 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.81.0
+
+- Released on 2026-12-08 (MINOR: Added). Feature 193 (PR #81): public guides readable by search engines and AI
+  crawlers — /guide guide read during SSR (3 s limit), per-page canonical/meta/JSON-LD, robots.txt (open on
+  sapioai.ir only), sitemap.xml, llms.txt, llms-full.txt, noindex elsewhere. Frontend only; no migration, gateway or
+  env change. Tag pushed by the owner.
+
 ## Release 1.80.0
 
 - Released on 2026-12-08 (MINOR: Added). Feature 188 change «hedge-guide» (PR #80): public `/hedge-guide`

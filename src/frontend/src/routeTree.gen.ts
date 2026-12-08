@@ -12,11 +12,15 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as VerifyEnrollmentRouteImport } from './routes/verify-enrollment'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as SupportRouteImport } from './routes/support'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReleasesRouteImport } from './routes/releases'
 import { Route as OptionsGuideRouteImport } from './routes/options-guide'
 import { Route as MarketGuideRouteImport } from './routes/market-guide'
 import { Route as MRouteImport } from './routes/m'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
+import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LaunchFailedRouteImport } from './routes/launch-failed'
 import { Route as LaunchRouteImport } from './routes/launch'
 import { Route as HedgeGuideRouteImport } from './routes/hedge-guide'
@@ -80,6 +84,16 @@ const SupportRoute = SupportRouteImport.update({
   path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -103,6 +117,16 @@ const MarketGuideRoute = MarketGuideRouteImport.update({
 const MRoute = MRouteImport.update({
   id: '/m',
   path: '/m',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsFullDottxtRoute = LlmsFullDottxtRouteImport.update({
+  id: '/llms-full.txt',
+  path: '/llms-full.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LaunchFailedRoute = LaunchFailedRouteImport.update({
@@ -356,11 +380,15 @@ export interface FileRoutesByFullPath {
   '/hedge-guide': typeof HedgeGuideRoute
   '/launch': typeof LaunchRoute
   '/launch-failed': typeof LaunchFailedRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/m': typeof MRouteWithChildren
   '/market-guide': typeof MarketGuideRoute
   '/options-guide': typeof OptionsGuideRoute
   '/releases': typeof ReleasesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
@@ -412,10 +440,14 @@ export interface FileRoutesByTo {
   '/hedge-guide': typeof HedgeGuideRoute
   '/launch': typeof LaunchRoute
   '/launch-failed': typeof LaunchFailedRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/market-guide': typeof MarketGuideRoute
   '/options-guide': typeof OptionsGuideRoute
   '/releases': typeof ReleasesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
@@ -469,11 +501,15 @@ export interface FileRoutesById {
   '/hedge-guide': typeof HedgeGuideRoute
   '/launch': typeof LaunchRoute
   '/launch-failed': typeof LaunchFailedRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/m': typeof MRouteWithChildren
   '/market-guide': typeof MarketGuideRoute
   '/options-guide': typeof OptionsGuideRoute
   '/releases': typeof ReleasesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
@@ -527,11 +563,15 @@ export interface FileRouteTypes {
     | '/hedge-guide'
     | '/launch'
     | '/launch-failed'
+    | '/llms-full.txt'
+    | '/llms.txt'
     | '/m'
     | '/market-guide'
     | '/options-guide'
     | '/releases'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/support'
     | '/verify-email'
     | '/verify-enrollment'
@@ -583,10 +623,14 @@ export interface FileRouteTypes {
     | '/hedge-guide'
     | '/launch'
     | '/launch-failed'
+    | '/llms-full.txt'
+    | '/llms.txt'
     | '/market-guide'
     | '/options-guide'
     | '/releases'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/support'
     | '/verify-email'
     | '/verify-enrollment'
@@ -639,11 +683,15 @@ export interface FileRouteTypes {
     | '/hedge-guide'
     | '/launch'
     | '/launch-failed'
+    | '/llms-full.txt'
+    | '/llms.txt'
     | '/m'
     | '/market-guide'
     | '/options-guide'
     | '/releases'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/support'
     | '/verify-email'
     | '/verify-enrollment'
@@ -697,11 +745,15 @@ export interface RootRouteChildren {
   HedgeGuideRoute: typeof HedgeGuideRoute
   LaunchRoute: typeof LaunchRoute
   LaunchFailedRoute: typeof LaunchFailedRoute
+  LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   MRoute: typeof MRouteWithChildren
   MarketGuideRoute: typeof MarketGuideRoute
   OptionsGuideRoute: typeof OptionsGuideRoute
   ReleasesRoute: typeof ReleasesRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SupportRoute: typeof SupportRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   VerifyEnrollmentRoute: typeof VerifyEnrollmentRoute
@@ -743,6 +795,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -776,6 +842,20 @@ declare module '@tanstack/react-router' {
       path: '/m'
       fullPath: '/m'
       preLoaderRoute: typeof MRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms-full.txt': {
+      id: '/llms-full.txt'
+      path: '/llms-full.txt'
+      fullPath: '/llms-full.txt'
+      preLoaderRoute: typeof LlmsFullDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/launch-failed': {
@@ -1184,11 +1264,15 @@ const rootRouteChildren: RootRouteChildren = {
   HedgeGuideRoute: HedgeGuideRoute,
   LaunchRoute: LaunchRoute,
   LaunchFailedRoute: LaunchFailedRoute,
+  LlmsFullDottxtRoute: LlmsFullDottxtRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   MRoute: MRouteWithChildren,
   MarketGuideRoute: MarketGuideRoute,
   OptionsGuideRoute: OptionsGuideRoute,
   ReleasesRoute: ReleasesRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   SupportRoute: SupportRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   VerifyEnrollmentRoute: VerifyEnrollmentRoute,

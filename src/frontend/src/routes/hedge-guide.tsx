@@ -17,11 +17,12 @@ import {
   HEDGE_GUIDE_WHAT,
   type HedgeGuideAnchor,
 } from "@/lib/hedge-guide/content";
+import { publicPageHead } from "@/lib/seo/head";
 
 // Feature 188 change hedge-guide: the public «راهنمای پوشش ریسک». A standalone top-level route (outside `_app`), so
 // guests open it too. Static content, no API call; the hedge answer card links to `#answer`.
 export const Route = createFileRoute("/hedge-guide")({
-  head: () => ({ meta: [{ title: `${HEDGE_GUIDE_TITLE} — ساپیو` }] }),
+  head: () => publicPageHead("/hedge-guide", { faq: HEDGE_GUIDE_FAQ }),
   component: HedgeGuidePage,
 });
 

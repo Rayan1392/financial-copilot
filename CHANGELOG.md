@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.81.0] - 2026-12-08
+
+### Added
+
+- راهنماهای ساپیو حالا برای موتورهای جستجو مثل گوگل و دستیارهای هوش مصنوعی مثل ChatGPT و Claude بدون ورود خواناست: متن کامل «راهنمای ساپیو» از همان ابتدا در صفحه است، هر راهنما عنوان و توضیح خودش را دارد و فهرست صفحه‌های عمومی (sitemap) و نسخهٔ متنی راهنماها برای هوش مصنوعی (llms.txt) اضافه شد. صفحه‌های حساب کاربری و گفتگوها همچنان خصوصی می‌مانند و در نتایج جستجو نمی‌آیند.
+
 ## [1.80.0] - 2026-12-08
 
 ### Added
@@ -1246,7 +1252,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.80.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.81.0...develop
+[1.81.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.79.0...v1.80.0
 [1.79.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.77.0...v1.78.0

@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { isAuthenticated } from "@/integrations/financial-copilot/auth";
 import { clientMobileRedirectTarget } from "@/lib/experience/client";
+import { publicPageHead } from "@/lib/seo/head";
 import { AuthScreen } from "./auth";
 
 export const Route = createFileRoute("/")({
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/")({
         : redirect({ to: "/chat" });
     }
   },
+  head: () => publicPageHead("/"),
   component: IndexRoute,
 });
 

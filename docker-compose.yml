@@ -225,7 +225,7 @@ services:
         # Absolute https address of the guide page, the last line of guide answers and Telegram /help; empty = no line.
         ProductGuide__GuideUrl: ${PRODUCT_GUIDE_URL:-}
         # Feature 194: «دستیار راهنمای ساپیو», its own model settings (independent of AiProvider). Off until turned on.
-        # Provider: OpenAI | Gemini | OpenAICompatible; empty base URL = the provider's public address.
+        # Provider: OpenAI | Gemini | OpenAICompatible | Arvan; empty base URL = the provider's public address.
         HelpAssistant__Enabled: ${HELP_ASSISTANT_ENABLED:-false}
         HelpAssistant__Primary__Provider: ${HELP_ASSISTANT_PROVIDER:-OpenAI}
         HelpAssistant__Primary__BaseUrl: ${HELP_ASSISTANT_BASE_URL:-}
@@ -387,6 +387,27 @@ services:
         AiModelProviders__Providers__3__ModelKey: "${AiModelProviders__Providers__3__ModelKey:-fake-model}"
         AiModelProviders__Providers__3__Priority: "${AiModelProviders__Providers__3__Priority:-1000}"
         AiModelProviders__Providers__3__ProviderKey: "${AiModelProviders__Providers__3__ProviderKey:-DeterministicFake}"
+        # Feature 195: ArvanCloud AI gateway (Responses API). Usable only when ARVAN_AI_API_KEY is set; capabilities
+        # follow the live probe (add WebSearch / set StatefulContinuation=False per specs/195-ai-model-provider-routes).
+        AiModelProviders__Providers__4__ProviderKey: "Arvan"
+        AiModelProviders__Providers__4__ModelKey: "${OPENAI_MODEL:-gpt-6-luna}"
+        AiModelProviders__Providers__4__HostingMode: "Hosted"
+        AiModelProviders__Providers__4__Adapter: "OpenAIResponses"
+        AiModelProviders__Providers__4__Endpoint: "${ARVAN_AI_BASE_URL:-https://api.arvancloudai.ir/v1/}"
+        AiModelProviders__Providers__4__AuthScheme: "apikey"
+        AiModelProviders__Providers__4__CredentialSecretReference: "ARVAN_AI_API_KEY"
+        AiModelProviders__Providers__4__Enabled: "True"
+        AiModelProviders__Providers__4__Priority: "15"
+        AiModelProviders__Providers__4__TimeoutSeconds: "120"
+        AiModelProviders__Providers__4__StatefulContinuation: "${ARVAN_AI_STATEFUL_CONTINUATION:-True}"
+        AiModelProviders__Providers__4__Capabilities: "${ARVAN_AI_CAPABILITIES:-ChatCompletion,StructuredOutput,ToolCalling,Streaming,UsageReporting}"
+        AiModelProviders__Providers__4__ModelNames__gpt-6-luna: "${ARVAN_AI_LUNA_MODEL:-GPT-6-Luna}"
+        AiModelProviders__Providers__4__ModelNames__gpt-6.2-sol: "${ARVAN_AI_SOL_MODEL:-GPT-6.2-Sol}"
+        # Feature 195: which provider serves the OpenAI models (OpenAI | Arvan) and the one-call fallback to the other.
+        # Roll back: AI_MODEL_ROUTE_PROVIDER=OpenAI and `docker compose up -d api worker`.
+        AiModelRoutes__Provider: "${AI_MODEL_ROUTE_PROVIDER:-OpenAI}"
+        AiModelRoutes__FallbackEnabled: "${AI_MODEL_ROUTE_FALLBACK_ENABLED:-true}"
+        ARVAN_AI_API_KEY: "${ARVAN_AI_API_KEY:-}"
         AiOrchestration__AgentTimeoutSeconds: "${AiOrchestration__AgentTimeoutSeconds:-60}"
         AiOrchestration__Mode: "${AiOrchestration__Mode:-MicrosoftAgentFrameworkV2}"
         AiOrchestration__WorkflowVersion: "${AiOrchestration__WorkflowVersion:-maf-orchestration-v2.0}"

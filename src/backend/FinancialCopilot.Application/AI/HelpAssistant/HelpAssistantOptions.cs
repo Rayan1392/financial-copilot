@@ -69,7 +69,7 @@ public sealed class HelpAssistantOptions
 /// <summary>One model of the helper: provider family, address, key and model name. All of it is configuration.</summary>
 public sealed class HelpAssistantModelOptions
 {
-    /// <summary><see cref="HelpAssistantProviders"/>: OpenAI, Gemini or OpenAICompatible (any Chat Completions service).</summary>
+    /// <summary><see cref="HelpAssistantProviders"/>: OpenAI, Gemini, OpenAICompatible (any Chat Completions service) or Arvan.</summary>
     public string Provider { get; set; } = string.Empty;
 
     /// <summary>Empty = the provider's public address (<see cref="HelpAssistantProviders.DefaultBaseUrl"/>).</summary>
@@ -116,7 +116,30 @@ public static class HelpAssistantProviders
     public const string Gemini = "Gemini";
     public const string OpenAICompatible = "OpenAICompatible";
 
-    public static IReadOnlyList<string> All { get; } = [OpenAI, Gemini, OpenAICompatible];
+    /// <summary>Feature 195: ArvanCloud AI gateway (Responses API, <c>Authorization: apikey</c>).</summary>
+    public const string Arvan = "Arvan";
+
+    public static IReadOnlyList<string> All { get; } = [OpenAI, Gemini, OpenAICompatible, Arvan];
+
+    /// <summary>Providers asked through the Responses API (<c>/responses</c>) rather than Chat Completions.</summary>
+    public static bool UsesResponsesApi(string? provider) => provider is OpenAI or Arvan;
+
+    /// <summary>The Authorization scheme of the provider: ArvanCloud wants <c>apikey</c>, the rest <c>Bearer</c>.</summary>
+    public static string AuthScheme(string? provider) => provider == Arvan ? "apikey" : "Bearer";
+
+    /// <summary>
+    /// Feature 195 (FR-2, FR-9): ArvanCloud spells the OpenAI models its own way; the configured logical name is
+    /// translated so HELP_ASSISTANT_MODEL=gpt-6-luna works on both providers. Other names are sent unchanged.
+    /// </summary>
+    public static string ProviderModelName(string? provider, string model) =>
+        provider == Arvan
+            ? model.Trim().ToLowerInvariant() switch
+            {
+                "gpt-6-luna" => "GPT-6-Luna",
+                "gpt-6.2-sol" => "GPT-6.2-Sol",
+                _ => model.Trim()
+            }
+            : model.Trim();
 
     public static bool IsKnown(string? provider) => provider is not null && All.Contains(provider, StringComparer.Ordinal);
 
@@ -125,6 +148,7 @@ public static class HelpAssistantProviders
     {
         OpenAI => "https://api.openai.com/v1/",
         Gemini => "https://generativelanguage.googleapis.com/v1beta/openai/",
+        Arvan => "https://api.arvancloudai.ir/v1/",
         _ => null
     };
 }

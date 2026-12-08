@@ -50,14 +50,17 @@ internal sealed class FinancialCopilotChatClientAdapter(
 
             // Continuation turn: only send the new tool outputs.
             // The Responses API already has the conversation context via previous_response_id.
-            var newMessages = ExtractNewToolOutputMessages(messageList);
+            // Feature 195 (FR-5): a provider that keeps no responses gets the whole history (function_call items
+            // included) instead, with no previous_response_id.
+            var stateful = modelClient.Descriptor.StatefulContinuation;
+            var newMessages = stateful ? ExtractNewToolOutputMessages(messageList) : messageList;
 
             var continuationRequest = new AiModelRequest(
                 correlationId, tenantId, workload,
                 newMessages.SelectMany(MapMessages).ToList(),
                 StructuredOutput: null,
                 Tools: tools is { Count: > 0 } ? tools : null,
-                PreviousResponseId: _lastResponseId);
+                PreviousResponseId: stateful ? _lastResponseId : null);
 
             var continuationResult = await modelClient.CompleteAsync(continuationRequest, cancellationToken);
             RecordUsageSafely(continuationResult.Usage);
@@ -123,7 +126,7 @@ internal sealed class FinancialCopilotChatClientAdapter(
     // Throws before we would send an orphan function_call_output to the provider.
     private void GuardToolOutputsHaveMatchingCalls(List<ChatMessage> messages)
     {
-        if (_lastResponseId is null)
+        if (_lastResponseId is null && modelClient.Descriptor.StatefulContinuation)
         {
             var orphanCallIds = messages
                 .Where(m => m.Role == ChatRole.Tool)

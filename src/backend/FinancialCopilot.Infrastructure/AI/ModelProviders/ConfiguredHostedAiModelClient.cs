@@ -50,7 +50,8 @@ public sealed record HostedAiEmbeddingResponse(
 public sealed class ConfiguredHostedAiModelClient(
     AiModelProviderDescriptor descriptor,
     IHostedAiModelTransport transport,
-    TimeProvider timeProvider) : IAiModelClient
+    TimeProvider timeProvider,
+    IReadOnlyDictionary<string, string>? providerModelNames = null) : IAiModelClient
 {
     public AiModelProviderDescriptor Descriptor { get; } = descriptor;
 
@@ -65,7 +66,7 @@ public sealed class ConfiguredHostedAiModelClient(
 
         try
         {
-            var response = await transport.CompleteAsync(modelKey, request, cancellationToken);
+            var response = await transport.CompleteAsync(ProviderModelName(modelKey), request, cancellationToken);
             return new AiModelResult(
                 response.Text,
                 response.StructuredJson,
@@ -144,7 +145,7 @@ public sealed class ConfiguredHostedAiModelClient(
         Require(AiModelCapability.Streaming);
         if (request.WebSearch is not null) Require(AiModelCapability.WebSearch);
 
-        await foreach (var chunk in transport.StreamAsync(ModelKeyFor(request), request, cancellationToken))
+        await foreach (var chunk in transport.StreamAsync(ProviderModelName(ModelKeyFor(request)), request, cancellationToken))
         {
             yield return chunk;
         }
@@ -176,12 +177,29 @@ public sealed class ConfiguredHostedAiModelClient(
         new(
             Descriptor.ProviderKey,
             Descriptor.ModelKey,
-            await transport.CheckAvailabilityAsync(Descriptor.ModelKey, cancellationToken),
+            await transport.CheckAvailabilityAsync(ProviderModelName(Descriptor.ModelKey), cancellationToken),
             timeProvider.GetUtcNow());
 
     /// <summary>The descriptor model unless the request names another model of this provider (FR-1).</summary>
     private string ModelKeyFor(AiModelRequest request) =>
         string.IsNullOrWhiteSpace(request.ModelKeyOverride) ? Descriptor.ModelKey : request.ModelKeyOverride.Trim();
+
+    /// <summary>
+    /// Feature 195 (FR-2): the name this provider knows the logical model by. Usage and telemetry keep the logical
+    /// name so credit prices and dashboards stay per model, not per gateway spelling.
+    /// </summary>
+    public string ProviderModelName(string logicalModelKey)
+    {
+        if (providerModelNames is null) return logicalModelKey;
+        foreach (var (logical, providerName) in providerModelNames)
+        {
+            if (string.Equals(logical, logicalModelKey, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(providerName))
+                return providerName.Trim();
+        }
+
+        return logicalModelKey;
+    }
 
     private void Require(AiModelCapability capability)
     {

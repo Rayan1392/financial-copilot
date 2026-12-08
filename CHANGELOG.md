@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.77.0] - 2026-12-08
+
 ### Fixed
 
 - پرتفوی ماهانهٔ صندوق‌ها: «دریافت از کدال» حالا فایل هر زیرصندوق را در اطلاعیه‌های چندپیوستی کدال (مثل گستره فیروزه: رسانا، چتر، نمک و مسگون، یا پتروصبا و بنکر، رزگلد و نقراتی) به صندوق خودش می‌دهد؛ نماد از شرح پیوست («(نماد X)»، «- X» یا نام نماد در متن) و اگر آنجا نبود از داخل خود فایل خوانده می‌شود. اصلاحیه‌ها جایگزین گزارش همان ماه می‌شوند، زیرصندوقی که در ساپیو نیست خودکار ثبت می‌شود، و برای ردیف‌های «نیازمند بررسی» دکمهٔ «انتخاب صندوق» آمده است تا ادمین صندوق را دستی انتخاب و ثبت کند.
@@ -1226,7 +1228,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.76.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.77.0...develop
+[1.77.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.75.0...v1.76.0
 [1.75.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.74.0...v1.75.0
 [1.74.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.73.0...v1.74.0

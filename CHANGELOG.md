@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.76.0] - 2026-12-08
+
 ### Added
 
 - پوشش ریسک (آزمایشی): در «پرسش‌هایی که الان پاسخ می‌دهم»، پرسش «پوشش ریسک» حالا فرمی باز می‌کند. در این فرم نماد از فهرست نمادهای دارای اختیار فروش جست‌وجو و انتخاب می‌شود و تعداد سهم یا مبلغ نوشته می‌شود. اگر مبلغ بنویسید، تعداد سهم با آخرین قیمت و کارمزد خرید حدود ۰٫۴٪ حدودی حساب و به پایین گرد می‌شود. با «ارسال پرسش به چت» پاسخ در همان بار اول می‌آید. این امکان در وب و موبایل هست.
@@ -1220,7 +1222,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.75.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.76.0...develop
+[1.76.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.75.0...v1.76.0
 [1.75.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.74.0...v1.75.0
 [1.74.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.73.0...v1.74.0
 [1.73.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.72.0...v1.73.0

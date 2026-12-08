@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.75.0] - 2026-12-08
+
+### Added
+
+- پوشش ریسک با اختیار فروش (آزمایشی): در فهرست «پرسش‌هایی که الان پاسخ می‌دهم» موضوع تازهٔ «پوشش ریسک» با برچسب «آزمایشی» آمده است، در وب و موبایل؛ مثلاً «پوشش ریسک سهام وبملت با اختیار فروش». پاسخ حکم اثربخشی، کف قیمت و سود و زیان کل دارایی در روز سررسید را نشان می‌دهد. هر پاسخ پوشش ریسک که قرارداد دارد ۳ اعتبار کسر می‌کند (پیش‌تر ۱ اعتبار)؛ پرسیدن تعداد سهم و پاسخ بدون قرارداد رایگان است.
+
 ## [1.74.0] - 2026-12-08
 
 ### Added
@@ -1205,7 +1211,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.74.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.75.0...develop
+[1.75.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.74.0...v1.75.0
 [1.74.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.73.0...v1.74.0
 [1.73.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.72.0...v1.73.0
 [1.72.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.71.0...v1.72.0

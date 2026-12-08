@@ -108,7 +108,7 @@ describe("the catalog sheet on the phone", () => {
       within(screen.getByRole("navigation", { name: "پرش به موضوع" }))
         .getAllByRole("button")
         .map((chip) => chip.textContent),
-    ).toEqual(["صندوق‌ها", "ارزش‌گذاری", "تولید و فروش", "اختیار معامله"]);
+    ).toEqual(["صندوق‌هاتازهآزمایشی", "ارزش‌گذاری", "تولید و فروش", "اختیار معامله"]);
     expect(screen.getAllByTestId("question-topic")).toHaveLength(4);
     expect(rows()).toHaveLength(7);
     // 56 px rows: the phone's minimum for a list row.
@@ -125,6 +125,19 @@ describe("the catalog sheet on the phone", () => {
     others.forEach((topic) =>
       expect(within(topic).queryByTestId("topic-experimental-mark")).toBeNull(),
     );
+  });
+
+  // Change hedge-beta-launch: the jump chips carry the same marks as the desktop topic chips.
+  it("marks a new or experimental topic on its jump chip too", () => {
+    renderSheet();
+
+    const [funds, ...others] = screen.getAllByTestId("question-topic-chip");
+    expect(within(funds).getByTestId("question-new-mark")).toHaveTextContent("تازه");
+    expect(within(funds).getByTestId("topic-experimental-mark")).toHaveTextContent("آزمایشی");
+    others.forEach((chip) => {
+      expect(within(chip).queryByTestId("question-new-mark")).toBeNull();
+      expect(within(chip).queryByTestId("topic-experimental-mark")).toBeNull();
+    });
   });
 
   it("sends a question without a slot and closes", () => {

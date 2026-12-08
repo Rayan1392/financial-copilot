@@ -138,6 +138,45 @@ public sealed class MonthlyActivityAlerts175RunnerTests
 
     // ── Fixtures ─────────────────────────────────────────────────────────────
 
+    [Fact]
+    public async Task Bug133_SuppressedEvaluation_IsNeverAnnouncedOrCharged()
+    {
+        var harness = new Harness(inAppEnabled: true);
+        var published = DateTimeOffset.UtcNow.AddDays(-9);
+        harness.Evaluations.Seed(BigEvaluation() with
+        {
+            Timeliness = new ReportTimeliness(new CodalReportPublication(1646908, published, false), 216, ReportDeliveryClass.Suppressed)
+        });
+        harness.Audience.Members.Add(Member(scope: MonthlyActivityAlertScope.AllCompanies, followed: 0));
+
+        var result = await harness.Runner.RunAsync(default);
+
+        Assert.Equal(0, result.InboxWritten);
+        Assert.Empty(harness.Inbox.Calls);
+        Assert.Empty(harness.Credits.ChargeKeys);
+        Assert.Empty(harness.Notifications.Requests);
+        Assert.Equal(0, harness.Deliveries.Count);
+    }
+
+    [Fact]
+    public async Task Bug133_LateEvaluation_IsAnnouncedWithTheLateLine()
+    {
+        var harness = new Harness(inAppEnabled: true);
+        // 1405/09/07 18:10 Tehran.
+        var published = new DateTimeOffset(2026, 11, 28, 14, 40, 58, TimeSpan.Zero);
+        harness.Evaluations.Seed(BigEvaluation() with
+        {
+            Timeliness = new ReportTimeliness(new CodalReportPublication(1646908, published, false), 48, ReportDeliveryClass.Late)
+        });
+        harness.Audience.Members.Add(Member(scope: MonthlyActivityAlertScope.AllCompanies, followed: 0));
+
+        await harness.Runner.RunAsync(default);
+
+        var call = Assert.Single(harness.Inbox.Calls);
+        Assert.Contains("این گزارش ۱۴۰۵/۰۹/۰۷ در کدال منتشر شده و با تأخیر به دست ما رسیده است.", call.Text);
+        Assert.Single(harness.Credits.ChargeKeys);
+    }
+
     private static StoredMonthlyActivityEvaluation BigEvaluation() => new(
         Guid.NewGuid(), "NoavaranCurrentApi", Company, "نماد۱", "شرکت یک", PeriodEnd, Month,
         Guid.NewGuid().ToString("N"), MonthlyActivityEvaluationOrigin.Live,
@@ -192,6 +231,8 @@ public sealed class MonthlyActivityAlerts175RunnerTests
             Task.FromResult<IReadOnlyList<UnevaluatedMonthlyReport>>([]);
         public Task<CompanyReportFigures> GetFiguresAsync(UnevaluatedMonthlyReport report, CancellationToken ct) =>
             throw new NotSupportedException("No report is read in these tests; evaluations are seeded directly.");
+        public Task<CodalReportPublication?> GetPublicationAsync(UnevaluatedMonthlyReport report, CancellationToken ct) =>
+            Task.FromResult<CodalReportPublication?>(null);
     }
 
     /// <summary>Always re-offers every seeded evaluation: the worst case for the delivery-level idempotency.</summary>

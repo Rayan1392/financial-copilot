@@ -376,15 +376,19 @@ public sealed class HelpAssistant194Tests
     // ---- Adapter (FR-2/FR-3; AC-2) ----
 
     [Theory]
-    [InlineData("OpenAI", "https://api.openai.com/v1/chat/completions", "max_completion_tokens")]
     [InlineData("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "max_tokens")]
+    [InlineData("OpenAICompatible", "https://gateway.example/v1/chat/completions", "max_tokens")]
     public async Task Adapter_SendsChatCompletionsToTheConfiguredProvider(string provider, string url, string tokensField)
     {
         var handler = new RecordingHandler(HttpStatusCode.OK, """
             {"model":"served-model","choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{\"disposition\":\"Answered\",\"answer\":\"x\",\"pagePaths\":[]}"}}],
              "usage":{"prompt_tokens":900,"completion_tokens":40,"prompt_tokens_details":{"cached_tokens":800}}}
             """);
-        var options = On(primary: new() { Provider = provider, Model = "cfg-model", ApiKey = "secret-key", ReasoningEffort = "low", Temperature = 0.2 });
+        var options = On(primary: new()
+        {
+            Provider = provider, Model = "cfg-model", ApiKey = "secret-key", ReasoningEffort = "low", Temperature = 0.2,
+            BaseUrl = provider == "OpenAICompatible" ? "https://gateway.example/v1" : string.Empty
+        });
         var adapter = new OpenAiCompatibleHelpAssistantModel(new SingleClientFactory(handler), options);
 
         var reply = await adapter.CompleteAsync(HelpModelTarget.Primary,
@@ -396,7 +400,7 @@ public sealed class HelpAssistant194Tests
         Assert.Equal("cfg-model", body["model"]!.GetValue<string>());
         Assert.Equal("system", body["messages"]![0]!["role"]!.GetValue<string>());
         Assert.Equal("json_object", body["response_format"]!["type"]!.GetValue<string>());
-        Assert.Equal(700, body[tokensField]!.GetValue<int>());
+        Assert.Equal(1500, body[tokensField]!.GetValue<int>());
         Assert.Equal("low", body["reasoning_effort"]!.GetValue<string>());
         Assert.Null(body["tools"]);
         Assert.Equal(provider, reply.Provider);
@@ -427,13 +431,70 @@ public sealed class HelpAssistant194Tests
     {
         var truncated = new RecordingHandler(HttpStatusCode.OK, """{"choices":[{"finish_reason":"length","message":{"content":"{"}}]}""");
         var adapter = new OpenAiCompatibleHelpAssistantModel(new SingleClientFactory(truncated),
-            On(primary: new() { Provider = "OpenAI", Model = "m", ApiKey = "k" }));
+            On(primary: new() { Provider = "Gemini", Model = "m", ApiKey = "k" }));
 
         Assert.Equal("output_truncated", (await Assert.ThrowsAsync<HelpModelException>(() =>
             adapter.CompleteAsync(HelpModelTarget.Primary, [new HelpPromptMessage(null, "s")], CancellationToken.None))).Reason);
         Assert.Equal("not_configured", (await Assert.ThrowsAsync<HelpModelException>(() =>
             adapter.CompleteAsync(HelpModelTarget.Fallback, [new HelpPromptMessage(null, "s")], CancellationToken.None))).Reason);
     }
+
+    [Fact]
+    public async Task Adapter_SendsOpenAiToTheResponsesApiLikeTheMainChat()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK, """
+            {"model":"gpt-6-luna-2026","status":"completed","output":[
+              {"type":"reasoning","summary":[]},
+              {"type":"message","role":"assistant","content":[{"type":"output_text","text":"{\"disposition\":\"Answered\",\"answer\":\"x\",\"pagePaths\":[]}"}]}],
+             "usage":{"input_tokens":900,"output_tokens":40,"input_tokens_details":{"cached_tokens":800}}}
+            """);
+        var adapter = new OpenAiCompatibleHelpAssistantModel(new SingleClientFactory(handler),
+            On(primary: new() { Provider = "OpenAI", Model = "gpt-6-luna", ApiKey = "secret-key", ReasoningEffort = "low" }));
+
+        var reply = await adapter.CompleteAsync(HelpModelTarget.Primary,
+            HelpAssistantPrompt.Build(Corpus, HelpHistory.Empty, HelpQuestion.TryCreate("سلام", 500)!), CancellationToken.None);
+
+        Assert.Equal("https://api.openai.com/v1/responses", handler.Request!.RequestUri!.ToString());
+        Assert.Equal("Bearer secret-key", handler.Request.Headers.Authorization!.ToString());
+        var body = JsonNode.Parse(handler.Body!)!;
+        Assert.Equal("gpt-6-luna", body["model"]!.GetValue<string>());
+        Assert.Equal("system", body["input"]![0]!["role"]!.GetValue<string>());
+        Assert.Equal("json_object", body["text"]!["format"]!["type"]!.GetValue<string>());
+        Assert.Equal(1500, body["max_output_tokens"]!.GetValue<int>());
+        Assert.Equal("low", body["reasoning"]!["effort"]!.GetValue<string>());
+        Assert.Null(body["messages"]);
+        Assert.Equal("""{"disposition":"Answered","answer":"x","pagePaths":[]}""", reply.Content);
+        Assert.Equal(new HelpModelUsage(900, 800, 40), reply.Usage);
+        Assert.Equal("gpt-6-luna-2026", reply.Model);
+    }
+
+    [Fact]
+    public async Task Adapter_ResponsesApiTruncationAndErrorsAreReported()
+    {
+        var truncated = new RecordingHandler(HttpStatusCode.OK,
+            """{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[{"type":"reasoning"}]}""");
+        var openAi = On(primary: new() { Provider = "OpenAI", Model = "m", ApiKey = "k" });
+        Assert.Equal("output_truncated", (await Assert.ThrowsAsync<HelpModelException>(() =>
+            new OpenAiCompatibleHelpAssistantModel(new SingleClientFactory(truncated), openAi)
+                .CompleteAsync(HelpModelTarget.Primary, [new HelpPromptMessage(null, "s")], CancellationToken.None))).Reason);
+
+        var refused = new RecordingHandler(HttpStatusCode.Forbidden,
+            """{"error":{"message":"no","type":"invalid_request_error","code":"unsupported_country_region_territory"}}""");
+        var failure = await Assert.ThrowsAsync<HelpModelException>(() =>
+            new OpenAiCompatibleHelpAssistantModel(new SingleClientFactory(refused), openAi)
+                .CompleteAsync(HelpModelTarget.Primary, [new HelpPromptMessage(null, "s")], CancellationToken.None));
+        Assert.Equal("http_403:unsupported_country_region_territory", failure.Reason);
+        Assert.False(failure.Retryable);
+    }
+
+    [Theory]
+    [InlineData("""{"error":{"message":"You have insufficient permissions","type":"invalid_request_error","code":"insufficient_permissions"}}""", "insufficient_permissions")]
+    [InlineData("""{"error":{"message":"Country not supported","type":"request_forbidden","code":null}}""", "request_forbidden")]
+    [InlineData("""[{"error":{"code":403,"message":"x","status":"PERMISSION_DENIED"}}]""", "PERMISSION_DENIED")]
+    [InlineData("""{"error":{"code":"has spaces and sk-secret"}}""", null)]
+    [InlineData("not json", null)]
+    public void Adapter_KeepsOnlyTheProvidersErrorCode(string body, string? expected) =>
+        Assert.Equal(expected, OpenAiCompatibleHelpAssistantModel.ErrorCode(body));
 
     // ---- Helpers ----
 

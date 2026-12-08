@@ -2316,6 +2316,41 @@ public static class ServiceCollectionExtensions
                 AllowAutoRedirect = false,
                 PooledConnectionLifetime = TimeSpan.FromMinutes(5)
             });
+        // BUG-133: Codal-driven catch-up of monthly production/sales reports; off by default. The letter list goes
+        // through the same Codal client (shared pacing, timeouts and block handling).
+        services
+            .AddHttpClient<FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.IMonthlyActivityLetterSource,
+                FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundDisclosureClient>((provider, client) =>
+            {
+                var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                    FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundPortfolioOptions>>().Value;
+                client.Timeout = TimeSpan.FromSeconds(opts.RequestTimeoutSeconds + 5);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; market-data-client)");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                UseCookies = false,
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            });
+        services.AddOptions<FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.MonthlyReportCatchUpOptions>()
+            .BindConfiguration(FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.MonthlyReportCatchUpOptions.SectionName)
+            .Validate(options => options.IsValid(),
+                "MonthlyReportCatchUp: IntervalSeconds 60-86400, LookbackDays 1-60, InitialLookbackDays LookbackDays-90, " +
+                "MaxPagesPerPass 1-500, MaxFetchesPerPass 1-200, GraceMinutes 0-1440, GiveUpAfterHours 1-720.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+            FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.MonthlyReportCatchUpOptions>>().Value);
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.IMonthlyReportPublicationRepository,
+            FinancialCopilot.Infrastructure.Financial.MonthlyReportCatchUp.EfCoreMonthlyReportPublicationRepository>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.IStoredMonthlyReportProbe,
+            FinancialCopilot.Infrastructure.Financial.MonthlyReportCatchUp.EfCoreStoredMonthlyReportProbe>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.IMonthlyReportCompanyResolver,
+            FinancialCopilot.Infrastructure.Financial.MonthlyReportCatchUp.MonthlyReportCompanyResolver>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.IMonthlyReportFetcher,
+            FinancialCopilot.Infrastructure.Financial.MonthlyReportCatchUp.SingleCompanyMonthlyReportFetcher>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.MonthlyReportCatchUpRunner>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.ICodalFetchStore,
             FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.EfCoreCodalFetchStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchAdminUseCases>();

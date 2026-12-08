@@ -22,8 +22,8 @@ public sealed class HelpAssistantOptions
     /// <summary>Optional second model, asked once when the first times out, is rate limited or fails on its side.</summary>
     public HelpAssistantModelOptions Fallback { get; set; } = new();
 
-    public int MaxOutputTokens { get; set; } = 700;
-    public int TimeoutSeconds { get; set; } = 12;
+    public int MaxOutputTokens { get; set; } = 1500;
+    public int TimeoutSeconds { get; set; } = 20;
     public int DailyLimitPerUser { get; set; } = 30;
     public int BurstPerMinute { get; set; } = 5;
     public int GlobalDailyLimit { get; set; } = 3000;

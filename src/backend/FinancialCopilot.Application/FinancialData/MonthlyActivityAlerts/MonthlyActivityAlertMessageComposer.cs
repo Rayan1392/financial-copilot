@@ -42,6 +42,19 @@ public static class MonthlyActivityAlertMessageComposer
             text.AppendLine("اصلاحیه: گزارش این ماه اصلاح شده و نتیجه تغییر کرده است.");
         }
 
+        // BUG-133: the first message of a month whose first report we received is a Codal correction says so.
+        var timeliness = evaluation.EffectiveTimeliness;
+        if (!isCorrection && timeliness.Publication is { IsCorrection: true })
+        {
+            text.AppendLine("این پیام بر پایه‌ی اصلاحیه‌ی گزارش این ماه است.");
+        }
+
+        if (timeliness is { Delivery: ReportDeliveryClass.Late, Publication: { } publication })
+        {
+            text.Append("این گزارش ").Append(JalaliDate(publication.PublishedAtUtc))
+                .AppendLine(" در کدال منتشر شده و با تأخیر به دست ما رسیده است.");
+        }
+
         var ordered = evaluation.Signals
             .OrderByDescending(signal => signal.Level)
             .ThenBy(signal => signal.Kind)
@@ -162,6 +175,15 @@ public static class MonthlyActivityAlertMessageComposer
         signal.Kind == MonthlyActivitySignalKind.NewProduct || signal.Ratio >= 1m
             ? signal.Ratio
             : signal.Ratio <= 0m ? decimal.MaxValue : 1m / signal.Ratio;
+
+    /// <summary>A Codal publication instant as a Tehran-time Jalali date («۱۴۰۵/۰۹/۰۷»).</summary>
+    private static string JalaliDate(DateTimeOffset instant)
+    {
+        var tehran = instant.ToOffset(TimeSpan.FromMinutes(210)).DateTime;
+        var calendar = new PersianCalendar();
+        return Digits(string.Create(CultureInfo.InvariantCulture,
+            $"{calendar.GetYear(tehran):0000}/{calendar.GetMonth(tehran):00}/{calendar.GetDayOfMonth(tehran):00}"));
+    }
 
     private static string Times(decimal ratio) =>
         Digits(Math.Round(ratio, ratio < 10m ? 2 : 1, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture)) + " برابر";

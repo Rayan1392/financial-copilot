@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.85.0] - 2026-12-08
+
+### Fixed
+
+- «راهنمای ساپیو» حالا به پرسش‌ها جواب می‌دهد. پیش از این، هر پرسش پیام «دستیار راهنما الان در دسترس نیست» می‌گرفت.
+
 ## [1.84.0] - 2026-12-08
 
 ### Added
@@ -1281,7 +1287,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.84.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.85.0...develop
+[1.85.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.84.0...v1.85.0
 [1.84.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.82.1...v1.83.0
 [1.82.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.82.0...v1.82.1

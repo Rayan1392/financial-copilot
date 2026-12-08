@@ -97,6 +97,8 @@ public sealed class FinancialIngestionDbContext(DbContextOptions<FinancialIngest
 
     // Feature 175: monthly production and sales alerts.
     public DbSet<MonthlyActivityEvaluationRow> MonthlyActivityEvaluations => Set<MonthlyActivityEvaluationRow>();
+    public DbSet<MonthlyReportPublicationRow> MonthlyReportPublications => Set<MonthlyReportPublicationRow>();
+    public DbSet<MonthlyReportCatchUpStateRow> MonthlyReportCatchUpStates => Set<MonthlyReportCatchUpStateRow>();
 
     public DbSet<MonthlyActivitySignalRow> MonthlyActivitySignals => Set<MonthlyActivitySignalRow>();
 

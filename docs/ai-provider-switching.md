@@ -127,6 +127,13 @@ Diagnostics: `GET /api/admin/help-assistant/provider` (data admin) shows provide
 calls today and the corpus hash, never the key. Every call writes one `HelpAssistantInteractions` row (tokens, cached
 tokens, latency, outcome) and one structured log line «Help assistant …».
 
+Corpus: the product guide (`/guide`, rendered by the API) plus the frontend guides (`/options-guide`, `/funds-guide`,
+`/hedge-guide`, `/market-guide`, `/support`) from the embedded file
+`Application/AI/HelpAssistant/Corpus/frontend-guides.generated.md`. **After changing a frontend guide's content run
+`npm run help-corpus` in `src/frontend` and commit the file**; `src/lib/help-assistant/__tests__/corpus.test.ts` fails
+while it is stale. The file is about 55,000 characters (the options guide is two thirds of it); the corpus hash in the
+admin endpoint changes with it.
+
 ## Adding Future Providers
 
 Add a new `IHostedAiModelTransport` or `IAiModelClient` implementation, map provider DTOs into `AiModelRequest`, `AiModelResult`, `AiToolCall`, and `AiExecutionUsageFacts`, then register it through DI with an `AiModelProviderDescriptor`. Do not introduce provider SDK types into Application, Billing, Scanner, or orchestration contracts.

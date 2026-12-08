@@ -2246,6 +2246,8 @@ public static class ServiceCollectionExtensions
             new FinancialCopilot.Application.AI.HelpAssistant.InMemoryHelpAssistantAllowance(provider.GetService<TimeProvider>()));
         services.AddSingleton(provider =>
             new FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantBreaker(provider.GetService<TimeProvider>()));
+        services.AddSingleton<FinancialCopilot.Application.AI.HelpAssistant.IHelpCorpusPart>(_ =>
+            FinancialCopilot.Application.AI.HelpAssistant.FrontendGuidesHelpCorpusPart.Load());
         services.AddSingleton<FinancialCopilot.Application.AI.HelpAssistant.IHelpCorpus>(provider =>
             new FinancialCopilot.Application.AI.HelpAssistant.ProductGuideHelpCorpus(
                 provider.GetRequiredService<FinancialCopilot.Application.AI.ProductGuide.IProductGuideDocument>(),

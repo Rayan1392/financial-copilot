@@ -332,6 +332,47 @@ public sealed class HelpAssistant194Tests
         Assert.All(first.RouteLabels, pair => Assert.False(string.IsNullOrWhiteSpace(pair.Value)));
     }
 
+    // ---- Corpus of all guides (FR-9, slice 3; AC-9) ----
+
+    [Fact]
+    public void FrontendGuidesPart_IsEmbeddedAndNamesEveryFrontendGuide()
+    {
+        var part = FrontendGuidesHelpCorpusPart.Load();
+
+        Assert.Equal(
+            ["/funds-guide", "/hedge-guide", "/market-guide", "/options-guide", "/support"],
+            part.RouteLabels.Keys.Order(StringComparer.Ordinal));
+        Assert.All(part.RouteLabels, pair => Assert.False(string.IsNullOrWhiteSpace(pair.Value)));
+        Assert.DoesNotContain("<!--", part.Text);
+        Assert.DoesNotContain("http", part.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("اختیار", part.Text);
+    }
+
+    [Fact]
+    public void Corpus_JoinsTheProductGuideAndTheFrontendGuides()
+    {
+        var guide = new ProductGuideDocument(AskableQuestionCatalog183Tests.CatalogWithEverythingOn());
+        var alone = new ProductGuideHelpCorpus(guide).Read();
+        var all = new ProductGuideHelpCorpus(guide, [FrontendGuidesHelpCorpusPart.Load()]).Read();
+
+        Assert.StartsWith(alone.Text, all.Text);
+        Assert.True(all.Text.Length > alone.Text.Length);
+        Assert.NotEqual(alone.Hash, all.Hash);
+        foreach (var path in new[] { "/guide", "/options-guide", "/funds-guide", "/hedge-guide", "/market-guide", "/support" })
+            Assert.True(all.IsKnownRoute(path), path);
+    }
+
+    [Fact]
+    public void FrontendGuidesPart_ReadsTitleAndPathPairsAndRejectsAnEmptyFile()
+    {
+        var part = FrontendGuidesHelpCorpusPart.FromText("<!-- generated -->\n\n# راهنمای الف\n\nنشانی: /a-guide\n\nمتن.\n---\n\n# بی‌نشانی\n\nمتن.\n");
+
+        Assert.Equal("راهنمای الف", Assert.Single(part.RouteLabels).Value);
+        Assert.StartsWith("# راهنمای الف", part.Text);
+        Assert.Throws<InvalidOperationException>(() => FrontendGuidesHelpCorpusPart.FromText("<!-- generated -->\n"));
+        Assert.Throws<InvalidOperationException>(() => FrontendGuidesHelpCorpusPart.FromText("# بی‌نشانی\n\nمتن."));
+    }
+
     // ---- Adapter (FR-2/FR-3; AC-2) ----
 
     [Theory]

@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.74.0] - 2026-12-08
+
 ### Added
 
 - پشتیبانی: صفحهٔ تازهٔ «پشتیبانی و ارتباط با ما» سه راه رسمی پرسیدن را یک‌جا نشان می‌دهد: پیام در خود ساپیو، اکانت تلگرام @SapioAI_Support و دایرکت اینستاگرام @sapioai.ir. این صفحه از منوی حساب، صفحهٔ پیام‌ها، زیر فرم ورود (برای مشکل ورود)، راهنمای ساپیو و پاسخ /help ربات تلگرام در دسترس است.
@@ -1203,7 +1205,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.73.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.74.0...develop
+[1.74.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.73.0...v1.74.0
 [1.73.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.72.0...v1.73.0
 [1.72.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.71.0...v1.72.0
 [1.71.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.70.0...v1.71.0

@@ -19,6 +19,8 @@ export default defineConfig({
   vite: {
     define: {
       "import.meta.env.VITE_APP_BUILD_ID": JSON.stringify(buildId),
+      // Feature 193: "last modified" of the public guides in sitemap.xml and JSON-LD.
+      "import.meta.env.VITE_APP_BUILD_DATE": JSON.stringify(new Date().toISOString().slice(0, 10)),
     },
     server: {
       host: "127.0.0.1",

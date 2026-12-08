@@ -88,13 +88,13 @@ No visible change. Head tags and JSON-LD only.
 
 ## Acceptance Criteria
 
-- [ ] With JavaScript disabled, the server HTML of `/guide` contains every section title from the guide API (test with a fixture API).
-- [ ] With the guide API failing or slower than 3 s, `/guide` still returns 200 and shows today's loading/retry behaviour.
-- [ ] Each public page has its own title, description and canonical; canonical of `/options-guide?source=mobile` is `https://sapioai.ir/options-guide`.
-- [ ] JSON-LD on `/`, guides and FAQ pages parses as JSON and has the required schema.org types; FAQ text equals the page's FAQ text.
-- [ ] `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt` return 200 with the right content type; robots allows every public page and blocks every private path; non-production host gets `Disallow: /`.
-- [ ] Sitemap lists exactly the public-page list; a unit test fails if a listed path has no route.
-- [ ] Private app pages carry `noindex`.
+- [x] With JavaScript disabled, the server HTML of `/guide` contains every section title from the guide API (test with a fixture API).
+- [x] With the guide API failing or slower than 3 s, `/guide` still returns 200 and shows today's loading/retry behaviour.
+- [x] Each public page has its own title, description and canonical; canonical of `/options-guide?source=mobile` is `https://sapioai.ir/options-guide`.
+- [x] JSON-LD on `/`, guides and FAQ pages parses as JSON and has the required schema.org types; FAQ text equals the page's FAQ text.
+- [x] `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt` return 200 with the right content type; robots allows every public page and blocks every private path; non-production host gets `Disallow: /`.
+- [x] Sitemap lists exactly the public-page list; a unit test fails if a listed path has no route.
+- [x] Private app pages carry `noindex`.
 - [ ] After release: live check on sapioai.ir (status, content type) and owner instructions for Search Console + Bing delivered.
 
 ## Assumptions

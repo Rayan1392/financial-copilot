@@ -32,6 +32,7 @@
     "test:option-hedge-answer-browser": "node scripts/option-hedge-answer.browser.mjs",
     "test:option-screen-browser": "node scripts/option-screen-card.browser.mjs",
     "test:options-guide-browser": "node scripts/options-guide.browser.mjs",
+    "test:seo-ssr": "node scripts/seo-ssr.check.mjs && node scripts/seo-ssr.check.mjs --slow",
     "test:answer-image-browser": "node scripts/answer-image-share.browser.mjs",
     "test:major-shareholders-browser": "node scripts/major-shareholders.browser.mjs",
     "test:product-mix-image-browser": "node scripts/answer-image-share.browser.mjs --fixtures mix,mix-long --evidence specs/075-company-product-revenue-mix/changes/product-mix-answer-image-share/evidence/browser",

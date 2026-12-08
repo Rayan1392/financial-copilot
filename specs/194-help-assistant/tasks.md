@@ -1,6 +1,6 @@
 # Tasks: Sapio help assistant («دستیار راهنمای ساپیو»)
 
-Status: Gate A: Approved by Kamran on 2026-12-08 — plan proposed, Gate B not approved
+Status: Gate A: Approved by Kamran on 2026-12-08. Gate B: Approved by Kamran on 2026-12-08 (card «تأیید با متن تولیدی»: generated frontend-guides corpus + staleness test)
 
 ## Feature Folder
 
@@ -23,33 +23,34 @@ Alternative (Gate A text): move all guide content to backend Markdown and make t
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner (see `specs/FEATURE_DEVELOPMENT_WORKFLOW.md`, "Recording Approval").
+- [x] This file's `Status:` line records Gate B approval by the owner (see `specs/FEATURE_DEVELOPMENT_WORKFLOW.md`, "Recording Approval").
 - [x] The features in `Depends On` are done (186, 193 released).
-- [ ] Read `user-story.md`, the references it lists, and the relevant `docs/` files.
+- [x] Read `user-story.md`, the references it lists, and the relevant `docs/` files.
 - [x] No open question in `specs/open-questions.md` blocks this spec (Gate A decisions D1–D9 in `user-story.md`).
 
 ## Implementation Tasks
 
 ### 1. Backend engine (slice 1, PR 1, switch off)
 
-- [ ] 1.1 `Application/AI/HelpAssistant/`: `HelpAssistantOptions` (+ validation only when enabled), `HelpQuestion`
+- [x] 1.1 `Application/AI/HelpAssistant/`: `HelpAssistantOptions` (+ validation only when enabled), `HelpQuestion`
       / `HelpHistory` value objects (hygiene, caps), `HelpAnswer` (disposition, text, paths), `HelpAssistantOutcome`.
-- [ ] 1.2 Port `IHelpAssistantModel` (prompt in, raw JSON + usage out) and `IHelpCorpus` (text, routes, hash).
-- [ ] 1.3 Prompt builder (Persian system prompt, delimited corpus, history, question) and output validator
-      (FR-4; reuse the F186 path/URL rules by extracting them into a shared `GuideAnswerRules` without changing
-      F186 behaviour).
-- [ ] 1.4 Use case `AskHelpAssistant`: status, allowances (user/day, global/day; failed calls refunded), breaker,
+- [x] 1.2 Port `IHelpAssistantModel` (prompt in, raw JSON + usage out) and `IHelpCorpus` (text, routes, hash).
+- [x] 1.3 Prompt builder (Persian system prompt, delimited corpus, history, question) and output validator
+      (FR-4). Deviation: the path/URL rules are a copy of F186's for now (F186 is untouched in slice 1); slice 4
+      folds both into one when F186 moves onto this engine.
+- [x] 1.4 Use case `AskHelpAssistant`: status, allowances (user/day, global/day; failed calls refunded), breaker,
       primary→fallback, validation, fallback texts, log write.
-- [ ] 1.5 Infrastructure `OpenAiCompatibleHelpAssistantModel`: named HttpClient per provider (primary/fallback),
+- [x] 1.5 Infrastructure `OpenAiCompatibleHelpAssistantModel`: named HttpClient per provider (primary/fallback),
       Chat Completions + `response_format: json_object`, Bearer auth, timeout, usage (incl. cached tokens) parsing,
       error mapping (timeout/429/5xx retryable to fallback; 4xx not).
-- [ ] 1.6 Corpus v1: product guide only (`ProductGuideDocument`) with routes + hash (slice 3 adds the rest).
-- [ ] 1.7 `HelpAssistantInteraction` entity in `ConversationDbContext` + migration `AddHelpAssistantInteractions`;
-      repository (add, set feedback for own row); worker cleanup job (daily, `RetentionDays`).
-- [ ] 1.8 API: `HelpAssistantController` (`status`, `ask`, `feedback`), rate-limit policy `HelpAssistant`
+- [x] 1.6 Corpus v1: product guide only (`ProductGuideDocument`) with routes + hash (slice 3 adds the rest).
+- [x] 1.7 `HelpAssistantInteractionRow` in `ConversationDbContext` + migration `AddHelpAssistantInteractions`;
+      repository (add, set feedback for own row); cleanup `HelpAssistantRetentionService` (API hosted service, every
+      6 h, `RetentionDays`).
+- [x] 1.8 API: `HelpAssistantController` (`status`, `ask`, `feedback`), rate-limit policy `HelpAssistant`
       (`BurstPerMinute` per user), admin diagnostic endpoint; DI wiring; `.env.example` + `docker-compose.yml`
       `HELP_ASSISTANT_*` mappings.
-- [ ] 1.9 Docs: `docs/ai-provider-switching.md` section "Help assistant (independent provider)"; `specs/README.md`
+- [x] 1.9 Docs: `docs/ai-provider-switching.md` section "Help assistant (independent provider)"; `specs/README.md`
       entry; `specs/backlog.md` (Telegram `/guide`, admin review page).
 
 ### 2. Web UI (slice 2, PR 2)

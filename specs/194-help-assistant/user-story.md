@@ -89,11 +89,11 @@ settings (Gemini, OpenAI GPT, …). It also lowers support load (F192) by answer
 
 1. **Independence.** The help assistant's code references no type from `AI/Orchestration*`, capability registry,
    routing, tool calling, billing holds or `IAiModelExecutionService`. An architecture test enforces this.
-2. **Own LLM settings.** Section `HelpAssistant` (`.env` `HELP_ASSISTANT_*`): `Enabled` (false), `Provider`
+2. **Own LLM settings.** Section `HelpAssistant` (`.env` `HELP_ASSISTANT_*`): `Enabled` (false); `Primary` {`Provider`
    (`OpenAI` | `Gemini` | `OpenAICompatible`), `BaseUrl` (default per provider: `https://api.openai.com/v1/`,
    `https://generativelanguage.googleapis.com/v1beta/openai/`), `ApiKey`, `Model`, `ReasoningEffort` (optional),
-   `Temperature` (optional), `MaxOutputTokens` (700), `TimeoutSeconds` (12), optional `Fallback` {Provider, BaseUrl,
-   ApiKey, Model}, `DailyLimitPerUser` (30), `BurstPerMinute` (5), `GlobalDailyLimit` (3000), `MaxQuestionLength`
+   `Temperature` (optional), `MaxOutputTokens` (700), `TimeoutSeconds` (12)} — the model fields sit under `Primary`, the shared limits at the top; optional `Fallback` {same
+   model fields}, `DailyLimitPerUser` (30), `BurstPerMinute` (5), `GlobalDailyLimit` (3000), `MaxQuestionLength`
    (500), `MaxHistoryMessages` (6), `MaxHistoryChars` (3000), `RetentionDays` (90). Invalid values fail start-up
    only while `Enabled` is true; a missing key with `Enabled=true` fails start-up with a clear message.
 3. **One call, no tools.** Per question: one Chat Completions call with system prompt, corpus block, history and the
@@ -116,12 +116,12 @@ settings (Gemini, OpenAI GPT, …). It also lowers support load (F192) by answer
 9. **Corpus.** Plain-text Persian document of all public guides with their routes, plus a version hash. The same
    text feeds `/llms-full.txt`. Every public guide route (`/guide`, `/options-guide`, `/funds-guide`,
    `/hedge-guide`, `/market-guide`, `/support`) has a section; a test fails otherwise.
-10. **Logging.** Table `help_assistant_interactions` (ConversationDbContext): `id`, `created_at`, `channel` (web/mobile;
-    telegram later), `user_key_hash` (SHA-256 of user id + configured salt), `question`, `history_count`, `answer`,
-    `disposition`, `outcome`, `provider`, `model`, `used_fallback`, `corpus_hash`, `input_tokens`,
-    `cached_input_tokens`, `output_tokens`, `latency_ms`, `feedback` (null/up/down). Daily cleanup deletes rows older
+10. **Logging.** Table `HelpAssistantInteractions` (ConversationDbContext, PascalCase like its other tables): `Id`,
+    `CreatedAt`, `Channel` (web/mobile; telegram later), `UserKeyHash` (SHA-256 of configured salt + user id),
+    `Question`, `HistoryCount`, `Answer`, `Disposition`, `Outcome`, `Provider`, `Model`, `UsedFallback`, `CorpusHash`,
+    `InputTokens`, `CachedInputTokens`, `OutputTokens`, `LatencyMilliseconds`, `Helpful` (null/true/false). Daily cleanup deletes rows older
     than `RetentionDays`. Structured log line per call (correlation id, outcome, latency, tokens; no question text,
-    no key). Feedback endpoint updates only the caller's own row.
+    no key). Feedback endpoint updates only the caller's own row (rate limit: the general signed-in policy, not the ask burst).
 11. **Status endpoint.** `GET api/ai/v1/help/status` → `{ enabled, remainingToday }` (signed-in) so the UI hides the
     button when off.
 12. **Web UI.** Floating round button «راهنما» (Phosphor `Lifebuoy`/question icon) at the bottom-left (RTL) of
@@ -141,8 +141,8 @@ settings (Gemini, OpenAI GPT, …). It also lowers support load (F192) by answer
 
 ## Data / Schema
 
-- `ConversationDbContext`: new entity `HelpAssistantInteraction` → table `help_assistant_interactions`, index on
-  `created_at`; one migration `AddHelpAssistantInteractions`. No change to other contexts.
+- `ConversationDbContext`: new entity `HelpAssistantInteractionRow` → table `HelpAssistantInteractions`, index on
+  `CreatedAt`; one migration `AddHelpAssistantInteractions`. No change to other contexts.
 
 ## API
 
@@ -183,7 +183,7 @@ See requirements 12–13. Labels: «راهنما», «دستیار راهنما�
       6th request in a minute → 429. A failed model call does not consume the allowance.
 - [ ] AC-7 Primary timeout with fallback configured → one fallback call, `used_fallback=true`; without fallback,
       5 failures open the breaker and the 6th request makes no call.
-- [ ] AC-8 Every call writes one `help_assistant_interactions` row with tokens, latency, outcome and corpus hash;
+- [ ] AC-8 Every call writes one `HelpAssistantInteractions` row with tokens, latency, outcome and corpus hash;
       rows older than 90 days are deleted by the cleanup; feedback updates only the caller's row.
 - [ ] AC-9 Corpus covers all six public guide routes (test); `/llms-full.txt` is built from the same text.
 - [ ] AC-10 F186's existing tests pass unchanged after delegation; its replies keep the same shape.

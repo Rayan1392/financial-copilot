@@ -1,0 +1,126 @@
+namespace FinancialCopilot.Application.AI.HelpAssistant;
+
+/// <summary>
+/// Feature 194 settings («دستیار راهنمای ساپیو»). The help assistant has its own model settings and never reads the
+/// chat's <c>AiProvider</c> / <c>AiModelProviders</c> sections (Gate A D1). Off by default; off means no model call,
+/// no UI and no change anywhere else.
+/// </summary>
+public sealed class HelpAssistantOptions
+{
+    public const string SectionName = "HelpAssistant";
+
+    public bool Enabled { get; set; }
+
+    /// <summary>The model the helper asks first.</summary>
+    public HelpAssistantModelOptions Primary { get; set; } = new()
+    {
+        Provider = HelpAssistantProviders.OpenAI,
+        Model = "gpt-6-luna",
+        ReasoningEffort = "low"
+    };
+
+    /// <summary>Optional second model, asked once when the first times out, is rate limited or fails on its side.</summary>
+    public HelpAssistantModelOptions Fallback { get; set; } = new();
+
+    public int MaxOutputTokens { get; set; } = 700;
+    public int TimeoutSeconds { get; set; } = 12;
+    public int DailyLimitPerUser { get; set; } = 30;
+    public int BurstPerMinute { get; set; } = 5;
+    public int GlobalDailyLimit { get; set; } = 3000;
+    public int MaxQuestionLength { get; set; } = 500;
+    public int MaxHistoryMessages { get; set; } = 6;
+    public int MaxHistoryChars { get; set; } = 3000;
+    public int RetentionDays { get; set; } = 90;
+
+    /// <summary>Salt of the stored user key hash; empty is allowed (the hash then only hides the raw id from casual reads).</summary>
+    public string UserKeySalt { get; set; } = string.Empty;
+
+    public bool HasFallback => Fallback.IsConfigured;
+
+    /// <summary>Fails start-up on a wrong value, but only while the helper is on, so an unused section never blocks a deploy.</summary>
+    public void Validate()
+    {
+        if (!Enabled)
+            return;
+        Primary.Validate("HelpAssistant:Primary", required: true);
+        Fallback.Validate("HelpAssistant:Fallback", required: false);
+        Range(MaxOutputTokens, 100, 4000, nameof(MaxOutputTokens));
+        Range(TimeoutSeconds, 2, 60, nameof(TimeoutSeconds));
+        Range(DailyLimitPerUser, 0, 1000, nameof(DailyLimitPerUser));
+        Range(BurstPerMinute, 1, 120, nameof(BurstPerMinute));
+        Range(GlobalDailyLimit, 0, 1_000_000, nameof(GlobalDailyLimit));
+        Range(MaxQuestionLength, 20, 2000, nameof(MaxQuestionLength));
+        Range(MaxHistoryMessages, 0, 20, nameof(MaxHistoryMessages));
+        Range(MaxHistoryChars, 0, 20000, nameof(MaxHistoryChars));
+        Range(RetentionDays, 1, 3650, nameof(RetentionDays));
+    }
+
+    private static void Range(int value, int min, int max, string name)
+    {
+        if (value < min || value > max)
+            throw new InvalidOperationException($"HelpAssistant:{name} must be between {min} and {max}.");
+    }
+}
+
+/// <summary>One model of the helper: provider family, address, key and model name. All of it is configuration.</summary>
+public sealed class HelpAssistantModelOptions
+{
+    /// <summary><see cref="HelpAssistantProviders"/>: OpenAI, Gemini or OpenAICompatible (any Chat Completions service).</summary>
+    public string Provider { get; set; } = string.Empty;
+
+    /// <summary>Empty = the provider's public address (<see cref="HelpAssistantProviders.DefaultBaseUrl"/>).</summary>
+    public string BaseUrl { get; set; } = string.Empty;
+
+    public string ApiKey { get; set; } = string.Empty;
+    public string Model { get; set; } = string.Empty;
+
+    /// <summary>Optional: low/medium/high for reasoning models; empty = not sent.</summary>
+    public string ReasoningEffort { get; set; } = string.Empty;
+
+    /// <summary>Optional; null = not sent.</summary>
+    public double? Temperature { get; set; }
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(Provider) && !string.IsNullOrWhiteSpace(Model);
+
+    public string ResolvedBaseUrl =>
+        string.IsNullOrWhiteSpace(BaseUrl) ? HelpAssistantProviders.DefaultBaseUrl(Provider) ?? string.Empty : EnsureSlash(BaseUrl.Trim());
+
+    internal void Validate(string section, bool required)
+    {
+        if (!required && !IsConfigured && string.IsNullOrWhiteSpace(ApiKey) && string.IsNullOrWhiteSpace(BaseUrl))
+            return;
+        if (!HelpAssistantProviders.IsKnown(Provider))
+            throw new InvalidOperationException($"{section}:Provider must be one of {string.Join(", ", HelpAssistantProviders.All)}.");
+        if (string.IsNullOrWhiteSpace(Model))
+            throw new InvalidOperationException($"{section}:Model is required.");
+        if (string.IsNullOrWhiteSpace(ApiKey))
+            throw new InvalidOperationException($"{section}:ApiKey is required while HelpAssistant:Enabled is true.");
+        if (!Uri.TryCreate(ResolvedBaseUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidOperationException($"{section}:BaseUrl must be an absolute https address (required for OpenAICompatible).");
+        if (Temperature is < 0 or > 2)
+            throw new InvalidOperationException($"{section}:Temperature must be between 0 and 2.");
+        if (!string.IsNullOrWhiteSpace(ReasoningEffort) && ReasoningEffort is not ("minimal" or "low" or "medium" or "high" or "none"))
+            throw new InvalidOperationException($"{section}:ReasoningEffort must be empty, none, minimal, low, medium or high.");
+    }
+
+    private static string EnsureSlash(string value) => value.EndsWith('/') ? value : value + "/";
+}
+
+public static class HelpAssistantProviders
+{
+    public const string OpenAI = "OpenAI";
+    public const string Gemini = "Gemini";
+    public const string OpenAICompatible = "OpenAICompatible";
+
+    public static IReadOnlyList<string> All { get; } = [OpenAI, Gemini, OpenAICompatible];
+
+    public static bool IsKnown(string? provider) => provider is not null && All.Contains(provider, StringComparer.Ordinal);
+
+    /// <summary>Public Chat Completions addresses; Gemini's is its OpenAI-compatible endpoint.</summary>
+    public static string? DefaultBaseUrl(string? provider) => provider switch
+    {
+        OpenAI => "https://api.openai.com/v1/",
+        Gemini => "https://generativelanguage.googleapis.com/v1beta/openai/",
+        _ => null
+    };
+}

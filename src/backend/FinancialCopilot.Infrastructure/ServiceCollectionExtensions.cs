@@ -898,6 +898,7 @@ public static class ServiceCollectionExtensions
             .ValidateOnStart();
         services.AddSingleton(provider => provider
             .GetRequiredService<IOptions<FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions>>().Value);
+        AddHelpAssistant(services);
         services.AddSingleton<IAssistantHelpReplyComposer, AssistantHelpReplyComposer>();
         services.AddScoped<IConversationalCapabilityExecutor, AssistantHelpCapabilityExecutor>();
         services.AddScoped<IConversationalCapabilityExecutor, UnavailableTopicCapabilityExecutor>();
@@ -2229,6 +2230,51 @@ public static class ServiceCollectionExtensions
     /// (worker). Off by default; without <c>TsetmcShareholders:Enabled</c> no request is made.
     /// </summary>
     /// <summary>Change 179 «codal-fetch»: the Codal adapter, run store and use cases (off unless CodalFundPortfolio:Enabled).</summary>
+    /// <summary>
+    /// Feature 194 «دستیار راهنمای ساپیو»: its own settings, model adapter, allowances and log. Independent of the chat
+    /// pipeline (no orchestration, provider registry, capabilities or billing); off unless HelpAssistant:Enabled is true.
+    /// </summary>
+    private static void AddHelpAssistant(IServiceCollection services)
+    {
+        services.AddOptions<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>()
+            .BindConfiguration(FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions.SectionName)
+            .Validate(options => { options.Validate(); return true; })
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<IOptions<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>>().Value);
+        services.AddSingleton<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantAllowance>(provider =>
+            new FinancialCopilot.Application.AI.HelpAssistant.InMemoryHelpAssistantAllowance(provider.GetService<TimeProvider>()));
+        services.AddSingleton(provider =>
+            new FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantBreaker(provider.GetService<TimeProvider>()));
+        services.AddSingleton<FinancialCopilot.Application.AI.HelpAssistant.IHelpCorpus>(provider =>
+            new FinancialCopilot.Application.AI.HelpAssistant.ProductGuideHelpCorpus(
+                provider.GetRequiredService<FinancialCopilot.Application.AI.ProductGuide.IProductGuideDocument>(),
+                provider.GetServices<FinancialCopilot.Application.AI.HelpAssistant.IHelpCorpusPart>()));
+        foreach (var client in new[]
+                 {
+                     FinancialCopilot.Infrastructure.AI.HelpAssistant.OpenAiCompatibleHelpAssistantModel.PrimaryClient,
+                     FinancialCopilot.Infrastructure.AI.HelpAssistant.OpenAiCompatibleHelpAssistantModel.FallbackClient
+                 })
+        {
+            // The adapter enforces TimeoutSeconds itself; this is only the backstop.
+            services.AddHttpClient(client, (provider, http) => http.Timeout = TimeSpan.FromSeconds(provider
+                .GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>().TimeoutSeconds + 5));
+        }
+
+        services.AddSingleton<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantModel,
+            FinancialCopilot.Infrastructure.AI.HelpAssistant.OpenAiCompatibleHelpAssistantModel>();
+        services.AddScoped<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantInteractionLog,
+            FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreHelpAssistantInteractionLog>();
+        services.AddScoped(provider => new FinancialCopilot.Application.AI.HelpAssistant.AskHelpAssistant(
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpCorpus>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantModel>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantAllowance>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantBreaker>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantInteractionLog>(),
+            provider.GetService<TimeProvider>()));
+    }
+
     private static void AddCodalFundPortfolioFetch(IServiceCollection services)
     {
         services

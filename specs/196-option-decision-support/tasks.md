@@ -1,6 +1,6 @@
 # Tasks: Option decision support on a Semantic Intent Layer (slices S1 + S2)
 
-Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in design §20) — plan proposed, Gate B not approved
+Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in design §20). Gate B: Approved by Kamran on 2026-12-08 (message 21:52 UTC) for S1 and S2 with additions G1–G7 below; S1 first, then S2.
 
 ## Feature Folder
 
@@ -12,6 +12,26 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 - [ ] Depends On features done (167–172, 178, 188, 189).
 - [ ] Read `user-story.md`, `design-proposal.md` (rev 2 + §20) and the references.
 - [ ] No open question blocks this spec (OQ-448–462 answered).
+
+## Gate B additions (owner, 2026-12-08)
+
+- [ ] G1 Multi-intent: shared financial limits enforced at **plan** level. Plan mode `alternatives` (steps compare
+  options for the same money; each step may use the whole allocation) vs `allocation` (steps open positions at the same
+  time; the shared capital/allocation/max loss is split and consumed once across steps). Default `alternatives`; the
+  answer says which mode applies; `allocation` only when the user says the positions are taken together.
+- [ ] G2 Max loss of the option position and the investment risk after physical exercise and ownership of the
+  underlying shown separately (acquisition answers: option max loss = premium + fees; after exercise: shares held at the
+  effective price, exposure and the loss at the scenario/grid prices).
+- [ ] G3 Financial golden corpus: **zero** accepted errors in amount, currency unit, budget and max-loss values; an
+  ambiguous amount/unit/role is never accepted as a firm value (asked or shown as unresolved).
+- [ ] G4 Shadow mode changes no conversation state, charges no credit, creates no snapshot, and runs no financial tool
+  twice (extraction + validation only; plan built but not executed). Tests assert each.
+- [ ] G5 Required parameters per intent: underlying required for selection/sizing/scenario/hedge/covered call/contract
+  analysis; not blocking for market-wide screen, underlyings list, valuation_compare across the market and education.
+- [ ] G6 Settlement terms, fees and taxes are never assumed: task 5.4 asks the owner for values and sources; until
+  confirmed, acquisition sizing stays non-executable.
+- [ ] G7 Separate reports for S1 and S2: tests run, AC status, LLM cost, latency, remaining items
+  (`specs/196-option-decision-support/report-s1.md`, `report-s2.md`).
 
 ## Branching and delivery (owner rule 2026-12-08)
 

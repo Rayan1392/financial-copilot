@@ -565,7 +565,7 @@ internal sealed class NoavaranHttpMessageHandlerBuilderFilter(ControlledNoavaran
 
 internal sealed class StaticNoavaranTokenProvider : INadpcoApiTokenProvider
 {
-    public Task<string> GetTokenAsync(bool forceRefresh, CancellationToken cancellationToken) => Task.FromResult("integration-test-token");
-    public void Invalidate() { }
+    public Task<string> GetTokenAsync(CancellationToken cancellationToken) => Task.FromResult("integration-test-token");
+    public Task<string> GetTokenAfterRejectionAsync(string rejectedToken, CancellationToken cancellationToken) => Task.FromResult("integration-test-token");
 }
 

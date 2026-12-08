@@ -330,6 +330,8 @@ services:
         NoavaranCurrentApi__Password: ${NOAVARAN_API_PASSWORD:?NOAVARAN_API_PASSWORD is required}
         NoavaranCurrentApi__TimeoutSeconds: ${NOAVARAN_API_TIMEOUT_SECONDS:-30}
         NoavaranCurrentApi__RetryCount: ${NOAVARAN_API_RETRY_COUNT:-2}
+        NoavaranCurrentApi__StaticToken: ${NOAVARAN_API_STATIC_TOKEN:-}
+        NoavaranCurrentApi__MaxTokenRequestsPerDay: ${NOAVARAN_API_MAX_TOKEN_REQUESTS_PER_DAY:-8}
         NoavaranArchiveSql__ConnectionString: ${NOAVARAN_ARCHIVE_SQL_CONNECTION_STRING:-}
         StockMarketDb__ConnectionString: ${STOCK_MARKET_DB_CONNECTION_STRING:-}
         AiModelProviders__Providers__0__Adapter: "${AiModelProviders__Providers__0__Adapter:-OpenAI}"

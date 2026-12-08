@@ -517,7 +517,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
     {
         Assert.All(OptionHedgeWording.All, text => Assert.All(BannedWords, word => Assert.DoesNotContain(word, text)));
         Assert.DoesNotContain(OptionHedgeWording.All, text => text.Contains("تضمین", StringComparison.Ordinal));
-        Assert.All(Enum.GetValues<OptionHedgeQuestion>().Where(question => question is not (OptionHedgeQuestion.BudgetUnit or OptionHedgeQuestion.LossUnit or OptionHedgeQuestion.Symbol)),
+        Assert.All(Enum.GetValues<OptionHedgeQuestion>().Where(question => question is not (OptionHedgeQuestion.BudgetUnit or OptionHedgeQuestion.LossUnit or OptionHedgeQuestion.Symbol or OptionHedgeQuestion.SymbolForHolding)),
             question => Assert.Contains("اخابر", OptionHedgeTextComposer.Question(new OptionHedgeClarification("اخابر", question))));
     }
 

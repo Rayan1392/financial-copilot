@@ -217,6 +217,9 @@ public enum OptionHedgeQuestion
     Holding,
     AmountUnit,
     BudgetUnit,
+
+    /// <summary>BUG-131: the holding and targets were read, the symbol is missing; the rest is kept.</summary>
+    SymbolForHolding,
     LossUnit,
     EntryForCost,
     AmountReading,
@@ -335,6 +338,10 @@ public static class OptionHedgeIntentRules
         // «پوشش ریسک پرتفوی» (a holding word, no symbol) keeps its route.
         if (rest.Length == 0 && strong && !sawHolding && spec.IsEmpty)
             return new OptionHedgeMatch(string.Empty, spec, strong);
+        // BUG-131 (owner, 2026-12-08): the question without its symbol («۱ میلیون و ۹۰۰ هزار سهم قیمت خرید ۱۶۰۰ ریال حداکثر
+        // زیان ۱۰ درصد») is understood first; the symbol is asked and the rest is kept for the answer.
+        if (rest.Length == 0 && spec.HasHolding && spec.Problem is null)
+            return new OptionHedgeMatch(string.Empty, spec, strong);
         if (rest.Length is 0 or > MaxSymbolTokens)
             return null;
         return new OptionHedgeMatch(string.Join(' ', rest), spec, strong);
@@ -354,6 +361,23 @@ public static class OptionHedgeIntentRules
             return null;
         var (spec, rest, _) = Read(tokens);
         return rest.Length == 0 && !spec.IsEmpty ? spec : null;
+    }
+
+    /// <summary>
+    /// BUG-131: the answer to «نماد سهم را بنویسید» after a hedge question without its symbol: one to three words, no
+    /// advice word, optionally more hedge inputs («وبملت»، «وبملت با بودجهٔ ۳۰ میلیون تومان»). Returns the symbol text and
+    /// those inputs, or null.
+    /// </summary>
+    public static (string SymbolText, OptionHedgeSpec Spec)? TryMatchSymbolAnswer(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message) || message.Length > MaxFollowUpLength)
+            return null;
+        var tokens = OptionComparisonIntentRules.Tokens(OptionChatNumbers.Prepare(message));
+        if (tokens.Count == 0 || tokens.Any(OptionAnalyticsIntentRules.IsContractLike) ||
+            tokens.Any(OptionAnalyticsIntentRules.AdviceWords.Contains))
+            return null;
+        var (spec, rest, _) = Read(tokens);
+        return rest.Length is 0 or > MaxSymbolTokens || spec.Problem is not null ? null : (string.Join(' ', rest), spec);
     }
 
     /// <summary>The request the dialogue gate routes: kind Hedge, the underlying as subject, the inputs in the slot.</summary>
@@ -559,7 +583,8 @@ public sealed class OptionHedgeCapabilityExecutor(
     {
         var symbolText = frame.Value(QuerySlotType.CompanyOrSymbol);
         if (string.IsNullOrWhiteSpace(symbolText))
-            return Ask(frame, string.Empty, OptionHedgeQuestion.Symbol);
+            return Ask(frame, string.Empty,
+                OptionHedgeSpec.Parse(frame.Value(QuerySlotType.MetricSet)).HasHolding ? OptionHedgeQuestion.SymbolForHolding : OptionHedgeQuestion.Symbol);
         var entity = frame.Slots.FirstOrDefault(slot => slot.Type == QuerySlotType.CompanyOrSymbol)?.CanonicalEntity;
         if (entity is null && await entityResolver.ResolveMentionAsync(symbolText, cancellationToken) is EntityResolutionResult.Resolved resolved)
             entity = resolved.Entity;

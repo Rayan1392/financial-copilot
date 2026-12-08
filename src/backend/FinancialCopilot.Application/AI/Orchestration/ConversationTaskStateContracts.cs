@@ -1018,7 +1018,7 @@ public sealed class ConversationDialogueGate(
         // other option wording, so «اختیار فروش X» with a hedge word never reaches Feature 168. A hedge word routes even a
         // symbol without options (its answer says so); the weaker form needs an underlying with listed options.
         if (hedgeOn && OptionHedgeIntentRules.TryMatch(request.Message) is { } hedge &&
-            (hedge.Strong || await HasListedOptionsAsync(hedge.SymbolText, cancellationToken)))
+            (hedge.Strong || hedge.SymbolText.Length == 0 || await HasListedOptionsAsync(hedge.SymbolText, cancellationToken)))
             return OptionHedgeIntentRules.ToRequest(hedge.SymbolText, hedge.Spec);
         if (hedgeOn && await TryMatchHedgeFollowUpAsync(request, scope, cancellationToken) is { } hedgeFollowUp)
             return hedgeFollowUp;
@@ -1105,16 +1105,24 @@ public sealed class ConversationDialogueGate(
     private async Task<OptionAnalyticsRequest?> TryMatchHedgeFollowUpAsync(
         AiQueryRequest request, ConversationTaskStateScope scope, CancellationToken cancellationToken)
     {
-        if (OptionHedgeIntentRules.TryMatchFollowUp(request.Message) is not { } followUp)
+        var followUp = OptionHedgeIntentRules.TryMatchFollowUp(request.Message);
+        var symbolAnswer = followUp is null ? OptionHedgeIntentRules.TryMatchSymbolAnswer(request.Message) : null;
+        if (followUp is null && symbolAnswer is null)
             return null;
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         if (active?.ActiveCapability != OptionAnalyticsCapability.HedgeCode)
             return null;
         var underlying = active.FindSlot(QuerySlotType.CompanyOrSymbol)?.Value;
-        if (string.IsNullOrWhiteSpace(underlying))
-            return null;
         var earlier = OptionHedgeSpec.Parse(active.FindSlot(QuerySlotType.MetricSet)?.Value);
-        return OptionHedgeIntentRules.ToRequest(underlying, earlier.FollowedBy(followUp));
+        if (string.IsNullOrWhiteSpace(underlying))
+        {
+            // BUG-131: the symbol answers a hedge question asked without one; the earlier holding and targets are kept.
+            return symbolAnswer is { } answer && earlier.HasHolding
+                ? OptionHedgeIntentRules.ToRequest(answer.SymbolText, earlier.FollowedBy(answer.Spec))
+                : null;
+        }
+
+        return followUp is null ? null : OptionHedgeIntentRules.ToRequest(underlying, earlier.FollowedBy(followUp));
     }
 
     /// <summary>The request about a listed, unexpired contract, with its underlying as the subject; null otherwise.</summary>

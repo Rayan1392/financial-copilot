@@ -40,6 +40,23 @@ public static class OptionHedgeWording
     public const string DisplayReasonLimited = "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر یا محدود است.";
     public const string DisplayReasonNearestEffective = "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر است.";
     public const string DisplayReasonNearestLimited = "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر یا محدود است.";
+    public const string DisplayReasonTarget = "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که هدف شما در آن برآورده می‌شود.";
+    public const string DisplayReasonTargetNearest = "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که هدف شما در آن برآورده می‌شود.";
+
+    // Change «hedge-targets» (BUG-131) D4: the user's budget and maximum-loss target, from engine results only.
+    public const string TargetTitle = "هدف شما: حداکثر زیان {0} نسبت به {1}";
+    public const string TargetBudget = " · بودجه {0}";
+    public const string BudgetTitle = "بودجهٔ شما: {0}";
+    public const string BaselineEntry = "قیمت خرید {0}";
+    public const string BaselineCurrent = "قیمت امروز {0}";
+    public const string TargetMet = "در این سررسید برآورده می‌شود: پول لازم امروز {0} · حداکثر زیان در سررسید {1}.";
+    public const string TargetMetAboveBudget = "با بودجهٔ {0} حداکثر زیان در سررسید {1} می‌شود؛ برای رسیدن به هدف پول لازم امروز {2} است ({3} بیشتر از بودجه).";
+    public const string TargetUnreachable = "در این سررسید با هیچ ترکیبی به هدف نمی‌رسد؛ کمترین زیان ممکن {0} با پول لازم امروز {1}.";
+    public const string TargetUndetermined = "در زمان محاسبه تعیین نشد که هدف در این سررسید برآورده می‌شود یا نه.";
+    public const string TargetNoBudgetPlan = "با بودجهٔ {0} هیچ ترکیبی خریدنی نیست.";
+    public const string BudgetPlanLine = "با بودجهٔ {0}: پول لازم امروز {1} · حداکثر زیان در سررسید {2}.";
+    public const string TargetNowhere = "در هیچ سررسیدی هدف شما در بودجه برآورده نمی‌شود.";
+    public const string AlreadyBelowEntry = "قیمت امروز {0} زیر قیمت خرید است؛ این زیان پیش از پوشش وجود دارد.";
     public const string Shorter = "سررسید کوتاه‌تر {0} ({1} روز، {2}): پول لازم امروز {3} · حداکثر زیان در سررسید {4}";
     public const string Breakeven = "پوشش از ریزش بیش از {0} به بعد سود می‌دهد.";
     public const string WideSpread = "فاصلهٔ قیمت خرید و فروش این قرارداد زیاد است؛ قیمت واقعی خرید ممکن است بیشتر باشد.";
@@ -112,6 +129,8 @@ public static class OptionHedgeWording
         [OptionHedgeQuestion.EntryPriceUnit] = "قیمت خرید {0} به تومان است یا ریال؟",
         [OptionHedgeQuestion.Symbol] =
             "پوشش ریسک با اختیار فروش، زیان سهمی را که دارید در روز سررسید محدود می‌کند. نماد و تعداد سهم را بنویسید؛ مثلاً «پوشش ریسک ۲۰۰ هزار سهم وبملت». به‌جای تعداد سهم، ارزش آن («۵۰۰ میلیون تومان») هم خوانده می‌شود؛ قیمت خرید، بودجه و حد زیان اختیاری‌اند. در «پرسش‌هایی که الان پاسخ می‌دهم»، موضوع «پوشش ریسک» فرمی دارد که نماد را از فهرست نمادهای دارای اختیار فروش انتخاب می‌کند. این پرسش اعتباری کسر نمی‌کند؛ هر پاسخ پوشش ریسک که قرارداد دارد ۳ اعتبار است.",
+        [OptionHedgeQuestion.SymbolForHolding] =
+            "نماد سهمی را که می‌خواهید پوشش دهید بنویسید (مثلاً «وبملت»). تعداد سهم و بقیهٔ پرسش شما یادم می‌ماند. این پرسش اعتباری کسر نمی‌کند.",
         [OptionHedgeQuestion.UnplacedNumber] =
             "همهٔ عددهای پیام خوانده نشد. این‌طور بنویسید: «۱۰۰ هزار سهم {0}»، «قیمت خرید ۵۰۰۰ تومان»، «بودجه ۵ میلیون تومان»، «حداکثر ۱۰٪ زیان»، «سررسید اسفند»."
     };
@@ -127,6 +146,9 @@ public static class OptionHedgeWording
         {
             Title, Today, HoldingMarketValue, HoldingAcquisitionCost, BookTime, VerdictEffective, VerdictLimited, VerdictNone, Reasons,
             Plan, Leg, Floor, Cash, MaxLossPartial, CostIfUnchanged, NoMaxLoss, DropsTitle, Drop, Reduction, Increase, NoChange,
+            DisplayReasonTarget, DisplayReasonTargetNearest, TargetTitle, TargetBudget, BudgetTitle, BaselineEntry, BaselineCurrent,
+            TargetMet, TargetMetAboveBudget, TargetUnreachable, TargetUndetermined, TargetNoBudgetPlan, BudgetPlanLine, TargetNowhere,
+            AlreadyBelowEntry,
             DisplayReasonEffective, DisplayReasonLimited, DisplayReasonNearestEffective, DisplayReasonNearestLimited, Shorter, Breakeven, WideSpread, Strongest, EntryTitle, CapitalByMainPlan,
             CapitalByOtherPlan, CapitalPossible, CapitalNotPossible, CapitalNotPossibleNoFigure, CapitalNotDetermined, ProfitKept,
             ProfitTitle, ProfitFull, ProfitFullNoFigure, ProfitFullNotPossible, ProfitFullNotDetermined, NoProfit, OtherExpiries,
@@ -176,6 +198,7 @@ public static class OptionHedgeTextComposer
                 LongDate(shown.Expiry), Number(shown.DaysToExpiry)));
             if (shown.Verdict != OptionHedgeInsightCodes.Effective)
                 AppendReasons(builder, a, main.Reasons ?? shown.Shortfalls, insight.Policy);
+            AppendTargets(builder, insight, shown);
             AppendDisplayReason(builder, insight, shown);
             AppendPlan(builder, a, main);
             if (shown.Entry is { } entry && a.Holding.EntryPriceRial is { } entryPrice)
@@ -246,6 +269,9 @@ public static class OptionHedgeTextComposer
             OptionHedgeDisplayReasons.NearestLimitedWithMinimumDays => Format(OptionHedgeWording.DisplayReasonLimited, days),
             OptionHedgeDisplayReasons.NearestEffective => OptionHedgeWording.DisplayReasonNearestEffective,
             OptionHedgeDisplayReasons.NearestLimited => OptionHedgeWording.DisplayReasonNearestLimited,
+            OptionHedgeDisplayReasons.NearestMeetingTarget => insight.Expiries.Any(expiry => expiry.DaysToExpiry >= (insight.MinimumDisplayDays ?? 0))
+                ? Format(OptionHedgeWording.DisplayReasonTarget, days)
+                : OptionHedgeWording.DisplayReasonTargetNearest,
             _ => null
         };
         if (reason is null) return;
@@ -256,6 +282,62 @@ public static class OptionHedgeTextComposer
             builder.AppendLine(Format(OptionHedgeWording.Shorter, LongDate(shorter.Expiry), Number(shorter.DaysToExpiry),
                 OptionHedgeWording.Verdicts.GetValueOrDefault(shorter.Verdict, shorter.Verdict), Toman(plan.CashRial), MaxLoss(plan)));
         }
+    }
+
+    /// <summary>Change «hedge-targets» D4: the target, the outcome at the shown expiry, and whether any expiry meets it.</summary>
+    private static void AppendTargets(StringBuilder builder, OptionHedgeInsight insight, OptionHedgeExpiryInsight shown)
+    {
+        if (insight.Targets is not { } targets) return;
+        var budget = targets.BudgetRial is { } budgetRial ? Toman(budgetRial) : null;
+        if (targets.LossPercent is not null || targets.LossAmountRial is not null)
+        {
+            var limit = targets.LossPercent is { } percent ? Percent(percent / 100m) : Toman(targets.LossAmountRial!.Value);
+            var baseline = Format(targets.LossBaseline == OptionHedgeCodes.Entry ? OptionHedgeWording.BaselineEntry : OptionHedgeWording.BaselineCurrent,
+                Rial(targets.BaselinePriceRial ?? 0));
+            builder.AppendLine(Format(OptionHedgeWording.TargetTitle, limit, baseline) + (budget is null ? string.Empty : Format(OptionHedgeWording.TargetBudget, budget)));
+            if (targets.BaselineLossToday is { } today && today > 0)
+                builder.AppendLine(Format(OptionHedgeWording.AlreadyBelowEntry, Percent(today)));
+        }
+        else if (budget is not null)
+        {
+            builder.AppendLine(Format(OptionHedgeWording.BudgetTitle, budget));
+        }
+
+        if (shown.Target is { } target)
+        {
+            var line = target.Status switch
+            {
+                OptionHedgeTargetStatuses.Met when target.TargetPlan is { } met =>
+                    Format(OptionHedgeWording.TargetMet, Toman(met.CashRial), TargetLoss(met, targets)),
+                OptionHedgeTargetStatuses.MetAboveBudget when target.TargetPlan is { } met && targets.BudgetRial is { } budgetValue =>
+                    Format(OptionHedgeWording.TargetMetAboveBudget, budget!,
+                        target.BudgetPlan is { } inBudget ? TargetLoss(inBudget, targets) : "—",
+                        Toman(met.CashRial), Toman(met.CashRial - budgetValue)),
+                OptionHedgeTargetStatuses.Unreachable when target.LowestLossPlan is { } lowest =>
+                    Format(OptionHedgeWording.TargetUnreachable, TargetLoss(lowest, targets), Toman(lowest.CashRial)),
+                OptionHedgeTargetStatuses.Undetermined => OptionHedgeWording.TargetUndetermined,
+                null when budget is not null => target.BudgetPlan is { } inBudget
+                    ? Format(OptionHedgeWording.BudgetPlanLine, budget, Toman(inBudget.CashRial), TargetLoss(inBudget, targets))
+                    : Format(OptionHedgeWording.TargetNoBudgetPlan, budget),
+                _ => null
+            };
+            if (line is not null) builder.AppendLine(line);
+        }
+
+        if (insight.Expiries.Any(expiry => expiry.Target?.Status is not null) &&
+            !insight.Expiries.Any(expiry => expiry.Target?.Status == OptionHedgeTargetStatuses.Met))
+            builder.AppendLine(OptionHedgeWording.TargetNowhere);
+    }
+
+    /// <summary>Change «hedge-targets»: the plan's worst loss at expiry against the target's baseline, with its percent.</summary>
+    public static string TargetLoss(OptionHedgePlanView plan, OptionHedgeTargetsView targets)
+    {
+        var baseline = targets.LossBaseline ?? OptionHedgeCodes.Current;
+        var outcome = plan.WorstCase.FirstOrDefault(item => item.Baseline == baseline);
+        if (outcome is null) return "—";
+        return outcome.MaxNetLossRial > 0
+            ? Toman(outcome.MaxNetLossRial) + " (" + Percent(outcome.PercentOfBaseline) + ")"
+            : OptionHedgeWording.NoMaxLoss;
     }
 
     /// <summary>D4: the plan's worst case at expiry against today's price (zero price for uncovered units).</summary>

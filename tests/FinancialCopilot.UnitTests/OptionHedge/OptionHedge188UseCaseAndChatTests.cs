@@ -414,16 +414,22 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.Equal("پوشش ریسک ۱۰۰٬۰۰۰ سهم اخابر با اختیار فروش", lines[0]);
         Assert.StartsWith("قیمت امروز ۱۰٬۰۰۰ ریال · ارزش ۱۰۰ میلیون تومان", lines[1]);
         Assert.StartsWith("✓ پوشش مؤثر هست، تا سررسید ۲۱ بهمن ۱۴۰۵ (۷۳ روز).", lines[3]);
-        Assert.StartsWith("خرید: ۶۰ قرارداد طمخا1002 (اعمال ۱۰٬۰۰۰ ریال، ۷۰۰ تا ۷۶۰ ریال) + ۴۰ قرارداد طمخا1001", lines[4]);
-        Assert.Contains("هزینه اگر قیمت ثابت بماند ۵٫۴۷ میلیون تومان", text);
-        Assert.Contains("سهام تحت پوشش ۱۰۰٪", text);
+        // Change hedge-answer-clarity D1: the reason of the default expiry follows the verdict.
+        Assert.Equal("این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم ۱۴ روز مانده است که پوشش آن مؤثر است.", lines[4]);
+        Assert.StartsWith("خرید: ۶۰ قرارداد طمخا1002 (اعمال ۱۰٬۰۰۰ ریال، ۷۰۰ تا ۷۶۰ ریال) + ۴۰ قرارداد طمخا1001", lines[5]);
+        // D4: cash today, the maximum loss at expiry and the loss if unchanged are three separate figures.
+        Assert.StartsWith("پول لازم امروز ", lines[6]);
+        Assert.Contains("حداکثر زیان در سررسید", lines[6]);
+        Assert.Contains("زیان اگر قیمت ثابت بماند ۵٫۴۷ میلیون تومان", text);
+        Assert.Contains("نسبت به قیمت امروز و به شرط اعمال و تسویهٔ موفق", text);
+        Assert.Contains("سهام تحت پوشش ۱۰۰٪ (تعداد تحت پوشش، نه حذف زیان)", text);
         Assert.Contains("ریزش ۳۰٪: بدون پوشش زیان ۳۰ میلیون تومان", text);
         Assert.Contains("سررسیدهای دیگر: ۸ اردیبهشت مؤثر", text);
         Assert.EndsWith(OptionHedgeWording.Footer, text);
         Assert.DoesNotContain("صفر", text);
         Assert.DoesNotContain("بهینه", text);
         Assert.All(BannedWords, word => Assert.DoesNotContain(word, text));
-        Assert.True(lines.Length <= 18, text);
+        Assert.True(lines.Length <= 20, text);
     }
 
     [Fact]
@@ -692,19 +698,94 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.Null(a.Insight.DisplayExpiry);
     }
 
+    // ── Change hedge-answer-clarity (BUG-130): a fund underlying shaped like the owner's اهرم answer ─────────────
+
+    /// <summary>
+    /// 10,000 units of a fund at 111,000 rial; an 8-day expiry and a 43-day one with in-the-money puts. Test data only
+    /// (the owner's answer had 25 Azar / 30 Dey); nothing in the code depends on these figures. With
+    /// <c>HEDGE_FIXTURE_OUT</c> set, the payload is written for the web tests
+    /// (src/frontend/src/components/app/__tests__/fixtures/option-hedge-v2-fund-clarity.json).
+    /// </summary>
+    private static OptionMarketSnapshot FundSnapshot()
+    {
+        var near = TradingDate.AddDays(8);
+        var later = TradingDate.AddDays(43);
+        return new OptionMarketSnapshot(
+            "اهرم",
+            "IRT1AHRM0001",
+            new OptionUnderlyingQuote(111_000m, TradingDate, ObservedAt),
+            [near, later],
+            [
+                Put("طهرم1001", 112_000m, near, (1_500m, 6), (1_900m, 10)),
+                Put("طهرم2001", 128_000m, later, (22_000m, 4), (23_200m, 10)),
+                Put("طهرم2002", 116_000m, later, (7_600m, 3), (8_400m, 10)),
+                Put("طهرم2003", 108_000m, later, (2_300m, 10)),
+                Put("طهرم2004", 100_000m, later, (700m, 10))
+            ],
+            ObservedAt,
+            ObservedAt,
+            UnderlyingId);
+    }
+
+    private static ProtectivePutHedgeUseCase FundUseCase() =>
+        new(new FakeReader(FundSnapshot()), Calculator(111_000m), new OptionHedgeOptions(),
+            new LocalHedgePlanner(new BranchAndBoundHedgeSolver(), new OptionHedgeOptions(), TimeProvider.System), TimeProvider.System);
+
+    [Fact]
+    public async Task FundAnswer_ExplainsTheExpiry_SeparatesCashFromLoss_AndSaysUnits()
+    {
+        var a = (await FundUseCase().ExecuteAsync(new OptionHedgeQuery("اهرم", new OptionHedgeHolding(10_000)), default)).Analysis!;
+        var insight = a.Insight!;
+
+        Assert.Equal(OptionUnderlyingClass.FundUnit, a.UnderlyingClass);
+        Assert.Equal(TradingDate.AddDays(43), insight.DisplayExpiry);
+        Assert.NotNull(insight.DisplayReason);
+        Assert.Equal(HedgePresentation.MinimumDisplayDays, insight.MinimumDisplayDays);
+        var near = insight.Expiries.Single(expiry => expiry.DaysToExpiry == 8);
+        Assert.NotNull(near.MainPlan);
+
+        var shown = insight.Expiries.Single(expiry => expiry.Expiry == insight.DisplayExpiry);
+        foreach (var plan in new[] { shown.MainPlan! }.Concat(shown.Alternatives).Append(near.MainPlan!))
+        {
+            var cash = plan.CashBreakdown!;
+            Assert.InRange(cash.PremiumRial + cash.TradeFeeRial - plan.CashRial, -2m, 2m);
+            Assert.InRange(cash.PremiumRial + cash.TradeFeeRial - (cash.ExerciseValueRial - cash.ExerciseCostsRial) - plan.CostIfUnchangedRial, -3m, 3m);
+            Assert.Equal(plan.Shortfalls, plan.Reasons!.Select(reason => reason.Code));
+        }
+
+        var text = OptionHedgeTextComposer.Compose(a);
+        Assert.StartsWith("پوشش ریسک ۱۰٬۰۰۰ واحد صندوق اهرم با اختیار فروش", text);
+        Assert.Contains("این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم ۱۴ روز مانده است", text);
+        Assert.Contains("سررسید کوتاه‌تر ", text);
+        Assert.Contains("پول لازم امروز", text);
+        Assert.Contains("حداکثر زیان در سررسید", text);
+        Assert.Contains("واحدهای صندوق تحت پوشش", text);
+        Assert.DoesNotContain(" سهم اهرم", text);
+        Assert.All(BannedWords, word => Assert.DoesNotContain(word, text));
+        Assert.DoesNotContain("بهتر", text);
+        Assert.DoesNotContain("بدتر", text);
+
+        if (Environment.GetEnvironmentVariable("HEDGE_FIXTURE_OUT") is { Length: > 0 } path)
+        {
+            var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+            options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase));
+            await File.WriteAllTextAsync(path, System.Text.Json.JsonSerializer.Serialize(a, options));
+        }
+    }
+
     // ── Fixtures ─────────────────────────────────────────────────────────────
 
     private static ProtectivePutHedgeUseCase UseCase(OptionMarketSnapshot? snapshot = null) =>
         new(new FakeReader(snapshot ?? Snapshot()), Calculator(), new OptionHedgeOptions(), new LocalHedgePlanner(new BranchAndBoundHedgeSolver(), new OptionHedgeOptions(), TimeProvider.System), TimeProvider.System);
 
-    private static OptionAnalyticsCalculator Calculator()
+    private static OptionAnalyticsCalculator Calculator(decimal price = 10_000m)
     {
         var states = new FixedStates(new Dictionary<Guid, InstrumentStateOnDate>
         {
-            [UnderlyingId] = new(InstrumentTradingStatus.Allowed, new DailyPriceBand(9_500m, 10_500m))
+            [UnderlyingId] = new(InstrumentTradingStatus.Allowed, new DailyPriceBand(price * 0.95m, price * 1.05m))
         });
         return new OptionAnalyticsCalculator(
-            new FixedSeries(Closes(91)), states, new OptionAnswersOptions(), new FixedRate(new DateOnly(2026, 11, 1), 0.415m));
+            new FixedSeries(Closes(91, price)), states, new OptionAnswersOptions(), new FixedRate(new DateOnly(2026, 11, 1), 0.415m));
     }
 
     private static OptionMarketSnapshot Snapshot(DateTimeOffset? orderBookObservedAt = null, IReadOnlyList<OptionMarketContract>? contracts = null)
@@ -740,9 +821,9 @@ public sealed class OptionHedge188UseCaseAndChatTests
         return new OptionMarketContract(symbol, OptionSide.Put, strike, expiry, 1_000, 500, asks[0].Price, levels, TradingDate);
     }
 
-    private static decimal[] Closes(int count) =>
+    private static decimal[] Closes(int count, decimal price = 10_000m) =>
         Enumerable.Range(0, count)
-            .Select(index => Math.Round(10_000m * (decimal)Math.Exp(0.02 * Math.Sin(index * 1.7)), 2))
+            .Select(index => Math.Round(price * (decimal)Math.Exp(0.02 * Math.Sin(index * 1.7)), 2))
             .ToArray();
 
     private static ValidatedQueryFrame Frame(string symbol, string slot)

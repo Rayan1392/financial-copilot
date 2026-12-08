@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using FinancialCopilot.Application.FinancialData.Options.Hedging;
+using FinancialCopilot.Application.FinancialData.Options;
 
 namespace FinancialCopilot.Application.AI.Orchestration;
 
@@ -11,7 +12,7 @@ namespace FinancialCopilot.Application.AI.Orchestration;
 /// </summary>
 public static class OptionHedgeWording
 {
-    public const string Title = "پوشش ریسک {0} سهم {1} با اختیار فروش";
+    public const string Title = "پوشش ریسک {0} [U] {1} با اختیار فروش";
     public const string Today = "قیمت امروز {0} · ارزش {1}";
     public const string HoldingMarketValue = "داشته: {0} به ارزش روز";
     public const string HoldingAcquisitionCost = "داشته: {0} به بهای خرید";
@@ -24,10 +25,22 @@ public static class OptionHedgeWording
 
     public const string Plan = "خرید: {0}";
     public const string Leg = "{0} قرارداد {1} (اعمال {2}، {3})";
-    public const string Floor = "کف قیمت مؤثر {0} ({1}) · سهام تحت پوشش {2}";
-    public const string CostIfUnchanged = "هزینه اگر قیمت ثابت بماند {0} ({1} ارزش، سالانه {2}) · پول لازم {3}";
+    public const string Floor = "کف قیمت مؤثر {0} ({1}) · [US] تحت پوشش {2} (تعداد تحت پوشش، نه حذف زیان)";
+    public const string Cash = "پول لازم امروز {0} (با کارمزد) · حداکثر زیان در سررسید {1}";
+    public const string MaxLossPartial = " (با قیمت صفر برای [US] بی‌پوشش)";
+    public const string CostIfUnchanged = "زیان اگر قیمت ثابت بماند {0} ({1} ارزش، سالانه {2})؛ نسبت به قیمت امروز و به شرط اعمال و تسویهٔ موفق.";
+    public const string NoMaxLoss = "بدون زیان";
     public const string DropsTitle = "اثر پوشش در ریزش قیمت تا سررسید:";
-    public const string Drop = "ریزش {0}: بدون پوشش {1}، با پوشش {2}؛ کاهش زیان {3}";
+    public const string Drop = "ریزش {0}: بدون پوشش {1}، با پوشش {2}؛ {3}";
+    public const string Reduction = "کاهش زیان {0}";
+    public const string Increase = "افزایش زیان {0}";
+    public const string NoChange = "بدون تغییر زیان";
+
+    public const string DisplayReasonEffective = "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر است.";
+    public const string DisplayReasonLimited = "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر یا محدود است.";
+    public const string DisplayReasonNearestEffective = "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر است.";
+    public const string DisplayReasonNearestLimited = "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر یا محدود است.";
+    public const string Shorter = "سررسید کوتاه‌تر {0} ({1} روز، {2}): پول لازم امروز {3} · حداکثر زیان در سررسید {4}";
     public const string Breakeven = "پوشش از ریزش بیش از {0} به بعد سود می‌دهد.";
     public const string WideSpread = "فاصلهٔ قیمت خرید و فروش این قرارداد زیاد است؛ قیمت واقعی خرید ممکن است بیشتر باشد.";
     public const string Strongest = "بیشترین کاهش زیان در سررسید {0}: {1} در ریزش {2}، با هزینه اگر قیمت ثابت بماند {3} (سالانه {4}).";
@@ -62,9 +75,9 @@ public static class OptionHedgeWording
     /// <summary>One reason per failed gate, with its figure and threshold (AC-2).</summary>
     public static readonly IReadOnlyDictionary<string, string> ShortfallReasons = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["illiquid"] = "با دفتر سفارش فعلی فقط {0} سهام پوشش‌پذیر است (آستانه {1})",
+        ["illiquid"] = "با دفتر سفارش فعلی فقط {0} [US] پوشش‌پذیر است (آستانه {1})",
         ["far_strike"] = "کف قیمت مؤثر {0} زیر قیمت امروز است (آستانه {1})",
-        ["expensive"] = "هزینهٔ سالانهٔ پوشش {0} ارزش سهم است (آستانه {1})",
+        ["expensive"] = "هزینهٔ سالانهٔ پوشش {0} ارزش [U] است (آستانه {1})",
         ["weak_effect"] = "در ریزش {2} فقط {0} از زیان کم می‌شود (آستانه {1})"
     };
 
@@ -113,7 +126,8 @@ public static class OptionHedgeWording
         new[]
         {
             Title, Today, HoldingMarketValue, HoldingAcquisitionCost, BookTime, VerdictEffective, VerdictLimited, VerdictNone, Reasons,
-            Plan, Leg, Floor, CostIfUnchanged, DropsTitle, Drop, Breakeven, WideSpread, Strongest, EntryTitle, CapitalByMainPlan,
+            Plan, Leg, Floor, Cash, MaxLossPartial, CostIfUnchanged, NoMaxLoss, DropsTitle, Drop, Reduction, Increase, NoChange,
+            DisplayReasonEffective, DisplayReasonLimited, DisplayReasonNearestEffective, DisplayReasonNearestLimited, Shorter, Breakeven, WideSpread, Strongest, EntryTitle, CapitalByMainPlan,
             CapitalByOtherPlan, CapitalPossible, CapitalNotPossible, CapitalNotPossibleNoFigure, CapitalNotDetermined, ProfitKept,
             ProfitTitle, ProfitFull, ProfitFullNoFigure, ProfitFullNotPossible, ProfitFullNotDetermined, NoProfit, OtherExpiries,
             Footer, NotAdvice, NoPuts, InvalidInput, NoExpiryInHorizon
@@ -137,6 +151,12 @@ public static class OptionHedgeTextComposer
     private static readonly string[] Months =
         ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
 
+    /// <summary>Change «hedge-answer-clarity» D4: «سهم/سهام» for shares, «واحد صندوق/واحدهای صندوق» for fund units.</summary>
+    public static string Units(string template, OptionUnderlyingClass underlying) =>
+        underlying == OptionUnderlyingClass.FundUnit
+            ? template.Replace("[US]", "واحدهای صندوق", StringComparison.Ordinal).Replace("[U]", "واحد صندوق", StringComparison.Ordinal)
+            : template.Replace("[US]", "سهام", StringComparison.Ordinal).Replace("[U]", "سهم", StringComparison.Ordinal);
+
     public static string Compose(OptionHedgeAnalysis a)
     {
         var builder = new StringBuilder();
@@ -155,7 +175,8 @@ public static class OptionHedgeTextComposer
             builder.AppendLine(Format(shown.Verdict == OptionHedgeInsightCodes.Effective ? OptionHedgeWording.VerdictEffective : OptionHedgeWording.VerdictLimited,
                 LongDate(shown.Expiry), Number(shown.DaysToExpiry)));
             if (shown.Verdict != OptionHedgeInsightCodes.Effective)
-                AppendReasons(builder, shown.Shortfalls, insight.Policy);
+                AppendReasons(builder, a, main.Reasons ?? shown.Shortfalls, insight.Policy);
+            AppendDisplayReason(builder, insight, shown);
             AppendPlan(builder, a, main);
             if (shown.Entry is { } entry && a.Holding.EntryPriceRial is { } entryPrice)
                 AppendEntry(builder, a, entry, entryPrice);
@@ -167,7 +188,7 @@ public static class OptionHedgeTextComposer
                             ?? insight.Expiries.FirstOrDefault(expiry => expiry.Strongest is not null);
             if (reference is not null)
             {
-                AppendReasons(builder, reference.Shortfalls, insight.Policy);
+                AppendReasons(builder, a, reference.Shortfalls, insight.Policy);
                 var strongest = reference.Strongest!;
                 builder.AppendLine(Format(OptionHedgeWording.Strongest, LongDate(reference.Expiry), Percent(strongest.StressReduction),
                     Percent(insight.Policy.StressDrop), Toman(strongest.CostIfUnchangedRial), Percent(strongest.AnnualCostRatio)));
@@ -196,7 +217,7 @@ public static class OptionHedgeTextComposer
 
     private static void AppendHeader(StringBuilder builder, OptionHedgeAnalysis a)
     {
-        builder.AppendLine(Format(OptionHedgeWording.Title, Number(a.Holding.Shares), a.UnderlyingSymbol));
+        builder.AppendLine(Format(Units(OptionHedgeWording.Title, a.UnderlyingClass), Number(a.Holding.Shares), a.UnderlyingSymbol));
         if (a.Holding.AmountRial is { } amount)
         {
             builder.AppendLine(Format(a.Holding.Reading == "acquisition_cost" ? OptionHedgeWording.HoldingAcquisitionCost : OptionHedgeWording.HoldingMarketValue,
@@ -209,11 +230,40 @@ public static class OptionHedgeTextComposer
         builder.AppendLine(line);
     }
 
-    private static void AppendReasons(StringBuilder builder, IReadOnlyList<OptionHedgeShortfallView> shortfalls, OptionHedgePolicyView policy)
+    private static void AppendReasons(StringBuilder builder, OptionHedgeAnalysis a, IReadOnlyList<OptionHedgeShortfallView> shortfalls, OptionHedgePolicyView policy)
     {
         if (shortfalls.Count == 0) return;
-        builder.AppendLine(Format(OptionHedgeWording.Reasons, string.Join("؛ ", shortfalls.Take(3).Select(shortfall => Reason(shortfall, policy)))));
+        builder.AppendLine(Format(OptionHedgeWording.Reasons, string.Join("؛ ", shortfalls.Take(3).Select(shortfall => Units(Reason(shortfall, policy), a.UnderlyingClass)))));
     }
+
+    /// <summary>D1: why this expiry is shown, and each nearer expiry with a plan beside it, as facts (no ranking).</summary>
+    private static void AppendDisplayReason(StringBuilder builder, OptionHedgeInsight insight, OptionHedgeExpiryInsight shown)
+    {
+        var days = Number(insight.MinimumDisplayDays ?? 0);
+        var reason = insight.DisplayReason switch
+        {
+            OptionHedgeDisplayReasons.NearestEffectiveWithMinimumDays => Format(OptionHedgeWording.DisplayReasonEffective, days),
+            OptionHedgeDisplayReasons.NearestLimitedWithMinimumDays => Format(OptionHedgeWording.DisplayReasonLimited, days),
+            OptionHedgeDisplayReasons.NearestEffective => OptionHedgeWording.DisplayReasonNearestEffective,
+            OptionHedgeDisplayReasons.NearestLimited => OptionHedgeWording.DisplayReasonNearestLimited,
+            _ => null
+        };
+        if (reason is null) return;
+        builder.AppendLine(reason);
+        foreach (var shorter in insight.Expiries.Where(expiry => expiry.Expiry < shown.Expiry && expiry.MainPlan is not null))
+        {
+            var plan = shorter.MainPlan!;
+            builder.AppendLine(Format(OptionHedgeWording.Shorter, LongDate(shorter.Expiry), Number(shorter.DaysToExpiry),
+                OptionHedgeWording.Verdicts.GetValueOrDefault(shorter.Verdict, shorter.Verdict), Toman(plan.CashRial), MaxLoss(plan)));
+        }
+    }
+
+    /// <summary>D4: the plan's worst case at expiry against today's price (zero price for uncovered units).</summary>
+    public static decimal? MaxLossRial(OptionHedgePlanView plan) =>
+        plan.WorstCase.FirstOrDefault(outcome => outcome.Baseline == OptionHedgeCodes.Current)?.MaxNetLossRial;
+
+    private static string MaxLoss(OptionHedgePlanView plan) =>
+        MaxLossRial(plan) is { } loss ? loss > 0 ? Toman(loss) : OptionHedgeWording.NoMaxLoss : "—";
 
     private static string Reason(OptionHedgeShortfallView shortfall, OptionHedgePolicyView policy) => shortfall.Code switch
     {
@@ -234,9 +284,11 @@ public static class OptionHedgeTextComposer
                 return Format(OptionHedgeWording.Leg, Number(group.Sum(leg => leg.Contracts)), group.Key.ContractSymbol, Rial(group.Key.StrikeRial),
                     low == high ? Rial(low) : Number(low) + " تا " + Rial(high));
             }))));
-        builder.AppendLine(Format(OptionHedgeWording.Floor, Rial(plan.FloorPerShareRial), SignedPercent(plan.FloorRatio - 1), Percent(plan.Coverage)));
+        var maxLoss = MaxLoss(plan) + (plan.Coverage < 1 && MaxLossRial(plan) > 0 ? Units(OptionHedgeWording.MaxLossPartial, a.UnderlyingClass) : string.Empty);
+        builder.AppendLine(Format(OptionHedgeWording.Cash, Toman(plan.CashRial), maxLoss));
         builder.AppendLine(Format(OptionHedgeWording.CostIfUnchanged, Toman(plan.CostIfUnchangedRial), Percent(plan.CostIfUnchangedRatio),
-            Percent(plan.AnnualCostRatio), Toman(plan.CashRial)));
+            Percent(plan.AnnualCostRatio)));
+        builder.AppendLine(Format(Units(OptionHedgeWording.Floor, a.UnderlyingClass), Rial(plan.FloorPerShareRial), SignedPercent(plan.FloorRatio - 1), Percent(plan.Coverage)));
         if (plan.Warnings.Contains("wide_spread"))
             builder.AppendLine(OptionHedgeWording.WideSpread);
         if (plan.Scenarios is { Count: > 0 } scenarios)
@@ -245,7 +297,7 @@ public static class OptionHedgeTextComposer
             foreach (var s in scenarios)
             {
                 builder.AppendLine(Format(OptionHedgeWording.Drop, Percent(s.Drop), LossOrGain(s.UnhedgedProfitLossRial), LossOrGain(s.HedgedProfitLossRial),
-                    Percent(s.Reduction)));
+                    ReductionText(s.Reduction)));
             }
         }
 
@@ -293,6 +345,12 @@ public static class OptionHedgeTextComposer
         var shortfall = expiry.Shortfalls[0];
         return tag + " (" + Format(OptionHedgeWording.ShortfallTags.GetValueOrDefault(shortfall.Code, shortfall.Code), Percent(shortfall.Value)) + ")";
     }
+
+    /// <summary>D3: a negative reduction is said as a loss increase, never as an unsigned percent.</summary>
+    public static string ReductionText(decimal reduction) =>
+        reduction > 0 ? Format(OptionHedgeWording.Reduction, Percent(reduction))
+        : reduction < 0 ? Format(OptionHedgeWording.Increase, Percent(-reduction))
+        : OptionHedgeWording.NoChange;
 
     private static string Format(string template, params object[] values) => string.Format(Invariant, template, values);
 

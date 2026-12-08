@@ -133,6 +133,24 @@ public sealed record HedgeAssessedLeg(string ContractSymbol, long StrikeRial, lo
 /// <param name="Reduction">1 − hedged loss ÷ unhedged loss; negative when the hedge costs more than it pays at this drop.</param>
 public sealed record HedgeDropScenario(decimal Drop, decimal PriceRial, decimal UnhedgedProfitLossRial, decimal HedgedProfitLossRial, decimal Reduction);
 
+/// <summary>
+/// Change «hedge-answer-clarity» D4: why the cash paid today differs from the loss if the price does not move, with the
+/// engine's own fees, relative to today's price and assuming successful exercise and settlement.
+/// <c>Premium + TradeFee − (ExerciseValue − ExerciseCosts) = CostIfUnchanged</c>.
+/// </summary>
+/// <param name="PremiumRial">Σ ask × shares.</param>
+/// <param name="TradeFeeRial">Σ trade fee on the premium; premium + fee = cash today.</param>
+/// <param name="ExerciseValueRial">Σ (strike − today's price) × shares of the puts worth exercising at today's price.</param>
+/// <param name="ExerciseCostsRial">Exercise fee and transfer tax of those puts.</param>
+public sealed record HedgeCashBreakdown(decimal PremiumRial, decimal TradeFeeRial, decimal ExerciseValueRial, decimal ExerciseCostsRial)
+{
+    public decimal CashRial => PremiumRial + TradeFeeRial;
+
+    public decimal NetExerciseRial => ExerciseValueRial - ExerciseCostsRial;
+
+    public decimal CostIfUnchangedRial => CashRial - NetExerciseRial;
+}
+
 /// <summary>The economic figures of one hedge at expiry (D1) and its verdict (D2).</summary>
 public sealed record HedgeAssessment(
     long CoveredShares,
@@ -147,7 +165,8 @@ public sealed record HedgeAssessment(
     decimal StressReduction,
     IReadOnlyList<HedgeDropScenario> Scenarios,
     HedgeVerdict Verdict,
-    IReadOnlyList<HedgeShortfall> Shortfalls);
+    IReadOnlyList<HedgeShortfall> Shortfalls,
+    HedgeCashBreakdown IfUnchanged);
 
 /// <summary>Assesses hedges at expiry, exactly, with the Feature 171/188 exercise rules and fees.</summary>
 public static class HedgeAssessor
@@ -206,6 +225,7 @@ public static class HedgeAssessor
         var coverage = q == 0 ? 0 : (decimal)covered / q;
         var cash = legs.Sum(leg => costs.PremiumPaid(leg.AskRial) * leg.ContractSize * leg.Contracts);
         var costIfUnchanged = -AtExpiry(spot);
+        var ifUnchanged = BreakdownAt(spot, legs, costs);
         var costRatio = value == 0 ? 0 : costIfUnchanged / value;
         var annual = costRatio * 365m / Math.Max(1, daysToExpiry);
         var floor = covered == 0
@@ -249,7 +269,33 @@ public static class HedgeAssessor
             stress,
             scenarios,
             verdict,
-            shortfalls);
+            shortfalls,
+            ifUnchanged);
+    }
+
+    /// <summary>
+    /// D4: the cash and the exercise proceeds at <paramref name="price"/> with the exercise rule of
+    /// <see cref="StrategyScenarioCalculator"/> (a put is exercised when strike − price exceeds its fee and tax).
+    /// </summary>
+    public static HedgeCashBreakdown BreakdownAt(decimal price, IReadOnlyList<HedgeAssessedLeg> legs, OptionTradingCosts costs)
+    {
+        ArgumentNullException.ThrowIfNull(legs);
+        ArgumentNullException.ThrowIfNull(costs);
+        decimal premium = 0, fee = 0, value = 0, exerciseCosts = 0;
+        foreach (var leg in legs)
+        {
+            var shares = (decimal)leg.ContractSize * leg.Contracts;
+            premium += leg.AskRial * shares;
+            fee += costs.TradeRate * leg.AskRial * shares;
+            var legCosts = (costs.ExerciseRate + costs.TransferTaxAtExercise) * leg.StrikeRial;
+            if (leg.StrikeRial - price - legCosts > 0)
+            {
+                value += (leg.StrikeRial - price) * shares;
+                exerciseCosts += legCosts * shares;
+            }
+        }
+
+        return new HedgeCashBreakdown(premium, fee, value, exerciseCosts);
     }
 
     /// <summary>

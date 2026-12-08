@@ -49,8 +49,30 @@ public sealed record ExpiryPresentation(
     IReadOnlyList<HedgeCandidate> Alternatives,
     IReadOnlyList<HedgeCandidate> ParetoPoints);
 
-/// <summary>The whole presentation: every expiry in date order and the default one (D4, OQ-429).</summary>
-public sealed record HedgePresentationResult(IReadOnlyList<ExpiryPresentation> Expiries, DateOnly? DisplayExpiry);
+/// <summary>Change «hedge-answer-clarity» D1: why <see cref="HedgePresentationResult.DisplayExpiry"/> was chosen.</summary>
+public enum HedgeDisplayReason
+{
+    /// <summary>No expiry has an effective or limited plan.</summary>
+    None,
+
+    /// <summary>The nearest expiry with at least <see cref="HedgePresentation.MinimumDisplayDays"/> days and an effective plan.</summary>
+    NearestEffectiveWithMinimumDays,
+
+    /// <summary>As above with a limited plan, no effective one in that pool.</summary>
+    NearestLimitedWithMinimumDays,
+
+    /// <summary>No expiry has the minimum days: the nearest with an effective plan.</summary>
+    NearestEffective,
+
+    /// <summary>No expiry has the minimum days: the nearest with a limited plan.</summary>
+    NearestLimited
+}
+
+/// <summary>The whole presentation: every expiry in date order and the default one (D4, OQ-429) with its reason.</summary>
+public sealed record HedgePresentationResult(IReadOnlyList<ExpiryPresentation> Expiries, DateOnly? DisplayExpiry)
+{
+    public HedgeDisplayReason DisplayReason => HedgePresentation.DisplayReasonOf(Expiries, DisplayExpiry);
+}
 
 public static class HedgePresentation
 {
@@ -91,6 +113,26 @@ public static class HedgePresentation
             : ordered;
         return (pool.FirstOrDefault(expiry => expiry.MainPlan is not null && expiry.Verdict == HedgeVerdict.Effective)
                 ?? pool.FirstOrDefault(expiry => expiry.MainPlan is not null && expiry.Verdict == HedgeVerdict.Limited))?.Expiry;
+    }
+
+    /// <summary>D1 (hedge-answer-clarity): the rule <see cref="DisplayExpiryOf"/> applied to reach <paramref name="display"/>.</summary>
+    public static HedgeDisplayReason DisplayReasonOf(IReadOnlyList<ExpiryPresentation> expiries, DateOnly? display)
+    {
+        ArgumentNullException.ThrowIfNull(expiries);
+        var shown = expiries.FirstOrDefault(expiry => expiry.Expiry == display);
+        if (shown is null)
+        {
+            return HedgeDisplayReason.None;
+        }
+
+        var withMinimumDays = expiries.Any(expiry => expiry.DaysToExpiry >= MinimumDisplayDays);
+        return (withMinimumDays, shown.Verdict) switch
+        {
+            (true, HedgeVerdict.Effective) => HedgeDisplayReason.NearestEffectiveWithMinimumDays,
+            (true, _) => HedgeDisplayReason.NearestLimitedWithMinimumDays,
+            (false, HedgeVerdict.Effective) => HedgeDisplayReason.NearestEffective,
+            _ => HedgeDisplayReason.NearestLimited
+        };
     }
 
     public static ExpiryPresentation PresentExpiry(HedgeRequest request, ExpiryHedgePlan expiry, OptionTradingCosts costs, HedgeEffectivenessPolicy policy)

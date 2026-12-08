@@ -3,6 +3,14 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.82.0
+
+- Released on 2026-12-08 (MINOR by the owner's rule; Fixed only). BUG-130 / Feature 188 change «hedge-answer-clarity»
+  (PR #82): expiry reason + shorter expiry beside it (never ranked), selected plan drives verdict/reasons/table/chart,
+  «افزایش زیان» label, cash today vs max loss at expiry with a traceable breakdown, «واحد صندوق» for fund underlyings,
+  toman in table/tooltips. Payload v2 optional fields only; no migration, gateway or hedge-solver change. Tag pushed by
+  the owner.
+
 ## Release 1.81.0
 
 - Released on 2026-12-08 (MINOR: Added). Feature 193 (PR #81): public guides readable by search engines and AI

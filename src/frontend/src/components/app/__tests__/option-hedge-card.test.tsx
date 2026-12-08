@@ -268,7 +268,7 @@ describe("option hedge card", () => {
     const tooltip = screen.getByTestId("hedge-chart-tooltip").textContent ?? "";
     expect(tooltip).toContain(OPTION_HEDGE.chartCost);
     expect(tooltip).toContain("۲٬۰۰۰٬۰۰۰ تومان");
-    expect(tooltip).toContain("۱۰۰٬۰۰۰٬۰۰۰ ریال (۱۰٫۰٪)");
+    expect(tooltip).toContain("۱۰٬۰۰۰٬۰۰۰ تومان (۱۰٫۰٪)");
     expect(tooltip).toContain(OPTION_HEDGE.chartMinimumNetValue);
     expect(tooltip).toContain("۹۰٬۰۰۰٬۰۰۰ تومان");
     expect(tooltip).toContain("۱۰۰٫۰٪");

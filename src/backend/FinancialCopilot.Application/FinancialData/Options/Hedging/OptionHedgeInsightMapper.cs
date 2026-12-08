@@ -40,7 +40,9 @@ internal sealed class OptionHedgeInsightMapper(
                 policy.LimitedStressReduction,
                 policy.StressDrop,
                 options.WideSpread),
-            expiries);
+            expiries,
+            ReasonCode(presentation.DisplayReason),
+            HedgePresentation.MinimumDisplayDays);
 
         OptionHedgeExpiryInsight Expiry(ExpiryPresentation view)
         {
@@ -65,6 +67,15 @@ internal sealed class OptionHedgeInsightMapper(
         HedgeVerdict.Effective => OptionHedgeInsightCodes.Effective,
         HedgeVerdict.Limited => OptionHedgeInsightCodes.Limited,
         _ => OptionHedgeInsightCodes.NotEffective
+    };
+
+    public static string? ReasonCode(HedgeDisplayReason reason) => reason switch
+    {
+        HedgeDisplayReason.NearestEffectiveWithMinimumDays => OptionHedgeDisplayReasons.NearestEffectiveWithMinimumDays,
+        HedgeDisplayReason.NearestLimitedWithMinimumDays => OptionHedgeDisplayReasons.NearestLimitedWithMinimumDays,
+        HedgeDisplayReason.NearestEffective => OptionHedgeDisplayReasons.NearestEffective,
+        HedgeDisplayReason.NearestLimited => OptionHedgeDisplayReasons.NearestLimited,
+        _ => null
     };
 
     public static string Code(HedgeShortfall shortfall) => shortfall switch
@@ -131,7 +142,13 @@ internal sealed class OptionHedgeInsightMapper(
             detailed
                 ? a.Scenarios.Select(s => new OptionHedgeDropView(s.Drop, Money(s.PriceRial), Money(s.UnhedgedProfitLossRial), Money(s.HedgedProfitLossRial), Ratio(s.Reduction))).ToList()
                 : null,
-            detailed ? Payoff(view.Expiry, candidate) : null);
+            detailed ? Payoff(view.Expiry, candidate) : null,
+            Shortfalls(a, options.ToPolicy()),
+            new OptionHedgeCashBreakdownView(
+                Money(a.IfUnchanged.PremiumRial),
+                Money(a.IfUnchanged.TradeFeeRial),
+                Money(a.IfUnchanged.ExerciseValueRial),
+                Money(a.IfUnchanged.ExerciseCostsRial)));
     }
 
     private IReadOnlyList<OptionHedgePayoffPoint> Payoff(DateOnly expiry, HedgeCandidate candidate)

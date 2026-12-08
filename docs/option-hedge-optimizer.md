@@ -172,6 +172,15 @@ work; a clarification for a missing holding takes no hold beyond the usual one.
   (`OptionGuideLine.HedgeLine`: the hedge Telegram answer, the unavailable texts and the bare «پوشش ریسک» how-to), built on
   the site of `OptionAnswers:GuideUrl`; no line when that setting is empty.
 
+## Answer clarity (change hedge-answer-clarity, BUG-130, 2026-12-08)
+
+- `HedgePresentationResult.DisplayReason` (insight `displayReason`, `minimumDisplayDays`) says why the default expiry is
+  shown; nearer expiries with a plan are listed beside it as facts, never ranked.
+- Each plan carries its own `reasons` and `cashBreakdown` (`HedgeAssessor.BreakdownAt`: premium + trade fee − (exercise
+  value − exercise fee and tax) = loss if unchanged, at today's price). The web card takes verdict, reasons, facts, table
+  and chart from the selected plan; a negative reduction reads «… افزایش زیان».
+- Fund underlyings (`underlyingClass` FundUnit) say «واحد صندوق» in the card (`HedgeUnitContext`) and the text.
+
 ## Operations
 
 - Log line per API request: `Hedge plan computed: {Expiries} expiries, {Items} items, {Nodes} nodes, guard

@@ -187,6 +187,12 @@ public sealed record OptionHedgeSpec(
         : Reading == OptionHedgeAmountReading.AcquisitionCost && EntryPrice is null ? OptionHedgeQuestion.EntryForCost
         : null;
 
+    /// <summary>
+    /// BUG-131 (OQ-446): a loss target with no baseline said is measured from the entry price when one is given (capital
+    /// preservation), else from today's price.
+    /// </summary>
+    public HedgeBaseline LossBaselineOrDefault => LossBaseline ?? (EntryPrice is not null ? HedgeBaseline.Entry : HedgeBaseline.Current);
+
     /// <summary>The use-case query, once <see cref="PendingQuestion"/> is null.</summary>
     public OptionHedgeQuery ToQuery(string underlying) => new(
         underlying,
@@ -196,9 +202,9 @@ public sealed record OptionHedgeSpec(
         EntryPrice is { Unit: OptionHedgeMoneyUnit.None } unitless ? unitless.Written : EntryPrice?.Rial,
         Budget?.Rial,
         LossPercent is { } percent
-            ? new OptionHedgeLossLimitInput(percent, null, LossBaseline ?? HedgeBaseline.Current)
+            ? new OptionHedgeLossLimitInput(percent, null, LossBaselineOrDefault)
             : LossAmount?.Rial is { } lossRial
-                ? new OptionHedgeLossLimitInput(null, lossRial, LossBaseline ?? HedgeBaseline.Current)
+                ? new OptionHedgeLossLimitInput(null, lossRial, LossBaselineOrDefault)
                 : null,
         null,
         EntryPrice is { Unit: OptionHedgeMoneyUnit.None },
@@ -317,10 +323,12 @@ public static class OptionHedgeIntentRules
                       !tokens.Any(token => OptionAnalyticsIntentRules.AdviceWords.Contains(token) && !BuyWords.Contains(token));
         if (!strong && !buysPut && tokens.Any(OptionAnalyticsIntentRules.AdviceWords.Contains))
             return null;
-        if (!strong && !buysPut && !(hasPut && tokens.Any(ProtectionWords.Contains)))
-            return null;
-
         var (spec, rest, sawHolding) = Read(tokens);
+        // BUG-131 (OQ-445): a holding with a maximum-loss target («۱۹۰۰۰۰۰ سهم وبملت … حداکثر زیان ۱۰ درصد») is a hedge
+        // question even without a hedge or put word; the gate still requires listed options for the symbol.
+        var lossTarget = spec.HasHolding && (spec.LossPercent is not null || spec.LossAmount is not null) && tokens.Any(LossCues.Contains);
+        if (!strong && !buysPut && !lossTarget && !(hasPut && tokens.Any(ProtectionWords.Contains)))
+            return null;
         if (!strong && !buysPut && !sawHolding && !spec.HasHolding)
             return null;
         // «پوشش ریسک» alone: the answer says how to ask (OptionHedgeQuestion.Symbol).
@@ -374,6 +382,16 @@ public static class OptionHedgeIntentRules
                 number *= multiplier;
                 consumed[at++] = true;
                 scaled = true;
+                // BUG-131: «۱ میلیون و ۹۰۰ هزار», «۲ میلیارد و ۵۰۰ میلیون» are one number.
+                while (at + 2 < tokens.Count && tokens[at] == "و" &&
+                       OptionChatNumbers.Number(tokens[at + 1]) is { } part &&
+                       OptionChatNumbers.Multipliers.TryGetValue(tokens[at + 2], out var smaller) && smaller < multiplier)
+                {
+                    number += part * smaller;
+                    multiplier = smaller;
+                    consumed[at] = consumed[at + 1] = consumed[at + 2] = true;
+                    at += 3;
+                }
             }
 
             var unit = at < tokens.Count ? tokens[at] : null;
@@ -388,7 +406,8 @@ public static class OptionHedgeIntentRules
             if (unit is not null && ShareUnits.Contains(unit))
             {
                 consumed[at] = true;
-                if (number < 1 || number != decimal.Truncate(number) || number > HedgeScale.MaxHoldingShares)
+                // BUG-131: a second holding never overwrites the first silently.
+                if (number < 1 || number != decimal.Truncate(number) || number > HedgeScale.MaxHoldingShares || spec.HasHolding)
                     return (spec with { Problem = OptionHedgeSpec.UnplacedNumberProblem }, [], true);
                 spec = spec with { Shares = (long)number, Amount = null };
                 sawHolding = true;

@@ -13,6 +13,10 @@ namespace FinancialCopilot.Application.FinancialData.Options.Analytics;
 /// <param name="Isin">ISIN of the underlying, for the share / fund unit class (OQ-177); empty when unknown.</param>
 /// <param name="UnderlyingTradingDate">Session of the underlying's latest quote; null without a quote.</param>
 /// <param name="PutsWithAsk">Unexpired puts whose stored best level has an ask with volume.</param>
+/// <param name="UnderlyingLastPrice">
+/// Latest price of the underlying (rial) from the same quote the hedge engine reads; null without a quote. Change
+/// hedge-input-form: the hedge form estimates a share count from an amount with it.
+/// </param>
 public sealed record OptionUnderlyingFacts(
     string Symbol,
     string Isin,
@@ -22,7 +26,8 @@ public sealed record OptionUnderlyingFacts(
     DateOnly NearestExpiry,
     DateOnly FarthestExpiry,
     long PutOpenInterest,
-    int PutsWithAsk);
+    int PutsWithAsk,
+    decimal? UnderlyingLastPrice = null);
 
 /// <summary>All underlyings with an unexpired listed contract and the last successful order-book sync.</summary>
 public sealed record OptionUnderlyingFactsList(IReadOnlyList<OptionUnderlyingFacts> Underlyings, DateTimeOffset? OrderBookObservedAt);
@@ -50,6 +55,8 @@ public enum OptionUnderlyingsSide
 /// Puts with an ask in a current book; null when the book is not current for the underlying's session (stale rows are
 /// never counted as executable).
 /// </param>
+/// <param name="LastPrice">Latest price of the underlying (rial); null without a positive quote (change hedge-input-form).</param>
+/// <param name="PriceDate">Session of <paramref name="LastPrice"/>; null with it.</param>
 public sealed record OptionUnderlyingsRow(
     string Symbol,
     OptionUnderlyingClass UnderlyingClass,
@@ -58,7 +65,9 @@ public sealed record OptionUnderlyingsRow(
     DateOnly NearestExpiry,
     DateOnly FarthestExpiry,
     long PutOpenInterest,
-    int? PutsWithAsk);
+    int? PutsWithAsk,
+    decimal? LastPrice = null,
+    DateOnly? PriceDate = null);
 
 /// <summary>
 /// The list answer (Feature 188 part A), carried as <see cref="OptionAnalyticsKind.Underlyings"/>. Rows are ordered by
@@ -123,7 +132,9 @@ public sealed class OptionUnderlyingsUseCase(IOptionUnderlyingFactsReader reader
                 row.UnderlyingTradingDate is { } session &&
                 OptionComparisonPolicy.IsOrderBookCurrent(facts.OrderBookObservedAt, session)
                     ? row.PutsWithAsk
-                    : null))
+                    : null,
+                row.UnderlyingLastPrice is > 0 && row.UnderlyingTradingDate is not null ? row.UnderlyingLastPrice : null,
+                row.UnderlyingLastPrice is > 0 ? row.UnderlyingTradingDate : null))
             .OrderByDescending(row => row.PutOpenInterest)
             .ThenBy(row => row.Symbol, StringComparer.Ordinal)
             .ToArray();

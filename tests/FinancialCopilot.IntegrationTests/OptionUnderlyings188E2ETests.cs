@@ -48,6 +48,9 @@ public sealed class OptionUnderlyings188E2ETests : IClassFixture<OptionAnswersAp
         Assert.Equal(100, row.GetProperty("putOpenInterest").GetInt64());
         Assert.Equal(1, row.GetProperty("putsWithAsk").GetInt32());
         Assert.Equal("Share", row.GetProperty("underlyingClass").GetString());
+        // Change hedge-input-form: the price the hedge form estimates a share count from.
+        Assert.True(row.GetProperty("lastPrice").GetDecimal() > 0);
+        Assert.False(string.IsNullOrEmpty(row.GetProperty("priceDate").GetString()));
         Assert.True(row.GetProperty("nearestExpiry").GetString()!.CompareTo(row.GetProperty("farthestExpiry").GetString()) < 0);
         Assert.Equal(rows.Length, root.GetProperty("totalUnderlyings").GetInt32());
     }

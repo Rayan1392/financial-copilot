@@ -181,7 +181,7 @@ public static class ProductGuideRoutes
     [
         "/chat", "/m", "/m/history", "/followed-symbols", "/m/watchlist", "/disclosures", "/alerts", "/messages",
         "/telegram-link", "/profile", "/top-up", "/option-practice", "/options-guide", "/market-guide", "/releases",
-        "/funds-guide", SupportChannels.PagePath, GuidePath
+        "/funds-guide", OptionGuideLine.HedgeGuidePath, SupportChannels.PagePath, GuidePath
     ];
 
     public static bool IsKnown(string? path) => path is not null && Known.Contains(path, StringComparer.Ordinal);

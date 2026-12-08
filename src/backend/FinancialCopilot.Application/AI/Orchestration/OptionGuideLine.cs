@@ -55,6 +55,32 @@ public static class OptionGuideLine
         return $"{Label}: {address}";
     }
 
+    /// <summary>Change 188 hedge-guide: the title of the hedge guide page («راهنمای پوشش ریسک»).</summary>
+    public const string HedgeGuideLabel = "راهنمای پوشش ریسک";
+
+    /// <summary>Change 188 hedge-guide: the hedge guide page, on the same site as the options guide.</summary>
+    public const string HedgeGuidePath = "/hedge-guide";
+
+    /// <summary>Change 188 hedge-guide (OQ-441): the section that explains each part of the hedge answer.</summary>
+    public const string HedgeGuideAnchor = "answer";
+
+    /// <summary>
+    /// «راهنمای پوشش ریسک: https://…/hedge-guide#answer», on the site of <c>OptionAnswers:GuideUrl</c>; null when that
+    /// address is empty or not an absolute https address.
+    /// </summary>
+    public static string? HedgeLine(string? guideUrl)
+    {
+        if (string.IsNullOrWhiteSpace(guideUrl) ||
+            !Uri.TryCreate(guideUrl.Trim(), UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps)
+            return null;
+        return $"{HedgeGuideLabel}: {uri.GetLeftPart(UriPartial.Authority)}{HedgeGuidePath}#{HedgeGuideAnchor}";
+    }
+
+    /// <summary>The text followed by a blank line and the hedge guide line; the text itself when no address is set.</summary>
+    public static string AppendHedge(string text, string? guideUrl) =>
+        HedgeLine(guideUrl) is { } line ? $"{text.TrimEnd()}\n\n{line}" : text;
+
     /// <summary>The text followed by a blank line and the guide line; the text itself when no address is set.</summary>
     public static string Append(string text, string? guideUrl, string? anchor = null) =>
         Line(guideUrl, anchor) is { } line ? $"{text.TrimEnd()}\n\n{line}" : text;

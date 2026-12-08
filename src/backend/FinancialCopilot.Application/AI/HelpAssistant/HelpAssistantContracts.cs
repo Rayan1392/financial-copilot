@@ -1,0 +1,203 @@
+using System.Globalization;
+using System.Text;
+
+namespace FinancialCopilot.Application.AI.HelpAssistant;
+
+/// <summary>What the model says the question was (Feature 194 FR-4).</summary>
+public enum HelpDisposition
+{
+    Answered,
+    NotInGuide,
+    AskMainChat,
+    OffTopic
+}
+
+/// <summary>How a request ended; stored with the interaction and logged.</summary>
+public static class HelpOutcomes
+{
+    public const string Answered = "answered";
+    public const string DailyLimit = "daily_limit";
+    public const string GlobalLimit = "global_limit";
+    public const string BreakerOpen = "breaker_open";
+    public const string Timeout = "timeout";
+    public const string ModelFailed = "model_failed";
+    public const string InvalidOutput = "invalid_output";
+}
+
+public enum HelpRole
+{
+    User,
+    Assistant
+}
+
+/// <summary>One earlier message of the helper conversation, as the browser sent it back.</summary>
+public sealed record HelpTurn(HelpRole Role, string Text);
+
+/// <summary>
+/// The user's question after input hygiene (FR-6): control and zero-width characters removed, trimmed, length capped.
+/// </summary>
+public sealed record HelpQuestion
+{
+    private HelpQuestion(string text) => Text = text;
+
+    public string Text { get; }
+
+    /// <summary>Null when the question is empty or longer than <paramref name="maxLength"/> after cleaning.</summary>
+    public static HelpQuestion? TryCreate(string? raw, int maxLength)
+    {
+        var text = HelpText.Clean(raw);
+        return text.Length == 0 || text.Length > maxLength ? null : new HelpQuestion(text);
+    }
+}
+
+/// <summary>The conversation so far, capped by count and characters; the newest turns are kept.</summary>
+public sealed record HelpHistory(IReadOnlyList<HelpTurn> Turns)
+{
+    public static HelpHistory Empty { get; } = new([]);
+
+    public static HelpHistory From(IEnumerable<HelpTurn>? turns, int maxMessages, int maxChars)
+    {
+        if (turns is null || maxMessages <= 0 || maxChars <= 0)
+            return Empty;
+        var cleaned = turns
+            .Where(turn => turn is not null && Enum.IsDefined(turn.Role))
+            .Select(turn => turn with { Text = HelpText.Clean(turn.Text) })
+            .Where(turn => turn.Text.Length > 0)
+            .ToList();
+        var kept = new List<HelpTurn>();
+        var chars = 0;
+        for (var index = cleaned.Count - 1; index >= 0 && kept.Count < maxMessages; index--)
+        {
+            var turn = cleaned[index];
+            if (chars + turn.Text.Length > maxChars)
+                break;
+            chars += turn.Text.Length;
+            kept.Add(turn);
+        }
+
+        kept.Reverse();
+        // A conversation the model reads starts with the user.
+        while (kept.Count > 0 && kept[0].Role != HelpRole.User)
+            kept.RemoveAt(0);
+        return new HelpHistory(kept);
+    }
+}
+
+internal static class HelpText
+{
+    public static string Clean(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw))
+            return string.Empty;
+        var text = new StringBuilder(raw.Length);
+        foreach (var character in raw)
+        {
+            if (character is '\n' or '\t')
+            {
+                text.Append(character == '\t' ? ' ' : '\n');
+                continue;
+            }
+
+            var category = CharUnicodeInfo.GetUnicodeCategory(character);
+            // ZWNJ (U+200C) is part of Persian spelling and stays; other format characters (zero-width, bidi) go.
+            if (category == UnicodeCategory.Control || (category == UnicodeCategory.Format && character != '‌'))
+                continue;
+            text.Append(character);
+        }
+
+        return text.ToString().Trim();
+    }
+}
+
+/// <summary>A page the answer may link to.</summary>
+public sealed record HelpLink(string Label, string Path);
+
+/// <summary>The validated answer of the model.</summary>
+public sealed record HelpAnswer(HelpDisposition Disposition, string Text, IReadOnlyList<string> PagePaths);
+
+/// <summary>The documentation the helper answers from (FR-9): plain text, the routes it names, and a version hash.</summary>
+public sealed record HelpCorpusView(string Text, IReadOnlyDictionary<string, string> RouteLabels, string Hash)
+{
+    public bool IsKnownRoute(string path) => RouteLabels.ContainsKey(path);
+}
+
+public interface IHelpCorpus
+{
+    HelpCorpusView Read();
+}
+
+/// <summary>Which configured model a call goes to.</summary>
+public enum HelpModelTarget
+{
+    Primary,
+    Fallback
+}
+
+public sealed record HelpPromptMessage(HelpRole? Role, string Text)
+{
+    /// <summary>Null role = the system message.</summary>
+    public bool IsSystem => Role is null;
+}
+
+public sealed record HelpModelUsage(int InputTokens, int CachedInputTokens, int OutputTokens);
+
+/// <summary>The raw model output plus who answered and what it cost.</summary>
+public sealed record HelpModelReply(string Provider, string Model, string Content, HelpModelUsage Usage);
+
+/// <summary>
+/// Port of the help assistant's model (Feature 194): one Chat Completions call, no tools. Implementations throw
+/// <see cref="HelpModelException"/> for every failure.
+/// </summary>
+public interface IHelpAssistantModel
+{
+    Task<HelpModelReply> CompleteAsync(HelpModelTarget target, IReadOnlyList<HelpPromptMessage> messages, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// A failed model call. <see cref="Retryable"/> (timeout, 429, 5xx, network) lets the use case try the fallback once;
+/// a 4xx or an unreadable answer does not.
+/// </summary>
+public sealed class HelpModelException(string reason, bool retryable, Exception? inner = null)
+    : Exception($"Help assistant model call failed: {reason}", inner)
+{
+    public string Reason { get; } = reason;
+    public bool Retryable { get; } = retryable;
+}
+
+/// <summary>A stored helper exchange (FR-10).</summary>
+public sealed record HelpAssistantInteraction(
+    Guid Id,
+    DateTimeOffset CreatedAt,
+    string Channel,
+    string UserKeyHash,
+    string Question,
+    int HistoryCount,
+    string Answer,
+    HelpDisposition? Disposition,
+    string Outcome,
+    string? Provider,
+    string? Model,
+    bool UsedFallback,
+    string CorpusHash,
+    int InputTokens,
+    int CachedInputTokens,
+    int OutputTokens,
+    long LatencyMilliseconds);
+
+public interface IHelpAssistantInteractionLog
+{
+    Task AddAsync(HelpAssistantInteraction interaction, CancellationToken cancellationToken);
+
+    /// <summary>False when the row does not exist or belongs to someone else.</summary>
+    Task<bool> SetFeedbackAsync(Guid interactionId, string userKeyHash, bool helpful, CancellationToken cancellationToken);
+
+    Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
+}
+
+public static class HelpChannels
+{
+    public const string Web = "web";
+    public const string Mobile = "mobile";
+
+    public static string Normalize(string? channel) => channel == Mobile ? Mobile : Web;
+}

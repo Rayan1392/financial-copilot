@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { Lifebuoy } from "@phosphor-icons/react/dist/csr/Lifebuoy";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
+import { HelpAssistantEmbed } from "@/components/app/help-assistant/help-assistant-entry";
 import { SapioMark } from "@/components/app/sapio-mark";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { isAuthenticated } from "@/integrations/financial-copilot/auth";
@@ -60,6 +61,13 @@ export function SupportPage({ source }: { source?: SupportSource }) {
             باشید.
           </p>
         </header>
+
+        <div className="mt-6">
+          <HelpAssistantEmbed
+            mobile={mobile}
+            returnTo={`/support${source ? `?source=${source}` : ""}`}
+          />
+        </div>
 
         <section className="mt-6" aria-label="راه‌های ارتباط">
           <SupportChannelCards onStartRequest={() => void startRequest()} />

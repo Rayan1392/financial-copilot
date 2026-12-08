@@ -224,6 +224,21 @@ services:
         ProductGuide__DailyLimitPerUser: ${PRODUCT_GUIDE_DAILY_LIMIT_PER_USER:-20}
         # Absolute https address of the guide page, the last line of guide answers and Telegram /help; empty = no line.
         ProductGuide__GuideUrl: ${PRODUCT_GUIDE_URL:-}
+        # Feature 194: «دستیار راهنمای ساپیو», its own model settings (independent of AiProvider). Off until turned on.
+        # Provider: OpenAI | Gemini | OpenAICompatible; empty base URL = the provider's public address.
+        HelpAssistant__Enabled: ${HELP_ASSISTANT_ENABLED:-false}
+        HelpAssistant__Primary__Provider: ${HELP_ASSISTANT_PROVIDER:-OpenAI}
+        HelpAssistant__Primary__BaseUrl: ${HELP_ASSISTANT_BASE_URL:-}
+        HelpAssistant__Primary__ApiKey: ${HELP_ASSISTANT_API_KEY:-}
+        HelpAssistant__Primary__Model: ${HELP_ASSISTANT_MODEL:-gpt-6-luna}
+        HelpAssistant__Primary__ReasoningEffort: ${HELP_ASSISTANT_REASONING_EFFORT:-low}
+        HelpAssistant__Fallback__Provider: ${HELP_ASSISTANT_FALLBACK_PROVIDER:-}
+        HelpAssistant__Fallback__BaseUrl: ${HELP_ASSISTANT_FALLBACK_BASE_URL:-}
+        HelpAssistant__Fallback__ApiKey: ${HELP_ASSISTANT_FALLBACK_API_KEY:-}
+        HelpAssistant__Fallback__Model: ${HELP_ASSISTANT_FALLBACK_MODEL:-}
+        HelpAssistant__DailyLimitPerUser: ${HELP_ASSISTANT_DAILY_LIMIT_PER_USER:-30}
+        HelpAssistant__GlobalDailyLimit: ${HELP_ASSISTANT_GLOBAL_DAILY_LIMIT:-3000}
+        HelpAssistant__UserKeySalt: ${HELP_ASSISTANT_USER_KEY_SALT:-}
         # Feature 170: option contract analytics and underlying volatility answers; each off until turned on.
         OptionAnalytics__ContractAnalysisEnabled: ${OPTION_ANALYTICS_CONTRACT_ANALYSIS_ENABLED:-false}
         OptionAnalytics__VolatilityEnabled: ${OPTION_ANALYTICS_VOLATILITY_ENABLED:-false}

@@ -692,6 +692,7 @@ remains the source of truth for what each version contains.
 
 | Version | Date | Commit (prod) | Deploy | Notes |
 |---|---|---|---|---|
+| 1.84.0 | 2026-12-08 | (see prod merge "Merge develop into prod for v1.84.0") | owner pushes tag | Feature 194 help assistant (PR 91–94). CHANGELOG Added line ships with this release because the owner turns `HELP_ASSISTANT_ENABLED=true` (OpenAI, gpt-6-luna) on right after deploy. No migration listed here; no gateway/solver change. |
 | 1.24.0 | 2026-11-23 | 3f2d361a | run 45256376423 success (10m20s) | admin conversation log identifies actors without a user account (API client name or unknown ID, actor dialog) |
 | 1.23.1 | 2026-11-23 | 59bce290 | run 45226817725 success | BUG-045: Customer 360 only for tenant accounts in the conversation log |
 | 1.23.0 | 2026-11-23 | 50c652c7 | run 45211036100 success | Customer 360 from the conversation log; manual credit grants |

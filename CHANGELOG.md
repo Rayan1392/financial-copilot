@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.84.0] - 2026-12-08
+
+### Added
+
+- «راهنمای ساپیو»، دستیار هوش مصنوعی برای پرسش‌های مربوط به کار با ساپیو: با دکمهٔ «راهنما» (در وب پایین صفحه، در گوشی در نوار بالا) و در صفحه‌های «راهنمای ساپیو» و «پشتیبانی» می‌توانید بپرسید هر بخش ساپیو چه می‌کند و چطور از آن استفاده کنید. پاسخ را هوش مصنوعی فقط از روی راهنماهای ساپیو می‌نویسد، رایگان است و اعتبار کم نمی‌کند (تا ۳۰ پرسش در روز). این دستیار تحلیل سهام نمی‌کند؛ پرسش‌های بازار همچنان در گفتگو پاسخ داده می‌شوند.
+
 ## [1.83.0] - 2026-12-08
 
 ### Changed
@@ -1275,7 +1281,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.83.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.84.0...develop
+[1.84.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.82.1...v1.83.0
 [1.82.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.82.0...v1.82.1
 [1.82.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.81.0...v1.82.0

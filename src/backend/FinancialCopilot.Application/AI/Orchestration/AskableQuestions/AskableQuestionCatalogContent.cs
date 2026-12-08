@@ -13,11 +13,15 @@ public static class AskableQuestionCatalogContent
         // Not every fund's portfolio is imported yet (owner, 2026-12-05): drop the note once they all are.
         new("funds", "صندوق‌ها", 1,
             experimentalNote: "پرتفوی همه‌ی صندوق‌ها هنوز وارد ساپیو نشده و پاسخ‌ها ممکن است کامل نباشند."),
-        new("shareholders", "سهامداران", 2),
-        new("valuation", "ارزش‌گذاری", 3),
-        new("statements", "صورت‌های مالی", 4),
-        new("production-sales", "تولید و فروش", 5),
-        new("options", "اختیار معامله", 6)
+        // Change «hedge-beta-launch» (owner, 2026-12-08): the hedge is new and experimental; it follows only the hedge
+        // switch, not the option starter card. Drop the note once the owner calls the hedge finished.
+        new("hedge", "پوشش ریسک", 2,
+            experimentalNote: "موتور پوشش ریسک تازه است؛ ارقام برای روز سررسید است و پیش از خرید، دفتر سفارش را ببینید."),
+        new("shareholders", "سهامداران", 3),
+        new("valuation", "ارزش‌گذاری", 4),
+        new("statements", "صورت‌های مالی", 5),
+        new("production-sales", "تولید و فروش", 6),
+        new("options", "اختیار معامله", 7)
     ];
 
     public static IReadOnlyList<AskableQuestion> Questions { get; } =
@@ -41,6 +45,11 @@ public static class AskableQuestionCatalogContent
         // Feature 179, released in v1.48.0.
         new("fund-portfolio", "funds", FundPortfolioCapability.Code, $"پرتفوی {Slot}",
             slot: AskableQuestionSlot.Fund, example: "اهرم", v2Only: true, addedOn: new DateOnly(2026, 12, 2)),
+
+        // Change «hedge-beta-launch»: shown while OptionAnalytics:HedgeEnabled is on; three credits per answer.
+        new("protective-put-hedge", "hedge", OptionAnalyticsCapability.HedgeCode, $"پوشش ریسک سهام {Slot} با اختیار فروش",
+            slot: AskableQuestionSlot.Symbol, example: "وبملت", detail: "حکم اثربخشی · کف قیمت · سود و زیان در سررسید",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 8)),
 
         // Feature 182, released in v1.51.0; added to the catalog by the owner on 2026-12-04. The wording is the one
         // the symbol menu sends.

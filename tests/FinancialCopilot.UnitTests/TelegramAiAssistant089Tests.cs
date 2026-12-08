@@ -44,14 +44,14 @@ public sealed class TelegramAiAssistant089Tests
         var message = Assert.Single(result.Messages);
 
         Assert.Equal(TelegramAssistantResultStatus.Accepted, result.Status);
-        Assert.Contains("الان به ۲۲ پرسش در ۶ موضوع پاسخ می‌دهم", message.Text);
+        Assert.Contains("الان به ۲۳ پرسش در ۷ موضوع پاسخ می‌دهم", message.Text);
         Assert.DoesNotContain("Financial Copilot", message.Text);
         Assert.DoesNotContain("وصل کنید", message.Text);
         Assert.Equal(
-            ["صندوق‌ها · تازه", "سهامداران · تازه", "ارزش‌گذاری", "صورت‌های مالی", "تولید و فروش", "اختیار معامله"],
+            ["صندوق‌ها · تازه", "سهامداران · تازه", "پوشش ریسک", "ارزش‌گذاری", "صورت‌های مالی", "تولید و فروش", "اختیار معامله"],
             message.Actions!.Select(action => action.Text));
         Assert.Equal(
-            ["ask.t.v1:funds", "ask.t.v1:shareholders", "ask.t.v1:valuation", "ask.t.v1:statements", "ask.t.v1:production-sales", "ask.t.v1:options"],
+            ["ask.t.v1:funds", "ask.t.v1:shareholders", "ask.t.v1:hedge", "ask.t.v1:valuation", "ask.t.v1:statements", "ask.t.v1:production-sales", "ask.t.v1:options"],
             message.Actions!.Select(action => action.CallbackData));
         Assert.Equal(0, ai.CallCount);
     }
@@ -142,9 +142,9 @@ public sealed class TelegramAiAssistant089Tests
         var topic = await adapter.HandleAsync(UnlinkedCallback("ask.t.v1:statements", 972), CancellationToken.None);
 
         Assert.Equal(TelegramAssistantResultStatus.Unlinked, catalog.Status);
-        Assert.Contains("الان به ۲۲ پرسش در ۶ موضوع پاسخ می‌دهم", catalog.Messages[0].Text);
+        Assert.Contains("الان به ۲۳ پرسش در ۷ موضوع پاسخ می‌دهم", catalog.Messages[0].Text);
         Assert.Contains("حساب تلگرام خود را از داخل ساپیو وصل کنید", catalog.Messages[0].Text);
-        Assert.Equal(6, catalog.Messages[0].Actions!.Count);
+        Assert.Equal(7, catalog.Messages[0].Actions!.Count);
         Assert.Equal(TelegramAssistantResultStatus.Unlinked, topic.Status);
         Assert.Contains("حساب تلگرام خود را از داخل ساپیو وصل کنید", topic.Messages[0].Text);
         Assert.Equal(

@@ -10,9 +10,12 @@
 
 ## [Unreleased]
 
+## [1.86.0] - 2026-12-08
+
 ### Fixed
 
 - پرسش‌هایی مثل «ترازنامه رمپنا را تفسیر کن» حالا مثل «… را تحلیل کن» پاسخ می‌گیرند. پیش از این، کلمهٔ «تفسیر» به نام نماد چسبیده می‌شد و پیام «نماد «رمپناتفسیر» را پیدا نکردم» نمایش داده می‌شد.
+- «راهنمای ساپیو» حالا پایدارتر جواب می‌دهد. سرویس هوش مصنوعی گاهی درخواست‌ها را بی‌دلیل رد می‌کرد و دستیار پیام «الان در دسترس نیست» نشان می‌داد. حالا در این حالت درخواست خودکار دوباره فرستاده می‌شود.
 
 ## [1.85.0] - 2026-12-08
 
@@ -1291,7 +1294,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.85.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.86.0...develop
+[1.86.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.85.0...v1.86.0
 [1.85.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.84.0...v1.85.0
 [1.84.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.82.1...v1.83.0

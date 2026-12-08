@@ -1,6 +1,6 @@
 # Design proposal — Feature 192: Sapio support channels
 
-Status: Proposed — not approved (Gate A pending)
+Status: Approved (Gate A) by Kamran on 2026-12-08, as proposed with the default answers to OQ-a..c
 
 ## Feature Folder   `192-support-channels`
 ## Layers / Area    frontend, backend · Conversations (support messages), Telegram, cross-cutting

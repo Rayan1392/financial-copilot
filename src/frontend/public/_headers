@@ -15,7 +15,3 @@
 # Self-hosted fonts keep fixed names, so they are revalidated after a week rather than cached forever.
 /fonts/*
   Cache-Control: public, max-age=604800
-# Feature 193: Bing Webmaster Tools site ownership file (must stay at the site root).
-/BingSiteAuth.xml
-  Content-Type: application/xml; charset=utf-8
-  Cache-Control: no-cache

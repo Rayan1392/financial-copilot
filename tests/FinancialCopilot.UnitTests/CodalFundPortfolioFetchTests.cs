@@ -5,7 +5,7 @@ using FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal;
 namespace FinancialCopilot.UnitTests;
 
 /// <summary>Change 179 «codal-fetch»: title and fund rules, the Codal parsers, and one run against fakes.</summary>
-public sealed class CodalFundPortfolioFetchTests
+public sealed partial class CodalFundPortfolioFetchTests
 {
     private static FundIdentity Fund(string symbol, params string[] aliases) =>
         new(Guid.NewGuid(), "صندوق سرمایه گذاری بخشی صنایع سورنا", null, symbol, Guid.NewGuid(), aliases);
@@ -139,6 +139,8 @@ public sealed class CodalFundPortfolioFetchTests
         public Dictionary<string, List<CodalPortfolioLetter>> Letters { get; } = new();
         public Dictionary<long, List<CodalAttachment>> Attachments { get; } = new();
         public List<string> Downloads { get; } = [];
+        /// <summary>BUG-127: real workbook bytes by attachment id (else the id's own bytes).</summary>
+        public Dictionary<string, byte[]> Files { get; } = new();
         public CodalSourceException? FailSearch { get; set; }
         public Dictionary<string, CodalSourceException> FailSearchOf { get; } = new();
         public Dictionary<long, CodalSourceException> FailAttachmentsOf { get; } = new();
@@ -173,7 +175,8 @@ public sealed class CodalFundPortfolioFetchTests
         {
             if (FailDownloadOf.TryGetValue(attachment.AttachmentId, out var failure)) throw failure;
             Downloads.Add(attachment.AttachmentId);
-            return Task.FromResult(new CodalDownloadedFile(System.Text.Encoding.UTF8.GetBytes(attachment.AttachmentId), "f.xlsx", "x"));
+            return Task.FromResult(new CodalDownloadedFile(Files.TryGetValue(attachment.AttachmentId, out var bytes)
+                ? bytes : System.Text.Encoding.UTF8.GetBytes(attachment.AttachmentId), "f.xlsx", "x"));
         }
     }
 
@@ -236,6 +239,15 @@ public sealed class CodalFundPortfolioFetchTests
                 settled, waiting));
         }
 
+        public Task<CodalFetchItem?> GetItemAsync(Guid itemId, CancellationToken ct) => Task.FromResult(Items.FirstOrDefault(item => item.Id == itemId));
+        public Task<bool> UpdateUnsettledItemAsync(CodalFetchItem item, CancellationToken ct)
+        {
+            var index = Items.FindIndex(row => row.Id == item.Id);
+            if (index < 0 || CodalFetchOutcomes.IsSettled(Items[index].Outcome)) return Task.FromResult(false);
+            Items[index] = item;
+            return Task.FromResult(true);
+        }
+
         public Task<CodalStopPoint?> GetStopPointAsync(CancellationToken ct) => Task.FromResult(StopPoints.LastOrDefault());
         public Task SetStopPointAsync(Guid runId, CodalStopPoint stopPoint, CancellationToken ct) { StopPoints.Add(stopPoint); return Task.CompletedTask; }
     }
@@ -290,8 +302,17 @@ public sealed class CodalFundPortfolioFetchTests
     private static readonly DateOnly Aban30 = CodalJalali.ToDate("1405/08/30")!.Value;
     private static readonly CodalFetchSettings Settings = CodalFetchSettings.Default with { Enabled = true };
 
+    private readonly List<FundInstrumentRef> fundUnits = [];
+
     private CodalFetchRunner Runner(CodalFetchSettings? settings = null) =>
-        new(source, store, import, import, settings ?? Settings, TimeProvider.System);
+        new(source, store, import, import, settings ?? Settings, TimeProvider.System, new FakeUnits(fundUnits),
+            new FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.WorkbookTextReader());
+
+    private sealed class FakeUnits(List<FundInstrumentRef> units) : ICodalFundUnitCatalog
+    {
+        public Task<IReadOnlyList<FundInstrumentRef>> GetFundUnitsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FundInstrumentRef>>(units.ToList());
+    }
 
     private static CodalFetchRun Run(Guid? fundId = null) =>
         new(Guid.NewGuid(), CodalFetchRunStatus.Running, "admin", fundId, 1, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, "w", null, null, 0, 0);

@@ -13,7 +13,8 @@ namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclos
 /// use (<see cref="FundSecurityMatchIndex.IsMatchableRow"/>), so a symbol the admin finds by a company name is one the
 /// preview can find too.
 /// </summary>
-public sealed class EfCoreFundSecurityCatalog(FinancialIngestionDbContext db, IMemoryCache cache) : IFundSecurityCatalog
+public sealed class EfCoreFundSecurityCatalog(FinancialIngestionDbContext db, IMemoryCache cache)
+    : IFundSecurityCatalog, FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.ICodalFundUnitCatalog
 {
     private const string CacheKey = "fund-portfolio-179:security-catalog";
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(10);
@@ -44,6 +45,10 @@ public sealed class EfCoreFundSecurityCatalog(FinancialIngestionDbContext db, IM
             .Select(item => item.Instrument)
             .ToArray();
     }
+
+    /// <summary>BUG-127: every fund unit (ISIN «IRT…») of the cached catalog, for the sub-funds of an umbrella letter.</summary>
+    public async Task<IReadOnlyList<FundInstrumentRef>> GetFundUnitsAsync(CancellationToken cancellationToken) =>
+        (await LoadAsync(cancellationToken)).All.Select(item => item.Instrument).Where(IsFund).ToArray();
 
     public async Task<IReadOnlyDictionary<Guid, FundInstrumentRef>> GetManyAsync(
         IReadOnlyCollection<Guid> tradingInstrumentIds,

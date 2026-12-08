@@ -26,6 +26,7 @@ vi.mock("@/integrations/financial-copilot/fund-portfolio-codal-client", async (i
       funds: vi.fn(),
       schedule: vi.fn(),
       setCodalSymbol: vi.fn(),
+      assign: vi.fn(),
     },
   };
 });
@@ -129,6 +130,44 @@ describe("CodalFetchPanel", () => {
     expect(screen.getByText("صندوقی با نماد «امگا» ثبت نشده است")).toBeInTheDocument();
     expect(onImported).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+
+  it("BUG-127: lets the admin choose the fund of a review row and shows the stored result", async () => {
+    const review = {
+      ...item("FundNotDetected", null),
+      message: "۲ پیوست؛ نامشخص: پیوست ۱، پیوست ۲؛ نماد «رزگلد» در ۲ پیوست پیدا شد",
+    };
+    vi.mocked(fundPortfolioCodalApi.latest).mockResolvedValue(
+      run("Succeeded", [item("Imported", "سورنافود"), review]),
+    );
+    vi.mocked(fundPortfolioCodalApi.assign).mockResolvedValue({
+      ...review,
+      outcome: "Replaced",
+      fundId: "fund-1",
+      fundSymbol: "سورنافود",
+      message: "ثبت دستی توسط ادمین",
+    });
+    const onImported = vi.fn();
+    render(<CodalFetchPanel funds={[fund]} onImported={onImported} />);
+
+    // Only the review row offers the choice.
+    fireEvent.click(await screen.findByRole("button", { name: "انتخاب صندوق" }));
+    expect(screen.queryAllByRole("button", { name: "انتخاب صندوق" })).toHaveLength(0);
+    fireEvent.change(screen.getByRole("textbox", { name: "جست‌وجوی صندوق" }), {
+      target: { value: "سورنا" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "صندوق این پیوست" }), {
+      target: { value: "fund-1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت" }));
+
+    await waitFor(() =>
+      expect(fundPortfolioCodalApi.assign).toHaveBeenCalledWith("item-FundNotDetected", "fund-1"),
+    );
+    expect(await screen.findByText("جایگزین شد (اصلاحیه)")).toBeInTheDocument();
+    expect(screen.getByText("ثبت دستی توسط ادمین")).toBeInTheDocument();
+    expect(screen.queryByTestId("codal-assign")).not.toBeInTheDocument();
+    expect(onImported).toHaveBeenCalledTimes(1);
   });
 
   it("shows the server's refusal when the fetch is switched off", async () => {

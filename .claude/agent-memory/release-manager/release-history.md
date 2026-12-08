@@ -3,6 +3,14 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.77.0
+
+- Released on 2026-12-08 (MINOR by the owner's rule for develop releases; Fixed only). BUG-127 (PR #77): «دریافت از کدال»
+  matches umbrella sub-funds of multi-attachment Codal letters (description rules, workbook text, one-to-one assignment),
+  sub-funds get the letter's Codal symbol, admin «انتخاب صندوق» on review rows. Data-only migration
+  `Change179CodalSubfundStopPointReset` clears the Codal stop point once. No gateway or hedge-solver change. Tag pushed by
+  the owner.
+
 ## Release 1.76.0
 
 - Released on 2026-12-08 (MINOR: Added, Fixed). Feature 188 change «hedge-input-form» (PR #76): hedge form in the

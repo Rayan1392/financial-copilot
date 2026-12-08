@@ -8,7 +8,11 @@ using FinancialCopilot.Application.AI.ModelProviders;
 
 namespace FinancialCopilot.Infrastructure.AI.ModelProviders;
 
-public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHostedAiModelTransport
+/// <summary>
+/// The OpenAI Responses API transport. Feature 195: the same transport serves any Responses-compatible gateway
+/// (ArvanCloud); <paramref name="providerKey"/> names the provider in errors and usage.
+/// </summary>
+public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient, string providerKey = "OpenAI") : IHostedAiModelTransport
 {
     private const int MaxRateLimitAttempts = 3;
 
@@ -105,7 +109,7 @@ public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHoste
                         throw new AiModelProviderException(
                             AiExecutionStatus.InvalidStructuredOutput,
                             "ModelOutputTruncated",
-                            "OpenAI truncated the structured response at the output-token limit.",
+                            $"{providerKey} truncated the structured response at the output-token limit.",
                             httpStatusCode: (int)response.StatusCode,
                             requestHost: response.RequestMessage?.RequestUri?.Host ?? httpClient.BaseAddress?.Host,
                             providerResponseId: body.Id,
@@ -119,7 +123,7 @@ public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHoste
                         throw new AiModelProviderException(
                             AiExecutionStatus.InvalidStructuredOutput,
                             "structured_output_refused",
-                            "OpenAI refused to produce the requested structured response.");
+                            $"{providerKey} refused to produce the requested structured response.");
                     }
 
                     if (toolCalls.Count > 0 && string.IsNullOrWhiteSpace(outputText))
@@ -127,7 +131,7 @@ public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHoste
                         throw new AiModelProviderException(
                             AiExecutionStatus.InvalidStructuredOutput,
                             "structured_output_tool_call",
-                            "OpenAI returned a tool-call item instead of the requested structured response.");
+                            $"{providerKey} returned a tool-call item instead of the requested structured response.");
                     }
 
                     if (string.IsNullOrWhiteSpace(outputText))
@@ -135,7 +139,7 @@ public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHoste
                         throw new AiModelProviderException(
                             AiExecutionStatus.InvalidStructuredOutput,
                             "structured_output_missing",
-                            "OpenAI returned no structured response content.");
+                            $"{providerKey} returned no structured response content.");
                     }
                 }
 
@@ -164,7 +168,7 @@ public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHoste
             await Task.Delay(GetRetryDelay(response, attempt), cancellationToken);
         }
 
-        throw Failure("OpenAI response API request failed after bounded retries.");
+        throw Failure($"{providerKey} response API request failed after bounded retries.");
     }
 
     public async IAsyncEnumerable<AiStreamingChunk> StreamAsync(
@@ -179,7 +183,7 @@ public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHoste
             IsComplete: true,
             new AiExecutionUsageFacts(
                 request.CorrelationId,
-                "OpenAI",
+                providerKey,
                 modelKey,
                 AiExecutionStatus.Completed,
                 TimeSpan.Zero,
@@ -201,7 +205,7 @@ public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHoste
         throw new AiModelProviderException(
             AiExecutionStatus.CapabilityUnavailable,
             "capability_unavailable",
-            "The configured OpenAI response model does not expose embeddings.");
+            $"The configured {providerKey} response model does not expose embeddings.");
 
     public async Task<bool> CheckAvailabilityAsync(string modelKey, CancellationToken cancellationToken)
     {
@@ -230,7 +234,7 @@ public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHoste
             throw new AiModelProviderException(
                 AiExecutionStatus.RuntimeUnavailable,
                 "hosted_provider_credentials_missing",
-                "The OpenAI API credential secret is not configured.");
+                $"The {providerKey} API credential secret is not configured.");
         }
     }
 
@@ -415,6 +419,11 @@ public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHoste
                 StringComparison.OrdinalIgnoreCase) => "hosted_provider_quota_exceeded",
             HttpStatusCode.TooManyRequests => "hosted_provider_rate_limited",
             HttpStatusCode.Unauthorized => "hosted_provider_authentication_failed",
+            // BUG-136 / Feature 195: OpenAI refuses the Iranian IP on some requests; the route may answer elsewhere.
+            HttpStatusCode.Forbidden when string.Equals(
+                upstreamCode,
+                "unsupported_country_region_territory",
+                StringComparison.OrdinalIgnoreCase) => "hosted_provider_region_refused",
             _ => "hosted_provider_unavailable"
         };
         var detail = string.IsNullOrWhiteSpace(body?.Error?.Message)
@@ -440,7 +449,7 @@ public sealed class OpenAiHostedAiModelTransport(HttpClient httpClient) : IHoste
         return new AiModelProviderException(
             AiExecutionStatus.RuntimeUnavailable,
             code,
-            $"OpenAI response API returned HTTP {(int)response.StatusCode}.{detail}",
+            $"{providerKey} response API returned HTTP {(int)response.StatusCode}.{detail}",
             httpStatusCode: (int)response.StatusCode,
             providerErrorCode: SanitizeHeaderValue(upstreamCode, 128),
             providerRequestId: requestId,

@@ -227,7 +227,8 @@ public sealed record AiModelProviderDescriptor(
     int Priority,
     IReadOnlySet<Guid>? AllowedTenantIds = null,
     string? DataResidency = null,
-    bool AllowSensitivePrompts = false);
+    bool AllowSensitivePrompts = false,
+    bool StatefulContinuation = true);
 
 public sealed record AiModelSelectionRequest(
     Guid TenantId,
@@ -337,6 +338,12 @@ public interface IAiModelProviderResolver
 public interface IAiModelProviderRoutingPolicy
 {
     string? DefaultProviderKey { get; }
+
+    /// <summary>
+    /// Feature 195 (FR-3): the providers that serve a selected or required provider key, in call order. The OpenAI key
+    /// maps to the routed provider first and its fallback second; every other key maps to itself.
+    /// </summary>
+    IReadOnlyList<string> ProvidersFor(string providerKey) => [providerKey];
 }
 
 public interface IAiProviderCapabilityRegistry

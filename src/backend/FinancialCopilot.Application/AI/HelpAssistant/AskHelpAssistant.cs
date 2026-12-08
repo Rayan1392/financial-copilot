@@ -115,7 +115,7 @@ public sealed class AskHelpAssistant(
         {
             try
             {
-                var reply = await model.CompleteAsync(HelpModelTarget.Primary, messages, cancellationToken);
+                var reply = await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Primary, messages, options.QuickRefusalRetries, cancellationToken);
                 breaker.Success();
                 return new Attempt(reply, HelpOutcomes.Answered, null, false, reply.Provider, reply.Model);
             }
@@ -137,7 +137,7 @@ public sealed class AskHelpAssistant(
 
         try
         {
-            var reply = await model.CompleteAsync(HelpModelTarget.Fallback, messages, cancellationToken);
+            var reply = await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Fallback, messages, options.QuickRefusalRetries, cancellationToken);
             return new Attempt(reply, HelpOutcomes.Answered, null, true, reply.Provider, reply.Model);
         }
         catch (HelpModelException exception)

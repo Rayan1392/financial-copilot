@@ -55,11 +55,11 @@ public sealed class HelpEngineProductGuideAnswerModel(
     {
         try
         {
-            return await model.CompleteAsync(HelpModelTarget.Primary, messages, cancellationToken);
+            return await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Primary, messages, helpOptions.QuickRefusalRetries, cancellationToken);
         }
         catch (HelpModelException exception) when (exception.Retryable && helpOptions.HasFallback)
         {
-            return await model.CompleteAsync(HelpModelTarget.Fallback, messages, cancellationToken);
+            return await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Fallback, messages, helpOptions.QuickRefusalRetries, cancellationToken);
         }
     }
 }

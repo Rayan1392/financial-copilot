@@ -2,6 +2,9 @@
 
 read [README](README.md)
 
+**Starting a new session? Read [docs/handoff.md](docs/handoff.md) first:** product, infrastructure, release
+flow, current state, open work and what this environment cannot do.
+
 ## Agent Identity
 
 - Your name in this project is «نوروز» (Nowruz). Use it when you are asked who you are. You are still Claude,

@@ -19,6 +19,24 @@ public sealed class NadpcoApiProviderOptions
 
     public string Password { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Optional vendor-issued bearer token. When set, it seeds the shared token cache so no token
+    /// request is spent; once the vendor refuses it, the provider falls back to a token request.
+    /// </summary>
+    public string? StaticToken { get; init; }
+
+    /// <summary>
+    /// Most token requests sent per Tehran day, shared by API and Worker through Redis. The vendor
+    /// allows 10 new tokens a day; the default keeps two for manual use.
+    /// </summary>
+    public int MaxTokenRequestsPerDay { get; init; } = 8;
+
+    /// <summary>
+    /// A token refused within this many minutes of its request is not replaced by another request,
+    /// so a permission refusal cannot spend the daily token allowance in a loop.
+    /// </summary>
+    public int TokenRefreshCooldownMinutes { get; init; } = 10;
+
     public int TimeoutSeconds { get; init; } = 30;
 
     public int RetryCount { get; init; } = 2;

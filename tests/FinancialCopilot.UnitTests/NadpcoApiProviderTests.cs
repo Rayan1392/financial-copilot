@@ -32,9 +32,9 @@ public sealed class NadpcoApiProviderTests
         };
         var provider = CreateTokenProvider(httpClient, timeProvider: time);
 
-        var first = await provider.GetTokenAsync(forceRefresh: false, CancellationToken.None);
+        var first = await provider.GetTokenAsync(CancellationToken.None);
         time.Advance(TimeSpan.FromHours(10));
-        var second = await provider.GetTokenAsync(forceRefresh: false, CancellationToken.None);
+        var second = await provider.GetTokenAsync(CancellationToken.None);
 
         Assert.Equal("token-1", first);
         Assert.Equal(first, second);
@@ -62,8 +62,8 @@ public sealed class NadpcoApiProviderTests
             httpClient,
             cache: new NadpcoApiTokenCache(distributedCache));
 
-        var first = await firstProvider.GetTokenAsync(forceRefresh: false, CancellationToken.None);
-        var second = await secondProvider.GetTokenAsync(forceRefresh: false, CancellationToken.None);
+        var first = await firstProvider.GetTokenAsync(CancellationToken.None);
+        var second = await secondProvider.GetTokenAsync(CancellationToken.None);
 
         Assert.Equal("shared-token", first);
         Assert.Equal(first, second);
@@ -85,9 +85,9 @@ public sealed class NadpcoApiProviderTests
         };
         var provider = CreateTokenProvider(httpClient, timeProvider: time);
 
-        var first = await provider.GetTokenAsync(forceRefresh: false, CancellationToken.None);
+        var first = await provider.GetTokenAsync(CancellationToken.None);
         time.Advance(TimeSpan.FromSeconds(2));
-        var second = await provider.GetTokenAsync(forceRefresh: false, CancellationToken.None);
+        var second = await provider.GetTokenAsync(CancellationToken.None);
 
         Assert.Equal("token-1", first);
         Assert.Equal("token-2", second);
@@ -109,7 +109,7 @@ public sealed class NadpcoApiProviderTests
         });
 
         var exception = await Assert.ThrowsAsync<FinancialProviderException>(
-            () => provider.GetTokenAsync(forceRefresh: false, CancellationToken.None));
+            () => provider.GetTokenAsync(CancellationToken.None));
 
         Assert.Equal(FinancialProviderErrorCode.Unauthorized, exception.Code);
         Assert.DoesNotContain("vendor-user", exception.Message);
@@ -1200,6 +1200,176 @@ public sealed class NadpcoApiProviderTests
         Assert.Same(nadpcoMonthly, router.ResolveMonthlyProvider("NADPCOAPI"));
     }
 
+    [Fact]
+    public async Task TokenProvider_StaticToken_IsUsedWithoutTokenRequestAndSharedThroughCache()
+    {
+        var tokenRequestCount = 0;
+        var distributedCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(_ =>
+        {
+            tokenRequestCount++;
+            return JsonResponse(new { access_token = "requested-token" });
+        }))
+        {
+            BaseAddress = new Uri("https://data3.nadpco.com/")
+        };
+        var options = new NadpcoApiProviderOptions { UserName = "u", Password = "p", StaticToken = " static-token " };
+
+        var token = await CreateTokenProvider(httpClient, options, cache: new NadpcoApiTokenCache(distributedCache))
+            .GetTokenAsync(CancellationToken.None);
+        var afterRestart = await CreateTokenProvider(httpClient, new NadpcoApiProviderOptions { UserName = "u", Password = "p" }, cache: new NadpcoApiTokenCache(distributedCache))
+            .GetTokenAsync(CancellationToken.None);
+
+        Assert.Equal("static-token", token);
+        Assert.Equal("static-token", afterRestart);
+        Assert.Equal(0, tokenRequestCount);
+    }
+
+    [Fact]
+    public async Task TokenProvider_RejectedStaticToken_FallsBackToOneTokenRequest()
+    {
+        var tokenRequestCount = 0;
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(_ =>
+        {
+            tokenRequestCount++;
+            return JsonResponse(new { access_token = "requested-token" });
+        }))
+        {
+            BaseAddress = new Uri("https://data3.nadpco.com/")
+        };
+        var provider = CreateTokenProvider(httpClient, new NadpcoApiProviderOptions { UserName = "u", Password = "p", StaticToken = "static-token" });
+
+        var first = await provider.GetTokenAsync(CancellationToken.None);
+        var replacement = await provider.GetTokenAfterRejectionAsync(first, CancellationToken.None);
+        var next = await provider.GetTokenAsync(CancellationToken.None);
+
+        Assert.Equal("static-token", first);
+        Assert.Equal("requested-token", replacement);
+        Assert.Equal("requested-token", next);
+        Assert.Equal(1, tokenRequestCount);
+    }
+
+    [Fact]
+    public async Task TokenProvider_Rejection_ReusesTokenAnotherProcessAlreadyStored()
+    {
+        var time = new MutableTimeProvider(DateTimeOffset.Parse("2026-06-03T10:00:00Z"));
+        var tokenRequestCount = 0;
+        var distributedCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(_ =>
+        {
+            tokenRequestCount++;
+            return JsonResponse(new { access_token = $"token-{tokenRequestCount}" });
+        }))
+        {
+            BaseAddress = new Uri("https://data3.nadpco.com/")
+        };
+        var api = CreateTokenProvider(httpClient, timeProvider: time, cache: new NadpcoApiTokenCache(distributedCache));
+        var worker = CreateTokenProvider(httpClient, timeProvider: time, cache: new NadpcoApiTokenCache(distributedCache));
+
+        var original = await api.GetTokenAsync(CancellationToken.None);
+        Assert.Equal(original, await worker.GetTokenAsync(CancellationToken.None));
+        time.Advance(TimeSpan.FromHours(1));
+        var workerReplacement = await worker.GetTokenAfterRejectionAsync(original, CancellationToken.None);
+        var apiReplacement = await api.GetTokenAfterRejectionAsync(original, CancellationToken.None);
+
+        Assert.Equal("token-2", workerReplacement);
+        Assert.Equal(workerReplacement, apiReplacement);
+        Assert.Equal(2, tokenRequestCount);
+    }
+
+    [Fact]
+    public async Task TokenProvider_TokenRefusedRightAfterRequest_DoesNotRequestAnother()
+    {
+        var tokenRequestCount = 0;
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(_ =>
+        {
+            tokenRequestCount++;
+            return JsonResponse(new { access_token = $"token-{tokenRequestCount}" });
+        }))
+        {
+            BaseAddress = new Uri("https://data3.nadpco.com/")
+        };
+        var provider = CreateTokenProvider(httpClient);
+
+        var token = await provider.GetTokenAsync(CancellationToken.None);
+        var exception = await Assert.ThrowsAsync<FinancialProviderException>(
+            () => provider.GetTokenAfterRejectionAsync(token, CancellationToken.None));
+
+        Assert.Equal(FinancialProviderErrorCode.Unauthorized, exception.Code);
+        Assert.Equal(1, tokenRequestCount);
+    }
+
+    [Fact]
+    public async Task TokenProvider_DailyBudget_SurvivesRestartAndStopsTokenRequests()
+    {
+        var time = new MutableTimeProvider(DateTimeOffset.Parse("2026-06-03T06:00:00Z"));
+        var tokenRequestCount = 0;
+        var distributedCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(_ =>
+        {
+            tokenRequestCount++;
+            return JsonResponse(new { message = "limit" });
+        }))
+        {
+            BaseAddress = new Uri("https://data3.nadpco.com/")
+        };
+        var options = new NadpcoApiProviderOptions { UserName = "u", Password = "p", MaxTokenRequestsPerDay = 2 };
+
+        for (var restart = 0; restart < 2; restart++)
+        {
+            var provider = CreateTokenProvider(httpClient, options, time, new NadpcoApiTokenCache(distributedCache));
+            await Assert.ThrowsAsync<FinancialProviderException>(() => provider.GetTokenAsync(CancellationToken.None));
+        }
+
+        var afterBudget = CreateTokenProvider(httpClient, options, time, new NadpcoApiTokenCache(distributedCache));
+        var exception = await Assert.ThrowsAsync<FinancialProviderException>(() => afterBudget.GetTokenAsync(CancellationToken.None));
+        Assert.Contains("budget", exception.Message);
+        Assert.Equal(2, tokenRequestCount);
+
+        time.Advance(TimeSpan.FromDays(1));
+        await Assert.ThrowsAsync<FinancialProviderException>(() => afterBudget.GetTokenAsync(CancellationToken.None));
+        Assert.Equal(3, tokenRequestCount);
+    }
+
+    [Fact]
+    public async Task TokenProvider_AllowanceExceeded_StopsTokenRequestsForTheDay()
+    {
+        var tokenRequestCount = 0;
+        var distributedCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(_ =>
+        {
+            tokenRequestCount++;
+            return JsonResponse(new { data = (string?)null, message = "Daily Token Allowance Exceeded" });
+        }))
+        {
+            BaseAddress = new Uri("https://data3.nadpco.com/")
+        };
+
+        await Assert.ThrowsAsync<FinancialProviderException>(
+            () => CreateTokenProvider(httpClient, cache: new NadpcoApiTokenCache(distributedCache)).GetTokenAsync(CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<FinancialProviderException>(
+            () => CreateTokenProvider(httpClient, cache: new NadpcoApiTokenCache(distributedCache)).GetTokenAsync(CancellationToken.None));
+
+        Assert.Contains("budget", exception.Message);
+        Assert.Equal(1, tokenRequestCount);
+    }
+
+    [Fact]
+    public async Task TokenProvider_ResponseWithoutToken_ReportsVendorMessage()
+    {
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(_ =>
+            JsonResponse(new { message = "سقف دریافت توکن روزانه پر شده است" })))
+        {
+            BaseAddress = new Uri("https://data3.nadpco.com/")
+        };
+
+        var exception = await Assert.ThrowsAsync<FinancialProviderException>(
+            () => CreateTokenProvider(httpClient).GetTokenAsync(CancellationToken.None));
+
+        Assert.Equal(FinancialProviderErrorCode.InvalidResponse, exception.Code);
+        Assert.Contains("سقف دریافت توکن روزانه پر شده است", exception.Message);
+    }
+
     private static NadpcoApiTokenProvider CreateTokenProvider(
         HttpClient httpClient,
         NadpcoApiProviderOptions? options = null,
@@ -1279,13 +1449,17 @@ public sealed class NadpcoApiProviderTests
 
         public int Invalidations { get; private set; }
 
-        public Task<string> GetTokenAsync(bool forceRefresh, CancellationToken cancellationToken)
+        public Task<string> GetTokenAsync(CancellationToken cancellationToken)
         {
             RequestCount++;
             return Task.FromResult(_tokens.Count > 1 ? _tokens.Dequeue() : _tokens.Peek());
         }
 
-        public void Invalidate() => Invalidations++;
+        public Task<string> GetTokenAfterRejectionAsync(string rejectedToken, CancellationToken cancellationToken)
+        {
+            Invalidations++;
+            return GetTokenAsync(cancellationToken);
+        }
     }
 
     private sealed class MutableTimeProvider(DateTimeOffset utcNow) : TimeProvider

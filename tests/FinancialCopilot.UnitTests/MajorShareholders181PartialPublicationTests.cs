@@ -119,6 +119,54 @@ public sealed class MajorShareholders181PartialPublicationTests
         Assert.Equal(HolderChangeKind.Increased, Assert.Single(changes, change => change.Name == "شخص حقیقی").Kind);
     }
 
+    /// <summary>
+    /// BUG-126 follow-up (production 2026-12-08): the morning after a session TSETMC, asked with today's date, answers only
+    /// with that session's list, so the check found no session. The verify run then had no session, left 4 shares waiting,
+    /// and every 30-minute follow-up read all 3,722 shares until the evening. The check now asks again with the day before
+    /// to learn the session, and a follow-up reads only the waiting shares.
+    /// </summary>
+    [Fact]
+    public async Task MorningReRead_TheDayAfter_FindsTheSession_AndItsFollowUpsReadOnlyTheWaitingShares()
+    {
+        var test = new Setup(MondayMorning);
+        test.Catalog.Shares.Add(new ShareholderInstrument(Guid.NewGuid(), 777, "قدیمی", "نماد متوقف", "IRO1QDMI0001"));
+        test.Store(Session0906, After0906);
+        test.Snapshots.Rows.Add(new StoredRow(777, Session0905, ShareholderList.From(After0905), MondayMorning, Session0905, Session0905));
+        test.Source.PublishedUpTo = Session0907;
+        test.Source.NewestOnlyFromItsDate = true;
+        test.Source.Lists[Shegol] = After0906;
+        test.Source.NoLists.Add(777);                                           // stored holders, no list: waits
+        test.Runs.Rows.Add(Completed(SundayEvening.AddHours(1), Session0907));
+
+        var morning = await test.Cycle.RunDueSlotAsync("test", default);
+        var readsAfterMorning = test.Source.DatedReads.Count;
+        test.Clock.Now = MondayMorning.AddMinutes(30);
+        var followUp = await test.Cycle.RunDueSlotAsync("test", default);
+
+        Assert.Equal(ShareholderSyncTrigger.Verify, morning.Run!.Run.Trigger);
+        Assert.Equal(new ShareholderPublication(Session0907, Session0906), morning.Run.Run.Publication);
+        Assert.Contains(Session0906, test.Source.AskedDates);                   // asked again with the day before
+        Assert.Equal((1, 1), (morning.Run.Counts.Unchanged, morning.Run.Counts.Waiting));
+        Assert.Equal(ShareholderCycleOutcome.Ran, followUp.Outcome);
+        Assert.Equal(1, followUp.Run!.Counts.Planned);                          // only the waiting share, not all
+        Assert.Equal(readsAfterMorning + 1, test.Source.DatedReads.Count);
+        Assert.DoesNotContain(test.Snapshots.Rows, row => row.ObservedOn == Session0907);
+    }
+
+    [Fact]
+    public async Task WaitingOnlyRun_WithoutASession_ReadsNothing()
+    {
+        var test = new Setup(MondayMorning);
+        var run = await test.Runs.AddAsync(new NewShareholderSyncRun(ShareholderSyncTrigger.Scheduled, ShareholderSyncScope.AllSymbols,
+            null, MondayMorning, "schedule", ShareholderSyncStatus.Running, new ShareholderPublication(Session0907, null)),
+            "test", ShareholderSyncSettings.Lease, default);
+
+        var result = await test.Sync.RunAllAsync(run!, default, onlyWaiting: true);
+
+        Assert.Equal((ShareholderSyncStatus.Completed, 0), (result.Status, result.Counts.Processed));
+        Assert.Empty(test.Source.DatedReads);
+    }
+
     [Fact]
     public async Task MorningReRead_OfAnEqualList_ConfirmsIt_AndWritesNothing()
     {

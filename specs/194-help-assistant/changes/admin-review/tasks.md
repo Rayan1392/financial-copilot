@@ -30,7 +30,7 @@ Status: Gate A: Approved by Kamran on 2026-12-08 — plan proposed, Gate B not a
 - [ ] EF Core implementation: user matching reused from Feature 164 (`MaximumMatchedUsers`), chip counts, percentiles and
       daily Tehran buckets in SQL, gap normalization in SQL (`translate`/`regexp_replace`) mirrored by a C# normalizer
       used in tests.
-- [ ] Status query: today's global usage and users at limit from the allowance store, breaker state, provider fields.
+- [ ] Status query: today's usage and users who hit the daily limit counted from the table (survives restarts), breaker state from `HelpAssistantBreaker`, provider fields.
 
 ### 3. API
 

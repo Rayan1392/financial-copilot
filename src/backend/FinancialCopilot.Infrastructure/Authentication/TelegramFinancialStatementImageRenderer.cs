@@ -18,7 +18,7 @@ namespace FinancialCopilot.Infrastructure.Authentication;
 /// draw (a second bundle with the app's stylesheet; captured in the page with the web's capture function).
 /// </summary>
 public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramStatementImageOptions> options)
-    : ITelegramFinancialStatementImageRenderer, ITelegramValuationGaugeImageRenderer
+    : ITelegramFinancialStatementImageRenderer, ITelegramAnswerPictureRenderer
 {
     internal const string RenderVersion = "statement-image-v1";
     internal const string AnswerPictureRenderVersion = "answer-picture-v1";
@@ -53,17 +53,41 @@ public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramSta
         return ToAttachment(bytes, kind, symbol, settings.DocumentDeliveryEnabled);
     }
 
-    public TelegramAssistantMediaAttachment Render(ValuationGaugeCardsResult result)
+    public TelegramAssistantMediaAttachment Render(AnswerPicture picture)
     {
-        ArgumentNullException.ThrowIfNull(result);
-        if (!result.HasDisplayableData())
+        ArgumentNullException.ThrowIfNull(picture);
+        if (picture.Card is ValuationGaugeCardsResult { } gauges && !gauges.HasDisplayableData())
             throw new InvalidOperationException("The gauge answer has no displayable card to draw.");
-        var request = new { kind = "valuationGauges", data = result };
-        var loaded = LoadAnswerPictureAssets();
-        var bytes = RenderPage(AnswerPicturePurpose, "answer.html",
-            BuildAnswerPictureHtml(loaded, JsonSerializer.Serialize(request, WebJson)));
-        return ToAttachment(bytes, "valuation-gauges", result.Symbol, settings.DocumentDeliveryEnabled, AnswerPictureRenderVersion);
+        var html = BuildAnswerPictureHtml(LoadAnswerPictureAssets(), JsonSerializer.Serialize(BuildAnswerPictureRequest(picture), WebJson));
+        var bytes = HeadlessChromiumRunner.WithSlot(AnswerPicturePurpose, directory =>
+        {
+            var page = Path.Combine(directory.FullName, "answer.html");
+            File.WriteAllText(page, html, Encoding.UTF8);
+            // Real time over DevTools: the capture is asynchronous, so a virtual-time dump could come too early. No
+            // forced device scale: the capture draws at 2x itself, and a forced factor changed text wrapping in the clone.
+            var outcome = HeadlessChromiumRunner.Evaluate(directory, AnswerPicturePurpose, new Uri(page),
+                ["--window-size=1280,720"], "window.sapioAnswerPictureDone");
+            return ReadOutcome(outcome);
+        });
+        return ToAttachment(bytes, FileKind(picture.Kind), picture.Name, settings.DocumentDeliveryEnabled, AnswerPictureRenderVersion);
     }
+
+    /// <summary>The page's request: the gauges as <c>data</c>, any other card as <c>card</c>, as the API sends it to the web.</summary>
+    internal static object BuildAnswerPictureRequest(AnswerPicture picture) => picture.Kind == AnswerPictureKind.ValuationGauges
+        ? new { kind = "valuationGauges", data = picture.Card }
+        : new { kind = JsonNamingPolicy.CamelCase.ConvertName(picture.Kind.ToString()), card = picture.Card };
+
+    private static string FileKind(AnswerPictureKind kind) => kind switch
+    {
+        AnswerPictureKind.ValuationGauges => "valuation-gauges",
+        AnswerPictureKind.FundPortfolio => "fund-portfolio",
+        AnswerPictureKind.FundHolders => "fund-holders",
+        AnswerPictureKind.MajorShareholders => "major-shareholders",
+        AnswerPictureKind.ShareholderHoldings => "holdings",
+        AnswerPictureKind.GreenValueBuyers => "green-buyers",
+        AnswerPictureKind.GreenValuationRanking => "green-ranking",
+        _ => "fund-category"
+    };
 
     internal (object Request, string Symbol) BuildRequest(FinancialStatementTableResult result, FinancialStatementImageKind kind) =>
         kind switch
@@ -100,17 +124,22 @@ public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramSta
         var start = dom.IndexOf(open, StringComparison.Ordinal);
         var end = start < 0 ? -1 : dom.IndexOf("</pre>", start, StringComparison.Ordinal);
         if (start < 0 || end < 0)
-            throw new InvalidOperationException("Statement image page returned no result element.");
-        var text = WebUtility.HtmlDecode(dom[(start + open.Length)..end]);
+            throw new InvalidOperationException("Picture page returned no result element.");
+        return ReadOutcome(WebUtility.HtmlDecode(dom[(start + open.Length)..end]));
+    }
+
+    /// <summary>The page's outcome text: «ok:data:image/png;base64,…» or «error:Code:message».</summary>
+    internal static byte[] ReadOutcome(string text)
+    {
         if (!text.StartsWith(ResultOk, StringComparison.Ordinal))
             throw new InvalidOperationException(text.Length == 0
-                ? "Statement image page did not finish drawing."
-                : $"Statement image page failed: {Trim(text)}");
+                ? "Picture page did not finish drawing."
+                : $"Picture page failed: {Trim(text)}");
         byte[] bytes;
         try { bytes = Convert.FromBase64String(text[ResultOk.Length..]); }
-        catch (FormatException) { throw new InvalidOperationException("Statement image page returned invalid base64."); }
+        catch (FormatException) { throw new InvalidOperationException("Picture page returned invalid base64."); }
         if (!HeadlessChromiumRunner.IsPng(bytes) || bytes.Length < 24)
-            throw new InvalidOperationException("Statement image page returned invalid image data.");
+            throw new InvalidOperationException("Picture page returned invalid image data.");
         return bytes;
     }
 

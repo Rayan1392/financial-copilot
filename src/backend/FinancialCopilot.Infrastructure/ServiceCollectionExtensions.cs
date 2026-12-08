@@ -436,8 +436,8 @@ public static class ServiceCollectionExtensions
             .ValidateOnStart();
         services.AddSingleton<TelegramFinancialStatementImageRenderer>();
         services.AddSingleton<ITelegramFinancialStatementImageRenderer>(provider => provider.GetRequiredService<TelegramFinancialStatementImageRenderer>());
-        // Change «valuation-gauge-images»: the same renderer draws the gauge answer's web share picture.
-        services.AddSingleton<ITelegramValuationGaugeImageRenderer>(provider => provider.GetRequiredService<TelegramFinancialStatementImageRenderer>());
+        // Changes «valuation-gauge-images» and «answer-card-images»: the same renderer draws answer cards' share pictures.
+        services.AddSingleton<ITelegramAnswerPictureRenderer>(provider => provider.GetRequiredService<TelegramFinancialStatementImageRenderer>());
         services.AddSingleton<ITelegramAssistantResponseRenderer, TelegramAssistantResponseRenderer>();
         services.AddSingleton<ITelegramDisclosurePaginationStateStore, TelegramDisclosurePaginationStateStore>();
         services.AddScoped<ITelegramAiAssistantAdapter, TelegramAiAssistantAdapter>();

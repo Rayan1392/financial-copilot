@@ -108,7 +108,7 @@ public sealed class TelegramValuationGaugeImage191Tests
 
         var result = await ValuationGaugeCardsTests.Answer();
 
-        Assert.Throws<FileNotFoundException>(() => renderer.Render(result));
+        Assert.Throws<FileNotFoundException>(() => renderer.Render(Picture(result)));
     }
 
     /// <summary>
@@ -131,7 +131,7 @@ public sealed class TelegramValuationGaugeImage191Tests
                      ("pe", await ValuationGaugeCardsTests.Answer(ValuationGaugeKind.Pe), 960)
                  })
         {
-            var media = renderer.Render(result);
+            var media = renderer.Render(Picture(result));
             var bytes = Convert.FromBase64String(media.ContentBase64);
             Assert.Equal("photo", media.Kind);
             Assert.Equal(width, BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16, 4)));
@@ -141,21 +141,24 @@ public sealed class TelegramValuationGaugeImage191Tests
         }
     }
 
+    private static AnswerPicture Picture(ValuationGaugeCardsResult result) =>
+        new(AnswerPictureKind.ValuationGauges, result, result.Symbol);
+
     private static AiQueryResponse Response(ValuationGaugeCardsResult result) =>
         new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DetectedIntent.ValuationGauges,
             null, null, null, null, null, "unused text", false, null, null, ValuationGaugeCards: result);
 
     private static TelegramAssistantResponseRenderer Renderer(FakeGaugeImages images) =>
         new(new TelegramMonthlyTrendChartRenderer(), NullLogger<TelegramAssistantResponseRenderer>.Instance,
-            gaugeImageRenderer: images);
+            answerPictureRenderer: images);
 
-    private sealed class FakeGaugeImages(bool fail = false) : ITelegramValuationGaugeImageRenderer
+    private sealed class FakeGaugeImages(bool fail = false) : ITelegramAnswerPictureRenderer
     {
         public ValuationGaugeCardsResult? Result { get; private set; }
 
-        public TelegramAssistantMediaAttachment Render(ValuationGaugeCardsResult result)
+        public TelegramAssistantMediaAttachment Render(AnswerPicture picture)
         {
-            Result = result;
+            Result = (ValuationGaugeCardsResult)picture.Card;
             if (fail) throw new TimeoutException("Answer picture browser renderer is busy.");
             return new TelegramAssistantMediaAttachment("photo", "image/png", "x.png", "AA==", "hash", "v");
         }

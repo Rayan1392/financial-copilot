@@ -446,6 +446,10 @@ public sealed class FundHolders180Tests
     /// Three months. A holds through (Aban: IRO1 150 + IRO3 10). B enters in Mehr and leaves in Aban. C holds and sells,
     /// and did not file Aban. D filed Aban without the share.
     /// </summary>
+    /// <summary>A card as the builder makes it, for other features' tests (Feature 191 «answer-card-images»).</summary>
+    internal static FundHoldersCard SampleCard() =>
+        FundHoldersCardBuilder.Build(Foolad, new FundHoldersRequest(FundHoldersMeasure.Overview, 3), Source());
+
     private static FundHoldersSource Source() => new(
         [Aban, Mehr, Shahrivar],
         [Fund(FundA, "آلفا"), Fund(FundB, "بتا"), Fund(FundC, "گاما"), Fund(FundD, "دلتا")],

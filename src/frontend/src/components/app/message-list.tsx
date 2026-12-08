@@ -33,12 +33,6 @@ import { MonthlyTrendSummaryCards } from "@/components/app/monthly-trend-summary
 import { AnswerActions } from "@/components/app/answer-actions";
 import {
   comparisonImageFileName,
-  fundHoldersImageFileName,
-  shareholderHoldingsImageFileName,
-  greenValueBuyersImageFileName,
-  greenValuationRankingImageFileName,
-  fundCategoryListImageFileName,
-  fundPortfolioImageFileName,
   gaugeImageFileName,
   productMixImageFileName,
   productionSalesImageFileName,
@@ -51,6 +45,14 @@ import { FollowSymbolButton } from "@/components/app/follow-symbol-button";
 import { SymbolSnapshotCard } from "@/components/app/symbol-snapshot-card";
 import { ValuationGaugeCards } from "@/components/app/valuation-gauge-cards";
 import { gaugePictureWidth } from "@/lib/chat/valuation-gauges";
+import {
+  fundCategoryListPicture,
+  fundHoldersPicture,
+  fundPortfolioPicture,
+  greenValuationRankingPicture,
+  greenValueBuyersPicture,
+  shareholderHoldingsPicture,
+} from "@/components/app/answer-card-pictures";
 import { OptionComparisonCard } from "@/components/app/option-comparison-card";
 import { OptionAnswerMessageContext } from "@/components/app/option-answer-refresh-context";
 import { OptionAnswerRefreshScopeProvider } from "@/components/app/option-answer-refresh-scope";
@@ -66,10 +68,7 @@ import { majorShareholdersPictures } from "@/components/app/major-shareholders-p
 import type { MajorShareholdersView, MajorShareholdersWindow } from "@/lib/chat/major-shareholders";
 import { FundPortfolioCard } from "@/components/app/fund-portfolio-card";
 import { FundPortfolioMonthScopeProvider } from "@/components/app/fund-portfolio-month-scope";
-import {
-  fundDisplayName,
-  type FundPortfolioCard as FundPortfolioCardData,
-} from "@/lib/chat/fund-portfolio";
+import type { FundPortfolioCard as FundPortfolioCardData } from "@/lib/chat/fund-portfolio";
 import {
   PRODUCTION_SALES_VIEWS,
   type ProductionSalesView,
@@ -318,29 +317,10 @@ function AssistantBlock({
   const [fundPortfolio, setFundPortfolio] = useState<FundPortfolioCardData | null>(
     block.fundPortfolio ?? null,
   );
-  const fundImage = fundPortfolio
-    ? {
-        content: <FundPortfolioCard data={fundPortfolio} />,
-        width: 560,
-        fileName: fundPortfolioImageFileName(
-          fundDisplayName(fundPortfolio),
-          fundPortfolio.periodEndJalali,
-        ),
-        variant: fundPortfolio.periodEndDate,
-      }
-    : undefined;
+  const fundImage = fundPortfolio ? fundPortfolioPicture(fundPortfolio) : undefined;
   // Feature 180: the fund holders card replaces its text on screen (the text stays for Telegram and history).
   const fundHolders = block.fundHolders ?? null;
-  const fundHoldersImage = fundHolders
-    ? {
-        content: <FundHoldersCard data={fundHolders} />,
-        width: 560,
-        fileName: fundHoldersImageFileName(
-          fundHolders.symbol,
-          fundHolders.months[fundHolders.months.length - 1]?.periodEndJalali ?? null,
-        ),
-      }
-    : undefined;
+  const fundHoldersImage = fundHolders ? fundHoldersPicture(fundHolders) : undefined;
   // Feature 182: the major shareholders card replaces its text on screen. The view and the period on screen are kept
   // here, so the pictures show what the reader chose.
   const majorShareholders = block.majorShareholders ?? null;
@@ -363,48 +343,19 @@ function AssistantBlock({
     shareholderHoldings?.holders[0];
   const holdingsImage =
     shareholderHoldings && shownHolder
-      ? {
-          content: (
-            <ShareholderHoldingsCard data={shareholderHoldings} holderKey={shownHolder.key} />
-          ),
-          width: 560,
-          fileName: shareholderHoldingsImageFileName(shownHolder.name, shownHolder.asOf.jalali),
-          variant: shownHolder.key,
-        }
+      ? shareholderHoldingsPicture(shareholderHoldings, shownHolder.key)
       : undefined;
   // Feature 184: the all-green buyers card replaces its text on screen; the picture shows the by-share view.
   const greenValueBuyers = block.greenValueBuyers ?? null;
   const [greenValueView, setGreenValueView] = useState<GreenValueView>("shares");
-  const greenValueImage = greenValueBuyers
-    ? {
-        content: <GreenValueBuyersCard data={greenValueBuyers} />,
-        width: 560,
-        fileName: greenValueBuyersImageFileName(
-          greenValueBuyers.valuedOnJalali,
-          greenValueBuyers.buyerKind,
-        ),
-      }
-    : undefined;
+  const greenValueImage = greenValueBuyers ? greenValueBuyersPicture(greenValueBuyers) : undefined;
   // Feature 190: the all-green ranking replaces its text on screen; the picture shows the page without buttons.
   const greenRanking = block.greenValuationRanking ?? null;
-  const greenRankingImage = greenRanking
-    ? {
-        content: <GreenValuationRankingCard data={greenRanking} />,
-        width: 560,
-        fileName: greenValuationRankingImageFileName(greenRanking.valuedOnJalali),
-      }
-    : undefined;
+  const greenRankingImage = greenRanking ? greenValuationRankingPicture(greenRanking) : undefined;
   // Feature 187: the fund category list replaces its text on screen; the picture shows the first page.
   const fundCategoryList = block.fundCategoryList ?? null;
   const fundCategoryImage = fundCategoryList
-    ? {
-        content: <FundCategoryListCard data={fundCategoryList} />,
-        width: 560,
-        fileName: fundCategoryListImageFileName(
-          fundCategoryList.categoryLabel,
-          fundCategoryList.pricesAsOfJalali,
-        ),
-      }
+    ? fundCategoryListPicture(fundCategoryList)
     : undefined;
   const financialStatementAnalysis = block.financialStatementAnalysisResult;
   const dailyTradesSource = "منبع: آمار معاملات روزانه";

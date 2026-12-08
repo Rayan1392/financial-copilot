@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import categoryListRequest from "./fund-category-list-request.json";
 import { answerPictureContent, type AnswerPictureRequest } from "../answer-picture";
 import { gaugePictureWidth, type ValuationGaugeCardsResult } from "@/lib/chat/valuation-gauges";
 import {
@@ -28,7 +29,28 @@ describe("answer picture for Telegram (Feature 191 change «valuation-gauge-imag
 
   it("rejects an unknown kind", () => {
     expect(() =>
-      answerPictureContent({ kind: "fundPortfolio" } as unknown as AnswerPictureRequest),
+      answerPictureContent({ kind: "optionAnalytics" } as unknown as AnswerPictureRequest),
     ).toThrow(expect.objectContaining({ code: "UnknownKind" }));
+  });
+
+  it("draws a card from the JSON the API sends, at the card picture width", () => {
+    // Written by the C# FundCategories187Tests.SampleCard() through the API's request builder.
+    const picture = answerPictureContent(categoryListRequest as AnswerPictureRequest);
+
+    expect(picture.width).toBe(560);
+  });
+
+  it.each([
+    "fundPortfolio",
+    "fundHolders",
+    "majorShareholders",
+    "shareholderHoldings",
+    "greenValueBuyers",
+    "greenValuationRanking",
+    "fundCategoryList",
+  ])("rejects a %s card the web parser does not accept", (kind) => {
+    expect(() =>
+      answerPictureContent({ kind, card: { unexpected: true } } as AnswerPictureRequest),
+    ).toThrow(expect.objectContaining({ code: "NotRenderable" }));
   });
 });

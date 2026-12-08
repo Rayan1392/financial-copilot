@@ -80,7 +80,7 @@ settings (Gemini, OpenAI GPT, …). It also lowers support load (F192) by answer
 ## Out Of Scope
 
 - Telegram `/guide` (phase 2, own change folder; needs gateway redeploy) → `specs/backlog.md`.
-- Admin review page `/admin/help-assistant` (phase 2; v1 reads the table via SQL/admin log) → backlog.
+- Admin review page (phase 2) → done in `changes/admin-review` (2026-12-08): /admin section «دستیار راهنما» with four tabs.
 - Anonymous use, native Gemini `generateContent` adapter, explicit context caching, RAG/embeddings, streaming.
 - Any change to the analysis chat's routing, capabilities, billing or replies (except slice 4's internal delegation,
   whose output contract is unchanged).

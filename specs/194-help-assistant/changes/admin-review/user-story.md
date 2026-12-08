@@ -125,15 +125,15 @@ navigation. Labels as in the mockups.
 
 ## Acceptance Criteria
 
-- [ ] AC-1 A new exchange stores UserId, PagePaths, Attempts (2 after one region-403 retry) and FailureReason on failure.
-- [ ] AC-2 List filters (range, text, result, feedback, channel, user, slow) each narrow the result; chip counts match.
-- [ ] AC-3 Range > 90 days or page size > 100 → 400; non-admin → 403.
-- [ ] AC-4 Detail shows full texts, cited page labels, attempts, tokens and the user's other questions.
-- [ ] AC-5 Summary numbers match a hand-built fixture (totals, shares, p50/p95, daily series in Tehran days).
-- [ ] AC-6 Gaps group «چطور اشتراکم رو منتقل کنم؟» and «چطور اشتراکم رو منتقل کنم» together.
-- [ ] AC-7 Sections are tabs, tab kept in URL; no stacked long page.
-- [ ] AC-8 Screenshots of the four tabs (desktop) and the questions tab + drawer on a 390 px phone in the PR.
-- [ ] AC-9 Old rows (no new columns) render with «—» and never break a tab.
+- [x] AC-1 A new exchange stores UserId, PagePaths, Attempts (2 after one region-403 retry) and FailureReason on failure.
+- [x] AC-2 List filters (range, text, result, feedback, channel, user, slow) each narrow the result; chip counts match.
+- [x] AC-3 Range > 90 days or page size > 100 → 400; non-admin → 403.
+- [x] AC-4 Detail shows full texts, cited page labels, attempts, tokens and the user's other questions.
+- [x] AC-5 Summary numbers match a hand-built fixture (totals, shares, p50/p95, daily series in Tehran days).
+- [x] AC-6 Gaps group «چطور اشتراکم رو منتقل کنم؟» and «چطور اشتراکم رو منتقل کنم» together.
+- [x] AC-7 Sections are tabs, tab kept in URL; no stacked long page.
+- [x] AC-8 Screenshots of the four tabs (desktop) and the questions tab + drawer on a 390 px phone in the PR.
+- [x] AC-9 Old rows (no new columns) render with «—» and never break a tab.
 
 ## Assumptions
 

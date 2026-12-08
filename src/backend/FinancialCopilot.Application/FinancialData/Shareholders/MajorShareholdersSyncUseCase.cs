@@ -63,10 +63,14 @@ public sealed class MajorShareholdersSyncUseCase(
         var started = timeProvider.GetUtcNow();
         var instruments = await catalog.ListOrdinarySharesAsync(cancellationToken);
         var failures = new List<ShareholderInstrumentFailure>();
-        if (onlyWaiting && instruments.Count > 0 && run.Publication?.AfterSession is { } waitingFor)
+        // BUG-126 follow-up: a waiting-only run needs the session to tell held shares from waiting ones; without it, it
+        // reads nothing rather than every share.
+        if (onlyWaiting && instruments.Count > 0)
         {
-            var held = await snapshots.ListHeldThroughAsync(waitingFor, cancellationToken);
-            instruments = instruments.Where(instrument => !held.Contains(instrument.InstrumentCode)).ToArray();
+            var held = run.Publication?.AfterSession is { } waitingFor
+                ? await snapshots.ListHeldThroughAsync(waitingFor, cancellationToken)
+                : null;
+            instruments = held is null ? [] : instruments.Where(instrument => !held.Contains(instrument.InstrumentCode)).ToArray();
             if (instruments.Count == 0)
             {
                 await runs.CompleteAsync(run.Id, ShareholderSyncStatus.Completed, ShareholderRunCounts.None, run.Publication, null,

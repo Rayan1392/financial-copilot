@@ -8,8 +8,7 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { subscribeToAuthChanges } from "@/integrations/financial-copilot/auth";
-import { useQueryClient } from "@tanstack/react-query";
+import { AuthSync } from "@/components/app/auth-sync";
 import { ThemeInitializer } from "@/components/app/theme-toggle";
 import { PwaRuntime } from "@/lib/pwa/update-toast";
 import { applyExperienceOverride } from "@/lib/experience/client";
@@ -122,19 +121,6 @@ function RootShell({ children }: { children: React.ReactNode }) {
 /** Applies a one-shot `?experience=mobile|desktop` choice on any page (spec §7.5). */
 function ExperienceOverride() {
   useEffect(() => applyExperienceOverride(), []);
-  return null;
-}
-
-function AuthSync() {
-  const router = useRouter();
-  const qc = useQueryClient();
-  useEffect(() => {
-    return subscribeToAuthChanges(() => {
-      qc.clear();
-      router.invalidate();
-    });
-  }, [router, qc]);
-
   return null;
 }
 

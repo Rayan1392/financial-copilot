@@ -69,6 +69,11 @@ describe("AccountMenu", () => {
       "href",
       "/telegram-link",
     );
+    // Feature 192: the support page.
+    expect(screen.getByRole("menuitem", { name: "پشتیبانی و ارتباط با ما" })).toHaveAttribute(
+      "href",
+      "/support?source=desktop",
+    );
     expect(screen.queryByRole("menuitem", { name: "پنل مدیریت" })).not.toBeInTheDocument();
     expect(screen.getByText("۶۶۴ از ۲٬۶۰۰")).toBeInTheDocument();
     // The credit row leads to the account page (plan, expiry, purchases, top-up guidance).

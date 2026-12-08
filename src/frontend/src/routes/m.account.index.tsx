@@ -23,6 +23,7 @@ import {
   OptionPracticeIcon,
   SecurityIcon,
   SignOutIcon,
+  SupportIcon,
   TelegramIcon,
 } from "@/components/mobile/icons";
 import { IosInstallSheet } from "@/components/mobile/ios-install-sheet";
@@ -39,6 +40,7 @@ import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availab
 import { MARKET_GUIDE_TITLE } from "@/lib/market-guide/catalog";
 import { PRODUCT_GUIDE_TITLE } from "@/lib/product-guide/guide";
 import { PRACTICE_TITLE } from "@/lib/option-practice/wording";
+import { SUPPORT_TITLE } from "@/lib/support/channels";
 
 export const Route = createFileRoute("/m/account/")({
   head: () => ({ meta: [{ title: "حساب کاربری — ساپیو" }] }),
@@ -149,6 +151,13 @@ function MobileAccount() {
             <Link to="/guide" search={{ source: "mobile" }} className={ROW}>
               <IconTile icon={ProductGuideIcon} />
               <span className="flex-1">{PRODUCT_GUIDE_TITLE}</span>
+              {chevron}
+            </Link>
+          </li>
+          <li>
+            <Link to="/support" search={{ source: "mobile" }} className={ROW}>
+              <IconTile icon={SupportIcon} />
+              <span className="flex-1">{SUPPORT_TITLE}</span>
               {chevron}
             </Link>
           </li>

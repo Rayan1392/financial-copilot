@@ -9,7 +9,7 @@ namespace FinancialCopilot.Application.AI.ProductGuide;
 public static class ProductGuideContent
 {
     /// <summary>Changes when the hand-written content changes; shown in logs and the API response.</summary>
-    public const string Version = "2026-12-06";
+    public const string Version = "2026-12-08";
 
     public const string Title = "راهنمای ساپیو";
 
@@ -123,11 +123,14 @@ public static class ProductGuideContent
             ]),
 
         new("support", "پیام‌ها و پشتیبانی",
-            "درخواست پشتیبانی بفرستید و پاسخ را در همان گفت‌وگو پیگیری کنید.",
-            [new("پیام‌ها", "/messages")],
+            "از سه راه رسمی بپرسید: پیام در ساپیو، تلگرام پشتیبانی یا دایرکت اینستاگرام.",
+            [new("پیام‌ها", "/messages"), new(SupportChannels.Title, SupportChannels.PagePath)],
             [
-                "از منوی حساب، «پیام‌ها» را باز کنید.",
-                "«درخواست جدید» را بزنید و موضوع و شرح درخواست را بنویسید."
+                "پیام در ساپیو: از منوی حساب، «پیام‌ها» را باز کنید، «درخواست جدید» را بزنید و موضوع و شرح درخواست را بنویسید؛ پاسخ در همان گفت‌وگو می‌آید.",
+                $"تلگرام: به اکانت پشتیبانی ساپیو {SupportChannels.TelegramHandle} پیام بدهید.",
+                $"اینستاگرام: در دایرکت پیج {SupportChannels.InstagramHandle} بپرسید.",
+                "اگر نمی‌توانید وارد حساب شوید، از تلگرام یا اینستاگرام بپرسید؛ پیوند هر دو زیر فرم ورود هم هست.",
+                "پشتیبانی ساپیو هرگز گذرواژه، کد تأیید یا اطلاعات کارت بانکی نمی‌خواهد."
             ]),
 
         new("guides", "راهنماها و تازه‌ها",

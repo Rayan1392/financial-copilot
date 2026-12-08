@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OwnProfile } from "@/integrations/financial-copilot/auth";
@@ -254,17 +254,41 @@ describe("ChatHeader account placement", () => {
     }
   });
 
-  it("shows the same visible text as the accessible name on the main links", async () => {
+  it("shows icons only and names each item in a hint on keyboard focus", async () => {
     getOwnProfile.mockResolvedValue(profile(null));
     const { client } = renderWithClient(<ChatHeader />);
 
     await settled(client);
+    const nav = screen.getByRole("navigation", { name: "ناوبری اصلی" });
     for (const name of ["خانه", "دیده‌بان", "اطلاعیه‌های کدال"]) {
-      expect(within(screen.getByRole("link", { name })).getByText(name)).toHaveClass(
-        "hidden",
-        "@3xl:inline",
-      );
+      const link = within(nav).getByRole("link", { name });
+      expect(link).toHaveTextContent("");
+      expect(link).not.toHaveAttribute("title");
     }
+
+    // Radix positions the hint with a ResizeObserver, which jsdom lacks.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    act(() => screen.getByRole("link", { name: "دیده‌بان" }).focus());
+    const hint = await screen.findByRole("tooltip");
+    expect(hint).toHaveTextContent("دیده‌بان");
+    vi.unstubAllGlobals();
+  });
+
+  it("marks the active page with a dot, not colour alone", async () => {
+    getOwnProfile.mockResolvedValue(profile(null));
+    const { client } = renderWithClient(<ChatHeader />);
+
+    await settled(client);
+    const dots = screen.getAllByTestId("header-active-dot");
+    expect(dots).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "خانه" })).toContainElement(dots[0]);
   });
 
   it("shows the brand only where no sidebar carries it", async () => {
@@ -287,7 +311,7 @@ describe("ChatHeader account placement", () => {
 
     await settled(client);
     const toggle = screen.getByRole("button", { name: "تغییر به تم روشن" });
-    expect(toggle).toHaveAttribute("title", "تغییر به تم روشن");
+    expect(toggle).not.toHaveAttribute("title");
     expect(toggle).toHaveTextContent("");
   });
 });

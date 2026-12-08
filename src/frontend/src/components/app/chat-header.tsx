@@ -1,18 +1,22 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
-  BookOpen,
-  CircleHelp,
-  Eye,
-  FileSearch,
-  FileText,
-  Home,
-  Settings,
-  Smartphone,
-} from "lucide-react";
+  Binoculars,
+  BookOpenText,
+  DeviceMobile,
+  FileMagnifyingGlass,
+  GearSix,
+  House,
+  Moon,
+  Newspaper,
+  Question,
+  Sun,
+  type Icon,
+} from "@phosphor-icons/react";
 import { HeaderAccount } from "@/components/app/header-account";
+import { HeaderHint, HeaderHintProvider } from "@/components/app/header-hint";
 import { SapioMark } from "@/components/app/sapio-mark";
-import { ThemeToggle } from "@/components/app/theme-toggle";
+import { useTheme } from "@/components/app/theme-toggle";
 import {
   adminPermissions,
   canAccessAdmin,
@@ -26,49 +30,104 @@ import { useExperienceSwitch } from "@/lib/experience/use-experience-switch";
 import { MARKET_GUIDE_TITLE } from "@/lib/market-guide/catalog";
 import { PRODUCT_GUIDE_TITLE } from "@/lib/product-guide/guide";
 
-const NAV_ITEM_BASE =
-  "group flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl px-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40";
-const NAV_ITEM_IDLE = "text-muted-foreground hover:bg-emerald-soft/60 hover:text-emerald";
-const NAV_ITEM_ACTIVE = "bg-emerald-soft/70 text-emerald";
-const ICON_CLASS = "size-5 shrink-0 transition-transform group-hover:scale-105";
+/*
+ * Icon-only header buttons, sized by the header's own width (container queries, not the viewport):
+ * 44px with a 24px icon from 48rem, 40px/22px from 42rem, and 36px/20px below that, where both side
+ * panels squeeze the header to ~416px at a 1024px viewport and an admin sees nine buttons.
+ */
+const ITEM_BASE =
+  "group relative flex size-9 shrink-0 items-center justify-center rounded-2xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/50 @2xl:size-10 @3xl:size-11";
+const ITEM_IDLE = "text-muted-foreground hover:bg-surface-2 hover:text-foreground";
+const ITEM_ACTIVE = "bg-emerald-soft text-emerald ring-1 ring-inset ring-emerald/25";
+const ICON_CLASS =
+  "size-5 shrink-0 transition-transform duration-200 ease-out group-hover:-translate-y-0.5 @2xl:size-[22px] @3xl:size-6";
+
+/** Small dot under the active icon, so the current page reads without colour alone. */
+function ActiveDot() {
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="header-active-dot"
+      className="absolute inset-x-0 bottom-1 mx-auto size-1 rounded-full bg-emerald"
+    />
+  );
+}
 
 /**
- * One header destination. The visible label and the accessible name are the same text, so the
- * spoken name always matches what is on screen. The label shows when the header itself is at least
- * 48rem wide (a container query, not the viewport): with both side panels open a 1024px viewport
- * leaves the header only ~416px. TanStack sets aria-current="page" on the active link, and
- * activeProps gives it the highlighted style.
+ * One header destination: an icon with its name as the accessible name (aria-label) and as the hover
+ * and focus hint. TanStack sets aria-current="page" on the active link; the active one gets the filled
+ * icon, the tinted background and a dot.
  */
 function HeaderNavLink({
   to,
   label,
-  icon,
+  icon: IconComponent,
   search,
-  showLabel = false,
   exact = false,
 }: {
   to: LinkProps["to"];
   label: string;
-  icon: ReactNode;
+  icon: Icon;
   search?: LinkProps["search"];
-  showLabel?: boolean;
   exact?: boolean;
 }) {
   return (
-    <Link
-      to={to}
-      search={search}
-      activeOptions={{ exact, includeSearch: false }}
-      className={NAV_ITEM_BASE}
-      inactiveProps={{ className: NAV_ITEM_IDLE }}
-      activeProps={{ className: NAV_ITEM_ACTIVE }}
-      aria-label={label}
-      title={label}
-    >
-      {icon}
-      {showLabel && <span className="hidden whitespace-nowrap @3xl:inline">{label}</span>}
-    </Link>
+    <HeaderHint label={label}>
+      <Link
+        to={to}
+        search={search}
+        activeOptions={{ exact, includeSearch: false }}
+        className={ITEM_BASE}
+        inactiveProps={{ className: ITEM_IDLE }}
+        activeProps={{ className: ITEM_ACTIVE }}
+        aria-label={label}
+      >
+        {({ isActive }) => (
+          <>
+            <IconComponent
+              aria-hidden="true"
+              weight={isActive ? "fill" : "duotone"}
+              className={ICON_CLASS}
+            />
+            {isActive && <ActiveDot />}
+          </>
+        )}
+      </Link>
+    </HeaderHint>
   );
+}
+
+function HeaderIconButton({
+  label,
+  icon: IconComponent,
+  onClick,
+  iconClassName = "",
+}: {
+  label: string;
+  icon: Icon;
+  onClick: () => void;
+  iconClassName?: string;
+}) {
+  return (
+    <HeaderHint label={label}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={`${ITEM_BASE} ${ITEM_IDLE}`}
+        aria-label={label}
+      >
+        <IconComponent
+          aria-hidden="true"
+          weight="duotone"
+          className={`${ICON_CLASS} ${iconClassName}`}
+        />
+      </button>
+    </HeaderHint>
+  );
+}
+
+function GroupDivider() {
+  return <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-hairline @2xl:block" />;
 }
 
 /**
@@ -79,6 +138,7 @@ export function ChatHeader({ withSidebar = false }: { withSidebar?: boolean }) {
   const [showAdmin, setShowAdmin] = useState(false);
   const [showMonthlyBackfill, setShowMonthlyBackfill] = useState(false);
   const { switchToMobile } = useExperienceSwitch();
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     const updateAccess = () => {
@@ -94,7 +154,7 @@ export function ChatHeader({ withSidebar = false }: { withSidebar?: boolean }) {
   }, []);
 
   return (
-    <header className="@container h-16 border-b border-hairline flex items-center justify-between gap-3 px-4 sm:px-6 flex-shrink-0">
+    <header className="@container h-16 border-b border-hairline flex items-center justify-between gap-2 px-3 sm:gap-3 xl:px-6 flex-shrink-0">
       <div className="flex min-w-0 items-center gap-4">
         <HeaderAccount />
         <Link
@@ -107,68 +167,48 @@ export function ChatHeader({ withSidebar = false }: { withSidebar?: boolean }) {
           <span className="hidden text-base font-bold sm:inline">ساپیو</span>
         </Link>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <nav aria-label="ناوبری اصلی" className="flex items-center gap-1">
-          <HeaderNavLink
-            to="/chat"
-            exact
-            label="خانه"
-            showLabel
-            icon={<Home className={ICON_CLASS} />}
-          />
-          <HeaderNavLink
-            to="/followed-symbols"
-            label="دیده‌بان"
-            showLabel
-            icon={<Eye className={ICON_CLASS} />}
-          />
-          <HeaderNavLink
-            to="/disclosures"
-            label="اطلاعیه‌های کدال"
-            showLabel
-            icon={<FileText className={ICON_CLASS} />}
-          />
-          <HeaderNavLink
-            to="/market-guide"
-            search={{ source: "desktop" }}
-            label={MARKET_GUIDE_TITLE}
-            icon={<BookOpen className={ICON_CLASS} />}
-          />
-          <HeaderNavLink
-            to="/guide"
-            search={{ source: "desktop" }}
-            label={PRODUCT_GUIDE_TITLE}
-            icon={<CircleHelp className={ICON_CLASS} />}
-          />
-          {showMonthlyBackfill && (
+      <HeaderHintProvider delayDuration={250} skipDelayDuration={400}>
+        <div className="flex shrink-0 items-center gap-0 @3xl:gap-1">
+          <nav
+            aria-label="ناوبری اصلی"
+            className="flex items-center gap-0 rounded-[1.25rem] border border-hairline bg-surface/60 p-0.5 @2xl:gap-0.5 @2xl:p-1 @3xl:gap-1"
+          >
+            <HeaderNavLink to="/chat" exact label="خانه" icon={House} />
+            <HeaderNavLink to="/followed-symbols" label="دیده‌بان" icon={Binoculars} />
+            <HeaderNavLink to="/disclosures" label="اطلاعیه‌های کدال" icon={Newspaper} />
+            <GroupDivider />
             <HeaderNavLink
-              to="/getCompanyId"
-              label="دریافت تولید و فروش"
-              icon={<FileSearch className={ICON_CLASS} />}
+              to="/market-guide"
+              search={{ source: "desktop" }}
+              label={MARKET_GUIDE_TITLE}
+              icon={BookOpenText}
             />
-          )}
-          {showAdmin && (
             <HeaderNavLink
-              to="/admin"
-              label="پنل مدیریت"
-              icon={
-                <Settings className="size-5 shrink-0 transition-transform group-hover:rotate-12" />
-              }
+              to="/guide"
+              search={{ source: "desktop" }}
+              label={PRODUCT_GUIDE_TITLE}
+              icon={Question}
             />
-          )}
-        </nav>
-        <span aria-hidden="true" className="mx-1 hidden h-7 w-px bg-hairline sm:block" />
-        <button
-          type="button"
-          onClick={switchToMobile}
-          className={`${NAV_ITEM_BASE} ${NAV_ITEM_IDLE}`}
-          aria-label="نسخه موبایل"
-          title="نسخه موبایل"
-        >
-          <Smartphone className={ICON_CLASS} />
-        </button>
-        <ThemeToggle />
-      </div>
+            {(showMonthlyBackfill || showAdmin) && <GroupDivider />}
+            {showMonthlyBackfill && (
+              <HeaderNavLink
+                to="/getCompanyId"
+                label="دریافت تولید و فروش"
+                icon={FileMagnifyingGlass}
+              />
+            )}
+            {showAdmin && <HeaderNavLink to="/admin" label="پنل مدیریت" icon={GearSix} />}
+          </nav>
+          <GroupDivider />
+          <HeaderIconButton label="نسخه موبایل" icon={DeviceMobile} onClick={switchToMobile} />
+          <HeaderIconButton
+            label={theme === "dark" ? "تغییر به تم روشن" : "تغییر به تم تیره"}
+            icon={theme === "dark" ? Sun : Moon}
+            onClick={toggleTheme}
+            iconClassName={theme === "dark" ? "group-hover:rotate-45" : "group-hover:-rotate-12"}
+          />
+        </div>
+      </HeaderHintProvider>
     </header>
   );
 }

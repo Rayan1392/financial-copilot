@@ -1201,8 +1201,14 @@ public static class ServiceCollectionExtensions
             // Feature 186: the guide answer on the generic non-answer; a model call only while ProductGuide:Enabled is true.
             services.AddSingleton<FinancialCopilot.Application.AI.ProductGuide.IProductGuideUsageCounter,
                 FinancialCopilot.Application.AI.ProductGuide.InMemoryProductGuideUsageCounter>();
-            services.AddScoped<FinancialCopilot.Application.AI.ProductGuide.IProductGuideAnswerModel,
-                FinancialCopilot.Application.AI.ProductGuide.LlmProductGuideAnswerModel>();
+            // Feature 194 slice 4: the help engine once its primary provider has a key, else the chat's model path.
+            services.AddScoped<FinancialCopilot.Application.AI.ProductGuide.LlmProductGuideAnswerModel>();
+            services.AddScoped<FinancialCopilot.Application.AI.ProductGuide.HelpEngineProductGuideAnswerModel>();
+            services.AddScoped<FinancialCopilot.Application.AI.ProductGuide.IProductGuideAnswerModel>(provider =>
+                new FinancialCopilot.Application.AI.ProductGuide.ProductGuideAnswerModelSelector(
+                    provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>(),
+                    provider.GetRequiredService<FinancialCopilot.Application.AI.ProductGuide.HelpEngineProductGuideAnswerModel>,
+                    provider.GetRequiredService<FinancialCopilot.Application.AI.ProductGuide.LlmProductGuideAnswerModel>));
             services.AddScoped<FinancialCopilot.Application.AI.ProductGuide.ProductGuideFallbackHandler>();
             services.AddScoped<FinancialCopilotWorkflowDefinition>();
             services.AddScoped<IAiQueryOrchestrationService,

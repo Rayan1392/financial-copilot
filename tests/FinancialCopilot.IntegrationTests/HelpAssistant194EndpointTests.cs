@@ -234,3 +234,22 @@ public sealed class RecordingHelpLog : IHelpAssistantInteractionLog
 
     public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) => Task.FromResult(0);
 }
+
+/// <summary>Feature 194 slice 4: with a helper key, the chat's guide answer (Feature 186) is wired to the help engine.</summary>
+public sealed class HelpAssistant194ProductGuideWiringTests(HelpAssistant194ApiFactory factory) : IClassFixture<HelpAssistant194ApiFactory>
+{
+    [Fact]
+    public async Task GuideAnswerModel_CallsTheHelpEngineWhenTheHelperHasAKey()
+    {
+        using var scope = factory.Services.CreateScope();
+        var model = scope.ServiceProvider.GetService<FinancialCopilot.Application.AI.ProductGuide.IProductGuideAnswerModel>();
+        Assert.NotNull(model);
+        var guide = scope.ServiceProvider.GetRequiredService<FinancialCopilot.Application.AI.ProductGuide.IProductGuideDocument>().Read();
+        factory.Model.Next = """{"disposition":"NotAboutSapio","answer":"","pagePaths":[]}""";
+
+        var reply = await model.AnswerAsync("قیمت طلا؟", guide, Guid.NewGuid(), "corr-194-s4", CancellationToken.None);
+
+        Assert.Equal(FinancialCopilot.Application.AI.ProductGuide.ProductGuideDisposition.NotAboutSapio, reply.Disposition);
+        Assert.Contains(factory.Model.Calls, messages => messages[^1].Text.Contains("قیمت طلا؟", StringComparison.Ordinal));
+    }
+}

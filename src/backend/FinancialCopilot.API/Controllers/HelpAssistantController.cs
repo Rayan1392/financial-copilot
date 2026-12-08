@@ -99,6 +99,7 @@ public sealed class AdminHelpAssistantController(
             allowance.GlobalUsedToday(),
             options.GlobalDailyLimit,
             view.Hash,
-            view.Text.Length));
+            view.Text.Length,
+            FinancialCopilot.Application.AI.ProductGuide.ProductGuideAnswerModelSelector.UsesHelpEngine(options)));
     }
 }

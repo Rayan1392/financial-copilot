@@ -74,10 +74,14 @@ Alternative (Gate A text): move all guide content to backend Markdown and make t
 
 ### 4. F186 delegation (slice 4, PR 4)
 
-- [ ] 4.1 `LlmProductGuideAnswerModel` calls the help engine's model port (single turn, F186's own schema and
-      allowance); remove its use of `IAiModelExecutionService`; F186 tests unchanged and green (AC-10).
-- [ ] 4.2 Mark `ProductGuide:Model/ProviderKey/ReasoningEffort` obsolete (ignored with a start-up warning), update
-      `.env.example` and docs.
+- [x] 4.1 `LlmProductGuideAnswerModel` calls the help engine's model port (single turn, F186's own prompt, corpus,
+      output rules and allowance); F186 tests unchanged and green (AC-10). **Owner's choice 2026-12-08 (card «وقتی کلید
+      دستیار تنظیم شد»):** `ProductGuideAnswerModelSelector` uses the help engine only once `HelpAssistant:Primary` has
+      an ApiKey (and a known provider); until then F186 keeps the chat's `IAiModelExecutionService` path, so a release
+      changes nothing in prod by itself. Fallback once on a retryable failure; the helper's allowance, breaker and log
+      are not touched. Admin `GET api/admin/help-assistant/provider` shows `productGuideUsesHelpEngine`.
+- [x] 4.2 `ProductGuide:Model/ProviderKey/ReasoningEffort` are documented as applying only while the helper has no key
+      (not removed, per the choice above); `.env.example` and docs updated.
 
 ## Tests
 

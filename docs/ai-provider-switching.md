@@ -127,6 +127,11 @@ Diagnostics: `GET /api/admin/help-assistant/provider` (data admin) shows provide
 calls today and the corpus hash, never the key. Every call writes one `HelpAssistantInteractions` row (tokens, cached
 tokens, latency, outcome) and one structured log line «Help assistant …».
 
+Chat guide answer (Feature 186): once `HELP_ASSISTANT_API_KEY` is set (with a known provider), the chat's guide
+answer for Unsupported turns runs on the helper's provider and model too, even while `HELP_ASSISTANT_ENABLED=false`;
+its prompt, 20/day allowance and timeout stay Feature 186's. With no key it keeps the chat's model path
+(`PRODUCT_GUIDE_MODEL`). The admin endpoint's `productGuideUsesHelpEngine` says which one is active.
+
 Corpus: the product guide (`/guide`, rendered by the API) plus the frontend guides (`/options-guide`, `/funds-guide`,
 `/hedge-guide`, `/market-guide`, `/support`) from the embedded file
 `Application/AI/HelpAssistant/Corpus/frontend-guides.generated.md`. **After changing a frontend guide's content run

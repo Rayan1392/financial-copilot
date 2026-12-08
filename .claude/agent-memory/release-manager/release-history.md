@@ -3,6 +3,11 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.83.0
+
+- Released on 2026-12-08 (MINOR by the owner's rule). Feature 193 follow-up (PR #83): `public/BingSiteAuth.xml`
+  (Bing Webmaster ownership file) + `_headers` entry. Frontend static file only. Tag pushed by the owner.
+
 ## Release 1.82.0
 
 - Released on 2026-12-08 (MINOR by the owner's rule; Fixed only). BUG-130 / Feature 188 change «hedge-answer-clarity»

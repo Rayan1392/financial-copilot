@@ -773,6 +773,83 @@ public sealed class OptionHedge188UseCaseAndChatTests
         }
     }
 
+    // Change «hedge-targets» (BUG-131): 10,000 units of اهرم bought at 120,000 (today 111,000), loss target from entry.
+    private static Task<OptionHedgeOutcome> TargetAnswer(long budgetRial, decimal percent) =>
+        FundUseCase().ExecuteAsync(new OptionHedgeQuery("اهرم", new OptionHedgeHolding(10_000), 120_000, budgetRial,
+            new OptionHedgeLossLimitInput(percent, null, HedgeBaseline.Entry)), default);
+
+    [Fact]
+    public async Task TargetMetWithinBudget_IsTheMainPlan_AndTheShownExpiry()
+    {
+        var a = (await TargetAnswer(10_000_000, 20m)).Analysis!;
+        var insight = a.Insight!;
+
+        Assert.Equal(OptionHedgeDisplayReasons.NearestMeetingTarget, insight.DisplayReason);
+        var shown = insight.Expiries.Single(expiry => expiry.Expiry == insight.DisplayExpiry);
+        Assert.Equal(OptionHedgeTargetStatuses.Met, shown.Target!.Status);
+        Assert.Equal(shown.Target.TargetPlan!.Legs, shown.MainPlan!.Legs);
+        Assert.True(shown.MainPlan.CashRial <= 10_000_000);
+        var loss = shown.MainPlan.WorstCase.Single(outcome => outcome.Baseline == OptionHedgeCodes.Entry);
+        Assert.True(loss.PercentOfBaseline <= 0.20m, loss.ToString());
+        Assert.Equal(0.075m, insight.Targets!.BaselineLossToday);
+
+        var text = OptionHedgeTextComposer.Compose(a);
+        Assert.Contains("هدف شما: حداکثر زیان ۲۰٪ نسبت به قیمت خرید ۱۲۰٬۰۰۰ ریال · بودجه ۱ میلیون تومان", text);
+        Assert.Contains("قیمت امروز ۷٫۵٪ زیر قیمت خرید است", text);
+        Assert.Contains("در این سررسید برآورده می‌شود: پول لازم امروز", text);
+        Assert.Contains("که هدف شما در آن برآورده می‌شود", text);
+        Assert.All(BannedWords, word => Assert.DoesNotContain(word, text));
+        await WriteFixtureAsync(a, "HEDGE_TARGETS_MET_OUT");
+    }
+
+    [Fact]
+    public async Task TargetAboveBudget_SaysTheBudgetLoss_AndWhatTheTargetNeeds()
+    {
+        var a = (await TargetAnswer(10_000_000, 15m)).Analysis!;
+        var insight = a.Insight!;
+        var shown = insight.Expiries.Single(expiry => expiry.Expiry == insight.DisplayExpiry);
+
+        Assert.Equal(OptionHedgeTargetStatuses.MetAboveBudget, shown.Target!.Status);
+        Assert.Equal("budget", shown.MainPlan!.Kind);
+        Assert.True(shown.Target.TargetPlan!.CashRial > 10_000_000);
+        var text = OptionHedgeTextComposer.Compose(a);
+        Assert.Contains("با بودجهٔ ۱ میلیون تومان حداکثر زیان در سررسید", text);
+        Assert.Contains("برای رسیدن به هدف پول لازم امروز", text);
+        Assert.Contains("بیشتر از بودجه", text);
+        await WriteFixtureAsync(a, "HEDGE_TARGETS_ABOVE_OUT");
+    }
+
+    [Fact]
+    public async Task UnreachableTarget_SaysTheLowestLoss_AndThatNoExpiryMeetsIt()
+    {
+        var a = (await TargetAnswer(50_000_000, 5m)).Analysis!;
+
+        Assert.All(a.Insight!.Expiries.Where(expiry => expiry.Target is not null),
+            expiry => Assert.Equal(OptionHedgeTargetStatuses.Unreachable, expiry.Target!.Status));
+        var text = OptionHedgeTextComposer.Compose(a);
+        Assert.Contains("در این سررسید با هیچ ترکیبی به هدف نمی‌رسد؛ کمترین زیان ممکن", text);
+        Assert.Contains("در هیچ سررسیدی هدف شما در بودجه برآورده نمی‌شود.", text);
+    }
+
+    [Fact]
+    public async Task ASmallBudget_WithNoUsefulPlan_StillAnswersTheTarget()
+    {
+        var a = (await TargetAnswer(2_000_000, 15m)).Analysis!;
+
+        Assert.Null(a.Insight!.DisplayExpiry);
+        var text = OptionHedgeTextComposer.Compose(a);
+        Assert.Contains("هدف شما: حداکثر زیان ۱۵٪", text);
+        Assert.Contains("برای رسیدن به هدف پول لازم امروز", text);
+    }
+
+    private static async Task WriteFixtureAsync(OptionHedgeAnalysis a, string variable)
+    {
+        if (Environment.GetEnvironmentVariable(variable) is not { Length: > 0 } path) return;
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase));
+        await File.WriteAllTextAsync(path, System.Text.Json.JsonSerializer.Serialize(a, options));
+    }
+
     // ── Fixtures ─────────────────────────────────────────────────────────────
 
     private static ProtectivePutHedgeUseCase UseCase(OptionMarketSnapshot? snapshot = null) =>

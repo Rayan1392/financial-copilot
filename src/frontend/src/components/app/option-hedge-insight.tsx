@@ -10,6 +10,7 @@ import {
   HEDGE_INSIGHT,
   HEDGE_VERDICT,
   displayReasonText,
+  targetLines,
   formatCount,
   formatPercentShort,
   formatRialPrice,
@@ -60,6 +61,7 @@ export function OptionHedgeInsightAnswer({
   const verdict = expiry.mainPlan && plan ? plan.verdict : "not_effective";
   const reasons = expiry.mainPlan && plan ? planReasons(plan, insight.policy) : expiry.shortfalls;
   const reasonLine = displayReasonText(insight, expiry.expiry);
+  const targets = targetLines(insight, expiry);
   const shorter = shorterExpiries(insight, expiry.expiry);
   const pickExpiry = (key: string) => {
     setExpiryKey(key);
@@ -77,6 +79,22 @@ export function OptionHedgeInsightAnswer({
           verdict={verdict}
           reasons={reasons}
         />
+
+        {targets.length > 0 && (
+          <div
+            className="space-y-1 rounded-lg border border-border bg-muted/30 px-2.5 py-2 text-xs leading-6"
+            data-testid="hedge-targets"
+          >
+            {targets.map((line, index) => (
+              <p
+                key={index}
+                className={index === 0 ? "font-medium text-foreground" : "text-foreground"}
+              >
+                {line}
+              </p>
+            ))}
+          </div>
+        )}
 
         {reasonLine && (
           <div className="space-y-1.5 text-xs leading-6" data-testid="hedge-expiry-reason">
@@ -97,6 +115,7 @@ export function OptionHedgeInsightAnswer({
                     formatTomanShort(item.mainPlan!.cashRial),
                     maxLossText(item.mainPlan!),
                   )}
+                  {item.target?.status === "met" && HEDGE_INSIGHT.shorterMeetsTarget}
                 </span>
                 {!picture && (
                   <button

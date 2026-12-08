@@ -56,6 +56,7 @@ public static class OptionHedgeWording
     public const string TargetNoBudgetPlan = "با بودجهٔ {0} هیچ ترکیبی خریدنی نیست.";
     public const string BudgetPlanLine = "با بودجهٔ {0}: پول لازم امروز {1} · حداکثر زیان در سررسید {2}.";
     public const string TargetNowhere = "در هیچ سررسیدی هدف شما در بودجه برآورده نمی‌شود.";
+    public const string ShorterMeetsTarget = " · هدف شما برآورده می‌شود";
     public const string AlreadyBelowEntry = "قیمت امروز {0} زیر قیمت خرید است؛ این زیان پیش از پوشش وجود دارد.";
     public const string Shorter = "سررسید کوتاه‌تر {0} ({1} روز، {2}): پول لازم امروز {3} · حداکثر زیان در سررسید {4}";
     public const string Breakeven = "پوشش از ریزش بیش از {0} به بعد سود می‌دهد.";
@@ -148,7 +149,7 @@ public static class OptionHedgeWording
             Plan, Leg, Floor, Cash, MaxLossPartial, CostIfUnchanged, NoMaxLoss, DropsTitle, Drop, Reduction, Increase, NoChange,
             DisplayReasonTarget, DisplayReasonTargetNearest, TargetTitle, TargetBudget, BudgetTitle, BaselineEntry, BaselineCurrent,
             TargetMet, TargetMetAboveBudget, TargetUnreachable, TargetUndetermined, TargetNoBudgetPlan, BudgetPlanLine, TargetNowhere,
-            AlreadyBelowEntry,
+            AlreadyBelowEntry, ShorterMeetsTarget,
             DisplayReasonEffective, DisplayReasonLimited, DisplayReasonNearestEffective, DisplayReasonNearestLimited, Shorter, Breakeven, WideSpread, Strongest, EntryTitle, CapitalByMainPlan,
             CapitalByOtherPlan, CapitalPossible, CapitalNotPossible, CapitalNotPossibleNoFigure, CapitalNotDetermined, ProfitKept,
             ProfitTitle, ProfitFull, ProfitFullNoFigure, ProfitFullNotPossible, ProfitFullNotDetermined, NoProfit, OtherExpiries,
@@ -212,6 +213,7 @@ public static class OptionHedgeTextComposer
             if (reference is not null)
             {
                 AppendReasons(builder, a, reference.Shortfalls, insight.Policy);
+                AppendTargets(builder, insight, reference);
                 var strongest = reference.Strongest!;
                 builder.AppendLine(Format(OptionHedgeWording.Strongest, LongDate(reference.Expiry), Percent(strongest.StressReduction),
                     Percent(insight.Policy.StressDrop), Toman(strongest.CostIfUnchangedRial), Percent(strongest.AnnualCostRatio)));
@@ -280,7 +282,8 @@ public static class OptionHedgeTextComposer
         {
             var plan = shorter.MainPlan!;
             builder.AppendLine(Format(OptionHedgeWording.Shorter, LongDate(shorter.Expiry), Number(shorter.DaysToExpiry),
-                OptionHedgeWording.Verdicts.GetValueOrDefault(shorter.Verdict, shorter.Verdict), Toman(plan.CashRial), MaxLoss(plan)));
+                OptionHedgeWording.Verdicts.GetValueOrDefault(shorter.Verdict, shorter.Verdict), Toman(plan.CashRial), MaxLoss(plan))
+                + (shorter.Target?.Status == OptionHedgeTargetStatuses.Met ? OptionHedgeWording.ShorterMeetsTarget : string.Empty));
         }
     }
 

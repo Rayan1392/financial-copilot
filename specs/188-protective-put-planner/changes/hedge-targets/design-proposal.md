@@ -1,6 +1,6 @@
 # Change: hedge answer honours entry price, budget and a maximum-loss target (BUG-131)
 
-Status: Proposed — not approved (Gate A+B requested 2026-12-08)
+Status: Approved 2026-12-08 (Gate A+B card «تأیید طرح و برنامه», OQ-445..447 as proposed). Owner addition 2026-12-08: a question without its symbol is understood, the symbol is asked and the rest kept. Implemented: all plan steps; release v1.83.0.
 
 ## Feature Folder   `188-protective-put-planner/changes/hedge-targets`
 ## Layers / Area    backend|frontend · AI|FinancialData

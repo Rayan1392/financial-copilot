@@ -112,16 +112,16 @@ Static links only: no new outbound call, storage, switch or migration. Rollback 
 
 ## Acceptance Criteria
 
-- [ ] `/support` renders signed out with three cards, the guide link and the safety note; back link follows `source`.
-- [ ] Telegram, Instagram DM and Instagram page links have the exact URLs from FR-1, new tab, `noopener noreferrer`.
-- [ ] «ثبت درخواست» opens the new-request dialog on desktop and phone; signed out goes through sign-in first.
-- [ ] Messages page shows the strip (non-empty) or the new empty card; staff inbox unchanged.
-- [ ] Desktop account menu and phone account list show «پشتیبانی و ارتباط با ما» linking `/support`.
-- [ ] `/auth` and `/` sign-in card show the «مشکل ورود دارید؟» chips.
-- [ ] `/guide` support section links `/support` and names both handles; closing card links `/support`.
-- [ ] Telegram `/help` text ends with the support line (unit test).
-- [ ] Light and dark screenshots on desktop and phone match the approved mockups.
-- [ ] CHANGELOG `[Unreleased]` has a Persian Added line.
+- [x] `/support` renders signed out with three cards, the guide link and the safety note; back link follows `source`.
+- [x] Telegram, Instagram DM and Instagram page links have the exact URLs from FR-1, new tab, `noopener noreferrer`.
+- [x] «ثبت درخواست» opens the new-request dialog on desktop and phone; signed out goes through sign-in first.
+- [x] Messages page shows the strip (non-empty) or the new empty card; staff inbox unchanged.
+- [x] Desktop account menu and phone account list show «پشتیبانی و ارتباط با ما» linking `/support`.
+- [x] `/auth` and `/` sign-in card show the «مشکل ورود دارید؟» chips.
+- [x] `/guide` support section links `/support` and names both handles; closing card links `/support`.
+- [x] Telegram `/help` text ends with the support line (unit test).
+- [x] Light and dark screenshots on desktop and phone match the approved mockups.
+- [x] CHANGELOG `[Unreleased]` has a Persian Added line.
 
 ## Assumptions
 

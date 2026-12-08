@@ -7,6 +7,7 @@ import {
   ChevronDown,
   CircleHelp,
   GraduationCap,
+  Headset,
   LogOut,
   Mail,
   Send,
@@ -28,6 +29,7 @@ import {
   subscribeToAuthChanges,
 } from "@/integrations/financial-copilot/auth";
 import { PRACTICE_TITLE } from "@/lib/option-practice/wording";
+import { SUPPORT_TITLE } from "@/lib/support/channels";
 import { officialDisplayName } from "@/lib/profile-display-name";
 import { OWN_PROFILE_QUERY_KEY } from "@/lib/workspace/query-keys";
 import { useUnreadMessages } from "./in-app-message-queries";
@@ -195,6 +197,12 @@ export function AccountMenu({
           <Link to="/guide" search={{ source: "desktop" }}>
             <CircleHelp className="size-4 text-muted-foreground" aria-hidden="true" />
             {PRODUCT_GUIDE_TITLE}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className={ITEM_CLASS}>
+          <Link to="/support" search={{ source: "desktop" }}>
+            <Headset className="size-4 text-muted-foreground" aria-hidden="true" />
+            {SUPPORT_TITLE}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className={ITEM_CLASS}>

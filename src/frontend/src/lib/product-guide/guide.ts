@@ -59,6 +59,7 @@ const MOBILE_PATHS: Record<string, string> = {
   "/alerts": "/m/account/alerts",
   "/profile": "/m/account/profile",
   "/option-practice": "/m/option-practice",
+  "/support": "/support?source=mobile",
 };
 
 export function placePath(path: string, mobile: boolean): string {

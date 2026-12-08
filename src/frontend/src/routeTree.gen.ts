@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as VerifyEnrollmentRouteImport } from './routes/verify-enrollment'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReleasesRouteImport } from './routes/releases'
 import { Route as OptionsGuideRouteImport } from './routes/options-guide'
@@ -71,6 +72,11 @@ const VerifyEnrollmentRoute = VerifyEnrollmentRouteImport.update({
 const VerifyEmailRoute = VerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -348,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/options-guide': typeof OptionsGuideRoute
   '/releases': typeof ReleasesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/support': typeof SupportRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
   '/alerts': typeof AppAlertsRoute
@@ -401,6 +408,7 @@ export interface FileRoutesByTo {
   '/options-guide': typeof OptionsGuideRoute
   '/releases': typeof ReleasesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/support': typeof SupportRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
   '/alerts': typeof AppAlertsRoute
@@ -457,6 +465,7 @@ export interface FileRoutesById {
   '/options-guide': typeof OptionsGuideRoute
   '/releases': typeof ReleasesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/support': typeof SupportRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
   '/_app/alerts': typeof AppAlertsRoute
@@ -513,6 +522,7 @@ export interface FileRouteTypes {
     | '/options-guide'
     | '/releases'
     | '/reset-password'
+    | '/support'
     | '/verify-email'
     | '/verify-enrollment'
     | '/alerts'
@@ -566,6 +576,7 @@ export interface FileRouteTypes {
     | '/options-guide'
     | '/releases'
     | '/reset-password'
+    | '/support'
     | '/verify-email'
     | '/verify-enrollment'
     | '/alerts'
@@ -621,6 +632,7 @@ export interface FileRouteTypes {
     | '/options-guide'
     | '/releases'
     | '/reset-password'
+    | '/support'
     | '/verify-email'
     | '/verify-enrollment'
     | '/_app/alerts'
@@ -677,6 +689,7 @@ export interface RootRouteChildren {
   OptionsGuideRoute: typeof OptionsGuideRoute
   ReleasesRoute: typeof ReleasesRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SupportRoute: typeof SupportRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   VerifyEnrollmentRoute: typeof VerifyEnrollmentRoute
   AdminGetCompanyIdRoute: typeof AdminGetCompanyIdRoute
@@ -708,6 +721,13 @@ declare module '@tanstack/react-router' {
       path: '/verify-email'
       fullPath: '/verify-email'
       preLoaderRoute: typeof VerifyEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -1148,6 +1168,7 @@ const rootRouteChildren: RootRouteChildren = {
   OptionsGuideRoute: OptionsGuideRoute,
   ReleasesRoute: ReleasesRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SupportRoute: SupportRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   VerifyEnrollmentRoute: VerifyEnrollmentRoute,
   AdminGetCompanyIdRoute: AdminGetCompanyIdRoute,

@@ -4,6 +4,7 @@ import type { FundAdminSummary } from "@/integrations/financial-copilot/fund-por
 import {
   fundPortfolioCodalApi,
   isActiveRun,
+  isAssignable,
   SCHEDULE_REQUESTER,
   type CodalFetchItem,
   type CodalFetchRunView,
@@ -209,7 +210,26 @@ export function CodalFetchPanel({
               {view.run.failureMessage}
             </p>
           )}
-          {counts.shown.length > 0 && <ResultsTable items={counts.shown} />}
+          {counts.shown.length > 0 && (
+            <ResultsTable
+              items={counts.shown}
+              funds={funds}
+              onAssigned={(updated) => {
+                setView((current) =>
+                  current
+                    ? {
+                        ...current,
+                        items: current.items.map((item) =>
+                          item.id === updated.id ? updated : item,
+                        ),
+                      }
+                    : current,
+                );
+                if (updated.outcome === "Imported" || updated.outcome === "Replaced")
+                  onImportedRef.current?.();
+              }}
+            />
+          )}
         </div>
       )}
     </section>
@@ -238,7 +258,15 @@ function summarize(items: CodalFetchItem[]) {
   };
 }
 
-function ResultsTable({ items }: { items: CodalFetchItem[] }) {
+function ResultsTable({
+  items,
+  funds,
+  onAssigned,
+}: {
+  items: CodalFetchItem[];
+  funds: FundAdminSummary[];
+  onAssigned: (item: CodalFetchItem) => void;
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full">
@@ -287,6 +315,9 @@ function ResultsTable({ items }: { items: CodalFetchItem[] }) {
                 {item.message && (
                   <span className="block text-[11px] text-muted-foreground">{item.message}</span>
                 )}
+                {isAssignable(item) && (
+                  <AssignFund item={item} funds={funds} onAssigned={onAssigned} />
+                )}
               </td>
               <td className="px-2 py-1.5">
                 {item.unresolvedCount ? persianCount(item.unresolvedCount) : "—"}
@@ -309,6 +340,106 @@ function ResultsTable({ items }: { items: CodalFetchItem[] }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * BUG-127: «انتخاب صندوق» on a review row. The admin filters the funds by symbol or name, picks one and presses «ثبت»;
+ * the server downloads that workbook again and imports it for the fund (a correction replaces the month).
+ */
+function AssignFund({
+  item,
+  funds,
+  onAssigned,
+}: {
+  item: CodalFetchItem;
+  funds: FundAdminSummary[];
+  onAssigned: (item: CodalFetchItem) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [fundId, setFundId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-1 block rounded-md border border-border px-2 py-0.5 text-[11px] text-primary hover:bg-muted"
+      >
+        انتخاب صندوق
+      </button>
+    );
+
+  const needle = query.trim();
+  const options = [...funds]
+    .sort((a, b) => compareFundsBySymbol(a.fund, b.fund))
+    .filter(
+      (option) =>
+        needle.length === 0 ||
+        (option.fund.symbol ?? "").includes(needle) ||
+        fundOptionLabel(option.fund).includes(needle),
+    );
+
+  const submit = async () => {
+    if (!fundId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onAssigned(await fundPortfolioCodalApi.assign(item.id, fundId));
+      setOpen(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "ثبت دستی انجام نشد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1" data-testid="codal-assign">
+      <input
+        aria-label="جست‌وجوی صندوق"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="نماد یا نام"
+        className="w-28 rounded-md border border-border bg-background px-1.5 py-0.5"
+      />
+      <select
+        aria-label="صندوق این پیوست"
+        value={fundId}
+        onChange={(event) => setFundId(event.target.value)}
+        className="max-w-[12rem] rounded-md border border-border bg-background px-1.5 py-0.5"
+      >
+        <option value="">انتخاب کنید</option>
+        {options.map((option) => (
+          <option key={option.fund.fundId} value={option.fund.fundId}>
+            {isUnlisted(option.fund) ? fundOptionLabel(option.fund) : option.fund.symbol}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        disabled={!fundId || busy}
+        onClick={() => void submit()}
+        className="rounded-md bg-primary px-2 py-0.5 text-primary-foreground disabled:opacity-50"
+      >
+        ثبت
+      </button>
+      <button
+        type="button"
+        onClick={() => setOpen(false)}
+        className="rounded-md px-1.5 py-0.5 text-muted-foreground hover:bg-muted"
+      >
+        انصراف
+      </button>
+      {error && (
+        <span role="alert" className="block w-full text-[11px] text-destructive">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

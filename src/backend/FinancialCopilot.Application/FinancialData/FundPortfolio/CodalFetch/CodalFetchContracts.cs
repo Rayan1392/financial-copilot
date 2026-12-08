@@ -234,6 +234,15 @@ public interface ICodalFetchStore
 
     Task<CodalFetchRunView?> GetRunAsync(Guid runId, CancellationToken cancellationToken);
 
+    /// <summary>BUG-127: one row of a run, or null.</summary>
+    Task<CodalFetchItem?> GetItemAsync(Guid itemId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// BUG-127: records the admin's manual choice on a row (fund, outcome, message, report). False when the row is gone or
+    /// was settled meanwhile (it is then left as it is).
+    /// </summary>
+    Task<bool> UpdateUnsettledItemAsync(CodalFetchItem item, CancellationToken cancellationToken);
+
     Task<CodalFetchRunView?> GetLatestRunAsync(CancellationToken cancellationToken);
 
     /// <summary>When the newest run of <paramref name="requestedBy"/> was created, or null when it never made one.</summary>

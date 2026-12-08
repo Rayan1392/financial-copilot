@@ -15,6 +15,8 @@ public sealed record CodalScheduleBody(bool Enabled, int FirstDay, int LastDay, 
 
 public sealed record CodalFundBody(Guid FundId, string? Symbol, string? CodalSymbol, string? EffectiveCodalSymbol);
 
+public sealed record CodalAssignBody(Guid FundId);
+
 /// <summary>
 /// Change 179 «codal-fetch»: «دریافت از کدال» on <c>/admin/fund-portfolio</c>. The API only queues a run and reads its rows;
 /// the worker executes it (one run at a time).
@@ -23,7 +25,10 @@ public sealed record CodalFundBody(Guid FundId, string? Symbol, string? CodalSym
 [Route("api/v1/admin/fund-portfolio-codal")]
 [Authorize(Policy = AuthorizationPolicies.DataAdmin)]
 [EnableRateLimiting(RateLimitPolicies.AuthenticatedActor)]
-public sealed class FundPortfolioCodalFetchController(CodalFetchAdminUseCases codal, ICurrentActorContext actor) : ControllerBase
+public sealed class FundPortfolioCodalFetchController(
+    CodalFetchAdminUseCases codal,
+    ICurrentActorContext actor,
+    ILogger<FundPortfolioCodalFetchController> logger) : ControllerBase
 {
     /// <summary>Queues a run; 202 with the run, or 200 with the run already queued or running.</summary>
     [HttpPost("runs")]
@@ -76,6 +81,33 @@ public sealed class FundPortfolioCodalFetchController(CodalFetchAdminUseCases co
         var (found, error) = await codal.SetCodalSymbolAsync(fundId, body.CodalSymbol, cancellationToken);
         if (error is not null) return Problem(CodalFetchStartFailure.InvalidRange, StatusCodes.Status400BadRequest, error, "INVALID_CODAL_SYMBOL");
         return found ? NoContent() : Problem(CodalFetchStartFailure.FundNotFound, StatusCodes.Status404NotFound, "صندوق پیدا نشد.");
+    }
+
+    /// <summary>
+    /// BUG-127: the admin's fund for a review row («نیازمند بررسی»): downloads that workbook again and imports it for the fund.
+    /// 200 with the updated row; 404 row or fund; 409 not a review row or settled; 502 Codal did not give the file.
+    /// </summary>
+    [HttpPost("items/{itemId:guid}/assign")]
+    public async Task<ActionResult<CodalFetchItem>> Assign(
+        Guid itemId,
+        [FromBody] CodalAssignBody body,
+        [FromServices] CodalFetchAssignUseCase assign,
+        CancellationToken cancellationToken)
+    {
+        var actorId = actor.Actor.ActorId.ToString("N");
+        var result = await assign.AssignAsync(itemId, body.FundId, actorId, cancellationToken);
+        logger.LogInformation(
+            "Codal fetch item {ItemId} assigned by {ActorId} to fund {FundId}: {Failure} {Outcome} report {ReportId}",
+            itemId, actorId, body.FundId, result.Failure, result.Item?.Outcome, result.Item?.ReportId);
+        if (result.Failure == CodalAssignFailure.None) return FundAdminProblems.Json(result.Item!);
+        var (status, code) = result.Failure switch
+        {
+            CodalAssignFailure.ItemNotFound => (StatusCodes.Status404NotFound, "ITEM_NOT_FOUND"),
+            CodalAssignFailure.FundNotFound => (StatusCodes.Status404NotFound, "FUND_NOT_FOUND"),
+            CodalAssignFailure.NotAssignable => (StatusCodes.Status409Conflict, "ITEM_NOT_ASSIGNABLE"),
+            _ => (StatusCodes.Status502BadGateway, "CODAL_UNAVAILABLE")
+        };
+        return Problem(CodalFetchStartFailure.None, status, result.Message, code);
     }
 
     private ObjectResult Problem(CodalFetchStartFailure failure, int status, string? message, string? code = null)

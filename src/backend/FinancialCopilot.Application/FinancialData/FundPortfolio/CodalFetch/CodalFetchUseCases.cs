@@ -75,8 +75,13 @@ public sealed class CodalFetchRunner(
     IPreviewFundPortfolioImportUseCase preview,
     IConfirmFundPortfolioImportUseCase confirm,
     CodalFetchSettings settings,
-    TimeProvider clock)
+    TimeProvider clock,
+    ICodalFundUnitCatalog fundUnits,
+    IFundWorkbookTextReader workbookText)
 {
+    /// <summary>BUG-127: at most this many texts of a workbook are searched for its sub-fund symbol.</summary>
+    public const int MaxWorkbookTexts = 20_000;
+
     private const string WorkbookContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private const string XlsContentType = "application/vnd.ms-excel";
 
@@ -100,6 +105,8 @@ public sealed class CodalFetchRunner(
         public string? OldestFailedKey { get; set; }
         /// <summary>A list page failed: what it held is unknown, so the stop point is not moved.</summary>
         public bool ListIncomplete { get; set; }
+        /// <summary>BUG-127: the catalog's fund units, read once per run when an umbrella letter needs them.</summary>
+        public IReadOnlyList<FundInstrumentRef>? FundUnits { get; set; }
 
         public IReadOnlyList<CodalFund> InScope =>
             Run.FundId is { } only ? Funds.Where(fund => fund.Fund.FundId == only).ToArray() : Funds;
@@ -287,20 +294,32 @@ public sealed class CodalFetchRunner(
         }
 
         settled ??= await store.GetSettledKeysAsync([letter.TracingNo], cancellationToken);
+        Dictionary<string, PlannedWorkbook>? plan = null;
         foreach (var attachment in files)
         {
             if (settled.Contains(Key(letter.TracingNo, attachment.AttachmentId))) continue;
             if (state.Attachments >= settings.MaxAttachmentsPerRun)
                 return new(await StopAsync(state, CodalFetchRunStatus.Failed,
                     $"سقف {settings.MaxAttachmentsPerRun} فایل در یک اجرا؛ اجرای بعدی ادامه می‌دهد.", cancellationToken));
+            if (files.Length > 1 && plan is null)
+            {
+                var (planned, planStep) = await PlanLetterAsync(state, letter, files, settled, history, cancellationToken);
+                if (planStep.Stop is not null) return planStep;
+                plan = planned;
+            }
+
+            PlannedWorkbook? workbook = null;
+            if (plan is not null && (!plan.TryGetValue(attachment.AttachmentId, out workbook) || workbook.Done)) continue;
             state.Attachments++;
-            var match = CodalAttachmentFundResolver.Resolve(attachment, letter, files.Length, state.Funds);
+            var match = workbook?.Match ?? CodalAttachmentFundResolver.Resolve(attachment, letter, files.Length, state.Funds);
             // A one-fund run handles only that fund's workbooks of a shared (umbrella) letter.
             if (run.FundId is { } scoped && match.Fund?.FundId != scoped) continue;
-            var (item, failure) = await ImportAsync(state, letter, attachment, match, cancellationToken);
+            var (item, failure) = await ImportAsync(state, letter, attachment, match, cancellationToken, workbook?.File, workbook?.ReviewMessage);
             await store.AddItemAsync(item, cancellationToken);
             if (item.FundId is { } fundId && CodalFetchOutcomes.IsSettled(item.Outcome) && CodalJalali.ToDate(letter.PeriodEndJalali) is { } periodEnd)
                 history.ActivePeriods.Add((fundId, periodEnd));
+            if (plan is not null && item.FundId is { } subFundId && CodalFetchOutcomes.IsSettled(item.Outcome))
+                await PublishedUnderAsync(state, subFundId, letter, cancellationToken);
             if (failure is null) continue;
 
             MarkFailedLetter(state, letter);
@@ -312,6 +331,82 @@ public sealed class CodalFetchRunner(
 
         await RenewAsync(state, cancellationToken);
         return Step.Next;
+    }
+
+    /// <summary>BUG-127: one workbook of a letter with several, matched before any is imported.</summary>
+    private sealed record PlannedWorkbook(CodalFundMatch Match, CodalDownloadedFile? File, string? ReviewMessage, bool Done = false);
+
+    /// <summary>
+    /// BUG-127: the open workbooks of a letter with several, matched together. Each description is read
+    /// (<see cref="CodalDescriptionSymbol"/>); a workbook whose description names nothing, or names what another's also
+    /// names, is downloaded (once: the import uses the same bytes) and its text read (<see cref="CodalWorkbookSymbols"/>);
+    /// then <see cref="CodalLetterAssignment"/> gives each file at most one symbol. A failed download is recorded like any
+    /// other and the file left out; the run stops on a block or when the breaker trips.
+    /// </summary>
+    private async Task<(Dictionary<string, PlannedWorkbook> Plan, Step Step)> PlanLetterAsync(
+        RunState state,
+        CodalPortfolioLetter letter,
+        IReadOnlyList<CodalAttachment> files,
+        IReadOnlySet<string> settled,
+        CodalLetterHistory history,
+        CancellationToken cancellationToken)
+    {
+        state.FundUnits ??= await fundUnits.GetFundUnitsAsync(cancellationToken);
+        var candidates = CodalUmbrella.Candidates(letter, state.Funds, state.FundUnits);
+        var open = files.Select((file, index) => (File: file, Position: index + 1))
+            .Where(entry => !settled.Contains(Key(letter.TracingNo, entry.File.AttachmentId))).ToArray();
+        var described = open.ToDictionary(entry => entry.File.AttachmentId, entry => CodalDescriptionSymbol.Find(entry.File.Description, candidates));
+        var descriptionCounts = described.Values.OfType<string>().GroupBy(CodalSubFundText.Key).ToDictionary(group => group.Key, group => group.Count());
+
+        var plan = new Dictionary<string, PlannedWorkbook>(StringComparer.Ordinal);
+        var downloaded = new Dictionary<string, CodalDownloadedFile>(StringComparer.Ordinal);
+        var clues = new List<CodalWorkbookClue>();
+        foreach (var (file, position) in open)
+        {
+            var named = described[file.AttachmentId];
+            IReadOnlySet<string>? textSymbols = null;
+            if (named is null || descriptionCounts[CodalSubFundText.Key(named)] > 1)
+            {
+                try
+                {
+                    var content = await source.DownloadAsync(file, cancellationToken);
+                    downloaded[file.AttachmentId] = content;
+                    textSymbols = CodalWorkbookSymbols.Find(workbookText.ReadTexts(content.Content, MaxWorkbookTexts), candidates);
+                }
+                catch (CodalSourceException exception)
+                {
+                    plan[file.AttachmentId] = new PlannedWorkbook(new CodalFundMatch(CodalFundResolution.NotDetected, null, named), null, null, Done: true);
+                    state.Attachments++;
+                    MarkFailedLetter(state, letter);
+                    var step = await FailedAsync(state,
+                        new CodalFetchItem(Guid.NewGuid(), state.Run.Id, letter.TracingNo, file.AttachmentId, letter.CodalSymbol, file.Description,
+                            letter.PeriodEndJalali, letter.IsCorrection, null, named, CodalFetchOutcome.DownloadFailed, Reason(exception),
+                            null, null, null, letter.LetterUrl, clock.GetUtcNow()),
+                        exception, cancellationToken);
+                    if (step.Stop is not null) return (plan, step);
+                    continue;
+                }
+            }
+
+            clues.Add(new CodalWorkbookClue(file.AttachmentId, position, named, textSymbols));
+        }
+
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var fund in state.Funds.Where(fund => history.SettledLetterFunds.Contains((letter.TracingNo, fund.Fund.FundId))))
+        {
+            if (CodalSubFundText.Key(fund.Fund.Symbol) is { Length: > 0 } symbol) taken.Add(symbol);
+            foreach (var alias in fund.Fund.Aliases) taken.Add(CodalSubFundText.Key(alias));
+        }
+
+        foreach (var assignment in CodalLetterAssignment.Assign(clues, taken))
+        {
+            var match = assignment.Symbol is { } symbol
+                ? CodalAttachmentFundResolver.ByNamedSymbol(symbol, state.Funds)
+                : new CodalFundMatch(CodalFundResolution.NotDetected, null, null);
+            plan[assignment.AttachmentId] = new PlannedWorkbook(match, downloaded.GetValueOrDefault(assignment.AttachmentId), assignment.ReviewMessage);
+        }
+
+        return (plan, Step.Next);
     }
 
     /// <summary>Records a source failure; stops on a block, and when the breaker trips (that many in a row, no success between).</summary>
@@ -399,7 +494,9 @@ public sealed class CodalFetchRunner(
         CodalPortfolioLetter letter,
         CodalAttachment attachment,
         CodalFundMatch match,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CodalDownloadedFile? downloaded = null,
+        string? reviewMessage = null)
     {
         var run = state.Run;
         CodalFetchItem Item(CodalFetchOutcome outcome, string? message, Guid? fundId, string? fundSymbol, Guid? reportId = null, int? revision = null, int? unresolved = null) =>
@@ -415,26 +512,22 @@ public sealed class CodalFetchRunner(
             return (Item(CodalFetchOutcome.FundNotRegistered,
                 $"صندوقی با نماد «{match.NamedSymbol}» ثبت نشده است؛ پس از ثبت صندوق، اجرای بعدی این فایل را می‌گیرد.", null, namedSymbol), null);
         if (match.Resolution == CodalFundResolution.NotDetected)
-            return (Item(CodalFetchOutcome.FundNotDetected, match.NamedSymbol is null
+            return (Item(CodalFetchOutcome.FundNotDetected, reviewMessage ?? (match.NamedSymbol is null
                 ? "شرح پیوست نماد صندوق را ندارد و اطلاعیه چند فایل دارد."
-                : $"نماد «{match.NamedSymbol}» به بیش از یک صندوق می‌خورد.", null, namedSymbol), null);
+                : $"نماد «{match.NamedSymbol}» به بیش از یک صندوق می‌خورد."), null, namedSymbol), null);
 
         CodalDownloadedFile file;
         try
         {
-            file = await source.DownloadAsync(attachment, cancellationToken);
+            file = downloaded ?? await source.DownloadAsync(attachment, cancellationToken);
         }
         catch (CodalSourceException exception)
         {
             return (Item(CodalFetchOutcome.DownloadFailed, Reason(exception), match.Fund?.FundId, namedSymbol), exception);
         }
 
-        // BUG-116: the stored name carries the extension of the content (.xlsx or .xls), whatever Codal called the file.
-        var extension = FundWorkbookFormat.Extension(file.Content) ?? ".xlsx";
-        var fileName = Path.GetExtension(file.FileName).Equals(extension, StringComparison.OrdinalIgnoreCase)
-            ? file.FileName
-            : $"codal-{letter.TracingNo}-{attachment.AttachmentId}{extension}";
-        var previewed = await preview.ExecuteAsync(file.Content, fileName, extension == ".xls" ? XlsContentType : WorkbookContentType, run.RequestedBy, cancellationToken);
+        var (fileName, contentType) = ImportName(file, letter.TracingNo, attachment.AttachmentId);
+        var previewed = await preview.ExecuteAsync(file.Content, fileName, contentType, run.RequestedBy, cancellationToken);
         if (previewed.Preview is not { } p) return (Item(CodalFetchOutcome.ImportRefused, previewed.Message, match.Fund?.FundId, namedSymbol), null);
         if (p.AlreadyImported is { } stored)
             return (Item(CodalFetchOutcome.AlreadyImported, "همین فایل قبلاً ثبت شده است.", stored.FundId, namedSymbol, stored.ReportId, stored.Revision), null);
@@ -463,6 +556,20 @@ public sealed class CodalFetchRunner(
         }, null);
     }
 
+    /// <summary>
+    /// BUG-127: a sub-fund found in an umbrella letter is published under the letter's Codal symbol; recorded once, so the
+    /// skip policy counts it among the letter's funds and a one-fund run searches the right symbol.
+    /// </summary>
+    private async Task PublishedUnderAsync(RunState state, Guid fundId, CodalPortfolioLetter letter, CancellationToken cancellationToken)
+    {
+        var index = state.Funds.FindIndex(fund => fund.Fund.FundId == fundId);
+        if (index < 0) return;
+        var codalSymbol = letter.CodalSymbol.Trim();
+        if (CodalSubFundText.Key(state.Funds[index].EffectiveCodalSymbol) == CodalSubFundText.Key(codalSymbol)) return;
+        await store.SetCodalSymbolAsync(fundId, codalSymbol, clock.GetUtcNow(), cancellationToken);
+        state.Funds[index] = state.Funds[index] with { CodalSymbol = codalSymbol };
+    }
+
     /// <summary>A fund registered from Codal: published under the letter's Codal symbol (kept when it differs from its own).</summary>
     private async Task RegisteredAsync(RunState state, Guid fundId, CodalPortfolioLetter letter, CancellationToken cancellationToken)
     {
@@ -486,6 +593,16 @@ public sealed class CodalFetchRunner(
     }
 
     public static string Key(long tracingNo, string attachmentId) => $"{tracingNo}:{attachmentId}";
+
+    /// <summary>BUG-116: the stored name carries the extension of the content (.xlsx or .xls), whatever Codal called the file.</summary>
+    public static (string FileName, string ContentType) ImportName(CodalDownloadedFile file, long tracingNo, string attachmentId)
+    {
+        var extension = FundWorkbookFormat.Extension(file.Content) ?? ".xlsx";
+        var fileName = Path.GetExtension(file.FileName).Equals(extension, StringComparison.OrdinalIgnoreCase)
+            ? file.FileName
+            : $"codal-{tracingNo}-{attachmentId}{extension}";
+        return (fileName, extension == ".xls" ? XlsContentType : WorkbookContentType);
+    }
 }
 
 /// <summary>Change 179 «codal-fetch»: what the worker does on each cycle (recover, then run the oldest queued run).</summary>

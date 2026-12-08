@@ -165,13 +165,7 @@ public static class CodalAttachmentFundResolver
         IReadOnlyList<CodalFund> funds)
     {
         var named = NamedSymbol(attachment.Description);
-        if (named is not null)
-        {
-            var matches = funds.Where(fund => Names(fund).Contains(Key(named))).ToArray();
-            return matches.Length == 1
-                ? new(CodalFundResolution.Resolved, matches[0].Fund, named)
-                : new(matches.Length == 0 ? CodalFundResolution.NotRegistered : CodalFundResolution.NotDetected, null, named);
-        }
+        if (named is not null) return ByNamedSymbol(named, funds);
 
         if (workbooksInLetter != 1) return new(CodalFundResolution.NotDetected, null, null);
         var letterKey = Key(letter.CodalSymbol);
@@ -181,6 +175,19 @@ public static class CodalAttachmentFundResolver
         return underCodalSymbol.Length == 1
             ? new(CodalFundResolution.Resolved, underCodalSymbol[0].Fund, letter.CodalSymbol)
             : new(underCodalSymbol.Length == 0 ? CodalFundResolution.NotRegistered : CodalFundResolution.NotDetected, null, letter.CodalSymbol);
+    }
+
+    /// <summary>
+    /// The fund a named symbol is: the one registered fund whose symbol or alias it is; none (to be registered) or several
+    /// (review).
+    /// </summary>
+    public static CodalFundMatch ByNamedSymbol(string named, IReadOnlyList<CodalFund> funds)
+    {
+        var key = CodalSubFundText.Key(named);
+        var matches = funds.Where(fund => Names(fund).Contains(key)).ToArray();
+        return matches.Length == 1
+            ? new(CodalFundResolution.Resolved, matches[0].Fund, named)
+            : new(matches.Length == 0 ? CodalFundResolution.NotRegistered : CodalFundResolution.NotDetected, null, named);
     }
 
     /// <summary>«… - نماد سورنافود» → «سورنافود»; «…(نقرابي)» → «نقرابی»; null when the description names no symbol.</summary>
@@ -200,9 +207,9 @@ public static class CodalAttachmentFundResolver
     private static HashSet<string> Names(CodalFund fund)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
-        if (Key(fund.Fund.Symbol) is { Length: > 0 } symbol) names.Add(symbol);
+        if (CodalSubFundText.Key(fund.Fund.Symbol) is { Length: > 0 } symbol) names.Add(symbol);
         foreach (var alias in fund.Fund.Aliases)
-            if (Key(alias) is { Length: > 0 } key) names.Add(key);
+            if (CodalSubFundText.Key(alias) is { Length: > 0 } key) names.Add(key);
         return names;
     }
 

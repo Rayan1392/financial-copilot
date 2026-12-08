@@ -192,3 +192,16 @@ work; a clarification for a missing holding takes no hold beyond the usual one.
 - Benchmarks: `dotnet run -c Release --project tests/FinancialCopilot.Benchmarks -- p95 [snapshot.json]` (in-process
   solver) or `p95-service [snapshot.json]` (the service's hybrid and budget); the snapshot
   comes from `tests/FinancialCopilot.Benchmarks/Hedging/export-snapshot.sql` (read-only, market data only).
+
+## Budget and maximum-loss target (change hedge-targets, BUG-131, 2026-12-08)
+
+- Chat reading: «N میلیون و M هزار» is one number; a second holding number is asked, never overwritten. A holding with a
+  maximum-loss target («حداکثر زیان ۱۰ درصد») routes to the hedge answer without a hedge word when the symbol has listed
+  puts; without a symbol, `OptionHedgeQuestion.SymbolForHolding` is asked and the inputs stay in the task state
+  (`MetricSet`), so a bare symbol completes the question (`OptionHedgeIntentRules.TryMatchSymbolAnswer`).
+- Baseline (OQ-446): entry price when given, else today's price (`OptionHedgeSpec.LossBaselineOrDefault`).
+- Domain: `HedgePresentation` builds a `HedgeTargetResult` per expiry from the engine's budget, loss-limit and
+  maximum-protection results: `Met` (cheapest target hedge fits the budget, it is the main plan), `MetAboveBudget` (budget
+  plan is main, target plan beside it), `Unreachable` (proven, lowest loss shown), `Undetermined`. With a target, the shown
+  expiry is the nearest (≥ 14 days) where it is met (`HedgeDisplayReason.NearestMeetingTarget`).
+- Payload v2 optional fields: `insight.targets` and `expiries[].target`; text and card show the «هدف شما» block.

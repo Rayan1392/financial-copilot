@@ -108,6 +108,25 @@ export interface OptionHedgeExpiryInsight {
   alternatives: OptionHedgePlanView[];
   paretoPoints: OptionHedgePlanView[];
   entry?: OptionHedgeEntryInsight | null;
+  /** Change «hedge-targets» (BUG-131) D4: the user's budget and loss target at this expiry. */
+  target?: OptionHedgeTargetView | null;
+}
+
+/** Change «hedge-targets»: the budget and maximum-loss target as the engine used them (rial; percent as written). */
+export interface OptionHedgeTargetsView {
+  budgetRial?: number | null;
+  lossPercent?: number | null;
+  lossAmountRial?: number | null;
+  lossBaseline?: "entry" | "current" | string | null;
+  baselinePriceRial?: number | null;
+  baselineLossToday?: number | null;
+}
+
+export interface OptionHedgeTargetView {
+  status?: "met" | "met_above_budget" | "unreachable" | "undetermined" | string | null;
+  targetPlan?: OptionHedgePlanView | null;
+  budgetPlan?: OptionHedgePlanView | null;
+  lowestLossPlan?: OptionHedgePlanView | null;
 }
 
 export interface OptionHedgeInsight {
@@ -125,6 +144,7 @@ export interface OptionHedgeInsight {
     | string
     | null;
   minimumDisplayDays?: number | null;
+  targets?: OptionHedgeTargetsView | null;
 }
 
 export const HEDGE_INSIGHT = {
@@ -205,6 +225,28 @@ export const HEDGE_INSIGHT = {
     "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر است.",
   displayReasonNearestLimited:
     "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر یا محدود است.",
+  displayReasonTarget:
+    "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که هدف شما در آن برآورده می‌شود.",
+  displayReasonTargetNearest:
+    "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که هدف شما در آن برآورده می‌شود.",
+  targetTitle: "هدف شما: حداکثر زیان {0} نسبت به {1}",
+  targetBudget: " · بودجه {0}",
+  budgetTitle: "بودجهٔ شما: {0}",
+  baselineEntry: "قیمت خرید {0}",
+  baselineCurrent: "قیمت امروز {0}",
+  targetMet: "در این سررسید برآورده می‌شود: پول لازم امروز {0} · حداکثر زیان در سررسید {1}.",
+  targetMetAboveBudget:
+    "با بودجهٔ {0} حداکثر زیان در سررسید {1} می‌شود؛ برای رسیدن به هدف پول لازم امروز {2} است ({3} بیشتر از بودجه).",
+  targetUnreachable:
+    "در این سررسید با هیچ ترکیبی به هدف نمی‌رسد؛ کمترین زیان ممکن {0} با پول لازم امروز {1}.",
+  targetUndetermined: "در زمان محاسبه تعیین نشد که هدف در این سررسید برآورده می‌شود یا نه.",
+  targetNoBudgetPlan: "با بودجهٔ {0} هیچ ترکیبی خریدنی نیست.",
+  budgetPlanLine: "با بودجهٔ {0}: پول لازم امروز {1} · حداکثر زیان در سررسید {2}.",
+  targetNowhere: "در هیچ سررسیدی هدف شما در بودجه برآورده نمی‌شود.",
+  alreadyBelowEntry: "قیمت امروز {0} زیر قیمت خرید است؛ این زیان پیش از پوشش وجود دارد.",
+  shorterMeetsTarget: " · هدف شما برآورده می‌شود",
+  planBudget: "در بودجهٔ شما",
+  planTarget: "رسیدن به هدف",
   shorterTitle: "سررسید کوتاه‌تر",
   shorterLine: "{0} ({1} روز، {2}): پول لازم امروز {3} · حداکثر زیان در سررسید {4}",
   shorterShow: "نمایش این سررسید",
@@ -417,6 +459,12 @@ export function displayReasonText(insight: OptionHedgeInsight, shownExpiry: stri
       return HEDGE_INSIGHT.displayReasonNearestEffective;
     case "nearest_limited":
       return HEDGE_INSIGHT.displayReasonNearestLimited;
+    case "nearest_meeting_target":
+      return insight.expiries.some(
+        (expiry) => expiry.daysToExpiry >= (insight.minimumDisplayDays ?? 0),
+      )
+        ? fillWording(HEDGE_INSIGHT.displayReasonTarget, days)
+        : HEDGE_INSIGHT.displayReasonTargetNearest;
     default:
       return null;
   }
@@ -479,15 +527,41 @@ export function initialExpiry(insight: OptionHedgeInsight): OptionHedgeExpiryIns
 }
 
 /** The plans the reader can switch between in one expiry: the main plan (or the strongest) and the alternatives. */
+/** Same contracts (the server sends one plan per hedge, but each list carries its own copy). */
+function sameHedge(a: OptionHedgePlanView, b: OptionHedgePlanView): boolean {
+  return (
+    JSON.stringify(a.legs.map((leg) => [leg.contractSymbol, leg.contracts, leg.priceRial])) ===
+    JSON.stringify(b.legs.map((leg) => [leg.contractSymbol, leg.contracts, leg.priceRial]))
+  );
+}
+
 export function switchablePlans(
   expiry: OptionHedgeExpiryInsight,
 ): { label: string; plan: OptionHedgePlanView }[] {
   const first = expiry.mainPlan ?? expiry.strongest;
   if (!first) return [];
+  const target = expiry.target;
+  // Change «hedge-targets» D4: the main plan is named by the user's target or budget when it is that plan.
+  const firstLabel = !expiry.mainPlan
+    ? HEDGE_INSIGHT.strongestTitle
+    : target?.status === "met" && target.targetPlan && sameHedge(target.targetPlan, first)
+      ? HEDGE_INSIGHT.planTarget
+      : target?.budgetPlan && sameHedge(target.budgetPlan, first)
+        ? HEDGE_INSIGHT.planBudget
+        : HEDGE_INSIGHT.planMain;
   const plans: { label: string; plan: OptionHedgePlanView }[] = [
-    { label: expiry.mainPlan ? HEDGE_INSIGHT.planMain : HEDGE_INSIGHT.strongestTitle, plan: first },
+    { label: firstLabel, plan: first },
   ];
+  if (
+    expiry.mainPlan &&
+    target?.status === "met_above_budget" &&
+    target.targetPlan &&
+    !sameHedge(target.targetPlan, first)
+  ) {
+    plans.push({ label: HEDGE_INSIGHT.planTarget, plan: target.targetPlan });
+  }
   for (const alternative of expiry.alternatives) {
+    if (plans.some((item) => sameHedge(item.plan, alternative))) continue;
     plans.push({
       label:
         alternative.costIfUnchangedRial < first.costIfUnchangedRial
@@ -497,6 +571,104 @@ export function switchablePlans(
     });
   }
   return plans;
+}
+
+/** Change «hedge-targets»: the plan's worst loss at expiry against the target's baseline, with its percent. */
+export function targetLossText(plan: OptionHedgePlanView, targets: OptionHedgeTargetsView): string {
+  const baseline = targets.lossBaseline ?? "current";
+  const outcome = plan.worstCase.find((item) => item.baseline === baseline);
+  if (!outcome) return "—";
+  return outcome.maxNetLossRial > 0
+    ? `${formatTomanShort(outcome.maxNetLossRial)} (${formatPercentShort(outcome.percentOfBaseline)})`
+    : HEDGE_INSIGHT.noLoss;
+}
+
+/** Change «hedge-targets» D4: the lines of the «هدف شما» block for one expiry; empty when no target or budget was given. */
+export function targetLines(
+  insight: OptionHedgeInsight,
+  expiry: OptionHedgeExpiryInsight,
+): string[] {
+  const targets = insight.targets;
+  if (!targets) return [];
+  const lines: string[] = [];
+  const budget = targets.budgetRial != null ? formatTomanShort(targets.budgetRial) : null;
+  const hasLimit = targets.lossPercent != null || targets.lossAmountRial != null;
+  if (hasLimit) {
+    const limit =
+      targets.lossPercent != null
+        ? formatPercentShort(targets.lossPercent / 100)
+        : formatTomanShort(targets.lossAmountRial);
+    const baseline = fillWording(
+      targets.lossBaseline === "entry"
+        ? HEDGE_INSIGHT.baselineEntry
+        : HEDGE_INSIGHT.baselineCurrent,
+      formatRialPrice(targets.baselinePriceRial),
+    );
+    lines.push(
+      fillWording(HEDGE_INSIGHT.targetTitle, limit, baseline) +
+        (budget ? fillWording(HEDGE_INSIGHT.targetBudget, budget) : ""),
+    );
+    if (targets.baselineLossToday != null && targets.baselineLossToday > 0) {
+      lines.push(
+        fillWording(HEDGE_INSIGHT.alreadyBelowEntry, formatPercentShort(targets.baselineLossToday)),
+      );
+    }
+  } else if (budget) {
+    lines.push(fillWording(HEDGE_INSIGHT.budgetTitle, budget));
+  }
+
+  const target = expiry.target;
+  if (target) {
+    const status = target.status ?? null;
+    if (status === "met" && target.targetPlan) {
+      lines.push(
+        fillWording(
+          HEDGE_INSIGHT.targetMet,
+          formatTomanShort(target.targetPlan.cashRial),
+          targetLossText(target.targetPlan, targets),
+        ),
+      );
+    } else if (status === "met_above_budget" && target.targetPlan && targets.budgetRial != null) {
+      lines.push(
+        fillWording(
+          HEDGE_INSIGHT.targetMetAboveBudget,
+          budget ?? "",
+          target.budgetPlan ? targetLossText(target.budgetPlan, targets) : "—",
+          formatTomanShort(target.targetPlan.cashRial),
+          formatTomanShort(target.targetPlan.cashRial - targets.budgetRial),
+        ),
+      );
+    } else if (status === "unreachable" && target.lowestLossPlan) {
+      lines.push(
+        fillWording(
+          HEDGE_INSIGHT.targetUnreachable,
+          targetLossText(target.lowestLossPlan, targets),
+          formatTomanShort(target.lowestLossPlan.cashRial),
+        ),
+      );
+    } else if (status === "undetermined") {
+      lines.push(HEDGE_INSIGHT.targetUndetermined);
+    } else if (status === null && budget) {
+      lines.push(
+        target.budgetPlan
+          ? fillWording(
+              HEDGE_INSIGHT.budgetPlanLine,
+              budget,
+              formatTomanShort(target.budgetPlan.cashRial),
+              targetLossText(target.budgetPlan, targets),
+            )
+          : fillWording(HEDGE_INSIGHT.targetNoBudgetPlan, budget),
+      );
+    }
+  }
+
+  if (
+    insight.expiries.some((item) => item.target?.status) &&
+    !insight.expiries.some((item) => item.target?.status === "met")
+  ) {
+    lines.push(HEDGE_INSIGHT.targetNowhere);
+  }
+  return lines;
 }
 
 /** Every Persian string of this module, for the neutral-wording test. */

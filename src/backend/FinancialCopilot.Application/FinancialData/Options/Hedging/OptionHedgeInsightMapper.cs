@@ -42,7 +42,8 @@ internal sealed class OptionHedgeInsightMapper(
                 options.WideSpread),
             expiries,
             ReasonCode(presentation.DisplayReason),
-            HedgePresentation.MinimumDisplayDays);
+            HedgePresentation.MinimumDisplayDays,
+            Targets());
 
         OptionHedgeExpiryInsight Expiry(ExpiryPresentation view)
         {
@@ -56,9 +57,48 @@ internal sealed class OptionHedgeInsightMapper(
                 Full(view.Strongest),
                 view.Alternatives.Select(candidate => Plan(view, candidate, detailed: true)).ToList(),
                 view.ParetoPoints.Select(candidate => Plan(view, candidate, detailed: false)).ToList(),
-                Entry(view));
+                Entry(view),
+                view.Target is { } target
+                    ? new OptionHedgeTargetView(
+                        TargetCode(target.Status),
+                        Full(target.TargetPlan),
+                        Full(target.BudgetPlan),
+                        Full(target.LowestLossPlan))
+                    : null);
         }
     }
+
+    /// <summary>Change «hedge-targets»: the budget and loss target as the engine used them; null when neither was given.</summary>
+    private OptionHedgeTargetsView? Targets()
+    {
+        var request = plan.Request;
+        if (request.BudgetRial is null && request.LossLimit is null)
+        {
+            return null;
+        }
+
+        var limit = request.LossLimit;
+        var baselinePrice = limit is null ? null : request.PriceOf(limit.Baseline);
+        decimal? lossToday = limit is { Baseline: HedgeBaseline.Entry } && request.EntryPriceRial is { } entry && entry > request.CurrentPriceRial
+            ? Ratio((decimal)(entry - request.CurrentPriceRial) / entry)
+            : null;
+        return new OptionHedgeTargetsView(
+            request.BudgetRial,
+            limit?.BasisPoints is { } bp ? bp / 100m : null,
+            limit?.AmountRial,
+            limit is null ? null : OptionHedgeCodes.Of(limit.Baseline),
+            baselinePrice,
+            lossToday);
+    }
+
+    public static string? TargetCode(HedgeTargetStatus? status) => status switch
+    {
+        HedgeTargetStatus.Met => OptionHedgeTargetStatuses.Met,
+        HedgeTargetStatus.MetAboveBudget => OptionHedgeTargetStatuses.MetAboveBudget,
+        HedgeTargetStatus.Unreachable => OptionHedgeTargetStatuses.Unreachable,
+        HedgeTargetStatus.Undetermined => OptionHedgeTargetStatuses.Undetermined,
+        _ => null
+    };
 
     public const string VerdictNone = OptionHedgeInsightCodes.None;
 
@@ -75,6 +115,7 @@ internal sealed class OptionHedgeInsightMapper(
         HedgeDisplayReason.NearestLimitedWithMinimumDays => OptionHedgeDisplayReasons.NearestLimitedWithMinimumDays,
         HedgeDisplayReason.NearestEffective => OptionHedgeDisplayReasons.NearestEffective,
         HedgeDisplayReason.NearestLimited => OptionHedgeDisplayReasons.NearestLimited,
+        HedgeDisplayReason.NearestMeetingTarget => OptionHedgeDisplayReasons.NearestMeetingTarget,
         _ => null
     };
 

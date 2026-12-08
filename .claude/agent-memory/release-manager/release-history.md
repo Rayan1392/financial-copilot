@@ -3,6 +3,14 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.83.0
+
+- Released on 2026-12-08 (MINOR by the owner's rule; Fixed only). BUG-131 / Feature 188 change «hedge-targets»
+  (PR #89): compound numbers, holding + maximum-loss target routes without a hedge word, symbol asked and the rest kept,
+  loss baseline = entry when given, «هدف شما» block (met / above budget / unreachable), plans «در بودجهٔ شما» /
+  «رسیدن به هدف», shown expiry meeting the target. Payload v2 optional fields; no migration, gateway or hedge-solver
+  change. Tag pushed by the owner.
+
 ## Release 1.82.0
 
 - Released on 2026-12-08 (MINOR by the owner's rule; Fixed only). BUG-130 / Feature 188 change «hedge-answer-clarity»

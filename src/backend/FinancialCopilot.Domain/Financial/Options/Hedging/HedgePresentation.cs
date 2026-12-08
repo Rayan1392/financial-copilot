@@ -47,7 +47,35 @@ public sealed record ExpiryPresentation(
     HedgeVerdict? Verdict,
     IReadOnlyList<HedgeShortfall> Shortfalls,
     IReadOnlyList<HedgeCandidate> Alternatives,
-    IReadOnlyList<HedgeCandidate> ParetoPoints);
+    IReadOnlyList<HedgeCandidate> ParetoPoints,
+    HedgeTargetResult? Target = null);
+
+/// <summary>Change «hedge-targets» (BUG-131) D4: how the user's maximum-loss target fares at one expiry.</summary>
+public enum HedgeTargetStatus
+{
+    /// <summary>A hedge keeps the worst loss within the target, and its cash fits the budget (or no budget was given).</summary>
+    Met,
+
+    /// <summary>A hedge meets the target, but its cash is above the budget.</summary>
+    MetAboveBudget,
+
+    /// <summary>Proven: no hedge at this expiry keeps the worst loss within the target.</summary>
+    Unreachable,
+
+    /// <summary>The search stopped before it could decide; never shown as unreachable.</summary>
+    Undetermined
+}
+
+/// <summary>
+/// Change «hedge-targets» D4: the user's budget and maximum-loss target at one expiry, from engine results only.
+/// <see cref="Status"/> is null when only a budget was given. <see cref="TargetPlan"/> is the cheapest hedge that meets the
+/// target; <see cref="BudgetPlan"/> the most protective within the budget; <see cref="LowestLossPlan"/> the maximum protection.
+/// </summary>
+public sealed record HedgeTargetResult(
+    HedgeTargetStatus? Status,
+    HedgeCandidate? TargetPlan,
+    HedgeCandidate? BudgetPlan,
+    HedgeCandidate? LowestLossPlan);
 
 /// <summary>Change «hedge-answer-clarity» D1: why <see cref="HedgePresentationResult.DisplayExpiry"/> was chosen.</summary>
 public enum HedgeDisplayReason
@@ -65,7 +93,10 @@ public enum HedgeDisplayReason
     NearestEffective,
 
     /// <summary>No expiry has the minimum days: the nearest with a limited plan.</summary>
-    NearestLimited
+    NearestLimited,
+
+    /// <summary>Change «hedge-targets» D5: the nearest expiry (minimum days when any) where the user's target is met within budget.</summary>
+    NearestMeetingTarget
 }
 
 /// <summary>The whole presentation: every expiry in date order and the default one (D4, OQ-429) with its reason.</summary>
@@ -103,15 +134,17 @@ public static class HedgePresentation
         return new HedgePresentationResult(expiries, DisplayExpiryOf(expiries));
     }
 
-    /// <summary>D4: the nearest expiry (≥ 14 days when any has them) whose verdict is effective, else limited, else none.</summary>
+    /// <summary>
+    /// D4: the nearest expiry (≥ 14 days when any has them) whose verdict is effective, else limited, else none.
+    /// Change «hedge-targets» D5: with a loss target, the nearest such expiry where the target is met within budget comes first.
+    /// </summary>
     public static DateOnly? DisplayExpiryOf(IReadOnlyList<ExpiryPresentation> expiries)
     {
         ArgumentNullException.ThrowIfNull(expiries);
         var ordered = expiries.OrderBy(expiry => expiry.Expiry).ToList();
-        var pool = ordered.Any(expiry => expiry.DaysToExpiry >= MinimumDisplayDays)
-            ? ordered.Where(expiry => expiry.DaysToExpiry >= MinimumDisplayDays).ToList()
-            : ordered;
-        return (pool.FirstOrDefault(expiry => expiry.MainPlan is not null && expiry.Verdict == HedgeVerdict.Effective)
+        var pool = PoolOf(ordered);
+        return (pool.FirstOrDefault(MeetsTarget)
+                ?? pool.FirstOrDefault(expiry => expiry.MainPlan is not null && expiry.Verdict == HedgeVerdict.Effective)
                 ?? pool.FirstOrDefault(expiry => expiry.MainPlan is not null && expiry.Verdict == HedgeVerdict.Limited))?.Expiry;
     }
 
@@ -125,6 +158,11 @@ public static class HedgePresentation
             return HedgeDisplayReason.None;
         }
 
+        if (MeetsTarget(shown) && ReferenceEquals(PoolOf(expiries.OrderBy(expiry => expiry.Expiry).ToList()).FirstOrDefault(MeetsTarget), shown))
+        {
+            return HedgeDisplayReason.NearestMeetingTarget;
+        }
+
         var withMinimumDays = expiries.Any(expiry => expiry.DaysToExpiry >= MinimumDisplayDays);
         return (withMinimumDays, shown.Verdict) switch
         {
@@ -134,6 +172,15 @@ public static class HedgePresentation
             _ => HedgeDisplayReason.NearestLimited
         };
     }
+
+    /// <summary>Change «hedge-targets» D5: true when the user's target is met within budget at this expiry.</summary>
+    public static bool MeetsTarget(ExpiryPresentation expiry) =>
+        expiry.MainPlan is not null && expiry.Target is { Status: HedgeTargetStatus.Met };
+
+    private static List<ExpiryPresentation> PoolOf(List<ExpiryPresentation> ordered) =>
+        ordered.Any(expiry => expiry.DaysToExpiry >= MinimumDisplayDays)
+            ? ordered.Where(expiry => expiry.DaysToExpiry >= MinimumDisplayDays).ToList()
+            : ordered;
 
     public static ExpiryPresentation PresentExpiry(HedgeRequest request, ExpiryHedgePlan expiry, OptionTradingCosts costs, HedgeEffectivenessPolicy policy)
     {
@@ -181,7 +228,8 @@ public static class HedgePresentation
         }
 
         var strongest = candidates.Count == 0 ? null : candidates.OrderBy(StrongestFirst).ThenBy(candidate => IndexIn(candidates, candidate)).First();
-        var main = MainPlanOf(candidates);
+        var target = TargetOf(request, expiry, candidates);
+        var main = MainPlanOf(candidates, target);
         var verdict = candidates.Count == 0 ? (HedgeVerdict?)null : main?.Assessment.Verdict ?? HedgeVerdict.NotEffective;
         var shortfalls = main?.Assessment.Shortfalls ?? strongest?.Assessment.Shortfalls ?? [];
         return new ExpiryPresentation(
@@ -193,12 +241,57 @@ public static class HedgePresentation
             verdict,
             shortfalls,
             AlternativesOf(candidates, main, strongest),
-            ParetoPointsOf(candidates));
+            ParetoPointsOf(candidates),
+            target);
     }
 
-    /// <summary>D3: the user's budget or loss-limit result; else the strongest effective; else the strongest limited.</summary>
-    private static HedgeCandidate? MainPlanOf(IReadOnlyList<HedgeCandidate> candidates)
+    /// <summary>Change «hedge-targets» D4: the budget and target outcome of one expiry; null when neither was given.</summary>
+    private static HedgeTargetResult? TargetOf(HedgeRequest request, ExpiryHedgePlan expiry, IReadOnlyList<HedgeCandidate> candidates)
     {
+        if (request.BudgetRial is null && request.LossLimit is null)
+        {
+            return null;
+        }
+
+        HedgeCandidate? Matching(HedgeSolveResult? result) =>
+            result is { Solution: { IsEmpty: false } hedge, Status: HedgeSolveStatus.Optimal or HedgeSolveStatus.WithinGap }
+                ? candidates.FirstOrDefault(candidate => candidate.Hedge.Contracts.SequenceEqual(hedge.Contracts))
+                : null;
+
+        var budgetPlan = Matching(expiry.BudgetResult);
+        var lowest = Matching(expiry.MaximumProtection);
+        if (request.LossLimit is null)
+        {
+            return new HedgeTargetResult(null, null, budgetPlan, lowest);
+        }
+
+        var targetPlan = Matching(expiry.LossLimitResult);
+        var status = expiry.LossLimitResult switch
+        {
+            { Status: HedgeSolveStatus.Infeasible } => HedgeTargetStatus.Unreachable,
+            _ when targetPlan is null => HedgeTargetStatus.Undetermined,
+            _ when request.BudgetRial is { } budget && targetPlan.Assessment.CashRial > budget => HedgeTargetStatus.MetAboveBudget,
+            _ => HedgeTargetStatus.Met
+        };
+        return new HedgeTargetResult(status, targetPlan, budgetPlan, lowest);
+    }
+
+    /// <summary>
+    /// D3: the user's budget or loss-limit result; else the strongest effective; else the strongest limited.
+    /// Change «hedge-targets» D4: a target met within budget makes its cheapest hedge the main plan; otherwise the budget plan.
+    /// </summary>
+    private static HedgeCandidate? MainPlanOf(IReadOnlyList<HedgeCandidate> candidates, HedgeTargetResult? target)
+    {
+        if (target is { Status: HedgeTargetStatus.Met, TargetPlan: { } met })
+        {
+            return met;
+        }
+
+        if (target?.BudgetPlan is { } withinBudget)
+        {
+            return withinBudget;
+        }
+
         var constraint = candidates.FirstOrDefault(candidate => candidate.Kind is HedgeCandidateKind.Budget or HedgeCandidateKind.LossLimit);
         if (constraint is not null)
         {

@@ -2,19 +2,36 @@
 
 | | |
 |---|---|
-| **Status** | **Gate A approved by Kamran on 2026-12-08 (card «تأیید Gate A با پیشنهادها»; OQ-448–OQ-460 as proposed).** Gate B not approved. |
+| **Status** | **Revision 2 — proposed for final Gate A.** Rev 1 was conditionally approved by Kamran on 2026-12-08 (architecture, §19 and OQ-460 approved; 12 corrections requested). Rev 1 kept as `design-proposal-rev1.md`. No implementation before final Gate A and Gate B. |
 | Feature folder | `specs/196-option-decision-support/` (provisional number; 194 and 195 are taken) |
 | Layers / Area | backend, frontend, telegram-gateway (text only) · AI, cross-cutting (Options) |
 | Priority / Complexity | P1 · XL (delivered in slices, section 13) |
 | Depends on | 167, 168, 169, 170, 171, 172, 178, 188, 189; 195 (provider routes) for reliable LLM availability |
 | Base | `develop` at `7ef6326` (v1.86.0), read 2026-12-08 |
-| Open questions | OQ-448 … OQ-460 (provisional; renumber at merge if another thread takes them) |
+| Open questions | OQ-448 … OQ-462 (provisional; renumber at merge if another thread takes them) |
 
 The owner's request has two parts: (A) turn the option answers into a decision-support assistant for questions such as
 «با سرمایه یک میلیارد تومان، برای خرید اختیار معامله در سهم اهرم با سررسید برج ۹، کدام قرارداد رو پیشنهاد میدی؟», and
 (B) a lightweight LLM option-intent layer so that complex, multi-goal option questions are understood instead of being
 reduced to "symbol + option word → chain table". This proposal covers both as one feature, because (B) is what makes
 (A) reachable and (A) is the first big consumer of (B).
+
+### Revision 2 — owner's Gate A corrections (2026-12-08)
+
+| # | Correction | Where |
+|---|---|---|
+| 1 | Risk by \|Δ\| for calls and puts, \|Δ\| < 0.10 handled, risk not by delta alone (4 dimensions) | §8.3, §8.4, OQ-453 |
+| 2 | Capital never equals the option budget; independent contract analysis; interactive allocation; 100% only a labeled hypothetical | §6, §8.6, §9, OQ-449 |
+| 3 | No leader from a hypothetical scenario; leaders by objective; HV ±1σ only as a statistical reference | §8.5, OQ-451 |
+| 4 | Recalculation on the snapshot of all eligible contracts, ranking redone | §8.7, §9.3, OQ-456 |
+| 5 | Exercise cash inside acquisition sizing; settlement terms validated before results | §8.6, OQ-457 |
+| 6 | No 600-char truncation, no 3-intent cap, no fixed ±90%, hedge keeps other intents; only execution is limited and announced | §5, §6, §7, OQ-462 |
+| 7 | «مناسب‌تر برای هدف شما» allowed with quantitative criteria and assumptions; no definitive advice or guarantee | §8.5, OQ-448 |
+| 8 | Second entry: handover from the general interpretation; detector false negatives in the corpus | §3.3, §11, OQ-461 |
+| 9 | Generic infrastructure extensible, only the options pack built | §3, §13, §19.4 |
+| 10 | Credits approved | §10, OQ-455 |
+| 11 | New acceptance criteria (call/put, leader change after recalc, exercise cash, long questions, false negatives, no loss in multi-intent) | §16 |
+| 12 | Incomplete data never dropped silently or filled | §8.2, §14 |
 
 ---
 
@@ -100,61 +117,76 @@ Non-goals (v1)
 ## 3. Proposed architecture
 
 ```
-message ──► (1) OptionDomainDetector (deterministic, cheap)
-              │ not option domain ──► today's pipeline (unchanged)
+message ─┬─► (1a) OptionDomainDetector (deterministic, cheap)
+         └─► (1b) general interpretation (F141/178) proposes an option-related intent   ── handover (§3.3)
+              │ neither ──► today's pipeline (unchanged)
               ▼
            (2) Simple-question fast path: existing gates (168/170/171/172/188) match
                AND no ComplexitySignal ──► today's route (unchanged)
               │ otherwise
               ▼
-           (3) OptionIntentExtractor (light LLM, structured JSON, 2.5 s timeout)
+           (3) Intent extractor (light LLM, structured JSON, options pack schema, 2.5 s timeout)
               │ fails / times out / invalid / low confidence
               │      └──► (3f) deterministic extractor (reused token parsers) ──► same plan path, flagged
               ▼
-           (4) OptionIntentValidator (schema + domain + evidence spans + DB resolution)
+           (4) Shared validator (schema, evidence spans, backend parsing, DB resolution) + options pack rules
               ▼
-           (5) OptionPlanBuilder ──► OptionPlan { ordered steps, ≤ 3 }  (pure, Application layer)
+           (5) Options pack plan builder ──► IntentPlan { every asked intent kept; steps executed up to the
+               per-turn execution limit; the rest listed as "not executed" with their parameters }  (§7)
               ▼
-           (6) OptionPlanExecutor: calls existing use cases + new ContractSelection use case
+           (6) Plan executor: existing use cases + new ContractSelection use case
               ▼
-           (7) Deterministic composer (payload + Persian text); optional LLM narrative (phase 3, OQ-198 rules)
+           (7) Deterministic composer (payload + Persian text); optional LLM narrative (S4, OQ-198 rules)
 ```
 
 Placement and reuse (no parallel infrastructure):
-- (1)(2)(3) live **inside the existing dialogue gate** in front of the option gates, behind the switch
-  `OptionAnswers:IntentUnderstanding:Mode` = `Off | Shadow | Canary | Primary` (same rollout vocabulary as
-  `SemanticRoutingMode`; canary cohorts reuse `rolloutCoordinator`).
-- (3) uses the existing `IAiModelClient` structured-output path (same one the interpretation and rewrite use), so
-  Feature 195's `AI_MODEL_ROUTE_PROVIDER` (ArvanCloud) and its fallback apply automatically. Model key configurable,
-  default the interpretation model (`gpt-6-luna`, reasoning low). No new HTTP client.
+- The generic parts (pack registry, envelope schema, evidence rule, value parsers, validator pipeline, context frame,
+  plan model + executor, telemetry, rollout modes, circuit breaker) are built once in `Application/AI/SemanticIntent/`
+  and are domain-free. **Only the options pack is implemented in this feature** (owner item 9); no other pack, adapter or
+  speculative extension point is built. The second pack (later feature) validates the abstraction.
+- (1)–(3) live inside the existing dialogue gate in front of the option gates, behind `SemanticIntent:Mode` =
+  `Off | Shadow | Canary | Primary` (same rollout vocabulary as `SemanticRoutingMode`; canary cohorts reuse
+  `rolloutCoordinator`).
+- (3) uses the existing `IAiModelClient` structured-output path, so Feature 195's `AI_MODEL_ROUTE_PROVIDER`
+  (ArvanCloud) and its fallback apply. Model key configurable, default the interpretation model (`gpt-6-luna`,
+  reasoning low). No new HTTP client.
 - (5)(6) produce ordinary `OptionAnalyticsRequest`s for existing capabilities, plus one new capability
-  `option_selection` (kind `Selection`). The workflow, billing hooks, task state, payload/card pipeline and Telegram
-  renderer are the existing ones.
-- Feature 189 rewrite stays for non-option questions. For option-domain messages the rewrite is **not** used when (3)
-  produced a valid plan (it is the cause of W2).
+  `option_selection` (kind `Selection`). Workflow, billing hooks, task state, payload/card pipeline and Telegram renderer
+  are the existing ones.
+- Feature 189 rewrite stays for non-option questions. For option-domain messages it is **not** used when (3) produced a
+  valid plan (it is the cause of W2), and a rewrite whose target is an option capability becomes a handover (§3.3).
 
 Layering (Clean Architecture / DDD):
-- Domain `Financial/Options/Selection/`: `ContractCandidate`, `SelectionCriteria` (value objects), `BudgetFill`,
-  `ContractSelector` (pure ranking), `ExerciseCash`. No I/O.
-- Application: `OptionIntent` contracts + validator + plan builder (pure), `ContractSelectionUseCase` (reads chain
-  via `IOptionChainReader` / market snapshot ports, calls Domain), `IOptionIntentExtractor` port.
-- Infrastructure: `LlmOptionIntentExtractor` (adapter over `IAiModelClient`), prompt file, telemetry sink.
+- Domain `Financial/Options/Selection/`: `ContractCandidate`, `SelectionCriteria`, `RiskAssessment`, `BudgetFill`,
+  `SettlementTerms`, `ExerciseCash`, `ContractSelector` (pure). No I/O.
+- Application: generic `SemanticIntent` contracts + options pack (schema records, validator rules, plan builder, frame
+  merge), `ContractSelectionUseCase`, `IIntentExtractor` port, `IOptionSelectionSnapshotStore` port.
+- Infrastructure: `LlmIntentExtractor` (adapter over `IAiModelClient`), prompt, telemetry sink, EF snapshot store.
 - The LLM never computes money, never chooses a contract and never writes numbers into the answer.
 
-### 3.1 OptionDomainDetector (step 1)
+### 3.1 OptionDomainDetector (entry 1a)
 
 Deterministic: true when the message has an option word («اختیار»، «آپشن»، «کال»، «پوت»، «کاورد»), a contract-like
 token (`IsContractLike`), an option-only term («سررسید» + «اعمال»/«قرارداد»، «پوشش ریسک»، «هج»، «سربه‌سر»، «دلتا»…),
-or the active task is an option capability and the message is a follow-up (≤ 12 tokens or starts with «حالا/همین/برای
-سررسید بعدی/اگر»).
+or the active task is an option capability and the message is a follow-up («حالا/همین/برای سررسید بعدی/اگر…»).
 
 ### 3.2 ComplexitySignal (step 2)
 
 Any of: a money amount («میلیارد»، «میلیون»، «تومان»، «ریال»), a percentage, goal / decision words («کدام»، «پیشنهاد»،
 «مناسب»، «بهترین»، «بخرم»، «بفروشم»، «اعمال کنم»), risk words («ریسک‌پذیری»، «حداکثر زیان»، «تحمل»), expected-move words
-(«رشد»، «افت»، «اگر … برسد»), two or more option capabilities' words, length > 100, or a follow-up that changes a
-parameter. With a signal the LLM path runs even when a gate matches. **Without a signal and with a gate match** the
-gate answers as today (principle 2: «اختیارهای خرید اهرم را نشان بده» stays deterministic and costs no LLM call).
+(«رشد»، «افت»، «اگر … برسد»), words of two or more option capabilities, a message longer than the gates accept (100
+characters), or a follow-up that changes a parameter. With a signal the LLM path runs even when a gate matches.
+**Without a signal and with a gate match** the gate answers as today («اختیارهای خرید اهرم را نشان بده» stays
+deterministic and costs no LLM call).
+
+### 3.3 Second entry: handover from the general interpretation (owner item 8)
+
+The detector is not the only way in. The general interpretation prompt (F141/178) gains one domain-level entry,
+`options_domain` («پرسش دربارهٔ اختیار معامله: زنجیره، انتخاب قرارداد، اندازهٔ موقعیت، سناریو، پوشش ریسک، کاورد کال،
+اعمال یا فروش»), registered as a model-visible handover capability with no executor of its own. When the model picks it
+(or the F189 rewrite targets an option capability), the turn is handed to the options pack (step 3) with the original
+message; the handover is logged as `entry=interpretation`. Detector false negatives (messages the pack should take but
+1a missed) are a separate metric and corpus section (§11).
 
 ---
 
@@ -189,7 +221,7 @@ backend parses them with the existing Persian number/unit parsers (BUG-131 compo
 ```jsonc
 {
   "schema_version": "1",
-  "intents": [                                   // 1..3, ordered by what the user asked first
+  "intents": [                                   // 1..8 (JSON guard), in the order the user asked; all kept
     { "type": "contract_selection", "role": "primary" },
     { "type": "scenario_analysis",  "role": "secondary" }
   ],
@@ -226,76 +258,86 @@ Rules in the prompt and enforced by the validator:
 - Prompt carries: the taxonomy with one Persian example each, the schema, today's Jalali date, and (follow-ups) the
   compact previous frame (symbol, side, expiry, budget, scenario, last capability) — **no market data, no symbol
   list** (symbols are resolved by DB).
-- Size: prompt ≈ 1.3–1.8k tokens (mostly cacheable static prefix), output ≈ 150–300 tokens, max 600, reasoning low.
+- Size: prompt ≈ 1.3–1.8k tokens + the whole message (mostly cacheable static prefix), output ≈ 150–400 tokens,
+  max 800, reasoning low. No message truncation (§6).
 
 ---
 
 ## 6. Validation, ambiguity and fallback
 
-Validator (deterministic, Application):
-1. Schema valid, enums known, ≤ 3 intents, exactly one primary.
-2. Evidence spans present in the message/previous frame.
-3. Parse spans: amounts (unit required; «تومان» default only when the parser already defaults, as in OQ-437,
-   flagged as assumption), percentages, share counts, expiry (Jalali month name or number, «برج ۹», date, «بعدی»).
+Validator (deterministic; shared pipeline + options pack rules):
+1. Schema valid, enums known, exactly one primary intent; any number of secondary intents up to the schema's safety cap
+   of 8 (a JSON-size guard, not a product limit). Nothing asked is discarded (§7).
+2. Evidence spans present in the message/previous frame; otherwise the field is dropped and the drop is reported in the
+   answer's "not understood" line and in telemetry.
+3. Parse spans: amounts (unit required; «تومان» default only where the parser already defaults, OQ-437, flagged as
+   assumption), percentages, share counts, expiry (Jalali month name or number, «برج ۹», date, «بعدی»).
 4. **DB resolution**: underlying via the existing symbol resolver (typos → existing "did you mean"); contract symbol
    must be a listed, unexpired contract; expiry month must match listed expiries of that underlying (several in the
    month → all of them, labeled; none → say so and offer the listed expiries); side must exist for that underlying.
-5. Consistency checks: `max_loss ≤ total_capital`, budget > 0, shares > 0, expected move within ±90%, «اختیار فروش»
-   with `goal=protect_holding` → hedge, write-side calls with a holding → covered call.
+5. Plausibility checks (no fixed ±90% window): a price move must keep the scenario price above zero (a fall > −100% is
+   invalid and explained); a target price must be positive; moves beyond the statistical range of the 90-day HV to
+   expiry (e.g. > 3σ) are computed **and** marked «فراتر از دامنهٔ معمول نوسان». `max_loss ≤ total_capital`, budget > 0,
+   shares > 0; «اختیار فروش» with `goal=protect_holding` → hedge; writing calls with a holding → covered call.
 6. Confidence: accept when schema-valid, primary intent known, and every value used by the plan passed 2–4. The
    model's `confidence` < 0.5 only lowers to "conditional answer + one question", never to the table.
 
-Ambiguity policy (owner: answer first, ask second):
+Message length (owner item 6): the extractor receives the **whole message** up to the chat input's own limit; there is
+no extra truncation. If a message exceeds the model's input budget, the deterministic extractor reads the whole text and
+the LLM reads it in order-preserving chunks whose envelopes are merged; nothing is dropped silently.
+
+Ambiguity policy (answer first, ask second):
 - Missing underlying → the only blocking case: ask for the symbol, keep every other parameter in the task state
   (BUG-131 pattern). Free.
-- Missing expiry → evaluate every listed expiry ≤ 90 days (OQ-452), grouped per expiry, never ranked across expiries
-  (same rule as 188).
-- Missing budget → per-contract figures (cost of 1 contract, max contracts the 5-level book allows) and the budget
-  slider; the text says «با بودجهٔ مشخص، تعداد و هزینه را دقیق حساب می‌کنم».
-- Amount with role `total_capital`/`unknown` → OQ-449.
-- Missing direction with `call` buy → direction `up` implied and stated as assumption; with no side and no direction →
-  both sides' summaries? No: ask one question in the answer and show the call side as the conditional answer (calls are
-  what «خرید اختیار» means in common usage), flagged.
-- Missing expected move → reference grid (OQ-451).
+- Missing expiry → evaluate every listed expiry ≤ 90 days (OQ-452), grouped per expiry, never ranked across expiries.
+- Missing budget → contracts are analyzed **independently of any budget** (per-contract measures, cost of one contract,
+  most contracts the book can fill) and the budget field is empty on the card.
+- Amount stated as capital, not as an option budget → OQ-449 (rev 2): never treated as the option budget.
+- Missing side with «خرید اختیار» → calls, stated as assumption, put chip offered (OQ-450).
+- Missing expected move → no scenario-based leader; objective leaders + HV statistical reference (§8.4, OQ-451).
 
-Fallback (principle 9 — never silently degrade to the general table):
+Fallback (never silently degrade to the general table):
 
 | Failure | Behavior |
 |---|---|
-| LLM timeout (2.5 s), provider error, 403, invalid JSON, schema violation | Deterministic extractor (3f): reuses the hedge/168/171 token parsers to read symbol, side, money, %, expiry; builds the same plan with intents inferred from ComplexitySignal words («کدام/مناسب/پیشنهاد» → selection; «اگر … رشد» → scenario). Answer carries «برخی جزئیات پرسش را با اطمینان کامل نخواندم» and the understood parameters as editable chips. |
+| LLM timeout (2.5 s), provider error, 403, invalid JSON, schema violation | Deterministic extractor (3f): reuses the hedge/168/171 token parsers on the whole message to read symbol, side, money, %, expiry; intents inferred from ComplexitySignal words. Answer carries «برخی جزئیات پرسش را با اطمینان کامل نخواندم» and the understood parameters as editable chips. |
 | Extractor also cannot find the underlying | Ask for the symbol (free), parameters kept |
 | Plan step fails (no data / stale book) | That section says why; other sections still answer; never replaced by the chain table |
-| Unsupported intent (`strategy_compare`) | One honest sentence + the nearest supported answer (e.g. the selection for the call side) |
+| Unsupported intent (`strategy_compare`, and `exercise_or_sell` before S3) | Kept in the plan, announced «این بخش هنوز پشتیبانی نمی‌شود» with its parameters, plus the nearest supported answer |
 | Switch `Off` | Exactly today's behavior |
 
-Circuit breaker: after N consecutive LLM failures in M minutes the layer goes deterministic-only for a cool-down
-(Release It!), reported in telemetry. No retries inside the turn (one attempt; F195 provider fallback is the only
-second call and only for transport errors).
+Circuit breaker: after N consecutive LLM failures in M minutes the layer goes deterministic-only for a cool-down,
+reported in telemetry. No retries inside the turn (F195 provider fallback is the only second call, transport errors only).
 
 ---
 
 ## 7. Plan building and tool composition
 
-`OptionPlanBuilder` maps the validated intent set to ordered steps (pure function, table-driven, unit tested):
+`OptionPlanBuilder` maps the validated intent set to ordered steps (pure, table-driven, unit tested). **Every intent and
+parameter the user stated stays in the plan and in the task state** (owner item 6). Only *execution* is limited:
+
+- Per-turn execution limit (config, default 3 tool steps, because each step is a full answer section and a latency
+  cost). Steps beyond the limit are listed in the answer as «اجرا نشد در این پاسخ» with one-tap chips that carry their
+  full parameters; nothing is lost.
+- Billing = the most expensive executed step (OQ-455, approved).
 
 | Intents | Steps |
 |---|---|
 | selection (+ sizing) | `option_selection` |
-| selection + scenario («اگر ۱۵٪ رشد کند کدام بیشترین بازده») | `option_selection` with the user's scenario as the ranking scenario |
+| selection + scenario («اگر ۱۵٪ رشد کند کدام بیشترین بازده») | `option_selection` with the user's scenario as a stated criterion |
 | scenario + named contract | 171 |
 | valuation_compare with underlying | 172 screen limited to the underlying, sort by `Difference` |
-| hedge (any extra intents ignored but listed in "also asked") | 188 B with `OptionHedgeSpec` from the frame |
-| covered_call + shares | 168 covered-call view (slice 1–2); `option_selection stance=covered` (slice 3) |
+| hedge (+ other intents) | 188 B with `OptionHedgeSpec` from the frame, **plus** the other executable steps (e.g. scenario on the chosen put, selection of calls); none is dropped |
+| covered_call + shares | 168 covered-call view (S2); `option_selection stance=covered` (S3) |
 | chain_view + complexity | `option_selection` first, chain table as supporting section (collapsed) |
-| exercise_or_sell | slice 3 tool; until then a clear "not yet" + contract analysis |
+| exercise_or_sell | S3 tool; before S3 an announced "not yet" + contract analysis |
 
-Multi-intent: at most 3 steps per turn, executed sequentially in one response with one payload that holds sections;
-billing = the most expensive step (OQ-455), not the sum. Steps beyond 3 → «این بخش را جداگانه بپرسید» chip.
-
-Conversation context: the task state keeps a compact `OptionDecisionFrame` (underlying, side, expiry(s), budget and
-its role, max loss, expected move, risk, goal, last capability, answer id). Follow-ups:
+Conversation context: the task state keeps a typed `OptionDecisionFrame` (underlying, side, expiry(s), allocated budget
+and capital with their roles, max loss, expected move, risk, goal, all asked intents incl. not-executed ones, last
+capability, answer id, snapshot id). Follow-ups:
 - «همین تحلیل را برای سررسید بعدی انجام بده» → `expiry.relative = next` → next listed expiry after the frame's.
 - «حالا با فرض رشد ۱۰ درصدی مقایسه کن» → `expected_move` replaced, everything else inherited.
+- «بقیه را هم انجام بده» → runs the not-executed steps of the frame.
 - Existing short follow-ups («دلتاش»، «در سررسید؟»، hedge follow-ups) keep their regex path first.
 Merge is deterministic: explicit new values replace, `inherited` keeps, nothing else changes.
 
@@ -303,122 +345,186 @@ Merge is deterministic: explicit new values replace, `inherited` keeps, nothing 
 
 ## 8. Contract selection and sizing engine (`option_selection`)
 
-Pure Domain code over a snapshot (chain + 5-level books + underlying quote + HV/IV + fees + risk-free rate), reusing
-168/169/170/171 calculators. Deterministic, decimal money, ties broken by contract symbol (ordinal).
+Pure Domain code over a snapshot (chain + 5-level books + underlying quote + HV/IV + fees + risk-free rate + settlement
+terms), reusing 168/169/170/171 calculators. Deterministic, decimal money, ties broken by contract symbol (ordinal).
+Works the same for **calls and puts** (bought options in v1).
 
 ### 8.1 Inputs
-Side (call or put buy in v1), expiries, budget `B` (optional), max loss `L` (optional), expected move or target price
-(optional), risk appetite (optional), goal (`trade_profit` | `acquire_underlying`), optional position limit (OQ-411
-config, aggregate per contract).
+Side (call or put), expiries, **allocated option budget `B`** (optional; only when the user tied an amount to buying
+options or set it on the card), stated capital `K₀` (optional, never used as `B`), max loss `L` (optional), expected
+move or target price (optional), risk appetite (optional), goal (`trade_profit` | `acquire_underlying`), optional
+position limit (OQ-411 config, aggregate per contract).
 
-### 8.2 Eligibility (hard filters; excluded contracts are counted and explained, never silently dropped)
-- Unexpired, listed, at least one ask level, **book current** (`IsOrderBookCurrent`); stale books are shown as
-  "not tradable now", never selectable (same rule as 188).
-- Days to expiry ≥ 1 trading session.
-- Spendable cap `C = min(B, L)` when given (for a bought option the maximum loss is the total paid incl. fees, so a max
-  loss caps spending; stated in the answer).
+### 8.2 Data completeness — nothing removed without a reason, nothing invented (owner item 12)
 
-### 8.3 Per-contract measures (all existing formulas unless marked new)
-- Price basis: best ask; **fill price** for the sized quantity by walking the 5 ask levels (`Fill`).
-- Breakeven at expiry incl. trade and exercise fees (168); distance to breakeven in % of today's price.
-- Intrinsic and time value; moneyness band (ITM / ATM ±3% / OTM, 168 bands).
+Every contract of the requested side/expiries is in the snapshot with a `DataStatus` and per-measure availability:
+
+| Condition | Treatment |
+|---|---|
+| Book stale (`IsOrderBookCurrent` false) | Shown with its last book and timestamp; measures from last prices are computed and labeled «دفتر سفارش قدیمی (زمان)»; **not sized and not a leader** (not executable now) |
+| No ask (nothing to buy) | Shown; cost/sizing «ناموجود: پیشنهاد فروشی در دفتر نیست»; measures from last trade/close labeled; not a leader |
+| No bid | Spread «تعریف‌نشده»; fails the liquidity floor; shown with that reason |
+| IV does not converge | IV and IV-based Greeks «ناموجود: نوسان ضمنی همگرا نشد»; Δ and theoretical value computed from the 90-day HV and labeled «بر پایهٔ نوسان تاریخی» (a different, named method, not a substitute value); if HV is also unavailable, Δ is «ناموجود» and the risk level uses the other dimensions only |
+| Missing last trade / OI / trade value | That measure «ناموجود»; liquidity judged on the book alone, stated |
+| Expired or not yet tradable | Excluded, counted with the reason |
+
+The answer has a compact «قراردادهای کنارگذاشته یا ناقص» line with counts per reason; the card lists them on demand. No
+value is filled with a default, an interpolation or a neighbor's figure.
+
+### 8.3 Per-contract measures (existing formulas unless marked new)
+- Price basis: best ask; **fill price** for a sized quantity by walking the 5 ask levels (`Fill`).
+- Breakeven at expiry incl. trade and exercise fees (168), for calls K + premium·(1+fees), for puts K − premium·(1+fees);
+  distance to breakeven in % of today's price and in σ units of the 90-day HV to expiry (new, `z_BE`).
+- Intrinsic and time value; moneyness (ITM / ATM ±3% / OTM, 168 bands, side-aware).
 - Theoretical BSM value (HV, adjusted closes, OQ-199), IV, difference to theoretical (172), IV/HV.
-- Greeks (170) when IV converges; otherwise flagged.
-- Simple leverage = S / premium; effective leverage (omega) = Δ·S / premium (172 sort key).
+- Greeks (170); **|Δ| is used everywhere a delta band applies**, so calls (Δ > 0) and puts (Δ < 0) are classified alike.
+- Simple leverage = S / premium; effective leverage = |Δ|·S / premium.
+- **Effective cost (new)**: time value + fees per share as % of S (what is paid above intrinsic value); for
+  `acquire_underlying`, the effective purchase (call) or sale (put) price per share = K ± premium·(1+fees) ± exercise
+  fee and tax per share, compared with buying/selling the share today.
 - Liquidity: relative spread, depth of the 5 ask levels (contracts), OI, today's trade value, last trade date. **Daily
-  volume is never used as fillable quantity** (owner requirement); only the book is.
-- **Sizing (new, `BudgetFill`)**: largest `n` with Σ(level price × size × n_level)·(1+trade fee) ≤ C, limited by
-  book depth and position limit; outputs n, VWAP entry, total cost, remaining capital, and the reason n stopped
-  (budget | book depth | position limit). If the book cannot fill even what the budget allows, the answer says
-  «با عمق فعلی سفارش‌ها فقط n قرارداد قابل خرید است» explicitly.
-- **Exercise cash (new, `ExerciseCash`)**: for calls, n × size × K + exercise fee (+ transfer tax on the other side as
-  168 states); shown as «وجه لازم برای اعمال فیزیکی» with remaining capital vs this need. Settlement rules beyond
-  this are listed as assumptions (OQ-457).
-- **Scenario P&L at expiry (171 `ExpiryProfitLoss`)** for position n: rial and % of total cost, on the scenario grid.
+  volume is never used as fillable quantity.**
+- Scenario P&L at expiry (171 `ExpiryProfitLoss`): rial and % of total cost, on the grid and at the user's move.
 - Max loss = total cost (bought options).
 
-### 8.4 Ranking — by objective, per profile, never one "best"
-Three profiles are always computed; the user's risk appetite only decides which one is shown first.
+### 8.4 Risk level — several dimensions, not delta alone (owner item 1)
 
-| Profile (label) | Candidate band | Order inside the band (first wins) |
-|---|---|---|
-| محافظه‌کارانه‌تر | Δ ≥ 0.60 (in the money) | smallest breakeven distance → higher scenario return → lower relative spread |
-| متعادل | 0.35 ≤ Δ < 0.60 (around the money) | highest return in the ranking scenario → smaller breakeven distance → lower spread |
-| تهاجمی | 0.10 ≤ Δ < 0.35 (out of the money) | highest return in the ranking scenario with n ≥ 1 → higher effective leverage → lower spread |
+`RiskAssessment` per contract, level = the highest of its dimension levels (thresholds config, OQ-453):
 
-- Δ bands are config (OQ-453); without a valid Δ the band falls back to moneyness.
-- **Ranking scenario**: the user's expected move/target if given; otherwise the reference move (OQ-451). Results are
-  also shown for the whole grid, so the ranking scenario is never the only view.
-- Liquidity floor before ranking (config, OQ-454): relative spread ≤ 10% and ask depth ≥ 1 contract; contracts below the
-  floor can appear only in the full table with a warning.
-- `goal = acquire_underlying`: order by effective purchase price per share (strike + premium + fees, 168 "buy via call")
-  vs buying today, exercise cash shown first; profiles keep the same Δ bands.
-- Within each profile at most 1 headline contract + 2 alternatives in the table; total table ≤ 9 rows; full chain as a
-  collapsed supporting section.
-- Names follow OQ-410 style: «کمترین فاصله تا سربه‌سر»، «بیشترین بازده در سناریوی رشد ۱۵٪»، «بیشترین اهرم مؤثر با
-  نقدشوندگی کافی». Neutrality wording → OQ-448.
+| Dimension | Low | Medium | High | Very high |
+|---|---|---|---|---|
+| \|Δ\| | ≥ 0.60 | 0.35–0.60 | 0.10–0.35 | < 0.10 |
+| Breakeven distance `z_BE` (σ to expiry) | ≤ 0.25 | 0.25–0.75 | 0.75–1.5 | > 1.5 |
+| Time to expiry | > 20 sessions | 10–20 | 5–10 | < 5 |
+| Liquidity | passes floor with depth ≥ requested n | passes floor | below floor (spread > 10% or depth < 1) | no ask / stale book |
 
-### 8.5 Performance
-A chain of one underlying is ≤ ~200 contracts per expiry; all measures are O(contracts × grid) with grid ≤ 9 points:
-well under 20 ms. No solver needed. Snapshot read is the existing chain query.
+- Contracts with **|Δ| < 0.10** (far out of the money) are kept in the table and in objective lists where they qualify,
+  always tagged «بسیار دور از پول — احتمال بی‌ارزش شدن بالا»; they can lead an objective only when the user's own
+  scenario puts them in the money, never by the HV reference alone, and never appear as a conservative or balanced
+  option.
+- The three answer groups are by risk level: «محافظه‌کارانه‌تر» = Low/Medium, «متعادل» = Medium/High, «تهاجمی» = High/Very
+  high (a contract appears in one group: its level's first group). Risk appetite only orders the groups.
+
+### 8.5 Leaders by objective, not one scenario winner (owner items 3, 7)
+
+For each group and expiry, the engine names the leading contract **per objective** among eligible, executable contracts
+(current book, ask present, liquidity floor):
+
+| Objective | Measure (lower/higher wins) |
+|---|---|
+| «کمترین فاصله تا سربه‌سر» | `z_BE` ↓ |
+| «کمترین هزینهٔ مؤثر» | effective cost ↓ (for `acquire_underlying`: effective purchase/sale price vs today) |
+| «بیشترین بازده در سناریوی شما» | P&L % at the user's move/target ↑ — **only when the user stated a move or target** |
+| «ارزان‌تر نسبت به ارزش نظری» | (ask − theoretical)/theoretical ↓, with IV/HV shown |
+| «نقدشونده‌ترین» | relative spread ↓, then depth ↑, then trade value ↑ |
+
+- Without a stated move, no contract is ranked by scenario return. The HV ±1σ move to expiry is shown as a **statistical
+  reference column** («دامنهٔ آماری، نه پیش‌بینی»), together with the fixed grid −20…+30%, but it does not pick a leader.
+- **«مناسب‌تر برای هدف شما»** (owner item 7) is used only when the user stated a goal and at least one quantitative
+  criterion (allocated budget, max loss, expected move/target, risk appetite). The fit order is fixed and shown:
+  constraints first (within `min(B, L)`, risk level ≤ appetite, executable), then the objective that matches the stated
+  goal (trade with a move → scenario return at that move; acquire → effective purchase price; no move → breakeven
+  distance). The sentence always carries its criteria and assumptions and the fixed line «این مقایسه بر اساس معیارهای
+  شماست؛ توصیهٔ قطعی خرید یا فروش نیست و بازدهی تضمین نمی‌شود». No buy/sell imperative, no guarantee wording; the other
+  banned words of OQ-193 stay banned.
+- Table: the leaders (deduplicated) + up to 2 alternatives per group per expiry; all other contracts in the expandable
+  full list; the chain table as a collapsed supporting section.
+
+### 8.6 Sizing (new `BudgetFill`) and capital (owner items 2, 5)
+
+- **Contracts are analyzed independently of any budget first** (measures, cost of one contract, most the book can
+  fill). Sizing runs only against an **allocated** budget.
+- Allocated budget `B`: stated as an option budget, or set on the card. A stated capital `K₀` is never used as `B`
+  (OQ-449 rev 2). When only `K₀` is known, the answer shows a «سناریوهای فرضی تخصیص» table at 10%, 25%, 50% and 100% of
+  `K₀`, headed «فرضی؛ پیشنهاد تخصیص نیست», with 100% labeled «کل سرمایه — فقط برای مقایسه»; the card's allocation field
+  starts empty and the user sets it.
+- `trade_profit`: largest `n` with Σ(level price × size × n_level)·(1 + trade fee) ≤ min(B, L), limited by book depth and
+  position limit. Outputs n, VWAP, total cost, remaining, stop reason (budget | book depth | position limit). When the
+  book is the limit: «با عمق فعلی سفارش‌ها فقط n قرارداد قابل خرید است». For calls held to expiry in the money, the
+  exercise cash need (below) is shown as a warning against the remaining allocation.
+- `acquire_underlying`: **exercise cash is part of the sizing constraint from the start**: largest `n` with
+  premium cost(n) + exercise cash(n) ≤ B (or `K₀` when the user's stated goal is acquisition and he gave only capital,
+  stated as such), where exercise cash(n) = n × size × K + exercise fee + the settlement taxes/fees of `SettlementTerms`.
+  For puts (deliver shares): the share requirement n × size is checked against the stated holding.
+- **Settlement validation before any acquisition result** (owner item 5): `SettlementTerms` are built from a versioned,
+  owner-approved configuration (exercise fee rates, transfer tax, settlement type per contract where TSETMC provides it,
+  exercise window, effective dates, source reference). If any term needed for this contract is missing, expired by date
+  or not applicable (e.g. contract not physically settled, outside the exercise window), the acquisition sizing is **not
+  presented as executable**: the answer states which term is unverified and shows only the premium-side analysis
+  (OQ-457 rev 2).
+
+### 8.7 Recalculation — whole eligible set, ranking redone (owner item 4)
+
+- At answer time the engine stores an `OptionSelectionSnapshot`: **all** contracts of the requested side/expiries with
+  their books, statuses, quote, HV/IV inputs, fees and settlement terms (not just the rows shown). Stored server-side
+  (new table, compressed JSON, owner/user/message ids, created at, expires after 30 days; daily cleanup job), not in the
+  payload (§9.1).
+- `POST …/option-selection/recalculate {budget, scenarioPrice | scenarioMove}` reruns the **full engine** on that snapshot:
+  eligibility, risk levels, leaders, fit order, sizing — so leaders can change («مناسب‌تر» or an objective leader moving
+  to another contract is shown with «تغییر کرد»). Free, rate-limited, inputs only in the body.
+- An expired snapshot answers «این پاسخ قدیمی است؛ برای قیمت‌های فعلی دوباره بپرسید» (normal credit).
+
+### 8.8 Performance
+A chain of one underlying is ≤ ~200 contracts per expiry; all measures are O(contracts × grid) with grid ≤ 9 points.
+Full engine run < 50 ms per expiry, so recalculation over the whole snapshot stays well under 200 ms. No solver needed.
 
 ---
 
 ## 9. Response model and UX
 
 ### 9.1 Payload
-New `OptionAnalyticsKind.Selection`, payload `optionSelection` v1 (the existing option payload envelope and refresh
-scope `option-answer-refresh-scope` are reused):
-`question` (understood parameters, each with source `stated | inherited | assumed`), `headline` (one-sentence answer),
-`profiles[3]` (contract, why-lines from measures, n, entry VWAP, total cost, remaining, exercise cash, breakeven,
-max loss, return at ranking scenario), `comparisonRows` (≤ 9), `scenarioGrid` (prices × rows, rial and %),
-`liquidityNotes`, `budgetAnalysis`, `assumptions`, `missingData`, `excluded` (counts by reason), `chainRef` (for the
-supporting table), `asOf` (book time, quote session), `fees`, `snapshotId`.
+New `OptionAnalyticsKind.Selection`, payload `optionSelection` v1 (existing option payload envelope and refresh scope):
+`question` (understood parameters, each with source `stated | inherited | assumed`; asked intents with
+`executed | not_executed | unsupported`), `headline`, `groups[3]` (risk group → objective leaders with why-lines from
+measures, risk dimensions), `fit` (only under §8.5 conditions: contract, criteria, assumptions), `comparisonRows`,
+`scenarioGrid` (prices × rows, rial and %, HV reference column), `sizing` (allocated budget or null, hypothetical
+allocation rows when only capital is known, n/VWAP/cost/remaining/stop reason, exercise cash and settlement status),
+`liquidityNotes`, `excluded` (counts and reasons), `assumptions`, `missingData`, `chainRef`, `asOf`, `fees`,
+`snapshotId`, `snapshotExpiresAt`.
 
 ### 9.2 Text order (web, mobile, Telegram)
-1. Direct answer: «برای خرید اختیار خرید اهرم با سررسید آذر و بودجهٔ ۱ میلیارد تومان، این سه قرارداد بر اساس معیارهای
-   شما مقایسه شده‌اند: …» (+ one line of what was assumed).
-2. Three profiles with the reason for each.
-3. Return/risk table (breakeven, Δ, effective leverage, n, cost, max loss, return at scenario).
+1. Direct answer to the question, with what was assumed and the neutrality line.
+2. Groups (محافظه‌کارانه‌تر / متعادل / تهاجمی) with objective leaders and the reason for each; «مناسب‌تر برای هدف شما»
+   only under §8.5 conditions.
+3. Return/risk table (breakeven and its σ distance, |Δ|, risk level, effective cost, effective leverage, cost of one
+   contract, max loss, scenario return).
 4. Liquidity and execution limits.
-5. Budget analysis (count, VWAP, total cost, remaining, exercise cash).
-6. Assumptions and missing data; one optional question chip («چه مقدار از این سرمایه برای اختیار است؟»).
-7. Supporting: «جدول کامل اختیارهای خرید اهرم» (collapsed / button; no extra credit).
+5. Budget analysis: allocated budget sizing, or hypothetical allocation rows; exercise cash and settlement status.
+6. Not executed / not supported parts of the question with their parameters; excluded or incomplete contracts.
+7. Assumptions and missing data; one optional question chip («چه مبلغی را برای خرید اختیار در نظر دارید؟»).
+8. Supporting: «جدول کامل اختیارهای …» (collapsed / button; no extra credit).
 
 ### 9.3 Interactivity (web and mobile web; Android uses the web views)
-- Budget field and scenario slider (underlying price at expiry, also ±% chips) on the card.
-- Recalculation is **server-side** (one owner of the formulas): `POST /api/v1/options/selection/recalculate` with
-  `{answerId, budget, scenarioPrice}`; it recomputes against the **answer's stored snapshot** (the ≤ 9 rows and their
-  books are in the payload's snapshot), so the numbers stay consistent with the text. Free, rate-limited (e.g. 30/min
-  per user), inputs in the body only (188 rule: no inputs in URL/logs). «به‌روزرسانی با قیمت‌های فعلی» re-asks the
-  question (normal credit). OQ-456.
-- Debounce 300 ms; last-response-wins; offline/slow → keep last result with "در حال محاسبه".
+- Allocation field (empty unless stated), scenario slider (underlying price at expiry) and ±% chips.
+- Every change calls the recalculation endpoint (§8.7) on the stored snapshot; the whole card (groups, leaders, fit,
+  table, sizing) is replaced by the response; changed leaders are marked. 300 ms debounce, last response wins.
+- «به‌روزرسانی با قیمت‌های فعلی» re-asks the question (normal credit).
 
 ### 9.4 Telegram
-Text answer in the same order, the table as aligned lines (existing option text composer style), scenario grid
-shortened to 3 points, follow-up suggestions as text («حالا با فرض رشد ۱۰ درصدی مقایسه کن»). No interactivity.
-A PNG card like 191/PR 72 is a later change (backlog). No gateway code change expected (API-side text only).
+Text answer in the same order, the table as aligned lines, scenario grid shortened to 3 points + the HV reference,
+hypothetical allocation rows as lines, follow-up suggestions as text («با بودجهٔ ۲۰۰ میلیون تومان حساب کن»، «حالا با فرض
+رشد ۱۰ درصدی مقایسه کن»). Each such follow-up recomputes on a fresh snapshot (Telegram has no slider). No gateway change.
 
 ---
 
-## 10. Credits (OQ-455)
+## 10. Credits (OQ-455 — approved by the owner 2026-12-08)
 
-| Turn | Proposal |
+| Turn | Credits |
 |---|---|
-| Option-domain LLM extraction alone (any outcome) | free — cost absorbed (one light call) |
+| Intent extraction (any outcome) | free |
 | Clarification (symbol missing) | free |
-| `option_selection` answer with at least one sized/compared contract | 3 credits (same as hedge; it is the heaviest option answer) |
-| Multi-intent turn | price of the most expensive step |
-| Recalculate (slider/budget) | free, rate-limited |
-| Existing capabilities reached through the new layer | their current price |
-| Optional LLM narrative (phase 3) | +1 credit, or included — owner decides when that phase comes |
+| `option_selection` answer with at least one compared contract | 3 |
+| Multi-intent turn | the most expensive **executed** step |
+| Recalculate (allocation/scenario on the card) | free, rate-limited |
+| Existing capabilities reached through the layer | their current price |
+| Optional LLM narrative (S4) | decided when S4 comes |
 
 ---
 
 ## 11. Observability (principle 10)
 
 Per turn, structured log + metrics (no message text in metrics; hashed query as today):
-`option_intent.mode` (Off/Shadow/Canary/Primary), `path` (fast_path | llm | deterministic_fallback), `latency_ms`,
+`option_intent.mode` (Off/Shadow/Canary/Primary), `entry` (detector | interpretation_handover | follow_up), `path` (fast_path | llm | deterministic_fallback), `latency_ms`,
 `input_tokens`, `output_tokens`, `cached_tokens`, `cost` (from `ModelPrices`), `provider`, `schema_valid`,
 `hallucinated_fields`, `primary_intent`, `intent_count`, `final_capabilities`, `fallback_reason`, `clarified`,
 `circuit_state`. Admin: a filter on the existing AI conversation log (F164) by `option_intent.path` and a small summary
@@ -426,7 +532,8 @@ tab (per day: calls, p50/p95 latency, error rate, fallback rate, cost) — compa
 
 Accuracy:
 - Offline golden corpus (≥ 150 Persian option questions: the owner's 10 examples, existing gate tests' wordings,
-  paraphrases, multi-intent, follow-up pairs) with expected intents and parameters; live eval behind an env flag like
+  paraphrases, multi-intent, follow-up pairs, calls and puts, long questions, and a **domain-detector false-negative
+  section** of option questions without option words) with expected intents and parameters; live eval behind an env flag like
   `SAPIO_LIVE_REWRITE_EVAL`. Target: primary-intent accuracy ≥ 95%, parameter exact-match ≥ 90%, zero hallucinated
   values accepted.
 - Shadow mode in production first: the LLM runs and is logged next to the deterministic decision; the owner sees the
@@ -437,7 +544,7 @@ Accuracy:
 ## 12. Cost and latency
 
 - One extra light call only for option-domain messages **with** a complexity signal (simple ones take the fast path).
-- Tokens per call ≈ 1.5k in (largely static prefix, cacheable) + ≤ 300 out. Price comes from the configured
+- Tokens per call ≈ 1.5k in + the message (largely static prefix, cacheable) + ≤ 400 out. Price comes from the configured
   `ModelPrices` row of the routed model; measured in Shadow week, not estimated here.
 - Latency budget: LLM p95 ≤ 2.5 s (hard timeout), selection compute < 50 ms, total option turn p95 ≤ 4 s.
 - Risk: OpenAI direct from the prod IP fails ~45% with region 403 (Feature 195 thread). Until F195 routes to ArvanCloud,
@@ -448,11 +555,14 @@ Accuracy:
 
 ## 13. Delivery slices (each with its own Gate B task list; one Gate A for the whole design)
 
+Owner rule (2026-12-08): all slices land on `feature/196-option-decision-support`; nothing reaches `develop` or a tag
+before a full staging test.
+
 | Slice | Content | Switch |
 |---|---|---|
-| S1 | Generic Semantic Intent Layer skeleton (pack registry, shared envelope/validator/telemetry, §19) with the options pack: domain detector, complexity signal, LLM extractor + schema + validator + deterministic fallback, plan builder for existing capabilities, telemetry, golden corpus; Shadow mode | `IntentUnderstanding:Mode=Shadow` |
-| S2 | `option_selection` engine (calls/puts buy), sizing, exercise cash, scenario grid, payload + web/mobile card with recalc endpoint, Telegram text, credits | `OptionAnswers:SelectionEnabled` |
-| S3 | Covered-call selection (`stance=covered`), exercise-or-sell tool, follow-up frame for all option answers | same switches |
+| S1 | Generic Semantic Intent Layer infrastructure (pack registry, envelope schema, evidence rule, value parsers, validator pipeline, context frame, plan model/executor, telemetry, rollout modes, circuit breaker) with **only the options pack**: detector, interpretation handover (§3.3), complexity signal, extractor + schema, options validator rules, deterministic fallback, plan builder for existing capabilities, golden corpus; Shadow mode | `SemanticIntent:Mode` |
+| S2 | `option_selection` engine (calls and puts, data-completeness rules, multi-dimension risk, objective leaders, fit, sizing incl. acquisition with exercise cash, settlement validation), snapshot store + full recalculation, payload + web/mobile card, Telegram text, credits | `OptionAnswers:SelectionEnabled` |
+| S3 | Covered-call selection (`stance=covered`), exercise-or-sell tool | same switches |
 | S4 (optional) | LLM narrative over the payload with number validator (OQ-198), PNG picture for Telegram | `…:NarrativeEnabled` |
 
 ---
@@ -469,7 +579,8 @@ Accuracy:
 6. Budget larger than all 5 levels can fill → n = depth, "execution limit" note, remaining shown.
 7. Position limit configured and reached → n capped, reason stated.
 8. Ask present but no bid (one-sided book) → spread undefined → excluded from ranking by liquidity floor, warned.
-9. IV does not converge / deep ITM with zero time value → Greeks marked unavailable; band by moneyness.
+9. IV does not converge / deep ITM with zero time value → IV-based figures «ناموجود» with the reason; Δ and theoretical
+   value from HV, labeled (§8.2); never dropped silently.
 10. Contract size differs across contracts of the same underlying (adjusted after capital increase) → per-contract size
     everywhere (168/188 G10 lesson).
 11. Amount without unit («با ۵۰۰») → ask unit only if no default rule applies; otherwise assume toman (OQ-437) and say so.
@@ -479,9 +590,16 @@ Accuracy:
 15. Contract symbol of another underlying than the named symbol → validator conflict → ask which.
 16. Follow-up after a non-option answer («همین را برای سررسید بعدی») → no option frame → normal pipeline.
 17. LLM returns a symbol not in the message (hallucination) → dropped, counted; underlying asked.
-18. Very long or multi-paragraph messages → truncated to 600 chars for the prompt; intents beyond 3 deferred.
+18. Very long or multi-paragraph messages → whole text read, chunked if over the model input budget (§6); intents beyond the execution limit kept and listed (§7).
 19. English / Finglish wording («best call for ahrom») → same schema; symbol resolver handles transliteration as today.
 20. Market data older than the latest session (holiday) → `asOf` shown; no "today" wording.
+
+21. Put chains: |Δ|, breakeven below the strike, effective sale price for `acquire_underlying` (deliver shares) checked
+    against the stated holding.
+22. Recalculation after the snapshot expired → «این پاسخ قدیمی است…», re-ask charged normally.
+23. A budget change on the card moves a leader or the «مناسب‌تر» contract → the card marks the change.
+24. A message with more intents than the execution limit → executed sections + «اجرا نشد در این پاسخ» list with chips.
+25. Settlement term missing/expired for an acquisition question → premium-side analysis only, the term named.
 
 ---
 
@@ -501,46 +619,76 @@ Accuracy:
 ## 16. Acceptance criteria (draft for Gate B)
 
 - AC-01 The sample question returns an `option_selection` answer for اهرم calls of the Azar expiry(ies) whose first
-  paragraph answers the question; the chain table appears only as supporting information.
-- AC-02 All 10 owner examples route as: 1 → 168 table (fast path, no LLM call); 2 → selection (budget, Azar);
-  3 → selection ranked at +15% scenario; 4 → 172 screen limited to خودرو sorted by difference to theoretical;
-  5 → selection with spend cap 50M and capital 500M stated as capital; 6 → 188 hedge for 200,000 وبملت;
-  7 → covered call for 10,000 اهرم (168 view in S2, selection in S3); 8 → exercise-or-sell (S3; before S3 an honest
-  "not yet" + contract analysis); 9 → previous analysis on the next listed expiry; 10 → previous analysis re-ranked at
-  +10%.
-- AC-03 The answer never treats total capital as option budget unless stated (OQ-449 behavior), and says what it assumed.
-- AC-04 Contract count, VWAP, total cost, remaining capital and exercise cash match golden fixtures computed by hand
-  from a production chain snapshot (incl. fees and 5-level walk); daily volume never limits or extends n.
-- AC-05 When the book cannot fill the budget, the limit and its reason are stated.
-- AC-06 Scenario grid P&L (rial and %) matches the 171 calculator for every row; slider/budget recalculation returns
-  the same numbers as a fresh computation on the same snapshot.
-- AC-07 No banned word (OQ-193 list) in any selection text; profile labels name their objective.
-- AC-08 LLM failure (timeout, 403, invalid JSON, hallucinated field) never produces the bare chain table for a
+  paragraph answers the question; the 1 billion toman is treated as capital, never as the option budget: hypothetical
+  allocation rows (10/25/50/100%, labeled hypothetical) and an empty allocation field; the chain table appears only as
+  supporting information.
+- AC-02 All 10 owner examples route as: 1 → 168 table (fast path, no LLM call); 2 → selection (Azar; budget handling
+  per OQ-449); 3 → selection with «بیشترین بازده در سناریوی شما» at +15%; 4 → 172 screen limited to خودرو sorted by
+  difference to theoretical; 5 → selection with spend cap 50M and 500M stated as capital; 6 → 188 hedge for 200,000
+  وبملت; 7 → covered call for 10,000 اهرم (168 view in S2, selection in S3); 8 → exercise-or-sell (S3; before S3 an
+  announced "not yet" + contract analysis); 9 → previous analysis on the next listed expiry; 10 → previous analysis with
+  +10% as the stated scenario.
+- AC-03 **Calls and puts**: the same fixtures run for a call chain and a put chain; |Δ| bands, breakeven direction,
+  moneyness, effective cost and scenario P&L are correct for both; a put with Δ = −0.7 is Low on the Δ dimension.
+- AC-04 Risk level is the highest of its dimensions; a contract with |Δ| ≥ 0.6 but 3 sessions to expiry is not Low; a
+  contract with |Δ| < 0.10 is tagged, is never in the conservative or balanced group, and leads an objective only under
+  the user's stated scenario.
+- AC-05 Without a stated move, no leader is chosen by scenario return; the HV reference column is shown and labeled.
+- AC-06 «مناسب‌تر برای هدف شما» appears only with a stated goal and a quantitative criterion, always with criteria,
+  assumptions and the fixed line; no banned word (OQ-193 list) and no guarantee wording in any text.
+- AC-07 Sizing goldens from a production chain snapshot (n, VWAP, total cost, remaining, stop reason) match hand
+  computations to the rial, incl. mixed contract sizes and a book-limited case; daily volume never limits or extends n.
+- AC-08 **Exercise-cash sufficiency**: in `acquire_underlying`, n satisfies premium cost + exercise cash ≤ allocation
+  (golden where the premium-only n would be larger); with a missing or expired settlement term, no acquisition sizing is
+  shown as executable and the unverified term is named.
+- AC-09 **Recalculation**: runs on the snapshot of all contracts, redoes eligibility/risk/leaders/fit/sizing; a fixture
+  where a new budget or scenario **changes the leader** shows the change; results equal a fresh engine run on the same
+  snapshot; expired snapshot answers as specified.
+- AC-10 **Data completeness**: fixtures with a stale book, no ask, no bid, non-converging IV and missing OI show those
+  contracts with their reasons and labeled measures; none is silently dropped and no measure is filled with a
+  substitute value.
+- AC-11 **Long questions**: a 1,500-character multi-paragraph question keeps all its parameters (golden); no truncation
+  below the chat input limit.
+- AC-12 **Multi-intent without loss**: a question with 5 intents keeps all 5 in the plan and task state; executed steps
+  answer, the rest are listed with their parameters and chips; «بقیه را هم انجام بده» runs them. Hedge + another intent
+  runs both.
+- AC-13 **Domain-detector false negatives**: corpus section of option questions without option words (e.g. «ضهرم۹۰۱۲ رو
+  نگه دارم یا بفروشم»، «با ۵۰۰ میلیون روی اهرم برای آذر پوزیشن اهرمی بگیرم») reaches the options pack through the
+  detector or the interpretation handover; detector recall and handover rate are reported separately.
+- AC-14 LLM failure (timeout, 403, invalid JSON, hallucinated field) never produces the bare chain table for a
   message with a complexity signal; fallback answers or asks for the symbol with the parameters kept.
-- AC-09 Golden corpus: primary intent ≥ 95%, parameters ≥ 90%, 0 hallucinated values accepted.
-- AC-10 Telemetry fields of section 11 present for every option-domain turn; admin summary shows them.
-- AC-11 All existing option routing tests pass with the layer Off/Shadow/Primary; no new failures outside
-  `specs/test-baseline.md`.
-- AC-12 Web (desktop, 360 px mobile) and Telegram renderings checked with fixtures; credits charged per section 10.
+- AC-15 Golden corpus (≥ 200 questions incl. the sections above): primary intent ≥ 95%, parameters ≥ 90%, 0
+  hallucinated values accepted.
+- AC-16 Telemetry fields of §11 (incl. `entry`) present for every option-domain turn; admin summary shows them.
+- AC-17 All existing option routing tests pass with the layer Off/Shadow/Primary; simple questions make zero
+  extraction calls; no new failures outside `specs/test-baseline.md`.
+- AC-18 Web (desktop, 360 px mobile) and Telegram renderings checked with fixtures; credits charged per §10.
+- AC-19 Full staging test of the feature branch by the owner before any merge into `develop`.
 
 ---
 
-## 17. Open questions (owner decides)
+## 17. Open questions
 
-| # | Question | Proposal | Alternatives |
+Rev 2 reflects the owner's Gate A corrections of 2026-12-08. Items marked "owner decided" are recorded as decided; the
+others are proposals for the final Gate A.
+
+| # | Question | Rev 2 proposal / decision | Alternatives |
 |---|---|---|---|
-| OQ-448 | Neutrality: the user asks «کدام را پیشنهاد می‌دهی». | Keep OQ-193; answer «این سه قرارداد با معیارهای شما جور درمی‌آیند» with objective-named profiles; one fixed line «ساپیو توصیهٔ خرید نمی‌دهد؛ مقایسه بر اساس معیارهای شماست». | Allow «مناسب‌تر برای هدف شما» wording; or numbers only with no profiles |
-| OQ-449 | An amount stated as «سرمایه» (not an option budget). | Answer conditionally on the full amount labeled «اگر کل این مبلغ را صرف خرید اختیار کنید», show the budget field prominently, and ask one question chip about the option share. Max loss = whole amount is highlighted. | Compute at 10%/25%/50% allocations (reads as advice); or ask first, answer after (owner said avoid) |
-| OQ-450 | Missing side when the user says only «خرید اختیار». | Calls (common usage), stated as assumption, put chip offered. | Ask first; show both sides |
-| OQ-451 | Ranking scenario when no expected move is stated. | ±1 standard deviation of the 90-day HV to expiry, labeled as a statistical reference, not a forecast; plus a fixed grid −20…+30%. | Fixed grid only, rank at +10%; rank by breakeven distance only |
-| OQ-452 | Expiries considered when none is named. | All listed expiries ≤ 90 days, grouped, never ranked across expiries. | Nearest only; all expiries |
-| OQ-453 | Profile Δ bands. | ≥ 0.60 / 0.35–0.60 / 0.10–0.35, config. | Moneyness bands only |
-| OQ-454 | Liquidity floor. | Relative spread ≤ 10%, ≥ 1 contract at the ask, current book. | Also minimum OI or trade value |
-| OQ-455 | Credits. | Section 10 (selection 3, LLM extraction free, recalc free, multi-intent = max). | 2 credits; extraction charged 0.5 |
-| OQ-456 | Recalculation source. | Server endpoint on the answer's stored snapshot, free, rate-limited. | Client-side formula module (duplicates formulas); recompute on live data (numbers drift from text) |
-| OQ-457 | Physical settlement rules in the answer. | Show exercise cash and fees from 168 rates; list exchange rules we do not model (auto-exercise, cash-settlement fallback, penalties) as assumptions until a source is confirmed. | Model them now (needs a confirmed rule source) |
-| OQ-458 | Model for the light extractor. | Same route as interpretation (`gpt-6-luna`, low reasoning) via F195 routes; configurable model key. | A cheaper/smaller model when available on the route |
-| OQ-459 | Scope of the first release. | S1 (Shadow) + S2 together, S3 after; strategy comparison to backlog. | Everything in one release |
+| OQ-448 | Neutrality wording. | **Owner decided:** «مناسب‌تر برای هدف شما» allowed with stated quantitative criteria and assumptions (§8.5); no definitive buy/sell advice and no return guarantee; other OQ-193 banned words unchanged. | — |
+| OQ-449 | An amount stated as capital. | **Owner decided:** never the option budget; contracts analyzed independently; allocation set interactively. Proposal for display: hypothetical allocation rows at 10/25/50/100% of capital, labeled hypothetical, 100% «فقط برای مقایسه»; card field empty. | No allocation rows at all (only the empty field) |
+| OQ-450 | Missing side with «خرید اختیار». | Calls, stated as assumption, put chip offered. | Ask first |
+| OQ-451 | No expected move stated. | **Owner decided:** no leader by a hypothetical scenario; objective leaders (§8.5); HV ±1σ as a labeled statistical reference + grid −20…+30%. | — |
+| OQ-452 | Expiries when none is named. | All listed expiries ≤ 90 days, grouped, never ranked across expiries. | Nearest only; all expiries |
+| OQ-453 | Risk classification. | **Owner decided:** |Δ| for calls and puts, |Δ| < 0.10 handled, not delta alone. Proposal: four dimensions and thresholds of §8.4 (config). | Fewer dimensions (|Δ| + breakeven σ only) |
+| OQ-454 | Liquidity floor. | Relative spread ≤ 10%, ≥ 1 contract at a current ask. | Also minimum OI or trade value |
+| OQ-455 | Credits. | **Owner approved:** selection 3; extraction and recalculation free; multi-intent = most expensive executed step. | — |
+| OQ-456 | Recalculation source. | **Owner decided:** full eligible set, ranking redone. Proposal: server-side snapshot table, compressed, 30-day retention, daily cleanup (§8.7; one migration). | Shorter retention (7 days) |
+| OQ-457 | Settlement rules. | **Owner decided:** exercise cash inside acquisition sizing; rules/fees validated before results. Proposal: versioned owner-approved `SettlementTerms` config with source and effective dates; unverified term → no executable acquisition sizing. The values themselves are confirmed with the owner at Gate B. | Read terms from an exchange source automatically (no confirmed source yet) |
+| OQ-458 | Model for the extractor. | Same route as interpretation (`gpt-6-luna`, low reasoning) via F195 routes; configurable. | A cheaper model when available |
+| OQ-459 | First release scope. | S1 + S2 on the feature branch, staging test, then `develop`; S3 after; strategy comparison to backlog. | Everything in one release |
+| OQ-460 | Generic layer vs options-only. | **Owner approved:** generic infrastructure, only the options pack implemented now. | — |
+| OQ-461 | Second entry into the options pack. | **Owner decided:** handover from the general interpretation. Proposal: a model-visible `options_domain` handover entry in the interpretation registry + F189 rewrite targets → handover (§3.3). | A domain field added to every interpretation output |
+| OQ-462 | Per-turn execution limit. | 3 executed tool steps per turn (config); the rest kept, listed and one tap away; nothing dropped. | 2 steps; no limit (latency risk) |
 
 ---
 
@@ -587,7 +735,7 @@ message ─► Semantic Intent Layer (Application, one port IIntentUnderstanding
              2. fast path: an exact gate match without complexity signal  ── no LLM call
              3. ONE structured LLM call with the schemas of only the pre-selected domains (union schema)
              4. shared validator: evidence spans, units/numbers parsed by backend, DB entity resolution
-             5. domain pack validator + plan builder  ─► Plan(steps ≤ 3)
+             5. domain pack validator + plan builder  ─► Plan(all intents kept; execution limit per turn)
              6. plan executor ─► existing capability executors (domain tools) ─► composer
 ```
 
@@ -635,6 +783,9 @@ LLM cost and latency of the target:
    fallback) that the other 11 gate-routed capabilities will reuse.
 3. The extra cost of making S1 generic (pack registry, shared envelope, shared validator/telemetry) is small (≈ a quarter
    of S1) and avoids a second, options-only infrastructure that would later be migrated (owner's principle 1).
+
+Scope rule (owner item 9): this feature builds the shared infrastructure so that it can take more packs, but implements
+**only the options pack**; no other pack, adapter or speculative hook is built until its own Gate A.
 
 What it does **not** need now: a rewrite of the interpretation pipeline, of the capability registry, or of the domain
 use cases. Those stay; the layer sits in front of them.

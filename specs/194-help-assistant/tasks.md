@@ -67,10 +67,10 @@ Alternative (Gate A text): move all guide content to backend Markdown and make t
 
 ### 3. Corpus of all guides (slice 3, PR 3)
 
-- [ ] 3.1 Per the corpus choice above (default: generated `frontend-guides.generated.md` + staleness test, `npm run
+- [x] 3.1 Per the corpus choice above (default: generated `frontend-guides.generated.md` + staleness test, `npm run
       help-corpus`); corpus = product guide + generated file; route list extended to all six guides.
-- [ ] 3.2 Coverage test: every public guide route in `public-pages.ts` has a corpus section (AC-9).
-- [ ] 3.3 Measure corpus tokens; record in the PR.
+- [x] 3.2 Coverage test: every public guide route in `public-pages.ts` has a corpus section (AC-9).
+- [x] 3.3 Measure corpus tokens; record in the PR. (Frontend part 55,003 chars / ~10,300 words, estimated ~15k tokens; the o200k tokenizer could not be downloaded in the cloud env, so the real count comes from `HelpAssistantInteractions.InputTokens` once on.)
 
 ### 4. F186 delegation (slice 4, PR 4)
 

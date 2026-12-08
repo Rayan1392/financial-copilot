@@ -286,6 +286,9 @@ public sealed class FundPortfolioCard179Tests
             0);
     }
 
+    /// <summary>A card as the use case builds it, for other features' tests (Feature 191 «answer-card-images»).</summary>
+    internal static FundPortfolioCard SampleCard() => Build(AhromSource());
+
     private static FundPortfolioCard Build(FundPortfolioCardSource source) =>
         FundPortfolioCardBuilder.Build(Ahrom, source, [new FundPortfolioMonthRef(source.ReportId, source.PeriodEndDate, source.PeriodEndJalali)],
             new Dictionary<string, FundSecurityMapping>(), new Dictionary<Guid, FundInstrumentRef>());

@@ -511,6 +511,15 @@ public sealed class GreenValueBuyers184Tests
     private static GreenValuationShare Share(string symbol, string isin) =>
         new(symbol, isin, symbol + " شرکت", 5m, 8m, 1m, 2m, 1_000m, Today, 2_000m, Now.AddHours(-2));
 
+    /// <summary>A card as the builder makes it, for other features' tests (Feature 191 «answer-card-images»).</summary>
+    internal static GreenValueBuyersCard SampleCard() =>
+        GreenValueBuyersCardBuilder.BuildForFunds(Screen(), Source(
+        [
+            Line(FundA, Akhaber, 30_000_000_000m, 0m, 0.02m),
+            Line(FundB, Folad, 8_000_000_000m, 0m, 0.03m),
+            Line(FundC, Folad, 2_000_000_000m, 1_000_000_000m, null)
+        ]));
+
     private static GreenValuationScreenResult Screen() => new(
         [Share("اخابر", Akhaber), Share("فولاد", Folad), Share("شستا", Shasta)],
         new GreenValuationCoverage(10, 1, 1, 0, 5, 3), Now, Now.AddHours(-2));

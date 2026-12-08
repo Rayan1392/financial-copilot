@@ -6,10 +6,39 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { AnswerSharePicture } from "@/components/app/answer-share-frame";
 import { ValuationGaugeCards } from "@/components/app/valuation-gauge-cards";
+import {
+  fundCategoryListPicture,
+  fundHoldersPicture,
+  fundPortfolioPicture,
+  greenValuationRankingPicture,
+  greenValueBuyersPicture,
+  majorShareholdersPicture,
+  shareholderHoldingsPicture,
+} from "@/components/app/answer-card-pictures";
 import { renderNodeToPngBlob } from "@/lib/chat/answer-image";
+import { parseFundCategoryListCard } from "@/lib/chat/fund-category-list";
+import { parseFundHoldersCard } from "@/lib/chat/fund-holders";
+import { parseFundPortfolioCard } from "@/lib/chat/fund-portfolio";
+import { parseGreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
+import { parseGreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
+import { parseMajorShareholdersCard } from "@/lib/chat/major-shareholders";
+import { parseShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
+import type { AnswerImageSource } from "@/lib/chat/use-answer-image";
 import { gaugePictureWidth, type ValuationGaugeCardsResult } from "@/lib/chat/valuation-gauges";
 
-export type AnswerPictureRequest = { kind: "valuationGauges"; data: ValuationGaugeCardsResult };
+/** Change «answer-card-images»: the card kinds; `card` is the card exactly as the API sends it to the web. */
+export type AnswerCardKind =
+  | "fundPortfolio"
+  | "fundHolders"
+  | "majorShareholders"
+  | "shareholderHoldings"
+  | "greenValueBuyers"
+  | "greenValuationRanking"
+  | "fundCategoryList";
+
+export type AnswerPictureRequest =
+  | { kind: "valuationGauges"; data: ValuationGaugeCardsResult }
+  | { kind: AnswerCardKind; card: unknown };
 
 export class AnswerPictureError extends Error {
   constructor(
@@ -25,8 +54,7 @@ export class AnswerPictureError extends Error {
 const THEME_CLASS = "light";
 
 /**
- * One layout turn. A timer, not requestAnimationFrame: headless Chromium under --virtual-time-budget draws no frames,
- * so a frame callback never runs there and the page would end with no result.
+ * One layout turn. A timer, not requestAnimationFrame, so the wait also ends in a headless page that draws no frames.
  */
 function layoutTurn(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 16));
@@ -51,10 +79,63 @@ export function answerPictureContent(request: AnswerPictureRequest) {
       return { content: <ValuationGaugeCards data={data} />, width: gaugePictureWidth(data) };
     }
     default:
-      throw new AnswerPictureError(
-        "UnknownKind",
-        `Unknown answer picture kind: ${String((request as { kind?: unknown })?.kind)}.`,
-      );
+      return cardPicture(request as { kind: AnswerCardKind; card: unknown });
+  }
+}
+
+/**
+ * The share picture of the answer as it opens on the web: the card goes through the web's own parser
+ * (assistant-block-mapper.ts), then the web's picture function with the opening state.
+ */
+function cardPicture(request: { kind: AnswerCardKind; card: unknown }) {
+  const source = cardSource(request);
+  if (source === undefined)
+    throw new AnswerPictureError(
+      "UnknownKind",
+      `Unknown answer picture kind: ${String((request as { kind?: unknown })?.kind)}.`,
+    );
+  if (source === null)
+    throw new AnswerPictureError("NotRenderable", `The ${request.kind} card is not renderable.`);
+  return { content: source.content, width: source.width };
+}
+
+function cardSource(request: {
+  kind: AnswerCardKind;
+  card: unknown;
+}): AnswerImageSource | null | undefined {
+  switch (request?.kind) {
+    case "fundPortfolio": {
+      const card = parseFundPortfolioCard(request.card);
+      return card ? fundPortfolioPicture(card) : null;
+    }
+    case "fundHolders": {
+      const card = parseFundHoldersCard(request.card);
+      return card ? fundHoldersPicture(card) : null;
+    }
+    case "majorShareholders": {
+      const card = parseMajorShareholdersCard(request.card);
+      return card
+        ? majorShareholdersPicture(card, card.view ?? "list", card.window ?? "latest")
+        : null;
+    }
+    case "shareholderHoldings": {
+      const card = parseShareholderHoldingsCard(request.card);
+      return (card && shareholderHoldingsPicture(card)) ?? null;
+    }
+    case "greenValueBuyers": {
+      const card = parseGreenValueBuyersCard(request.card);
+      return card ? greenValueBuyersPicture(card) : null;
+    }
+    case "greenValuationRanking": {
+      const card = parseGreenValuationRankingCard(request.card);
+      return card ? greenValuationRankingPicture(card) : null;
+    }
+    case "fundCategoryList": {
+      const card = parseFundCategoryListCard(request.card);
+      return card ? fundCategoryListPicture(card) : null;
+    }
+    default:
+      return undefined;
   }
 }
 

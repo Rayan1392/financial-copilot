@@ -18,8 +18,9 @@ public sealed class TelegramAssistantResponseRenderer(
     IOptions<FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions>? optionAnswers = null,
     // Feature 191: the web download picture of a statement answer; null sends the readable text instead.
     ITelegramFinancialStatementImageRenderer? statementImageRenderer = null,
-    // Change «valuation-gauge-images»: the web share picture of a gauge answer; null sends the gauge text instead.
-    ITelegramValuationGaugeImageRenderer? gaugeImageRenderer = null) : ITelegramAssistantResponseRenderer
+    // Changes «valuation-gauge-images» and «answer-card-images»: the web share picture of an answer card; null sends
+    // the card's text instead.
+    ITelegramAnswerPictureRenderer? answerPictureRenderer = null) : ITelegramAssistantResponseRenderer
 {
     private string? OptionGuideUrl => optionAnswers?.Value.GuideUrl;
 
@@ -129,22 +130,25 @@ public sealed class TelegramAssistantResponseRenderer(
             return Split(EscapeMarkdownV2(analyticsText.ToString().Trim()));
         }
 
+        // Feature 191 changes «valuation-gauge-images» and «answer-card-images»: an answer the web shows as a card with
+        // a share picture goes out as that picture; on any failure the text paths below run unchanged.
+        if (!response.ClarificationRequired &&
+            AnswerPicture.Select(response) is { } answerPicture &&
+            RenderAnswerPicture(answerPicture) is { } answerMedia)
+        {
+            var caption = new StringBuilder(TelegramAnswerPictureCaption.Compose(answerPicture)).AppendLine();
+            AppendUsage(caption, response);
+            AppendSuggestedActions(caption, response);
+            var captionParts = SplitText(EscapeMarkdownV2(caption.ToString().Trim()), TelegramPhotoCaptionLimit);
+            return captionParts
+                .Select((part, index) => new TelegramAssistantRenderedMessage(
+                    index + 1, captionParts.Count, part, Media: index == 0 ? answerMedia : null))
+                .ToArray();
+        }
+
         // Feature 159 change «standalone-valuation-gauge-cards»: the same typed facts as the web cards, as text.
-        // Feature 191 change «valuation-gauge-images»: the web share picture of the cards when they have data.
         if (response.ValuationGaugeCards is { } valuationGauges)
         {
-            if (valuationGauges.HasDisplayableData() && RenderGaugePicture(valuationGauges) is { } gaugePicture)
-            {
-                var caption = new StringBuilder(ValuationGaugeTextComposer.PictureCaption(valuationGauges)).AppendLine();
-                AppendUsage(caption, response);
-                AppendSuggestedActions(caption, response);
-                var captionParts = SplitText(EscapeMarkdownV2(caption.ToString().Trim()), TelegramPhotoCaptionLimit);
-                return captionParts
-                    .Select((part, index) => new TelegramAssistantRenderedMessage(
-                        index + 1, captionParts.Count, part, Media: index == 0 ? gaugePicture : null))
-                    .ToArray();
-            }
-
             var gaugeText = new StringBuilder(ValuationGaugeTextComposer.Compose(valuationGauges)).AppendLine();
             AppendUsage(gaugeText, response);
             AppendSuggestedActions(gaugeText, response);
@@ -560,20 +564,19 @@ public sealed class TelegramAssistantResponseRenderer(
             .ToArray();
     }
 
-    private TelegramAssistantMediaAttachment? RenderGaugePicture(
-        FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult result)
+    private TelegramAssistantMediaAttachment? RenderAnswerPicture(AnswerPicture picture)
     {
-        if (gaugeImageRenderer is null) return null;
+        if (answerPictureRenderer is null) return null;
         try
         {
-            return gaugeImageRenderer.Render(result);
+            return answerPictureRenderer.Render(picture);
         }
         catch (Exception exception)
         {
             logger.LogWarning(
                 exception,
-                "Telegram valuation gauge image rendering failed for symbol {Symbol} ({FailureType}); returning the gauge text.",
-                result.Symbol,
+                "Telegram {AnswerPictureKind} answer picture rendering failed ({FailureType}); returning the text answer.",
+                picture.Kind,
                 exception.GetType().Name);
             return null;
         }

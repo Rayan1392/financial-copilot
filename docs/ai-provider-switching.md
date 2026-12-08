@@ -104,7 +104,9 @@ Billing credits remain calculated by Financial Copilot pricing policy. Provider-
 
 The «دستیار راهنمای ساپیو» helper does **not** use `AiProvider`, `AiModelProviders` or `IAiModelExecutionService`. It has
 its own section `HelpAssistant` and its own adapter (`Infrastructure/AI/HelpAssistant/OpenAiCompatibleHelpAssistantModel`),
-which sends one OpenAI-style Chat Completions request (JSON response format, no tools) to the configured service. Changing
+which sends one request (JSON output, no tools) to the configured service: OpenAI through the Responses API
+(`/v1/responses`, like the main chat, so a key restricted to Responses works), Gemini and `OpenAICompatible` through
+Chat Completions. A refused call logs the provider's error code, e.g. `reason=http_403:insufficient_permissions`. Changing
 the chat's model never changes the helper's, and the other way round.
 
 | Key (`.env`) | Meaning |
@@ -114,6 +116,7 @@ the chat's model never changes the helper's, and the other way round.
 | `HELP_ASSISTANT_BASE_URL` | optional override, e.g. a gateway or proxy reachable from the server |
 | `HELP_ASSISTANT_API_KEY`, `HELP_ASSISTANT_MODEL`, `HELP_ASSISTANT_REASONING_EFFORT` | key, any model name of that provider, optional effort |
 | `HELP_ASSISTANT_FALLBACK_*` | optional second provider/model, called once on timeout, 429, 5xx or network failure |
+| `HELP_ASSISTANT_MAX_OUTPUT_TOKENS`, `HELP_ASSISTANT_TIMEOUT_SECONDS` | output budget incl. reasoning tokens (1500), time limit per call (20 s; the corpus is ~20k input tokens) |
 | `HELP_ASSISTANT_DAILY_LIMIT_PER_USER`, `HELP_ASSISTANT_GLOBAL_DAILY_LIMIT` | free questions per user and Tehran day (30), total calls per day (3000) |
 
 Start-up validation runs only while the helper is on. Before choosing Gemini, check from the production host that the

@@ -236,6 +236,8 @@ services:
         HelpAssistant__Fallback__BaseUrl: ${HELP_ASSISTANT_FALLBACK_BASE_URL:-}
         HelpAssistant__Fallback__ApiKey: ${HELP_ASSISTANT_FALLBACK_API_KEY:-}
         HelpAssistant__Fallback__Model: ${HELP_ASSISTANT_FALLBACK_MODEL:-}
+        HelpAssistant__MaxOutputTokens: ${HELP_ASSISTANT_MAX_OUTPUT_TOKENS:-1500}
+        HelpAssistant__TimeoutSeconds: ${HELP_ASSISTANT_TIMEOUT_SECONDS:-20}
         HelpAssistant__DailyLimitPerUser: ${HELP_ASSISTANT_DAILY_LIMIT_PER_USER:-30}
         HelpAssistant__GlobalDailyLimit: ${HELP_ASSISTANT_GLOBAL_DAILY_LIMIT:-3000}
         HelpAssistant__UserKeySalt: ${HELP_ASSISTANT_USER_KEY_SALT:-}

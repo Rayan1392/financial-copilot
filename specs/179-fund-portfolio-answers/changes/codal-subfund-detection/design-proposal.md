@@ -1,6 +1,6 @@
 # BUG-127 — «دریافت از کدال» does not detect sub-funds in multi-attachment portfolio letters
 
-Status: **Proposed — not approved (Gate A)**
+Status: **Approved at Gate A by Kamran on 2026-12-08 (OQ-434–436 as proposed)**
 Change folder (after Gate A): `specs/179-fund-portfolio-answers/changes/codal-subfund-detection/`
 Layers / Area: backend · database (one-off stop-point reset) · frontend · FinancialData
 Reported by the owner 2026-12-08 (v1.68.0+, prod run of 1405/09/17: 12 of 13 «نیازمند بررسی» rows are

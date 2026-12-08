@@ -25,13 +25,16 @@ public sealed record ProductGuideHttpResponse(
                 section.Examples,
                 section.NotSupported,
                 section.Audience == ProductGuideAudience.Public ? "public" : "signed-in",
-                section.CatalogTopicId)).ToArray(),
+                section.CatalogTopicId,
+                section.Images.Select(image => new ProductGuideImageHttpResponse(
+                    image.Step, image.Path, image.DarkPath, image.Alt)).ToArray())).ToArray(),
             AskableQuestionCatalogHttpResponse.From(view.Catalog),
             view.NotSupported);
 }
 
 /// <param name="Audience"><c>public</c> (opens without signing in) or <c>signed-in</c>.</param>
 /// <param name="CatalogTopicId">The catalog topic whose questions belong under this section; null when none.</param>
+/// <param name="Images">Pictures under the steps; empty for most sections.</param>
 public sealed record ProductGuideSectionHttpResponse(
     string Id,
     string Title,
@@ -41,6 +44,11 @@ public sealed record ProductGuideSectionHttpResponse(
     IReadOnlyList<string> Examples,
     IReadOnlyList<string> NotSupported,
     string Audience,
-    string? CatalogTopicId);
+    string? CatalogTopicId,
+    IReadOnlyList<ProductGuideImageHttpResponse> Images);
 
 public sealed record ProductGuidePlaceHttpResponse(string Label, string Path);
+
+/// <param name="Step">The step, counted from 1, that the picture shows.</param>
+/// <param name="DarkPath">The dark-theme picture; null = <paramref name="Path"/> in both themes.</param>
+public sealed record ProductGuideImageHttpResponse(int Step, string Path, string? DarkPath, string Alt);

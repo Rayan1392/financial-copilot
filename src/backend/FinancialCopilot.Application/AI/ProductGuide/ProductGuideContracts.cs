@@ -66,6 +66,45 @@ public enum ProductGuideSectionGate
 public sealed record ProductGuidePlace(string Label, string Path);
 
 /// <summary>
+/// A picture shown under one step of a section (Feature 186 change «telegram-connect-illustrated»). The files are
+/// served by the web app under <see cref="PathPrefix"/>, drawn at twice their on-screen size; a test pins every path
+/// to a file. Only the guide page
+/// shows pictures; the chat guide answer reads the step text alone.
+/// </summary>
+public sealed record ProductGuideImage
+{
+    public const string PathPrefix = "/guide/";
+
+    public ProductGuideImage(int step, string path, string alt, string? darkPath = null)
+    {
+        if (step < 1) throw new ArgumentOutOfRangeException(nameof(step), "A guide picture belongs to a step counted from 1.");
+        if (!IsValidPath(path)) throw new ArgumentException($"Invalid guide picture path '{path}'.", nameof(path));
+        if (darkPath is not null && !IsValidPath(darkPath))
+            throw new ArgumentException($"Invalid guide picture path '{darkPath}'.", nameof(darkPath));
+        if (string.IsNullOrWhiteSpace(alt)) throw new ArgumentException("A guide picture needs a description.", nameof(alt));
+        Step = step;
+        Path = path;
+        DarkPath = darkPath;
+        Alt = alt;
+    }
+
+    /// <summary>The step, counted from 1, that the picture shows.</summary>
+    public int Step { get; }
+
+    /// <summary>The picture for the light theme, and for the dark theme when <see cref="DarkPath"/> is null.</summary>
+    public string Path { get; }
+
+    public string? DarkPath { get; }
+    public string Alt { get; }
+
+    private static bool IsValidPath(string? path) =>
+        !string.IsNullOrWhiteSpace(path) &&
+        path.StartsWith(PathPrefix, StringComparison.Ordinal) &&
+        !path.Contains("..", StringComparison.Ordinal) &&
+        path.All(c => char.IsAsciiLetterOrDigit(c) || c is '/' or '-' or '.' or '_');
+}
+
+/// <summary>
 /// One hand-written section of the guide: what a part of Sapio is for, where it is and how to use it. The content is
 /// owned by <see cref="ProductGuideContent"/>.
 /// </summary>
@@ -81,7 +120,8 @@ public sealed record ProductGuideSection
         IReadOnlyList<string>? notSupported = null,
         ProductGuideAudience audience = ProductGuideAudience.SignedIn,
         ProductGuideSectionGate gate = ProductGuideSectionGate.None,
-        string? catalogTopicId = null)
+        string? catalogTopicId = null,
+        IReadOnlyList<ProductGuideImage>? images = null)
     {
         if (!AskableQuestionRules.IsValidId(id)) throw new ArgumentException($"Invalid guide section id '{id}'.", nameof(id));
         if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("A guide section needs a title.", nameof(title));
@@ -90,6 +130,13 @@ public sealed record ProductGuideSection
         {
             if (!ProductGuideRoutes.IsKnown(place.Path))
                 throw new ArgumentException($"Guide section '{id}' names the unknown route '{place.Path}'.", nameof(places));
+        }
+
+        images ??= [];
+        foreach (var image in images)
+        {
+            if (image.Step > steps.Count)
+                throw new ArgumentException($"Guide section '{id}' has a picture for step {image.Step} but {steps.Count} steps.", nameof(images));
         }
 
         Id = id;
@@ -102,6 +149,7 @@ public sealed record ProductGuideSection
         Audience = audience;
         Gate = gate;
         CatalogTopicId = catalogTopicId;
+        Images = images;
     }
 
     public string Id { get; }
@@ -116,6 +164,9 @@ public sealed record ProductGuideSection
 
     /// <summary>The Feature 183 catalog topic whose listed questions belong to this section, if any.</summary>
     public string? CatalogTopicId { get; }
+
+    /// <summary>Pictures under the steps, for the guide page only; empty for most sections.</summary>
+    public IReadOnlyList<ProductGuideImage> Images { get; }
 }
 
 /// <summary>

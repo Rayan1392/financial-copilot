@@ -615,6 +615,10 @@ public sealed class MajorShareholders181UseCaseTests
         public DateOnly PublishedUpTo { get; set; } = new(2026, 12, 2);
         public List<long> LatestReads { get; } = [];
         public List<long> DateReads { get; } = [];
+        public List<DateOnly> AskedDates { get; } = [];
+
+        /// <summary>The real answer the morning after a session: asked with today, only the newest list's date.</summary>
+        public bool NewestOnlyFromItsDate { get; set; }
 
         public Task<ShareholderSourceResult> GetLatestAsync(long instrumentCode, CancellationToken cancellationToken)
         {
@@ -627,6 +631,10 @@ public sealed class MajorShareholders181UseCaseTests
         public Task<ShareholderDatesResult> GetListDatesAsync(long instrumentCode, DateOnly date, CancellationToken cancellationToken)
         {
             DateReads.Add(instrumentCode);
+            AskedDates.Add(date);
+            // BUG-126 follow-up: asked with the newest list's own date (or later), TSETMC answers with that list only.
+            if (!DatesFail && NewestOnlyFromItsDate && date >= PublishedUpTo)
+                return Task.FromResult(ShareholderDatesResult.Ok([PublishedUpTo]));
             // The session on or before the newest published list, and that list (dated with the next session).
             return Task.FromResult(DatesFail
                 ? ShareholderDatesResult.Failed("status 500")

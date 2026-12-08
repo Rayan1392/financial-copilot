@@ -90,11 +90,14 @@ public sealed class ShareholderWorkerCycle(
         {
             // Change «dated-daily-read»: a follow-up of the evening whose run left shares waiting for this publication reads
             // only those; otherwise there is nothing new.
-            onlyWaiting = attempt.IsFollowUp && last is { Counts.Waiting: > 0, Slot: { } lastSlot } &&
+            // BUG-126 follow-up: without the session the published list follows, a run cannot tell which shares are held
+            // and would read all of them (and store under the day of the read); such a moment reads nothing.
+            var knowsSession = publication.AfterSession is not null;
+            onlyWaiting = knowsSession && attempt.IsFollowUp && last is { Counts.Waiting: > 0, Slot: { } lastSlot } &&
                           lastSlot >= attempt.Slot && last.Publication!.PublishedFor == publication.PublishedFor;
             // Change «partial-publication» (BUG-126): at a verify moment, the session the last run stored is read once more,
             // all shares, now that TSETMC has finished writing it; a part list stored in the evening is replaced.
-            if (!onlyWaiting && settings.Schedule.IsVerifySlot(attempt.Slot) &&
+            if (!onlyWaiting && knowsSession && settings.Schedule.IsVerifySlot(attempt.Slot) &&
                 !await runs.HasCompletedVerifyRunAsync(publication.PublishedFor, cancellationToken))
                 trigger = ShareholderSyncTrigger.Verify;
             else if (!onlyWaiting)
@@ -140,6 +143,21 @@ public sealed class ShareholderWorkerCycle(
         }
 
         var publication = ShareholderPublication.From(dates);
+
+        // BUG-126 follow-up (2026-12-08): asked with today's date the day after a session, TSETMC answers only with the list
+        // that session produced (no newer one exists yet), so the session it follows is unknown. Asking with the day before
+        // that list's date returns it together with the list before it, which names the session.
+        if (publication is { AfterSession: null } newest)
+        {
+            foreach (var code in settings.ProbeInstrumentCodes)
+            {
+                var answer = await source.GetListDatesAsync(code, newest.PublishedFor.AddDays(-1), cancellationToken);
+                if (answer.Dates is not null) dates.AddRange(answer.Dates.Where(date => date <= newest.PublishedFor));
+            }
+
+            publication = ShareholderPublication.From(dates);
+        }
+
         return publication is null
             ? (null, errors.Count > 0 ? string.Join("; ", errors) : "The probe instruments returned no dated list.")
             : (publication, null);

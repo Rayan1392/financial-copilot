@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.73.0] - 2026-12-08
+
 ### Changed
 
 - تلگرام: پاسخ «گیج‌های ارزش‌گذاری» (P/E، P/S و بازهٔ قیمت تعادلی) حالا همان تصویری است که دکمهٔ «دانلود تصویر» در وب می‌سازد، با تم روشن و عنوان و تاریخ داده زیر آن؛ اگر تصویر ساخته نشود، متن قبلی فرستاده می‌شود.
@@ -1197,7 +1199,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.72.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.73.0...develop
+[1.73.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.72.0...v1.73.0
 [1.72.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.71.0...v1.72.0
 [1.71.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.70.0...v1.71.0
 [1.70.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.69.0...v1.70.0

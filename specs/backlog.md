@@ -137,3 +137,4 @@ Ideas and deferred work that are not yet a spec.
 - Feature 194 phase 2: Telegram `/guide` command (and a «❓ راهنمای ساپیو» button under `/help`) answered by the help assistant; needs a gateway command-list change and a Linode redeploy (Gate A D7).
 - Feature 194 admin-review follow-ups: mark a guide gap as reviewed/fixed; edit helper settings from the page; Excel export; cost in Toman next to tokens.
 - Feature 194: counters in Redis instead of process memory if the API runs more than one instance; native Gemini `generateContent` adapter with explicit context caching if the OpenAI-compatible endpoint lacks a needed feature.
+- Feature 195: admin AI-provider endpoint shows the active model route (provider, fallback, usable providers); today only the startup log "AI model route" and per-attempt telemetry show it. Also optional: Arvan real token prices in ModelPrices (D3 kept OpenAI prices).

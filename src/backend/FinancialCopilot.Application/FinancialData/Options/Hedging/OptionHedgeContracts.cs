@@ -311,7 +311,36 @@ public sealed record OptionHedgeInsight(
     OptionHedgePolicyView Policy,
     IReadOnlyList<OptionHedgeExpiryInsight> Expiries,
     string? DisplayReason = null,
-    int? MinimumDisplayDays = null);
+    int? MinimumDisplayDays = null,
+    OptionHedgeTargetsView? Targets = null);
+
+/// <summary>
+/// Change «hedge-targets» (BUG-131): the user's budget and maximum-loss target as read, with the baseline the loss is
+/// measured from. <see cref="BaselineLossToday"/> is today's loss against the entry baseline (fraction), when positive.
+/// </summary>
+public sealed record OptionHedgeTargetsView(
+    decimal? BudgetRial,
+    decimal? LossPercent,
+    decimal? LossAmountRial,
+    string? LossBaseline,
+    decimal? BaselinePriceRial,
+    decimal? BaselineLossToday);
+
+/// <summary>Change «hedge-targets» D4 per expiry. <see cref="Status"/>: <c>met</c>, <c>met_above_budget</c>, <c>unreachable</c>, <c>undetermined</c>, or null with only a budget.</summary>
+public sealed record OptionHedgeTargetView(
+    string? Status,
+    OptionHedgePlanView? TargetPlan,
+    OptionHedgePlanView? BudgetPlan,
+    OptionHedgePlanView? LowestLossPlan);
+
+/// <summary>Change «hedge-targets» D4 status codes.</summary>
+public static class OptionHedgeTargetStatuses
+{
+    public const string Met = "met";
+    public const string MetAboveBudget = "met_above_budget";
+    public const string Unreachable = "unreachable";
+    public const string Undetermined = "undetermined";
+}
 
 /// <summary>
 /// Change «hedge-answer-clarity» D1: why <see cref="OptionHedgeInsight.DisplayExpiry"/> is shown first. Saved answers
@@ -323,6 +352,9 @@ public static class OptionHedgeDisplayReasons
     public const string NearestLimitedWithMinimumDays = "nearest_limited_min_days";
     public const string NearestEffective = "nearest_effective";
     public const string NearestLimited = "nearest_limited";
+
+    /// <summary>Change «hedge-targets» D5.</summary>
+    public const string NearestMeetingTarget = "nearest_meeting_target";
 }
 
 /// <summary>
@@ -355,7 +387,8 @@ public sealed record OptionHedgeExpiryInsight(
     OptionHedgePlanView? Strongest,
     IReadOnlyList<OptionHedgePlanView> Alternatives,
     IReadOnlyList<OptionHedgePlanView> ParetoPoints,
-    OptionHedgeEntryInsight? Entry);
+    OptionHedgeEntryInsight? Entry,
+    OptionHedgeTargetView? Target = null);
 
 /// <summary>A failed gate with the figure that failed it. <see cref="Code"/>: <c>illiquid</c>, <c>far_strike</c>, <c>expensive</c>, <c>weak_effect</c>.</summary>
 public sealed record OptionHedgeShortfallView(string Code, decimal Value, decimal Threshold);

@@ -58,6 +58,9 @@ try {
     // Change «hedge-answer-clarity»: a fund with a shorter expiry and a cheaper plan.
     cases.push({ theme, width: 1280, kind: "fund", picture: false });
     cases.push({ theme, width: 390, kind: "fund", picture: false });
+    // Change «hedge-targets» (BUG-131): budget and maximum-loss target, target above budget.
+    cases.push({ theme, width: 1280, kind: "targets", picture: false });
+    cases.push({ theme, width: 390, kind: "targets", picture: false });
   }
 
   for (const { theme, width, kind, picture } of cases) {
@@ -142,6 +145,19 @@ try {
       );
       await card.screenshot({
         path: path.join(evidenceDir, `answer-${kind}-cheaper-${theme}-${width}.png`),
+      });
+    }
+    if (kind === "targets") {
+      assert.ok(
+        (await page.getByTestId("hedge-targets").textContent()).includes("هدف شما"),
+        `${label}: target block`,
+      );
+      await page
+        .getByTestId("hedge-plan-switch")
+        .getByRole("button", { name: "رسیدن به هدف" })
+        .click();
+      await card.screenshot({
+        path: path.join(evidenceDir, `answer-${kind}-reach-${theme}-${width}.png`),
       });
     }
     assert.deepEqual(consoleErrors, [], `${label}: console errors`);

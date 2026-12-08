@@ -434,7 +434,10 @@ public static class ServiceCollectionExtensions
             .Validate(options => !string.IsNullOrWhiteSpace(options.BundleDirectory),
                 "TelegramStatementImages:BundleDirectory must name the statement picture bundle folder.")
             .ValidateOnStart();
-        services.AddSingleton<ITelegramFinancialStatementImageRenderer, TelegramFinancialStatementImageRenderer>();
+        services.AddSingleton<TelegramFinancialStatementImageRenderer>();
+        services.AddSingleton<ITelegramFinancialStatementImageRenderer>(provider => provider.GetRequiredService<TelegramFinancialStatementImageRenderer>());
+        // Change «valuation-gauge-images»: the same renderer draws the gauge answer's web share picture.
+        services.AddSingleton<ITelegramValuationGaugeImageRenderer>(provider => provider.GetRequiredService<TelegramFinancialStatementImageRenderer>());
         services.AddSingleton<ITelegramAssistantResponseRenderer, TelegramAssistantResponseRenderer>();
         services.AddSingleton<ITelegramDisclosurePaginationStateStore, TelegramDisclosurePaginationStateStore>();
         services.AddScoped<ITelegramAiAssistantAdapter, TelegramAiAssistantAdapter>();

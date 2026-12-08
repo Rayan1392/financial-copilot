@@ -43,3 +43,12 @@ public interface ITelegramFinancialStatementImageRenderer
     /// </summary>
     TelegramAssistantMediaAttachment Render(FinancialStatementTableResult result, FinancialStatementImageKind kind);
 }
+
+public interface ITelegramValuationGaugeImageRenderer
+{
+    /// <summary>
+    /// Feature 191 change «valuation-gauge-images»: draws the web share picture of a gauge answer (light theme).
+    /// Throws when the picture cannot be made; the caller then sends the gauge text.
+    /// </summary>
+    TelegramAssistantMediaAttachment Render(FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult result);
+}

@@ -7,7 +7,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "build:dev": "vite build --mode development",
-    "build:telegram-image": "vite build --config vite.telegram-image.config.ts",
+    "build:telegram-image": "vite build --config vite.telegram-image.config.ts && vite build --config vite.telegram-answer-picture.config.ts",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

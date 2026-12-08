@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.Ingestion;
+using FinancialCopilot.Application.FinancialData.ValuationGauges;
 using FinancialCopilot.Application.Telegram;
 using Microsoft.Extensions.Options;
 
@@ -13,14 +14,21 @@ namespace FinancialCopilot.Infrastructure.Authentication;
 /// Feature 191: the Telegram picture of a statement answer is the web «دانلود تصویر» picture. The web's own
 /// drawing code (bundled by `npm run build:telegram-image`) runs in the API container's headless Chromium on a
 /// local page with the typed result as JSON, and writes the PNG as a data URL into the page (read by --dump-dom).
+/// Change «valuation-gauge-images»: a gauge answer goes the same way, as the web share picture the React components
+/// draw (a second bundle with the app's stylesheet; captured in the page with the web's capture function).
 /// </summary>
 public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramStatementImageOptions> options)
-    : ITelegramFinancialStatementImageRenderer
+    : ITelegramFinancialStatementImageRenderer, ITelegramValuationGaugeImageRenderer
 {
     internal const string RenderVersion = "statement-image-v1";
+    internal const string AnswerPictureRenderVersion = "answer-picture-v1";
     internal const string BundleFileName = "statement-images.js";
     internal const string FontFileName = "dastkhat-main.woff2";
+    internal const string AnswerPictureScriptFileName = "answer-pictures.js";
+    internal const string AnswerPictureStyleFileName = "answer-pictures.css";
+    internal const string FaNumFontFileName = "dastkhat-fanum-variable.woff2";
     private const string Purpose = "Statement image";
+    private const string AnswerPicturePurpose = "Answer picture";
     private const string ResultOk = "ok:data:image/png;base64,";
 
     // Telegram Bot API photo limits: 10 MB, width + height at most 10000, aspect ratio at most 20.
@@ -35,6 +43,7 @@ public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramSta
 
     private readonly TelegramStatementImageOptions settings = options.Value;
     private Assets? assets;
+    private AnswerPictureAssets? answerPictureAssets;
 
     public TelegramAssistantMediaAttachment Render(FinancialStatementTableResult result, FinancialStatementImageKind kind)
     {
@@ -42,6 +51,18 @@ public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramSta
         var (request, symbol) = BuildRequest(result, kind);
         var bytes = RenderPng(request);
         return ToAttachment(bytes, kind, symbol, settings.DocumentDeliveryEnabled);
+    }
+
+    public TelegramAssistantMediaAttachment Render(ValuationGaugeCardsResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (!result.HasDisplayableData())
+            throw new InvalidOperationException("The gauge answer has no displayable card to draw.");
+        var request = new { kind = "valuationGauges", data = result };
+        var loaded = LoadAnswerPictureAssets();
+        var bytes = RenderPage(AnswerPicturePurpose, "answer.html",
+            BuildAnswerPictureHtml(loaded, JsonSerializer.Serialize(request, WebJson)));
+        return ToAttachment(bytes, "valuation-gauges", result.Symbol, settings.DocumentDeliveryEnabled, AnswerPictureRenderVersion);
     }
 
     internal (object Request, string Symbol) BuildRequest(FinancialStatementTableResult result, FinancialStatementImageKind kind) =>
@@ -56,21 +77,21 @@ public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramSta
             _ => throw new InvalidOperationException($"The statement result has no {kind} report to draw.")
         };
 
-    private byte[] RenderPng(object request)
-    {
-        var loaded = LoadAssets();
-        return HeadlessChromiumRunner.WithSlot(Purpose, directory =>
+    private byte[] RenderPng(object request) =>
+        RenderPage(Purpose, "statement.html", BuildHtml(LoadAssets(), JsonSerializer.Serialize(request, WebJson)));
+
+    private static byte[] RenderPage(string purpose, string fileName, string html) =>
+        HeadlessChromiumRunner.WithSlot(purpose, directory =>
         {
-            var page = Path.Combine(directory.FullName, "statement.html");
-            File.WriteAllText(page, BuildHtml(loaded, JsonSerializer.Serialize(request, WebJson)), Encoding.UTF8);
-            var run = HeadlessChromiumRunner.Run(directory, Purpose, new Uri(page), [
+            var page = Path.Combine(directory.FullName, fileName);
+            File.WriteAllText(page, html, Encoding.UTF8);
+            var run = HeadlessChromiumRunner.Run(directory, purpose, new Uri(page), [
                 // The web download draws at 2x; a fixed ratio makes the picture independent of the host.
                 "--force-device-scale-factor=2", "--virtual-time-budget=10000", "--dump-dom"]);
             if (run.ExitCode != 0)
-                throw new InvalidOperationException($"Statement image browser failed (exit={run.ExitCode}, stderr={Trim(run.StandardError)}).");
+                throw new InvalidOperationException($"{purpose} browser failed (exit={run.ExitCode}, stderr={Trim(run.StandardError)}).");
             return ReadResult(run.StandardOutput);
         });
-    }
 
     /// <summary>Reads the PNG the page wrote into <c>#result</c>; the page's own error code otherwise.</summary>
     internal static byte[] ReadResult(string dom)
@@ -95,7 +116,16 @@ public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramSta
 
     /// <summary>A photo when Telegram accepts it as one; otherwise a PNG file, or an error when files are off.</summary>
     internal static TelegramAssistantMediaAttachment ToAttachment(
-        byte[] bytes, FinancialStatementImageKind kind, string symbol, bool documentDeliveryEnabled)
+        byte[] bytes, FinancialStatementImageKind kind, string symbol, bool documentDeliveryEnabled) =>
+        ToAttachment(bytes, kind switch
+        {
+            FinancialStatementImageKind.Quarterly => "quarterly",
+            FinancialStatementImageKind.BalanceSheet => "balance-sheet",
+            _ => "cash-flow"
+        }, symbol, documentDeliveryEnabled, RenderVersion);
+
+    private static TelegramAssistantMediaAttachment ToAttachment(
+        byte[] bytes, string kindName, string symbol, bool documentDeliveryEnabled, string renderVersion)
     {
         var width = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16, 4));
         var height = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20, 4));
@@ -108,19 +138,13 @@ public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramSta
             throw new InvalidOperationException($"Statement image {width}x{height} ({bytes.Length} bytes) is too large for a photo and file delivery is off.");
         if (!fitsPhoto && bytes.Length > MaximumDocumentBytes)
             throw new InvalidOperationException($"Statement image of {bytes.Length} bytes is too large to send.");
-        var kindName = kind switch
-        {
-            FinancialStatementImageKind.Quarterly => "quarterly",
-            FinancialStatementImageKind.BalanceSheet => "balance-sheet",
-            _ => "cash-flow"
-        };
         return new TelegramAssistantMediaAttachment(
             fitsPhoto ? "photo" : "document",
             "image/png",
             $"{SafeFileName(symbol)}-{kindName}.png",
             Convert.ToBase64String(bytes),
             Convert.ToHexStringLower(SHA256.HashData(bytes)),
-            $"{RenderVersion}-{kindName}");
+            $"{renderVersion}-{kindName}");
     }
 
     internal static string BuildHtml(Assets loaded, string requestJson) =>
@@ -136,20 +160,69 @@ public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramSta
 
     internal sealed record Assets(string Script, string FontBase64);
 
+    /// <summary>
+    /// The gauge page: the app's stylesheet with its font addresses replaced by inline data, then the React bundle.
+    /// fetch and blob stay local (connect-src data: blob:) because the capture library reads the inline fonts and
+    /// pictures through them.
+    /// </summary>
+    internal static string BuildAnswerPictureHtml(AnswerPictureAssets loaded, string requestJson) =>
+        "<!doctype html><html lang=\"fa\" dir=\"rtl\" class=\"light\"><head><meta charset=\"utf-8\">" +
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; " +
+        "style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src data: blob:\">" +
+        "<style>" + loaded.Style + "</style></head><body class=\"bg-background\"><pre id=\"result\"></pre>" +
+        "<script>window.sapioAnswerPictureRequest=" + requestJson + ";</script>" +
+        "<script>" + loaded.Script + "</script></body></html>";
+
+    internal sealed record AnswerPictureAssets(string Script, string Style);
+
+    private AnswerPictureAssets LoadAnswerPictureAssets()
+    {
+        if (answerPictureAssets is { } cached) return cached;
+        var directory = BundleDirectory();
+        var scriptPath = Path.Combine(directory, AnswerPictureScriptFileName);
+        var stylePath = Path.Combine(directory, AnswerPictureStyleFileName);
+        var fonts = new[] { FontFileName, FaNumFontFileName }.Select(name => Path.Combine(directory, name)).ToArray();
+        if (!File.Exists(scriptPath) || !File.Exists(stylePath) || fonts.Any(path => !File.Exists(path)))
+            throw new FileNotFoundException($"Answer picture bundle is missing in {directory} (run `npm run build:telegram-image`).");
+        return answerPictureAssets = new AnswerPictureAssets(
+            EscapeScript(File.ReadAllText(scriptPath, Encoding.UTF8)),
+            InlineFonts(File.ReadAllText(stylePath, Encoding.UTF8), directory));
+    }
+
+    /// <summary>
+    /// Replaces the stylesheet's <c>url(/fonts/NAME)</c> addresses of the bundled fonts with data URLs; any other font
+    /// address stays and is refused by the page's policy (the browser then uses the next face of the stack).
+    /// </summary>
+    internal static string InlineFonts(string style, string directory)
+    {
+        foreach (var name in new[] { FontFileName, FaNumFontFileName })
+        {
+            var data = "url(data:font/woff2;base64," + Convert.ToBase64String(File.ReadAllBytes(Path.Combine(directory, name))) + ")";
+            foreach (var reference in new[] { $"url(/fonts/{name})", $"url(\"/fonts/{name}\")", $"url('/fonts/{name}')" })
+                style = style.Replace(reference, data, StringComparison.Ordinal);
+        }
+
+        return style.Replace("</style", "<\\/style", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string BundleDirectory() => Path.IsPathRooted(settings.BundleDirectory)
+        ? settings.BundleDirectory
+        : Path.Combine(AppContext.BaseDirectory, settings.BundleDirectory);
+
+    private static string EscapeScript(string script) =>
+        script.Contains("</script", StringComparison.OrdinalIgnoreCase)
+            ? script.Replace("</script", "<\\/script", StringComparison.OrdinalIgnoreCase)
+            : script;
+
     private Assets LoadAssets()
     {
         if (assets is { } cached) return cached;
-        var directory = Path.IsPathRooted(settings.BundleDirectory)
-            ? settings.BundleDirectory
-            : Path.Combine(AppContext.BaseDirectory, settings.BundleDirectory);
+        var directory = BundleDirectory();
         var scriptPath = Path.Combine(directory, BundleFileName);
         var fontPath = Path.Combine(directory, FontFileName);
         if (!File.Exists(scriptPath) || !File.Exists(fontPath))
             throw new FileNotFoundException($"Statement image bundle is missing in {directory} (run `npm run build:telegram-image`).");
-        var script = File.ReadAllText(scriptPath, Encoding.UTF8);
-        if (script.Contains("</script", StringComparison.OrdinalIgnoreCase))
-            script = script.Replace("</script", "<\\/script", StringComparison.OrdinalIgnoreCase);
-        return assets = new Assets(script, Convert.ToBase64String(File.ReadAllBytes(fontPath)));
+        return assets = new Assets(EscapeScript(File.ReadAllText(scriptPath, Encoding.UTF8)), Convert.ToBase64String(File.ReadAllBytes(fontPath)));
     }
 
     private static string SafeFileName(string value)

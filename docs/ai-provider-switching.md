@@ -100,6 +100,33 @@ Billing credits remain calculated by Financial Copilot pricing policy. Provider-
 - `hosted_provider_authentication_failed`: verify the provider key and account status.
 - `hosted_provider_rate_limited`: retry later or review provider-side rate limits.
 
+## Help Assistant (Feature 194, independent settings)
+
+The «دستیار راهنمای ساپیو» helper does **not** use `AiProvider`, `AiModelProviders` or `IAiModelExecutionService`. It has
+its own section `HelpAssistant` and its own adapter (`Infrastructure/AI/HelpAssistant/OpenAiCompatibleHelpAssistantModel`),
+which sends one OpenAI-style Chat Completions request (JSON response format, no tools) to the configured service. Changing
+the chat's model never changes the helper's, and the other way round.
+
+| Key (`.env`) | Meaning |
+|---|---|
+| `HELP_ASSISTANT_ENABLED` | `false` by default; off = endpoints answer 404, no model call, UI hidden |
+| `HELP_ASSISTANT_PROVIDER` | `OpenAI` (`https://api.openai.com/v1/`), `Gemini` (`https://generativelanguage.googleapis.com/v1beta/openai/`) or `OpenAICompatible` (needs a base URL) |
+| `HELP_ASSISTANT_BASE_URL` | optional override, e.g. a gateway or proxy reachable from the server |
+| `HELP_ASSISTANT_API_KEY`, `HELP_ASSISTANT_MODEL`, `HELP_ASSISTANT_REASONING_EFFORT` | key, any model name of that provider, optional effort |
+| `HELP_ASSISTANT_FALLBACK_*` | optional second provider/model, called once on timeout, 429, 5xx or network failure |
+| `HELP_ASSISTANT_DAILY_LIMIT_PER_USER`, `HELP_ASSISTANT_GLOBAL_DAILY_LIMIT` | free questions per user and Tehran day (30), total calls per day (3000) |
+
+Start-up validation runs only while the helper is on. Before choosing Gemini, check from the production host that the
+API is reachable (Google blocks some regions):
+
+```bash
+curl -sS -m 10 https://generativelanguage.googleapis.com/v1beta/openai/models -H "Authorization: Bearer <key>"
+```
+
+Diagnostics: `GET /api/admin/help-assistant/provider` (data admin) shows provider, host, model, fallback, breaker state,
+calls today and the corpus hash, never the key. Every call writes one `HelpAssistantInteractions` row (tokens, cached
+tokens, latency, outcome) and one structured log line «Help assistant …».
+
 ## Adding Future Providers
 
 Add a new `IHostedAiModelTransport` or `IAiModelClient` implementation, map provider DTOs into `AiModelRequest`, `AiModelResult`, `AiToolCall`, and `AiExecutionUsageFacts`, then register it through DI with an `AiModelProviderDescriptor`. Do not introduce provider SDK types into Application, Billing, Scanner, or orchestration contracts.

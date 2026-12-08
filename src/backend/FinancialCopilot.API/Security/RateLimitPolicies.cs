@@ -12,6 +12,23 @@ public static class RateLimitPolicies
     /// <summary>Feature 174: its own budget, with the same limit as message writes.</summary>
     public const string OptionPracticeWrite = "OptionPracticeWrite";
 
+    /// <summary>Feature 194: the help assistant's burst limit per signed-in user (HelpAssistant:BurstPerMinute).</summary>
+    public const string HelpAssistant = "HelpAssistant";
+
+    public static RateLimitPartition<string> HelpAssistantBurst(HttpContext context, int permitPerMinute)
+    {
+        var tenant = context.User.FindFirstValue(FinancialCopilotClaimTypes.TenantId);
+        var user = context.User.FindFirstValue("sub") ?? context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return RateLimitPartition.GetFixedWindowLimiter($"help:{tenant}:{user}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitPerMinute,
+                QueueLimit = 0,
+                Window = TimeSpan.FromMinutes(1),
+                AutoReplenishment = true
+            });
+    }
+
     public static RateLimitPartition<string> MessageWrite(HttpContext context)
     {
         var tenant = context.User.FindFirstValue(FinancialCopilotClaimTypes.TenantId);

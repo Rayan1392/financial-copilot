@@ -132,3 +132,6 @@ Ideas and deferred work that are not yet a spec.
 - Feature 187 phase 3: fixed-income fund yields (simple and annualised return) in «فهرست صندوق‌های درآمد ثابت», once a NAV history source is chosen.
 - Feature 187: keep the official-name list (`fund-official-names.tsv`) current from Codal fund names instead of the owner's one-off file.
 - Feature 189 (OQ-398): an admin chat-history filter for turns where a question rewrite was tried but the turn was not answered (rewrite outcome + dialogue outcome), so new paraphrase misses are visible without user reports.
+- Feature 194 phase 2: Telegram `/guide` command (and a «❓ راهنمای ساپیو» button under `/help`) answered by the help assistant; needs a gateway command-list change and a Linode redeploy (Gate A D7).
+- Feature 194 phase 2: admin page `/admin/help-assistant` listing helper exchanges, filter by 👎 and NotInGuide, to see what the guide is missing.
+- Feature 194: counters in Redis instead of process memory if the API runs more than one instance; native Gemini `generateContent` adapter with explicit context caching if the OpenAI-compatible endpoint lacks a needed feature.

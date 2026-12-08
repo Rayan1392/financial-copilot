@@ -9,6 +9,9 @@ public sealed class ConversationDbContext(DbContextOptions<ConversationDbContext
     public DbSet<MessageRow> Messages => Set<MessageRow>();
     public DbSet<ConversationTaskStateRow> ConversationTaskStates => Set<ConversationTaskStateRow>();
 
+    /// <summary>Feature 194: the help assistant's stored exchanges.</summary>
+    public DbSet<HelpAssistantInteractionRow> HelpAssistantInteractions => Set<HelpAssistantInteractionRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(ConversationDbContext).Assembly,

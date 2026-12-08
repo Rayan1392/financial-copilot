@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Proposed — not approved (Gate A pending).** No production code before Gate A and Gate B. |
+| **Status** | **Gate A approved by Kamran on 2026-12-08 (card «تأیید Gate A با پیشنهادها»; OQ-448–OQ-460 as proposed).** Gate B not approved. |
 | Feature folder | `specs/196-option-decision-support/` (provisional number; 194 and 195 are taken) |
 | Layers / Area | backend, frontend, telegram-gateway (text only) · AI, cross-cutting (Options) |
 | Priority / Complexity | P1 · XL (delivered in slices, section 13) |

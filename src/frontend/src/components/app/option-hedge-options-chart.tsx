@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useUnitText } from "@/components/app/hedge-unit";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
 import { fillWording } from "@/lib/chat/option-analytics";
 import {
@@ -68,6 +69,7 @@ export function OptionHedgeOptionsChart({
   const titleId = useId();
   const { ref, width } = useWidth();
   const [hovered, setHovered] = useState<number | null>(null);
+  const unit = useUnitText();
   if (points.length === 0) return null;
 
   const costs = points.map((point) => point.costIfUnchangedRial / 10);
@@ -200,7 +202,7 @@ export function OptionHedgeOptionsChart({
                         role: "button",
                         tabIndex: 0,
                         "aria-pressed": index === chosen,
-                        "aria-label": tooltip(point, drop).join("؛ "),
+                        "aria-label": tooltip(point, drop, unit).join("؛ "),
                         onMouseEnter: () => setHovered(index),
                         onMouseLeave: () => setHovered(null),
                         onFocus: () => setHovered(index),
@@ -232,7 +234,7 @@ export function OptionHedgeOptionsChart({
               width: Math.min(200, width),
             }}
           >
-            {tooltip(points[active], drop).map((line) => (
+            {tooltip(points[active], drop, unit).map((line) => (
               <p key={line}>{line}</p>
             ))}
           </div>
@@ -261,11 +263,15 @@ export function OptionHedgeOptionsChart({
   );
 }
 
-function tooltip(point: OptionHedgePlanView, drop: string): string[] {
+function tooltip(
+  point: OptionHedgePlanView,
+  drop: string,
+  unit: (text: string) => string,
+): string[] {
   return [
     `${HEDGE_INSIGHT.costIfUnchanged}: ${formatTomanShort(point.costIfUnchangedRial)}`,
     `${fillWording(HEDGE_INSIGHT.optionsAxisY, drop)}: ${formatPercentShort(point.stressReduction)}`,
-    `${HEDGE_INSIGHT.coverage}: ${formatPercentShort(point.coverage)}`,
+    `${unit(HEDGE_INSIGHT.coverage)}: ${formatPercentShort(point.coverage)}`,
     `${HEDGE_VERDICT[point.verdict] ?? point.verdict}`,
   ];
 }

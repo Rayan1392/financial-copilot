@@ -309,7 +309,28 @@ public sealed record OptionHedgeInsight(
     DateOnly? DisplayExpiry,
     decimal HoldingValueRial,
     OptionHedgePolicyView Policy,
-    IReadOnlyList<OptionHedgeExpiryInsight> Expiries);
+    IReadOnlyList<OptionHedgeExpiryInsight> Expiries,
+    string? DisplayReason = null,
+    int? MinimumDisplayDays = null);
+
+/// <summary>
+/// Change «hedge-answer-clarity» D1: why <see cref="OptionHedgeInsight.DisplayExpiry"/> is shown first. Saved answers
+/// before the change have no reason (null).
+/// </summary>
+public static class OptionHedgeDisplayReasons
+{
+    public const string NearestEffectiveWithMinimumDays = "nearest_effective_min_days";
+    public const string NearestLimitedWithMinimumDays = "nearest_limited_min_days";
+    public const string NearestEffective = "nearest_effective";
+    public const string NearestLimited = "nearest_limited";
+}
+
+/// <summary>
+/// Change «hedge-answer-clarity» D4: cash today against the loss if the price does not move, in rial, relative to
+/// today's price and assuming successful exercise and settlement: premium + trade fee − (exercise value − exercise
+/// costs) = cost if unchanged.
+/// </summary>
+public sealed record OptionHedgeCashBreakdownView(decimal PremiumRial, decimal TradeFeeRial, decimal ExerciseValueRial, decimal ExerciseCostsRial);
 
 /// <summary>The thresholds in force, for the details section.</summary>
 public sealed record OptionHedgePolicyView(
@@ -344,6 +365,8 @@ public sealed record OptionHedgeShortfallView(string Code, decimal Value, decima
 /// <c>loss_limit</c>, <c>frontier</c>. Money is rial; ratios are fractions. <see cref="WorstCase"/> is the engine's
 /// maximum net loss per baseline (the zero-price loss for a partial hedge); the main body shows it only for full cover.
 /// <see cref="Scenarios"/> and <see cref="Payoff"/> are filled for the main plan, the strongest result and the alternatives.
+/// <see cref="Reasons"/> (this plan's own failed gates with figures) and <see cref="CashBreakdown"/> come with change
+/// «hedge-answer-clarity»; saved answers before it have neither.
 /// </summary>
 public sealed record OptionHedgePlanView(
     string Kind,
@@ -366,7 +389,9 @@ public sealed record OptionHedgePlanView(
     IReadOnlyList<OptionHedgeOutcomeView> WorstCase,
     IReadOnlyList<string> Warnings,
     IReadOnlyList<OptionHedgeDropView>? Scenarios = null,
-    IReadOnlyList<OptionHedgePayoffPoint>? Payoff = null);
+    IReadOnlyList<OptionHedgePayoffPoint>? Payoff = null,
+    IReadOnlyList<OptionHedgeShortfallView>? Reasons = null,
+    OptionHedgeCashBreakdownView? CashBreakdown = null);
 
 /// <summary>At expiry after a drop: P&amp;L in rial without and with the hedge, and the share of the loss removed.</summary>
 public sealed record OptionHedgeDropView(decimal Drop, decimal PriceRial, decimal UnhedgedProfitLossRial, decimal HedgedProfitLossRial, decimal Reduction);

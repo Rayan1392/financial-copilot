@@ -7,6 +7,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
+import { useUnitText } from "@/components/app/hedge-unit";
 import { formatTomanTick, linearScale, niceTicks } from "@/lib/chat/option-hedge-frontier-chart";
 import {
   HEDGE_INSIGHT,
@@ -59,6 +60,7 @@ export function OptionHedgePayoffChart({
   const titleId = useId();
   const { ref, width } = useWidth();
   const [active, setActive] = useState<number | null>(null);
+  const unit = useUnitText();
   if (points.length < 2) return null;
 
   const prices = points.map((point) => point.priceRial);
@@ -180,7 +182,7 @@ export function OptionHedgePayoffChart({
             direction="rtl"
             className="fill-foreground text-[11px]"
           >
-            {HEDGE_INSIGHT.payoffAxisX}
+            {unit(HEDGE_INSIGHT.payoffAxisX)}
           </text>
           <text
             transform={`translate(12 ${(MARGIN.top + plotBottom) / 2}) rotate(-90)`}
@@ -289,13 +291,14 @@ function PayoffTooltip({
   left: number;
   width: number;
 }) {
+  const unit = useUnitText();
   const narrow = width < 460;
   const tooltipWidth = Math.min(208, width);
   const preferred = left > width / 2 ? left - tooltipWidth - 10 : left + 10;
   const change = point.priceRial / todayPriceRial - 1;
   const difference = point.hedgedProfitLossRial - point.unhedgedProfitLossRial;
   const rows: [string, string][] = [
-    [HEDGE_INSIGHT.priceColumn, formatRialPrice(point.priceRial)],
+    [unit(HEDGE_INSIGHT.priceColumn), formatRialPrice(point.priceRial)],
     [
       HEDGE_INSIGHT.payoffChange,
       `${change < 0 ? "−" : change > 0 ? "+" : ""}${formatPercentShort(change)}`,

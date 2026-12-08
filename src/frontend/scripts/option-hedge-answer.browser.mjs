@@ -55,6 +55,9 @@ try {
     cases.push({ theme, width: 700, kind: "effective", picture: true });
     cases.push({ theme, width: 390, kind: "limited", picture: false });
     cases.push({ theme, width: 390, kind: "none", picture: false });
+    // Change «hedge-answer-clarity»: a fund with a shorter expiry and a cheaper plan.
+    cases.push({ theme, width: 1280, kind: "fund", picture: false });
+    cases.push({ theme, width: 390, kind: "fund", picture: false });
   }
 
   for (const { theme, width, kind, picture } of cases) {
@@ -123,6 +126,24 @@ try {
         `answer-${kind}-${theme}-${width}${picture ? "-picture" : ""}.png`,
       ),
     });
+    if (kind === "fund") {
+      assert.equal(
+        await page.getByTestId("hedge-shorter-expiry").count(),
+        1,
+        `${label}: shorter expiry`,
+      );
+      const before = await page.getByTestId("hedge-verdict").getAttribute("data-verdict");
+      await page.getByTestId("hedge-plan-switch").getByRole("button").nth(1).click();
+      const after = await page.getByTestId("hedge-verdict").getAttribute("data-verdict");
+      assert.notEqual(after, before, `${label}: the cheaper plan owns the verdict`);
+      assert.ok(
+        (await page.getByTestId("hedge-drops").textContent()).includes("افزایش زیان"),
+        `${label}: loss increase`,
+      );
+      await card.screenshot({
+        path: path.join(evidenceDir, `answer-${kind}-cheaper-${theme}-${width}.png`),
+      });
+    }
     assert.deepEqual(consoleErrors, [], `${label}: console errors`);
     console.log(`ok ${label}`);
     await context.close();

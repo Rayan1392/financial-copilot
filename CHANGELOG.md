@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.82.1] - 2026-12-08
+
+### Fixed
+
+- دریافت داده از نوآوران امین (تولید و فروش ماهانه، صورت‌های مالی و شاخص‌های بنیادی) دوباره کار می‌کند. هر بار که دریافت داده با خطا روبه‌رو می‌شد، برنامه دوباره توکن ورود می‌گرفت و سهمیهٔ روزانهٔ توکن نوآوران تمام می‌شد. حالا یک توکن تا پایان روز بین همهٔ بخش‌ها مشترک است و با راه‌اندازی دوبارهٔ سرور از بین نمی‌رود. تعداد درخواست توکن در روز هم سقف دارد و پنل ادمین پیام واقعی نوآوران را نشان می‌دهد.
+
 ## [1.82.0] - 2026-12-08
 
 ### Fixed
@@ -1259,7 +1265,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.82.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.82.1...develop
+[1.82.1]: https://github.com/Rayan1392/financial-copilot/compare/v1.82.0...v1.82.1
 [1.82.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.81.0...v1.82.0
 [1.81.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.79.0...v1.80.0

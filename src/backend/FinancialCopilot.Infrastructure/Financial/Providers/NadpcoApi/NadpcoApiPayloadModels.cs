@@ -53,6 +53,28 @@ public sealed class NadpcoApiTokenResponse
             : now.Add(fallbackLifetime);
     }
 
+    /// <summary>
+    /// The vendor's answer without any secret-looking value, for diagnosing a response that carries
+    /// no token (for example a daily token limit message). Long values are masked.
+    /// </summary>
+    public string DescribeWithoutSecrets()
+    {
+        if (ExtensionData.Count == 0)
+        {
+            return "(no fields)";
+        }
+
+        var parts = ExtensionData.Select(pair =>
+        {
+            var text = pair.Value.ValueKind == JsonValueKind.String ? pair.Value.GetString() ?? string.Empty : pair.Value.GetRawText();
+            if (text.Length > 200) text = text[..200] + "…";
+            text = System.Text.RegularExpressions.Regex.Replace(text, "[A-Za-z0-9._\\-]{30,}", "<redacted>");
+            return $"{pair.Key}={text}";
+        });
+        var described = string.Join("; ", parts);
+        return described.Length > 500 ? described[..500] + "…" : described;
+    }
+
     private string? TryGetString(string propertyName) =>
         ExtensionData.TryGetValue(propertyName, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()

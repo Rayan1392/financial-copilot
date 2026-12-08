@@ -179,9 +179,10 @@ public sealed class NoavaranCurrentApiBoundaryTests
 
     private sealed class SequenceTokenProvider(string token) : INadpcoApiTokenProvider
     {
-        public Task<string> GetTokenAsync(bool forceRefresh, CancellationToken cancellationToken) =>
+        public Task<string> GetTokenAsync(CancellationToken cancellationToken) =>
             Task.FromResult(token);
 
-        public void Invalidate() { }
+        public Task<string> GetTokenAfterRejectionAsync(string rejectedToken, CancellationToken cancellationToken) =>
+            Task.FromResult(token);
     }
 }

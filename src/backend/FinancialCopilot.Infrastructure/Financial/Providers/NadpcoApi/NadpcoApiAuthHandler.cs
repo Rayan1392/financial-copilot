@@ -16,7 +16,7 @@ public sealed class NadpcoApiAuthHandler(INadpcoApiTokenProvider tokenProvider) 
         }
 
         var retryRequest = await CloneAsync(request, cancellationToken);
-        var token = await tokenProvider.GetTokenAsync(forceRefresh: false, cancellationToken);
+        var token = await tokenProvider.GetTokenAsync(cancellationToken);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var response = await base.SendAsync(request, cancellationToken);
@@ -27,9 +27,8 @@ public sealed class NadpcoApiAuthHandler(INadpcoApiTokenProvider tokenProvider) 
         }
 
         response.Dispose();
-        tokenProvider.Invalidate();
 
-        var refreshedToken = await tokenProvider.GetTokenAsync(forceRefresh: true, cancellationToken);
+        var refreshedToken = await tokenProvider.GetTokenAfterRejectionAsync(token, cancellationToken);
         retryRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", refreshedToken);
         var retryResponse = await base.SendAsync(retryRequest, cancellationToken);
 

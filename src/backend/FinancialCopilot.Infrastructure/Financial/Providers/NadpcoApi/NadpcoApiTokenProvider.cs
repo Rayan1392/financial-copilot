@@ -18,10 +18,12 @@ public sealed class NadpcoApiTokenProvider(
 {
     private readonly SemaphoreSlim _loginGate = new(1, 1);
     private readonly NadpcoApiProviderOptions _settings = options.Value;
+    private bool _staticTokenRejected;
+    private DateTimeOffset? _lastTokenRequestAt;
 
-    public async Task<string> GetTokenAsync(bool forceRefresh, CancellationToken cancellationToken)
+    public async Task<string> GetTokenAsync(CancellationToken cancellationToken)
     {
-        if (!forceRefresh && tokenCache.TryGetToken(timeProvider.GetUtcNow(), out var cachedToken))
+        if (tokenCache.TryGetToken(timeProvider.GetUtcNow(), out var cachedToken))
         {
             return cachedToken;
         }
@@ -29,58 +31,18 @@ public sealed class NadpcoApiTokenProvider(
         await _loginGate.WaitAsync(cancellationToken);
         try
         {
-            if (!forceRefresh && tokenCache.TryGetToken(timeProvider.GetUtcNow(), out cachedToken))
+            var now = timeProvider.GetUtcNow();
+            if (tokenCache.TryGetToken(now, out cachedToken))
             {
                 return cachedToken;
             }
 
-            ValidateCredentials();
-            using var request = new HttpRequestMessage(HttpMethod.Post, "api/v2/Token");
-            request.Headers.Authorization = new AuthenticationHeaderValue(
-                "Basic",
-                Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_settings.UserName}:{_settings.Password}")));
-
-            using var response = await httpClient.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
+            if (TryUseStaticToken(now, out var staticToken))
             {
-                var code = response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
-                    ? FinancialProviderErrorCode.Unauthorized
-                    : FinancialProviderErrorCode.RemoteUnavailable;
-                logger.LogWarning(
-                    "NADPCO token request failed with status {StatusCode}.",
-                    response.StatusCode);
-                throw new FinancialProviderException(code, $"NADPCO token request failed with status {response.StatusCode}.");
+                return staticToken;
             }
 
-            var tokenResponse = await response.Content.ReadFromJsonAsync<NadpcoApiTokenResponse>(
-                JsonOptions,
-                cancellationToken) ??
-                throw new FinancialProviderException(
-                    FinancialProviderErrorCode.InvalidResponse,
-                    "NADPCO token response was empty.");
-
-            var token = tokenResponse.GetToken();
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                throw new FinancialProviderException(
-                    FinancialProviderErrorCode.InvalidResponse,
-                    "NADPCO token response did not include an access token.");
-            }
-
-            var now = timeProvider.GetUtcNow();
-            var expiresAt = tokenResponse.GetExpiresAt(
-                now,
-                TimeSpan.FromMinutes(Math.Max(1, _settings.DefaultTokenLifetimeMinutes)));
-            if (expiresAt <= now)
-            {
-                throw new FinancialProviderException(
-                    FinancialProviderErrorCode.InvalidResponse,
-                    "NADPCO token response included an expired token.");
-            }
-
-            var cacheExpiresAt = GetTehranDayEndUtc(now);
-            tokenCache.SetToken(token, now, cacheExpiresAt);
-            return token;
+            return await RequestNewTokenAsync(cancellationToken);
         }
         finally
         {
@@ -88,7 +50,148 @@ public sealed class NadpcoApiTokenProvider(
         }
     }
 
-    public void Invalidate() => tokenCache.Invalidate();
+    public async Task<string> GetTokenAfterRejectionAsync(string rejectedToken, CancellationToken cancellationToken)
+    {
+        await _loginGate.WaitAsync(cancellationToken);
+        try
+        {
+            var now = timeProvider.GetUtcNow();
+            if (string.Equals(rejectedToken, _settings.StaticToken?.Trim(), StringComparison.Ordinal))
+            {
+                _staticTokenRejected = true;
+                logger.LogWarning("NADPCO rejected the configured static token; falling back to a token request.");
+            }
+
+            // Another process (or an earlier request of this one) may already have replaced the token.
+            if (tokenCache.TryGetSharedToken(now, out var sharedToken) &&
+                !string.Equals(sharedToken, rejectedToken, StringComparison.Ordinal))
+            {
+                return sharedToken;
+            }
+
+            tokenCache.InvalidateIfCurrent(rejectedToken);
+
+            if (_lastTokenRequestAt is { } lastRequest &&
+                now - lastRequest < TimeSpan.FromMinutes(Math.Max(0, _settings.TokenRefreshCooldownMinutes)))
+            {
+                // A token issued minutes ago being refused is not expiry (often a permission answer);
+                // requesting another one would only spend the vendor's small daily token allowance.
+                throw new FinancialProviderException(
+                    FinancialProviderErrorCode.Unauthorized,
+                    "NADPCO refused a token issued less than " +
+                    $"{_settings.TokenRefreshCooldownMinutes} minutes ago; no new token was requested.");
+            }
+
+            return await RequestNewTokenAsync(cancellationToken);
+        }
+        finally
+        {
+            _loginGate.Release();
+        }
+    }
+
+    private bool TryUseStaticToken(DateTimeOffset now, out string token)
+    {
+        token = _settings.StaticToken?.Trim() ?? string.Empty;
+        if (token.Length == 0 || _staticTokenRejected)
+        {
+            return false;
+        }
+
+        // The static token seeds the shared cache so API and Worker use it without a token request.
+        tokenCache.SetToken(token, now, GetTehranDayEndUtc(now));
+        logger.LogInformation("Using the configured static NADPCO token.");
+        return true;
+    }
+
+    private async Task<string> RequestNewTokenAsync(CancellationToken cancellationToken)
+    {
+        ValidateCredentials();
+
+        var now = timeProvider.GetUtcNow();
+        var dayKey = GetTehranDayKey(now);
+        var budget = Math.Max(1, _settings.MaxTokenRequestsPerDay);
+        var alreadyRequested = tokenCache.GetTokenRequestCount(dayKey);
+        if (alreadyRequested >= budget)
+        {
+            logger.LogError(
+                "NADPCO daily token budget used up ({Count}/{Budget}); no token request was sent.",
+                alreadyRequested,
+                budget);
+            throw new FinancialProviderException(
+                FinancialProviderErrorCode.RemoteUnavailable,
+                $"NADPCO daily token budget used up ({alreadyRequested}/{budget}); no token request was sent until the Tehran day ends.");
+        }
+
+        var count = tokenCache.RecordTokenRequest(dayKey, TimeSpan.FromDays(2));
+        _lastTokenRequestAt = now;
+        logger.LogWarning(
+            "Requesting a new NADPCO token ({Count}/{Budget} today, Tehran day {Day}).",
+            count,
+            budget,
+            dayKey);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/v2/Token");
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Basic",
+            Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_settings.UserName}:{_settings.Password}")));
+
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var code = response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                ? FinancialProviderErrorCode.Unauthorized
+                : FinancialProviderErrorCode.RemoteUnavailable;
+            logger.LogWarning(
+                "NADPCO token request failed with status {StatusCode}.",
+                response.StatusCode);
+            throw new FinancialProviderException(code, $"NADPCO token request failed with status {response.StatusCode}.");
+        }
+
+        var tokenResponse = await response.Content.ReadFromJsonAsync<NadpcoApiTokenResponse>(
+            JsonOptions,
+            cancellationToken) ??
+            throw new FinancialProviderException(
+                FinancialProviderErrorCode.InvalidResponse,
+                "NADPCO token response was empty.");
+
+        var token = tokenResponse.GetToken();
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            var vendorMessage = tokenResponse.DescribeWithoutSecrets();
+            if (vendorMessage.Contains("Allowance Exceeded", StringComparison.OrdinalIgnoreCase))
+            {
+                // The vendor says today's tokens are used up: stop asking until the Tehran day ends.
+                tokenCache.MarkTokenBudgetUsed(dayKey, budget, TimeSpan.FromDays(2));
+            }
+
+            logger.LogError(
+                "NADPCO token response had no token ({Count}/{Budget} today). Vendor answer: {VendorMessage}",
+                count,
+                budget,
+                vendorMessage);
+            throw new FinancialProviderException(
+                FinancialProviderErrorCode.InvalidResponse,
+                $"NADPCO token response did not include an access token. Vendor answer: {vendorMessage}");
+        }
+
+        var expiresAt = tokenResponse.GetExpiresAt(
+            now,
+            TimeSpan.FromMinutes(Math.Max(1, _settings.DefaultTokenLifetimeMinutes)));
+        if (expiresAt <= now)
+        {
+            throw new FinancialProviderException(
+                FinancialProviderErrorCode.InvalidResponse,
+                "NADPCO token response included an expired token.");
+        }
+
+        var dayEnd = GetTehranDayEndUtc(now);
+        tokenCache.SetToken(token, now, dayEnd);
+        return token;
+    }
+
+    private static string GetTehranDayKey(DateTimeOffset now) =>
+        TimeZoneInfo.ConvertTime(now, GetTehranTimeZone()).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
 
     private void ValidateCredentials()
     {

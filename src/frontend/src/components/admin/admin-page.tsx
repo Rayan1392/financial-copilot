@@ -10,6 +10,7 @@ import {
   Database,
   Factory,
   History as HistoryIcon,
+  LifeBuoy,
   Landmark,
   Layers3,
   LoaderCircle,
@@ -37,6 +38,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { HelpReviewPage } from "@/components/admin/help-assistant/help-review-page";
 import { Switch } from "@/components/ui/switch";
 import {
   AdminSidebar,
@@ -94,6 +96,7 @@ type AdminTab =
   | "users"
   | "user-analytics"
   | "ai-logs"
+  | "help-assistant"
   | "roles"
   | "tenants"
   | "billing"
@@ -177,7 +180,19 @@ const adminNavGroups: { id: AdminNavGroup; label: string }[] = [
   { id: "access", label: "دسترسی و سازمان" },
   { id: "finance", label: "مالی و ممیزی" },
 ];
-export function AdminPage({ user }: { user: AuthUser }) {
+export function AdminPage({
+  user,
+  section,
+  subTab,
+  onLocationChange,
+}: {
+  user: AuthUser;
+  /** The admin section in the URL (`?section=`); an unknown or forbidden one falls back to the first. */
+  section?: string;
+  /** The section's own tab in the URL (`?tab=`), used by sections that have tabs. */
+  subTab?: string;
+  onLocationChange?: (section: string, subTab?: string) => void;
+}) {
   const navigation = [
     hasPermission(user, adminPermissions.usersRead) && {
       value: "users" as const,
@@ -199,6 +214,13 @@ export function AdminPage({ user }: { user: AuthUser }) {
       label: "تاریخچه پرسش و پاسخ کاربران",
       description: "پرسش‌ها و پاسخ‌های ثبت‌شده",
       icon: HistoryIcon,
+    },
+    hasPermission(user, adminPermissions.usersRead) && {
+      value: "help-assistant" as const,
+      group: "people" as const,
+      label: "دستیار راهنما",
+      description: "پرسش‌ها، کمبودهای راهنما و وضعیت دستیار",
+      icon: LifeBuoy,
     },
     hasPermission(user, adminPermissions.usersRead) &&
       hasPermission(user, adminPermissions.messagesSupport) && {
@@ -283,7 +305,14 @@ export function AdminPage({ user }: { user: AuthUser }) {
     description: string;
     icon: typeof Users;
   }[];
-  const [tab, setTab] = useState<AdminTab>(navigation[0]?.value ?? "users");
+  const [tab, setTabState] = useState<AdminTab>(
+    () =>
+      navigation.find((item) => item.value === section)?.value ?? navigation[0]?.value ?? "users",
+  );
+  const setTab = (next: AdminTab) => {
+    setTabState(next);
+    onLocationChange?.(next);
+  };
   const [customerSelection, setCustomerSelection] = useState<CustomerSelection | null>(null);
   const creditAttempts = useRef<CreditAttempts>(new Map());
   const openCustomer: OpenCustomer = (identity, trigger, onUserChanged) =>
@@ -391,6 +420,13 @@ export function AdminPage({ user }: { user: AuthUser }) {
               )}
             {tab === "user-analytics" && <UserAnalyticsPanel />}
             {tab === "ai-logs" && <AiConversationLogsPanel onOpenUser={openCustomer} />}
+            {tab === "help-assistant" && (
+              <HelpReviewPage
+                tab={onLocationChange ? subTab : undefined}
+                onTabChange={(next) => onLocationChange?.("help-assistant", next)}
+                onOpenUser={openCustomer}
+              />
+            )}
             {tab === "roles" && <RolesPanel user={user} />}
             {tab === "tenants" && <TenantsPanel user={user} />}
             {tab === "billing" && (

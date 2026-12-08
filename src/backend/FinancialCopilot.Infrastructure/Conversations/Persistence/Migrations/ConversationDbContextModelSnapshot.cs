@@ -102,6 +102,11 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<int>("CachedInputTokens")
                         .HasColumnType("integer");
 
@@ -121,6 +126,10 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                     b.Property<string>("Disposition")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<bool?>("Helpful")
                         .HasColumnType("boolean");
@@ -146,6 +155,10 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                     b.Property<int>("OutputTokens")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PagePaths")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("Provider")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -158,6 +171,9 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                     b.Property<bool>("UsedFallback")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("UserKeyHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -166,6 +182,8 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserId", "CreatedAt");
 
                     b.ToTable("HelpAssistantInteractions", (string)null);
                 });

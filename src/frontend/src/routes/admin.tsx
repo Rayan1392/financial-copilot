@@ -5,7 +5,14 @@ import { canAccessAdmin } from "@/integrations/financial-copilot/admin-permissio
 import { getAuthenticatedUser, type AuthUser } from "@/integrations/financial-copilot/auth";
 import { useEffect, useState } from "react";
 
+type AdminSearch = { section?: string; tab?: string };
+
 export const Route = createFileRoute("/admin")({
+  // The open admin section and its tab live in the URL so a link reopens the same view.
+  validateSearch: (search: Record<string, unknown>): AdminSearch => ({
+    section: typeof search.section === "string" ? search.section : undefined,
+    tab: typeof search.tab === "string" ? search.tab : undefined,
+  }),
   component: AdminRoute,
 });
 
@@ -17,6 +24,7 @@ type AdminState =
 
 function AdminRoute() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
   const [state, setState] = useState<AdminState>({ status: "loading" });
 
   useEffect(() => {
@@ -76,7 +84,14 @@ function AdminRoute() {
     // On desktop the admin panel fills the screen under the header and scrolls inside (BUG-094).
     <div className="min-h-screen overflow-x-hidden bg-background lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
       <ChatHeader />
-      <AdminPage user={state.user} />
+      <AdminPage
+        user={state.user}
+        section={search.section}
+        subTab={search.tab}
+        onLocationChange={(section, tab) =>
+          navigate({ to: "/admin", search: { section, tab }, replace: true })
+        }
+      />
     </div>
   );
 }

@@ -467,7 +467,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.InAppMessages.ISystemMessagePublisher, EfCoreSystemMessageStore>();
         services.AddScoped<InAppMessageUseCases>();
         services.AddScoped<IAdminChatHistoryQueries, EfCoreAdminChatHistoryQueries>();
+        services.AddScoped<AdminUserLookup>();
         services.AddScoped<IAdminConversationLogQueries, EfCoreAdminConversationLogQueries>();
+        services.AddScoped<IAdminHelpAssistantReviewQueries, EfCoreAdminHelpAssistantReviewQueries>();
         // The API host replaces this with its configured API key clients.
         services.TryAddSingleton<IApiClientDirectory, EmptyApiClientDirectory>();
 

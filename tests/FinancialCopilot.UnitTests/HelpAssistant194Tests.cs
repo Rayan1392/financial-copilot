@@ -533,6 +533,51 @@ public sealed class HelpAssistant194Tests
         Assert.Equal(2, harness.Model.Calls.Count);
     }
 
+    // ---- Change admin-review: columns for the admin review page ----
+
+    [Fact]
+    public async Task Interaction_StoresUserCitedPagesAndAttempts()
+    {
+        var harness = new Harness();
+        harness.Model.Fail(new HelpModelException("http_403:unsupported_country_region_territory", true, quickRefusal: true));
+        harness.Model.Reply("""{"disposition":"Answered","answer":"به /options-guide بروید.","pagePaths":["/options-guide","/nowhere"]}""");
+
+        await harness.Helper.AskAsync(Ask("آپشن کجاست؟"), CancellationToken.None);
+
+        var row = Assert.Single(harness.Log.Rows);
+        Assert.Equal(User, row.UserId);
+        Assert.Equal(["/options-guide"], row.PagePaths);
+        Assert.Equal(2, row.Attempts);
+        Assert.Null(row.FailureReason);
+    }
+
+    [Fact]
+    public async Task Interaction_StoresFailureReasonAndNoPages_WhenTheModelFails()
+    {
+        var harness = new Harness(options => options.QuickRefusalRetries = 0);
+        harness.Model.Fail(new HelpModelException("http_401:invalid_api_key", false));
+
+        await harness.Helper.AskAsync(Ask("آپشن کجاست؟"), CancellationToken.None);
+
+        var row = Assert.Single(harness.Log.Rows);
+        Assert.Equal("http_401:invalid_api_key", row.FailureReason);
+        Assert.Empty(row.PagePaths!);
+        Assert.Equal(1, row.Attempts);
+    }
+
+    [Fact]
+    public async Task Interaction_LimitRowsMakeNoModelCall()
+    {
+        var harness = new Harness(options => options.DailyLimitPerUser = 0);
+
+        await harness.Helper.AskAsync(Ask("آپشن کجاست؟"), CancellationToken.None);
+
+        var row = Assert.Single(harness.Log.Rows);
+        Assert.Equal(HelpOutcomes.DailyLimit, row.Outcome);
+        Assert.Equal(0, row.Attempts);
+        Assert.Empty(harness.Model.Calls);
+    }
+
     // ---- Helpers ----
 
     private const string Valid = """{"disposition":"Answered","answer":"به /guide بروید.","pagePaths":["/guide"]}""";

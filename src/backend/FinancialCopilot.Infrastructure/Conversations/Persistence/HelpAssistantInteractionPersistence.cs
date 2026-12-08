@@ -27,6 +27,34 @@ public sealed class HelpAssistantInteractionRow
 
     /// <summary>Null = no feedback; true = 👍, false = 👎.</summary>
     public bool? Helpful { get; set; }
+
+    /// <summary>The asking user (change admin-review); null on rows written before it.</summary>
+    public Guid? UserId { get; set; }
+
+    /// <summary>Pages the answer linked to, joined by <see cref="PagePathSeparator"/>; null when none.</summary>
+    public string? PagePaths { get; set; }
+
+    /// <summary>Model calls made for the exchange (retries and fallback included); 0 when no call was made.</summary>
+    public int Attempts { get; set; }
+
+    /// <summary>Sanitized failure reason, e.g. <c>http_403:unsupported_country_region_territory</c>.</summary>
+    public string? FailureReason { get; set; }
+
+    public const char PagePathSeparator = '|';
+    public const int PagePathsMaxLength = 500;
+    public const int FailureReasonMaxLength = 100;
+
+    public static string? JoinPagePaths(IReadOnlyList<string>? paths)
+    {
+        if (paths is null || paths.Count == 0) return null;
+        var joined = string.Join(PagePathSeparator, paths.Distinct(StringComparer.Ordinal));
+        if (joined.Length <= PagePathsMaxLength) return joined;
+        var cut = joined.LastIndexOf(PagePathSeparator, PagePathsMaxLength);
+        return cut > 0 ? joined[..cut] : null;
+    }
+
+    public static IReadOnlyList<string> SplitPagePaths(string? value) =>
+        string.IsNullOrEmpty(value) ? [] : value.Split(PagePathSeparator, StringSplitOptions.RemoveEmptyEntries);
 }
 
 public sealed class HelpAssistantInteractionRowConfiguration : IEntityTypeConfiguration<HelpAssistantInteractionRow>
@@ -45,6 +73,10 @@ public sealed class HelpAssistantInteractionRowConfiguration : IEntityTypeConfig
         builder.Property(row => row.Provider).HasMaxLength(40);
         builder.Property(row => row.Model).HasMaxLength(100);
         builder.Property(row => row.CorpusHash).HasMaxLength(20);
+        builder.Property(row => row.PagePaths).HasMaxLength(HelpAssistantInteractionRow.PagePathsMaxLength);
+        builder.Property(row => row.FailureReason).HasMaxLength(HelpAssistantInteractionRow.FailureReasonMaxLength);
+        builder.Property(row => row.Attempts).HasDefaultValue(0);
+        builder.HasIndex(row => new { row.UserId, row.CreatedAt });
     }
 }
 
@@ -70,7 +102,13 @@ public sealed class EfCoreHelpAssistantInteractionLog(ConversationDbContext dbCo
             InputTokens = interaction.InputTokens,
             CachedInputTokens = interaction.CachedInputTokens,
             OutputTokens = interaction.OutputTokens,
-            LatencyMilliseconds = interaction.LatencyMilliseconds
+            LatencyMilliseconds = interaction.LatencyMilliseconds,
+            UserId = interaction.UserId,
+            PagePaths = HelpAssistantInteractionRow.JoinPagePaths(interaction.PagePaths),
+            Attempts = interaction.Attempts,
+            FailureReason = interaction.FailureReason is { Length: > HelpAssistantInteractionRow.FailureReasonMaxLength } reason
+                ? reason[..HelpAssistantInteractionRow.FailureReasonMaxLength]
+                : interaction.FailureReason
         });
         await dbContext.SaveChangesAsync(cancellationToken);
     }

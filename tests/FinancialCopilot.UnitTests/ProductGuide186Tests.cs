@@ -39,6 +39,26 @@ public sealed class ProductGuide186Tests
     }
 
     [Fact]
+    public void Images_PointToStepsAndToFilesTheWebAppServes()
+    {
+        var publicRoot = FindRepositoryFile("src/frontend/public");
+        var telegram = ProductGuideContent.Sections.Single(section => section.Id == "telegram");
+
+        Assert.Equal(new[] { 2, 3, 4, 5 }, telegram.Images.Select(image => image.Step));
+        foreach (var image in ProductGuideContent.Sections.SelectMany(section => section.Images))
+        {
+            foreach (var path in new[] { image.Path, image.DarkPath }.OfType<string>())
+                Assert.True(File.Exists(Path.Combine(publicRoot, path.TrimStart('/'))), $"No picture file for {path}.");
+        }
+
+        Assert.Throws<ArgumentException>(() => new ProductGuideImage(1, "/elsewhere/a.webp", "توضیح"));
+        Assert.Throws<ArgumentException>(() => new ProductGuideImage(1, "/guide/../a.webp", "توضیح"));
+        Assert.Throws<ArgumentException>(() => new ProductGuideImage(1, "/guide/a.webp", " "));
+        Assert.Throws<ArgumentException>(() => new ProductGuideSection("x", "عنوان", "خلاصه", [], ["یک"],
+            images: [new ProductGuideImage(2, "/guide/a.webp", "توضیح")]));
+    }
+
+    [Fact]
     public void Routes_AreRealFrontendRoutes()
     {
         var routes = FindRepositoryFile("src/frontend/src/routes");

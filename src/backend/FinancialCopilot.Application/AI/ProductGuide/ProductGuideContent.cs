@@ -9,7 +9,7 @@ namespace FinancialCopilot.Application.AI.ProductGuide;
 public static class ProductGuideContent
 {
     /// <summary>Changes when the hand-written content changes; shown in logs and the API response.</summary>
-    public const string Version = "2026-12-08";
+    public const string Version = "2026-12-08b";
 
     public const string Title = "راهنمای ساپیو";
 
@@ -115,12 +115,26 @@ public static class ProductGuideContent
             ]),
 
         new("telegram", "تلگرام",
-            "پرسش‌ها را در ربات تلگرام ساپیو بفرستید و هشدارها را در تلگرام بگیرید.",
+            "پرسش‌ها را در ربات تلگرام ساپیو بفرستید و هشدارها را در تلگرام بگیرید. اتصال حساب چند ثانیه طول می‌کشد.",
             [new("اتصال تلگرام", "/telegram-link")],
             [
-                "از منوی حساب، «اتصال تلگرام» را باز کنید و پیوند اتصال را بسازید.",
-                "پیوند را در تلگرام باز کنید تا حساب‌تان به ربات وصل شود.",
-                "پس از اتصال، پرسش را مستقیم در ربات بفرستید؛ دستور /help فهرست کوتاه پرسش‌ها را نشان می‌دهد."
+                "روی نام خودتان پایین نوار کناری بزنید تا منوی حساب باز شود (در گوشی: صفحهٔ «حساب»).",
+                "«اتصال تلگرام» را انتخاب کنید.",
+                "دکمهٔ «اتصال به تلگرام» را بزنید.",
+                "«باز کردن ربات تلگرام» را بزنید. این پیوند یک‌بارمصرف است و چند دقیقه اعتبار دارد؛ اگر منقضی شد، «ساخت پیوند جدید» را بزنید.",
+                "اگر مرورگر برای باز کردن تلگرام اجازه خواست، «Open» را بزنید؛ سپس در ربات ساپیو \u2066@financialcopilot_bot\u2069 دکمهٔ «START» را بزنید.",
+                "پس از اتصال، پرسش را مستقیم در ربات بفرستید؛ دستور \u2066/help\u2069 فهرست کوتاه پرسش‌ها را نشان می‌دهد."
+            ],
+            images:
+            [
+                new(2, "/guide/telegram/menu-light.webp", "منوی حساب ساپیو که گزینهٔ «اتصال تلگرام» در آن مشخص شده است",
+                    "/guide/telegram/menu-dark.webp"),
+                new(3, "/guide/telegram/connect-light.webp", "صفحهٔ اتصال حساب تلگرام با دکمهٔ «اتصال به تلگرام»",
+                    "/guide/telegram/connect-dark.webp"),
+                new(4, "/guide/telegram/link-light.webp", "پیوند یک‌بارمصرف با دکمهٔ «باز کردن ربات تلگرام»",
+                    "/guide/telegram/link-dark.webp"),
+                new(5, "/guide/telegram/bot-start.webp",
+                    "پرسش مرورگر برای باز کردن تلگرام و صفحهٔ ربات ساپیو با دکمهٔ START")
             ]),
 
         new("credit", "اعتبار و اشتراک",

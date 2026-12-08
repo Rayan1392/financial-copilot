@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.78.0] - 2026-12-08
+
+### Added
+
+- راهنمای ساپیو: بخش «تلگرام» حالا مرحله‌به‌مرحله و با تصویر نشان می‌دهد چطور حساب را به ربات تلگرام ساپیو وصل کنید (تصاویر در تم روشن و تیره). پیوند مستقیم sapioai.ir/guide#telegram درست سر همین بخش باز می‌شود و کنار عنوان هر بخش دکمهٔ «کپی پیوند» آمده است.
+
 ## [1.77.0] - 2026-12-08
 
 ### Fixed
@@ -1228,7 +1234,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.77.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.78.0...develop
+[1.78.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.77.0...v1.78.0
 [1.77.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.75.0...v1.76.0
 [1.75.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.74.0...v1.75.0

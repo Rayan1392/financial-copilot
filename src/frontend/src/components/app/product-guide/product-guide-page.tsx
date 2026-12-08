@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { ArrowRight, ChevronLeft, MessageSquareText } from "lucide-react";
+import { ArrowRight, ChevronLeft, Headset, MessageSquareText } from "lucide-react";
 import { useState } from "react";
 import { SapioMark } from "@/components/app/sapio-mark";
 import { ThemeToggle } from "@/components/app/theme-toggle";
@@ -67,6 +67,22 @@ export function ProductGuidePage({ source }: { source?: ProductGuideSource }) {
           </div>
         )}
         {guide.data && <GuideBody guide={guide.data} mobile={mobile} />}
+        <Link
+          to="/support"
+          search={{ source }}
+          className="mt-8 flex items-center gap-3 rounded-2xl border border-emerald/25 bg-surface p-4 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-soft text-emerald">
+            <Headset className="size-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">پاسخ‌تان را پیدا نکردید؟</span>
+            <span className="mt-0.5 block text-sm text-muted-foreground">
+              از تیم پشتیبانی بپرسید: پیام در ساپیو، تلگرام یا دایرکت اینستاگرام.
+            </span>
+          </span>
+          <ChevronLeft className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </Link>
       </div>
     </main>
   );

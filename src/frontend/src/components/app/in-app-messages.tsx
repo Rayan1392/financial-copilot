@@ -18,6 +18,7 @@ import {
   type MessageFilter,
 } from "@/integrations/financial-copilot/in-app-messages";
 import { useMessageScope } from "./in-app-message-queries";
+import { SupportChannelStrip, SupportInboxEmpty } from "./support/support-channels";
 
 const dateFormat = new Intl.DateTimeFormat("fa-IR", {
   dateStyle: "medium",
@@ -33,12 +34,22 @@ const supportLabels = {
 function SupportRequestForm({
   scope,
   onOpen,
+  openOnMount = false,
+  onOpenedFromLink,
 }: {
   scope: ReturnType<typeof useMessageScope>;
   onOpen: (id: string) => void;
+  /** Feature 192: opened by a «ثبت درخواست» link (`?new=1`). */
+  openOnMount?: boolean;
+  onOpenedFromLink?: () => void;
 }) {
   const client = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openOnMount);
+  useEffect(() => {
+    if (openOnMount) onOpenedFromLink?.();
+    // Once per mount: the link's flag is cleared by the caller right after.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -186,9 +197,14 @@ export function MessageError({
 export function MessageInbox({
   staff = false,
   onOpen,
+  startRequest = false,
+  onStartRequestHandled,
 }: {
   staff?: boolean;
   onOpen: (id: string) => void;
+  /** Feature 192: open the new-request dialog once (the `/support` page's «ثبت درخواست»). */
+  startRequest?: boolean;
+  onStartRequestHandled?: () => void;
 }) {
   const scope = useMessageScope();
   const [filter, setFilter] = useState<MessageFilter>(staff ? "pending" : "all");
@@ -231,7 +247,15 @@ export function MessageInbox({
             {label}
           </Button>
         ))}
-        {!staff && scope[1] && <SupportRequestForm key={scope[1]} scope={scope} onOpen={onOpen} />}
+        {!staff && scope[1] && (
+          <SupportRequestForm
+            key={scope[1]}
+            scope={scope}
+            onOpen={onOpen}
+            openOnMount={startRequest}
+            onOpenedFromLink={onStartRequestHandled}
+          />
+        )}
       </div>
       {query.isPending && !query.isPaused && (
         <p role="status" className="px-1 text-sm text-muted-foreground">
@@ -244,7 +268,8 @@ export function MessageInbox({
         </p>
       )}
       {query.isError && <MessageError retry={() => void query.refetch()} />}
-      {query.isSuccess && rows.size === 0 && (
+      {query.isSuccess && rows.size === 0 && !staff && filter === "all" && <SupportInboxEmpty />}
+      {query.isSuccess && rows.size === 0 && (staff || filter !== "all") && (
         <div className="flex items-center gap-3 rounded-xl border border-border p-5 text-sm text-muted-foreground">
           <Inbox className="size-5" aria-hidden="true" />
           {filter === "pending"
@@ -299,6 +324,7 @@ export function MessageInbox({
           پیام‌های بیشتر
         </Button>
       )}
+      {query.isSuccess && rows.size > 0 && !staff && <SupportChannelStrip />}
     </section>
   );
 }

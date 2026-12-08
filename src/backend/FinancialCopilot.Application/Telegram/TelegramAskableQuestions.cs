@@ -88,6 +88,7 @@ public static class TelegramAskableQuestionMessages
     /// <summary>
     /// The answer to <c>/ask</c>, <c>/start</c> and <c>/help</c>: the size of the catalog and one button per topic.
     /// Feature 186: the Sapio guide line follows when a guide address is configured; without one the text is unchanged.
+    /// Feature 192: the support channels line comes before the guide line.
     /// </summary>
     public static TelegramAskableMessage Catalog(AskableQuestionCatalogView view, bool linked, string? guideUrl = null)
     {
@@ -100,7 +101,9 @@ public static class TelegramAskableQuestionMessages
                 AskableQuestionCallbacks.ForTopic(topic.Topic.Id)))
             .ToArray();
         return new TelegramAskableMessage(
-            FinancialCopilot.Application.AI.ProductGuide.ProductGuideReplyComposer.WithLink(WithLinkLine(text, linked), guideUrl),
+            FinancialCopilot.Application.AI.ProductGuide.ProductGuideReplyComposer.WithLink(
+                $"{WithLinkLine(text, linked)}\n\n{FinancialCopilot.Application.AI.ProductGuide.SupportChannels.TelegramLine}",
+                guideUrl),
             actions);
     }
 

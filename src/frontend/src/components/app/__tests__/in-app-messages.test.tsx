@@ -108,6 +108,44 @@ describe("in-app messages", () => {
     expect(second[0]).toEqual(first[0]);
   });
 
+  it("opens the new-request dialog once from a support link and reports it (Feature 192)", async () => {
+    const handled = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MessageInbox onOpen={vi.fn()} startRequest onStartRequestHandled={handled} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("textbox", { name: "موضوع" })).toBeInTheDocument();
+    expect(handled).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the support channels under the list and in the empty inbox, not to staff (Feature 192)", async () => {
+    const { unmount } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MessageInbox onOpen={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("یا در شبکه‌های اجتماعی بپرسید:")).toBeInTheDocument();
+    unmount();
+
+    mocks.list.mockResolvedValue({ items: [], nextCursor: null });
+    const empty = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MessageInbox onOpen={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("از تیم پشتیبانی ساپیو بپرسید")).toBeInTheDocument();
+    empty.unmount();
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MessageInbox staff onOpen={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("گفتگویی نیازمند رسیدگی نیست.")).toBeInTheDocument();
+    expect(screen.queryByText(/شبکه‌های اجتماعی/)).not.toBeInTheDocument();
+  });
+
   it("renders request status separately from the unread badge and leaves legacy threads unlabeled", async () => {
     mocks.list.mockResolvedValue({
       items: [

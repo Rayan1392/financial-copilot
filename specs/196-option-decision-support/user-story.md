@@ -165,7 +165,7 @@ canary percent), `OptionAnswers:Selection*` (switch, Δ bands, liquidity floor, 
 - [ ] AC-11 Every existing option routing test passes with `SemanticIntent:Mode` Off, Shadow and Primary.
 - [ ] AC-12 Web card (desktop + 360 px, light/dark) browser check, vitest; Telegram text fixtures; credits per FR-26.
 - [ ] AC-13 Admin filter and summary tab show calls, p50/p95 latency, error and fallback rates, tokens and cost per day.
-- [ ] AC-14 Production check by the owner after release in `Shadow` for 7 days; Canary only after F195 is live and the
+- [ ] AC-14 Full test on staging from `feature/196-option-decision-support` before any merge into `develop` (owner rule 2026-12-08); then production check by the owner in `Shadow` for 7 days; Canary only after F195 is live and the
   shadow error rate is < 2% (owner decision at that time).
 
 ## Assumptions

@@ -15,10 +15,17 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (card «تأیید Gate A با 
 
 ## Delivery
 
-Two PRs into `develop`, both with switches off (no CHANGELOG line while off):
-- PR-1 = groups 1–4 (S1, layer + options pack, Shadow-capable).
-- PR-2 = groups 5–9 (S2, selection engine, answer, card, Telegram, credits, admin).
-Owner turns on `SemanticIntent:Mode=Shadow` after PR-1 ships; `OptionAnswers:SelectionEnabled` after PR-2 and his check.
+Owner rule (2026-12-08): this feature lives on its own feature branch **`feature/196-option-decision-support`** (cut from
+`develop` 7ef6326) and reaches `develop` only after a full test on a staging environment. No part of it is merged into
+`develop` or tagged before that.
+- PR-1 = groups 1–4 (S1, layer + options pack, Shadow-capable) → into `feature/196-option-decision-support`.
+- PR-2 = groups 5–9 (S2, selection engine, answer, card, Telegram, credits, admin) → into the same feature branch.
+- Keep the feature branch current: merge `develop` into it after each release (no rebase), and resolve conflicts there.
+- Staging test (owner): deploy the feature branch to staging with `SemanticIntent:Mode=Primary` and
+  `OptionAnswers:SelectionEnabled=true`, run AC-01…AC-13 and the live eval (AC-09), then the owner approves the merge.
+- Only then: one PR `feature/196-option-decision-support` → `develop`, switches off by default in production; owner turns
+  on `SemanticIntent:Mode=Shadow` first, `OptionAnswers:SelectionEnabled` after his production check.
+- No CHANGELOG line while switches are off in production.
 
 ## Implementation Tasks
 

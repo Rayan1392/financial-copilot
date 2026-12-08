@@ -392,7 +392,7 @@ function TopicSection({
               type="button"
               onClick={() => onSelect(question)}
               disabled={disabled}
-              aria-haspopup={question.slot === "symbol" ? "dialog" : undefined}
+              aria-haspopup={question.slot === "symbol" || question.slot === "hedge" ? "dialog" : undefined}
               className="group flex min-h-12 w-full cursor-pointer items-center gap-3 border-t border-hairline px-1 py-2 text-right transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald/45 disabled:pointer-events-none disabled:opacity-50"
             >
               <span className="min-w-0 flex-1">

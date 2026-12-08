@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.Options.Analytics;
+using FinancialCopilot.Application.FinancialData.Options.Hedging;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -33,7 +34,7 @@ public sealed class OptionHedge188E2ETests : IClassFixture<OptionHedgeApiFactory
         var (status, body) = await OptionHedgeApi.PostAsync(_factory, "شاراک", new { holding = new { shares = 10_000 } });
 
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Equal(1, body.GetProperty("version").GetInt32());
+        Assert.Equal(OptionHedgeAnalysis.CurrentVersion, body.GetProperty("version").GetInt32());
         Assert.Equal("شاراک", body.GetProperty("underlyingSymbol").GetString());
         Assert.Equal(1489m, body.GetProperty("underlyingPrice").GetDecimal());
         Assert.Equal("none", body.GetProperty("emptiness").GetString());
@@ -116,7 +117,7 @@ public sealed class OptionHedge188E2ETests : IClassFixture<OptionHedgeApiFactory
     }
 
     [Fact]
-    public async Task AHedgeQuestionWithItsHolding_IsAnswered_ForOneCredit_AndReplayedFromHistory()
+    public async Task AHedgeQuestionWithItsHolding_IsAnswered_ForThreeCredits_AndReplayedFromHistory()
     {
         var key = Guid.NewGuid();
         var root = await ValuationGaugeChat.AskAsync(_factory, "۱۰ هزار سهم شاراک دارم؛ با اختیار فروش جلوی ضرر را بگیرم", key);
@@ -130,7 +131,8 @@ public sealed class OptionHedge188E2ETests : IClassFixture<OptionHedgeApiFactory
         Assert.Equal(10_000, hedge.GetProperty("holding").GetProperty("shares").GetInt64());
         Assert.Contains("شاراک", ValuationGaugeChat.Text(root));
 
-        Assert.Equal(1m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
+        // Change hedge-beta-launch: three credits per hedge answer with contracts.
+        Assert.Equal(3m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
         var charge = Assert.Single(_factory.ReadUsageEntries(), entry => entry.IdempotencyKey == $"{key:N}:charge");
         Assert.Equal("OptionHedgeAnswered", charge.CompletionStatus);
         Assert.Empty(_factory.Fake.ToolCalls);
@@ -142,15 +144,30 @@ public sealed class OptionHedge188E2ETests : IClassFixture<OptionHedgeApiFactory
         Assert.Equal(analytics.GetRawText(), replayed.GetRawText());
     }
 
-    [Fact]
-    public async Task AHedgeQuestionWithoutItsHolding_AsksForIt_ForFree()
+    [Theory]
+    [InlineData("پوشش ریسک شاراک")]
+    [InlineData("پوشش ریسک سهام شاراک با اختیار فروش")] // the catalog question's text (change hedge-beta-launch)
+    [InlineData("برای شاراک چه اختیار فروشی بخرم")] // owner, 2026-12-08
+    [InlineData("پوشش ریسک نماد شاراک رو بررسی کن")] // owner, 2026-12-08
+    public async Task AHedgeQuestionWithoutItsHolding_AsksForIt_ForFree(string question)
     {
-        var root = await ValuationGaugeChat.AskAsync(_factory, "پوشش ریسک شاراک");
+        var root = await ValuationGaugeChat.AskAsync(_factory, question);
 
         Assert.Equal("option_hedge", root.GetProperty("semanticCapabilityCode").GetString());
         Assert.Equal(0m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
-        Assert.Contains("سهم", ValuationGaugeChat.Text(root) + root.GetProperty("clarificationMessage").ToString());
+        // The chat shows clarificationMessage first: it must be the hedge's own question, not the generic sentence.
+        Assert.Contains("چند سهم شاراک دارید", root.GetProperty("clarificationMessage").GetString());
         Assert.Empty(_factory.Fake.ToolCalls);
+    }
+
+    [Fact] // owner, 2026-12-08: «پوشش ریسک» alone says how to ask, for free.
+    public async Task AHedgeWordAlone_SaysHowToAsk_ForFree()
+    {
+        var root = await ValuationGaugeChat.AskAsync(_factory, "پوشش ریسک");
+
+        Assert.Equal("option_hedge", root.GetProperty("semanticCapabilityCode").GetString());
+        Assert.Equal(0m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
+        Assert.Contains("پوشش ریسک ۲۰۰ هزار سهم وبملت", root.GetProperty("clarificationMessage").GetString());
     }
 
     [Fact]

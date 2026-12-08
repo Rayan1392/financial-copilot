@@ -48,7 +48,7 @@ public static class AskableQuestionCatalogContent
 
         // Change «hedge-beta-launch»: shown while OptionAnalytics:HedgeEnabled is on; three credits per answer.
         new("protective-put-hedge", "hedge", OptionAnalyticsCapability.HedgeCode, $"پوشش ریسک سهام {Slot} با اختیار فروش",
-            slot: AskableQuestionSlot.Symbol, example: "وبملت", detail: "حکم اثربخشی · کف قیمت · سود و زیان در سررسید",
+            slot: AskableQuestionSlot.Hedge, example: "وبملت", detail: "حکم اثربخشی · کف قیمت · سود و زیان در سررسید",
             v2Only: true, addedOn: new DateOnly(2026, 12, 8)),
 
         // Feature 182, released in v1.51.0; added to the catalog by the owner on 2026-12-04. The wording is the one

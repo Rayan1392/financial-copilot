@@ -870,6 +870,11 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 SemanticOutcome: SemanticDialogueOutcome(semantic.Execution.Status),
                 SemanticOutcomeReasonCode: semantic.Execution.ReasonCode,
                 SemanticReplyLanguage: semanticFrame.Interpretation.ReplyLanguage,
+                // Fix (owner, 2026-12-08): the hedge's own question reached the text answer only, while the chat showed
+                // the generic clarification; it is now the clarification itself.
+                SemanticClarificationText: semantic.Execution.Payload is OptionHedgeClarification hedgeClarification
+                    ? OptionHedgeTextComposer.Question(hedgeClarification)
+                    : null,
                 MonthlyProductComparisonResult: monthlyProductComparisonResult,
                 MonthlyProductTrendResult: monthlyProductTrendResult,
                 FinancialStatementValueSearchResult: financialStatementValueSearchResult,
@@ -1679,7 +1684,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticOutcome,
                 msg.SemanticOutcomeReasonCode ?? DialogueOutcomeReasonCodes.None,
                 msg.SemanticReplyLanguage ?? AiDialogueOutcomePolicy.DetectReplyLanguage(msg.Request.Message),
-                null,
+                semanticOutcome == DialogueOutcome.ClarificationNeeded ? msg.SemanticClarificationText : null,
                 false)
             : DetermineDialogueOutcome(msg, detectedIntent, clarificationRequired, clarificationMessage);
         outcome = AiDialogueOutcomePolicy.ApplyLanguageGuard(

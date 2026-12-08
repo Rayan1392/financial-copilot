@@ -50,6 +50,7 @@ import { PsGauge } from "@/components/app/ps-gauge";
 import { FollowSymbolButton } from "@/components/app/follow-symbol-button";
 import { SymbolSnapshotCard } from "@/components/app/symbol-snapshot-card";
 import { ValuationGaugeCards } from "@/components/app/valuation-gauge-cards";
+import { gaugePictureWidth } from "@/lib/chat/valuation-gauges";
 import { OptionComparisonCard } from "@/components/app/option-comparison-card";
 import { OptionAnswerMessageContext } from "@/components/app/option-answer-refresh-context";
 import { OptionAnswerRefreshScopeProvider } from "@/components/app/option-answer-refresh-scope";
@@ -294,7 +295,7 @@ function AssistantBlock({
   const gaugeImage = valuationGauges
     ? {
         content: <ValuationGaugeCards data={valuationGauges} />,
-        width: valuationGauges.cards.length > 1 ? 800 : 480,
+        width: gaugePictureWidth(valuationGauges),
         fileName: gaugeImageFileName(valuationGauges.symbol),
       }
     : undefined;

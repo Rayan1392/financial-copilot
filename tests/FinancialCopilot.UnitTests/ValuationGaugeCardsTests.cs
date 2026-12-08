@@ -753,6 +753,14 @@ public sealed class ValuationGaugeCardsTests
 
     // ---- Helpers -------------------------------------------------------------------------------------------
 
+    /// <summary>A gauge answer as the use case builds it: P/E, P/S and the equilibrium band (or only <paramref name="kinds"/>).</summary>
+    internal static Task<ValuationGaugeCardsResult> Answer(params ValuationGaugeKind[] kinds) =>
+        UseCase(new FakeSnapshotReader(new ValuationGaugeSnapshotSet(
+                ValuationGaugeMatchOutcome.Matched, "شاراک", "IRO1PARK0001", new ValuationGaugeCatalogFlags(true, true),
+                Pe: SharakPe(), Ps: SharakPe("1.8"), Equilibrium: AkhaberRange())), new FakeQuoteReader(Quote(4000)))
+            .ExecuteAsync(Query(kinds.Length == 0 ? [ValuationGaugeKind.Pe, ValuationGaugeKind.Ps, ValuationGaugeKind.Equilibrium] : kinds),
+                CancellationToken.None);
+
     private static ValuationGaugeCardsQuery Query(IReadOnlyList<ValuationGaugeKind> kinds) =>
         new(new ValuationGaugeSecurity("شاراک", Guid.NewGuid(), null, "پارس"), kinds);
 

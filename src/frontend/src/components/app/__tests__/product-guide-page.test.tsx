@@ -206,4 +206,65 @@ describe("product guide page", { timeout: 30_000 }, () => {
       ).toBeTruthy(),
     );
   });
+
+  it("shows each step's picture in both themes and scrolls to the section the address names", async () => {
+    const telegram: ProductGuide["sections"][number] = {
+      id: "telegram",
+      title: "تلگرام",
+      summary: "ربات تلگرام ساپیو.",
+      places: [{ label: "اتصال تلگرام", path: "/telegram-link" }],
+      steps: ["منوی حساب را باز کنید.", "«اتصال تلگرام» را انتخاب کنید."],
+      examples: [],
+      notSupported: [],
+      audience: "signed-in",
+      catalogTopicId: null,
+      images: [
+        {
+          step: 2,
+          path: "/guide/telegram/menu-light.webp",
+          darkPath: "/guide/telegram/menu-dark.webp",
+          alt: "منوی حساب",
+        },
+      ],
+    };
+    api.getProductGuide.mockResolvedValue({ ...GUIDE, sections: [...GUIDE.sections, telegram] });
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vi.fn(function (this: HTMLElement) {
+      scrolled.push(this.id);
+    });
+    window.location.hash = "#telegram";
+    try {
+      renderGuide(["/guide"]);
+
+      await screen.findByRole("heading", { level: 2, name: "تلگرام" });
+      const pictures = screen.getAllByRole("img", { name: "منوی حساب" });
+      expect(pictures.map((picture) => picture.getAttribute("src"))).toEqual([
+        "/guide/telegram/menu-dark.webp",
+        "/guide/telegram/menu-light.webp",
+      ]);
+      expect(pictures[0].closest("li")?.textContent).toContain("«اتصال تلگرام» را انتخاب کنید.");
+      await waitFor(() => expect(scrolled).toContain("telegram"));
+      expect(screen.getByRole("button", { name: "کپی پیوند بخش «تلگرام»" })).toBeTruthy();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      window.location.hash = "";
+    }
+  });
+
+  it("ignores an address hash that names no section", async () => {
+    const original = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    api.getProductGuide.mockResolvedValue(GUIDE);
+    window.location.hash = "#nowhere";
+    try {
+      renderGuide(["/guide"]);
+      await screen.findByRole("heading", { level: 2, name: "تمرین اختیار معامله" });
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      window.location.hash = "";
+    }
+  });
 });

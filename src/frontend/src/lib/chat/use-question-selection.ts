@@ -50,11 +50,20 @@ export function useQuestionSelection({
     },
     [picker, close, submit, slotToken],
   );
+  /** Change 188 hedge-input-form: the hedge form sends a whole question it built. */
+  const ask = useCallback(
+    (text: string) => {
+      if (!picker.open) return;
+      close();
+      submit(text);
+    },
+    [picker.open, close, submit],
+  );
   /** Give to the host's `onCloseAutoFocus`: returns focus to the row that opened the picker. */
   const restoreFocus = useCallback((event: Event) => {
     if (!opener.current?.isConnected) return;
     event.preventDefault();
     opener.current.focus();
   }, []);
-  return { question: picker.question, open: picker.open, select, pick, close, restoreFocus };
+  return { question: picker.question, open: picker.open, select, pick, ask, close, restoreFocus };
 }

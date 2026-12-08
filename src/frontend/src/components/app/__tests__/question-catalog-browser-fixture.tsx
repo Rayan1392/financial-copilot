@@ -205,6 +205,7 @@ export function Desktop() {
         open={selection.open}
         watchlistSymbols={watchlistSymbols}
         onPick={selection.pick}
+        onAsk={selection.ask}
         onClose={selection.close}
         onCloseAutoFocus={selection.restoreFocus}
       />

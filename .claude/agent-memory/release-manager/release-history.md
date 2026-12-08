@@ -9,7 +9,8 @@ remains the source of truth for what each version contains.
   (PR #89): compound numbers, holding + maximum-loss target routes without a hedge word, symbol asked and the rest kept,
   loss baseline = entry when given, «هدف شما» block (met / above budget / unreachable), plans «در بودجهٔ شما» /
   «رسیدن به هدف», shown expiry meeting the target. Payload v2 optional fields; no migration, gateway or hedge-solver
-  change. Tag pushed by the owner.
+  change. Redone on 2026-12-08 before the tag to fold in PR #90 (icon-only desktop main header with hover/focus
+  hints, Changed line; frontend only). Tag pushed by the owner.
 
 ## Release 1.82.0
 

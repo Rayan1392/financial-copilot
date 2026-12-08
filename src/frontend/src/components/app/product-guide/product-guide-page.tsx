@@ -29,8 +29,15 @@ export type ProductGuideSource = "desktop" | "mobile";
  * Feature 186: the public Sapio guide. Everything shown comes from `GET /api/ai/v1/guide`; a catalog question opens
  * the chat with the question in the composer (sign-in first for a guest), as the market guide does.
  */
-export function ProductGuidePage({ source }: { source?: ProductGuideSource }) {
-  const guide = useProductGuide();
+export function ProductGuidePage({
+  source,
+  initialGuide,
+}: {
+  source?: ProductGuideSource;
+  /** Feature 193: the guide the route loader read on the server, so the first HTML already holds it. */
+  initialGuide?: ProductGuide | null;
+}) {
+  const guide = useProductGuide(initialGuide);
   const mobile = source === "mobile";
 
   return (

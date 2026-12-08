@@ -13,11 +13,12 @@ import {
   FUNDS_GUIDE_TITLE,
   type FundsGuideBlock,
 } from "@/lib/funds-guide/content";
+import { publicPageHead } from "@/lib/seo/head";
 
 // Feature 187: the public fund types guide. A standalone top-level route (outside `_app`), so guests open it too.
 // Static content, no API call; the chat card links to a category's section (`/funds-guide#fixed-income`).
 export const Route = createFileRoute("/funds-guide")({
-  head: () => ({ meta: [{ title: `${FUNDS_GUIDE_TITLE} — ساپیو` }] }),
+  head: () => publicPageHead("/funds-guide"),
   component: FundsGuidePage,
 });
 

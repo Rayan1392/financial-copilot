@@ -12,6 +12,7 @@ import { AuthSync } from "@/components/app/auth-sync";
 import { ThemeInitializer } from "@/components/app/theme-toggle";
 import { PwaRuntime } from "@/lib/pwa/update-toast";
 import { applyExperienceOverride } from "@/lib/experience/client";
+import { NOINDEX_ROBOTS } from "@/lib/seo/head";
 
 import appCss from "../styles.css?url";
 
@@ -60,6 +61,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "ساپیو - دستیار هوشمند بازار" },
       { name: "description", content: "کوپایلوت هوش مصنوعی بازار سرمایه ایران" },
+      // Feature 193: only the public pages (lib/seo/public-pages.ts) override this with `index`; every app,
+      // sign-in and error page stays out of search results even when a link to it is found elsewhere.
+      { name: "robots", content: NOINDEX_ROBOTS },
       { name: "theme-color", content: "#09090b" },
       { property: "og:title", content: "ساپیو - دستیار هوشمند بازار" },
       { name: "twitter:title", content: "ساپیو - دستیار هوشمند بازار" },

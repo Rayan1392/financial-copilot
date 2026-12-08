@@ -87,10 +87,13 @@ export async function financialCopilotServerApi<T>(
  * Feature 186: a read of an anonymous API endpoint (the public guide). No bearer token is sent; a failure is thrown as
  * `FinancialCopilotApiError` like the signed-in reads.
  */
-export async function financialCopilotPublicServerApi<T>(path: string): Promise<T> {
+export async function financialCopilotPublicServerApi<T>(
+  path: string,
+  init: { signal?: AbortSignal } = {},
+): Promise<T> {
   const headers = new Headers();
   headers.set("X-Correlation-Id", crypto.randomUUID());
-  const response = await fetch(apiUrl(path), { headers });
+  const response = await fetch(apiUrl(path), { headers, signal: init.signal });
   if (!response.ok) {
     const problem = await response.json().catch(() => null);
     const code = typeof problem?.code === "string" ? problem.code : problem?.title;

@@ -1,6 +1,6 @@
 # Change: hedge input form (symbol + share count or amount → hedge question in chat) (Feature 188)
 
-Status: **Proposed — not approved** (Gate A)
+Status: **Approved** — Gates A and B together, by the owner on 2026-12-08 (card «تأیید طرح و برنامه»); OQ-435..437 as proposed. Scope addition the same day by the owner's own messages (see «Additions»).
 
 ## Feature Folder   `188-protective-put-planner/changes/hedge-input-form`
 ## Layers / Area    frontend · backend (small additive API field, catalog slot kind) · AI (question catalog)
@@ -91,6 +91,14 @@ billing (3 credits per answer with contracts, clarifications free).
 | OQ-435 | Rounding of the estimated share count | down to 3 significant figures | down to 2 significant figures (199,203 → 190,000) |
 | OQ-436 | Price for the amount → shares estimate | add `lastPrice`/`priceDate` to `underlyings?detail=true` rows | a separate `GET …/options/underlyings/{symbol}/quote` |
 | OQ-437 | Default unit of the amount | تومان, switchable to ریال | ریال (like the partner's story) |
+
+## Additions (owner, 2026-12-08, after Gate A+B)
+
+- BUG-128: the hedge's own free question («چند سهم … دارید؟») is the clarification the chat shows (it reached `textAnswer` only).
+- «برای وبملت چه اختیار فروشی بخرم» / «چه اختیار فروشی برای فملی بگیرم» are hedge questions: a put and a buy verb («بخرم»، «بخریم»، «بگیرم»، «خرید») with no other advice word; the answer stays the neutral hedge analysis. «فروشی» is read as «فروش».
+- «پوشش ریسک نماد دبالک رو بررسی کن»: «نماد»، «بررسی»، «چک»، «ببین» … are hedge fillers.
+- «پوشش ریسک» alone gets a free how-to-ask answer (new `OptionHedgeQuestion.Symbol`): an example sentence, the form in the question list, 3 credits per answer. The hedge capability's symbol slot becomes optional so the executor can ask.
+- The release goes out right after the merge (owner: «بعد از آماده شدن مرج کن روی prod و تگ بزن»).
 
 ## Acceptance criteria
 

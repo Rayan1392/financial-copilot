@@ -107,7 +107,9 @@ internal sealed record AgentExecutedMessage(
     FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null,
     // Feature 187: the funds of one category; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
-    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null);
+    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null,
+    // A question a capability composed itself (the hedge's «چند سهم … دارید؟»); it is the clarification shown.
+    string? SemanticClarificationText = null);
 
 internal sealed record ResultsComputedMessage(
     AiQueryRequest Request,

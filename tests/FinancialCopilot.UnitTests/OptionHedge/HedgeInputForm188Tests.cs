@@ -86,4 +86,52 @@ public sealed class HedgeInputForm188Tests
         Assert.Null(rows["فملی"].LastPrice);
         Assert.Null(rows["فملی"].PriceDate);
     }
+
+    // ── Owner's wordings, 2026-12-08 ───────────────────────────────────────
+
+    [Theory]
+    [InlineData("برای وبملت چه اختیار فروشی بخرم", "وبملت")]
+    [InlineData("برای وبملت چه اختیار فروشی بخرم؟", "وبملت")]
+    [InlineData("چه اختیار فروشی برای فملی بگیرم", "فملی")]
+    [InlineData("پوشش ریسک نماد دبالک رو بررسی کن", "دبالک")]
+    [InlineData("پوشش ریسک سهام اخابر با اختیار فروش", "اخابر")]
+    public void OwnerWordings_AreHedgeQuestionsForTheirSymbol(string message, string symbol)
+    {
+        var match = OptionHedgeIntentRules.TryMatch(message);
+
+        Assert.NotNull(match);
+        Assert.Equal(symbol, match.SymbolText);
+        Assert.Equal(OptionHedgeQuestion.Holding, match.Spec.PendingQuestion());
+    }
+
+    [Theory]
+    [InlineData("پوشش ریسک")]
+    [InlineData("پوشش ریسک؟")]
+    [InlineData("هج")]
+    public void AHedgeWordAlone_IsAHedgeQuestionWithoutASymbol(string message)
+    {
+        var match = OptionHedgeIntentRules.TryMatch(message);
+
+        Assert.NotNull(match);
+        Assert.Equal(string.Empty, match.SymbolText);
+        Assert.True(match.Strong);
+    }
+
+    [Theory]
+    [InlineData("اختیار فروش وبملت بفروشم")]
+    [InlineData("وبملت بخرم یا فملی")]
+    [InlineData("اختیار خرید وبملت بخرم")]
+    public void OtherAdvice_IsNotAHedgeQuestion(string message) =>
+        Assert.Null(OptionHedgeIntentRules.TryMatch(message));
+
+    [Fact]
+    public void TheSymbolQuestion_SaysHowToAsk_WithoutBannedWords()
+    {
+        var text = OptionHedgeTextComposer.Question(new OptionHedgeClarification(string.Empty, OptionHedgeQuestion.Symbol));
+
+        Assert.Contains("پوشش ریسک ۲۰۰ هزار سهم وبملت", text);
+        Assert.Contains("۳ اعتبار", text);
+        foreach (var word in new[] { "بهترین", "مناسب", "پیشنهاد", "فرصت", "تضمین" })
+            Assert.DoesNotContain(word, text);
+    }
 }

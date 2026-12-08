@@ -147,14 +147,27 @@ public sealed class OptionHedge188E2ETests : IClassFixture<OptionHedgeApiFactory
     [Theory]
     [InlineData("پوشش ریسک شاراک")]
     [InlineData("پوشش ریسک سهام شاراک با اختیار فروش")] // the catalog question's text (change hedge-beta-launch)
+    [InlineData("برای شاراک چه اختیار فروشی بخرم")] // owner, 2026-12-08
+    [InlineData("پوشش ریسک نماد شاراک رو بررسی کن")] // owner, 2026-12-08
     public async Task AHedgeQuestionWithoutItsHolding_AsksForIt_ForFree(string question)
     {
         var root = await ValuationGaugeChat.AskAsync(_factory, question);
 
         Assert.Equal("option_hedge", root.GetProperty("semanticCapabilityCode").GetString());
         Assert.Equal(0m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
-        Assert.Contains("چند سهم شاراک دارید", ValuationGaugeChat.Text(root) + root.GetProperty("clarificationMessage").ToString());
+        // The chat shows clarificationMessage first: it must be the hedge's own question, not the generic sentence.
+        Assert.Contains("چند سهم شاراک دارید", root.GetProperty("clarificationMessage").GetString());
         Assert.Empty(_factory.Fake.ToolCalls);
+    }
+
+    [Fact] // owner, 2026-12-08: «پوشش ریسک» alone says how to ask, for free.
+    public async Task AHedgeWordAlone_SaysHowToAsk_ForFree()
+    {
+        var root = await ValuationGaugeChat.AskAsync(_factory, "پوشش ریسک");
+
+        Assert.Equal("option_hedge", root.GetProperty("semanticCapabilityCode").GetString());
+        Assert.Equal(0m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
+        Assert.Contains("پوشش ریسک ۲۰۰ هزار سهم وبملت", root.GetProperty("clarificationMessage").GetString());
     }
 
     [Fact]

@@ -42,7 +42,7 @@ INSERT INTO req (n, grp, given_name, given_symbol, market) VALUES
  (2, 'A', 'صندوق سرمایه گذاری ارمغان ایرانیان',            'ارمغان',  'بورس تهران'),
  (3, 'A', 'صندوق سرمایه گذاری مشترک آسمان خاورمیانه',      'هيبريد',  'بورس تهران'),
  (4, 'A', 'صندوق سرمایه گذاری نهال سرمایه ایرانیان',       'صنهال',   'بورس تهران'),
- (5, 'B', 'در اوراق بهادار مبتنی بر کالای اعتبار',          'تاج',     NULL),
+ (5, 'A', 'در اوراق بهادار مبتنی بر کالای اعتبار',          'تاج',     NULL),  -- dry run 1: no record carries «تاج»; proposed as A
  (6, 'B', 'صندوق سرمایه گذاری بذر امید آفرین',             'بذر',     NULL),
  (7, 'B', 'یاقوت آگاه',                                    'ياقوت',   NULL);
 
@@ -58,6 +58,7 @@ ORDER BY r.n;
 WITH m AS (
   SELECT r.n, array_agg(f."Id") AS ids FROM req r JOIN "InvestmentFunds" f
     ON f."ProviderName" = 'MonthlyDisclosure'
+   AND NOT (r.grp = 'B' AND pg_temp.nz(f."FundSymbol") = pg_temp.nz(r.given_symbol))
    AND pg_temp.nz(r.given_name) IN (pg_temp.nz(f."FundName"), pg_temp.nz(f."OfficialName"), pg_temp.nz(f."NormalizedFundName"))
   GROUP BY r.n)
 UPDATE req r SET src_id = CASE WHEN cardinality(m.ids) = 1 THEN m.ids[1] END,
@@ -146,6 +147,15 @@ JOIN "FundPortfolioReports" s ON s."FundId" = r.src_id
 JOIN "FundPortfolioReports" d ON d."FundId" = r.dst_id AND d."PeriodEndDate" = s."PeriodEndDate"
 WHERE r.grp = 'B' AND r.status IS NULL;
 SELECT * FROM conflicts ORDER BY n, "PeriodEndDate";
+\echo '=== 7b. Conflict decision: newer report wins (tie: more lines) ==='
+CREATE TEMP TABLE conflict_plan ON COMMIT DROP AS
+SELECT c.*, (c.unlisted_imported, c.unlisted_lines) > (c.listed_imported, c.listed_lines) AS unlisted_wins,
+       (SELECT max(p."SourceRevision") FROM "FundPortfolioReports" p JOIN req r ON r.n = c.n
+         WHERE p."FundId" = r.dst_id AND p."PeriodEndDate" = c."PeriodEndDate") + 1 AS new_revision
+FROM conflicts c WHERE c.unlisted_active AND c.listed_active;
+SELECT n, "PeriodEndJalali", unlisted_wins, CASE WHEN unlisted_wins THEN 'keep unlisted report as revision ' || new_revision ELSE 'listed report is newer: skip' END AS decision
+FROM conflict_plan ORDER BY n;
+DELETE FROM conflicts c USING conflict_plan p WHERE p.n = c.n AND p."PeriodEndDate" = c."PeriodEndDate" AND p.unlisted_wins;
 UPDATE req r SET status = 'رد شد', reason = 'هر دو رکورد برای ' || (SELECT count(DISTINCT c."PeriodEndDate") FROM conflicts c WHERE c.n = r.n)
        || ' ماه گزارش دارند؛ تصمیم لازم است'
 WHERE r.grp = 'B' AND r.status IS NULL AND EXISTS (SELECT 1 FROM conflicts c WHERE c.n = r.n);
@@ -169,6 +179,13 @@ DO $$
 DECLARE c record; r record; k bigint;
 BEGIN
   FOR r IN SELECT n, src_id, dst_id FROM req WHERE grp = 'B' AND status IS NULL LOOP
+    -- Conflicting month where the unlisted report is newer: retire the listed one, the moved one becomes the next revision.
+    UPDATE "FundPortfolioReports" d SET "IsActive" = false FROM conflict_plan cp
+     WHERE cp.n = r.n AND cp.unlisted_wins AND d."Id" = cp.listed_report;
+    GET DIAGNOSTICS k = ROW_COUNT; INSERT INTO changes VALUES (r.n, 'FundPortfolioReports: older listed report IsActive=false', k);
+    UPDATE "FundPortfolioReports" s SET "SourceRevision" = cp.new_revision, "SupersedesReportId" = cp.listed_report FROM conflict_plan cp
+     WHERE cp.n = r.n AND cp.unlisted_wins AND s."Id" = cp.unlisted_report;
+    GET DIAGNOSTICS k = ROW_COUNT; INSERT INTO changes VALUES (r.n, 'FundPortfolioReports: newer unlisted report → next revision', k);
     -- Reports first so report children keep pointing at a report of the target fund.
     UPDATE "FundPortfolioReports" SET "FundId" = r.dst_id WHERE "FundId" = r.src_id;
     GET DIAGNOSTICS k = ROW_COUNT; INSERT INTO changes VALUES (r.n, 'FundPortfolioReports.FundId', k);

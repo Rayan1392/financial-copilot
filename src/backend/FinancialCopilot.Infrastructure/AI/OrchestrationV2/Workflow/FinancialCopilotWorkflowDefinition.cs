@@ -635,6 +635,15 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
                     semanticReservation, GreenValuationRankingBillingPolicy.CreditsPerPage, ct);
             }
+            // Change «hedge-beta-launch»: a hedge turn that will run the optimizer holds its three credits before the read,
+            // as OQ-140 does for gauge cards; the question for a missing holding stays free.
+            if (semanticReservation is not null
+                && OptionAnalyticsBillingPolicy.HedgeRequiredCredits(semanticFrame) is { } requiredHedgeCredits
+                && semanticReservation.ReservedCredits < requiredHedgeCredits)
+            {
+                semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
+                    semanticReservation, requiredHedgeCredits, ct);
+            }
             // Feature 185: a fund turn past the day's fair-use limit holds the multiplied price before any read, so a short
             // balance gets the insufficient-credit outcome and no card. Below the limit the hold is unchanged.
             if (semanticReservation is not null && FundFairUsePolicy.CapabilityCodes.Contains(semanticFrame.CapabilityCode))

@@ -100,12 +100,15 @@ public sealed class OptionUnderlyingsCapabilityExecutor(
 }
 
 /// <summary>
-/// OQ-196: an option analytics answer with figures costs one credit, per capability. Clarifications and answers
-/// without figures are free.
+/// OQ-196: an option analytics answer with figures costs one credit, per capability; a hedge answer costs
+/// <see cref="HedgeCreditsPerAnswer"/> (change «hedge-beta-launch»). Clarifications and answers without figures are free.
 /// </summary>
 public static class OptionAnalyticsBillingPolicy
 {
     public const decimal CreditsPerAnswer = 1m;
+
+    /// <summary>Change «hedge-beta-launch» (owner, 2026-12-08): a hedge answer with contracts costs three credits.</summary>
+    public const decimal HedgeCreditsPerAnswer = 3m;
     public const string ContractAnalysisAnsweredStatus = "OptionContractAnalysisAnswered";
     public const string VolatilityAnsweredStatus = "OptionVolatilityAnswered";
 
@@ -128,11 +131,24 @@ public static class OptionAnalyticsBillingPolicy
     };
 
     public static decimal? FixedCredits(string? completionStatus) =>
-        string.Equals(completionStatus, ContractAnalysisAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(completionStatus, VolatilityAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(completionStatus, ScenarioAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(completionStatus, ScreenAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(completionStatus, HedgeAnsweredStatus, StringComparison.OrdinalIgnoreCase)
-            ? CreditsPerAnswer
+            ? HedgeCreditsPerAnswer
+            : string.Equals(completionStatus, ContractAnalysisAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(completionStatus, VolatilityAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(completionStatus, ScenarioAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(completionStatus, ScreenAnsweredStatus, StringComparison.OrdinalIgnoreCase)
+                ? CreditsPerAnswer
+                : null;
+
+    /// <summary>
+    /// The hold before a hedge turn runs the optimizer: its price when the turn names an underlying and a usable holding,
+    /// so a short balance gets the insufficient-credit outcome and no plan. A turn that will only ask for its holding is a
+    /// free question, so it needs no raised hold (null).
+    /// </summary>
+    public static decimal? HedgeRequiredCredits(ValidatedQueryFrame frame) =>
+        frame.CapabilityCode == OptionAnalyticsCapability.HedgeCode &&
+        !string.IsNullOrWhiteSpace(frame.Value(QuerySlotType.CompanyOrSymbol)) &&
+        OptionHedgeSpec.Parse(frame.Value(QuerySlotType.MetricSet)).PendingQuestion() is null
+            ? HedgeCreditsPerAnswer
             : null;
 }

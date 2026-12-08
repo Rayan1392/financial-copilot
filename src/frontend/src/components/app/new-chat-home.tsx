@@ -8,6 +8,7 @@ import {
   Gauge,
   Landmark,
   Layers,
+  ShieldCheck,
   TrendingUp,
   Users,
   type LucideIcon,
@@ -39,6 +40,7 @@ const TOPIC_ICONS: Record<string, LucideIcon> = {
   statements: FileText,
   "production-sales": TrendingUp,
   options: Layers,
+  hedge: ShieldCheck,
 };
 
 /** Theme-aware classes per tone; literal strings so Tailwind keeps them. */

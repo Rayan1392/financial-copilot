@@ -329,6 +329,14 @@ public sealed class ShareholderHoldings182Tests
         return new CurrentHolding(name.Key, name.Display, code, symbol, symbol + " شرکت", shares, percent, listDate ?? Dec3);
     }
 
+    /// <summary>A card as the builder makes it, for other features' tests (Feature 191 «answer-card-images»).</summary>
+    internal static ShareholderHoldingsCard SampleCard()
+    {
+        var query = HolderNameQuery.Create("سازمان توسعه")!;
+        return ShareholderHoldingsCardBuilder.Build(query, ShareholderHoldingsCardBuilder.Match(query, OwnersExample()),
+            [new InstrumentClosingPrice(1, Dec3, 5_000m)]);
+    }
+
     private static CurrentHolding[] OwnersExample() =>
     [
         Holding(Imidro, 1, "فولاد", 1_000m, 18m),

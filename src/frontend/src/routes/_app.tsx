@@ -4,6 +4,7 @@ import { ConversationSidebar } from "@/components/app/sidebar";
 import { ContextPanel } from "@/components/app/context-panel";
 import { ChatHeader } from "@/components/app/chat-header";
 import { ExperienceBanner } from "@/components/app/experience-banner";
+import { HelpAssistantLauncher } from "@/components/app/help-assistant/help-assistant-entry";
 import { useAppColumns } from "@/components/app/use-app-columns";
 import { useTerminalLayout } from "@/lib/route-layout";
 import { clientMobileRedirectTarget } from "@/lib/experience/client";
@@ -33,6 +34,8 @@ function AppLayout() {
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin">
           <Outlet />
         </div>
+        {/* Feature 194: the help assistant, separate from the chat; hidden while it is off. */}
+        <HelpAssistantLauncher />
       </main>
       {showMarket && <ContextPanel collapsed={marketCollapsed} onToggle={toggleMarket} />}
     </div>

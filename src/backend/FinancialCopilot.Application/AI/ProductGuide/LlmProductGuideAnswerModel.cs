@@ -62,17 +62,7 @@ public sealed class LlmProductGuideAnswerModel(
             AiModelCapability.ChatCompletion | AiModelCapability.StructuredOutput,
             usageCorrelationId,
             RequiredProviderKey: string.IsNullOrWhiteSpace(options.ProviderKey) ? null : options.ProviderKey);
-        var userContent = $"""
-            سند راهنما:
-            <<<
-            {ProductGuideDocument.RenderForModel(guide)}
-            >>>
-
-            پرسش کاربر:
-            <<<
-            {question}
-            >>>
-            """;
+        var userContent = UserContent(question, guide);
         var request = new AiModelRequest(
             usageCorrelationId,
             tenantId,
@@ -104,6 +94,19 @@ public sealed class LlmProductGuideAnswerModel(
 
         return Parse(result.StructuredJson ?? result.Text, guide.Paths);
     }
+
+    /// <summary>The user message: the guide, then the question as data. Shared with the help-engine path (Feature 194).</summary>
+    internal static string UserContent(string question, ProductGuideView guide) => $"""
+        سند راهنما:
+        <<<
+        {ProductGuideDocument.RenderForModel(guide)}
+        >>>
+
+        پرسش کاربر:
+        <<<
+        {question}
+        >>>
+        """;
 
     /// <summary>Validates the model output (Release It: external responses are untrusted).</summary>
     internal static ProductGuideModelReply Parse(string? json, IReadOnlySet<string> knownPaths)

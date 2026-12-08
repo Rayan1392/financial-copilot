@@ -1,6 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { AccountInitial } from "@/components/mobile/account-initial";
+import { HelpAssistantAppBarButton } from "@/components/app/help-assistant/help-assistant-entry";
 import { useUnreadMessages } from "@/components/app/in-app-message-queries";
 import { CreditIcon, NewChatIcon, SendIcon } from "@/components/mobile/icons";
 import { computeCreditProgress } from "@/lib/credit-progress";
@@ -8,9 +9,10 @@ import { formatNumber } from "@/lib/format/persian";
 import { officialDisplayName } from "@/lib/profile-display-name";
 import { useOwnProfile, useUsage } from "@/lib/workspace/queries";
 
-/** A 44 px icon button in the app bar; exported so screens style their own bar actions the same way. */
-export const APP_BAR_ICON_BUTTON =
-  "flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:text-foreground active:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40";
+import { APP_BAR_ICON_BUTTON } from "@/components/mobile/app-bar-styles";
+
+/** A 44 px icon button in the app bar; re-exported so screens style their own bar actions the same way. */
+export { APP_BAR_ICON_BUTTON };
 
 function AccountAvatar() {
   const { data: profile } = useOwnProfile();
@@ -119,6 +121,8 @@ export function TopAppBar({ title, backFallback, actions, hideNewChat }: TopAppB
         </h1>
         {!backFallback && <CreditChip />}
         {actions}
+        {/* Feature 194: the help assistant; hidden while it is off. */}
+        <HelpAssistantAppBarButton />
         {!hideNewChat && <NewChatButton />}
       </div>
     </header>

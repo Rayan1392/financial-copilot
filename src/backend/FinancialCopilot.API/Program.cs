@@ -152,6 +152,8 @@ if (bankingIndustryGroupId == Guid.Empty)
 builder.Services.AddSingleton(new BankingFinancialReportsConfiguration(bankingIndustryGroupId));
 builder.Services.AddFinancialCopilotInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<TelegramFinancialStatementReconciliationWorker>();
+// Feature 194: deletes help assistant exchanges past HelpAssistant:RetentionDays.
+builder.Services.AddHostedService<FinancialCopilot.Infrastructure.AI.HelpAssistant.HelpAssistantRetentionService>();
 builder.Services.AddTahlilAppIdentity(builder.Configuration);
 builder.Services
     .AddOptions<ForwardedHeadersSecurityOptions>()
@@ -190,6 +192,11 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(RateLimitPolicies.InAppMessageWrite, RateLimitPolicies.MessageWrite);
     options.AddPolicy(RateLimitPolicies.OptionPracticeWrite, RateLimitPolicies.MessageWrite);
+    options.AddPolicy(
+        RateLimitPolicies.HelpAssistant,
+        context => RateLimitPolicies.HelpAssistantBurst(
+            context,
+            context.RequestServices.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>().BurstPerMinute));
     options.AddPolicy(
         RateLimitPolicies.AuthenticatedActor,
         context => RateLimitPolicies.Partition(

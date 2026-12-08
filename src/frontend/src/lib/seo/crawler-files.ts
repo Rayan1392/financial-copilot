@@ -182,9 +182,17 @@ export function llmsTxt(): string {
 
 const bullets = (items: readonly string[]) => items.map((item) => `- ${item}`);
 
-function pageHeader(path: PublicPagePath): string[] {
+/** How a guide's text names pages and outside channels: full links for crawlers, bare paths for the help assistant. */
+export interface GuideTextStyle {
+  address: (path: PublicPagePath) => string;
+  outsideLinks: boolean;
+}
+
+const CRAWLER_STYLE: GuideTextStyle = { address: absoluteUrl, outsideLinks: true };
+
+function pageHeader(path: PublicPagePath, style: GuideTextStyle = CRAWLER_STYLE): string[] {
   const page = publicPage(path);
-  return [`# ${page.title}`, "", `نشانی: ${absoluteUrl(path)}`, "", page.description, ""];
+  return [`# ${page.title}`, "", `نشانی: ${style.address(path)}`, "", page.description, ""];
 }
 
 function productGuideText(guide: ProductGuide | null): string[] {
@@ -209,8 +217,8 @@ function productGuideText(guide: ProductGuide | null): string[] {
   return lines;
 }
 
-function optionsGuideText(): string[] {
-  const lines = pageHeader("/options-guide");
+function optionsGuideText(style: GuideTextStyle): string[] {
+  const lines = pageHeader("/options-guide", style);
   lines.push(OPTIONS_GUIDE_TEXT.intro, "");
   for (const level of OPTIONS_GUIDE_LEVELS) {
     lines.push(`## سطح ${level.title}`, "", level.summary, "");
@@ -256,9 +264,9 @@ function fundsBlock(block: FundsGuideBlock): string[] {
   ];
 }
 
-function fundsGuideText(): string[] {
+function fundsGuideText(style: GuideTextStyle): string[] {
   return [
-    ...pageHeader("/funds-guide"),
+    ...pageHeader("/funds-guide", style),
     ...FUNDS_GUIDE_INTRO,
     "",
     ...FUNDS_GUIDE_BASICS.flatMap(fundsBlock),
@@ -269,9 +277,9 @@ function fundsGuideText(): string[] {
   ];
 }
 
-function hedgeGuideText(): string[] {
+function hedgeGuideText(style: GuideTextStyle): string[] {
   return [
-    ...pageHeader("/hedge-guide"),
+    ...pageHeader("/hedge-guide", style),
     HEDGE_GUIDE_INTRO,
     "",
     `## ${HEDGE_GUIDE_WHAT.title}`,
@@ -309,8 +317,8 @@ function hedgeGuideText(): string[] {
   ];
 }
 
-function marketGuideText(): string[] {
-  const lines = pageHeader("/market-guide");
+function marketGuideText(style: GuideTextStyle): string[] {
+  const lines = pageHeader("/market-guide", style);
   for (const group of marketGuideGroups) {
     lines.push(`## ${group.title}`, "");
     for (const example of group.examples) {
@@ -321,13 +329,37 @@ function marketGuideText(): string[] {
   return lines;
 }
 
-function supportText(): string[] {
+function supportText(style: GuideTextStyle): string[] {
+  const telegram = style.outsideLinks ? ` (${TELEGRAM_SUPPORT.url})` : "";
+  const instagram = style.outsideLinks ? ` (${INSTAGRAM_SUPPORT.pageUrl})` : "";
   return [
-    ...pageHeader("/support"),
+    ...pageHeader("/support", style),
     "- پیام در ساپیو: پس از ورود، در «پیام‌ها».",
-    `- تلگرام: @${TELEGRAM_SUPPORT.handle} (${TELEGRAM_SUPPORT.url})`,
-    `- اینستاگرام: @${INSTAGRAM_SUPPORT.handle} (${INSTAGRAM_SUPPORT.pageUrl})`,
+    `- تلگرام: @${TELEGRAM_SUPPORT.handle}${telegram}`,
+    `- اینستاگرام: @${INSTAGRAM_SUPPORT.handle}${instagram}`,
     "",
+  ];
+}
+
+/**
+ * The guides whose text lives in the frontend (all public guides but /guide, which the API owns), separated by
+ * `---`. llms-full.txt and the help assistant's generated corpus (Feature 194) both read this one rendering.
+ */
+export function frontendGuidesText(style: GuideTextStyle = CRAWLER_STYLE): string[] {
+  return [
+    ...optionsGuideText(style),
+    "---",
+    "",
+    ...fundsGuideText(style),
+    "---",
+    "",
+    ...hedgeGuideText(style),
+    "---",
+    "",
+    ...marketGuideText(style),
+    "---",
+    "",
+    ...supportText(style),
   ];
 }
 
@@ -345,18 +377,6 @@ export function llmsFullTxt(guide: ProductGuide | null): string {
     ...productGuideText(guide),
     "---",
     "",
-    ...optionsGuideText(),
-    "---",
-    "",
-    ...fundsGuideText(),
-    "---",
-    "",
-    ...hedgeGuideText(),
-    "---",
-    "",
-    ...marketGuideText(),
-    "---",
-    "",
-    ...supportText(),
+    ...frontendGuidesText(),
   ].join("\n");
 }

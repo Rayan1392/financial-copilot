@@ -215,7 +215,9 @@ public enum OptionHedgeQuestion
     EntryForCost,
     AmountReading,
     EntryPriceUnit,
-    UnplacedNumber
+    UnplacedNumber,
+    /// <summary>«پوشش ریسک» with no symbol (owner, 2026-12-08): how to ask, and where the hedge form is.</summary>
+    Symbol
 }
 
 /// <summary>The question text of a hedge turn; a clarification, never charged.</summary>
@@ -248,7 +250,16 @@ public static class OptionHedgeIntentRules
 
     private static readonly HashSet<string> PutWords = new(StringComparer.Ordinal) { "پوت", "put", "puts", "اختیارفروش" };
     private static readonly HashSet<string> OptionWords = new(StringComparer.Ordinal) { "اختیار", "اختیارهای", "آپشن", "اپشن", "option", "options" };
-    private static readonly HashSet<string> SellWords = new(StringComparer.Ordinal) { "فروش", "فروشهای" };
+    private static readonly HashSet<string> SellWords = new(StringComparer.Ordinal) { "فروش", "فروشهای", "فروشی" };
+
+    /// <summary>
+    /// «برای وبملت چه اختیار فروشی بخرم» (owner, 2026-12-08): buying a put on a share is a hedge question. These words
+    /// are advice words elsewhere; next to a put they route here, and the answer stays the neutral hedge analysis.
+    /// </summary>
+    private static readonly HashSet<string> BuyWords = new(StringComparer.Ordinal)
+    {
+        "بخرم", "بخریم", "بخرد", "بگیرم", "بگیریم", "بخر", "خرید", "buy"
+    };
 
     private static readonly HashSet<string> ProtectionWords = new(StringComparer.Ordinal)
     {
@@ -283,7 +294,9 @@ public static class OptionHedgeIntentRules
         "بازه", "خودم", "خود", "میزان", "مقدار", "بالا", "اینکه", "حالا", "الان", "ممکن", "کرد", "کردم", "کنید", "بدید", "بکنم",
         "the", "my", "with", "for", "of", "and", "to", "how", "i", "a", "at", "price", "value", "using", "on", "in", "is",
         "per", "max", "maximum", "only", "تومانی", "ریالی", "برگهی", "قرارداد", "قراردادهای", "خرج", "سرمایه", "گذاری",
-        "گذاشتم", "پول", "مبلغ", "چند", "حساب", "سود", "هر", "each"
+        "گذاشتم", "پول", "مبلغ", "چند", "حساب", "سود", "هر", "each",
+        // «پوشش ریسک نماد دبالک رو بررسی کن» (owner, 2026-12-08).
+        "نماد", "نمادهای", "بررسی", "چک", "ببین", "ببینم", "بکن", "کنی", "نمادی", "symbol", "check"
     };
 
     /// <summary>A hedge question and its underlying as written, or null.</summary>
@@ -299,14 +312,21 @@ public static class OptionHedgeIntentRules
                      tokens.Any(CoverWords.Contains) && tokens.Any(RiskWords.Contains);
         var hasPut = tokens.Any(PutWords.Contains) ||
                      tokens.Select((token, index) => OptionWords.Contains(token) && index + 1 < tokens.Count && SellWords.Contains(tokens[index + 1])).Any(found => found);
-        if (!strong && tokens.Any(OptionAnalyticsIntentRules.AdviceWords.Contains))
+        // «چه اختیار فروشی بخرم»: buying a put, with no other advice word.
+        var buysPut = hasPut && tokens.Any(BuyWords.Contains) &&
+                      !tokens.Any(token => OptionAnalyticsIntentRules.AdviceWords.Contains(token) && !BuyWords.Contains(token));
+        if (!strong && !buysPut && tokens.Any(OptionAnalyticsIntentRules.AdviceWords.Contains))
             return null;
-        if (!strong && !(hasPut && tokens.Any(ProtectionWords.Contains)))
+        if (!strong && !buysPut && !(hasPut && tokens.Any(ProtectionWords.Contains)))
             return null;
 
         var (spec, rest, sawHolding) = Read(tokens);
-        if (!strong && !sawHolding && !spec.HasHolding)
+        if (!strong && !buysPut && !sawHolding && !spec.HasHolding)
             return null;
+        // «پوشش ریسک» alone: the answer says how to ask (OptionHedgeQuestion.Symbol).
+        // «پوشش ریسک پرتفوی» (a holding word, no symbol) keeps its route.
+        if (rest.Length == 0 && strong && !sawHolding && spec.IsEmpty)
+            return new OptionHedgeMatch(string.Empty, spec, strong);
         if (rest.Length is 0 or > MaxSymbolTokens)
             return null;
         return new OptionHedgeMatch(string.Join(' ', rest), spec, strong);
@@ -457,7 +477,7 @@ public static class OptionHedgeIntentRules
             if (HoldingWords.Contains(token)) { sawHolding = true; consumed[index] = true; continue; }
             if (HedgeWords.Contains(token) || RiskWords.Contains(token) || CoverWords.Contains(token) || PutWords.Contains(token) ||
                 OptionWords.Contains(token) || SellWords.Contains(token) || ProtectionWords.Contains(token) ||
-                EntryCues.Contains(token) || BoughtWords.Contains(token) || BudgetCues.Contains(token) || ExpiryCues.Contains(token) ||
+                EntryCues.Contains(token) || BoughtWords.Contains(token) || BuyWords.Contains(token) || BudgetCues.Contains(token) || ExpiryCues.Contains(token) ||
                 ShareUnits.Contains(token) || PercentWords.Contains(token) || Fillers.Contains(token))
                 consumed[index] = true;
         }
@@ -520,7 +540,7 @@ public sealed class OptionHedgeCapabilityExecutor(
     {
         var symbolText = frame.Value(QuerySlotType.CompanyOrSymbol);
         if (string.IsNullOrWhiteSpace(symbolText))
-            return Missing(frame, DialogueOutcomeReasonCodes.RequiredInputMissing);
+            return Ask(frame, string.Empty, OptionHedgeQuestion.Symbol);
         var entity = frame.Slots.FirstOrDefault(slot => slot.Type == QuerySlotType.CompanyOrSymbol)?.CanonicalEntity;
         if (entity is null && await entityResolver.ResolveMentionAsync(symbolText, cancellationToken) is EntityResolutionResult.Resolved resolved)
             entity = resolved.Entity;

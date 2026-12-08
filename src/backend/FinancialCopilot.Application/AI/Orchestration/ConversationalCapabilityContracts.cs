@@ -385,7 +385,8 @@ public static class InitialConversationalCapabilityCatalog
         Definition(OptionAnalyticsCapability.HedgeCode, CapabilityExecutionRoutes.OptionHedge, "summary", "option-hedge",
             [Alias("en", "protective put hedge"), Alias("fa", "پوشش ریسک سهم با اختیار فروش")],
             [Example("en", "hedge 100000 shares of شستا"), Example("fa", "پوشش ریسک ۱۰۰ هزار سهم شستا")],
-            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false)
+            // The symbol is optional since 2026-12-08: «پوشش ریسک» alone gets the free how-to-ask question.
+            [], [Slot("symbol", "symbol", false), Slot("metricSet", "metric-list", false)], false)
             with { GateRoutedOnly = true, RewriteHints = ["پوشش ریسک سهم", "هج سهم با اختیار فروش"] },
         Definition(OptionAnalyticsCapability.UnderlyingsCode, CapabilityExecutionRoutes.OptionUnderlyings, "list", "option-underlyings",
             [Alias("en", "underlyings with options"), Alias("fa", "نمادهای دارای اختیار معامله")],

@@ -5,6 +5,7 @@ import { login } from "@/integrations/financial-copilot/auth";
 import { safeInternalPath } from "@/lib/safe-redirect";
 import { SapioMark } from "@/components/app/sapio-mark";
 import { ReleaseVersionLink } from "@/components/release-notes/release-version-link";
+import { SignInSupportLinks } from "@/components/app/support/support-channels";
 import { TAHLILAPP_SAPIO_URL } from "@/lib/external-links";
 import { MARKET_GUIDE_TITLE } from "@/lib/market-guide/catalog";
 
@@ -182,6 +183,7 @@ export function AuthScreen({
           </a>{" "}
           اقدام کنید.
         </p>
+        <SignInSupportLinks />
       </div>
     </div>
   );

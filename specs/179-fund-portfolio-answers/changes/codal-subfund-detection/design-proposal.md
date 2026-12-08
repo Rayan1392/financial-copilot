@@ -1,6 +1,6 @@
 # BUG-127 — «دریافت از کدال» does not detect sub-funds in multi-attachment portfolio letters
 
-Status: **Approved at Gate A by Kamran on 2026-12-08 (OQ-434–436 as proposed)**
+Status: **Approved at Gate A by Kamran on 2026-12-08 (OQ-438–440 as proposed)**
 Change folder (after Gate A): `specs/179-fund-portfolio-answers/changes/codal-subfund-detection/`
 Layers / Area: backend · database (one-off stop-point reset) · frontend · FinancialData
 Reported by the owner 2026-12-08 (v1.68.0+, prod run of 1405/09/17: 12 of 13 «نیازمند بررسی» rows are
@@ -108,7 +108,7 @@ List walk, skip policy, throttling/breaker (BUG-104), single-fund runs, the prev
 cannot be matched, the row carries the exact message and the manual choice.
 
 ## Open questions (proposed numbers)
-- **OQ-434** Umbrella candidates from the catalog: by same catalog company / name core (proposed), or only registered
+- **OQ-438** Umbrella candidates from the catalog: by same catalog company / name core (proposed), or only registered
   funds + explicit names in the description (narrower: سیگلو/سیان are found only if already in Sapio).
-- **OQ-435** Reopening missed letters: one-off stop-point reset migration (proposed), or an admin «بازخوانی کامل بازه» button.
-- **OQ-436** Manual choice: existing funds only (proposed), or also «نماد جدید» typed by the admin (registers it).
+- **OQ-439** Reopening missed letters: one-off stop-point reset migration (proposed), or an admin «بازخوانی کامل بازه» button.
+- **OQ-440** Manual choice: existing funds only (proposed), or also «نماد جدید» typed by the admin (registers it).

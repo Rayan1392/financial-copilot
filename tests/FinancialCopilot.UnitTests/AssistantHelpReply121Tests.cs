@@ -300,9 +300,9 @@ public sealed class AssistantHelpReply121Tests
     {
         var reply = new AssistantHelpReplyComposer(AskableQuestionCatalog183Tests.CatalogWithEverythingOn(), Registry).Compose("fa");
 
-        Assert.StartsWith("سلام! من ساپیو، دستیار هوشمند بازار سرمایه هستم. الان به ۲۲ پرسش در ۶ موضوع پاسخ می‌دهم. برای نمونه بپرسید:", reply.Text);
+        Assert.StartsWith("سلام! من ساپیو، دستیار هوشمند بازار سرمایه هستم. الان به ۲۳ پرسش در ۷ موضوع پاسخ می‌دهم. برای نمونه بپرسید:", reply.Text);
         Assert.Equal(
-            ["assistant_help:fund-holders", "assistant_help:major-shareholders", "assistant_help:valuation-gauges", "assistant_help:quarterly-report",
+            ["assistant_help:fund-holders", "assistant_help:major-shareholders", "assistant_help:protective-put-hedge", "assistant_help:valuation-gauges", "assistant_help:quarterly-report",
                 "assistant_help:monthly-sales", "assistant_help:option-calls"],
             reply.Actions.Select(action => action.Id));
         Assert.Contains("• کدام صندوق‌ها فولاد دارند؟", reply.Text);

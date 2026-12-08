@@ -25,6 +25,10 @@ export interface OptionUnderlyingsRow {
   putOpenInterest: number;
   /** Puts with an ask in a current book; null when the book is not current. */
   putsWithAsk: number | null;
+  /** Latest price of the underlying in rial (change hedge-input-form); absent from an older API or without a quote. */
+  lastPrice?: number | null;
+  /** ISO date (yyyy-MM-dd) of `lastPrice`. */
+  priceDate?: string | null;
 }
 
 export interface OptionUnderlyingsAnalysis {

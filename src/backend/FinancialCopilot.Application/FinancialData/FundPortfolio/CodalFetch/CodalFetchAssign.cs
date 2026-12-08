@@ -16,7 +16,7 @@ public enum CodalAssignFailure
 public sealed record CodalAssignResult(CodalAssignFailure Failure, CodalFetchItem? Item, string? Message);
 
 /// <summary>
-/// BUG-127 (OQ-436: existing funds only): the admin chooses the fund of a review row of a Codal run. The workbook is
+/// BUG-127 (OQ-440: existing funds only): the admin chooses the fund of a review row of a Codal run. The workbook is
 /// downloaded again (one request), previewed and confirmed for that fund like the run would have (a correction replaces the
 /// month), and the row records the outcome with «ثبت دستی توسط ادمین». A settled row becomes a done workbook: later runs
 /// do not process it again.

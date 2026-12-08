@@ -144,8 +144,23 @@ The menu item also needs the listed-options lookup of Feature 168 (`OptionAnswer
 
 ## Billing
 
-One credit (`OptionHedgeAnswered`) when some expiry has a maximum-protection hedge with contracts, `Optimal` or
-`WithinGap`. Questions, no-data answers and answers without any contract are free.
+Three credits (`OptionHedgeAnswered`, `OptionAnalyticsBillingPolicy.HedgeCreditsPerAnswer`; change
+`specs/188-protective-put-planner/changes/hedge-beta-launch`, owner 2026-12-08; was one) when some expiry has a
+maximum-protection hedge with contracts, `Optimal` or `WithinGap`. Questions, no-data answers and answers without any
+contract are free. When the question names a symbol and a holding, the V2 workflow raises the credit hold to three
+before the optimizer runs (`HedgeRequiredCredits`), so a user without three credits is stopped before the solver
+work; a clarification for a missing holding takes no hold beyond the usual one.
+
+## Chat wording and the hedge form (change hedge-input-form, 2026-12-08)
+
+- Routed to the hedge: a hedge word («پوشش ریسک»، «هج»، «بیمه»), or a put with a protection word and a holding, or a put
+  with a buy verb («برای وبملت چه اختیار فروشی بخرم»). «پوشش ریسک» alone gets the free how-to-ask question
+  (`OptionHedgeQuestion.Symbol`); the capability's symbol slot is optional for that reason.
+- A capability's own question (`OptionHedgeClarification`) is the turn's `clarificationMessage` (BUG-128).
+- The web/phone hedge form (`src/frontend/src/components/app/hedge-question-form.tsx`, rules in
+  `src/frontend/src/lib/chat/hedge-form.ts`) lists `underlyings?detail=true` rows with puts, reads `lastPrice`/`priceDate`
+  from them, and sends «پوشش ریسک N سهم X با اختیار فروش». An amount becomes N = amount / (price × 1.004), rounded down to
+  three significant figures (OQ-435). `HedgeInputForm188Tests` pins that the chat reads every sentence the form builds.
 
 ## Operations
 

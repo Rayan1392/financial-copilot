@@ -11,7 +11,7 @@ Status: Gate A: Approved by Kamran on 2026-12-08 — Gate B: Approved by Kamran 
 - [x] This file's `Status:` line records Gate B approval by the owner.
 - [x] Depends On changes are released (v1.55.0, v1.61.0, v1.68.0).
 - [x] Read `user-story.md` and the design proposal.
-- [x] No open question blocks this change (OQ-434–436 answered at Gate A).
+- [x] No open question blocks this change (OQ-438–440 answered at Gate A).
 
 ## Implementation Tasks
 

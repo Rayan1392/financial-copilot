@@ -81,7 +81,7 @@ public sealed record CodalCandidate(string Symbol)
 }
 
 /// <summary>
-/// BUG-127 (OQ-434): the symbols a workbook of an umbrella letter may belong to: the registered funds published under the
+/// BUG-127 (OQ-438): the symbols a workbook of an umbrella letter may belong to: the registered funds published under the
 /// letter's Codal symbol (with their aliases), and the catalog fund units of the same umbrella. TSETMC names the units of
 /// one umbrella alike, apart from a number («صندوق س. بخشي گستره فيروزه1…4», «صندوق س صنايع انديشه صبا1/2-بخشي»,
 /// «صندوق س.كالاي آشنا / آشناي1»): two units belong together when their names have the same <see cref="NameTokens"/>.

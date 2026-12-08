@@ -23,7 +23,7 @@ M
 
 ## References
 
-- `specs/179-fund-portfolio-answers/changes/codal-subfund-detection/design-proposal.md` (Gate A approved by Kamran 2026-12-08, OQ-434–436 as proposed)
+- `specs/179-fund-portfolio-answers/changes/codal-subfund-detection/design-proposal.md` (Gate A approved by Kamran 2026-12-08, OQ-438–440 as proposed)
 - `specs/bugs.md` BUG-127
 - Code: `CodalPortfolioRules.cs` (`CodalAttachmentFundResolver`), `CodalFetchUseCases.cs` (`CodalFetchRunner.LetterAsync/ImportAsync`), `EfCoreFundSecurityCatalog`, `WorkbookSheets`, `EfCoreCodalFetchStore`, `FundPortfolioCodalFetchController`, `codal-fetch-panel.tsx`
 - Fixtures: `tests/FinancialCopilot.UnitTests/Fixtures/FundPortfolio/codal-bug127/` (real Codal letters, downloaded 2026-12-08) and `…/codal-1405-08/` (دریا, رخش, سلام, پتروصبا, زرفام)
@@ -60,7 +60,7 @@ stale or missing months.
 ## Out Of Scope
 
 - Single-workbook letters (behaviour unchanged).
-- Typing a new symbol in the manual choice (OQ-436 answered: existing funds only).
+- Typing a new symbol in the manual choice (OQ-440 answered: existing funds only).
 - Reader changes to the workbooks themselves.
 
 ## Functional Requirements

@@ -3,6 +3,20 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.76.0
+
+- Released on 2026-12-08 (MINOR: Added, Fixed). Feature 188 change «hedge-input-form» (PR #76): hedge form in the
+  question list (web + phone), `underlyings?detail=true` rows carry `lastPrice`/`priceDate`, new hedge wordings
+  («چه اختیار فروشی بخرم», «پوشش ریسک» alone), BUG-128 (hedge question shown instead of the generic clarification).
+  No migration, no gateway or hedge-solver change. Tag pushed by the owner.
+
+## Release 1.75.0
+
+- Released on 2026-12-08 (MINOR: Added). Feature 188 change «hedge-beta-launch» (PR #75): «پوشش ریسک» experimental
+  catalog topic (gated by `OptionAnalytics:HedgeEnabled` only), hedge answer with contracts now 3 credits (hold raised
+  before the optimizer runs), mobile jump chips show «تازه/آزمایشی». No migration, no gateway or hedge-solver change.
+  Tag pushed by the owner.
+
 ## Release 1.72.0
 
 - Released on 2026-12-07 (MINOR: Changed). Feature 191 (PR #68): Telegram sends the quarterly report, balance sheet and

@@ -248,7 +248,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
 
     [Theory]
     [InlineData("اختیار فروش اخابر")]
-    [InlineData("کدام اختیار فروش اخابر را بخرم")]
+    // «کدام اختیار فروش اخابر را بخرم» is a hedge question since the owner's ask of 2026-12-08 (HedgeInputForm188Tests).
     [InlineData("بهترین اختیار فروش برای اخابر")]
     [InlineData("نمادهای دارای اختیار فروش")]
     [InlineData("سود و زیان طمخا9021 در سررسید")]
@@ -349,7 +349,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
     }
 
     [Fact]
-    public async Task AHedge_SettlesAtOneCredit()
+    public async Task AHedge_SettlesAtThreeCredits_AndHoldsThemBeforeRunning()
     {
         var executor = new OptionHedgeCapabilityExecutor(UseCase(), Resolver());
 
@@ -361,7 +361,11 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.True(payload.HasFigures());
         var status = SemanticBillingCompletionStatus.For(result);
         Assert.Equal(OptionAnalyticsBillingPolicy.HedgeAnsweredStatus, status);
-        Assert.Equal(1m, OptionAnalyticsBillingPolicy.FixedCredits(status));
+        Assert.Equal(3m, OptionAnalyticsBillingPolicy.FixedCredits(status));
+        Assert.Equal(1m, OptionAnalyticsBillingPolicy.FixedCredits(OptionAnalyticsBillingPolicy.VolatilityAnsweredStatus));
+        Assert.Equal(1m, OptionAnalyticsBillingPolicy.FixedCredits(OptionAnalyticsBillingPolicy.ScenarioAnsweredStatus));
+        Assert.Equal(3m, OptionAnalyticsBillingPolicy.HedgeRequiredCredits(Frame("اخابر", "kind=hedge;qty=1;sh=100000")));
+        Assert.Null(OptionAnalyticsBillingPolicy.HedgeRequiredCredits(Frame("اخابر", "kind=hedge")));
     }
 
     [Fact]
@@ -507,7 +511,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
     {
         Assert.All(OptionHedgeWording.All, text => Assert.All(BannedWords, word => Assert.DoesNotContain(word, text)));
         Assert.DoesNotContain(OptionHedgeWording.All, text => text.Contains("تضمین", StringComparison.Ordinal));
-        Assert.All(Enum.GetValues<OptionHedgeQuestion>().Where(question => question is not (OptionHedgeQuestion.BudgetUnit or OptionHedgeQuestion.LossUnit)),
+        Assert.All(Enum.GetValues<OptionHedgeQuestion>().Where(question => question is not (OptionHedgeQuestion.BudgetUnit or OptionHedgeQuestion.LossUnit or OptionHedgeQuestion.Symbol)),
             question => Assert.Contains("اخابر", OptionHedgeTextComposer.Question(new OptionHedgeClarification("اخابر", question))));
     }
 

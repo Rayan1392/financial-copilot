@@ -38,23 +38,42 @@ public sealed class AskableQuestionCatalog183Tests
     public void Content_IsTheApprovedNineteenQuestionsInSixTopics()
     {
         Assert.Equal(
-            ["صندوق‌ها", "سهامداران", "ارزش‌گذاری", "صورت‌های مالی", "تولید و فروش", "اختیار معامله"],
+            ["صندوق‌ها", "پوشش ریسک", "سهامداران", "ارزش‌گذاری", "صورت‌های مالی", "تولید و فروش", "اختیار معامله"],
             AskableQuestionCatalogContent.Topics.OrderBy(topic => topic.Order).Select(topic => topic.Title));
         // OQ-348 approved 18 questions; the owner added «سهامداران عمده ‹نماد›» on 2026-12-04; Feature 187 added the
-        // fixed-income and leveraged fund lists (Gate B, 2026-12-06); Feature 190 the all-green ranking (2026-12-07).
-        Assert.Equal(24, AskableQuestionCatalogContent.Questions.Count);
+        // fixed-income and leveraged fund lists (Gate B, 2026-12-06); Feature 190 the all-green ranking (2026-12-07);
+        // change «hedge-beta-launch» the protective put hedge (2026-12-08).
+        Assert.Equal(25, AskableQuestionCatalogContent.Questions.Count);
     }
 
     // ---- Change funds-experimental-mark: «آزمایشی» topics ----
 
     [Fact]
-    public void Content_MarksOnlyTheFundsTopicExperimental_WithItsReason()
+    public void Content_MarksTheFundsAndHedgeTopicsExperimental_WithTheirReasons()
     {
         var experimental = AskableQuestionCatalogContent.Topics.Where(topic => topic.IsExperimental).ToArray();
 
-        var funds = Assert.Single(experimental);
-        Assert.Equal("funds", funds.Id);
-        Assert.Equal("پرتفوی همه‌ی صندوق‌ها هنوز وارد ساپیو نشده و پاسخ‌ها ممکن است کامل نباشند.", funds.ExperimentalNote);
+        Assert.Equal(["funds", "hedge"], experimental.Select(topic => topic.Id));
+        Assert.Equal("پرتفوی همه‌ی صندوق‌ها هنوز وارد ساپیو نشده و پاسخ‌ها ممکن است کامل نباشند.", experimental[0].ExperimentalNote);
+        Assert.Equal("موتور پوشش ریسک تازه است؛ ارقام برای روز سررسید است و پیش از خرید، دفتر سفارش را ببینید.", experimental[1].ExperimentalNote);
+    }
+
+    // ---- Change hedge-beta-launch: the hedge as a new, experimental topic ----
+
+    [Fact]
+    public void Read_HedgeQuestion_FollowsTheHedgeSwitchOnly_AndIsNewForThirtyDays()
+    {
+        var hiddenStarter = new OptionAnswersOptions { Enabled = true, StarterCardEnabled = false };
+        var on = Catalog(EverythingOn(), optionAnswers: hiddenStarter, now: DateTimeOffset.Parse("2026-12-08T08:00:00Z")).Read();
+        var off = Catalog(new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin)).Read();
+
+        var hedge = on.FindTopic("hedge")!;
+        Assert.Equal(["protective-put-hedge"], hedge.Questions.Select(item => item.Question.Id));
+        Assert.True(hedge.IsNew);
+        Assert.True(hedge.Topic.IsExperimental);
+        Assert.Equal("پوشش ریسک سهام وبملت با اختیار فروش", on.FindQuestion("protective-put-hedge")!.AskExample());
+        Assert.Null(on.FindTopic("options"));
+        Assert.Null(off.FindTopic("hedge"));
     }
 
     [Fact]
@@ -145,8 +164,8 @@ public sealed class AskableQuestionCatalog183Tests
     {
         var view = Catalog(EverythingOn()).Read();
 
-        Assert.Equal(22, view.QuestionCount);
-        Assert.Equal(6, view.TopicCount);
+        Assert.Equal(23, view.QuestionCount);
+        Assert.Equal(7, view.TopicCount);
         Assert.Equal(view.QuestionCount, view.Topics.Sum(topic => topic.Questions.Count));
     }
 
@@ -274,7 +293,7 @@ public sealed class AskableQuestionCatalog183Tests
         var afterTheWindow = Catalog(EverythingOn(), now: Today.AddDays(60)).Read();
 
         Assert.Equal(
-            ["funds", "shareholders", "valuation", "statements", "production-sales", "options"],
+            ["funds", "shareholders", "hedge", "valuation", "statements", "production-sales", "options"],
             withNew.Topics.Select(topic => topic.Topic.Id));
         Assert.True(withNew.Topics[0].IsNew);
         Assert.True(withNew.Topics[1].IsNew);
@@ -324,7 +343,8 @@ public sealed class AskableQuestionCatalog183Tests
             ["option-calls"] = message => OptionComparisonIntentRules.TryMatch(message) is null ? null : OptionComparisonCapability.Code,
             ["option-contract-analysis"] = message => OptionAnalyticsIntentRules.TryMatch(message)?.CapabilityCode,
             ["option-volatility"] = message => OptionAnalyticsIntentRules.TryMatch(message)?.CapabilityCode,
-            ["option-scenario"] = message => OptionScenarioIntentRules.TryMatch(message)?.CapabilityCode
+            ["option-scenario"] = message => OptionScenarioIntentRules.TryMatch(message)?.CapabilityCode,
+            ["protective-put-hedge"] = message => OptionHedgeIntentRules.TryMatch(message) is null ? null : OptionAnalyticsCapability.HedgeCode
         };
 
     public static TheoryData<string> QuestionIds()
@@ -377,7 +397,8 @@ public sealed class AskableQuestionCatalog183Tests
             majorShareholdersEnabled: true,
             greenValueFundBuyersEnabled: true,
             greenValueMajorHolderBuyersEnabled: true,
-            greenValuationRankingEnabled: true);
+            greenValuationRankingEnabled: true,
+            optionHedgeEnabled: true);
 
     internal static AskableQuestionCatalog Catalog(
         IChatCapabilityAvailability availability,

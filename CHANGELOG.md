@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.83.0] - 2026-12-08
+
+### Added
+
+- ساپیو در Bing Webmaster Tools ثبت می‌شود تا راهنماهای ساپیو در جستجوی Bing و پاسخ‌های جستجوی ChatGPT و Copilot هم دیده شوند.
+
 ## [1.82.0] - 2026-12-08
 
 ### Fixed
@@ -1258,7 +1264,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.82.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.83.0...develop
+[1.83.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.82.0...v1.83.0
 [1.82.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.81.0...v1.82.0
 [1.81.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.79.0...v1.80.0

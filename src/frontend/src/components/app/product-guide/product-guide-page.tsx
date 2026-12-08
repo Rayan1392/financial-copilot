@@ -1,4 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
+import { HelpAssistantEmbed } from "@/components/app/help-assistant/help-assistant-entry";
 import { ArrowRight, Check, ChevronLeft, Headset, Link2, MessageSquareText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SapioMark } from "@/components/app/sapio-mark";
@@ -62,6 +63,13 @@ export function ProductGuidePage({
               "ساپیو چه کارهایی می‌کند، هر امکان کجاست و چطور از آن استفاده کنید."}
           </p>
         </header>
+
+        <div className="mt-6">
+          <HelpAssistantEmbed
+            mobile={mobile}
+            returnTo={`/guide${source ? `?source=${source}` : ""}`}
+          />
+        </div>
 
         {guide.isPending && (
           <p role="status" className="mt-8 text-muted-foreground">

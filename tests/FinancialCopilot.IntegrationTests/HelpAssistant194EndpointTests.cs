@@ -60,7 +60,9 @@ public sealed class HelpAssistant194EndpointTests(HelpAssistant194ApiFactory fac
     {
         using var guest = factory.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await guest.PostAsJsonAsync("/api/ai/v1/help/ask", new { question = "سلام" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync("/api/ai/v1/help/status")).StatusCode);
+        var guestStatus = await guest.GetFromJsonAsync<JsonElement>("/api/ai/v1/help/status");
+        Assert.True(guestStatus.GetProperty("enabled").GetBoolean());
+        Assert.Equal(0, guestStatus.GetProperty("remainingToday").GetInt32());
 
         using var client = Client(off);
         var status = await client.GetFromJsonAsync<JsonElement>("/api/ai/v1/help/status");

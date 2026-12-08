@@ -162,6 +162,16 @@ work; a clarification for a missing holding takes no hold beyond the usual one.
   from them, and sends «پوشش ریسک N سهم X با اختیار فروش». An amount becomes N = amount / (price × 1.004), rounded down to
   three significant figures (OQ-435). `HedgeInputForm188Tests` pins that the chat reads every sentence the form builds.
 
+## Hedge guide page (change hedge-guide, 2026-12-08)
+
+- Public route `/hedge-guide` (`src/frontend/src/routes/hedge-guide.tsx`), content in `src/frontend/src/lib/hedge-guide/content.ts`.
+  Sections `#what`, `#ask`, `#answer`, `#faq`; every answer/form label is imported from `option-hedge-insight.ts` and
+  `hedge-form.ts`, so renaming a label renames it in the guide.
+- Links: the hedge card footer (`HedgeGuideLink`, `#answer`, OQ-441), under the form's send button (`#ask`), the options
+  guide «protective-put» section, `/guide` section «hedge» (`ProductGuideRoutes.Known`), and the text answers
+  (`OptionGuideLine.HedgeLine`: the hedge Telegram answer, the unavailable texts and the bare «پوشش ریسک» how-to), built on
+  the site of `OptionAnswers:GuideUrl`; no line when that setting is empty.
+
 ## Operations
 
 - Log line per API request: `Hedge plan computed: {Expiries} expiries, {Items} items, {Nodes} nodes, guard

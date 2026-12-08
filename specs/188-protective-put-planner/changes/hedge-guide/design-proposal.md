@@ -1,6 +1,6 @@
 # Change: «راهنمای پوشش ریسک» — how to use the hedge and what each part of the answer means (Feature 188)
 
-Status: **Proposed — not approved** (Gate A and Gate B together)
+Status: **Approved 2026-12-08** (Gates A and B together, card «تأیید طرح و برنامه»; OQ-441 and OQ-442 as proposed) (numbered OQ-441/442 because BUG-127 took 438/439 first)
 
 ## Feature Folder   `188-protective-put-planner/changes/hedge-guide`
 ## Layers / Area    frontend (new public page, links) · backend (guide routes, link lines) · AI (product guide)
@@ -74,20 +74,20 @@ so the guide cannot drift from what the user sees (same rule as the options guid
 - `/guide` (Feature 186) section «hedge»: the page added to its places; `ProductGuideRoutes.Known` gains
   `/hedge-guide`. (The Telegram-connect thread edits `/guide` too; I merge develop before the PR.)
 - Chat/Telegram text of a hedge answer and the free «پوشش ریسک» how-to answer: the guide line points to
-  `https://sapioai.ir/hedge-guide` instead of the options guide's protective-put section (OQ-438).
+  `https://sapioai.ir/hedge-guide` instead of the options guide's protective-put section (OQ-441).
 - Options guide section «protective-put» «در ساپیو»: one sentence linking to the new page.
 
 ### Out of scope
 
-Screenshots/images inside the guide (the page uses text and the real labels; OQ-439); a Telegram-specific guide;
+Screenshots/images inside the guide (the page uses text and the real labels; OQ-442); a Telegram-specific guide;
 changes to the answer itself.
 
 ## Open questions (new)
 
 | id | question | proposal | alternative |
 |---|---|---|---|
-| OQ-438 | Where the hedge answer's guide link goes | `/hedge-guide#answer` (the options guide is linked from the page) | keep `/options-guide#protective-put` and add a second link |
-| OQ-439 | Pictures in the guide | text only, with the exact labels (no screenshots that go stale) | annotated screenshots of a sample answer |
+| OQ-441 | Where the hedge answer's guide link goes | `/hedge-guide#answer` (the options guide is linked from the page) | keep `/options-guide#protective-put` and add a second link |
+| OQ-442 | Pictures in the guide | text only, with the exact labels (no screenshots that go stale) | annotated screenshots of a sample answer |
 
 ## Acceptance criteria
 

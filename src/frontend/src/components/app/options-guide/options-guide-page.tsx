@@ -1,5 +1,13 @@
-import { useLocation, useRouter } from "@tanstack/react-router";
-import { ArrowRight, ChevronDown, Copy, List, MessageSquareText, Search } from "lucide-react";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  BookOpenText,
+  ChevronDown,
+  Copy,
+  List,
+  MessageSquareText,
+  Search,
+} from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -432,6 +440,19 @@ function SampleQuestion({
         {T.inSapio}
       </p>
       <p className="mt-1 leading-8">{section.inSapio}</p>
+      {section.inSapioGuide && (
+        <p className="mt-1">
+          <Link
+            to={section.inSapioGuide.path}
+            hash={section.inSapioGuide.hash}
+            data-testid="options-guide-in-sapio-guide"
+            className="inline-flex min-h-11 items-center gap-1.5 font-semibold emerald-ink-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+          >
+            <BookOpenText className="size-4 shrink-0" aria-hidden="true" />
+            {section.inSapioGuide.title}
+          </Link>
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-[1_1_16rem]">
           <p className="text-sm font-semibold emerald-ink-text">{T.sampleQuestion}</p>

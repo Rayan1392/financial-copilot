@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { useAnswerDensity } from "@/components/app/answer-density";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
-import { OptionGuideLink } from "@/components/app/option-guide-link";
+import { HedgeGuideLink } from "@/components/app/hedge-guide-link";
 import { OptionHedgeFrontierChart } from "@/components/app/option-hedge-frontier-chart";
 import { HedgeThresholds, OptionHedgeInsightAnswer } from "@/components/app/option-hedge-insight";
 import { fillWording } from "@/lib/chat/option-analytics";
@@ -176,7 +176,7 @@ function InsightCard({
 
       <footer className="mt-3 space-y-1.5 border-t border-border pt-3 text-xs leading-6 text-muted-foreground">
         <p>{HEDGE_INSIGHT.footer}</p>
-        <OptionGuideLink kind="hedge" />
+        <HedgeGuideLink anchor="answer" />
       </footer>
     </section>
   );
@@ -257,7 +257,7 @@ function VersionOneCard({ data }: { data: OptionHedgeAnalysis }) {
           .map((note) =>
             OPTION_HEDGE_NOTES[note] ? <p key={note}>{OPTION_HEDGE_NOTES[note]}</p> : null,
           )}
-        <OptionGuideLink kind="hedge" />
+        <HedgeGuideLink anchor="answer" />
       </footer>
     </section>
   );

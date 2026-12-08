@@ -1,3 +1,5 @@
+using FinancialCopilot.Application.AI.Orchestration;
+
 namespace FinancialCopilot.Application.AI.ProductGuide;
 
 /// <summary>
@@ -43,7 +45,7 @@ public static class ProductGuideContent
 
         new("hedge", "پوشش ریسک با اختیار فروش (آزمایشی)",
             "برای سهمی که دارید بپرسید با خرید اختیار فروش چقدر از زیان سرمایه کم می‌شود: حکم اثربخشی، کف قیمت و سود و زیان در روز سررسید. این بخش آزمایشی است؛ پیش از خرید، دفتر سفارش را در کارگزاری ببینید. هر پاسخ پوشش ریسک ۳ اعتبار کسر می‌کند.",
-            [new("چت", "/chat"), new("راهنما و آموزش اختیار معامله", "/options-guide")],
+            [new("چت", "/chat"), new(OptionGuideLine.HedgeGuideLabel, OptionGuideLine.HedgeGuidePath), new("راهنما و آموزش اختیار معامله", "/options-guide")],
             [
                 "پرسش را در چت بنویسید؛ مثلاً «پوشش ریسک سهام وبملت با اختیار فروش».",
                 "تعداد سهم را بنویسید؛ قیمت خرید و بودجه اختیاری است. اگر تعداد را ننوشته باشید، اول آن را می‌پرسم و این پرسش اعتباری کسر نمی‌کند."

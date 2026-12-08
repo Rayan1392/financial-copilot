@@ -9,6 +9,11 @@ import {
 } from "@/lib/chat/option-analytics";
 import { OPTION_VIEW_TAB } from "@/lib/chat/option-comparison";
 import { OPTION_SCREEN, OPTION_SCREEN_LABEL } from "@/lib/chat/option-screen";
+import {
+  HEDGE_GUIDE_PATH,
+  HEDGE_GUIDE_TITLE,
+  type HedgeGuideAnchor,
+} from "@/lib/hedge-guide/content";
 import type { OptionsGuideSectionAnchor } from "./navigation";
 
 /*
@@ -57,6 +62,8 @@ export interface OptionsGuideSection {
   diagrams?: readonly OptionsGuideDiagramKind[];
   /** «در ساپیو»: which answer shows this, and a sample question. */
   inSapio: string;
+  /** A Sapio page that explains the answer named in `inSapio` in more depth (change 188 hedge-guide). */
+  inSapioGuide?: { title: string; path: typeof HEDGE_GUIDE_PATH; hash: HedgeGuideAnchor };
   question: string;
   /** Indexes of `paragraphs` that state a market rule; the owner confirms them (OQ-225). */
   marketRules?: readonly number[];
@@ -348,6 +355,7 @@ export const OPTIONS_GUIDE_SECTIONS: readonly OptionsGuideSection[] = [
     ],
     inSapio:
       "پاسخ پوشش ریسک (آزمایشی) اول حکم اثربخشی را می‌گوید، بعد کف قیمت، هزینه و سود و زیان کل دارایی در روز سررسید را با نمودار نشان می‌دهد و چند ترکیب قرارداد را کنار هم می‌گذارد. تنها چیزی که لازم است، تعداد سهم یا ارزش داشته است؛ هر پاسخ پوشش ریسک ۳ اعتبار کسر می‌کند و پیش از خرید، دفتر سفارش را در کارگزاری ببینید.",
+    inSapioGuide: { title: HEDGE_GUIDE_TITLE, path: HEDGE_GUIDE_PATH, hash: "answer" },
     question: "پوشش ریسک ۱۰۰ هزار سهم اخابر",
   },
   {

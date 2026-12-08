@@ -99,6 +99,12 @@ internal sealed class FinancialCopilotWorkflowDefinition(
 {
     private string? OptionGuideUrl => optionAnswers?.GuideUrl;
 
+    // Change 188 hedge-guide: «پوشش ریسک» with no symbol answers how to ask, followed by the hedge guide line.
+    private string HedgeQuestionText(OptionHedgeClarification question) =>
+        question.Question == OptionHedgeQuestion.Symbol
+            ? OptionGuideLine.AppendHedge(OptionHedgeTextComposer.Question(question), OptionGuideUrl)
+            : OptionHedgeTextComposer.Question(question);
+
     private bool PeriodAnalysisEnabled => periodAnalysisOptions?.Enabled ?? true;
 
     // Feature 148: which provider answers Chat. The registered financial source (Feature 141) reads
@@ -797,8 +803,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 OptionAnalyticsUnavailable analyticsUnavailable => OptionGuideLine.Append(OptionAnalyticsTextComposer.Unavailable(analyticsUnavailable), OptionGuideUrl),
                 OptionScenarioUnavailable scenarioUnavailable => OptionGuideLine.Append(OptionAnalyticsTextComposer.Unavailable(scenarioUnavailable), OptionGuideUrl),
                 OptionScreenUnavailable screenUnavailable => OptionGuideLine.Append(OptionAnalyticsTextComposer.Unavailable(screenUnavailable), OptionGuideUrl),
-                OptionHedgeUnavailable hedgeUnavailable => OptionGuideLine.Append(OptionHedgeTextComposer.Unavailable(hedgeUnavailable), OptionGuideUrl),
-                OptionHedgeClarification hedgeQuestion => OptionHedgeTextComposer.Question(hedgeQuestion),
+                OptionHedgeUnavailable hedgeUnavailable => OptionGuideLine.AppendHedge(OptionHedgeTextComposer.Unavailable(hedgeUnavailable), OptionGuideUrl),
+                OptionHedgeClarification hedgeQuestion => HedgeQuestionText(hedgeQuestion),
                 FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard fundCard => FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioTextComposer.Compose(fundCard),
                 FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersCard holdersCard => FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.FundHoldersTextComposer.Compose(holdersCard),
                 FinancialCopilot.Application.FinancialData.Shareholders.Answers.MajorShareholdersCard shareholdersCard =>
@@ -873,7 +879,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 // Fix (owner, 2026-12-08): the hedge's own question reached the text answer only, while the chat showed
                 // the generic clarification; it is now the clarification itself.
                 SemanticClarificationText: semantic.Execution.Payload is OptionHedgeClarification hedgeClarification
-                    ? OptionHedgeTextComposer.Question(hedgeClarification)
+                    ? HedgeQuestionText(hedgeClarification)
                     : null,
                 MonthlyProductComparisonResult: monthlyProductComparisonResult,
                 MonthlyProductTrendResult: monthlyProductTrendResult,

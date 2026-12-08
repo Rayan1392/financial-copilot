@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Revision 2 — proposed for final Gate A.** Rev 1 was conditionally approved by Kamran on 2026-12-08 (architecture, §19 and OQ-460 approved; 12 corrections requested). Rev 1 kept as `design-proposal-rev1.md`. No implementation before final Gate A and Gate B. |
+| **Status** | **Gate A approved by Kamran on 2026-12-08 (revision 2; message of 21:47 UTC). OQ-448–OQ-462 as proposed in rev 2. Gate B conditions in §20.** Gate B not approved. Rev 1 kept as `design-proposal-rev1.md`. |
 | Feature folder | `specs/196-option-decision-support/` (provisional number; 194 and 195 are taken) |
 | Layers / Area | backend, frontend, telegram-gateway (text only) · AI, cross-cutting (Options) |
 | Priority / Complexity | P1 · XL (delivered in slices, section 13) |
@@ -795,3 +795,27 @@ New open question:
 | # | Question | Proposal | Alternatives |
 |---|---|---|---|
 | OQ-460 | Build S1 as the generic Semantic Intent Layer with options as its first pack, or as an options-only layer? | Generic layer + options pack (§19.4); later domains follow phases P1–P4, each with its own Gate A. | Options-only now, generalize later (cheaper now, migration later); or design the full multi-domain layer before any options work (slower, larger Gate A) |
+
+---
+
+## 20. Gate A approval (2026-12-08) and conditions for Gate B
+
+Approved: the generic Semantic Intent Layer with options as the first pack, the light LLM, the separation of
+understanding from financial computation, the selection engine, scenario analysis, position sizing, the credit model and
+the phased delivery. All other open questions as proposed in rev 2; values and thresholds configurable where possible.
+Work happens on `feature/196-option-decision-support`; no merge into `develop` and no tag before a full staging test.
+
+The owner's conditions and how Gate B covers them:
+
+| # | Condition | Gate B design decision |
+|---|---|---|
+| C1 | Each intent carries its own parameters (underlying, contract, expiry, scenario…); no single shared symbol or scenario | Schema v1: `intents[i].params` holds the intent's own fields; a top-level `shared` block holds values the user stated once, and an intent uses it only through an explicit `inherits_shared` list. The plan executes each step with its own params (different underlyings/expiries/scenarios per step are allowed by the contract; v1 execution needs no new capability for that). |
+| C2 | Separate relative risk (vs contracts of the same expiry) from absolute investment risk; near expiry must not put everything in «تهاجمی» | `RiskAssessment` has two outputs. **Relative risk** = position of the contract within its own expiry (percentile of \|Δ\| descending and of `z_BE` ascending, combined) → the three groups are formed per expiry from relative risk, so a near-expiry chain still splits into three groups. **Absolute risk** = the §8.4 level (time to expiry, \|Δ\| < 0.10, liquidity, capital at risk = max loss as % of the allocation/capital) shown as a separate label on each contract and on the expiry («ریسک مطلق این سررسید: بسیار زیاد — ۳ جلسه تا سررسید»). |
+| C3 | Break-even, effective cost, exercise cash and scenario P&L for call and put tested independently with the right fee/tax bases | Each formula is its own Domain function with hand-computed goldens per side: trade fee on premium value (buy), exercise fee on strike value, transfer tax on the sale value of shares (put holder sells; call holder buys, tax not on him), per the validated `SettlementTerms` (OQ-457). Tests do not reuse the code under test to compute expectations. |
+| C4 | Recalculation on an old snapshot is a simulation on historical data, not an executable analysis; snapshot ownership and endpoint security | Every recalculated result carries `asOf` and `executable`: `executable = false` when the snapshot is older than the latest book sync or 15 minutes (config), then the card shows «شبیه‌سازی بر اساس دادهٔ ساعت X؛ قابل اجرا در بازار فعلی نیست» and sizing is labeled simulated. Endpoint: authenticated user must own the conversation and message (otherwise 404, same shape as not found), the snapshot id is never taken from the client (derived from the message), body bounds validated, rate limit per user, inputs never logged, snapshot rows hold no personal data beyond owner ids. |
+| C5 | Separate evaluation metrics | Live eval reports separately: primary intent, each parameter, **amounts**, **currency unit**, **expiry**, **option side**, **financial constraints** (budget/capital/max loss roles), **conversation context** (follow-up pairs), **domain false positives** (non-option questions wrongly taken) and false negatives. |
+| C6 | 8-intent cap and model output cap never drop parts silently | Schema has `overflow: {more_intents, truncated_output}`; the validator also detects a length finish reason. On overflow the remaining text is extracted by a second chunk call (or the deterministic extractor when the budget is spent), and any part still unread is named in the answer («این بخش از پرسش خوانده نشد: …»). Tests: 9+ intents, output-cap hit, chunk boundary inside a sentence. |
+| C7 | Measure cost/latency of handover and chunked paths separately | Telemetry per turn: `entry`, `llm_calls` count, per-call tokens/latency/cost, `chunks`; admin summary splits by entry path and chunked vs single. |
+| C8 | Capital, allocated budget and max loss respected together in every sizing path | One `SpendingLimits` value object = {capital K₀?, allocation B?, max loss L?}; every sizing path checks all present limits at once: `trade_profit`: premium cost ≤ min(B, K₀, L); `acquire_underlying`: premium cost + exercise cash ≤ min(B, K₀) **and** premium cost ≤ L (an unexercised option loses the premium); the binding limit is named. Property tests over random limit combinations. |
+| C9 | Thresholds configurable | Δ/σ/session/liquidity thresholds, hypothetical allocation percentages, execution limit, snapshot retention and freshness, timeouts, token caps, rate limits are options with startup validation. |
+

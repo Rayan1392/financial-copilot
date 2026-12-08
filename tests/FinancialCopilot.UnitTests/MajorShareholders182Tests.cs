@@ -464,6 +464,11 @@ public sealed class MajorShareholders182Tests
     /// «اخابر»-like: the list of 16 November (a daily run after that session) was read unchanged through 3 December; the
     /// list before it is of 1 November, and of 1 September.
     /// </summary>
+    /// <summary>A card as the use case builds it, for other features' tests (Feature 191 «answer-card-images»).</summary>
+    internal static async Task<MajorShareholdersCard> SampleCard(MajorShareholdersView view = MajorShareholdersView.List) =>
+        (await new GetMajorShareholdersCardUseCase(new Reader(Snapshots()), new Prices(new DailyPricePoint(Dec2, 5_000m, 4_900m)))
+            .ExecuteAsync(Guid.NewGuid(), "فولاد", new MajorShareholdersRequest(view, ShareholdingWindow.Days30), default)).Card!;
+
     private static MajorShareholdersSnapshot[] UnchangedSnapshots() =>
     [
         new(new(2026, 11, 16), new(2026, 11, 16), null, List(("الف", 1_000, 10m), ("ب", 560, 5.6m)), new DateOnly(2026, 12, 3)),

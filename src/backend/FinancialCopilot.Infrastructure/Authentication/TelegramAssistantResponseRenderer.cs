@@ -17,7 +17,10 @@ public sealed class TelegramAssistantResponseRenderer(
     // Feature 173: the options guide address added as the last line of option answers; null or empty adds none.
     IOptions<FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions>? optionAnswers = null,
     // Feature 191: the web download picture of a statement answer; null sends the readable text instead.
-    ITelegramFinancialStatementImageRenderer? statementImageRenderer = null) : ITelegramAssistantResponseRenderer
+    ITelegramFinancialStatementImageRenderer? statementImageRenderer = null,
+    // Changes «valuation-gauge-images» and «answer-card-images»: the web share picture of an answer card; null sends
+    // the card's text instead.
+    ITelegramAnswerPictureRenderer? answerPictureRenderer = null) : ITelegramAssistantResponseRenderer
 {
     private string? OptionGuideUrl => optionAnswers?.Value.GuideUrl;
 
@@ -125,6 +128,22 @@ public sealed class TelegramAssistantResponseRenderer(
             AppendUsage(analyticsText, response);
             AppendSuggestedActions(analyticsText, response);
             return Split(EscapeMarkdownV2(analyticsText.ToString().Trim()));
+        }
+
+        // Feature 191 changes «valuation-gauge-images» and «answer-card-images»: an answer the web shows as a card with
+        // a share picture goes out as that picture; on any failure the text paths below run unchanged.
+        if (!response.ClarificationRequired &&
+            AnswerPicture.Select(response) is { } answerPicture &&
+            RenderAnswerPicture(answerPicture) is { } answerMedia)
+        {
+            var caption = new StringBuilder(TelegramAnswerPictureCaption.Compose(answerPicture)).AppendLine();
+            AppendUsage(caption, response);
+            AppendSuggestedActions(caption, response);
+            var captionParts = SplitText(EscapeMarkdownV2(caption.ToString().Trim()), TelegramPhotoCaptionLimit);
+            return captionParts
+                .Select((part, index) => new TelegramAssistantRenderedMessage(
+                    index + 1, captionParts.Count, part, Media: index == 0 ? answerMedia : null))
+                .ToArray();
         }
 
         // Feature 159 change «standalone-valuation-gauge-cards»: the same typed facts as the web cards, as text.
@@ -543,6 +562,24 @@ public sealed class TelegramAssistantResponseRenderer(
                 part,
                 Media: index == 0 ? media : null))
             .ToArray();
+    }
+
+    private TelegramAssistantMediaAttachment? RenderAnswerPicture(AnswerPicture picture)
+    {
+        if (answerPictureRenderer is null) return null;
+        try
+        {
+            return answerPictureRenderer.Render(picture);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Telegram {AnswerPictureKind} answer picture rendering failed ({FailureType}); returning the text answer.",
+                picture.Kind,
+                exception.GetType().Name);
+            return null;
+        }
     }
 
     /// <summary>

@@ -136,6 +136,15 @@ export interface ValuationGaugeCardsResult {
 }
 
 /**
+ * Width in CSS pixels of a gauge answer's shared picture: wide enough for the side-by-side layout when there are
+ * several cards, so the picture shows every card also when the screen shows one at a time. The web download and the
+ * Telegram picture (Feature 191 change «valuation-gauge-images») both use it.
+ */
+export function gaugePictureWidth(data: Pick<ValuationGaugeCardsResult, "cards">): number {
+  return data.cards.length > 1 ? 800 : 480;
+}
+
+/**
  * An exact invariant decimal («-4312.68») as Persian text («‎−۴٬۳۱۲٫۶۸»): grouping «٬», decimal mark «٫», and an LRM so
  * the minus sign stays attached in right-to-left text. Never rounds.
  */

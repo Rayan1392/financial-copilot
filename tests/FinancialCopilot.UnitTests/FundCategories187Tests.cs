@@ -273,6 +273,16 @@ public sealed class FundCategories187Tests
 
     // ---- Requirements 9–10: the card, its text, billing ----
 
+    /// <summary>A card as the builder makes it, for other features' tests (Feature 191 «answer-card-images»).</summary>
+    internal static FundCategoryListCard SampleCard()
+    {
+        var day = new DateOnly(2026, 12, 6);
+        FundCategoryMember M(string symbol, decimal? price, decimal? units) =>
+            new(FundListingKey.ForInstrument(Guid.NewGuid()), FundCategory.EquityActive, symbol, $"صندوق {symbol}", false, price, 0.5m, units, day);
+        return FundCategoryListCardBuilder.Build(FundCategory.EquityActive,
+            [M("آگاس", 30_000m, 2_000_000m), M("الف", 10m, 100m), M("ب", 20m, 100m), M("ج", null, null)]);
+    }
+
     [Fact]
     public void TheCard_IsSortedByMarketValue_WithRelatedCategories()
     {

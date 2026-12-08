@@ -434,7 +434,10 @@ public static class ServiceCollectionExtensions
             .Validate(options => !string.IsNullOrWhiteSpace(options.BundleDirectory),
                 "TelegramStatementImages:BundleDirectory must name the statement picture bundle folder.")
             .ValidateOnStart();
-        services.AddSingleton<ITelegramFinancialStatementImageRenderer, TelegramFinancialStatementImageRenderer>();
+        services.AddSingleton<TelegramFinancialStatementImageRenderer>();
+        services.AddSingleton<ITelegramFinancialStatementImageRenderer>(provider => provider.GetRequiredService<TelegramFinancialStatementImageRenderer>());
+        // Changes «valuation-gauge-images» and «answer-card-images»: the same renderer draws answer cards' share pictures.
+        services.AddSingleton<ITelegramAnswerPictureRenderer>(provider => provider.GetRequiredService<TelegramFinancialStatementImageRenderer>());
         services.AddSingleton<ITelegramAssistantResponseRenderer, TelegramAssistantResponseRenderer>();
         services.AddSingleton<ITelegramDisclosurePaginationStateStore, TelegramDisclosurePaginationStateStore>();
         services.AddScoped<ITelegramAiAssistantAdapter, TelegramAiAssistantAdapter>();
@@ -2275,9 +2278,9 @@ public static class ServiceCollectionExtensions
             .Validate(options => options.HasValidLimits,
                 "TsetmcShareholders limits: RequestTimeoutSeconds 1-60, DelayBetweenRequestsMilliseconds >= 100, MaxRetries 0-3, " +
                 "RetryDelayMilliseconds 0-30000, MaxConsecutiveFailures >= 5, MaxResponseBytes >= 16384, BackfillMaxDays 1-400, " +
-                "ScheduleRetryMinutes 0 or 5-180, positive ProbeInstrumentCodes.")
+                "ScheduleRetryMinutes 0 or 5-180, PublicationSettleMinutes 0-240, positive ProbeInstrumentCodes.")
             .Validate(options => options.HasValidSchedule,
-                "TsetmcShareholders:ScheduleTehran entries must be 'Day HH:mm' with an English day name (for example 'Wednesday 22:00').")
+                "TsetmcShareholders:ScheduleTehran and VerifyTehran entries must be 'Day HH:mm' with an English day name (for example 'Wednesday 22:00').")
             .ValidateOnStart();
         services.AddSingleton(provider => provider
             .GetRequiredService<Microsoft.Extensions.Options.IOptions<

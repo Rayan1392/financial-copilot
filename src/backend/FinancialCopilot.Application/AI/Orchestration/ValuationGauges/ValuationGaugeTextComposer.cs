@@ -20,9 +20,7 @@ public static class ValuationGaugeTextComposer
     {
         var builder = new StringBuilder();
         var usable = result.Cards.Where(card => card.IsDisplayable()).ToArray();
-        var title = result.RequestedKinds.Count == 1
-            ? $"{KindTitle(result.RequestedKinds[0])} {result.Symbol}"
-            : $"گیج‌های ارزش‌گذاری {result.Symbol}";
+        var title = Title(result);
         if (usable.Length == 0)
         {
             builder.Append("برای ").Append(title).Append(" دادهٔ قابل نمایش وجود ندارد.");
@@ -141,6 +139,25 @@ public static class ValuationGaugeTextComposer
         if (card.ReasonCode == ValuationGaugeReasonCodes.AxisNotRenderable)
             builder.AppendLine().Append("مرزهای بازه برای رسم گیج معتبر نیست؛ فقط ارقام نمایش داده می‌شود.");
         AppendSource(builder, card);
+    }
+
+    /// <summary>«گیج‌های ارزش‌گذاری X», or the one requested gauge («گیج P/E X»).</summary>
+    public static string Title(ValuationGaugeCardsResult result) => result.RequestedKinds.Count == 1
+        ? $"{KindTitle(result.RequestedKinds[0])} {result.Symbol}"
+        : $"گیج‌های ارزش‌گذاری {result.Symbol}";
+
+    /// <summary>
+    /// Feature 191 change «valuation-gauge-images»: the caption under the Telegram picture, the title and the data
+    /// date only (the picture carries every fact): the latest fetch date of the shown cards, when known.
+    /// </summary>
+    public static string PictureCaption(ValuationGaugeCardsResult result)
+    {
+        var builder = new StringBuilder("📊 ").Append(Title(result));
+        var fetched = result.Cards.Where(card => card.IsDisplayable() && card.FetchedAtUtc is not null)
+            .Select(card => card.FetchedAtUtc!.Value).DefaultIfEmpty().Max();
+        if (fetched != default)
+            builder.AppendLine().Append("داده‌های ").Append(SourceName).Append(" · دریافت ").Append(Date(fetched));
+        return builder.ToString();
     }
 
     private static void AppendSource(StringBuilder builder, ValuationGaugeCard card)

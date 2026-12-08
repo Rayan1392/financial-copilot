@@ -75,6 +75,18 @@ public sealed class ShareholdersQueries(
         return (QueueAllSymbolsOutcome.AlreadyActive, await runs.GetActiveAllSymbolsRunAsync(cancellationToken));
     }
 
+    /// <summary>
+    /// Change «partial-publication» (BUG-126): queues a re-read of given sessions; it runs on the worker like a manual run.
+    /// </summary>
+    public async Task<(QueueAllSymbolsOutcome Outcome, ShareholderSyncRun? Run)> QueueRepairAsync(
+        string requestedBy, ShareholderRepairRequest request, CancellationToken cancellationToken)
+    {
+        if (!settings.Enabled) return (QueueAllSymbolsOutcome.SwitchedOff, null);
+        var queued = await runs.QueueRepairAsync(requestedBy, request, cancellationToken);
+        if (queued is not null) return (QueueAllSymbolsOutcome.Queued, queued);
+        return (QueueAllSymbolsOutcome.AlreadyActive, await runs.GetActiveAllSymbolsRunAsync(cancellationToken));
+    }
+
     /// <summary>The admin page's symbol search; queries shorter than two letters find nothing.</summary>
     public async Task<IReadOnlyList<ShareholderInstrument>> SearchInstrumentsAsync(string? query, int limit, CancellationToken cancellationToken)
     {

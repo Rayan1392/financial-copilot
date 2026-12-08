@@ -87,56 +87,125 @@ public sealed class MajorShareholdersSyncUseCase(
         // Change «dated-daily-read» (owner, 2026-12-05): a list read for a publication is stored under the session it
         // follows, however late it is read (after midnight, or Wednesday's on Thursday); without one, the day of the read.
         var day = run.Publication?.AfterSession ?? TehranDay(started);
-        var inARow = 0;
-        string? lastError = null;
-        var reportedAt = started;
-        var reportedCount = 0;
-        var status = ShareholderSyncStatus.Completed;
+        var pass = new RunPass(counts);
         try
         {
-            for (var i = 0; i < instruments.Count; i++)
-            {
-                if (i > 0 && settings.DelayBetweenInstruments > TimeSpan.Zero)
-                    await Task.Delay(settings.DelayBetweenInstruments, timeProvider, cancellationToken);
-
-                var instrument = instruments[i];
-                var read = await ReadAndStoreAsync(instrument, day, run.Id, run.Publication, cancellationToken);
-                counts = Count(counts, read);
-                if (read.Outcome == ShareholderReadOutcome.Failed)
-                {
-                    inARow++;
-                    lastError = $"{instrument.Symbol} ({instrument.InstrumentCode}): {read.Error}";
-                    if (failures.Count < MaximumFailuresKept)
-                        failures.Add(new ShareholderInstrumentFailure(instrument.InstrumentCode, instrument.Symbol, read.Error ?? ""));
-                    if (inARow >= settings.MaxConsecutiveFailures)
-                    {
-                        status = ShareholderSyncStatus.Aborted;
-                        lastError = $"Stopped after {inARow} failed instruments in a row. Last: {lastError}";
-                        break;
-                    }
-                }
-                else
-                {
-                    inARow = 0;
-                }
-
-                var now = timeProvider.GetUtcNow();
-                if (counts.Processed - reportedCount >= ProgressEveryInstruments || now - reportedAt >= ProgressEvery)
-                {
-                    await runs.ReportProgressAsync(run.Id, counts, lastError, ShareholderSyncSettings.Lease, cancellationToken);
-                    (reportedAt, reportedCount) = (now, counts.Processed);
-                }
-            }
+            await ReadEachAsync(run.Id, instruments, pass, failures,
+                (instrument, token) => ReadAndStoreAsync(instrument, day, run.Id, run.Publication, token), cancellationToken);
         }
         catch (OperationCanceledException)
         {
-            await runs.CompleteAsync(run.Id, ShareholderSyncStatus.Abandoned, counts, run.Publication,
+            await runs.CompleteAsync(run.Id, ShareholderSyncStatus.Abandoned, pass.Counts, run.Publication,
                 "The worker stopped during the run.", CancellationToken.None);
             throw;
         }
 
-        await runs.CompleteAsync(run.Id, status, counts, run.Publication, lastError, CancellationToken.None);
-        return new ShareholderRunResult(run, status, counts, failures, timeProvider.GetUtcNow() - started);
+        await runs.CompleteAsync(run.Id, pass.Status, pass.Counts, run.Publication, pass.LastError, CancellationToken.None);
+        return new ShareholderRunResult(run, pass.Status, pass.Counts, failures, timeProvider.GetUtcNow() - started);
+    }
+
+    /// <summary>
+    /// Change «partial-publication» (BUG-126): reads again, for each session of the run's repair request (oldest first),
+    /// the list TSETMC published after it, and applies the storage rule to the snapshot of that session's day: a part list
+    /// stored while TSETMC was still writing is replaced (or removed when the full list equals the earlier day's). A dry
+    /// run decides the same and writes nothing. The run is a queued manual all-symbols run with
+    /// <see cref="ShareholderSyncTrigger.Repair"/>; it carries no publication, so it never stands for a new session.
+    /// </summary>
+    public async Task<ShareholderRunResult> RepairSessionsAsync(ShareholderSyncRun run, CancellationToken cancellationToken)
+    {
+        var request = run.Repair ?? throw new ArgumentException("A repair run carries its request.", nameof(run));
+        var started = timeProvider.GetUtcNow();
+        var instruments = await catalog.ListOrdinarySharesAsync(cancellationToken);
+        var failures = new List<ShareholderInstrumentFailure>();
+        var pass = new RunPass(ShareholderRunCounts.None with { Planned = instruments.Count * request.Sessions.Count });
+        if (instruments.Count == 0)
+        {
+            const string reason = "The market catalog has no active ordinary share.";
+            await runs.CompleteAsync(run.Id, ShareholderSyncStatus.Failed, pass.Counts, null, reason, CancellationToken.None);
+            return new ShareholderRunResult(run, ShareholderSyncStatus.Failed, pass.Counts, failures, timeProvider.GetUtcNow() - started);
+        }
+
+        var results = new List<ShareholderRepairSessionResult>(request.Sessions.Count);
+        try
+        {
+            foreach (var session in request.Sessions)
+            {
+                var tally = new ShareholderRepairTally(session);
+                await ReadEachAsync(run.Id, instruments, pass, failures, async (instrument, token) =>
+                {
+                    var read = await RepairOneAsync(instrument, session, run.Id, request.DryRun, token);
+                    tally.Add(instrument, read.Outcome, read.Action, read.List, request.CheckInstrumentCodes);
+                    return read;
+                }, cancellationToken);
+                results.Add(tally.ToResult());
+                await runs.RecordRepairResultsAsync(run.Id, results, CancellationToken.None);
+                if (pass.Status != ShareholderSyncStatus.Completed) break;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            await runs.CompleteAsync(run.Id, ShareholderSyncStatus.Abandoned, pass.Counts, null,
+                "The worker stopped during the run.", CancellationToken.None);
+            throw;
+        }
+
+        await runs.CompleteAsync(run.Id, pass.Status, pass.Counts, null, pass.LastError, CancellationToken.None);
+        return new ShareholderRunResult(run with { RepairResults = results }, pass.Status, pass.Counts, failures,
+            timeProvider.GetUtcNow() - started);
+    }
+
+    /// <summary>The state of one pass over the instruments: counts, last error, and Aborted after too many failures.</summary>
+    private sealed class RunPass(ShareholderRunCounts counts)
+    {
+        public ShareholderRunCounts Counts { get; set; } = counts;
+        public string? LastError { get; set; }
+        public ShareholderSyncStatus Status { get; set; } = ShareholderSyncStatus.Completed;
+    }
+
+    private async Task ReadEachAsync(
+        Guid runId,
+        IReadOnlyList<ShareholderInstrument> instruments,
+        RunPass pass,
+        List<ShareholderInstrumentFailure> failures,
+        Func<ShareholderInstrument, CancellationToken, Task<InstrumentRead>> read,
+        CancellationToken cancellationToken)
+    {
+        var inARow = 0;
+        var reportedAt = timeProvider.GetUtcNow();
+        var reportedCount = pass.Counts.Processed;
+        for (var i = 0; i < instruments.Count; i++)
+        {
+            if (i > 0 && settings.DelayBetweenInstruments > TimeSpan.Zero)
+                await Task.Delay(settings.DelayBetweenInstruments, timeProvider, cancellationToken);
+
+            var instrument = instruments[i];
+            var result = await read(instrument, cancellationToken);
+            pass.Counts = Count(pass.Counts, result);
+            if (result.Outcome == ShareholderReadOutcome.Failed)
+            {
+                inARow++;
+                pass.LastError = $"{instrument.Symbol} ({instrument.InstrumentCode}): {result.Error}";
+                if (failures.Count < MaximumFailuresKept)
+                    failures.Add(new ShareholderInstrumentFailure(instrument.InstrumentCode, instrument.Symbol, result.Error ?? ""));
+                if (inARow >= settings.MaxConsecutiveFailures)
+                {
+                    pass.Status = ShareholderSyncStatus.Aborted;
+                    pass.LastError = $"Stopped after {inARow} failed instruments in a row. Last: {pass.LastError}";
+                    return;
+                }
+            }
+            else
+            {
+                inARow = 0;
+            }
+
+            var now = timeProvider.GetUtcNow();
+            if (pass.Counts.Processed - reportedCount >= ProgressEveryInstruments || now - reportedAt >= ProgressEvery)
+            {
+                await runs.ReportProgressAsync(runId, pass.Counts, pass.LastError, ShareholderSyncSettings.Lease, cancellationToken);
+                (reportedAt, reportedCount) = (now, pass.Counts.Processed);
+            }
+        }
     }
 
     /// <summary>Reads one instrument now and records it as a manual single-symbol run.</summary>
@@ -167,7 +236,14 @@ public sealed class MajorShareholdersSyncUseCase(
             run with { Status = status, Counts = counts, CompletedAt = timeProvider.GetUtcNow(), LastError = read.Error }, view);
     }
 
-    private sealed record InstrumentRead(ShareholderReadOutcome Outcome, int RowsDropped, string? Error);
+    /// <param name="Action">What was (or, in a dry run, would be) written.</param>
+    /// <param name="List">The list read; null when nothing usable was read.</param>
+    private sealed record InstrumentRead(
+        ShareholderReadOutcome Outcome,
+        int RowsDropped,
+        string? Error,
+        ShareholdingSnapshotAction Action = ShareholdingSnapshotAction.None,
+        ShareholderList? List = null);
 
     /// <param name="publication">
     /// The run's publication: its list is read from the dated service; null reads the latest service (single symbol, or a
@@ -186,12 +262,42 @@ public sealed class MajorShareholdersSyncUseCase(
         if (rows is null)
             return new InstrumentRead(ShareholderReadOutcome.Waiting, 0, null);
 
+        return await StoreAsync(instrument, day, session, rows, publication is not null, runId, dryRun: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Change «partial-publication»: the list published after <paramref name="session"/> (the dated answer's first list
+    /// dated later than it), stored or checked against the snapshot of the session's day.
+    /// </summary>
+    private async Task<InstrumentRead> RepairOneAsync(
+        ShareholderInstrument instrument, DateOnly session, Guid runId, bool dryRun, CancellationToken cancellationToken)
+    {
+        var answer = await datedSource.GetDatedListsAsync(instrument.InstrumentCode, session, cancellationToken);
+        if (answer.Lists is null) return new InstrumentRead(ShareholderReadOutcome.Failed, 0, answer.Error ?? "No answer.");
+        IReadOnlyList<ShareholderSourceRow>? rows = answer.Lists.Count == 0
+            ? []
+            : answer.Lists.Where(list => list.ProviderDate > session).MinBy(list => list.ProviderDate)?.Rows;
+        if (rows is null) return new InstrumentRead(ShareholderReadOutcome.Waiting, 0, null);
+        return await StoreAsync(instrument, session, session, rows, datedRead: true, runId, dryRun, cancellationToken);
+    }
+
+    private async Task<InstrumentRead> StoreAsync(
+        ShareholderInstrument instrument,
+        DateOnly day,
+        DateOnly? session,
+        IReadOnlyList<ShareholderSourceRow> rows,
+        bool datedRead,
+        Guid runId,
+        bool dryRun,
+        CancellationToken cancellationToken)
+    {
         var list = ShareholderList.From(rows);
         var baseline = await snapshots.GetBaselineAsync(instrument.InstrumentCode, day, cancellationToken);
-        var decision = ShareholdingStorageRule.Decide(list, day, baseline.Earlier, baseline.SameDay);
+        var decision = ShareholdingStorageRule.Decide(list, day, baseline.Earlier, baseline.SameDay, datedRead);
         if (decision.Outcome == ShareholderReadOutcome.Refused)
             return new InstrumentRead(ShareholderReadOutcome.Refused, list.DroppedRows,
-                $"Total of {list.TotalPercent}% is above {ShareholderList.MaximumTotalPercent}%.");
+                $"Total of {list.TotalPercent}% is above {ShareholderList.MaximumTotalPercent}%.", List: list);
+        if (dryRun) return new InstrumentRead(decision.Outcome, list.DroppedRows, null, decision.Action, list);
 
         if (decision.Action != ShareholdingSnapshotAction.None)
         {
@@ -203,7 +309,7 @@ public sealed class MajorShareholdersSyncUseCase(
             }
             catch (ShareholdingWriteConflictException exception)
             {
-                return new InstrumentRead(ShareholderReadOutcome.Failed, list.DroppedRows, exception.Message);
+                return new InstrumentRead(ShareholderReadOutcome.Failed, list.DroppedRows, exception.Message, List: list);
             }
         }
 
@@ -212,7 +318,7 @@ public sealed class MajorShareholdersSyncUseCase(
             (baseline.SameDay ?? baseline.Earlier) is { } matched)
             await snapshots.ConfirmAsync(instrument.InstrumentCode, matched.ObservedOn, confirmed, cancellationToken);
 
-        return new InstrumentRead(decision.Outcome, list.DroppedRows, null);
+        return new InstrumentRead(decision.Outcome, list.DroppedRows, null, decision.Action, list);
     }
 
     private async Task<(IReadOnlyList<ShareholderSourceRow>? Rows, string? Error)> ReadLatestAsync(

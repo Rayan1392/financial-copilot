@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.FinancialData.Shareholders;
 using System.Text.Json.Serialization;
 
 namespace FinancialCopilot.API.Contracts;
@@ -31,7 +32,20 @@ public sealed record AdminShareholderRunResponse(
     DateTimeOffset RequestedAt,
     DateTimeOffset? StartedAt,
     DateTimeOffset? CompletedAt,
-    string? LastError);
+    string? LastError,
+    AdminShareholderRepairResponse? Repair = null);
+
+/// <summary>Change «partial-publication» (BUG-126): a re-read of given sessions, oldest first.</summary>
+/// <param name="CheckInstrumentCodes">Up to 5 shares whose read list the result shows.</param>
+public sealed record AdminShareholderRepairRequest(
+    IReadOnlyList<DateOnly>? Sessions,
+    bool DryRun = true,
+    [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] IReadOnlyList<long>? CheckInstrumentCodes = null);
+
+public sealed record AdminShareholderRepairResponse(
+    IReadOnlyList<DateOnly> Sessions,
+    bool DryRun,
+    IReadOnlyList<ShareholderRepairSessionResult> Results);
 
 /// <param name="Backfill">The active backfill, else the one asked for last; null when there was none.</param>
 /// <param name="OrdinaryShares">How many shares an all-symbols backfill reads (for the estimate).</param>

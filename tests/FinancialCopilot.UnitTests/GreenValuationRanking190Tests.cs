@@ -287,6 +287,10 @@ public sealed class GreenValuationRanking190Tests
 
     // ---- Support ----
 
+    /// <summary>A card as the builder makes it, for other features' tests (Feature 191 «answer-card-images»).</summary>
+    internal static GreenValuationRankingCard SampleCard() =>
+        GreenValuationRankingCardBuilder.Build(Screen(), GreenRankingRequest.Default);
+
     private static GreenValuationScreenResult Screen() => new(
     [
         // Average 43.3%, weakest 26.6% (P/E).

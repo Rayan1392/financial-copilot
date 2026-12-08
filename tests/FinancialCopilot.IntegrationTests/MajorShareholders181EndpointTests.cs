@@ -31,7 +31,7 @@ public sealed class MajorShareholders181EndpointTests
                  {
                      (HttpMethod.Post, Root + "/sync"), (HttpMethod.Get, Root + "/status"), (HttpMethod.Get, $"{Root}/{Foolad}"),
                      (HttpMethod.Post, Root + "/backfill"), (HttpMethod.Post, $"{Root}/backfill/{Guid.NewGuid()}/stop"),
-                     (HttpMethod.Post, $"{Root}/backfill/{Guid.NewGuid()}/resume")
+                     (HttpMethod.Post, $"{Root}/backfill/{Guid.NewGuid()}/resume"), (HttpMethod.Post, Root + "/repair-sessions")
                  })
         {
             using var first = await anonymous.SendAsync(Request(method, path));
@@ -77,6 +77,28 @@ public sealed class MajorShareholders181EndpointTests
         Assert.Equal(queued.GetProperty("id").GetGuid(), active.GetProperty("id").GetGuid());
         Assert.Equal(queued.GetProperty("id").GetGuid(), status.GetProperty("activeRun").GetProperty("id").GetGuid());
         Assert.StartsWith("User:", queued.GetProperty("requestedBy").GetString(), StringComparison.Ordinal);
+        Assert.Empty(factory.Source.Reads);                                  // the worker reads, not the request
+    }
+
+    [Fact]
+    public async Task RepairSessions_IsQueuedAsADryRunByDefault_RefusesBadSessionsAndASecondRun()
+    {
+        using var factory = new Factory(enabled: true);
+        using var admin = Client(factory);
+
+        using var bad = await admin.PostAsJsonAsync(Root + "/repair-sessions", new { sessions = new[] { "2026-12-06", "2026-12-05" } });
+        using var none = await admin.PostAsJsonAsync(Root + "/repair-sessions", new { sessions = Array.Empty<string>() });
+        using var first = await admin.PostAsJsonAsync(Root + "/repair-sessions",
+            new { sessions = new[] { "2026-12-05", "2026-12-06", "2026-12-07" }, checkInstrumentCodes = new[] { "44153164692325703" } });
+        using var second = await admin.PostAsJsonAsync(Root + "/repair-sessions", new { sessions = new[] { "2026-12-07" }, dryRun = false });
+        var queued = await first.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest), (bad.StatusCode, none.StatusCode));
+        Assert.Equal((HttpStatusCode.Accepted, HttpStatusCode.Conflict), (first.StatusCode, second.StatusCode));
+        Assert.Equal(("Queued", "Repair"), (queued.GetProperty("status").GetString(), queued.GetProperty("trigger").GetString()));
+        var repair = queued.GetProperty("repair");
+        Assert.True(repair.GetProperty("dryRun").GetBoolean());
+        Assert.Equal(3, repair.GetProperty("sessions").GetArrayLength());
         Assert.Empty(factory.Source.Reads);                                  // the worker reads, not the request
     }
 
@@ -391,6 +413,24 @@ public sealed class MajorShareholders181EndpointTests
 
         public Task<IReadOnlyList<ShareholderSyncRun>> ListRecentAsync(int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ShareholderSyncRun>>(Rows.AsEnumerable().Reverse().Take(count).ToArray());
+
+        public Task<DateTimeOffset?> GetFirstSightingAsync(DateOnly publishedFor, CancellationToken cancellationToken) =>
+            Task.FromResult<DateTimeOffset?>(null);
+
+        public Task<bool> HasCompletedVerifyRunAsync(DateOnly publishedFor, CancellationToken cancellationToken) => Task.FromResult(false);
+
+        public async Task<ShareholderSyncRun?> QueueRepairAsync(
+            string requestedBy, ShareholderRepairRequest request, CancellationToken cancellationToken)
+        {
+            if (Rows.Any(run => run.Scope == ShareholderSyncScope.AllSymbols && run.IsActive)) return null;
+            var run = (await AddAsync(new NewShareholderSyncRun(ShareholderSyncTrigger.Repair, ShareholderSyncScope.AllSymbols, null, null,
+                requestedBy, ShareholderSyncStatus.Queued, null), null, TimeSpan.Zero, cancellationToken))! with { Repair = request };
+            Rows[^1] = run;
+            return run;
+        }
+
+        public Task RecordRepairResultsAsync(
+            Guid runId, IReadOnlyList<ShareholderRepairSessionResult> results, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     /// <summary>Keeps the database rules: one active backfill, and status changes only from the expected status.</summary>

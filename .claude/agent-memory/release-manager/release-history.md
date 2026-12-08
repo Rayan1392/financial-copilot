@@ -3,6 +3,13 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.80.0
+
+- Released on 2026-12-08 (MINOR: Added). Feature 188 change «hedge-guide» (PR #80): public `/hedge-guide`
+  «راهنمای پوشش ریسک» (what, how to ask, each answer part, FAQ); links from the hedge card (`#answer`), the form, the
+  options guide, /guide «hedge» and the hedge text answers (`OptionGuideLine.HedgeLine`). No migration, no gateway or
+  hedge-solver change. Tag pushed by the owner.
+
 ## Release 1.79.0
 
 - Released on 2026-12-08 (MINOR by the owner's rule; Fixed only). BUG-129 (PR #79): `AuthSync` uses `resetQueries()`

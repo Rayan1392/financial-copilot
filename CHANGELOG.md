@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.80.0] - 2026-12-08
+
 ### Added
 
 - پوشش ریسک: صفحهٔ «راهنمای پوشش ریسک» اضافه شد. این صفحه می‌گوید پوشش ریسک چیست، چطور با فرم یا در چت بپرسید و چند اعتبار کسر می‌شود. هر بخش پاسخ هم با همان عنوانی که در پاسخ می‌بینید، کوتاه توضیح داده شده است: کف قیمت، هزینه اگر قیمت پایین نیاید، پول لازم امروز، سهام تحت پوشش، جدول ریزش‌ها، نمودار سود و زیان، سررسیدها و جزئیات محاسبه. پیوند این راهنما در پایین پاسخ پوشش ریسک، زیر فرم، در «راهنمای ساپیو» و در پاسخ‌های تلگرام آمده است.
@@ -1244,7 +1246,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.79.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.80.0...develop
+[1.80.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.79.0...v1.80.0
 [1.79.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.77.0...v1.78.0
 [1.77.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.76.0...v1.77.0

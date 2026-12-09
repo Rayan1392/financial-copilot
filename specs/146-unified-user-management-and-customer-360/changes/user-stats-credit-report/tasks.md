@@ -1,6 +1,6 @@
 # Tasks: Remaining credit by plan and last login in «آمار کاربران», tabbed page
 
-Status: Gate A: Approved by Kamran on 2026-12-09 — plan proposed, Gate B not approved
+Status: Gate B: Approved by Kamran on 2026-12-09 (Gate A approved the same day)
 
 ## Feature Folder
 

@@ -247,6 +247,22 @@ public interface IAdminUserQueries
         AdminSubscriptionUsersQuery query,
         CancellationToken cancellationToken);
 
+    /// <summary>Remaining credit per subscription plan for the whole tenant (no paging, no personal data).</summary>
+    Task<AdminCreditReport> GetCreditReportAsync(Guid tenantId, CancellationToken cancellationToken);
+
+    /// <summary>One keyset page of users with their remaining credit, last login and last question.</summary>
+    Task<AdminCreditUsersPage> GetCreditUsersAsync(
+        Guid tenantId,
+        AdminCreditUsersQuery query,
+        CancellationToken cancellationToken);
+
+    /// <summary>Every matching user for the CSV export, at most <paramref name="maximumRows"/> rows.</summary>
+    Task<AdminCreditUsersExport> ExportCreditUsersAsync(
+        Guid tenantId,
+        AdminCreditUsersQuery query,
+        int maximumRows,
+        CancellationToken cancellationToken);
+
     Task<AdminCustomer360View> GetCustomer360Async(
         Guid tenantId,
         Guid userId,

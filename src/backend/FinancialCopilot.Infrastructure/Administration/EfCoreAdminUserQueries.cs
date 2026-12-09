@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 namespace FinancialCopilot.Infrastructure.Administration;
 
 /// <summary>Bounded, tenant-scoped read models for the additive Feature 146 admin surfaces.</summary>
-public sealed class EfCoreAdminUserQueries : IAdminUserQueries
+public sealed partial class EfCoreAdminUserQueries : IAdminUserQueries
 {
     private const int MaximumPageSize = 100;
     private const string DefaultSort = "registeredAtUtc-desc,userId-asc";
@@ -913,21 +913,13 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
             }
         }
 
-        var wallets = new Dictionary<Guid, WalletProjectionRow>();
-        var periodStats = new Dictionary<Guid, PeriodSummary>();
+        var accountCredits = new Dictionary<Guid, AccountCreditSqlRow>();
         var creditReadFailed = false;
         if (canReadCredits && accountIds.Length > 0)
         {
             try
             {
-                wallets = await billing.WalletProjections.AsNoTracking()
-                    .Where(wallet => accountIds.Contains(wallet.CustomerAccountId))
-                    .ToDictionaryAsync(wallet => wallet.CustomerAccountId, cancellationToken);
-                periodStats = await billing.SubscriptionCreditPeriods.AsNoTracking()
-                    .Where(period => accountIds.Contains(period.CustomerAccountId) && period.Status == "active" && period.ExpiresAtUtc > asOfUtc && period.RemainingCredits > 0)
-                    .GroupBy(period => period.CustomerAccountId)
-                    .Select(group => new PeriodSummary(group.Key, group.Sum(period => period.RemainingCredits), group.Min(period => period.ExpiresAtUtc)))
-                    .ToDictionaryAsync(row => row.AccountId, cancellationToken);
+                accountCredits = await QueryAccountCreditsAsync(tenantId, asOfUtc, accountIds, cancellationToken);
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
@@ -956,23 +948,14 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
             {
                 credits = Unavailable<AdminUserCreditSummary>("billing_read_failed");
             }
-            else if (account is null || !wallets.TryGetValue(account.Id, out var wallet))
+            else if (account is null || !accountCredits.TryGetValue(account.Id, out var credit) || !credit.HasWallet)
             {
                 credits = Unavailable<AdminUserCreditSummary>("wallet_projection_unavailable");
             }
             else
             {
-                decimal activeCredits = 0;
-                DateTimeOffset? nextExpiry = null;
-                if (periodStats.TryGetValue(account.Id, out var stats))
-                {
-                    activeCredits = stats.Credits;
-                    nextExpiry = stats.NextExpiry;
-                }
-                var expiredUnheld = await new SubscriptionCreditLifecycleService(billing)
-                    .GetExpiredUnheldCreditsAsync(account.Id, asOfUtc, cancellationToken);
-                var spendable = wallet.Balance + (account.CreditLineApprovedLimit ?? 0m) - wallet.ReservedAmount - expiredUnheld;
-                credits = Available(new AdminUserCreditSummary(spendable, wallet.ReservedAmount, account.CreditLineApprovedLimit, activeCredits, nextExpiry, "Billing wallet projection and subscription credit periods", asOfUtc));
+                credits = Available(new AdminUserCreditSummary(credit.RemainingCredits, credit.ReservedCredits, credit.ApprovedCreditLine,
+                    credit.PlanCredits, credit.NextPlanExpiryUtc, "Billing wallet projection and subscription credit periods", asOfUtc));
             }
 
             items[i] = items[i] with { CustomerAccountId = account?.Id, Subscription = subscription, Credits = credits };
@@ -1078,7 +1061,7 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
             }
 
             var activePeriods = await billing.SubscriptionCreditPeriods.AsNoTracking()
-                .Where(period => period.CustomerAccountId == account.Id && period.Status == "active" && period.ExpiresAtUtc > asOfUtc && period.RemainingCredits > 0)
+                .Where(period => period.CustomerAccountId == account.Id && period.Status == SubscriptionCreditLifecycleService.ActiveStatus && period.ExpiresAtUtc > asOfUtc && period.RemainingCredits > 0)
                 .OrderBy(period => period.ExpiresAtUtc)
                 .ThenBy(period => period.Id)
                 .Take(100)
@@ -1499,7 +1482,6 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
         decimal? Limit,
         string? PolicyVersion);
 
-    private sealed record PeriodSummary(Guid AccountId, decimal Credits, DateTimeOffset NextExpiry);
 
     private sealed record DirectoryFilters(
         int PageSize,
@@ -1528,7 +1510,8 @@ public sealed class EfCoreAdminUserQueries : IAdminUserQueries
         DateTimeOffset? OccurredAtUtc,
         string? RecordType,
         DateTimeOffset? EffectiveFromUtc = null,
-        long? QuestionCount = null)
+        long? QuestionCount = null,
+        double? SortKey = null)
     {
         public Guid LastUserId => LastItemId ?? Guid.Empty;
     }

@@ -467,7 +467,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.InAppMessages.ISystemMessagePublisher, EfCoreSystemMessageStore>();
         services.AddScoped<InAppMessageUseCases>();
         services.AddScoped<IAdminChatHistoryQueries, EfCoreAdminChatHistoryQueries>();
+        services.AddScoped<AdminUserLookup>();
         services.AddScoped<IAdminConversationLogQueries, EfCoreAdminConversationLogQueries>();
+        services.AddScoped<IAdminHelpAssistantReviewQueries, EfCoreAdminHelpAssistantReviewQueries>();
+        services.AddScoped<IAdminTelegramSupportQueries, EfCoreAdminTelegramSupportQueries>();
+        services.AddScoped(provider => new ManageSupportConversation(
+            provider.GetRequiredService<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository>(),
+            provider.GetService<TimeProvider>()));
         // The API host replaces this with its configured API key clients.
         services.TryAddSingleton<IApiClientDirectory, EmptyApiClientDirectory>();
 
@@ -2352,6 +2358,19 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantAllowance>(),
             provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantBreaker>(),
             provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantInteractionLog>(),
+            provider.GetService<TimeProvider>()));
+
+        // Feature 197: the Telegram support channel's adapter in front of the same helper; off unless its own switch is on.
+        services.AddSingleton<FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport.TelegramSupportBurstGuard>();
+        services.AddScoped<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository,
+            FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreSupportConversationRepository>();
+        services.AddScoped(provider => new FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport.AnswerTelegramSupportMessage(
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.AskHelpAssistant>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpCorpus>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantInteractionLog>(),
+            provider.GetRequiredService<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport.TelegramSupportBurstGuard>(),
             provider.GetService<TimeProvider>()));
     }
 

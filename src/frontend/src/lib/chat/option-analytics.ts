@@ -5,6 +5,7 @@ import {
   formatOptionDate,
   formatOptionDistance,
   formatOptionMoney,
+  formatOptionFeePercent,
   formatOptionPercent,
 } from "@/lib/chat/option-comparison";
 import { toPersianNumerals } from "@/lib/format/persian";
@@ -794,12 +795,12 @@ export function optionAnalyticsFeesText(
   side?: OptionAnalyticsSide,
 ): string {
   const parts = [
-    `معامله ${formatOptionPercent(inputs.fees.trade, 2)}`,
-    `اعمال ${formatOptionPercent(inputs.fees.exercise, 2)}`,
+    `معامله ${formatOptionFeePercent(inputs.fees.trade)}`,
+    `اعمال ${formatOptionFeePercent(inputs.fees.exercise)}`,
   ];
   if (side === "Put") {
     const tax = inputs.underlyingClass === "FundUnit" ? 0 : inputs.fees.shareTransferTax;
-    parts.push(`مالیات نقل‌وانتقال ${formatOptionPercent(tax, 2)}`);
+    parts.push(`مالیات نقل‌وانتقال ${formatOptionFeePercent(tax)}`);
   }
   return `${OPTION_ANALYTICS_LABEL.fees}: ${parts.join("، ")}`;
 }

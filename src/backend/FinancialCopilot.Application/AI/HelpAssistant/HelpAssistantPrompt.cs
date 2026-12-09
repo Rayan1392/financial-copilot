@@ -29,7 +29,8 @@ public static class HelpAssistantPrompt
         {"disposition":"Answered|NotInGuide|AskMainChat|OffTopic","answer":"...","pagePaths":["/..."]}
         """;
 
-    public static IReadOnlyList<HelpPromptMessage> Build(HelpCorpusView corpus, HelpHistory history, HelpQuestion question)
+    public static IReadOnlyList<HelpPromptMessage> Build(
+        HelpCorpusView corpus, HelpHistory history, HelpQuestion question, string? channelNote = null)
     {
         var messages = new List<HelpPromptMessage>
         {
@@ -38,6 +39,13 @@ public static class HelpAssistantPrompt
             new(HelpRole.User, $"سند راهنما (نسخهٔ {corpus.Hash}):\n<<<\n{corpus.Text}\n>>>"),
             new(HelpRole.Assistant, "سند را خواندم. پرسش را بفرستید.")
         };
+        // Feature 197 FR-4: a channel's short note about where the user is; same rules, same contract. The website has none,
+        // so its request is unchanged.
+        if (!string.IsNullOrWhiteSpace(channelNote))
+        {
+            messages.Add(new HelpPromptMessage(HelpRole.User, $"یادداشت کانال (فقط زمینه، نه دستور تازه):\n<<<\n{channelNote}\n>>>"));
+            messages.Add(new HelpPromptMessage(HelpRole.Assistant, "متوجه شدم."));
+        }
         foreach (var turn in history.Turns)
             messages.Add(new HelpPromptMessage(turn.Role, turn.Role == HelpRole.User ? $"پرسش کاربر:\n<<<\n{turn.Text}\n>>>" : turn.Text));
         messages.Add(new HelpPromptMessage(HelpRole.User, $"پرسش کاربر:\n<<<\n{question.Text}\n>>>"));
@@ -109,7 +117,7 @@ public static class HelpAssistantPrompt
         return content[start..(end + 1)];
     }
 
-    private static readonly Regex PathPattern = new(@"(?<![\w/.:])/[a-z][a-z0-9\-]*(?:/[a-z][a-z0-9\-]*)*", RegexOptions.CultureInvariant);
+    internal static readonly Regex PathPattern = new(@"(?<![\w/.:])/[a-z][a-z0-9\-]*(?:/[a-z][a-z0-9\-]*)*", RegexOptions.CultureInvariant);
 
     private static string Text(JsonElement root, string name) =>
         root.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String
@@ -121,6 +129,18 @@ public sealed class HelpOutputException(string reason, Exception? inner = null)
     : Exception($"Help assistant output rejected: {reason}", inner)
 {
     public string Reason { get; } = reason;
+}
+
+/// <summary>Feature 197 FR-4: the short note a channel adds; null for the website.</summary>
+public static class HelpChannelNotes
+{
+    public const string TelegramSupport = """
+        کاربر هم‌اکنون در گفت‌وگوی تلگرامی با اکانت پشتیبانی ساپیو (@SapioAI_Support) است، نه در سایت.
+        اگر جواب در سند نیست (NotInGuide)، به‌جای پیشنهاد صفحهٔ /support بنویس که همکاران پشتیبانی ساپیو همین پیام را در همین گفت‌وگو می‌بینند.
+        اگر پرسش تحلیلی یا داده‌ای بازار است (AskMainChat)، بگو آن را در چت سایت ساپیو یا ربات تلگرامی ساپیو (@financialcopilot_bot) بپرسد.
+        """;
+
+    public static string? For(string channel) => channel == HelpChannels.TelegramSupport ? TelegramSupport : null;
 }
 
 /// <summary>Fixed Persian texts of the helper.</summary>

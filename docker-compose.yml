@@ -244,6 +244,12 @@ services:
         HelpAssistant__DailyLimitPerUser: ${HELP_ASSISTANT_DAILY_LIMIT_PER_USER:-30}
         HelpAssistant__GlobalDailyLimit: ${HELP_ASSISTANT_GLOBAL_DAILY_LIMIT:-3000}
         HelpAssistant__UserKeySalt: ${HELP_ASSISTANT_USER_KEY_SALT:-}
+        # Feature 197: the same helper answering @SapioAI_Support through the Telegram Business bot; own switch, off by default.
+        HelpAssistant__TelegramSupport__Enabled: ${HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED:-false}
+        HelpAssistant__TelegramSupport__DailyLimitPerChat: ${HELP_ASSISTANT_TELEGRAM_SUPPORT_DAILY_LIMIT_PER_CHAT:-20}
+        HelpAssistant__TelegramSupport__HumanReplyPauseHours: ${HELP_ASSISTANT_TELEGRAM_SUPPORT_HUMAN_REPLY_PAUSE_HOURS:-12}
+        HelpAssistant__TelegramSupport__HistoryMinutes: ${HELP_ASSISTANT_TELEGRAM_SUPPORT_HISTORY_MINUTES:-60}
+        HelpAssistant__TelegramSupport__PublicSiteUrl: ${HELP_ASSISTANT_TELEGRAM_SUPPORT_PUBLIC_SITE_URL:-https://sapioai.ir}
         # Feature 170: option contract analytics and underlying volatility answers; each off until turned on.
         OptionAnalytics__ContractAnalysisEnabled: ${OPTION_ANALYTICS_CONTRACT_ANALYSIS_ENABLED:-false}
         OptionAnalytics__VolatilityEnabled: ${OPTION_ANALYTICS_VOLATILITY_ENABLED:-false}
@@ -803,6 +809,12 @@ services:
       TelegramGateway__RegisterCommandsOnStart: ${TELEGRAM_GATEWAY_REGISTER_COMMANDS_ON_START:-true}
       TelegramGateway__OffsetFilePath: /var/lib/telegram-gateway/offset.txt
       TelegramGateway__IdempotencyFilePath: /var/lib/telegram-gateway/idempotency.json
+      # Feature 197: the support bot (@SapioSupportAIBot, Telegram Business) for @SapioAI_Support; off by default.
+      TelegramSupport__Enabled: ${TELEGRAM_SUPPORT_ENABLED:-false}
+      TelegramSupport__BotToken: ${TELEGRAM_SUPPORT_BOT_TOKEN:-}
+      TelegramSupport__OwnerTelegramUserId: ${TELEGRAM_SUPPORT_OWNER_USER_ID:-0}
+      TelegramSupport__OffsetFilePath: /var/lib/telegram-gateway/support/offset.txt
+      TelegramSupport__IdempotencyFilePath: /var/lib/telegram-gateway/support/idempotency.json
     volumes:
       - type: bind
         source: ${TELEGRAM_GATEWAY_STATE_HOST_PATH:-/opt/financial-copilot/telegram-gateway}

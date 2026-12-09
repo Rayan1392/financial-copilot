@@ -7,7 +7,7 @@ import { toPersianNumerals } from "@/lib/format/persian";
  */
 
 export type OptionComparisonView = "Call" | "Put" | "CoveredCall";
-export type OptionRowState = "Fillable" | "NotFillable" | "NoOrder";
+export type OptionRowState = "Fillable" | "NotFillable" | "NoOrder" | "ImplausibleOrder";
 export type OptionUnderlyingClass = "Share" | "FundUnit" | "Unknown";
 
 export interface OptionComparisonRow {
@@ -146,7 +146,12 @@ export const OPTION_ROW_STATE_TEXT: Record<OptionRowState, string> = {
   Fillable: "",
   NotFillable: "حجم ناکافی",
   NoOrder: "بدون سفارش",
+  ImplausibleOrder: "قیمت عرضهٔ غیرعادی",
 };
+
+/** BUG-137: shown under the table when a row's only orders can never make sense. */
+export const OPTION_IMPLAUSIBLE_NOTE =
+  "«قیمت عرضهٔ غیرعادی» یعنی تنها سفارش این قرارداد بالاتر از بیشترین ارزش ممکن آن است (اختیار فروش: قیمت اعمال؛ اختیار خرید: قیمت سهم) و در محاسبه نیامده است.";
 
 /** Every user-facing string of the card, for the wording check. */
 export const OPTION_COMPARISON_WORDING: readonly string[] = [
@@ -167,6 +172,7 @@ export const OPTION_COMPARISON_WORDING: readonly string[] = [
   OPTION_SHOW_EMPTY_ROWS,
   OPTION_HIDE_EMPTY_ROWS,
   OPTION_NO_FILLABLE_ROWS,
+  OPTION_IMPLAUSIBLE_NOTE,
 ];
 
 /** Views that have at least one row, in a fixed order; the card offers a tab only for these. */
@@ -220,6 +226,12 @@ export function formatOptionPercent(value: number | null | undefined, decimals =
   return `${toPersianNumerals((value * 100).toFixed(decimals))}٪`;
 }
 
+/** A fee rate with two decimals, or three when the rate needs them («۰٫۱۰۳٪»). */
+export function formatOptionFeePercent(value: number): string {
+  const thousandths = Math.round(value * 100_000);
+  return formatOptionPercent(value, thousandths % 10 === 0 ? 2 : 3);
+}
+
 /** A signed fraction as «۳٫۸٪ بالاتر» / «۱٫۲٪ پایین‌تر», so the sign never depends on text direction. */
 export function formatOptionDistance(value: number | null | undefined): string {
   if (!hasValue(value)) return "—";
@@ -269,12 +281,12 @@ export function formatOptionDateTime(isoInstant: string | null | undefined): str
 /** «معامله ۰٫۱۰٪، اعمال ۰٫۰۵٪» plus the transfer tax for the views where a share is delivered. */
 export function optionFeesText(data: OptionComparison, view: OptionComparisonView): string {
   const parts = [
-    `معامله ${formatOptionPercent(data.fees.trade, 2)}`,
-    `اعمال ${formatOptionPercent(data.fees.exercise, 2)}`,
+    `معامله ${formatOptionFeePercent(data.fees.trade)}`,
+    `اعمال ${formatOptionFeePercent(data.fees.exercise)}`,
   ];
   if (view !== "Call") {
     const tax = data.underlyingClass === "FundUnit" ? 0 : data.fees.shareTransferTax;
-    parts.push(`مالیات نقل‌وانتقال ${formatOptionPercent(tax, 2)}`);
+    parts.push(`مالیات نقل‌وانتقال ${formatOptionFeePercent(tax)}`);
   }
   return `کارمزدها: ${parts.join("، ")}`;
 }

@@ -635,7 +635,7 @@ public sealed class OptionAnswerRefreshTests
     }
 
     [Fact]
-    public void TheComparison_SavesTheAskedExpiry_InVersion3()
+    public void TheComparison_SavesTheAskedExpiry_SinceVersion3()
     {
         Assert.True(OptionOrderBookLevel.TryCreate(1, 0, 0, 1, 544, 10, 1, out var level));
         var contract = new OptionMarketContract("ضمخا9021", OptionSide.Call, 1000, Near, 1000, 7, null, [level!]);
@@ -644,7 +644,7 @@ public sealed class OptionAnswerRefreshTests
         var asked = OptionComparisonPolicy.Build(snapshot, new OptionComparisonQuery("اخابر", OptionComparisonView.Call, 1, Near), new OptionAnswersOptions(), null);
         var nearest = OptionComparisonPolicy.Build(snapshot, new OptionComparisonQuery("اخابر", OptionComparisonView.Call), new OptionAnswersOptions(), null);
 
-        Assert.Equal(3, asked.Version);
+        Assert.True(asked.Version >= 3);
         Assert.Equal(Near, asked.RequestedExpiryDate);
         Assert.Null(nearest.RequestedExpiryDate);
     }

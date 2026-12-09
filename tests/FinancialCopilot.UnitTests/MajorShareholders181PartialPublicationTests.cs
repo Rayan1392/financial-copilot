@@ -153,6 +153,69 @@ public sealed class MajorShareholders181PartialPublicationTests
         Assert.DoesNotContain(test.Snapshots.Rows, row => row.ObservedOn == Session0907);
     }
 
+    /// <summary>
+    /// BUG-138 (production 2026-12-09): 4 shares never published and 160 had no list at all, so every 30-minute follow-up
+    /// read the same 164 shares until midnight. A follow-up now skips shares with no stored list, and the chain stops after
+    /// a follow-up that resolved no share.
+    /// </summary>
+    [Fact]
+    public async Task FollowUps_SkipSharesWithNoList_AndStopAfterOneThatResolvesNothing()
+    {
+        var test = MorningWithWaitingShares(777);
+        test.Catalog.Shares.Add(new ShareholderInstrument(Guid.NewGuid(), 888, "تازه", "بی‌فهرست", "IRO1TAZE0001"));
+        test.Source.NoLists.Add(888);                                           // no list on TSETMC, nothing stored: Empty
+
+        var morning = await test.Cycle.RunDueSlotAsync("test", default);
+        test.Clock.Now = MondayMorning.AddMinutes(30);
+        var first = await test.Cycle.RunDueSlotAsync("test", default);
+        var readsAfterFirst = test.Source.DatedReads.Count;
+        test.Clock.Now = MondayMorning.AddMinutes(60);
+        var second = await test.Cycle.RunDueSlotAsync("test", default);
+
+        Assert.Equal((1, 1), (morning.Run!.Counts.Waiting, morning.Run.Counts.Empty));
+        Assert.Equal(ShareholderCycleOutcome.Ran, first.Outcome);
+        Assert.Equal((1, 1, 0), (first.Run!.Counts.Planned, first.Run.Counts.Waiting, first.Run.Counts.Empty));
+        Assert.Equal(ShareholderCycleOutcome.NoNewData, second.Outcome);
+        Assert.Equal(readsAfterFirst, test.Source.DatedReads.Count);
+    }
+
+    [Fact]
+    public async Task FollowUps_GoOnWhileTheyResolveShares()
+    {
+        var test = MorningWithWaitingShares(777, 778);
+
+        await test.Cycle.RunDueSlotAsync("test", default);
+        test.Source.NoLists.Remove(777);
+        test.Source.Lists[777] = After0906;                                    // 777 publishes before the first follow-up
+        test.Clock.Now = MondayMorning.AddMinutes(30);
+        var first = await test.Cycle.RunDueSlotAsync("test", default);
+        test.Clock.Now = MondayMorning.AddMinutes(60);
+        var second = await test.Cycle.RunDueSlotAsync("test", default);
+        test.Clock.Now = MondayMorning.AddMinutes(90);
+        var third = await test.Cycle.RunDueSlotAsync("test", default);
+
+        Assert.Equal((2, 1, 1), (first.Run!.Counts.Planned, first.Run.Counts.Changed, first.Run.Counts.Waiting));
+        Assert.Equal((ShareholderCycleOutcome.Ran, 1), (second.Outcome, second.Run!.Counts.Planned));
+        Assert.Equal(ShareholderCycleOutcome.NoNewData, third.Outcome);
+    }
+
+    private static Setup MorningWithWaitingShares(params long[] waiting)
+    {
+        var test = new Setup(MondayMorning);
+        test.Store(Session0906, After0906);
+        foreach (var code in waiting)
+        {
+            test.Catalog.Shares.Add(new ShareholderInstrument(Guid.NewGuid(), code, $"S{code}", "نماد منتظر", $"IRO1W{code}0001"));
+            test.Snapshots.Rows.Add(new StoredRow(code, Session0905, ShareholderList.From(After0905), MondayMorning, Session0905, Session0905));
+            test.Source.NoLists.Add(code);                                      // stored holders, no list: waits
+        }
+        test.Source.PublishedUpTo = Session0907;
+        test.Source.NewestOnlyFromItsDate = true;
+        test.Source.Lists[Shegol] = After0906;
+        test.Runs.Rows.Add(Completed(SundayEvening.AddHours(1), Session0907));
+        return test;
+    }
+
     [Fact]
     public async Task WaitingOnlyRun_WithoutASession_ReadsNothing()
     {

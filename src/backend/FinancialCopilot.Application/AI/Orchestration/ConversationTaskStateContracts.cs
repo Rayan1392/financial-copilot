@@ -1232,6 +1232,7 @@ public sealed class ConversationDialogueGate(
                 : null;
         }
 
+        followUp ??= OptionHedgeIntentRules.TryMatchFollowUpNaming(request.Message, underlying);
         return followUp is null ? null : OptionHedgeIntentRules.ToRequest(underlying, earlier.FollowedBy(followUp));
     }
 

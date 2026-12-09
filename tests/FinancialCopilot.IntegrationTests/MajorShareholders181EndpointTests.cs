@@ -333,6 +333,9 @@ public sealed class MajorShareholders181EndpointTests
         public Task<IReadOnlySet<long>> ListHeldThroughAsync(DateOnly session, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlySet<long>>(new HashSet<long>());
 
+        public Task<IReadOnlySet<long>> ListListedAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<long>>(new HashSet<long>());
+
         private readonly List<StoredShareholdingList> _lists = [];
         private readonly List<string> _fingerprints = [];
 

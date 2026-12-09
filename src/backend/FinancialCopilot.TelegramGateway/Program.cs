@@ -32,6 +32,34 @@ builder.Services.AddHealthChecks()
     .AddCheck<PrimaryApiClient>("primary-api-authentication");
 builder.Services.AddHostedService<TelegramGatewayPollingWorker>();
 
+// Feature 197: the support bot (@SapioSupportAIBot) for @SapioAI_Support; its own token, offset and idempotency files.
+builder.Services.AddOptions<TelegramSupportSettings>()
+    .BindConfiguration(TelegramSupportSettings.SectionName)
+    .Validate<Microsoft.Extensions.Options.IOptions<TelegramGatewaySettings>>(
+        (support, gateway) => support.IsValidForStartup(gateway.Value),
+        "Enabled support bot requires its own bot token, the support account's numeric owner id, the gateway's HTTPS primary API URL and key, and absolute state paths different from the main bot's.")
+    .ValidateOnStart();
+builder.Services.AddSingleton(provider => provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TelegramSupportSettings>>().Value);
+builder.Services.AddSingleton<ISupportBotTelegram>(provider =>
+{
+    var gateway = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TelegramGatewaySettings>>().Value;
+    var support = provider.GetRequiredService<TelegramSupportSettings>();
+    return new SupportBotTelegram(new TelegramApiClient(provider.GetRequiredService<IHttpClientFactory>(), gateway, support.BotToken));
+});
+builder.Services.AddSingleton<ISupportBotPrimaryApi>(provider => new SupportBotPrimaryApi(provider.GetRequiredService<PrimaryApiClient>()));
+builder.Services.AddHostedService(provider =>
+{
+    var support = provider.GetRequiredService<TelegramSupportSettings>();
+    return new SupportBotPollingWorker(
+        provider.GetRequiredService<ISupportBotTelegram>(),
+        provider.GetRequiredService<ISupportBotPrimaryApi>(),
+        support,
+        new GatewayIdempotencyStore(support.IdempotencyFilePath, provider.GetRequiredService<ILogger<GatewayIdempotencyStore>>(),
+            support.IdempotencyMaxEntries),
+        TimeProvider.System,
+        provider.GetRequiredService<ILogger<SupportBotPollingWorker>>());
+});
+
 var app = builder.Build();
 var gatewaySettings = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TelegramGatewaySettings>>().Value;
 app.Use(async (context, next) =>

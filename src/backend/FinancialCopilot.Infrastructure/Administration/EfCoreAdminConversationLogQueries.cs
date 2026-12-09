@@ -32,15 +32,13 @@ namespace FinancialCopilot.Infrastructure.Administration;
 public sealed class EfCoreAdminConversationLogQueries(
     ConversationDbContext conversations,
     AuthDbContext auth,
-    TahlilAppProfileProtector profileProtector,
-    IDataProtectionProvider dataProtection,
+    AdminUserLookup users,
     IApiClientDirectory apiClients,
     TimeProvider timeProvider,
     ILogger<EfCoreAdminConversationLogQueries> logger) : IAdminConversationLogQueries
 {
     internal const string TurnReadActionCode = "admin.ai-conversation-log.turn-read";
     private const string StatementTimeout = "5s";
-    private const int MaximumMobileCandidates = 2_000;
     private const string DefaultConversationTitle = "New conversation";
     private static readonly string UserRole = nameof(MessageRole.User);
 
@@ -288,105 +286,14 @@ public sealed class EfCoreAdminConversationLogQueries(
             ? new AdminConversationLogUser(actorId, null, null, null, AdminConversationLogActorKind.ApiClient, client.Name)
             : new AdminConversationLogUser(actorId, null, null, null, AdminConversationLogActorKind.Unknown);
 
-    /// <summary>
-    /// Null when there is no user filter; otherwise the matching actor ids (possibly empty). An id is used as given, so
-    /// it also finds actors without a user account; the list's tenant condition keeps it inside the tenant.
-    /// </summary>
-    private async Task<Guid[]?> ResolveUsersAsync(Guid tenantId, string? search, CancellationToken cancellationToken)
-    {
-        if (search is null) return null;
-        var term = search.Trim();
-        var tenantUsers = auth.UserTenants.AsNoTracking()
-            .Where(membership => membership.TenantId == tenantId)
-            .Select(membership => membership.UserId);
+    private Task<Guid[]?> ResolveUsersAsync(Guid tenantId, string? search, CancellationToken cancellationToken) =>
+        users.ResolveAsync(tenantId, search, cancellationToken);
 
-        if (Guid.TryParse(term, out var actorId))
-            return [actorId];
-
-        Guid[] matches;
-        if (IranianMobile.TryCreate(term, out var mobile) && mobile is not null)
-        {
-            // Mobiles are stored encrypted. Narrow by the stored last four digits, then compare the decrypted numbers.
-            var last4 = mobile.Last4;
-            var candidates = await auth.UserProfiles.AsNoTracking()
-                .Where(profile => tenantUsers.Contains(profile.UserId) &&
-                                  (profile.MobileLast4 == last4 || profile.ContactMobileLast4 == last4))
-                .Select(profile => new { profile.UserId, profile.MobileEncrypted, profile.ContactMobileEncrypted })
-                .Take(MaximumMobileCandidates + 1)
-                .ToArrayAsync(cancellationToken);
-            if (candidates.Length > MaximumMobileCandidates)
-                logger.LogWarning("Admin conversation log mobile search narrowed to more than {Limit} candidates; extra candidates ignored.",
-                    MaximumMobileCandidates);
-
-            var contactProtector = ContactMobileProtection.CreateProtector(dataProtection);
-            matches = candidates.Take(MaximumMobileCandidates)
-                .Where(candidate =>
-                    SameMobile(mobile, candidate.MobileEncrypted is null
-                        ? null
-                        : profileProtector.TryUnprotect(TahlilAppProfileProtector.MobilePurpose, candidate.MobileEncrypted)) ||
-                    SameMobile(mobile, candidate.ContactMobileEncrypted is null
-                        ? null
-                        : TryUnprotect(contactProtector, candidate.ContactMobileEncrypted)))
-                .Select(candidate => candidate.UserId)
-                .Distinct()
-                .ToArray();
-        }
-        else
-        {
-            var upper = term.ToUpperInvariant();
-            matches = await (from user in auth.Users.AsNoTracking()
-                             join profileRow in auth.UserProfiles.AsNoTracking() on user.Id equals profileRow.UserId into profileRows
-                             from profile in profileRows.DefaultIfEmpty()
-                             where tenantUsers.Contains(user.Id) &&
-                                   ((user.NormalizedEmail != null && user.NormalizedEmail.Contains(upper)) ||
-                                    (profile != null && (
-                                        (profile.DisplayName != null && profile.DisplayName.ToUpper().Contains(upper)) ||
-                                        (profile.FirstName != null && profile.FirstName.ToUpper().Contains(upper)) ||
-                                        (profile.LastName != null && profile.LastName.ToUpper().Contains(upper)) ||
-                                        (profile.LocalFirstName != null && profile.LocalFirstName.ToUpper().Contains(upper)) ||
-                                        (profile.LocalLastName != null && profile.LocalLastName.ToUpper().Contains(upper)))))
-                             select user.Id)
-                .Distinct()
-                .Take(AdminConversationLogQueryRules.MaximumMatchedUsers + 1)
-                .ToArrayAsync(cancellationToken);
-        }
-
-        if (matches.Length > AdminConversationLogQueryRules.MaximumMatchedUsers)
-            throw new AdminConversationLogUserSearchTooBroadException();
-        return matches;
-    }
-
-    private async Task<Dictionary<Guid, AdminConversationLogUser>> LoadUsersAsync(
+    private Task<Dictionary<Guid, AdminConversationLogUser>> LoadUsersAsync(
         Guid tenantId,
         IEnumerable<Guid> userIds,
-        CancellationToken cancellationToken)
-    {
-        var ids = userIds.Distinct().ToArray();
-        if (ids.Length == 0) return [];
-        var rows = await (from membership in auth.UserTenants.AsNoTracking()
-                          join user in auth.Users.AsNoTracking() on membership.UserId equals user.Id
-                          join profileRow in auth.UserProfiles.AsNoTracking() on user.Id equals profileRow.UserId into profileRows
-                          from profile in profileRows.DefaultIfEmpty()
-                          where membership.TenantId == tenantId && ids.Contains(user.Id)
-                          select new
-                          {
-                              user.Id,
-                              user.Email,
-                              DisplayName = profile == null ? null : profile.DisplayName,
-                              FirstName = profile == null ? null : profile.LocalFirstName ?? profile.FirstName,
-                              LastName = profile == null ? null : profile.LocalLastName ?? profile.LastName,
-                              MobileLast4 = profile == null ? null : profile.ContactMobileLast4 ?? profile.MobileLast4
-                          })
-            .ToArrayAsync(cancellationToken);
-        return rows.ToDictionary(
-            row => row.Id,
-            row => new AdminConversationLogUser(
-                row.Id,
-                EfCoreAdminUserQueries.ResolveDisplayName(row.DisplayName, row.FirstName, row.LastName),
-                row.Email,
-                string.IsNullOrEmpty(row.MobileLast4) ? null : "•••" + row.MobileLast4,
-                AdminConversationLogActorKind.User));
-    }
+        CancellationToken cancellationToken) =>
+        users.LoadAsync(tenantId, userIds, cancellationToken);
 
     private async Task<HashSet<Guid>> LoadTelegramConversationsAsync(
         Guid tenantId,
@@ -429,16 +336,6 @@ public sealed class EfCoreAdminConversationLogQueries(
                 usage.CreditsCharged,
                 usage.CompletionStatus,
                 usage.ExecutionRoute);
-
-    private static bool SameMobile(IranianMobile searched, string? stored) =>
-        IranianMobile.TryCreate(stored, out var candidate) && candidate is not null &&
-        string.Equals(candidate.Value, searched.Value, StringComparison.Ordinal);
-
-    private static string? TryUnprotect(IDataProtector protector, string ciphertext)
-    {
-        try { return protector.Unprotect(ciphertext); }
-        catch (System.Security.Cryptography.CryptographicException) { return null; }
-    }
 
     private static string? NormalizeTitle(string? title) =>
         string.IsNullOrWhiteSpace(title) || string.Equals(title, DefaultConversationTitle, StringComparison.Ordinal)

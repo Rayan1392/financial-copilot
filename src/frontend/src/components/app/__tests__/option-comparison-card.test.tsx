@@ -6,11 +6,13 @@ import {
   OPTION_ADVICE_NOTE,
   OPTION_BOOK_NOT_CURRENT_NOTE,
   OPTION_COMPARISON_WORDING,
+  OPTION_IMPLAUSIBLE_NOTE,
   OPTION_VIEW_NOTE,
   OPTION_VOLUME_NOTE,
   OPTION_VOLUME_NOTE_VERSION_1,
   formatOptionDate,
   formatOptionDistance,
+  formatOptionFeePercent,
   formatOptionMoney,
   formatOptionPercent,
   initialOptionExpiry,
@@ -164,6 +166,17 @@ describe("option comparison formatting", () => {
     );
   });
 
+  it("shows a fee rate with three decimals only when it needs them (BUG-137)", () => {
+    expect(formatOptionFeePercent(0.00103)).toBe("۰٫۱۰۳٪");
+    expect(formatOptionFeePercent(0.0005)).toBe("۰٫۰۵٪");
+    expect(
+      optionFeesText(
+        comparison({ fees: { trade: 0.00103, exercise: 0.0005, shareTransferTax: 0.005 } }),
+        "Call",
+      ),
+    ).toBe("کارمزدها: معامله ۰٫۱۰۳٪، اعمال ۰٫۰۵٪");
+  });
+
   it("never uses recommending words", () => {
     for (const text of OPTION_COMPARISON_WORDING)
       for (const banned of ["بهترین", "مناسب", "پیشنهاد", "فرصت"])
@@ -220,6 +233,31 @@ describe("OptionComparisonCard", () => {
     expect(table.getByText("حجم ناکافی (۳)")).toBeTruthy();
     expect(within(cardList()).getByText("حجم ناکافی (۳)")).toBeTruthy();
     expect(screen.getByRole("button", { name: /پنهان‌کردن بدون سفارش‌ها/ })).toBeTruthy();
+  });
+
+  it("labels an implausible order, keeps its quoted price, and explains it (BUG-137)", () => {
+    const data = comparison({ version: 4 });
+    const expiry = data.views[0].expiries[0];
+    expiry.rows = [
+      ...expiry.rows,
+      row({
+        symbol: "ضمخا9030",
+        strikePrice: 1900,
+        state: "ImplausibleOrder",
+        fillPrice: 100000,
+        availableVolume: 3,
+      }),
+    ];
+    render(<OptionComparisonCard data={data} />);
+
+    expect(screen.queryByText("ضمخا۹۰۳۰")).toBeNull();
+    expect(screen.getByText(OPTION_IMPLAUSIBLE_NOTE)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /نمایش بدون سفارش‌ها/ }));
+
+    const table = within(screen.getByRole("table"));
+    const implausible = table.getByText("ضمخا۹۰۳۰").closest("tr")!;
+    expect(within(implausible).getByText("قیمت عرضهٔ غیرعادی")).toBeTruthy();
+    expect(within(implausible).getByText("۱۰۰٬۰۰۰")).toBeTruthy();
   });
 
   it("switches view and expiry with tabs", () => {

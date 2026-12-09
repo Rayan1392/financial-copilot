@@ -32,7 +32,11 @@ Per share, with fees, for the requested quantity. Definitions are in
 
 - **Fill price**: volume-weighted price over order-book levels 1 to 5; ask side for a buyer, bid
   side for a writer. A row is `Fillable`, `NotFillable` (orders exist but fewer contracts than
-  asked) or `NoOrder`.
+  asked), `NoOrder`, or `ImplausibleOrder` (BUG-137, payload version 4). An order at or above the
+  plausibility bound (put: the strike; call: the underlying price, ask and bid alike) is skipped in
+  the fill and in the top volume; a row whose only orders are such shows the best of them as its
+  price, «قیمت عرضهٔ غیرعادی», and no measures, highlight or implied volatility (the theoretical
+  price stays). The scenario entry price (171) applies the same bound.
 - The exercise figures assume physical settlement on the holder's request (OQ-237); cash settlement is not modelled.
 - **Call**: effective purchase cost = strike × (1 + exercise fee) + fill ask × (1 + trade fee);
   break-even distance from the underlying price; intrinsic value; time value; implied annual rate
@@ -69,7 +73,7 @@ Source named by the owner (OQ-172): optionbaaz.ir, «کارمزد معاملات
 
 | Fee | Default | Base | Paid by |
 |---|---|---|---|
-| Trade | 0.001 | premium | each side of every option trade |
+| Trade | 0.00103 | premium | each side of every option trade (0.103% since BUG-137, owner's fee file; IFB buy 0.102% not applied, no market flag) |
 | Exercise | 0.0005 | strike | both sides of an exercised contract |
 | Transfer tax | 0.005 | strike | the side delivering a share at exercise; none for fund units |
 
@@ -208,7 +212,7 @@ Spec: `specs/173-options-learning-guide/`. Every option answer points to the pub
 |---|---|---|
 | `Enabled` | `false` | Master switch of the capability |
 | `StarterCardEnabled` | `false` | Lists the four option questions in the askable question catalog (new-chat pages, Telegram `/ask`, help reply); only with `Enabled` on |
-| `TradeFeeRate`, `ExerciseFeeRate`, `ShareTransferTaxRate` | 0.001, 0.0005, 0.005 | Fee rates, each 0 to 0.05 |
+| `TradeFeeRate`, `ExerciseFeeRate`, `ShareTransferTaxRate` | 0.00103, 0.0005, 0.005 | Fee rates, each 0 to 0.05 |
 | `AnnualizationFloorDays` | 3 | Minimum days to expiry for annualized figures |
 | `MaxExpiries` | 3 | Expiries per answer when none is asked |
 | `RiskFreeAnnualRate` | none in code; 0.415 in `appsettings.json` and `docker-compose.yml` | Fallback effective annual rate (OQ-178: compounded yearly yield of fixed-income funds), used only when `RiskFreeRates` has no rate for the date |

@@ -1,0 +1,484 @@
+using System.Security.Cryptography;
+using System.Text;
+using FinancialCopilot.Application.AI.HelpAssistant;
+using FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport;
+using FinancialCopilot.Application.Telegram;
+using FinancialCopilot.Domain.HelpAssistant;
+
+namespace FinancialCopilot.UnitTests;
+
+/// <summary>
+/// Feature 197 «پشتیبان هوشمند تلگرام»: the shared helper's channel refactor, the conversation's hand-over rules, the
+/// Telegram renderer and the support use case (AC-2, AC-4..AC-12).
+/// </summary>
+public sealed class TelegramSupport197Tests
+{
+    private const string Connection = "biz-conn-1";
+    private static readonly Guid User = Guid.Parse("11111111-2222-3333-4444-555555555555");
+    private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-12-09T08:00:00Z");
+
+    private static readonly HelpCorpusView Corpus = new(
+        "سند آزمایشی",
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["/guide"] = "راهنمای ساپیو",
+            ["/options-guide"] = "راهنمای اختیار معامله",
+            ["/support"] = "پشتیبانی"
+        },
+        "abc123");
+
+    // ---- Shared helper refactor (FR-1..FR-4) ----
+
+    [Fact]
+    public void SignedInKey_IsUnchanged_AndConversationKeyIsHashed()
+    {
+        var helper = new Harness().Helper;
+        var expected = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"salt:{User:N}")));
+
+        Assert.Equal(expected, helper.UserKey(User));
+        Assert.Equal(expected, helper.UserKey(HelpAsker.SignedIn(User)));
+        var conversation = helper.UserKey(HelpAsker.Conversation("tg-support:c:42"));
+        Assert.NotEqual(expected, conversation);
+        Assert.Equal(64, conversation.Length);
+        Assert.Throws<ArgumentException>(() => HelpAsker.Conversation(" "));
+    }
+
+    [Theory]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, false, true)]
+    [InlineData(true, true, true, true)]
+    [InlineData(false, false, false, false)]
+    public void ChannelSwitches_AreIndependent(bool web, bool support, bool webOn, bool supportOn)
+    {
+        var options = On();
+        options.Enabled = web;
+        options.TelegramSupport.Enabled = support;
+
+        Assert.Equal(webOn, options.IsChannelEnabled(HelpChannels.Web));
+        Assert.Equal(webOn, options.IsChannelEnabled(HelpChannels.Mobile));
+        Assert.Equal(supportOn, options.IsChannelEnabled(HelpChannels.TelegramSupport));
+        options.Validate();
+    }
+
+    [Fact]
+    public void SupportOptions_AreValidatedOnlyWhenOn()
+    {
+        var options = On();
+        options.TelegramSupport.Enabled = false;
+        options.TelegramSupport.PublicSiteUrl = "http://sapioai.ir";
+        options.Validate();
+
+        options.TelegramSupport.Enabled = true;
+        Assert.Throws<InvalidOperationException>(options.Validate);
+        options.TelegramSupport.PublicSiteUrl = "https://sapioai.ir";
+        options.TelegramSupport.HumanReplyPauseHours = 0;
+        Assert.Throws<InvalidOperationException>(options.Validate);
+    }
+
+    [Fact]
+    public async Task WebAsker_CannotClaimTheTelegramChannel()
+    {
+        var harness = new Harness(options => { options.Enabled = true; options.TelegramSupport.Enabled = false; });
+        harness.Model.Reply(Valid);
+
+        await harness.Helper.AskAsync(new HelpAskRequest(User, HelpChannels.TelegramSupport, "سلام", []), CancellationToken.None);
+
+        var row = Assert.Single(harness.Log.Rows);
+        Assert.Equal(HelpChannels.Web, row.Channel);
+        Assert.Null(row.ConversationKey);
+        Assert.DoesNotContain(harness.Model.Prompts.Single(), message => message.Text.Contains("یادداشت کانال"));
+    }
+
+    [Fact]
+    public async Task ConversationAsker_UsesTheSupportSwitch_EvenWithTheWebsiteOff()
+    {
+        var harness = new Harness(options => { options.Enabled = false; options.TelegramSupport.Enabled = true; });
+        harness.Model.Reply(Valid);
+
+        var result = await harness.Helper.AskAsync(
+            new HelpAskRequest(HelpAsker.Conversation("tg-support:c:42"), HelpChannels.Web, "سلام", [], 7), CancellationToken.None);
+
+        Assert.Equal(HelpOutcomes.Answered, result.Outcome);
+        var row = Assert.Single(harness.Log.Rows);
+        Assert.Equal(HelpChannels.TelegramSupport, row.Channel);
+        Assert.Equal("tg-support:c:42", row.ConversationKey);
+        Assert.Equal(7, row.SourceMessageId);
+        Assert.Null(row.UserId);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            harness.Helper.AskAsync(new HelpAskRequest(User, HelpChannels.Web, "سلام", []), CancellationToken.None));
+    }
+
+    [Fact]
+    public void Prompt_TelegramNoteIsData_AndTheWebsitePromptIsUnchanged()
+    {
+        var question = HelpQuestion.TryCreate("سؤال", 500)!;
+        var web = HelpAssistantPrompt.Build(Corpus, HelpHistory.Empty, question);
+        var telegram = HelpAssistantPrompt.Build(Corpus, HelpHistory.Empty, question, HelpChannelNotes.For(HelpChannels.TelegramSupport));
+
+        Assert.Equal(4, web.Count);
+        Assert.Null(HelpChannelNotes.For(HelpChannels.Web));
+        Assert.Equal(6, telegram.Count);
+        Assert.Equal(web[0], telegram[0]); // the one system prompt
+        Assert.Equal(web[1], telegram[1]); // the one corpus
+        Assert.Contains("@SapioAI_Support", telegram[3].Text);
+        Assert.Equal(web[^1], telegram[^1]); // the question stays last
+    }
+
+    // ---- Conversation aggregate (FR-6, D2) ----
+
+    [Fact]
+    public void Conversation_HumanReplyPausesAndExpires_AdminPauseNeedsResume()
+    {
+        var conversation = SupportConversation.Start(Connection, 42, "Sara", Start);
+        Assert.True(conversation.CanAutoReply(Start));
+        Assert.Equal("tg-support:biz-conn-1:42", conversation.ConversationKey);
+
+        conversation.MarkNeedsHuman(Start);
+        conversation.RecordHumanReply(TimeSpan.FromHours(12), Start);
+        Assert.False(conversation.NeedsHuman);
+        Assert.Equal(SupportAiState.PausedByHumanReply, conversation.AiState);
+        Assert.False(conversation.CanAutoReply(Start.AddHours(11)));
+        Assert.True(conversation.CanAutoReply(Start.AddHours(12)));
+        conversation.RecordCustomerMessage(null, Start.AddHours(13));
+        Assert.Equal(SupportAiState.Active, conversation.AiState);
+        Assert.Equal("Sara", conversation.DisplayName);
+
+        conversation.Pause(Start.AddHours(14));
+        conversation.RecordHumanReply(TimeSpan.FromHours(1), Start.AddHours(15));
+        Assert.Equal(SupportAiState.PausedByAdmin, conversation.AiState);
+        Assert.False(conversation.CanAutoReply(Start.AddDays(30)));
+        conversation.MarkNeedsHuman(Start.AddDays(30));
+        conversation.Resume(Start.AddDays(30));
+        Assert.True(conversation.CanAutoReply(Start.AddDays(30)));
+        Assert.False(conversation.NeedsHuman);
+    }
+
+    // ---- Renderer (FR-9, AC-4) ----
+
+    [Fact]
+    public void Renderer_EscapesHtml_LinksOnlyKnownPaths_AndAddsRelatedPages()
+    {
+        var parts = TelegramHelpAnswerRenderer.Render(
+            "۱. به /options-guide بروید <b>\n۲. در ربات /ask را بزنید & /nowhere",
+            [new HelpLink("راهنمای اختیار معامله", "/options-guide"), new HelpLink("x", "/admin")],
+            Corpus.IsKnownRoute,
+            "https://sapioai.ir/");
+
+        var part = Assert.Single(parts);
+        Assert.Equal("HTML", part.ParseMode);
+        Assert.Equal(1, part.PartNumber);
+        Assert.Contains("<a href=\"https://sapioai.ir/options-guide\">/options-guide</a>", part.Text);
+        Assert.Contains("&lt;b&gt;", part.Text);
+        Assert.Contains("/ask را بزنید &amp; /nowhere", part.Text);
+        Assert.Contains("\n۲. ", part.Text);
+        Assert.Contains("صفحه‌های مرتبط:\n• <a href=\"https://sapioai.ir/options-guide\">راهنمای اختیار معامله</a>", part.Text);
+        Assert.DoesNotContain("/admin", part.Text);
+        Assert.Equal(2, CountOf(part.Text, "<a href="));
+    }
+
+    [Fact]
+    public void Renderer_SplitsLongAnswersOnLines_WithinTheLimit()
+    {
+        var answer = string.Join('\n', Enumerable.Range(1, 30).Select(index => $"خط {index} " + new string('ا', 40)));
+
+        var parts = TelegramHelpAnswerRenderer.Render(answer, [], Corpus.IsKnownRoute, "https://sapioai.ir", maxLength: 300);
+
+        Assert.True(parts.Count > 1);
+        Assert.All(parts, part => Assert.True(part.Text.Length <= 300));
+        Assert.Equal(Enumerable.Range(1, parts.Count), parts.Select(part => part.PartNumber));
+        Assert.Equal(answer, string.Join('\n', parts.Select(part => part.Text)));
+    }
+
+    // ---- Use case (FR-5..FR-17) ----
+
+    [Fact]
+    public async Task Customer_GetsTheSharedHelpersAnswer_InTelegramHtml()
+    {
+        var support = new SupportHarness();
+        support.Model.Reply("""{"disposition":"Answered","answer":"به /options-guide بروید.","pagePaths":["/options-guide"]}""");
+
+        var result = await support.Send(Customer(42, 100, "آپشن کجاست؟"));
+
+        Assert.Equal(TelegramSupportStatuses.Answered, result.Status);
+        Assert.Contains("<a href=\"https://sapioai.ir/options-guide\">", Assert.Single(result.Messages).Text);
+        var prompt = support.Model.Prompts.Single();
+        Assert.Contains(prompt, message => message.Text.Contains("@SapioAI_Support"));
+        Assert.Contains("آپشن کجاست؟", prompt[^1].Text);
+        var row = Assert.Single(support.Log.Rows);
+        Assert.Equal(HelpChannels.TelegramSupport, row.Channel);
+        Assert.Equal(100, row.SourceMessageId);
+        var conversation = support.Conversations.Single();
+        Assert.Equal("Sara", conversation.DisplayName);
+        Assert.False(conversation.NeedsHuman);
+    }
+
+    [Fact]
+    public async Task DuplicateMessage_IsNeverAskedTwice()
+    {
+        var support = new SupportHarness();
+        support.Model.Reply(Valid);
+        var first = await support.Send(Customer(42, 100, "سلام"));
+
+        var again = await support.Send(Customer(42, 100, "سلام"));
+
+        Assert.Equal(TelegramSupportStatuses.Duplicate, again.Status);
+        Assert.Equal(first.Messages.Single().Text, again.Messages.Single().Text);
+        Assert.Single(support.Model.Prompts);
+        Assert.Single(support.Log.Rows);
+    }
+
+    [Fact]
+    public async Task FollowUp_GetsOnlyThisChatsRecentTurns()
+    {
+        var support = new SupportHarness();
+        support.Model.Reply(Valid);
+        support.Model.Reply(Valid);
+        support.Model.Reply(Valid);
+        support.Model.Reply(Valid);
+        await support.Send(Customer(42, 1, "پرسش سارا"));
+        await support.Send(Customer(77, 1, "پرسش علی"));
+        support.Clock.Advance(TimeSpan.FromMinutes(5));
+
+        await support.Send(Customer(42, 2, "ادامهٔ سارا"));
+        var sara = support.Model.Prompts[2];
+        Assert.Contains(sara, message => message.Text.Contains("پرسش سارا"));
+        Assert.DoesNotContain(sara, message => message.Text.Contains("پرسش علی"));
+
+        support.Clock.Advance(TimeSpan.FromMinutes(61));
+        await support.Send(Customer(42, 3, "بعداً"));
+        Assert.DoesNotContain(support.Model.Prompts[3], message => message.Text.Contains("ادامهٔ سارا"));
+    }
+
+    [Fact]
+    public async Task HumanAgentReply_PausesAi_UntilTheWindowEnds()
+    {
+        var support = new SupportHarness();
+        support.Model.Reply(Valid);
+
+        var human = await support.Send(Message(42, 5, TelegramSupportAuthor.HumanAgent, "سلام، من همکار پشتیبانی هستم"));
+        var paused = await support.Send(Customer(42, 6, "ممنون"));
+        support.Clock.Advance(TimeSpan.FromHours(12));
+        var back = await support.Send(Customer(42, 7, "یک سؤال دیگر"));
+
+        Assert.Equal(TelegramSupportStatuses.Paused, human.Status);
+        Assert.Equal(TelegramSupportStatuses.Paused, paused.Status);
+        Assert.Empty(paused.Messages);
+        Assert.Equal(TelegramSupportStatuses.Answered, back.Status);
+        Assert.Single(support.Model.Prompts);
+    }
+
+    [Fact]
+    public async Task BotOwnMessages_AreIgnored_WithNoState()
+    {
+        var support = new SupportHarness();
+
+        var result = await support.Send(Message(42, 5, TelegramSupportAuthor.Bot, "پاسخ خودکار"));
+
+        Assert.Equal(TelegramSupportStatuses.Ignored, result.Status);
+        Assert.Empty(support.Conversations);
+        Assert.Empty(support.Model.Prompts);
+    }
+
+    [Fact]
+    public async Task NonText_GetsNoReply_AndFlagsTheChat()
+    {
+        var support = new SupportHarness();
+
+        var result = await support.Send(Customer(42, 9, null) with { HasNonText = true });
+
+        Assert.Equal(TelegramSupportStatuses.NeedsHuman, result.Status);
+        Assert.Empty(result.Messages);
+        Assert.True(support.Conversations.Single().NeedsHuman);
+        Assert.Empty(support.Model.Prompts);
+    }
+
+    [Fact]
+    public async Task NotInGuide_FlagsTheChat_ButAnswers()
+    {
+        var support = new SupportHarness();
+        support.Model.Reply("""{"disposition":"NotInGuide","answer":"این در راهنما نیست؛ همکاران پشتیبانی همین‌جا می‌بینند.","pagePaths":[]}""");
+
+        var result = await support.Send(Customer(42, 9, "اشتراکم را منتقل کنید"));
+
+        Assert.Equal(TelegramSupportStatuses.Answered, result.Status);
+        Assert.Single(result.Messages);
+        Assert.True(support.Conversations.Single().NeedsHuman);
+    }
+
+    [Fact]
+    public async Task Limits_PerChatDay_AndBurst()
+    {
+        var support = new SupportHarness(options => { options.TelegramSupport.DailyLimitPerChat = 1; options.TelegramSupport.BurstPerMinute = 2; });
+        support.Model.Reply(Valid);
+        await support.Send(Customer(42, 1, "یک"));
+
+        var daily = await support.Send(Customer(42, 2, "دو"));
+        Assert.Equal(TelegramSupportStatuses.Limited, daily.Status);
+        Assert.Single(daily.Messages); // the fixed limit text
+        Assert.True(support.Conversations.Single(item => item.ChatId == 42).NeedsHuman);
+
+        var burst = await support.Send(Customer(42, 3, "سه"));
+        Assert.Equal(TelegramSupportStatuses.Limited, burst.Status);
+        Assert.Empty(burst.Messages);
+        Assert.Single(support.Model.Prompts);
+    }
+
+    [Fact]
+    public async Task SwitchOff_AndMalformed_AreSilent()
+    {
+        var off = new SupportHarness(options => options.TelegramSupport.Enabled = false);
+        Assert.Equal(TelegramSupportStatuses.Disabled, (await off.Send(Customer(42, 1, "سلام"))).Status);
+        Assert.Empty(off.Conversations);
+
+        var on = new SupportHarness();
+        Assert.Equal(TelegramSupportStatuses.Invalid, (await on.Send(Customer(42, 1, "سلام") with { MessageIds = [] })).Status);
+        Assert.Equal(TelegramSupportStatuses.Invalid, (await on.Send(Customer(0, 1, "سلام"))).Status);
+        Assert.Empty(on.Model.Prompts);
+    }
+
+    [Fact]
+    public async Task JoinedMessages_KeepTheNewestPart_AndStoreTheLastId()
+    {
+        var support = new SupportHarness(options => options.MaxQuestionLength = 20);
+        support.Model.Reply(Valid);
+
+        await support.Send(Customer(42, 3, new string('ا', 30) + "\nآخرین پیام") with { MessageIds = [3, 4] });
+
+        var row = Assert.Single(support.Log.Rows);
+        Assert.Equal(4, row.SourceMessageId);
+        Assert.EndsWith("آخرین پیام", row.Question);
+        Assert.True(row.Question.Length <= 20);
+    }
+
+    // ---- Helpers ----
+
+    private const string Valid = """{"disposition":"Answered","answer":"به /guide بروید.","pagePaths":["/guide"]}""";
+
+    private static int CountOf(string text, string value) =>
+        (text.Length - text.Replace(value, string.Empty, StringComparison.Ordinal).Length) / value.Length;
+
+    private static TelegramSupportMessageRequest Customer(long chatId, long messageId, string? text) =>
+        Message(chatId, messageId, TelegramSupportAuthor.Customer, text);
+
+    private static TelegramSupportMessageRequest Message(long chatId, long messageId, TelegramSupportAuthor author, string? text) =>
+        new(1000 + messageId, Connection, chatId, [messageId], author, text, false, author == TelegramSupportAuthor.Customer ? "Sara" : null,
+            Start, "corr");
+
+    private static HelpAssistantOptions On() =>
+        new()
+        {
+            Enabled = true,
+            UserKeySalt = "salt",
+            Primary = new() { Provider = "OpenAI", Model = "gpt-6-luna", ApiKey = "k" },
+            TelegramSupport = new() { Enabled = true }
+        };
+
+    private class Harness
+    {
+        public Harness(Action<HelpAssistantOptions>? configure = null)
+        {
+            Options = On();
+            configure?.Invoke(Options);
+            Log = new MemoryLog(Clock);
+            Helper = new AskHelpAssistant(Options, new FixedCorpus(), Model, new InMemoryHelpAssistantAllowance(Clock),
+                new HelpAssistantBreaker(Clock), Log, Clock);
+        }
+
+        public HelpAssistantOptions Options { get; }
+        public ManualClock Clock { get; } = new(Start);
+        public ScriptedModel Model { get; } = new();
+        public MemoryLog Log { get; }
+        public AskHelpAssistant Helper { get; }
+    }
+
+    private sealed class SupportHarness : Harness
+    {
+        private readonly MemoryConversations repository = new();
+
+        public SupportHarness(Action<HelpAssistantOptions>? configure = null) : base(configure) =>
+            UseCase = new AnswerTelegramSupportMessage(Options, Helper, new FixedCorpus(), Log, repository,
+                new TelegramSupportBurstGuard(), Clock);
+
+        public AnswerTelegramSupportMessage UseCase { get; }
+        public IReadOnlyCollection<SupportConversation> Conversations => repository.All;
+
+        public Task<TelegramSupportMessageResult> Send(TelegramSupportMessageRequest request) =>
+            UseCase.HandleAsync(request, CancellationToken.None);
+    }
+
+    private sealed class FixedCorpus : IHelpCorpus
+    {
+        public HelpCorpusView Read() => Corpus;
+    }
+
+    private sealed class ScriptedModel : IHelpAssistantModel
+    {
+        private readonly Queue<string> replies = new();
+
+        public List<IReadOnlyList<HelpPromptMessage>> Prompts { get; } = [];
+
+        public void Reply(string content) => replies.Enqueue(content);
+
+        public Task<HelpModelReply> CompleteAsync(HelpModelTarget target, IReadOnlyList<HelpPromptMessage> messages, CancellationToken cancellationToken)
+        {
+            Prompts.Add(messages);
+            return Task.FromResult(new HelpModelReply("OpenAI", "m", replies.Dequeue(), new HelpModelUsage(120, 100, 30)));
+        }
+    }
+
+    private sealed class MemoryLog(TimeProvider clock) : IHelpAssistantInteractionLog
+    {
+        public List<HelpAssistantInteraction> Rows { get; } = [];
+
+        public Task AddAsync(HelpAssistantInteraction interaction, CancellationToken cancellationToken)
+        {
+            if (interaction.SourceMessageId is not null &&
+                Rows.Any(row => row.ConversationKey == interaction.ConversationKey && row.SourceMessageId == interaction.SourceMessageId))
+                throw new HelpInteractionDuplicateException();
+            Rows.Add(interaction with { CreatedAt = clock.GetUtcNow() });
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> SetFeedbackAsync(Guid interactionId, string userKeyHash, bool helpful, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) => Task.FromResult(0);
+
+        public Task<HelpAssistantInteraction?> FindBySourceAsync(string conversationKey, long sourceMessageId, CancellationToken cancellationToken) =>
+            Task.FromResult(Rows.FirstOrDefault(row => row.ConversationKey == conversationKey && row.SourceMessageId == sourceMessageId));
+
+        public Task<IReadOnlyList<HelpAssistantInteraction>> RecentAnsweredAsync(
+            string conversationKey, DateTimeOffset since, int maxExchanges, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<HelpAssistantInteraction>>(Rows
+                .Where(row => row.ConversationKey == conversationKey && row.CreatedAt >= since && row.Outcome == HelpOutcomes.Answered)
+                .OrderByDescending(row => row.CreatedAt).Take(maxExchanges).OrderBy(row => row.CreatedAt).ToArray());
+    }
+
+    private sealed class MemoryConversations : ISupportConversationRepository
+    {
+        private readonly Dictionary<Guid, SupportConversation> rows = [];
+
+        public IReadOnlyCollection<SupportConversation> All => rows.Values;
+
+        public Task<SupportConversation?> FindAsync(string businessConnectionId, long chatId, CancellationToken cancellationToken) =>
+            Task.FromResult(rows.Values.FirstOrDefault(row => row.BusinessConnectionId == businessConnectionId && row.ChatId == chatId));
+
+        public Task<SupportConversation?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult(rows.GetValueOrDefault(id));
+
+        public Task SaveAsync(SupportConversation conversation, CancellationToken cancellationToken)
+        {
+            rows[conversation.Id] = conversation;
+            return Task.CompletedTask;
+        }
+
+        public Task<int> DeleteIdleSinceAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) => Task.FromResult(0);
+    }
+
+    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
+    {
+        private DateTimeOffset current = now;
+        public void Advance(TimeSpan by) => current += by;
+        public override DateTimeOffset GetUtcNow() => current;
+    }
+}

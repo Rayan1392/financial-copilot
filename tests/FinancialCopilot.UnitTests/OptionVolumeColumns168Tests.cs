@@ -58,8 +58,8 @@ public sealed partial class OptionVolumeColumns168Tests
         Assert.Equal(21_375, Row(Build(1), OptionComparisonView.CoveredCall).TradedVolume);
         Assert.Equal(21_375, stale.TradedVolume);
         Assert.Null(stale.TopVolume);
-        // Version 3 since the change «option-answer-refresh»; the two volumes came with version 2.
-        Assert.Equal(3, Build(1).Version);
+        // Version 4 since BUG-137 (ImplausibleOrder); the two volumes came with version 2.
+        Assert.Equal(4, Build(1).Version);
     }
 
     [Theory] // AC-04, AC-05

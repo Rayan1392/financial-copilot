@@ -41,7 +41,8 @@ public sealed class OptionAnalytics170UseCaseTests
         Assert.Equal("implied_at_basis", analysis.Greeks!.VolatilitySource);
         Assert.Equal(Math.Round(analysis.Greeks.PerShare.Delta * 1_000, 0), Math.Round(analysis.Greeks.PerContract.Delta, 0));
         Assert.Equal("market_basis", analysis.PriceSource);
-        Assert.Equal(10_815.56m, analysis.BreakEven.Value);
+        // Trade fee 0.103% since BUG-137.
+        Assert.Equal(10_815.57m, analysis.BreakEven.Value);
         Assert.Equal(32.26m, analysis.SimpleLeverage.Value);
         Assert.Equal("out_of_the_money", analysis.Moneyness);
         Assert.Equal(310m * 1_000 * 5, analysis.PositionValue.Value);

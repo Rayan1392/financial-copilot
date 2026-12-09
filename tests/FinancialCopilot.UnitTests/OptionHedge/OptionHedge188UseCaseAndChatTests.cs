@@ -320,6 +320,19 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.Equal(990, spec.EntryPrice!.Rial);
     }
 
+    [Fact]
+    public void ABoughtHoldingWithAPrice_ReadsTheEntryPrice()
+    {
+        // Production, 2026-12-09: the price after «خریدم به قیمت» was an unplaced number, so the question left the hedge.
+        var match = OptionHedgeIntentRules.TryMatch("75000 واحد صندوق اهرم خریدم به قیمت 115000 میخوام بیمه کنم");
+
+        Assert.NotNull(match);
+        Assert.Null(match.Spec.Problem);
+        Assert.Equal(75_000, match.Spec.Shares);
+        Assert.Equal(115_000L, match.Spec.EntryPrice!.Written);
+        Assert.Equal("صندوق اهرم", match.SymbolText);
+    }
+
     [Theory]
     [InlineData("2 میلیون سهم فملی قیمت خرید 99 تومان")]
     [InlineData("نوسان اخابر")]

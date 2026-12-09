@@ -153,6 +153,25 @@ public sealed partial class EfCoreOptionChainReader : IOptionMarketSnapshotReade
             .ToArray();
     }
 
+    /// <summary>BUG-140: by the instrument symbol or the company's TSE symbol (Latin for many underlyings).</summary>
+    public async Task<bool> IsListedUnderlyingAsync(string name, CancellationToken cancellationToken)
+    {
+        var wanted = PersianSymbolNormalizer.Normalize(name);
+        if (wanted.Length == 0) return false;
+        var today = Today();
+        var rows = await (
+                from instrument in dbContext.TradingInstruments.AsNoTracking()
+                join company in dbContext.Companies.AsNoTracking()
+                    on instrument.NormalizedCompanyId equals company.Id into companyRows
+                from company in companyRows.DefaultIfEmpty()
+                where dbContext.OptionContracts.Any(contract =>
+                    contract.UnderlyingInstrumentId == instrument.Id && contract.ExpiryDate >= today)
+                select new { instrument.Symbol, TseSymbol = company == null ? null : company.TseSymbol })
+            .ToListAsync(cancellationToken);
+        return rows.Any(row => PersianSymbolNormalizer.Normalize(row.Symbol) == wanted ||
+                               PersianSymbolNormalizer.Normalize(row.TseSymbol) == wanted);
+    }
+
     public async Task<IReadOnlyList<decimal>> GetUnderlyingDailyClosesAsync(
         string underlyingSymbol, int days, CancellationToken cancellationToken)
     {

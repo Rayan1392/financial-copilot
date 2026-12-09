@@ -1,6 +1,6 @@
 # F196 local test fixes (BUG-140) — design proposal
 
-Status: Proposed — not approved (Gate A + Gate B asked together)
+Status: Approved — Gate A + Gate B approved by the owner 2026-12-09 17:34Z (card «تأیید طرح و برنامه», OQ-463..465 as proposed)
 Feature: `196-option-decision-support` · Layers: backend, frontend · Area: AI, Options
 Branch: `claude/project-thread-b13v9n` → `feature/196-option-decision-support` (no develop merge, no release)
 

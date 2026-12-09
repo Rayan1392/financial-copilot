@@ -226,6 +226,19 @@ public interface IOptionMarketSnapshotReader
     /// <summary>Symbols of underlyings that have at least one unexpired listed option.</summary>
     Task<IReadOnlyList<string>> ListUnderlyingSymbolsAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// BUG-140: whether <paramref name="name"/> (instrument symbol or company TSE symbol, normalized) is an underlying with
+    /// an unexpired listed option. The list above shows one name per underlying (a Latin TSE symbol such as «BMLT» for
+    /// «وبملت»), so readers that know both names override this.
+    /// </summary>
+    async Task<bool> IsListedUnderlyingAsync(string name, CancellationToken cancellationToken)
+    {
+        var wanted = FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(name);
+        if (wanted.Length == 0) return false;
+        var symbols = await ListUnderlyingSymbolsAsync(cancellationToken);
+        return symbols.Any(symbol => FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(symbol) == wanted);
+    }
+
     /// <summary>Daily closing prices of the underlying, oldest first, at most <paramref name="days"/> trading days.</summary>
     Task<IReadOnlyList<decimal>> GetUnderlyingDailyClosesAsync(
         string underlyingSymbol, int days, CancellationToken cancellationToken);

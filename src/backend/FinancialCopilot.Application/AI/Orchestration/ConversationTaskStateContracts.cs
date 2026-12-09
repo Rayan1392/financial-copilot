@@ -357,7 +357,13 @@ public sealed class ConversationDialogueGate(
                     ? OptionComparisonIntentRules.BuildInterpretation(request.Message, handedComparison, capabilityRegistry.Version)
                     : interpreter.Interpret(request.Message, grounding);
             if (handed is not null)
+            {
                 earlyInterpretation = interpretation;
+                // BUG-140: the handed request is this turn's option request, so its inputs (the selection spec: capital,
+                // months, shares) travel in the frame exactly as on the detector path.
+                analyticsRequest = handed.Value.Analytics;
+                optionRequest = handedComparison;
+            }
         }
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         var detectedCapability = request.Context?.InsightEventId is not null
@@ -1245,9 +1251,8 @@ public sealed class ConversationDialogueGate(
 
     private async Task<bool> HasListedOptionsAsync(string subject, CancellationToken cancellationToken)
     {
-        var wanted = FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(subject);
-        var underlyings = await optionMarket!.ListUnderlyingSymbolsAsync(cancellationToken);
-        return underlyings.Any(symbol => FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(symbol) == wanted);
+        // BUG-140: by either name; many underlyings carry a Latin TSE symbol («BMLT» for «وبملت»).
+        return await optionMarket!.IsListedUnderlyingAsync(subject, cancellationToken);
     }
 
     private QueryInterpretation? TryInterpretPeerComparison(AiQueryRequest request)

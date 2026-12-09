@@ -103,9 +103,12 @@ was not run from the cloud.
   (`OptionPractice174WorkerTests.EndOfDay_Failing_DoesNotStopTheLoop`) failing once under load and green 3/3 alone;
   architecture 61 green; card vitest 19 green; browser check green.
 
+- Task 5.4 / G6 (2026-12-09): the owner confirmed the fee table as official; the confirmed settlement version is the
+  code default, so acquisition through exercise is sized and shows the risk after exercise. Trade fee 0.103% comes from
+  BUG-137 on develop.
+
 ## Remaining items
 
-- Task 5.4 / G6: official fee tariff and settlement terms from the owner (the candidate file is only a test fixture).
 - AC-07: production option-chain export for real-chain goldens.
 - Task 1.4: the old hedge/comparison rules still use their own parsers (unchanged on purpose).
 - Live eval (AC-15/AC-23) with a key; staging test (AC-19); staging location is still unknown.

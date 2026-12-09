@@ -6,7 +6,7 @@
   "valuationDate": "2026-11-29",
   "asOf": "2026-11-29T09:00:00+00:00",
   "executable": true,
-  "snapshotId": "b64ed4ff-3079-4d5e-b375-b897171d7f7c",
+  "snapshotId": "4fb370b5-06fe-4489-a6ad-9e7f3128daee",
   "snapshotExpiresAt": "2026-12-29T09:05:00+00:00",
   "question": {
     "goal": "trade_profit",
@@ -267,7 +267,8 @@
           "premiumCost": 143143000.000,
           "stop": "book_depth"
         }
-      ]
+      ],
+      "afterExercise": null
     },
     {
       "symbol": "\u0636\u062E\u0627\u0628\u06311002",
@@ -393,7 +394,8 @@
           "premiumCost": 25025000.000,
           "stop": "book_depth"
         }
-      ]
+      ],
+      "afterExercise": null
     },
     {
       "symbol": "\u0636\u062E\u0627\u0628\u06312001",
@@ -520,7 +522,8 @@
           "premiumCost": 33033000.000,
           "stop": "book_depth"
         }
-      ]
+      ],
+      "afterExercise": null
     },
     {
       "symbol": "\u0636\u062E\u0627\u0628\u06312002",
@@ -646,7 +649,8 @@
           "premiumCost": 36036000.000,
           "stop": "book_depth"
         }
-      ]
+      ],
+      "afterExercise": null
     }
   ],
   "gridMoves": [

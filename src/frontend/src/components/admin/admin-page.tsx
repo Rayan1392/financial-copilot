@@ -418,7 +418,13 @@ export function AdminPage({
               hasPermission(user, adminPermissions.messagesSupport) && (
                 <AdminMessageQueue key={`${user.tenantId}:${user.userId}`} />
               )}
-            {tab === "user-analytics" && <UserAnalyticsPanel />}
+            {tab === "user-analytics" && (
+              <UserAnalyticsPanel
+                tab={onLocationChange ? subTab : undefined}
+                onTabChange={(next) => onLocationChange?.("user-analytics", next)}
+                onOpenUser={openCustomer}
+              />
+            )}
             {tab === "ai-logs" && <AiConversationLogsPanel onOpenUser={openCustomer} />}
             {tab === "help-assistant" && (
               <HelpReviewPage

@@ -6,20 +6,27 @@ import {
   CreditCard,
   Download,
   Filter,
+  LayoutGrid,
+  LineChart,
   LoaderCircle,
   RefreshCw,
   TrendingDown,
   TrendingUp,
+  Table2,
   UserPlus,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  UserAnalyticsCreditsTab,
+  type OpenCreditUser,
+} from "@/components/admin/user-analytics-credits-tab";
 import {
   adminApi,
   type AdminUserAnalyticsCube,
-  type AdminSubscriptionUsersPage,
-  type AdminUserAnalyticsPlanSource,
 } from "@/integrations/financial-copilot/admin-client";
 import {
   buildDrillTree,
@@ -64,21 +71,35 @@ const ghostButtonClass = "text-slate-600 hover:bg-slate-100 hover:text-slate-900
 const outlineButtonClass =
   "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900";
 
-export function UserAnalyticsPanel() {
+export type UserAnalyticsTab = "overview" | "credits" | "analysis" | "trend";
+const TABS: UserAnalyticsTab[] = ["overview", "credits", "analysis", "trend"];
+const toUserAnalyticsTab = (value?: string): UserAnalyticsTab =>
+  TABS.includes(value as UserAnalyticsTab) ? (value as UserAnalyticsTab) : "overview";
+const tabClass =
+  "gap-1.5 rounded-lg px-3 py-1.5 text-sm text-slate-600 data-[state=active]:bg-white data-[state=active]:font-semibold data-[state=active]:text-slate-900 data-[state=active]:shadow-sm";
+
+export function UserAnalyticsPanel({
+  tab,
+  onTabChange,
+  onOpenUser,
+}: {
+  /** The open tab from the URL (`?tab=`); when undefined the panel keeps its own tab. */
+  tab?: string;
+  onTabChange?: (tab: UserAnalyticsTab) => void;
+  onOpenUser?: OpenCreditUser;
+} = {}) {
+  const [localTab, setLocalTab] = useState<UserAnalyticsTab>(() => toUserAnalyticsTab(tab));
+  const activeTab = tab === undefined ? localTab : toUserAnalyticsTab(tab);
+  const selectTab = (next: string) => {
+    const value = toUserAnalyticsTab(next);
+    setLocalTab(value);
+    onTabChange?.(value);
+  };
   const [cube, setCube] = useState<AdminUserAnalyticsCube | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<PeriodKey>("all");
   const [selections, setSelections] = useState<Selections>({});
-  const [selectedPlan, setSelectedPlan] = useState<{ code: string; name: string } | null>(null);
-  const [subscriptionUsers, setSubscriptionUsers] = useState<AdminSubscriptionUsersPage | null>(
-    null,
-  );
-  const [subscriptionUsersLoading, setSubscriptionUsersLoading] = useState(false);
-  const [subscriptionUsersError, setSubscriptionUsersError] = useState<string | null>(null);
-  const [subscriptionUserCursors, setSubscriptionUserCursors] = useState<(string | null)[]>([null]);
-  const [subscriptionUserPageIndex, setSubscriptionUserPageIndex] = useState(0);
-
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -94,45 +115,6 @@ export function UserAnalyticsPanel() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  async function loadSubscriptionUsers(planCode: string, cursor: string | null) {
-    setSubscriptionUsersLoading(true);
-    setSubscriptionUsersError(null);
-    try {
-      setSubscriptionUsers(await adminApi.subscriptionUsers(planCode, { pageSize: 20, cursor }));
-    } catch (reason) {
-      setSubscriptionUsers(null);
-      setSubscriptionUsersError(
-        reason instanceof Error ? reason.message : "دریافت کاربران این اشتراک ناموفق بود.",
-      );
-    } finally {
-      setSubscriptionUsersLoading(false);
-    }
-  }
-
-  function selectSubscriptionPlan(plan: { code: string; name: string }) {
-    setSelectedPlan(plan);
-    setSubscriptionUsers(null);
-    setSubscriptionUserCursors([null]);
-    setSubscriptionUserPageIndex(0);
-    void loadSubscriptionUsers(plan.code, null);
-  }
-
-  function nextSubscriptionUsersPage() {
-    const cursor = subscriptionUsers?.nextCursor;
-    if (!selectedPlan || !cursor) return;
-    const nextIndex = subscriptionUserPageIndex + 1;
-    setSubscriptionUserCursors((cursors) => [...cursors.slice(0, nextIndex), cursor]);
-    setSubscriptionUserPageIndex(nextIndex);
-    void loadSubscriptionUsers(selectedPlan.code, cursor);
-  }
-
-  function previousSubscriptionUsersPage() {
-    if (!selectedPlan || subscriptionUserPageIndex === 0) return;
-    const previousIndex = subscriptionUserPageIndex - 1;
-    setSubscriptionUserPageIndex(previousIndex);
-    void loadSubscriptionUsers(selectedPlan.code, subscriptionUserCursors[previousIndex] ?? null);
-  }
 
   const dimensions = useMemo(
     () =>
@@ -168,14 +150,76 @@ export function UserAnalyticsPanel() {
   ).flatMap(([dimension, codes]) => (codes ?? []).map((code) => ({ dimension, code })));
   const hasFilters = activeFilters.length > 0 || period !== "all";
 
+  const filterBar = cube && (
+    <section
+      aria-label="فیلترهای گزارش"
+      className="sticky top-0 z-10 flex flex-col gap-2 rounded-xl border border-slate-200 bg-white/95 p-2 backdrop-blur sm:p-3"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-slate-500">بازهٔ ثبت‌نام</span>
+        <SegmentedControl
+          label="بازهٔ ثبت‌نام"
+          options={periodOptions}
+          value={period}
+          onChange={setPeriod}
+        />
+        <span className="mx-1 hidden h-5 w-px bg-slate-200 sm:block" aria-hidden />
+        <Filter className="size-4 text-slate-400" aria-hidden />
+        {activeFilters.length === 0 ? (
+          <span className="text-xs text-slate-400">بدون فیلتر — همهٔ کاربران سازمان</span>
+        ) : (
+          activeFilters.map(({ dimension, code }) => (
+            <button
+              key={`${dimension}:${code}`}
+              type="button"
+              onClick={() => toggle(dimension, code)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-900 hover:bg-emerald-100"
+              aria-label={`حذف فیلتر ${dimensionLabels[dimension]}: ${labelOf(dimension, code)}`}
+            >
+              <span className="text-emerald-700/70">{dimensionLabels[dimension]}:</span>
+              {labelOf(dimension, code)}
+              <X className="size-3" />
+            </button>
+          ))
+        )}
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSelections({});
+              setPeriod("all");
+            }}
+            className="mr-auto text-xs font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline"
+          >
+            پاک کردن همهٔ فیلترها
+          </button>
+        )}
+      </div>
+      {period !== "all" && (
+        <p className="text-[11px] text-slate-400">
+          با انتخاب بازه، فقط کاربرانی شمرده می‌شوند که در آن بازه ثبت‌نام کرده‌اند و تاریخ
+          ثبت‌نامشان ثبت شده است.
+        </p>
+      )}
+    </section>
+  );
+
   return (
-    <div dir="rtl" className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div dir="rtl" className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">تحلیل کاربران</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            روی هر میله، ردیف یا خانهٔ جدول کلیک کنید تا کل گزارش روی همان بخش فیلتر و جزئی‌تر شود.
-          </p>
+          <h2 className="text-lg font-bold text-slate-900">آمار کاربران</h2>
+          {cube && (
+            <p className="text-xs text-slate-500">
+              داده تا{" "}
+              {new Intl.DateTimeFormat("fa-IR", {
+                dateStyle: "medium",
+                timeStyle: "short",
+                timeZone: cube.reportingTimeZone,
+              }).format(new Date(cube.asOfUtc))}{" "}
+              · {number(sumUsers(cube.cells))} کاربر
+            </p>
+          )}
         </div>
         <Button
           variant="outline"
@@ -206,274 +250,104 @@ export function UserAnalyticsPanel() {
       )}
 
       {cube && (
-        <>
-          <section
-            aria-label="فیلترهای گزارش"
-            className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs font-medium text-slate-500">بازهٔ ثبت‌نام</span>
-              <SegmentedControl
-                label="بازهٔ ثبت‌نام"
-                options={periodOptions}
-                value={period}
-                onChange={setPeriod}
-              />
-              <span className="text-[11px] text-slate-400">
-                داده تا{" "}
-                {new Intl.DateTimeFormat("fa-IR", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }).format(new Date(cube.asOfUtc))}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Filter className="size-4 text-slate-400" aria-hidden />
-              {activeFilters.length === 0 ? (
-                <span className="text-xs text-slate-400">بدون فیلتر — همهٔ کاربران سازمان</span>
-              ) : (
-                activeFilters.map(({ dimension, code }) => (
-                  <button
-                    key={`${dimension}:${code}`}
-                    type="button"
-                    onClick={() => toggle(dimension, code)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-900 hover:bg-emerald-100"
-                    aria-label={`حذف فیلتر ${dimensionLabels[dimension]}: ${labelOf(dimension, code)}`}
-                  >
-                    <span className="text-emerald-700/70">{dimensionLabels[dimension]}:</span>
-                    {labelOf(dimension, code)}
-                    <X className="size-3" />
-                  </button>
-                ))
+        <Tabs value={activeTab} onValueChange={selectTab} dir="rtl" className="min-w-0">
+          <div className="-mx-1 overflow-x-auto px-1 pb-1">
+            <TabsList
+              aria-label="بخش‌های آمار کاربران"
+              className="h-auto w-max gap-1 rounded-xl bg-slate-200/70 p-1"
+            >
+              <TabsTrigger value="overview" className={tabClass}>
+                <LayoutGrid className="size-4" aria-hidden /> نمای کلی
+              </TabsTrigger>
+              <TabsTrigger value="credits" className={tabClass}>
+                <Wallet className="size-4" aria-hidden /> اشتراک و اعتبار
+              </TabsTrigger>
+              <TabsTrigger value="analysis" className={tabClass}>
+                <Table2 className="size-4" aria-hidden /> تحلیل چندبعدی
+              </TabsTrigger>
+              <TabsTrigger value="trend" className={tabClass}>
+                <LineChart className="size-4" aria-hidden /> روند
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <TabsContent value="overview" className="mt-3 space-y-3">
+            {filterBar}
+            <KpiRow
+              cube={cube}
+              filtered={filtered}
+              selections={selections}
+              period={period}
+              today={today}
+            />
+            <section aria-label="تفکیک‌ها" className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
+              {ALL_DIMENSIONS.map((dimension) =>
+                dimension === "plan" && !cube.subscriptionBreakdownAvailable ? (
+                  <Card key={dimension} title="به تفکیک اشتراک">
+                    <p className="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800">
+                      برای مشاهدهٔ تفکیک اشتراک، مجوز «خواندن اشتراک‌ها» لازم است.
+                    </p>
+                  </Card>
+                ) : (
+                  <SlicerCard
+                    key={dimension}
+                    dimension={dimension}
+                    values={valuesFor(dimension)}
+                    counts={countBy(
+                      filterCells(cube.cells, selections, range, dimension),
+                      dimension,
+                    )}
+                    selected={selections[dimension] ?? []}
+                    onToggle={(code) => toggle(dimension, code)}
+                  />
+                ),
               )}
-              {hasFilters && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelections({});
-                    setPeriod("all");
-                  }}
-                  className="mr-auto text-xs font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline"
-                >
-                  پاک کردن همهٔ فیلترها
-                </button>
-              )}
-            </div>
-            {period !== "all" && (
-              <p className="text-[11px] text-slate-400">
-                با انتخاب بازه، فقط کاربرانی شمرده می‌شوند که در آن بازه ثبت‌نام کرده‌اند و تاریخ
-                ثبت‌نامشان ثبت شده است.
+            </section>
+            <p className="text-[11px] text-slate-400">
+              روی هر میله یا ردیف کلیک کنید تا نمای کلی، تحلیل چندبعدی و روند روی همان بخش فیلتر
+              شوند.
+            </p>
+          </TabsContent>
+
+          <TabsContent value="credits" className="mt-3">
+            {cube.subscriptionBreakdownAvailable ? (
+              <UserAnalyticsCreditsTab timeZone={cube.reportingTimeZone} onOpenUser={onOpenUser} />
+            ) : (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                برای دیدن اشتراک و اعتبار کاربران، مجوز «خواندن اشتراک‌ها» لازم است.
               </p>
             )}
-          </section>
+          </TabsContent>
 
-          <KpiRow
-            cube={cube}
-            filtered={filtered}
-            selections={selections}
-            period={period}
-            today={today}
-          />
+          <TabsContent value="analysis" className="mt-3 space-y-3">
+            {filterBar}
+            <div className="grid min-w-0 gap-3 2xl:grid-cols-2">
+              <DrillDownSection
+                cells={filtered}
+                dimensions={dimensions}
+                valuesFor={valuesFor}
+                onApply={drill}
+              />
+              <PivotSection
+                cells={filtered}
+                dimensions={dimensions}
+                valuesFor={valuesFor}
+                onDrill={drill}
+              />
+            </div>
+          </TabsContent>
 
-          <section aria-label="تفکیک‌ها" className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
-            {ALL_DIMENSIONS.map((dimension) =>
-              dimension === "plan" && !cube.subscriptionBreakdownAvailable ? (
-                <Card key={dimension} title="به تفکیک اشتراک">
-                  <p className="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800">
-                    برای مشاهدهٔ تفکیک اشتراک، مجوز «خواندن اشتراک‌ها» لازم است.
-                  </p>
-                </Card>
-              ) : (
-                <SlicerCard
-                  key={dimension}
-                  dimension={dimension}
-                  values={valuesFor(dimension)}
-                  counts={countBy(filterCells(cube.cells, selections, range, dimension), dimension)}
-                  selected={selections[dimension] ?? []}
-                  onToggle={(code) => toggle(dimension, code)}
-                />
-              ),
-            )}
-          </section>
-
-          {cube.subscriptionBreakdownAvailable && (
-            <Card
-              title="کاربران دارای اشتراک فعال"
-              subtitle="یک طرح را انتخاب کنید تا فهرست کاربران و تاریخ فعال‌سازی را ببینید."
-            >
-              <div className="flex flex-wrap gap-2">
-                {cube.plans.map((plan) => {
-                  const count = sumUsers(cube.cells.filter((cell) => cell.plan === plan.code));
-                  const bySource = planSourceCounts(cube.planSources ?? [], plan.code);
-                  const isSelected = selectedPlan?.code === plan.code;
-                  return (
-                    <button
-                      key={plan.code}
-                      type="button"
-                      disabled={subscriptionUsersLoading}
-                      onClick={() => selectSubscriptionPlan(plan)}
-                      aria-pressed={isSelected}
-                      className={`rounded-xl border px-3 py-2 text-right transition-colors disabled:opacity-60 ${
-                        isSelected
-                          ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <span className="block text-sm font-semibold">{plan.name}</span>
-                      <span className="mt-1 block text-xs text-slate-500">
-                        {number(count)} کاربر · مشاهدهٔ فهرست
-                      </span>
-                      {count > 0 && (
-                        <span className="mt-0.5 block text-[11px] text-slate-400">
-                          {PLAN_SOURCE_LABELS.tahlilapp} {number(bySource.tahlilapp)} ·{" "}
-                          {PLAN_SOURCE_LABELS.manual} {number(bySource.manual)}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {selectedPlan && (
-                <div className="mt-4 border-t border-slate-100 pt-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-sm font-semibold text-slate-800">
-                      کاربران طرح {selectedPlan.name}
-                    </h4>
-                    {subscriptionUsers && (
-                      <span className="text-xs text-slate-500">
-                        زمان مبنا: {new Date(subscriptionUsers.asOfUtc).toLocaleString("fa-IR")}
-                      </span>
-                    )}
-                  </div>
-                  {subscriptionUsersLoading && (
-                    <div
-                      className="flex items-center gap-2 py-3 text-sm text-slate-500"
-                      role="status"
-                    >
-                      <LoaderCircle className="size-4 animate-spin" /> در حال بارگذاری کاربران...
-                    </div>
-                  )}
-                  {subscriptionUsersError && (
-                    <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">
-                      {subscriptionUsersError}
-                    </p>
-                  )}
-                  {subscriptionUsers && !subscriptionUsersLoading && (
-                    <>
-                      {subscriptionUsers.items.length ? (
-                        <div className="overflow-x-auto rounded-xl border border-slate-200">
-                          <table className="w-full min-w-[620px] text-right text-sm">
-                            <thead className="bg-slate-50 text-xs text-slate-500">
-                              <tr>
-                                <th className="px-3 py-2.5 font-medium">کاربر</th>
-                                <th className="px-3 py-2.5 font-medium">وضعیت حساب</th>
-                                <th className="px-3 py-2.5 font-medium">تاریخ فعال‌سازی</th>
-                                <th className="px-3 py-2.5 font-medium">منبع</th>
-                                <th className="px-3 py-2.5 font-medium">آخرین همگام‌سازی</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                              {subscriptionUsers.items.map((item) => (
-                                <tr key={item.customerAccountId}>
-                                  <td className="px-3 py-2.5">
-                                    <span className="block font-medium text-slate-800">
-                                      {item.displayName || "نام ثبت نشده"}
-                                    </span>
-                                    <span
-                                      dir="ltr"
-                                      className="mt-0.5 block text-left text-xs text-slate-500"
-                                    >
-                                      {item.email || item.userId}
-                                    </span>
-                                  </td>
-                                  <td className="px-3 py-2.5 text-xs text-slate-600">
-                                    {item.isLockedOut
-                                      ? "قفل‌شده"
-                                      : item.isEnabled
-                                        ? "فعال"
-                                        : "غیرفعال"}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-xs text-slate-600">
-                                    {item.effectiveFromUtc
-                                      ? new Date(item.effectiveFromUtc).toLocaleString("fa-IR", {
-                                          timeZone: cube.reportingTimeZone,
-                                        })
-                                      : "نامشخص"}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-xs text-slate-600">
-                                    {PLAN_SOURCE_LABELS[item.source] ?? item.source}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-xs text-slate-600">
-                                    {item.lastExternalSyncAtUtc
-                                      ? new Date(item.lastExternalSyncAtUtc).toLocaleString(
-                                          "fa-IR",
-                                          {
-                                            timeZone: cube.reportingTimeZone,
-                                          },
-                                        )
-                                      : "—"}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      ) : (
-                        <p className="py-4 text-center text-sm text-slate-500">
-                          کاربری با این اشتراک فعال پیدا نشد.
-                        </p>
-                      )}
-                      <div className="mt-3 flex items-center justify-between gap-3 text-xs text-slate-500">
-                        <span>صفحه {number(subscriptionUserPageIndex + 1)}</span>
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="rounded-lg"
-                            disabled={subscriptionUsersLoading || subscriptionUserPageIndex === 0}
-                            onClick={previousSubscriptionUsersPage}
-                          >
-                            صفحهٔ قبل
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="rounded-lg"
-                            disabled={subscriptionUsersLoading || !subscriptionUsers.hasMore}
-                            onClick={nextSubscriptionUsersPage}
-                          >
-                            صفحهٔ بعد
-                          </Button>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-            </Card>
-          )}
-
-          <DrillDownSection
-            cells={filtered}
-            dimensions={dimensions}
-            valuesFor={valuesFor}
-            onApply={drill}
-          />
-          <PivotSection
-            cells={filtered}
-            dimensions={dimensions}
-            valuesFor={valuesFor}
-            onDrill={drill}
-          />
-          <TrendSection
-            cells={filtered}
-            dimensions={dimensions}
-            valuesFor={valuesFor}
-            range={range}
-            today={today}
-          />
-        </>
+          <TabsContent value="trend" className="mt-3 space-y-3">
+            {filterBar}
+            <TrendSection
+              cells={filtered}
+              dimensions={dimensions}
+              valuesFor={valuesFor}
+              range={range}
+              today={today}
+            />
+          </TabsContent>
+        </Tabs>
       )}
     </div>
   );
@@ -1350,18 +1224,4 @@ function TrendSection({
       )}
     </Card>
   );
-}
-
-/** Persian labels of the plan sources the server reports (BUG-111). */
-const PLAN_SOURCE_LABELS: Record<string, string> = { tahlilapp: "تحلیل‌اپ", manual: "دستی" };
-
-/** Users of one plan split by source, so TahlilApp sales can be reconciled apart from manual grants. */
-function planSourceCounts(planSources: AdminUserAnalyticsPlanSource[], plan: string) {
-  const counts = { tahlilapp: 0, manual: 0 };
-  for (const item of planSources) {
-    if (item.plan !== plan) continue;
-    if (item.source === "tahlilapp") counts.tahlilapp += item.users;
-    else counts.manual += item.users;
-  }
-  return counts;
 }

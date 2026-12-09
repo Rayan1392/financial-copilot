@@ -100,6 +100,9 @@ public interface IShareholdingSnapshotStore
     /// </summary>
     Task<IReadOnlySet<long>> ListHeldThroughAsync(DateOnly session, CancellationToken cancellationToken);
 
+    /// <summary>BUG-138: the shares that have at least one stored snapshot; a waiting-only follow-up reads only these.</summary>
+    Task<IReadOnlySet<long>> ListListedAsync(CancellationToken cancellationToken);
+
     /// <summary>The two newest snapshots, newest first (zero, one or two), and the dates of all snapshots, newest first.</summary>
     Task<(IReadOnlyList<StoredShareholdingList> Latest, IReadOnlyList<DateOnly> Dates)> GetHistoryAsync(
         long instrumentCode, int maximumDates, CancellationToken cancellationToken);

@@ -120,6 +120,27 @@ public sealed class MajorShareholders181PostgreSqlTests(PostgreSqlIntegrationFix
     }
 
     [SkippableFact]
+    public async Task Snapshots_ListListed_NamesEveryShareWithAStoredList_Once()
+    {
+        // BUG-138: a waiting-only follow-up reads only shares that have a stored list.
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateContext();
+        var foolad = Instrument(AddInstrument(db, 1, "فولاد", "IRO1FOLD0009"), 1);
+        AddInstrument(db, 2, "شپنا", "IRO1PNES0001");
+        await db.SaveChangesAsync();
+        var store = new EfCoreShareholdingSnapshotStore(db);
+        Assert.Empty(await store.ListListedAsync(default));
+
+        await store.ApplyAsync(Write(foolad, Tuesday.AddDays(-1), ShareholdingSnapshotAction.Insert,
+            ShareholderList.From([new("الف", 100, 5m)])), default);
+        await store.ApplyAsync(Write(foolad, Tuesday, ShareholdingSnapshotAction.Insert,
+            ShareholderList.From([new("الف", 200, 10m)])), default);
+
+        var listed = await store.ListListedAsync(default);
+        Assert.Equal(1L, Assert.Single(listed));
+    }
+
+    [SkippableFact]
     public async Task TheConfirmedSessionMigration_AddsOneNullableColumn_AndReverts()
     {
         await using var database = await fixture.CreateDatabaseAsync();

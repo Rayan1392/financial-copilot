@@ -127,6 +127,9 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
   validation per contract/date; **owner confirms the values** before this task is ticked.
   [~] Engine + config done (`OptionSelection:SettlementTerms`, empty by default → acquisition sizing not executable).
   Instruction 1397 in `references/`; it gives settlement rules but no rates. Waiting for the owner's confirmed values.
+  2026-12-09: owner sent `references/option-fees-candidate.md` (status PendingOfficialVerification: trade 0.00103 TSE /
+  0.00102 IFB buy, exercise 0.0005 of strike, transfer tax 0.005 seller, ETF 0). Its fixture is a test
+  (`OptionFeeCandidate196Tests`); config stays empty until official tariff + owner approval.
 - [x] 5.5 `SpendingLimits` (C8) + `BudgetFill` for `trade_profit` and `acquire_underlying` (exercise cash inside the limit;
   put delivery checked against holding); binding limit named.
 - [x] 5.6 `ContractSelector`: eligibility with counted reasons, liquidity floor, objective leaders, fit order, |Δ| < 0.10

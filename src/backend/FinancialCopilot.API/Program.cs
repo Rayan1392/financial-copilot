@@ -200,6 +200,11 @@ builder.Services.AddRateLimiter(options =>
             context,
             context.RequestServices.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>().BurstPerMinute));
     options.AddPolicy(
+        RateLimitPolicies.OptionSelectionRecalculate,
+        context => RateLimitPolicies.OptionSelectionRecalculations(
+            context,
+            context.RequestServices.GetRequiredService<FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionOptions>().RecalculationsPerMinute));
+    options.AddPolicy(
         RateLimitPolicies.AuthenticatedActor,
         context => RateLimitPolicies.Partition(
             context,

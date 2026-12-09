@@ -15,6 +15,23 @@ public static class RateLimitPolicies
     /// <summary>Feature 194: the help assistant's burst limit per signed-in user (HelpAssistant:BurstPerMinute).</summary>
     public const string HelpAssistant = "HelpAssistant";
 
+    /// <summary>Feature 196 C4: the card's recalculations per signed-in user (OptionSelection:RecalculationsPerMinute).</summary>
+    public const string OptionSelectionRecalculate = "OptionSelectionRecalculate";
+
+    public static RateLimitPartition<string> OptionSelectionRecalculations(HttpContext context, int permitPerMinute)
+    {
+        var tenant = context.User.FindFirstValue(FinancialCopilotClaimTypes.TenantId);
+        var user = context.User.FindFirstValue("sub") ?? context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return RateLimitPartition.GetFixedWindowLimiter($"option-selection:{tenant}:{user}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitPerMinute,
+                QueueLimit = 0,
+                Window = TimeSpan.FromMinutes(1),
+                AutoReplenishment = true
+            });
+    }
+
     public static RateLimitPartition<string> HelpAssistantBurst(HttpContext context, int permitPerMinute)
     {
         var tenant = context.User.FindFirstValue(FinancialCopilotClaimTypes.TenantId);

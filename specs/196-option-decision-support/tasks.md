@@ -161,11 +161,14 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 
 #### 8. Recalculation endpoint (C4)
 
-- [ ] 8.1 `POST …/messages/{messageId}/option-selection/recalculate` beside `OptionAnswerRefreshController`: owner check
+- [x] 8.1 `POST …/messages/{messageId}/option-selection/recalculate` beside `OptionAnswerRefreshController`: owner check
   (404 otherwise), snapshot from the message, bounds validation, rate limit, redacted logging, full engine rerun,
   `executable`/simulation label by snapshot freshness.
-- [ ] 8.2 Integration tests: owner/non-owner, expired snapshot, non-current snapshot simulation label, leader change,
+- [x] 8.2 Integration tests: owner/non-owner, expired snapshot, non-current snapshot simulation label, leader change,
   rate limit, no inputs in logs.
+  Done as use-case unit tests (`OptionSelection196RecalculationTests`: owner, expired, simulation after 15 min, leader
+  change, bounds, switch, no-selection message) + endpoint tests (`OptionSelection196RecalculateEndpointTests`: status
+  codes, own rate limit, body not logged). Expired = 410 Gone.
 
 #### 9. Web and mobile card
 

@@ -152,6 +152,8 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreOptionSelectionSnapshotStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionUseCase,
             FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionRecalculationUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionRecalculationUseCase>();
         // Feature 172: the daily option analytics snapshot, its backfill and the stored history behind them.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionDailyAnalyticsStore,
             FinancialCopilot.Infrastructure.Financial.Options.EfCoreOptionDailyAnalyticsStore>();

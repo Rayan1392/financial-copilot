@@ -506,7 +506,15 @@ public class UsageBasedCreditBillingApiFactory : ScannerExecutionApiFactory
             ["Billing:UsageBasedCredits:ModelPrices:2:InputPerMillionTokens"] = "10",
             ["Billing:UsageBasedCredits:ModelPrices:2:CachedInputPerMillionTokens"] = "1",
             ["Billing:UsageBasedCredits:ModelPrices:2:OutputPerMillionTokens"] = "40",
-            ["Billing:UsageBasedCredits:ModelPrices:2:PricingConfidence"] = "VERIFIED_CONTRACT"
+            ["Billing:UsageBasedCredits:ModelPrices:2:PricingConfidence"] = "VERIFIED_CONTRACT",
+            // appsettings.json lists five model prices (Feature 195 added the Arvan routes). Enforced mode requires
+            // every price to be a verified contract, so the indexes this factory does not use are replaced too.
+            ["Billing:UsageBasedCredits:ModelPrices:3:ProviderKey"] = "UnusedTestProvider",
+            ["Billing:UsageBasedCredits:ModelPrices:3:ModelKey"] = "unused-model-3",
+            ["Billing:UsageBasedCredits:ModelPrices:3:PricingConfidence"] = "VERIFIED_CONTRACT",
+            ["Billing:UsageBasedCredits:ModelPrices:4:ProviderKey"] = "UnusedTestProvider",
+            ["Billing:UsageBasedCredits:ModelPrices:4:ModelKey"] = "unused-model-4",
+            ["Billing:UsageBasedCredits:ModelPrices:4:PricingConfidence"] = "VERIFIED_CONTRACT"
         }));
         builder.ConfigureTestServices(services =>
         {

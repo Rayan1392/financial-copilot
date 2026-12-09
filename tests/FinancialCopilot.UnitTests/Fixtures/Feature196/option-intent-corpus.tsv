@@ -1,0 +1,215 @@
+id	section	active_capability	question	in_domain	complex	primary	money	shares	months	known
+q001	owner	-	با سرمایه یک میلیارد تومان، برای خرید اختیار معامله در سهم اهرم با سررسید برج ۹، کدام قرارداد رو پیشنهاد میدی؟	1	1	contract_selection	total_capital=10000000000	-	9	-
+q002	owner	-	اختیارهای خرید اهرم را نشان بده.	1	0	chain_view	-	-	-	-
+q003	owner	-	با یک میلیارد تومان کدام اختیار اهرم برای سررسید آذر مناسب است؟	1	1	contract_selection	unresolved=10000000000	-	9	-
+q004	owner	-	اگر اهرم تا سررسید ۱۵ درصد رشد کند کدام اختیار بیشترین بازده را دارد؟	1	1	contract_selection	-	-	-	fallback_miss
+q005	owner	-	کدام اختیار خودرو نسبت به ارزش تئوریک ارزان‌تر است؟	1	1	contract_selection	-	-	-	fallback_miss
+q006	owner	option_comparison	با ۵۰۰ میلیون تومان و حداکثر تحمل ۵۰ میلیون تومان زیان چه گزینه‌هایی دارم؟	1	1	-	unresolved=5000000000;max_loss=500000000	-	-	fallback_miss
+q007	owner	-	برای ۲۰۰ هزار سهم وبملت پوشش ریسک انجام بده.	1	0	hedge	-	200000	-	-
+q008	owner	-	برای ۱۰ هزار سهم اهرم بهترین Covered Call را پیدا کن.	1	1	covered_call	-	10000	-	fallback_miss
+q009	owner	-	اختیارم را بفروشم یا اعمال فیزیکی کنم؟	1	1	exercise_or_sell	-	-	-	-
+q010	owner	option_comparison	همین تحلیل را برای سررسید بعدی انجام بده.	1	1	-	-	-	-	-
+q011	owner	option_comparison	حالا با فرض رشد ۱۰ درصدی مقایسه کن.	1	1	-	-	-	-	-
+q012	selection_money	-	با سرمایه یک میلیارد تومان کدام اختیار خرید اهرم با سررسید برج ۹ مناسب‌تر است؟	1	1	contract_selection	total_capital=10000000000	-	9	-
+q013	selection_money	-	با بودجه ۵۰۰ میلیون تومان برای خرید اختیار وبملت سررسید آذر چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=5000000000	-	9	-
+q014	selection_money	-	با ۲۰۰ میلیون تومان کدوم آپشن فملی رو برای دی بخرم؟	1	1	contract_selection	unresolved=2000000000	-	10	-
+q015	selection_money	-	با سرمایه ۱ میلیون و ۹۰۰ هزار تومان کدام اختیار خرید خساپا با سررسید ماه ۱۲ مناسب‌تر است؟	1	1	contract_selection	total_capital=19000000	-	12	-
+q016	selection_money	-	با بودجه دو و نیم میلیارد ریال برای خرید اختیار شستا سررسید اسفند چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=2500000000	-	12	-
+q017	selection_money	-	با ۳۰۰,۰۰۰,۰۰۰ ریال کدوم آپشن اخابر رو برای برج ۹ بخرم؟	1	1	contract_selection	unresolved=300000000	-	9	-
+q018	selection_money	-	با سرمایه ۱.۵ میلیارد تومان کدام اختیار خرید خودرو با سررسید آذر مناسب‌تر است؟	1	1	contract_selection	total_capital=15000000000	-	9	-
+q019	selection_money	-	با بودجه صد میلیون تومان برای خرید اختیار اهرم سررسید دی چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=1000000000	-	10	-
+q020	selection_money	-	با یک میلیارد تومان کدوم آپشن وبملت رو برای ماه ۱۲ بخرم؟	1	1	contract_selection	unresolved=10000000000	-	12	-
+q021	selection_money	-	با سرمایه ۵۰۰ میلیون تومان کدام اختیار خرید فملی با سررسید اسفند مناسب‌تر است؟	1	1	contract_selection	total_capital=5000000000	-	12	-
+q022	selection_money	-	با بودجه ۲۰۰ میلیون تومان برای خرید اختیار خساپا سررسید برج ۹ چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=2000000000	-	9	-
+q023	selection_money	-	با ۱ میلیون و ۹۰۰ هزار تومان کدوم آپشن شستا رو برای آذر بخرم؟	1	1	contract_selection	unresolved=19000000	-	9	-
+q024	selection_money	-	با سرمایه دو و نیم میلیارد ریال کدام اختیار خرید اخابر با سررسید دی مناسب‌تر است؟	1	1	contract_selection	total_capital=2500000000	-	10	-
+q025	selection_money	-	با بودجه ۳۰۰,۰۰۰,۰۰۰ ریال برای خرید اختیار خودرو سررسید ماه ۱۲ چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=300000000	-	12	-
+q026	selection_money	-	با ۱.۵ میلیارد تومان کدوم آپشن اهرم رو برای اسفند بخرم؟	1	1	contract_selection	unresolved=15000000000	-	12	-
+q027	selection_money	-	با سرمایه صد میلیون تومان کدام اختیار خرید وبملت با سررسید برج ۹ مناسب‌تر است؟	1	1	contract_selection	total_capital=1000000000	-	9	-
+q028	selection_money	-	با بودجه یک میلیارد تومان برای خرید اختیار فملی سررسید آذر چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=10000000000	-	9	-
+q029	selection_money	-	با ۵۰۰ میلیون تومان کدوم آپشن خساپا رو برای دی بخرم؟	1	1	contract_selection	unresolved=5000000000	-	10	-
+q030	selection_money	-	با سرمایه ۲۰۰ میلیون تومان کدام اختیار خرید شستا با سررسید ماه ۱۲ مناسب‌تر است؟	1	1	contract_selection	total_capital=2000000000	-	12	-
+q031	selection_money	-	با بودجه ۱ میلیون و ۹۰۰ هزار تومان برای خرید اختیار اخابر سررسید اسفند چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=19000000	-	12	-
+q032	selection_money	-	با دو و نیم میلیارد ریال کدوم آپشن خودرو رو برای برج ۹ بخرم؟	1	1	contract_selection	unresolved=2500000000	-	9	-
+q033	selection_money	-	با سرمایه ۳۰۰,۰۰۰,۰۰۰ ریال کدام اختیار خرید اهرم با سررسید آذر مناسب‌تر است؟	1	1	contract_selection	total_capital=300000000	-	9	-
+q034	selection_money	-	با بودجه ۱.۵ میلیارد تومان برای خرید اختیار وبملت سررسید دی چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=15000000000	-	10	-
+q035	selection_money	-	با صد میلیون تومان کدوم آپشن فملی رو برای ماه ۱۲ بخرم؟	1	1	contract_selection	unresolved=1000000000	-	12	-
+q036	selection_money	-	با سرمایه یک میلیارد تومان کدام اختیار خرید خساپا با سررسید اسفند مناسب‌تر است؟	1	1	contract_selection	total_capital=10000000000	-	12	-
+q037	selection_money	-	با بودجه ۵۰۰ میلیون تومان برای خرید اختیار شستا سررسید برج ۹ چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=5000000000	-	9	-
+q038	selection_money	-	با ۲۰۰ میلیون تومان کدوم آپشن اخابر رو برای آذر بخرم؟	1	1	contract_selection	unresolved=2000000000	-	9	-
+q039	selection_money	-	با سرمایه ۱ میلیون و ۹۰۰ هزار تومان کدام اختیار خرید خودرو با سررسید دی مناسب‌تر است؟	1	1	contract_selection	total_capital=19000000	-	10	-
+q040	selection_money	-	با بودجه دو و نیم میلیارد ریال برای خرید اختیار اهرم سررسید ماه ۱۲ چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=2500000000	-	12	-
+q041	selection_money	-	با ۳۰۰,۰۰۰,۰۰۰ ریال کدوم آپشن وبملت رو برای اسفند بخرم؟	1	1	contract_selection	unresolved=300000000	-	12	-
+q042	selection_money	-	با سرمایه ۱.۵ میلیارد تومان کدام اختیار خرید فملی با سررسید برج ۹ مناسب‌تر است؟	1	1	contract_selection	total_capital=15000000000	-	9	-
+q043	selection_money	-	با بودجه صد میلیون تومان برای خرید اختیار خساپا سررسید آذر چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=1000000000	-	9	-
+q044	selection_money	-	با یک میلیارد تومان کدوم آپشن شستا رو برای دی بخرم؟	1	1	contract_selection	unresolved=10000000000	-	10	-
+q045	selection_money	-	با سرمایه ۵۰۰ میلیون تومان کدام اختیار خرید اخابر با سررسید ماه ۱۲ مناسب‌تر است؟	1	1	contract_selection	total_capital=5000000000	-	12	-
+q046	selection_money	-	با بودجه ۲۰۰ میلیون تومان برای خرید اختیار خودرو سررسید اسفند چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=2000000000	-	12	-
+q047	selection_money	-	با ۱ میلیون و ۹۰۰ هزار تومان کدوم آپشن اهرم رو برای برج ۹ بخرم؟	1	1	contract_selection	unresolved=19000000	-	9	-
+q048	selection_money	-	با سرمایه دو و نیم میلیارد ریال کدام اختیار خرید وبملت با سررسید آذر مناسب‌تر است؟	1	1	contract_selection	total_capital=2500000000	-	9	-
+q049	selection_money	-	با بودجه ۳۰۰,۰۰۰,۰۰۰ ریال برای خرید اختیار فملی سررسید دی چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=300000000	-	10	-
+q050	selection_money	-	با ۱.۵ میلیارد تومان کدوم آپشن خساپا رو برای ماه ۱۲ بخرم؟	1	1	contract_selection	unresolved=15000000000	-	12	-
+q051	selection_money	-	با سرمایه صد میلیون تومان کدام اختیار خرید شستا با سررسید اسفند مناسب‌تر است؟	1	1	contract_selection	total_capital=1000000000	-	12	-
+q052	selection_money	-	با بودجه یک میلیارد تومان برای خرید اختیار اخابر سررسید برج ۹ چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=10000000000	-	9	-
+q053	selection_money	-	با ۵۰۰ میلیون تومان کدوم آپشن خودرو رو برای آذر بخرم؟	1	1	contract_selection	unresolved=5000000000	-	9	-
+q054	selection_money	-	با سرمایه ۲۰۰ میلیون تومان کدام اختیار خرید اهرم با سررسید دی مناسب‌تر است؟	1	1	contract_selection	total_capital=2000000000	-	10	-
+q055	selection_money	-	با بودجه ۱ میلیون و ۹۰۰ هزار تومان برای خرید اختیار وبملت سررسید ماه ۱۲ چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=19000000	-	12	-
+q056	selection_money	-	با دو و نیم میلیارد ریال کدوم آپشن فملی رو برای اسفند بخرم؟	1	1	contract_selection	unresolved=2500000000	-	12	-
+q057	selection_money	-	با سرمایه ۳۰۰,۰۰۰,۰۰۰ ریال کدام اختیار خرید خساپا با سررسید برج ۹ مناسب‌تر است؟	1	1	contract_selection	total_capital=300000000	-	9	-
+q058	selection_money	-	با بودجه ۱.۵ میلیارد تومان برای خرید اختیار شستا سررسید آذر چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=15000000000	-	9	-
+q059	selection_money	-	با صد میلیون تومان کدوم آپشن اخابر رو برای دی بخرم؟	1	1	contract_selection	unresolved=1000000000	-	10	-
+q060	selection_money	-	با سرمایه یک میلیارد تومان کدام اختیار خرید خودرو با سررسید ماه ۱۲ مناسب‌تر است؟	1	1	contract_selection	total_capital=10000000000	-	12	-
+q061	selection_money	-	با بودجه ۵۰۰ میلیون تومان برای خرید اختیار اهرم سررسید اسفند چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=5000000000	-	12	-
+q062	selection_money	-	با ۲۰۰ میلیون تومان کدوم آپشن وبملت رو برای برج ۹ بخرم؟	1	1	contract_selection	unresolved=2000000000	-	9	-
+q063	selection_money	-	با سرمایه ۱ میلیون و ۹۰۰ هزار تومان کدام اختیار خرید فملی با سررسید آذر مناسب‌تر است؟	1	1	contract_selection	total_capital=19000000	-	9	-
+q064	selection_money	-	با بودجه دو و نیم میلیارد ریال برای خرید اختیار خساپا سررسید دی چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=2500000000	-	10	-
+q065	selection_money	-	با ۳۰۰,۰۰۰,۰۰۰ ریال کدوم آپشن شستا رو برای ماه ۱۲ بخرم؟	1	1	contract_selection	unresolved=300000000	-	12	-
+q066	selection_money	-	با سرمایه ۱.۵ میلیارد تومان کدام اختیار خرید اخابر با سررسید اسفند مناسب‌تر است؟	1	1	contract_selection	total_capital=15000000000	-	12	-
+q067	selection_money	-	با بودجه صد میلیون تومان برای خرید اختیار خودرو سررسید برج ۹ چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=1000000000	-	9	-
+q068	selection_money	-	با یک میلیارد تومان کدوم آپشن اهرم رو برای آذر بخرم؟	1	1	contract_selection	unresolved=10000000000	-	9	-
+q069	selection_money	-	با سرمایه ۵۰۰ میلیون تومان کدام اختیار خرید وبملت با سررسید دی مناسب‌تر است؟	1	1	contract_selection	total_capital=5000000000	-	10	-
+q070	selection_money	-	با بودجه ۲۰۰ میلیون تومان برای خرید اختیار فملی سررسید ماه ۱۲ چه قراردادی پیشنهاد میدی	1	1	contract_selection	option_budget=2000000000	-	12	-
+q071	selection_money	-	با ۱ میلیون و ۹۰۰ هزار تومان کدوم آپشن خساپا رو برای اسفند بخرم؟	1	1	contract_selection	unresolved=19000000	-	12	-
+q072	unit_missing	-	با بودجه ۵۰ میلیون کدام اختیار خرید اهرم مناسب است	1	1	contract_selection	unresolved=-	-	-	-
+q073	unit_missing	-	با بودجه ۵۰ میلیون کدام اختیار خرید وبملت مناسب است	1	1	contract_selection	unresolved=-	-	-	-
+q074	unit_missing	-	با بودجه ۵۰ میلیون کدام اختیار خرید فملی مناسب است	1	1	contract_selection	unresolved=-	-	-	-
+q075	unit_missing	-	با بودجه ۵۰ میلیون کدام اختیار خرید خساپا مناسب است	1	1	contract_selection	unresolved=-	-	-	-
+q076	unit_missing	-	با بودجه ۵۰ میلیون کدام اختیار خرید شستا مناسب است	1	1	contract_selection	unresolved=-	-	-	-
+q077	scenario	-	اگر اهرم تا سررسید 10 درصد رشد کند سود اختیار خرید آن چقدر است	1	1	scenario_analysis	-	-	-	-
+q078	scenario	-	اگر اهرم 10 درصد افت کند با اختیار فروش چقدر سود میکنم	1	1	scenario_analysis	-	-	-	-
+q079	scenario	-	اگر وبملت تا سررسید 15 درصد رشد کند سود اختیار خرید آن چقدر است	1	1	scenario_analysis	-	-	-	-
+q080	scenario	-	اگر وبملت 15 درصد افت کند با اختیار فروش چقدر سود میکنم	1	1	scenario_analysis	-	-	-	-
+q081	scenario	-	اگر فملی تا سررسید 20 درصد رشد کند سود اختیار خرید آن چقدر است	1	1	scenario_analysis	-	-	-	-
+q082	scenario	-	اگر فملی 20 درصد افت کند با اختیار فروش چقدر سود میکنم	1	1	scenario_analysis	-	-	-	-
+q083	scenario	-	اگر خساپا تا سررسید 5 درصد رشد کند سود اختیار خرید آن چقدر است	1	1	scenario_analysis	-	-	-	-
+q084	scenario	-	اگر خساپا 5 درصد افت کند با اختیار فروش چقدر سود میکنم	1	1	scenario_analysis	-	-	-	-
+q085	scenario	-	اگر شستا تا سررسید 30 درصد رشد کند سود اختیار خرید آن چقدر است	1	1	scenario_analysis	-	-	-	-
+q086	scenario	-	اگر شستا 30 درصد افت کند با اختیار فروش چقدر سود میکنم	1	1	scenario_analysis	-	-	-	-
+q087	scenario	-	اگر اخابر تا سررسید 25 درصد رشد کند سود اختیار خرید آن چقدر است	1	1	scenario_analysis	-	-	-	-
+q088	scenario	-	اگر اخابر 25 درصد افت کند با اختیار فروش چقدر سود میکنم	1	1	scenario_analysis	-	-	-	-
+q089	scenario	-	اگر خودرو تا سررسید 12 درصد رشد کند سود اختیار خرید آن چقدر است	1	1	scenario_analysis	-	-	-	-
+q090	scenario	-	اگر خودرو 12 درصد افت کند با اختیار فروش چقدر سود میکنم	1	1	scenario_analysis	-	-	-	-
+q091	scenario_contract	-	اگر پایه ۱۰ درصد رشد کند ضهرم9012 چقدر سود میدهد	1	1	scenario_analysis	-	-	-	-
+q092	scenario_contract	-	اگر پایه ۱۰ درصد رشد کند ضملی1009 چقدر سود میدهد	1	1	scenario_analysis	-	-	-	-
+q093	scenario_contract	-	اگر پایه ۱۰ درصد رشد کند طخود1012 چقدر سود میدهد	1	1	scenario_analysis	-	-	-	-
+q094	hedge	-	برای ۲۰۰ هزار سهم اهرم پوشش ریسک انجام بده	1	0	hedge	-	200000	-	-
+q095	hedge_budget	-	۲۰۰ هزار سهم اهرم دارم با بودجه ۳۰ میلیون تومان و حداکثر زیان ۱۰ درصد پوشش ریسک بده	1	1	hedge	option_budget=300000000;max_loss=pct	200000	-	-
+q096	covered	-	برای ۲۰۰ هزار سهم اهرم کاورد کال مناسب پیدا کن	1	1	covered_call	-	200000	-	-
+q097	hedge	-	برای ۱۰ هزار سهم وبملت پوشش ریسک انجام بده	1	0	hedge	-	10000	-	-
+q098	hedge_budget	-	۱۰ هزار سهم وبملت دارم با بودجه ۳۰ میلیون تومان و حداکثر زیان ۱۰ درصد پوشش ریسک بده	1	1	hedge	option_budget=300000000;max_loss=pct	10000	-	-
+q099	covered	-	برای ۱۰ هزار سهم وبملت کاورد کال مناسب پیدا کن	1	1	covered_call	-	10000	-	-
+q100	hedge	-	برای ۱ میلیون و ۹۰۰ هزار سهم فملی پوشش ریسک انجام بده	1	0	hedge	-	1900000	-	-
+q101	hedge_budget	-	۱ میلیون و ۹۰۰ هزار سهم فملی دارم با بودجه ۳۰ میلیون تومان و حداکثر زیان ۱۰ درصد پوشش ریسک بده	1	1	hedge	option_budget=300000000;max_loss=pct	1900000	-	-
+q102	covered	-	برای ۱ میلیون و ۹۰۰ هزار سهم فملی کاورد کال مناسب پیدا کن	1	1	covered_call	-	1900000	-	-
+q103	hedge	-	برای ۵۰ هزار سهم خساپا پوشش ریسک انجام بده	1	0	hedge	-	50000	-	-
+q104	hedge_budget	-	۵۰ هزار سهم خساپا دارم با بودجه ۳۰ میلیون تومان و حداکثر زیان ۱۰ درصد پوشش ریسک بده	1	1	hedge	option_budget=300000000;max_loss=pct	50000	-	-
+q105	covered	-	برای ۵۰ هزار سهم خساپا کاورد کال مناسب پیدا کن	1	1	covered_call	-	50000	-	-
+q106	hedge	-	برای صد هزار سهم شستا پوشش ریسک انجام بده	1	0	hedge	-	100000	-	-
+q107	hedge_budget	-	صد هزار سهم شستا دارم با بودجه ۳۰ میلیون تومان و حداکثر زیان ۱۰ درصد پوشش ریسک بده	1	1	hedge	option_budget=300000000;max_loss=pct	100000	-	-
+q108	covered	-	برای صد هزار سهم شستا کاورد کال مناسب پیدا کن	1	1	covered_call	-	100000	-	-
+q109	hedge	-	برای ۳۰ هزار سهم اخابر پوشش ریسک انجام بده	1	0	hedge	-	30000	-	-
+q110	hedge_budget	-	۳۰ هزار سهم اخابر دارم با بودجه ۳۰ میلیون تومان و حداکثر زیان ۱۰ درصد پوشش ریسک بده	1	1	hedge	option_budget=300000000;max_loss=pct	30000	-	-
+q111	covered	-	برای ۳۰ هزار سهم اخابر کاورد کال مناسب پیدا کن	1	1	covered_call	-	30000	-	-
+q112	hedge	-	برای ۵ هزار سهم خودرو پوشش ریسک انجام بده	1	0	hedge	-	5000	-	-
+q113	hedge_budget	-	۵ هزار سهم خودرو دارم با بودجه ۳۰ میلیون تومان و حداکثر زیان ۱۰ درصد پوشش ریسک بده	1	1	hedge	option_budget=300000000;max_loss=pct	5000	-	-
+q114	covered	-	برای ۵ هزار سهم خودرو کاورد کال مناسب پیدا کن	1	1	covered_call	-	5000	-	-
+q115	simple	-	اختیارهای خرید اهرم	1	0	chain_view	-	-	-	-
+q116	simple	-	اختیار فروش اهرم	1	0	chain_view	-	-	-	-
+q117	simple	-	زنجیره اختیار اهرم	1	0	chain_view	-	-	-	-
+q118	simple	-	نوسان ضمنی اهرم	1	0	volatility	-	-	-	fallback_miss
+q119	simple	-	اختیارهای خرید وبملت	1	0	chain_view	-	-	-	-
+q120	simple	-	اختیار فروش وبملت	1	0	chain_view	-	-	-	-
+q121	simple	-	زنجیره اختیار وبملت	1	0	chain_view	-	-	-	-
+q122	simple	-	نوسان ضمنی وبملت	1	0	volatility	-	-	-	fallback_miss
+q123	simple	-	اختیارهای خرید فملی	1	0	chain_view	-	-	-	-
+q124	simple	-	اختیار فروش فملی	1	0	chain_view	-	-	-	-
+q125	simple	-	زنجیره اختیار فملی	1	0	chain_view	-	-	-	-
+q126	simple	-	نوسان ضمنی فملی	1	0	volatility	-	-	-	fallback_miss
+q127	simple	-	اختیارهای خرید خساپا	1	0	chain_view	-	-	-	-
+q128	simple	-	اختیار فروش خساپا	1	0	chain_view	-	-	-	-
+q129	simple	-	زنجیره اختیار خساپا	1	0	chain_view	-	-	-	-
+q130	simple	-	نوسان ضمنی خساپا	1	0	volatility	-	-	-	fallback_miss
+q131	simple	-	اختیارهای خرید شستا	1	0	chain_view	-	-	-	-
+q132	simple	-	اختیار فروش شستا	1	0	chain_view	-	-	-	-
+q133	simple	-	زنجیره اختیار شستا	1	0	chain_view	-	-	-	-
+q134	simple	-	نوسان ضمنی شستا	1	0	volatility	-	-	-	fallback_miss
+q135	simple	-	اختیارهای خرید اخابر	1	0	chain_view	-	-	-	-
+q136	simple	-	اختیار فروش اخابر	1	0	chain_view	-	-	-	-
+q137	simple	-	زنجیره اختیار اخابر	1	0	chain_view	-	-	-	-
+q138	simple	-	نوسان ضمنی اخابر	1	0	volatility	-	-	-	fallback_miss
+q139	simple	-	اختیارهای خرید خودرو	1	0	chain_view	-	-	-	-
+q140	simple	-	اختیار فروش خودرو	1	0	chain_view	-	-	-	-
+q141	simple	-	زنجیره اختیار خودرو	1	0	chain_view	-	-	-	-
+q142	simple	-	نوسان ضمنی خودرو	1	0	volatility	-	-	-	fallback_miss
+q143	simple_contract	-	تحلیل ضهرم9012	1	0	contract_analysis	-	-	-	-
+q144	simple_contract	-	دلتای ضهرم9012 چقدر است	1	0	contract_analysis	-	-	-	-
+q145	simple_contract	-	تحلیل ضملی1009	1	0	contract_analysis	-	-	-	-
+q146	simple_contract	-	دلتای ضملی1009 چقدر است	1	0	contract_analysis	-	-	-	-
+q147	simple_contract	-	تحلیل طخود1012	1	0	contract_analysis	-	-	-	-
+q148	simple_contract	-	دلتای طخود1012 چقدر است	1	0	contract_analysis	-	-	-	-
+q149	simple_contract	-	تحلیل ضخود۱۰۰۷	1	0	contract_analysis	-	-	-	-
+q150	simple_contract	-	دلتای ضخود۱۰۰۷ چقدر است	1	0	contract_analysis	-	-	-	-
+q151	valuation	-	کدام اختیار خرید اهرم نسبت به ارزش نظری ارزان‌تر است	1	1	contract_selection	-	-	-	fallback_miss
+q152	valuation	-	کدام اختیار خرید وبملت نسبت به ارزش نظری ارزان‌تر است	1	1	contract_selection	-	-	-	fallback_miss
+q153	valuation	-	کدام اختیار خرید فملی نسبت به ارزش نظری ارزان‌تر است	1	1	contract_selection	-	-	-	fallback_miss
+q154	valuation	-	کدام اختیار خرید خساپا نسبت به ارزش نظری ارزان‌تر است	1	1	contract_selection	-	-	-	fallback_miss
+q155	valuation	-	کدام اختیار خرید شستا نسبت به ارزش نظری ارزان‌تر است	1	1	contract_selection	-	-	-	fallback_miss
+q156	valuation	-	کدام اختیار خرید اخابر نسبت به ارزش نظری ارزان‌تر است	1	1	contract_selection	-	-	-	fallback_miss
+q157	valuation	-	کدام اختیار خرید خودرو نسبت به ارزش نظری ارزان‌تر است	1	1	contract_selection	-	-	-	fallback_miss
+q158	underlyings	-	کدام نمادها اختیار فروش دارند	1	1	contract_selection	-	-	-	fallback_miss
+q159	underlyings	-	نمادهای دارای اختیار خرید	1	0	chain_view	-	-	-	fallback_miss
+q160	multi	-	با سرمایه یک میلیارد تومان می‌خواهم اختیار خرید اهرم بخرم؛ کدام قرارداد مناسب‌تر است و اگر ۱۰ درصد رشد کند سود هر کدام چقدر می‌شود و چند قرارداد می‌توانم بخرم؟	1	1	contract_selection	total_capital=10000000000	-	-	-
+q161	multi	-	با سرمایه ۵۰۰ میلیون تومان می‌خواهم اختیار خرید وبملت بخرم؛ کدام قرارداد مناسب‌تر است و اگر ۱۰ درصد رشد کند سود هر کدام چقدر می‌شود و چند قرارداد می‌توانم بخرم؟	1	1	contract_selection	total_capital=5000000000	-	-	-
+q162	multi	-	با سرمایه ۲۰۰ میلیون تومان می‌خواهم اختیار خرید فملی بخرم؛ کدام قرارداد مناسب‌تر است و اگر ۱۰ درصد رشد کند سود هر کدام چقدر می‌شود و چند قرارداد می‌توانم بخرم؟	1	1	contract_selection	total_capital=2000000000	-	-	-
+q163	multi	-	با سرمایه ۱ میلیون و ۹۰۰ هزار تومان می‌خواهم اختیار خرید خساپا بخرم؛ کدام قرارداد مناسب‌تر است و اگر ۱۰ درصد رشد کند سود هر کدام چقدر می‌شود و چند قرارداد می‌توانم بخرم؟	1	1	contract_selection	total_capital=19000000	-	-	-
+q164	multi	-	با سرمایه دو و نیم میلیارد ریال می‌خواهم اختیار خرید شستا بخرم؛ کدام قرارداد مناسب‌تر است و اگر ۱۰ درصد رشد کند سود هر کدام چقدر می‌شود و چند قرارداد می‌توانم بخرم؟	1	1	contract_selection	total_capital=2500000000	-	-	-
+q165	multi	-	با سرمایه ۳۰۰,۰۰۰,۰۰۰ ریال می‌خواهم اختیار خرید اخابر بخرم؛ کدام قرارداد مناسب‌تر است و اگر ۱۰ درصد رشد کند سود هر کدام چقدر می‌شود و چند قرارداد می‌توانم بخرم؟	1	1	contract_selection	total_capital=300000000	-	-	-
+q166	multi	-	با سرمایه ۱.۵ میلیارد تومان می‌خواهم اختیار خرید خودرو بخرم؛ کدام قرارداد مناسب‌تر است و اگر ۱۰ درصد رشد کند سود هر کدام چقدر می‌شود و چند قرارداد می‌توانم بخرم؟	1	1	contract_selection	total_capital=15000000000	-	-	-
+q167	english	-	call options of اهرم	1	0	chain_view	-	-	-	fallback_miss
+q168	english	-	which call option of اهرم fits 1 billion toman	1	1	contract_selection	unresolved=10000000000	-	-	fallback_miss
+q169	finglish	-	kodom option kharid اهرم ro bekharam	1	1	contract_selection	-	-	-	detector_miss
+q170	english	-	call options of وبملت	1	0	chain_view	-	-	-	fallback_miss
+q171	english	-	which call option of وبملت fits 1 billion toman	1	1	contract_selection	unresolved=10000000000	-	-	fallback_miss
+q172	finglish	-	kodom option kharid وبملت ro bekharam	1	1	contract_selection	-	-	-	detector_miss
+q173	english	-	call options of فملی	1	0	chain_view	-	-	-	fallback_miss
+q174	english	-	which call option of فملی fits 1 billion toman	1	1	contract_selection	unresolved=10000000000	-	-	fallback_miss
+q175	finglish	-	kodom option kharid فملی ro bekharam	1	1	contract_selection	-	-	-	detector_miss
+q176	english	-	call options of خساپا	1	0	chain_view	-	-	-	fallback_miss
+q177	english	-	which call option of خساپا fits 1 billion toman	1	1	contract_selection	unresolved=10000000000	-	-	fallback_miss
+q178	finglish	-	kodom option kharid خساپا ro bekharam	1	1	contract_selection	-	-	-	detector_miss
+q179	not_options	-	سهامی که در اختیار دارم را تحلیل کن	0	-	-	-	-	-	-
+q180	not_options	-	سود سال1403 فولاد چقدر بود	0	-	-	-	-	-	-
+q181	not_options	-	ترازنامه وبملت	0	-	-	-	-	-	-
+q182	not_options	-	قیمت فملی چند است	0	-	-	-	-	-	-
+q183	not_options	-	کدام سهم بانکی ارزان است	0	-	-	-	-	-	-
+q184	not_options	-	فهرست صندوق‌های درآمد ثابت	0	-	-	-	-	-	-
+q185	not_options	-	اختیارات هیئت مدیره فملی چیست	0	-	-	-	-	-	-
+q186	not_options	-	گزارش ماهانه خساپا	0	-	-	-	-	-	-
+q187	not_options	-	پی بر اهرم چقدر است	0	-	-	-	-	-	-
+q188	not_options	-	بزرگان بازار چه سهمی می‌خرند	0	-	-	-	-	-	-
+q189	not_options	-	صورت سود و زیان شستا	0	-	-	-	-	-	-
+q190	not_options	-	با یک میلیارد تومان چه سهمی بخرم	0	-	-	-	-	-	-
+q191	not_options	-	روند فروش ماهانه خودرو	0	-	-	-	-	-	-
+q192	not_options	-	سهامداران عمده اخابر	0	-	-	-	-	-	-
+q193	not_options	-	این پول را در اختیار شما می‌گذارم	0	-	-	-	-	-	-
+q194	not_options	-	تحلیل تکنیکال وبملت	0	-	-	-	-	-	-
+q195	not_options	-	سهم فولاد را با فملی مقایسه کن	0	-	-	-	-	-	-
+q196	not_options	-	کدام صندوق‌ها شستا خریدند	0	-	-	-	-	-	-
+q197	not_options	-	درآمد فصل3 خساپا	0	-	-	-	-	-	-
+q198	not_options	-	ارزش بازار اهرم	0	-	-	-	-	-	-
+q199	not_options	-	اگر نرخ دلار ۱۰ درصد رشد کند کدام سهم سود میبرد	0	-	-	-	-	-	-
+q200	not_options	-	سلام	0	-	-	-	-	-	-
+q201	not_options	-	راهنمای استفاده از ساپیو	0	-	-	-	-	-	-
+q202	not_options	-	نمودار قیمت وبملت	0	-	-	-	-	-	-
+q203	not_options	-	پرتفوی صندوق اهرم	0	-	-	-	-	-	-
+q204	follow_up	option_comparison	همین را برای سررسید بعدی انجام بده	1	1	-	-	-	-	-
+q205	follow_up	option_comparison	حالا با فرض رشد ۱۰ درصدی	1	1	-	-	-	-	-
+q206	follow_up	option_comparison	اگر ۲۰ درصد افت کند چی	1	1	-	-	-	-	-
+q207	follow_up	option_comparison	برای سررسید دی	1	1	-	-	-	-	-
+q208	follow_up	option_comparison	بقیه را هم انجام بده	1	1	-	-	-	-	-
+q209	follow_up	option_comparison	همین را با بودجه ۲۰۰ میلیون تومان	1	1	-	-	-	-	-
+q210	follow_up	option_comparison	اگه به ۵۰۰ تومان برسه	1	1	-	-	-	-	-
+q211	follow_up_no_task	-	همین را برای سررسید بعدی انجام بده	0	-	-	-	-	-	-
+q212	owner	-	با سرمایه یک میلیارد تومان در اختیار خرید اهرم برج ۹ کدام قرارداد را بخرم	1	1	contract_selection	total_capital=10000000000	-	9	-
+q213	owner	-	۲۰۰ میلیون تومان برای اختیار خرید وبملت کنار گذاشتم؛ اگر تا سررسید بعدی ۱۵ درصد رشد کند کدام بهتر است؟	1	1	contract_selection	-	-	-	-
+q214	not_options	-	این خانه در اختیار خانواده‌ام است	0	-	-	-	-	-	-

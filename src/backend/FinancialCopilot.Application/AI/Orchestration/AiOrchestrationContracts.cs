@@ -60,6 +60,8 @@ public enum DetectedIntent
     OptionUnderlyings,
     // Feature 188 part B: the protective put hedge optimizer (V2).
     OptionHedge,
+    // Feature 196 S2: option contract selection and sizing (V2).
+    OptionSelection,
     // Feature 190: the ranking of all-green shares (V2).
     GreenValuationRanking
 }

@@ -1,4 +1,10 @@
 import type { OptionUnderlyingsAnalysis } from "@/lib/chat/option-underlyings";
+import {
+  optionSelectionFailureCode,
+  type OptionSelectionAnalysis,
+  type OptionSelectionChange,
+  type OptionSelectionRecalculateResult,
+} from "@/lib/chat/option-selection";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -917,6 +923,48 @@ export const refreshOptionAnswer = createServerFn({ method: "POST" })
     } catch (error) {
       if (error instanceof FinancialCopilotApiError)
         return { ok: false, code: optionRefreshFailureCode(error.status, error.problem?.detail) };
+      return { ok: false, code: "failed" };
+    }
+  });
+
+/**
+ * Feature 196: the selection card recomputed on its stored snapshot with another allocation or scenario. Not charged
+ * and not a turn. It never rejects: a refusal comes back as a code the card can name.
+ */
+export const recalculateOptionSelection = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        threadId: z.string().uuid(),
+        messageId: z.string().uuid(),
+        allocationRial: z.number().positive().nullable().optional(),
+        scenarioMove: z.number().nullable().optional(),
+        scenarioPrice: z.number().positive().nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }): Promise<OptionSelectionRecalculateResult> => {
+    try {
+      const payload = await financialCopilotServerApi<{
+        selection: OptionSelectionAnalysis;
+        changes: OptionSelectionChange[] | null;
+      }>(
+        context,
+        `/api/ai/v1/conversations/${data.threadId}/messages/${data.messageId}/option-selection/recalculate`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            allocationRial: data.allocationRial ?? null,
+            scenarioMove: data.scenarioMove ?? null,
+            scenarioPrice: data.scenarioPrice ?? null,
+          }),
+        },
+      );
+      return { ok: true, selection: payload.selection, changes: payload.changes ?? [] };
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError)
+        return { ok: false, code: optionSelectionFailureCode(error.status) };
       return { ok: false, code: "failed" };
     }
   });

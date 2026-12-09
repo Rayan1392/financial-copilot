@@ -210,6 +210,8 @@ services:
         OptionAnswers__StarterCardEnabled: ${OPTION_ANSWERS_STARTER_CARD_ENABLED:-false}
         # Feature 188 part A: «نمادهای دارای اختیار فروش» in chat (free); off until turned on.
         OptionAnswers__UnderlyingsListEnabled: ${OPTION_ANSWERS_UNDERLYINGS_LIST_ENABLED:-false}
+        # Feature 196 S2: «انتخاب قرارداد» answer (3 credits) and its card recalculation; off until the owner's staging check.
+        OptionAnswers__SelectionEnabled: ${OPTION_ANSWERS_SELECTION_ENABLED:-false}
         OptionAnswers__RiskFreeAnnualRate: ${OPTION_ANSWERS_RISK_FREE_ANNUAL_RATE:-0.415}
         # Change 168 option-answer-refresh: the «به‌روزرسانی» button of option cards (free, reads stored data only). On by
         # default; false stops it. The gap is the seconds a card waits between two refreshes (5 to 300).
@@ -413,6 +415,9 @@ services:
         # Roll back: AI_MODEL_ROUTE_PROVIDER=OpenAI and `docker compose up -d api worker`.
         AiModelRoutes__Provider: "${AI_MODEL_ROUTE_PROVIDER:-OpenAI}"
         AiModelRoutes__FallbackEnabled: "${AI_MODEL_ROUTE_FALLBACK_ENABLED:-true}"
+        # Feature 196: Semantic Intent Layer for option questions (Off | Shadow | Canary | Primary); Off = today's behaviour.
+        SemanticIntent__Mode: "${SEMANTIC_INTENT_MODE:-Off}"
+        SemanticIntent__CanaryPercent: "${SEMANTIC_INTENT_CANARY_PERCENT:-0}"
         ARVAN_AI_API_KEY: "${ARVAN_AI_API_KEY:-}"
         AiOrchestration__AgentTimeoutSeconds: "${AiOrchestration__AgentTimeoutSeconds:-60}"
         AiOrchestration__Mode: "${AiOrchestration__Mode:-MicrosoftAgentFrameworkV2}"

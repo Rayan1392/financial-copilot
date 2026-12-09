@@ -384,6 +384,22 @@ public sealed class EfCoreAdminConversationLogQueries(
                     $"ILIKE @textPattern ESCAPE '{AdminConversationLogQueryRules.LikeEscape}'");
                 filter.Add("textPattern", NpgsqlDbType.Text, AdminConversationLogQueryRules.ContainsPattern(query.Text));
             }
+            if (query.SemanticIntent is { } intent)
+            {
+                // A turn's layer record started after the conversation's previous question was stored and before this
+                // one was: the exchange is stored after the answer (AiQueryOrchestrationService.PersistExchangeAsync).
+                filter.conditions.Add(
+                    """
+                    EXISTS (SELECT 1 FROM "SemanticIntentTurns" AS s
+                            WHERE s."TenantId" = @tenantId
+                              AND s."ConversationId" = q."ConversationId"
+                              AND s."TurnStartedAt" <= q."CreatedAt"
+                              AND s."TurnStartedAt" > coalesce(
+                                  (SELECT max(p."CreatedAt") FROM "Messages" AS p
+                                   WHERE p."ConversationId" = q."ConversationId" AND p."Role" = 'User' AND p."CreatedAt" < q."CreatedAt"),
+                                  '-infinity'::timestamptz)
+                    """ + SemanticIntentCondition(intent) + ")");
+            }
             if (query.Status is { } status)
             {
                 filter.NeedsAnswer = true;
@@ -407,6 +423,15 @@ public sealed class EfCoreAdminConversationLogQueries(
             }
             return filter;
         }
+
+        private static string SemanticIntentCondition(FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentLogFilter filter) => filter switch
+        {
+            FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentLogFilter.FastPath => " AND s.\"Outcome\" = 'FastPath'",
+            FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentLogFilter.Llm => " AND s.\"Path\" IN ('Llm', 'LlmChunked', 'Mixed')",
+            FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentLogFilter.Fallback => " AND s.\"FallbackReason\" IS NOT NULL",
+            FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentLogFilter.Shadow => " AND s.\"Shadow\"",
+            _ => string.Empty
+        };
 
         public object[] CreateParameters(bool includeAnswerPreview)
         {

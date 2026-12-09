@@ -489,6 +489,24 @@ public sealed class SemanticIntent196Tests
     [InlineData("قیمت فملی چند است")]
     public void Detector_LeavesEverydayWordsAlone(string message) => Assert.False(OptionDomainDetector.Detect(Turn(message)).InDomain);
 
+    [Theory]
+    [InlineData("75000 واحد صندوق اهرم خریدم به قیمت 115000 میخوام بیمه کنم")]
+    [InlineData("۲۰۰ هزار سهم وبملت دارم، چطور بیمه‌اش کنم؟")]
+    [InlineData("سهام فملی را بیمه کنم با چه هزینه‌ای")]
+    public void Detector_InsuringAHolding_IsAnOptionQuestion(string message)
+    {
+        var detection = OptionDomainDetector.Detect(Turn(message));
+        Assert.True(detection.InDomain);
+        Assert.Contains("option_term", detection.Signals);
+    }
+
+    [Theory]
+    [InlineData("سهام بیمه البرز چقدر سود داد")]
+    [InlineData("صنعت بیمه در سال 1403")]
+    [InlineData("صورت مالی بیمه دانا را نشان بده")]
+    public void Detector_TheInsuranceIndustry_IsNotAnOptionQuestion(string message) =>
+        Assert.False(OptionDomainDetector.Detect(Turn(message)).InDomain);
+
     [Fact]
     public void Detector_SimpleGateWording_IsNotComplex()
     {

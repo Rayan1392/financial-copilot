@@ -47,10 +47,25 @@ public sealed class OptionSelectionOptions
     public int RecalculationsPerMinute { get; init; } = 20;
 
     /// <summary>
-    /// Owner-approved settlement term versions (G6). Empty by default: acquisition sizing then stays non-executable and
-    /// the answer names the unverified terms.
+    /// Owner-approved settlement term versions (G6). The default is the version the owner confirmed as official on
+    /// 2026-12-09 (exercise fee 0.05% of strike value, share transfer tax 0.5% on the delivering side, ETF units exempt,
+    /// physical settlement per SEO instruction 1397/02/26). It lives in code because the production image has no
+    /// appsettings.json. A configured list is appended by the binder, so a new version needs an EffectiveTo on the
+    /// previous one (overlaps fail at startup). An empty list keeps acquisition sizing non-executable.
     /// </summary>
-    public SettlementTermsSetting[] SettlementTerms { get; init; } = [];
+    public SettlementTermsSetting[] SettlementTerms { get; init; } = [OfficialTerms20261209];
+
+    /// <summary>The owner-confirmed version (task 5.4, 2026-12-09).</summary>
+    public static SettlementTermsSetting OfficialTerms20261209 { get; } = new()
+    {
+        Version = "seo-1397-fees-confirmed-2026-12-09",
+        EffectiveFrom = new DateOnly(2018, 5, 16),
+        ExerciseFeeRate = 0.0005m,
+        TransferTaxRate = 0.005m,
+        PhysicalSettlementAvailable = true,
+        Source = "SEO option trading instruction 1397/02/26 (art. 37, 38, 41); fee table confirmed official by the owner 2026-12-09",
+        OwnerConfirmed = true
+    };
 
     public SelectionPolicy ToPolicy() => new SelectionPolicy
     {

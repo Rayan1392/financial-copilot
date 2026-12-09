@@ -6,7 +6,7 @@
   "valuationDate": "2026-11-29",
   "asOf": "2026-11-29T09:00:00+00:00",
   "executable": true,
-  "snapshotId": "a490367f-aa46-4208-a764-873ee36fc4ba",
+  "snapshotId": "4818ac59-9e36-4a8e-8e85-fdab999615b3",
   "snapshotExpiresAt": "2026-12-29T09:05:00+00:00",
   "question": {
     "goal": "trade_profit",
@@ -271,7 +271,8 @@
         "stop": "book_depth",
         "optionMaxLoss": 143143000.000
       },
-      "hypothetical": []
+      "hypothetical": [],
+      "afterExercise": null
     },
     {
       "symbol": "\u0636\u062E\u0627\u0628\u06311002",
@@ -381,7 +382,8 @@
         "stop": "book_depth",
         "optionMaxLoss": 25025000.000
       },
-      "hypothetical": []
+      "hypothetical": [],
+      "afterExercise": null
     },
     {
       "symbol": "\u0636\u062E\u0627\u0628\u06312001",
@@ -492,7 +494,8 @@
         "stop": "book_depth",
         "optionMaxLoss": 33033000.000
       },
-      "hypothetical": []
+      "hypothetical": [],
+      "afterExercise": null
     },
     {
       "symbol": "\u0636\u062E\u0627\u0628\u06312002",
@@ -602,7 +605,8 @@
         "stop": "book_depth",
         "optionMaxLoss": 36036000.000
       },
-      "hypothetical": []
+      "hypothetical": [],
+      "afterExercise": null
     }
   ],
   "gridMoves": [

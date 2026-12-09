@@ -141,7 +141,7 @@ public sealed partial class OptionSelection196UseCaseTests
     public async Task Acquisition_without_confirmed_terms_names_them_and_the_exercise_request()
     {
         var query = Query(OptionRight.Call, allocation: 500_000_000m) with { Goal = SelectionGoal.AcquireUnderlying, GoalStated = true };
-        var text = OptionSelectionTextComposer.Compose(await AnalysisAsync(query));
+        var text = OptionSelectionTextComposer.Compose(await AnalysisAsync(query, NoConfirmedTerms));
 
         Assert.Contains("برآورد خرید سهم از راه اعمال قابل اجرا نیست", text);
         Assert.Contains("نرخ کارمزد اعمال", text);

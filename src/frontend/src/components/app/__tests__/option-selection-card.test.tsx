@@ -148,14 +148,33 @@ describe("OptionSelectionCard", () => {
     expect(hypothetical.textContent).toContain(OPTION_SELECTION.wholeCapital);
   });
 
-  it("explains why acquisition is not sized and that exercise needs a request", () => {
+  it("with confirmed terms sizes the acquisition and shows the risk after exercise", () => {
     renderCard(acquire);
+    const card = screen.getByTestId("option-selection-card");
+    expect(card.textContent).not.toContain(OPTION_SELECTION.acquisitionUnverified);
+    expect(card.textContent).toContain(OPTION_SELECTION.exercise);
+    expect(screen.getAllByTestId("option-selection-after-exercise").length).toBeGreaterThan(0);
+    expect(card.textContent).toContain(OPTION_SELECTION.optionMaxLoss);
+  });
+
+  it("explains why acquisition is not sized without confirmed terms and that exercise needs a request", () => {
+    renderCard({
+      ...acquire,
+      acquisition: {
+        ...acquire.acquisition!,
+        verified: false,
+        executable: false,
+        unverified: ["exercise_fee_rate"],
+      },
+      rows: acquire.rows.map((row) => ({ ...row, sizing: null, afterExercise: null })),
+    });
     const card = screen.getByTestId("option-selection-card");
     expect(card.textContent).toContain(OPTION_SELECTION.acquisitionUnverified);
     expect(card.textContent).toContain("نرخ کارمزد اعمال");
     expect(card.textContent).toContain(OPTION_SELECTION.exercise);
     expect(card.textContent).toContain("تا تأیید شرایط تسویه");
     expect(card.textContent).not.toContain("با این بودجه هیچ قرارداد");
+    expect(screen.queryByTestId("option-selection-after-exercise")).toBeNull();
   });
 
   it("marks a simulation and keeps the whole list collapsed until asked", () => {

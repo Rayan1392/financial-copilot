@@ -30,8 +30,9 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
   twice (extraction + validation only; plan built but not executed). Tests assert each.
 - [x] G5 Required parameters per intent: underlying required for selection/sizing/scenario/hedge/covered call/contract
   analysis; not blocking for market-wide screen, underlyings list, valuation_compare across the market and education.
-- [ ] G6 Settlement terms, fees and taxes are never assumed: task 5.4 asks the owner for values and sources; until
+- [x] G6 Settlement terms, fees and taxes are never assumed: task 5.4 asks the owner for values and sources; until
   confirmed, acquisition sizing stays non-executable.
+  Done 2026-12-09: the owner confirmed the fee table as official («همون ها رسمی بودن»); see 5.4.
 - [x] G7 Separate reports for S1 and S2: tests run, AC status, LLM cost, latency, remaining items
   (`specs/196-option-decision-support/report-s1.md`, `report-s2.md`).
 
@@ -127,13 +128,18 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 - [x] 5.2 `ContractCandidate` with `DataStatus` and per-measure availability (FR-17); HV-based Δ labeled when IV fails.
 - [x] 5.3 `RiskAssessment` (C2): relative risk within the expiry (|Δ| and `z_BE` percentiles) → groups; absolute risk
   label (time, |Δ| < 0.10, liquidity, capital at risk); thresholds from options.
-- [~] 5.4 `SettlementTerms` from versioned `OptionSettlementTerms` config (values, effective dates, sources) with
+- [x] 5.4 `SettlementTerms` from versioned `OptionSettlementTerms` config (values, effective dates, sources) with
   validation per contract/date; **owner confirms the values** before this task is ticked.
   [~] Engine + config done (`OptionSelection:SettlementTerms`, empty by default → acquisition sizing not executable).
   Instruction 1397 in `references/`; it gives settlement rules but no rates. Waiting for the owner's confirmed values.
   2026-12-09: owner sent `references/option-fees-candidate.md` (status PendingOfficialVerification: trade 0.00103 TSE /
   0.00102 IFB buy, exercise 0.0005 of strike, transfer tax 0.005 seller, ETF 0). Its fixture is a test
   (`OptionFeeCandidate196Tests`); config stays empty until official tariff + owner approval.
+  2026-12-09 06:42Z the owner confirmed those values are official. Code default `OptionSelectionOptions.OfficialTerms20261209`
+  (exercise 0.0005 of strike value, transfer tax 0.005 delivering side, ETF units 0, physical settlement; production
+  image has no appsettings.json, so the default lives in code). Trade fee 0.00103 is BUG-137's
+  `OptionAnswers:TradeFeeRate` on develop (reaches this branch with the next develop merge). IFB buy 0.00102 and the
+  200M rial cap stay out (backlog of BUG-137).
 - [x] 5.5 `SpendingLimits` (C8) + `BudgetFill` for `trade_profit` and `acquire_underlying` (exercise cash inside the limit;
   put delivery checked against holding); binding limit named.
 - [x] 5.6 `ContractSelector`: eligibility with counted reasons, liquidity floor, objective leaders, fit order, |Δ| < 0.10

@@ -53,6 +53,21 @@ public static class OptionDomainDetector
         "سربسر", "breakeven"
     };
 
+    /// <summary>
+    /// «میخوام بیمه کنم» (prod question 2026-12-09): insuring a holding is a hedge. «بیمه» alone is also an industry
+    /// («سهام بیمه»، «بیمه البرز»), so it counts only before a verb of doing or with a possessive ending.
+    /// </summary>
+    private static readonly HashSet<string> InsureVerbs = new(StringComparer.Ordinal)
+    {
+        "کنم", "کنیم", "کنید", "کن", "کرد", "کردن", "کردم", "کنه", "کند", "بکنم", "بکنیم", "شود", "شه", "بشه", "بشود", "میکنم",
+        "میشه", "میشود"
+    };
+
+    private static readonly HashSet<string> InsureWithEnding = new(StringComparer.Ordinal)
+    {
+        "بیمهاش", "بیمهش", "بیمهشون", "بیمهشان", "بیمهکنم", "بیمهکردن"
+    };
+
     private static readonly HashSet<string> NotContractPrefixes = new(StringComparer.Ordinal)
     {
         "سال", "ماه", "فصل", "دوره", "سری", "نسخه", "فاز", "q", "fy", "v"
@@ -139,7 +154,7 @@ public static class OptionDomainDetector
         if (HasOptionWord(tokens)) signals.Add("option_word");
         if (tokens.Any(IsContractToken)) signals.Add("contract");
         if (tokens.Any(OptionTerms.Contains) || HasPair(tokens, "پوشش", "ریسک") || HasPair(tokens, "نوسان", "ضمنی") ||
-            HasPair(tokens, "اعمال", "فیزیکی") || HasPair(tokens, "اعمال", "اختیار") ||
+            HasPair(tokens, "اعمال", "فیزیکی") || HasPair(tokens, "اعمال", "اختیار") || IsInsuring(tokens) ||
             tokens.Contains("سررسید") && (tokens.Contains("اعمال") || tokens.Any(token => token.StartsWith("قرارداد", StringComparison.Ordinal))))
             signals.Add("option_term");
 
@@ -165,6 +180,24 @@ public static class OptionDomainDetector
 
         var complex = Complexity(turn.Message, tokens, entry == IntentEntry.FollowUp, signals);
         return new IntentDetection(true, complex, entry, signals);
+    }
+
+    /// <summary>«بیمه کنم»، «بیمه‌اش کنم»: insuring a position, not the insurance industry.</summary>
+    public static bool IsInsuring(IReadOnlyList<string> tokens)
+    {
+        for (var index = 0; index < tokens.Count; index++)
+        {
+            if (InsureWithEnding.Contains(tokens[index]))
+                return true;
+            if (tokens[index] is not ("بیمه" or "بیمهی") || index + 1 >= tokens.Count)
+                continue;
+            // «بیمه‌اش کنم» splits at the zero-width joiner: «بیمه اش کنم».
+            var next = tokens[index + 1] is "اش" or "ش" or "شون" or "شان" && index + 2 < tokens.Count ? tokens[index + 2] : tokens[index + 1];
+            if (InsureVerbs.Contains(next))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Design §3.2. Any signal sends the question to the extractor even when a fixed rule matched.</summary>

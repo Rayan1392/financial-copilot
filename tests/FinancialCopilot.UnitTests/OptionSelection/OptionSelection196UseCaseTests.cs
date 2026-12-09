@@ -47,7 +47,8 @@ public sealed partial class OptionSelection196UseCaseTests
         Assert.Equal(query.TenantId, saved.TenantId);
         Assert.Equal(query.ActorId, saved.ActorId);
         Assert.Equal(Now.AddDays(30), saved.ExpiresAt);
-        Assert.Empty(saved.Data.SettlementVersions);
+        var stored = Assert.Single(saved.Data.SettlementVersions);
+        Assert.True(stored.OwnerConfirmed);
     }
 
     [Fact]
@@ -104,7 +105,7 @@ public sealed partial class OptionSelection196UseCaseTests
     public async Task Acquisition_without_confirmed_settlement_terms_is_never_executable()
     {
         var query = Query(OptionRight.Call, allocation: 500_000_000m) with { Goal = SelectionGoal.AcquireUnderlying, GoalStated = true };
-        var outcome = await UseCase(new MemoryStore()).ExecuteAsync(query, CancellationToken.None);
+        var outcome = await UseCase(new MemoryStore(), options: NoConfirmedTerms).ExecuteAsync(query, CancellationToken.None);
 
         var run = outcome.Run!;
         Assert.False(run.Result.AcquisitionExecutable);
@@ -163,6 +164,9 @@ public sealed partial class OptionSelection196UseCaseTests
         OptionRight right, decimal? capital = null, decimal? allocation = null, IReadOnlyList<int>? months = null) =>
         new(Guid.NewGuid(), Guid.NewGuid(), "اخابر", right, months ?? [], SelectionGoal.TradeProfit, false,
             capital, allocation, null, null, null, null, null);
+
+    /// <summary>Settlement terms removed: the behavior before (or without) the owner's confirmation.</summary>
+    private static OptionSelectionOptions NoConfirmedTerms => new() { SettlementTerms = [] };
 
     private static OptionSelectionUseCase UseCase(MemoryStore store, OptionMarketSnapshot? snapshot = null, OptionSelectionOptions? options = null) =>
         new(new FakeReader(snapshot ?? Snapshot()), Calculator(), options ?? new OptionSelectionOptions(), store, new FixedTime(Now));

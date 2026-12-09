@@ -2,9 +2,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMemo, type ReactNode } from "react";
 import {
   OptionAnswerRefreshScopeContext,
+  OptionSelectionRecalculateContext,
   type OptionAnswerRefreshScope,
+  type OptionSelectionRecalculate,
 } from "@/components/app/option-answer-refresh-context";
-import { refreshOptionAnswer } from "@/lib/chat.functions";
+import { recalculateOptionSelection, refreshOptionAnswer } from "@/lib/chat.functions";
 import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
 
 /**
@@ -56,9 +58,17 @@ export function OptionAnswerRefreshScopeProvider({
       threadId,
     ],
   );
+  // Feature 196: a selection card exists only when the switch was on; the API refuses (503) once it is off again.
+  const recalculateSelection = useServerFn(recalculateOptionSelection);
+  const recalculate = useMemo<OptionSelectionRecalculate>(
+    () => (messageId, input) => recalculateSelection({ data: { threadId, messageId, ...input } }),
+    [recalculateSelection, threadId],
+  );
   return (
     <OptionAnswerRefreshScopeContext.Provider value={scope}>
-      {children}
+      <OptionSelectionRecalculateContext.Provider value={recalculate}>
+        {children}
+      </OptionSelectionRecalculateContext.Provider>
     </OptionAnswerRefreshScopeContext.Provider>
   );
 }

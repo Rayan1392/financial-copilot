@@ -100,6 +100,8 @@ public sealed partial class OptionSelection196UseCaseTests
         Assert.Contains("برآورد خرید سهم از راه اعمال قابل اجرا نیست", text);
         Assert.Contains("نرخ کارمزد اعمال", text);
         Assert.Contains(OptionSelectionTextComposer.ExerciseNote, text);
+        Assert.Contains(OptionSelectionTextComposer.NoSizingAcquisition, text);
+        Assert.DoesNotContain(OptionSelectionTextComposer.NoSizingBudget, text);
     }
 
     [Theory]
@@ -139,6 +141,25 @@ public sealed partial class OptionSelection196UseCaseTests
         var text = OptionSelectionTextComposer.Unavailable(new OptionSelectionUnavailable("اخابر", OptionSelectionFailure.NoExpiryInHorizon, [Near, Far]));
 
         Assert.Contains("سررسیدهای فهرست‌شده", text);
+    }
+
+    /// <summary>
+    /// The web card's fixtures (src/frontend/src/components/app/__tests__/fixtures/option-selection-*.json) are this
+    /// test's payloads, written when SELECTION_FIXTURES_OUT names a folder, so the card reads the server's contract.
+    /// </summary>
+    [Fact]
+    public async Task Writes_the_web_card_fixtures_when_asked()
+    {
+        var sized = await AnalysisAsync(Query(OptionRight.Call, allocation: 300_000_000m) with { GoalStated = true, ExpectedMove = 0.15m });
+        var capital = await AnalysisAsync(Query(OptionRight.Call, capital: 1_000_000_000m));
+        var acquire = await AnalysisAsync(Query(OptionRight.Call, allocation: 500_000_000m) with { Goal = SelectionGoal.AcquireUnderlying, GoalStated = true });
+        Assert.True(sized.HasComparedContracts && capital.HasComparedContracts && acquire.HasComparedContracts);
+
+        if (Environment.GetEnvironmentVariable("SELECTION_FIXTURES_OUT") is not { Length: > 0 } folder) return;
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true };
+        options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase));
+        foreach (var (name, analysis) in new[] { ("sized", sized), ("capital", capital), ("acquire", acquire) })
+            await File.WriteAllTextAsync(Path.Combine(folder, $"option-selection-{name}.json"), System.Text.Json.JsonSerializer.Serialize(analysis, options));
     }
 
     private static async Task<OptionSelectionAnalysis> AnalysisAsync(OptionSelectionQuery query)

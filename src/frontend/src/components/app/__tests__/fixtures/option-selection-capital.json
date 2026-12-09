@@ -1,0 +1,682 @@
+{
+  "version": 1,
+  "underlying": "\u0627\u062E\u0627\u0628\u0631",
+  "right": "call",
+  "spot": 10000,
+  "valuationDate": "2026-11-29",
+  "asOf": "2026-11-29T09:00:00+00:00",
+  "executable": true,
+  "snapshotId": "25143d9e-ec2f-454c-8d1e-98ec087965a2",
+  "snapshotExpiresAt": "2026-12-29T09:05:00+00:00",
+  "question": {
+    "goal": "trade_profit",
+    "goalStated": false,
+    "capital": 1000000000,
+    "allocation": null,
+    "maxLoss": null,
+    "expectedMove": null,
+    "targetPrice": null,
+    "appetite": null,
+    "sharesHeld": null,
+    "expiryMonths": [],
+    "notRun": []
+  },
+  "expiries": [
+    {
+      "expiry": "2027-02-10",
+      "sessions": 53,
+      "timeRisk": "low",
+      "sigmaMove": 0.15514319296377,
+      "groups": [
+        {
+          "group": "conservative",
+          "leaders": [
+            {
+              "objective": "nearest_break_even",
+              "symbol": "\u0636\u062E\u0627\u0628\u06311001"
+            },
+            {
+              "objective": "lowest_effective_cost",
+              "symbol": "\u0636\u062E\u0627\u0628\u06311001"
+            },
+            {
+              "objective": "cheapest_vs_theoretical",
+              "symbol": "\u0636\u062E\u0627\u0628\u06311001"
+            },
+            {
+              "objective": "most_liquid",
+              "symbol": "\u0636\u062E\u0627\u0628\u06311001"
+            }
+          ],
+          "alternatives": [],
+          "contracts": 1
+        },
+        {
+          "group": "aggressive",
+          "leaders": [
+            {
+              "objective": "nearest_break_even",
+              "symbol": "\u0636\u062E\u0627\u0628\u06311002"
+            },
+            {
+              "objective": "lowest_effective_cost",
+              "symbol": "\u0636\u062E\u0627\u0628\u06311002"
+            },
+            {
+              "objective": "cheapest_vs_theoretical",
+              "symbol": "\u0636\u062E\u0627\u0628\u06311002"
+            },
+            {
+              "objective": "most_liquid",
+              "symbol": "\u0636\u062E\u0627\u0628\u06311002"
+            }
+          ],
+          "alternatives": [],
+          "contracts": 1
+        }
+      ]
+    },
+    {
+      "expiry": "2027-04-28",
+      "sessions": 108,
+      "timeRisk": "low",
+      "sigmaMove": 0.221465799347928,
+      "groups": [
+        {
+          "group": "conservative",
+          "leaders": [
+            {
+              "objective": "nearest_break_even",
+              "symbol": "\u0636\u062E\u0627\u0628\u06312001"
+            },
+            {
+              "objective": "lowest_effective_cost",
+              "symbol": "\u0636\u062E\u0627\u0628\u06312001"
+            },
+            {
+              "objective": "cheapest_vs_theoretical",
+              "symbol": "\u0636\u062E\u0627\u0628\u06312001"
+            },
+            {
+              "objective": "most_liquid",
+              "symbol": "\u0636\u062E\u0627\u0628\u06312001"
+            }
+          ],
+          "alternatives": [],
+          "contracts": 1
+        },
+        {
+          "group": "aggressive",
+          "leaders": [
+            {
+              "objective": "nearest_break_even",
+              "symbol": "\u0636\u062E\u0627\u0628\u06312002"
+            },
+            {
+              "objective": "lowest_effective_cost",
+              "symbol": "\u0636\u062E\u0627\u0628\u06312002"
+            },
+            {
+              "objective": "cheapest_vs_theoretical",
+              "symbol": "\u0636\u062E\u0627\u0628\u06312002"
+            },
+            {
+              "objective": "most_liquid",
+              "symbol": "\u0636\u062E\u0627\u0628\u06312002"
+            }
+          ],
+          "alternatives": [],
+          "contracts": 1
+        }
+      ]
+    }
+  ],
+  "fit": {
+    "symbol": null,
+    "objective": null,
+    "criteria": [],
+    "notShownReason": "goal_not_stated"
+  },
+  "rows": [
+    {
+      "symbol": "\u0636\u062E\u0627\u0628\u06311001",
+      "expiry": "2027-02-10",
+      "strike": 9000,
+      "contractSize": 1000,
+      "sessions": 53,
+      "group": "conservative",
+      "shown": true,
+      "executable": true,
+      "issues": [
+        "missing_trade_value",
+        "implied_volatility_not_converged"
+      ],
+      "ask": 1400,
+      "referencePrice": 1400,
+      "breakEven": 10405.9000,
+      "breakEvenDistance": 0.04059,
+      "breakEvenSigma": 0.2616292679336490668800151979,
+      "intrinsic": 1000,
+      "timeValue": 400,
+      "moneyness": "in_the_money",
+      "absoluteDelta": 0.8957,
+      "deltaSource": "historical",
+      "impliedVolatility": null,
+      "theoretical": 1681.94420967082,
+      "cheapVsTheoretical": -0.1676299416173860036544322268,
+      "effectiveCost": 0.04014,
+      "effectiveSharePrice": null,
+      "simpleLeverage": 7.1428571428571428571428571429,
+      "effectiveLeverage": 6.3981615640010214285714285715,
+      "relativeSpread": 0.0143884892086330935251798561,
+      "askDepth": 100,
+      "openInterest": 500,
+      "tradeValueToday": null,
+      "costOfOneContract": 1401400.000,
+      "farOutOfTheMoney": false,
+      "risk": {
+        "level": "medium",
+        "delta": "low",
+        "breakEven": "medium",
+        "time": "low",
+        "liquidity": "medium",
+        "capitalAtRisk": "low"
+      },
+      "grid": [
+        {
+          "move": -0.20,
+          "price": 8000.00,
+          "profitLossPerContract": -1401400.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": -0.10,
+          "price": 9000.00,
+          "profitLossPerContract": -1401400.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": -0.05,
+          "price": 9500.00,
+          "profitLossPerContract": -905900.0000,
+          "returnOnPremium": -0.646425003567860710717853575
+        },
+        {
+          "move": 0,
+          "price": 10000,
+          "profitLossPerContract": -405900.0000,
+          "returnOnPremium": -0.2896389324960753532182103611
+        },
+        {
+          "move": 0.05,
+          "price": 10500.00,
+          "profitLossPerContract": 94100.0000,
+          "returnOnPremium": 0.0671471385757100042814328529
+        },
+        {
+          "move": 0.10,
+          "price": 11000.00,
+          "profitLossPerContract": 594100.0000,
+          "returnOnPremium": 0.4239332096474953617810760668
+        },
+        {
+          "move": 0.20,
+          "price": 12000.00,
+          "profitLossPerContract": 1594100.0000,
+          "returnOnPremium": 1.1375053517910660767803624946
+        },
+        {
+          "move": 0.30,
+          "price": 13000.00,
+          "profitLossPerContract": 2594100.0000,
+          "returnOnPremium": 1.8510774939346367917796489225
+        }
+      ],
+      "userScenario": null,
+      "sizing": null,
+      "hypothetical": [
+        {
+          "share": 0.10,
+          "allocation": 100000000.00,
+          "contracts": 70,
+          "premiumCost": 99599500.000,
+          "stop": "allocation"
+        },
+        {
+          "share": 0.25,
+          "allocation": 250000000.00,
+          "contracts": 100,
+          "premiumCost": 143143000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 0.50,
+          "allocation": 500000000.00,
+          "contracts": 100,
+          "premiumCost": 143143000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 1.00,
+          "allocation": 1000000000.00,
+          "contracts": 100,
+          "premiumCost": 143143000.000,
+          "stop": "book_depth"
+        }
+      ]
+    },
+    {
+      "symbol": "\u0636\u062E\u0627\u0628\u06311002",
+      "expiry": "2027-02-10",
+      "strike": 11000,
+      "contractSize": 1000,
+      "sessions": 53,
+      "group": "aggressive",
+      "shown": true,
+      "executable": true,
+      "issues": [
+        "missing_trade_value"
+      ],
+      "ask": 500,
+      "referencePrice": 500,
+      "breakEven": 11506.0000,
+      "breakEvenDistance": 0.1506,
+      "breakEvenSigma": 0.9707161308402943944846092339,
+      "intrinsic": 0,
+      "timeValue": 500,
+      "moneyness": "out_of_the_money",
+      "absoluteDelta": 0.4638,
+      "deltaSource": "implied_at_ask",
+      "impliedVolatility": 0.3447,
+      "theoretical": 474.205527377693,
+      "cheapVsTheoretical": 0.0543951327706948871526711159,
+      "effectiveCost": 0.05005,
+      "effectiveSharePrice": null,
+      "simpleLeverage": 20,
+      "effectiveLeverage": 9.276056212589760,
+      "relativeSpread": 0.0408163265306122448979591837,
+      "askDepth": 50,
+      "openInterest": 500,
+      "tradeValueToday": null,
+      "costOfOneContract": 500500.000,
+      "farOutOfTheMoney": false,
+      "risk": {
+        "level": "high",
+        "delta": "medium",
+        "breakEven": "high",
+        "time": "low",
+        "liquidity": "medium",
+        "capitalAtRisk": "low"
+      },
+      "grid": [
+        {
+          "move": -0.20,
+          "price": 8000.00,
+          "profitLossPerContract": -500500.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": -0.10,
+          "price": 9000.00,
+          "profitLossPerContract": -500500.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": -0.05,
+          "price": 9500.00,
+          "profitLossPerContract": -500500.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0,
+          "price": 10000,
+          "profitLossPerContract": -500500.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0.05,
+          "price": 10500.00,
+          "profitLossPerContract": -500500.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0.10,
+          "price": 11000.00,
+          "profitLossPerContract": -500500.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0.20,
+          "price": 12000.00,
+          "profitLossPerContract": 494000.0000,
+          "returnOnPremium": 0.987012987012987012987012987
+        },
+        {
+          "move": 0.30,
+          "price": 13000.00,
+          "profitLossPerContract": 1494000.0000,
+          "returnOnPremium": 2.985014985014985014985014985
+        }
+      ],
+      "userScenario": null,
+      "sizing": null,
+      "hypothetical": [
+        {
+          "share": 0.10,
+          "allocation": 100000000.00,
+          "contracts": 50,
+          "premiumCost": 25025000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 0.25,
+          "allocation": 250000000.00,
+          "contracts": 50,
+          "premiumCost": 25025000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 0.50,
+          "allocation": 500000000.00,
+          "contracts": 50,
+          "premiumCost": 25025000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 1.00,
+          "allocation": 1000000000.00,
+          "contracts": 50,
+          "premiumCost": 25025000.000,
+          "stop": "book_depth"
+        }
+      ]
+    },
+    {
+      "symbol": "\u0636\u062E\u0627\u0628\u06312001",
+      "expiry": "2027-04-28",
+      "strike": 10000,
+      "contractSize": 1000,
+      "sessions": 108,
+      "group": "conservative",
+      "shown": true,
+      "executable": true,
+      "issues": [
+        "missing_trade_value",
+        "implied_volatility_not_converged"
+      ],
+      "ask": 1100,
+      "referencePrice": 1100,
+      "breakEven": 11106.1000,
+      "breakEvenDistance": 0.11061,
+      "breakEvenSigma": 0.4994450625138244406292733716,
+      "intrinsic": 0,
+      "timeValue": 1100,
+      "moneyness": "at_the_money",
+      "absoluteDelta": 0.7823,
+      "deltaSource": "historical",
+      "impliedVolatility": null,
+      "theoretical": 1622.71624763994,
+      "cheapVsTheoretical": -0.3221242459365108027142278788,
+      "effectiveCost": 0.11011,
+      "effectiveSharePrice": null,
+      "simpleLeverage": 9.090909090909090909090909091,
+      "effectiveLeverage": 7.1115057038201818181818181819,
+      "relativeSpread": 0.0183486238532110091743119266,
+      "askDepth": 30,
+      "openInterest": 500,
+      "tradeValueToday": null,
+      "costOfOneContract": 1101100.000,
+      "farOutOfTheMoney": false,
+      "risk": {
+        "level": "medium",
+        "delta": "low",
+        "breakEven": "medium",
+        "time": "low",
+        "liquidity": "medium",
+        "capitalAtRisk": "low"
+      },
+      "grid": [
+        {
+          "move": -0.20,
+          "price": 8000.00,
+          "profitLossPerContract": -1101100.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": -0.10,
+          "price": 9000.00,
+          "profitLossPerContract": -1101100.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": -0.05,
+          "price": 9500.00,
+          "profitLossPerContract": -1101100.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0,
+          "price": 10000,
+          "profitLossPerContract": -1101100.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0.05,
+          "price": 10500.00,
+          "profitLossPerContract": -606100.0000,
+          "returnOnPremium": -0.5504495504495504495504495504
+        },
+        {
+          "move": 0.10,
+          "price": 11000.00,
+          "profitLossPerContract": -106100.0000,
+          "returnOnPremium": -0.09635818726727817636908546
+        },
+        {
+          "move": 0.20,
+          "price": 12000.00,
+          "profitLossPerContract": 893900.0000,
+          "returnOnPremium": 0.8118245390972663699936427209
+        },
+        {
+          "move": 0.30,
+          "price": 13000.00,
+          "profitLossPerContract": 1893900.0000,
+          "returnOnPremium": 1.7200072654618109163563709018
+        }
+      ],
+      "userScenario": null,
+      "sizing": null,
+      "hypothetical": [
+        {
+          "share": 0.10,
+          "allocation": 100000000.00,
+          "contracts": 30,
+          "premiumCost": 33033000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 0.25,
+          "allocation": 250000000.00,
+          "contracts": 30,
+          "premiumCost": 33033000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 0.50,
+          "allocation": 500000000.00,
+          "contracts": 30,
+          "premiumCost": 33033000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 1.00,
+          "allocation": 1000000000.00,
+          "contracts": 30,
+          "premiumCost": 33033000.000,
+          "stop": "book_depth"
+        }
+      ]
+    },
+    {
+      "symbol": "\u0636\u062E\u0627\u0628\u06312002",
+      "expiry": "2027-04-28",
+      "strike": 12000,
+      "contractSize": 1000,
+      "sessions": 108,
+      "group": "aggressive",
+      "shown": true,
+      "executable": true,
+      "issues": [
+        "missing_trade_value"
+      ],
+      "ask": 450,
+      "referencePrice": 450,
+      "breakEven": 12456.4500,
+      "breakEvenDistance": 0.245645,
+      "breakEvenSigma": 1.1091780343658656967577782963,
+      "intrinsic": 0,
+      "timeValue": 450,
+      "moneyness": "out_of_the_money",
+      "absoluteDelta": 0.4295,
+      "deltaSource": "implied_at_ask",
+      "impliedVolatility": 0.2424,
+      "theoretical": 672.486168380671,
+      "cheapVsTheoretical": -0.3308412556891866486026246852,
+      "effectiveCost": 0.045045,
+      "effectiveSharePrice": null,
+      "simpleLeverage": 22.222222222222222222222222222,
+      "effectiveLeverage": 9.545417148233066666666666667,
+      "relativeSpread": 0.0454545454545454545454545455,
+      "askDepth": 80,
+      "openInterest": 500,
+      "tradeValueToday": null,
+      "costOfOneContract": 450450.000,
+      "farOutOfTheMoney": false,
+      "risk": {
+        "level": "high",
+        "delta": "medium",
+        "breakEven": "high",
+        "time": "low",
+        "liquidity": "medium",
+        "capitalAtRisk": "low"
+      },
+      "grid": [
+        {
+          "move": -0.20,
+          "price": 8000.00,
+          "profitLossPerContract": -450450.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": -0.10,
+          "price": 9000.00,
+          "profitLossPerContract": -450450.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": -0.05,
+          "price": 9500.00,
+          "profitLossPerContract": -450450.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0,
+          "price": 10000,
+          "profitLossPerContract": -450450.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0.05,
+          "price": 10500.00,
+          "profitLossPerContract": -450450.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0.10,
+          "price": 11000.00,
+          "profitLossPerContract": -450450.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0.20,
+          "price": 12000.00,
+          "profitLossPerContract": -450450.000,
+          "returnOnPremium": -1
+        },
+        {
+          "move": 0.30,
+          "price": 13000.00,
+          "profitLossPerContract": 543550.0000,
+          "returnOnPremium": 1.2066822066822066822066822067
+        }
+      ],
+      "userScenario": null,
+      "sizing": null,
+      "hypothetical": [
+        {
+          "share": 0.10,
+          "allocation": 100000000.00,
+          "contracts": 80,
+          "premiumCost": 36036000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 0.25,
+          "allocation": 250000000.00,
+          "contracts": 80,
+          "premiumCost": 36036000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 0.50,
+          "allocation": 500000000.00,
+          "contracts": 80,
+          "premiumCost": 36036000.000,
+          "stop": "book_depth"
+        },
+        {
+          "share": 1.00,
+          "allocation": 1000000000.00,
+          "contracts": 80,
+          "premiumCost": 36036000.000,
+          "stop": "book_depth"
+        }
+      ]
+    }
+  ],
+  "gridMoves": [
+    -0.20,
+    -0.10,
+    -0.05,
+    0,
+    0.05,
+    0.10,
+    0.20,
+    0.30
+  ],
+  "excluded": [],
+  "incomplete": [
+    {
+      "reason": "implied_volatility_not_converged",
+      "count": 2
+    },
+    {
+      "reason": "missing_trade_value",
+      "count": 4
+    }
+  ],
+  "acquisition": null,
+  "fees": {
+    "tradeRate": 0.001,
+    "exerciseRate": 0.0005,
+    "transferTaxAtExercise": 0.005
+  },
+  "historicalVolatility": 0.3301,
+  "assumptions": [
+    "no_scenario_stated",
+    "nearest_expiries",
+    "capital_not_allocated"
+  ],
+  "hasComparedContracts": true
+}

@@ -194,6 +194,16 @@ public static class OptionSelectionTextComposer
         builder.AppendLine(NeutralityLine).AppendLine();
     }
 
+    /// <summary>Why the budget analysis has no row: a simulation, unconfirmed settlement terms, or the budget itself.</summary>
+    public static string NoSizingReason(OptionSelectionAnalysis a) =>
+        !a.Executable ? NoSizingSimulation
+        : a.Question.Goal == "acquire_underlying" && a.Acquisition is { Executable: false } ? NoSizingAcquisition
+        : NoSizingBudget;
+
+    public const string NoSizingSimulation = "در حالت شبیه‌سازی اندازهٔ قابل اجرا محاسبه نمی‌شود.";
+    public const string NoSizingAcquisition = "تا تأیید شرایط تسویه، تعداد قرارداد برای خرید سهم از راه اعمال محاسبه نمی‌شود.";
+    public const string NoSizingBudget = "با این بودجه هیچ قرارداد قابل اجرایی خریدنی نیست.";
+
     private static void AppendSizing(StringBuilder builder, OptionSelectionAnalysis a, IReadOnlyDictionary<string, OptionSelectionRowView> rows)
     {
         var sized = a.Rows.Where(row => row.Shown && row.Sizing is { Contracts: > 0 }).Take(TextRowsPerGroup * 2).ToArray();
@@ -213,7 +223,7 @@ public static class OptionSelectionTextComposer
                 builder.AppendLine();
             }
 
-            if (sized.Length == 0) builder.AppendLine("  با این بودجه هیچ قرارداد قابل اجرایی خریدنی نیست.");
+            if (sized.Length == 0) builder.Append("  ").AppendLine(NoSizingReason(a));
             builder.AppendLine();
             return;
         }

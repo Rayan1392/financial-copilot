@@ -172,10 +172,18 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 
 #### 9. Web and mobile card
 
-- [ ] 9.1 `option-selection-card.tsx`: answer, relative groups with absolute-risk labels, leaders, fit, table, scenario
+- [x] 9.1 `option-selection-card.tsx`: answer, relative groups with absolute-risk labels, leaders, fit, table, scenario
   grid with HV reference, sizing / hypothetical rows, not-executed parts with chips, excluded contracts, collapsed chain;
   allocation field + slider + ±% chips with debounced recalculation and changed-leader marks; simulation banner.
-- [ ] 9.2 Vitest + `npm run test:option-selection-browser` (desktop + 360 px, light/dark).
+  Done: card reached through `OptionAnalyticsCard` (kind `Selection`), recalculation through
+  `OptionSelectionRecalculateContext` (supplied by `OptionAnswerRefreshScopeProvider`, server fn
+  `recalculateOptionSelection`). Deviation: not-run parts are listed with their reason, not as send-chips (a card cannot
+  send a chat turn today). Budget section names why no row was sized (simulation / settlement unconfirmed / budget),
+  same sentence as the text answer (`OptionSelectionTextComposer.NoSizingReason`).
+- [x] 9.2 Vitest + `npm run test:option-selection-browser` (desktop + 360 px, light/dark). 17 vitest cases on the
+  server's own payloads (`fixtures/option-selection-*.json`, written by
+  `OptionSelection196UseCaseTests.Writes_the_web_card_fixtures_when_asked` with `SELECTION_FIXTURES_OUT`); browser
+  check 12 cases (1280/390/360, both themes), evidence in `evidence/browser/`.
 
 #### 10. Admin and docs
 

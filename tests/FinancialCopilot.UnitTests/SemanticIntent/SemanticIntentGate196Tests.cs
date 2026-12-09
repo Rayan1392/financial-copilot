@@ -229,7 +229,48 @@ public sealed class SemanticIntentGate196Tests
         Assert.Equal(IntentEntry.Detector, Assert.Single(telemetry.Records).Entry);
     }
 
+    /// <summary>
+    /// BUG-140: a follow-up of a selection answer keeps the months and money of that answer, with the model and with the
+    /// fixed-rule reading when the model fails.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FollowUp_OfASelection_KeepsItsMonthsAndMoney(bool modelReads)
+    {
+        var first = Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "اهرم"),
+                Field("option_side", value: "call", evidence: "اختیار"),
+                Field("money", text: "یک میلیارد تومان", role: "total_capital"),
+                Field("expiry", text: "برج ۹")
+            ])
+        ]);
+        object second = modelReads
+            ? Envelope([Intent("scenario_analysis", parameters: [Field("expected_move", text: "۲۰۰ درصد رشد")])], followUp: true)
+            : new IntentExtractionException("Timeout", null);
+        var extractor = new ScriptedExtractor(first, second);
+        var coordinator = Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out var telemetry, out _);
+        var conversation = Guid.NewGuid();
+        var states = new InMemoryTaskStateRepository();
+        await RunGateAsync(OwnersQuestion, coordinator, selectionEnabled: true, conversationId: conversation, states: states);
+
+        var result = await RunGateAsync("اگر ۲۰۰ درصد رشد کند چطور؟", coordinator, selectionEnabled: true, conversationId: conversation, states: states);
+
+        Assert.Equal(IntentEntry.FollowUp, telemetry.Records[^1].Entry);
+        Assert.Equal(OptionAnalyticsCapability.SelectionCode, result.Request.SemanticFrame?.CapabilityCode);
+        var spec = OptionSelectionSpec.Parse(result.Request.SemanticFrame!.Value(QuerySlotType.MetricSet));
+        Assert.Equal([9], spec.ExpiryMonths);
+        Assert.Equal(10_000_000_000m, spec.CapitalRial);
+        Assert.Equal(2m, spec.ExpectedMove);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────
+
+    private static readonly Guid Tenant = Guid.NewGuid();
+    private static readonly Guid Actor = Guid.NewGuid();
 
     private static ChatCapabilityAvailability Availability(bool selectionEnabled = false) =>
         new(FinancialDataChatProvider.CyclicalWaves, ChatCapabilitySourceMap.Empty, optionAnswersEnabled: true,
@@ -237,7 +278,8 @@ public sealed class SemanticIntentGate196Tests
             optionScreenEnabled: true, optionUnderlyingsEnabled: true, optionHedgeEnabled: true, optionSelectionEnabled: selectionEnabled);
 
     private static async Task<ConversationDialogueGateResult> RunGateAsync(
-        string message, SemanticIntentCoordinator? coordinator, bool selectionEnabled = false, FakeMarket? market = null, bool handover = false)
+        string message, SemanticIntentCoordinator? coordinator, bool selectionEnabled = false, FakeMarket? market = null, bool handover = false, Guid? conversationId = null,
+        InMemoryTaskStateRepository? states = null)
     {
         var resolver = new CanonicalQueryEntityResolver(
             new FinancialIngestionDbContext(
@@ -246,7 +288,7 @@ public sealed class SemanticIntentGate196Tests
             null,
             new FixedCatalog(SymbolCatalog.Value));
         var gate = new ConversationDialogueGate(
-            new ConversationTaskStateService(new InMemoryTaskStateRepository(), TimeProvider.System, new ConversationTaskStateOptions()),
+            new ConversationTaskStateService(states ?? new InMemoryTaskStateRepository(), TimeProvider.System, new ConversationTaskStateOptions()),
             handover ? new HandoverInterpreter(new DeterministicCapabilityInterpreter(Registry)) : new DeterministicCapabilityInterpreter(Registry),
             resolver,
             new CapabilitySlotValidator(Registry),
@@ -262,9 +304,9 @@ public sealed class SemanticIntentGate196Tests
             capabilityAvailability: Availability(selectionEnabled),
             optionMarket: market ?? new FakeMarket(["اهرم", "وبملت", "شستا"]),
             semanticIntent: coordinator);
-        var conversationId = Guid.NewGuid();
-        var request = new AiQueryRequest(message, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid().ToString("N"), ConversationId: conversationId);
-        return await gate.PrepareForV2Async(request, conversationId, CancellationToken.None);
+        var conversation = conversationId ?? Guid.NewGuid();
+        var request = new AiQueryRequest(message, Tenant, Actor, Guid.NewGuid().ToString("N"), ConversationId: conversation);
+        return await gate.PrepareForV2Async(request, conversation, CancellationToken.None);
     }
 
     private static SymbolCatalogSnapshot LoadFixtureCatalog()

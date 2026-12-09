@@ -112,7 +112,10 @@ public static class OptionDeterministicExtractor
                 new Dictionary<string, IReadOnlyList<IntentField>>(StringComparer.Ordinal),
                 shared.Keys.Where(name => OptionIntentParameters.Types.First(spec => spec.Type == type).Parameters.Contains(name)).ToArray()))
             .ToArray();
-        return new IntentEnvelope(IntentEnvelope.CurrentSchemaVersion, shared, intents, IntentOverflow.None, false, [], [], 0m);
+        // BUG-140: inside an option task a message that names no underlying or contract continues it, so the previous
+        // answer's values are kept (the model marks this itself; the fixed-rule reading did not).
+        var followUp = turn.PreviousFrame is not null && !shared.ContainsKey(P.Underlying) && !shared.ContainsKey(P.Contract);
+        return new IntentEnvelope(IntentEnvelope.CurrentSchemaVersion, shared, intents, IntentOverflow.None, followUp, [], [], 0m);
     }
 
     /// <summary>The intents the words ask for, the decision first; a plain option question is the chain.</summary>

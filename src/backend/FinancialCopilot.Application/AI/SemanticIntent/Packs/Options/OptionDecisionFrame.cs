@@ -124,6 +124,29 @@ public sealed record OptionDecisionFrame(
             if (hedge.ExpiryMonths is { Count: > 0 } hedgeMonths) months.AddRange(hedgeMonths);
         }
 
+        else if (activeCapability == OptionsDomainHandover.SelectionCode)
+        {
+            // BUG-140: a follow-up of a selection answer keeps its side, months, money, move, goal and shares.
+            var spec = FinancialCopilot.Application.AI.Orchestration.OptionSelectionSpec.Parse(requestSlot);
+            var selectionMoney = new List<(string, decimal, IntentMoneyUnit, bool)>();
+            if (spec.CapitalRial is { } capital) selectionMoney.Add((P.TotalCapital, capital, IntentMoneyUnit.Rial, false));
+            if (spec.AllocationRial is { } allocation) selectionMoney.Add((P.OptionBudget, allocation, IntentMoneyUnit.Rial, false));
+            if (spec.MaxLossRial is { } loss) selectionMoney.Add((P.MaxLoss, loss, IntentMoneyUnit.Rial, false));
+            return new OptionDecisionFrame(activeCapability, symbol, contract, spec.Right == FinancialCopilot.Domain.Financial.Options.Pricing.OptionRight.Put ? "put" : "call",
+                spec.ExpiryMonths ?? [], selectionMoney, spec.ExpectedMove,
+                spec.Appetite switch
+                {
+                    FinancialCopilot.Domain.Financial.Options.Selection.RiskLevel.Low => "low",
+                    FinancialCopilot.Domain.Financial.Options.Selection.RiskLevel.Medium => "medium",
+                    FinancialCopilot.Domain.Financial.Options.Selection.RiskLevel.High => "high",
+                    _ => null
+                },
+                spec.GoalStated
+                    ? spec.Goal == FinancialCopilot.Domain.Financial.Options.Selection.SelectionGoal.AcquireUnderlying ? "acquire_underlying" : "trade_profit"
+                    : null,
+                spec.SharesHeld, [], spec.SharesToAcquire);
+        }
+
         // A frame this pack wrote (slice 2 keeps it in the request slot after «f196=»).
         if (requestSlot?.IndexOf("f196=", StringComparison.Ordinal) is { } at and >= 0 &&
             Parse(requestSlot[(at + 5)..].Replace(',', ';')) is { } own)

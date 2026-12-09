@@ -12,6 +12,11 @@ Status: Gate B approved 2026-12-09 17:34Z (with Gate A, card «تأیید طرح
 - [x] 5. Trading date beside the spot; data time = book time when current, else «پایان روز …» (text + card).
 - [x] 6. One reading per turn: the handover reuses a Planned/ShadowQueued decision of the same turn.
 - [x] 7. Defaults `TimeoutMilliseconds` 6000, `MaxOutputTokens` 1200; `docs/ai-semantic-intent-layer.md`.
-- [ ] 8. Owner retests the four questions locally (≤ 6 live questions).
+- [x] 8. Owner's local retest (6 live): وبملت card, Azar filter, capital, 500k shares, data time, one call per turn OK.
+- [x] 9. Retest findings: `appsettings.json` still had 2500 ms / 800 (now 6000 / 1200); a follow-up of a selection lost the
+  months and money (frame from a selection slot now carries side, months, money, move, goal, shares) and the fixed-rule
+  reading never marked follow-ups (now: previous frame + no underlying/contract named). Gate test
+  `FollowUp_OfASelection_KeepsItsMonthsAndMoney` (model and fallback).
+- [ ] 10. Owner retests the follow-up and the timeout default (≤ 3 live questions).
 
-Not changed: task-state expiry (20 min), «صندوق اهرم» (PR 110), Latin TSE symbols in develop answer titles.
+Not changed: task-state expiry (20 min), «صندوق اهرم» (PR 110), Latin TSE symbols in answer titles («اختیار خرید BMLT», develop too), a follow-up costing the full 3 credits (approved price), an unknown-role amount not used by the fixed-rule reading (G3).

@@ -24,7 +24,8 @@ public sealed record OptionSelectionSpec(
     RiskLevel? Appetite = null,
     long? SharesHeld = null,
     IReadOnlyList<OptionSelectionNotRunStep>? NotRun = null,
-    long? SharesToAcquire = null)
+    long? SharesToAcquire = null,
+    bool NextExpiryAsked = false)
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
@@ -43,6 +44,7 @@ public sealed record OptionSelectionSpec(
         Appetite is { } appetite ? "sap=" + OptionSelectionPayloadMapper.Snake(appetite) : null,
         SharesHeld is { } shares ? "ssh=" + shares.ToString(Invariant) : null,
         SharesToAcquire is { } wanted ? "sta=" + wanted.ToString(Invariant) : null,
+        NextExpiryAsked ? "snx=1" : null,
         NotRun is { Count: > 0 } notRun ? "snr=" + string.Join('|', notRun.Select(step => step.Intent + ":" + step.Reason)) : null
     }.Where(part => part is not null));
 
@@ -86,6 +88,7 @@ public sealed record OptionSelectionSpec(
                     }
                 },
                 "ssh" when long.TryParse(text, NumberStyles.None, Invariant, out var shares) && shares > 0 => spec with { SharesHeld = shares },
+                "snx" => spec with { NextExpiryAsked = text == "1" },
                 "sta" when long.TryParse(text, NumberStyles.None, Invariant, out var wanted) && wanted > 0 => spec with { SharesToAcquire = wanted },
                 "snr" => spec with
                 {
@@ -104,7 +107,8 @@ public sealed record OptionSelectionSpec(
 
     public OptionSelectionQuery ToQuery(Guid tenantId, Guid actorId, string underlying) => new(
         tenantId, actorId, underlying, Right, ExpiryMonths ?? [], Goal, GoalStated,
-        CapitalRial, AllocationRial, MaxLossRial, ExpectedMove, TargetPriceRial, Appetite, SharesHeld, SharesToAcquire);
+        CapitalRial, AllocationRial, MaxLossRial, ExpectedMove, TargetPriceRial, Appetite, SharesHeld, SharesToAcquire,
+        NextExpiryAsked && (ExpiryMonths is null || ExpiryMonths.Count == 0));
 
     /// <summary>Intent types and reasons are snake_case codes; anything else in the slot is ignored.</summary>
     private static bool Code(string text) => text.Length is > 0 and <= 40 && text.All(c => c is >= 'a' and <= 'z' or '_' or >= '0' and <= '9');

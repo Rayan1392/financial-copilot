@@ -106,6 +106,7 @@ public static class OptionSelectionTextComposer
         {
             builder.Append("سررسید ").Append(LongDate(expiry.Expiry)).Append(" (").Append(Number(expiry.Sessions)).Append(" جلسه، ریسک زمانی ")
                 .Append(Label(RiskLevels, expiry.TimeRisk)).Append(')');
+            if (expiry.Asked) builder.Append(" — ").Append(AskedExpiry);
             if (expiry.SigmaMove is { } sigma)
                 builder.Append("؛ نوسان تاریخی ±۱σ تا سررسید: ±").Append(Percent(sigma)).Append(" (").Append(HistoricalReference).Append(')');
             if (expiry.StatedMoveUnusual && expiry.StatedMoveInSigmas is { } z)
@@ -207,6 +208,9 @@ public static class OptionSelectionTextComposer
         !a.Executable ? NoSizingSimulation
         : a.Question.Goal == "acquire_underlying" && a.Acquisition is { Executable: false } ? NoSizingAcquisition
         : NoSizingBudget;
+
+    /// <summary>«سررسید بعدی» (owner 2026-12-09): every listed expiry is shown; the nearest is marked as the one asked.</summary>
+    public const string AskedExpiry = "سررسید بعدی که پرسیدید";
 
     public const string AfterExerciseTitle = "پس از اعمال (ریسک سرمایه‌گذاری در سهم، جدا از زیان خود اختیار)";
 

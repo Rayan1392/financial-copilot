@@ -438,6 +438,27 @@ public sealed class SemanticIntent196Tests
         Assert.Equal(200_000, Assert.IsType<OptionStepPayload>(held.PrimaryStep!.Payload).Analytics!.Selection!.SharesHeld);
     }
 
+    [Fact]
+    public void Plan_Selection_NextExpiry_KeepsEveryExpiry_AndMarksItAsked()
+    {
+        var message = "۲۰۰ میلیون تومان برای اختیار خرید وبملت کنار گذاشتم؛ اگر تا سررسید بعدی ۱۵ درصد رشد کند کدام بهتر است؟";
+        var plan = PlanFor(Turn(message), Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "وبملت"),
+                Field("money", text: "۲۰۰ میلیون تومان", role: "option_budget"),
+                Field("expiry", text: "سررسید بعدی", value: "next")
+            ])
+        ]));
+
+        var spec = Assert.IsType<OptionStepPayload>(plan.PrimaryStep!.Payload).Analytics!.Selection!;
+        Assert.True(spec.NextExpiryAsked);
+        Assert.Null(spec.ExpiryMonths);
+        Assert.True(OptionSelectionSpec.Parse(spec.SlotParts).NextExpiryAsked);
+        Assert.True(spec.ToQuery(Guid.Empty, Guid.Empty, "وبملت").NextExpiryAsked);
+    }
+
     [Theory]
     [InlineData("می‌خواهم با اختیار خرید ۵۰۰ هزار سهم اهرم بخرم، بودجه ۳ میلیارد تومان", "shares_to_acquire", "contract_selection")]
     [InlineData("۵۰۰ هزار سهم وبملت دارم کدام اختیار فروش بخرم", "shares_held", "hedge")]

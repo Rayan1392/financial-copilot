@@ -66,7 +66,8 @@ public sealed record OptionSelectionExpiryView(
     decimal? SigmaMove,
     IReadOnlyList<OptionSelectionGroupView> Groups,
     decimal? StatedMoveInSigmas = null,
-    bool StatedMoveUnusual = false);
+    bool StatedMoveUnusual = false,
+    bool Asked = false);
 
 /// <summary>A risk group of one expiry: its leaders per objective and up to N alternatives (deduplicated).</summary>
 public sealed record OptionSelectionGroupView(
@@ -179,6 +180,7 @@ public static class OptionSelectionPayloadMapper
         var request = run.Data.Request;
 
         var expiries = new List<OptionSelectionExpiryView>();
+        DateOnly? askedExpiry = query.NextExpiryAsked && result.Expiries.Count > 0 ? result.Expiries.Min(item => item.Expiry) : null;
         var shown = new HashSet<string>(StringComparer.Ordinal);
         foreach (var expiry in result.Expiries)
         {
@@ -205,7 +207,7 @@ public static class OptionSelectionPayloadMapper
             }
 
             expiries.Add(new OptionSelectionExpiryView(expiry.Expiry, expiry.Sessions, Snake(expiry.TimeRisk), expiry.SigmaMove, groups,
-                expiry.StatedMoveInSigmas, expiry.StatedMoveUnusual));
+                expiry.StatedMoveInSigmas, expiry.StatedMoveUnusual, expiry.Expiry == askedExpiry));
         }
 
         if (result.Fit.Symbol is { } fit) shown.Add(fit);

@@ -57,6 +57,8 @@ export interface OptionSelectionExpiry {
   statedMoveInSigmas?: number | null;
   /** True when the stated move is beyond the usual range (> 3σ by default): computed, but marked. */
   statedMoveUnusual?: boolean;
+  /** «سررسید بعدی»: all expiries are shown; this one (the nearest) is the one asked. */
+  asked?: boolean;
 }
 
 export interface OptionSelectionFit {
@@ -253,6 +255,7 @@ export const OPTION_SELECTION = {
   grid: "سود یا زیان نسبت به پرمیوم در سررسید، با تغییر قیمت پایه",
   historicalReference: "دامنهٔ آماری، نه پیش‌بینی",
   unusualMove: "فراتر از دامنهٔ معمول نوسان",
+  askedExpiry: "سررسید بعدی که پرسیدید",
   afterExercise: "پس از اعمال (ریسک سرمایه‌گذاری در سهم، جدا از زیان خود اختیار)",
   farOutOfTheMoney: "بسیار دور از پول — احتمال بی‌ارزش شدن بالا",
   changed: "تغییر کرد",

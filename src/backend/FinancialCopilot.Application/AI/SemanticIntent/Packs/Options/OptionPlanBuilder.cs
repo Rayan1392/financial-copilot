@@ -214,7 +214,9 @@ public static class OptionPlanBuilder
                 _ => null
             },
             intent.SharesHeld is > 0 ? intent.SharesHeld : null,
-            SharesToAcquire: intent.SharesToAcquire is > 0 ? intent.SharesToAcquire : null);
+            SharesToAcquire: intent.SharesToAcquire is > 0 ? intent.SharesToAcquire : null,
+            // «سررسید بعدی» (owner 2026-12-09): all listed expiries stay; the nearest is marked as the one asked.
+            NextExpiryAsked: intent.ExpiryMonths.Count == 0 && intent.RelativeExpiry is IntentRelativeExpiry.Next or IntentRelativeExpiry.Nearest);
     }
 
     private static OptionHedgeSpec Hedge(OptionIntentReading intent)

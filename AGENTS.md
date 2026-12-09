@@ -85,6 +85,10 @@ User message
 
 **Active mode:** `MicrosoftAgentFrameworkV2` (set in `appsettings.Development.json`)
 
+**Option questions (Feature 196):** a Semantic Intent Layer can read free-form option questions into a plan of
+existing capabilities before the routes below (switch `SemanticIntent:Mode`, default `Off`). See
+[`docs/ai-semantic-intent-layer.md`](docs/ai-semantic-intent-layer.md).
+
 **V1 is frozen for new work.** No new feature, capability, metric, intent, or route may be added to
 the V1 path. See [`specs/POLICY-V1-FREEZE.md`](specs/POLICY-V1-FREEZE.md) before touching any V1 code.
 

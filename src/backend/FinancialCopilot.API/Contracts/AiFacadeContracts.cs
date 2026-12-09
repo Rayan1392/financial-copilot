@@ -86,6 +86,20 @@ public sealed record OptionAnswerRefreshHttpResponse(
     FinancialCopilot.Application.FinancialData.Options.OptionComparison? OptionComparison = null,
     FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics? OptionAnalytics = null);
 
+/// <summary>
+/// Feature 196 C4: what the selection card changed. Allocation in rial; a scenario is a move (fraction) or a price
+/// (rial), never both. Inputs travel only in the body and are never logged.
+/// </summary>
+public sealed record OptionSelectionRecalculateHttpRequest(decimal? AllocationRial = null, decimal? ScenarioMove = null, decimal? ScenarioPrice = null)
+{
+    public override string ToString() => nameof(OptionSelectionRecalculateHttpRequest) + " { redacted }";
+}
+
+/// <summary>The whole card recomputed on the stored snapshot, and the leaders that changed («تغییر کرد»).</summary>
+public sealed record OptionSelectionRecalculateHttpResponse(
+    FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionAnalysis Selection,
+    IReadOnlyList<FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionChange> Changes);
+
 public sealed record CapabilityStarterPromptHttpResponse(
     string CapabilityCode,
     string Label,

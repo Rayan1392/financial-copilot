@@ -26,6 +26,7 @@ describe("options guide navigation", () => {
       "covered-call",
       "protective-put",
       "leverage",
+      "contract-selection",
       "historical-volatility",
       "implied-volatility",
       "black-scholes",
@@ -46,6 +47,7 @@ describe("options guide navigation", () => {
       scenario: "scenarios",
       screen: "screening",
       hedge: "protective-put",
+      selection: "contract-selection",
     });
   });
 

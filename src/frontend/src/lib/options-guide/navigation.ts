@@ -25,6 +25,7 @@ export const OPTIONS_GUIDE_ANCHORS = [
   "covered-call",
   "protective-put",
   "leverage",
+  "contract-selection",
   "historical-volatility",
   "implied-volatility",
   "black-scholes",
@@ -48,6 +49,7 @@ export const OPTIONS_GUIDE_CARD_ANCHOR = {
   scenario: "scenarios",
   screen: "screening",
   hedge: "protective-put",
+  selection: "contract-selection",
 } as const satisfies Record<string, OptionsGuideSectionAnchor>;
 
 export type OptionsGuideCardKind = keyof typeof OPTIONS_GUIDE_CARD_ANCHOR;

@@ -25,7 +25,7 @@ public sealed class OptionGuideLine173Tests
     {
         // The same list is pinned in src/frontend/src/lib/options-guide (card links); change both together.
         Assert.Equal(
-            ["buying-through-options", "black-scholes", "implied-volatility", "scenarios", "screening", "protective-put"],
+            ["buying-through-options", "black-scholes", "implied-volatility", "scenarios", "screening", "protective-put", "contract-selection"],
             OptionGuideLine.Anchors);
         Assert.Equal("black-scholes", OptionGuideLine.AnchorFor(OptionAnalyticsKind.ContractAnalysis));
         Assert.Equal("implied-volatility", OptionGuideLine.AnchorFor(OptionAnalyticsKind.Volatility));

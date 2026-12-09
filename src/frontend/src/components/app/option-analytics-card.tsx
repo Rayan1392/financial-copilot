@@ -12,6 +12,7 @@ import { OptionGuideLink } from "@/components/app/option-guide-link";
 import { FigureText, Flags, TermHelp } from "@/components/app/option-analytics-parts";
 import { OptionScenarioCard } from "@/components/app/option-scenario-card";
 import { OptionHedgeCard } from "@/components/app/option-hedge-card";
+import { OptionSelectionCard } from "@/components/app/option-selection-card";
 import { OptionUnderlyingsCard } from "@/components/app/option-underlyings-card";
 import { OptionScreenCard } from "@/components/app/option-screen-card";
 import {
@@ -795,5 +796,7 @@ export function OptionAnalyticsCard({ data }: { data: OptionAnalytics }) {
   if (data.kind === "Underlyings" && data.underlyings)
     return <OptionUnderlyingsCard data={data.underlyings} />;
   if (data.kind === "Hedge" && data.hedge) return <OptionHedgeCard data={data.hedge} />;
+  if (data.kind === "Selection" && data.selection)
+    return <OptionSelectionCard data={data.selection} />;
   return null;
 }

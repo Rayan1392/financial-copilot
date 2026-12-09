@@ -53,6 +53,7 @@ import { showError } from "@/components/admin/admin-errors";
 import { FinancialCopilotApiError } from "@/integrations/financial-copilot/api-client";
 import { UserAnalyticsPanel } from "@/components/admin/user-analytics-panel";
 import { AiConversationLogsPanel } from "@/components/admin/ai-conversation-logs-panel";
+import { SemanticIntentPanel } from "@/components/admin/semantic-intent-panel";
 import { TahlilAppTopUpReconciliationPanel } from "@/components/admin/tahlilapp-top-up-reconciliation-panel";
 import { JalaliDateFilter } from "@/components/app/jalali-date-filter";
 import { formatTehranDateTime } from "@/components/admin/ai-conversation-log-format";
@@ -96,6 +97,7 @@ type AdminTab =
   | "users"
   | "user-analytics"
   | "ai-logs"
+  | "semantic-intent"
   | "help-assistant"
   | "roles"
   | "tenants"
@@ -213,6 +215,14 @@ export function AdminPage({
       group: "people" as const,
       label: "تاریخچه پرسش و پاسخ کاربران",
       description: "پرسش‌ها و پاسخ‌های ثبت‌شده",
+      icon: HistoryIcon,
+    },
+    // Feature 196 task 10.1: the option question layer's turn log.
+    hasPermission(user, adminPermissions.usersRead) && {
+      value: "semantic-intent" as const,
+      group: "people" as const,
+      label: "درک پرسش اختیار",
+      description: "مسیر، هزینه و تأخیر خوانش پرسش‌های اختیار",
       icon: HistoryIcon,
     },
     hasPermission(user, adminPermissions.usersRead) && {
@@ -426,6 +436,7 @@ export function AdminPage({
               />
             )}
             {tab === "ai-logs" && <AiConversationLogsPanel onOpenUser={openCustomer} />}
+            {tab === "semantic-intent" && <SemanticIntentPanel />}
             {tab === "help-assistant" && (
               <HelpReviewPage
                 tab={onLocationChange ? subTab : undefined}

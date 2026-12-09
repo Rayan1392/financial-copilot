@@ -1,5 +1,9 @@
 import { createContext } from "react";
 import type { OptionAnswerRefreshResult } from "@/lib/chat/option-answer-refresh";
+import type {
+  OptionSelectionRecalculateInput,
+  OptionSelectionRecalculateResult,
+} from "@/lib/chat/option-selection";
 
 /*
  * Change 168 «option-answer-refresh»: what an option card needs to be refreshed, given to it from outside. The card
@@ -29,3 +33,16 @@ export const OptionAnswerRefreshScopeContext = createContext<OptionAnswerRefresh
 
 /** The id of the saved message an option card belongs to. */
 export const OptionAnswerMessageContext = createContext<string | null>(null);
+
+/**
+ * Feature 196 design §9.3: the recalculation of one saved selection answer, supplied by the message list. Null in
+ * read-only views, pictures and tests of the card alone: then the card shows no allocation field or scenario chips.
+ */
+export type OptionSelectionRecalculate = (
+  messageId: string,
+  input: OptionSelectionRecalculateInput,
+) => Promise<OptionSelectionRecalculateResult>;
+
+export const OptionSelectionRecalculateContext = createContext<OptionSelectionRecalculate | null>(
+  null,
+);

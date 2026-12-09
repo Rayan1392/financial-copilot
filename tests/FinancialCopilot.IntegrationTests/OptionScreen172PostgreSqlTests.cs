@@ -252,6 +252,38 @@ public sealed class OptionScreen172PostgreSqlTests(PostgreSqlIntegrationFixture 
             source == OptionSnapshotSource.Backfill ? null : 100, 300m, 52_500_000m, 160m, null, -0.0857m, impliedVolatility, null, null, null,
             0.38m, 0.40m, 0.41m, 0.71m, 0.0012m, -0.9m, 2.4m, 1.1m, null, 6.0m, 0.415m, Today.AddDays(-30), [], 1, source);
 
+    /// <summary>BUG-140: an underlying whose company carries a Latin TSE symbol («BMLT») is listed by both names.</summary>
+    [SkippableFact]
+    public async Task IsListedUnderlying_MatchesTheInstrumentSymbol_WhenTheCompanySymbolIsLatin()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateContext();
+        var company = new NormalizedCompanyRow
+        {
+            Id = Guid.NewGuid(), Name = "بانک ملت", ProviderName = "NoavaranCurrentApi", ExternalCompanyId = "bmlt",
+            Ticker = "BMLT", CompanySymbol = "BMLT", TseSymbol = "BMLT", PrecedencyRight = 0, LastSynchronizedAt = Now
+        };
+        db.Companies.Add(company);
+        var underlying = AddInstrument(db, 1001, "وبملت", "IRO1BMLT0001");
+        await db.SaveChangesAsync();
+        var underlyingRow = await db.TradingInstruments.SingleAsync(row => row.Id == underlying);
+        underlyingRow.NormalizedCompanyId = company.Id;
+        var call = AddInstrument(db, 2001, "ضملت9025", "IRO9BMLT0A01");
+        AddContract(db, call, underlying, 1_400m, Today.AddDays(60));
+        var expiredUnderlying = AddInstrument(db, 1002, "فولاد", "IRO1FOLD0001");
+        var expiredCall = AddInstrument(db, 2002, "ضفلا9001", "IRO9FOLD0A01");
+        AddContract(db, expiredCall, expiredUnderlying, 500m, Today.AddDays(-1));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        IOptionMarketSnapshotReader reader = new EfCoreOptionChainReader(db, new FixedTimeProvider(Now));
+
+        Assert.Equal(["BMLT"], await reader.ListUnderlyingSymbolsAsync(default));
+        Assert.True(await reader.IsListedUnderlyingAsync("وبملت", default));
+        Assert.True(await reader.IsListedUnderlyingAsync("BMLT", default));
+        Assert.False(await reader.IsListedUnderlyingAsync("فولاد", default));
+        Assert.False(await reader.IsListedUnderlyingAsync(" ", default));
+    }
+
     private static Guid AddInstrument(FinancialIngestionDbContext db, long code, string symbol, string isin)
     {
         var row = new TradingInstrumentRow

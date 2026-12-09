@@ -1,6 +1,6 @@
 # Tasks: BUG-137 Implausible option quotes
 
-Status: Gate A: Approved by Kamran on 2026-12-09 (Option A) — plan proposed, Gate B not approved
+Status: Gate A: Approved by Kamran on 2026-12-09 (Option A) — plan rev 2 (trade fee 0.103% added), Gate B not approved
 
 ## Feature Folder
 
@@ -30,7 +30,15 @@ Status: Gate A: Approved by Kamran on 2026-12-09 (Option A) — plan proposed, G
 - [ ] `OptionComparisonTextComposer`: such rows are not listed as fillable; footnote line when any exist.
 - [ ] Discount alert: verify unchanged behaviour (AC-5) with a test only.
 
-### 3. Frontend
+### 3. Trade fee 0.103%
+
+- [ ] `OptionAnswersOptions.TradeFeeRate` default and `appsettings.json` → 0.00103; fee file in `references/option-fees-candidate.md`.
+- [ ] Fee footnotes (168 composer `Percent(…, 2)` → 3 decimals; web card) show «۰٫۱۰۳٪».
+- [ ] Fixture test from the fee file through `OptionTradingCosts`; update golden tests that used the default rate.
+- [ ] Release note: check the server `.env` for `OptionAnswers__TradeFeeRate` at deploy.
+- [ ] Backlog: market-aware rates (IFB buy 0.102%) once a TSE/IFB flag is stored; open question for the fee cap.
+
+### 4. Frontend
 
 - [ ] `OptionRowState` type + label «قیمت عرضهٔ غیرعادی»; card shows the quoted price, groups the row with the hidden
   rows, footnote line.

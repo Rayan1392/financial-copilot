@@ -23,7 +23,9 @@ public sealed record IntentTurnContext(
     string? ActiveCapability = null,
     string? PreviousFrame = null,
     bool GateMatched = false,
-    bool Handover = false);
+    bool Handover = false,
+    Guid? ConversationId = null,
+    DateTimeOffset? StartedAt = null);
 
 /// <summary>What the pack's detector saw: in its domain, and whether the question needs more than a fixed rule.</summary>
 public sealed record IntentDetection(bool InDomain, bool Complex, IntentEntry Entry, IReadOnlyList<string> Signals)

@@ -187,8 +187,15 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 
 #### 10. Admin and docs
 
-- [ ] 10.1 AI conversation log filter by entry/path; compact «درک پرسش اختیار» tab (per day; split by entry path and
+- [x] 10.1 AI conversation log filter by entry/path; compact «درک پرسش اختیار» tab (per day; split by entry path and
   chunked vs single: calls, LLM calls, p50/p95, errors, fallback, tokens, cost).
+  Done: table `SemanticIntentTurns` (migration `AddSemanticIntentTurns`, codes/counts/hash only, 90-day retention) fed
+  by the telemetry sink through a bounded queue (`SemanticIntentTurnQueue`, drops counted) and a batching writer
+  (`SemanticIntentTurnWriter`); `GET api/v1/admin/ai/semantic-intent/summary|turns` (AdminUsersRead); conversation log
+  `semanticIntent=any|fast_path|llm|fallback|shadow` pairs a record with its turn by conversation and time (the record
+  starts after the previous question was stored and before this one). Admin nav «درک پرسش اختیار» with two tabs
+  (daily summary, turns) and filters. Tests: `SemanticIntentTurnLog196Tests` (unit), `SemanticIntentTurnLog196PostgreSqlTests`
+  (summary split, retention, log filter), `semantic-intent-panel.test.tsx`.
 - [ ] 10.2 Docs: `docs/ai-semantic-intent-layer.md` (new), `AGENTS.md`, `specs/README.md` index, `/options-guide`
   section on decision questions, `docs/handoff.md` switches, staging test checklist for the owner.
 

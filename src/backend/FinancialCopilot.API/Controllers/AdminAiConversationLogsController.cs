@@ -27,6 +27,7 @@ public sealed class AdminAiConversationLogsController(
         [FromQuery] DateTimeOffset? fromUtc = null,
         [FromQuery] DateTimeOffset? toUtc = null,
         [FromQuery] string? status = null,
+        [FromQuery] string? semanticIntent = null,
         CancellationToken cancellationToken = default)
     {
         AdminConversationLogStatus? parsedStatus = null;
@@ -36,7 +37,11 @@ public sealed class AdminAiConversationLogsController(
             if (parsedStatus is null) ModelState.AddModelError("status", "Status is not a known value.");
         }
 
-        var query = new AdminConversationLogQuery(page, pageSize, q, user, fromUtc, toUtc, parsedStatus);
+        var parsedIntent = FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentLogFilters.Parse(semanticIntent);
+        if (semanticIntent is not null && parsedIntent is null)
+            ModelState.AddModelError("semanticIntent", "Use any, fast_path, llm, fallback or shadow.");
+
+        var query = new AdminConversationLogQuery(page, pageSize, q, user, fromUtc, toUtc, parsedStatus, parsedIntent);
         foreach (var error in AdminConversationLogQueryRules.Validate(query))
             ModelState.AddModelError(error.Key, error.Value);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);

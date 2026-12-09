@@ -1044,7 +1044,9 @@ public sealed class ConversationDialogueGate(
             active?.ActiveCapability,
             frame?.Text,
             gateMatched,
-            handover);
+            handover,
+            scope.ConversationId,
+            timeProvider.GetUtcNow());
         return await semanticIntent.DecideAsync(turn, cancellationToken);
     }
 

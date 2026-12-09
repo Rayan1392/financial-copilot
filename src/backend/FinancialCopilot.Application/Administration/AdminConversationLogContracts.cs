@@ -35,7 +35,9 @@ public sealed record AdminConversationLogQuery(
     string? User = null,
     DateTimeOffset? FromUtc = null,
     DateTimeOffset? ToUtc = null,
-    AdminConversationLogStatus? Status = null);
+    AdminConversationLogStatus? Status = null,
+    // Feature 196 task 10.1: only turns the Semantic Intent Layer took part in, by its part (design §11).
+    FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentLogFilter? SemanticIntent = null);
 
 /// <summary>What a conversation's actor ID resolves to in the active tenant.</summary>
 public enum AdminConversationLogActorKind

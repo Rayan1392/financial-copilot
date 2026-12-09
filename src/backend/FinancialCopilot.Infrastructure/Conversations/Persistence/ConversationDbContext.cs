@@ -15,6 +15,9 @@ public sealed class ConversationDbContext(DbContextOptions<ConversationDbContext
     /// <summary>Feature 196: stored inputs of option selection answers, for recalculation (design §8.7).</summary>
     public DbSet<OptionSelectionSnapshotRow> OptionSelectionSnapshots => Set<OptionSelectionSnapshotRow>();
 
+    /// <summary>Feature 196 task 10.1: the Semantic Intent Layer's turn log behind the admin tab.</summary>
+    public DbSet<SemanticIntentTurnRow> SemanticIntentTurns => Set<SemanticIntentTurnRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(ConversationDbContext).Assembly,

@@ -12,12 +12,15 @@ namespace FinancialCopilot.Infrastructure.AI.SemanticIntent;
 /// <summary>
 /// Feature 196 task 1.10 (C5, C7): one structured log line and metrics per turn the layer took part in, split by entry,
 /// path and shadow. Cost is estimated from the configured <c>ModelPrices</c>, for logs only (never a charge). Holds the
-/// question's hash, never its text. Slice 2 adds the persisted table behind the admin tab.
+/// question's hash, never its text. Task 10.1: the record also goes to the turn log behind the admin tab, through a
+/// bounded queue that never makes the turn wait.
 /// </summary>
 public sealed class LoggingSemanticIntentTelemetrySink(
     IOptions<UsageBasedCreditBillingOptions> creditOptions,
     UsageBasedCreditCalculator calculator,
-    ILogger<LoggingSemanticIntentTelemetrySink> logger) : ISemanticIntentTelemetrySink
+    ILogger<LoggingSemanticIntentTelemetrySink> logger,
+    SemanticIntentTurnQueue? turnLog = null,
+    TimeProvider? time = null) : ISemanticIntentTelemetrySink
 {
     private static readonly Meter Meter = new("FinancialCopilot.SemanticIntent");
     private static readonly Counter<long> Turns = Meter.CreateCounter<long>("semantic_intent.turns");
@@ -46,6 +49,8 @@ public sealed class LoggingSemanticIntentTelemetrySink(
                 LatencyMs.Record(telemetry.LatencyMilliseconds, tags);
             if (cost is { } usd)
                 CostUsd.Record((double)usd, tags);
+            if (turnLog is not null && SemanticIntentTurnEntry.From(telemetry, cost, (time ?? TimeProvider.System).GetUtcNow()) is { } entry)
+                turnLog.TryEnqueue(entry);
 
             logger.LogInformation(
                 "Semantic intent turn. Mode={Mode} Shadow={Shadow} Pack={Pack} Entry={Entry} Outcome={Outcome} Path={Path} " +

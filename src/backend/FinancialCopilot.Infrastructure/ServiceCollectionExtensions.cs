@@ -1020,6 +1020,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.ISemanticIntentTelemetrySink, FinancialCopilot.Infrastructure.AI.SemanticIntent.LoggingSemanticIntentTelemetrySink>();
         services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentCoordinator>();
         services.AddHostedService<FinancialCopilot.Infrastructure.AI.SemanticIntent.SemanticIntentShadowWorker>();
+        // Feature 196 task 10.1: the turn log behind the admin tab «درک پرسش اختیار».
+        services.AddSingleton<FinancialCopilot.Infrastructure.AI.SemanticIntent.SemanticIntentTurnQueue>();
+        services.AddScoped<FinancialCopilot.Application.AI.SemanticIntent.ISemanticIntentTurnStore, FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreSemanticIntentTurnStore>();
+        services.AddScoped<FinancialCopilot.Application.AI.SemanticIntent.ISemanticIntentTurnQueries, FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreSemanticIntentTurnQueries>();
+        services.AddHostedService<FinancialCopilot.Infrastructure.AI.SemanticIntent.SemanticIntentTurnWriter>();
         services.AddSingleton<IQueryInterpretationProposalProvider, LlmQueryInterpretationProposalProvider>();
         services.AddSingleton<HybridCapabilityInterpreter>();
         services.AddSingleton<CapabilityRegistryProjection>();

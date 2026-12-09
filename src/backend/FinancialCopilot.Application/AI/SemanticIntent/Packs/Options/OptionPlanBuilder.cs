@@ -191,11 +191,13 @@ public static class OptionPlanBuilder
     private static OptionSelectionSpec Selection(OptionIntentReading intent)
     {
         decimal? Firm(string role) => intent.MoneyOf(role) is { IsFirm: true, Amount.Rial: { } rial } && rial > 0 ? rial : null;
-        var goalStated = intent.Goal is "trade_profit" or "acquire_underlying";
+        // Shares to buy through the options (BUG-140, OQ-463) state the acquisition goal by themselves.
+        var acquiring = intent.Goal == "acquire_underlying" || intent.Goal is null && intent.SharesToAcquire is > 0;
+        var goalStated = intent.Goal is "trade_profit" or "acquire_underlying" || acquiring;
         return new OptionSelectionSpec(
             intent.OptionSide == "put" ? OptionRight.Put : OptionRight.Call,
             intent.ExpiryMonths.Count > 0 ? intent.ExpiryMonths : null,
-            intent.Goal == "acquire_underlying"
+            acquiring
                 ? FinancialCopilot.Domain.Financial.Options.Selection.SelectionGoal.AcquireUnderlying
                 : FinancialCopilot.Domain.Financial.Options.Selection.SelectionGoal.TradeProfit,
             goalStated,
@@ -211,7 +213,8 @@ public static class OptionPlanBuilder
                 "high" => FinancialCopilot.Domain.Financial.Options.Selection.RiskLevel.High,
                 _ => null
             },
-            intent.SharesHeld is > 0 ? intent.SharesHeld : null);
+            intent.SharesHeld is > 0 ? intent.SharesHeld : null,
+            SharesToAcquire: intent.SharesToAcquire is > 0 ? intent.SharesToAcquire : null);
     }
 
     private static OptionHedgeSpec Hedge(OptionIntentReading intent)
@@ -264,6 +267,7 @@ public static class OptionPlanBuilder
                 : money.Amount!.Rial!.Value.ToString(CultureInfo.InvariantCulture) + " rial"
                 : "unresolved:" + money.Issue);
         Add(P.SharesHeld, intent.SharesHeld?.ToString(CultureInfo.InvariantCulture));
+        Add(P.SharesToAcquire, intent.SharesToAcquire?.ToString(CultureInfo.InvariantCulture));
         Add(P.ContractsQuantity, intent.ContractsQuantity?.ToString(CultureInfo.InvariantCulture));
         Add(P.ExpectedMove, intent.SignedMoveFraction?.ToString(CultureInfo.InvariantCulture) ??
                             (intent.TargetPrice?.Rial is { } rial ? rial.ToString(CultureInfo.InvariantCulture) + " rial" : null));

@@ -23,7 +23,8 @@ public sealed record OptionSelectionSpec(
     decimal? TargetPriceRial = null,
     RiskLevel? Appetite = null,
     long? SharesHeld = null,
-    IReadOnlyList<OptionSelectionNotRunStep>? NotRun = null)
+    IReadOnlyList<OptionSelectionNotRunStep>? NotRun = null,
+    long? SharesToAcquire = null)
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
@@ -41,6 +42,7 @@ public sealed record OptionSelectionSpec(
         TargetPriceRial is { } target ? "stp=" + target.ToString(Invariant) : null,
         Appetite is { } appetite ? "sap=" + OptionSelectionPayloadMapper.Snake(appetite) : null,
         SharesHeld is { } shares ? "ssh=" + shares.ToString(Invariant) : null,
+        SharesToAcquire is { } wanted ? "sta=" + wanted.ToString(Invariant) : null,
         NotRun is { Count: > 0 } notRun ? "snr=" + string.Join('|', notRun.Select(step => step.Intent + ":" + step.Reason)) : null
     }.Where(part => part is not null));
 
@@ -84,6 +86,7 @@ public sealed record OptionSelectionSpec(
                     }
                 },
                 "ssh" when long.TryParse(text, NumberStyles.None, Invariant, out var shares) && shares > 0 => spec with { SharesHeld = shares },
+                "sta" when long.TryParse(text, NumberStyles.None, Invariant, out var wanted) && wanted > 0 => spec with { SharesToAcquire = wanted },
                 "snr" => spec with
                 {
                     NotRun = text.Split('|')
@@ -101,7 +104,7 @@ public sealed record OptionSelectionSpec(
 
     public OptionSelectionQuery ToQuery(Guid tenantId, Guid actorId, string underlying) => new(
         tenantId, actorId, underlying, Right, ExpiryMonths ?? [], Goal, GoalStated,
-        CapitalRial, AllocationRial, MaxLossRial, ExpectedMove, TargetPriceRial, Appetite, SharesHeld);
+        CapitalRial, AllocationRial, MaxLossRial, ExpectedMove, TargetPriceRial, Appetite, SharesHeld, SharesToAcquire);
 
     /// <summary>Intent types and reasons are snake_case codes; anything else in the slot is ignored.</summary>
     private static bool Code(string text) => text.Length is > 0 and <= 40 && text.All(c => c is >= 'a' and <= 'z' or '_' or >= '0' and <= '9');

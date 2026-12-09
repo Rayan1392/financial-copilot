@@ -29,6 +29,7 @@ export interface OptionSelectionQuestion {
   targetPrice?: number | null;
   appetite?: string | null;
   sharesHeld?: number | null;
+  sharesToAcquire?: number | null;
   expiryMonths: number[];
   notRun: OptionSelectionNotRun[];
 }
@@ -322,6 +323,7 @@ export const OPTION_SELECTION_STOPS: Record<string, string> = {
   book_depth: "عمق فعلی سفارش‌ها",
   position_limit: "سقف موقعیت",
   holding_shares: "سهم در اختیار",
+  shares_target: "تعداد سهم خواسته‌شده",
 };
 
 export const OPTION_SELECTION_CRITERIA: Record<string, string> = {
@@ -400,6 +402,8 @@ export function understoodParts(question: OptionSelectionQuestion): string[] {
     parts.push(`ریسک‌پذیری: ${label(OPTION_SELECTION_RISK, question.appetite)}`);
   if (question.sharesHeld != null)
     parts.push(`سهم در اختیار: ${formatOptionCount(question.sharesHeld)}`);
+  if (question.sharesToAcquire != null)
+    parts.push(`سهم برای خرید از راه اعمال: ${formatOptionCount(question.sharesToAcquire)}`);
   return parts;
 }
 

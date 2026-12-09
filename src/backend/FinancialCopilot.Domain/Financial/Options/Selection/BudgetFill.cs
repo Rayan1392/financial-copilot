@@ -46,7 +46,8 @@ public enum FillStop
     MaxLoss,
     BookDepth,
     PositionLimit,
-    HoldingShares
+    HoldingShares,
+    SharesTarget
 }
 
 /// <summary>The contracts a limit allows, walking the ask levels from the cheapest.</summary>
@@ -79,7 +80,8 @@ public static class BudgetFill
         SelectionGoal goal,
         SpendingLimits limits,
         long? positionLimit = null,
-        long? sharesHeld = null)
+        long? sharesHeld = null,
+        long? sharesToAcquire = null)
     {
         if (contractSize <= 0) throw new ArgumentOutOfRangeException(nameof(contractSize));
         limits.Validated();
@@ -112,6 +114,18 @@ public static class BudgetFill
             {
                 maxContracts = deliverable;
                 countStop = FillStop.HoldingShares;
+            }
+        }
+
+        // BUG-140 (OQ-463): «۵۰۰ هزار سهم بخرم» — never more contracts than the shares asked need (rounded up).
+        if (goal == SelectionGoal.AcquireUnderlying && right == OptionRight.Call && sharesToAcquire is { } wanted)
+        {
+            if (wanted <= 0) throw new ArgumentOutOfRangeException(nameof(sharesToAcquire));
+            var needed = (wanted + contractSize - 1) / contractSize;
+            if (needed < maxContracts)
+            {
+                maxContracts = needed;
+                countStop = FillStop.SharesTarget;
             }
         }
 

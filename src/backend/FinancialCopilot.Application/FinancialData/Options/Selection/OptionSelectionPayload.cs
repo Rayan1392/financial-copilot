@@ -52,7 +52,8 @@ public sealed record OptionSelectionQuestionView(
     string? Appetite,
     long? SharesHeld,
     IReadOnlyList<int> ExpiryMonths,
-    IReadOnlyList<OptionSelectionNotRunView> NotRun);
+    IReadOnlyList<OptionSelectionNotRunView> NotRun,
+    long? SharesToAcquire = null);
 
 /// <summary>An asked intent that did not run in this answer (C1: each with its own parameters).</summary>
 public sealed record OptionSelectionNotRunView(string Intent, string Reason, IReadOnlyDictionary<string, string> Parameters);
@@ -242,7 +243,7 @@ public static class OptionSelectionPayloadMapper
             new OptionSelectionQuestionView(
                 Snake(request.Goal), request.GoalStated, request.Limits.Capital, request.Limits.Allocation, request.Limits.MaxLoss,
                 request.ExpectedMove, request.TargetPrice, request.Appetite is { } appetite ? Snake(appetite) : null, request.SharesHeld,
-                query.ExpiryMonths, notRun ?? []),
+                query.ExpiryMonths, notRun ?? [], request.SharesToAcquire),
             expiries,
             new OptionSelectionFitView(result.Fit.Symbol, result.Fit.Objective is { } objective ? Snake(objective) : null,
                 result.Fit.Criteria, result.Fit.NotShownReason),

@@ -98,7 +98,8 @@ public sealed record SelectionRequest(
     decimal? TargetPrice = null,
     RiskLevel? Appetite = null,
     long? PositionLimit = null,
-    long? SharesHeld = null)
+    long? SharesHeld = null,
+    long? SharesToAcquire = null)
 {
     public decimal? ScenarioPrice(decimal spot) => TargetPrice ?? (ExpectedMove is { } move ? spot * (1 + move) : null);
 
@@ -359,7 +360,8 @@ public static class ContractSelector
                   (right == OptionRight.Call || request.SharesHeld is not null);
             var costs = request.Goal == SelectionGoal.AcquireUnderlying ? acquisitionCosts ?? market.Costs : market.Costs;
             if (canSize)
-                sizing = BudgetFill.Fill(right, terms.Strike, terms.ContractSize, asks, costs, request.Goal, limits, request.PositionLimit, request.SharesHeld);
+                sizing = BudgetFill.Fill(right, terms.Strike, terms.ContractSize, asks, costs, request.Goal, limits, request.PositionLimit, request.SharesHeld,
+                    request.SharesToAcquire);
             else if (request.Goal == SelectionGoal.TradeProfit && limits.Capital is { } capital)
                 foreach (var share in policy.HypotheticalAllocations)
                     hypothetical.Add(new HypotheticalAllocation(share, capital * share,

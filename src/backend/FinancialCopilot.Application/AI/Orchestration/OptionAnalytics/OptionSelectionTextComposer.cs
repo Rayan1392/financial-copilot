@@ -74,7 +74,8 @@ public static class OptionSelectionTextComposer
         ["max_loss"] = "حداکثر زیان",
         ["book_depth"] = "عمق فعلی سفارش‌ها",
         ["position_limit"] = "سقف موقعیت",
-        ["holding_shares"] = "سهم در اختیار"
+        ["holding_shares"] = "سهم در اختیار",
+        ["shares_target"] = "تعداد سهم خواسته‌شده"
     };
 
     public static readonly IReadOnlyDictionary<string, string> NotRunReasons = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -181,6 +182,7 @@ public static class OptionSelectionTextComposer
         if (q.TargetPrice is { } target) parts.Add("قیمت هدف: " + Rial(target));
         if (q.Appetite is { } appetite) parts.Add("ریسک‌پذیری: " + Label(RiskLevels, appetite));
         if (q.SharesHeld is { } shares) parts.Add("سهم در اختیار: " + Number(shares));
+        if (q.SharesToAcquire is { } wanted) parts.Add("سهم برای خرید از راه اعمال: " + Number(wanted));
         parts.Add(q.ExpiryMonths.Count > 0
             ? "ماه سررسید: " + string.Join("، ", q.ExpiryMonths.Select(month => Months[month - 1]))
             : "سررسید: نزدیک‌ترین‌ها (فرض)");

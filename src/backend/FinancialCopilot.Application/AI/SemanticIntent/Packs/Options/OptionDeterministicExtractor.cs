@@ -19,6 +19,9 @@ public static class OptionDeterministicExtractor
     private static readonly HashSet<string> ShareUnits = new(StringComparer.Ordinal) { "سهم", "برگه", "share", "shares" };
     private static readonly HashSet<string> ContractUnits = new(StringComparer.Ordinal) { "قرارداد", "قراردادی", "contract", "contracts" };
     private static readonly HashSet<string> SymbolCues = new(StringComparer.Ordinal) { "سهم", "نماد", "روی", "شرکت" };
+    /// <summary>BUG-140: «۵۰۰ هزار سهم اهرم بخرم» asks for shares to buy; «… سهم دارم» states a holding.</summary>
+    private static readonly HashSet<string> BuyVerbs = new(StringComparer.Ordinal) { "بخرم", "بخریم", "بخره", "بخرد", "بگیرم", "بخرید", "خریداری" };
+    private static readonly HashSet<string> HoldVerbs = new(StringComparer.Ordinal) { "دارم", "داریم", "داره", "دارد" };
     private static readonly HashSet<string> MoveWords = new(StringComparer.Ordinal) { "رشد", "افت", "افزایش", "کاهش", "ریزش", "بالا", "پایین" };
 
     private static readonly HashSet<string> NotSymbols = new(StringComparer.Ordinal)
@@ -82,7 +85,9 @@ public static class OptionDeterministicExtractor
 
             if (after is not null && ShareUnits.Contains(after))
             {
-                Put(P.SharesHeld, new IntentField(IntentFieldStatus.Stated, span + " " + after));
+                var next = tokens.Skip(phrase.End + 1).Take(3).ToArray();
+                var wanted = next.Any(BuyVerbs.Contains) && !next.Any(HoldVerbs.Contains);
+                Put(wanted ? P.SharesToAcquire : P.SharesHeld, new IntentField(IntentFieldStatus.Stated, span + " " + after));
                 continue;
             }
 
@@ -100,7 +105,7 @@ public static class OptionDeterministicExtractor
         else if (words.Contains("بعدی"))
             Put(P.Expiry, new IntentField(IntentFieldStatus.Stated, "بعدی", Value: "next"));
 
-        var types = Types(text, words, contract is not null);
+        var types = Types(text, words, contract is not null, shared.ContainsKey(P.SharesToAcquire));
         var intents = types.Select((type, index) => new IntentItem(
                 type,
                 index == 0 ? IntentRole.Primary : IntentRole.Secondary,
@@ -111,7 +116,7 @@ public static class OptionDeterministicExtractor
     }
 
     /// <summary>The intents the words ask for, the decision first; a plain option question is the chain.</summary>
-    private static IReadOnlyList<string> Types(string text, IReadOnlyList<string> words, bool hasContract)
+    private static IReadOnlyList<string> Types(string text, IReadOnlyList<string> words, bool hasContract, bool sharesToAcquire = false)
     {
         var types = new List<string>();
         void Add(string type)
@@ -127,7 +132,8 @@ public static class OptionDeterministicExtractor
             Add(T.Hedge);
         // A covered call or a hedge names its own decision: «کاورد کال مناسب» is not a contract selection.
         if (covered) Add(T.CoveredCall);
-        if (decision && !types.Contains(T.Hedge) && !covered) Add(T.ContractSelection);
+        // «با اختیار خرید ۵۰۰ هزار سهم بخرم» asks which contracts get those shares (BUG-140).
+        if ((decision || sharesToAcquire) && !types.Contains(T.Hedge) && !covered) Add(T.ContractSelection);
         if (sizing) Add(T.PositionSizing);
         if ((words.Contains("اگر") || words.Contains("اگه")) && (words.Any(MoveWords.Contains) || words.Contains("برسد") || words.Contains("برسه")))
             Add(T.ScenarioAnalysis);

@@ -6,6 +6,7 @@ using FinancialCopilot.Application.AI.SemanticIntent;
 using FinancialCopilot.Application.AI.SemanticIntent.Packs.Options;
 using FinancialCopilot.Application.FinancialData.Options;
 using FinancialCopilot.Application.FinancialData.Options.Analytics;
+using FinancialCopilot.Domain.Financial.Options.Selection;
 using static FinancialCopilot.UnitTests.SemanticIntent.SemanticIntentTestKit;
 
 namespace FinancialCopilot.UnitTests.SemanticIntent;
@@ -400,6 +401,52 @@ public sealed class SemanticIntent196Tests
         Assert.Equal("9", step.Parameters["expiry"]);
         Assert.Equal("10000000000 rial", step.Parameters["money.total_capital"]);
         Assert.Contains("option_side_call_assumed", plan.Assumptions);
+    }
+
+    /// <summary>BUG-140 (OQ-463): shares to buy through the options are their own value and state the acquisition goal.</summary>
+    [Fact]
+    public void Plan_Selection_SharesToAcquire_StateTheAcquisitionGoal_AndAHoldingIsKept()
+    {
+        var message = "می‌خواهم با اختیار خرید ۵۰۰ هزار سهم اهرم بخرم، بودجه ۳ میلیارد تومان";
+        var plan = PlanFor(Turn(message), Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "اهرم"),
+                Field("shares_to_acquire", text: "۵۰۰ هزار سهم"),
+                Field("money", text: "۳ میلیارد تومان", role: "option_budget")
+            ])
+        ]));
+
+        var spec = Assert.IsType<OptionStepPayload>(plan.PrimaryStep!.Payload).Analytics!.Selection!;
+        Assert.Equal(500_000, spec.SharesToAcquire);
+        Assert.Null(spec.SharesHeld);
+        Assert.Equal(SelectionGoal.AcquireUnderlying, spec.Goal);
+        Assert.True(spec.GoalStated);
+        Assert.Equal("500000", plan.PrimaryStep.Parameters["shares_to_acquire"]);
+        Assert.Equal(spec, OptionSelectionSpec.Parse(spec.SlotParts) with { NotRun = spec.NotRun });
+
+        var held = PlanFor(Turn("۲۰۰ هزار سهم وبملت دارم کدام اختیار فروش مناسب است"), Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "وبملت"),
+                Field("option_side", value: "put", evidence: "اختیار فروش"),
+                Field("shares_held", text: "۲۰۰ هزار سهم")
+            ])
+        ]));
+        Assert.Equal(200_000, Assert.IsType<OptionStepPayload>(held.PrimaryStep!.Payload).Analytics!.Selection!.SharesHeld);
+    }
+
+    [Theory]
+    [InlineData("می‌خواهم با اختیار خرید ۵۰۰ هزار سهم اهرم بخرم، بودجه ۳ میلیارد تومان", "shares_to_acquire", "contract_selection")]
+    [InlineData("۵۰۰ هزار سهم وبملت دارم کدام اختیار فروش بخرم", "shares_held", "hedge")]
+    public void Fallback_TellsSharesToBuyFromSharesHeld(string message, string expected, string primary)
+    {
+        var envelope = new OptionsIntentPack().ExtractDeterministic(message, Turn(message));
+        Assert.True(envelope.Shared.ContainsKey(expected));
+        Assert.Equal(primary, envelope.Intents[0].Type);
+        Assert.Contains(expected, envelope.Intents[0].InheritsShared);
     }
 
     [Fact]

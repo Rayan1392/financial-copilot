@@ -48,7 +48,8 @@ public sealed class OptionSelectionUseCase(
                 query.TargetPriceRial is { } target && target > 0 ? target : query.TargetPriceRial is null ? null : throw new ArgumentException("target"),
                 query.Appetite,
                 null,
-                query.SharesHeld is { } shares && shares >= 0 ? shares : query.SharesHeld is null ? null : throw new ArgumentException("shares"));
+                query.SharesHeld is { } shares && shares >= 0 ? shares : query.SharesHeld is null ? null : throw new ArgumentException("shares"),
+                query.SharesToAcquire is { } wanted && wanted > 0 ? wanted : query.SharesToAcquire is null ? null : throw new ArgumentException("wanted"));
         }
         catch (ArgumentException)
         {

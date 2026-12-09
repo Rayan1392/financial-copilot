@@ -46,7 +46,8 @@ public sealed record OptionIntentReading(
     string? RiskAppetite,
     string? Goal,
     IntentAmount? EntryPrice,
-    IReadOnlyList<string> Problems)
+    IReadOnlyList<string> Problems,
+    long? SharesToAcquire = null)
 {
     public OptionMoney? MoneyOf(string role) => Money.FirstOrDefault(money => money.Role == role);
 
@@ -162,6 +163,7 @@ public static class OptionsReadingRules
         }
 
         var shares = Count(P.SharesHeld);
+        var sharesWanted = Count(P.SharesToAcquire);
         var quantity = Count(P.ContractsQuantity);
 
         var expiryField = Field(P.Expiry);
@@ -230,7 +232,8 @@ public static class OptionsReadingRules
             Value(P.RiskAppetite),
             Value(P.Goal),
             entry,
-            problems);
+            problems,
+            sharesWanted);
         return frame is null ? reading : frame.Fill(reading);
     }
 

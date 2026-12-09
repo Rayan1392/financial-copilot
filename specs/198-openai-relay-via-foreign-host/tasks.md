@@ -1,6 +1,6 @@
 # Tasks: OpenAI relay on the foreign (Telepain) server
 
-Status: Gate A: Approved by Kamran on 2026-12-09 — Gate B: Approved by Kamran on 2026-12-09 («برنامه مورد تایید است»)
+Status: Gate A: Approved by Kamran on 2026-12-09 — Gate B: Approved by Kamran on 2026-12-09 («برنامه مورد تایید است») — slice 1 rolled back 2026-12-09 (see "Rollback")
 
 ## Feature Folder
 
@@ -39,3 +39,15 @@ Status: Gate A: Approved by Kamran on 2026-12-09 — Gate B: Approved by Kamran 
 - [ ] 2.2 after the Feature 195 release.
 - [ ] `specs/README.md` index entry.
 - [ ] `CHANGELOG.md`: no line (no user-visible change beyond fewer failures; the owner may add one at the next release).
+
+## Rollback 2026-12-09 20:17 UTC
+
+- The help assistant timed out (20 s) through the relay at 20:12 UTC (before: answered in ~3 s).
+- Cause: uploads from prod to the foreign host stall above ~20–30 KB (8 and 16 KB pass in ~1.1 s; 32 and 64 KB never
+  finish; the same happens towards another site on that host, so it is the Iran→abroad path, not Caddy). A help
+  request is ~80 KB and chat requests are large too. The slice-1 check used only a small `GET /v1/models`.
+- Prod `.env` rolled back (endpoint `https://api.openai.com/v1/`, `HELP_ASSISTANT_BASE_URL` empty). During the rollback
+  `docker compose up -d api worker` stopped on RabbitMQ's slow healthcheck (`rabbitmq-diagnostics -q ping` > 5 s), which
+  left api/worker in `Created` for ~2 min until they were started with `docker start`.
+- Status: relay not used. Recommendation: ArvanCloud route of Feature 195 (`AI_MODEL_ROUTE_PROVIDER=Arvan`).
+  Lesson: verify a relay with a request the size of a real one.

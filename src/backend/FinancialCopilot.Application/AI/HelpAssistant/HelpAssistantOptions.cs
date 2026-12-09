@@ -38,12 +38,25 @@ public sealed class HelpAssistantOptions
     /// <summary>Salt of the stored user key hash; empty is allowed (the hash then only hides the raw id from casual reads).</summary>
     public string UserKeySalt { get; set; } = string.Empty;
 
+    /// <summary>Feature 197: the official Telegram support account (Business bot); its own switch, same model settings.</summary>
+    public HelpAssistantTelegramSupportOptions TelegramSupport { get; set; } = new();
+
     public bool HasFallback => Fallback.IsConfigured;
+
+    /// <summary>Feature 197 FR-3: web and mobile follow <see cref="Enabled"/>; Telegram support follows its own switch only.</summary>
+    public bool IsChannelEnabled(string channel) =>
+        channel == HelpChannels.TelegramSupport ? TelegramSupport.Enabled : Enabled;
+
+    /// <summary>Free answers per asker and Tehran day on the channel.</summary>
+    public int DailyLimitFor(string channel) =>
+        channel == HelpChannels.TelegramSupport ? TelegramSupport.DailyLimitPerChat : DailyLimitPerUser;
 
     /// <summary>Fails start-up on a wrong value, but only while the helper is on, so an unused section never blocks a deploy.</summary>
     public void Validate()
     {
-        if (!Enabled)
+        if (TelegramSupport.Enabled)
+            TelegramSupport.Validate();
+        if (!Enabled && !TelegramSupport.Enabled)
             return;
         Primary.Validate("HelpAssistant:Primary", required: true);
         Fallback.Validate("HelpAssistant:Fallback", required: false);
@@ -63,6 +76,46 @@ public sealed class HelpAssistantOptions
     {
         if (value < min || value > max)
             throw new InvalidOperationException($"HelpAssistant:{name} must be between {min} and {max}.");
+    }
+}
+
+/// <summary>Feature 197 settings of the Telegram support channel («پشتیبان هوشمند تلگرام»). Off by default.</summary>
+public sealed class HelpAssistantTelegramSupportOptions
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>AI answers per Telegram chat and Tehran day (Gate A Q5).</summary>
+    public int DailyLimitPerChat { get; set; } = 20;
+
+    /// <summary>AI answers per chat per minute, a guard against loops and floods.</summary>
+    public int BurstPerMinute { get; set; } = 5;
+
+    /// <summary>A human agent's message in the chat pauses AI there for this long, renewed per message (Gate A Q2).</summary>
+    public int HumanReplyPauseHours { get; set; } = 12;
+
+    /// <summary>Earlier exchanges older than this are not context any more (Gate A Q8).</summary>
+    public int HistoryMinutes { get; set; } = 60;
+
+    /// <summary>Address that the answer's /paths link to.</summary>
+    public string PublicSiteUrl { get; set; } = "https://sapioai.ir";
+
+    public TimeSpan HumanReplyPause => TimeSpan.FromHours(HumanReplyPauseHours);
+    public TimeSpan HistoryWindow => TimeSpan.FromMinutes(HistoryMinutes);
+
+    internal void Validate()
+    {
+        Check(DailyLimitPerChat, 0, 1000, nameof(DailyLimitPerChat));
+        Check(BurstPerMinute, 1, 60, nameof(BurstPerMinute));
+        Check(HumanReplyPauseHours, 1, 24 * 30, nameof(HumanReplyPauseHours));
+        Check(HistoryMinutes, 1, 24 * 60, nameof(HistoryMinutes));
+        if (!Uri.TryCreate(PublicSiteUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.AbsolutePath != "/")
+            throw new InvalidOperationException("HelpAssistant:TelegramSupport:PublicSiteUrl must be an absolute https site root.");
+    }
+
+    private static void Check(int value, int min, int max, string name)
+    {
+        if (value < min || value > max)
+            throw new InvalidOperationException($"HelpAssistant:TelegramSupport:{name} must be between {min} and {max}.");
     }
 }
 

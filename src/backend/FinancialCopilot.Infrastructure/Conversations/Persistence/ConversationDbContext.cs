@@ -17,6 +17,8 @@ public sealed class ConversationDbContext(DbContextOptions<ConversationDbContext
 
     /// <summary>Feature 196 task 10.1: the Semantic Intent Layer's turn log behind the admin tab.</summary>
     public DbSet<SemanticIntentTurnRow> SemanticIntentTurns => Set<SemanticIntentTurnRow>();
+    /// <summary>Feature 197: hand-over state of the Telegram support chats.</summary>
+    public DbSet<TelegramSupportConversationRow> TelegramSupportConversations => Set<TelegramSupportConversationRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(

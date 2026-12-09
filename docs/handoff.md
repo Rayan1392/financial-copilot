@@ -112,6 +112,7 @@ config keys (`ProductGuide__Enabled`); `.env.example` lists them. Last known pro
 | `FundCategories__ClassificationEnabled` / `__ChatEnabled` (F187) | off | owner's dry run on `/admin/fund-portfolio` |
 | `OptionAnswers__UnderlyingsListEnabled` (F188 part A) | off at release | owner |
 | `SEMANTIC_INTENT_MODE` / `OPTION_ANSWERS_SELECTION_ENABLED` (F196, branch `feature/196-option-decision-support` only) | `Off` / `false`; not on `develop` | staging test (`specs/196-option-decision-support/staging-checklist.md`) + owner's approval; layer doc `docs/ai-semantic-intent-layer.md` |
+| `HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED` (API) + `TELEGRAM_SUPPORT_ENABLED` (Linode gateway) (F197 Telegram support assistant) | off; no CHANGELOG line | owner: Business Mode + Chatbots on `@SapioAI_Support`, then checks A-1…A-4 (`docs/deployment/deploy-develop-to-vps.md`) |
 | `AI_MODEL_ROUTE_PROVIDER` (F195: OpenAI models via `OpenAI` or `Arvan`) | `OpenAI` | owner sets `ARVAN_AI_API_KEY`, then `Arvan` + `docker compose up -d api worker`; startup log line "AI model route" shows the route |
 
 Rule: a feature whose switch is off gets **no** CHANGELOG line; add the line in the release after the owner turns it

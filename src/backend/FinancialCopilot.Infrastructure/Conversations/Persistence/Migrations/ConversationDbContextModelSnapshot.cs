@@ -102,6 +102,11 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<int>("CachedInputTokens")
                         .HasColumnType("integer");
 
@@ -109,6 +114,10 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ConversationKey")
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
 
                     b.Property<string>("CorpusHash")
                         .IsRequired()
@@ -121,6 +130,10 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                     b.Property<string>("Disposition")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<bool?>("Helpful")
                         .HasColumnType("boolean");
@@ -146,6 +159,10 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                     b.Property<int>("OutputTokens")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PagePaths")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("Provider")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -155,8 +172,14 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<long?>("SourceMessageId")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("UsedFallback")
                         .HasColumnType("boolean");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("UserKeyHash")
                         .IsRequired()
@@ -166,6 +189,15 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt");
+
+                    b.HasIndex("ConversationKey", "CreatedAt");
+
+                    b.HasIndex("ConversationKey", "SourceMessageId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_HelpAssistantInteractions_ConversationKey_SourceMessageId_Unique")
+                        .HasFilter("\"SourceMessageId\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "CreatedAt");
 
                     b.ToTable("HelpAssistantInteractions", (string)null);
                 });
@@ -360,6 +392,57 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                     b.HasIndex("TenantId", "TurnStartedAt");
 
                     b.ToTable("SemanticIntentTurns", (string)null);
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Conversations.Persistence.TelegramSupportConversationRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AiState")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("BusinessConnectionId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("ChatId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("LastCustomerMessageAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastHumanReplyAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("NeedsHuman")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("PausedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.HasIndex("BusinessConnectionId", "ChatId")
+                        .IsUnique();
+
+                    b.ToTable("TelegramSupportConversations", (string)null);
                 });
 #pragma warning restore 612, 618
         }

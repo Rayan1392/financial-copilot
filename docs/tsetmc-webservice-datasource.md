@@ -601,7 +601,10 @@ Every 15 seconds, when `Enabled` is on:
    catches up, not its follow-ups. The admin page's «نوبت بعدی» shows the next follow-up while one is pending.
 5. Change «dated-daily-read»: a `Completed` run that left shares Waiting does not stop the follow-ups. While the publication is
    the same, each follow-up starts a run over only the shares with no snapshot held through `AfterSession`; one with no share
-   waiting stops them. A halted share stays Waiting until 24:00 and keeps its last list.
+   waiting stops them. A halted share stays Waiting and keeps its last list.
+   BUG-138 (2026-12-09): a follow-up reads only shares that have at least one stored snapshot (a share with no list on TSETMC
+   is left to the next full read), and a follow-up whose last run was itself a follow-up of the slot that resolved no share
+   (`Changed + Unchanged = 0`) records `NoNewData` and reads nothing; a late list is picked up by the next 08:00 re-read.
 6. Change «partial-publication» (BUG-126, owner 2026-12-08): TSETMC writes a session's dated lists **row by row** over a while
    (the rows of one list carry increasing `shareHolderShareID`s); a list read right after the new `dEven` first shows can hold
    only the rows written so far (1405/09/15: شگل without «گروه صنایع بهشهر», خزامیا without سایپا and نیوان), and the next

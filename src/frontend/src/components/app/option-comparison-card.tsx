@@ -10,6 +10,7 @@ import {
 import { OptionGuideLink } from "@/components/app/option-guide-link";
 import {
   OPTION_ADVICE_NOTE,
+  OPTION_IMPLAUSIBLE_NOTE,
   OPTION_BOOK_NOT_CURRENT_NOTE,
   OPTION_HIDE_EMPTY_ROWS,
   OPTION_HIGHLIGHT_TEXT,
@@ -559,6 +560,9 @@ function OptionComparisonCardView({
           </p>
         )}
         <p>{data.version < 2 ? OPTION_VOLUME_NOTE_VERSION_1 : OPTION_VOLUME_NOTE}</p>
+        {bookIsCurrent && expiry.rows.some((row) => row.state === "ImplausibleOrder") && (
+          <p>{OPTION_IMPLAUSIBLE_NOTE}</p>
+        )}
         {data.underlyingClass === "Unknown" && view.view !== "Call" && (
           <p>{OPTION_UNKNOWN_CLASS_NOTE}</p>
         )}

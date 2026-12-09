@@ -114,7 +114,9 @@ public sealed class SemanticIntentTurnLog196PostgreSqlTests(PostgreSqlIntegratio
             await using var conversations = database.CreateConversationContext();
             await using var auth = database.CreateAuthContext();
             var page = await new EfCoreAdminConversationLogQueries(
-                    conversations, auth, new TahlilAppProfileProtector(dataProtection), dataProtection, new NoApiClients(),
+                    conversations, auth,
+                    new AdminUserLookup(auth, new TahlilAppProfileProtector(dataProtection), dataProtection, NullLogger<AdminUserLookup>.Instance),
+                    new NoApiClients(),
                     TimeProvider.System, NullLogger<EfCoreAdminConversationLogQueries>.Instance)
                 .GetPageAsync(TenantId, new AdminConversationLogQuery(PageSize: 20, SemanticIntent: filter), CancellationToken.None);
             return page.Items.Select(item => item.TurnId).Order().ToArray();

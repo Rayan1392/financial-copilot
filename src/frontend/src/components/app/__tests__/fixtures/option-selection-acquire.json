@@ -6,7 +6,7 @@
   "valuationDate": "2026-11-29",
   "asOf": "2026-11-29T09:00:00+00:00",
   "executable": true,
-  "snapshotId": "bfd186f7-dbc8-45aa-8457-bc3f5fc0f8e2",
+  "snapshotId": "7d8d457e-efc1-4e17-81b4-2a0dd5540898",
   "snapshotExpiresAt": "2026-12-29T09:05:00+00:00",
   "question": {
     "goal": "acquire_underlying",
@@ -66,7 +66,9 @@
           "alternatives": [],
           "contracts": 1
         }
-      ]
+      ],
+      "statedMoveInSigmas": null,
+      "statedMoveUnusual": false
     },
     {
       "expiry": "2027-04-28",
@@ -112,7 +114,9 @@
           "alternatives": [],
           "contracts": 1
         }
-      ]
+      ],
+      "statedMoveInSigmas": null,
+      "statedMoveUnusual": false
     }
   ],
   "fit": {

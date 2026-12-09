@@ -51,6 +51,10 @@ export interface OptionSelectionExpiry {
   timeRisk: string;
   sigmaMove?: number | null;
   groups: OptionSelectionGroup[];
+  /** The user's stated move (or target) in σ units to this expiry. */
+  statedMoveInSigmas?: number | null;
+  /** True when the stated move is beyond the usual range (> 3σ by default): computed, but marked. */
+  statedMoveUnusual?: boolean;
 }
 
 export interface OptionSelectionFit {
@@ -84,6 +88,22 @@ export interface OptionSelectionSizing {
   remaining?: number | null;
   stop: string;
   optionMaxLoss: number;
+}
+
+/** G2: shares held after exercising a call bought to acquire the share; value changes before later selling costs. */
+export interface OptionSelectionAfterExercisePoint {
+  move: number;
+  price: number;
+  valueChange: number;
+}
+
+export interface OptionSelectionAfterExercise {
+  shares: number;
+  cashInvested: number;
+  effectivePrice: number;
+  maximumLoss: number;
+  grid: OptionSelectionAfterExercisePoint[];
+  userScenario?: OptionSelectionAfterExercisePoint | null;
 }
 
 export interface OptionSelectionHypothetical {
@@ -132,6 +152,7 @@ export interface OptionSelectionRow {
   userScenario?: OptionSelectionPoint | null;
   sizing?: OptionSelectionSizing | null;
   hypothetical: OptionSelectionHypothetical[];
+  afterExercise?: OptionSelectionAfterExercise | null;
 }
 
 export interface OptionSelectionCount {
@@ -229,6 +250,8 @@ export const OPTION_SELECTION = {
   scenario: "قیمت پایه در سررسید",
   grid: "سود یا زیان نسبت به پرمیوم در سررسید، با تغییر قیمت پایه",
   historicalReference: "دامنهٔ آماری، نه پیش‌بینی",
+  unusualMove: "فراتر از دامنهٔ معمول نوسان",
+  afterExercise: "پس از اعمال (ریسک سرمایه‌گذاری در سهم، جدا از زیان خود اختیار)",
   farOutOfTheMoney: "بسیار دور از پول — احتمال بی‌ارزش شدن بالا",
   changed: "تغییر کرد",
   allContracts: "همهٔ قراردادها",

@@ -214,6 +214,40 @@ public sealed class OptionSelection196Tests
         new(OptionRight.Call, SelectionGoal.TradeProfit, goalStated, limits ?? SpendingLimits.None, move, null, appetite);
 
     [Fact]
+    public void Engine_StatedMove_BeyondThreeSigma_IsComputedAndMarked()
+    {
+        var plain = Run(Chain(), Trade());
+        Assert.All(plain.Expiries, expiry => { Assert.Null(expiry.StatedMoveInSigmas); Assert.False(expiry.StatedMoveUnusual); });
+
+        var usual = Run(Chain(), Trade(move: 0.15m)).Expiries.Single();
+        Assert.NotNull(usual.SigmaMove);
+        Assert.Equal(Math.Round(0.15m / usual.SigmaMove!.Value, 2, MidpointRounding.AwayFromZero), usual.StatedMoveInSigmas);
+        Assert.False(usual.StatedMoveUnusual);
+
+        var far = Run(Chain(), Trade(move: 1.00m));
+        Assert.True(far.Expiries.Single().StatedMoveUnusual);
+        Assert.Contains(far.Candidates, candidate => candidate.UserScenario is not null);
+
+        var fall = Run(Chain(), Trade(move: -0.90m)).Expiries.Single();
+        Assert.True(fall.StatedMoveUnusual);
+        Assert.True(fall.StatedMoveInSigmas < 0);
+    }
+
+    [Fact]
+    public void Engine_UnusualMove_ThresholdComesFromThePolicy_AndNeedsHistoricalVolatility()
+    {
+        var loose = ContractSelector.Select(Market(), Chain(), Trade(move: 1.00m), SettlementTerms.None,
+            SelectionPolicy.Default with { UnusualMoveSigmas = 10m });
+        Assert.False(loose.Expiries.Single().StatedMoveUnusual);
+
+        var noHv = ContractSelector.Select(Market(hv: null), Chain(), Trade(move: 1.00m), SettlementTerms.None);
+        Assert.Null(noHv.Expiries.Single().StatedMoveInSigmas);
+        Assert.False(noHv.Expiries.Single().StatedMoveUnusual);
+
+        Assert.Throws<ArgumentException>(() => (SelectionPolicy.Default with { UnusualMoveSigmas = 0m }).Validated());
+    }
+
+    [Fact]
     public void Engine_AnalyzesEveryContract_WithoutABudget_AndNoSizing()
     {
         var result = Run(Chain(), Trade());
@@ -340,6 +374,54 @@ public sealed class OptionSelection196Tests
             Assert.NotNull(c.Sizing);
             Assert.True(c.Sizing!.PremiumCost + c.Sizing.ExerciseCash <= 5_000_000_000m);
         });
+    }
+
+    [Fact]
+    public void PostExercise_HandComputed_KeptApartFromTheOptionMaxLoss()
+    {
+        // 3 contracts × 1000 shares at K 1000: premium 150,150 (50 × 1.001 × 3000), exercise cash 3,001,500 (3000 × 1000 × 1.0005).
+        var fill = new BudgetFillResult(3, 150_150m, 50m, 3_001_500m, 0m, FillStop.Allocation);
+        var risk = PostExerciseRisk.For(OptionRight.Call, 1000, fill, 1000m, [-0.20m, 0m], 1_150m)!;
+
+        Assert.Equal(3_000, risk.Shares);
+        Assert.Equal(3_151_650m, risk.CashInvested);
+        Assert.Equal(1_050.55m, risk.EffectivePrice);
+        Assert.Equal(3_151_650m, risk.MaximumLoss);
+        Assert.Equal(-751_650m, risk.Grid[0].ValueChange);   // 3000 × 800 − 3,151,650
+        Assert.Equal(-151_650m, risk.Grid[1].ValueChange);   // the premium and fees at an unchanged price
+        Assert.Equal(298_350m, risk.UserScenario!.ValueChange);
+        Assert.Equal(0.15m, risk.UserScenario.Move);
+        Assert.NotEqual(fill.PremiumCost, risk.MaximumLoss);
+    }
+
+    [Fact]
+    public void PostExercise_OnlyForACallFillWithContracts()
+    {
+        var fill = new BudgetFillResult(3, 150_150m, 50m, 3_001_500m, 0m, FillStop.Allocation);
+        Assert.Null(PostExerciseRisk.For(OptionRight.Put, 1000, fill with { ExerciseCash = 0m }, 1000m, [0m], null));
+        Assert.Null(PostExerciseRisk.For(OptionRight.Call, 1000, fill with { Contracts = 0, PremiumCost = 0m, ExerciseCash = 0m }, 1000m, [0m], null));
+        Assert.Null(PostExerciseRisk.For(OptionRight.Call, 1000, fill, 1000m, [0m], null)!.UserScenario);
+    }
+
+    [Fact]
+    public void Engine_Acquisition_WithVerifiedTerms_ShowsTheRiskAfterExercise_TradeHasNone()
+    {
+        var request = new SelectionRequest(OptionRight.Call, SelectionGoal.AcquireUnderlying, true,
+            new SpendingLimits(5_000_000_000m, null, null), ExpectedMove: 0.10m);
+        var result = Run(Chain(), request, new SettlementTerms([Version(true)]));
+        var sized = result.Candidates.Where(c => c.Sizing is { Contracts: > 0 }).ToArray();
+        Assert.NotEmpty(sized);
+        Assert.All(sized, c =>
+        {
+            var after = Assert.IsType<PostExerciseRisk>(c.AfterExercise);
+            Assert.Equal(c.Sizing!.Contracts * c.Terms.ContractSize, after.Shares);
+            Assert.Equal(c.Sizing.PremiumCost + c.Sizing.ExerciseCash, after.CashInvested);
+            Assert.NotNull(after.UserScenario);
+            Assert.Equal(SelectionPolicy.Default.ScenarioGrid.Count, after.Grid.Count);
+        });
+
+        var trade = Run(Chain(), Trade(new SpendingLimits(null, 50_000_000m, null)));
+        Assert.All(trade.Candidates, c => Assert.Null(c.AfterExercise));
     }
 
     [Fact]

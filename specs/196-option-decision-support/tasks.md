@@ -19,9 +19,11 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
   options for the same money; each step may use the whole allocation) vs `allocation` (steps open positions at the same
   time; the shared capital/allocation/max loss is split and consumed once across steps). Default `alternatives`; the
   answer says which mode applies; `allocation` only when the user says the positions are taken together.
-- [ ] G2 Max loss of the option position and the investment risk after physical exercise and ownership of the
+- [x] G2 Max loss of the option position and the investment risk after physical exercise and ownership of the
   underlying shown separately (acquisition answers: option max loss = premium + fees; after exercise: shares held at the
   effective price, exposure and the loss at the scenario/grid prices).
+  Done: `PostExerciseRisk` (Domain) on each sized call acquisition; payload `afterExercise`, text line and web card block
+  «پس از اعمال …» beside the option's own max loss (premium). Value changes are before later selling costs (not assumed).
 - [x] G3 Financial golden corpus: **zero** accepted errors in amount, currency unit, budget and max-loss values; an
   ambiguous amount/unit/role is never accepted as a firm value (asked or shown as unresolved).
 - [x] G4 Shadow mode changes no conversation state, charges no credit, creates no snapshot, and runs no financial tool
@@ -89,10 +91,12 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 - [x] 3.2 Interpretation handover (OQ-461): model-visible `options_domain` registry entry (no executor) + F189 rewrite
   target → handover; registry tests updated.
 - [x] 3.3 Options schema fragment + typed params records per intent type (C1); taxonomy prompt with examples.
-- [ ] 3.4 Options validator rules: DB resolution, consistency/plausibility (no fixed ±90%; > 3σ flagged), money roles,
+- [x] 3.4 Options validator rules: DB resolution, consistency/plausibility (no fixed ±90%; > 3σ flagged), money roles,
   defaults with «فرض شده».
   [~] S1: money roles, evidence, plausibility (no ±90% cap), «فرض شده» assumptions done; the > 3σ flag needs HV and
   moves to S2 (5.3).
+  Done in S2: per expiry the stated move/target in σ (90-day HV to expiry); beyond `UnusualMoveSigmas` (default 3,
+  config, C9) the answer is still computed and marked «فراتر از دامنهٔ معمول نوسان» (text + card).
 - [x] 3.5 Plan builder (design §7) onto existing requests (`OptionAnalyticsRequest`, `OptionComparisonRequest`, hedge
   spec) and the selection request; unsupported intents kept and announced.
 - [x] 3.6 `OptionDecisionFrame` (versioned slot) and follow-up merge, incl. «بقیه را هم انجام بده».

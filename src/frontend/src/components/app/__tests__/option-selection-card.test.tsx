@@ -20,6 +20,8 @@ import {
 import sizedJson from "./fixtures/option-selection-sized.json";
 import capitalJson from "./fixtures/option-selection-capital.json";
 import acquireJson from "./fixtures/option-selection-acquire.json";
+import { formatOptionRatio } from "@/lib/chat/option-comparison";
+import { formatToman } from "@/lib/chat/option-hedge";
 
 // Feature 196 S2 group 9: the selection card. The fixtures are the server's payloads, written by
 // OptionSelection196UseCaseTests.Writes_the_web_card_fixtures_when_asked (SELECTION_FIXTURES_OUT).
@@ -79,6 +81,55 @@ describe("OptionSelectionCard", () => {
     const fit = screen.getByTestId("option-selection-fit");
     expect(fit.textContent).toContain(`${OPTION_SELECTION.fit}: ${sized.fit.symbol}`);
     expect(fit.textContent).toContain(OPTION_SELECTION.criteria);
+  });
+
+  it("marks a stated move beyond the usual range but still shows the answer", () => {
+    renderCard(sized);
+    expect(screen.queryByTestId("option-selection-unusual-move")).toBeNull();
+
+    const far: OptionSelectionAnalysis = {
+      ...sized,
+      expiries: sized.expiries.map((expiry, index) =>
+        index === 0 ? { ...expiry, statedMoveInSigmas: 4.2, statedMoveUnusual: true } : expiry,
+      ),
+    };
+    renderCard(far);
+    const notes = screen.getAllByTestId("option-selection-unusual-move");
+    expect(notes).toHaveLength(1);
+    expect(notes[0].textContent).toContain(OPTION_SELECTION.unusualMove);
+    expect(notes[0].textContent).toContain(formatOptionRatio(4.2));
+  });
+
+  it("shows the risk after exercise apart from the option's own max loss, only when sent", () => {
+    renderCard(sized);
+    expect(screen.queryByTestId("option-selection-after-exercise")).toBeNull();
+
+    const index = sized.rows.findIndex((row) => row.shown && (row.sizing?.contracts ?? 0) > 0);
+    const rows = sized.rows.map((row, i) =>
+      i === index
+        ? {
+            ...row,
+            afterExercise: {
+              shares: 3000,
+              cashInvested: 3_151_650,
+              effectivePrice: 1050.55,
+              maximumLoss: 3_151_650,
+              grid: [
+                { move: 0, price: 1000, valueChange: -151_650 },
+                { move: -0.2, price: 800, valueChange: -751_650 },
+              ],
+              userScenario: { move: 0.15, price: 1150, valueChange: 298_350 },
+            },
+          }
+        : row,
+    );
+    renderCard({ ...sized, rows });
+    const block = screen.getByTestId("option-selection-after-exercise");
+    expect(block.textContent).toContain(OPTION_SELECTION.afterExercise);
+    expect(block.textContent).toContain(`سود ${formatToman(298_350)}`);
+    expect(block.textContent).toContain(`زیان ${formatToman(751_650)}`);
+    expect(block.textContent).toContain(signedPercent(-0.2, 0));
+    expect(block.closest("li")?.textContent).toContain(OPTION_SELECTION.optionMaxLoss);
   });
 
   it("sizes with the allocation and names the binding limit and the option's own max loss", () => {

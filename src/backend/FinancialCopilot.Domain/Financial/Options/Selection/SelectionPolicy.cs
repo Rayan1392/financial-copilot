@@ -39,6 +39,12 @@ public sealed record SelectionPolicy
     /// <summary>Statistical grid of underlying moves at expiry (design §8.5).</summary>
     public IReadOnlyList<decimal> ScenarioGrid { get; init; } = [-0.20m, -0.10m, -0.05m, 0m, 0.05m, 0.10m, 0.20m, 0.30m];
 
+    /// <summary>
+    /// A stated move (or target) further than this many 90-day-HV σ to expiry is still computed but marked «فراتر از
+    /// دامنهٔ معمول نوسان» (design §7 step 5; no fixed ±90% window).
+    /// </summary>
+    public decimal UnusualMoveSigmas { get; init; } = 3m;
+
     /// <summary>Alternatives listed per group and expiry beside the leaders.</summary>
     public int AlternativesPerGroup { get; init; } = 2;
 
@@ -61,6 +67,8 @@ public sealed record SelectionPolicy
             throw new ArgumentException("Hypothetical allocations must be distinct shares in (0, 1].");
         if (ScenarioGrid.Count == 0 || ScenarioGrid.Any(move => move <= -1) || ScenarioGrid.Distinct().Count() != ScenarioGrid.Count)
             throw new ArgumentException("The scenario grid must hold distinct moves above −100%.");
+        if (UnusualMoveSigmas is <= 0 or > 10)
+            throw new ArgumentException("The unusual-move σ multiple must be in (0, 10].");
         if (AlternativesPerGroup is < 0 or > 10)
             throw new ArgumentException("Alternatives per group must be between 0 and 10.");
         return this;

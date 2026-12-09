@@ -92,6 +92,52 @@ public sealed partial class OptionSelection196UseCaseTests
     }
 
     [Fact]
+    public async Task A_move_beyond_three_sigma_is_answered_and_marked_unusual()
+    {
+        var usual = await AnalysisAsync(Query(OptionRight.Call, allocation: 300_000_000m) with { ExpectedMove = 0.05m });
+        Assert.DoesNotContain(OptionSelectionTextComposer.UnusualMove, OptionSelectionTextComposer.Compose(usual));
+
+        var far = await AnalysisAsync(Query(OptionRight.Call, allocation: 300_000_000m) with { ExpectedMove = 2.00m });
+        Assert.Contains(far.Expiries, expiry => expiry.StatedMoveUnusual && expiry.StatedMoveInSigmas > 3m);
+        Assert.Contains(OptionSelectionTextComposer.UnusualMove, OptionSelectionTextComposer.Compose(far));
+    }
+
+    [Fact]
+    public async Task Acquisition_with_confirmed_terms_shows_the_risk_after_exercise_apart_from_the_option_max_loss()
+    {
+        // Test-only terms: the real values wait for the owner's confirmation (task 5.4 / G6).
+        var options = new OptionSelectionOptions
+        {
+            SettlementTerms =
+            [
+                new SettlementTermsSetting
+                {
+                    Version = "test", EffectiveFrom = new DateOnly(2020, 1, 1), ExerciseFeeRate = 0.0005m, TransferTaxRate = 0.005m,
+                    PhysicalSettlementAvailable = true, Source = "unit test", OwnerConfirmed = true
+                }
+            ]
+        };
+        var query = Query(OptionRight.Call, allocation: 500_000_000m) with
+        {
+            Goal = SelectionGoal.AcquireUnderlying, GoalStated = true, ExpectedMove = 0.10m
+        };
+        var analysis = await AnalysisAsync(query, options);
+        var text = OptionSelectionTextComposer.Compose(analysis);
+
+        var row = Assert.Single(analysis.Rows.Where(r => r.Shown && r.Sizing is { Contracts: > 0 }).Take(1));
+        var after = Assert.IsType<OptionSelectionAfterExerciseView>(row.AfterExercise);
+        Assert.Equal(row.Sizing!.PremiumCost, row.Sizing.OptionMaxLoss);
+        Assert.Equal(row.Sizing.PremiumCost + row.Sizing.ExerciseCash, after.MaximumLoss);
+        Assert.Contains("(حداکثر زیان خود اختیار)", text);
+        Assert.Contains(OptionSelectionTextComposer.AfterExerciseTitle, text);
+        Assert.Contains("در سناریوی شما", text);
+
+        var trade = await AnalysisAsync(Query(OptionRight.Call, allocation: 300_000_000m), options);
+        Assert.All(trade.Rows, r => Assert.Null(r.AfterExercise));
+        Assert.DoesNotContain(OptionSelectionTextComposer.AfterExerciseTitle, OptionSelectionTextComposer.Compose(trade));
+    }
+
+    [Fact]
     public async Task Acquisition_without_confirmed_terms_names_them_and_the_exercise_request()
     {
         var query = Query(OptionRight.Call, allocation: 500_000_000m) with { Goal = SelectionGoal.AcquireUnderlying, GoalStated = true };
@@ -162,9 +208,9 @@ public sealed partial class OptionSelection196UseCaseTests
             await File.WriteAllTextAsync(Path.Combine(folder, $"option-selection-{name}.json"), System.Text.Json.JsonSerializer.Serialize(analysis, options));
     }
 
-    private static async Task<OptionSelectionAnalysis> AnalysisAsync(OptionSelectionQuery query)
+    private static async Task<OptionSelectionAnalysis> AnalysisAsync(OptionSelectionQuery query, OptionSelectionOptions? options = null)
     {
-        var run = (await UseCase(new MemoryStore()).ExecuteAsync(query, CancellationToken.None)).Run!;
+        var run = (await UseCase(new MemoryStore(), options: options).ExecuteAsync(query, CancellationToken.None)).Run!;
         return OptionSelectionPayloadMapper.Map(run, query, run.SnapshotExpiresAt, 2);
     }
 }

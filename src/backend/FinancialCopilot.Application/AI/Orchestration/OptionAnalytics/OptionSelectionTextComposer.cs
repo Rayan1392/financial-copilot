@@ -18,6 +18,7 @@ public static class OptionSelectionTextComposer
     public const string SimulationNote = "دفتر سفارش این پاسخ به‌روز نیست؛ ارقام شبیه‌سازی بر پایهٔ آخرین داده است و اندازهٔ قابل اجرا ندارد.";
     public const string FarOutOfTheMoneyTag = "بسیار دور از پول — احتمال بی‌ارزش شدن بالا";
     public const string HistoricalReference = "دامنهٔ آماری، نه پیش‌بینی";
+    public const string UnusualMove = "فراتر از دامنهٔ معمول نوسان";
 
     /// <summary>Contract lines per group in the text; the card lists all.</summary>
     public const int TextRowsPerGroup = 3;
@@ -106,6 +107,9 @@ public static class OptionSelectionTextComposer
                 .Append(Label(RiskLevels, expiry.TimeRisk)).Append(')');
             if (expiry.SigmaMove is { } sigma)
                 builder.Append("؛ نوسان تاریخی ±۱σ تا سررسید: ±").Append(Percent(sigma)).Append(" (").Append(HistoricalReference).Append(')');
+            if (expiry.StatedMoveUnusual && expiry.StatedMoveInSigmas is { } z)
+                builder.Append("؛ سناریوی شما حدود ").Append(Decimal(Math.Round(Math.Abs(z), 1))).Append("σ است: ").Append(UnusualMove)
+                    .Append(" (محاسبه شده، ولی کم‌احتمال)");
             builder.AppendLine();
             foreach (var group in expiry.Groups)
             {
@@ -200,6 +204,23 @@ public static class OptionSelectionTextComposer
         : a.Question.Goal == "acquire_underlying" && a.Acquisition is { Executable: false } ? NoSizingAcquisition
         : NoSizingBudget;
 
+    public const string AfterExerciseTitle = "پس از اعمال (ریسک سرمایه‌گذاری در سهم، جدا از زیان خود اختیار)";
+
+    private static void AppendAfterExercise(StringBuilder builder, OptionSelectionAfterExerciseView after)
+    {
+        builder.Append("    ").Append(AfterExerciseTitle).Append(": ").Append(Number(after.Shares)).Append(" سهم با قیمت مؤثر ")
+            .Append(Rial(after.EffectivePrice)).Append("؛ کل پول درگیر ").Append(Toman(after.CashInvested))
+            .Append(" که در بدترین حالت همه‌اش از دست می‌رود");
+        if (after.UserScenario is { } user)
+            builder.Append("؛ در سناریوی شما (").Append(Rial(user.Price)).Append("): ").Append(Change(user.ValueChange));
+        if (after.Grid.Count > 0 && after.Grid.MinBy(point => point.Move) is { } low)
+            builder.Append("؛ با ").Append(low.Move < 0 ? "−" : "+").Append(Percent(low.Move)).Append(" تغییر قیمت: ").Append(Change(low.ValueChange));
+        builder.AppendLine(" (پیش از هزینه‌های فروش بعدی)");
+    }
+
+    private static string Change(decimal value) =>
+        value >= 0 ? "سود " + Toman(value) : "زیان " + Toman(-value);
+
     public const string NoSizingSimulation = "در حالت شبیه‌سازی اندازهٔ قابل اجرا محاسبه نمی‌شود.";
     public const string NoSizingAcquisition = "تا تأیید شرایط تسویه، تعداد قرارداد برای خرید سهم از راه اعمال محاسبه نمی‌شود.";
     public const string NoSizingBudget = "با این بودجه هیچ قرارداد قابل اجرایی خریدنی نیست.";
@@ -221,6 +242,7 @@ public static class OptionSelectionTextComposer
                 if (sizing.Stop == "book_depth")
                     builder.Append(" (با عمق فعلی سفارش‌ها فقط ").Append(Number(sizing.Contracts)).Append(" قرارداد قابل خرید است)");
                 builder.AppendLine();
+                if (row.AfterExercise is { } after) AppendAfterExercise(builder, after);
             }
 
             if (sized.Length == 0) builder.Append("  ").AppendLine(NoSizingReason(a));

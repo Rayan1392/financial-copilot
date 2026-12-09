@@ -65,7 +65,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool fundPortfolioEnabled = false, bool fundHoldersEnabled = false, bool majorShareholdersEnabled = false,
     bool greenValueFundBuyersEnabled = false, bool greenValueMajorHolderBuyersEnabled = false,
     bool fundCategoryListEnabled = false, bool optionUnderlyingsEnabled = false,
-    bool optionHedgeEnabled = false, bool greenValuationRankingEnabled = false)
+    bool optionHedgeEnabled = false, bool greenValuationRankingEnabled = false, bool optionSelectionEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -258,6 +258,9 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         // Feature 188 part B: the hedge optimizer, behind OptionAnalytics:HedgeEnabled.
         if (executionRoute == CapabilityExecutionRoutes.OptionHedge)
             return optionHedgeEnabled ? ChatCapabilityAvailabilityOutcome.Available : OptionAnalyticsUnavailable;
+        // Feature 196 S2: contract selection, behind OptionAnswers:SelectionEnabled.
+        if (executionRoute == CapabilityExecutionRoutes.OptionSelection)
+            return optionSelectionEnabled ? ChatCapabilityAvailabilityOutcome.Available : OptionAnalyticsUnavailable;
 
         // Change 077 «production-sales-quantity-chart»: behind ProductionSalesTrend:Enabled, from Noavaran reports only.
         if (executionRoute == CapabilityExecutionRoutes.ProductionSalesTrend)

@@ -12,7 +12,7 @@ public static class OptionsDomainHandover
     public const string Code = "options_domain";
 
     /// <summary>Feature 196 slice 2's capability (contract selection); reserved here so the detector knows its follow-ups.</summary>
-    public const string SelectionCode = "option_selection";
+    public const string SelectionCode = OptionAnalyticsCapability.SelectionCode;
 
     public static bool Registered(SemanticIntentMode mode) => mode is SemanticIntentMode.Canary or SemanticIntentMode.Primary;
 

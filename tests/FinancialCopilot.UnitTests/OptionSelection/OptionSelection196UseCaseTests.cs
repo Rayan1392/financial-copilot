@@ -20,7 +20,7 @@ namespace FinancialCopilot.UnitTests.OptionSelection;
 /// Feature 196 group 6: the selection use case over a stored chain (stored data only, every contract of the side and
 /// expiries, snapshot saved with owner ids), the snapshot payload round trip (C4 recalculation input) and retention.
 /// </summary>
-public sealed class OptionSelection196UseCaseTests
+public sealed partial class OptionSelection196UseCaseTests
 {
     private static readonly DateOnly TradingDate = new(2026, 11, 29);
     private static readonly DateTimeOffset ObservedAt = new(2026, 11, 29, 9, 0, 0, TimeSpan.Zero);

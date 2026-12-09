@@ -171,7 +171,8 @@ public sealed record OptionSelectionRun(
     OptionSelectionSnapshotData Data,
     ContractSelectionResult Result,
     DateTimeOffset AsOf,
-    bool Executable);
+    bool Executable,
+    DateTimeOffset SnapshotExpiresAt);
 
 public sealed record OptionSelectionOutcome(OptionSelectionRun? Run, OptionSelectionFailure Failure, IReadOnlyList<DateOnly> ListedExpiries);
 

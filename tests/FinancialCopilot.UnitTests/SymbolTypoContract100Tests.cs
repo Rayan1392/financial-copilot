@@ -86,6 +86,8 @@ public sealed class SymbolTypoContract100Tests
         [OptionAnalyticsCapability.ScreenCode] = OptionRulesRow,
         [OptionAnalyticsCapability.UnderlyingsCode] = OptionRulesRow,
         [OptionAnalyticsCapability.HedgeCode] = OptionRulesRow,
+        // Feature 196 S2: reached only through the options pack, whose detector and corpus own the symbol reading.
+        [OptionAnalyticsCapability.SelectionCode] = OptionRulesRow,
         // The industry adapter's ambiguity reaches the frame without candidates (a pair), and «ارزش» of «ارزش گذاری» is
         // read as a company (the summary).
         ["symbol_pair_within_industry"] = IndustryRelativeValuationRow,

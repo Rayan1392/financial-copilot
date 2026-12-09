@@ -74,7 +74,10 @@ public enum OptionAnalyticsKind
     Underlyings,
 
     /// <summary>The protective put hedge optimizer's results for one holding (Feature 188 part B).</summary>
-    Hedge
+    Hedge,
+
+    /// <summary>Contract selection and sizing over one underlying's chain (Feature 196 S2).</summary>
+    Selection
 }
 
 /// <summary>
@@ -88,7 +91,8 @@ public enum OptionAnalyticsKind
 /// headline, curves); version 4 (Feature 172) adds the optional <see cref="Screen"/> and the optional implied
 /// volatility history of <see cref="OptionVolatilityAnalysis"/>; version 5 (change 168 <c>option-answer-refresh</c>) adds
 /// the optional asked target prices of <see cref="OptionScenarioAnalysis"/>; version 6 (Feature 188 part A) adds the optional
-/// <see cref="Underlyings"/>; version 7 (Feature 188 part B) adds the optional <see cref="Hedge"/>. Older payloads still read.
+/// <see cref="Underlyings"/>; version 7 (Feature 188 part B) adds the optional <see cref="Hedge"/>; version 8 (Feature 196 S2) adds the optional
+/// <see cref="Selection"/>. Older payloads still read.
 /// </remarks>
 public sealed record OptionAnalytics(
     int Version,
@@ -98,9 +102,10 @@ public sealed record OptionAnalytics(
     OptionScenarioAnalysis? Scenario = null,
     OptionScreenAnalysis? Screen = null,
     OptionUnderlyingsAnalysis? Underlyings = null,
-    FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeAnalysis? Hedge = null)
+    FinancialCopilot.Application.FinancialData.Options.Hedging.OptionHedgeAnalysis? Hedge = null,
+    FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionAnalysis? Selection = null)
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
     /// <summary>An answer is charged only when it carries figures (OQ-196).</summary>
     public bool HasFigures() => Kind switch
@@ -114,6 +119,8 @@ public sealed record OptionAnalytics(
         OptionAnalyticsKind.Underlyings => Underlyings is { Rows.Count: > 0 },
         // Feature 188 B.4.7: only a maximum-protection hedge with contracts, Optimal or WithinGap, is charged.
         OptionAnalyticsKind.Hedge => Hedge is { IsChargeable: true },
+        // Feature 196 §10: a selection answer with at least one compared contract.
+        OptionAnalyticsKind.Selection => Selection is { HasComparedContracts: true },
         _ => false
     };
 }

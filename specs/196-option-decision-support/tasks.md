@@ -150,11 +150,14 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 
 #### 7. Capability, credits, payload, text
 
-- [ ] 7.1 Capability `option_selection` (`OptionAnalyticsKind.Selection`), registry entry gated by
+- [x] 7.1 Capability `option_selection` (`OptionAnalyticsKind.Selection`), registry entry gated by
   `OptionAnswers:SelectionEnabled`, workflow mapping, executor, `DetectedIntent`.
-- [ ] 7.2 Credits (FR-26): hold of 3 before run like hedge; free outcomes; multi-intent max.
-- [ ] 7.3 Payload `optionSelection` v1 (design §9.1 + relative/absolute risk, `executable`, `asOf`) + mapper + contract tests.
-- [ ] 7.4 Persian text composer (§9.2), neutrality line, banned/guarantee word test over all fixtures; Telegram variant.
+- [x] 7.2 Credits (FR-26): hold of 3 before run like hedge; free outcomes; multi-intent max.
+- [x] 7.3 Payload `optionSelection` v1 (design §9.1 + relative/absolute risk, `executable`, `asOf`) + mapper + contract tests.
+- [x] 7.4 Persian text composer (§9.2), neutrality line, banned/guarantee word test over all fixtures; Telegram variant.
+  Notes: payload lives in the option analytics envelope (v8 `selection`, `OptionSelectionAnalysis` v1); Telegram uses the
+  same text (no gateway change). Not-run steps carry intent + reason only (their parameters stay in the plan log).
+  Guide link points to the comparison section until task 10.2 adds a selection section.
 
 #### 8. Recalculation endpoint (C4)
 

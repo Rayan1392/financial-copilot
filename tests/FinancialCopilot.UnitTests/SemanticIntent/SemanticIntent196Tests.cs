@@ -375,7 +375,7 @@ public sealed class SemanticIntent196Tests
     }
 
     [Fact]
-    public void Plan_SelectionIsKept_AndAnnouncedAsNotAvailableInSlice1()
+    public void Plan_Selection_RunsTheSelectionEngine_WithCapitalNeverUsedAsAllocation()
     {
         var message = "با سرمایه یک میلیارد تومان، برای خرید اختیار معامله در سهم اهرم با سررسید برج ۹، کدام قرارداد رو پیشنهاد میدی؟";
         var plan = PlanFor(Turn(message), Envelope(
@@ -389,8 +389,13 @@ public sealed class SemanticIntent196Tests
         ]));
 
         var step = Assert.Single(plan.Steps);
-        Assert.Equal(IntentStepStatus.Unsupported, step.Status);
+        Assert.Equal(IntentStepStatus.Execute, step.Status);
         Assert.Equal(OptionsDomainHandover.SelectionCode, step.CapabilityCode);
+        Assert.Equal(3, step.Credits);
+        var spec = Assert.IsType<OptionStepPayload>(step.Payload).Analytics!.Selection!;
+        Assert.Equal(10_000_000_000m, spec.CapitalRial);
+        Assert.Null(spec.AllocationRial);
+        Assert.False(spec.GoalStated);
         Assert.Equal("اهرم", step.Parameters["underlying"]);
         Assert.Equal("9", step.Parameters["expiry"]);
         Assert.Equal("10000000000 rial", step.Parameters["money.total_capital"]);

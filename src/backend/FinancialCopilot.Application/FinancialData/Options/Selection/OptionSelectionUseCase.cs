@@ -84,11 +84,11 @@ public sealed class OptionSelectionUseCase(
 
         var now = clock.GetUtcNow();
         var id = Guid.NewGuid();
-        await store.SaveAsync(new OptionSelectionSnapshot(id, query.TenantId, query.ActorId, now,
-            now.AddDays(options.SnapshotRetentionDays), data), cancellationToken);
+        var expiresAt = now.AddDays(options.SnapshotRetentionDays);
+        await store.SaveAsync(new OptionSelectionSnapshot(id, query.TenantId, query.ActorId, now, expiresAt, data), cancellationToken);
         var result = ContractSelector.Select(market, contracts, request, settlement, options.ToPolicy());
         return new OptionSelectionOutcome(
-            new OptionSelectionRun(id, data, result, context.OrderBookObservedAt ?? context.ObservedAt, context.BookIsCurrent),
+            new OptionSelectionRun(id, data, result, context.OrderBookObservedAt ?? context.ObservedAt, context.BookIsCurrent, expiresAt),
             OptionSelectionFailure.None,
             snapshot.AvailableExpiryDates);
     }

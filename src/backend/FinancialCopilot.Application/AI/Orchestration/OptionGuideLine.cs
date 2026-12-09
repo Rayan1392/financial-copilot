@@ -43,6 +43,8 @@ public static class OptionGuideLine
         // Feature 188 part A: which symbols have options is introduced in the comparison section.
         OptionAnalyticsKind.Underlyings => ComparisonAnchor,
         OptionAnalyticsKind.Hedge => HedgeAnchor,
+        // Feature 196 S2: contract selection is introduced in the comparison section until its own section lands (10.2).
+        OptionAnalyticsKind.Selection => ComparisonAnchor,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No guide section for this option analytics kind.")
     };
 

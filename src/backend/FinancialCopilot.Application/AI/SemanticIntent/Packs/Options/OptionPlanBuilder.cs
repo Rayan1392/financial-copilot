@@ -40,8 +40,30 @@ public static class OptionPlanBuilder
         var assumptions = reading.Assumptions.ToList();
         if (ordered.Any(intent => intent.RelativeExpiry == IntentRelativeExpiry.Next))
             assumptions.Add("relative_expiry_all_listed");
-        return IntentPlan.Create(OptionsIntentPack.PackCode, steps, reading.Mode, executionLimit, assumptions.Distinct().ToArray(), dropped,
+        var plan = IntentPlan.Create(OptionsIntentPack.PackCode, steps, reading.Mode, executionLimit, assumptions.Distinct().ToArray(), dropped,
             reading.UnsupportedParts);
+        return WithNotRunAnnounced(plan);
+    }
+
+    /// <summary>
+    /// Feature 196 S2 (C1, design §9.2 item 6): a selection answer lists the asked parts of the same question that did not
+    /// run, so they travel with its request.
+    /// </summary>
+    private static IntentPlan WithNotRunAnnounced(IntentPlan plan)
+    {
+        var steps = plan.Steps.ToArray();
+        for (var index = 0; index < steps.Length; index++)
+        {
+            if (steps[index] is not { Status: IntentStepStatus.Execute, Payload: OptionStepPayload { Analytics.Selection: { } spec } payload } step)
+                continue;
+            var notRun = plan.NotExecuted
+                .Select(other => new OptionSelectionNotRunStep(other.IntentType, other.Reason ?? other.Status.ToString().ToLowerInvariant()))
+                .ToArray();
+            if (notRun.Length == 0) continue;
+            steps[index] = step with { Payload = payload with { Analytics = payload.Analytics! with { Selection = spec with { NotRun = notRun } } } };
+        }
+
+        return plan with { Steps = steps };
     }
 
     private static IntentPlanStep Step(OptionIntentReading intent, IntentTurnContext turn)
@@ -88,8 +110,12 @@ public static class OptionPlanBuilder
                     AnswerCredits);
 
             case T.ScenarioAnalysis:
-                // Many contracts under one scenario is the selection grid (slice 2).
-                return NotRun(IntentStepStatus.Unsupported, OptionsDomainHandover.SelectionCode, SelectionNotYet);
+            case T.ContractSelection:
+            case T.PositionSizing:
+                // Feature 196 S2: many contracts under the user's criteria is the selection engine.
+                return Run(OptionAnalyticsCapability.SelectionCode,
+                    new OptionStepPayload(new OptionAnalyticsRequest(OptionAnalyticsKind.Selection, intent.Underlying ?? string.Empty,
+                        Selection: Selection(intent)), null), SelectionCredits);
 
             case T.ValuationCompare:
             {
@@ -119,10 +145,6 @@ public static class OptionPlanBuilder
                 return Run(OptionAnalyticsCapability.HedgeCode,
                     new OptionStepPayload(OptionHedgeIntentRules.ToRequest(intent.Underlying ?? string.Empty, Hedge(intent)), null), HedgeCredits,
                     intent.Underlying is null ? [P.Underlying] : null);
-
-            case T.ContractSelection:
-            case T.PositionSizing:
-                return NotRun(IntentStepStatus.Unsupported, OptionsDomainHandover.SelectionCode, SelectionNotYet) with { Credits = SelectionCredits };
 
             case T.Education:
                 return NotRun(IntentStepStatus.Unsupported, null, GeneralRoute);
@@ -160,6 +182,36 @@ public static class OptionPlanBuilder
         var targets = intent.TargetPrice?.Rial is { } rial ? new[] { rial } : [];
         var entry = intent.EntryPrice?.Rial;
         return new OptionScenarioSpec(stance, entry, moves, targets, [], []);
+    }
+
+    /// <summary>
+    /// Feature 196 S2: the selection inputs. Only firm money is used (G3), each in its own role; capital is never an
+    /// allocation (OQ-449 rev 2); a percentage loss is not turned into an amount here (its base is not certain).
+    /// </summary>
+    private static OptionSelectionSpec Selection(OptionIntentReading intent)
+    {
+        decimal? Firm(string role) => intent.MoneyOf(role) is { IsFirm: true, Amount.Rial: { } rial } && rial > 0 ? rial : null;
+        var goalStated = intent.Goal is "trade_profit" or "acquire_underlying";
+        return new OptionSelectionSpec(
+            intent.OptionSide == "put" ? OptionRight.Put : OptionRight.Call,
+            intent.ExpiryMonths.Count > 0 ? intent.ExpiryMonths : null,
+            intent.Goal == "acquire_underlying"
+                ? FinancialCopilot.Domain.Financial.Options.Selection.SelectionGoal.AcquireUnderlying
+                : FinancialCopilot.Domain.Financial.Options.Selection.SelectionGoal.TradeProfit,
+            goalStated,
+            Firm(P.TotalCapital),
+            Firm(P.OptionBudget),
+            Firm(P.MaxLoss),
+            intent.SignedMoveFraction is { } move && move > -1m ? move : null,
+            intent.TargetPrice?.Rial is { } target && target > 0 ? target : null,
+            intent.RiskAppetite switch
+            {
+                "low" => FinancialCopilot.Domain.Financial.Options.Selection.RiskLevel.Low,
+                "medium" => FinancialCopilot.Domain.Financial.Options.Selection.RiskLevel.Medium,
+                "high" => FinancialCopilot.Domain.Financial.Options.Selection.RiskLevel.High,
+                _ => null
+            },
+            intent.SharesHeld is > 0 ? intent.SharesHeld : null);
     }
 
     private static OptionHedgeSpec Hedge(OptionIntentReading intent)

@@ -30,7 +30,7 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
   analysis; not blocking for market-wide screen, underlyings list, valuation_compare across the market and education.
 - [ ] G6 Settlement terms, fees and taxes are never assumed: task 5.4 asks the owner for values and sources; until
   confirmed, acquisition sizing stays non-executable.
-- [ ] G7 Separate reports for S1 and S2: tests run, AC status, LLM cost, latency, remaining items
+- [x] G7 Separate reports for S1 and S2: tests run, AC status, LLM cost, latency, remaining items
   (`specs/196-option-decision-support/report-s1.md`, `report-s2.md`).
 
 ## Branching and delivery (owner rule 2026-12-08)
@@ -204,14 +204,14 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 ## Tests
 
 - [ ] Unit / integration / architecture tests above; existing 168/170/171/172/188/189 suites green.
-- [ ] Frontend vitest + browser check.
+- [x] Frontend vitest + browser check.
 
 ## Definition Of Done
 
 - [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`.
-- [ ] `dotnet ef migrations has-pending-model-changes` clean for the touched DbContext.
+- [x] `dotnet ef migrations has-pending-model-changes` clean for the touched DbContext.
 - [ ] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no new error.
 - [ ] AC-01…AC-27 checked (AC-15 live run, AC-19 staging test by the owner).
-- [ ] Docs updated (10.2).
+- [x] Docs updated (10.2).
 - [ ] Nothing merged into `develop` and no tag before the owner's staging approval; CHANGELOG line only when switches go on.
 - [ ] New questions → `specs/open-questions.md`; deferred → `specs/backlog.md` (S3, S4, other packs).

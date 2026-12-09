@@ -210,6 +210,8 @@ services:
         OptionAnswers__StarterCardEnabled: ${OPTION_ANSWERS_STARTER_CARD_ENABLED:-false}
         # Feature 188 part A: «نمادهای دارای اختیار فروش» in chat (free); off until turned on.
         OptionAnswers__UnderlyingsListEnabled: ${OPTION_ANSWERS_UNDERLYINGS_LIST_ENABLED:-false}
+        # Feature 196 S2: «انتخاب قرارداد» answer (3 credits) and its card recalculation; off until the owner's staging check.
+        OptionAnswers__SelectionEnabled: ${OPTION_ANSWERS_SELECTION_ENABLED:-false}
         OptionAnswers__RiskFreeAnnualRate: ${OPTION_ANSWERS_RISK_FREE_ANNUAL_RATE:-0.415}
         # Change 168 option-answer-refresh: the «به‌روزرسانی» button of option cards (free, reads stored data only). On by
         # default; false stops it. The gap is the seconds a card waits between two refreshes (5 to 300).

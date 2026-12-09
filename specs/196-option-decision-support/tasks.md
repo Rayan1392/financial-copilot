@@ -196,8 +196,10 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
   starts after the previous question was stored and before this one). Admin nav «درک پرسش اختیار» with two tabs
   (daily summary, turns) and filters. Tests: `SemanticIntentTurnLog196Tests` (unit), `SemanticIntentTurnLog196PostgreSqlTests`
   (summary split, retention, log filter), `semantic-intent-panel.test.tsx`.
-- [ ] 10.2 Docs: `docs/ai-semantic-intent-layer.md` (new), `AGENTS.md`, `specs/README.md` index, `/options-guide`
+- [x] 10.2 Docs: `docs/ai-semantic-intent-layer.md` (new), `AGENTS.md`, `specs/README.md` index, `/options-guide`
   section on decision questions, `docs/handoff.md` switches, staging test checklist for the owner.
+  Done: guide section `contract-selection` (intermediate; anchor pinned on both sides, card and text link to it),
+  `staging-checklist.md`, `.env.example` / `docker-compose.yml` `OPTION_ANSWERS_SELECTION_ENABLED` (default false).
 
 ## Tests
 

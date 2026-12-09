@@ -30,9 +30,12 @@ public static class OptionGuideLine
     /// <summary>Section of the hedge answer (Feature 188 part B): protecting a holding with puts.</summary>
     public const string HedgeAnchor = "protective-put";
 
+    /// <summary>Section of the contract selection answer (Feature 196 S2): goal, budget and risk groups.</summary>
+    public const string SelectionAnchor = "contract-selection";
+
     /// <summary>Every anchor a card or text links to, in a fixed order.</summary>
     public static IReadOnlyList<string> Anchors { get; } =
-        [ComparisonAnchor, ContractAnalysisAnchor, VolatilityAnchor, ScenarioAnchor, ScreenAnchor, HedgeAnchor];
+        [ComparisonAnchor, ContractAnalysisAnchor, VolatilityAnchor, ScenarioAnchor, ScreenAnchor, HedgeAnchor, SelectionAnchor];
 
     public static string AnchorFor(OptionAnalyticsKind kind) => kind switch
     {
@@ -43,8 +46,7 @@ public static class OptionGuideLine
         // Feature 188 part A: which symbols have options is introduced in the comparison section.
         OptionAnalyticsKind.Underlyings => ComparisonAnchor,
         OptionAnalyticsKind.Hedge => HedgeAnchor,
-        // Feature 196 S2: contract selection is introduced in the comparison section until its own section lands (10.2).
-        OptionAnalyticsKind.Selection => ComparisonAnchor,
+        OptionAnalyticsKind.Selection => SelectionAnchor,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No guide section for this option analytics kind.")
     };
 

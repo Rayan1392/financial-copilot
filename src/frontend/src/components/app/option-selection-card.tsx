@@ -42,6 +42,7 @@ import {
   type OptionSelectionRecalculateResult,
   type OptionSelectionRow,
 } from "@/lib/chat/option-selection";
+import { OptionGuideLink } from "@/components/app/option-guide-link";
 import { cn } from "@/lib/utils";
 
 /*
@@ -339,9 +340,12 @@ export function OptionSelectionCard({ data: initial }: { data: OptionSelectionAn
         {showAll && <FullTable rows={data.rows} />}
       </div>
 
-      <footer className="mt-4 text-[11px] text-muted-foreground">
-        کارمزد معامله {formatOptionPercent(data.fees.tradeRate, 3)}، کارمزد اعمال{" "}
-        {formatOptionPercent(data.fees.exerciseRate, 3)}.
+      <footer className="mt-4 space-y-1 text-[11px] text-muted-foreground">
+        <p>
+          کارمزد معامله {formatOptionPercent(data.fees.tradeRate, 3)}، کارمزد اعمال{" "}
+          {formatOptionPercent(data.fees.exerciseRate, 3)}.
+        </p>
+        <OptionGuideLink kind="selection" />
       </footer>
     </section>
   );

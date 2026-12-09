@@ -470,6 +470,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<AdminUserLookup>();
         services.AddScoped<IAdminConversationLogQueries, EfCoreAdminConversationLogQueries>();
         services.AddScoped<IAdminHelpAssistantReviewQueries, EfCoreAdminHelpAssistantReviewQueries>();
+        services.AddScoped<IAdminTelegramSupportQueries, EfCoreAdminTelegramSupportQueries>();
+        services.AddScoped(provider => new ManageSupportConversation(
+            provider.GetRequiredService<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository>(),
+            provider.GetService<TimeProvider>()));
         // The API host replaces this with its configured API key clients.
         services.TryAddSingleton<IApiClientDirectory, EmptyApiClientDirectory>();
 

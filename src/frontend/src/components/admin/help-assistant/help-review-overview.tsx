@@ -14,6 +14,7 @@ import {
   formatCount,
   formatSeconds,
   formatShare,
+  channelLabels,
   formatTokens,
   lastDaysUtc,
   rangeChoices,
@@ -91,6 +92,18 @@ export function HelpReviewOverview() {
                 ]}
               />
             </Card>
+            {(data.channels?.length ?? 0) > 0 && (
+              <Card title="کانال‌ها (پرسش · توکن)">
+                <List
+                  rows={(data.channels ?? []).map((channel) => ({
+                    label: channelLabels[channel.channel] ?? channel.channel,
+                    value: `${formatCount(channel.questions)} · ${formatCount(
+                      channel.inputTokens + channel.outputTokens,
+                    )}`,
+                  }))}
+                />
+              </Card>
+            )}
           </div>
         </div>
       )}

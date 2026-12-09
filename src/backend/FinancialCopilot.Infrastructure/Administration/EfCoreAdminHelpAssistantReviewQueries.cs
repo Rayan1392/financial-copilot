@@ -170,12 +170,19 @@ public sealed class EfCoreAdminHelpAssistantReviewQueries(
             .Take(10)
             .ToArrayAsync(cancellationToken);
 
+        var channels = await InRange(fromUtc, toUtc)
+            .GroupBy(row => row.Channel)
+            .Select(group => new HelpReviewChannelUsage(group.Key, group.Count(),
+                group.Sum(row => (long)row.InputTokens), group.Sum(row => (long)row.OutputTokens)))
+            .ToArrayAsync(cancellationToken);
+
         return new HelpReviewSummary(
             totals.Questions, previous, totals.Users, totals.Answered, totals.Up, totals.Down, totals.Median, totals.P95,
             totals.InputTokens, totals.CachedInputTokens, totals.OutputTokens, totals.Fallbacks, totals.Retried,
             daily, results,
             pages.Select(page => new HelpReviewCount(page.Key, page.Count)).ToArray(),
-            models.Select(model => new HelpReviewCount($"{model.Provider} · {model.Model}", model.Count)).ToArray());
+            models.Select(model => new HelpReviewCount($"{model.Provider} · {model.Model}", model.Count)).ToArray(),
+            channels.OrderByDescending(channel => channel.Questions).ToArray());
     }
 
     public async Task<HelpReviewGaps> GetGapsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken)

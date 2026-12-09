@@ -109,7 +109,9 @@ public sealed class AdminHelpAssistantReviewController(
                 Code(Enum.Parse<HelpReviewResult>(count.Key)), null, count.Count)).ToArray(),
             summary.Pages.Select(count => new AdminHelpReviewCountHttpResponse(
                 count.Key, labels.GetValueOrDefault(count.Key), count.Count)).ToArray(),
-            summary.Models.Select(count => new AdminHelpReviewCountHttpResponse(count.Key, null, count.Count)).ToArray()));
+            summary.Models.Select(count => new AdminHelpReviewCountHttpResponse(count.Key, null, count.Count)).ToArray(),
+            (summary.Channels ?? []).Select(channel => new AdminHelpReviewChannelHttpResponse(
+                channel.Channel, channel.Questions, channel.InputTokens, channel.OutputTokens)).ToArray()));
     }
 
     [HttpGet("gaps")]

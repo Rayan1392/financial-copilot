@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FinancialCopilot.Application.AI.HelpAssistant;
+using FinancialCopilot.Application.Administration;
 using FinancialCopilot.Application.Telegram;
+using FinancialCopilot.Infrastructure.Administration;
 using FinancialCopilot.Domain.HelpAssistant;
 using FinancialCopilot.Infrastructure.Conversations.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -223,6 +225,51 @@ public sealed class TelegramSupport197PostgreSqlTests(PostgreSqlIntegrationFixtu
             Assert.Equal(SupportAiState.Active, (await repository.FindAsync(conversation.Id, CancellationToken.None))!.AiState);
             Assert.Equal(1, await repository.DeleteIdleSinceAsync(Now.AddDays(1), CancellationToken.None));
         }
+    }
+
+    [SkippableFact]
+    public async Task Admin_list_filters_by_state_and_counts_todays_answers()
+    {
+        await using var database = await CreateDatabaseAsync();
+        var waiting = SupportConversation.Start("conn", 1, "Sara", Now.AddMinutes(-5));
+        waiting.MarkNeedsHuman(Now.AddMinutes(-5));
+        var human = SupportConversation.Start("conn", 2, "Ali", Now.AddMinutes(-4));
+        human.RecordHumanReply(TimeSpan.FromHours(12), Now.AddMinutes(-4));
+        var expired = SupportConversation.Start("conn", 3, "Reza", Now.AddDays(-1));
+        expired.RecordHumanReply(TimeSpan.FromHours(1), Now.AddDays(-1));
+        var admin = SupportConversation.Start("conn", 4, null, Now.AddMinutes(-3));
+        admin.Pause(Now.AddMinutes(-3));
+        await using (var context = database.CreateConversationContext())
+        {
+            var repository = new EfCoreSupportConversationRepository(context);
+            foreach (var conversation in new[] { waiting, human, expired, admin })
+                await repository.SaveAsync(conversation, CancellationToken.None);
+            var log = new EfCoreHelpAssistantInteractionLog(context);
+            await log.AddAsync(Interaction(waiting.ConversationKey, 1, Now.AddMinutes(-10)), CancellationToken.None);
+            await log.AddAsync(Interaction(waiting.ConversationKey, 2, Now.AddMinutes(-9)), CancellationToken.None);
+            await log.AddAsync(Interaction(waiting.ConversationKey, 3, Now.AddDays(-2)), CancellationToken.None);
+        }
+
+        await using var read = database.CreateConversationContext();
+        var queries = new EfCoreAdminTelegramSupportQueries(read);
+        var all = await queries.GetPageAsync(new SupportConversationQuery(1, 20), Now, CancellationToken.None);
+        var active = await queries.GetPageAsync(new SupportConversationQuery(1, 20, SupportConversationStateFilter.Active), Now, CancellationToken.None);
+        var paused = await queries.GetPageAsync(new SupportConversationQuery(1, 20, SupportConversationStateFilter.Paused), Now, CancellationToken.None);
+        var needsHuman = await queries.GetPageAsync(new SupportConversationQuery(1, 20, NeedsHuman: true), Now, CancellationToken.None);
+
+        Assert.Equal(4, all.TotalCount);
+        Assert.Equal(1, all.NeedsHumanCount);
+        Assert.Equal([admin.Id, human.Id, waiting.Id, expired.Id], all.Items.Select(item => item.Id));
+        Assert.Equal(2, all.Items.Single(item => item.Id == waiting.Id).AnswersToday);
+        Assert.Equal(SupportAiState.Active, all.Items.Single(item => item.Id == expired.Id).State);
+        Assert.Equal(Now.AddMinutes(-4).AddHours(12), all.Items.Single(item => item.Id == human.Id).PausedUntil);
+        Assert.Equal([waiting.Id, expired.Id], active.Items.Select(item => item.Id));
+        Assert.Equal([admin.Id, human.Id], paused.Items.Select(item => item.Id));
+        Assert.Equal([waiting.Id], needsHuman.Items.Select(item => item.Id));
+
+        var manage = new ManageSupportConversation(new EfCoreSupportConversationRepository(read));
+        Assert.True(await manage.ResumeAsync(admin.Id, CancellationToken.None));
+        Assert.False(await manage.PauseAsync(Guid.NewGuid(), CancellationToken.None));
     }
 
     private static async Task<bool> Store(EfCoreHelpAssistantInteractionLog log, HelpAssistantInteraction interaction)

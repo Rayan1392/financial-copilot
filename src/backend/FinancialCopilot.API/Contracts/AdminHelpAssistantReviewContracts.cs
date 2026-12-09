@@ -73,7 +73,32 @@ public sealed record AdminHelpReviewSummaryHttpResponse(
     IReadOnlyList<AdminHelpReviewDayHttpResponse> Daily,
     IReadOnlyList<AdminHelpReviewCountHttpResponse> Results,
     IReadOnlyList<AdminHelpReviewCountHttpResponse> Pages,
-    IReadOnlyList<AdminHelpReviewCountHttpResponse> Models);
+    IReadOnlyList<AdminHelpReviewCountHttpResponse> Models,
+    IReadOnlyList<AdminHelpReviewChannelHttpResponse> Channels);
+
+/// <summary>Feature 197: questions and tokens per channel.</summary>
+public sealed record AdminHelpReviewChannelHttpResponse(string Channel, int Questions, long InputTokens, long OutputTokens);
+
+/// <summary>Feature 197 FR-18: one Telegram support chat on the admin tab. State: active, pausedByHumanReply, pausedByAdmin.</summary>
+public sealed record AdminTelegramSupportConversationHttpResponse(
+    Guid Id,
+    string? DisplayName,
+    string State,
+    DateTimeOffset? PausedUntilUtc,
+    bool NeedsHuman,
+    DateTimeOffset? LastCustomerMessageAtUtc,
+    DateTimeOffset? LastHumanReplyAtUtc,
+    DateTimeOffset UpdatedAtUtc,
+    int AnswersToday);
+
+public sealed record AdminTelegramSupportPageHttpResponse(
+    IReadOnlyList<AdminTelegramSupportConversationHttpResponse> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int TotalPages,
+    int NeedsHumanCount,
+    bool Enabled);
 
 public sealed record AdminHelpReviewGapHttpResponse(
     string Question,

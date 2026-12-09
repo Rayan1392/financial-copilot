@@ -1044,7 +1044,9 @@ public sealed class ConversationDialogueGate(
             active?.ActiveCapability,
             frame?.Text,
             gateMatched,
-            handover);
+            handover,
+            scope.ConversationId,
+            timeProvider.GetUtcNow());
         return await semanticIntent.DecideAsync(turn, cancellationToken);
     }
 
@@ -1079,6 +1081,7 @@ public sealed class ConversationDialogueGate(
             case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Scenario:
                 return await WithListedContractAsync(analytics, analytics.SubjectText, cancellationToken) is { } listed ? (listed, null) : null;
             case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Volatility:
+            case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Selection:
                 return await HasListedOptionsAsync(analytics.SubjectText, cancellationToken) ? (analytics, null) : null;
             case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Screen:
                 return analytics.SubjectText.Length == 0 || await HasListedOptionsAsync(analytics.SubjectText, cancellationToken)

@@ -360,6 +360,7 @@ public static class OptionAnalyticsTextComposer
         { Kind: OptionAnalyticsKind.Screen, Screen: { } screen } => Screen(screen),
         { Kind: OptionAnalyticsKind.Underlyings, Underlyings: { } underlyings } => Underlyings(underlyings),
         { Kind: OptionAnalyticsKind.Hedge, Hedge: { } hedge } => OptionHedgeTextComposer.Compose(hedge),
+        { Kind: OptionAnalyticsKind.Selection, Selection: { } selection } => OptionSelectionTextComposer.Compose(selection),
         _ => OptionAnalyticsWording.Disclaimer
     };
 

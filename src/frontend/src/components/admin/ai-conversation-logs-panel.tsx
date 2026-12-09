@@ -34,6 +34,7 @@ import {
   type AdminConversationLogQuery,
   type AdminConversationLogStatus,
   type AdminConversationLogUser,
+  type AdminSemanticIntentLogFilter,
 } from "@/integrations/financial-copilot/admin-client";
 import { lastTehranDays, tehranDayRangeToUtc } from "@/lib/format/tehran-day-range";
 import { toPersianDigits } from "@/lib/format/persian";
@@ -47,11 +48,21 @@ type Filters = {
   fromDay: string;
   toDay: string;
   status: AdminConversationLogStatus | "";
+  semanticIntent: AdminSemanticIntentLogFilter | "";
+};
+
+/** Feature 196: the option question layer's part in a turn (design §11). */
+const semanticIntentLabels: Record<AdminSemanticIntentLogFilter, string> = {
+  any: "هر نوبت لایه",
+  fast_path: "مسیر سریع",
+  llm: "خوانش مدل",
+  fallback: "بازگشت به خوانش قطعی",
+  shadow: "سایه (بی‌اثر بر پاسخ)",
 };
 
 function defaultFilters(): Filters {
   const { from, to } = lastTehranDays(defaultRangeDays);
-  return { text: "", user: "", fromDay: from, toDay: to, status: "" };
+  return { text: "", user: "", fromDay: from, toDay: to, status: "", semanticIntent: "" };
 }
 
 function toQuery(
@@ -68,6 +79,7 @@ function toQuery(
     fromUtc,
     toUtc,
     status: filters.status || undefined,
+    semanticIntent: filters.semanticIntent || undefined,
   };
 }
 
@@ -197,7 +209,7 @@ export function AiConversationLogsPanel({
       <form
         onSubmit={apply}
         aria-label="فیلتر پرسش‌ها"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_repeat(4,minmax(0,1fr))]"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_repeat(5,minmax(0,1fr))]"
       >
         <label className="space-y-1 text-xs text-muted-foreground">
           <span className="block">متن پرسش</span>
@@ -243,6 +255,27 @@ export function AiConversationLogsPanel({
             {adminConversationLogStatuses.map((status) => (
               <option key={status} value={status}>
                 {conversationLogStatusLabels[status]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1 text-xs text-muted-foreground">
+          <span className="block">درک پرسش اختیار</span>
+          <select
+            aria-label="درک پرسش اختیار"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900"
+            value={draft.semanticIntent}
+            onChange={(event) =>
+              setDraft({
+                ...draft,
+                semanticIntent: event.target.value as Filters["semanticIntent"],
+              })
+            }
+          >
+            <option value="">همه</option>
+            {(Object.keys(semanticIntentLabels) as AdminSemanticIntentLogFilter[]).map((code) => (
+              <option key={code} value={code}>
+                {semanticIntentLabels[code]}
               </option>
             ))}
           </select>

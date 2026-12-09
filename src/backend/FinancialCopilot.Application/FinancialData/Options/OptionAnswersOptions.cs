@@ -26,6 +26,12 @@ public sealed class OptionAnswersOptions
     /// </summary>
     public bool UnderlyingsListEnabled { get; init; }
 
+    /// <summary>
+    /// Feature 196 S2: contract selection and sizing in chat (capability <c>option_selection</c>, three credits) and its
+    /// recalculation route. Off by default; limits and settlement terms are under <c>OptionSelection</c>.
+    /// </summary>
+    public bool SelectionEnabled { get; init; }
+
     /// <summary>The starter card is offered only while the capability itself is available.</summary>
     public bool ShowsStarterCard(bool capabilityAvailable) => capabilityAvailable && Enabled && StarterCardEnabled;
 

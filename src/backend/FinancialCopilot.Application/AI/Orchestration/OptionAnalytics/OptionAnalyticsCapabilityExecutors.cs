@@ -121,18 +121,26 @@ public static class OptionAnalyticsBillingPolicy
     /// <summary>Feature 188 part B: a hedge with a maximum-protection result (B.4.7 credit rule).</summary>
     public const string HedgeAnsweredStatus = "OptionHedgeAnswered";
 
+    /// <summary>Feature 196 §10 (OQ-455): a selection answer with at least one compared contract costs three credits.</summary>
+    public const decimal SelectionCreditsPerAnswer = 3m;
+
+    public const string SelectionAnsweredStatus = "OptionSelectionAnswered";
+
     public static string AnsweredStatus(OptionAnalyticsKind kind) => kind switch
     {
         OptionAnalyticsKind.Volatility => VolatilityAnsweredStatus,
         OptionAnalyticsKind.Scenario => ScenarioAnsweredStatus,
         OptionAnalyticsKind.Screen => ScreenAnsweredStatus,
         OptionAnalyticsKind.Hedge => HedgeAnsweredStatus,
+        OptionAnalyticsKind.Selection => SelectionAnsweredStatus,
         _ => ContractAnalysisAnsweredStatus
     };
 
     public static decimal? FixedCredits(string? completionStatus) =>
         string.Equals(completionStatus, HedgeAnsweredStatus, StringComparison.OrdinalIgnoreCase)
             ? HedgeCreditsPerAnswer
+            : string.Equals(completionStatus, SelectionAnsweredStatus, StringComparison.OrdinalIgnoreCase)
+            ? SelectionCreditsPerAnswer
             : string.Equals(completionStatus, ContractAnalysisAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
               string.Equals(completionStatus, VolatilityAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
               string.Equals(completionStatus, ScenarioAnsweredStatus, StringComparison.OrdinalIgnoreCase) ||
@@ -151,4 +159,17 @@ public static class OptionAnalyticsBillingPolicy
         OptionHedgeSpec.Parse(frame.Value(QuerySlotType.MetricSet)).PendingQuestion() is null
             ? HedgeCreditsPerAnswer
             : null;
+
+    /// <summary>
+    /// Feature 196 §10: the hold before a selection turn runs the engine, so a short balance gets the insufficient-credit
+    /// outcome and no snapshot. A turn without an underlying only asks (free).
+    /// </summary>
+    public static decimal? SelectionRequiredCredits(ValidatedQueryFrame frame) =>
+        frame.CapabilityCode == OptionAnalyticsCapability.SelectionCode &&
+        !string.IsNullOrWhiteSpace(frame.Value(QuerySlotType.CompanyOrSymbol))
+            ? SelectionCreditsPerAnswer
+            : null;
+
+    /// <summary>The raised hold of a hedge or selection turn, or null for every other turn.</summary>
+    public static decimal? RequiredCredits(ValidatedQueryFrame frame) => HedgeRequiredCredits(frame) ?? SelectionRequiredCredits(frame);
 }

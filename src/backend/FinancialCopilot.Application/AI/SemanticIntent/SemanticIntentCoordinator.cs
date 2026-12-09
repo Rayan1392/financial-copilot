@@ -92,7 +92,10 @@ public sealed record SemanticIntentTelemetry(
     long LatencyMilliseconds,
     IReadOnlyList<string> UnreadParts,
     bool LowConfidence,
-    long ShadowDropped);
+    long ShadowDropped,
+    Guid TenantId = default,
+    Guid? ConversationId = null,
+    DateTimeOffset? TurnStartedAt = null);
 
 public interface ISemanticIntentTelemetrySink
 {
@@ -407,6 +410,9 @@ public sealed class SemanticIntentCoordinator(
             latency,
             analysis?.UnreadParts.Select(part => part.Length.ToString(CultureInfo.InvariantCulture) + " chars").ToArray() ?? [],
             analysis?.LowConfidence ?? false,
-            shadowQueue.Dropped));
+            shadowQueue.Dropped,
+            turn.TenantId,
+            turn.ConversationId,
+            turn.StartedAt));
     }
 }

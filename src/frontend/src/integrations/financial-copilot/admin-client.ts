@@ -303,6 +303,92 @@ export type AdminConversationLogQuery = {
   fromUtc?: string;
   toUtc?: string;
   status?: AdminConversationLogStatus;
+  /** Feature 196: only turns the option question layer took part in, by its part. */
+  semanticIntent?: AdminSemanticIntentLogFilter;
+};
+/** Query string of the set values (empty strings and undefined are left out). */
+function adminSearchParams(query: Record<string, string | number | boolean | undefined | null>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
+  }
+  return params;
+}
+export type AdminSemanticIntentLogFilter = "any" | "fast_path" | "llm" | "fallback" | "shadow";
+/** Feature 196 task 10.1: one day × entry × chunked × shadow group of the option question layer's turn log. */
+export type AdminSemanticIntentDay = {
+  day: string;
+  entry: "Detector" | "Handover" | "FollowUp" | string;
+  chunked: boolean;
+  shadow: boolean;
+  turns: number;
+  llmCalls: number;
+  failedCalls: number;
+  fallbacks: number;
+  fastPaths: number;
+  latencyP50Milliseconds: number | null;
+  latencyP95Milliseconds: number | null;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  turnsWithoutCost: number;
+  hallucinatedFields: number;
+};
+export type AdminSemanticIntentSummary = {
+  mode: string;
+  canaryPercent: number;
+  fromDay: string;
+  toDay: string;
+  days: AdminSemanticIntentDay[];
+};
+export type AdminSemanticIntentTurn = {
+  id: string;
+  turnStartedAt: string;
+  conversationId: string | null;
+  correlationId: string;
+  queryHash: string;
+  mode: string;
+  shadow: boolean;
+  packCode: string | null;
+  entry: string;
+  outcome: string;
+  path: string;
+  llmCalls: number;
+  failedCalls: number;
+  chunks: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  estimatedCostUsd: number | null;
+  latencyMilliseconds: number;
+  schemaValid: boolean | null;
+  hallucinatedFields: number;
+  intentsAsked: number;
+  intentsExecuted: number;
+  primaryIntent: string | null;
+  primaryCapability: string | null;
+  fallbackReason: string | null;
+  lowConfidence: boolean;
+};
+export type AdminSemanticIntentTurnsPage = {
+  items: AdminSemanticIntentTurn[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+};
+export type AdminSemanticIntentSummaryQuery = {
+  fromDay?: string;
+  toDay?: string;
+  entry?: string;
+  shadow?: boolean;
+};
+export type AdminSemanticIntentTurnsQuery = {
+  page?: number;
+  pageSize?: number;
+  entry?: string;
+  path?: string;
+  outcome?: string;
+  shadow?: boolean;
+  fallback?: boolean;
 };
 /** What the actor ID resolves to in the active tenant; omitted by APIs older than this change. */
 export type AdminConversationLogActorKind = "User" | "ApiClient" | "Unknown";
@@ -548,6 +634,16 @@ export const adminApi = {
       { signal },
     );
   },
+  semanticIntentSummary: (query: AdminSemanticIntentSummaryQuery = {}, signal?: AbortSignal) =>
+    financialCopilotApi<AdminSemanticIntentSummary>(
+      `/api/v1/admin/ai/semantic-intent/summary?${adminSearchParams(query)}`,
+      { signal },
+    ),
+  semanticIntentTurns: (query: AdminSemanticIntentTurnsQuery = {}, signal?: AbortSignal) =>
+    financialCopilotApi<AdminSemanticIntentTurnsPage>(
+      `/api/v1/admin/ai/semantic-intent/turns?${adminSearchParams(query)}`,
+      { signal },
+    ),
   aiConversationLogTurn: (turnId: string) =>
     financialCopilotApi<AdminConversationLogTurn>(
       `/api/v1/admin/ai-conversation-logs/${encodeURIComponent(turnId)}`,

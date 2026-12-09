@@ -30,7 +30,7 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
   analysis; not blocking for market-wide screen, underlyings list, valuation_compare across the market and education.
 - [ ] G6 Settlement terms, fees and taxes are never assumed: task 5.4 asks the owner for values and sources; until
   confirmed, acquisition sizing stays non-executable.
-- [ ] G7 Separate reports for S1 and S2: tests run, AC status, LLM cost, latency, remaining items
+- [x] G7 Separate reports for S1 and S2: tests run, AC status, LLM cost, latency, remaining items
   (`specs/196-option-decision-support/report-s1.md`, `report-s2.md`).
 
 ## Branching and delivery (owner rule 2026-12-08)
@@ -118,69 +118,100 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 
 #### 5. Domain selection engine (`Domain/Financial/Options/Selection`)
 
-- [ ] 5.1 Formula functions per side (C3): break-even, effective cost, effective purchase/sale price, exercise cash,
+- [x] 5.1 Formula functions per side (C3): break-even, effective cost, effective purchase/sale price, exercise cash,
   scenario P&L at expiry (via 171 `ExpiryProfitLoss`), each with its fee/tax basis.
-- [ ] 5.2 `ContractCandidate` with `DataStatus` and per-measure availability (FR-17); HV-based Δ labeled when IV fails.
-- [ ] 5.3 `RiskAssessment` (C2): relative risk within the expiry (|Δ| and `z_BE` percentiles) → groups; absolute risk
+- [x] 5.2 `ContractCandidate` with `DataStatus` and per-measure availability (FR-17); HV-based Δ labeled when IV fails.
+- [x] 5.3 `RiskAssessment` (C2): relative risk within the expiry (|Δ| and `z_BE` percentiles) → groups; absolute risk
   label (time, |Δ| < 0.10, liquidity, capital at risk); thresholds from options.
-- [ ] 5.4 `SettlementTerms` from versioned `OptionSettlementTerms` config (values, effective dates, sources) with
+- [~] 5.4 `SettlementTerms` from versioned `OptionSettlementTerms` config (values, effective dates, sources) with
   validation per contract/date; **owner confirms the values** before this task is ticked.
-- [ ] 5.5 `SpendingLimits` (C8) + `BudgetFill` for `trade_profit` and `acquire_underlying` (exercise cash inside the limit;
+  [~] Engine + config done (`OptionSelection:SettlementTerms`, empty by default → acquisition sizing not executable).
+  Instruction 1397 in `references/`; it gives settlement rules but no rates. Waiting for the owner's confirmed values.
+  2026-12-09: owner sent `references/option-fees-candidate.md` (status PendingOfficialVerification: trade 0.00103 TSE /
+  0.00102 IFB buy, exercise 0.0005 of strike, transfer tax 0.005 seller, ETF 0). Its fixture is a test
+  (`OptionFeeCandidate196Tests`); config stays empty until official tariff + owner approval.
+- [x] 5.5 `SpendingLimits` (C8) + `BudgetFill` for `trade_profit` and `acquire_underlying` (exercise cash inside the limit;
   put delivery checked against holding); binding limit named.
-- [ ] 5.6 `ContractSelector`: eligibility with counted reasons, liquidity floor, objective leaders, fit order, |Δ| < 0.10
+- [x] 5.6 `ContractSelector`: eligibility with counted reasons, liquidity floor, objective leaders, fit order, |Δ| < 0.10
   rules, ties by symbol, hypothetical allocation rows.
-- [ ] 5.7 Tests: hand-computed formula goldens per side (C3), property tests (monotonic n, all limits held, n ≤ depth,
+- [~] 5.7 Tests: hand-computed formula goldens per side (C3), property tests (monotonic n, all limits held, n ≤ depth,
   determinism, random limit combinations C8), relative/absolute risk fixtures incl. a near-expiry chain, data-completeness
   fixtures, goldens from a production chain snapshot (needs the owner's export; synthetic first).
+  [~] Hand goldens, property tests (2,000 runs) and synthetic fixtures green; production-chain goldens wait for the export.
 
 #### 6. Snapshot store and use case
 
-- [ ] 6.1 Locate the DbContext that owns conversation messages; add `OptionSelectionSnapshots` + migration; EF store
+- [x] 6.1 Locate the DbContext that owns conversation messages; add `OptionSelectionSnapshots` + migration; EF store
   behind `IOptionSelectionSnapshotStore`; daily cleanup job in Worker (retention from options).
-- [ ] 6.2 `ContractSelectionUseCase`: reads chain/books/quote/HV/rate/settlement terms via existing ports, runs the
+  Deviation: the cleanup runs as a hosted service in the API (like the Feature 194 helper retention), because the
+  selection registrations live in the API host; migration `AddOptionSelectionSnapshots` (ConversationDbContext).
+- [x] 6.2 `ContractSelectionUseCase`: reads chain/books/quote/HV/rate/settlement terms via existing ports, runs the
   engine, stores the snapshot (all contracts of the requested side/expiries).
 
 #### 7. Capability, credits, payload, text
 
-- [ ] 7.1 Capability `option_selection` (`OptionAnalyticsKind.Selection`), registry entry gated by
+- [x] 7.1 Capability `option_selection` (`OptionAnalyticsKind.Selection`), registry entry gated by
   `OptionAnswers:SelectionEnabled`, workflow mapping, executor, `DetectedIntent`.
-- [ ] 7.2 Credits (FR-26): hold of 3 before run like hedge; free outcomes; multi-intent max.
-- [ ] 7.3 Payload `optionSelection` v1 (design §9.1 + relative/absolute risk, `executable`, `asOf`) + mapper + contract tests.
-- [ ] 7.4 Persian text composer (§9.2), neutrality line, banned/guarantee word test over all fixtures; Telegram variant.
+- [x] 7.2 Credits (FR-26): hold of 3 before run like hedge; free outcomes; multi-intent max.
+- [x] 7.3 Payload `optionSelection` v1 (design §9.1 + relative/absolute risk, `executable`, `asOf`) + mapper + contract tests.
+- [x] 7.4 Persian text composer (§9.2), neutrality line, banned/guarantee word test over all fixtures; Telegram variant.
+  Notes: payload lives in the option analytics envelope (v8 `selection`, `OptionSelectionAnalysis` v1); Telegram uses the
+  same text (no gateway change). Not-run steps carry intent + reason only (their parameters stay in the plan log).
+  Guide link points to the comparison section until task 10.2 adds a selection section.
 
 #### 8. Recalculation endpoint (C4)
 
-- [ ] 8.1 `POST …/messages/{messageId}/option-selection/recalculate` beside `OptionAnswerRefreshController`: owner check
+- [x] 8.1 `POST …/messages/{messageId}/option-selection/recalculate` beside `OptionAnswerRefreshController`: owner check
   (404 otherwise), snapshot from the message, bounds validation, rate limit, redacted logging, full engine rerun,
   `executable`/simulation label by snapshot freshness.
-- [ ] 8.2 Integration tests: owner/non-owner, expired snapshot, non-current snapshot simulation label, leader change,
+- [x] 8.2 Integration tests: owner/non-owner, expired snapshot, non-current snapshot simulation label, leader change,
   rate limit, no inputs in logs.
+  Done as use-case unit tests (`OptionSelection196RecalculationTests`: owner, expired, simulation after 15 min, leader
+  change, bounds, switch, no-selection message) + endpoint tests (`OptionSelection196RecalculateEndpointTests`: status
+  codes, own rate limit, body not logged). Expired = 410 Gone.
 
 #### 9. Web and mobile card
 
-- [ ] 9.1 `option-selection-card.tsx`: answer, relative groups with absolute-risk labels, leaders, fit, table, scenario
+- [x] 9.1 `option-selection-card.tsx`: answer, relative groups with absolute-risk labels, leaders, fit, table, scenario
   grid with HV reference, sizing / hypothetical rows, not-executed parts with chips, excluded contracts, collapsed chain;
   allocation field + slider + ±% chips with debounced recalculation and changed-leader marks; simulation banner.
-- [ ] 9.2 Vitest + `npm run test:option-selection-browser` (desktop + 360 px, light/dark).
+  Done: card reached through `OptionAnalyticsCard` (kind `Selection`), recalculation through
+  `OptionSelectionRecalculateContext` (supplied by `OptionAnswerRefreshScopeProvider`, server fn
+  `recalculateOptionSelection`). Deviation: not-run parts are listed with their reason, not as send-chips (a card cannot
+  send a chat turn today). Budget section names why no row was sized (simulation / settlement unconfirmed / budget),
+  same sentence as the text answer (`OptionSelectionTextComposer.NoSizingReason`).
+- [x] 9.2 Vitest + `npm run test:option-selection-browser` (desktop + 360 px, light/dark). 17 vitest cases on the
+  server's own payloads (`fixtures/option-selection-*.json`, written by
+  `OptionSelection196UseCaseTests.Writes_the_web_card_fixtures_when_asked` with `SELECTION_FIXTURES_OUT`); browser
+  check 12 cases (1280/390/360, both themes), evidence in `evidence/browser/`.
 
 #### 10. Admin and docs
 
-- [ ] 10.1 AI conversation log filter by entry/path; compact «درک پرسش اختیار» tab (per day; split by entry path and
+- [x] 10.1 AI conversation log filter by entry/path; compact «درک پرسش اختیار» tab (per day; split by entry path and
   chunked vs single: calls, LLM calls, p50/p95, errors, fallback, tokens, cost).
-- [ ] 10.2 Docs: `docs/ai-semantic-intent-layer.md` (new), `AGENTS.md`, `specs/README.md` index, `/options-guide`
+  Done: table `SemanticIntentTurns` (migration `AddSemanticIntentTurns`, codes/counts/hash only, 90-day retention) fed
+  by the telemetry sink through a bounded queue (`SemanticIntentTurnQueue`, drops counted) and a batching writer
+  (`SemanticIntentTurnWriter`); `GET api/v1/admin/ai/semantic-intent/summary|turns` (AdminUsersRead); conversation log
+  `semanticIntent=any|fast_path|llm|fallback|shadow` pairs a record with its turn by conversation and time (the record
+  starts after the previous question was stored and before this one). Admin nav «درک پرسش اختیار» with two tabs
+  (daily summary, turns) and filters. Tests: `SemanticIntentTurnLog196Tests` (unit), `SemanticIntentTurnLog196PostgreSqlTests`
+  (summary split, retention, log filter), `semantic-intent-panel.test.tsx`.
+- [x] 10.2 Docs: `docs/ai-semantic-intent-layer.md` (new), `AGENTS.md`, `specs/README.md` index, `/options-guide`
   section on decision questions, `docs/handoff.md` switches, staging test checklist for the owner.
+  Done: guide section `contract-selection` (intermediate; anchor pinned on both sides, card and text link to it),
+  `staging-checklist.md`, `.env.example` / `docker-compose.yml` `OPTION_ANSWERS_SELECTION_ENABLED` (default false).
 
 ## Tests
 
 - [ ] Unit / integration / architecture tests above; existing 168/170/171/172/188/189 suites green.
-- [ ] Frontend vitest + browser check.
+- [x] Frontend vitest + browser check.
 
 ## Definition Of Done
 
 - [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`.
-- [ ] `dotnet ef migrations has-pending-model-changes` clean for the touched DbContext.
+- [x] `dotnet ef migrations has-pending-model-changes` clean for the touched DbContext.
 - [ ] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no new error.
 - [ ] AC-01…AC-27 checked (AC-15 live run, AC-19 staging test by the owner).
-- [ ] Docs updated (10.2).
+- [x] Docs updated (10.2).
 - [ ] Nothing merged into `develop` and no tag before the owner's staging approval; CHANGELOG line only when switches go on.
 - [ ] New questions → `specs/open-questions.md`; deferred → `specs/backlog.md` (S3, S4, other packs).

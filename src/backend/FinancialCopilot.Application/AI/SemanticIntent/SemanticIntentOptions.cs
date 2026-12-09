@@ -63,6 +63,12 @@ public sealed class SemanticIntentOptions
     /// <summary>Shadow work waiting at once; when full, new shadow work is dropped and counted.</summary>
     public int ShadowQueueCapacity { get; set; } = 64;
 
+    /// <summary>Turn-log records waiting to be stored at once (task 10.1); when full, new records are dropped and counted.</summary>
+    public int TurnLogQueueCapacity { get; set; } = 2000;
+
+    /// <summary>Days the turn log behind the admin tab is kept (task 10.1).</summary>
+    public int TurnLogRetentionDays { get; set; } = 90;
+
     /// <summary>Model confidence under which the answer is conditional and asks one question (never the bare table).</summary>
     public decimal LowConfidence { get; set; } = 0.5m;
 
@@ -72,6 +78,8 @@ public sealed class SemanticIntentOptions
             : MaxOutputTokens is < 200 or > 4000 ? "MaxOutputTokens must be 200-4000."
             : ModelInputBudgetCharacters is < 500 or > 20000 ? "ModelInputBudgetCharacters must be 500-20000."
             : MaxCallsPerTurn is < 1 or > 6 ? "MaxCallsPerTurn must be 1-6."
+            : TurnLogQueueCapacity is < 10 or > 100000 ? "TurnLogQueueCapacity must be 10-100000."
+            : TurnLogRetentionDays is < 1 or > 365 ? "TurnLogRetentionDays must be 1-365."
             : MaxIntentsPerResponse is < 1 or > 16 ? "MaxIntentsPerResponse must be 1-16."
             : ExecutionLimit is < 1 or > 6 ? "ExecutionLimit must be 1-6."
             : CircuitFailureThreshold is < 1 or > 100 ? "CircuitFailureThreshold must be 1-100."

@@ -76,7 +76,7 @@ public sealed class SemanticIntentGate196Tests
     }
 
     [Fact]
-    public async Task Primary_ContractSelection_IsNotRunInSlice1_AndKeepsTodaysRoute()
+    public async Task Primary_ContractSelection_WithTheSelectionSwitchOff_KeepsTodaysRoute()
     {
         var extractor = new ScriptedExtractor(Envelope(
         [
@@ -95,7 +95,30 @@ public sealed class SemanticIntentGate196Tests
         Assert.Equal(today.Request.SemanticFrame?.CapabilityCode, primary.Request.SemanticFrame?.CapabilityCode);
         var record = Assert.Single(telemetry.Records);
         Assert.Equal("contract_selection", record.PrimaryIntent);
-        Assert.Equal(0, record.IntentsExecuted);
+    }
+
+    [Fact]
+    public async Task Primary_ContractSelection_WithTheSelectionSwitchOn_RoutesToTheSelectionAnswer()
+    {
+        var extractor = new ScriptedExtractor(Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "اهرم"),
+                Field("option_side", value: "call", evidence: "اختیار"),
+                Field("money", text: "یک میلیارد تومان", role: "total_capital"),
+                Field("expiry", text: "برج ۹")
+            ])
+        ]));
+
+        var result = await RunGateAsync(OwnersQuestion, Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out _, out _),
+            selectionEnabled: true);
+
+        Assert.Equal(OptionAnalyticsCapability.SelectionCode, result.Request.SemanticFrame?.CapabilityCode);
+        var spec = OptionSelectionSpec.Parse(result.Request.SemanticFrame!.Value(QuerySlotType.MetricSet));
+        Assert.Equal(10_000_000_000m, spec.CapitalRial);
+        Assert.Null(spec.AllocationRial);
+        Assert.Equal([9], spec.ExpiryMonths);
     }
 
     [Fact]
@@ -133,12 +156,13 @@ public sealed class SemanticIntentGate196Tests
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────
 
-    private static ChatCapabilityAvailability Availability() =>
+    private static ChatCapabilityAvailability Availability(bool selectionEnabled = false) =>
         new(FinancialDataChatProvider.CyclicalWaves, ChatCapabilitySourceMap.Empty, optionAnswersEnabled: true,
             optionContractAnalysisEnabled: true, optionVolatilityEnabled: true, optionScenarioEnabled: true,
-            optionScreenEnabled: true, optionUnderlyingsEnabled: true, optionHedgeEnabled: true);
+            optionScreenEnabled: true, optionUnderlyingsEnabled: true, optionHedgeEnabled: true, optionSelectionEnabled: selectionEnabled);
 
-    private static async Task<ConversationDialogueGateResult> RunGateAsync(string message, SemanticIntentCoordinator? coordinator)
+    private static async Task<ConversationDialogueGateResult> RunGateAsync(
+        string message, SemanticIntentCoordinator? coordinator, bool selectionEnabled = false)
     {
         var resolver = new CanonicalQueryEntityResolver(
             new FinancialIngestionDbContext(
@@ -160,7 +184,7 @@ public sealed class SemanticIntentGate196Tests
             capabilityRegistry: Registry,
             symbolCatalog: new FixedCatalog(SymbolCatalog.Value),
             entityResolutionOptions: ResolutionOptions,
-            capabilityAvailability: Availability(),
+            capabilityAvailability: Availability(selectionEnabled),
             optionMarket: new FakeMarket(["اهرم", "وبملت", "شستا"]),
             semanticIntent: coordinator);
         var conversationId = Guid.NewGuid();

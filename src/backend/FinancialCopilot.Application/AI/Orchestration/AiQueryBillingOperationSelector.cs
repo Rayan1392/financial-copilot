@@ -31,6 +31,8 @@ public static class AiQueryBillingOperationSelector
                 OptionAnalyticsCapability.UnderlyingsCode => DefaultOperationCode,
                 // Feature 188 part B: one credit only under the B.4.7 rule; questions and empty answers are free.
                 OptionAnalyticsCapability.HedgeCode => DefaultOperationCode,
+                // Feature 196 §10: three credits with a compared contract; questions and empty answers are free.
+                OptionAnalyticsCapability.SelectionCode => DefaultOperationCode,
                 // Feature 179: one credit per fund card with rows (OQ-307).
                 FundPortfolioCapability.Code => DefaultOperationCode,
                 // Feature 180: one credit per fund holders card that lists a fund.

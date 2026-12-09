@@ -1,6 +1,6 @@
 # BUG-142: option question answered «نمی‌توانم پاسخ بدهم» on prod (Primary)
 
-Status: Proposed — not approved (Gate A + B)
+Status: Approved — Gates A + B, owner card «تأیید طرح و برنامه» 2026-12-09 21:08Z (OQ-466, OQ-467 as proposed)
 
 ## Feature Folder   `196-option-decision-support`
 ## Layers / Area    backend · AI

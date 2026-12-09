@@ -207,6 +207,28 @@ public sealed class SemanticIntentGate196Tests
         Assert.Equal([9], spec.ExpiryMonths);
     }
 
+    /// <summary>BUG-140 (OQ-464): the handover reuses the reading the detector entry already made in the same turn.</summary>
+    [Fact]
+    public async Task Handover_AfterTheDetectorRead_CallsTheModelOnce()
+    {
+        var extractor = new ScriptedExtractor(Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "اهرم"),
+                Field("option_side", value: "call", evidence: "اختیار"),
+                Field("money", text: "یک میلیارد تومان", role: "total_capital"),
+                Field("expiry", text: "برج ۹")
+            ])
+        ]));
+
+        await RunGateAsync(OwnersQuestion, Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out var telemetry, out _),
+            selectionEnabled: false, handover: true);
+
+        Assert.Single(extractor.Requests);
+        Assert.Equal(IntentEntry.Detector, Assert.Single(telemetry.Records).Entry);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────
 
     private static ChatCapabilityAvailability Availability(bool selectionEnabled = false) =>
@@ -260,9 +282,14 @@ public sealed class SemanticIntentGate196Tests
     /// <summary>The general interpretation handing every turn to the options pack (OQ-461).</summary>
     private sealed class HandoverInterpreter(ICapabilityInterpreter inner) : ICapabilityInterpreter
     {
+        private bool _handed;
+
+        /// <summary>Hands over once, like the model; the fixed-rule reading after a failed handover is the inner one.</summary>
         public QueryInterpretation Interpret(string message)
         {
             var interpretation = inner.Interpret(message);
+            if (_handed) return interpretation;
+            _handed = true;
             return interpretation with
             {
                 CapabilityCandidates = [new(OptionsDomainHandover.Code, interpretation.RegistryVersion, 0.9m, [])]

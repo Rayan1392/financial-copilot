@@ -346,7 +346,11 @@ public sealed class ConversationDialogueGate(
             interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode ==
             FinancialCopilot.Application.AI.SemanticIntent.Packs.Options.OptionsDomainHandover.Code)
         {
-            intentDecision = await DecideSemanticIntentAsync(request, scope, gateMatched: false, handover: true, cancellationToken);
+            // BUG-140 (OQ-464): one model reading per turn. When the detector entry already read (or queued) this message,
+            // the handover uses that reading instead of calling the model again.
+            if (intentDecision is not { Outcome: FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOutcome.Planned or
+                    FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOutcome.ShadowQueued })
+                intentDecision = await DecideSemanticIntentAsync(request, scope, gateMatched: false, handover: true, cancellationToken);
             var handed = intentDecision is { Decides: true }
                 ? await RouteSemanticIntentAsync(intentDecision, null, null, cancellationToken)
                 : null;

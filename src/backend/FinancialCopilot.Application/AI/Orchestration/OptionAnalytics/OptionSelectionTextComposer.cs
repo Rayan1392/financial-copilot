@@ -159,14 +159,17 @@ public static class OptionSelectionTextComposer
         return builder.ToString().TrimEnd();
     }
 
+    /// <summary>BUG-142: the free question when a selection names no symbol; the rest of the question is kept.</summary>
+    public const string AskSymbol =
+        "نماد پایه را بنویسید (مثلاً «وبملت») تا قراردادهای اختیار آن را مقایسه کنم. مبلغ، سررسید و بقیهٔ پرسش شما یادم می‌ماند. این پرسش اعتباری کسر نمی‌کند.";
+
     public static string Unavailable(OptionSelectionUnavailable unavailable) => unavailable.Failure switch
     {
         OptionSelectionFailure.NoExpiryInHorizon when unavailable.ListedExpiries.Count > 0 =>
             "برای " + unavailable.Underlying + " در ماه گفته‌شده سررسیدی نیست. سررسیدهای فهرست‌شده: " +
             string.Join("، ", unavailable.ListedExpiries.Select(ShortDate)) + ".",
         OptionSelectionFailure.NoUnderlyingPrice => "قیمت نماد پایهٔ " + unavailable.Underlying + " در دادهٔ ذخیره‌شده نیست؛ مقایسه انجام نشد.",
-        OptionSelectionFailure.InvalidInput when unavailable.Underlying.Length == 0 =>
-            "نماد پایه را بگویید تا قراردادهای اختیار آن را مقایسه کنم؛ مثلاً «با بودجهٔ ۲۰۰ میلیون تومان کدام اختیار خرید اهرم».",
+        OptionSelectionFailure.InvalidInput when unavailable.Underlying.Length == 0 => AskSymbol,
         OptionSelectionFailure.InvalidInput => "یکی از مبلغ‌ها یا درصدهای پرسش معتبر نیست (باید مثبت باشد).",
         _ => "برای " + unavailable.Underlying + " قرارداد اختیار فهرست‌شده‌ای در این سمت نیست."
     };

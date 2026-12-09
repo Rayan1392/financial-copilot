@@ -5,7 +5,7 @@ namespace FinancialCopilot.Application.AI.SemanticIntent;
 /// <summary>
 /// The evidence rule (Feature 196 design §5): every text the model returns must be written in the message or in the
 /// previous frame it was given. Comparison is on normalized text (Persian/Arabic letters and digits unified, zero-width
-/// joiners and punctuation as spaces, case folded), so «یک‌میلیارد» and «یک میلیارد» match; nothing else is fuzzy.
+/// joiners and punctuation as spaces, «%» as «درصد», case folded), so «یک‌میلیارد» and «یک میلیارد» match; nothing else is fuzzy.
 /// </summary>
 public static class IntentEvidence
 {
@@ -16,7 +16,9 @@ public static class IntentEvidence
     {
         if (string.IsNullOrWhiteSpace(text))
             return string.Empty;
-        var unified = new string(ThousandsSeparator.Replace(text, "$1$2").Select(character => character switch
+        // BUG-142: the general normalization drops «%»/«٪», so «۱۵٪ رشد» lost its percentage; it is the word «درصد» here.
+        var percentAsWord = text.Replace("٪", " درصد ", StringComparison.Ordinal).Replace("%", " درصد ", StringComparison.Ordinal);
+        var unified = new string(ThousandsSeparator.Replace(percentAsWord, "$1$2").Select(character => character switch
         {
             '٫' => ' ',
             '؟' or '?' or '،' or ',' or '.' or '!' or '«' or '»' or ':' or '؛' or ';' or '(' or ')' or '"' or '\'' => ' ',

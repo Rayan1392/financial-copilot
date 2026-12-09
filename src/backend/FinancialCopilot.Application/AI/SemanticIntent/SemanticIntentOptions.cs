@@ -29,7 +29,7 @@ public sealed class SemanticIntentOptions
     /// <summary>Model of the extraction call; empty uses the route's default model (the interpretation model).</summary>
     public string? ModelKey { get; set; }
 
-    public int TimeoutMilliseconds { get; set; } = 6000;
+    public int TimeoutMilliseconds { get; set; } = 8000;
 
     public int MaxOutputTokens { get; set; } = 1200;
 

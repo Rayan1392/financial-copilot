@@ -239,6 +239,13 @@ public interface IOptionMarketSnapshotReader
         return symbols.Any(symbol => FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(symbol) == wanted);
     }
 
+    /// <summary>
+    /// BUG-142: every name of the underlyings with an unexpired listed option (instrument symbol and company TSE symbol), so a
+    /// fixed-rule reading can find «وبملت» anywhere in a question. Readers that know only one name return the list above.
+    /// </summary>
+    async Task<IReadOnlyList<string>> ListUnderlyingNamesAsync(CancellationToken cancellationToken) =>
+        await ListUnderlyingSymbolsAsync(cancellationToken);
+
     /// <summary>Daily closing prices of the underlying, oldest first, at most <paramref name="days"/> trading days.</summary>
     Task<IReadOnlyList<decimal>> GetUnderlyingDailyClosesAsync(
         string underlyingSymbol, int days, CancellationToken cancellationToken);

@@ -267,6 +267,67 @@ public sealed class SemanticIntentGate196Tests
         Assert.Equal(2m, spec.ExpectedMove);
     }
 
+    private const string ProdBudgetQuestion = "۲۰۰ میلیون تومان دارم و فکر میکنم وبملت ۱۵٪ رشد کند، کدام اختیار خرید؟";
+
+    [Theory] // BUG-142 (owner, prod v1.87.0): the model reading timed out and the fixed-rule reading found no symbol.
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProdQuestion_WithoutACueWord_IsASelection_OnTheModelAndOnTheFallback(bool modelReads)
+    {
+        object reading = modelReads
+            ? Envelope([Intent("contract_selection", parameters:
+              [
+                  Field("underlying", text: "وبملت"),
+                  Field("option_side", value: "call", evidence: "اختیار خرید"),
+                  Field("money", text: "۲۰۰ میلیون تومان", role: "total_capital"),
+                  Field("expected_move", text: "۱۵٪ رشد")
+              ])])
+            : new IntentExtractionException("Timeout", null);
+        var coordinator = Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, new ScriptedExtractor(reading), out _, out _);
+
+        var result = await RunGateAsync(ProdBudgetQuestion, coordinator, selectionEnabled: true);
+
+        Assert.Equal(OptionAnalyticsCapability.SelectionCode, result.Request.SemanticFrame?.CapabilityCode);
+        Assert.Equal("وبملت", result.Request.SemanticFrame!.Value(QuerySlotType.CompanyOrSymbol));
+        var spec = OptionSelectionSpec.Parse(result.Request.SemanticFrame!.Value(QuerySlotType.MetricSet));
+        Assert.Equal(2_000_000_000m, spec.CapitalRial);
+        Assert.Equal(0.15m, spec.ExpectedMove);
+    }
+
+    [Fact] // BUG-142: a listed underlying wins over a cue word that is not one.
+    public async Task Fallback_PrefersAListedUnderlying_OverAnUnlistedCueWord()
+    {
+        var coordinator = Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary },
+            new ScriptedExtractor(new IntentExtractionException("Timeout", null)), out _, out _);
+
+        var result = await RunGateAsync("با سهم بانکی مثل وبملت کدام اختیار خرید مناسب‌تر است؟", coordinator, selectionEnabled: true);
+
+        Assert.Equal("وبملت", result.Request.SemanticFrame!.Value(QuerySlotType.CompanyOrSymbol));
+    }
+
+    [Fact] // BUG-142 (G5): a selection without its symbol asks for it, and the bare symbol completes it with the kept values.
+    public async Task Selection_WithoutASymbol_AsksForIt_AndTheSymbolCompletesIt()
+    {
+        var coordinator = Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary },
+            new ScriptedExtractor(new IntentExtractionException("Timeout", null)), out _, out _);
+        var conversation = Guid.NewGuid();
+        var states = new InMemoryTaskStateRepository();
+
+        var first = await RunGateAsync("۲۰۰ میلیون تومان دارم، کدام اختیار خرید سررسید آذر؟", coordinator, selectionEnabled: true,
+            conversationId: conversation, states: states);
+
+        Assert.Equal(OptionAnalyticsCapability.SelectionCode, first.Request.SemanticFrame?.CapabilityCode);
+        Assert.True(string.IsNullOrEmpty(first.Request.SemanticFrame!.Value(QuerySlotType.CompanyOrSymbol)));
+
+        var second = await RunGateAsync("وبملت", coordinator, selectionEnabled: true, conversationId: conversation, states: states);
+
+        Assert.Equal(OptionAnalyticsCapability.SelectionCode, second.Request.SemanticFrame?.CapabilityCode);
+        Assert.Equal("وبملت", second.Request.SemanticFrame!.Value(QuerySlotType.CompanyOrSymbol));
+        var spec = OptionSelectionSpec.Parse(second.Request.SemanticFrame!.Value(QuerySlotType.MetricSet));
+        Assert.Equal(2_000_000_000m, spec.CapitalRial);
+        Assert.Equal([9], spec.ExpiryMonths);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────
 
     private static readonly Guid Tenant = Guid.NewGuid();

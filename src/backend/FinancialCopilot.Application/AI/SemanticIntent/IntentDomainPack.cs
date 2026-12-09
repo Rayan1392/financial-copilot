@@ -13,7 +13,10 @@ public enum IntentEntry
     FollowUp
 }
 
-/// <summary>One turn as the layer sees it. <see cref="PreviousFrame"/> is the pack's compact frame of the last answer.</summary>
+/// <summary>
+/// One turn as the layer sees it. <see cref="PreviousFrame"/> is the pack's compact frame of the last answer;
+/// <see cref="KnownSubjects"/> are the names the domain can answer about (BUG-142: the fixed-rule reading finds them anywhere).
+/// </summary>
 public sealed record IntentTurnContext(
     string Message,
     string CorrelationId,
@@ -25,7 +28,8 @@ public sealed record IntentTurnContext(
     bool GateMatched = false,
     bool Handover = false,
     Guid? ConversationId = null,
-    DateTimeOffset? StartedAt = null);
+    DateTimeOffset? StartedAt = null,
+    IReadOnlyCollection<string>? KnownSubjects = null);
 
 /// <summary>What the pack's detector saw: in its domain, and whether the question needs more than a fixed rule.</summary>
 public sealed record IntentDetection(bool InDomain, bool Complex, IntentEntry Entry, IReadOnlyList<string> Signals)

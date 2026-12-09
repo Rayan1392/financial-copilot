@@ -652,6 +652,13 @@ public sealed class HelpAssistant194Tests
 
         public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
             Task.FromResult(Rows.RemoveAll(row => row.CreatedAt < cutoff));
+
+        public Task<HelpAssistantInteraction?> FindBySourceAsync(string conversationKey, long sourceMessageId, CancellationToken cancellationToken) =>
+            Task.FromResult(Rows.FirstOrDefault(row => row.ConversationKey == conversationKey && row.SourceMessageId == sourceMessageId));
+
+        public Task<IReadOnlyList<HelpAssistantInteraction>> RecentAnsweredAsync(
+            string conversationKey, DateTimeOffset since, int maxExchanges, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<HelpAssistantInteraction>>([]);
     }
 
     private sealed class ManualClock(DateTimeOffset now) : TimeProvider

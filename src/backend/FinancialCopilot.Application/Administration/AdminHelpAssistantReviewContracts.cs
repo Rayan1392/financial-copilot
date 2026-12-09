@@ -104,7 +104,11 @@ public sealed record HelpReviewSummary(
     IReadOnlyList<HelpReviewDay> Daily,
     IReadOnlyList<HelpReviewCount> Results,
     IReadOnlyList<HelpReviewCount> Pages,
-    IReadOnlyList<HelpReviewCount> Models);
+    IReadOnlyList<HelpReviewCount> Models,
+    IReadOnlyList<HelpReviewChannelUsage>? Channels = null);
+
+/// <summary>Feature 197 AC-12: questions and tokens per channel (website, mobile, Telegram support).</summary>
+public sealed record HelpReviewChannelUsage(string Channel, int Questions, long InputTokens, long OutputTokens);
 
 public enum HelpReviewGapReason
 {
@@ -178,8 +182,8 @@ public static class HelpReviewRules
             errors.Add(new("q", $"Search text must be 1 to {MaximumTextLength} characters."));
         if (query.User is not null && query.User.Trim() is { Length: 0 or > AdminConversationLogQueryRules.MaximumUserSearchLength })
             errors.Add(new("user", $"User search must be 1 to {AdminConversationLogQueryRules.MaximumUserSearchLength} characters."));
-        if (query.Channel is not null && query.Channel is not (HelpChannels.Web or HelpChannels.Mobile))
-            errors.Add(new("channel", "Channel must be web or mobile."));
+        if (query.Channel is not null && !HelpChannels.All.Contains(query.Channel))
+            errors.Add(new("channel", "Channel must be web, mobile or telegram-support."));
         errors.AddRange(ValidateRange(query.FromUtc, query.ToUtc));
         return errors;
     }

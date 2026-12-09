@@ -13,7 +13,7 @@ export const helpReviewResults = [
 ] as const;
 export type HelpReviewResult = (typeof helpReviewResults)[number];
 export type HelpReviewFeedback = "up" | "down" | "none";
-export type HelpReviewChannel = "web" | "mobile";
+export type HelpReviewChannel = "web" | "mobile" | "telegram-support";
 export type HelpReviewPageSize = 20 | 50 | 100;
 export type HelpReviewGapReason = "notInGuide" | "disliked" | "both";
 
@@ -103,6 +103,47 @@ export type HelpReviewSummary = {
   results: HelpReviewCount[];
   pages: HelpReviewCount[];
   models: HelpReviewCount[];
+  /** Feature 197: questions and tokens per channel. */
+  channels?: HelpReviewChannelUsage[];
+};
+
+export type HelpReviewChannelUsage = {
+  channel: string;
+  questions: number;
+  inputTokens: number;
+  outputTokens: number;
+};
+
+// Feature 197: Telegram support chats (@SapioAI_Support) on the «پشتیبانی تلگرام» tab.
+export type SupportConversationState = "active" | "pausedByHumanReply" | "pausedByAdmin";
+
+export type SupportConversation = {
+  id: string;
+  displayName: string | null;
+  state: SupportConversationState;
+  pausedUntilUtc: string | null;
+  needsHuman: boolean;
+  lastCustomerMessageAtUtc: string | null;
+  lastHumanReplyAtUtc: string | null;
+  updatedAtUtc: string;
+  answersToday: number;
+};
+
+export type SupportConversationPage = {
+  items: SupportConversation[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  needsHumanCount: number;
+  enabled: boolean;
+};
+
+export type SupportConversationQuery = {
+  page?: number;
+  pageSize?: 20 | 50;
+  state?: "active" | "paused";
+  needsHuman?: boolean;
 };
 
 export type HelpReviewGap = {
@@ -160,4 +201,17 @@ export const helpReviewApi = {
     financialCopilotApi<HelpReviewGaps>(`${base}/gaps?${search({ fromUtc, toUtc })}`, { signal }),
   status: (signal?: AbortSignal) =>
     financialCopilotApi<HelpReviewStatus>(`${base}/status`, { signal }),
+  telegramConversations: (query: SupportConversationQuery, signal?: AbortSignal) =>
+    financialCopilotApi<SupportConversationPage>(
+      `${base}/telegram-conversations?${search(query)}`,
+      { signal },
+    ),
+  pauseTelegramConversation: (id: string) =>
+    financialCopilotApi<void>(`${base}/telegram-conversations/${encodeURIComponent(id)}/pause`, {
+      method: "POST",
+    }),
+  resumeTelegramConversation: (id: string) =>
+    financialCopilotApi<void>(`${base}/telegram-conversations/${encodeURIComponent(id)}/resume`, {
+      method: "POST",
+    }),
 };

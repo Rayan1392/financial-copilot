@@ -227,7 +227,9 @@ public sealed record HelpAssistantInteraction(
     Guid? UserId = null,
     IReadOnlyList<string>? PagePaths = null,
     int Attempts = 0,
-    string? FailureReason = null);
+    string? FailureReason = null,
+    string? ConversationKey = null,
+    long? SourceMessageId = null);
 
 public interface IHelpAssistantInteractionLog
 {
@@ -237,12 +239,32 @@ public interface IHelpAssistantInteractionLog
     Task<bool> SetFeedbackAsync(Guid interactionId, string userKeyHash, bool helpful, CancellationToken cancellationToken);
 
     Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
+
+    /// <summary>Feature 197 FR-7: the stored exchange of a channel message, or null when it was never answered.</summary>
+    Task<HelpAssistantInteraction?> FindBySourceAsync(string conversationKey, long sourceMessageId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Feature 197 FR-8: answered exchanges of one conversation since <paramref name="since"/>, oldest first, at most
+    /// <paramref name="maxExchanges"/> (the newest ones).
+    /// </summary>
+    Task<IReadOnlyList<HelpAssistantInteraction>> RecentAnsweredAsync(
+        string conversationKey, DateTimeOffset since, int maxExchanges, CancellationToken cancellationToken);
 }
+
+/// <summary>Thrown by the log when the same channel message was stored by a concurrent request (unique index).</summary>
+public sealed class HelpInteractionDuplicateException(Exception? inner = null)
+    : Exception("The channel message already has a stored help exchange.", inner);
 
 public static class HelpChannels
 {
     public const string Web = "web";
     public const string Mobile = "mobile";
 
+    /// <summary>Feature 197: the official support account on Telegram (Business bot).</summary>
+    public const string TelegramSupport = "telegram-support";
+
+    public static IReadOnlyList<string> All { get; } = [Web, Mobile, TelegramSupport];
+
+    /// <summary>Website channels only; anything else is web. Telegram support is set by the use case, never by a body.</summary>
     public static string Normalize(string? channel) => channel == Mobile ? Mobile : Web;
 }

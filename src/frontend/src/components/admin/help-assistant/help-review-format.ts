@@ -41,7 +41,11 @@ export const gapReasonLabels: Record<HelpReviewGapReason, string> = {
   both: "نبود · 👎",
 };
 
-export const channelLabels: Record<string, string> = { web: "وب", mobile: "موبایل" };
+export const channelLabels: Record<string, string> = {
+  web: "وب",
+  mobile: "موبایل",
+  "telegram-support": "پشتیبانی تلگرام",
+};
 
 export const rangeChoices = [
   { days: 1, label: "امروز" },

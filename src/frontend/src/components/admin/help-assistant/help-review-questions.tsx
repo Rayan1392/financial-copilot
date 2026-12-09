@@ -135,6 +135,7 @@ export function HelpReviewQuestions({
           <option value="">کانال: همه</option>
           <option value="web">وب</option>
           <option value="mobile">موبایل</option>
+          <option value="telegram-support">پشتیبانی تلگرام</option>
         </select>
         <Input
           aria-label="کاربر"
@@ -283,8 +284,10 @@ function QuestionTable({
             </td>
             <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-500">
               {formatSeconds(item.latencyMilliseconds)}
-              {item.channel === "mobile" && (
-                <span className="mr-1.5 text-slate-400">· {channelLabels.mobile}</span>
+              {item.channel !== "web" && (
+                <span className="mr-1.5 text-slate-400">
+                  · {channelLabels[item.channel] ?? item.channel}
+                </span>
               )}
             </td>
           </tr>

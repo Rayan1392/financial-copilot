@@ -9,6 +9,7 @@ import { HelpReviewGaps } from "./help-review-gaps";
 import { HelpReviewOverview } from "./help-review-overview";
 import { HelpReviewQuestions } from "./help-review-questions";
 import { HelpReviewSettings } from "./help-review-settings";
+import { HelpReviewTelegram } from "./help-review-telegram";
 import { useHelpReviewLoad } from "./use-help-review-load";
 import { toHelpReviewTab, type HelpReviewTab } from "./help-review-model";
 
@@ -39,7 +40,14 @@ export function HelpReviewPage({
     onTabChange?.(value);
   }
 
+  const needsHuman = useHelpReviewLoad(
+    (signal) =>
+      helpReviewApi.telegramConversations({ page: 1, pageSize: 20, needsHuman: true }, signal),
+    [],
+  );
+
   const gapCount = recentGaps.data?.recentGroups ?? 0;
+  const needsHumanCount = needsHuman.data?.needsHumanCount ?? 0;
   const tabClass =
     "rounded-lg px-3.5 py-1.5 text-sm text-slate-600 data-[state=active]:bg-white data-[state=active]:font-semibold data-[state=active]:text-slate-900 data-[state=active]:shadow-sm";
 
@@ -91,6 +99,17 @@ export function HelpReviewPage({
                 </span>
               )}
             </TabsTrigger>
+            <TabsTrigger value="telegram" className={tabClass}>
+              پشتیبانی تلگرام
+              {needsHumanCount > 0 && (
+                <span
+                  className="mr-1.5 rounded-full bg-rose-100 px-1.5 text-[11px] font-medium text-rose-700"
+                  aria-label={`${toPersianDigits(needsHumanCount)} گفت‌وگو نیاز به همکار`}
+                >
+                  {toPersianDigits(needsHumanCount)}
+                </span>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="settings" className={tabClass}>
               وضعیت و تنظیمات
             </TabsTrigger>
@@ -104,6 +123,9 @@ export function HelpReviewPage({
         </TabsContent>
         <TabsContent value="gaps" className="mt-3">
           <HelpReviewGaps onOpen={setOpenId} />
+        </TabsContent>
+        <TabsContent value="telegram" className="mt-3">
+          <HelpReviewTelegram />
         </TabsContent>
         <TabsContent value="settings" className="mt-3">
           <Message error={status.error} />

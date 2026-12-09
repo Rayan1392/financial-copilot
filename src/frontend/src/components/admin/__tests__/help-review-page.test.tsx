@@ -7,6 +7,7 @@ import {
   matchesReason,
   toHelpReviewTab,
   toQuestionQuery,
+  toSupportConversationQuery,
 } from "../help-assistant/help-review-model";
 import {
   helpReviewApi,
@@ -15,6 +16,7 @@ import {
   type HelpReviewPage as ReviewPage,
   type HelpReviewStatus,
   type HelpReviewSummary,
+  type SupportConversationPage,
 } from "@/integrations/financial-copilot/help-assistant-review-client";
 
 vi.mock("@/integrations/financial-copilot/help-assistant-review-client", async (importOriginal) => {
@@ -30,6 +32,9 @@ vi.mock("@/integrations/financial-copilot/help-assistant-review-client", async (
       summary: vi.fn(),
       gaps: vi.fn(),
       status: vi.fn(),
+      telegramConversations: vi.fn(),
+      pauseTelegramConversation: vi.fn(),
+      resumeTelegramConversation: vi.fn(),
     },
   };
 });
@@ -141,6 +146,39 @@ const legacyDetail: HelpReviewDetail = {
   otherQuestions: [],
 };
 
+const supportPage: SupportConversationPage = {
+  items: [
+    {
+      id: "11111111-1111-1111-1111-111111111111",
+      displayName: "سارا",
+      state: "active",
+      pausedUntilUtc: null,
+      needsHuman: true,
+      lastCustomerMessageAtUtc: "2026-12-09T07:30:00Z",
+      lastHumanReplyAtUtc: null,
+      updatedAtUtc: "2026-12-09T07:30:00Z",
+      answersToday: 3,
+    },
+    {
+      id: "22222222-2222-2222-2222-222222222222",
+      displayName: null,
+      state: "pausedByHumanReply",
+      pausedUntilUtc: "2026-12-09T19:30:00Z",
+      needsHuman: false,
+      lastCustomerMessageAtUtc: "2026-12-09T07:00:00Z",
+      lastHumanReplyAtUtc: "2026-12-09T07:30:00Z",
+      updatedAtUtc: "2026-12-09T07:30:00Z",
+      answersToday: 1,
+    },
+  ],
+  page: 1,
+  pageSize: 20,
+  totalCount: 2,
+  totalPages: 1,
+  needsHumanCount: 1,
+  enabled: false,
+};
+
 beforeEach(() => {
   window.matchMedia ??= ((query: string) => ({
     matches: false,
@@ -158,6 +196,9 @@ beforeEach(() => {
   vi.mocked(helpReviewApi.gaps).mockResolvedValue(gaps);
   vi.mocked(helpReviewApi.interactions).mockResolvedValue(page);
   vi.mocked(helpReviewApi.interaction).mockResolvedValue(legacyDetail);
+  vi.mocked(helpReviewApi.telegramConversations).mockResolvedValue(supportPage);
+  vi.mocked(helpReviewApi.pauseTelegramConversation).mockResolvedValue(undefined);
+  vi.mocked(helpReviewApi.resumeTelegramConversation).mockResolvedValue(undefined);
 });
 
 describe("help assistant review page (F194 admin-review)", () => {
@@ -174,6 +215,7 @@ describe("help assistant review page (F194 admin-review)", () => {
       "نمای کلی",
       "پرسش‌ها",
       expect.stringContaining("کمبودهای راهنما"),
+      expect.stringContaining("پشتیبانی تلگرام"),
       "وضعیت و تنظیمات",
     ]);
     expect(await screen.findByText("رضایت (👍)")).toBeInTheDocument();
@@ -224,6 +266,59 @@ describe("help assistant review page (F194 admin-review)", () => {
     expect(await screen.findByText("پیکربندی فعلی")).toBeInTheDocument();
     expect(screen.getByText("با همین موتور")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "6");
+  });
+});
+
+describe("telegram support tab (F197)", () => {
+  it("lists chats with state chips, the off notice and a needs-human badge on the tab", async () => {
+    render(<HelpReviewPage tab="telegram" />);
+
+    expect((await screen.findAllByText("سارا")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("کاربر تلگرام").length).toBeGreaterThan(0);
+    expect(screen.getByText(/پاسخ خودکار پشتیبانی تلگرام خاموش است/)).toBeInTheDocument();
+    expect(screen.getByLabelText("۱ گفت‌وگو نیاز به همکار")).toBeInTheDocument();
+    expect(screen.getAllByText("مکث (پاسخ همکار)").length).toBeGreaterThan(0);
+  });
+
+  it("the needs-human chip narrows the request and actions pause or resume", async () => {
+    render(<HelpReviewPage tab="telegram" />);
+    await screen.findAllByText("سارا");
+
+    fireEvent.click(screen.getByRole("button", { name: /^نیاز به همکار/ }));
+    await waitFor(() =>
+      expect(vi.mocked(helpReviewApi.telegramConversations).mock.calls.at(-1)![0]).toMatchObject({
+        needsHuman: true,
+        page: 1,
+      }),
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "توقف پاسخ خودکار برای سارا" })[0]);
+    await waitFor(() =>
+      expect(helpReviewApi.pauseTelegramConversation).toHaveBeenCalledWith(
+        "11111111-1111-1111-1111-111111111111",
+      ),
+    );
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "ادامهٔ پاسخ خودکار برای این گفت‌وگو" })[0],
+    );
+    await waitFor(() =>
+      expect(helpReviewApi.resumeTelegramConversation).toHaveBeenCalledWith(
+        "22222222-2222-2222-2222-222222222222",
+      ),
+    );
+  });
+
+  it("maps the state filter onto the request", () => {
+    expect(toSupportConversationQuery("all", false, 2, 50)).toEqual({
+      page: 2,
+      pageSize: 50,
+      state: undefined,
+      needsHuman: undefined,
+    });
+    expect(toSupportConversationQuery("paused", true, 1, 20)).toMatchObject({
+      state: "paused",
+      needsHuman: true,
+    });
   });
 });
 

@@ -8,6 +8,7 @@ import {
   type HelpReviewQuery,
   type HelpReviewResult,
   type HelpReviewSummary,
+  type SupportConversationQuery,
 } from "@/integrations/financial-copilot/help-assistant-review-client";
 import { lastTehranDays, tehranDayRangeToUtc } from "@/lib/format/tehran-day-range";
 
@@ -96,9 +97,26 @@ export function matchesReason(gap: HelpReviewGap, filter: ReasonFilter) {
   return gap.reason === "both" || gap.reason === filter;
 }
 
-export const helpReviewTabs = ["overview", "questions", "gaps", "settings"] as const;
+export const helpReviewTabs = ["overview", "questions", "gaps", "telegram", "settings"] as const;
 export type HelpReviewTab = (typeof helpReviewTabs)[number];
 
 export function toHelpReviewTab(value: string | undefined): HelpReviewTab {
   return helpReviewTabs.includes(value as HelpReviewTab) ? (value as HelpReviewTab) : "overview";
+}
+
+export type SupportStateFilter = "all" | "active" | "paused";
+
+/** Feature 197: the Telegram support tab's filters → request. */
+export function toSupportConversationQuery(
+  state: SupportStateFilter,
+  needsHuman: boolean,
+  page: number,
+  pageSize: 20 | 50,
+): SupportConversationQuery {
+  return {
+    page,
+    pageSize,
+    state: state === "all" ? undefined : state,
+    needsHuman: needsHuman || undefined,
+  };
 }

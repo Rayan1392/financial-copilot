@@ -257,6 +257,21 @@ public sealed class RecordingHelpLog : IHelpAssistantInteractionLog
     }
 
     public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) => Task.FromResult(0);
+
+    public Task<HelpAssistantInteraction?> FindBySourceAsync(string conversationKey, long sourceMessageId, CancellationToken cancellationToken)
+    {
+        lock (gate)
+            return Task.FromResult(Rows.FirstOrDefault(row => row.ConversationKey == conversationKey && row.SourceMessageId == sourceMessageId));
+    }
+
+    public Task<IReadOnlyList<HelpAssistantInteraction>> RecentAnsweredAsync(
+        string conversationKey, DateTimeOffset since, int maxExchanges, CancellationToken cancellationToken)
+    {
+        lock (gate)
+            return Task.FromResult<IReadOnlyList<HelpAssistantInteraction>>(Rows
+                .Where(row => row.ConversationKey == conversationKey && row.CreatedAt >= since && row.Outcome == HelpOutcomes.Answered)
+                .OrderByDescending(row => row.CreatedAt).Take(maxExchanges).OrderBy(row => row.CreatedAt).ToArray());
+    }
 }
 
 /// <summary>Feature 194 slice 4: with a helper key, the chat's guide answer (Feature 186) is wired to the help engine.</summary>

@@ -1,6 +1,6 @@
 # BUG-137 Implausible option quotes in the comparison — Design Proposal
 
-**Status: Proposed — not approved (Gate A pending)**
+**Status: Gate A approved by Kamran on 2026-12-09 (Option A)**
 
 ## Feature Folder   `168-option-comparison-answers/changes/implausible-quotes`
 ## Layers / Area    backend|frontend · FinancialData (options)

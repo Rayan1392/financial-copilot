@@ -17,6 +17,6 @@ Status: Gate B approved 2026-12-09 17:34Z (with Gate A, card «تأیید طرح
   months and money (frame from a selection slot now carries side, months, money, move, goal, shares) and the fixed-rule
   reading never marked follow-ups (now: previous frame + no underlying/contract named). Gate test
   `FollowUp_OfASelection_KeepsItsMonthsAndMoney` (model and fallback).
-- [ ] 10. Owner retests the follow-up and the timeout default (≤ 3 live questions).
+- [x] 10. Owner retest (3 live, 24/30 total): Azar only, follow-up keeps Azar + capital (even on a 6 s timeout), 200M budget read, appsettings 6000 ms.
 
 Not changed: task-state expiry (20 min), «صندوق اهرم» (PR 110), Latin TSE symbols in answer titles («اختیار خرید BMLT», develop too), a follow-up costing the full 3 credits (approved price), an unknown-role amount not used by the fixed-rule reading (G3).

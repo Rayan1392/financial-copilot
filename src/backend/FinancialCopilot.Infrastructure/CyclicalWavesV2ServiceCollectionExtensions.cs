@@ -137,6 +137,21 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Hedging.IProtectivePutHedgeUseCase,
             FinancialCopilot.Application.FinancialData.Options.Hedging.ProtectivePutHedgeUseCase>();
+        // Feature 196 S2: option contract selection (switch OptionAnswers:SelectionEnabled); limits and settlement terms under OptionSelection.
+        services.AddOptions<FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionOptions>()
+            .BindConfiguration(FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionOptions.SectionName)
+            .Validate(options =>
+            {
+                try { options.Validated(); return true; }
+                catch (ArgumentException) { return false; }
+            }, "OptionSelection settings are invalid: see OptionSelectionOptions.Validated (thresholds, retention, settlement term versions).")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<IOptions<FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionOptions>>().Value);
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionSnapshotStore,
+            FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreOptionSelectionSnapshotStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionUseCase>();
         // Feature 172: the daily option analytics snapshot, its backfill and the stored history behind them.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionDailyAnalyticsStore,
             FinancialCopilot.Infrastructure.Financial.Options.EfCoreOptionDailyAnalyticsStore>();

@@ -209,6 +209,40 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
 
                     b.ToTable("Messages", (string)null);
                 });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Conversations.Persistence.OptionSelectionSnapshotRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Payload")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("PayloadVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TenantId", "ActorId");
+
+                    b.ToTable("OptionSelectionSnapshots", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }

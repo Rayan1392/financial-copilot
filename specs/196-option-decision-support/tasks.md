@@ -118,26 +118,31 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 
 #### 5. Domain selection engine (`Domain/Financial/Options/Selection`)
 
-- [ ] 5.1 Formula functions per side (C3): break-even, effective cost, effective purchase/sale price, exercise cash,
+- [x] 5.1 Formula functions per side (C3): break-even, effective cost, effective purchase/sale price, exercise cash,
   scenario P&L at expiry (via 171 `ExpiryProfitLoss`), each with its fee/tax basis.
-- [ ] 5.2 `ContractCandidate` with `DataStatus` and per-measure availability (FR-17); HV-based Δ labeled when IV fails.
-- [ ] 5.3 `RiskAssessment` (C2): relative risk within the expiry (|Δ| and `z_BE` percentiles) → groups; absolute risk
+- [x] 5.2 `ContractCandidate` with `DataStatus` and per-measure availability (FR-17); HV-based Δ labeled when IV fails.
+- [x] 5.3 `RiskAssessment` (C2): relative risk within the expiry (|Δ| and `z_BE` percentiles) → groups; absolute risk
   label (time, |Δ| < 0.10, liquidity, capital at risk); thresholds from options.
-- [ ] 5.4 `SettlementTerms` from versioned `OptionSettlementTerms` config (values, effective dates, sources) with
+- [~] 5.4 `SettlementTerms` from versioned `OptionSettlementTerms` config (values, effective dates, sources) with
   validation per contract/date; **owner confirms the values** before this task is ticked.
-- [ ] 5.5 `SpendingLimits` (C8) + `BudgetFill` for `trade_profit` and `acquire_underlying` (exercise cash inside the limit;
+  [~] Engine + config done (`OptionSelection:SettlementTerms`, empty by default → acquisition sizing not executable).
+  Instruction 1397 in `references/`; it gives settlement rules but no rates. Waiting for the owner's confirmed values.
+- [x] 5.5 `SpendingLimits` (C8) + `BudgetFill` for `trade_profit` and `acquire_underlying` (exercise cash inside the limit;
   put delivery checked against holding); binding limit named.
-- [ ] 5.6 `ContractSelector`: eligibility with counted reasons, liquidity floor, objective leaders, fit order, |Δ| < 0.10
+- [x] 5.6 `ContractSelector`: eligibility with counted reasons, liquidity floor, objective leaders, fit order, |Δ| < 0.10
   rules, ties by symbol, hypothetical allocation rows.
-- [ ] 5.7 Tests: hand-computed formula goldens per side (C3), property tests (monotonic n, all limits held, n ≤ depth,
+- [~] 5.7 Tests: hand-computed formula goldens per side (C3), property tests (monotonic n, all limits held, n ≤ depth,
   determinism, random limit combinations C8), relative/absolute risk fixtures incl. a near-expiry chain, data-completeness
   fixtures, goldens from a production chain snapshot (needs the owner's export; synthetic first).
+  [~] Hand goldens, property tests (2,000 runs) and synthetic fixtures green; production-chain goldens wait for the export.
 
 #### 6. Snapshot store and use case
 
-- [ ] 6.1 Locate the DbContext that owns conversation messages; add `OptionSelectionSnapshots` + migration; EF store
+- [x] 6.1 Locate the DbContext that owns conversation messages; add `OptionSelectionSnapshots` + migration; EF store
   behind `IOptionSelectionSnapshotStore`; daily cleanup job in Worker (retention from options).
-- [ ] 6.2 `ContractSelectionUseCase`: reads chain/books/quote/HV/rate/settlement terms via existing ports, runs the
+  Deviation: the cleanup runs as a hosted service in the API (like the Feature 194 helper retention), because the
+  selection registrations live in the API host; migration `AddOptionSelectionSnapshots` (ConversationDbContext).
+- [x] 6.2 `ContractSelectionUseCase`: reads chain/books/quote/HV/rate/settlement terms via existing ports, runs the
   engine, stores the snapshot (all contracts of the requested side/expiries).
 
 #### 7. Capability, credits, payload, text

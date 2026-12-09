@@ -154,6 +154,8 @@ builder.Services.AddFinancialCopilotInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<TelegramFinancialStatementReconciliationWorker>();
 // Feature 194: deletes help assistant exchanges past HelpAssistant:RetentionDays.
 builder.Services.AddHostedService<FinancialCopilot.Infrastructure.AI.HelpAssistant.HelpAssistantRetentionService>();
+// Feature 196: deletes option selection snapshots past their expiry (OptionSelection:SnapshotRetentionDays).
+builder.Services.AddHostedService<FinancialCopilot.Infrastructure.FinancialData.Options.OptionSelectionSnapshotRetentionService>();
 builder.Services.AddTahlilAppIdentity(builder.Configuration);
 builder.Services
     .AddOptions<ForwardedHeadersSecurityOptions>()

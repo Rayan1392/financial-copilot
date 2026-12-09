@@ -55,7 +55,7 @@ public sealed class MajorShareholdersSyncUseCase(
     /// <summary>
     /// Reads every ordinary share for a run that is already Running (claimed or added by the caller). With
     /// <paramref name="onlyWaiting"/> (change «dated-daily-read») only the shares not yet stored or confirmed for the
-    /// run's session are read: the follow-up of a run that left shares waiting.
+    /// run's session are read: the follow-up of a run that left shares waiting. Shares with no stored list are skipped (BUG-138).
     /// </summary>
     public async Task<ShareholderRunResult> RunAllAsync(
         ShareholderSyncRun run, CancellationToken cancellationToken, bool onlyWaiting = false)
@@ -70,7 +70,12 @@ public sealed class MajorShareholdersSyncUseCase(
             var held = run.Publication?.AfterSession is { } waitingFor
                 ? await snapshots.ListHeldThroughAsync(waitingFor, cancellationToken)
                 : null;
-            instruments = held is null ? [] : instruments.Where(instrument => !held.Contains(instrument.InstrumentCode)).ToArray();
+            // BUG-138: a share with no stored list at all (Empty on TSETMC) is left to the next full read.
+            var listed = held is null ? null : await snapshots.ListListedAsync(cancellationToken);
+            instruments = held is null || listed is null
+                ? []
+                : instruments.Where(instrument => listed.Contains(instrument.InstrumentCode) && !held.Contains(instrument.InstrumentCode))
+                    .ToArray();
             if (instruments.Count == 0)
             {
                 await runs.CompleteAsync(run.Id, ShareholderSyncStatus.Completed, ShareholderRunCounts.None, run.Publication, null,

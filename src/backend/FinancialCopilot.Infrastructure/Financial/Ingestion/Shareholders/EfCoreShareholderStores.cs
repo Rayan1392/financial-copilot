@@ -160,6 +160,15 @@ public sealed class EfCoreShareholdingSnapshotStore(
         return codes.ToHashSet();
     }
 
+    public async Task<IReadOnlySet<long>> ListListedAsync(CancellationToken cancellationToken)
+    {
+        var codes = await db.MajorShareholderSnapshots.AsNoTracking()
+            .Select(row => row.InstrumentCode)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return codes.ToHashSet();
+    }
+
     /// <summary>One statement that only moves forward the confirmed session of the newest snapshot before <paramref name="day"/>.</summary>
     private Task<int> ConfirmLatestBeforeAsync(long instrumentCode, DateOnly day, DateOnly session, CancellationToken cancellationToken)
     {

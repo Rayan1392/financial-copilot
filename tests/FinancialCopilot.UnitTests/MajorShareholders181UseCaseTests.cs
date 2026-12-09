@@ -478,13 +478,16 @@ public sealed class MajorShareholders181UseCaseTests
     }
 
     [Fact]
-    public async Task FollowUps_ReReadOnlyTheWaitingShares_UntilNoneIsLeft()
+    public async Task FollowUps_ReReadOnlyTheWaitingShares_UntilOneResolvesNothing()
     {
         // Saturday 19:00 Tehran: Saturday's list is out for شپنا but not yet for فولاد.
         var test = new Setup(DateTimeOffset.Parse("2026-12-05T15:30:00Z"), followUpMinutes: 30);
         test.Runs.Rows.Add(Run(ShareholderSyncStatus.Completed, new ShareholderPublication(new(2026, 12, 5), new(2026, 12, 2))));
         test.Source.PublishedUpTo = new DateOnly(2026, 12, 6);
         test.Source.NotOutYet.Add(Foolad);
+        // BUG-138: a follow-up reads only shares with a stored list; فولاد has Wednesday's.
+        test.Snapshots.Rows.Add(new StoredRow(Foolad, new(2026, 12, 2), ShareholderList.From(test.Source.Lists[Shepna]),
+            DateTimeOffset.Parse("2026-12-02T15:40:00Z"), new DateOnly(2026, 12, 2)));
 
         var first = await test.Cycle.RunDueSlotAsync("worker", default);
         Assert.Equal((ShareholderCycleOutcome.Ran, 1, 1), (first.Outcome, first.Run!.Counts.Changed, first.Run.Counts.Waiting));
@@ -495,22 +498,17 @@ public sealed class MajorShareholders181UseCaseTests
         Assert.Equal((ShareholderCycleOutcome.Ran, 1, 1), (second.Outcome, second.Run!.Counts.Planned, second.Run.Counts.Waiting));
         Assert.Equal(Foolad, Assert.Single(test.Source.DatedReads).InstrumentCode);
 
-        test.Clock.Now = DateTimeOffset.Parse("2026-12-05T16:30:00Z");   // 20:00: out
+        // 20:00: the 19:30 follow-up resolved nothing, so the chain stops; the next morning's re-read picks فولاد up.
+        test.Clock.Now = DateTimeOffset.Parse("2026-12-05T16:30:00Z");
         test.Source.NotOutYet.Clear();
         test.Source.DatedReads.Clear();
         var third = await test.Cycle.RunDueSlotAsync("worker", default);
-        Assert.Equal((ShareholderCycleOutcome.Ran, 1, 0), (third.Outcome, third.Run!.Counts.Changed, third.Run.Counts.Waiting));
-        Assert.Equal(Foolad, Assert.Single(test.Source.DatedReads).InstrumentCode);
-        Assert.All(test.Snapshots.Rows, row => Assert.Equal(new DateOnly(2026, 12, 5), row.ObservedOn));
-
-        test.Clock.Now = DateTimeOffset.Parse("2026-12-05T17:00:00Z");   // 20:30: nothing left, nothing asked
-        test.Source.DateReads.Clear();
-        Assert.Equal(ShareholderCycleOutcome.Idle, (await test.Cycle.RunDueSlotAsync("worker", default)).Outcome);
-        Assert.Empty(test.Source.DateReads);
+        Assert.Equal(ShareholderCycleOutcome.NoNewData, third.Outcome);
+        Assert.Empty(test.Source.DatedReads);
     }
 
     [Fact]
-    public async Task AHaltedShare_StaysWaiting_UntilTheLastFollowUp()
+    public async Task AHaltedShare_StopsTheFollowUps_AfterOneThatResolvesNothing()
     {
         var test = new Setup(DateTimeOffset.Parse("2026-12-05T19:30:00Z"), followUpMinutes: 30);   // Saturday 23:00
         var publication = new ShareholderPublication(new(2026, 12, 6), new(2026, 12, 5));
@@ -524,13 +522,16 @@ public sealed class MajorShareholders181UseCaseTests
         test.Source.NotOutYet.Add(Foolad);
         test.Snapshots.Rows.Add(new StoredRow(Shepna, new(2026, 12, 5), ShareholderList.From(test.Source.Lists[Shepna]),
             DateTimeOffset.Parse("2026-12-05T15:40:00Z"), new DateOnly(2026, 12, 5)));
+        test.Snapshots.Rows.Add(new StoredRow(Foolad, new(2026, 12, 2), ShareholderList.From(test.Source.Lists[Shepna]),
+            DateTimeOffset.Parse("2026-12-02T15:40:00Z"), new DateOnly(2026, 12, 2)));
 
         var at2300 = await test.Cycle.RunDueSlotAsync("worker", default);
         test.Clock.Now = DateTimeOffset.Parse("2026-12-05T20:00:00Z");   // 23:30, the last follow-up
         var at2330 = await test.Cycle.RunDueSlotAsync("worker", default);
         test.Clock.Now = DateTimeOffset.Parse("2026-12-05T20:31:00Z");   // Sunday 00:01
 
-        Assert.Equal((1, 1), (at2300.Run!.Counts.Waiting, at2330.Run!.Counts.Waiting));
+        Assert.Equal(1, at2300.Run!.Counts.Waiting);
+        Assert.Equal(ShareholderCycleOutcome.NoNewData, at2330.Outcome);   // BUG-138: 23:00 resolved nothing
         Assert.Equal(ShareholderCycleOutcome.Idle, (await test.Cycle.RunDueSlotAsync("worker", default)).Outcome);
         Assert.Equal(DateTimeOffset.Parse("2026-12-06T15:30:00Z"), (await test.Queries.GetStatusAsync(default)).NextAttempt);
     }
@@ -677,6 +678,9 @@ public sealed class MajorShareholders181UseCaseTests
                 .Where(row => row.ConfirmedThrough is { } through && through >= session)
                 .Select(row => row.InstrumentCode)
                 .ToHashSet());
+
+        public Task<IReadOnlySet<long>> ListListedAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<long>>(Rows.Select(row => row.InstrumentCode).ToHashSet());
 
         public Task ConfirmAsync(long instrumentCode, DateOnly observedOn, DateOnly session, CancellationToken cancellationToken)
         {

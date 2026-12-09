@@ -432,8 +432,8 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-bold text-slate-900">{title}</h3>
           {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
@@ -532,14 +532,14 @@ function Kpi({
 }) {
   const up = (trend?.value ?? 0) >= 0;
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm text-slate-500">{label}</span>
-        <span className="flex size-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+        <span className="flex size-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
           <Icon className="size-4" />
         </span>
       </div>
-      <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{value}</p>
+      <p className="mt-1.5 text-xl font-bold tabular-nums text-slate-900">{value}</p>
       {trend ? (
         <p
           className={`mt-1 flex flex-wrap items-center gap-1 text-xs ${up ? "text-emerald-700" : "text-rose-700"}`}

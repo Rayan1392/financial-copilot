@@ -200,10 +200,10 @@ describe("UserAnalyticsPanel", () => {
     render(<UserAnalyticsPanel tab="credits" />);
 
     const plans = await screen.findByRole("region", { name: "اعتبار به تفکیک اشتراک" });
-    const plusRow = within(plans).getByRole("button", { name: "Plus" }).closest("tr")!;
-    expect(within(plusRow).getByText("۳ / ۱")).toBeInTheDocument();
+    const plusRow = within(plans).getByRole("button", { name: "پلاس" }).closest("tr")!;
+    expect(within(plusRow).getByText("تحلیل‌اپ ۳ · دستی ۱")).toBeInTheDocument();
     expect(within(plusRow).getByText("۳۰۰")).toBeInTheDocument();
-    const maxRow = within(plans).getByRole("button", { name: "Max" }).closest("tr")!;
+    const maxRow = within(plans).getByRole("button", { name: "مکس" }).closest("tr")!;
     expect(within(maxRow).getAllByText("نامحدود").length).toBeGreaterThan(0);
 
     const list = await screen.findByRole("region", { name: "کاربران و اعتبار" });
@@ -221,7 +221,7 @@ describe("UserAnalyticsPanel", () => {
     );
 
     // Clicking a plan row filters the list and starts again from the first page.
-    fireEvent.click(within(plans).getByRole("button", { name: "Plus" }));
+    fireEvent.click(within(plans).getByRole("button", { name: "پلاس" }));
     await waitFor(() =>
       expect(adminApi.creditUsers).toHaveBeenLastCalledWith(
         expect.objectContaining({ plan: "Plus", cursor: null }),

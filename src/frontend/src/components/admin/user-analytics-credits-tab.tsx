@@ -83,9 +83,14 @@ const emptyFilters: Filters = {
   sort: "credit-asc",
 };
 
+/** Same Persian plan names as the overview's slicers (رایگان، پلاس، پرو، مکس). */
+const KNOWN_PLAN_LABELS = Object.fromEntries(
+  dimensionValues("plan", []).map((value) => [value.code, value.label]),
+);
+
 function planLabel(code: string, name?: string) {
   if (code === NO_PLAN) return "بدون اشتراک";
-  return name && name !== code ? name : code;
+  return KNOWN_PLAN_LABELS[code] ?? (name && name !== code ? name : code);
 }
 
 function errorText(reason: unknown, fallback: string) {
@@ -426,7 +431,7 @@ export function UserAnalyticsCreditsTab({
                       sort={filters.sort}
                       onSort={(sort) => setFilter("sort", sort)}
                     />
-                    <SortableHeader label="اشتراک / شارژ" />
+                    <SortableHeader label="تفکیک اعتبار" />
                     <SortableHeader label="نزدیک‌ترین انقضا" />
                     <SortableHeader
                       label="آخرین ورود"
@@ -474,7 +479,7 @@ export function UserAnalyticsCreditsTab({
                       <td className="px-3 py-1.5 tabular-nums text-slate-500">
                         {item.isUnlimited
                           ? "—"
-                          : `${number(item.planCredits)} / ${number(item.topUpCredits)}`}
+                          : `اشتراک ${number(item.planCredits)} · شارژ ${number(item.topUpCredits)}`}
                       </td>
                       <td className="px-3 py-1.5 text-slate-600">
                         {dateTime(item.nextExpiryUtc, false) ?? "—"}
@@ -611,7 +616,7 @@ function PlanTable({
               {[
                 "اشتراک",
                 "کاربران",
-                "تحلیل‌اپ / دستی",
+                "منبع",
                 "اعتبار باقیماندهٔ کل",
                 "میانگین",
                 "میانه",
@@ -648,7 +653,7 @@ function PlanTable({
                 <td className="px-3 py-2 text-slate-500">
                   {row.planCode === NO_PLAN
                     ? "—"
-                    : `${number(row.tahlilAppUsers)} / ${number(row.manualUsers)}`}
+                    : `تحلیل‌اپ ${number(row.tahlilAppUsers)} · دستی ${number(row.manualUsers)}`}
                 </td>
                 <td className="px-3 py-2 font-semibold">
                   {credit(row.remainingCredits, row.isUnlimited)}
@@ -677,7 +682,7 @@ function PlanTable({
               <td className="px-3 py-2">جمع</td>
               <td className="px-3 py-2">{number(totals.users)}</td>
               <td className="px-3 py-2 text-slate-500">
-                {number(totals.tahlilAppUsers)} / {number(totals.manualUsers)}
+                تحلیل‌اپ {number(totals.tahlilAppUsers)} · دستی {number(totals.manualUsers)}
               </td>
               <td className="px-3 py-2">{number(totals.remainingCredits)}</td>
               <td className="px-3 py-2">{credit(totals.averageCredits, false)}</td>
@@ -789,8 +794,11 @@ function UserCell({
       ) : (
         <span className="block max-w-56 truncate font-medium text-slate-800">{name}</span>
       )}
-      <span dir="ltr" className="block max-w-56 truncate text-left text-[11px] text-slate-400">
-        {item.email || item.userId}
+      <span
+        dir={item.email ? "ltr" : "rtl"}
+        className={`block max-w-56 truncate text-[11px] text-slate-400 ${item.email ? "text-left" : ""}`}
+      >
+        {item.email || `شناسه ${item.userId.slice(0, 8)}`}
       </span>
     </div>
   );

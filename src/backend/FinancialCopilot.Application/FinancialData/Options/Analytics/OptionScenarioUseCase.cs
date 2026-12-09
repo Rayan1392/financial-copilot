@@ -39,7 +39,7 @@ public sealed class OptionScenarioUseCase(
         var context = await calculator.LoadAsync(snapshot, cancellationToken);
         var basis = OptionAnalyticsCalculator.Basis(contract, context);
         var analytics = OptionAnalyticsCalculator.Calculate(contract, basis, context, 1);
-        var (entryPrice, entrySource) = EntryPrice(query, contract, basis, context.BookIsCurrent);
+        var (entryPrice, entrySource) = EntryPrice(query, contract, basis, context.BookIsCurrent, context.UnderlyingPrice);
         if (entryPrice is not { } entry || entry <= 0) return Failed(OptionScenarioFailure.NoEntryPrice);
 
         var spot = context.UnderlyingPrice;
@@ -104,15 +104,19 @@ public sealed class OptionScenarioUseCase(
     /// <summary>
     /// The entry premium per share (design D1): the user's price as given; otherwise the order book's fill for the
     /// quantity on the side the position trades (a buyer pays the ask, a seller receives the bid), else Feature 170's
-    /// basis. A market price is whole rial: rounded up for a buyer, down for a seller.
+    /// basis. Orders that can never make sense (BUG-137: a put at or above its strike, a call at or above the share) are
+    /// skipped. A market price is whole rial: rounded up for a buyer, down for a seller.
     /// </summary>
     internal static (decimal? Price, string Source) EntryPrice(
-        OptionScenarioQuery query, OptionMarketContract contract, OptionPriceBasis basis, bool bookIsCurrent)
+        OptionScenarioQuery query, OptionMarketContract contract, OptionPriceBasis basis, bool bookIsCurrent,
+        decimal? underlyingPrice = null)
     {
         if (query.EntryPrice is { } given) return (given, "user");
         var buying = query.Stance == OptionStance.Long;
         if (bookIsCurrent
-            && OptionComparisonPolicy.Fill(contract.Levels, query.Quantity, askSide: buying) is { State: OptionRowState.Fillable, Price: { } filled })
+            && OptionComparisonPolicy.Fill(
+                contract.Levels, query.Quantity, askSide: buying,
+                OptionComparisonPolicy.MaxPlausiblePrice(contract.Side, contract.StrikePrice, underlyingPrice)) is { State: OptionRowState.Fillable, Price: { } filled })
             return (WholeRial(filled, buying), buying ? "ask_fill" : "bid_fill");
         return (basis.Price is { } market ? WholeRial(market, buying) : null, "market_basis");
     }

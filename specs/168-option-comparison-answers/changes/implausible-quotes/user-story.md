@@ -36,20 +36,20 @@ effective sale price of −99,503 or a hedge cost of 5983% as if it were a real 
 
 ## Acceptance criteria
 
-- [ ] AC-1 اخابر golden: put `طمخا۱۰۴۳`, strike 600, spot 1,673, only ask 100,000 ×3 → state `ImplausibleOrder`, no
+- [x] AC-1 اخابر golden: put `طمخا۱۰۴۳`, strike 600, spot 1,673, only ask 100,000 ×3 → state `ImplausibleOrder`, no
   effective sale price, distance, protection cost or highlight; the quoted price 100,000 and volume 3 are kept for display.
-- [ ] AC-2 Put, level 1 plausible ×3, level 2 implausible ×7, quantity 5 → `NotFillable`, available 3; quantity 3 →
+- [x] AC-2 Put, level 1 plausible ×3, level 2 implausible ×7, quantity 5 → `NotFillable`, available 3; quantity 3 →
   `Fillable` at level 1's price.
-- [ ] AC-3 Call ask ≥ spot (call view) and call bid ≥ spot (covered-call view) → `ImplausibleOrder`.
-- [ ] AC-4 A price exactly at the bound is implausible; one rial below is plausible.
-- [ ] AC-5 Highlights and the call discount alert never pick an `ImplausibleOrder` row.
-- [ ] AC-6 Scenario entry for a long put whose book has only implausible asks uses the market basis, not `ask_fill`.
-- [ ] AC-7 Web card shows «قیمت عرضهٔ غیرعادی» with the quoted price; the row is in the «بدون سفارش‌ها» toggle group; the
+- [x] AC-3 Call ask ≥ spot (call view) and call bid ≥ spot (covered-call view) → `ImplausibleOrder`.
+- [x] AC-4 A price exactly at the bound is implausible; one rial below is plausible.
+- [x] AC-5 Highlights and the call discount alert never pick an `ImplausibleOrder` row.
+- [x] AC-6 Scenario entry for a long put whose book has only implausible asks uses the market basis, not `ask_fill`.
+- [x] AC-7 Web card shows «قیمت عرضهٔ غیرعادی» with the quoted price; the row is in the «بدون سفارش‌ها» toggle group; the
   footnote explains the rule. Telegram text does not list such rows as fillable.
-- [ ] AC-8 Trade fee 0.00103 by default and in `appsettings.json`; fixture from the fee file (premium 2,000, size 1,000,
+- [x] AC-8 Trade fee 0.00103 by default and in `appsettings.json`; fixture from the fee file (premium 2,000, size 1,000,
   10 contracts → entry fee 20,600 rial) passes through `OptionTradingCosts`; 168 card/Telegram footnote and analytics
   text show «۰٫۱۰۳٪»; golden tests that relied on the old default are updated with the new numbers, not loosened.
-- [ ] AC-9 Existing 168/171 tests green; no failure outside `specs/test-baseline.md`.
+- [x] AC-9 Existing 168/171 tests green; no failure outside `specs/test-baseline.md`.
 
 ## Assumptions
 

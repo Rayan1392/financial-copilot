@@ -25,7 +25,13 @@ public enum OptionRowState
     /// <summary>There are orders, but fewer contracts than requested.</summary>
     NotFillable,
 
-    NoOrder
+    NoOrder,
+
+    /// <summary>
+    /// BUG-137: only orders that can never make sense (a put at or above its strike, a call at or above the share);
+    /// the row shows the quoted price and its volume but no measures.
+    /// </summary>
+    ImplausibleOrder
 }
 
 public static class OptionHighlights
@@ -126,7 +132,7 @@ public sealed record OptionComparison(
     /// 2: rows carry <see cref="OptionComparisonRow.TopVolume"/> and <see cref="OptionComparisonRow.TradedVolume"/>.
     /// 3: <see cref="RequestedExpiryDate"/>.
     /// </summary>
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     /// <summary>True when at least one row of any view exists; an answer without rows is not charged.</summary>
     public bool HasRows() => Views.Any(view => view.Expiries.Any(expiry => expiry.Rows.Count > 0));

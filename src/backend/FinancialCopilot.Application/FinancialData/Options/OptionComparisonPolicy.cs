@@ -18,21 +18,42 @@ public static class OptionComparisonPolicy
     private const decimal DaysPerYear = 365m;
 
     /// <summary>
-    /// Volume-weighted price for <paramref name="quantity"/> contracts over the levels, best
-    /// first: the ask side for a buyer, the bid side for a writer.
+    /// BUG-137: the highest order price that can still make sense. A put pays at most its strike and a call is never
+    /// worth more than the share, so an order at or above this bound is a mistyped or placeholder order.
     /// </summary>
-    public static OptionFill Fill(IReadOnlyList<OptionOrderBookLevel> levels, int quantity, bool askSide)
+    /// <remarks>Null (no bound) for a call when the share price is unknown.</remarks>
+    public static decimal? MaxPlausiblePrice(OptionSide side, decimal strikePrice, decimal? underlyingPrice) =>
+        side == OptionSide.Put ? strikePrice : underlyingPrice;
+
+    /// <summary>An order price strictly below the bound is plausible; one at the bound is not.</summary>
+    public static bool IsPlausible(decimal price, decimal? maxPlausiblePrice) =>
+        maxPlausiblePrice is not { } bound || price < bound;
+
+    /// <summary>
+    /// Volume-weighted price for <paramref name="quantity"/> contracts over the levels, best
+    /// first: the ask side for a buyer, the bid side for a writer. Levels at or above
+    /// <paramref name="maxPlausiblePrice"/> are skipped (BUG-137); when only such levels exist the
+    /// state is <see cref="OptionRowState.ImplausibleOrder"/> with the best of them as the price.
+    /// </summary>
+    public static OptionFill Fill(
+        IReadOnlyList<OptionOrderBookLevel> levels, int quantity, bool askSide, decimal? maxPlausiblePrice = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(quantity, 1);
 
         long available = 0;
         long remaining = quantity;
         decimal value = 0;
+        (decimal Price, long Volume)? implausible = null;
         foreach (var level in levels.OrderBy(level => level.Level))
         {
             var price = askSide ? level.AskPrice : level.BidPrice;
             var volume = askSide ? level.AskVolume : level.BidVolume;
             if (price is not { } levelPrice || volume is not { } levelVolume || levelVolume <= 0) continue;
+            if (!IsPlausible(levelPrice, maxPlausiblePrice))
+            {
+                implausible ??= (levelPrice, levelVolume);
+                continue;
+            }
 
             available += levelVolume;
             var taken = Math.Min(levelVolume, remaining);
@@ -40,20 +61,24 @@ public static class OptionComparisonPolicy
             remaining -= taken;
         }
 
-        if (available == 0) return new OptionFill(OptionRowState.NoOrder, null, 0);
+        if (available == 0)
+            return implausible is { } order
+                ? new OptionFill(OptionRowState.ImplausibleOrder, order.Price, order.Volume)
+                : new OptionFill(OptionRowState.NoOrder, null, 0);
         return remaining > 0
             ? new OptionFill(OptionRowState.NotFillable, null, available)
             : new OptionFill(OptionRowState.Fillable, value / quantity, available);
     }
 
     /// <summary>
-    /// Order volume at the price where <see cref="Fill"/> starts: the first level with an order on the side. Null without one.
+    /// Order volume at the price where <see cref="Fill"/> starts: the first level with a plausible order on the side.
+    /// Null without one.
     /// </summary>
-    public static long? TopVolume(IReadOnlyList<OptionOrderBookLevel> levels, bool askSide) =>
+    public static long? TopVolume(IReadOnlyList<OptionOrderBookLevel> levels, bool askSide, decimal? maxPlausiblePrice = null) =>
         levels
             .OrderBy(level => level.Level)
             .Select(level => askSide ? (Price: level.AskPrice, Volume: level.AskVolume) : (Price: level.BidPrice, Volume: level.BidVolume))
-            .FirstOrDefault(order => order.Price is not null && order.Volume > 0)
+            .FirstOrDefault(order => order.Price is { } price && order.Volume > 0 && IsPlausible(price, maxPlausiblePrice))
             .Volume;
 
     /// <summary>
@@ -129,17 +154,28 @@ public static class OptionComparisonPolicy
         OptionMarketContract contract, OptionComparisonView view, int days, bool nearestToMoney, RowContext context)
     {
         var askSide = view != OptionComparisonView.CoveredCall;
+        var bound = MaxPlausiblePrice(contract.Side, contract.StrikePrice, context.UnderlyingPrice);
         var fill = context.BookIsCurrent
-            ? Fill(contract.Levels, context.Quantity, askSide)
+            ? Fill(contract.Levels, context.Quantity, askSide, bound)
             : new OptionFill(OptionRowState.NoOrder, null, 0);
         var row = new OptionComparisonRow(
             contract.Symbol, contract.StrikePrice, contract.ContractSize, contract.OpenInterest,
             fill.State, fill.Price, fill.AvailableVolume, contract.LastPrice, nearestToMoney,
             context.RequestedContract is { } requested && string.Equals(requested, contract.Symbol, StringComparison.Ordinal),
             [],
-            TopVolume: context.BookIsCurrent ? TopVolume(contract.Levels, askSide) : null,
+            TopVolume: context.BookIsCurrent
+                ? fill.State == OptionRowState.ImplausibleOrder ? fill.AvailableVolume : TopVolume(contract.Levels, askSide, bound)
+                : null,
             TradedVolume: contract.TradedVolume);
-        if (fill.Price is not { } price || price <= 0)
+        // An implausible order keeps its quoted price for display but gets no measures (BUG-137). The model price
+        // does not depend on the order, so it stays; no volatility can explain the order, so none is shown.
+        if (fill.State == OptionRowState.ImplausibleOrder && fill.Price is { } quoted)
+            return row with
+            {
+                TheoreticalPrice = Theoretical(contract.Side, context.UnderlyingPrice, contract.StrikePrice, days, quoted,
+                    context.TheoreticalInputs).Price
+            };
+        if (fill.State != OptionRowState.Fillable || fill.Price is not { } price || price <= 0)
             return row;
 
         var spot = context.UnderlyingPrice;

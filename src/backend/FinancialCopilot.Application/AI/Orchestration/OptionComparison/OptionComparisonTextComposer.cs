@@ -26,6 +26,10 @@ public static class OptionComparisonWording
         "اعمال فیزیکی اختیار فروش یعنی تحویل سهم در سررسید و بدون داشتن سهم ممکن نیست؛ خودکار نیست و درخواست دارنده را می‌خواهد.";
     public const string CoveredCallNote =
         "برای این موقعیت باید سهم را در اختیار داشته باشید. اگر قیمت سهم از قیمت اعمال بالاتر برود و دارندهٔ اختیار درخواست اعمال فیزیکی بدهد، سهم شما به قیمت اعمال فروخته می‌شود و موافقت شما لازم نیست.";
+    /// <summary>BUG-137: rows whose only orders can never make sense are named, not computed.</summary>
+    public const string ImplausibleOrders =
+        "قیمت عرضهٔ غیرعادی (بالاتر از ارزش ممکن قرارداد، در محاسبه نیامد):";
+
     public const string VolumeNote =
         "قیمت هر ردیف برای تعداد قرارداد خواسته‌شده و از سفارش‌های همان زمان حساب شده است؛ برای تعداد بیشتر از حجم سطر اول، قیمت میانگین چند سطر است.";
 
@@ -132,7 +136,14 @@ public static class OptionComparisonTextComposer
             foreach (var highlight in row.Highlights)
                 builder.Append(OptionComparisonWording.Highlight(highlight)).Append(": ").Append(row.Symbol).AppendLine();
 
-            var withoutOrder = expiry.Rows.Count - fillable.Length;
+            var implausible = expiry.Rows.Where(row => row.State == OptionRowState.ImplausibleOrder).ToArray();
+            if (implausible.Length > 0)
+                builder.Append(OptionComparisonWording.ImplausibleOrders).Append(' ')
+                    .Append(string.Join("، ", implausible.Select(row =>
+                        $"{row.Symbol} ({(view.View == OptionComparisonView.CoveredCall ? "تقاضا" : "عرضه")} {Money(row.FillPrice)})")))
+                    .AppendLine();
+
+            var withoutOrder = expiry.Rows.Count - fillable.Length - implausible.Length;
             if (withoutOrder > 0)
                 builder.Append("بدون سفارش یا با حجم ناکافی: ").Append(withoutOrder.ToString(Invariant)).Append(" قرارداد").AppendLine();
         }
@@ -147,10 +158,10 @@ public static class OptionComparisonTextComposer
             builder.Append(OptionComparisonWording.TheoreticalNote)
                 .Append(" نرخ بدون ریسک ").Append(Percent(inputs.RiskFreeAnnualRate))
                 .Append("، نوسان تاریخی ").Append(Percent(inputs.HistoricalVolatility)).Append('.').AppendLine();
-        builder.Append("کارمزدها: معامله ").Append(Percent(comparison.Fees.Trade, 2))
-            .Append("، اعمال ").Append(Percent(comparison.Fees.Exercise, 2));
+        builder.Append("کارمزدها: معامله ").Append(FeePercent(comparison.Fees.Trade))
+            .Append("، اعمال ").Append(FeePercent(comparison.Fees.Exercise));
         if (view.View != OptionComparisonView.Call)
-            builder.Append("، مالیات نقل‌وانتقال ").Append(Percent(comparison.Fees.TransferTaxFor(comparison.UnderlyingClass), 2));
+            builder.Append("، مالیات نقل‌وانتقال ").Append(FeePercent(comparison.Fees.TransferTaxFor(comparison.UnderlyingClass)));
         builder.Append('.').AppendLine();
         if (comparison.OrderBookObservedAt is { } observedAt)
             builder.Append("زمان عمق سفارش: ").Append(JalaliDateTime(observedAt)).AppendLine();
@@ -231,6 +242,10 @@ public static class OptionComparisonTextComposer
 
     private static string Percent(decimal fraction, int decimals = 1) =>
         Math.Round(fraction * 100, decimals, MidpointRounding.AwayFromZero).ToString("F" + decimals, Invariant) + "٪";
+
+    /// <summary>A fee rate with two decimals, or three when the rate needs them (0.103%).</summary>
+    private static string FeePercent(decimal fraction) =>
+        Math.Round(fraction * 100, 3, MidpointRounding.AwayFromZero).ToString("0.00#", Invariant) + "٪";
 
     private static string SignedPercent(decimal? fraction)
     {

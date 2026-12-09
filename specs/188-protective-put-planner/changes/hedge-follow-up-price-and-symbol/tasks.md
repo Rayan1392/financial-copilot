@@ -44,6 +44,8 @@ Production, 2026-12-09 11:01–11:03 Tehran, one user:
 - [x] 2. `TryMatchFollowUpNaming` and its use in the dialogue gate (`ConversationTaskStateContracts.cs`).
 - [x] 3. Unit tests for AC-01..AC-04 (`OptionHedge188UseCaseAndChatTests`).
 - [x] 4. `specs/bugs.md` row BUG-139.
+- [x] 5. «صندوق» is a filler, so «۷۵۰۰۰ واحد صندوق اهرم خریدم به قیمت ۱۱۵۰۰۰ میخوام بیمه کنم» names اهرم (owner approved
+      2026-12-09, «بله اضافه کن»).
 
 ## Definition Of Done
 

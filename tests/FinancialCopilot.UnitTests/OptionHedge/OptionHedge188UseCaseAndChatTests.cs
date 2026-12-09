@@ -330,7 +330,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.Null(match.Spec.Problem);
         Assert.Equal(75_000, match.Spec.Shares);
         Assert.Equal(115_000L, match.Spec.EntryPrice!.Written);
-        Assert.Equal("صندوق اهرم", match.SymbolText);
+        Assert.Equal("اهرم", match.SymbolText);
     }
 
     [Theory]

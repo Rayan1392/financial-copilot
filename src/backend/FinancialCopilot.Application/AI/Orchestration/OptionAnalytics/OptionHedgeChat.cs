@@ -307,8 +307,8 @@ public static class OptionHedgeIntentRules
         "گذاشتم", "پول", "مبلغ", "چند", "حساب", "سود", "هر", "each",
         // «پوشش ریسک نماد دبالک رو بررسی کن» (owner, 2026-12-08).
         "نماد", "نمادهای", "بررسی", "چک", "ببین", "ببینم", "بکن", "کنی", "نمادی", "symbol", "check",
-        // BUG-139: «۲۰۰۰۰۰۰ سهم روی قیمت ۹۹ تومان».
-        "روی"
+        // BUG-139: «۲۰۰۰۰۰۰ سهم روی قیمت ۹۹ تومان»; «۷۵۰۰۰ واحد صندوق اهرم» names the fund اهرم.
+        "روی", "صندوق"
     };
 
     /// <summary>A hedge question and its underlying as written, or null.</summary>

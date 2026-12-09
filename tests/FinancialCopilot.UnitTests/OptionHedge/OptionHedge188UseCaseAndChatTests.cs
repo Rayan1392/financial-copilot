@@ -286,6 +286,49 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.Null(OptionHedgeIntentRules.TryMatchFollowUp(message));
     }
 
+    // BUG-139: the production messages of 2026-12-09 after «پوشش ریسک اخابر».
+    [Fact]
+    public void APriceRightAfterTheHolding_IsTheEntryPrice_InAFollowUp()
+    {
+        var spec = OptionHedgeIntentRules.TryMatchFollowUp("2000000 سهم روی قیمت 99 تومان");
+
+        Assert.NotNull(spec);
+        Assert.Null(spec.Problem);
+        Assert.Equal(2_000_000, spec.Shares);
+        Assert.Equal(990, spec.EntryPrice!.Rial);
+    }
+
+    [Fact]
+    public void APriceWithoutAHolding_IsStillTheHolding()
+    {
+        var spec = OptionHedgeIntentRules.TryMatchFollowUp("قیمت ۵۰ میلیون تومان")!;
+
+        Assert.Equal(500_000_000, spec.Amount!.Rial);
+        Assert.Null(spec.EntryPrice);
+    }
+
+    [Fact]
+    public void AFollowUpNamingTheSameUnderlying_IsAFollowUp()
+    {
+        const string message = "2 میلیون سهم اخابر قیمت خرید 99 تومان";
+
+        Assert.Null(OptionHedgeIntentRules.TryMatchFollowUp(message));
+        var spec = OptionHedgeIntentRules.TryMatchFollowUpNaming(message, "اخابر");
+
+        Assert.NotNull(spec);
+        Assert.Equal(2_000_000, spec.Shares);
+        Assert.Equal(990, spec.EntryPrice!.Rial);
+    }
+
+    [Theory]
+    [InlineData("2 میلیون سهم فملی قیمت خرید 99 تومان")]
+    [InlineData("نوسان اخابر")]
+    [InlineData("اخابر")]
+    public void AnotherSymbolOrNoInput_IsNotAFollowUpOfTheHedge(string message)
+    {
+        Assert.Null(OptionHedgeIntentRules.TryMatchFollowUpNaming(message, "اخابر"));
+    }
+
     [Fact]
     public void AFollowUp_KeepsTheEarlierInputs_AndReplacesWhatItNames()
     {

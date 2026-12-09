@@ -2,6 +2,7 @@ using System.Globalization;
 using FinancialCopilot.Application.FinancialData.Options.Analytics;
 using FinancialCopilot.Application.FinancialData.Options.Hedging;
 using FinancialCopilot.Domain.Financial.Options.Hedging;
+using FinancialCopilot.Domain.Financial.Services;
 using static FinancialCopilot.Application.AI.Orchestration.SemanticExecutionResultFactory;
 
 namespace FinancialCopilot.Application.AI.Orchestration;
@@ -305,7 +306,9 @@ public static class OptionHedgeIntentRules
         "per", "max", "maximum", "only", "تومانی", "ریالی", "برگهی", "قرارداد", "قراردادهای", "خرج", "سرمایه", "گذاری",
         "گذاشتم", "پول", "مبلغ", "چند", "حساب", "سود", "هر", "each",
         // «پوشش ریسک نماد دبالک رو بررسی کن» (owner, 2026-12-08).
-        "نماد", "نمادهای", "بررسی", "چک", "ببین", "ببینم", "بکن", "کنی", "نمادی", "symbol", "check"
+        "نماد", "نمادهای", "بررسی", "چک", "ببین", "ببینم", "بکن", "کنی", "نمادی", "symbol", "check",
+        // BUG-139: «۲۰۰۰۰۰۰ سهم روی قیمت ۹۹ تومان».
+        "روی"
     };
 
     /// <summary>A hedge question and its underlying as written, or null.</summary>
@@ -378,6 +381,19 @@ public static class OptionHedgeIntentRules
             return null;
         var (spec, rest, _) = Read(tokens);
         return rest.Length is 0 or > MaxSymbolTokens || spec.Problem is not null ? null : (string.Join(' ', rest), spec);
+    }
+
+    /// <summary>
+    /// BUG-139: a follow-up that also names the hedge's own underlying («۲ میلیون سهم اخابر قیمت خرید ۹۹ تومان» after a
+    /// hedge question about اخابر) is still a follow-up. Another symbol is not. Returns the inputs, or null.
+    /// </summary>
+    public static OptionHedgeSpec? TryMatchFollowUpNaming(string? message, string underlying)
+    {
+        if (TryMatchSymbolAnswer(message) is not { } answer || answer.Spec.IsEmpty)
+            return null;
+        return PersianSymbolNormalizer.Normalize(answer.SymbolText) == PersianSymbolNormalizer.Normalize(underlying)
+            ? answer.Spec
+            : null;
     }
 
     /// <summary>The request the dialogue gate routes: kind Hedge, the underlying as subject, the inputs in the slot.</summary>
@@ -453,6 +469,9 @@ public static class OptionHedgeIntentRules
             else if (Before(tokens, index, LossCues) || after is not null && LossCues.Contains(after))
                 spec = spec with { LossAmount = money };
             else if (Before(tokens, index, EntryCues))
+                spec = spec with { EntryPrice = money };
+            else if (spec.HasHolding && index > 0 && tokens[index - 1] is "قیمت" or "price")
+                // BUG-139: «۲۰۰۰۰۰۰ سهم روی قیمت ۹۹ تومان»: a price right after the holding is its entry price.
                 spec = spec with { EntryPrice = money };
             else if (After(tokens, at, BoughtWords))
             {

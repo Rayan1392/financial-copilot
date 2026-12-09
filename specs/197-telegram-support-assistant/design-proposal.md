@@ -1,6 +1,6 @@
 # Design proposal — Feature 197: Telegram AI support («پشتیبان هوشمند تلگرام»)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Approved (Gate A) by Kamran on 2026-12-09 (card «تأیید با پیشنهادهای پیش‌فرض»): the recommended answer to Q1–Q8
 
 ## Feature Folder   `197-telegram-support-assistant`
 ## Layers / Area    backend, database, telegram-gateway, frontend (admin tab) · AI, Telegram, cross-cutting

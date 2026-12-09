@@ -142,7 +142,9 @@ public sealed record OptionSelectionQuery(
     decimal? ExpectedMove,
     decimal? TargetPriceRial,
     RiskLevel? Appetite,
-    long? SharesHeld);
+    long? SharesHeld,
+    long? SharesToAcquire = null,
+    bool NextExpiryAsked = false);
 
 public enum OptionSelectionFailure
 {

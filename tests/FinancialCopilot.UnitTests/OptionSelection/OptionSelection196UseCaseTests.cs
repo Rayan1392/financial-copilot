@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.FinancialData.MarketPrices;
 using FinancialCopilot.Application.FinancialData.Options;
 using FinancialCopilot.Application.FinancialData.Options.Analytics;
@@ -59,6 +60,22 @@ public sealed partial class OptionSelection196UseCaseTests
         var run = outcome.Run!;
         Assert.Null(run.Data.Request.Limits.Allocation);
         Assert.Equal(1_000_000_000m, run.Data.Request.Limits.Capital);
+    }
+
+    /// <summary>«سررسید بعدی» (owner 2026-12-09): every expiry stays; only the nearest is marked as the one asked.</summary>
+    [Fact]
+    public async Task Next_expiry_asked_keeps_every_expiry_and_marks_the_nearest()
+    {
+        var outcome = await UseCase(new MemoryStore()).ExecuteAsync(Query(OptionRight.Call), CancellationToken.None);
+        var query = Query(OptionRight.Call) with { NextExpiryAsked = true };
+        var analysis = OptionSelectionPayloadMapper.Map(outcome.Run!, query, outcome.Run!.SnapshotExpiresAt, 3);
+
+        Assert.True(analysis.Expiries.Count > 1);
+        var asked = Assert.Single(analysis.Expiries, expiry => expiry.Asked);
+        Assert.Equal(analysis.Expiries.Min(expiry => expiry.Expiry), asked.Expiry);
+        Assert.Contains(OptionSelectionTextComposer.AskedExpiry, OptionSelectionTextComposer.Compose(analysis));
+        Assert.DoesNotContain(OptionSelectionPayloadMapper.Map(outcome.Run!, Query(OptionRight.Call), outcome.Run!.SnapshotExpiresAt, 3).Expiries,
+            expiry => expiry.Asked);
     }
 
     [Fact]

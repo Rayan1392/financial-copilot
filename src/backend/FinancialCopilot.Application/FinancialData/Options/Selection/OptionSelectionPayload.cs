@@ -52,7 +52,8 @@ public sealed record OptionSelectionQuestionView(
     string? Appetite,
     long? SharesHeld,
     IReadOnlyList<int> ExpiryMonths,
-    IReadOnlyList<OptionSelectionNotRunView> NotRun);
+    IReadOnlyList<OptionSelectionNotRunView> NotRun,
+    long? SharesToAcquire = null);
 
 /// <summary>An asked intent that did not run in this answer (C1: each with its own parameters).</summary>
 public sealed record OptionSelectionNotRunView(string Intent, string Reason, IReadOnlyDictionary<string, string> Parameters);
@@ -65,7 +66,8 @@ public sealed record OptionSelectionExpiryView(
     decimal? SigmaMove,
     IReadOnlyList<OptionSelectionGroupView> Groups,
     decimal? StatedMoveInSigmas = null,
-    bool StatedMoveUnusual = false);
+    bool StatedMoveUnusual = false,
+    bool Asked = false);
 
 /// <summary>A risk group of one expiry: its leaders per objective and up to N alternatives (deduplicated).</summary>
 public sealed record OptionSelectionGroupView(
@@ -178,6 +180,7 @@ public static class OptionSelectionPayloadMapper
         var request = run.Data.Request;
 
         var expiries = new List<OptionSelectionExpiryView>();
+        DateOnly? askedExpiry = query.NextExpiryAsked && result.Expiries.Count > 0 ? result.Expiries.Min(item => item.Expiry) : null;
         var shown = new HashSet<string>(StringComparer.Ordinal);
         foreach (var expiry in result.Expiries)
         {
@@ -204,7 +207,7 @@ public static class OptionSelectionPayloadMapper
             }
 
             expiries.Add(new OptionSelectionExpiryView(expiry.Expiry, expiry.Sessions, Snake(expiry.TimeRisk), expiry.SigmaMove, groups,
-                expiry.StatedMoveInSigmas, expiry.StatedMoveUnusual));
+                expiry.StatedMoveInSigmas, expiry.StatedMoveUnusual, expiry.Expiry == askedExpiry));
         }
 
         if (result.Fit.Symbol is { } fit) shown.Add(fit);
@@ -242,7 +245,7 @@ public static class OptionSelectionPayloadMapper
             new OptionSelectionQuestionView(
                 Snake(request.Goal), request.GoalStated, request.Limits.Capital, request.Limits.Allocation, request.Limits.MaxLoss,
                 request.ExpectedMove, request.TargetPrice, request.Appetite is { } appetite ? Snake(appetite) : null, request.SharesHeld,
-                query.ExpiryMonths, notRun ?? []),
+                query.ExpiryMonths, notRun ?? [], request.SharesToAcquire),
             expiries,
             new OptionSelectionFitView(result.Fit.Symbol, result.Fit.Objective is { } objective ? Snake(objective) : null,
                 result.Fit.Criteria, result.Fit.NotShownReason),

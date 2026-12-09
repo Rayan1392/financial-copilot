@@ -137,7 +137,9 @@ public static class OptionDomainDetector
                 continue;
             var next = index + 1 < tokens.Count ? tokens[index + 1] : null;
             var previous = index > 0 ? tokens[index - 1] : null;
-            if (next is not null && EverydayAfter.Contains(next) || previous == "در")
+            // «در اختیار دارم» is the everyday phrase; «در اختیار خرید اهرم» (BUG-140) is an option.
+            if (next is not null && EverydayAfter.Contains(next) ||
+                previous == "در" && (next is null || !OptionNextWords.Contains(next)))
                 continue;
             if (next is not null && OptionNextWords.Contains(next) || previous is not null && OptionPreviousWords.Contains(previous))
                 return true;

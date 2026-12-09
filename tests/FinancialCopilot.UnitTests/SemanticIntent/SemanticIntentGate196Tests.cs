@@ -154,7 +154,123 @@ public sealed class SemanticIntentGate196Tests
         Assert.NotNull(record.FallbackReason);
     }
 
+    /// <summary>BUG-140: «وبملت» is listed under its Latin TSE symbol («BMLT»); the plan still routes to the selection.</summary>
+    [Fact]
+    public async Task Primary_ContractSelection_OnAnUnderlyingListedUnderItsLatinSymbol_RoutesToTheSelectionAnswer()
+    {
+        const string question = "۲۰۰ میلیون تومان برای اختیار خرید وبملت کنار گذاشتم؛ اگر تا سررسید بعدی ۱۵ درصد رشد کند کدام بهتر است؟";
+        var extractor = new ScriptedExtractor(Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "وبملت"),
+                Field("option_side", value: "call", evidence: "اختیار خرید"),
+                Field("money", text: "۲۰۰ میلیون تومان", role: "option_budget"),
+                Field("expected_move", text: "۱۵ درصد رشد")
+            ]),
+            Intent("scenario_analysis", role: "secondary", parameters: [Field("underlying", text: "وبملت"), Field("expected_move", text: "۱۵ درصد رشد")])
+        ]));
+
+        var result = await RunGateAsync(question, Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out _, out _),
+            selectionEnabled: true, market: new FakeMarket(["اهرم", "BMLT"], new Dictionary<string, string> { ["وبملت"] = "BMLT" }));
+
+        Assert.Equal(OptionAnalyticsCapability.SelectionCode, result.Request.SemanticFrame?.CapabilityCode);
+        var spec = OptionSelectionSpec.Parse(result.Request.SemanticFrame!.Value(QuerySlotType.MetricSet));
+        Assert.Equal(2_000_000_000m, spec.AllocationRial);
+    }
+
+    /// <summary>
+    /// BUG-140: a turn the general interpretation hands to the options pack keeps the selection inputs (capital, month)
+    /// in the frame, as the detector path does.
+    /// </summary>
+    [Fact]
+    public async Task Handover_ContractSelection_KeepsTheSelectionInputsInTheFrame()
+    {
+        const string question = "با سرمایه یک میلیارد تومان کدام قرارداد اهرم برج ۹ را بخرم";
+        var extractor = new ScriptedExtractor(Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "اهرم"),
+                Field("money", text: "یک میلیارد تومان", role: "total_capital"),
+                Field("expiry", text: "برج ۹")
+            ])
+        ]));
+
+        var result = await RunGateAsync(question, Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out var telemetry, out _),
+            selectionEnabled: true, handover: true);
+
+        Assert.Contains(telemetry.Records, record => record.Entry == IntentEntry.Handover);
+        Assert.Equal(OptionAnalyticsCapability.SelectionCode, result.Request.SemanticFrame?.CapabilityCode);
+        var spec = OptionSelectionSpec.Parse(result.Request.SemanticFrame!.Value(QuerySlotType.MetricSet));
+        Assert.Equal(10_000_000_000m, spec.CapitalRial);
+        Assert.Equal([9], spec.ExpiryMonths);
+    }
+
+    /// <summary>BUG-140 (OQ-464): the handover reuses the reading the detector entry already made in the same turn.</summary>
+    [Fact]
+    public async Task Handover_AfterTheDetectorRead_CallsTheModelOnce()
+    {
+        var extractor = new ScriptedExtractor(Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "اهرم"),
+                Field("option_side", value: "call", evidence: "اختیار"),
+                Field("money", text: "یک میلیارد تومان", role: "total_capital"),
+                Field("expiry", text: "برج ۹")
+            ])
+        ]));
+
+        await RunGateAsync(OwnersQuestion, Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out var telemetry, out _),
+            selectionEnabled: false, handover: true);
+
+        Assert.Single(extractor.Requests);
+        Assert.Equal(IntentEntry.Detector, Assert.Single(telemetry.Records).Entry);
+    }
+
+    /// <summary>
+    /// BUG-140: a follow-up of a selection answer keeps the months and money of that answer, with the model and with the
+    /// fixed-rule reading when the model fails.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FollowUp_OfASelection_KeepsItsMonthsAndMoney(bool modelReads)
+    {
+        var first = Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "اهرم"),
+                Field("option_side", value: "call", evidence: "اختیار"),
+                Field("money", text: "یک میلیارد تومان", role: "total_capital"),
+                Field("expiry", text: "برج ۹")
+            ])
+        ]);
+        object second = modelReads
+            ? Envelope([Intent("scenario_analysis", parameters: [Field("expected_move", text: "۲۰۰ درصد رشد")])], followUp: true)
+            : new IntentExtractionException("Timeout", null);
+        var extractor = new ScriptedExtractor(first, second);
+        var coordinator = Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out var telemetry, out _);
+        var conversation = Guid.NewGuid();
+        var states = new InMemoryTaskStateRepository();
+        await RunGateAsync(OwnersQuestion, coordinator, selectionEnabled: true, conversationId: conversation, states: states);
+
+        var result = await RunGateAsync("اگر ۲۰۰ درصد رشد کند چطور؟", coordinator, selectionEnabled: true, conversationId: conversation, states: states);
+
+        Assert.Equal(IntentEntry.FollowUp, telemetry.Records[^1].Entry);
+        Assert.Equal(OptionAnalyticsCapability.SelectionCode, result.Request.SemanticFrame?.CapabilityCode);
+        var spec = OptionSelectionSpec.Parse(result.Request.SemanticFrame!.Value(QuerySlotType.MetricSet));
+        Assert.Equal([9], spec.ExpiryMonths);
+        Assert.Equal(10_000_000_000m, spec.CapitalRial);
+        Assert.Equal(2m, spec.ExpectedMove);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────
+
+    private static readonly Guid Tenant = Guid.NewGuid();
+    private static readonly Guid Actor = Guid.NewGuid();
 
     private static ChatCapabilityAvailability Availability(bool selectionEnabled = false) =>
         new(FinancialDataChatProvider.CyclicalWaves, ChatCapabilitySourceMap.Empty, optionAnswersEnabled: true,
@@ -162,7 +278,8 @@ public sealed class SemanticIntentGate196Tests
             optionScreenEnabled: true, optionUnderlyingsEnabled: true, optionHedgeEnabled: true, optionSelectionEnabled: selectionEnabled);
 
     private static async Task<ConversationDialogueGateResult> RunGateAsync(
-        string message, SemanticIntentCoordinator? coordinator, bool selectionEnabled = false)
+        string message, SemanticIntentCoordinator? coordinator, bool selectionEnabled = false, FakeMarket? market = null, bool handover = false, Guid? conversationId = null,
+        InMemoryTaskStateRepository? states = null)
     {
         var resolver = new CanonicalQueryEntityResolver(
             new FinancialIngestionDbContext(
@@ -171,8 +288,8 @@ public sealed class SemanticIntentGate196Tests
             null,
             new FixedCatalog(SymbolCatalog.Value));
         var gate = new ConversationDialogueGate(
-            new ConversationTaskStateService(new InMemoryTaskStateRepository(), TimeProvider.System, new ConversationTaskStateOptions()),
-            new DeterministicCapabilityInterpreter(Registry),
+            new ConversationTaskStateService(states ?? new InMemoryTaskStateRepository(), TimeProvider.System, new ConversationTaskStateOptions()),
+            handover ? new HandoverInterpreter(new DeterministicCapabilityInterpreter(Registry)) : new DeterministicCapabilityInterpreter(Registry),
             resolver,
             new CapabilitySlotValidator(Registry),
             new EmptyDirectMetricRoutingRegistry(),
@@ -185,11 +302,11 @@ public sealed class SemanticIntentGate196Tests
             symbolCatalog: new FixedCatalog(SymbolCatalog.Value),
             entityResolutionOptions: ResolutionOptions,
             capabilityAvailability: Availability(selectionEnabled),
-            optionMarket: new FakeMarket(["اهرم", "وبملت", "شستا"]),
+            optionMarket: market ?? new FakeMarket(["اهرم", "وبملت", "شستا"]),
             semanticIntent: coordinator);
-        var conversationId = Guid.NewGuid();
-        var request = new AiQueryRequest(message, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid().ToString("N"), ConversationId: conversationId);
-        return await gate.PrepareForV2Async(request, conversationId, CancellationToken.None);
+        var conversation = conversationId ?? Guid.NewGuid();
+        var request = new AiQueryRequest(message, Tenant, Actor, Guid.NewGuid().ToString("N"), ConversationId: conversation);
+        return await gate.PrepareForV2Async(request, conversation, CancellationToken.None);
     }
 
     private static SymbolCatalogSnapshot LoadFixtureCatalog()
@@ -204,8 +321,29 @@ public sealed class SemanticIntentGate196Tests
         return new SymbolCatalogSnapshot(companies, DateTimeOffset.UtcNow);
     }
 
-    private sealed class FakeMarket(IReadOnlyList<string> symbols) : IOptionMarketSnapshotReader
+    /// <summary>The general interpretation handing every turn to the options pack (OQ-461).</summary>
+    private sealed class HandoverInterpreter(ICapabilityInterpreter inner) : ICapabilityInterpreter
     {
+        private bool _handed;
+
+        /// <summary>Hands over once, like the model; the fixed-rule reading after a failed handover is the inner one.</summary>
+        public QueryInterpretation Interpret(string message)
+        {
+            var interpretation = inner.Interpret(message);
+            if (_handed) return interpretation;
+            _handed = true;
+            return interpretation with
+            {
+                CapabilityCandidates = [new(OptionsDomainHandover.Code, interpretation.RegistryVersion, 0.9m, [])]
+            };
+        }
+    }
+
+    private sealed class FakeMarket(IReadOnlyList<string> symbols, IReadOnlyDictionary<string, string>? otherNames = null) : IOptionMarketSnapshotReader
+    {
+        public Task<bool> IsListedUnderlyingAsync(string name, CancellationToken cancellationToken) =>
+            Task.FromResult(symbols.Contains(name) || otherNames?.GetValueOrDefault(name) is { } other && symbols.Contains(other));
+
         public Task<OptionMarketSnapshot?> GetAsync(string underlyingSymbol, DateOnly? expiryDate, int maxExpiries, CancellationToken cancellationToken) =>
             Task.FromResult<OptionMarketSnapshot?>(null);
 

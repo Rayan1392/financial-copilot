@@ -43,6 +43,7 @@ import {
   type OptionSelectionRecalculateInput,
   type OptionSelectionRecalculateResult,
   type OptionSelectionRow,
+  selectionDataTime,
 } from "@/lib/chat/option-selection";
 import { OptionGuideLink } from "@/components/app/option-guide-link";
 import { cn } from "@/lib/utils";
@@ -114,7 +115,8 @@ export function OptionSelectionCard({ data: initial }: { data: OptionSelectionAn
           {selectionTitle(data)}
         </h3>
         <p className="text-xs text-muted-foreground">
-          قیمت پایه {formatRial(data.spot)} · زمان داده {formatOptionDateTime(data.asOf) ?? "—"}
+          قیمت پایه {formatRial(data.spot)} (روز معاملاتی {formatOptionDate(data.valuationDate)}) ·
+          زمان داده <span data-testid="option-selection-data-time">{selectionDataTime(data)}</span>
         </p>
         <p className="text-sm">{selectionHeadline(data)}</p>
         {!data.executable && (
@@ -190,11 +192,23 @@ export function OptionSelectionCard({ data: initial }: { data: OptionSelectionAn
       {data.expiries.map((expiry) => (
         <section
           key={expiry.expiry}
-          className="mt-4 space-y-2"
+          className={cn(
+            "mt-4 space-y-2",
+            expiry.asked && "rounded-xl border border-primary/40 bg-primary/5 p-3",
+          )}
           aria-label={`سررسید ${formatOptionDate(expiry.expiry)}`}
+          data-asked={expiry.asked ? "true" : undefined}
         >
           <h4 className="text-sm font-semibold">
             سررسید {formatOptionDate(expiry.expiry)}{" "}
+            {expiry.asked && (
+              <span
+                className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary"
+                data-testid="option-selection-asked-expiry"
+              >
+                {OPTION_SELECTION.askedExpiry}
+              </span>
+            )}{" "}
             <span className="text-xs font-normal text-muted-foreground">
               ({formatOptionCount(expiry.sessions)} جلسه، ریسک زمانی{" "}
               {label(OPTION_SELECTION_RISK, expiry.timeRisk)}

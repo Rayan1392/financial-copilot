@@ -1,6 +1,7 @@
 import {
   formatOptionCount,
   formatOptionDate,
+  formatOptionDateTime,
   formatOptionPercent,
   formatOptionRatio,
 } from "@/lib/chat/option-comparison";
@@ -29,6 +30,7 @@ export interface OptionSelectionQuestion {
   targetPrice?: number | null;
   appetite?: string | null;
   sharesHeld?: number | null;
+  sharesToAcquire?: number | null;
   expiryMonths: number[];
   notRun: OptionSelectionNotRun[];
 }
@@ -55,6 +57,8 @@ export interface OptionSelectionExpiry {
   statedMoveInSigmas?: number | null;
   /** True when the stated move is beyond the usual range (> 3σ by default): computed, but marked. */
   statedMoveUnusual?: boolean;
+  /** «سررسید بعدی»: all expiries are shown; this one (the nearest) is the one asked. */
+  asked?: boolean;
 }
 
 export interface OptionSelectionFit {
@@ -251,6 +255,7 @@ export const OPTION_SELECTION = {
   grid: "سود یا زیان نسبت به پرمیوم در سررسید، با تغییر قیمت پایه",
   historicalReference: "دامنهٔ آماری، نه پیش‌بینی",
   unusualMove: "فراتر از دامنهٔ معمول نوسان",
+  askedExpiry: "سررسید بعدی که پرسیدید",
   afterExercise: "پس از اعمال (ریسک سرمایه‌گذاری در سهم، جدا از زیان خود اختیار)",
   farOutOfTheMoney: "بسیار دور از پول — احتمال بی‌ارزش شدن بالا",
   changed: "تغییر کرد",
@@ -322,6 +327,7 @@ export const OPTION_SELECTION_STOPS: Record<string, string> = {
   book_depth: "عمق فعلی سفارش‌ها",
   position_limit: "سقف موقعیت",
   holding_shares: "سهم در اختیار",
+  shares_target: "تعداد سهم خواسته‌شده",
 };
 
 export const OPTION_SELECTION_CRITERIA: Record<string, string> = {
@@ -400,6 +406,8 @@ export function understoodParts(question: OptionSelectionQuestion): string[] {
     parts.push(`ریسک‌پذیری: ${label(OPTION_SELECTION_RISK, question.appetite)}`);
   if (question.sharesHeld != null)
     parts.push(`سهم در اختیار: ${formatOptionCount(question.sharesHeld)}`);
+  if (question.sharesToAcquire != null)
+    parts.push(`سهم برای خرید از راه اعمال: ${formatOptionCount(question.sharesToAcquire)}`);
   return parts;
 }
 
@@ -444,4 +452,15 @@ export function allocationFromToman(text: string): number | null {
   if (!/^\d+(\.\d+)?$/.test(ascii)) return null;
   const toman = Number(ascii);
   return Number.isFinite(toman) && toman > 0 ? Math.round(toman * 10) : null;
+}
+
+/**
+ * BUG-140: the time of the data shown. A current order book has its own time; otherwise the figures are the close of
+ * the trading day (never the clock time of a later sync, which may carry an old price).
+ */
+export function selectionDataTime(
+  data: Pick<OptionSelectionAnalysis, "executable" | "asOf" | "valuationDate">,
+): string {
+  if (data.executable) return formatOptionDateTime(data.asOf) ?? "—";
+  return `پایان روز ${formatOptionDate(data.valuationDate)}`;
 }

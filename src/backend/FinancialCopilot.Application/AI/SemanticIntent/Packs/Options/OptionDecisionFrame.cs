@@ -22,7 +22,8 @@ public sealed record OptionDecisionFrame(
     string? RiskAppetite,
     string? Goal,
     long? SharesHeld,
-    IReadOnlyList<string> Pending)
+    IReadOnlyList<string> Pending,
+    long? SharesToAcquire = null)
 {
     public const string Version = "v1";
 
@@ -44,6 +45,7 @@ public sealed record OptionDecisionFrame(
         RiskAppetite is { Length: > 0 } risk ? "risk=" + risk : null,
         Goal is { Length: > 0 } goal ? "goal=" + goal : null,
         SharesHeld is { } shares ? "shares=" + shares.ToString(Invariant) : null,
+        SharesToAcquire is { } wanted ? "shares_wanted=" + wanted.ToString(Invariant) : null,
         Pending.Count > 0 ? "pending=" + string.Join('|', Pending) : null
     }.Where(part => part is not null));
 
@@ -57,6 +59,7 @@ public sealed record OptionDecisionFrame(
         var money = new List<(string, decimal, IntentMoneyUnit, bool)>();
         decimal? move = null;
         long? shares = null;
+        long? wanted = null;
         IReadOnlyList<string> pending = [];
         foreach (var part in parts.Skip(1))
         {
@@ -86,11 +89,12 @@ public sealed record OptionDecisionFrame(
                 case "risk": risk = value; break;
                 case "goal": goal = value; break;
                 case "shares" when long.TryParse(value, NumberStyles.None, Invariant, out var held): shares = held; break;
+                case "shares_wanted" when long.TryParse(value, NumberStyles.None, Invariant, out var asked) && asked > 0: wanted = asked; break;
                 case "pending": pending = value.Split('|', StringSplitOptions.RemoveEmptyEntries); break;
             }
         }
 
-        return new OptionDecisionFrame(capability, underlying, contract, side, months, money, move, risk, goal, shares, pending);
+        return new OptionDecisionFrame(capability, underlying, contract, side, months, money, move, risk, goal, shares, pending, wanted);
     }
 
     /// <summary>
@@ -118,6 +122,29 @@ public sealed record OptionDecisionFrame(
             side = "put";
             shares = hedge.Shares;
             if (hedge.ExpiryMonths is { Count: > 0 } hedgeMonths) months.AddRange(hedgeMonths);
+        }
+
+        else if (activeCapability == OptionsDomainHandover.SelectionCode)
+        {
+            // BUG-140: a follow-up of a selection answer keeps its side, months, money, move, goal and shares.
+            var spec = FinancialCopilot.Application.AI.Orchestration.OptionSelectionSpec.Parse(requestSlot);
+            var selectionMoney = new List<(string, decimal, IntentMoneyUnit, bool)>();
+            if (spec.CapitalRial is { } capital) selectionMoney.Add((P.TotalCapital, capital, IntentMoneyUnit.Rial, false));
+            if (spec.AllocationRial is { } allocation) selectionMoney.Add((P.OptionBudget, allocation, IntentMoneyUnit.Rial, false));
+            if (spec.MaxLossRial is { } loss) selectionMoney.Add((P.MaxLoss, loss, IntentMoneyUnit.Rial, false));
+            return new OptionDecisionFrame(activeCapability, symbol, contract, spec.Right == FinancialCopilot.Domain.Financial.Options.Pricing.OptionRight.Put ? "put" : "call",
+                spec.ExpiryMonths ?? [], selectionMoney, spec.ExpectedMove,
+                spec.Appetite switch
+                {
+                    FinancialCopilot.Domain.Financial.Options.Selection.RiskLevel.Low => "low",
+                    FinancialCopilot.Domain.Financial.Options.Selection.RiskLevel.Medium => "medium",
+                    FinancialCopilot.Domain.Financial.Options.Selection.RiskLevel.High => "high",
+                    _ => null
+                },
+                spec.GoalStated
+                    ? spec.Goal == FinancialCopilot.Domain.Financial.Options.Selection.SelectionGoal.AcquireUnderlying ? "acquire_underlying" : "trade_profit"
+                    : null,
+                spec.SharesHeld, [], spec.SharesToAcquire);
         }
 
         // A frame this pack wrote (slice 2 keeps it in the request slot after «f196=»).
@@ -160,7 +187,8 @@ public sealed record OptionDecisionFrame(
             Direction = direction,
             RiskAppetite = reading.RiskAppetite ?? RiskAppetite,
             Goal = reading.Goal ?? Goal,
-            SharesHeld = reading.SharesHeld ?? SharesHeld
+            SharesHeld = reading.SharesHeld ?? SharesHeld,
+            SharesToAcquire = reading.SharesToAcquire ?? SharesToAcquire
         };
     }
 
@@ -182,6 +210,7 @@ public sealed record OptionDecisionFrame(
             primary?.RiskAppetite,
             primary?.Goal,
             primary?.SharesHeld,
-            plan.NotExecuted.Select(step => step.IntentType).Distinct().ToArray());
+            plan.NotExecuted.Select(step => step.IntentType).Distinct().ToArray(),
+            primary?.SharesToAcquire);
     }
 }

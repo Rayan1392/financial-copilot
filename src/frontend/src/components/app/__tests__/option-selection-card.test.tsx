@@ -20,7 +20,7 @@ import {
 import sizedJson from "./fixtures/option-selection-sized.json";
 import capitalJson from "./fixtures/option-selection-capital.json";
 import acquireJson from "./fixtures/option-selection-acquire.json";
-import { formatOptionRatio } from "@/lib/chat/option-comparison";
+import { formatOptionDate, formatOptionRatio } from "@/lib/chat/option-comparison";
 import { formatToman } from "@/lib/chat/option-hedge";
 
 // Feature 196 S2 group 9: the selection card. The fixtures are the server's payloads, written by
@@ -175,6 +175,34 @@ describe("OptionSelectionCard", () => {
     expect(card.textContent).toContain("تا تأیید شرایط تسویه");
     expect(card.textContent).not.toContain("با این بودجه هیچ قرارداد");
     expect(screen.queryByTestId("option-selection-after-exercise")).toBeNull();
+  });
+
+  it("dates a simulation by the trading day's close, never by a later sync time (BUG-140)", () => {
+    renderCard({
+      ...sized,
+      executable: false,
+      valuationDate: "2026-11-11",
+      asOf: "2026-12-09T16:35:57Z",
+    });
+    const time = screen.getByTestId("option-selection-data-time");
+    expect(time.textContent).toBe(`پایان روز ${formatOptionDate("2026-11-11")}`);
+    expect(screen.getByText(/روز معاملاتی/).textContent).toContain(formatOptionDate("2026-11-11"));
+  });
+
+  it("names the shares asked for acquisition in what was understood (BUG-140)", () => {
+    renderCard({ ...acquire, question: { ...acquire.question, sharesToAcquire: 500_000 } });
+    expect(screen.getAllByText(/سهم برای خرید از راه اعمال/).length).toBeGreaterThan(0);
+  });
+
+  it("keeps every expiry for «سررسید بعدی» and marks the nearest as the one asked", () => {
+    const [first, ...rest] = sized.expiries;
+    renderCard({ ...sized, expiries: [{ ...first, asked: true }, ...rest] });
+    const marks = screen.getAllByTestId("option-selection-asked-expiry");
+    expect(marks).toHaveLength(1);
+    expect(marks[0].textContent).toBe(OPTION_SELECTION.askedExpiry);
+    expect(marks[0].closest("section")?.getAttribute("aria-label")).toContain(
+      formatOptionDate(first.expiry),
+    );
   });
 
   it("marks a simulation and keeps the whole list collapsed until asked", () => {

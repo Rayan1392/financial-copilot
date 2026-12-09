@@ -40,6 +40,7 @@ public static class OptionIntentParameters
     public const string TradeSide = "trade_side";
     public const string Money = "money";
     public const string SharesHeld = "shares_held";
+    public const string SharesToAcquire = "shares_to_acquire";
     public const string ContractsQuantity = "contracts_qty";
     public const string Expiry = "expiry";
     public const string Direction = "direction";
@@ -63,7 +64,8 @@ public static class OptionIntentParameters
         new(TradeSide, "buy the option, write (sell) it, or an option already held.", ["buy", "write", "hold"]),
         new(Money, "an amount of money with its words («یک میلیارد تومان»، «۱۰ درصد») and its role. total_capital: the user's whole capital or assets («سرمایه»، «دارایی»). option_budget: only when tied to buying options («برای خرید اختیار ۲۰۰ میلیون»، «بودجهٔ اختیار»). max_loss: the most the user accepts to lose. holding_value: the value of shares held. unknown when unclear. Never change a role to another.",
             Roles: [TotalCapital, OptionBudget, MaxLoss, HoldingValue, UnknownRole]),
-        new(SharesHeld, "number of shares the user holds («۱۰ هزار سهم»)."),
+        new(SharesHeld, "number of shares the user already holds («۱۰ هزار سهم دارم»)."),
+        new(SharesToAcquire, "number of shares the user wants to buy through the options («۵۰۰ هزار سهم بخرم»); never shares already held."),
         new(ContractsQuantity, "number of option contracts («۵ قرارداد»)."),
         new(Expiry, "the expiry as written («برج ۹»، «آذر»، «سررسید بعدی»); value next|nearest|same_as_before only for relative words.", ["next", "nearest", "same_as_before"]),
         new(Direction, "expected direction of the underlying.", ["up", "down", "flat"]),
@@ -83,8 +85,8 @@ public static class OptionIntentParameters
         new(OptionIntentTypes.ChainView, "show the calls or puts of an underlying (the table).", "اختیارهای خرید اهرم را نشان بده", [Underlying, OptionSide, Expiry, TradeSide]),
         new(OptionIntentTypes.ContractAnalysis, "figures of one named contract (Greeks, theoretical value, leverage).", "دلتای ضهرم۹۰۱۲ چقدر است", [Contract, Underlying, ContractsQuantity]),
         new(OptionIntentTypes.ValuationCompare, "which contracts are cheap or expensive against their theoretical value or volatility.", "کدام اختیارهای خرید اهرم ارزان‌تر از ارزش نظری‌اند", [Underlying, OptionSide, Expiry]),
-        new(OptionIntentTypes.ContractSelection, "which contract(s) fit the user's money, goal or risk.", "با یک میلیارد تومان سرمایه کدام اختیار خرید اهرم مناسب‌تر است", Common),
-        new(OptionIntentTypes.PositionSizing, "how many contracts with an amount of money.", "با ۲۰۰ میلیون چند قرارداد ضهرم۹۰۱۲ می‌توانم بخرم", [.. Common, ContractsQuantity]),
+        new(OptionIntentTypes.ContractSelection, "which contract(s) fit the user's money, goal or risk.", "با یک میلیارد تومان سرمایه کدام اختیار خرید اهرم مناسب‌تر است", [.. Common, SharesHeld, SharesToAcquire]),
+        new(OptionIntentTypes.PositionSizing, "how many contracts with an amount of money.", "با ۲۰۰ میلیون چند قرارداد ضهرم۹۰۱۲ می‌توانم بخرم", [.. Common, ContractsQuantity, SharesHeld, SharesToAcquire]),
         new(OptionIntentTypes.ScenarioAnalysis, "profit or loss if the underlying moves or reaches a price.", "اگر اهرم ۱۵ درصد رشد کند سود ضهرم۹۰۱۲ چقدر است", [Underlying, Contract, OptionSide, Expiry, Direction, ExpectedMove, ContractsQuantity, EntryPrice, TradeSide]),
         new(OptionIntentTypes.Hedge, "protect shares the user holds with puts.", "۱۰۰ هزار سهم فملی دارم، با اختیار فروش پوشش ریسک بده", [Underlying, SharesHeld, Money, EntryPrice, Expiry]),
         new(OptionIntentTypes.CoveredCall, "write calls against shares held.", "روی سهم‌های خساپا کاورد کال بنویسم", [Underlying, SharesHeld, Expiry, Money]),

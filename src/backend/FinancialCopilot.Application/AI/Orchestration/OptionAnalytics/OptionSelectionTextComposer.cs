@@ -74,7 +74,8 @@ public static class OptionSelectionTextComposer
         ["max_loss"] = "حداکثر زیان",
         ["book_depth"] = "عمق فعلی سفارش‌ها",
         ["position_limit"] = "سقف موقعیت",
-        ["holding_shares"] = "سهم در اختیار"
+        ["holding_shares"] = "سهم در اختیار",
+        ["shares_target"] = "تعداد سهم خواسته‌شده"
     };
 
     public static readonly IReadOnlyDictionary<string, string> NotRunReasons = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -105,6 +106,7 @@ public static class OptionSelectionTextComposer
         {
             builder.Append("سررسید ").Append(LongDate(expiry.Expiry)).Append(" (").Append(Number(expiry.Sessions)).Append(" جلسه، ریسک زمانی ")
                 .Append(Label(RiskLevels, expiry.TimeRisk)).Append(')');
+            if (expiry.Asked) builder.Append(" — ").Append(AskedExpiry);
             if (expiry.SigmaMove is { } sigma)
                 builder.Append("؛ نوسان تاریخی ±۱σ تا سررسید: ±").Append(Percent(sigma)).Append(" (").Append(HistoricalReference).Append(')');
             if (expiry.StatedMoveUnusual && expiry.StatedMoveInSigmas is { } z)
@@ -150,7 +152,9 @@ public static class OptionSelectionTextComposer
 
         if (a.Question.Allocation is null)
             builder.AppendLine(AllocationQuestion);
-        builder.Append("زمان داده: ").Append(DateTimeText(a.AsOf)).Append(". کارمزد معامله ").Append(Percent(a.Fees.TradeRate))
+        // BUG-140: without a current book the figures are the trading day's close, not the time of a later sync.
+        builder.Append("قیمت پایه از روز معاملاتی ").Append(ShortDate(a.ValuationDate)).Append("؛ زمان داده: ")
+            .Append(a.Executable ? DateTimeText(a.AsOf) : "پایان روز " + ShortDate(a.ValuationDate)).Append(". کارمزد معامله ").Append(Percent(a.Fees.TradeRate))
             .Append("، کارمزد اعمال ").Append(Percent(a.Fees.ExerciseRate)).Append('.');
         return builder.ToString().TrimEnd();
     }
@@ -181,6 +185,7 @@ public static class OptionSelectionTextComposer
         if (q.TargetPrice is { } target) parts.Add("قیمت هدف: " + Rial(target));
         if (q.Appetite is { } appetite) parts.Add("ریسک‌پذیری: " + Label(RiskLevels, appetite));
         if (q.SharesHeld is { } shares) parts.Add("سهم در اختیار: " + Number(shares));
+        if (q.SharesToAcquire is { } wanted) parts.Add("سهم برای خرید از راه اعمال: " + Number(wanted));
         parts.Add(q.ExpiryMonths.Count > 0
             ? "ماه سررسید: " + string.Join("، ", q.ExpiryMonths.Select(month => Months[month - 1]))
             : "سررسید: نزدیک‌ترین‌ها (فرض)");
@@ -203,6 +208,9 @@ public static class OptionSelectionTextComposer
         !a.Executable ? NoSizingSimulation
         : a.Question.Goal == "acquire_underlying" && a.Acquisition is { Executable: false } ? NoSizingAcquisition
         : NoSizingBudget;
+
+    /// <summary>«سررسید بعدی» (owner 2026-12-09): every listed expiry is shown; the nearest is marked as the one asked.</summary>
+    public const string AskedExpiry = "سررسید بعدی که پرسیدید";
 
     public const string AfterExerciseTitle = "پس از اعمال (ریسک سرمایه‌گذاری در سهم، جدا از زیان خود اختیار)";
 

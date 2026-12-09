@@ -103,7 +103,8 @@ public sealed class OptionSelectionRecalculationUseCase(
             data.OrderBookObservedAt ?? snapshot.CreatedAt, fresh, snapshot.ExpiresAt);
         var selectionQuery = new OptionSelectionQuery(query.TenantId, query.ActorId, data.Market.Underlying, request.Right,
             saved.Question.ExpiryMonths, request.Goal, request.GoalStated, request.Limits.Capital, request.Limits.Allocation,
-            request.Limits.MaxLoss, request.ExpectedMove, request.TargetPrice, request.Appetite, request.SharesHeld);
+            request.Limits.MaxLoss, request.ExpectedMove, request.TargetPrice, request.Appetite, request.SharesHeld,
+            request.SharesToAcquire, saved.Expiries.Any(expiry => expiry.Asked));
         var analysis = OptionSelectionPayloadMapper.Map(run, selectionQuery, snapshot.ExpiresAt, options.AlternativesPerGroup,
             saved.Question.NotRun);
         return new(OptionSelectionRecalculationFailure.None, analysis, Changes(before, after));

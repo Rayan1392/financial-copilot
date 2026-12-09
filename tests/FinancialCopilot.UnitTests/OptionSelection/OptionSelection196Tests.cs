@@ -101,6 +101,23 @@ public sealed class OptionSelection196Tests
     }
 
     [Fact]
+    public void Fill_AcquireCall_StopsAtTheSharesAsked_RoundedUpToWholeContracts()
+    {
+        // BUG-140: 1,500 shares need 2 contracts of 1,000; the allocation would allow 3.
+        var fill = BudgetFill.Fill(OptionRight.Call, 1000m, 1000, TwoLevels, Costs, SelectionGoal.AcquireUnderlying, new(null, 3_200_000m, null),
+            sharesToAcquire: 1_500);
+        Assert.Equal(2, fill.Contracts);
+        Assert.Equal(FillStop.SharesTarget, fill.Stop);
+        Assert.Equal(2_001_000m, fill.ExerciseCash);
+
+        // A budget that cannot buy the shares asked keeps its own stop.
+        var short_ = BudgetFill.Fill(OptionRight.Call, 1000m, 1000, TwoLevels, Costs, SelectionGoal.AcquireUnderlying, new(null, 1_100_000m, null),
+            sharesToAcquire: 5_000);
+        Assert.Equal(1, short_.Contracts);
+        Assert.Equal(FillStop.Allocation, short_.Stop);
+    }
+
+    [Fact]
     public void Fill_AcquireCall_MaxLossLimitsThePremiumOnly()
     {
         // Premium cap 60,000: one contract at 50 (50,050); the second would need 100,100.

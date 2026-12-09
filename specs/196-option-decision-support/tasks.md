@@ -52,7 +52,7 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 
 #### 1. Generic infrastructure (Application/AI/SemanticIntent, domain-free)
 
-- [x] 1.1 `SemanticIntentOptions` (mode, model key, timeout 2500 ms, output cap 800, reasoning low, model input budget,
+- [x] 1.1 `SemanticIntentOptions` (mode, model key, timeout 2500 ms, output cap 800 (BUG-140: 6000 ms / 1200), reasoning low, model input budget,
   execution limit 3, intent cap 8, circuit 5 failures / 2 min / 5 min, canary percent, shadow queue capacity) with
   startup validation (C9).
 - [x] 1.2 Envelope contracts (C1): `IntentEnvelope { schemaVersion, shared, intents[1..8] { type, role, params,

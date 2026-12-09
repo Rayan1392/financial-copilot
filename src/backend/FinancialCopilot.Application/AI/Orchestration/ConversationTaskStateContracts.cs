@@ -346,7 +346,11 @@ public sealed class ConversationDialogueGate(
             interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode ==
             FinancialCopilot.Application.AI.SemanticIntent.Packs.Options.OptionsDomainHandover.Code)
         {
-            intentDecision = await DecideSemanticIntentAsync(request, scope, gateMatched: false, handover: true, cancellationToken);
+            // BUG-140 (OQ-464): one model reading per turn. When the detector entry already read (or queued) this message,
+            // the handover uses that reading instead of calling the model again.
+            if (intentDecision is not { Outcome: FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOutcome.Planned or
+                    FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOutcome.ShadowQueued })
+                intentDecision = await DecideSemanticIntentAsync(request, scope, gateMatched: false, handover: true, cancellationToken);
             var handed = intentDecision is { Decides: true }
                 ? await RouteSemanticIntentAsync(intentDecision, null, null, cancellationToken)
                 : null;
@@ -357,7 +361,13 @@ public sealed class ConversationDialogueGate(
                     ? OptionComparisonIntentRules.BuildInterpretation(request.Message, handedComparison, capabilityRegistry.Version)
                     : interpreter.Interpret(request.Message, grounding);
             if (handed is not null)
+            {
                 earlyInterpretation = interpretation;
+                // BUG-140: the handed request is this turn's option request, so its inputs (the selection spec: capital,
+                // months, shares) travel in the frame exactly as on the detector path.
+                analyticsRequest = handed.Value.Analytics;
+                optionRequest = handedComparison;
+            }
         }
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         var detectedCapability = request.Context?.InsightEventId is not null
@@ -1245,9 +1255,8 @@ public sealed class ConversationDialogueGate(
 
     private async Task<bool> HasListedOptionsAsync(string subject, CancellationToken cancellationToken)
     {
-        var wanted = FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(subject);
-        var underlyings = await optionMarket!.ListUnderlyingSymbolsAsync(cancellationToken);
-        return underlyings.Any(symbol => FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(symbol) == wanted);
+        // BUG-140: by either name; many underlyings carry a Latin TSE symbol («BMLT» for «وبملت»).
+        return await optionMarket!.IsListedUnderlyingAsync(subject, cancellationToken);
     }
 
     private QueryInterpretation? TryInterpretPeerComparison(AiQueryRequest request)

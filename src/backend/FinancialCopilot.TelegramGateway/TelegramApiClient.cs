@@ -7,17 +7,84 @@ using Microsoft.Extensions.Options;
 
 namespace FinancialCopilot.TelegramGateway;
 
-public sealed class TelegramApiClient(IHttpClientFactory factory, IOptions<TelegramGatewaySettings> options)
+public sealed class TelegramApiClient
 {
-    private readonly TelegramGatewaySettings settings = options.Value;
+    /// <summary>The main bot's updates (unchanged since Feature 130/133).</summary>
+    public const string MainAllowedUpdates = "%5B%22message%22,%22callback_query%22,%22channel_post%22%5D";
 
-    public async Task<IReadOnlyList<TelegramGatewayUpdate>> GetUpdatesAsync(long offset, CancellationToken cancellationToken)
+    /// <summary>Feature 197: the support bot only listens to its Telegram Business connection.</summary>
+    public const string BusinessAllowedUpdates =
+        "%5B%22business_connection%22,%22business_message%22,%22edited_business_message%22,%22deleted_business_messages%22%5D";
+
+    private readonly IHttpClientFactory factory;
+    private readonly TelegramGatewaySettings settings;
+    private readonly string botToken;
+
+    public TelegramApiClient(IHttpClientFactory factory, IOptions<TelegramGatewaySettings> options)
+        : this(factory, options.Value, options.Value.BotToken)
+    {
+    }
+
+    /// <summary>Feature 197: the same client for another bot (the support bot's own token); timeouts and limits are shared.</summary>
+    public TelegramApiClient(IHttpClientFactory factory, TelegramGatewaySettings settings, string botToken)
+    {
+        this.factory = factory;
+        this.settings = settings;
+        this.botToken = botToken;
+    }
+
+    public Task<IReadOnlyList<TelegramGatewayUpdate>> GetUpdatesAsync(long offset, CancellationToken cancellationToken) =>
+        GetUpdatesAsync(offset, MainAllowedUpdates, cancellationToken);
+
+    public async Task<IReadOnlyList<TelegramGatewayUpdate>> GetUpdatesAsync(long offset, string allowedUpdates, CancellationToken cancellationToken)
     {
         using var client = CreateClient(settings.LongPollTimeoutSeconds + 10);
         var response = await client.GetFromJsonAsync<TelegramEnvelope<IReadOnlyList<TelegramGatewayUpdate>>>(
-            $"getUpdates?timeout={settings.LongPollTimeoutSeconds}&limit={Math.Clamp(settings.Limit, 1, 100)}&offset={offset}&allowed_updates=%5B%22message%22,%22callback_query%22,%22channel_post%22%5D", cancellationToken);
+            $"getUpdates?timeout={settings.LongPollTimeoutSeconds}&limit={Math.Clamp(settings.Limit, 1, 100)}&offset={offset}&allowed_updates={allowedUpdates}", cancellationToken);
         return response?.Ok == true ? response.Result ?? [] : [];
     }
+
+    /// <summary>Feature 197: who owns a business connection and whether the bot may reply through it.</summary>
+    public async Task<TelegramBusinessConnectionResult> GetBusinessConnectionAsync(string businessConnectionId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var content = JsonContent.Create(new { business_connection_id = businessConnectionId });
+            using var client = CreateClient();
+            using var response = await client.PostAsync("getBusinessConnection", content, cancellationToken);
+            if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500)
+                return new TelegramBusinessConnectionResult(null, Transient: true);
+            if (!response.IsSuccessStatusCode)
+                return new TelegramBusinessConnectionResult(null, Transient: false);
+            var envelope = await response.Content.ReadFromJsonAsync<TelegramEnvelope<TelegramBusinessConnection>>(cancellationToken: cancellationToken);
+            return new TelegramBusinessConnectionResult(envelope?.Ok == true ? envelope.Result : null, Transient: false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new TelegramBusinessConnectionResult(null, Transient: true);
+        }
+        catch (HttpRequestException)
+        {
+            return new TelegramBusinessConnectionResult(null, Transient: true);
+        }
+        catch (JsonException)
+        {
+            return new TelegramBusinessConnectionResult(null, Transient: true);
+        }
+    }
+
+    /// <summary>Feature 197: a text in a customer's chat with the business account, written as that account.</summary>
+    public Task<TelegramGatewayOperationResult> SendBusinessMessageAsync(
+        string businessConnectionId, long chatId, string text, string? parseMode, CancellationToken cancellationToken)
+    {
+        var payload = SendMessagePayload(chatId, text, parseMode, null);
+        payload["business_connection_id"] = businessConnectionId;
+        return PostOperationAsync<TelegramMessageResult>("sendMessage", payload, value => value?.MessageId?.ToString(CultureInfo.InvariantCulture), cancellationToken);
+    }
+
+    public Task<TelegramGatewayOperationResult> SendBusinessChatActionAsync(
+        string businessConnectionId, long chatId, string action, CancellationToken cancellationToken) =>
+        PostOperationAsync<bool>("sendChatAction", new { business_connection_id = businessConnectionId, chat_id = chatId, action }, _ => null, cancellationToken);
 
     public async Task DeleteWebhookAsync(CancellationToken cancellationToken)
     {
@@ -111,7 +178,8 @@ public sealed class TelegramApiClient(IHttpClientFactory factory, IOptions<Teleg
             using var client = CreateClient();
             using var response = await client.PostAsync(method, content, cancellationToken);
             if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
-                return new(false, ErrorCode: "RateLimited", RedactedError: "Telegram operation was rate limited.", RetryAfter: response.Headers.RetryAfter?.Delta);
+                return new(false, ErrorCode: "RateLimited", RedactedError: "Telegram operation was rate limited.",
+                    RetryAfter: response.Headers.RetryAfter?.Delta ?? await RetryAfterFromBodyAsync(response, cancellationToken));
             if (response.StatusCode is System.Net.HttpStatusCode.RequestTimeout or System.Net.HttpStatusCode.GatewayTimeout)
                 return new(false, ErrorCode: "Timeout", RedactedError: "Telegram operation timed out.");
             if ((int)response.StatusCode >= 500)
@@ -138,10 +206,27 @@ public sealed class TelegramApiClient(IHttpClientFactory factory, IOptions<Teleg
         }
     }
 
+    /// <summary>Telegram puts the wait of a 429 in <c>parameters.retry_after</c> (seconds).</summary>
+    private static async Task<TimeSpan?> RetryAfterFromBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+            return document.RootElement.TryGetProperty("parameters", out var parameters)
+                   && parameters.TryGetProperty("retry_after", out var seconds) && seconds.TryGetInt32(out var value) && value > 0
+                ? TimeSpan.FromSeconds(value)
+                : null;
+        }
+        catch (Exception exception) when (exception is JsonException or HttpRequestException)
+        {
+            return null;
+        }
+    }
+
     private HttpClient CreateClient(int? timeoutSeconds = null)
     {
         var client = factory.CreateClient("TelegramGateway.Telegram");
-        client.BaseAddress = new Uri($"https://api.telegram.org/bot{settings.BotToken}/", UriKind.Absolute);
+        client.BaseAddress = new Uri($"https://api.telegram.org/bot{botToken}/", UriKind.Absolute);
         client.Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds ?? settings.RequestTimeoutSeconds, 5, 180));
         return client;
     }
@@ -174,7 +259,11 @@ public sealed record TelegramGatewayUpdate(
     [property: JsonPropertyName("message")] TelegramGatewayMessage? Message = null,
     [property: JsonPropertyName("callback_query")] TelegramGatewayCallbackQuery? CallbackQuery = null,
     [property: JsonPropertyName("channel_post")] TelegramGatewayMessage? ChannelPost = null,
-    [property: JsonPropertyName("edited_channel_post")] TelegramGatewayMessage? EditedChannelPost = null);
+    [property: JsonPropertyName("edited_channel_post")] TelegramGatewayMessage? EditedChannelPost = null,
+    [property: JsonPropertyName("business_connection")] TelegramBusinessConnection? BusinessConnection = null,
+    [property: JsonPropertyName("business_message")] TelegramGatewayMessage? BusinessMessage = null,
+    [property: JsonPropertyName("edited_business_message")] TelegramGatewayMessage? EditedBusinessMessage = null,
+    [property: JsonPropertyName("deleted_business_messages")] TelegramBusinessMessagesDeleted? DeletedBusinessMessages = null);
 
 public sealed record TelegramGatewayMessage(
     [property: JsonPropertyName("message_id")] long MessageId,
@@ -183,12 +272,39 @@ public sealed record TelegramGatewayMessage(
     [property: JsonPropertyName("chat")] TelegramGatewayChat? Chat,
     [property: JsonPropertyName("date")] long Date,
     [property: JsonPropertyName("text")] string? Text,
-    [property: JsonPropertyName("caption")] string? Caption = null);
+    [property: JsonPropertyName("caption")] string? Caption = null,
+    [property: JsonPropertyName("business_connection_id")] string? BusinessConnectionId = null,
+    [property: JsonPropertyName("sender_business_bot")] TelegramGatewayUser? SenderBusinessBot = null);
 
 public sealed record TelegramGatewayUser(
     [property: JsonPropertyName("id")] long Id,
     [property: JsonPropertyName("username")] string? Username,
-    [property: JsonPropertyName("language_code")] string? LanguageCode);
+    [property: JsonPropertyName("language_code")] string? LanguageCode,
+    [property: JsonPropertyName("first_name")] string? FirstName = null,
+    [property: JsonPropertyName("is_bot")] bool IsBot = false);
+
+/// <summary>Feature 197: a Telegram Business account's connection to our bot.</summary>
+public sealed record TelegramBusinessConnection(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("user")] TelegramGatewayUser? User,
+    [property: JsonPropertyName("user_chat_id")] long UserChatId,
+    [property: JsonPropertyName("is_enabled")] bool IsEnabled,
+    [property: JsonPropertyName("rights")] TelegramBusinessBotRights? Rights = null,
+    [property: JsonPropertyName("can_reply")] bool? LegacyCanReply = null)
+{
+    /// <summary>Bot API 9 moved <c>can_reply</c> into <c>rights</c>; both shapes are read.</summary>
+    public bool CanReply => Rights?.CanReply ?? LegacyCanReply ?? false;
+}
+
+public sealed record TelegramBusinessBotRights([property: JsonPropertyName("can_reply")] bool? CanReply);
+
+public sealed record TelegramBusinessMessagesDeleted(
+    [property: JsonPropertyName("business_connection_id")] string BusinessConnectionId,
+    [property: JsonPropertyName("chat")] TelegramGatewayChat? Chat,
+    [property: JsonPropertyName("message_ids")] IReadOnlyList<long>? MessageIds);
+
+/// <param name="Transient">True when Telegram could not be asked now (network, 429, 5xx); try again later.</param>
+public sealed record TelegramBusinessConnectionResult(TelegramBusinessConnection? Connection, bool Transient);
 
 public sealed record TelegramGatewayChat(
     [property: JsonPropertyName("id")] long Id,

@@ -93,11 +93,15 @@ public sealed class ShareholderWorkerCycle(
             // BUG-126 follow-up: without the session the published list follows, a run cannot tell which shares are held
             // and would read all of them (and store under the day of the read); such a moment reads nothing.
             var knowsSession = publication.AfterSession is not null;
-            onlyWaiting = knowsSession && attempt.IsFollowUp && last is { Counts.Waiting: > 0, Slot: { } lastSlot } &&
+            // BUG-138: a follow-up whose last run was itself a follow-up of this slot and resolved no share stops the chain;
+            // the shares still waiting are left to the next session's read.
+            var idle = attempt.IsFollowUp && last is { Slot: { } previous } && previous > attempt.Slot &&
+                       last.Counts.Changed + last.Counts.Unchanged == 0;
+            onlyWaiting = !idle && knowsSession && attempt.IsFollowUp && last is { Counts.Waiting: > 0, Slot: { } lastSlot } &&
                           lastSlot >= attempt.Slot && last.Publication!.PublishedFor == publication.PublishedFor;
             // Change «partial-publication» (BUG-126): at a verify moment, the session the last run stored is read once more,
             // all shares, now that TSETMC has finished writing it; a part list stored in the evening is replaced.
-            if (!onlyWaiting && knowsSession && settings.Schedule.IsVerifySlot(attempt.Slot) &&
+            if (!onlyWaiting && !idle && knowsSession && settings.Schedule.IsVerifySlot(attempt.Slot) &&
                 !await runs.HasCompletedVerifyRunAsync(publication.PublishedFor, cancellationToken))
                 trigger = ShareholderSyncTrigger.Verify;
             else if (!onlyWaiting)

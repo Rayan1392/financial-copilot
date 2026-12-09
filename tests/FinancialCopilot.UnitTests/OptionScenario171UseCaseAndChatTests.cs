@@ -49,8 +49,8 @@ public sealed class OptionScenario171UseCaseAndChatTests
         Assert.NotEmpty(s.DaysToReach);
         Assert.All(s.Nodes.Where(node => node.Feasible && node.VolatilityShift == 0),
             node => Assert.True(node.ProfitLoss >= s.Minimum.ProfitLoss && node.ProfitLoss <= s.Maximum.ProfitLoss));
-        // A long call loses at most the premium plus the opening fee: 320 × 1,000 × (1 + 0.001).
-        Assert.Equal(-320_320m, s.Minimum.ProfitLoss);
+        // A long call loses at most the premium plus the opening fee: 320 × 1,000 × (1 + 0.00103), whole rial (BUG-137 fee).
+        Assert.Equal(-320_330m, s.Minimum.ProfitLoss);
         Assert.Single(s.BreakEvens);
         Assert.True(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: s).HasFigures());
     }
@@ -355,7 +355,7 @@ public sealed class OptionScenario171UseCaseAndChatTests
         Assert.Equal([7, 14, 73], line.Entries.Select(entry => entry.DayOffset));
         Assert.Equal(TradingDate.AddDays(7), line.Entries[0].Date);
         Assert.Equal("total_paid", s.Capital!.Basis);
-        Assert.Equal(320_320m, s.Capital.Amount);
+        Assert.Equal(320_330m, s.Capital.Amount);
         foreach (var entry in line.Entries)
         {
             var node = s.Nodes.Single(item => item.Move == 0.10m && item.DayOffset == entry.DayOffset && item.VolatilityShift == 0);
@@ -434,13 +434,13 @@ public sealed class OptionScenario171UseCaseAndChatTests
 
         var text = OptionAnalyticsTextComposer.Compose(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: s));
 
-        Assert.StartsWith("اگر اخابر 10٪ بالا برود (11,000 ریال)، 1 قرارداد ضمخا9021 (1,000 سهم) با 320,320 ریال هزینه:", text);
+        Assert.StartsWith("اگر اخابر 10٪ بالا برود (11,000 ریال)، 1 قرارداد ضمخا9021 (1,000 سهم) با 320,330 ریال هزینه:", text);
         var expiryWords = expiry.ProfitLoss > 0 ? "سود" : "زیان";
         Assert.Contains(FormattableString.Invariant($"در سررسید {Math.Abs(expiry.ProfitLoss):N0} ریال {expiryWords} ({Math.Abs(expiry.ProfitLossPercent) * 100:F1}٪)"), text);
         Assert.Contains("اگر تا 1405/09/15 برسد ", text);
         Assert.Contains("رسیدن به این قیمت دست‌کم 1 جلسهٔ معاملاتی طول می‌کشد، پس امروز شدنی نیست.", text);
         Assert.Contains("اگر قیمت سهم در سررسید 10,505 ریال یا کمتر باشد", text);
-        Assert.Contains("زیان کامل در سررسید: کل 320,320 ریال پرداختی از دست می‌رود.", text);
+        Assert.Contains("زیان کامل در سررسید: کل 320,330 ریال پرداختی از دست می‌رود.", text);
         Assert.Contains("اعمال خودکار نیست؛ بدون درخواست، قرارداد در سود هم ممکن است بدون اعمال منقضی شود.", text);
         Assert.Contains(OptionAnalyticsWording.SessionsNote, text);
         Assert.Contains(OptionAnalyticsWording.InfeasibleMark, text);
@@ -489,18 +489,18 @@ public sealed class OptionScenario171UseCaseAndChatTests
         var text = OptionAnalyticsTextComposer.Compose(new OptionAnalytics(OptionAnalytics.CurrentVersion, OptionAnalyticsKind.Scenario, Scenario: s));
 
         Assert.Equal((376m, "ask_fill"), (s.EntryPrice, s.EntryPriceSource));
-        Assert.Equal(new OptionScenarioCapitalView("total_paid", 376_376m), s.Capital);
+        Assert.Equal(new OptionScenarioCapitalView("total_paid", 376_387m), s.Capital);
         var line = Assert.Single(s.Headline!);
         // The payload keeps the price the P&L is valued at (1,533 × 1.1); answers show it as whole rial («1,686»).
         Assert.Equal(1_686.3m, line.UnderlyingPrice);
         Assert.Equal(4, line.MinimumSessions);
         Assert.Equal([7, 10], line.Entries.Select(entry => entry.DayOffset));
         Assert.All(line.Entries, entry => Assert.True(entry.Feasible));
-        Assert.StartsWith("اگر اخابر 10٪ بالا برود (1,686 ریال)، 1 قرارداد ضمخا9023 (1,000 سهم) با 376,376 ریال هزینه:", text);
+        Assert.StartsWith("اگر اخابر 10٪ بالا برود (1,686 ریال)، 1 قرارداد ضمخا9023 (1,000 سهم) با 376,387 ریال هزینه:", text);
         foreach (var entry in line.Entries)
         {
             Assert.Equal(decimal.Floor(entry.ProfitLoss), entry.ProfitLoss);
-            Assert.Equal(OptionScenarioPayloadMapper.PercentOf(entry.ProfitLoss, 376_376m), entry.ProfitLossPercent);
+            Assert.Equal(OptionScenarioPayloadMapper.PercentOf(entry.ProfitLoss, 376_387m), entry.ProfitLossPercent);
             var words = entry.ProfitLoss > 0 ? "سود" : "زیان";
             Assert.Contains(FormattableString.Invariant($"{Math.Abs(entry.ProfitLoss):N0} ریال {words} ({Math.Abs(entry.ProfitLossPercent) * 100:F1}٪)"), text);
         }

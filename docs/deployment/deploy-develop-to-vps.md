@@ -198,3 +198,51 @@ docker compose --env-file .env up -d --force-recreate
 
 Do not delete `/var/lib/financial-copilot/telegram-gateway`; removing it loses
 the durable Telegram offset and idempotency records.
+
+## Telegram support assistant (Feature 197)
+
+`@SapioAI_Support` answers customers through the help assistant (Feature 194) by way of the Business bot
+`@SapioSupportAIBot`. The gateway runs a second polling worker with its own token and its own state files; the API
+answers on `POST api/v1/telegram/support/messages` (gateway API key, path already in `AllowedPathPrefixes`). Two
+switches, both off by default:
+
+| Where | `.env` name | Meaning |
+|---|---|---|
+| Linode gateway | `TELEGRAM_SUPPORT_ENABLED` | the support worker polls Telegram |
+| Linode gateway | `TELEGRAM_SUPPORT_BOT_TOKEN` | token of `@SapioSupportAIBot` (secret, `.env` only) |
+| Linode gateway | `TELEGRAM_SUPPORT_OWNER_USER_ID` | numeric user id of `@SapioAI_Support` |
+| Iran API | `HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED` | the API answers support messages |
+| Iran API | `HELP_ASSISTANT_TELEGRAM_SUPPORT_DAILY_LIMIT_PER_CHAT` (20), `…_HUMAN_REPLY_PAUSE_HOURS` (12), `…_HISTORY_MINUTES` (60), `…_PUBLIC_SITE_URL` | limits and links |
+
+The API answer also needs the help assistant's model settings (`HELP_ASSISTANT_API_KEY`, provider, model). It
+shares the website helper's global daily budget; the website helper's own switch (`HELP_ASSISTANT_ENABLED`) can stay
+off.
+
+### Turning it on
+
+1. Release the API with this feature (the migration `AddTelegramSupportConversations` runs on start) and redeploy
+   the gateway image on Linode as above. With both switches off nothing changes.
+2. In `@BotFather`: `/mybots` → `@SapioSupportAIBot` → Bot Settings → **Business Mode** → On.
+3. On the phone signed in as `@SapioAI_Support`: Settings → Telegram Business → **Chatbots** → enter
+   `@SapioSupportAIBot`, allow **reply to messages**, choose which chats it may see (all except contacts is usual).
+   Telegram may require Telegram Premium on that account for Chatbots.
+4. Linode `/opt/financial-copilot-telegram-gateway/.env`: set the three `TELEGRAM_SUPPORT_*` values, then
+   `docker compose --env-file .env up -d --force-recreate`. The log shows the support worker starting; a bad token or
+   missing owner id stops only that worker with a startup error, never the main bot.
+5. Iran server `.env`: `HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED=true`, then `docker compose up -d api`.
+
+### Checks (from a second Telegram account)
+
+- A-1: «چطور اشتراک بخرم؟» to `@SapioAI_Support` → one answer in the same chat with working links to sapioai.ir.
+- A-2: a reply typed by a colleague on `@SapioAI_Support` → the AI stays silent in that chat for 12 hours; admin
+  `/admin?section=help-assistant&tab=telegram` shows «مکث (پاسخ همکار)».
+- A-3: a photo or voice message → no AI answer; the chat shows «نیاز به همکار».
+- A-4: «ادامهٔ پاسخ خودکار» in the admin tab → the next question is answered again.
+
+### Turning it off / rollback
+
+- Fast stop of answers: `HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED=false` + `docker compose up -d api` (the gateway
+  then sends nothing), or `TELEGRAM_SUPPORT_ENABLED=false` on Linode + recreate the gateway.
+- Full stop: in Telegram Business → Chatbots remove `@SapioSupportAIBot`. Customers then see only human replies.
+- Support state lives under `/var/lib/financial-copilot/telegram-gateway/support/`; do not delete it while the
+  worker runs.

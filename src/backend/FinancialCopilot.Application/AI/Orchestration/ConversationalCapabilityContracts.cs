@@ -100,6 +100,8 @@ public static class CapabilityExecutionRoutes
 
     // Feature 188 part B: the protective put hedge optimizer (V2, gate routed, one credit under the B.4.7 rule).
     public const string OptionHedge = "option_hedge";
+    // Feature 196 S2: contract selection and sizing over one underlying's chain (V2, gate routed, three credits).
+    public const string OptionSelection = "option_selection";
     // Change 077 «production-sales-quantity-chart»: monthly production and sales quantities (V2, gate routed).
     public const string ProductionSalesTrend = "production_sales_trend";
     // Feature 179: the monthly portfolio card of one fund (V2, gate routed).
@@ -126,7 +128,7 @@ public static class CapabilityExecutionRoutes
         FinancialStatementTable, FinancialStatementPeriodAnalysis, DisclosureListing,
         MonthlySalesQualityRanking, PsGaugeVisualization, PersonalizedInsightExplanation, IndustryRelativeValuation, FinancialStatementValueSearch,
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
-        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, OptionUnderlyings, OptionHedge, ProductionSalesTrend,
+        OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, OptionUnderlyings, OptionHedge, OptionSelection, ProductionSalesTrend,
         FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers,
         GreenValueMajorHolderBuyers, FundCategoryList, GreenValuationRanking
     };
@@ -388,6 +390,13 @@ public static class InitialConversationalCapabilityCatalog
             // The symbol is optional since 2026-12-08: «پوشش ریسک» alone gets the free how-to-ask question.
             [], [Slot("symbol", "symbol", false), Slot("metricSet", "metric-list", false)], false)
             with { GateRoutedOnly = true, RewriteHints = ["پوشش ریسک سهم", "هج سهم با اختیار فروش"] },
+        // Feature 196 S2: contract selection and sizing; side, expiries, money limits, scenario and goal travel in metricSet.
+        // Reached through the Semantic Intent Layer (options pack), never offered to the general interpretation.
+        Definition(OptionAnalyticsCapability.SelectionCode, CapabilityExecutionRoutes.OptionSelection, "summary", "option-selection",
+            [Alias("en", "option contract selection"), Alias("fa", "انتخاب و اندازهٔ قرارداد اختیار معامله")],
+            [Example("en", "which call of اهرم for a budget"), Example("fa", "با بودجهٔ ۲۰۰ میلیون تومان کدام اختیار خرید اهرم")],
+            [], [Slot("symbol", "symbol", false), Slot("metricSet", "metric-list", false)], false)
+            with { GateRoutedOnly = true },
         Definition(OptionAnalyticsCapability.UnderlyingsCode, CapabilityExecutionRoutes.OptionUnderlyings, "list", "option-underlyings",
             [Alias("en", "underlyings with options"), Alias("fa", "نمادهای دارای اختیار معامله")],
             [Example("en", "which symbols have put options"), Example("fa", "نمادهای دارای اختیار فروش")],
@@ -504,6 +513,8 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.OptionScreen => ["tsetmc_option_contracts", "tsetmc_option_order_book", "option_daily_analytics",
             "instrument_trading_states"],
         CapabilityExecutionRoutes.OptionUnderlyings => ["tsetmc_option_contracts", "tsetmc_option_order_book"],
+        CapabilityExecutionRoutes.OptionSelection => ["canonical_company_identity", "tsetmc_option_contracts", "tsetmc_option_order_book",
+            "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
         CapabilityExecutionRoutes.OptionHedge => ["canonical_company_identity", "tsetmc_option_contracts", "tsetmc_option_order_book",
             "adjusted_daily_prices", "risk_free_rates", "instrument_trading_states"],
         CapabilityExecutionRoutes.FundPortfolio => ["fund_monthly_portfolio_reports"],

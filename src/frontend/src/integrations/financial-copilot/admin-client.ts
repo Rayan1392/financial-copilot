@@ -1,5 +1,5 @@
 import type { AssistantContentResponse } from "@/lib/chat.functions";
-import { financialCopilotApi } from "./api-client";
+import { financialCopilotApi, financialCopilotBlob } from "./api-client";
 
 export type AdminUser = {
   userId: string;
@@ -109,6 +109,79 @@ export type AdminUserAnalyticsCube = {
   planSources: AdminUserAnalyticsPlanSource[];
 };
 export type AdminUserAnalyticsPlanSource = { plan: string; source: string; users: number };
+export type AdminCreditBuckets = { zero: number; low: number; medium: number; high: number };
+export type AdminCreditReportTotals = {
+  users: number;
+  unlimitedUsers: number;
+  remainingCredits: number;
+  averageCredits: number | null;
+  medianCredits: number | null;
+  usersWithoutCredit: number;
+  expiringWithin7Days: number;
+  loggedInWithin30Days: number;
+  tahlilAppUsers: number;
+  manualUsers: number;
+  buckets: AdminCreditBuckets;
+};
+export type AdminCreditPlanRow = Omit<AdminCreditReportTotals, "unlimitedUsers"> & {
+  planCode: string;
+  planName: string;
+  isUnlimited: boolean;
+};
+/** Remaining credit per plan (unlimited plans are counted as users but left out of every credit figure). */
+export type AdminCreditReport = {
+  asOfUtc: string;
+  reportingTimeZone: string;
+  totals: AdminCreditReportTotals;
+  plans: AdminCreditPlanRow[];
+  unlimitedPlanCodes: string[];
+};
+export type AdminCreditBucket = "zero" | "low" | "medium" | "high" | "unlimited";
+export type AdminCreditSort =
+  | "credit-asc"
+  | "credit-desc"
+  | "lastLogin-desc"
+  | "lastLogin-asc"
+  | "lastQuestion-desc"
+  | "lastQuestion-asc"
+  | "activation-desc";
+export type AdminCreditUsersQuery = {
+  pageSize?: number;
+  cursor?: string | null;
+  plan?: string;
+  source?: string;
+  creditBucket?: AdminCreditBucket | "";
+  lastLogin?: string;
+  search?: string;
+  sort?: AdminCreditSort;
+};
+export type AdminCreditUserItem = {
+  userId: string;
+  customerAccountId: string | null;
+  email: string | null;
+  displayName: string | null;
+  status: string;
+  planCode: string;
+  planSource: string | null;
+  isUnlimited: boolean;
+  hasWallet: boolean;
+  remainingCredits: number | null;
+  planCredits: number;
+  topUpCredits: number;
+  nextExpiryUtc: string | null;
+  lastSuccessfulLoginAtUtc: string | null;
+  lastLoginProviderCode: string | null;
+  lastQuestionAtUtc: string | null;
+  planEffectiveFromUtc: string | null;
+  lastExternalSyncAtUtc: string | null;
+};
+export type AdminCreditUsersPage = {
+  items: AdminCreditUserItem[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  totalMatches: number;
+  asOfUtc: string;
+};
 export type AdminUserSubscriptionSummary = {
   customerAccountId: string;
   accountType: string;
@@ -303,6 +376,92 @@ export type AdminConversationLogQuery = {
   fromUtc?: string;
   toUtc?: string;
   status?: AdminConversationLogStatus;
+  /** Feature 196: only turns the option question layer took part in, by its part. */
+  semanticIntent?: AdminSemanticIntentLogFilter;
+};
+/** Query string of the set values (empty strings and undefined are left out). */
+function adminSearchParams(query: Record<string, string | number | boolean | undefined | null>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
+  }
+  return params;
+}
+export type AdminSemanticIntentLogFilter = "any" | "fast_path" | "llm" | "fallback" | "shadow";
+/** Feature 196 task 10.1: one day × entry × chunked × shadow group of the option question layer's turn log. */
+export type AdminSemanticIntentDay = {
+  day: string;
+  entry: "Detector" | "Handover" | "FollowUp" | string;
+  chunked: boolean;
+  shadow: boolean;
+  turns: number;
+  llmCalls: number;
+  failedCalls: number;
+  fallbacks: number;
+  fastPaths: number;
+  latencyP50Milliseconds: number | null;
+  latencyP95Milliseconds: number | null;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  turnsWithoutCost: number;
+  hallucinatedFields: number;
+};
+export type AdminSemanticIntentSummary = {
+  mode: string;
+  canaryPercent: number;
+  fromDay: string;
+  toDay: string;
+  days: AdminSemanticIntentDay[];
+};
+export type AdminSemanticIntentTurn = {
+  id: string;
+  turnStartedAt: string;
+  conversationId: string | null;
+  correlationId: string;
+  queryHash: string;
+  mode: string;
+  shadow: boolean;
+  packCode: string | null;
+  entry: string;
+  outcome: string;
+  path: string;
+  llmCalls: number;
+  failedCalls: number;
+  chunks: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  estimatedCostUsd: number | null;
+  latencyMilliseconds: number;
+  schemaValid: boolean | null;
+  hallucinatedFields: number;
+  intentsAsked: number;
+  intentsExecuted: number;
+  primaryIntent: string | null;
+  primaryCapability: string | null;
+  fallbackReason: string | null;
+  lowConfidence: boolean;
+};
+export type AdminSemanticIntentTurnsPage = {
+  items: AdminSemanticIntentTurn[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+};
+export type AdminSemanticIntentSummaryQuery = {
+  fromDay?: string;
+  toDay?: string;
+  entry?: string;
+  shadow?: boolean;
+};
+export type AdminSemanticIntentTurnsQuery = {
+  page?: number;
+  pageSize?: number;
+  entry?: string;
+  path?: string;
+  outcome?: string;
+  shadow?: boolean;
+  fallback?: boolean;
 };
 /** What the actor ID resolves to in the active tenant; omitted by APIs older than this change. */
 export type AdminConversationLogActorKind = "User" | "ApiClient" | "Unknown";
@@ -502,6 +661,14 @@ export type FundPortfolioReview = {
   version: number;
 };
 
+function queryString(query: Record<string, unknown>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
+  }
+  return params.toString();
+}
+
 const json = (method: string, body?: unknown): RequestInit => ({
   method,
   headers: body === undefined ? undefined : { "Content-Type": "application/json" },
@@ -510,6 +677,17 @@ const json = (method: string, body?: unknown): RequestInit => ({
 
 export const adminApi = {
   userAnalytics: () => financialCopilotApi<AdminUserAnalyticsCube>("/api/v1/admin/users/analytics"),
+  creditReport: () =>
+    financialCopilotApi<AdminCreditReport>("/api/v1/admin/users/analytics/credits"),
+  creditUsers: (query: AdminCreditUsersQuery = {}) =>
+    financialCopilotApi<AdminCreditUsersPage>(
+      `/api/v1/admin/users/analytics/credits/users?${queryString(query)}`,
+    ),
+  /** The filtered credit list as CSV (at most 10,000 rows), fetched with the admin's token. */
+  creditUsersCsv: (query: AdminCreditUsersQuery = {}) =>
+    financialCopilotBlob(
+      `/api/v1/admin/users/analytics/credits/users.csv?${queryString({ ...query, cursor: null })}`,
+    ),
   subscriptionUsers: (planCode: string, query: AdminSubscriptionUsersQuery = {}) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {
@@ -548,6 +726,16 @@ export const adminApi = {
       { signal },
     );
   },
+  semanticIntentSummary: (query: AdminSemanticIntentSummaryQuery = {}, signal?: AbortSignal) =>
+    financialCopilotApi<AdminSemanticIntentSummary>(
+      `/api/v1/admin/ai/semantic-intent/summary?${adminSearchParams(query)}`,
+      { signal },
+    ),
+  semanticIntentTurns: (query: AdminSemanticIntentTurnsQuery = {}, signal?: AbortSignal) =>
+    financialCopilotApi<AdminSemanticIntentTurnsPage>(
+      `/api/v1/admin/ai/semantic-intent/turns?${adminSearchParams(query)}`,
+      { signal },
+    ),
   aiConversationLogTurn: (turnId: string) =>
     financialCopilotApi<AdminConversationLogTurn>(
       `/api/v1/admin/ai-conversation-logs/${encodeURIComponent(turnId)}`,

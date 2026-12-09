@@ -25,7 +25,13 @@ public enum OptionRowState
     /// <summary>There are orders, but fewer contracts than requested.</summary>
     NotFillable,
 
-    NoOrder
+    NoOrder,
+
+    /// <summary>
+    /// BUG-137: only orders that can never make sense (a put at or above its strike, a call at or above the share);
+    /// the row shows the quoted price and its volume but no measures.
+    /// </summary>
+    ImplausibleOrder
 }
 
 public static class OptionHighlights
@@ -126,7 +132,7 @@ public sealed record OptionComparison(
     /// 2: rows carry <see cref="OptionComparisonRow.TopVolume"/> and <see cref="OptionComparisonRow.TradedVolume"/>.
     /// 3: <see cref="RequestedExpiryDate"/>.
     /// </summary>
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     /// <summary>True when at least one row of any view exists; an answer without rows is not charged.</summary>
     public bool HasRows() => Views.Any(view => view.Expiries.Any(expiry => expiry.Rows.Count > 0));
@@ -219,6 +225,19 @@ public interface IOptionMarketSnapshotReader
 
     /// <summary>Symbols of underlyings that have at least one unexpired listed option.</summary>
     Task<IReadOnlyList<string>> ListUnderlyingSymbolsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// BUG-140: whether <paramref name="name"/> (instrument symbol or company TSE symbol, normalized) is an underlying with
+    /// an unexpired listed option. The list above shows one name per underlying (a Latin TSE symbol such as «BMLT» for
+    /// «وبملت»), so readers that know both names override this.
+    /// </summary>
+    async Task<bool> IsListedUnderlyingAsync(string name, CancellationToken cancellationToken)
+    {
+        var wanted = FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(name);
+        if (wanted.Length == 0) return false;
+        var symbols = await ListUnderlyingSymbolsAsync(cancellationToken);
+        return symbols.Any(symbol => FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(symbol) == wanted);
+    }
 
     /// <summary>Daily closing prices of the underlying, oldest first, at most <paramref name="days"/> trading days.</summary>
     Task<IReadOnlyList<decimal>> GetUnderlyingDailyClosesAsync(

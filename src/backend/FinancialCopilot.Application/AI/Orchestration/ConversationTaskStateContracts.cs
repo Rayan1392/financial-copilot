@@ -175,7 +175,8 @@ public sealed class ConversationDialogueGate(
     IMajorShareholdersMatcher? majorShareholdersMatcher = null,
     IShareholderHoldingsMatcher? shareholderHoldingsMatcher = null,
     IGreenValueBuyersMatcher? greenValueBuyersMatcher = null,
-    IFundCategoryMatcher? fundCategoryMatcher = null) : IConversationDialogueGate
+    IFundCategoryMatcher? fundCategoryMatcher = null,
+    FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentCoordinator? semanticIntent = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -228,25 +229,22 @@ public sealed class ConversationDialogueGate(
             ? await TryMatchOptionAnalyticsAsync(request, scope, cancellationToken)
             : null;
         var optionRequest = otherRules && gaugeRequest is null && analyticsRequest is null ? TryMatchOptionComparison(request) : null;
+        // Feature 196: the Semantic Intent Layer reads option questions the fixed rules cannot (or read only in part).
+        // Off: nothing runs. Shadow: a reading is queued and today's route answers. Canary/Primary: an executable primary
+        // step replaces the request; a simple question a fixed rule matched keeps the fixed rule (fast path).
+        var intentDecision = isV2 && otherRules && gaugeRequest is null && !secondAttempt
+            ? await DecideSemanticIntentAsync(request, scope, analyticsRequest is not null || optionRequest is not null, handover: false, cancellationToken)
+            : null;
+        if (intentDecision is { Decides: true } &&
+            await RouteSemanticIntentAsync(intentDecision, analyticsRequest, optionRequest, cancellationToken) is { } intentRoute)
+        {
+            analyticsRequest = intentRoute.Analytics;
+            optionRequest = intentRoute.Comparison;
+        }
         // A question that names one option contract («ضمخا9021») is about that contract's underlying:
         // the entity resolver knows companies, not contracts, so the contract is looked up here.
-        if (optionRequest?.CompanyText is { } optionText && optionMarket is not null && optionText.Any(char.IsAsciiDigit) &&
-            await optionMarket.FindContractAsync(optionText, cancellationToken) is { } optionContract)
-        {
-            optionRequest = optionRequest with
-            {
-                CompanyText = optionContract.UnderlyingSymbol,
-                ContractSymbol = optionContract.ContractSymbol,
-                ExpiryDate = optionContract.ExpiryDate,
-                ExpiryMonth = null,
-                NearestExpiryOnly = false,
-                View = optionContract.Side == FinancialCopilot.Application.FinancialData.Options.OptionSide.Put
-                    ? FinancialCopilot.Application.FinancialData.Options.OptionComparisonView.Put
-                    : optionRequest.View == FinancialCopilot.Application.FinancialData.Options.OptionComparisonView.Put
-                        ? FinancialCopilot.Application.FinancialData.Options.OptionComparisonView.Call
-                        : optionRequest.View
-            };
-        }
+        if (optionRequest is not null)
+            optionRequest = await WithOptionContractAsync(optionRequest, cancellationToken);
         // Change 077 «production-sales-quantity-chart»: a «تولید» question, tried before the sales trend rules below.
         var productionRequest = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
                                 productionSalesMatcher is not null && capabilityRegistry is not null
@@ -343,6 +341,34 @@ public sealed class ConversationDialogueGate(
             holdersMatch = fallbackMatch;
             interpretation = FundHoldersIntentRules.BuildInterpretation(request.Message, fallbackMatch, capabilityRegistry.Version);
         }
+        // Feature 196 (OQ-461): the general interpretation handed the turn to the options pack.
+        if (isV2 && earlyInterpretation is null && capabilityRegistry is not null &&
+            interpretation.CapabilityCandidates.FirstOrDefault()?.CapabilityCode ==
+            FinancialCopilot.Application.AI.SemanticIntent.Packs.Options.OptionsDomainHandover.Code)
+        {
+            // BUG-140 (OQ-464): one model reading per turn. When the detector entry already read (or queued) this message,
+            // the handover uses that reading instead of calling the model again.
+            if (intentDecision is not { Outcome: FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOutcome.Planned or
+                    FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOutcome.ShadowQueued })
+                intentDecision = await DecideSemanticIntentAsync(request, scope, gateMatched: false, handover: true, cancellationToken);
+            var handed = intentDecision is { Decides: true }
+                ? await RouteSemanticIntentAsync(intentDecision, null, null, cancellationToken)
+                : null;
+            var handedComparison = handed?.Comparison is { } comparison ? await WithOptionContractAsync(comparison, cancellationToken) : null;
+            interpretation = handed?.Analytics is { } handedAnalytics
+                ? OptionAnalyticsIntentRules.BuildInterpretation(request.Message, handedAnalytics, capabilityRegistry.Version)
+                : handedComparison is not null
+                    ? OptionComparisonIntentRules.BuildInterpretation(request.Message, handedComparison, capabilityRegistry.Version)
+                    : interpreter.Interpret(request.Message, grounding);
+            if (handed is not null)
+            {
+                earlyInterpretation = interpretation;
+                // BUG-140: the handed request is this turn's option request, so its inputs (the selection spec: capital,
+                // months, shares) travel in the frame exactly as on the detector path.
+                analyticsRequest = handed.Value.Analytics;
+                optionRequest = handedComparison;
+            }
+        }
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
         var detectedCapability = request.Context?.InsightEventId is not null
             ? "personalized_insight_explanation"
@@ -414,7 +440,8 @@ public sealed class ConversationDialogueGate(
             entity = await KeepCardCandidatesAsync(cardTypo, cancellationToken);
         // Feature 178 slice 2 (requirements 7–10): one rewrite when the question was not understood. It runs before
         // any task state is written, so only the turn that is finally answered changes the conversation's state.
-        if (isV2 && !secondAttempt && snapshot is not null &&
+        // Feature 196: the rewrite is not used for an option question the layer planned (it squeezed it into the table, W2).
+        if (isV2 && !secondAttempt && snapshot is not null && intentDecision is not { Decides: true } &&
             SecondAttemptReason(request, earlyInterpretation, hybridResult, capability, entity, active, interpretation, grounding) is { } secondAttemptReason)
         {
             // Feature 189: the gate-routed answers available now are offered to the rewrite; their fixed rules decide.
@@ -982,6 +1009,99 @@ public sealed class ConversationDialogueGate(
     /// Option comparison (Feature 168, V2): an explicit option question while OptionAnswers:Enabled is on.
     /// Otherwise the message keeps today's routing.
     /// </summary>
+    /// <summary>
+    /// A question that names one option contract («ضمخا9021») is about that contract's underlying: the entity resolver
+    /// knows companies, not contracts, so the contract is looked up here.
+    /// </summary>
+    private async Task<OptionComparisonRequest> WithOptionContractAsync(OptionComparisonRequest optionRequest, CancellationToken cancellationToken)
+    {
+        if (optionRequest.CompanyText is not { } optionText || optionMarket is null || !optionText.Any(char.IsAsciiDigit) ||
+            await optionMarket.FindContractAsync(optionText, cancellationToken) is not { } optionContract)
+            return optionRequest;
+        return optionRequest with
+        {
+            CompanyText = optionContract.UnderlyingSymbol,
+            ContractSymbol = optionContract.ContractSymbol,
+            ExpiryDate = optionContract.ExpiryDate,
+            ExpiryMonth = null,
+            NearestExpiryOnly = false,
+            View = optionContract.Side == FinancialCopilot.Application.FinancialData.Options.OptionSide.Put
+                ? FinancialCopilot.Application.FinancialData.Options.OptionComparisonView.Put
+                : optionRequest.View == FinancialCopilot.Application.FinancialData.Options.OptionComparisonView.Put
+                    ? FinancialCopilot.Application.FinancialData.Options.OptionComparisonView.Call
+                    : optionRequest.View
+        };
+    }
+
+    /// <summary>Feature 196: runs the layer for this turn with the active option task as the previous frame.</summary>
+    private async Task<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentDecision?> DecideSemanticIntentAsync(
+        AiQueryRequest request, ConversationTaskStateScope scope, bool gateMatched, bool handover, CancellationToken cancellationToken)
+    {
+        if (semanticIntent is null || semanticIntent.Mode == FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentMode.Off ||
+            capabilityRegistry is null || request.Context?.InsightEventId is not null || !string.IsNullOrWhiteSpace(request.SuggestedActionId))
+            return null;
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        var frame = FinancialCopilot.Application.AI.SemanticIntent.Packs.Options.OptionDecisionFrame.FromTaskState(
+            active?.ActiveCapability,
+            active?.FindSlot(QuerySlotType.CompanyOrSymbol)?.Value,
+            active?.FindSlot(QuerySlotType.MetricSet)?.Value);
+        var turn = new FinancialCopilot.Application.AI.SemanticIntent.IntentTurnContext(
+            request.OriginalUserMessage ?? request.Message,
+            request.CorrelationId,
+            request.TenantId,
+            request.ActorId,
+            DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime),
+            active?.ActiveCapability,
+            frame?.Text,
+            gateMatched,
+            handover,
+            scope.ConversationId,
+            timeProvider.GetUtcNow());
+        return await semanticIntent.DecideAsync(turn, cancellationToken);
+    }
+
+    /// <summary>
+    /// Feature 196: the request of the plan's primary step when it can run now (its switch on, its subject listed); null
+    /// keeps today's route. A fixed rule that already matched the same answer keeps its own request (its fields win).
+    /// Only the primary step runs in slice 1; the rest stay in the plan and the log (slice 2 renders them).
+    /// </summary>
+    private async Task<(OptionAnalyticsRequest? Analytics, OptionComparisonRequest? Comparison)?> RouteSemanticIntentAsync(
+        FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentDecision decision,
+        OptionAnalyticsRequest? gateAnalytics,
+        OptionComparisonRequest? gateComparison,
+        CancellationToken cancellationToken)
+    {
+        if (decision.Analysis?.Plan.PrimaryStep is not
+            {
+                Status: FinancialCopilot.Application.AI.SemanticIntent.IntentStepStatus.Execute,
+                Payload: FinancialCopilot.Application.AI.SemanticIntent.Packs.Options.OptionStepPayload payload,
+                CapabilityCode: { } code
+            } || capabilityRegistry?.Find(code) is not { } definition || capabilityAvailability is null ||
+            !capabilityAvailability.EvaluateForV2(definition.ExecutionRoute, code).IsAvailable)
+            return null;
+        if (gateAnalytics?.CapabilityCode == code || gateComparison is not null && code == OptionComparisonCapability.Code)
+            return (gateAnalytics, gateComparison);
+        if (payload.Comparison is { } comparison)
+            return (null, comparison);
+        if (payload.Analytics is not { } analytics || optionMarket is null)
+            return null;
+        switch (analytics.Kind)
+        {
+            case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.ContractAnalysis:
+            case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Scenario:
+                return await WithListedContractAsync(analytics, analytics.SubjectText, cancellationToken) is { } listed ? (listed, null) : null;
+            case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Volatility:
+            case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Selection:
+                return await HasListedOptionsAsync(analytics.SubjectText, cancellationToken) ? (analytics, null) : null;
+            case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Screen:
+                return analytics.SubjectText.Length == 0 || await HasListedOptionsAsync(analytics.SubjectText, cancellationToken)
+                    ? (analytics, null)
+                    : null;
+            default:
+                return (analytics, null);
+        }
+    }
+
     private OptionComparisonRequest? TryMatchOptionComparison(AiQueryRequest request) =>
         capabilityRegistry is null || capabilityAvailability is null || request.Context?.InsightEventId is not null ||
         !capabilityAvailability.EvaluateForV2(CapabilityExecutionRoutes.OptionComparison, OptionComparisonCapability.Code).IsAvailable
@@ -1122,6 +1242,7 @@ public sealed class ConversationDialogueGate(
                 : null;
         }
 
+        followUp ??= OptionHedgeIntentRules.TryMatchFollowUpNaming(request.Message, underlying);
         return followUp is null ? null : OptionHedgeIntentRules.ToRequest(underlying, earlier.FollowedBy(followUp));
     }
 
@@ -1134,9 +1255,8 @@ public sealed class ConversationDialogueGate(
 
     private async Task<bool> HasListedOptionsAsync(string subject, CancellationToken cancellationToken)
     {
-        var wanted = FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(subject);
-        var underlyings = await optionMarket!.ListUnderlyingSymbolsAsync(cancellationToken);
-        return underlyings.Any(symbol => FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(symbol) == wanted);
+        // BUG-140: by either name; many underlyings carry a Latin TSE symbol («BMLT» for «وبملت»).
+        return await optionMarket!.IsListedUnderlyingAsync(subject, cancellationToken);
     }
 
     private QueryInterpretation? TryInterpretPeerComparison(AiQueryRequest request)

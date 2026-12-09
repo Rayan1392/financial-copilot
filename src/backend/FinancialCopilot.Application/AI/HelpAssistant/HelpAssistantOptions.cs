@@ -38,12 +38,25 @@ public sealed class HelpAssistantOptions
     /// <summary>Salt of the stored user key hash; empty is allowed (the hash then only hides the raw id from casual reads).</summary>
     public string UserKeySalt { get; set; } = string.Empty;
 
+    /// <summary>Feature 197: the official Telegram support account (Business bot); its own switch, same model settings.</summary>
+    public HelpAssistantTelegramSupportOptions TelegramSupport { get; set; } = new();
+
     public bool HasFallback => Fallback.IsConfigured;
+
+    /// <summary>Feature 197 FR-3: web and mobile follow <see cref="Enabled"/>; Telegram support follows its own switch only.</summary>
+    public bool IsChannelEnabled(string channel) =>
+        channel == HelpChannels.TelegramSupport ? TelegramSupport.Enabled : Enabled;
+
+    /// <summary>Free answers per asker and Tehran day on the channel.</summary>
+    public int DailyLimitFor(string channel) =>
+        channel == HelpChannels.TelegramSupport ? TelegramSupport.DailyLimitPerChat : DailyLimitPerUser;
 
     /// <summary>Fails start-up on a wrong value, but only while the helper is on, so an unused section never blocks a deploy.</summary>
     public void Validate()
     {
-        if (!Enabled)
+        if (TelegramSupport.Enabled)
+            TelegramSupport.Validate();
+        if (!Enabled && !TelegramSupport.Enabled)
             return;
         Primary.Validate("HelpAssistant:Primary", required: true);
         Fallback.Validate("HelpAssistant:Fallback", required: false);
@@ -66,10 +79,50 @@ public sealed class HelpAssistantOptions
     }
 }
 
+/// <summary>Feature 197 settings of the Telegram support channel («پشتیبان هوشمند تلگرام»). Off by default.</summary>
+public sealed class HelpAssistantTelegramSupportOptions
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>AI answers per Telegram chat and Tehran day (Gate A Q5).</summary>
+    public int DailyLimitPerChat { get; set; } = 20;
+
+    /// <summary>AI answers per chat per minute, a guard against loops and floods.</summary>
+    public int BurstPerMinute { get; set; } = 5;
+
+    /// <summary>A human agent's message in the chat pauses AI there for this long, renewed per message (Gate A Q2).</summary>
+    public int HumanReplyPauseHours { get; set; } = 12;
+
+    /// <summary>Earlier exchanges older than this are not context any more (Gate A Q8).</summary>
+    public int HistoryMinutes { get; set; } = 60;
+
+    /// <summary>Address that the answer's /paths link to.</summary>
+    public string PublicSiteUrl { get; set; } = "https://sapioai.ir";
+
+    public TimeSpan HumanReplyPause => TimeSpan.FromHours(HumanReplyPauseHours);
+    public TimeSpan HistoryWindow => TimeSpan.FromMinutes(HistoryMinutes);
+
+    internal void Validate()
+    {
+        Check(DailyLimitPerChat, 0, 1000, nameof(DailyLimitPerChat));
+        Check(BurstPerMinute, 1, 60, nameof(BurstPerMinute));
+        Check(HumanReplyPauseHours, 1, 24 * 30, nameof(HumanReplyPauseHours));
+        Check(HistoryMinutes, 1, 24 * 60, nameof(HistoryMinutes));
+        if (!Uri.TryCreate(PublicSiteUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.AbsolutePath != "/")
+            throw new InvalidOperationException("HelpAssistant:TelegramSupport:PublicSiteUrl must be an absolute https site root.");
+    }
+
+    private static void Check(int value, int min, int max, string name)
+    {
+        if (value < min || value > max)
+            throw new InvalidOperationException($"HelpAssistant:TelegramSupport:{name} must be between {min} and {max}.");
+    }
+}
+
 /// <summary>One model of the helper: provider family, address, key and model name. All of it is configuration.</summary>
 public sealed class HelpAssistantModelOptions
 {
-    /// <summary><see cref="HelpAssistantProviders"/>: OpenAI, Gemini or OpenAICompatible (any Chat Completions service).</summary>
+    /// <summary><see cref="HelpAssistantProviders"/>: OpenAI, Gemini, OpenAICompatible (any Chat Completions service) or Arvan.</summary>
     public string Provider { get; set; } = string.Empty;
 
     /// <summary>Empty = the provider's public address (<see cref="HelpAssistantProviders.DefaultBaseUrl"/>).</summary>
@@ -116,7 +169,30 @@ public static class HelpAssistantProviders
     public const string Gemini = "Gemini";
     public const string OpenAICompatible = "OpenAICompatible";
 
-    public static IReadOnlyList<string> All { get; } = [OpenAI, Gemini, OpenAICompatible];
+    /// <summary>Feature 195: ArvanCloud AI gateway (Responses API, <c>Authorization: apikey</c>).</summary>
+    public const string Arvan = "Arvan";
+
+    public static IReadOnlyList<string> All { get; } = [OpenAI, Gemini, OpenAICompatible, Arvan];
+
+    /// <summary>Providers asked through the Responses API (<c>/responses</c>) rather than Chat Completions.</summary>
+    public static bool UsesResponsesApi(string? provider) => provider is OpenAI or Arvan;
+
+    /// <summary>The Authorization scheme of the provider: ArvanCloud wants <c>apikey</c>, the rest <c>Bearer</c>.</summary>
+    public static string AuthScheme(string? provider) => provider == Arvan ? "apikey" : "Bearer";
+
+    /// <summary>
+    /// Feature 195 (FR-2, FR-9): ArvanCloud spells the OpenAI models its own way; the configured logical name is
+    /// translated so HELP_ASSISTANT_MODEL=gpt-6-luna works on both providers. Other names are sent unchanged.
+    /// </summary>
+    public static string ProviderModelName(string? provider, string model) =>
+        provider == Arvan
+            ? model.Trim().ToLowerInvariant() switch
+            {
+                "gpt-6-luna" => "GPT-6-Luna",
+                "gpt-6.2-sol" => "GPT-6.2-Sol",
+                _ => model.Trim()
+            }
+            : model.Trim();
 
     public static bool IsKnown(string? provider) => provider is not null && All.Contains(provider, StringComparer.Ordinal);
 
@@ -125,6 +201,7 @@ public static class HelpAssistantProviders
     {
         OpenAI => "https://api.openai.com/v1/",
         Gemini => "https://generativelanguage.googleapis.com/v1beta/openai/",
+        Arvan => "https://api.arvancloudai.ir/v1/",
         _ => null
     };
 }

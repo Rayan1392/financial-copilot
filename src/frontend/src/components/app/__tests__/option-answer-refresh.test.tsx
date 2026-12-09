@@ -36,6 +36,7 @@ import {
 
 const api = vi.hoisted(() => ({
   refreshOptionAnswer: vi.fn(),
+  recalculateOptionSelection: vi.fn(),
   getChatCapabilityAvailability: vi.fn(),
 }));
 

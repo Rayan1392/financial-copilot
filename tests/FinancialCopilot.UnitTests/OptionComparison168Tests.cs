@@ -45,12 +45,13 @@ public sealed class OptionComparison168Tests
 
         var row = Rows(comparison, OptionComparisonView.Call).Single();
 
-        Assert.Equal(1545.044m, row.EffectivePurchaseCost);
+        // Trade fee 0.103% since BUG-137.
+        Assert.Equal(1545.06032m, row.EffectivePurchaseCost);
         Assert.Equal(0.038m, Math.Round(row.BreakEvenDistance!.Value, 3));
         Assert.Equal(489m, row.IntrinsicValue);
         Assert.Equal(55m, row.TimeValue);
         Assert.Equal(2.74m, Math.Round(row.Leverage!.Value, 2));
-        Assert.Equal(544.544m * 1000, row.CashNow);
+        Assert.Equal(544.56032m * 1000, row.CashNow);
         Assert.Equal(1000.5m * 1000, row.CashAtExpiry);
         Assert.Equal(55m / 1000 * 365 / 11, row.ImpliedAnnualRate);
     }
@@ -128,9 +129,9 @@ public sealed class OptionComparison168Tests
     // ── Put and covered call (AC-13, AC-14) ──────────────────────────────────
 
     [Theory]
-    [InlineData("IRO1MKBT0001", 1372.28)]
-    [InlineData("IRT1AHRM0001", 1379.28)]
-    [InlineData("", 1372.28)]
+    [InlineData("IRO1MKBT0001", 1372.2794)]
+    [InlineData("IRT1AHRM0001", 1379.2794)]
+    [InlineData("", 1372.2794)]
     public void PutSalePrice_PaysTheTransferTaxOnSharesOnly(string underlyingIsin, double expected)
     {
         var comparison = Build(1489, underlyingIsin, Put("طمخا9025", 1400, Levels((0, 0, 20, 10))));
@@ -138,7 +139,7 @@ public sealed class OptionComparison168Tests
         var row = Rows(comparison, OptionComparisonView.Put).Single();
 
         Assert.Equal((decimal)expected, row.EffectiveSalePrice);
-        Assert.Equal(20.02m / 1489, row.ProtectionCost);
+        Assert.Equal(20.0206m / 1489, row.ProtectionCost);
         Assert.Equal(underlyingIsin.Length == 0 ? OptionUnderlyingClass.Unknown
             : underlyingIsin.StartsWith("IRT") ? OptionUnderlyingClass.FundUnit : OptionUnderlyingClass.Share, comparison.UnderlyingClass);
     }
@@ -151,7 +152,7 @@ public sealed class OptionComparison168Tests
 
         var row = Rows(comparison, OptionComparisonView.CoveredCall).Single();
 
-        Assert.Equal(119.88m, row.PremiumIncome);
+        Assert.Equal(119.8764m, row.PremiumIncome);
         Assert.Equal(0.082m, Math.Round(row.YieldIfExercised!.Value, 3));
         Assert.Equal(0.081m, Math.Round(row.YieldIfNotExercised!.Value, 3));
         Assert.Equal(row.YieldIfExercised * 365 / 30, row.YieldIfExercisedAnnualized);
@@ -338,7 +339,7 @@ public sealed class OptionComparison168Tests
     [Fact]
     public void Settings_DefaultToTheNamedFeeSource_AndRejectBadValues()
     {
-        Assert.Equal(new OptionFeeRates(0.001m, 0.0005m, 0.005m), Options.Fees);
+        Assert.Equal(new OptionFeeRates(0.00103m, 0.0005m, 0.005m), Options.Fees);
         Assert.False(Options.Enabled);
         Assert.Null(Options.RiskFreeAnnualRate);
         Assert.True(Options.IsValid(out _));
@@ -434,7 +435,7 @@ public sealed class OptionComparison168Tests
         Assert.Contains("کمترین هزینهٔ مؤثر: ضمخا9019", text);
         Assert.Contains("بدون سفارش یا با حجم ناکافی: 1 قرارداد", text);
         Assert.Contains(OptionComparisonWording.CallNote, text);
-        Assert.Contains("کارمزدها: معامله 0.10٪، اعمال 0.05٪.", text);
+        Assert.Contains("کارمزدها: معامله 0.103٪، اعمال 0.05٪.", text);
         Assert.Contains("زمان عمق سفارش: 1405/09/07 10:00", text);
         Assert.EndsWith(OptionComparisonWording.AdviceNote, text);
     }

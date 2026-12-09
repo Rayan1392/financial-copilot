@@ -1,9 +1,11 @@
 import type { OptionHedgeAnalysis } from "@/lib/chat/option-hedge";
+import type { OptionSelectionAnalysis } from "@/lib/chat/option-selection";
 import type { OptionUnderlyingsAnalysis } from "@/lib/chat/option-underlyings";
 import {
   formatOptionDate,
   formatOptionDistance,
   formatOptionMoney,
+  formatOptionFeePercent,
   formatOptionPercent,
 } from "@/lib/chat/option-comparison";
 import { toPersianNumerals } from "@/lib/format/persian";
@@ -21,7 +23,8 @@ export type OptionAnalyticsKind =
   | "Scenario"
   | "Screen"
   | "Underlyings"
-  | "Hedge";
+  | "Hedge"
+  | "Selection";
 export type OptionAnalyticsSide = "Call" | "Put";
 
 /** A figure the server may leave out; `missing` / `solverFailure` say why (snake_case codes). */
@@ -302,6 +305,8 @@ export interface OptionAnalytics {
   underlyings?: OptionUnderlyingsAnalysis | null;
   /* Version 7 (Feature 188 part B): the protective put hedge. */
   hedge?: OptionHedgeAnalysis | null;
+  /* Version 8 (Feature 196): contract selection, sizing and scenarios. */
+  selection?: OptionSelectionAnalysis | null;
 }
 
 // ── Screen payload (Feature 172; the server's OptionScreenAnalysis) ───────────────────────────────────────────────
@@ -726,6 +731,8 @@ export function hasOptionAnalyticsCard(
     return Boolean(data.underlyings && data.underlyings.rows.length > 0);
   // Feature 188 part B: an empty case still draws its card (the reason and the contract table).
   if (data.kind === "Hedge") return Boolean(data.hedge);
+  // Feature 196: shown only when contracts were compared; otherwise the text answer says why.
+  if (data.kind === "Selection") return Boolean(data.selection && data.selection.rows.length > 0);
   return false;
 }
 
@@ -788,12 +795,12 @@ export function optionAnalyticsFeesText(
   side?: OptionAnalyticsSide,
 ): string {
   const parts = [
-    `معامله ${formatOptionPercent(inputs.fees.trade, 2)}`,
-    `اعمال ${formatOptionPercent(inputs.fees.exercise, 2)}`,
+    `معامله ${formatOptionFeePercent(inputs.fees.trade)}`,
+    `اعمال ${formatOptionFeePercent(inputs.fees.exercise)}`,
   ];
   if (side === "Put") {
     const tax = inputs.underlyingClass === "FundUnit" ? 0 : inputs.fees.shareTransferTax;
-    parts.push(`مالیات نقل‌وانتقال ${formatOptionPercent(tax, 2)}`);
+    parts.push(`مالیات نقل‌وانتقال ${formatOptionFeePercent(tax)}`);
   }
   return `${OPTION_ANALYTICS_LABEL.fees}: ${parts.join("، ")}`;
 }

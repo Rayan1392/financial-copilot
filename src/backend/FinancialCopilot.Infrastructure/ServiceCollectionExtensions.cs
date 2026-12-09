@@ -467,7 +467,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.InAppMessages.ISystemMessagePublisher, EfCoreSystemMessageStore>();
         services.AddScoped<InAppMessageUseCases>();
         services.AddScoped<IAdminChatHistoryQueries, EfCoreAdminChatHistoryQueries>();
+        services.AddScoped<AdminUserLookup>();
         services.AddScoped<IAdminConversationLogQueries, EfCoreAdminConversationLogQueries>();
+        services.AddScoped<IAdminHelpAssistantReviewQueries, EfCoreAdminHelpAssistantReviewQueries>();
+        services.AddScoped<IAdminTelegramSupportQueries, EfCoreAdminTelegramSupportQueries>();
+        services.AddScoped(provider => new ManageSupportConversation(
+            provider.GetRequiredService<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository>(),
+            provider.GetService<TimeProvider>()));
         // The API host replaces this with its configured API key clients.
         services.TryAddSingleton<IApiClientDirectory, EmptyApiClientDirectory>();
 
@@ -616,7 +622,18 @@ public static class ServiceCollectionExtensions
                     options.Abravran.Temperature is >= 0 and <= 2,
                 "AiProvider:Abravran MaxTokens must be positive and Temperature must be between 0 and 2.")
             .ValidateOnStart();
+        // Feature 195: route of the OpenAI models (AI_MODEL_ROUTE_PROVIDER); "OpenAI" keeps today's behaviour.
+        services
+            .AddOptions<AiModelRoutesOptions>()
+            .Bind(configuration.GetSection(AiModelRoutesOptions.SectionName))
+            .Validate(
+                options => KnownRouteProvider(configuration, options.RoutedProvider) &&
+                    KnownRouteProvider(configuration, options.ResolvedFallbackProvider),
+                "AiModelRoutes:Provider and AiModelRoutes:FallbackProvider must name OpenAI or a provider registered in " +
+                "AiModelProviders:Providers with Adapter OpenAIResponses.")
+            .ValidateOnStart();
         services.AddSingleton<IAiModelProviderRoutingPolicy, ConfiguredAiProviderRoutingPolicy>();
+        services.AddHostedService<AiModelRouteStartupLogger>();
         services.AddSingleton<IAiExecutionUsageAccumulator, InMemoryAiExecutionUsageAccumulator>();
 
         services
@@ -747,6 +764,40 @@ public static class ServiceCollectionExtensions
                     provider.GetRequiredService<IHttpClientFactory>().CreateClient("OpenAiHostedAiModelTransport")),
                 provider.GetRequiredService<TimeProvider>());
         });
+        // Feature 195: every other Responses-compatible gateway (e.g. ArvanCloud) reuses the OpenAI transport with its
+        // own endpoint, Authorization scheme, key and model names. Disabled when its key is missing (AC-8).
+        services.AddHttpClient(ResponsesGatewayHttpClientName);
+        foreach (var gateway in ResponsesGatewayRegistrations(configuration))
+        {
+            var providerKey = gateway.ProviderKey;
+            services.AddSingleton<IAiModelClient>(provider =>
+            {
+                var registration = ResponsesGatewayRegistrations(provider.GetRequiredService<IConfiguration>())
+                    .First(item => string.Equals(item.ProviderKey, providerKey, StringComparison.OrdinalIgnoreCase));
+                var apiKey = ResolveRegistrationKey(registration);
+                var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(ResponsesGatewayHttpClientName);
+                if (registration.Endpoint is not null)
+                    client.BaseAddress = new Uri(EnsureTrailingSlash(registration.Endpoint), UriKind.Absolute);
+                client.Timeout = TimeSpan.FromSeconds(registration.TimeoutSeconds);
+                if (!string.IsNullOrWhiteSpace(apiKey))
+                {
+                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                        string.IsNullOrWhiteSpace(registration.AuthScheme) ? "Bearer" : registration.AuthScheme.Trim(),
+                        apiKey);
+                }
+
+                var descriptor = ToDescriptor(registration) with
+                {
+                    Enabled = registration.Enabled && !string.IsNullOrWhiteSpace(apiKey)
+                };
+                return new ConfiguredHostedAiModelClient(
+                    descriptor,
+                    new OpenAiHostedAiModelTransport(client, registration.ProviderKey),
+                    provider.GetRequiredService<TimeProvider>(),
+                    registration.ModelNames);
+            });
+        }
+
         services.AddHttpClient("DeepSeekHostedAiModelTransport", (provider, client) =>
         {
             var settings = provider.GetRequiredService<
@@ -844,8 +895,11 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<CapabilityBasedAiModelProviderResolver>());
         services.AddSingleton<IAiModelProviderDiagnostics>(provider =>
             provider.GetRequiredService<CapabilityBasedAiModelProviderResolver>());
-        services.AddSingleton<IConversationalCapabilityRegistry>(_ =>
-            new ConversationalCapabilityRegistry(InitialConversationalCapabilityCatalog.Create()));
+        // Feature 196 (OQ-461): the options handover entry joins the catalog only in Canary/Primary.
+        services.AddSingleton<IConversationalCapabilityRegistry>(provider =>
+            new ConversationalCapabilityRegistry(FinancialCopilot.Application.AI.SemanticIntent.Packs.Options.OptionsDomainHandover.WithHandover(
+                InitialConversationalCapabilityCatalog.Create(),
+                provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions>().Mode)));
         services.AddSingleton<QueryInterpretationValidator>();
         services.AddSingleton<IQueryInterpretationTelemetrySink, ActivityQueryInterpretationTelemetrySink>();
         services.AddSingleton<ICapabilityInterpreter, DeterministicCapabilityInterpreter>();
@@ -953,6 +1007,30 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<QuestionUnderstandingOptions>(provider =>
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<QuestionUnderstandingOptions>>().Value);
         services.AddSingleton<IQuestionRewriteProvider, LlmQuestionRewriteProvider>();
+        // Feature 196: Semantic Intent Layer with the options pack only. Mode Off by default (exactly today's behavior).
+        services.AddOptions<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions>()
+            .BindConfiguration(FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions.SectionName)
+            .Validate(options => options.IsValid(out _), "SemanticIntent settings are invalid: see SemanticIntentOptions.IsValid for the allowed ranges.")
+            .ValidateOnStart();
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions>(provider =>
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions>>().Value);
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.IIntentDomainPack, FinancialCopilot.Application.AI.SemanticIntent.Packs.Options.OptionsIntentPack>();
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.IIntentDomainPackRegistry>(provider =>
+            new FinancialCopilot.Application.AI.SemanticIntent.IntentDomainPackRegistry(
+                provider.GetServices<FinancialCopilot.Application.AI.SemanticIntent.IIntentDomainPack>()));
+        services.AddSingleton(provider => new FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentCircuit(
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions>(),
+            provider.GetService<TimeProvider>() ?? TimeProvider.System));
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentShadowQueue>();
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.IIntentExtractor, FinancialCopilot.Infrastructure.AI.SemanticIntent.LlmIntentExtractor>();
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.ISemanticIntentTelemetrySink, FinancialCopilot.Infrastructure.AI.SemanticIntent.LoggingSemanticIntentTelemetrySink>();
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentCoordinator>();
+        services.AddHostedService<FinancialCopilot.Infrastructure.AI.SemanticIntent.SemanticIntentShadowWorker>();
+        // Feature 196 task 10.1: the turn log behind the admin tab «درک پرسش اختیار».
+        services.AddSingleton<FinancialCopilot.Infrastructure.AI.SemanticIntent.SemanticIntentTurnQueue>();
+        services.AddScoped<FinancialCopilot.Application.AI.SemanticIntent.ISemanticIntentTurnStore, FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreSemanticIntentTurnStore>();
+        services.AddScoped<FinancialCopilot.Application.AI.SemanticIntent.ISemanticIntentTurnQueries, FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreSemanticIntentTurnQueries>();
+        services.AddHostedService<FinancialCopilot.Infrastructure.AI.SemanticIntent.SemanticIntentTurnWriter>();
         services.AddSingleton<IQueryInterpretationProposalProvider, LlmQueryInterpretationProposalProvider>();
         services.AddSingleton<HybridCapabilityInterpreter>();
         services.AddSingleton<CapabilityRegistryProjection>();
@@ -2281,6 +2359,19 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantBreaker>(),
             provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantInteractionLog>(),
             provider.GetService<TimeProvider>()));
+
+        // Feature 197: the Telegram support channel's adapter in front of the same helper; off unless its own switch is on.
+        services.AddSingleton<FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport.TelegramSupportBurstGuard>();
+        services.AddScoped<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository,
+            FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreSupportConversationRepository>();
+        services.AddScoped(provider => new FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport.AnswerTelegramSupportMessage(
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.AskHelpAssistant>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpCorpus>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantInteractionLog>(),
+            provider.GetRequiredService<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport.TelegramSupportBurstGuard>(),
+            provider.GetService<TimeProvider>()));
     }
 
     private static void AddCodalFundPortfolioFetch(IServiceCollection services)
@@ -2470,7 +2561,35 @@ public static class ServiceCollectionExtensions
                 ? null
                 : registration.AllowedTenantIds.ToHashSet(),
             registration.DataResidency,
-            registration.AllowSensitivePrompts);
+            registration.AllowSensitivePrompts,
+            registration.StatefulContinuation);
+
+    internal const string ResponsesGatewayAdapter = "OpenAIResponses";
+    private const string ResponsesGatewayHttpClientName = "ResponsesGatewayHostedAiModelTransport";
+
+    /// <summary>Feature 195: the configured Responses-compatible gateways (Adapter OpenAIResponses).</summary>
+    internal static IReadOnlyList<AiModelProviderRegistration> ResponsesGatewayRegistrations(IConfiguration configuration) =>
+        (configuration.GetSection(AiModelProviderOptions.SectionName).Get<AiModelProviderOptions>()?.Providers ?? [])
+            .Where(item => string.Equals(item.Adapter, ResponsesGatewayAdapter, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(item.ProviderKey))
+            .ToArray();
+
+    internal static string? ResolveRegistrationKey(AiModelProviderRegistration registration)
+    {
+        var apiKey = !string.IsNullOrWhiteSpace(registration.CredentialSecretReference)
+            ? Environment.GetEnvironmentVariable(registration.CredentialSecretReference.Trim())
+            : null;
+        return string.IsNullOrWhiteSpace(apiKey) ? registration.ApiKey : apiKey.Trim();
+    }
+
+    private static bool KnownRouteProvider(IConfiguration configuration, string providerKey) =>
+        string.Equals(providerKey, AiModelRoutesOptions.OpenAiProviderKey, StringComparison.OrdinalIgnoreCase) ||
+        ResponsesGatewayRegistrations(configuration)
+            .Any(item => string.Equals(item.ProviderKey, providerKey, StringComparison.OrdinalIgnoreCase)) ||
+        // The default alternate may be absent from configuration: then the route simply has no fallback candidate.
+        string.Equals(providerKey, AiModelRoutesOptions.DefaultAlternateProviderKey, StringComparison.OrdinalIgnoreCase);
+
+    private static string EnsureTrailingSlash(string value) => value.EndsWith('/') ? value : value + "/";
 
     private static AiModelProviderRegistration? GetRegistration(
         AiModelProviderOptions options,

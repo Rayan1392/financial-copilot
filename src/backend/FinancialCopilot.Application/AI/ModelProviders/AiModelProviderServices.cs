@@ -11,22 +11,30 @@ public sealed class CapabilityBasedAiModelProviderResolver(
 {
     private readonly IReadOnlyCollection<IAiModelClient> _clients = clients.ToArray();
 
-    public IReadOnlyCollection<IAiModelClient> ResolveCandidates(AiModelSelectionRequest request) =>
-        _clients
-            .Where(IsSelectedProvider)
+    public IReadOnlyCollection<IAiModelClient> ResolveCandidates(AiModelSelectionRequest request)
+    {
+        var order = ProviderOrder(request.RequiredProviderKey);
+        return _clients
             .Where(client => IsAllowed(client.Descriptor, request))
-            .OrderBy(client => client.Descriptor.Priority)
+            .Where(client => order is null || order.Contains(client.Descriptor.ProviderKey, StringComparer.OrdinalIgnoreCase))
+            .OrderBy(client => order is null ? 0 : IndexOf(order, client.Descriptor.ProviderKey))
+            .ThenBy(client => client.Descriptor.Priority)
             .ToArray();
+    }
 
-    public IReadOnlyCollection<AiModelProviderDescriptor> GetAvailableProviders(Guid tenantId) =>
-        _clients
+    public IReadOnlyCollection<AiModelProviderDescriptor> GetAvailableProviders(Guid tenantId)
+    {
+        var order = ProviderOrder(requiredProviderKey: null);
+        return _clients
             .Select(client => client.Descriptor)
-            .Where(IsSelectedProvider)
+            .Where(descriptor => order is null || order.Contains(descriptor.ProviderKey, StringComparer.OrdinalIgnoreCase))
             .Where(descriptor =>
                 descriptor.Enabled &&
                 (descriptor.AllowedTenantIds is null || descriptor.AllowedTenantIds.Contains(tenantId)))
-            .OrderBy(descriptor => descriptor.Priority)
+            .OrderBy(descriptor => order is null ? 0 : IndexOf(order, descriptor.ProviderKey))
+            .ThenBy(descriptor => descriptor.Priority)
             .ToArray();
+    }
 
     public ActiveAiModelProviderDescriptor GetActiveProvider(Guid tenantId)
     {
@@ -40,13 +48,37 @@ public sealed class CapabilityBasedAiModelProviderResolver(
             descriptor is not null);
     }
 
-    private bool IsSelectedProvider(IAiModelClient client) => IsSelectedProvider(client.Descriptor);
-
-    private bool IsSelectedProvider(AiModelProviderDescriptor descriptor)
+    /// <summary>
+    /// Feature 195 (FR-3): the providers allowed for this selection, in call order, or null when nothing narrows it.
+    /// The default provider and the required provider each expand through the routing policy (OpenAI → routed provider,
+    /// then its fallback); when both are set, the required provider's order is kept and the default's narrows it.
+    /// </summary>
+    private IReadOnlyList<string>? ProviderOrder(string? requiredProviderKey)
     {
-        var providerKey = Normalize(routingPolicy?.DefaultProviderKey);
-        return providerKey is null ||
-            string.Equals(descriptor.ProviderKey, providerKey, StringComparison.OrdinalIgnoreCase);
+        var selected = Expand(Normalize(routingPolicy?.DefaultProviderKey));
+        var required = Expand(Normalize(requiredProviderKey));
+        if (selected is null) return required;
+        if (required is null) return selected;
+        var narrowed = required.Where(key => selected.Contains(key, StringComparer.OrdinalIgnoreCase)).ToArray();
+        // A required key outside the default route (e.g. Required=OpenAI while Default=Arvan) keeps today's rule: the
+        // filters intersect, so an empty result means no provider, exactly as before this feature.
+        return narrowed;
+    }
+
+    private IReadOnlyList<string>? Expand(string? providerKey) =>
+        providerKey is null
+            ? null
+            : (routingPolicy?.ProvidersFor(providerKey) ?? [providerKey])
+                .Where(key => !string.IsNullOrWhiteSpace(key))
+                .Select(key => key.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+    private static int IndexOf(IReadOnlyList<string> order, string providerKey)
+    {
+        for (var index = 0; index < order.Count; index++)
+            if (string.Equals(order[index], providerKey, StringComparison.OrdinalIgnoreCase)) return index;
+        return int.MaxValue;
     }
 
     private static bool IsAllowed(
@@ -57,9 +89,7 @@ public sealed class CapabilityBasedAiModelProviderResolver(
         (request.AllowLocalRuntime || descriptor.HostingMode != AiProviderHostingMode.Local) &&
         (descriptor.AllowedTenantIds is null || descriptor.AllowedTenantIds.Contains(request.TenantId)) &&
         (request.RequiredDataResidency is null ||
-            string.Equals(descriptor.DataResidency, request.RequiredDataResidency, StringComparison.OrdinalIgnoreCase)) &&
-        (request.RequiredProviderKey is null ||
-            string.Equals(descriptor.ProviderKey, request.RequiredProviderKey, StringComparison.OrdinalIgnoreCase));
+            string.Equals(descriptor.DataResidency, request.RequiredDataResidency, StringComparison.OrdinalIgnoreCase));
 
     private static string? Normalize(string? providerKey) =>
         string.IsNullOrWhiteSpace(providerKey) ? null : providerKey.Trim();
@@ -148,7 +178,7 @@ public sealed class AiModelExecutionService(
         AiModelProviderException? lastFailure = null;
         var attempt = 0;
 
-        foreach (var client in candidates)
+        foreach (var client in candidates.Take(AiProviderFallback.MaxProviderAttempts))
         {
             attempt++;
             var startedAt = timeProvider.GetUtcNow();
@@ -203,23 +233,37 @@ public sealed class AiModelExecutionService(
                         exception.RequestHost, exception.ProviderQuotaMetadata, exception.ProviderResponseId,
                         exception.ProviderReportedInputTokens, exception.ProviderReportedOutputTokens,
                         exception.ProviderCompletionReason, timeProvider.GetUtcNow() - startedAt);
-                if (failedUsage is not null)
-                {
-                    RecordUsageSafely(failedUsage with
-                    {
-                        CorrelationId = selection.CorrelationId,
-                        ProviderKey = client.Descriptor.ProviderKey,
-                        ModelKey = ModelKeyCalled(client, request),
-                        AttemptNumber = attempt,
-                        Duration = timeProvider.GetUtcNow() - startedAt,
-                        Status = exception.Status,
-                        FailureCode = exception.Code
-                    });
-                }
+                RecordFailedUsage(failedUsage, selection, client, request, attempt, startedAt, exception);
+                // Feature 195 (FR-7): a failure of the route itself, or (as before this feature) a structured answer that
+                // failed validation, is retried once on the next provider; any other failure ends the call.
+                if (!AiProviderFallback.IsEligible(exception) &&
+                    exception.Status != AiExecutionStatus.InvalidStructuredOutput) throw;
             }
         }
 
         throw lastFailure!;
+    }
+
+    private void RecordFailedUsage(
+        AiExecutionUsageFacts? failedUsage,
+        AiModelSelectionRequest selection,
+        IAiModelClient client,
+        AiModelRequest request,
+        int attempt,
+        DateTimeOffset startedAt,
+        AiModelProviderException exception)
+    {
+        if (failedUsage is null) return;
+        RecordUsageSafely(failedUsage with
+        {
+            CorrelationId = selection.CorrelationId,
+            ProviderKey = client.Descriptor.ProviderKey,
+            ModelKey = ModelKeyCalled(client, request),
+            AttemptNumber = attempt,
+            Duration = timeProvider.GetUtcNow() - startedAt,
+            Status = exception.Status,
+            FailureCode = exception.Code
+        });
     }
 
     /// <summary>Usage records the model actually called (change «sol-deep-analysis-web-search», FR-1).</summary>

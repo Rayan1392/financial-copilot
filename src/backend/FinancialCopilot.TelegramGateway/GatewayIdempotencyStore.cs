@@ -5,11 +5,32 @@ using Microsoft.Extensions.Options;
 
 namespace FinancialCopilot.TelegramGateway;
 
-public sealed class GatewayIdempotencyStore(IOptions<TelegramGatewaySettings> options, ILogger<GatewayIdempotencyStore> logger)
+public sealed class GatewayIdempotencyStore
 {
-    private readonly string path = Path.GetFullPath(options.Value.IdempotencyFilePath);
-    private readonly ConcurrentDictionary<string, TelegramGatewayOperationResult> entries = Load(options.Value.IdempotencyFilePath, logger);
+    private readonly string path;
+    private readonly ConcurrentDictionary<string, TelegramGatewayOperationResult> entries;
+    private readonly ConcurrentQueue<string> order = new();
+    private readonly int? maximumEntries;
     private readonly SemaphoreSlim gate = new(1, 1);
+
+    public GatewayIdempotencyStore(IOptions<TelegramGatewaySettings> options, ILogger<GatewayIdempotencyStore> logger)
+        : this(options.Value.IdempotencyFilePath, logger)
+    {
+    }
+
+    /// <summary>
+    /// Feature 197: a store in its own file (the support bot). With <paramref name="maximumEntries"/> the oldest keys are
+    /// dropped beyond that count, so the file stays small; the primary API's own dedupe covers anything older.
+    /// </summary>
+    public GatewayIdempotencyStore(string filePath, ILogger logger, int? maximumEntries = null)
+    {
+        path = Path.GetFullPath(filePath);
+        entries = Load(filePath, logger);
+        this.maximumEntries = maximumEntries;
+        foreach (var key in entries.Keys)
+            order.Enqueue(key);
+        Trim();
+    }
 
     public bool TryGet(string key, out TelegramGatewayOperationResult result)
     {
@@ -27,10 +48,19 @@ public sealed class GatewayIdempotencyStore(IOptions<TelegramGatewaySettings> op
     // immediately send the same message again.
     public void Remember(string key, TelegramGatewayOperationResult result)
     {
-        if (result.Succeeded)
+        if (result.Succeeded && entries.TryAdd(key, result))
         {
-            entries[key] = result;
+            order.Enqueue(key);
+            Trim();
         }
+    }
+
+    private void Trim()
+    {
+        if (maximumEntries is not { } maximum)
+            return;
+        while (entries.Count > maximum && order.TryDequeue(out var oldest))
+            entries.TryRemove(oldest, out _);
     }
 
     public async Task SetAsync(string key, TelegramGatewayOperationResult result, CancellationToken cancellationToken)
@@ -50,7 +80,11 @@ public sealed class GatewayIdempotencyStore(IOptions<TelegramGatewaySettings> op
             var temporaryPath = path + ".tmp";
             await File.WriteAllTextAsync(temporaryPath, JsonSerializer.Serialize(snapshot), cancellationToken);
             File.Move(temporaryPath, path, true);
-            entries[key] = result;
+            if (entries.TryAdd(key, result))
+                order.Enqueue(key);
+            else
+                entries[key] = result;
+            Trim();
         }
         finally { gate.Release(); }
     }

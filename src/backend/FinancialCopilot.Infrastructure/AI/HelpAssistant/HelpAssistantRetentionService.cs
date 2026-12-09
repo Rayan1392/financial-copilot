@@ -44,6 +44,14 @@ public sealed class HelpAssistantRetentionService(
             var deleted = await log.DeleteOlderThanAsync(time.GetUtcNow().AddDays(-options.RetentionDays), cancellationToken);
             if (deleted > 0)
                 logger.LogInformation("Help assistant retention deleted {Deleted} interactions older than {RetentionDays} days.", deleted, options.RetentionDays);
+            // Feature 197 FR-19: Telegram support chats idle for the same period go too.
+            var conversations = scope.ServiceProvider.GetService<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository>();
+            if (conversations is not null)
+            {
+                var idle = await conversations.DeleteIdleSinceAsync(time.GetUtcNow().AddDays(-options.RetentionDays), cancellationToken);
+                if (idle > 0)
+                    logger.LogInformation("Help assistant retention deleted {Deleted} Telegram support conversations idle for {RetentionDays} days.", idle, options.RetentionDays);
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

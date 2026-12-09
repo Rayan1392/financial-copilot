@@ -33,6 +33,36 @@ public sealed class AdminManagementController(
         return await userQueries.GetAnalyticsAsync(Actor.TenantId, canReadSubscription, cancellationToken);
     }
 
+    [HttpGet("users/analytics/credits")]
+    [Authorize(Policy = AuthorizationPolicies.AdminUsersRead)]
+    [Authorize(Policy = AuthorizationPolicies.AdminSubscriptionsRead)]
+    [Authorize(Policy = AuthorizationPolicies.AdminUsageLedgerRead)]
+    public Task<AdminCreditReport> GetCreditReport(CancellationToken cancellationToken) =>
+        userQueries.GetCreditReportAsync(Actor.TenantId, cancellationToken);
+
+    [HttpGet("users/analytics/credits/users")]
+    [Authorize(Policy = AuthorizationPolicies.AdminUsersRead)]
+    [Authorize(Policy = AuthorizationPolicies.AdminSubscriptionsRead)]
+    [Authorize(Policy = AuthorizationPolicies.AdminUsageLedgerRead)]
+    public Task<AdminCreditUsersPage> GetCreditUsers(
+        [FromQuery] AdminCreditUsersQuery query,
+        CancellationToken cancellationToken) =>
+        userQueries.GetCreditUsersAsync(Actor.TenantId, query, cancellationToken);
+
+    [HttpGet("users/analytics/credits/users.csv")]
+    [Authorize(Policy = AuthorizationPolicies.AdminUsersRead)]
+    [Authorize(Policy = AuthorizationPolicies.AdminSubscriptionsRead)]
+    [Authorize(Policy = AuthorizationPolicies.AdminUsageLedgerRead)]
+    public async Task<IActionResult> ExportCreditUsers(
+        [FromQuery] AdminCreditUsersQuery query,
+        CancellationToken cancellationToken)
+    {
+        var export = await userQueries.ExportCreditUsersAsync(
+            Actor.TenantId, query with { Cursor = null }, AdminCreditUsersCsv.MaximumRows, cancellationToken);
+        var fileName = $"sapio-user-credits-{export.AsOfUtc:yyyyMMdd-HHmm}.csv";
+        return File(AdminCreditUsersCsv.Write(export), "text/csv; charset=utf-8", fileName);
+    }
+
     [HttpGet("users/{userId:guid}")]
     [Authorize(Policy = AuthorizationPolicies.AdminUsersRead)]
     public Task<AdminUserView> GetUser(Guid userId, CancellationToken cancellationToken) =>

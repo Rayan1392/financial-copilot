@@ -329,6 +329,12 @@ public static class SemanticBillingCompletionStatus
                 Kind: FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Hedge
             } }
             => InformationalReply,
+        // Feature 196 §10: a selection answer without a compared contract is free.
+        { Payload: FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalytics
+            {
+                Kind: FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Selection
+            } }
+            => InformationalReply,
         // Feature 179 (OQ-307): a fund card with rows settles at one credit.
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.FundPortfolioCard fundCard } when fundCard.HasRows()
@@ -531,6 +537,7 @@ public static class SemanticRouteMapping
         DetectedIntent.OptionScreen => OptionAnalyticsCapability.ScreenCode,
         DetectedIntent.OptionUnderlyings => OptionAnalyticsCapability.UnderlyingsCode,
         DetectedIntent.OptionHedge => OptionAnalyticsCapability.HedgeCode,
+        DetectedIntent.OptionSelection => OptionAnalyticsCapability.SelectionCode,
         _ => "unknown"
     };
 }

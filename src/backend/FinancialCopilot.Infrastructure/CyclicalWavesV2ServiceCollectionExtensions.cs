@@ -137,6 +137,23 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Hedging.IProtectivePutHedgeUseCase,
             FinancialCopilot.Application.FinancialData.Options.Hedging.ProtectivePutHedgeUseCase>();
+        // Feature 196 S2: option contract selection (switch OptionAnswers:SelectionEnabled); limits and settlement terms under OptionSelection.
+        services.AddOptions<FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionOptions>()
+            .BindConfiguration(FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionOptions.SectionName)
+            .Validate(options =>
+            {
+                try { options.Validated(); return true; }
+                catch (ArgumentException) { return false; }
+            }, "OptionSelection settings are invalid: see OptionSelectionOptions.Validated (thresholds, retention, settlement term versions).")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<IOptions<FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionOptions>>().Value);
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionSnapshotStore,
+            FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreOptionSelectionSnapshotStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionRecalculationUseCase,
+            FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionRecalculationUseCase>();
         // Feature 172: the daily option analytics snapshot, its backfill and the stored history behind them.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Analytics.IOptionDailyAnalyticsStore,
             FinancialCopilot.Infrastructure.Financial.Options.EfCoreOptionDailyAnalyticsStore>();
@@ -159,6 +176,7 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<IConversationalCapabilityExecutor, OptionUnderlyingsCapabilityExecutor>();
         // Feature 188 part B: the hedge optimizer in chat, behind OptionAnalytics:HedgeEnabled.
         services.AddScoped<IConversationalCapabilityExecutor, OptionHedgeCapabilityExecutor>();
+        services.AddScoped<IConversationalCapabilityExecutor, OptionSelectionCapabilityExecutor>();
         // Change 077 «production-sales-quantity-chart»: off by default, read-only over the stored product reports.
         services.AddOptions<FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions>()
             .BindConfiguration(FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendOptions.SectionName);
@@ -223,7 +241,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
                 $"{FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName}:UnderlyingsListEnabled"),
             configuration.GetValue<bool>($"{optionAnalyticsSection}:HedgeEnabled"),
             configuration.GetValue<bool>(
-                $"{FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingOptions.SectionName}:Enabled")));
+                $"{FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingOptions.SectionName}:Enabled"),
+            configuration.GetValue<bool>(
+                $"{FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName}:SelectionEnabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

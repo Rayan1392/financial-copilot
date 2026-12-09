@@ -26,11 +26,21 @@ public sealed class OptionAnswersOptions
     /// </summary>
     public bool UnderlyingsListEnabled { get; init; }
 
+    /// <summary>
+    /// Feature 196 S2: contract selection and sizing in chat (capability <c>option_selection</c>, three credits) and its
+    /// recalculation route. Off by default; limits and settlement terms are under <c>OptionSelection</c>.
+    /// </summary>
+    public bool SelectionEnabled { get; init; }
+
     /// <summary>The starter card is offered only while the capability itself is available.</summary>
     public bool ShowsStarterCard(bool capabilityAvailable) => capabilityAvailable && Enabled && StarterCardEnabled;
 
-    /// <summary>Fee on buying or selling an option, as a fraction of the premium.</summary>
-    public decimal TradeFeeRate { get; init; } = 0.001m;
+    /// <summary>
+    /// Fee on buying or selling an option, as a fraction of the premium. 0.103% from the owner's fee file
+    /// (BUG-137, 2026-12-09; specs/168-option-comparison-answers/changes/implausible-quotes/references). The IFB buy
+    /// rate (0.102%) is not applied because contracts carry no TSE/IFB market flag.
+    /// </summary>
+    public decimal TradeFeeRate { get; init; } = 0.00103m;
 
     /// <summary>Fee on exercising, as a fraction of the strike; both sides of an exercised contract.</summary>
     public decimal ExerciseFeeRate { get; init; } = 0.0005m;

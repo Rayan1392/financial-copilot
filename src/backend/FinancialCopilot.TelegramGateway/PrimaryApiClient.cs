@@ -34,6 +34,27 @@ public sealed class PrimaryApiClient(IHttpClientFactory factory, IOptions<Telegr
     }
 
     /// <summary>
+    /// Feature 197: forwards one support-account business message; the API decides and returns what to send. A 400
+    /// (malformed) is returned as its body; other failures throw <see cref="HttpRequestException"/> with the status.
+    /// </summary>
+    public async Task<TelegramSupportMessageResult?> HandleSupportMessageAsync(TelegramSupportMessageRequest request, CancellationToken cancellationToken)
+    {
+        using var client = CreateClient("TelegramGateway.PrimaryApi");
+        using var message = new HttpRequestMessage(HttpMethod.Post, "api/v1/telegram/support/messages")
+        {
+            Content = JsonContent.Create(request)
+        };
+        if (request.CorrelationId is { } correlationId)
+            message.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
+        using var response = await client.SendAsync(message, cancellationToken);
+        ObserveAuthentication(response.StatusCode);
+        if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            return TelegramSupportMessageResult.Silent(TelegramSupportStatuses.Invalid);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<TelegramSupportMessageResult>(cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
     /// Maps the primary API's documented confirm responses (200, 409 conflict, 400 invalid token) to an outcome
     /// the bot can explain; anything else is treated as a temporary failure.
     /// </summary>

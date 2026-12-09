@@ -243,7 +243,8 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 route == CapabilityExecutionRoutes.OptionScenario ||
                 route == CapabilityExecutionRoutes.OptionScreen ||
                 route == CapabilityExecutionRoutes.OptionUnderlyings ||
-                route == CapabilityExecutionRoutes.OptionHedge)
+                route == CapabilityExecutionRoutes.OptionHedge ||
+                route == CapabilityExecutionRoutes.OptionSelection)
             {
                 Assert.Equal(ChatCapabilityAvailability.OptionAnalyticsUnavailableReasonCode, inNoavaran.ReasonCode);
                 Assert.Equal(ChatCapabilityAvailability.OptionAnalyticsUnavailableReasonCode, inCyclicalWaves.ReasonCode);

@@ -37,7 +37,7 @@ public sealed class OptionComparison168E2ETests : IClassFixture<OptionAnswersApi
         Assert.Equal(["ضشارا1", "ضشارا2"], callRows.Select(row => row.GetProperty("symbol").GetString()));
         Assert.Equal("Fillable", callRows[0].GetProperty("state").GetString());
         // strike 1,000 × 1.0005 + ask 544 × 1.001
-        Assert.Equal(1545.044m, callRows[0].GetProperty("effectivePurchaseCost").GetDecimal());
+        Assert.Equal(1545.06032m, callRows[0].GetProperty("effectivePurchaseCost").GetDecimal());
         Assert.Equal(["طشارا1"], Rows(comparison, "Put").Select(row => row.GetProperty("symbol").GetString()));
 
         var text = ValuationGaugeChat.Text(root);

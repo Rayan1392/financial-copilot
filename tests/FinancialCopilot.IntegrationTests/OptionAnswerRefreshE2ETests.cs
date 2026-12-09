@@ -56,10 +56,10 @@ public sealed class OptionAnswerRefreshE2ETests : IClassFixture<OptionAnswerRefr
         var row = FirstCallRow(refreshed);
         Assert.Equal("ضشارا1", row.GetProperty("symbol").GetString());
         Assert.Equal(newAsk, row.GetProperty("fillPrice").GetDecimal());
-        // strike 1,000 × 1.0005 + ask × 1.001
-        Assert.Equal(1000.5m + newAsk * 1.001m, row.GetProperty("effectivePurchaseCost").GetDecimal());
+        // strike 1,000 × 1.0005 + ask × 1.00103
+        Assert.Equal(1000.5m + newAsk * 1.00103m, row.GetProperty("effectivePurchaseCost").GetDecimal());
         Assert.NotEqual(savedCost, row.GetProperty("effectivePurchaseCost").GetDecimal());
-        Assert.Equal(3, refreshed.GetProperty("version").GetInt32());
+        Assert.Equal(4, refreshed.GetProperty("version").GetInt32());
         Assert.True(body.GetProperty("optionAnalytics").ValueKind == JsonValueKind.Null);
 
         Assert.Equal(usageBefore, _factory.ReadUsageEntries().Count);

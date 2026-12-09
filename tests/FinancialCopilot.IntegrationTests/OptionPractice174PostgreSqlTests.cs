@@ -61,8 +61,8 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
         var view = (await test.UseCases(TuesdayEvening).GetAsync(tenant, actor, default))!;
         Assert.Empty(view.Account.PendingOrders);
         var position = Assert.Single(view.Account.OpenPositions);
-        Assert.Equal((2, 280_280m, 276_000m), (position.Quantity, position.Cost.Amount, position.Value!.Value.Amount));
-        Assert.Equal(1_000_000_000m - 280_280m, view.Account.Cash.Amount);
+        Assert.Equal((2, 280_289m, 276_000m), (position.Quantity, position.Cost.Amount, position.Value!.Value.Amount));
+        Assert.Equal(1_000_000_000m - 280_289m, view.Account.Cash.Amount);
         Assert.Equal(PracticeOrderOutcome.Filled, Assert.Single(view.DecidedOrders).Outcome);
         Assert.Equal(276_000m, Assert.Single(view.Records).PositionsValue.Amount);
 
@@ -199,7 +199,7 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
         Assert.Equal((1, 1), (result.AccountsProcessed, result.OrdersFilled));
         Assert.True((await test.Session(sync.AddSeconds(20)).ExecuteAsync(sync, default)).IsEmpty);
         var view = (await test.UseCases(sync).GetAsync(tenant, actor, default))!;
-        Assert.Equal((2, 280_280m), (view.Account.OpenPositions.Single().Quantity, view.Account.OpenPositions.Single().Cost.Amount));
+        Assert.Equal((2, 280_289m), (view.Account.OpenPositions.Single().Quantity, view.Account.OpenPositions.Single().Cost.Amount));
 
         // The evening values it and fills nothing again.
         await test.AddRowAsync(Tuesday, 140m, 10, 138m, TuesdayEvening);
@@ -271,7 +271,7 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
         var run = await test.Run(TuesdayEvening.AddDays(1)).ExecuteAsync(Wednesday, default);
         Assert.Equal((1, 1), (run.AccountsProcessed, run.Expiries));
         var view = (await test.UseCases(TuesdayEvening.AddDays(1)).GetAsync(tenant, actor, default))!;
-        Assert.Equal(1_000_000_000m - 280_280m + 198_600m, view.Account.Cash.Amount);
+        Assert.Equal(1_000_000_000m - 280_289m + 198_600m, view.Account.Cash.Amount);
         Assert.Empty(view.Account.OpenPositions);
         var history = (await useCases.HistoryAsync(tenant, actor, PracticeHistoryKind.Events, null, 10, default))!;
         Assert.Equal([PracticeEventKind.Exercised, PracticeEventKind.ExerciseRequested, PracticeEventKind.Opened],
@@ -291,7 +291,7 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
 
         var useCases = test.UseCases(TuesdayEvening.AddDays(1));
         var position = (await useCases.GetAsync(tenant, actor, default))!.Account.OpenPositions.Single();
-        Assert.Equal((280_280m, 1_217.5m, 1_150, 276_000m),
+        Assert.Equal((280_289m, 1_217.5m, 1_150, 276_000m),
             (position.Cost.Amount, position.Contract.Strike, position.Contract.Size, position.Value!.Value.Amount));
         var details = (await useCases.HistoryAsync(tenant, actor, PracticeHistoryKind.Events, null, 1, default))!.Events.Single().Event.Details;
         Assert.Equal((new PracticeTerms(1_400m, 1_000, Tuesday.AddDays(60)), new PracticeTerms(1_217.5m, 1_150, Tuesday.AddDays(60))),
@@ -584,7 +584,7 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
             new { action = "buy", contractSymbol = Symbol, quantity = 2, limitPrice = 150, reason = "آزمایش", idempotencyKey = "http-key-1" });
         Assert.Equal(HttpStatusCode.Created, placed.StatusCode);
         var pending = await user.GetFromJsonAsync<JsonElement>(me);
-        Assert.Equal((300_300m, "2026-12-01", "pending"),
+        Assert.Equal((300_309m, "2026-12-01", "pending"),
             (pending.GetProperty("reserved").GetDecimal(),
              pending.GetProperty("pendingOrders")[0].GetProperty("tradingDate").GetString(),
              pending.GetProperty("pendingOrders")[0].GetProperty("status").GetString()));
@@ -595,15 +595,15 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
 
         var done = await user.GetFromJsonAsync<JsonElement>(me);
         var position = done.GetProperty("positions")[0];
-        Assert.Equal((2, 280_280m, 138m, "2026-12-01", 276_000m),
+        Assert.Equal((2, 280_289m, 138m, "2026-12-01", 276_000m),
             (position.GetProperty("quantity").GetInt32(), position.GetProperty("cost").GetDecimal(),
              position.GetProperty("lastPrice").GetDecimal(), position.GetProperty("lastPriceDate").GetString(),
              position.GetProperty("value").GetDecimal()));
-        Assert.Equal(("filled", 140m, 280m),
+        Assert.Equal(("filled", 140m, 289m),
             (done.GetProperty("decidedOrders")[0].GetProperty("outcome").GetString(),
              done.GetProperty("decidedOrders")[0].GetProperty("fillPrice").GetDecimal(),
              done.GetProperty("decidedOrders")[0].GetProperty("fee").GetDecimal()));
-        Assert.Equal((0m, 1_000_000_000m - 280_280m, 276_000m, "2026-12-01"),
+        Assert.Equal((0m, 1_000_000_000m - 280_289m, 276_000m, "2026-12-01"),
             (done.GetProperty("reserved").GetDecimal(), done.GetProperty("cash").GetDecimal(),
              done.GetProperty("positionsValue").GetDecimal(), done.GetProperty("lastProcessedDate").GetString()));
         Assert.Equal((JsonValueKind.Null, JsonValueKind.Null),
@@ -614,7 +614,7 @@ public sealed class OptionPractice174PostgreSqlTests(PostgreSqlIntegrationFixtur
         var latest = (await user.GetFromJsonAsync<JsonElement>(me)).GetProperty("positions")[0];
         Assert.Equal((152m, "2026-12-01"),
             (latest.GetProperty("latestPrice").GetDecimal(), latest.GetProperty("latestTradingDate").GetString()));
-        Assert.Equal(0.001m, (await user.GetFromJsonAsync<JsonElement>(me)).GetProperty("tradeFeeRate").GetDecimal());
+        Assert.Equal(0.00103m, (await user.GetFromJsonAsync<JsonElement>(me)).GetProperty("tradeFeeRate").GetDecimal());
         var trades = await user.GetFromJsonAsync<JsonElement>(me + "/history?kind=trades");
         Assert.Equal(("trades", "filled"),
             (trades.GetProperty("kind").GetString(),

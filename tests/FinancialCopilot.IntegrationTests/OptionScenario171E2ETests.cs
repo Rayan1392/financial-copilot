@@ -45,13 +45,13 @@ public sealed class OptionScenario171E2ETests : IClassFixture<OptionScenarioApiF
         // No trading state is stored for شاراک.
         Assert.Equal("band_unknown", scenario.GetProperty("daysToReachMissing").GetString());
         Assert.Single(scenario.GetProperty("breakEvens").EnumerateArray());
-        // 178 × 1,000 × (1 + 0.001 trading fee) at most
-        Assert.Equal(-178_178m, scenario.GetProperty("minimum").GetProperty("profitLoss").GetDecimal());
+        // 178 × 1,000 × (1 + 0.00103 trading fee) at most
+        Assert.Equal(-178_184m, scenario.GetProperty("minimum").GetProperty("profitLoss").GetDecimal());
         // Version 3 members.
         Assert.Equal("unknown", scenario.GetProperty("bandStatus").GetString());
         Assert.Equal("full_loss", scenario.GetProperty("threshold").GetProperty("outcome").GetString());
         Assert.Equal("total_paid", scenario.GetProperty("capital").GetProperty("basis").GetString());
-        Assert.Equal(178_178m, scenario.GetProperty("capital").GetProperty("amount").GetDecimal());
+        Assert.Equal(178_183m, scenario.GetProperty("capital").GetProperty("amount").GetDecimal());
         Assert.Equal("no_change", scenario.GetProperty("headline")[0].GetProperty("kind").GetString());
         Assert.Equal(3 * 3, scenario.GetProperty("curves").GetArrayLength());
         Assert.Equal(3, scenario.GetProperty("extremes").GetArrayLength());

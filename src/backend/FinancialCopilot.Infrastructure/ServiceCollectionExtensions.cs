@@ -889,8 +889,11 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<CapabilityBasedAiModelProviderResolver>());
         services.AddSingleton<IAiModelProviderDiagnostics>(provider =>
             provider.GetRequiredService<CapabilityBasedAiModelProviderResolver>());
-        services.AddSingleton<IConversationalCapabilityRegistry>(_ =>
-            new ConversationalCapabilityRegistry(InitialConversationalCapabilityCatalog.Create()));
+        // Feature 196 (OQ-461): the options handover entry joins the catalog only in Canary/Primary.
+        services.AddSingleton<IConversationalCapabilityRegistry>(provider =>
+            new ConversationalCapabilityRegistry(FinancialCopilot.Application.AI.SemanticIntent.Packs.Options.OptionsDomainHandover.WithHandover(
+                InitialConversationalCapabilityCatalog.Create(),
+                provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions>().Mode)));
         services.AddSingleton<QueryInterpretationValidator>();
         services.AddSingleton<IQueryInterpretationTelemetrySink, ActivityQueryInterpretationTelemetrySink>();
         services.AddSingleton<ICapabilityInterpreter, DeterministicCapabilityInterpreter>();
@@ -998,6 +1001,25 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<QuestionUnderstandingOptions>(provider =>
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<QuestionUnderstandingOptions>>().Value);
         services.AddSingleton<IQuestionRewriteProvider, LlmQuestionRewriteProvider>();
+        // Feature 196: Semantic Intent Layer with the options pack only. Mode Off by default (exactly today's behavior).
+        services.AddOptions<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions>()
+            .BindConfiguration(FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions.SectionName)
+            .Validate(options => options.IsValid(out _), "SemanticIntent settings are invalid: see SemanticIntentOptions.IsValid for the allowed ranges.")
+            .ValidateOnStart();
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions>(provider =>
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions>>().Value);
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.IIntentDomainPack, FinancialCopilot.Application.AI.SemanticIntent.Packs.Options.OptionsIntentPack>();
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.IIntentDomainPackRegistry>(provider =>
+            new FinancialCopilot.Application.AI.SemanticIntent.IntentDomainPackRegistry(
+                provider.GetServices<FinancialCopilot.Application.AI.SemanticIntent.IIntentDomainPack>()));
+        services.AddSingleton(provider => new FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentCircuit(
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentOptions>(),
+            provider.GetService<TimeProvider>() ?? TimeProvider.System));
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentShadowQueue>();
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.IIntentExtractor, FinancialCopilot.Infrastructure.AI.SemanticIntent.LlmIntentExtractor>();
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.ISemanticIntentTelemetrySink, FinancialCopilot.Infrastructure.AI.SemanticIntent.LoggingSemanticIntentTelemetrySink>();
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentCoordinator>();
+        services.AddHostedService<FinancialCopilot.Infrastructure.AI.SemanticIntent.SemanticIntentShadowWorker>();
         services.AddSingleton<IQueryInterpretationProposalProvider, LlmQueryInterpretationProposalProvider>();
         services.AddSingleton<HybridCapabilityInterpreter>();
         services.AddSingleton<CapabilityRegistryProjection>();

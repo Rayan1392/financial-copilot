@@ -1,0 +1,240 @@
+using System.Text;
+using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.AI.SemanticIntent;
+using FinancialCopilot.Application.AI.SemanticIntent.Packs.Options;
+using FinancialCopilot.Application.Conversations;
+using FinancialCopilot.Application.FinancialData.Options;
+using FinancialCopilot.Application.FinancialData.Options.Analytics;
+using FinancialCopilot.Application.Scanner;
+using FinancialCopilot.Domain.Financial.Metrics;
+using FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters;
+using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
+using Microsoft.EntityFrameworkCore;
+using static FinancialCopilot.UnitTests.SemanticIntent.SemanticIntentTestKit;
+
+namespace FinancialCopilot.UnitTests.SemanticIntent;
+
+/// <summary>
+/// Feature 196 task 4.3: the routing regression through the real dialogue gate. Off and Shadow keep today's routes for
+/// every option question of the corpus; Primary replaces a route only with an executable primary step, and a step
+/// slice 1 cannot run (contract selection) keeps today's route.
+/// </summary>
+public sealed class SemanticIntentGate196Tests
+{
+    private static readonly ConversationalCapabilityRegistry Registry = new(InitialConversationalCapabilityCatalog.Create());
+    private static readonly CanonicalEntityResolutionOptions ResolutionOptions = new();
+    private static readonly Lazy<SymbolCatalogSnapshot> SymbolCatalog = new(LoadFixtureCatalog);
+
+    private const string OwnersQuestion =
+        "با سرمایه یک میلیارد تومان، برای خرید اختیار معامله در سهم اهرم با سررسید برج ۹، کدام قرارداد رو پیشنهاد میدی؟";
+
+    private const string HedgeQuestion =
+        "۲۰۰ هزار سهم وبملت دارم، نگران ریزش بازارم؛ با بودجه ۳۰ میلیون تومان و حداکثر زیان ۱۰ درصد چطور با اختیار فروش از سرمایه‌ام محافظت کنم؟";
+
+    public static TheoryData<string> CorpusQuestions()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Feature196", "option-intent-corpus.tsv");
+        var data = new TheoryData<string>();
+        foreach (var cells in File.ReadAllLines(path).Skip(1).Where(line => line.Length > 0).Select(line => line.Split('\t'))
+                     .Where(cells => cells[2] == "-").Where((_, index) => index % 6 == 0))
+            data.Add(cells[3]);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(CorpusQuestions))]
+    public async Task Off_KeepsTodaysRoute(string question)
+    {
+        var today = await RunGateAsync(question, coordinator: null);
+        var off = await RunGateAsync(question, Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Off }, new ScriptedExtractor(), out _, out _));
+
+        Assert.Equal(today.Request.SemanticFrame?.CapabilityCode, off.Request.SemanticFrame?.CapabilityCode);
+        Assert.Equal(today.Request.Message, off.Request.Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(CorpusQuestions))]
+    public async Task Shadow_KeepsTodaysRoute_AndCallsNoModelInTheTurn(string question)
+    {
+        var extractor = new ScriptedExtractor();
+        var today = await RunGateAsync(question, coordinator: null);
+        var shadow = await RunGateAsync(question, Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Shadow }, extractor, out _, out _));
+
+        Assert.Equal(today.Request.SemanticFrame?.CapabilityCode, shadow.Request.SemanticFrame?.CapabilityCode);
+        Assert.Empty(extractor.Requests);
+    }
+
+    [Fact]
+    public async Task Shadow_QueuesTheOwnersQuestion()
+    {
+        var coordinator = Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Shadow }, new ScriptedExtractor(), out _, out var queue);
+
+        await RunGateAsync(OwnersQuestion, coordinator);
+
+        Assert.True(queue.Reader.TryRead(out var work));
+        Assert.Equal(OwnersQuestion, work!.Turn.Message);
+    }
+
+    [Fact]
+    public async Task Primary_ContractSelection_IsNotRunInSlice1_AndKeepsTodaysRoute()
+    {
+        var extractor = new ScriptedExtractor(Envelope(
+        [
+            Intent("contract_selection", parameters:
+            [
+                Field("underlying", text: "اهرم"),
+                Field("option_side", value: "call", evidence: "اختیار"),
+                Field("money", text: "یک میلیارد تومان", role: "total_capital"),
+                Field("expiry", text: "برج ۹")
+            ])
+        ]));
+        var today = await RunGateAsync(OwnersQuestion, coordinator: null);
+        var primary = await RunGateAsync(OwnersQuestion, Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out var telemetry, out _));
+
+        Assert.Single(extractor.Requests);
+        Assert.Equal(today.Request.SemanticFrame?.CapabilityCode, primary.Request.SemanticFrame?.CapabilityCode);
+        var record = Assert.Single(telemetry.Records);
+        Assert.Equal("contract_selection", record.PrimaryIntent);
+        Assert.Equal(0, record.IntentsExecuted);
+    }
+
+    [Fact]
+    public async Task Primary_HedgeReading_RoutesToTheHedgeAnswer()
+    {
+        var extractor = new ScriptedExtractor(Envelope(
+        [
+            Intent("hedge", parameters:
+            [
+                Field("underlying", text: "وبملت"),
+                Field("shares_held", text: "۲۰۰ هزار سهم"),
+                Field("money", text: "۳۰ میلیون تومان", role: "option_budget"),
+                Field("money", text: "۱۰ درصد", role: "max_loss")
+            ])
+        ]));
+
+        var result = await RunGateAsync(HedgeQuestion, Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out _, out _));
+
+        Assert.Single(extractor.Requests);
+        Assert.Equal(OptionAnalyticsCapability.HedgeCode, result.Request.SemanticFrame?.CapabilityCode);
+    }
+
+    [Fact]
+    public async Task Primary_ModelFailure_FallsBackWithoutBreakingTheTurn()
+    {
+        var extractor = new ScriptedExtractor(new IntentExtractionException("ProviderUnavailable", null));
+
+        var result = await RunGateAsync(HedgeQuestion, Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out var telemetry, out _));
+
+        Assert.NotNull(result.Request);
+        var record = Assert.Single(telemetry.Records);
+        Assert.Equal(IntentExtractionPath.Deterministic, record.Path);
+        Assert.NotNull(record.FallbackReason);
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────
+
+    private static ChatCapabilityAvailability Availability() =>
+        new(FinancialDataChatProvider.CyclicalWaves, ChatCapabilitySourceMap.Empty, optionAnswersEnabled: true,
+            optionContractAnalysisEnabled: true, optionVolatilityEnabled: true, optionScenarioEnabled: true,
+            optionScreenEnabled: true, optionUnderlyingsEnabled: true, optionHedgeEnabled: true);
+
+    private static async Task<ConversationDialogueGateResult> RunGateAsync(string message, SemanticIntentCoordinator? coordinator)
+    {
+        var resolver = new CanonicalQueryEntityResolver(
+            new FinancialIngestionDbContext(
+                new DbContextOptionsBuilder<FinancialIngestionDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options),
+            Microsoft.Extensions.Options.Options.Create(ResolutionOptions),
+            null,
+            new FixedCatalog(SymbolCatalog.Value));
+        var gate = new ConversationDialogueGate(
+            new ConversationTaskStateService(new InMemoryTaskStateRepository(), TimeProvider.System, new ConversationTaskStateOptions()),
+            new DeterministicCapabilityInterpreter(Registry),
+            resolver,
+            new CapabilitySlotValidator(Registry),
+            new EmptyDirectMetricRoutingRegistry(),
+            new SemanticRoutingRolloutCoordinator(
+                new SemanticRoutingOptions(DefaultMode: SemanticRoutingMode.SemanticPrimary),
+                new NullSemanticRoutingTelemetrySink()),
+            new EmptyMessageRepository(),
+            TimeProvider.System,
+            capabilityRegistry: Registry,
+            symbolCatalog: new FixedCatalog(SymbolCatalog.Value),
+            entityResolutionOptions: ResolutionOptions,
+            capabilityAvailability: Availability(),
+            optionMarket: new FakeMarket(["اهرم", "وبملت", "شستا"]),
+            semanticIntent: coordinator);
+        var conversationId = Guid.NewGuid();
+        var request = new AiQueryRequest(message, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid().ToString("N"), ConversationId: conversationId);
+        return await gate.PrepareForV2Async(request, conversationId, CancellationToken.None);
+    }
+
+    private static SymbolCatalogSnapshot LoadFixtureCatalog()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Feature178", "symbol-catalog.tsv");
+        var companies = File.ReadLines(path, Encoding.UTF8)
+            .Select(line => line.Split('\t'))
+            .Where(parts => parts.Length == 3 && parts[0].Length > 0)
+            .Select(parts => new SymbolCatalogCompany(Guid.NewGuid(), parts[0], parts[1], parts[2] == "1" ? 0 : 1,
+                IsCanonicalProvider: true, TseSymbol: parts[0], CompanySymbol: parts[0]))
+            .ToArray();
+        return new SymbolCatalogSnapshot(companies, DateTimeOffset.UtcNow);
+    }
+
+    private sealed class FakeMarket(IReadOnlyList<string> symbols) : IOptionMarketSnapshotReader
+    {
+        public Task<OptionMarketSnapshot?> GetAsync(string underlyingSymbol, DateOnly? expiryDate, int maxExpiries, CancellationToken cancellationToken) =>
+            Task.FromResult<OptionMarketSnapshot?>(null);
+
+        public Task<OptionContractReference?> FindContractAsync(string contractSymbol, CancellationToken cancellationToken) =>
+            Task.FromResult<OptionContractReference?>(null);
+
+        public Task<IReadOnlyList<string>> ListUnderlyingSymbolsAsync(CancellationToken cancellationToken) => Task.FromResult(symbols);
+
+        public Task<IReadOnlyList<decimal>> GetUnderlyingDailyClosesAsync(string underlyingSymbol, int days, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<decimal>>([]);
+    }
+
+    private sealed class FixedCatalog(SymbolCatalogSnapshot snapshot) : ISymbolCatalog
+    {
+        public ValueTask<SymbolCatalogSnapshot> GetSnapshotAsync(CancellationToken cancellationToken) => ValueTask.FromResult(snapshot);
+    }
+
+    private sealed class InMemoryTaskStateRepository : IConversationTaskStateRepository
+    {
+        private readonly Dictionary<ConversationTaskStateScope, ConversationTaskState> states = [];
+
+        public Task<ConversationTaskState?> FindAsync(ConversationTaskStateScope scope, CancellationToken cancellationToken) =>
+            Task.FromResult(states.GetValueOrDefault(scope));
+
+        public Task<ConversationTaskStateWriteResult> TryWriteAsync(ConversationTaskState state, long? expectedVersion, CancellationToken cancellationToken)
+        {
+            states[new(state.ConversationId, state.TenantId, state.ActorId)] = state;
+            return Task.FromResult(new ConversationTaskStateWriteResult(true, state));
+        }
+
+        public Task DeleteAsync(ConversationTaskStateScope scope, CancellationToken cancellationToken)
+        {
+            states.Remove(scope);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class EmptyMessageRepository : IMessageRepository
+    {
+        public Task<Guid> AppendAsync(Guid conversationId, MessageRole role, string content, string? scannerQueryPlanJson, DateTimeOffset createdAt, CancellationToken cancellationToken) =>
+            Task.FromResult(Guid.NewGuid());
+
+        public Task<IReadOnlyCollection<MessageRecord>> ListByConversationAsync(Guid conversationId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MessageRecord>>([]);
+    }
+
+    private sealed class EmptyDirectMetricRoutingRegistry : IDirectMetricRoutingRegistry
+    {
+        public DirectMetricRoutingMatch? TryResolve(string userMessage, DateOnly asOf) => null;
+        public IReadOnlyList<DirectMetricRoutingMatch> ResolveAll(string userMessage, DateOnly asOf) => [];
+        public bool ContainsDirectMetricTerm(string userMessage, DateOnly asOf) => false;
+        public SymbolLookupPeriodSelector? ResolvePeriodSelector(string userMessage, MetricCode metricCode) => null;
+        public string ResolveDisplayLabel(MetricCode metricCode, SymbolLookupPeriodSelector? selector) => metricCode.Value;
+        public string StripResolvedPhrase(string userMessage, DirectMetricRoutingMatch match) => userMessage;
+    }
+}

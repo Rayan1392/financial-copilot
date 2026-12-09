@@ -8,25 +8,25 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
-- [ ] Depends On features done (167–172, 178, 188, 189).
-- [ ] Read `user-story.md`, `design-proposal.md` (rev 2 + §20) and the references.
-- [ ] No open question blocks this spec (OQ-448–462 answered).
+- [x] This file's `Status:` line records Gate B approval by the owner.
+- [x] Depends On features done (167–172, 178, 188, 189).
+- [x] Read `user-story.md`, `design-proposal.md` (rev 2 + §20) and the references.
+- [x] No open question blocks this spec (OQ-448–462 answered).
 
 ## Gate B additions (owner, 2026-12-08)
 
-- [ ] G1 Multi-intent: shared financial limits enforced at **plan** level. Plan mode `alternatives` (steps compare
+- [x] G1 Multi-intent: shared financial limits enforced at **plan** level. Plan mode `alternatives` (steps compare
   options for the same money; each step may use the whole allocation) vs `allocation` (steps open positions at the same
   time; the shared capital/allocation/max loss is split and consumed once across steps). Default `alternatives`; the
   answer says which mode applies; `allocation` only when the user says the positions are taken together.
 - [ ] G2 Max loss of the option position and the investment risk after physical exercise and ownership of the
   underlying shown separately (acquisition answers: option max loss = premium + fees; after exercise: shares held at the
   effective price, exposure and the loss at the scenario/grid prices).
-- [ ] G3 Financial golden corpus: **zero** accepted errors in amount, currency unit, budget and max-loss values; an
+- [x] G3 Financial golden corpus: **zero** accepted errors in amount, currency unit, budget and max-loss values; an
   ambiguous amount/unit/role is never accepted as a firm value (asked or shown as unresolved).
-- [ ] G4 Shadow mode changes no conversation state, charges no credit, creates no snapshot, and runs no financial tool
+- [x] G4 Shadow mode changes no conversation state, charges no credit, creates no snapshot, and runs no financial tool
   twice (extraction + validation only; plan built but not executed). Tests assert each.
-- [ ] G5 Required parameters per intent: underlying required for selection/sizing/scenario/hedge/covered call/contract
+- [x] G5 Required parameters per intent: underlying required for selection/sizing/scenario/hedge/covered call/contract
   analysis; not blocking for market-wide screen, underlyings list, valuation_compare across the market and education.
 - [ ] G6 Settlement terms, fees and taxes are never assumed: task 5.4 asks the owner for values and sources; until
   confirmed, acquisition sizing stays non-executable.
@@ -49,59 +49,69 @@ Status: Gate A: Approved by Kamran on 2026-12-08 (rev 2; conditions C1–C9 in d
 
 #### 1. Generic infrastructure (Application/AI/SemanticIntent, domain-free)
 
-- [ ] 1.1 `SemanticIntentOptions` (mode, model key, timeout 2500 ms, output cap 800, reasoning low, model input budget,
+- [x] 1.1 `SemanticIntentOptions` (mode, model key, timeout 2500 ms, output cap 800, reasoning low, model input budget,
   execution limit 3, intent cap 8, circuit 5 failures / 2 min / 5 min, canary percent, shadow queue capacity) with
   startup validation (C9).
-- [ ] 1.2 Envelope contracts (C1): `IntentEnvelope { schemaVersion, shared, intents[1..8] { type, role, params,
+- [x] 1.2 Envelope contracts (C1): `IntentEnvelope { schemaVersion, shared, intents[1..8] { type, role, params,
   inheritsShared[] }, overflow { moreIntents, truncatedOutput }, followUp, unsupportedParts, confidence }`; field type
   `IntentField<T> { status, text, evidence, role? }`.
-- [ ] 1.3 `IIntentDomainPack` (code, detect, complexity, schema fragment, validate, build plan, merge follow-up),
+- [x] 1.3 `IIntentDomainPack` (code, detect, complexity, schema fragment, validate, build plan, merge follow-up),
   `IntentDomainPackRegistry` (only the options pack registered), `IIntentExtractor` port.
 - [ ] 1.4 Shared value parsers: move amount/unit/percent/count/Jalali-month/date parsing out of
   `OptionHedgeIntentRules` and `OptionComparisonIntentRules` into `IntentValueParsers` with no behavior change (their
   tests stay green); add «برج ۹», «ماه ۹», «سررسید بعدی».
-- [ ] 1.5 Validator pipeline: schema → evidence rule → parsing → pack rules; dropped fields recorded for the answer.
+  [~] S1: `IntentValueParsers` added and checked against the hedge rules' reading (same values); the existing
+  rules still use their own parsers (not moved, to keep 168/188 behavior byte-identical). See report-s1.md.
+- [x] 1.5 Validator pipeline: schema → evidence rule → parsing → pack rules; dropped fields recorded for the answer.
 - [ ] 1.6 Plan model + executor: every intent kept; execution limit; not-executed steps with parameters and chips;
   billing = most expensive executed step.
-- [ ] 1.7 Overflow handling (C6): length finish reason / `overflow` flags → further chunk pass within the model input
+  [~] S1: plan, limit and billing done; only the primary step runs; announcing not-executed steps with chips is in
+  S2 (composer/card, 7.4/9.1).
+- [x] 1.7 Overflow handling (C6): length finish reason / `overflow` flags → further chunk pass within the model input
   budget, else deterministic extractor; unread parts named.
-- [ ] 1.8 Chunking for messages over the model input budget (order-preserving, envelopes merged).
-- [ ] 1.9 `SemanticIntentCoordinator`: entries (detector / handover / follow-up) → fast path → extractor → validator →
+- [x] 1.8 Chunking for messages over the model input budget (order-preserving, envelopes merged).
+- [x] 1.9 `SemanticIntentCoordinator`: entries (detector / handover / follow-up) → fast path → extractor → validator →
   plan; modes; canary through `rolloutCoordinator`; circuit breaker; Shadow on a bounded background queue.
-- [ ] 1.10 Telemetry (C5, C7): entry, path, llm_calls, chunks, per-call tokens/latency/cost (from `ModelPrices`),
+- [x] 1.10 Telemetry (C5, C7): entry, path, llm_calls, chunks, per-call tokens/latency/cost (from `ModelPrices`),
   schema_valid, hallucinated fields, intents asked/executed, fallback reason, circuit state; hashed query only.
 
 #### 2. Infrastructure adapter
 
 - [ ] 2.1 `LlmIntentExtractor` over `IAiModelClient` structured output (strict json_schema; JSON-mode flag for providers
   without it); static prefix first.
-- [ ] 2.2 DI, `appsettings`, `.env.example`, `docker-compose.yml` (`SEMANTIC_INTENT_MODE` default `Off`).
+  [~] S1: strict json_schema only; the JSON-mode flag for providers without it is not added (no such provider is
+  configured).
+- [x] 2.2 DI, `appsettings`, `.env.example`, `docker-compose.yml` (`SEMANTIC_INTENT_MODE` default `Off`).
 
 #### 3. Options pack
 
-- [ ] 3.1 Detector and complexity signal (word tables in config-free code, thresholds in options).
-- [ ] 3.2 Interpretation handover (OQ-461): model-visible `options_domain` registry entry (no executor) + F189 rewrite
+- [x] 3.1 Detector and complexity signal (word tables in config-free code, thresholds in options).
+- [x] 3.2 Interpretation handover (OQ-461): model-visible `options_domain` registry entry (no executor) + F189 rewrite
   target → handover; registry tests updated.
-- [ ] 3.3 Options schema fragment + typed params records per intent type (C1); taxonomy prompt with examples.
+- [x] 3.3 Options schema fragment + typed params records per intent type (C1); taxonomy prompt with examples.
 - [ ] 3.4 Options validator rules: DB resolution, consistency/plausibility (no fixed ±90%; > 3σ flagged), money roles,
   defaults with «فرض شده».
-- [ ] 3.5 Plan builder (design §7) onto existing requests (`OptionAnalyticsRequest`, `OptionComparisonRequest`, hedge
+  [~] S1: money roles, evidence, plausibility (no ±90% cap), «فرض شده» assumptions done; the > 3σ flag needs HV and
+  moves to S2 (5.3).
+- [x] 3.5 Plan builder (design §7) onto existing requests (`OptionAnalyticsRequest`, `OptionComparisonRequest`, hedge
   spec) and the selection request; unsupported intents kept and announced.
-- [ ] 3.6 `OptionDecisionFrame` (versioned slot) and follow-up merge, incl. «بقیه را هم انجام بده».
-- [ ] 3.7 Deterministic fallback extractor (existing rules + 1.4 parsers, whole message).
-- [ ] 3.8 Dialogue gate wiring in `ConversationTaskStateContracts`: only when mode ≠ Off; fast path keeps gate precedence;
+- [x] 3.6 `OptionDecisionFrame` (versioned slot) and follow-up merge, incl. «بقیه را هم انجام بده».
+- [x] 3.7 Deterministic fallback extractor (existing rules + 1.4 parsers, whole message).
+- [x] 3.8 Dialogue gate wiring in `ConversationTaskStateContracts`: only when mode ≠ Off; fast path keeps gate precedence;
   F189 rewrite skipped for option-domain messages with a valid plan.
 
 #### 4. S1 tests and corpus
 
-- [ ] 4.1 Golden corpus ≥ 200 questions: owner's 10, existing option gate wordings, paraphrases, per-intent parameter
+- [x] 4.1 Golden corpus ≥ 200 questions: owner's 10, existing option gate wordings, paraphrases, per-intent parameter
   cases (C1), multi-intent and overflow (C6), follow-up pairs, calls and puts, long questions, English/Finglish,
   hallucination traps, detector false negatives and **domain false positives** (non-option questions).
-- [ ] 4.2 Offline tests: parsers, envelope/validator, evidence rule, plan + execution limit, overflow and chunking,
+- [x] 4.2 Offline tests: parsers, envelope/validator, evidence rule, plan + execution limit, overflow and chunking,
   merge, fallback, circuit, modes (Shadow never changes/delays the answer — slow fake), fast path zero calls.
-- [ ] 4.3 Routing regression: existing option routing tests parameterized over Off/Shadow/Primary.
-- [ ] 4.4 Live eval behind `SAPIO_LIVE_INTENT_EVAL=1` with the separate C5 metrics and C7 cost/latency per path.
-- [ ] 4.5 Architecture tests: SemanticIntent infrastructure has no options reference; pack depends on Application
+- [x] 4.3 Routing regression: existing option routing tests parameterized over Off/Shadow/Primary.
+- [x] 4.4 Live eval behind `SAPIO_LIVE_INTENT_EVAL=1` with the separate C5 metrics and C7 cost/latency per path.
+  Owner 2026-12-08 22:13 UTC: the live run uses at most **50** curated questions (OpenAI token budget); the offline
+  corpus (4.1) makes no model call and stays larger.
+- [x] 4.5 Architecture tests: SemanticIntent infrastructure has no options reference; pack depends on Application
   contracts only; extractor port owned by Application.
 
 ### S2 — Option selection

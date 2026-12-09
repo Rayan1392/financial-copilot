@@ -158,7 +158,8 @@ public sealed record ContractCandidate(
     RiskAssessment Risk,
     RiskGroup Group,
     BudgetFillResult? Sizing,
-    IReadOnlyList<HypotheticalAllocation> Hypothetical);
+    IReadOnlyList<HypotheticalAllocation> Hypothetical,
+    PostExerciseRisk? AfterExercise = null);
 
 /// <summary>The leading contract of one objective in one group of one expiry.</summary>
 public sealed record SelectionLeader(DateOnly Expiry, RiskGroup Group, SelectionObjective Objective, string Symbol);
@@ -167,7 +168,16 @@ public sealed record SelectionLeader(DateOnly Expiry, RiskGroup Group, Selection
 public sealed record SelectionFit(string? Symbol, SelectionObjective? Objective, IReadOnlyList<string> Criteria, string? NotShownReason);
 
 /// <summary>One expiry: its absolute time risk and the HV ±1σ statistical range (a reference, never a leader).</summary>
-public sealed record SelectionExpiry(DateOnly Expiry, int Sessions, RiskLevel TimeRisk, decimal? SigmaMove);
+/// <param name="SigmaMove">The 90-day HV ±1σ move to expiry, a statistical reference only.</param>
+/// <param name="StatedMoveInSigmas">The user's stated move (or target) in σ units to this expiry; null without both.</param>
+/// <param name="StatedMoveUnusual">True when |stated move| exceeds the policy's σ multiple: still computed, but marked.</param>
+public sealed record SelectionExpiry(
+    DateOnly Expiry,
+    int Sessions,
+    RiskLevel TimeRisk,
+    decimal? SigmaMove,
+    decimal? StatedMoveInSigmas = null,
+    bool StatedMoveUnusual = false);
 
 /// <summary>The whole engine result over one snapshot (design §8). Deterministic for the same inputs.</summary>
 public sealed record ContractSelectionResult(
@@ -235,7 +245,11 @@ public static class ContractSelector
                 decimal? sigma = market.HistoricalVolatility is { } hv && hv > 0
                     ? (decimal)(hv * Math.Sqrt(Math.Max(sessions, 0) / (double)PricingConventions.TradingDaysPerYear))
                     : null;
-                return new SelectionExpiry(expiry.Key, sessions, TimeLevel(sessions, policy), sigma);
+                decimal? statedSigmas = sigma is > 0 && request.ScenarioPrice(market.Spot) is { } scenario
+                    ? Math.Round((scenario / market.Spot - 1) / sigma.Value, 2, MidpointRounding.AwayFromZero)
+                    : null;
+                return new SelectionExpiry(expiry.Key, sessions, TimeLevel(sessions, policy), sigma,
+                    statedSigmas, statedSigmas is { } z && Math.Abs(z) > policy.UnusualMoveSigmas);
             })
             .ToArray();
 
@@ -353,6 +367,9 @@ public static class ContractSelector
                             new SpendingLimits(capital, capital * share, limits.MaxLoss), request.PositionLimit)));
         }
 
+        var afterExercise = request.Goal == SelectionGoal.AcquireUnderlying && sizing is not null
+            ? PostExerciseRisk.For(right, terms.ContractSize, sizing, spot, policy.ScenarioGrid, request.ScenarioPrice(spot))
+            : null;
         var risk = Assess(absDelta, sigmaDistance, sessions, contract.BookCurrent, ask is not null, passesFloor, depth, sizing,
             costOfOne, request.Limits, policy);
         return new ContractCandidate(
@@ -360,7 +377,8 @@ public static class ContractSelector
             reference is { } r ? Math.Max(r - intrinsic, 0m) : null,
             OptionMoneynessRule.Of(right == OptionRight.Call, spot, terms.Strike),
             delta, deltaSource, iv, theoretical, cheap, effectiveCost, sharePrice, simpleLeverage, effectiveLeverage, spread, depth,
-            contract.OpenInterest, contract.TradeValueToday, costOfOne, grid, userScenario, farOtm, risk, RiskGroup.Balanced, sizing, hypothetical);
+            contract.OpenInterest, contract.TradeValueToday, costOfOne, grid, userScenario, farOtm, risk, RiskGroup.Balanced, sizing, hypothetical,
+            afterExercise);
     }
 
     private static ScenarioPoint Point(OptionRight right, ListedOptionTerms terms, decimal premium, decimal move, decimal price, OptionTradingCosts costs, decimal spot)

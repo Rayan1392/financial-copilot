@@ -36,6 +36,8 @@ import {
   sigmaText,
   signedPercent,
   understoodParts,
+  type OptionSelectionAfterExercise,
+  type OptionSelectionAfterExercisePoint,
   type OptionSelectionAnalysis,
   type OptionSelectionChange,
   type OptionSelectionRecalculateInput,
@@ -201,6 +203,15 @@ export function OptionSelectionCard({ data: initial }: { data: OptionSelectionAn
               )
             </span>
           </h4>
+          {expiry.statedMoveUnusual && expiry.statedMoveInSigmas != null && (
+            <p
+              className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs"
+              data-testid="option-selection-unusual-move"
+            >
+              سناریوی شما حدود {formatOptionRatio(Math.abs(expiry.statedMoveInSigmas))}σ است:{" "}
+              {OPTION_SELECTION.unusualMove} (محاسبه شده، ولی کم‌احتمال)
+            </p>
+          )}
           <div className="grid gap-2 @min-[44rem]:grid-cols-3">
             {expiry.groups.map((group) => (
               <div
@@ -380,6 +391,31 @@ function RowFacts({ row }: { row: OptionSelectionRow }) {
   );
 }
 
+function valueChange(value: number): string {
+  return value >= 0 ? `سود ${formatToman(value)}` : `زیان ${formatToman(-value)}`;
+}
+
+function AfterExercise({ after }: { after: OptionSelectionAfterExercise }) {
+  const low = after.grid.reduce<OptionSelectionAfterExercisePoint | null>(
+    (lowest, point) => (lowest == null || point.move < lowest.move ? point : lowest),
+    null,
+  );
+  return (
+    <p
+      className="mt-1 rounded-md border border-border/60 bg-muted/40 px-2 py-1"
+      data-testid="option-selection-after-exercise"
+    >
+      {OPTION_SELECTION.afterExercise}: {formatOptionCount(after.shares)} سهم با قیمت مؤثر{" "}
+      {formatRial(after.effectivePrice)}؛ کل پول درگیر {formatToman(after.cashInvested)} که در
+      بدترین حالت همه‌اش از دست می‌رود
+      {after.userScenario &&
+        `؛ در سناریوی شما (${formatRial(after.userScenario.price)}): ${valueChange(after.userScenario.valueChange)}`}
+      {low && `؛ با ${signedPercent(low.move, 0)} تغییر قیمت: ${valueChange(low.valueChange)}`} (پیش
+      از هزینه‌های فروش بعدی)
+    </p>
+  );
+}
+
 function BudgetSection({ data }: { data: OptionSelectionAnalysis }) {
   const sized = data.rows.filter((row) => row.shown && row.sizing && row.sizing.contracts > 0);
   if (
@@ -402,6 +438,7 @@ function BudgetSection({ data }: { data: OptionSelectionAnalysis }) {
                 {sizing.remaining != null &&
                   `، ${OPTION_SELECTION.remaining} ${formatToman(sizing.remaining)}`}
                 ؛ {OPTION_SELECTION.binding}: {label(OPTION_SELECTION_STOPS, sizing.stop)}
+                {row.afterExercise && <AfterExercise after={row.afterExercise} />}
               </li>
             );
           })}

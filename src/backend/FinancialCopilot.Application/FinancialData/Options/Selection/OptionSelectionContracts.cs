@@ -40,6 +40,9 @@ public sealed class OptionSelectionOptions
     public decimal[] HypotheticalAllocations { get; init; } = [0.10m, 0.25m, 0.50m, 1.00m];
     public int AlternativesPerGroup { get; init; } = 2;
 
+    /// <summary>A stated move beyond this many σ (90-day HV to expiry) is marked «فراتر از دامنهٔ معمول نوسان».</summary>
+    public decimal UnusualMoveSigmas { get; init; } = 3m;
+
     /// <summary>Recalculations a user may request per minute (C4).</summary>
     public int RecalculationsPerMinute { get; init; } = 20;
 
@@ -65,7 +68,8 @@ public sealed class OptionSelectionOptions
         CapitalAtRiskMedium = CapitalAtRiskMedium,
         CapitalAtRiskHigh = CapitalAtRiskHigh,
         HypotheticalAllocations = HypotheticalAllocations,
-        AlternativesPerGroup = AlternativesPerGroup
+        AlternativesPerGroup = AlternativesPerGroup,
+        UnusualMoveSigmas = UnusualMoveSigmas
     }.Validated();
 
     public Domain.Financial.Options.Selection.SettlementTerms ToSettlementTerms() =>

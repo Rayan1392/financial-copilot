@@ -63,7 +63,9 @@ public sealed record OptionSelectionExpiryView(
     int Sessions,
     string TimeRisk,
     decimal? SigmaMove,
-    IReadOnlyList<OptionSelectionGroupView> Groups);
+    IReadOnlyList<OptionSelectionGroupView> Groups,
+    decimal? StatedMoveInSigmas = null,
+    bool StatedMoveUnusual = false);
 
 /// <summary>A risk group of one expiry: its leaders per objective and up to N alternatives (deduplicated).</summary>
 public sealed record OptionSelectionGroupView(
@@ -114,7 +116,22 @@ public sealed record OptionSelectionRowView(
     IReadOnlyList<OptionSelectionPointView> Grid,
     OptionSelectionPointView? UserScenario,
     OptionSelectionSizingView? Sizing,
-    IReadOnlyList<OptionSelectionHypotheticalView> Hypothetical);
+    IReadOnlyList<OptionSelectionHypotheticalView> Hypothetical,
+    OptionSelectionAfterExerciseView? AfterExercise = null);
+
+/// <summary>
+/// G2: the shares held after exercising a call bought to acquire the share, apart from the option's own max loss. Value
+/// changes are before any later selling costs; the worst case is the whole cash invested.
+/// </summary>
+public sealed record OptionSelectionAfterExerciseView(
+    long Shares,
+    decimal CashInvested,
+    decimal EffectivePrice,
+    decimal MaximumLoss,
+    IReadOnlyList<OptionSelectionAfterExercisePointView> Grid,
+    OptionSelectionAfterExercisePointView? UserScenario);
+
+public sealed record OptionSelectionAfterExercisePointView(decimal Move, decimal Price, decimal ValueChange);
 
 /// <summary>Absolute risk by dimension; <see cref="Level"/> is the highest. A null dimension had no data.</summary>
 public sealed record OptionSelectionRiskView(string Level, string? Delta, string? BreakEven, string Time, string Liquidity, string? CapitalAtRisk);
@@ -186,7 +203,8 @@ public static class OptionSelectionPayloadMapper
                 groups.Add(new OptionSelectionGroupView(Snake(group), leaders, alternatives, members.Length));
             }
 
-            expiries.Add(new OptionSelectionExpiryView(expiry.Expiry, expiry.Sessions, Snake(expiry.TimeRisk), expiry.SigmaMove, groups));
+            expiries.Add(new OptionSelectionExpiryView(expiry.Expiry, expiry.Sessions, Snake(expiry.TimeRisk), expiry.SigmaMove, groups,
+                expiry.StatedMoveInSigmas, expiry.StatedMoveUnusual));
         }
 
         if (result.Fit.Symbol is { } fit) shown.Add(fit);
@@ -286,7 +304,14 @@ public static class OptionSelectionPayloadMapper
         candidate.Sizing is { } sizing ? Sizing(sizing) : null,
         candidate.Hypothetical
             .Select(row => new OptionSelectionHypotheticalView(row.Share, row.Allocation, row.Fill.Contracts, row.Fill.PremiumCost, Snake(row.Fill.Stop)))
-            .ToArray());
+            .ToArray(),
+        candidate.AfterExercise is { } after
+            ? new OptionSelectionAfterExerciseView(after.Shares, after.CashInvested, after.EffectivePrice, after.MaximumLoss,
+                after.Grid.Select(AfterPoint).ToArray(), after.UserScenario is { } point ? AfterPoint(point) : null)
+            : null);
+
+    private static OptionSelectionAfterExercisePointView AfterPoint(PostExercisePoint point) =>
+        new(point.Move, point.Price, point.ValueChange);
 
     private static OptionSelectionPointView Point(ScenarioPoint point) =>
         new(point.Move, point.Price, point.ProfitLossPerContract, point.ReturnOnPremium);

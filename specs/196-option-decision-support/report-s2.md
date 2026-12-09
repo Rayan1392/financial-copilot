@@ -92,11 +92,21 @@ was not run from the cloud.
 - The conversation-log filter pairs a layer record with a question by conversation and time (records carry no message
   id, because the exchange is stored after the answer).
 
+## Follow-up after the PR opened (2026-12-09)
+
+- Task 3.4: a stated move beyond 3σ (configurable `OptionSelection:UnusualMoveSigmas`) is computed and marked
+  «فراتر از دامنهٔ معمول نوسان» per expiry (engine, payload `statedMoveInSigmas`/`statedMoveUnusual`, text, card).
+- G2: a sized call acquisition carries `afterExercise` (shares, cash invested, effective price, worst case = all cash
+  invested, value change at the grid and the user's scenario, before later selling costs) apart from the option's own
+  max loss. Only visible once settlement terms are confirmed (G6); tested with test-only confirmed terms.
+- Tests: OptionSelection196 84 green; option + semantic intent unit filter 1,645 with one timing-sensitive worker test
+  (`OptionPractice174WorkerTests.EndOfDay_Failing_DoesNotStopTheLoop`) failing once under load and green 3/3 alone;
+  architecture 61 green; card vitest 19 green; browser check green.
+
 ## Remaining items
 
 - Task 5.4 / G6: official fee tariff and settlement terms from the owner (the candidate file is only a test fixture).
 - AC-07: production option-chain export for real-chain goldens.
-- Task 3.4: the > 3σ plausibility flag on a stated move is not built yet.
 - Task 1.4: the old hedge/comparison rules still use their own parsers (unchanged on purpose).
 - Live eval (AC-15/AC-23) with a key; staging test (AC-19); staging location is still unknown.
 - The guide section `contract-selection` is public once deployed even while the switch is off; hold the deploy of the

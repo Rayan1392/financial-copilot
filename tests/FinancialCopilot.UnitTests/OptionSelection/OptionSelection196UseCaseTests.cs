@@ -164,8 +164,8 @@ public sealed partial class OptionSelection196UseCaseTests
         new(Guid.NewGuid(), Guid.NewGuid(), "اخابر", right, months ?? [], SelectionGoal.TradeProfit, false,
             capital, allocation, null, null, null, null, null);
 
-    private static OptionSelectionUseCase UseCase(MemoryStore store, OptionMarketSnapshot? snapshot = null) =>
-        new(new FakeReader(snapshot ?? Snapshot()), Calculator(), new OptionSelectionOptions(), store, new FixedTime(Now));
+    private static OptionSelectionUseCase UseCase(MemoryStore store, OptionMarketSnapshot? snapshot = null, OptionSelectionOptions? options = null) =>
+        new(new FakeReader(snapshot ?? Snapshot()), Calculator(), options ?? new OptionSelectionOptions(), store, new FixedTime(Now));
 
     private static OptionAnalyticsCalculator Calculator(decimal price = 10_000m)
     {

@@ -6,7 +6,7 @@
   "valuationDate": "2026-11-29",
   "asOf": "2026-11-29T09:00:00+00:00",
   "executable": true,
-  "snapshotId": "25143d9e-ec2f-454c-8d1e-98ec087965a2",
+  "snapshotId": "b64ed4ff-3079-4d5e-b375-b897171d7f7c",
   "snapshotExpiresAt": "2026-12-29T09:05:00+00:00",
   "question": {
     "goal": "trade_profit",
@@ -74,7 +74,9 @@
           "alternatives": [],
           "contracts": 1
         }
-      ]
+      ],
+      "statedMoveInSigmas": null,
+      "statedMoveUnusual": false
     },
     {
       "expiry": "2027-04-28",
@@ -128,7 +130,9 @@
           "alternatives": [],
           "contracts": 1
         }
-      ]
+      ],
+      "statedMoveInSigmas": null,
+      "statedMoveUnusual": false
     }
   ],
   "fit": {

@@ -2328,6 +2328,19 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantBreaker>(),
             provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantInteractionLog>(),
             provider.GetService<TimeProvider>()));
+
+        // Feature 197: the Telegram support channel's adapter in front of the same helper; off unless its own switch is on.
+        services.AddSingleton<FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport.TelegramSupportBurstGuard>();
+        services.AddScoped<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository,
+            FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreSupportConversationRepository>();
+        services.AddScoped(provider => new FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport.AnswerTelegramSupportMessage(
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.AskHelpAssistant>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpCorpus>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.IHelpAssistantInteractionLog>(),
+            provider.GetRequiredService<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport.TelegramSupportBurstGuard>(),
+            provider.GetService<TimeProvider>()));
     }
 
     private static void AddCodalFundPortfolioFetch(IServiceCollection services)

@@ -178,8 +178,8 @@ public static class HelpReviewRules
             errors.Add(new("q", $"Search text must be 1 to {MaximumTextLength} characters."));
         if (query.User is not null && query.User.Trim() is { Length: 0 or > AdminConversationLogQueryRules.MaximumUserSearchLength })
             errors.Add(new("user", $"User search must be 1 to {AdminConversationLogQueryRules.MaximumUserSearchLength} characters."));
-        if (query.Channel is not null && query.Channel is not (HelpChannels.Web or HelpChannels.Mobile))
-            errors.Add(new("channel", "Channel must be web or mobile."));
+        if (query.Channel is not null && !HelpChannels.All.Contains(query.Channel))
+            errors.Add(new("channel", "Channel must be web, mobile or telegram-support."));
         errors.AddRange(ValidateRange(query.FromUtc, query.ToUtc));
         return errors;
     }

@@ -151,7 +151,9 @@ public static class OptionSelectionTextComposer
 
         if (a.Question.Allocation is null)
             builder.AppendLine(AllocationQuestion);
-        builder.Append("زمان داده: ").Append(DateTimeText(a.AsOf)).Append(". کارمزد معامله ").Append(Percent(a.Fees.TradeRate))
+        // BUG-140: without a current book the figures are the trading day's close, not the time of a later sync.
+        builder.Append("قیمت پایه از روز معاملاتی ").Append(ShortDate(a.ValuationDate)).Append("؛ زمان داده: ")
+            .Append(a.Executable ? DateTimeText(a.AsOf) : "پایان روز " + ShortDate(a.ValuationDate)).Append(". کارمزد معامله ").Append(Percent(a.Fees.TradeRate))
             .Append("، کارمزد اعمال ").Append(Percent(a.Fees.ExerciseRate)).Append('.');
         return builder.ToString().TrimEnd();
     }

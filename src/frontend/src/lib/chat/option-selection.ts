@@ -1,6 +1,7 @@
 import {
   formatOptionCount,
   formatOptionDate,
+  formatOptionDateTime,
   formatOptionPercent,
   formatOptionRatio,
 } from "@/lib/chat/option-comparison";
@@ -448,4 +449,15 @@ export function allocationFromToman(text: string): number | null {
   if (!/^\d+(\.\d+)?$/.test(ascii)) return null;
   const toman = Number(ascii);
   return Number.isFinite(toman) && toman > 0 ? Math.round(toman * 10) : null;
+}
+
+/**
+ * BUG-140: the time of the data shown. A current order book has its own time; otherwise the figures are the close of
+ * the trading day (never the clock time of a later sync, which may carry an old price).
+ */
+export function selectionDataTime(
+  data: Pick<OptionSelectionAnalysis, "executable" | "asOf" | "valuationDate">,
+): string {
+  if (data.executable) return formatOptionDateTime(data.asOf) ?? "—";
+  return `پایان روز ${formatOptionDate(data.valuationDate)}`;
 }

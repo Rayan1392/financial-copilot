@@ -43,6 +43,7 @@ import {
   type OptionSelectionRecalculateInput,
   type OptionSelectionRecalculateResult,
   type OptionSelectionRow,
+  selectionDataTime,
 } from "@/lib/chat/option-selection";
 import { OptionGuideLink } from "@/components/app/option-guide-link";
 import { cn } from "@/lib/utils";
@@ -114,7 +115,8 @@ export function OptionSelectionCard({ data: initial }: { data: OptionSelectionAn
           {selectionTitle(data)}
         </h3>
         <p className="text-xs text-muted-foreground">
-          قیمت پایه {formatRial(data.spot)} · زمان داده {formatOptionDateTime(data.asOf) ?? "—"}
+          قیمت پایه {formatRial(data.spot)} (روز معاملاتی {formatOptionDate(data.valuationDate)}) ·
+          زمان داده <span data-testid="option-selection-data-time">{selectionDataTime(data)}</span>
         </p>
         <p className="text-sm">{selectionHeadline(data)}</p>
         {!data.executable && (

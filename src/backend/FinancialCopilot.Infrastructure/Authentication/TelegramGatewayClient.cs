@@ -12,7 +12,7 @@ namespace FinancialCopilot.Infrastructure.Authentication;
 public sealed class TelegramGatewayClient(
     HttpClient httpClient,
     IOptions<TelegramGatewayOptions> options,
-    ILogger<TelegramGatewayClient> logger) : ITelegramGatewayClient
+    ILogger<TelegramGatewayClient> logger) : ITelegramGatewayClient, ITelegramSupportSender
 {
     private readonly TelegramGatewayOptions settings = options.Value;
 
@@ -30,6 +30,11 @@ public sealed class TelegramGatewayClient(
 
     public Task<TelegramGatewayMembershipResult> GetChatMemberAsync(long telegramUserId, string channelId, string correlationId, CancellationToken cancellationToken) =>
         PostAsync<TelegramGatewayMembershipResult>("v1/gateway/telegram/get-chat-member", new { telegramUserId, channelId, correlationId }, cancellationToken);
+
+    /// <summary>Change answer-on-resume: the gateway sends with the support bot through the business connection.</summary>
+    public Task<TelegramGatewayOperationResult> SendSupportMessageAsync(string businessConnectionId, long chatId, TelegramSupportReply reply, string idempotencyKey, CancellationToken cancellationToken) =>
+        PostAsync<TelegramGatewayOperationResult>("v1/gateway/telegram/support/send",
+            new TelegramSupportSendRequest(businessConnectionId, chatId, reply.Text, reply.ParseMode, idempotencyKey), cancellationToken);
 
     private async Task<T> PostAsync<T>(string path, object payload, CancellationToken cancellationToken)
     {

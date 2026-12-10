@@ -19,6 +19,7 @@ namespace FinancialCopilot.IntegrationTests;
 public class TelegramSupport197ApiFactory : HelpAssistant194ApiFactory
 {
     public InMemorySupportConversations Conversations { get; } = new();
+    public RecordingSupportSender Sender { get; } = new();
     protected override bool Enabled => false;
     protected virtual bool SupportEnabled => true;
 
@@ -30,6 +31,8 @@ public class TelegramSupport197ApiFactory : HelpAssistant194ApiFactory
         {
             services.RemoveAll<ISupportConversationRepository>();
             services.AddSingleton<ISupportConversationRepository>(Conversations);
+            services.RemoveAll<ITelegramSupportSender>();
+            services.AddSingleton<ITelegramSupportSender>(Sender);
         });
     }
 }
@@ -100,6 +103,34 @@ public sealed class TelegramSupport197EndpointTests(TelegramSupport197ApiFactory
         Assert.Empty(off.Conversations.All);
     }
 
+    /// <summary>Change answer-on-resume AC-1/AC-4 through the real wiring: the paused question is answered on resume, once.</summary>
+    [Fact]
+    public async Task Resume_answers_the_question_that_waited_during_the_pause()
+    {
+        factory.Model.Next = """{"disposition":"Answered","answer":"آپشن یعنی اختیار معامله؛ /options-guide را ببینید.","pagePaths":["/options-guide"]}""";
+        using var gateway = Gateway(factory);
+        var human = Request(1_970_010, 51) with { ChatId = 5151, Author = TelegramSupportAuthor.HumanAgent, Text = "سلام", DisplayName = null };
+        var customer = Request(1_970_011, 52) with { ChatId = 5151, Text = "آپشن چیه" };
+
+        await ReadAsync(await gateway.PostAsJsonAsync(Route, human, WebJson));
+        var paused = await ReadAsync(await gateway.PostAsJsonAsync(Route, customer, WebJson));
+        var id = factory.Conversations.All.Single(item => item.ChatId == 5151).Id;
+        SupportResumeOutcome first, second;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var manage = scope.ServiceProvider.GetRequiredService<ManageSupportConversation>();
+            first = await manage.ResumeAsync(id, CancellationToken.None);
+            second = await manage.ResumeAsync(id, CancellationToken.None);
+        }
+
+        Assert.Equal(TelegramSupportStatuses.Paused, paused.Status);
+        Assert.Equal(SupportResumeOutcome.Answered, first);
+        Assert.Equal(SupportResumeOutcome.NothingWaiting, second);
+        var sent = Assert.Single(factory.Sender.Sent, item => item.ChatId == 5151);
+        Assert.Equal("support:conn-197:5151:52:part:1", sent.Key);
+        Assert.Contains("https://sapioai.ir/options-guide", sent.Reply.Text);
+    }
+
     private static HttpClient Gateway(TelegramSupport197ApiFactory host)
     {
         var client = host.CreateClient();
@@ -118,6 +149,27 @@ public sealed class TelegramSupport197EndpointTests(TelegramSupport197ApiFactory
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<TelegramSupportMessageResult>(WebJson))!;
         }
+    }
+}
+
+public sealed class RecordingSupportSender : ITelegramSupportSender
+{
+    private readonly object gate = new();
+    private readonly List<(string Connection, long ChatId, TelegramSupportReply Reply, string Key)> sent = [];
+
+    public IReadOnlyList<(string Connection, long ChatId, TelegramSupportReply Reply, string Key)> Sent
+    {
+        get
+        {
+            lock (gate) return sent.ToArray();
+        }
+    }
+
+    public Task<TelegramGatewayOperationResult> SendSupportMessageAsync(
+        string businessConnectionId, long chatId, TelegramSupportReply reply, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        lock (gate) sent.Add((businessConnectionId, chatId, reply, idempotencyKey));
+        return Task.FromResult(new TelegramGatewayOperationResult(true, "1"));
     }
 }
 
@@ -267,9 +319,38 @@ public sealed class TelegramSupport197PostgreSqlTests(PostgreSqlIntegrationFixtu
         Assert.Equal([admin.Id, human.Id], paused.Items.Select(item => item.Id));
         Assert.Equal([waiting.Id], needsHuman.Items.Select(item => item.Id));
 
-        var manage = new ManageSupportConversation(new EfCoreSupportConversationRepository(read));
-        Assert.True(await manage.ResumeAsync(admin.Id, CancellationToken.None));
-        Assert.False(await manage.PauseAsync(Guid.NewGuid(), CancellationToken.None));
+        Assert.False(all.Items.Single(item => item.Id == admin.Id).HasWaitingQuestion);
+    }
+
+    /// <summary>Change answer-on-resume: the waiting question's three columns round-trip and clear.</summary>
+    [SkippableFact]
+    public async Task Waiting_question_round_trips_and_clears()
+    {
+        await using var database = await CreateDatabaseAsync();
+        var conversation = SupportConversation.Start("conn", 9, null, Now);
+        conversation.Pause(Now);
+        conversation.RememberWaitingQuestion("آپشن چیه", 77, Now);
+        await using (var context = database.CreateConversationContext())
+            await new EfCoreSupportConversationRepository(context).SaveAsync(conversation, CancellationToken.None);
+
+        await using (var context = database.CreateConversationContext())
+        {
+            var repository = new EfCoreSupportConversationRepository(context);
+            var read = (await repository.FindAsync(conversation.Id, CancellationToken.None))!;
+            Assert.Equal(("آپشن چیه", 77L, Now), (read.WaitingQuestion!.Text, read.WaitingQuestion.SourceMessageId, read.WaitingQuestion.Since));
+            var listed = await new EfCoreAdminTelegramSupportQueries(context).GetPageAsync(new SupportConversationQuery(1, 20), Now, CancellationToken.None);
+            Assert.True(Assert.Single(listed.Items).HasWaitingQuestion);
+            read.Resume(Now);
+            Assert.NotNull(read.TakeWaitingQuestion(Now));
+            await repository.SaveAsync(read, CancellationToken.None);
+        }
+
+        await using (var context = database.CreateConversationContext())
+        {
+            var read = (await new EfCoreSupportConversationRepository(context).FindAsync(conversation.Id, CancellationToken.None))!;
+            Assert.Null(read.WaitingQuestion);
+            Assert.True(read.CanAutoReply(Now));
+        }
     }
 
     private static async Task<bool> Store(EfCoreHelpAssistantInteractionLog log, HelpAssistantInteraction interaction)

@@ -48,7 +48,7 @@ public sealed class TelegramSupportGateway197Tests : IDisposable
         var harness = Harness();
         var botEcho = Customer(10, 42, 501, "پاسخ خودکار") with
         {
-            BusinessMessage = Customer(10, 42, 501, "پاسخ خودکار").BusinessMessage! with { SenderBusinessBot = new TelegramGatewayUser(77, "SapioSupportAIBot", null, IsBot: true) }
+            BusinessMessage = Customer(10, 42, 501, "پاسخ خودکار").BusinessMessage! with { SenderBusinessBot = new TelegramGatewayUser(77, "SapioAIBot", null, IsBot: true) }
         };
         var edited = new TelegramGatewayUpdate(11, EditedBusinessMessage: Customer(11, 42, 500, "ویرایش").BusinessMessage);
         var deleted = new TelegramGatewayUpdate(12, DeletedBusinessMessages: new TelegramBusinessMessagesDeleted(Connection, new TelegramGatewayChat(42, "private"), [500]));
@@ -86,6 +86,31 @@ public sealed class TelegramSupportGateway197Tests : IDisposable
             new TelegramBusinessBotRights(false)));
         await noReply.Worker.ProcessBatchAsync([Customer(10, 42, 500, "سلام")], CancellationToken.None);
         Assert.Empty(noReply.Api.Requests);
+    }
+
+    [Fact]
+    public void Offset_of_another_bot_is_not_reused_after_the_token_changes()
+    {
+        Assert.Equal((500L, "111"), SupportBotPollingWorker.ParseOffset("111:500\n", "111"));
+        Assert.Equal((0L, "111"), SupportBotPollingWorker.ParseOffset("111:521626807", "222"));
+        Assert.Equal((0L, null), SupportBotPollingWorker.ParseOffset("521626807", "222")); // the old plain format
+        Assert.Equal((0L, "111"), SupportBotPollingWorker.ParseOffset("111:-5", "111"));
+    }
+
+    [Fact]
+    public void Refusal_reason_names_the_rule_a_connection_fails()
+    {
+        var owner = new TelegramGatewayUser(Owner, "SapioAI_Support", null);
+        Assert.Null(new TelegramBusinessConnection(Connection, owner, Owner, true, new TelegramBusinessBotRights(true)).RefusalFor(Owner));
+        Assert.Null(new TelegramBusinessConnection(Connection, owner, Owner, true, LegacyCanReply: true).RefusalFor(Owner));
+        Assert.Equal("connection_disabled",
+            new TelegramBusinessConnection(Connection, owner, Owner, false, new TelegramBusinessBotRights(true)).RefusalFor(Owner));
+        Assert.Equal("owner_mismatch (connection owner 1234)",
+            new TelegramBusinessConnection(Connection, new TelegramGatewayUser(1234, "x", null), 1234, true, new TelegramBusinessBotRights(true))
+                .RefusalFor(Owner));
+        Assert.Equal("reply_right_missing",
+            new TelegramBusinessConnection(Connection, owner, Owner, true, new TelegramBusinessBotRights(null)).RefusalFor(Owner));
+        Assert.Equal("no_rights_object", new TelegramBusinessConnection(Connection, owner, Owner, true).RefusalFor(Owner));
     }
 
     [Fact]
@@ -162,14 +187,20 @@ public sealed class TelegramSupportGateway197Tests : IDisposable
     {
         var gateway = new TelegramGatewaySettings
         {
-            BotToken = "main", PrimaryApiBaseUrl = "https://api.sapioai.ir/", PrimaryApiKey = "k",
-            OffsetFilePath = "/state/offset.txt", IdempotencyFilePath = "/state/idempotency.json"
+            BotToken = "main",
+            PrimaryApiBaseUrl = "https://api.sapioai.ir/",
+            PrimaryApiKey = "k",
+            OffsetFilePath = "/state/offset.txt",
+            IdempotencyFilePath = "/state/idempotency.json"
         };
         Assert.True(new TelegramSupportSettings().IsValidForStartup(gateway));
         var on = new TelegramSupportSettings
         {
-            Enabled = true, BotToken = "support", OwnerTelegramUserId = Owner,
-            OffsetFilePath = "/state/support/offset.txt", IdempotencyFilePath = "/state/support/idempotency.json"
+            Enabled = true,
+            BotToken = "support",
+            OwnerTelegramUserId = Owner,
+            OffsetFilePath = "/state/support/offset.txt",
+            IdempotencyFilePath = "/state/support/idempotency.json"
         };
         Assert.True(on.IsValidForStartup(gateway));
         on.BotToken = "main";
@@ -217,6 +248,74 @@ public sealed class TelegramSupportGateway197Tests : IDisposable
 
     // ---- Helpers ----
 
+    // ---- Change answer-on-resume: the API's send through the support bot (FR-5, FR-6, AC-4, AC-6) ----
+
+    [Fact]
+    public async Task Resume_send_goes_through_the_business_connection_once_per_key()
+    {
+        var (sender, telegram) = ReplySender();
+        var request = new TelegramSupportSendRequest(Connection, 42, "پاسخ", "HTML", $"support:{Connection}:42:6:part:1");
+
+        var first = await sender.SendAsync(request, CancellationToken.None);
+        var again = await sender.SendAsync(request, CancellationToken.None);
+
+        Assert.True(first.Succeeded);
+        Assert.True(again.Succeeded);
+        var sent = Assert.Single(telegram.Sent);
+        Assert.Equal((Connection, 42L, "پاسخ", "HTML"), (sent.Connection, sent.ChatId, sent.Reply.Text, sent.Reply.ParseMode));
+    }
+
+    [Fact]
+    public async Task Resume_send_shares_the_polling_key_so_an_answered_message_is_not_sent_again()
+    {
+        var store = new GatewayIdempotencyStore(Path.Combine(directory, "idempotency.json"), NullLogger.Instance, 100);
+        await store.SetAsync(TelegramSupportReplyKeys.For(Connection, 42, 500, 1), new TelegramGatewayOperationResult(true, "1"), CancellationToken.None);
+        var (sender, telegram) = ReplySender(store: store);
+
+        var result = await sender.SendAsync(
+            new TelegramSupportSendRequest(Connection, 42, "a", "HTML", TelegramSupportReplyKeys.For(Connection, 42, 500, 1)), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Empty(telegram.Sent);
+    }
+
+    [Fact]
+    public async Task Resume_send_is_refused_when_support_is_off_the_connection_may_not_reply_or_the_key_is_foreign()
+    {
+        var (off, offTelegram) = ReplySender(enabled: false);
+        var (noRight, noRightTelegram) = ReplySender(new TelegramBusinessConnection(
+            Connection, new TelegramGatewayUser(Owner, "SapioAI_Support", null), Owner, true, new TelegramBusinessBotRights(false)));
+        var (valid, validTelegram) = ReplySender();
+        var key = $"support:{Connection}:42:6:part:1";
+
+        Assert.Equal("SupportDisabled", (await off.SendAsync(new(Connection, 42, "a", "HTML", key), CancellationToken.None)).ErrorCode);
+        Assert.Equal("ConnectionRefused", (await noRight.SendAsync(new(Connection, 42, "a", "HTML", key), CancellationToken.None)).ErrorCode);
+        Assert.Equal("InvalidRequest", (await valid.SendAsync(new(Connection, 42, "a", "HTML", "chat:42:part:1"), CancellationToken.None)).ErrorCode);
+        Assert.Equal("InvalidRequest", (await valid.SendAsync(new(Connection, 43, "a", "HTML", key), CancellationToken.None)).ErrorCode);
+        Assert.Empty(offTelegram.Sent);
+        Assert.Empty(noRightTelegram.Sent);
+        Assert.Empty(validTelegram.Sent);
+    }
+
+    private (SupportReplySender Sender, FakeTelegram Telegram) ReplySender(
+        TelegramBusinessConnection? connection = null, bool enabled = true, GatewayIdempotencyStore? store = null)
+    {
+        var settings = new TelegramSupportSettings
+        {
+            Enabled = enabled,
+            BotToken = "support",
+            OwnerTelegramUserId = Owner,
+            OffsetFilePath = Path.Combine(directory, "offset.txt"),
+            IdempotencyFilePath = Path.Combine(directory, "idempotency.json")
+        };
+        var telegram = new FakeTelegram(connection ?? new TelegramBusinessConnection(
+            Connection, new TelegramGatewayUser(Owner, "SapioAI_Support", null), Owner, true, new TelegramBusinessBotRights(true)));
+        var sender = new SupportReplySender(telegram, settings, new SupportConnectionGuard(telegram, settings, TimeProvider.System),
+            store ?? new GatewayIdempotencyStore(Path.Combine(directory, "resume-idempotency.json"), NullLogger.Instance, 100),
+            NullLogger<SupportReplySender>.Instance);
+        return (sender, telegram);
+    }
+
     private static TelegramGatewayUpdate Customer(long updateId, long chatId, long messageId, string? text) =>
         Message(updateId, chatId, messageId, chatId, text);
 
@@ -230,8 +329,11 @@ public sealed class TelegramSupportGateway197Tests : IDisposable
     {
         var settings = new TelegramSupportSettings
         {
-            Enabled = true, BotToken = "support", OwnerTelegramUserId = Owner,
-            OffsetFilePath = Path.Combine(directory, "offset.txt"), IdempotencyFilePath = Path.Combine(directory, "idempotency.json")
+            Enabled = true,
+            BotToken = "support",
+            OwnerTelegramUserId = Owner,
+            OffsetFilePath = Path.Combine(directory, "offset.txt"),
+            IdempotencyFilePath = Path.Combine(directory, "idempotency.json")
         };
         var telegram = new FakeTelegram(connection ?? new TelegramBusinessConnection(
             Connection, new TelegramGatewayUser(Owner, "SapioAI_Support", null), Owner, true, new TelegramBusinessBotRights(true)));

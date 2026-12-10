@@ -33,7 +33,8 @@ public sealed class SupportConversation
         DateTimeOffset? lastCustomerMessageAt,
         DateTimeOffset? lastHumanReplyAt,
         DateTimeOffset createdAt,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt,
+        SupportWaitingQuestion? waitingQuestion = null)
     {
         if (string.IsNullOrWhiteSpace(businessConnectionId) || businessConnectionId.Length > MaximumConnectionIdLength)
             throw new ArgumentException("A business connection id is required.", nameof(businessConnectionId));
@@ -50,6 +51,7 @@ public sealed class SupportConversation
         LastHumanReplyAt = lastHumanReplyAt;
         CreatedAt = createdAt;
         UpdatedAt = updatedAt;
+        WaitingQuestion = waitingQuestion;
     }
 
     public Guid Id { get; }
@@ -63,6 +65,9 @@ public sealed class SupportConversation
     public DateTimeOffset? LastHumanReplyAt { get; private set; }
     public DateTimeOffset CreatedAt { get; }
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>The customer's last text that got no answer because the chat was paused (change answer-on-resume).</summary>
+    public SupportWaitingQuestion? WaitingQuestion { get; private set; }
 
     /// <summary>The key that scopes history, allowance and dedupe: one connection, one customer chat.</summary>
     public string ConversationKey => KeyOf(BusinessConnectionId, ChatId);
@@ -109,8 +114,38 @@ public sealed class SupportConversation
         }
 
         NeedsHuman = false;
+        WaitingQuestion = null; // the human is answering it
         LastHumanReplyAt = now;
         UpdatedAt = now;
+    }
+
+    /// <summary>A customer text arrived while AI was paused; the newest one replaces an older one.</summary>
+    public void RememberWaitingQuestion(string text, long sourceMessageId, DateTimeOffset now)
+    {
+        WaitingQuestion = SupportWaitingQuestion.Create(text, sourceMessageId, now);
+        UpdatedAt = now;
+    }
+
+    /// <summary>AI handles a newer message in this chat (its history covers the older one), so nothing waits any more.</summary>
+    public void ClearWaitingQuestion(DateTimeOffset now)
+    {
+        if (WaitingQuestion is null)
+            return;
+        WaitingQuestion = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Hands over the waiting question once (it is cleared whatever happens next).</summary>
+    public SupportWaitingQuestion? TakeWaitingQuestion(DateTimeOffset now)
+    {
+        var waiting = WaitingQuestion;
+        if (waiting is not null)
+        {
+            WaitingQuestion = null;
+            UpdatedAt = now;
+        }
+
+        return waiting;
     }
 
     public void MarkNeedsHuman(DateTimeOffset now)
@@ -142,6 +177,42 @@ public sealed class SupportConversation
         var text = value.Trim();
         return text.Length > MaximumDisplayNameLength ? text[..MaximumDisplayNameLength] : text;
     }
+}
+
+/// <summary>
+/// A customer's question that AI did not answer because the chat was paused (Feature 197 change answer-on-resume).
+/// Customer text, so it is short and kept only until someone handles it.
+/// </summary>
+public sealed record SupportWaitingQuestion
+{
+    public const int MaximumLength = 500;
+
+    private SupportWaitingQuestion(string text, long sourceMessageId, DateTimeOffset since)
+    {
+        Text = text;
+        SourceMessageId = sourceMessageId;
+        Since = since;
+    }
+
+    public string Text { get; }
+    public long SourceMessageId { get; }
+    public DateTimeOffset Since { get; }
+
+    /// <summary>Joined text keeps its newest part when longer than <see cref="MaximumLength"/>.</summary>
+    public static SupportWaitingQuestion Create(string text, long sourceMessageId, DateTimeOffset since)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            throw new ArgumentException("A waiting question needs text.", nameof(text));
+        if (sourceMessageId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(sourceMessageId));
+        var trimmed = text.Trim();
+        if (trimmed.Length > MaximumLength)
+            trimmed = trimmed[^MaximumLength..].Trim();
+        return new SupportWaitingQuestion(trimmed, sourceMessageId, since);
+    }
+
+    /// <summary>Gate A Q1: only a question at most <paramref name="maximumAge"/> old is answered on resume.</summary>
+    public bool IsFresh(DateTimeOffset now, TimeSpan maximumAge) => now - Since <= maximumAge;
 }
 
 /// <summary>Repository of <see cref="SupportConversation"/> (Feature 197).</summary>

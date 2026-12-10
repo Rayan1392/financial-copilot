@@ -10,6 +10,20 @@ public sealed class GatewayRequestAuthenticator(
 {
     private readonly TelegramGatewaySettings settings = options.Value;
 
+    /// <summary>
+    /// Model binding has already read the body. Program.cs enables buffering for /v1 before routing, so rewind and sign
+    /// the exact bytes the caller sent (BUG-113).
+    /// </summary>
+    public async Task<bool> IsValidAsync(HttpRequest request, CancellationToken cancellationToken)
+    {
+        if (!request.Body.CanSeek) return false;
+        request.Body.Position = 0;
+        using var reader = new StreamReader(request.Body, leaveOpen: true);
+        var body = await reader.ReadToEndAsync(cancellationToken);
+        request.Body.Position = 0;
+        return IsValid(request, body);
+    }
+
     public bool IsValid(HttpRequest request, string body)
     {
         if (!request.Headers.TryGetValue("X-Gateway-Id", out var id) || id != settings.ServiceId ||

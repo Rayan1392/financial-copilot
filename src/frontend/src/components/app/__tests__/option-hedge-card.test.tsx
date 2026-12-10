@@ -358,6 +358,27 @@ describe("option hedge card", () => {
     expect(screen.queryByTestId("hedge-expiries")).toBeNull();
   });
 
+  it("says the only put offers are implausible and labels their rows (BUG-143)", () => {
+    renderWith(
+      <OptionAnalyticsCard
+        data={{
+          version: 7,
+          kind: "Hedge",
+          hedge: analysis({
+            emptiness: "only_implausible_asks",
+            expiries: [],
+            contracts: [{ ...contractRow("طمخا1043"), status: "implausible_ask" }],
+          }),
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId("hedge-emptiness").textContent).toBe(
+      OPTION_HEDGE_EMPTINESS.only_implausible_asks,
+    );
+    expect(screen.getByTestId("hedge-contracts").textContent).toContain("قیمت عرضهٔ غیرعادی");
+  });
+
   it("follows the status table of B.4.7", () => {
     expect(maximumStatement(result({ status: "within_gap", gapRial: 12_340 }))).toBe(
       "زیان ۸٬۲۵۷٬۳۰۰ تومان با این ترکیب؛ کمترین زیان ممکن تا ۱٬۲۳۴ تومان کمتر است",

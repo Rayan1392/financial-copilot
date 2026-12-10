@@ -1,6 +1,6 @@
 # Change: answer the last waiting customer message on «ادامهٔ پاسخ خودکار»
 
-Status: Proposed — not approved (Gate A). Owner chose the behaviour on 2026-12-10 (card «بله، به آخرین پیام جواب بدهد»).
+Status: Approved (Gate A) by Kamran on 2026-12-10 (card «تأیید با پیشنهادهای پیش‌فرض»: Q1 60 minutes, Q2 paused chats only). Owner chose the behaviour on 2026-12-10 (card «بله، به آخرین پیام جواب بدهد»).
 
 ## Feature Folder
 `197-telegram-support-assistant` (change `answer-on-resume`)

@@ -618,6 +618,14 @@ Every 15 seconds, when `Enabled` is on:
      one is confirmed. When a newer list is out, the moment is an ordinary scheduled run.
    - **No list while publishing.** In a run with a publication, a share whose stored list has holders and that gets no dated list
      at all is `Waiting` (the follow-ups read it again), not `Empty`.
+7. Change «no-trading-day-retries» (BUG-144, owner 2026-12-10): a moment, slot or follow-up, is skipped (no probe, no row)
+   when the last completed all-symbols run's `AfterSession` is on or after the latest closed session at that moment: the
+   latest Saturday–Wednesday whose 12:30 Tehran close has passed (`TehranTradingSession`; official holidays are not known).
+   Two moments still run: a follow-up that may re-read Waiting shares of its slot's run (the item 5 chain, until it goes
+   idle), and a verify moment until the `Verify` run of the stored publication completed. So once Wednesday's lists are
+   stored, Thursday has only the 08:00 re-read (and at most one Waiting re-read after it) and Friday nothing; the Thursday and
+   Friday moments still check while Wednesday's lists are missing. «نوبت بعدی» skips such moments too. When a slot and another
+   slot's follow-up fall on the same moment (Thursday 08:00), the moment counts as the slot's own.
 
 A run reads one instrument at a time with `DelayBetweenRequestsMilliseconds` between them; one instrument's failure never stops
 it, `MaxConsecutiveFailures` failures in a row stop it as `Aborted` (what it stored stays). A worker shutdown leaves it `Abandoned`.

@@ -203,7 +203,7 @@ the durable Telegram offset and idempotency records.
 
 `@SapioAI_Support` answers customers through the help assistant (Feature 194) by way of the Business bot
 `@SapioSupportAIBot`. The gateway runs a second polling worker with its own token and its own state files; the API
-answers on `POST api/v1/telegram/support/messages` (gateway API key, path already in `AllowedPathPrefixes`). Two
+answers on `POST api/v1/telegram/support/messages` with the gateway's API key. Two
 switches, both off by default:
 
 | Where | `.env` name | Meaning |
@@ -218,6 +218,18 @@ The API answer also needs the help assistant's model settings (`HELP_ASSISTANT_A
 shares the website helper's global daily budget; the website helper's own switch (`HELP_ASSISTANT_ENABLED`) can stay
 off.
 
+**Gateway API client path (production).** The production API image deletes `appsettings.json`, so the gateway
+client's `AllowedPathPrefixes` come from the Iran server `.env`
+(`Authentication__ApiKeys__Clients__<n>__AllowedPathPrefixes__<i>`), not from the repository. Add the support path
+with the next free index before turning the API switch on, otherwise the gateway gets `403`:
+
+```bash
+cd /opt/sapio/financial-copilot
+grep -n "AllowedPathPrefixes" .env
+# e.g. when the last line ends in __1:
+echo 'Authentication__ApiKeys__Clients__0__AllowedPathPrefixes__2=/api/v1/telegram/support/messages' >> .env
+```
+
 ### Turning it on
 
 1. Release the API with this feature (the migration `AddTelegramSupportConversations` runs on start) and redeploy
@@ -229,7 +241,8 @@ off.
 4. Linode `/opt/financial-copilot-telegram-gateway/.env`: set the three `TELEGRAM_SUPPORT_*` values, then
    `docker compose --env-file .env up -d --force-recreate`. The log shows the support worker starting; a bad token or
    missing owner id stops only that worker with a startup error, never the main bot.
-5. Iran server `.env`: `HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED=true`, then `docker compose up -d api`.
+5. Iran server `.env`: the support path above and `HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED=true`, then
+   `docker compose up -d api`.
 
 ### Checks (from a second Telegram account)
 

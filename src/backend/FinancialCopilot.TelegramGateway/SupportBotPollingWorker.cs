@@ -171,8 +171,9 @@ public sealed class SupportBotPollingWorker(
         {
             Remember(connection);
             logger.LogInformation(
-                "Telegram support business connection {ConnectionState} (owner match {OwnerMatches}, can reply {CanReply}).",
-                connection.IsEnabled ? "enabled" : "disabled", connection.User?.Id == settings.OwnerTelegramUserId, connection.CanReply);
+                "Telegram support business connection {BusinessConnectionId} {ConnectionState} (owner match {OwnerMatches}, can reply {CanReply}, refusal {RefusalReason}).",
+                connection.Id, connection.IsEnabled ? "enabled" : "disabled", connection.User?.Id == settings.OwnerTelegramUserId,
+                connection.CanReply, connection.RefusalFor(settings.OwnerTelegramUserId) ?? "none");
             return ItemOutcome.Done;
         }
 
@@ -198,13 +199,14 @@ public sealed class SupportBotPollingWorker(
         if (message.SenderBusinessBot is not null)
             return ItemOutcome.Done;
 
-        var check = await CheckConnectionAsync(connectionId, cancellationToken);
+        var (check, refusal) = await CheckConnectionAsync(connectionId, cancellationToken);
         if (check == ConnectionCheck.Transient)
             return ItemOutcome.Later(TimeSpan.FromSeconds(5));
         if (check == ConnectionCheck.Refused)
         {
-            logger.LogWarning("Telegram support update {TelegramUpdateId} dropped: business connection is not the support account's or cannot reply.",
-                first.UpdateId);
+            logger.LogWarning(
+                "Telegram support update {TelegramUpdateId} dropped: business connection {BusinessConnectionId} refused ({RefusalReason}).",
+                first.UpdateId, connectionId, refusal);
             return ItemOutcome.Done;
         }
 
@@ -254,6 +256,10 @@ public sealed class SupportBotPollingWorker(
             return ItemOutcome.Later(null);
         }
 
+        logger.LogInformation(
+            "Telegram support update {TelegramUpdateId} ({SupportAuthor}) handled by the API: {SupportStatus}, {ReplyParts} reply part(s).",
+            first.UpdateId, author, result.Status, result.Messages.Count);
+
         // Keyed by the answered message (the newest joined one), like the API's dedupe, so a re-planned batch never resends.
         return await SendAsync(connectionId, chat.Id, first.UpdateId, messages.Max(item => item.MessageId), result.Messages, cancellationToken);
     }
@@ -298,22 +304,22 @@ public sealed class SupportBotPollingWorker(
         return ItemOutcome.Done;
     }
 
-    private async Task<ConnectionCheck> CheckConnectionAsync(string connectionId, CancellationToken cancellationToken)
+    private async Task<(ConnectionCheck Check, string? Refusal)> CheckConnectionAsync(string connectionId, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         if (!connections.TryGetValue(connectionId, out var cached) || now - cached.ReadAt > TimeSpan.FromMinutes(settings.ConnectionCacheMinutes))
         {
             var read = await telegram.GetBusinessConnectionAsync(connectionId, cancellationToken);
             if (read.Connection is null)
-                return read.Transient ? ConnectionCheck.Transient : ConnectionCheck.Refused;
+                return read.Transient
+                    ? (ConnectionCheck.Transient, null)
+                    : (ConnectionCheck.Refused, $"getBusinessConnection failed: {read.Error ?? "unknown"}");
             Remember(read.Connection);
             cached = connections[connectionId];
         }
 
-        var connection = cached.Connection;
-        return connection.IsEnabled && connection.CanReply && connection.User?.Id == settings.OwnerTelegramUserId
-            ? ConnectionCheck.Accepted
-            : ConnectionCheck.Refused;
+        var refusal = cached.Connection.RefusalFor(settings.OwnerTelegramUserId);
+        return refusal is null ? (ConnectionCheck.Accepted, null) : (ConnectionCheck.Refused, refusal);
     }
 
     private void Remember(TelegramBusinessConnection connection)
@@ -384,15 +390,45 @@ public sealed class SupportBotPollingWorker(
         var directory = Path.GetDirectoryName(Path.GetFullPath(settings.OffsetFilePath));
         if (!string.IsNullOrWhiteSpace(directory))
             Directory.CreateDirectory(directory);
-        await File.WriteAllTextAsync(settings.OffsetFilePath, offset.ToString(System.Globalization.CultureInfo.InvariantCulture), cancellationToken);
+        await File.WriteAllTextAsync(settings.OffsetFilePath,
+            $"{BotId}:{offset.ToString(System.Globalization.CultureInfo.InvariantCulture)}", cancellationToken);
     }
 
+    /// <summary>
+    /// The offset is stored as <c>botId:offset</c>. Update ids belong to one bot: after the token is replaced by another
+    /// bot's, an old (larger) offset would make Telegram return nothing, so a different or unknown bot starts from 0.
+    /// </summary>
     private async Task<long> LoadOffsetAsync(CancellationToken cancellationToken)
     {
         if (!File.Exists(settings.OffsetFilePath))
             return 0;
-        var text = await File.ReadAllTextAsync(settings.OffsetFilePath, cancellationToken);
-        return long.TryParse(text, out var value) && value >= 0 ? value : 0;
+        var (value, storedBot) = ParseOffset(await File.ReadAllTextAsync(settings.OffsetFilePath, cancellationToken), BotId);
+        if (storedBot != BotId)
+            logger.LogWarning("Telegram support offset belongs to bot {StoredBotId}, not {BotId}; starting from the oldest pending update.",
+                storedBot ?? "unknown", BotId);
+        return value;
+    }
+
+    /// <summary>Reads <c>botId:offset</c>; an offset of another or unknown bot (incl. the old plain number) counts as 0.</summary>
+    internal static (long Offset, string? StoredBotId) ParseOffset(string text, string botId)
+    {
+        text = text.Trim();
+        var separator = text.IndexOf(':');
+        var storedBot = separator > 0 ? text[..separator] : null;
+        var number = separator > 0 ? text[(separator + 1)..] : text;
+        if (!long.TryParse(number, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value))
+            return (0, storedBot);
+        return (storedBot == botId ? value : 0, storedBot);
+    }
+
+    /// <summary>The numeric bot id is the part of the token before ':'; it is public (getMe returns it), the rest is not.</summary>
+    private string BotId
+    {
+        get
+        {
+            var separator = settings.BotToken.IndexOf(':');
+            return separator > 0 ? settings.BotToken[..separator] : "unknown";
+        }
     }
 
     private static TimeSpan Clamp(TimeSpan wait) => wait > MaximumRateLimitWait ? MaximumRateLimitWait : wait;

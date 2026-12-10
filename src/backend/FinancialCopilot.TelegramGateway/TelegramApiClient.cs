@@ -55,9 +55,12 @@ public sealed class TelegramApiClient
             if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500)
                 return new TelegramBusinessConnectionResult(null, Transient: true);
             if (!response.IsSuccessStatusCode)
-                return new TelegramBusinessConnectionResult(null, Transient: false);
+                return new TelegramBusinessConnectionResult(null, Transient: false,
+                    $"http_{(int)response.StatusCode}: {await ErrorDescriptionAsync(response, cancellationToken)}");
             var envelope = await response.Content.ReadFromJsonAsync<TelegramEnvelope<TelegramBusinessConnection>>(cancellationToken: cancellationToken);
-            return new TelegramBusinessConnectionResult(envelope?.Ok == true ? envelope.Result : null, Transient: false);
+            return envelope?.Ok == true && envelope.Result is not null
+                ? new TelegramBusinessConnectionResult(envelope.Result, Transient: false)
+                : new TelegramBusinessConnectionResult(null, Transient: false, "telegram_not_ok");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -223,6 +226,21 @@ public sealed class TelegramApiClient
         }
     }
 
+    /// <summary>Telegram's own error text (at most 200 characters); the request URL with the token is never included.</summary>
+    private static async Task<string> ErrorDescriptionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            var text = document.RootElement.TryGetProperty("description", out var description) ? description.GetString() : null;
+            return string.IsNullOrWhiteSpace(text) ? "no description" : text.Length > 200 ? text[..200] : text;
+        }
+        catch (JsonException)
+        {
+            return "no description";
+        }
+    }
+
     private HttpClient CreateClient(int? timeoutSeconds = null)
     {
         var client = factory.CreateClient("TelegramGateway.Telegram");
@@ -294,6 +312,15 @@ public sealed record TelegramBusinessConnection(
 {
     /// <summary>Bot API 9 moved <c>can_reply</c> into <c>rights</c>; both shapes are read.</summary>
     public bool CanReply => Rights?.CanReply ?? LegacyCanReply ?? false;
+
+    /// <summary>Which rule a connection fails, for the log; null when it may be answered for this owner.</summary>
+    public string? RefusalFor(long ownerTelegramUserId)
+    {
+        if (!IsEnabled) return "connection_disabled";
+        if (User?.Id != ownerTelegramUserId) return $"owner_mismatch (connection owner {User?.Id.ToString(CultureInfo.InvariantCulture) ?? "unknown"})";
+        if (!CanReply) return Rights is null && LegacyCanReply is null ? "no_rights_object" : "reply_right_missing";
+        return null;
+    }
 }
 
 public sealed record TelegramBusinessBotRights([property: JsonPropertyName("can_reply")] bool? CanReply);
@@ -304,7 +331,8 @@ public sealed record TelegramBusinessMessagesDeleted(
     [property: JsonPropertyName("message_ids")] IReadOnlyList<long>? MessageIds);
 
 /// <param name="Transient">True when Telegram could not be asked now (network, 429, 5xx); try again later.</param>
-public sealed record TelegramBusinessConnectionResult(TelegramBusinessConnection? Connection, bool Transient);
+/// <param name="Error">Why Telegram refused, e.g. <c>http_400: Bad Request: business connection not found</c>; never holds the token.</param>
+public sealed record TelegramBusinessConnectionResult(TelegramBusinessConnection? Connection, bool Transient, string? Error = null);
 
 public sealed record TelegramGatewayChat(
     [property: JsonPropertyName("id")] long Id,

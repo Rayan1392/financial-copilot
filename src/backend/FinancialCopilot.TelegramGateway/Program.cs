@@ -32,7 +32,7 @@ builder.Services.AddHealthChecks()
     .AddCheck<PrimaryApiClient>("primary-api-authentication");
 builder.Services.AddHostedService<TelegramGatewayPollingWorker>();
 
-// Feature 197: the support bot (@SapioSupportAIBot) for @SapioAI_Support; its own token, offset and idempotency files.
+// Feature 197: the support bot (@SapioAIBot) for @SapioAI_Support; its own token, offset and idempotency files.
 builder.Services.AddOptions<TelegramSupportSettings>()
     .BindConfiguration(TelegramSupportSettings.SectionName)
     .Validate<Microsoft.Extensions.Options.IOptions<TelegramGatewaySettings>>(

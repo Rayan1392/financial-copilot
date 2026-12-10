@@ -34,6 +34,8 @@ services:
       TelegramSupport__OwnerTelegramUserId: ${TELEGRAM_SUPPORT_OWNER_USER_ID:-0}
       TelegramSupport__OffsetFilePath: /var/lib/telegram-gateway/support/offset.txt
       TelegramSupport__IdempotencyFilePath: /var/lib/telegram-gateway/support/idempotency.json
+      # Request URLs to api.telegram.org carry the bot token; keep HttpClient request logging off.
+      Logging__LogLevel__System.Net.Http.HttpClient.TelegramGateway.Telegram: Warning
     volumes:
       - telegram_gateway_state:/var/lib/telegram-gateway
     healthcheck:

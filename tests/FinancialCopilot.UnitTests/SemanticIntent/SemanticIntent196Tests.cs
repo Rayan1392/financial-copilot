@@ -343,19 +343,20 @@ public sealed class SemanticIntent196Tests
     }
 
     [Theory]
-    [InlineData("contract_selection", IntentStepStatus.NeedsInput)]
-    [InlineData("volatility", IntentStepStatus.NeedsInput)]
-    [InlineData("scenario_analysis", IntentStepStatus.NeedsInput)]
-    [InlineData("underlyings_list", IntentStepStatus.Execute)]
-    [InlineData("valuation_compare", IntentStepStatus.Execute)]
-    [InlineData("education", IntentStepStatus.Unsupported)]
-    [InlineData("strategy_compare", IntentStepStatus.Unsupported)]
-    public void RequiredInputs_FollowG5(string type, IntentStepStatus expected)
+    // BUG-142: a selection (or a scenario over many contracts) without its symbol runs, and its answer asks for the symbol.
+    [InlineData("contract_selection", IntentStepStatus.Execute, true)]
+    [InlineData("volatility", IntentStepStatus.NeedsInput, true)]
+    [InlineData("scenario_analysis", IntentStepStatus.Execute, true)]
+    [InlineData("underlyings_list", IntentStepStatus.Execute, false)]
+    [InlineData("valuation_compare", IntentStepStatus.Execute, false)]
+    [InlineData("education", IntentStepStatus.Unsupported, false)]
+    [InlineData("strategy_compare", IntentStepStatus.Unsupported, false)]
+    public void RequiredInputs_FollowG5(string type, IntentStepStatus expected, bool underlyingMissing)
     {
         var plan = PlanFor(Turn("سوال اختیار معامله"), Envelope([Intent(type)]));
 
         Assert.Equal(expected, plan.Steps[0].Status);
-        if (expected == IntentStepStatus.NeedsInput)
+        if (underlyingMissing)
             Assert.Equal([OptionIntentParameters.Underlying], plan.Steps[0].MissingInputs);
     }
 

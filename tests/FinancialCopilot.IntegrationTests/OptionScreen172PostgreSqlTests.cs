@@ -282,6 +282,8 @@ public sealed class OptionScreen172PostgreSqlTests(PostgreSqlIntegrationFixture 
         Assert.True(await reader.IsListedUnderlyingAsync("BMLT", default));
         Assert.False(await reader.IsListedUnderlyingAsync("فولاد", default));
         Assert.False(await reader.IsListedUnderlyingAsync(" ", default));
+        // BUG-142: both names, so the fixed-rule reading finds «وبملت» anywhere in a question.
+        Assert.Equal(["BMLT", "وبملت"], await reader.ListUnderlyingNamesAsync(default));
     }
 
     private static Guid AddInstrument(FinancialIngestionDbContext db, long code, string symbol, string isin)

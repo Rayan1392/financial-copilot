@@ -30,7 +30,7 @@ question ─► dialogue gate ─► option fixed rules (168/170/171/172/188)
 | `SEMANTIC_INTENT_MODE` → `SemanticIntent:Mode` | `Off` | `Off`: nothing runs. `Shadow`: background reading, logged only, never changes the answer. `Canary`: decides for `SEMANTIC_INTENT_CANARY_PERCENT` of users. `Primary`: decides for all. |
 | `SEMANTIC_INTENT_CANARY_PERCENT` → `SemanticIntent:CanaryPercent` | `0` | Canary cohort (by actor id). |
 | `OPTION_ANSWERS_SELECTION_ENABLED` → `OptionAnswers:SelectionEnabled` | `false` | The `option_selection` answer (S2): selection, sizing, scenarios, 3 credits; the card recalculation endpoint. |
-| `SemanticIntent:TimeoutMilliseconds` | `6000` | Time limit of one extraction call; past it the fixed-rule reading answers. Was 2500 until BUG-140 (owner's local test: ~5 s per call). |
+| `SemanticIntent:TimeoutMilliseconds` | `8000` | Time limit of one extraction call; past it the fixed-rule reading answers. 2500 until BUG-140, 6000 until BUG-142 (4–6 s per call; OQ-467). |
 | `SemanticIntent:MaxOutputTokens` | `1200` | Output cap of one extraction call (two-intent readings used 503–800). Was 800 until BUG-140. |
 | `SemanticIntent:TurnLogRetentionDays` | `90` | Days of the admin turn log. |
 | `SemanticIntent:TurnLogQueueCapacity` | `2000` | Turn-log records waiting to be stored; beyond it records are dropped and counted. |

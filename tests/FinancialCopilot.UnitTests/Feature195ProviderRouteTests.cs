@@ -23,7 +23,7 @@ public sealed class Feature195ProviderRouteTests
     [Fact]
     public void Route_default_keeps_openai_first_and_arvan_as_fallback()
     {
-        var routes = new AiModelRoutesOptions();
+        var routes = new AiModelRoutesOptions { FallbackEnabled = true };
 
         Assert.Equal(["OpenAI", "Arvan"], routes.ProvidersFor("OpenAI"));
         Assert.Equal(["DeepSeek"], routes.ProvidersFor("DeepSeek"));
@@ -32,7 +32,7 @@ public sealed class Feature195ProviderRouteTests
     [Fact]
     public void Route_arvan_puts_arvan_first_and_openai_second_unless_fallback_is_off()
     {
-        Assert.Equal(["Arvan", "OpenAI"], new AiModelRoutesOptions { Provider = "Arvan" }.ProvidersFor("OpenAI"));
+        Assert.Equal(["Arvan", "OpenAI"], new AiModelRoutesOptions { Provider = "Arvan", FallbackEnabled = true }.ProvidersFor("OpenAI"));
         Assert.Equal(["Arvan"], new AiModelRoutesOptions { Provider = "Arvan", FallbackEnabled = false }.ProvidersFor("openai"));
     }
 
@@ -292,24 +292,8 @@ public sealed class Feature195ProviderRouteTests
 
     // ---- credits ----
 
-    [Fact]
-    public void Arvan_prices_equal_openai_prices_for_both_models()
-    {
-        var path = Path.Combine(RepositoryRoot(), "src", "backend", "FinancialCopilot.API", "appsettings.json");
-        using var document = JsonDocument.Parse(File.ReadAllText(path));
-        var prices = document.RootElement.GetProperty("Billing").GetProperty("UsageBasedCredits").GetProperty("ModelPrices")
-            .EnumerateArray()
-            .Select(p => (Provider: p.GetProperty("ProviderKey").GetString(), Model: p.GetProperty("ModelKey").GetString(),
-                Row: p.GetRawText().Replace(p.GetProperty("ProviderKey").GetString()!, "X")))
-            .ToArray();
-
-        foreach (var model in new[] { "gpt-6-luna", "gpt-6.2-sol" })
-        {
-            var openAi = prices.Single(p => p.Provider == "OpenAI" && p.Model == model).Row;
-            var arvan = prices.Single(p => p.Provider == "Arvan" && p.Model == model).Row;
-            Assert.Equal(openAi, arvan);
-        }
-    }
+    // Change «claude-chat-fallback»: the Arvan price rows are Claude Haiku 5.5 list prices; see
+    // Feature195ClaudeChatFallbackTests.Arvan_prices_are_claude_haiku_list_prices_for_both_models.
 
     // ---- helpers ----
 

@@ -395,26 +395,28 @@ services:
         AiModelProviders__Providers__3__ModelKey: "${AiModelProviders__Providers__3__ModelKey:-fake-model}"
         AiModelProviders__Providers__3__Priority: "${AiModelProviders__Providers__3__Priority:-1000}"
         AiModelProviders__Providers__3__ProviderKey: "${AiModelProviders__Providers__3__ProviderKey:-DeterministicFake}"
-        # Feature 195: ArvanCloud AI gateway (Responses API). Usable only when ARVAN_AI_API_KEY is set; capabilities
-        # follow the live probe (add WebSearch / set StatefulContinuation=False per specs/195-ai-model-provider-routes).
+        # Feature 195: ArvanCloud AI gateway. Usable only when ARVAN_AI_API_KEY is set. Change «claude-chat-fallback»:
+        # Claude Haiku 5.5 through /chat/completions by default (Arvan's Claude models refuse /responses); for Arvan's GPT
+        # models set ARVAN_AI_ADAPTER=OpenAIResponses, ARVAN_AI_LUNA_MODEL=GPT-6-Luna, ARVAN_AI_SOL_MODEL=GPT-6.2-Sol.
         AiModelProviders__Providers__4__ProviderKey: "Arvan"
         AiModelProviders__Providers__4__ModelKey: "${OPENAI_MODEL:-gpt-6-luna}"
         AiModelProviders__Providers__4__HostingMode: "Hosted"
-        AiModelProviders__Providers__4__Adapter: "OpenAIResponses"
+        AiModelProviders__Providers__4__Adapter: "${ARVAN_AI_ADAPTER:-OpenAIChatCompletions}"
         AiModelProviders__Providers__4__Endpoint: "${ARVAN_AI_BASE_URL:-https://api.arvancloudai.ir/v1/}"
         AiModelProviders__Providers__4__AuthScheme: "apikey"
         AiModelProviders__Providers__4__CredentialSecretReference: "ARVAN_AI_API_KEY"
         AiModelProviders__Providers__4__Enabled: "True"
         AiModelProviders__Providers__4__Priority: "15"
         AiModelProviders__Providers__4__TimeoutSeconds: "120"
-        AiModelProviders__Providers__4__StatefulContinuation: "${ARVAN_AI_STATEFUL_CONTINUATION:-True}"
+        AiModelProviders__Providers__4__StatefulContinuation: "${ARVAN_AI_STATEFUL_CONTINUATION:-False}"
         AiModelProviders__Providers__4__Capabilities: "${ARVAN_AI_CAPABILITIES:-ChatCompletion,StructuredOutput,ToolCalling,Streaming,UsageReporting}"
-        AiModelProviders__Providers__4__ModelNames__gpt-6-luna: "${ARVAN_AI_LUNA_MODEL:-GPT-6-Luna}"
-        AiModelProviders__Providers__4__ModelNames__gpt-6.2-sol: "${ARVAN_AI_SOL_MODEL:-GPT-6.2-Sol}"
+        AiModelProviders__Providers__4__ModelNames__gpt-6-luna: "${ARVAN_AI_LUNA_MODEL:-Claude-Haiku-5.5}"
+        AiModelProviders__Providers__4__ModelNames__gpt-6.2-sol: "${ARVAN_AI_SOL_MODEL:-Claude-Haiku-5.5}"
         # Feature 195: which provider serves the OpenAI models (OpenAI | Arvan) and the one-call fallback to the other.
+        # The fallback is OFF unless AI_MODEL_ROUTE_FALLBACK_ENABLED=true (setting ARVAN_AI_API_KEY alone sends no call).
         # Roll back: AI_MODEL_ROUTE_PROVIDER=OpenAI and `docker compose up -d api worker`.
         AiModelRoutes__Provider: "${AI_MODEL_ROUTE_PROVIDER:-OpenAI}"
-        AiModelRoutes__FallbackEnabled: "${AI_MODEL_ROUTE_FALLBACK_ENABLED:-true}"
+        AiModelRoutes__FallbackEnabled: "${AI_MODEL_ROUTE_FALLBACK_ENABLED:-false}"
         # Feature 196: Semantic Intent Layer for option questions (Off | Shadow | Canary | Primary); Off = today's behaviour.
         SemanticIntent__Mode: "${SEMANTIC_INTENT_MODE:-Off}"
         SemanticIntent__CanaryPercent: "${SEMANTIC_INTENT_CANARY_PERCENT:-0}"
@@ -815,6 +817,8 @@ services:
       TelegramSupport__OwnerTelegramUserId: ${TELEGRAM_SUPPORT_OWNER_USER_ID:-0}
       TelegramSupport__OffsetFilePath: /var/lib/telegram-gateway/support/offset.txt
       TelegramSupport__IdempotencyFilePath: /var/lib/telegram-gateway/support/idempotency.json
+      # Request URLs to api.telegram.org carry the bot token; keep HttpClient request logging off.
+      Logging__LogLevel__System.Net.Http.HttpClient.TelegramGateway.Telegram: Warning
     volumes:
       - type: bind
         source: ${TELEGRAM_GATEWAY_STATE_HOST_PATH:-/opt/financial-copilot/telegram-gateway}

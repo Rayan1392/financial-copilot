@@ -76,7 +76,7 @@ public sealed class OpenAiCompatibleHelpAssistantModel(IHttpClientFactory httpCl
     }
 
     internal static bool UsesResponsesApi(HelpAssistantModelOptions settings) =>
-        HelpAssistantProviders.UsesResponsesApi(settings.Provider);
+        HelpAssistantProviders.UsesResponsesApi(settings.Provider, settings.Model);
 
     internal static JsonObject BuildResponsesBody(HelpAssistantModelOptions settings, IReadOnlyList<HelpPromptMessage> messages, int maxOutputTokens)
     {
@@ -172,7 +172,7 @@ public sealed class OpenAiCompatibleHelpAssistantModel(IHttpClientFactory httpCl
 
         var body = new JsonObject
         {
-            ["model"] = settings.Model,
+            ["model"] = HelpAssistantProviders.ProviderModelName(settings.Provider, settings.Model),
             ["messages"] = array,
             ["response_format"] = new JsonObject { ["type"] = "json_object" }
         };

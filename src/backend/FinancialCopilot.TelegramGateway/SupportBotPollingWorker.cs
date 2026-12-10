@@ -256,6 +256,10 @@ public sealed class SupportBotPollingWorker(
             return ItemOutcome.Later(null);
         }
 
+        logger.LogInformation(
+            "Telegram support update {TelegramUpdateId} ({SupportAuthor}) handled by the API: {SupportStatus}, {ReplyParts} reply part(s).",
+            first.UpdateId, author, result.Status, result.Messages.Count);
+
         // Keyed by the answered message (the newest joined one), like the API's dedupe, so a re-planned batch never resends.
         return await SendAsync(connectionId, chat.Id, first.UpdateId, messages.Max(item => item.MessageId), result.Messages, cancellationToken);
     }

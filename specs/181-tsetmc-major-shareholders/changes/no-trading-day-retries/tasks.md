@@ -17,7 +17,7 @@ Status: Gate A: Approved by Kamran on 2026-12-10 (card «تأیید، فقط ق�
       slot's follow-up (Thursday 08:00) to the slot itself, so the Thursday verify is seen as one. Tests that expected a
       `NoNewData` row after an idle chain with the session stored now expect no row (`Idle`).
 - [x] `specs/bugs.md` BUG-144 row; `docs/tsetmc-webservice-datasource.md` schedule paragraph; CHANGELOG [Unreleased] Fixed line.
-- [ ] Build, shareholders tests green; PR into develop.
+- [x] Build, shareholders tests green (177), architecture 61; PR 122 into develop.
 
 ## Definition of Done
 

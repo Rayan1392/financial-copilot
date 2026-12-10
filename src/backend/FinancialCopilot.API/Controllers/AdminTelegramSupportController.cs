@@ -52,29 +52,47 @@ public sealed class AdminTelegramSupportController(
         return Ok(new AdminTelegramSupportPageHttpResponse(
             found.Items.Select(item => new AdminTelegramSupportConversationHttpResponse(
                 item.Id, item.DisplayName, StateCode(item.State), item.PausedUntil, item.NeedsHuman, item.LastCustomerMessageAt,
-                item.LastHumanReplyAt, item.UpdatedAt, item.AnswersToday)).ToArray(),
+                item.LastHumanReplyAt, item.UpdatedAt, item.AnswersToday, item.HasWaitingQuestion)).ToArray(),
             found.Page, found.PageSize, found.TotalCount, found.TotalPages, found.NeedsHumanCount, options.TelegramSupport.Enabled));
     }
 
     [HttpPost("{id:guid}/pause")]
     [Authorize(Policy = AuthorizationPolicies.DataAdmin)]
-    public Task<IActionResult> Pause(Guid id, CancellationToken cancellationToken) =>
-        ChangeAsync(id, "paused", manage.PauseAsync, cancellationToken);
-
-    [HttpPost("{id:guid}/resume")]
-    [Authorize(Policy = AuthorizationPolicies.DataAdmin)]
-    public Task<IActionResult> Resume(Guid id, CancellationToken cancellationToken) =>
-        ChangeAsync(id, "resumed", manage.ResumeAsync, cancellationToken);
-
-    private async Task<IActionResult> ChangeAsync(
-        Guid id, string action, Func<Guid, CancellationToken, Task<bool>> change, CancellationToken cancellationToken)
+    public async Task<IActionResult> Pause(Guid id, CancellationToken cancellationToken)
     {
-        if (!await change(id, cancellationToken))
+        if (!await manage.PauseAsync(id, cancellationToken))
             return NotFound();
-        logger.LogInformation("Telegram support conversation {ConversationId} AI {Action} by admin {ActorId}.",
-            id, action, actorContext.Actor.UserId);
+        logger.LogInformation("Telegram support conversation {ConversationId} AI paused by admin {ActorId}.",
+            id, actorContext.Actor.UserId);
         return NoContent();
     }
+
+    /// <summary>Change answer-on-resume: resumes AI and answers the question that waited during the pause, if fresh.</summary>
+    [HttpPost("{id:guid}/resume")]
+    [Authorize(Policy = AuthorizationPolicies.DataAdmin)]
+    public async Task<ActionResult<AdminTelegramSupportResumeHttpResponse>> Resume(Guid id, CancellationToken cancellationToken)
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var outcome = await manage.ResumeAsync(id, cancellationToken);
+        if (outcome == SupportResumeOutcome.NotFound)
+            return NotFound();
+        var code = OutcomeCode(outcome);
+        // FR-8: one line per resume with the outcome and timing; never the waiting text.
+        logger.LogInformation("Telegram support conversation {ConversationId} AI resumed by admin {ActorId}: waiting question {Outcome} in {LatencyMs} ms.",
+            id, actorContext.Actor.UserId, code, (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        return Ok(new AdminTelegramSupportResumeHttpResponse(code));
+    }
+
+    private static string OutcomeCode(SupportResumeOutcome outcome) => outcome switch
+    {
+        SupportResumeOutcome.Answered => "answered",
+        SupportResumeOutcome.TooOld => "too_old",
+        SupportResumeOutcome.Limited => "limited",
+        SupportResumeOutcome.Disabled => "disabled",
+        SupportResumeOutcome.Superseded => "superseded",
+        SupportResumeOutcome.SendFailed => "send_failed",
+        _ => "nothing_waiting"
+    };
 
     private static string StateCode(SupportAiState state) => state switch
     {

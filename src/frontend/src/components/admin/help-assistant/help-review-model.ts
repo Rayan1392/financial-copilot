@@ -9,6 +9,7 @@ import {
   type HelpReviewResult,
   type HelpReviewSummary,
   type SupportConversationQuery,
+  type SupportResumeOutcome,
 } from "@/integrations/financial-copilot/help-assistant-review-client";
 import { lastTehranDays, tehranDayRangeToUtc } from "@/lib/format/tehran-day-range";
 
@@ -120,3 +121,28 @@ export function toSupportConversationQuery(
     needsHuman: needsHuman || undefined,
   };
 }
+
+/** Change answer-on-resume: one line telling the colleague what resume did with the waiting question. */
+export type ResumeOutcomeLine = { text: string; tone: "ok" | "info" | "warn" };
+
+export const resumeOutcomeLines: Record<SupportResumeOutcome, ResumeOutcomeLine> = {
+  answered: { text: "پاسخ خودکار ادامه یافت و پاسخ آخرین پیام فرستاده شد.", tone: "ok" },
+  nothing_waiting: { text: "پاسخ خودکار ادامه یافت. پیام منتظری نبود.", tone: "info" },
+  too_old: {
+    text: "پاسخ خودکار ادامه یافت. پیام منتظر قدیمی‌تر از ۶۰ دقیقه است؛ اگر لازم است خودتان پاسخ دهید.",
+    tone: "warn",
+  },
+  limited: {
+    text: "پاسخ خودکار ادامه یافت، ولی سقف پاسخ این گفت‌وگو پر است و به پیام منتظر پاسخی نرفت.",
+    tone: "warn",
+  },
+  disabled: { text: "پاسخ خودکار پشتیبانی خاموش است؛ به پیام منتظر پاسخی نرفت.", tone: "warn" },
+  superseded: {
+    text: "پاسخ خودکار ادامه یافت. مشتری پیام تازه‌ای فرستاد و به همان پاسخ داده می‌شود.",
+    tone: "info",
+  },
+  send_failed: {
+    text: "پاسخ خودکار ادامه یافت، ولی فرستادن پاسخ پیام منتظر به تلگرام ناموفق بود.",
+    tone: "warn",
+  },
+};

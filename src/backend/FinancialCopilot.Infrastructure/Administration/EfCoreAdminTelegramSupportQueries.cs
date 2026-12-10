@@ -45,7 +45,8 @@ public sealed class EfCoreAdminTelegramSupportQueries(ConversationDbContext conv
             var state = conversation.CanAutoReply(now) ? SupportAiState.Active : conversation.AiState;
             return new SupportConversationItem(conversation.Id, conversation.DisplayName, state,
                 state == SupportAiState.PausedByHumanReply ? conversation.PausedUntil : null, conversation.NeedsHuman,
-                conversation.LastCustomerMessageAt, conversation.LastHumanReplyAt, conversation.UpdatedAt, item.AnswersToday);
+                conversation.LastCustomerMessageAt, conversation.LastHumanReplyAt, conversation.UpdatedAt, item.AnswersToday,
+                conversation.WaitingQuestion is not null);
         }).ToArray();
         return new SupportConversationPage(items, query.Page, query.PageSize, total,
             total == 0 ? 0 : (int)Math.Ceiling(total / (double)query.PageSize), needsHumanCount);

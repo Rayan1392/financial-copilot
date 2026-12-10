@@ -12,7 +12,12 @@ import { toPersianDigits } from "@/lib/format/persian";
 import { Chip, EmptyState } from "./help-review-badges";
 import { formatCount } from "./help-review-format";
 import { useHelpReviewLoad } from "./use-help-review-load";
-import { toSupportConversationQuery, type SupportStateFilter } from "./help-review-model";
+import {
+  resumeOutcomeLines,
+  toSupportConversationQuery,
+  type ResumeOutcomeLine,
+  type SupportStateFilter,
+} from "./help-review-model";
 
 // Feature 197: the «پشتیبانی تلگرام» tab. One row per @SapioAI_Support chat: AI state, whether a colleague is needed,
 // and pause/resume. Message text is never shown here; the conversation itself lives in Telegram.
@@ -41,6 +46,7 @@ export function HelpReviewTelegram() {
   const [reload, setReload] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [resumeLine, setResumeLine] = useState<ResumeOutcomeLine | null>(null);
   const { data, loading, error } = useHelpReviewLoad(
     (signal) =>
       helpReviewApi.telegramConversations(
@@ -58,9 +64,13 @@ export function HelpReviewTelegram() {
   async function act(item: SupportConversation) {
     setBusyId(item.id);
     setActionError(null);
+    setResumeLine(null);
     try {
       if (item.state === "active") await helpReviewApi.pauseTelegramConversation(item.id);
-      else await helpReviewApi.resumeTelegramConversation(item.id);
+      else {
+        const result = await helpReviewApi.resumeTelegramConversation(item.id);
+        setResumeLine(resumeOutcomeLines[result?.outcome] ?? resumeOutcomeLines.nothing_waiting);
+      }
       setReload((value) => value + 1);
     } catch (reason) {
       setActionError(showError(reason));
@@ -104,6 +114,20 @@ export function HelpReviewTelegram() {
           )}
         </Chip>
       </div>
+      {resumeLine && (
+        <p
+          role="status"
+          className={`border-b px-3 py-2 text-xs ${
+            resumeLine.tone === "ok"
+              ? "border-emerald-100 bg-emerald-50 text-emerald-800"
+              : resumeLine.tone === "warn"
+                ? "border-amber-100 bg-amber-50 text-amber-800"
+                : "border-slate-100 bg-slate-50 text-slate-700"
+          }`}
+        >
+          {resumeLine.text}
+        </p>
+      )}
       {(error || actionError) && (
         <div className="p-3">
           <Message error={error ?? actionError} />
@@ -177,6 +201,14 @@ function StateBadge({ item }: { item: SupportConversation }) {
       {item.needsHuman && (
         <span className="inline-flex shrink-0 items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-inset ring-rose-200">
           نیاز به همکار
+        </span>
+      )}
+      {item.hasWaitingQuestion && (
+        <span
+          title="مشتری در مکث پیامی فرستاده؛ «ادامهٔ پاسخ خودکار» اگر کمتر از ۶۰ دقیقه گذشته باشد به آن پاسخ می‌دهد."
+          className="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 ring-1 ring-inset ring-sky-200"
+        >
+          پیام منتظر
         </span>
       )}
     </span>

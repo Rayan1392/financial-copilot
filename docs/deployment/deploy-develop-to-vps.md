@@ -252,6 +252,23 @@ echo 'Authentication__ApiKeys__Clients__0__AllowedPathPrefixes__2=/api/v1/telegr
   `/admin?section=help-assistant&tab=telegram` shows «مکث (پاسخ همکار)».
 - A-3: a photo or voice message → no AI answer; the chat shows «نیاز به همکار».
 - A-4: «ادامهٔ پاسخ خودکار» in the admin tab → the next question is answered again.
+- A-5 (change answer-on-resume): pause a chat, send a question from the customer account, then press
+  «ادامهٔ پاسخ خودکار» within 60 minutes → the customer gets one answer to that question and the tab shows
+  «پاسخ آخرین پیام فرستاده شد».
+
+### Answer on resume (change answer-on-resume)
+
+- A customer text that arrives while a chat is paused is kept as the chat's waiting question (newest one, at most
+  500 characters; the tab shows «پیام منتظر»). A photo or other non-text clears it and marks «نیاز به همکار».
+- «ادامهٔ پاسخ خودکار» resumes the chat and, when the waiting question is at most `HistoryMinutes` (60) old, answers
+  it through the same help path and sends it with the support bot. The tab shows the outcome in one line
+  (answered, nothing waiting, too old, limited, switch off, customer wrote again, send failed).
+- The API sends through the signed gateway channel (`Telegram__Gateway__*`, `tg-gw.sapioai.ir`, Iran IP only) to
+  `POST v1/gateway/telegram/support/send`. The gateway sends with the support bot token after the same connection
+  check as polling and refuses while `TELEGRAM_SUPPORT_ENABLED` is false. Polling and this endpoint share
+  `support/idempotency.json`, so one message is never answered twice.
+- Release: the API migration `AddTelegramSupportWaitingQuestion` runs with the API deploy; the Linode gateway image
+  must be rebuilt from the released commit (deploy-prod does not touch it), or resume returns «ارسال ناموفق».
 
 ### Turning it off / rollback
 

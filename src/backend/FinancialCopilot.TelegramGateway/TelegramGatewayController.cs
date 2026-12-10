@@ -63,17 +63,8 @@ public sealed class TelegramGatewayController(
         catch { return new(false, ErrorCode: "GatewayUnavailable", RedactedError: "Telegram Gateway operation failed."); }
     }
 
-    private async Task<bool> IsAuthenticatedAsync(CancellationToken cancellationToken)
-    {
-        // Model binding has already read the body. Program.cs enables buffering for /v1 before
-        // routing, so rewind and sign the exact bytes the caller sent (BUG-113).
-        if (!Request.Body.CanSeek) return false;
-        Request.Body.Position = 0;
-        using var reader = new StreamReader(Request.Body, leaveOpen: true);
-        var body = await reader.ReadToEndAsync(cancellationToken);
-        Request.Body.Position = 0;
-        return authenticator.IsValid(Request, body);
-    }
+    private Task<bool> IsAuthenticatedAsync(CancellationToken cancellationToken) =>
+        authenticator.IsValidAsync(Request, cancellationToken);
 }
 
 public sealed record SendMessageRequest(long ChatId, string Text, string? ParseMode, string IdempotencyKey, IReadOnlyList<TelegramAssistantAction>? Actions);
@@ -81,3 +72,21 @@ public sealed record SendPhotoRequest(long ChatId, string Caption, string? Parse
 public sealed record SendChatActionRequest(long ChatId, string Action, string IdempotencyKey);
 public sealed record AnswerCallbackRequest(string CallbackQueryId, string IdempotencyKey);
 public sealed record GetChatMemberRequest(long TelegramUserId, string ChannelId, string CorrelationId);
+
+/// <summary>
+/// Change answer-on-resume (Feature 197): the API sends a support reply it started (the waiting question answered on
+/// resume) with the support bot through the business connection. Same signed channel as the main bot's endpoints.
+/// </summary>
+[ApiController]
+[Route("v1/gateway/telegram/support")]
+public sealed class TelegramSupportGatewayController(
+    GatewayRequestAuthenticator authenticator,
+    SupportReplySender sender) : ControllerBase
+{
+    [HttpPost("send")]
+    public async Task<TelegramGatewayOperationResult> Send(TelegramSupportSendRequest request, CancellationToken cancellationToken)
+    {
+        if (!await authenticator.IsValidAsync(Request, cancellationToken)) return new(false, ErrorCode: "Unauthorized");
+        return await sender.SendAsync(request, cancellationToken);
+    }
+}

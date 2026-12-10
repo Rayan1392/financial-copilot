@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using FinancialCopilot.Application.AI.HelpAssistant;
+using FinancialCopilot.Application.Administration;
 using FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport;
 using FinancialCopilot.Application.Telegram;
 using FinancialCopilot.Domain.HelpAssistant;
@@ -352,6 +353,156 @@ public sealed class TelegramSupport197Tests
 
     // ---- Helpers ----
 
+    // ---- Change answer-on-resume (FR-1..FR-6, AC-1..AC-6) ----
+
+    [Fact]
+    public void WaitingQuestion_KeepsTheNewestPart_AndIsClearedByAHuman()
+    {
+        var conversation = SupportConversation.Start(Connection, 42, null, Start);
+        conversation.RememberWaitingQuestion(new string('ا', 600) + " آخر", 7, Start);
+
+        Assert.Equal(SupportWaitingQuestion.MaximumLength, conversation.WaitingQuestion!.Text.Length);
+        Assert.EndsWith("آخر", conversation.WaitingQuestion.Text);
+        Assert.Equal(7, conversation.WaitingQuestion.SourceMessageId);
+        Assert.True(conversation.WaitingQuestion.IsFresh(Start.AddMinutes(60), TimeSpan.FromMinutes(60)));
+        Assert.False(conversation.WaitingQuestion.IsFresh(Start.AddMinutes(61), TimeSpan.FromMinutes(60)));
+
+        conversation.RecordHumanReply(TimeSpan.FromHours(12), Start.AddMinutes(1));
+        Assert.Null(conversation.WaitingQuestion);
+
+        conversation.RememberWaitingQuestion("سؤال", 8, Start.AddMinutes(2));
+        Assert.Equal(8, conversation.TakeWaitingQuestion(Start.AddMinutes(3))!.SourceMessageId);
+        Assert.Null(conversation.TakeWaitingQuestion(Start.AddMinutes(3)));
+        Assert.Throws<ArgumentException>(() => SupportWaitingQuestion.Create(" ", 1, Start));
+    }
+
+    [Fact]
+    public async Task PausedChat_RemembersTheText_AndAPhotoGoesToAHuman()
+    {
+        var support = new SupportHarness();
+        await support.Send(Message(42, 5, TelegramSupportAuthor.HumanAgent, "سلام"));
+
+        var paused = await support.Send(Customer(42, 6, "آپشن چیه"));
+        Assert.Equal(TelegramSupportStatuses.Paused, paused.Status);
+        Assert.Equal("آپشن چیه", support.Conversations.Single().WaitingQuestion!.Text);
+
+        await support.Send(Customer(42, 7, null));
+        var conversation = support.Conversations.Single();
+        Assert.Null(conversation.WaitingQuestion);
+        Assert.True(conversation.NeedsHuman);
+        Assert.Empty(support.Model.Prompts);
+    }
+
+    [Fact]
+    public async Task Resume_AnswersTheWaitingQuestion_Once()
+    {
+        var support = await PausedWithQuestionAsync();
+        support.Model.Reply(Valid);
+        support.Clock.Advance(TimeSpan.FromMinutes(10));
+
+        var outcome = await support.Resume();
+        var again = await support.Resume();
+
+        Assert.Equal(SupportResumeOutcome.Answered, outcome);
+        Assert.Equal(SupportResumeOutcome.NothingWaiting, again);
+        var sent = Assert.Single(support.Sender.Sent);
+        Assert.Equal("support:biz-conn-1:42:6:part:1", sent.Key);
+        Assert.Equal(42, sent.ChatId);
+        Assert.Contains("https://sapioai.ir/guide", sent.Reply.Text);
+        Assert.Contains("آپشن چیه", Assert.Single(support.Model.Prompts)[^1].Text);
+        Assert.Equal(6, Assert.Single(support.Log.Rows).SourceMessageId);
+        var conversation = support.Conversations.Single();
+        Assert.True(conversation.CanAutoReply(support.Clock.GetUtcNow()));
+        Assert.Null(conversation.WaitingQuestion);
+    }
+
+    [Fact]
+    public async Task Resume_LeavesAnOldQuestion_ToTheColleague()
+    {
+        var support = await PausedWithQuestionAsync();
+        support.Clock.Advance(TimeSpan.FromMinutes(61));
+
+        Assert.Equal(SupportResumeOutcome.TooOld, await support.Resume());
+        Assert.Empty(support.Sender.Sent);
+        Assert.Empty(support.Model.Prompts);
+        Assert.True(support.Conversations.Single().CanAutoReply(support.Clock.GetUtcNow()));
+    }
+
+    [Fact]
+    public async Task Resume_AfterTheColleagueAnswered_SendsNothing()
+    {
+        var support = await PausedWithQuestionAsync();
+        await support.Send(Message(42, 8, TelegramSupportAuthor.HumanAgent, "جواب همکار"));
+
+        Assert.Equal(SupportResumeOutcome.NothingWaiting, await support.Resume());
+        Assert.Empty(support.Sender.Sent);
+    }
+
+    [Fact]
+    public async Task Resume_AfterAPhoto_SendsNothing()
+    {
+        var support = new SupportHarness();
+        await support.Send(Message(42, 5, TelegramSupportAuthor.HumanAgent, "سلام"));
+        await support.Send(Customer(42, 6, null));
+
+        Assert.Equal(SupportResumeOutcome.NothingWaiting, await support.Resume());
+        Assert.Empty(support.Sender.Sent);
+        Assert.Empty(support.Model.Prompts);
+    }
+
+    [Fact]
+    public async Task Resume_WithSupportOff_SendsNothing()
+    {
+        var support = await PausedWithQuestionAsync();
+        support.Options.TelegramSupport.Enabled = false;
+
+        Assert.Equal(SupportResumeOutcome.Disabled, await support.Resume());
+        Assert.Empty(support.Sender.Sent);
+        Assert.True(support.Conversations.Single().CanAutoReply(support.Clock.GetUtcNow()));
+    }
+
+    [Fact]
+    public async Task Resume_OverTheChatsDailyLimit_SendsNothing()
+    {
+        var support = await PausedWithQuestionAsync(options => options.TelegramSupport.DailyLimitPerChat = 0);
+
+        Assert.Equal(SupportResumeOutcome.Limited, await support.Resume());
+        Assert.Empty(support.Sender.Sent);
+    }
+
+    [Fact]
+    public async Task Resume_WhenTheCustomerWroteMeanwhile_LeavesItToTheLivePath()
+    {
+        var support = await PausedWithQuestionAsync();
+        support.Model.Reply(Valid);
+        support.Model.OnCall = () =>
+        {
+            support.Clock.Advance(TimeSpan.FromSeconds(2));
+            support.Conversations.Single().RecordCustomerMessage(null, support.Clock.GetUtcNow());
+        };
+
+        Assert.Equal(SupportResumeOutcome.Superseded, await support.Resume());
+        Assert.Empty(support.Sender.Sent);
+    }
+
+    [Fact]
+    public async Task Resume_ReportsAFailedSend()
+    {
+        var support = await PausedWithQuestionAsync();
+        support.Model.Reply(Valid);
+        support.Sender.Result = new TelegramGatewayOperationResult(false, ErrorCode: "ConnectionRefused");
+
+        Assert.Equal(SupportResumeOutcome.SendFailed, await support.Resume());
+    }
+
+    private static async Task<SupportHarness> PausedWithQuestionAsync(Action<HelpAssistantOptions>? configure = null)
+    {
+        var support = new SupportHarness(configure);
+        await support.Send(Message(42, 5, TelegramSupportAuthor.HumanAgent, "سلام، من همکار هستم"));
+        await support.Send(Customer(42, 6, "آپشن چیه"));
+        return support;
+    }
+
     private const string Valid = """{"disposition":"Answered","answer":"به /guide بروید.","pagePaths":["/guide"]}""";
 
     private static int CountOf(string text, string value) =>
@@ -395,15 +546,36 @@ public sealed class TelegramSupport197Tests
     {
         private readonly MemoryConversations repository = new();
 
-        public SupportHarness(Action<HelpAssistantOptions>? configure = null) : base(configure) =>
+        public SupportHarness(Action<HelpAssistantOptions>? configure = null) : base(configure)
+        {
             UseCase = new AnswerTelegramSupportMessage(Options, Helper, new FixedCorpus(), Log, repository,
                 new TelegramSupportBurstGuard(), Clock);
+            Manage = new ManageSupportConversation(repository, UseCase, Sender, Options, Clock);
+        }
 
         public AnswerTelegramSupportMessage UseCase { get; }
+        public ManageSupportConversation Manage { get; }
+        public RecordingSender Sender { get; } = new();
+
+        public Task<SupportResumeOutcome> Resume() =>
+            Manage.ResumeAsync(repository.All.Single().Id, CancellationToken.None);
         public IReadOnlyCollection<SupportConversation> Conversations => repository.All;
 
         public Task<TelegramSupportMessageResult> Send(TelegramSupportMessageRequest request) =>
             UseCase.HandleAsync(request, CancellationToken.None);
+    }
+
+    private sealed class RecordingSender : ITelegramSupportSender
+    {
+        public List<(string Connection, long ChatId, TelegramSupportReply Reply, string Key)> Sent { get; } = [];
+        public TelegramGatewayOperationResult Result { get; set; } = new(true, "900");
+
+        public Task<TelegramGatewayOperationResult> SendSupportMessageAsync(
+            string businessConnectionId, long chatId, TelegramSupportReply reply, string idempotencyKey, CancellationToken cancellationToken)
+        {
+            Sent.Add((businessConnectionId, chatId, reply, idempotencyKey));
+            return Task.FromResult(Result);
+        }
     }
 
     private sealed class FixedCorpus : IHelpCorpus
@@ -417,11 +589,15 @@ public sealed class TelegramSupport197Tests
 
         public List<IReadOnlyList<HelpPromptMessage>> Prompts { get; } = [];
 
+        /// <summary>Runs while the model "thinks", to simulate what happens meanwhile.</summary>
+        public Action? OnCall { get; set; }
+
         public void Reply(string content) => replies.Enqueue(content);
 
         public Task<HelpModelReply> CompleteAsync(HelpModelTarget target, IReadOnlyList<HelpPromptMessage> messages, CancellationToken cancellationToken)
         {
             Prompts.Add(messages);
+            OnCall?.Invoke();
             return Task.FromResult(new HelpModelReply("OpenAI", "m", replies.Dequeue(), new HelpModelUsage(120, 100, 30)));
         }
     }

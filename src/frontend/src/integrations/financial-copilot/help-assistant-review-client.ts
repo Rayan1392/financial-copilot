@@ -127,7 +127,19 @@ export type SupportConversation = {
   lastHumanReplyAtUtc: string | null;
   updatedAtUtc: string;
   answersToday: number;
+  /** Change answer-on-resume: a customer text waits since the pause; resume answers it if fresh. */
+  hasWaitingQuestion?: boolean;
 };
+
+/** What resume did with the question that waited during the pause; the chat is resumed in every case. */
+export type SupportResumeOutcome =
+  | "answered"
+  | "nothing_waiting"
+  | "too_old"
+  | "limited"
+  | "disabled"
+  | "superseded"
+  | "send_failed";
 
 export type SupportConversationPage = {
   items: SupportConversation[];
@@ -211,7 +223,8 @@ export const helpReviewApi = {
       method: "POST",
     }),
   resumeTelegramConversation: (id: string) =>
-    financialCopilotApi<void>(`${base}/telegram-conversations/${encodeURIComponent(id)}/resume`, {
-      method: "POST",
-    }),
+    financialCopilotApi<{ outcome: SupportResumeOutcome }>(
+      `${base}/telegram-conversations/${encodeURIComponent(id)}/resume`,
+      { method: "POST" },
+    ),
 };

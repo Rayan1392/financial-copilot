@@ -46,7 +46,24 @@ public sealed class AnswerTelegramSupportMessage(
 
         conversation.RecordCustomerMessage(request.DisplayName, now);
         if (!conversation.CanAutoReply(now))
+        {
+            // Change answer-on-resume: keep the newest unanswered text so «ادامهٔ پاسخ خودکار» can answer it;
+            // a photo, voice, file or sticker is for a human, and the older text no longer is the customer's last word.
+            if (string.IsNullOrWhiteSpace(request.Text))
+            {
+                conversation.ClearWaitingQuestion(now);
+                conversation.MarkNeedsHuman(now);
+            }
+            else
+            {
+                conversation.RememberWaitingQuestion(request.Text, request.MessageIds.Max(), now);
+            }
+
             return await SilentAsync(conversation, TelegramSupportStatuses.Paused, cancellationToken);
+        }
+
+        // AI handles this newer message; its 60-minute history covers anything that waited.
+        conversation.ClearWaitingQuestion(now);
 
         // Gate A Q4: a photo, voice, file or sticker is for a human; no AI reply.
         if (string.IsNullOrWhiteSpace(request.Text))
@@ -55,41 +72,67 @@ public sealed class AnswerTelegramSupportMessage(
             return await SilentAsync(conversation, TelegramSupportStatuses.NeedsHuman, cancellationToken);
         }
 
-        var key = conversation.ConversationKey;
-        var sourceMessageId = request.MessageIds.Max();
-        if (await log.FindBySourceAsync(key, sourceMessageId, cancellationToken) is { } stored)
+        var step = await AnswerStepAsync(conversation.ConversationKey, request.Text, request.MessageIds.Max(), now, cancellationToken);
+        if (step.NeedsHuman)
+            conversation.MarkNeedsHuman(now);
+        await conversations.SaveAsync(conversation, cancellationToken);
+        return step.Result;
+    }
+
+    /// <summary>
+    /// Change answer-on-resume: answers a question that waited while the chat was paused, through the same step as a
+    /// live message (same helper, history, limits and dedupe). The caller has already resumed the chat and taken the
+    /// question. Only the «needs human» mark is written back, on a fresh copy, so a message that arrived meanwhile is
+    /// not overwritten.
+    /// </summary>
+    public async Task<TelegramSupportMessageResult> AnswerWaitingAsync(
+        SupportConversation conversation, SupportWaitingQuestion waiting, CancellationToken cancellationToken)
+    {
+        if (!Support.Enabled)
+            return TelegramSupportMessageResult.Silent(TelegramSupportStatuses.Disabled);
+        var now = time.GetUtcNow();
+        var step = await AnswerStepAsync(conversation.ConversationKey, waiting.Text, waiting.SourceMessageId, now, cancellationToken);
+        if (step.NeedsHuman && await conversations.FindAsync(conversation.Id, cancellationToken) is { } fresh)
         {
-            await conversations.SaveAsync(conversation, cancellationToken);
-            return Rendered(TelegramSupportStatuses.Duplicate, stored.Answer, stored.PagePaths);
+            fresh.MarkNeedsHuman(now);
+            await conversations.SaveAsync(fresh, cancellationToken);
         }
 
+        return step.Result;
+    }
+
+    /// <summary>The one answer step shared by a live message and a resumed waiting question.</summary>
+    private async Task<(TelegramSupportMessageResult Result, bool NeedsHuman)> AnswerStepAsync(
+        string key, string text, long sourceMessageId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (await log.FindBySourceAsync(key, sourceMessageId, cancellationToken) is { } stored)
+            return (Rendered(TelegramSupportStatuses.Duplicate, stored.Answer, stored.PagePaths), false);
+
         if (!burst.TryTake(key, Support.BurstPerMinute, now))
-            return await SilentAsync(conversation, TelegramSupportStatuses.Limited, cancellationToken);
+            return (TelegramSupportMessageResult.Silent(TelegramSupportStatuses.Limited), false);
 
         var history = await HistoryAsync(key, now, cancellationToken);
         HelpAskResult result;
         try
         {
             result = await helper.AskAsync(
-                new HelpAskRequest(HelpAsker.Conversation(key), HelpChannels.TelegramSupport, Newest(request.Text), history, sourceMessageId),
+                new HelpAskRequest(HelpAsker.Conversation(key), HelpChannels.TelegramSupport, Newest(text), history, sourceMessageId),
                 cancellationToken);
         }
         catch (HelpQuestionRejectedException)
         {
-            return await SilentAsync(conversation, TelegramSupportStatuses.Invalid, cancellationToken);
+            return (TelegramSupportMessageResult.Silent(TelegramSupportStatuses.Invalid), false);
         }
         catch (HelpInteractionDuplicateException)
         {
             // A concurrent request stored the same message first; send nothing twice.
-            return await SilentAsync(conversation, TelegramSupportStatuses.Duplicate, cancellationToken);
+            return (TelegramSupportMessageResult.Silent(TelegramSupportStatuses.Duplicate), false);
         }
 
         // FR-6/FR-10: no guide answer, a limit or a failure leaves the question for a human; AI keeps answering later ones.
-        if (result.Disposition is null or HelpDisposition.NotInGuide)
-            conversation.MarkNeedsHuman(now);
-        await conversations.SaveAsync(conversation, cancellationToken);
+        var needsHuman = result.Disposition is null or HelpDisposition.NotInGuide;
         var status = result.Limit is not null ? TelegramSupportStatuses.Limited : TelegramSupportStatuses.Answered;
-        return new TelegramSupportMessageResult(status, Render(result.Answer, result.Links));
+        return (new TelegramSupportMessageResult(status, Render(result.Answer, result.Links)), needsHuman);
     }
 
     private async Task<TelegramSupportMessageResult> SilentAsync(

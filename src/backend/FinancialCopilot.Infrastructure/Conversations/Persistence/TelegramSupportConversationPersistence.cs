@@ -18,11 +18,20 @@ public sealed class TelegramSupportConversationRow
     public DateTimeOffset? LastHumanReplyAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+    public string? WaitingQuestion { get; set; }
+    public long? WaitingSourceMessageId { get; set; }
+    public DateTimeOffset? WaitingSince { get; set; }
 
     public SupportConversation ToDomain() =>
         new(Id, BusinessConnectionId, ChatId, DisplayName,
             Enum.TryParse<SupportAiState>(AiState, out var state) ? state : SupportAiState.Active,
-            PausedUntil, NeedsHuman, LastCustomerMessageAt, LastHumanReplyAt, CreatedAt, UpdatedAt);
+            PausedUntil, NeedsHuman, LastCustomerMessageAt, LastHumanReplyAt, CreatedAt, UpdatedAt,
+            WaitingQuestionOrNull());
+
+    private SupportWaitingQuestion? WaitingQuestionOrNull() =>
+        !string.IsNullOrWhiteSpace(WaitingQuestion) && WaitingSourceMessageId is > 0 && WaitingSince is { } since
+            ? SupportWaitingQuestion.Create(WaitingQuestion, WaitingSourceMessageId.Value, since)
+            : null;
 
     public void CopyFrom(SupportConversation conversation)
     {
@@ -37,6 +46,9 @@ public sealed class TelegramSupportConversationRow
         LastHumanReplyAt = conversation.LastHumanReplyAt;
         CreatedAt = conversation.CreatedAt;
         UpdatedAt = conversation.UpdatedAt;
+        WaitingQuestion = conversation.WaitingQuestion?.Text;
+        WaitingSourceMessageId = conversation.WaitingQuestion?.SourceMessageId;
+        WaitingSince = conversation.WaitingQuestion?.Since;
     }
 }
 
@@ -49,6 +61,7 @@ public sealed class TelegramSupportConversationRowConfiguration : IEntityTypeCon
         builder.Property(row => row.BusinessConnectionId).HasMaxLength(SupportConversation.MaximumConnectionIdLength).IsRequired();
         builder.Property(row => row.DisplayName).HasMaxLength(SupportConversation.MaximumDisplayNameLength);
         builder.Property(row => row.AiState).HasMaxLength(32).IsRequired();
+        builder.Property(row => row.WaitingQuestion).HasMaxLength(SupportWaitingQuestion.MaximumLength);
         builder.HasIndex(row => new { row.BusinessConnectionId, row.ChatId }).IsUnique();
         builder.HasIndex(row => row.UpdatedAt);
     }

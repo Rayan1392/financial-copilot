@@ -169,6 +169,7 @@ const supportPage: SupportConversationPage = {
       lastHumanReplyAtUtc: "2026-12-09T07:30:00Z",
       updatedAtUtc: "2026-12-09T07:30:00Z",
       answersToday: 1,
+      hasWaitingQuestion: true,
     },
   ],
   page: 1,
@@ -198,7 +199,7 @@ beforeEach(() => {
   vi.mocked(helpReviewApi.interaction).mockResolvedValue(legacyDetail);
   vi.mocked(helpReviewApi.telegramConversations).mockResolvedValue(supportPage);
   vi.mocked(helpReviewApi.pauseTelegramConversation).mockResolvedValue(undefined);
-  vi.mocked(helpReviewApi.resumeTelegramConversation).mockResolvedValue(undefined);
+  vi.mocked(helpReviewApi.resumeTelegramConversation).mockResolvedValue({ outcome: "answered" });
 });
 
 describe("help assistant review page (F194 admin-review)", () => {
@@ -306,6 +307,18 @@ describe("telegram support tab (F197)", () => {
         "22222222-2222-2222-2222-222222222222",
       ),
     );
+  });
+
+  it("shows the waiting-message chip and what resume did with it (answer-on-resume)", async () => {
+    vi.mocked(helpReviewApi.resumeTelegramConversation).mockResolvedValue({ outcome: "too_old" });
+    render(<HelpReviewPage tab="telegram" />);
+    await screen.findAllByText("سارا");
+
+    expect(screen.getAllByText("پیام منتظر").length).toBeGreaterThan(0);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "ادامهٔ پاسخ خودکار برای این گفت‌وگو" })[0],
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("قدیمی‌تر از ۶۰ دقیقه");
   });
 
   it("maps the state filter onto the request", () => {

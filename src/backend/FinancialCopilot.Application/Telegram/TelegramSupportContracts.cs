@@ -53,3 +53,33 @@ public sealed record TelegramSupportMessageResult(string Status, IReadOnlyList<T
 {
     public static TelegramSupportMessageResult Silent(string status) => new(status, []);
 }
+
+/// <summary>
+/// Change answer-on-resume: the API's way to send one support reply in a customer's chat, through the gateway's support
+/// bot and the business connection. <paramref name="idempotencyKey"/> is the same key the gateway's polling uses, so one
+/// message is never answered twice.
+/// </summary>
+public interface ITelegramSupportSender
+{
+    Task<TelegramGatewayOperationResult> SendSupportMessageAsync(
+        string businessConnectionId,
+        long chatId,
+        TelegramSupportReply reply,
+        string idempotencyKey,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>The idempotency key of one support reply part; shared by the gateway's polling and the API's resume send.</summary>
+public static class TelegramSupportReplyKeys
+{
+    public static string For(string businessConnectionId, long chatId, long sourceMessageId, int partNumber) =>
+        $"support:{businessConnectionId}:{chatId}:{sourceMessageId}:part:{partNumber}";
+}
+
+/// <summary>Body of the gateway's <c>POST v1/gateway/telegram/support/send</c>.</summary>
+public sealed record TelegramSupportSendRequest(
+    string BusinessConnectionId,
+    long ChatId,
+    string Text,
+    string ParseMode,
+    string IdempotencyKey);

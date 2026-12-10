@@ -14,6 +14,12 @@
 
 - پوشش ریسک: وقتی تنها عرضه‌های اختیار فروش یک نماد قیمتی بالاتر از قیمت اعمال دارند، پاسخ حالا می‌گوید «الان عرضهٔ قابل استفاده‌ای نیست» و این قراردادها را با برچسب «قیمت عرضهٔ غیرعادی» نشان می‌دهد. پیش از این پاسخ می‌گفت «هیچ اختیار فروشی با قیمت امروز زیان را کم نمی‌کند».
 
+## [1.89.0] - 2026-12-10
+
+### Security
+
+- ربات تلگرام ساپیو: نشانی درخواست‌هایی که سرور به تلگرام می‌فرستد و کلید ربات در آن است، دیگر در گزارش‌های سرور ثبت نمی‌شود.
+
 ## [1.88.0] - 2026-12-10
 
 ### Fixed
@@ -1319,7 +1325,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.88.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.89.0...develop
+[1.89.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.88.0...v1.89.0
 [1.88.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.87.0...v1.88.0
 [1.87.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.86.0...v1.87.0
 [1.86.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.85.0...v1.86.0

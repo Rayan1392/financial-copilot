@@ -89,7 +89,14 @@ public sealed record AdminTelegramSupportConversationHttpResponse(
     DateTimeOffset? LastCustomerMessageAtUtc,
     DateTimeOffset? LastHumanReplyAtUtc,
     DateTimeOffset UpdatedAtUtc,
-    int AnswersToday);
+    int AnswersToday,
+    bool HasWaitingQuestion = false);
+
+/// <summary>
+/// Change answer-on-resume: what resume did with the waiting question. Outcome: answered, nothing_waiting, too_old,
+/// limited, disabled, superseded or send_failed. The chat is resumed in every case.
+/// </summary>
+public sealed record AdminTelegramSupportResumeHttpResponse(string Outcome);
 
 public sealed record AdminTelegramSupportPageHttpResponse(
     IReadOnlyList<AdminTelegramSupportConversationHttpResponse> Items,

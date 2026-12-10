@@ -630,7 +630,7 @@ public static class ServiceCollectionExtensions
                 options => KnownRouteProvider(configuration, options.RoutedProvider) &&
                     KnownRouteProvider(configuration, options.ResolvedFallbackProvider),
                 "AiModelRoutes:Provider and AiModelRoutes:FallbackProvider must name OpenAI or a provider registered in " +
-                "AiModelProviders:Providers with Adapter OpenAIResponses.")
+                "AiModelProviders:Providers with Adapter OpenAIResponses or OpenAIChatCompletions.")
             .ValidateOnStart();
         services.AddSingleton<IAiModelProviderRoutingPolicy, ConfiguredAiProviderRoutingPolicy>();
         services.AddHostedService<AiModelRouteStartupLogger>();
@@ -764,8 +764,9 @@ public static class ServiceCollectionExtensions
                     provider.GetRequiredService<IHttpClientFactory>().CreateClient("OpenAiHostedAiModelTransport")),
                 provider.GetRequiredService<TimeProvider>());
         });
-        // Feature 195: every other Responses-compatible gateway (e.g. ArvanCloud) reuses the OpenAI transport with its
-        // own endpoint, Authorization scheme, key and model names. Disabled when its key is missing (AC-8).
+        // Feature 195: every other gateway (e.g. ArvanCloud) gets its own endpoint, Authorization scheme, key and model
+        // names; Adapter OpenAIResponses reuses the OpenAI transport, Adapter OpenAIChatCompletions (change
+        // «claude-chat-fallback») the Chat Completions one. Disabled when its key is missing (AC-8).
         services.AddHttpClient(ResponsesGatewayHttpClientName);
         foreach (var gateway in ResponsesGatewayRegistrations(configuration))
         {
@@ -786,13 +787,23 @@ public static class ServiceCollectionExtensions
                         apiKey);
                 }
 
+                var chatCompletions = string.Equals(
+                    registration.Adapter, ChatCompletionsGatewayAdapter, StringComparison.OrdinalIgnoreCase);
                 var descriptor = ToDescriptor(registration) with
                 {
-                    Enabled = registration.Enabled && !string.IsNullOrWhiteSpace(apiKey)
+                    Enabled = registration.Enabled && !string.IsNullOrWhiteSpace(apiKey),
+                    // Chat Completions keeps no responses: a tool loop must replay its history, whatever is configured.
+                    StatefulContinuation = registration.StatefulContinuation && !chatCompletions
                 };
+                IHostedAiModelTransport transport = chatCompletions
+                    ? new ChatCompletionsHostedAiModelTransport(
+                        client,
+                        new ChatCompletionsTransportSettings(registration.ProviderKey),
+                        provider.GetRequiredService<ILoggerFactory>().CreateLogger<ChatCompletionsHostedAiModelTransport>())
+                    : new OpenAiHostedAiModelTransport(client, registration.ProviderKey);
                 return new ConfiguredHostedAiModelClient(
                     descriptor,
-                    new OpenAiHostedAiModelTransport(client, registration.ProviderKey),
+                    transport,
                     provider.GetRequiredService<TimeProvider>(),
                     registration.ModelNames);
             });
@@ -2565,12 +2576,18 @@ public static class ServiceCollectionExtensions
             registration.StatefulContinuation);
 
     internal const string ResponsesGatewayAdapter = "OpenAIResponses";
+    /// <summary>Change «claude-chat-fallback»: a gateway asked through <c>/chat/completions</c> (ArvanCloud's Claude models).</summary>
+    internal const string ChatCompletionsGatewayAdapter = "OpenAIChatCompletions";
     private const string ResponsesGatewayHttpClientName = "ResponsesGatewayHostedAiModelTransport";
 
-    /// <summary>Feature 195: the configured Responses-compatible gateways (Adapter OpenAIResponses).</summary>
+    /// <summary>
+    /// Feature 195: the configured gateways (Adapter OpenAIResponses, or OpenAIChatCompletions since change
+    /// «claude-chat-fallback»).
+    /// </summary>
     internal static IReadOnlyList<AiModelProviderRegistration> ResponsesGatewayRegistrations(IConfiguration configuration) =>
         (configuration.GetSection(AiModelProviderOptions.SectionName).Get<AiModelProviderOptions>()?.Providers ?? [])
-            .Where(item => string.Equals(item.Adapter, ResponsesGatewayAdapter, StringComparison.OrdinalIgnoreCase) &&
+            .Where(item => (string.Equals(item.Adapter, ResponsesGatewayAdapter, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(item.Adapter, ChatCompletionsGatewayAdapter, StringComparison.OrdinalIgnoreCase)) &&
                 !string.IsNullOrWhiteSpace(item.ProviderKey))
             .ToArray();
 

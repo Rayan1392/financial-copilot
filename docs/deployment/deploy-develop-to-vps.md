@@ -98,6 +98,28 @@ API و Worker باید `Up` باشند و PostgreSQL، Redis و RabbitMQ بای�
 - دامنه‌های `https://sapioai.ir` و `https://sapio.ir` باید در CORS باشند.
 - تغییرات دستی compose یا فرانت‌اند را قبل از pull با stash یا backup branch محافظت کنید.
 
+## OpenAI fallback on ArvanCloud Claude Haiku (Feature 195, change claude-chat-fallback)
+
+The fallback is **off** by default: setting `ARVAN_AI_API_KEY` alone sends no call to ArvanCloud. When it is on, a call
+that OpenAI refuses (403 region, 401, 429, 5xx, timeout) is answered once by `Claude-Haiku-5.5` on ArvanCloud through
+`/chat/completions`; every such call is billed by ArvanCloud. Web-search analyses never fall back.
+
+Turn on (prod `.env`, `ARVAN_AI_API_KEY` already set):
+
+```bash
+cd /opt/sapio/financial-copilot
+echo 'AI_MODEL_ROUTE_FALLBACK_ENABLED=true' >> .env
+docker compose up -d api worker
+docker compose logs api | grep "AI model route"      # must name Arvan as fallback
+```
+
+Watch: `docker compose logs --since 24h api worker | grep -c "used Arvan/"` against the ArvanCloud usage panel.
+A line "reported 0 output tokens" means the gateway did not report usage; the recorded count is an estimate.
+
+Turn off: set `AI_MODEL_ROUTE_FALLBACK_ENABLED=false` (the last line in `.env` wins) and run
+`docker compose up -d api worker` again. Arvan's GPT models instead of Claude: `ARVAN_AI_ADAPTER=OpenAIResponses`,
+`ARVAN_AI_STATEFUL_CONTINUATION=True`, `ARVAN_AI_LUNA_MODEL=GPT-6-Luna`, `ARVAN_AI_SOL_MODEL=GPT-6.2-Sol`.
+
 ## Deploying TelegramGateway to Linode
 
 The Telegram gateway is deployed separately from the Iran API/Worker. Build the

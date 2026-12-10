@@ -76,7 +76,11 @@ public sealed class AiModelRoutesOptions
     /// <summary>The second provider; empty means OpenAI when routed elsewhere, else "Arvan".</summary>
     public string? FallbackProvider { get; set; }
 
-    public bool FallbackEnabled { get; set; } = true;
+    /// <summary>
+    /// Change «claude-chat-fallback»: off unless switched on (AI_MODEL_ROUTE_FALLBACK_ENABLED), so setting a provider key
+    /// alone never sends paid calls to that provider.
+    /// </summary>
+    public bool FallbackEnabled { get; set; }
 
     public string RoutedProvider => string.IsNullOrWhiteSpace(Provider) ? OpenAiProviderKey : Provider.Trim();
 

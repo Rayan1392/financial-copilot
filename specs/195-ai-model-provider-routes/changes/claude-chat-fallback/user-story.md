@@ -67,15 +67,15 @@ default whenever `ARVAN_AI_API_KEY` was set, which the owner did not know; the d
 
 ## Acceptance Criteria
 
-- [ ] AC-1 With `AI_MODEL_ROUTE_FALLBACK_ENABLED` unset, an OpenAI region 403 does **not** call Arvan (startup log says "fallback off").
-- [ ] AC-2 With fallback on, an OpenAI region 403 on a chat question is answered by `Claude-Haiku-5.5` via `chat/completions`; usage is logged as provider `Arvan`, logical model `gpt-6-luna`/`gpt-6.2-sol`, provider model `Claude-Haiku-5.5`.
-- [ ] AC-3 A V2 tool-loop run that fell back stays on Arvan and replays the full history with `tool` messages; no `previous_response_id` is sent.
-- [ ] AC-4 Structured calls accept plain JSON and JSON wrapped in ```` ```json ```` fences; invalid JSON is `InvalidStructuredOutput`.
-- [ ] AC-5 A response with text but 0 reported output tokens logs a warning and records an estimated output count.
-- [ ] AC-6 Web-search requests never fall back to Arvan (unchanged).
-- [ ] AC-7 Help assistant with `HELP_ASSISTANT_PROVIDER=Arvan` and a `Claude-*` model calls `chat/completions` with `Authorization: apikey …`.
-- [ ] AC-8 Abravran behaviour unchanged (existing tests green).
-- [ ] AC-9 Validation run on prod (`ops/ai/arvan-haiku-check.py`, 4 calls) shows valid JSON, an answer, a tool call and a replayed answer.
+- [x] AC-1 With `AI_MODEL_ROUTE_FALLBACK_ENABLED` unset, an OpenAI region 403 does **not** call Arvan (startup log says "fallback off").
+- [x] AC-2 With fallback on, an OpenAI region 403 on a chat question is answered by `Claude-Haiku-5.5` via `chat/completions`; usage is logged as provider `Arvan`, logical model `gpt-6-luna`/`gpt-6.2-sol`, provider model `Claude-Haiku-5.5`.
+- [x] AC-3 A V2 tool-loop run that fell back stays on Arvan and replays the full history with `tool` messages; no `previous_response_id` is sent.
+- [x] AC-4 Structured calls accept plain JSON and JSON wrapped in ```` ```json ```` fences; invalid JSON is `InvalidStructuredOutput`.
+- [x] AC-5 A response with text but 0 reported output tokens logs a warning and records an estimated output count.
+- [x] AC-6 Web-search requests never fall back to Arvan (unchanged).
+- [x] AC-7 Help assistant with `HELP_ASSISTANT_PROVIDER=Arvan` and a `Claude-*` model calls `chat/completions` with `Authorization: apikey …`.
+- [x] AC-8 Abravran behaviour unchanged (existing tests green).
+- [x] AC-9 Validation run on prod (`ops/ai/arvan-haiku-check.py`, 4 calls) shows valid JSON, an answer, a tool call and a replayed answer.
 
 ## Assumptions
 

@@ -113,7 +113,7 @@ export interface OptionHedgeContractRow {
   strikeRial: number;
   contractSize: number;
   openInterest: number;
-  status: "executable" | "stale_book" | "no_ask" | "halted" | string;
+  status: "executable" | "stale_book" | "no_ask" | "implausible_ask" | "halted" | string;
   bestAskRial?: number | null;
   askDepth: number;
   bestBidRial?: number | null;
@@ -260,6 +260,7 @@ export const OPTION_HEDGE_ROW_STATUS: Record<string, string> = {
   executable: "قابل اجرا",
   stale_book: "دفتر قدیمی",
   no_ask: "بدون سفارش فروش",
+  implausible_ask: "قیمت عرضهٔ غیرعادی",
   halted: "متوقف",
 };
 
@@ -275,7 +276,10 @@ export const OPTION_HEDGE_EMPTINESS: Record<string, string> = {
   no_current_book:
     "اختیار فروش هست، ولی دفتر سفارش هیچ‌کدام به‌روز نیست؛ جدول قراردادها فقط برای آگاهی است.",
   holding_below_one_contract: "داشتهٔ شما از یک قرارداد کمتر است؛ پوشش بدون پوشش اضافه ممکن نیست.",
-  no_put_lowers_loss: "هیچ اختیار فروشی با قیمت امروز زیان را کم نمی‌کند.",
+  no_put_lowers_loss:
+    "قیمت عرضهٔ همهٔ اختیار فروش‌ها از قیمت اعمال پس از کارمزد بیشتر است؛ خرید هیچ‌کدام کف زیان را پایین نمی‌آورد.",
+  only_implausible_asks:
+    "اختیار فروش‌های این نماد الان عرضهٔ قابل استفاده ندارند: تنها عرضه‌ها قیمتی بالاتر از قیمت اعمال دارند («قیمت عرضهٔ غیرعادی») و در محاسبه نیامدند. وقتی عرضهٔ معقولی ثبت شود، پاسخ تغییر می‌کند.",
 };
 
 export const OPTION_HEDGE_NOTES: Record<string, string> = {

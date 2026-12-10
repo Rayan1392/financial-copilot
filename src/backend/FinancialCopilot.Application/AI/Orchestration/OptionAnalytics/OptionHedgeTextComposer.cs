@@ -113,7 +113,11 @@ public static class OptionHedgeWording
         [OptionHedgeCodes.EmptinessNoPut] = "برای این نماد اختیار فروش قابل معامله‌ای نیست.",
         [OptionHedgeCodes.EmptinessNoCurrentBook] = "اختیار فروش هست، ولی دفتر سفارش هیچ‌کدام به‌روز نیست؛ جدول قراردادها فقط برای آگاهی است.",
         [OptionHedgeCodes.EmptinessHoldingBelowOneContract] = "داشتهٔ شما از یک قرارداد کمتر است؛ پوشش بدون پوشش اضافه ممکن نیست.",
-        [OptionHedgeCodes.EmptinessNoPutLowersLoss] = "هیچ اختیار فروشی با قیمت امروز زیان را کم نمی‌کند."
+        // BUG-143 (OQ-468).
+        [OptionHedgeCodes.EmptinessNoPutLowersLoss] =
+            "قیمت عرضهٔ همهٔ اختیار فروش‌ها از قیمت اعمال پس از کارمزد بیشتر است؛ خرید هیچ‌کدام کف زیان را پایین نمی‌آورد.",
+        [OptionHedgeCodes.EmptinessOnlyImplausibleAsks] =
+            "اختیار فروش‌های این نماد الان عرضهٔ قابل استفاده ندارند: تنها عرضه‌ها قیمتی بالاتر از قیمت اعمال دارند («قیمت عرضهٔ غیرعادی») و در محاسبه نیامدند. وقتی عرضهٔ معقولی ثبت شود، پاسخ تغییر می‌کند."
     };
 
     public static readonly IReadOnlyDictionary<OptionHedgeQuestion, string> Questions = new Dictionary<OptionHedgeQuestion, string>

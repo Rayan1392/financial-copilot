@@ -57,10 +57,11 @@ public sealed class SupportBotPollingWorker(
     TelegramSupportSettings settings,
     GatewayIdempotencyStore idempotency,
     TimeProvider time,
-    ILogger<SupportBotPollingWorker> logger) : BackgroundService
+    ILogger<SupportBotPollingWorker> logger,
+    SupportConnectionGuard? connectionGuard = null) : BackgroundService
 {
     private static readonly TimeSpan MaximumRateLimitWait = TimeSpan.FromSeconds(30);
-    private readonly Dictionary<string, (TelegramBusinessConnection Connection, DateTimeOffset ReadAt)> connections = new(StringComparer.Ordinal);
+    private readonly SupportConnectionGuard connections = connectionGuard ?? new SupportConnectionGuard(telegram, settings, time);
     private readonly Dictionary<long, int> attempts = [];
     private long offset;
 
@@ -169,7 +170,7 @@ public sealed class SupportBotPollingWorker(
         var first = item.Updates[0];
         if (first.BusinessConnection is { } connection)
         {
-            Remember(connection);
+            connections.Remember(connection);
             logger.LogInformation(
                 "Telegram support business connection {BusinessConnectionId} {ConnectionState} (owner match {OwnerMatches}, can reply {CanReply}, refusal {RefusalReason}).",
                 connection.Id, connection.IsEnabled ? "enabled" : "disabled", connection.User?.Id == settings.OwnerTelegramUserId,
@@ -199,10 +200,10 @@ public sealed class SupportBotPollingWorker(
         if (message.SenderBusinessBot is not null)
             return ItemOutcome.Done;
 
-        var (check, refusal) = await CheckConnectionAsync(connectionId, cancellationToken);
-        if (check == ConnectionCheck.Transient)
+        var (check, refusal) = await connections.CheckAsync(connectionId, cancellationToken);
+        if (check == SupportConnectionCheck.Transient)
             return ItemOutcome.Later(TimeSpan.FromSeconds(5));
-        if (check == ConnectionCheck.Refused)
+        if (check == SupportConnectionCheck.Refused)
         {
             logger.LogWarning(
                 "Telegram support update {TelegramUpdateId} dropped: business connection {BusinessConnectionId} refused ({RefusalReason}).",
@@ -270,7 +271,7 @@ public sealed class SupportBotPollingWorker(
     {
         foreach (var reply in replies.OrderBy(item => item.PartNumber))
         {
-            var key = $"support:{connectionId}:{chatId}:{sourceMessageId}:part:{reply.PartNumber}";
+            var key = TelegramSupportReplyKeys.For(connectionId, chatId, sourceMessageId, reply.PartNumber);
             if (idempotency.TryGet(key, out _))
                 continue;
             var sent = await telegram.SendAsync(connectionId, chatId, reply, cancellationToken);
@@ -302,31 +303,6 @@ public sealed class SupportBotPollingWorker(
         }
 
         return ItemOutcome.Done;
-    }
-
-    private async Task<(ConnectionCheck Check, string? Refusal)> CheckConnectionAsync(string connectionId, CancellationToken cancellationToken)
-    {
-        var now = time.GetUtcNow();
-        if (!connections.TryGetValue(connectionId, out var cached) || now - cached.ReadAt > TimeSpan.FromMinutes(settings.ConnectionCacheMinutes))
-        {
-            var read = await telegram.GetBusinessConnectionAsync(connectionId, cancellationToken);
-            if (read.Connection is null)
-                return read.Transient
-                    ? (ConnectionCheck.Transient, null)
-                    : (ConnectionCheck.Refused, $"getBusinessConnection failed: {read.Error ?? "unknown"}");
-            Remember(read.Connection);
-            cached = connections[connectionId];
-        }
-
-        var refusal = cached.Connection.RefusalFor(settings.OwnerTelegramUserId);
-        return refusal is null ? (ConnectionCheck.Accepted, null) : (ConnectionCheck.Refused, refusal);
-    }
-
-    private void Remember(TelegramBusinessConnection connection)
-    {
-        if (connections.Count > 100)
-            connections.Clear();
-        connections[connection.Id] = (connection, time.GetUtcNow());
     }
 
     private async Task TypingAsync(string connectionId, long chatId, CancellationToken cancellationToken)
@@ -436,13 +412,6 @@ public sealed class SupportBotPollingWorker(
     private void LogTransient(long updateId, string failure) =>
         logger.LogWarning("Primary API handling of Telegram support update {TelegramUpdateId} is transiently incomplete: {Failure}.",
             updateId, failure);
-
-    private enum ConnectionCheck
-    {
-        Accepted,
-        Refused,
-        Transient
-    }
 
     private readonly record struct ItemOutcome(bool Completed, TimeSpan? Wait)
     {

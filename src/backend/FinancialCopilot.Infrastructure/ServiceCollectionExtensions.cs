@@ -420,6 +420,8 @@ public static class ServiceCollectionExtensions
                 "Telegram Gateway settings must define an HTTPS URL, service identity, secret, and bounded timeout when enabled.")
             .ValidateOnStart();
         services.AddHttpClient<ITelegramGatewayClient, TelegramGatewayClient>();
+        // Change answer-on-resume: the same signed gateway client sends support replies the API starts.
+        services.AddHttpClient<ITelegramSupportSender, TelegramGatewayClient>();
         services.AddScoped<ITelegramChannelMembershipProvider, TelegramBotMembershipProvider>();
         services.AddScoped<TelegramMembershipService>();
         services.AddScoped<ITelegramMembershipService>(provider => provider.GetRequiredService<TelegramMembershipService>());
@@ -473,6 +475,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAdminTelegramSupportQueries, EfCoreAdminTelegramSupportQueries>();
         services.AddScoped(provider => new ManageSupportConversation(
             provider.GetRequiredService<FinancialCopilot.Domain.HelpAssistant.ISupportConversationRepository>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport.AnswerTelegramSupportMessage>(),
+            provider.GetRequiredService<ITelegramSupportSender>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.HelpAssistant.HelpAssistantOptions>(),
             provider.GetService<TimeProvider>()));
         // The API host replaces this with its configured API key clients.
         services.TryAddSingleton<IApiClientDirectory, EmptyApiClientDirectory>();

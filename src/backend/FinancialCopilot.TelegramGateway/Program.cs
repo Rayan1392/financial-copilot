@@ -47,18 +47,29 @@ builder.Services.AddSingleton<ISupportBotTelegram>(provider =>
     return new SupportBotTelegram(new TelegramApiClient(provider.GetRequiredService<IHttpClientFactory>(), gateway, support.BotToken));
 });
 builder.Services.AddSingleton<ISupportBotPrimaryApi>(provider => new SupportBotPrimaryApi(provider.GetRequiredService<PrimaryApiClient>()));
-builder.Services.AddHostedService(provider =>
+// Polling and the API's resume send share one support idempotency store and one connection rule (answer-on-resume).
+builder.Services.AddKeyedSingleton(SupportReplySender.IdempotencyKey, (provider, _) =>
 {
     var support = provider.GetRequiredService<TelegramSupportSettings>();
-    return new SupportBotPollingWorker(
-        provider.GetRequiredService<ISupportBotTelegram>(),
-        provider.GetRequiredService<ISupportBotPrimaryApi>(),
-        support,
-        new GatewayIdempotencyStore(support.IdempotencyFilePath, provider.GetRequiredService<ILogger<GatewayIdempotencyStore>>(),
-            support.IdempotencyMaxEntries),
-        TimeProvider.System,
-        provider.GetRequiredService<ILogger<SupportBotPollingWorker>>());
+    return new GatewayIdempotencyStore(support.IdempotencyFilePath, provider.GetRequiredService<ILogger<GatewayIdempotencyStore>>(),
+        support.IdempotencyMaxEntries);
 });
+builder.Services.AddSingleton(provider => new SupportConnectionGuard(
+    provider.GetRequiredService<ISupportBotTelegram>(), provider.GetRequiredService<TelegramSupportSettings>(), TimeProvider.System));
+builder.Services.AddSingleton(provider => new SupportReplySender(
+    provider.GetRequiredService<ISupportBotTelegram>(),
+    provider.GetRequiredService<TelegramSupportSettings>(),
+    provider.GetRequiredService<SupportConnectionGuard>(),
+    provider.GetRequiredKeyedService<GatewayIdempotencyStore>(SupportReplySender.IdempotencyKey),
+    provider.GetRequiredService<ILogger<SupportReplySender>>()));
+builder.Services.AddHostedService(provider => new SupportBotPollingWorker(
+    provider.GetRequiredService<ISupportBotTelegram>(),
+    provider.GetRequiredService<ISupportBotPrimaryApi>(),
+    provider.GetRequiredService<TelegramSupportSettings>(),
+    provider.GetRequiredKeyedService<GatewayIdempotencyStore>(SupportReplySender.IdempotencyKey),
+    TimeProvider.System,
+    provider.GetRequiredService<ILogger<SupportBotPollingWorker>>(),
+    provider.GetRequiredService<SupportConnectionGuard>()));
 
 var app = builder.Build();
 var gatewaySettings = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TelegramGatewaySettings>>().Value;

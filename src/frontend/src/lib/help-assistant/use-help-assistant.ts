@@ -18,6 +18,7 @@ export function useHelpScope() {
 }
 
 export const HELP_STATUS_KEY = "help-assistant-status";
+const NO_STARTERS: string[] = [];
 
 /** Feature 194 FR-11: whether the helper is on, and the user's remaining free questions today. */
 export function useHelpAssistantStatus() {
@@ -33,5 +34,7 @@ export function useHelpAssistantStatus() {
     scope,
     enabled: query.data?.enabled === true,
     remainingToday: query.data?.remainingToday ?? 0,
+    /** Sample questions owned by the server, which answers them with fixed texts. */
+    starters: query.data?.starters ?? NO_STARTERS,
   };
 }

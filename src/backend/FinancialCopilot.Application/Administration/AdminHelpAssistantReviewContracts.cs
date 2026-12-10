@@ -41,7 +41,8 @@ public sealed record HelpReviewItem(
     HelpReviewResult Result,
     bool? Helpful,
     string Channel,
-    long LatencyMilliseconds);
+    long LatencyMilliseconds,
+    bool FixedAnswer = false);
 
 /// <summary>Counts for the quick chips, over the same range and filters except the chip's own condition.</summary>
 public sealed record HelpReviewChipCounts(int Down, int NotInGuide, int Failures, int Slow);
@@ -156,6 +157,9 @@ public static class HelpReviewRules
     public static IReadOnlyList<int> AllowedPageSizes { get; } = [20, 50, 100];
 
     public static readonly string[] LimitOutcomes = [HelpOutcomes.DailyLimit, HelpOutcomes.GlobalLimit];
+
+    /// <summary>Rows that made no model call: limits and the curated starter answers (change fixed-starter-answers).</summary>
+    public static readonly string[] NoModelCallOutcomes = [.. LimitOutcomes, HelpOutcomes.FixedAnswer];
 
     /// <summary>Outcome + disposition → result. The EF Core filters mirror this; a unit test checks every pair.</summary>
     public static HelpReviewResult ResultOf(string outcome, string? disposition) => disposition switch

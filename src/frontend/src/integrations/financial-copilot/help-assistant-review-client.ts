@@ -39,6 +39,8 @@ export type HelpReviewItem = {
   helpful: boolean | null;
   channel: string;
   latencyMilliseconds: number;
+  /** A starter question answered with its fixed text (no model call). */
+  fixedAnswer?: boolean;
 };
 
 export type HelpReviewChips = { down: number; notInGuide: number; failures: number; slow: number };

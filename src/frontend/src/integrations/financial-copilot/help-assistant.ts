@@ -4,7 +4,8 @@ import { financialCopilotApi } from "./api-client";
 export type HelpDisposition = "Answered" | "NotInGuide" | "AskMainChat" | "OffTopic";
 export type HelpTurn = { role: "user" | "assistant"; text: string };
 export type HelpLink = { label: string; path: string };
-export type HelpStatus = { enabled: boolean; remainingToday: number };
+/** `starters`: the panel's sample questions, answered by the server with fixed texts (no model call). */
+export type HelpStatus = { enabled: boolean; remainingToday: number; starters?: string[] };
 export type HelpAnswer = {
   interactionId: string;
   answer: string;

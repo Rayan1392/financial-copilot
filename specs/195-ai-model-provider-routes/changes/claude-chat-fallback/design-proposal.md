@@ -1,6 +1,6 @@
 # Design Proposal — Claude (via ArvanCloud chat/completions) as the OpenAI fallback
 
-Status: **Proposed — not approved** (Gate A pending)
+Status: **Approved at Gate A** by Kamran on 2026-12-10 (card «تأیید با Haiku 5.5 برای همه»: Haiku 5.5 for Luna and Sol, no Sonnet, fallback default off, credits unchanged, one 4-call validation run)
 Feature: 195-ai-model-provider-routes · change `claude-chat-fallback`
 Layers / Area: backend, ops · AI, Billing
 Date: 2026-12-10

@@ -12,7 +12,7 @@ namespace FinancialCopilot.Application.AI.SemanticIntent.Packs.Options;
 /// </summary>
 public static class OptionDeterministicExtractor
 {
-    private static readonly HashSet<string> CapitalCues = new(StringComparer.Ordinal) { "سرمایه", "سرمایهی", "دارایی", "داراییم", "capital" };
+    private static readonly HashSet<string> CapitalCues = new(StringComparer.Ordinal) { "سرمایه", "سرمایهی", "سرمایهام", "دارایی", "داراییم", "capital" };
     private static readonly HashSet<string> BudgetCues = new(StringComparer.Ordinal) { "بودجه", "بودجهی", "budget" };
     private static readonly HashSet<string> LossCues = new(StringComparer.Ordinal) { "زیان", "ضرر", "loss" };
     private static readonly HashSet<string> MoneyUnits = new(StringComparer.Ordinal) { "تومان", "تومن", "ریال", "تومانی", "ریالی" };
@@ -49,7 +49,7 @@ public static class OptionDeterministicExtractor
         var contract = words.FirstOrDefault(OptionDomainDetector.IsContractToken);
         if (contract is not null)
             Put(P.Contract, new IntentField(IntentFieldStatus.Stated, contract));
-        if (Underlying(text, words) is { } underlying)
+        if (Underlying(text, words, turn.KnownSubjects) is { } underlying)
             Put(P.Underlying, new IntentField(IntentFieldStatus.Stated, underlying));
 
         // Numbers: money, percentages, shares, contracts.
@@ -78,6 +78,8 @@ public static class OptionDeterministicExtractor
                 var role = before.Any(LossCues.Contains) || following.Any(LossCues.Contains) ? P.MaxLoss
                     : before.Any(BudgetCues.Contains) ? P.OptionBudget
                     : before.Any(CapitalCues.Contains) ? P.TotalCapital
+                    // BUG-142, OQ-466: «۲۰۰ میلیون تومان دارم» states the capital; other amounts keep an unknown role (G3).
+                    : following.Length > 0 && HoldVerbs.Contains(following[0]) ? P.TotalCapital
                     : P.UnknownRole;
                 Put(P.Money, new IntentField(IntentFieldStatus.Stated, span + " " + after, Role: role));
                 continue;
@@ -149,22 +151,40 @@ public static class OptionDeterministicExtractor
         return types;
     }
 
-    /// <summary>The underlying as written: a fixed rule's subject when one reads it, else the word after «اختیار خرید/فروش» or «سهم/نماد».</summary>
-    private static string? Underlying(string text, IReadOnlyList<string> words)
+    /// <summary>
+    /// The underlying as written: a fixed rule's subject when one reads it, else the word after «اختیار خرید/فروش» or
+    /// «سهم/نماد». BUG-142: with the listed underlyings known, a listed word anywhere in the question wins over a cue word
+    /// that is not listed («… فکر میکنم وبملت ۱۵٪ رشد کند …» has no cue before «وبملت»).
+    /// </summary>
+    private static string? Underlying(string text, IReadOnlyList<string> words, IReadOnlyCollection<string>? known)
     {
-        if (OptionHedgeIntentRules.TryMatch(text) is { SymbolText.Length: > 0 } hedge) return hedge.SymbolText;
-        if (OptionComparisonIntentRules.TryMatch(text)?.CompanyText is { Length: > 0 } company &&
-            !OptionDomainDetector.IsContractToken(company)) return company;
-        for (var index = 0; index + 1 < words.Count; index++)
+        var listed = known is { Count: > 0 }
+            ? known.Select(FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize)
+                .Where(name => name.Length > 0)
+                .ToHashSet(StringComparer.Ordinal)
+            : null;
+        bool IsListed(string word) =>
+            listed is not null && listed.Contains(FinancialCopilot.Domain.Financial.Services.PersianSymbolNormalizer.Normalize(word));
+
+        string? ruled = null;
+        if (OptionHedgeIntentRules.TryMatch(text) is { SymbolText.Length: > 0 } hedge) ruled = hedge.SymbolText;
+        else if (OptionComparisonIntentRules.TryMatch(text)?.CompanyText is { Length: > 0 } company &&
+                 !OptionDomainDetector.IsContractToken(company)) ruled = company;
+        if (ruled is not null && (listed is null || IsListed(ruled))) return ruled;
+
+        string? cued = null;
+        for (var index = 0; index + 1 < words.Count && cued is null; index++)
         {
             var candidate = words[index + 1];
             var cue = SymbolCues.Contains(words[index]) ||
                       words[index] is "خرید" or "فروش" && index > 0 && words[index - 1] == "اختیار";
             if (cue && Plausible(candidate))
-                return candidate;
+                cued = candidate;
         }
 
-        return null;
+        if (cued is not null && (listed is null || IsListed(cued))) return cued;
+        if (listed is not null && words.FirstOrDefault(word => Plausible(word) && IsListed(word)) is { } anywhere) return anywhere;
+        return ruled ?? cued;
     }
 
     private static bool Plausible(string word) =>

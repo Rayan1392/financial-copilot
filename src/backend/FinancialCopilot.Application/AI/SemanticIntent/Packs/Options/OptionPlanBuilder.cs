@@ -75,7 +75,10 @@ public static class OptionPlanBuilder
             new(0, intent.Type, capability, status, parameters, reason, 0, null, missing);
 
         var hasSubject = intent.Underlying is not null || intent.Contract is not null && T.ContractIsEnough(intent.Type);
-        if (T.NeedsUnderlying(intent.Type) && !hasSubject && intent.Type is not (T.ChainView or T.CoveredCall or T.Hedge))
+        // BUG-142: a selection without its symbol runs too: the selection answer asks for the symbol free of charge and keeps
+        // the understood values, so the bare symbol reply completes it (as the hedge does, BUG-131).
+        if (T.NeedsUnderlying(intent.Type) && !hasSubject &&
+            intent.Type is not (T.ChainView or T.CoveredCall or T.Hedge or T.ContractSelection or T.PositionSizing or T.ScenarioAnalysis))
             return NotRun(IntentStepStatus.NeedsInput, CapabilityOf(intent.Type), "underlying_missing", [P.Underlying]);
 
         var month = intent.ExpiryMonths.Count == 1 ? intent.ExpiryMonths[0] : (int?)null;
@@ -115,7 +118,8 @@ public static class OptionPlanBuilder
                 // Feature 196 S2: many contracts under the user's criteria is the selection engine.
                 return Run(OptionAnalyticsCapability.SelectionCode,
                     new OptionStepPayload(new OptionAnalyticsRequest(OptionAnalyticsKind.Selection, intent.Underlying ?? string.Empty,
-                        Selection: Selection(intent)), null), SelectionCredits);
+                        Selection: Selection(intent)), null), SelectionCredits,
+                    intent.Underlying is null ? [P.Underlying] : null);
 
             case T.ValuationCompare:
             {

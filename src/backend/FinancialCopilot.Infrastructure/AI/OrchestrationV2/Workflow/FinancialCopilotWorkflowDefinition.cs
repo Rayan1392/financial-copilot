@@ -879,9 +879,13 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 SemanticReplyLanguage: semanticFrame.Interpretation.ReplyLanguage,
                 // Fix (owner, 2026-12-08): the hedge's own question reached the text answer only, while the chat showed
                 // the generic clarification; it is now the clarification itself.
-                SemanticClarificationText: semantic.Execution.Payload is OptionHedgeClarification hedgeClarification
-                    ? HedgeQuestionText(hedgeClarification)
-                    : null,
+                SemanticClarificationText: semantic.Execution.Payload switch
+                {
+                    OptionHedgeClarification hedgeClarification => HedgeQuestionText(hedgeClarification),
+                    // BUG-142: a selection without its symbol asks for it (the rest is kept), not the generic clarification.
+                    OptionSelectionUnavailable { Underlying.Length: 0 } => OptionSelectionTextComposer.AskSymbol,
+                    _ => null
+                },
                 MonthlyProductComparisonResult: monthlyProductComparisonResult,
                 MonthlyProductTrendResult: monthlyProductTrendResult,
                 FinancialStatementValueSearchResult: financialStatementValueSearchResult,

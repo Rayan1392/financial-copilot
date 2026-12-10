@@ -153,6 +153,28 @@ public sealed partial class EfCoreOptionChainReader : IOptionMarketSnapshotReade
             .ToArray();
     }
 
+    /// <summary>BUG-142: both names of every listed underlying, for the fixed-rule reading of option questions.</summary>
+    public async Task<IReadOnlyList<string>> ListUnderlyingNamesAsync(CancellationToken cancellationToken)
+    {
+        var today = Today();
+        var rows = await (
+                from instrument in dbContext.TradingInstruments.AsNoTracking()
+                join company in dbContext.Companies.AsNoTracking()
+                    on instrument.NormalizedCompanyId equals company.Id into companyRows
+                from company in companyRows.DefaultIfEmpty()
+                where dbContext.OptionContracts.Any(contract =>
+                    contract.UnderlyingInstrumentId == instrument.Id && contract.ExpiryDate >= today)
+                select new { instrument.Symbol, TseSymbol = company == null ? null : company.TseSymbol })
+            .ToListAsync(cancellationToken);
+        return rows
+            .SelectMany(row => new[] { row.Symbol, row.TseSymbol })
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name!)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+    }
+
     /// <summary>BUG-140: by the instrument symbol or the company's TSE symbol (Latin for many underlyings).</summary>
     public async Task<bool> IsListedUnderlyingAsync(string name, CancellationToken cancellationToken)
     {

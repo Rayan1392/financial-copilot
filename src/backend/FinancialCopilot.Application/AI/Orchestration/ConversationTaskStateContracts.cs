@@ -1057,6 +1057,11 @@ public sealed class ConversationDialogueGate(
             handover,
             scope.ConversationId,
             timeProvider.GetUtcNow());
+        // BUG-142: the listed underlyings (both names) let the fixed-rule reading find «وبملت» anywhere in the question when
+        // the model reading fails. One read, only for turns the options pack takes.
+        if (optionMarket is not null &&
+            (handover || FinancialCopilot.Application.AI.SemanticIntent.Packs.Options.OptionDomainDetector.Detect(turn).InDomain))
+            turn = turn with { KnownSubjects = await optionMarket.ListUnderlyingNamesAsync(cancellationToken) };
         return await semanticIntent.DecideAsync(turn, cancellationToken);
     }
 
@@ -1090,6 +1095,9 @@ public sealed class ConversationDialogueGate(
             case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.ContractAnalysis:
             case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Scenario:
                 return await WithListedContractAsync(analytics, analytics.SubjectText, cancellationToken) is { } listed ? (listed, null) : null;
+            case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Selection when analytics.SubjectText.Length == 0:
+                // BUG-142: no symbol yet; the selection answer asks for it and keeps the rest.
+                return (analytics, null);
             case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Volatility:
             case FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Selection:
                 return await HasListedOptionsAsync(analytics.SubjectText, cancellationToken) ? (analytics, null) : null;
@@ -1131,7 +1139,9 @@ public sealed class ConversationDialogueGate(
             CapabilityExecutionRoutes.OptionUnderlyings, OptionAnalyticsCapability.UnderlyingsCode).IsAvailable;
         var hedgeOn = capabilityAvailability.EvaluateForV2(
             CapabilityExecutionRoutes.OptionHedge, OptionAnalyticsCapability.HedgeCode).IsAvailable;
-        if (!contractOn && !volatilityOn && !scenarioOn && !screenOn && !underlyingsOn && !hedgeOn)
+        var selectionOn = capabilityAvailability.EvaluateForV2(
+            CapabilityExecutionRoutes.OptionSelection, OptionAnalyticsCapability.SelectionCode).IsAvailable;
+        if (!contractOn && !volatilityOn && !scenarioOn && !screenOn && !underlyingsOn && !hedgeOn && !selectionOn)
             return null;
 
         // Feature 188 part B: «پوشش ریسک شستا»، «۱۰۰ هزار سهم فملی دارم؛ با اختیار فروش جلوی ضرر را بگیرم». Before every
@@ -1142,6 +1152,8 @@ public sealed class ConversationDialogueGate(
             return OptionHedgeIntentRules.ToRequest(hedge.SymbolText, hedge.Spec);
         if (hedgeOn && await TryMatchHedgeFollowUpAsync(request, scope, cancellationToken) is { } hedgeFollowUp)
             return hedgeFollowUp;
+        if (selectionOn && await TryMatchSelectionSymbolAnswerAsync(request, scope, cancellationToken) is { } selectionAnswer)
+            return selectionAnswer;
 
         // Feature 171: scenario wording («سود و زیان ضمخا9021 در سررسید») is tried before the analysis wordings.
         if (scenarioOn && OptionScenarioIntentRules.TryMatch(request.Message) is { } scenario &&
@@ -1244,6 +1256,27 @@ public sealed class ConversationDialogueGate(
 
         followUp ??= OptionHedgeIntentRules.TryMatchFollowUpNaming(request.Message, underlying);
         return followUp is null ? null : OptionHedgeIntentRules.ToRequest(underlying, earlier.FollowedBy(followUp));
+    }
+
+    /// <summary>
+    /// BUG-142: the bare symbol («وبملت») answering a selection question that was asked without one; the kept selection
+    /// (capital, months, move, shares) runs for it. Another wording or a symbol without listed options keeps today's route.
+    /// </summary>
+    private async Task<OptionAnalyticsRequest?> TryMatchSelectionSymbolAnswerAsync(
+        AiQueryRequest request, ConversationTaskStateScope scope, CancellationToken cancellationToken)
+    {
+        if (OptionHedgeIntentRules.TryMatchSymbolAnswer(request.Message) is not { } answer || !answer.Spec.IsEmpty)
+            return null;
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        if (active?.ActiveCapability != OptionAnalyticsCapability.SelectionCode ||
+            !string.IsNullOrWhiteSpace(active.FindSlot(QuerySlotType.CompanyOrSymbol)?.Value) ||
+            active.FindSlot(QuerySlotType.MetricSet)?.Value is not { Length: > 0 } slot ||
+            !await HasListedOptionsAsync(answer.SymbolText, cancellationToken))
+            return null;
+        return new OptionAnalyticsRequest(
+            FinancialCopilot.Application.FinancialData.Options.Analytics.OptionAnalyticsKind.Selection,
+            answer.SymbolText,
+            Selection: OptionSelectionSpec.Parse(slot));
     }
 
     /// <summary>The request about a listed, unexpired contract, with its underlying as the subject; null otherwise.</summary>

@@ -3,6 +3,13 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 1.88.0
+
+- Released on 2026-12-10 (MINOR by the owner's rule; Fixed only). BUG-142 / Feature 196 change «prod-fallback-underlying»
+  (PR #115): option selection on the fixed-rule fallback (listed underlying anywhere, «دارم» = capital, «%» kept,
+  missing symbol asked free), SemanticIntent:TimeoutMilliseconds 6000 → 8000 in appsettings.json (a prod .env override
+  wins if set). Also carries PR #114 (Feature 198 OpenAI relay docs only). No migration, gateway or hedge-solver change.
+
 ## Release 1.83.0
 
 - Released on 2026-12-08 (MINOR by the owner's rule; Fixed only). BUG-131 / Feature 188 change «hedge-targets»

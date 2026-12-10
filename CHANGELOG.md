@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.88.0] - 2026-12-10
+
+### Fixed
+
+- پرسش‌هایی مثل «۲۰۰ میلیون تومان دارم و فکر می‌کنم وبملت ۱۵٪ رشد کند، کدام اختیار خرید؟» حالا حتی وقتی خواندن پرسش با هوش مصنوعی دیر جواب می‌دهد، به پاسخ انتخاب قرارداد اختیار می‌رسند. اگر نام نماد در پرسش نباشد، ساپیو بدون کسر اعتبار نماد را می‌پرسد و بقیهٔ اطلاعات پرسش را نگه می‌دارد. پیش از این پیام «این پرسش را نمی‌توانم به‌صورت قابل اتکا پاسخ بدهم» نمایش داده می‌شد.
+
 ## [1.87.0] - 2026-12-09
 
 ### Added
@@ -1309,7 +1315,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.87.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.88.0...develop
+[1.88.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.87.0...v1.88.0
 [1.87.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.86.0...v1.87.0
 [1.86.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.85.0...v1.86.0
 [1.85.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.84.0...v1.85.0

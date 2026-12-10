@@ -809,7 +809,7 @@ services:
       TelegramGateway__RegisterCommandsOnStart: ${TELEGRAM_GATEWAY_REGISTER_COMMANDS_ON_START:-true}
       TelegramGateway__OffsetFilePath: /var/lib/telegram-gateway/offset.txt
       TelegramGateway__IdempotencyFilePath: /var/lib/telegram-gateway/idempotency.json
-      # Feature 197: the support bot (@SapioSupportAIBot, Telegram Business) for @SapioAI_Support; off by default.
+      # Feature 197: the support bot (@SapioAIBot, Telegram Business) for @SapioAI_Support; off by default.
       TelegramSupport__Enabled: ${TELEGRAM_SUPPORT_ENABLED:-false}
       TelegramSupport__BotToken: ${TELEGRAM_SUPPORT_BOT_TOKEN:-}
       TelegramSupport__OwnerTelegramUserId: ${TELEGRAM_SUPPORT_OWNER_USER_ID:-0}

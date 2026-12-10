@@ -386,15 +386,45 @@ public sealed class SupportBotPollingWorker(
         var directory = Path.GetDirectoryName(Path.GetFullPath(settings.OffsetFilePath));
         if (!string.IsNullOrWhiteSpace(directory))
             Directory.CreateDirectory(directory);
-        await File.WriteAllTextAsync(settings.OffsetFilePath, offset.ToString(System.Globalization.CultureInfo.InvariantCulture), cancellationToken);
+        await File.WriteAllTextAsync(settings.OffsetFilePath,
+            $"{BotId}:{offset.ToString(System.Globalization.CultureInfo.InvariantCulture)}", cancellationToken);
     }
 
+    /// <summary>
+    /// The offset is stored as <c>botId:offset</c>. Update ids belong to one bot: after the token is replaced by another
+    /// bot's, an old (larger) offset would make Telegram return nothing, so a different or unknown bot starts from 0.
+    /// </summary>
     private async Task<long> LoadOffsetAsync(CancellationToken cancellationToken)
     {
         if (!File.Exists(settings.OffsetFilePath))
             return 0;
-        var text = await File.ReadAllTextAsync(settings.OffsetFilePath, cancellationToken);
-        return long.TryParse(text, out var value) && value >= 0 ? value : 0;
+        var (value, storedBot) = ParseOffset(await File.ReadAllTextAsync(settings.OffsetFilePath, cancellationToken), BotId);
+        if (storedBot != BotId)
+            logger.LogWarning("Telegram support offset belongs to bot {StoredBotId}, not {BotId}; starting from the oldest pending update.",
+                storedBot ?? "unknown", BotId);
+        return value;
+    }
+
+    /// <summary>Reads <c>botId:offset</c>; an offset of another or unknown bot (incl. the old plain number) counts as 0.</summary>
+    internal static (long Offset, string? StoredBotId) ParseOffset(string text, string botId)
+    {
+        text = text.Trim();
+        var separator = text.IndexOf(':');
+        var storedBot = separator > 0 ? text[..separator] : null;
+        var number = separator > 0 ? text[(separator + 1)..] : text;
+        if (!long.TryParse(number, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value))
+            return (0, storedBot);
+        return (storedBot == botId ? value : 0, storedBot);
+    }
+
+    /// <summary>The numeric bot id is the part of the token before ':'; it is public (getMe returns it), the rest is not.</summary>
+    private string BotId
+    {
+        get
+        {
+            var separator = settings.BotToken.IndexOf(':');
+            return separator > 0 ? settings.BotToken[..separator] : "unknown";
+        }
     }
 
     private static TimeSpan Clamp(TimeSpan wait) => wait > MaximumRateLimitWait ? MaximumRateLimitWait : wait;

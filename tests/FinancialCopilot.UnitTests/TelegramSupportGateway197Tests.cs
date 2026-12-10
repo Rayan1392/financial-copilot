@@ -48,7 +48,7 @@ public sealed class TelegramSupportGateway197Tests : IDisposable
         var harness = Harness();
         var botEcho = Customer(10, 42, 501, "پاسخ خودکار") with
         {
-            BusinessMessage = Customer(10, 42, 501, "پاسخ خودکار").BusinessMessage! with { SenderBusinessBot = new TelegramGatewayUser(77, "SapioSupportAIBot", null, IsBot: true) }
+            BusinessMessage = Customer(10, 42, 501, "پاسخ خودکار").BusinessMessage! with { SenderBusinessBot = new TelegramGatewayUser(77, "SapioAIBot", null, IsBot: true) }
         };
         var edited = new TelegramGatewayUpdate(11, EditedBusinessMessage: Customer(11, 42, 500, "ویرایش").BusinessMessage);
         var deleted = new TelegramGatewayUpdate(12, DeletedBusinessMessages: new TelegramBusinessMessagesDeleted(Connection, new TelegramGatewayChat(42, "private"), [500]));
@@ -86,6 +86,15 @@ public sealed class TelegramSupportGateway197Tests : IDisposable
             new TelegramBusinessBotRights(false)));
         await noReply.Worker.ProcessBatchAsync([Customer(10, 42, 500, "سلام")], CancellationToken.None);
         Assert.Empty(noReply.Api.Requests);
+    }
+
+    [Fact]
+    public void Offset_of_another_bot_is_not_reused_after_the_token_changes()
+    {
+        Assert.Equal((500L, "111"), SupportBotPollingWorker.ParseOffset("111:500\n", "111"));
+        Assert.Equal((0L, "111"), SupportBotPollingWorker.ParseOffset("111:521626807", "222"));
+        Assert.Equal((0L, null), SupportBotPollingWorker.ParseOffset("521626807", "222")); // the old plain format
+        Assert.Equal((0L, "111"), SupportBotPollingWorker.ParseOffset("111:-5", "111"));
     }
 
     [Fact]

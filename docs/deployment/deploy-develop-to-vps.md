@@ -202,14 +202,14 @@ the durable Telegram offset and idempotency records.
 ## Telegram support assistant (Feature 197)
 
 `@SapioAI_Support` answers customers through the help assistant (Feature 194) by way of the Business bot
-`@SapioSupportAIBot`. The gateway runs a second polling worker with its own token and its own state files; the API
+`@SapioAIBot`. The gateway runs a second polling worker with its own token and its own state files; the API
 answers on `POST api/v1/telegram/support/messages` with the gateway's API key. Two
 switches, both off by default:
 
 | Where | `.env` name | Meaning |
 |---|---|---|
 | Linode gateway | `TELEGRAM_SUPPORT_ENABLED` | the support worker polls Telegram |
-| Linode gateway | `TELEGRAM_SUPPORT_BOT_TOKEN` | token of `@SapioSupportAIBot` (secret, `.env` only) |
+| Linode gateway | `TELEGRAM_SUPPORT_BOT_TOKEN` | token of `@SapioAIBot` (secret, `.env` only) |
 | Linode gateway | `TELEGRAM_SUPPORT_OWNER_USER_ID` | numeric user id of `@SapioAI_Support` |
 | Iran API | `HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED` | the API answers support messages |
 | Iran API | `HELP_ASSISTANT_TELEGRAM_SUPPORT_DAILY_LIMIT_PER_CHAT` (20), `…_HUMAN_REPLY_PAUSE_HOURS` (12), `…_HISTORY_MINUTES` (60), `…_PUBLIC_SITE_URL` | limits and links |
@@ -234,10 +234,11 @@ echo 'Authentication__ApiKeys__Clients__0__AllowedPathPrefixes__2=/api/v1/telegr
 
 1. Release the API with this feature (the migration `AddTelegramSupportConversations` runs on start) and redeploy
    the gateway image on Linode as above. With both switches off nothing changes.
-2. In `@BotFather`: `/mybots` → `@SapioSupportAIBot` → Bot Settings → **Business Mode** → On.
+2. In `@BotFather`: `/mybots` → `@SapioAIBot` → Bot Settings → **Business Mode** → On.
 3. On the phone signed in as `@SapioAI_Support`: Settings → Telegram Business → **Chatbots** → enter
-   `@SapioSupportAIBot`, allow **reply to messages**, choose which chats it may see (all except contacts is usual).
-   Telegram may require Telegram Premium on that account for Chatbots.
+   `@SapioAIBot`, allow **reply to messages**, choose which chats it may see (all except contacts is usual).
+   Telegram Premium is not needed (Bot API 10.0). Grant the **reply to messages** right: without it
+   `getBusinessConnection` returns `rights.can_reply = false` and every message is dropped.
 4. Linode `/opt/financial-copilot-telegram-gateway/.env`: set the three `TELEGRAM_SUPPORT_*` values, then
    `docker compose --env-file .env up -d --force-recreate`. The log shows the support worker starting; a bad token or
    missing owner id stops only that worker with a startup error, never the main bot.
@@ -256,6 +257,8 @@ echo 'Authentication__ApiKeys__Clients__0__AllowedPathPrefixes__2=/api/v1/telegr
 
 - Fast stop of answers: `HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED=false` + `docker compose up -d api` (the gateway
   then sends nothing), or `TELEGRAM_SUPPORT_ENABLED=false` on Linode + recreate the gateway.
-- Full stop: in Telegram Business → Chatbots remove `@SapioSupportAIBot`. Customers then see only human replies.
+- Full stop: in Telegram Business → Chatbots remove `@SapioAIBot`. Customers then see only human replies.
+- Replacing the support bot token with another bot's: since PR 117 the offset file stores the bot id and a different
+  bot starts from 0. Before that, move `support/offset.txt` aside, or Telegram returns no updates for the new bot.
 - Support state lives under `/var/lib/financial-copilot/telegram-gateway/support/`; do not delete it while the
   worker runs.

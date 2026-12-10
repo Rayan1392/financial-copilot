@@ -1,6 +1,6 @@
 # BUG-143: hedge answer says «no put lowers the loss» when the only put offers are implausible
 
-Status: Proposed — not approved (Gate A + B)
+Status: Approved — Gates A + B, owner card «تأیید طرح و برنامه» 2026-12-10 20:31Z (OQ-468 as proposed)
 
 ## Feature Folder   `188-protective-put-planner`
 ## Layers / Area    backend · frontend · Options

@@ -189,8 +189,12 @@ public sealed class ProtectivePutHedgeUseCase(
         OptionMarketContract contract, OptionAnalyticsContext context, OptionTradingCosts costs, bool underlyingTradable)
     {
         var level1 = contract.Levels.OrderBy(level => level.Level).FirstOrDefault();
-        var asks = contract.Levels
-            .Where(level => level.AskPrice is > 0 && level.AskVolume is > 0)
+        var offered = contract.Levels.Where(level => level.AskPrice is > 0 && level.AskVolume is > 0).ToList();
+        // BUG-143: an ask above the contract's maximum value (put: the strike) is set aside, as in the 168 comparison
+        // (BUG-137); it never reaches the optimizer.
+        var bound = OptionComparisonPolicy.MaxPlausiblePrice(contract.Side, contract.StrikePrice, context.UnderlyingPrice);
+        var asks = offered
+            .Where(level => OptionComparisonPolicy.IsPlausible(level.AskPrice!.Value, bound))
             .Select(level => new HedgeAskLevel((long)Math.Ceiling(level.AskPrice!.Value), level.AskVolume!.Value))
             .ToList();
         var contractTradable = contract.InstrumentId is not { } id
@@ -199,7 +203,9 @@ public sealed class ProtectivePutHedgeUseCase(
             || status.IsTradable();
         var state = !underlyingTradable || !contractTradable
             ? "halted"
-            : !context.BookIsCurrent ? "stale_book" : asks.Count == 0 ? "no_ask" : "executable";
+            : !context.BookIsCurrent ? "stale_book"
+            : asks.Count > 0 ? "executable"
+            : offered.Count > 0 ? OptionHedgeCodes.RowImplausibleAsk : "no_ask";
         var strike = (long)Math.Floor(contract.StrikePrice);
         var bestAsk = context.BookIsCurrent ? level1?.AskPrice : null;
         var bestBid = context.BookIsCurrent ? level1?.BidPrice : null;
@@ -236,6 +242,12 @@ public sealed class ProtectivePutHedgeUseCase(
         if (puts == 0 || !underlyingTradable || rows.All(row => row.Status == "halted"))
         {
             return OptionHedgeCodes.EmptinessNoPut;
+        }
+
+        // BUG-143: no usable offer, only offers above the strike.
+        if (plan.Emptiness == HedgeEmptiness.NoItems && rows.Any(row => row.Status == OptionHedgeCodes.RowImplausibleAsk))
+        {
+            return OptionHedgeCodes.EmptinessOnlyImplausibleAsks;
         }
 
         return plan.Emptiness switch

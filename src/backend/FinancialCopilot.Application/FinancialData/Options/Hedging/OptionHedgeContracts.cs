@@ -280,7 +280,7 @@ public sealed record OptionHedgeExpiryView(
     OptionHedgeResultView? BudgetResult,
     OptionHedgeResultView? LossLimitResult);
 
-/// <summary>One evaluated put. <see cref="Status"/>: <c>executable</c>, <c>stale_book</c>, <c>no_ask</c>, <c>halted</c>.</summary>
+/// <summary>One evaluated put. <see cref="Status"/>: <c>executable</c>, <c>stale_book</c>, <c>no_ask</c>, <c>implausible_ask</c>, <c>halted</c>.</summary>
 public sealed record OptionHedgeContractRow(
     string ContractSymbol,
     DateOnly Expiry,
@@ -476,6 +476,12 @@ public static class OptionHedgeCodes
     public const string EmptinessNoCurrentBook = "no_current_book";
     public const string EmptinessHoldingBelowOneContract = "holding_below_one_contract";
     public const string EmptinessNoPutLowersLoss = "no_put_lowers_loss";
+
+    /// <summary>BUG-143: the puts' only offers are above the strike («قیمت عرضهٔ غیرعادی»), so nothing can be bought.</summary>
+    public const string EmptinessOnlyImplausibleAsks = "only_implausible_asks";
+
+    /// <summary>BUG-143: row state of a put whose every ask is above the strike.</summary>
+    public const string RowImplausibleAsk = "implausible_ask";
 
     public const string Loss = "loss";
     public const string BreakEven = "break_even";

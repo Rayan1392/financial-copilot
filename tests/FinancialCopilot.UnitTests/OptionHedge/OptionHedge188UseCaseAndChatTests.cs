@@ -148,6 +148,51 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.All(outcome.Analysis.Contracts, row => Assert.Equal("stale_book", row.Status));
     }
 
+    [Fact] // BUG-143 (owner, اخابر 2026-12-10): the only put offers are above the strike.
+    public async Task OnlyImplausibleAsks_AreSetAside_AndSaidSo_NotChargeable()
+    {
+        var near = TradingDate.AddDays(73);
+        var snapshot = Snapshot(contracts:
+        [
+            Put("طمخا1001", 600m, near, (100_000m, 10)),
+            Put("طمخا1002", 9_000m, near, (9_500m, 5))
+        ]);
+
+        var a = (await UseCase(snapshot).ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+
+        Assert.Equal(OptionHedgeCodes.EmptinessOnlyImplausibleAsks, a.Emptiness);
+        Assert.False(a.IsChargeable);
+        Assert.All(a.Contracts, row => Assert.Equal(OptionHedgeCodes.RowImplausibleAsk, row.Status));
+        Assert.Contains("عرضهٔ قابل استفاده ندارند", OptionHedgeTextComposer.Compose(a));
+    }
+
+    [Fact] // BUG-143: an implausible level of a put never reaches the optimizer; its plausible levels do.
+    public async Task AnImplausibleLevel_IsDropped_ThePlausibleLevelsStay()
+    {
+        var near = TradingDate.AddDays(73);
+        var snapshot = Snapshot(contracts: [Put("طمخا1002", 10_000m, near, (700m, 50), (12_000m, 80))]);
+
+        var a = (await UseCase(snapshot).ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+
+        Assert.Equal(OptionHedgeCodes.EmptinessNone, a.Emptiness);
+        var row = Assert.Single(a.Contracts);
+        Assert.Equal("executable", row.Status);
+        Assert.Equal(50, row.AskDepth);
+        Assert.All(a.Expiries.SelectMany(expiry => expiry.MaximumProtection.Legs), leg => Assert.True(leg.Contracts <= 50));
+    }
+
+    [Fact] // BUG-143: plausible asks that still cannot lower the loss keep their own (reworded) reason.
+    public async Task PlausibleButTooDearAsks_AreNoPutLowersLoss()
+    {
+        var near = TradingDate.AddDays(73);
+        var snapshot = Snapshot(contracts: [Put("طمخا1002", 9_000m, near, (8_995m, 50))]);
+
+        var a = (await UseCase(snapshot).ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+
+        Assert.Equal(OptionHedgeCodes.EmptinessNoPutLowersLoss, a.Emptiness);
+        Assert.Contains("کف زیان را پایین نمی‌آورد", OptionHedgeTextComposer.Compose(a));
+    }
+
     [Fact]
     public async Task AHoldingBelowOneContract_IsNoHedge_AndNotChargeable()
     {

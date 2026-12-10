@@ -16,25 +16,34 @@ TIMEOUT = 120
 
 
 def env_value(*names):
+    """Like docker compose: the process environment wins, else the LAST line of .env that sets the name."""
     for n in names:
         if os.environ.get(n):
-            return os.environ[n].strip()
+            return os.environ[n].strip(), n + " (shell)"
+    found = {}
     try:
         for line in open(ENV_FILE, encoding="utf-8"):
             k, _, v = line.strip().partition("=")
-            if k in names and v:
-                return v.strip().strip('"').strip("'")
+            v = v.strip().strip('"').strip("'")
+            if k in names and not k.startswith("#"):
+                found[k] = v  # later lines override earlier ones
     except OSError:
         pass
-    return None
+    for n in names:
+        if found.get(n):
+            return found[n], n + " (.env)"
+    return None, None
 
 
-ARVAN_KEY = env_value("ARVAN_AI_API_KEY", "ARVAN_API_KEY", "ABRAVRAN_API_KEY")
-ARVAN_BASE = (env_value("ARVAN_AI_BASE_URL") or "https://api.arvancloudai.ir/v1/").rstrip("/") + "/"
-OPENAI_KEY = env_value("OPENAI_API_KEY")
-OPENAI_BASE = (env_value("AiModelProviders__Providers__0__Endpoint") or "https://ai-relay.sapioai.ir/v1/").rstrip("/") + "/"
+ARVAN_KEY, ARVAN_KEY_FROM = env_value("ARVAN_AI_API_KEY", "ARVAN_API_KEY", "ABRAVRAN_API_KEY")
+ARVAN_BASE = ((env_value("ARVAN_AI_BASE_URL")[0]) or "https://api.arvancloudai.ir/v1/").rstrip("/") + "/"
+OPENAI_KEY, _ = env_value("OPENAI_API_KEY")
+OPENAI_BASE = ((env_value("AiModelProviders__Providers__0__Endpoint")[0]) or "https://ai-relay.sapioai.ir/v1/").rstrip("/") + "/"
 if not ARVAN_KEY:
     sys.exit("No Arvan key: set ARVAN_AI_API_KEY in the environment or .env (never paste it in chat).")
+if ARVAN_KEY.lower().startswith(("apikey ", "bearer ")):
+    ARVAN_KEY = ARVAN_KEY.split(" ", 1)[1].strip()  # the header scheme is added here; a key saved with it would be sent twice
+print(f"Arvan key from {ARVAN_KEY_FROM}, {len(ARVAN_KEY)} chars; Arvan base {ARVAN_BASE}; OpenAI base {OPENAI_BASE}")
 
 
 def post(base, auth, path, body):
@@ -166,6 +175,8 @@ def arvan_models():
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             ids = [m.get("id") for m in json.loads(r.read()).get("data", [])]
+    except urllib.error.HTTPError as e:
+        print("models list failed:", e, e.read()[:300].decode("utf-8", "replace")); ids = []
     except Exception as e:
         print("models list failed:", e); ids = []
     print("Arvan models:", ", ".join(i for i in ids if i))

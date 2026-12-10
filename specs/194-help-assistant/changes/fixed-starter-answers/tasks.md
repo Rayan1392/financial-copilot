@@ -36,15 +36,15 @@ Status: Gate A: Approved by Kamran on 2026-12-10 (card «تأیید با پیش�
 
 ## Tests
 
-- [ ] Unit: matching/normalization cases; fixed answer bypasses allowance (limit used up), model (fake asserts no call)
+- [x] Unit: matching/normalization cases; fixed answer bypasses allowance (limit used up), model (fake asserts no call)
       and breaker; outcome/usage/links stored; every catalog path is a known corpus route; status lists starters.
-- [ ] Unit: Telegram support message with a starter text answers with no model call.
-- [ ] Unit: admin usage does not count fixed answers as calls.
+- [x] Unit: Telegram support message with a starter text answers with no model call.
+- [x] Unit: admin usage does not count fixed answers as calls.
 - [x] Vitest: chips render from status starters; existing help-assistant tests updated.
 
 ## Definition Of Done
 
-- [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`
+- [x] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`
       (cloud env has no .NET SDK: backend build/tests via RC on the owner's PC or CI).
 - [x] `npm run lint`, `npm run typecheck`, `npx vitest run` (help-assistant, admin help-assistant) green.
 - [x] CHANGELOG [Unreleased] line (Changed) for the instant sample answers.

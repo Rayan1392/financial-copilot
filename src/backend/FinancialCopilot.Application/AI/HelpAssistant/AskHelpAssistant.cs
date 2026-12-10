@@ -70,7 +70,7 @@ public sealed record HelpAskResult(
     long LatencyMilliseconds,
     string? FailureReason);
 
-public sealed record HelpStatus(bool Enabled, int RemainingToday);
+public sealed record HelpStatus(bool Enabled, int RemainingToday, IReadOnlyList<string> Starters);
 
 public sealed class HelpQuestionRejectedException(string message) : Exception(message);
 
@@ -98,7 +98,13 @@ public sealed class AskHelpAssistant(
     public bool IsChannelEnabled(string channel) => options.IsChannelEnabled(channel);
 
     public HelpStatus Status(Guid userId) =>
-        new(options.Enabled, options.Enabled ? allowance.Remaining(UserKey(userId), options.DailyLimitPerUser) : 0);
+        new(options.Enabled, options.Enabled ? allowance.Remaining(UserKey(userId), options.DailyLimitPerUser) : 0, Starters);
+
+    /// <summary>A guest's status: whether the helper is on and its starter questions; no allowance.</summary>
+    public HelpStatus GuestStatus() => new(options.Enabled, 0, Starters);
+
+    /// <summary>The panel's starter chips (change fixed-starter-answers); none while the helper is off.</summary>
+    private IReadOnlyList<string> Starters => options.Enabled ? HelpFixedAnswers.Starters : [];
 
     public async Task<HelpAskResult> AskAsync(HelpAskRequest request, CancellationToken cancellationToken)
     {
@@ -112,6 +118,12 @@ public sealed class AskHelpAssistant(
         var dailyLimit = options.DailyLimitFor(channel);
         var view = corpus.Read();
         var started = Stopwatch.GetTimestamp();
+
+        // Change fixed-starter-answers: a starter question gets its curated text at once, with no allowance, breaker or model.
+        if (HelpFixedAnswers.Match(question) is { } fixedAnswer)
+            return await FinishAsync(request, channel, userKey, question, history, view, fixedAnswer.Answer,
+                HelpDisposition.Answered, fixedAnswer.PagePaths, HelpOutcomes.FixedAnswer, null, null, null, false, Zero, started,
+                null, 0, cancellationToken);
 
         var ticket = allowance.TryTake(userKey, dailyLimit, options.GlobalDailyLimit, out var limit);
         if (ticket is null)

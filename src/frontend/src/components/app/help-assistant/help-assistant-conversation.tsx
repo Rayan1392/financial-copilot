@@ -18,7 +18,6 @@ import { formatNumber } from "@/lib/format/persian";
 import {
   HELP_LIMIT_TEXT,
   HELP_MAX_QUESTION,
-  HELP_STARTERS,
   historyToSend,
   readStoredConversation,
   storeConversation,
@@ -31,6 +30,8 @@ interface HelpAssistantConversationProps {
   channel: HelpChannel;
   scope: string;
   remainingToday: number;
+  /** Sample questions from the server; it answers them with fixed texts, so a tap answers at once. */
+  starters?: readonly string[];
   /** Called before the helper sends the user to another page (a sheet closes itself). */
   onNavigate?: () => void;
   /** Embedded in a page: a shorter message area. */
@@ -50,6 +51,7 @@ export function HelpAssistantConversation({
   channel,
   scope,
   remainingToday,
+  starters = [],
   onNavigate,
   embedded,
 }: HelpAssistantConversationProps) {
@@ -173,9 +175,11 @@ export function HelpAssistantConversation({
         {empty && (
           <div className="space-y-2">
             <p className="text-sm leading-7 text-muted-foreground">
-              هر پرسشی دربارهٔ کار با ساپیو دارید بپرسید؛ مثلاً:
+              {starters.length > 0
+                ? "هر پرسشی دربارهٔ کار با ساپیو دارید بپرسید؛ مثلاً:"
+                : "هر پرسشی دربارهٔ کار با ساپیو دارید بپرسید."}
             </p>
-            {HELP_STARTERS.map((starter) => (
+            {starters.map((starter) => (
               <button
                 key={starter}
                 type="button"

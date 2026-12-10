@@ -35,7 +35,12 @@ public sealed record HelpAssistantAskHttpResponse(
             });
 }
 
-public sealed record HelpAssistantStatusHttpResponse(bool Enabled, int RemainingToday);
+/// <summary>Whether the helper is on, the user's remaining free questions, and the panel's starter questions.</summary>
+public sealed record HelpAssistantStatusHttpResponse(bool Enabled, int RemainingToday, IReadOnlyList<string> Starters)
+{
+    public static HelpAssistantStatusHttpResponse From(HelpStatus status) =>
+        new(status.Enabled, status.RemainingToday, status.Starters);
+}
 
 public sealed record HelpAssistantFeedbackHttpRequest(Guid InteractionId, bool Helpful);
 

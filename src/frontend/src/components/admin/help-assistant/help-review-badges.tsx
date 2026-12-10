@@ -1,12 +1,14 @@
 import type { HelpReviewResult } from "@/integrations/financial-copilot/help-assistant-review-client";
 import { resultBadgeClasses, resultLabels } from "./help-review-format";
 
-export function ResultBadge({ result }: { result: HelpReviewResult }) {
+/** `fixed`: a starter question answered with its fixed text, without the model. */
+export function ResultBadge({ result, fixed }: { result: HelpReviewResult; fixed?: boolean }) {
   return (
     <span
       className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${resultBadgeClasses[result]}`}
     >
       {resultLabels[result]}
+      {fixed && <span className="ms-1 opacity-75">· پاسخ ثابت</span>}
     </span>
   );
 }

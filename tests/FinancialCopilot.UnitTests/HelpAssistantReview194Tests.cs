@@ -14,6 +14,7 @@ public sealed class HelpAssistantReview194Tests
     public static TheoryData<string, string?, HelpReviewResult> Pairs => new()
     {
         { HelpOutcomes.Answered, "Answered", HelpReviewResult.Answered },
+        { HelpOutcomes.FixedAnswer, "Answered", HelpReviewResult.Answered },
         { HelpOutcomes.Answered, "NotInGuide", HelpReviewResult.NotInGuide },
         { HelpOutcomes.Answered, "AskMainChat", HelpReviewResult.AskMainChat },
         { HelpOutcomes.Answered, "OffTopic", HelpReviewResult.OffTopic },

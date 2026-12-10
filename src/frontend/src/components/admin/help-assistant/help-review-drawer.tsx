@@ -67,8 +67,8 @@ function DrawerBody({
     [
       "نتیجه",
       <span className="flex flex-wrap items-center gap-2">
-        <ResultBadge result={data.result} /> <span className="text-slate-500">بازخورد</span>{" "}
-        <FeedbackMark helpful={data.helpful} />
+        <ResultBadge result={data.result} fixed={data.outcome === "fixed_answer"} />{" "}
+        <span className="text-slate-500">بازخورد</span> <FeedbackMark helpful={data.helpful} />
       </span>,
     ],
     [

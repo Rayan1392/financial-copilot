@@ -277,7 +277,7 @@ function QuestionTable({
               </button>
             </td>
             <td className="px-3 py-2.5">
-              <ResultBadge result={item.result} />
+              <ResultBadge result={item.result} fixed={item.fixedAnswer} />
             </td>
             <td className="px-3 py-2.5">
               <FeedbackMark helpful={item.helpful} />
@@ -315,7 +315,7 @@ function QuestionCards({
           >
             <span className="flex items-center justify-between gap-2 text-xs text-slate-500">
               <span>{formatTehranDateTime(item.createdAtUtc)}</span>
-              <ResultBadge result={item.result} />
+              <ResultBadge result={item.result} fixed={item.fixedAnswer} />
             </span>
             <span className="mt-1.5 line-clamp-2 block text-sm text-slate-900">
               {item.question}

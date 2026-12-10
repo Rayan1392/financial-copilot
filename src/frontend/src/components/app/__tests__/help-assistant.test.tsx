@@ -95,6 +95,12 @@ describe("historyToSend", () => {
   });
 });
 
+const STARTERS = [
+  "برای اختیار معامله (آپشن) کدام قسمت ساپیو بروم؟",
+  "چطور تلگرام را به حسابم وصل کنم؟",
+  "اعتبار چطور کم می‌شود و از کجا اعتبار بخرم؟",
+];
+
 describe("HelpAssistantConversation", () => {
   it("answers a starter question with page chips and rates it", async () => {
     api.ask.mockResolvedValue({
@@ -105,7 +111,14 @@ describe("HelpAssistantConversation", () => {
       remainingToday: 29,
       limit: null,
     });
-    renderAt(<HelpAssistantConversation channel="web" scope="tenant:user" remainingToday={30} />);
+    renderAt(
+      <HelpAssistantConversation
+        channel="web"
+        scope="tenant:user"
+        remainingToday={30}
+        starters={STARTERS}
+      />,
+    );
 
     fireEvent.click(await screen.findByRole("button", { name: /اختیار معامله \(آپشن\)/ }));
 
@@ -149,13 +162,27 @@ describe("HelpAssistantConversation", () => {
 
   it("shows the remaining count when low and a fixed text on a rate limit", async () => {
     api.ask.mockRejectedValue(new FinancialCopilotApiError("too many", 429));
-    renderAt(<HelpAssistantConversation channel="mobile" scope="tenant:user" remainingToday={2} />);
+    renderAt(
+      <HelpAssistantConversation
+        channel="mobile"
+        scope="tenant:user"
+        remainingToday={2}
+        starters={STARTERS}
+      />,
+    );
 
     expect(await screen.findByText(/امروز ۲ پرسش رایگان دیگر دارید/)).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: /تلگرام/ })[0]);
 
     expect(await screen.findByText(/کمی آهسته‌تر/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "مفید بود" })).toBeNull();
+  });
+
+  it("shows no sample buttons when the server sends none", async () => {
+    renderAt(<HelpAssistantConversation channel="web" scope="tenant:user" remainingToday={30} />);
+
+    expect(await screen.findByText("هر پرسشی دربارهٔ کار با ساپیو دارید بپرسید.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /تلگرام/ })).toBeNull();
   });
 });
 
@@ -167,10 +194,12 @@ describe("entry points", () => {
     expect(screen.queryByRole("button", { name: "دستیار راهنمای ساپیو" })).toBeNull();
   });
 
-  it("opens the panel from the launcher", async () => {
+  it("opens the panel from the launcher with the server's sample questions", async () => {
+    api.status.mockResolvedValue({ enabled: true, remainingToday: 30, starters: STARTERS });
     renderAt(<HelpAssistantLauncher />);
     fireEvent.click(await screen.findByRole("button", { name: "دستیار راهنمای ساپیو" }));
     expect(await screen.findByLabelText("پرسش از دستیار راهنما")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /تلگرام را به حسابم وصل کنم/ })).toBeTruthy();
   });
 
   it("asks a guest to sign in on the guide page", async () => {

@@ -153,7 +153,7 @@ public sealed class EfCoreHelpAssistantInteractionLog(ConversationDbContext dbCo
         if (maxExchanges <= 0)
             return [];
         var rows = await dbContext.HelpAssistantInteractions.AsNoTracking()
-            .Where(item => item.ConversationKey == conversationKey && item.CreatedAt >= since && item.Outcome == HelpOutcomes.Answered)
+            .Where(item => item.ConversationKey == conversationKey && item.CreatedAt >= since && HelpOutcomes.Answers.Contains(item.Outcome))
             .OrderByDescending(item => item.CreatedAt)
             .Take(maxExchanges)
             .ToListAsync(cancellationToken);

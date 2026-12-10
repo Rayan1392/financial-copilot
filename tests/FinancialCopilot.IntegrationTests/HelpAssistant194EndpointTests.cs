@@ -100,6 +100,32 @@ public sealed class HelpAssistant194EndpointTests(HelpAssistant194ApiFactory fac
     }
 
     [Fact]
+    public async Task Starter_questions_come_from_status_and_are_answered_with_no_model_call()
+    {
+        using var guest = factory.CreateClient();
+        var guestStatus = await guest.GetFromJsonAsync<JsonElement>("/api/ai/v1/help/status");
+        var starters = guestStatus.GetProperty("starters").EnumerateArray().Select(item => item.GetString()!).ToArray();
+        Assert.Equal(HelpFixedAnswers.Starters, starters);
+        using var offClient = Client(off);
+        var offStatus = await offClient.GetFromJsonAsync<JsonElement>("/api/ai/v1/help/status");
+        Assert.Empty(offStatus.GetProperty("starters").EnumerateArray());
+
+        using var client = Client(factory);
+        var calls = factory.Model.Calls.Count;
+        var before = (await client.GetFromJsonAsync<JsonElement>("/api/ai/v1/help/status")).GetProperty("remainingToday").GetInt32();
+        using var response = await client.PostAsJsonAsync("/api/ai/v1/help/ask", new { question = starters[1] });
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(WebJson);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Answered", body.GetProperty("disposition").GetString());
+        Assert.Equal(HelpFixedAnswers.All[1].Answer, body.GetProperty("answer").GetString());
+        Assert.Equal(before, body.GetProperty("remainingToday").GetInt32());
+        Assert.Equal(calls, factory.Model.Calls.Count);
+        var row = factory.Log.Rows.Single(item => item.Id == body.GetProperty("interactionId").GetGuid());
+        Assert.Equal(HelpOutcomes.FixedAnswer, row.Outcome);
+    }
+
+    [Fact]
     public async Task An_empty_question_is_a_bad_request_and_feedback_works_only_for_the_own_row()
     {
         using var client = Client(factory);

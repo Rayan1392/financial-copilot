@@ -22,6 +22,12 @@ public static class HelpOutcomes
     public const string Timeout = "timeout";
     public const string ModelFailed = "model_failed";
     public const string InvalidOutput = "invalid_output";
+
+    /// <summary>A starter question answered with its curated text, without the model (change fixed-starter-answers).</summary>
+    public const string FixedAnswer = "fixed_answer";
+
+    /// <summary>Outcomes that gave the asker a real answer: kept as conversation history and counted as answers.</summary>
+    public static readonly string[] Answers = [Answered, FixedAnswer];
 }
 
 public enum HelpRole

@@ -28,11 +28,6 @@ export const HELP_MAX_QUESTION = 500;
 export const HELP_HISTORY_SENT = 6;
 /** Messages the panel keeps for this tab (Gate A D8: sessionStorage only). */
 export const HELP_HISTORY_KEPT = 30;
-export const HELP_STARTERS = [
-  "برای اختیار معامله (آپشن) کدام قسمت ساپیو بروم؟",
-  "چطور تلگرام را به حسابم وصل کنم؟",
-  "اعتبار چطور کم می‌شود و از کجا اعتبار بخرم؟",
-] as const;
 
 const STORAGE_KEY = "sapio.help-assistant.v1";
 

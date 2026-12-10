@@ -214,6 +214,24 @@ public sealed class TelegramSupport197Tests
     }
 
     [Fact]
+    public async Task StarterQuestion_GetsTheFixedAnswer_WithNoModelCall_AndIsKeptAsHistory()
+    {
+        var support = new SupportHarness();
+        support.Model.Reply(Valid);
+
+        var result = await support.Send(Customer(42, 100, "چطور تلگرام را به حسابم وصل کنم"));
+
+        Assert.Equal(TelegramSupportStatuses.Answered, result.Status);
+        Assert.Contains("دکمهٔ «START»", Assert.Single(result.Messages).Text);
+        Assert.Empty(support.Model.Prompts);
+        Assert.Equal(HelpOutcomes.FixedAnswer, Assert.Single(support.Log.Rows).Outcome);
+        Assert.False(support.Conversations.Single().NeedsHuman);
+
+        await support.Send(Customer(42, 101, "ربات را پیدا نکردم"));
+        Assert.Contains(support.Model.Prompts.Single(), message => message.Text.Contains("دکمهٔ «START»"));
+    }
+
+    [Fact]
     public async Task DuplicateMessage_IsNeverAskedTwice()
     {
         var support = new SupportHarness();
@@ -626,7 +644,7 @@ public sealed class TelegramSupport197Tests
         public Task<IReadOnlyList<HelpAssistantInteraction>> RecentAnsweredAsync(
             string conversationKey, DateTimeOffset since, int maxExchanges, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<HelpAssistantInteraction>>(Rows
-                .Where(row => row.ConversationKey == conversationKey && row.CreatedAt >= since && row.Outcome == HelpOutcomes.Answered)
+                .Where(row => row.ConversationKey == conversationKey && row.CreatedAt >= since && HelpOutcomes.Answers.Contains(row.Outcome))
                 .OrderByDescending(row => row.CreatedAt).Take(maxExchanges).OrderBy(row => row.CreatedAt).ToArray());
     }
 

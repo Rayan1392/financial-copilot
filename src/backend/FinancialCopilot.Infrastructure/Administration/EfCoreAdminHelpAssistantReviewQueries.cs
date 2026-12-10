@@ -74,7 +74,8 @@ public sealed class EfCoreAdminHelpAssistantReviewQueries(
             cancellationToken);
         var items = page.Select(row => new HelpReviewItem(
                 row.Id, row.CreatedAt, CardOf(cards, row.UserId), HelpReviewRules.Preview(row.Question),
-                HelpReviewRules.ResultOf(row.Outcome, row.Disposition), row.Helpful, row.Channel, row.LatencyMilliseconds))
+                HelpReviewRules.ResultOf(row.Outcome, row.Disposition), row.Helpful, row.Channel, row.LatencyMilliseconds,
+                row.Outcome == HelpOutcomes.FixedAnswer))
             .ToArray();
         return new HelpReviewPage(items, query.Page, query.PageSize, total,
             total == 0 ? 0 : (int)Math.Ceiling(total / (double)query.PageSize), chips);
@@ -229,7 +230,7 @@ public sealed class EfCoreAdminHelpAssistantReviewQueries(
         var start = new DateTimeOffset(tehranNow.Date, TehranOffset).ToUniversalTime();
         var today = InRange(start, start.AddDays(1));
         var questions = await today.CountAsync(cancellationToken);
-        var calls = await today.CountAsync(row => !HelpReviewRules.LimitOutcomes.Contains(row.Outcome), cancellationToken);
+        var calls = await today.CountAsync(row => !HelpReviewRules.NoModelCallOutcomes.Contains(row.Outcome), cancellationToken);
         var atLimit = await today.Where(row => row.Outcome == HelpOutcomes.DailyLimit)
             .Select(row => row.UserKeyHash).Distinct().CountAsync(cancellationToken);
         return new HelpReviewUsage(questions, calls, atLimit);

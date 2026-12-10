@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.91.0] - 2026-12-10
+
+### Changed
+
+- دستیار راهنما: سه پرسش نمونهٔ پنل (اختیار معامله، اتصال تلگرام، اعتبار) حالا فوری و بدون هوش مصنوعی پاسخ می‌گیرند و از سهم پرسش‌های رایگان روزانه کم نمی‌کنند. همین پرسش‌ها اگر عیناً تایپ یا در پشتیبانی تلگرام فرستاده شوند هم همین پاسخ را می‌گیرند.
+
 ## [1.90.0] - 2026-12-10
 
 ### Fixed
@@ -1327,7 +1333,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.90.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.91.0...develop
+[1.91.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.90.0...v1.91.0
 [1.90.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.89.0...v1.90.0
 [1.89.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.88.0...v1.89.0
 [1.88.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.87.0...v1.88.0

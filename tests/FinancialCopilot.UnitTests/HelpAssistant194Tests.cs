@@ -314,6 +314,96 @@ public sealed class HelpAssistant194Tests
         Assert.False(harness.Log.Feedback[result.InteractionId]);
     }
 
+    // ---- Fixed starter answers (change fixed-starter-answers) ----
+
+    [Fact]
+    public async Task FixedAnswer_StarterQuestion_IsAnsweredWithoutModelOrAllowance()
+    {
+        var harness = new Harness(corpus: new RealCorpus());
+
+        var result = await harness.Helper.AskAsync(Ask(HelpFixedAnswers.Starters[0]), CancellationToken.None);
+
+        Assert.Equal(HelpOutcomes.FixedAnswer, result.Outcome);
+        Assert.Equal(HelpDisposition.Answered, result.Disposition);
+        Assert.Equal(HelpFixedAnswers.All[0].Answer, result.Answer);
+        Assert.Equal(["/chat", "/options-guide"], result.Links.Select(link => link.Path));
+        Assert.Equal("چت ساپیو", result.Links[0].Label);
+        Assert.Equal(30, result.RemainingToday);
+        Assert.Null(result.Provider);
+        Assert.Empty(harness.Model.Calls);
+        var row = Assert.Single(harness.Log.Rows);
+        Assert.Equal(HelpOutcomes.FixedAnswer, row.Outcome);
+        Assert.Equal(0, row.InputTokens);
+        Assert.Equal(0, row.Attempts);
+        Assert.Equal(["/chat", "/options-guide"], row.PagePaths);
+        Assert.True(await harness.Helper.FeedbackAsync(User, result.InteractionId, helpful: true, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task FixedAnswer_IsGivenWhenTheAllowanceIsUsedUp_AndTheBreakerIsOpen()
+    {
+        var harness = new Harness(options => options.DailyLimitPerUser = 1);
+        harness.Model.Reply(Valid);
+        await harness.Helper.AskAsync(Ask("یک"), CancellationToken.None);
+        var other = new Harness(options => options.DailyLimitPerUser = 100);
+        for (var index = 0; index < HelpAssistantBreaker.FailureThreshold; index++)
+        {
+            other.Model.Fail(new HelpModelException("timeout", retryable: true));
+            await other.Helper.AskAsync(Ask($"پرسش {index}"), CancellationToken.None);
+        }
+
+        var limited = await harness.Helper.AskAsync(Ask(HelpFixedAnswers.Starters[2]), CancellationToken.None);
+        var broken = await other.Helper.AskAsync(Ask(HelpFixedAnswers.Starters[1]), CancellationToken.None);
+
+        Assert.Equal(HelpOutcomes.FixedAnswer, limited.Outcome);
+        Assert.Null(limited.Limit);
+        Assert.Equal(HelpOutcomes.FixedAnswer, broken.Outcome);
+        Assert.Equal(HelpAssistantBreaker.FailureThreshold, other.Model.Calls.Count);
+    }
+
+    [Theory]
+    [InlineData("برای اختیار معامله (آپشن) کدام قسمت ساپیو بروم")]
+    [InlineData("  برای اختیار معامله (آپشن)  کدام قسمت ساپیو بروم ?")]
+    [InlineData("اعتبار چطور کم مي شود و از کجا اعتبار بخرم؟")]
+    [InlineData("اعتبار چطور کم می‌شود و از كجا اعتبار بخرم.")]
+    public void FixedAnswer_MatchForgivesOnlySpellingVariants(string typed) =>
+        Assert.NotNull(HelpFixedAnswers.Match(HelpQuestion.TryCreate(typed, 500)!));
+
+    [Theory]
+    [InlineData("برای آپشن کدام قسمت ساپیو بروم؟")]
+    [InlineData("چطور تلگرام را وصل کنم؟")]
+    [InlineData("اعتبار چطور کم میشود و از کجا اعتبار بخرم؟")]
+    public void FixedAnswer_ParaphrasesGoToTheModel(string typed) =>
+        Assert.Null(HelpFixedAnswers.Match(HelpQuestion.TryCreate(typed, 500)!));
+
+    [Fact]
+    public void FixedAnswer_PathsAreKnownRoutes_AndStartersFollowTheSwitch()
+    {
+        var view = new RealCorpus().Read();
+
+        Assert.Equal(3, HelpFixedAnswers.All.Count);
+        foreach (var answer in HelpFixedAnswers.All)
+        {
+            Assert.NotEmpty(answer.PagePaths);
+            Assert.All(answer.PagePaths, path => Assert.True(view.IsKnownRoute(path), path));
+            Assert.Same(answer, HelpFixedAnswers.Match(HelpQuestion.TryCreate(answer.Question, 500)!));
+        }
+
+        Assert.Equal(HelpFixedAnswers.Starters, new Harness().Helper.Status(User).Starters);
+        Assert.Equal(HelpFixedAnswers.Starters, new Harness().Helper.GuestStatus().Starters);
+        Assert.Empty(new Harness(options => options.Enabled = false).Helper.GuestStatus().Starters);
+    }
+
+    [Fact]
+    public async Task FixedAnswer_IsNotGivenWhileTheHelperIsOff()
+    {
+        var off = new Harness(options => options.Enabled = false);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            off.Helper.AskAsync(Ask(HelpFixedAnswers.Starters[0]), CancellationToken.None));
+        Assert.Empty(off.Log.Rows);
+    }
+
     // ---- Corpus (FR-9, slice 1) ----
 
     [Fact]
@@ -594,11 +684,11 @@ public sealed class HelpAssistant194Tests
 
     private sealed class Harness
     {
-        public Harness(Action<HelpAssistantOptions>? configure = null)
+        public Harness(Action<HelpAssistantOptions>? configure = null, IHelpCorpus? corpus = null)
         {
             var options = On();
             configure?.Invoke(options);
-            Helper = new AskHelpAssistant(options, new FixedCorpus(), Model, new InMemoryHelpAssistantAllowance(Clock),
+            Helper = new AskHelpAssistant(options, corpus ?? new FixedCorpus(), Model, new InMemoryHelpAssistantAllowance(Clock),
                 new HelpAssistantBreaker(Clock), Log, Clock);
         }
 
@@ -611,6 +701,16 @@ public sealed class HelpAssistant194Tests
     private sealed class FixedCorpus : IHelpCorpus
     {
         public HelpCorpusView Read() => Corpus;
+    }
+
+    /// <summary>The production corpus: the product guide plus the frontend guides.</summary>
+    private sealed class RealCorpus : IHelpCorpus
+    {
+        private readonly HelpCorpusView view = new ProductGuideHelpCorpus(
+            new ProductGuideDocument(AskableQuestionCatalog183Tests.CatalogWithEverythingOn()),
+            [FrontendGuidesHelpCorpusPart.Load()]).Read();
+
+        public HelpCorpusView Read() => view;
     }
 
     private sealed class ScriptedModel : IHelpAssistantModel

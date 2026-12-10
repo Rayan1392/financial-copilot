@@ -35,7 +35,7 @@ public sealed class EfCoreAdminTelegramSupportQueries(ConversationDbContext conv
                 Row = row,
                 AnswersToday = conversations.HelpAssistantInteractions.Count(item =>
                     item.ConversationKey == "tg-support:" + row.BusinessConnectionId + ":" + row.ChatId.ToString()
-                    && item.CreatedAt >= dayStart && item.Outcome == HelpOutcomes.Answered)
+                    && item.CreatedAt >= dayStart && HelpOutcomes.Answers.Contains(item.Outcome))
             })
             .ToArrayAsync(cancellationToken);
 

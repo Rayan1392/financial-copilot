@@ -142,6 +142,36 @@ public sealed class HelpAssistantReview194PostgreSqlTests(PostgreSqlIntegrationF
         Assert.Equal(1, usage.UsersAtDailyLimitToday);
     }
 
+    [SkippableFact]
+    public async Task Fixed_starter_answers_are_answers_marked_fixed_and_not_model_calls()
+    {
+        await using var database = await CreateDatabaseAsync();
+        await using (var seeding = database.CreateConversationContext())
+        {
+            HelpAssistantInteractionRow Row(string outcome, string? provider) => new()
+            {
+                Id = Guid.NewGuid(), CreatedAt = Now.AddHours(-1), Channel = HelpChannels.Web, UserKeyHash = "k",
+                Question = "چطور تلگرام را به حسابم وصل کنم؟", Answer = "پاسخ", Outcome = outcome, Disposition = "Answered",
+                CorpusHash = "abc", Provider = provider, Model = provider is null ? null : "gpt-6-luna",
+                Attempts = provider is null ? 0 : 1, LatencyMilliseconds = 5
+            };
+            seeding.HelpAssistantInteractions.AddRange(Row(HelpOutcomes.FixedAnswer, null), Row(HelpOutcomes.Answered, "OpenAI"));
+            await seeding.SaveChangesAsync();
+        }
+
+        await using var conversations = database.CreateConversationContext();
+        await using var auth = database.CreateAuthContext();
+        var queries = Queries(conversations, auth);
+
+        var page = await queries.GetPageAsync(TenantId, new HelpReviewQuery(1, 20, From, To), CancellationToken.None);
+        var usage = await queries.GetUsageTodayAsync(CancellationToken.None);
+
+        Assert.All(page.Items, item => Assert.Equal(HelpReviewResult.Answered, item.Result));
+        Assert.Single(page.Items, item => item.FixedAnswer);
+        Assert.Equal(2, usage.QuestionsToday);
+        Assert.Equal(1, usage.ModelCallsToday);
+    }
+
     private EfCoreAdminHelpAssistantReviewQueries Queries(ConversationDbContext conversations, AuthDbContext auth) =>
         new(conversations,
             new AdminUserLookup(auth, new TahlilAppProfileProtector(dataProtection), dataProtection, NullLogger<AdminUserLookup>.Instance),

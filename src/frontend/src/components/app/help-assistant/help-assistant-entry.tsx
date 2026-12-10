@@ -13,7 +13,7 @@ import { HelpAssistantConversation } from "./help-assistant-conversation";
  * helper in a side panel. Hidden while the helper is off or the user is a guest.
  */
 export function HelpAssistantLauncher() {
-  const { scope, enabled, remainingToday } = useHelpAssistantStatus();
+  const { scope, enabled, remainingToday, starters } = useHelpAssistantStatus();
   const [open, setOpen] = useState(false);
   if (!enabled || !scope) return null;
   return (
@@ -34,6 +34,7 @@ export function HelpAssistantLauncher() {
             <SheetDescription className="text-xs">{HELP_SUBTITLE}</SheetDescription>
           </div>
           <HelpAssistantConversation
+            starters={starters}
             channel="web"
             scope={scope}
             remainingToday={remainingToday}
@@ -50,7 +51,7 @@ export function HelpAssistantLauncher() {
  * bottom sheet.
  */
 export function HelpAssistantAppBarButton() {
-  const { scope, enabled, remainingToday } = useHelpAssistantStatus();
+  const { scope, enabled, remainingToday, starters } = useHelpAssistantStatus();
   const [open, setOpen] = useState(false);
   if (!enabled || !scope) return null;
   return (
@@ -72,6 +73,7 @@ export function HelpAssistantAppBarButton() {
         autoFocus
       >
         <HelpAssistantConversation
+          starters={starters}
           channel="mobile"
           scope={scope}
           remainingToday={remainingToday}
@@ -87,7 +89,7 @@ export function HelpAssistantAppBarButton() {
  * while the helper is off.
  */
 export function HelpAssistantEmbed({ mobile, returnTo }: { mobile: boolean; returnTo: string }) {
-  const { scope, enabled, remainingToday } = useHelpAssistantStatus();
+  const { scope, enabled, remainingToday, starters } = useHelpAssistantStatus();
   if (!enabled) return null;
   return (
     <section
@@ -107,6 +109,7 @@ export function HelpAssistantEmbed({ mobile, returnTo }: { mobile: boolean; retu
       </div>
       {scope ? (
         <HelpAssistantConversation
+          starters={starters}
           channel={mobile ? "mobile" : "web"}
           scope={scope}
           remainingToday={remainingToday}

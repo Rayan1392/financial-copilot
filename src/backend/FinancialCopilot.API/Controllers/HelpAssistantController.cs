@@ -27,9 +27,8 @@ public sealed class HelpAssistantController(
     public ActionResult<HelpAssistantStatusHttpResponse> Status()
     {
         if (User.Identity?.IsAuthenticated != true || actorContext.Actor.UserId is not { } userId)
-            return Ok(new HelpAssistantStatusHttpResponse(helper.Enabled, 0));
-        var status = helper.Status(userId);
-        return Ok(new HelpAssistantStatusHttpResponse(status.Enabled, status.RemainingToday));
+            return Ok(HelpAssistantStatusHttpResponse.From(helper.GuestStatus()));
+        return Ok(HelpAssistantStatusHttpResponse.From(helper.Status(userId)));
     }
 
     [HttpPost("ask")]

@@ -1,7 +1,7 @@
 namespace FinancialCopilot.TelegramGateway;
 
 /// <summary>
-/// Feature 197: the support bot (<c>@SapioSupportAIBot</c>) connected to the official support account through Telegram
+/// Feature 197: the support bot (<c>@SapioAIBot</c>) connected to the official support account through Telegram
 /// Business. Its own token and state files; the primary API address and key are the gateway's. Off by default.
 /// </summary>
 public sealed class TelegramSupportSettings

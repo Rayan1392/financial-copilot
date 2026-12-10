@@ -10,7 +10,7 @@ Status: Gate A: Approved by Kamran on 2026-12-10 — plan proposed, Gate B not a
 
 - [ ] This file's `Status:` line records Gate B approval by the owner.
 - [x] 195-ai-model-provider-routes is done (v1.87.0).
-- [ ] Owner ran `ops/ai/arvan-haiku-check.py` (4 calls) or chose to skip it; result recorded below.
+- [x] Owner ran `ops/ai/arvan-haiku-check.py` 2026-12-10 20:22 UTC: 4× HTTP 200, 3.2–4.5 s; interp valid JSON (no fences); help-30KB 14,871 in / 311 out, correct "not in guide"; tool call `{"symbol":"فملی"}`; replay used the tool result (7,350). json_schema accepted.
 
 ## Implementation Tasks
 

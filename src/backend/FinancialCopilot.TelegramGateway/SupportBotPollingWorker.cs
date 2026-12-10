@@ -171,8 +171,9 @@ public sealed class SupportBotPollingWorker(
         {
             Remember(connection);
             logger.LogInformation(
-                "Telegram support business connection {ConnectionState} (owner match {OwnerMatches}, can reply {CanReply}).",
-                connection.IsEnabled ? "enabled" : "disabled", connection.User?.Id == settings.OwnerTelegramUserId, connection.CanReply);
+                "Telegram support business connection {BusinessConnectionId} {ConnectionState} (owner match {OwnerMatches}, can reply {CanReply}, refusal {RefusalReason}).",
+                connection.Id, connection.IsEnabled ? "enabled" : "disabled", connection.User?.Id == settings.OwnerTelegramUserId,
+                connection.CanReply, connection.RefusalFor(settings.OwnerTelegramUserId) ?? "none");
             return ItemOutcome.Done;
         }
 
@@ -198,13 +199,14 @@ public sealed class SupportBotPollingWorker(
         if (message.SenderBusinessBot is not null)
             return ItemOutcome.Done;
 
-        var check = await CheckConnectionAsync(connectionId, cancellationToken);
+        var (check, refusal) = await CheckConnectionAsync(connectionId, cancellationToken);
         if (check == ConnectionCheck.Transient)
             return ItemOutcome.Later(TimeSpan.FromSeconds(5));
         if (check == ConnectionCheck.Refused)
         {
-            logger.LogWarning("Telegram support update {TelegramUpdateId} dropped: business connection is not the support account's or cannot reply.",
-                first.UpdateId);
+            logger.LogWarning(
+                "Telegram support update {TelegramUpdateId} dropped: business connection {BusinessConnectionId} refused ({RefusalReason}).",
+                first.UpdateId, connectionId, refusal);
             return ItemOutcome.Done;
         }
 
@@ -298,22 +300,22 @@ public sealed class SupportBotPollingWorker(
         return ItemOutcome.Done;
     }
 
-    private async Task<ConnectionCheck> CheckConnectionAsync(string connectionId, CancellationToken cancellationToken)
+    private async Task<(ConnectionCheck Check, string? Refusal)> CheckConnectionAsync(string connectionId, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         if (!connections.TryGetValue(connectionId, out var cached) || now - cached.ReadAt > TimeSpan.FromMinutes(settings.ConnectionCacheMinutes))
         {
             var read = await telegram.GetBusinessConnectionAsync(connectionId, cancellationToken);
             if (read.Connection is null)
-                return read.Transient ? ConnectionCheck.Transient : ConnectionCheck.Refused;
+                return read.Transient
+                    ? (ConnectionCheck.Transient, null)
+                    : (ConnectionCheck.Refused, $"getBusinessConnection failed: {read.Error ?? "unknown"}");
             Remember(read.Connection);
             cached = connections[connectionId];
         }
 
-        var connection = cached.Connection;
-        return connection.IsEnabled && connection.CanReply && connection.User?.Id == settings.OwnerTelegramUserId
-            ? ConnectionCheck.Accepted
-            : ConnectionCheck.Refused;
+        var refusal = cached.Connection.RefusalFor(settings.OwnerTelegramUserId);
+        return refusal is null ? (ConnectionCheck.Accepted, null) : (ConnectionCheck.Refused, refusal);
     }
 
     private void Remember(TelegramBusinessConnection connection)

@@ -89,6 +89,22 @@ public sealed class TelegramSupportGateway197Tests : IDisposable
     }
 
     [Fact]
+    public void Refusal_reason_names_the_rule_a_connection_fails()
+    {
+        var owner = new TelegramGatewayUser(Owner, "SapioAI_Support", null);
+        Assert.Null(new TelegramBusinessConnection(Connection, owner, Owner, true, new TelegramBusinessBotRights(true)).RefusalFor(Owner));
+        Assert.Null(new TelegramBusinessConnection(Connection, owner, Owner, true, LegacyCanReply: true).RefusalFor(Owner));
+        Assert.Equal("connection_disabled",
+            new TelegramBusinessConnection(Connection, owner, Owner, false, new TelegramBusinessBotRights(true)).RefusalFor(Owner));
+        Assert.Equal("owner_mismatch (connection owner 1234)",
+            new TelegramBusinessConnection(Connection, new TelegramGatewayUser(1234, "x", null), 1234, true, new TelegramBusinessBotRights(true))
+                .RefusalFor(Owner));
+        Assert.Equal("reply_right_missing",
+            new TelegramBusinessConnection(Connection, owner, Owner, true, new TelegramBusinessBotRights(null)).RefusalFor(Owner));
+        Assert.Equal("no_rights_object", new TelegramBusinessConnection(Connection, owner, Owner, true).RefusalFor(Owner));
+    }
+
+    [Fact]
     public async Task Consecutive_texts_of_one_chat_are_joined_but_other_chats_are_not()
     {
         var harness = Harness();

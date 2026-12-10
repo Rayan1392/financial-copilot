@@ -174,8 +174,13 @@ public static class HelpAssistantProviders
 
     public static IReadOnlyList<string> All { get; } = [OpenAI, Gemini, OpenAICompatible, Arvan];
 
-    /// <summary>Providers asked through the Responses API (<c>/responses</c>) rather than Chat Completions.</summary>
-    public static bool UsesResponsesApi(string? provider) => provider is OpenAI or Arvan;
+    /// <summary>
+    /// Providers asked through the Responses API (<c>/responses</c>) rather than Chat Completions. Change
+    /// «claude-chat-fallback»: ArvanCloud's Claude models answer only Chat Completions.
+    /// </summary>
+    public static bool UsesResponsesApi(string? provider, string? model = null) =>
+        provider is OpenAI ||
+        (provider is Arvan && !(model ?? string.Empty).Trim().StartsWith("claude-", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The Authorization scheme of the provider: ArvanCloud wants <c>apikey</c>, the rest <c>Bearer</c>.</summary>
     public static string AuthScheme(string? provider) => provider == Arvan ? "apikey" : "Bearer";

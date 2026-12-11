@@ -152,12 +152,13 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
             entity.ToTable("auth_telegram_account_links");
             entity.HasKey(row => row.Id);
             entity.HasIndex(row => new { row.TenantId, row.ActorId, row.RevokedAtUtc });
-            entity.HasIndex(row => new { row.ActorId, row.TenantId })
+            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.Platform })
                 .IsUnique()
                 .HasFilter("\"RevokedAtUtc\" IS NULL");
-            entity.HasIndex(row => row.TelegramUserId)
+            entity.HasIndex(row => new { row.Platform, row.TelegramUserId })
                 .IsUnique()
                 .HasFilter("\"RevokedAtUtc\" IS NULL");
+            entity.Property(row => row.Platform).HasMaxLength(16).IsRequired();
             entity.Property(row => row.Username).HasMaxLength(64);
             entity.Property(row => row.Version).IsRowVersion();
             entity.HasOne<FinancialCopilotUser>().WithMany().HasForeignKey(row => row.ActorId);
@@ -169,8 +170,9 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
             entity.HasKey(row => row.Id);
             entity.HasIndex(row => row.TokenHash).IsUnique();
             entity.HasIndex(row => new { row.ActorId, row.Status, row.ExpiresAtUtc });
-            entity.HasIndex(row => new { row.TelegramUserId, row.Status, row.ExpiresAtUtc });
-            entity.HasIndex(row => row.TelegramUpdateId).IsUnique().HasFilter("\"TelegramUpdateId\" IS NOT NULL");
+            entity.HasIndex(row => new { row.Platform, row.TelegramUserId, row.Status, row.ExpiresAtUtc });
+            entity.HasIndex(row => new { row.Platform, row.TelegramUpdateId }).IsUnique().HasFilter("\"TelegramUpdateId\" IS NOT NULL");
+            entity.Property(row => row.Platform).HasMaxLength(16).IsRequired();
             entity.Property(row => row.TokenHash).HasMaxLength(64).IsRequired();
             entity.Property(row => row.Purpose).HasMaxLength(32).IsRequired();
             entity.Property(row => row.Status).HasMaxLength(32).IsRequired();
@@ -186,6 +188,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
             entity.HasKey(row => row.Id);
             entity.HasIndex(row => new { row.TenantId, row.OccurredAtUtc });
             entity.HasIndex(row => new { row.ActorId, row.OccurredAtUtc });
+            entity.Property(row => row.Platform).HasMaxLength(16).IsRequired();
             entity.Property(row => row.Action).HasMaxLength(64).IsRequired();
             entity.Property(row => row.CorrelationId).HasMaxLength(160).IsRequired();
             entity.Property(row => row.Reason).HasMaxLength(250);
@@ -194,11 +197,12 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
         {
             entity.ToTable("auth_telegram_channel_membership_verifications");
             entity.HasKey(row => row.Id);
-            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.ChannelId, row.IsLatest })
+            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.Platform, row.ChannelId, row.IsLatest })
                 .IsUnique()
                 .HasFilter("\"IsLatest\" = TRUE");
             entity.HasIndex(row => new { row.ExpiresAtUtc, row.Status });
-            entity.HasIndex(row => new { row.TelegramUserId, row.ChannelId, row.VerifiedAtUtc });
+            entity.HasIndex(row => new { row.Platform, row.TelegramUserId, row.ChannelId, row.VerifiedAtUtc });
+            entity.Property(row => row.Platform).HasMaxLength(16).IsRequired();
             entity.Property(row => row.ChannelId).HasMaxLength(160).IsRequired();
             entity.Property(row => row.Status).HasMaxLength(64).IsRequired();
             entity.Property(row => row.FailureCategory).HasMaxLength(64).IsRequired();
@@ -210,7 +214,8 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
         {
             entity.ToTable("auth_telegram_membership_revalidations");
             entity.HasKey(row => row.Id);
-            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.ChannelId }).IsUnique();
+            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.Platform, row.ChannelId }).IsUnique();
+            entity.Property(row => row.Platform).HasMaxLength(16).IsRequired();
             entity.HasIndex(row => new { row.NextDueAtUtc, row.DeadLetteredAtUtc, row.LeaseExpiresAtUtc });
             entity.Property(row => row.ChannelId).HasMaxLength(160).IsRequired();
             entity.Property(row => row.LeaseOwner).HasMaxLength(160);
@@ -224,8 +229,9 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
         {
             entity.ToTable("auth_telegram_conversation_bindings");
             entity.HasKey(row => row.Id);
-            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.TelegramChatId, row.MessageThreadKey, row.RevokedAtUtc });
-            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.TelegramChatId, row.MessageThreadKey })
+            entity.Property(row => row.Platform).HasMaxLength(16).IsRequired();
+            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.Platform, row.TelegramChatId, row.MessageThreadKey, row.RevokedAtUtc });
+            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.Platform, row.TelegramChatId, row.MessageThreadKey })
                 .IsUnique()
                 .HasFilter("\"RevokedAtUtc\" IS NULL");
             entity.Property(row => row.CorrelationId).HasMaxLength(160).IsRequired();
@@ -238,7 +244,8 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
             entity.HasKey(row => row.Id);
             entity.HasIndex(row => row.IdempotencyKey).IsUnique();
             entity.HasIndex(row => row.ExpiresAtUtc);
-            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.TelegramChatId, row.ProcessedAtUtc });
+            entity.HasIndex(row => new { row.ActorId, row.TenantId, row.Platform, row.TelegramChatId, row.ProcessedAtUtc });
+            entity.Property(row => row.Platform).HasMaxLength(16).IsRequired();
             entity.Property(row => row.IdempotencyKey).HasMaxLength(200).IsRequired();
             entity.Property(row => row.CallbackQueryId).HasMaxLength(160);
             entity.Property(row => row.Status).HasMaxLength(64).IsRequired();

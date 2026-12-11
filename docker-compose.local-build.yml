@@ -11,6 +11,12 @@ services:
       context: .
       dockerfile: docker/worker.Dockerfile
 
+  # Feature 202: the Bale gateway is the Telegram gateway image with Platform=Bale.
+  bale-gateway:
+    build:
+      context: .
+      dockerfile: docker/telegram-gateway.Dockerfile
+
   hedge-solver:
     build:
       context: .

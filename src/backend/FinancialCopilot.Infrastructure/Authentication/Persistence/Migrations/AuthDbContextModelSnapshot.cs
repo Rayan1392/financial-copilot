@@ -624,6 +624,11 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
                     b.Property<DateTimeOffset>("LinkedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<DateTimeOffset?>("RevokedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -648,11 +653,11 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TelegramUserId")
+                    b.HasIndex("Platform", "TelegramUserId")
                         .IsUnique()
                         .HasFilter("\"RevokedAtUtc\" IS NULL");
 
-                    b.HasIndex("ActorId", "TenantId")
+                    b.HasIndex("ActorId", "TenantId", "Platform")
                         .IsUnique()
                         .HasFilter("\"RevokedAtUtc\" IS NULL");
 
@@ -694,6 +699,11 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
                     b.Property<bool>("IsLatest")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<DateTimeOffset>("ProviderObservedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -717,9 +727,9 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
 
                     b.HasIndex("ExpiresAtUtc", "Status");
 
-                    b.HasIndex("TelegramUserId", "ChannelId", "VerifiedAtUtc");
+                    b.HasIndex("Platform", "TelegramUserId", "ChannelId", "VerifiedAtUtc");
 
-                    b.HasIndex("ActorId", "TenantId", "ChannelId", "IsLatest")
+                    b.HasIndex("ActorId", "TenantId", "Platform", "ChannelId", "IsLatest")
                         .IsUnique()
                         .HasFilter("\"IsLatest\" = TRUE");
 
@@ -755,6 +765,11 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
                     b.Property<int>("MessageThreadKey")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<DateTimeOffset?>("RevokedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -768,12 +783,12 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("ActorId", "TenantId", "TelegramChatId", "MessageThreadKey")
+                    b.HasIndex("ActorId", "TenantId", "Platform", "TelegramChatId", "MessageThreadKey")
                         .IsUnique()
                         .HasFilter("\"RevokedAtUtc\" IS NULL");
 
-                    b.HasIndex("ActorId", "TenantId", "TelegramChatId", "MessageThreadKey", "RevokedAtUtc")
-                        .HasDatabaseName("IX_auth_telegram_conversation_bindings_ActorId_TenantId_Teleg~1");
+                    b.HasIndex("ActorId", "TenantId", "Platform", "TelegramChatId", "MessageThreadKey", "RevokedAtUtc")
+                        .HasDatabaseName("IX_auth_telegram_conversation_bindings_ActorId_TenantId_Platf~1");
 
                     b.ToTable("auth_telegram_conversation_bindings", (string)null);
                 });
@@ -799,6 +814,11 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("OccurredAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(250)
@@ -845,6 +865,11 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
                     b.Property<DateTimeOffset>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("Purpose")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -887,18 +912,18 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TelegramUpdateId")
-                        .IsUnique()
-                        .HasFilter("\"TelegramUpdateId\" IS NOT NULL");
-
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();
 
+                    b.HasIndex("Platform", "TelegramUpdateId")
+                        .IsUnique()
+                        .HasFilter("\"TelegramUpdateId\" IS NOT NULL");
+
                     b.HasIndex("ActorId", "Status", "ExpiresAtUtc");
 
-                    b.HasIndex("TelegramUserId", "Status", "ExpiresAtUtc");
+                    b.HasIndex("Platform", "TelegramUserId", "Status", "ExpiresAtUtc");
 
                     b.ToTable("auth_telegram_link_tokens", (string)null);
                 });
@@ -949,6 +974,11 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
                     b.Property<DateTimeOffset>("NextDueAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<long>("TelegramUserId")
                         .HasColumnType("bigint");
 
@@ -959,10 +989,10 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("ActorId", "TenantId", "ChannelId")
-                        .IsUnique();
-
                     b.HasIndex("NextDueAtUtc", "DeadLetteredAtUtc", "LeaseExpiresAtUtc");
+
+                    b.HasIndex("ActorId", "TenantId", "Platform", "ChannelId")
+                        .IsUnique();
 
                     b.ToTable("auth_telegram_membership_revalidations", (string)null);
                 });
@@ -999,6 +1029,11 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
                     b.Property<int?>("MessageThreadId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<DateTimeOffset>("ProcessedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1032,7 +1067,7 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("ActorId", "TenantId", "TelegramChatId", "ProcessedAtUtc");
+                    b.HasIndex("ActorId", "TenantId", "Platform", "TelegramChatId", "ProcessedAtUtc");
 
                     b.ToTable("auth_telegram_processed_updates", (string)null);
                 });

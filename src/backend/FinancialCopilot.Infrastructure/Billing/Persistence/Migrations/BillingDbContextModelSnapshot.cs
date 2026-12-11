@@ -1494,6 +1494,11 @@ namespace FinancialCopilot.Infrastructure.Billing.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("PolicyVersion")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1511,7 +1516,7 @@ namespace FinancialCopilot.Infrastructure.Billing.Persistence.Migrations
 
                     b.HasIndex("LedgerEntryId");
 
-                    b.HasIndex("TelegramUserId", "GiftKind", "PeriodKey")
+                    b.HasIndex("Platform", "TelegramUserId", "GiftKind", "PeriodKey")
                         .IsUnique();
 
                     b.ToTable("billing_telegram_channel_gift_grants", (string)null);

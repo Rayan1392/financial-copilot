@@ -11,12 +11,16 @@ public sealed class PrimaryApiClient(IHttpClientFactory factory, IOptions<Telegr
     private readonly TelegramGatewaySettings settings = options.Value;
     private int authenticationFailed;
 
+    /// <summary>Feature 202: the API route segment of this gateway's messenger (<c>telegram</c> or <c>bale</c>); the API
+    /// key of each gateway is allowed only its own segment, so a gateway cannot speak for the other messenger.</summary>
+    private string Messenger => FinancialCopilot.Domain.Identity.Telegram.MessengerPlatforms.Key(settings.MessengerPlatform);
+
     public async Task<TelegramAssistantResult?> HandleUpdateAsync(TelegramAssistantUpdateRequest request, CancellationToken cancellationToken)
     {
         try
         {
             using var client = CreateClient("TelegramGateway.PrimaryApi");
-            using var message = new HttpRequestMessage(HttpMethod.Post, "api/v1/telegram/assistant/updates")
+            using var message = new HttpRequestMessage(HttpMethod.Post, $"api/v1/{Messenger}/assistant/updates")
             {
                 Content = JsonContent.Create(request)
             };
@@ -61,7 +65,7 @@ public sealed class PrimaryApiClient(IHttpClientFactory factory, IOptions<Telegr
     public async Task<TelegramLinkConfirmOutcome> ConfirmLinkAsync(TelegramLinkConfirmRequest request, CancellationToken cancellationToken)
     {
         using var client = CreateClient("TelegramGateway.PrimaryApi");
-        using var response = await client.PostAsJsonAsync("api/v1/telegram/link/confirm", request, cancellationToken);
+        using var response = await client.PostAsJsonAsync($"api/v1/{Messenger}/link/confirm", request, cancellationToken);
         ObserveAuthentication(response.StatusCode);
         return response.StatusCode switch
         {
@@ -76,7 +80,7 @@ public sealed class PrimaryApiClient(IHttpClientFactory factory, IOptions<Telegr
     public async Task<bool> UnlinkFromTelegramAsync(TelegramUnlinkRequest request, CancellationToken cancellationToken)
     {
         using var client = CreateClient("TelegramGateway.PrimaryApi");
-        using var response = await client.PostAsJsonAsync("api/v1/telegram/link/unlink-from-telegram", request, cancellationToken);
+        using var response = await client.PostAsJsonAsync($"api/v1/{Messenger}/link/unlink-from-telegram", request, cancellationToken);
         ObserveAuthentication(response.StatusCode);
         return response.IsSuccessStatusCode;
     }

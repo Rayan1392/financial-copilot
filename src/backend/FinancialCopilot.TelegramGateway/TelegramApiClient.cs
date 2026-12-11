@@ -39,8 +39,10 @@ public sealed class TelegramApiClient
     public async Task<IReadOnlyList<TelegramGatewayUpdate>> GetUpdatesAsync(long offset, string allowedUpdates, CancellationToken cancellationToken)
     {
         using var client = CreateClient(settings.LongPollTimeoutSeconds + 10);
+        // Feature 202: Bale has no allowed_updates filter; it sends message, edited_message and callback_query.
+        var filter = settings.IsBale ? string.Empty : $"&allowed_updates={allowedUpdates}";
         var response = await client.GetFromJsonAsync<TelegramEnvelope<IReadOnlyList<TelegramGatewayUpdate>>>(
-            $"getUpdates?timeout={settings.LongPollTimeoutSeconds}&limit={Math.Clamp(settings.Limit, 1, 100)}&offset={offset}&allowed_updates={allowedUpdates}", cancellationToken);
+            $"getUpdates?timeout={settings.LongPollTimeoutSeconds}&limit={Math.Clamp(settings.Limit, 1, 100)}&offset={offset}{filter}", cancellationToken);
         return response?.Ok == true ? response.Result ?? [] : [];
     }
 
@@ -92,28 +94,32 @@ public sealed class TelegramApiClient
     public async Task DeleteWebhookAsync(CancellationToken cancellationToken)
     {
         using var client = CreateClient();
-        await client.PostAsJsonAsync("deleteWebhook", new { drop_pending_updates = false }, cancellationToken);
+        // Feature 202: Bale documents no deleteWebhook; setWebhook with an empty url removes the webhook.
+        if (settings.IsBale)
+            await client.PostAsJsonAsync("setWebhook", new { url = string.Empty }, cancellationToken);
+        else
+            await client.PostAsJsonAsync("deleteWebhook", new { drop_pending_updates = false }, cancellationToken);
     }
 
     /// <summary>
     /// Feature 183: replaces the bot's command menu for private chats. Telegram shows it to every user at once, also to
     /// those who started the bot earlier. The call is idempotent.
     /// </summary>
-    public Task<TelegramGatewayOperationResult> SetMyCommandsAsync(IReadOnlyList<TelegramBotCommand> commands, CancellationToken cancellationToken) =>
-        PostOperationAsync<bool>(
-            "setMyCommands",
-            new
-            {
-                commands = commands.Select(item => new { command = item.Command, description = item.Description }).ToArray(),
-                scope = new { type = "all_private_chats" }
-            },
-            _ => null,
-            cancellationToken);
+    public Task<TelegramGatewayOperationResult> SetMyCommandsAsync(IReadOnlyList<TelegramBotCommand> commands, CancellationToken cancellationToken)
+    {
+        var list = commands.Select(item => new { command = item.Command, description = item.Description }).ToArray();
+        // Feature 202: Bale has one global command list and no scope parameter.
+        object payload = settings.IsBale
+            ? new { commands = list }
+            : new { commands = list, scope = new { type = "all_private_chats" } };
+        return PostOperationAsync<bool>("setMyCommands", payload, _ => null, cancellationToken);
+    }
 
     public async Task<TelegramGatewayOperationResult> SendMessageAsync(long chatId, string text, string? parseMode, IReadOnlyList<TelegramAssistantAction>? actions, CancellationToken cancellationToken)
     {
         var payload = SendMessagePayload(chatId, text, parseMode, actions);
         var result = await PostOperationAsync<TelegramMessageResult>("sendMessage", payload, value => value?.MessageId?.ToString(CultureInfo.InvariantCulture), cancellationToken);
+        if (settings.IsBale) return result;
 
         // Telegram may reject otherwise valid MarkdownV2 when model-produced content contains
         // an entity edge case. Retry once as plain text so a valid assistant response is not lost.
@@ -144,7 +150,7 @@ public sealed class TelegramApiClient
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent(chatId.ToString(CultureInfo.InvariantCulture)), "chat_id");
         form.Add(new StringContent(caption), "caption");
-        if (!string.IsNullOrWhiteSpace(parseMode)) form.Add(new StringContent(parseMode), "parse_mode");
+        if (!settings.IsBale && !string.IsNullOrWhiteSpace(parseMode)) form.Add(new StringContent(parseMode), "parse_mode");
         if (Markup(actions) is { } markup) form.Add(new StringContent(JsonSerializer.Serialize(markup)), "reply_markup");
         var photo = new ByteArrayContent(bytes); photo.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
         form.Add(photo, asDocument ? "document" : "photo", media.FileName);
@@ -243,8 +249,9 @@ public sealed class TelegramApiClient
 
     private HttpClient CreateClient(int? timeoutSeconds = null)
     {
-        var client = factory.CreateClient("TelegramGateway.Telegram");
-        client.BaseAddress = new Uri($"https://api.telegram.org/bot{botToken}/", UriKind.Absolute);
+        // Request URLs carry the token: the named client's request logging is off for both messengers.
+        var client = factory.CreateClient(settings.IsBale ? "TelegramGateway.Bale" : "TelegramGateway.Telegram");
+        client.BaseAddress = new Uri($"{settings.BotApiBaseUrl}bot{botToken}/", UriKind.Absolute);
         client.Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds ?? settings.RequestTimeoutSeconds, 5, 180));
         return client;
     }
@@ -253,16 +260,17 @@ public sealed class TelegramApiClient
         ? new { inline_keyboard = actions.Select(action => new[] { new { text = action.Text, callback_data = action.CallbackData } }).ToArray() }
         : null;
 
-    private static Dictionary<string, object> SendMessagePayload(long chatId, string text, string? parseMode, IReadOnlyList<TelegramAssistantAction>? actions)
+    private Dictionary<string, object> SendMessagePayload(long chatId, string text, string? parseMode, IReadOnlyList<TelegramAssistantAction>? actions)
     {
         var payload = new Dictionary<string, object>
         {
             ["chat_id"] = chatId,
-            ["text"] = text,
-            ["disable_web_page_preview"] = true
+            ["text"] = text
         };
 
-        if (!string.IsNullOrWhiteSpace(parseMode)) payload["parse_mode"] = parseMode;
+        // Feature 202: Bale has neither parse_mode nor link-preview switches; its text is always Bale Markdown.
+        if (!settings.IsBale) payload["disable_web_page_preview"] = true;
+        if (!settings.IsBale && !string.IsNullOrWhiteSpace(parseMode)) payload["parse_mode"] = parseMode;
         if (Markup(actions) is { } markup) payload["reply_markup"] = markup;
         return payload;
     }

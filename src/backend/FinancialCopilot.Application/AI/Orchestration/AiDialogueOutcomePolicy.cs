@@ -28,6 +28,10 @@ public static class DialogueOutcomeReasonCodes
     /// </summary>
     public const string ComprehensiveAnalysisNotRecent = "comprehensive_analysis_not_recent";
     public const string SupportedButNoRows = "supported_but_no_rows";
+    /// <summary>BUG-145 FR-2: a company-only question asked about a fund.</summary>
+    public const string SubjectIsFund = "subject_is_fund";
+    /// <summary>BUG-145 FR-8: a share without P/E, P/S and equilibrium price cannot be compared with its peers.</summary>
+    public const string IndustryComparisonNotApplicable = "industry_comparison_not_applicable";
     public const string DataStaleOrIneligible = "data_stale_or_ineligible";
     public const string PartialEvidence = "partial_evidence";
     public const string ProviderOrToolTimeout = "provider_or_tool_timeout";

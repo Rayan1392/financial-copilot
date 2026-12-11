@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using FinancialCopilot.Application.Authentication;
+using FinancialCopilot.Application.Authentication.TelegramMiniApp;
 using FinancialCopilot.Domain.Identity;
 using FinancialCopilot.Domain.Identity.Telegram;
 using FinancialCopilot.Infrastructure.Authentication.Persistence;
@@ -14,7 +15,7 @@ public sealed class TelegramLinkService(
     AuthDbContext dbContext,
     IOptions<TelegramLinkOptions> options,
     TimeProvider timeProvider,
-    ILogger<TelegramLinkService> logger) : ITelegramLinkService
+    ILogger<TelegramLinkService> logger) : ITelegramLinkService, ITelegramMiniAppLinker
 {
     public async Task<TelegramLinkChallenge> CreateWebChallengeAsync(
         CurrentActor actor,
@@ -250,6 +251,73 @@ public sealed class TelegramLinkService(
                 candidate.RevokedAtUtc == null,
             cancellationToken);
         return row is null ? null : Map(row) with { BotUrl = BotUrl() };
+    }
+
+    /// <summary>
+    /// Feature 200 FR-5: links the Telegram user proven by Mini App initData to the signed-in web user. Same conflict
+    /// rules and audit actions as the token flows; repeating the same pair is idempotent.
+    /// </summary>
+    public async Task<TelegramLinkResult> LinkFromMiniAppAsync(
+        CurrentActor actor,
+        TelegramIdentity telegramIdentity,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        RequireWebUser(actor);
+        ValidateIdentity(telegramIdentity);
+        var now = timeProvider.GetUtcNow();
+        await using var transaction = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+            : null;
+
+        var actorLink = await dbContext.TelegramAccountLinks.SingleOrDefaultAsync(
+            row => row.ActorId == actor.ActorId && row.TenantId == actor.TenantId && row.RevokedAtUtc == null,
+            cancellationToken);
+        var telegramLink = await dbContext.TelegramAccountLinks.SingleOrDefaultAsync(
+            row => row.TelegramUserId == telegramIdentity.TelegramUserId && row.RevokedAtUtc == null,
+            cancellationToken);
+        if (actorLink is not null || telegramLink is not null)
+        {
+            var same = actorLink is not null && telegramLink is not null && actorLink.Id == telegramLink.Id;
+            if (!same)
+            {
+                AddAudit(actor.ActorId, actor.TenantId, telegramIdentity.TelegramUserId,
+                    TelegramLinkAuditAction.ConflictRejected, now, correlationId, "mini-app");
+                await dbContext.SaveChangesAsync(cancellationToken);
+                if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+                logger.LogWarning("Telegram Mini App link rejected due to an identity conflict. Correlation {CorrelationId}.", correlationId);
+                return new TelegramLinkResult(TelegramLinkOutcome.Conflict, null);
+            }
+
+            return new TelegramLinkResult(TelegramLinkOutcome.AlreadyLinked, Map(actorLink!));
+        }
+
+        var link = new TelegramAccountLinkRow
+        {
+            Id = Guid.NewGuid(),
+            ActorId = actor.ActorId,
+            TenantId = actor.TenantId,
+            TelegramUserId = telegramIdentity.TelegramUserId,
+            TelegramChatId = telegramIdentity.TelegramChatId,
+            Username = NormalizeUsername(telegramIdentity.Username),
+            LinkedAtUtc = now,
+            LastVerifiedAtUtc = now
+        };
+        dbContext.TelegramAccountLinks.Add(link);
+        AddAudit(actor.ActorId, actor.TenantId, telegramIdentity.TelegramUserId,
+            TelegramLinkAuditAction.Linked, now, correlationId, "mini-app");
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            logger.LogInformation("Telegram account link created from the Mini App for actor {ActorId}. Correlation {CorrelationId}.", actor.ActorId, correlationId);
+            return new TelegramLinkResult(TelegramLinkOutcome.Linked, Map(link));
+        }
+        catch (DbUpdateException)
+        {
+            if (transaction is not null) await transaction.RollbackAsync(cancellationToken);
+            return new TelegramLinkResult(TelegramLinkOutcome.Conflict, null);
+        }
     }
 
     /// <summary>The configured bot's public address; the single place it is built (deep links append to it).</summary>

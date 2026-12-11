@@ -1,6 +1,6 @@
 # Tasks: Sapio as a Telegram Mini App
 
-Status: Gate A: Approved by Kamran on 2026-12-11 — plan proposed, Gate B not approved
+Status: Gate A: Approved by Kamran on 2026-12-11 — Gate B: Approved by Kamran on 2026-12-11 (decision card «Approve plan», 19:32 UTC)
 
 ## Feature Folder
 
@@ -8,7 +8,7 @@ Status: Gate A: Approved by Kamran on 2026-12-11 — plan proposed, Gate B not a
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] This file's `Status:` line records Gate B approval by the owner.
 - [ ] Depends On features done (087, 153, 176, 186, 194 are released).
 - [ ] Read `user-story.md`, the design proposal and the references.
 - [ ] OQ-495 does not block code; it blocks production rollout only.
@@ -17,17 +17,17 @@ Status: Gate A: Approved by Kamran on 2026-12-11 — plan proposed, Gate B not a
 
 ### 0. Reachability probe (no production change)
 
-- [ ] 0.1 From the Linode host (Europe/Asia exit) and, if possible, a US/EU VPN exit: `curl -I` `https://sapioai.ir/`, `https://sapioai.ir/tg` (404 is fine now), `https://api.sapioai.ir/health`; record status and latency. Report to the owner (OQ-495).
+- [~] 0.1 (Cloud session cannot reach sapioai.ir; earlier check 2026-12-08: prod answered from Linode, India. Final check = AC-11 in real Telegram through a VPN.) From the Linode host (Europe/Asia exit) and, if possible, a US/EU VPN exit: `curl -I` `https://sapioai.ir/`, `https://sapioai.ir/tg` (404 is fine now), `https://api.sapioai.ir/health`; record status and latency. Report to the owner (OQ-495).
 
 ### 1. Backend — PR 1 (switch off)
 
-- [ ] 1.1 Application port `ITelegramInitDataValidator` + result type (valid user id, username, first name, auth date, start param, allowsWriteToPm | failure reason).
-- [ ] 1.2 Infrastructure `TelegramInitDataEd25519Validator` (parsing, sorting, Ed25519 verify via `NSec`/BouncyCastle — pick the one already referenced, else BouncyCastle), options `Authentication:TelegramMiniApp` with startup validation.
-- [ ] 1.3 `OwnedIdentityService.SignInWithTelegramMiniAppAsync(telegramUserId)` → resolves the active link → `CreateSessionAsync(amr: telegram-mini-app)`; disabled account → existing problem.
-- [ ] 1.4 Role filter: `amr = telegram-mini-app` drops admin roles/permissions in `CreateAccessToken` path (login and refresh).
-- [ ] 1.5 `TelegramLinkService.LinkFromMiniAppAsync(actor, identity)` reusing the conflict rules and audit (refactor shared part, no behaviour change for existing flows).
-- [ ] 1.6 `TelegramMiniAppAuthController` with the two endpoints, rate limit, no-store, refresh cookie like `AuthController`.
-- [ ] 1.7 Config wiring: `docker-compose.yml` + `.env.example` `TELEGRAM_MINI_APP_ENABLED/_BOT_ID/_PUBLIC_KEY_HEX/_MAX_AGE_MINUTES`; logs + outcome counter.
+- [x] 1.1 Application port `ITelegramInitDataValidator` + result type (valid user id, username, first name, auth date, start param, allowsWriteToPm | failure reason).
+- [x] 1.2 Infrastructure `TelegramInitDataEd25519Validator` (parsing, sorting, Ed25519 verify via `NSec`/BouncyCastle — pick the one already referenced, else BouncyCastle), options `Authentication:TelegramMiniApp` with startup validation.
+- [x] 1.3 `OwnedIdentityService.SignInWithTelegramMiniAppAsync(telegramUserId)` → resolves the active link → `CreateSessionAsync(amr: telegram-mini-app)`; disabled account → existing problem.
+- [x] 1.4 Role filter: `amr = telegram-mini-app` drops admin roles/permissions in `CreateAccessToken` path (login and refresh).
+- [x] 1.5 `TelegramLinkService.LinkFromMiniAppAsync(actor, identity)` reusing the conflict rules and audit (refactor shared part, no behaviour change for existing flows).
+- [x] 1.6 `TelegramMiniAppAuthController` with the two endpoints, rate limit, no-store, refresh cookie like `AuthController`.
+- [x] 1.7 Config wiring: `docker-compose.yml` + `.env.example` `TELEGRAM_MINI_APP_ENABLED/_BOT_ID/_PUBLIC_KEY_HEX/_MAX_AGE_MINUTES`; logs + outcome counter.
 
 ### 2. Frontend — PR 2
 
@@ -52,10 +52,10 @@ Status: Gate A: Approved by Kamran on 2026-12-11 — plan proposed, Gate B not a
 
 ## Tests
 
-- [ ] Unit: validator with signed fixtures (own Ed25519 test key) — valid, tampered value, reordered keys, wrong bot id, expired, future date, duplicate key, oversize, missing signature; Telegram's documented sample if available.
-- [ ] Unit: role filter for `telegram-mini-app` amr (login + refresh).
-- [ ] Integration: session endpoint (linked / unlinked / disabled / switch off); link endpoint (new / conflict both ways / idempotent).
-- [ ] Architecture tests stay green (port in Application, adapter in Infrastructure).
+- [x] Unit: validator with signed fixtures (own Ed25519 test key) — valid, tampered value, reordered keys, wrong bot id, expired, future date, duplicate key, oversize, missing signature; Telegram's documented sample if available.
+- [x] Unit: role filter for `telegram-mini-app` amr (login + refresh).
+- [x] Integration: session endpoint (linked / unlinked / disabled / switch off); link endpoint (new / conflict both ways / idempotent).
+- [x] Architecture tests stay green (port in Application, adapter in Infrastructure).
 - [ ] Vitest: adapter detection, `start_param` allow-list, purchase-button replacement, guide section rendering.
 - [ ] Browser check `scripts/telegram-mini-app.browser.mjs` with a fake `Telegram.WebApp` (AC-7, AC-8).
 

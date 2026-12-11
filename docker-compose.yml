@@ -145,6 +145,11 @@ services:
         # Change 088 channel-gift-and-credits-reply: gift for members of the channel above (once, then per Persian month).
         Telegram__Membership__WelcomeGiftCredits: ${TELEGRAM_WELCOME_GIFT_CREDITS:-10}
         Telegram__Membership__MonthlyGiftCredits: ${TELEGRAM_MONTHLY_GIFT_CREDITS:-5}
+        # Feature 200 Telegram Mini App sign-in (Ed25519 third-party initData check; no bot token here).
+        Authentication__TelegramMiniApp__Enabled: ${TELEGRAM_MINI_APP_ENABLED:-false}
+        Authentication__TelegramMiniApp__BotId: ${TELEGRAM_MINI_APP_BOT_ID:-0}
+        Authentication__TelegramMiniApp__PublicKeyHex: ${TELEGRAM_MINI_APP_PUBLIC_KEY_HEX:-e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d}
+        Authentication__TelegramMiniApp__MaxInitDataAgeMinutes: ${TELEGRAM_MINI_APP_MAX_INIT_DATA_AGE_MINUTES:-60}
         ChannelMonthlyReports__AutoBackfillEnabled: "true"
         ChannelMonthlyReports__AutoPublishTrendEnabled: "true"
         # The Telegram Bot API token belongs only to the dedicated gateway service below.

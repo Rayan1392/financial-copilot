@@ -16,7 +16,7 @@ RUN dotnet publish src/backend/FinancialCopilot.McpServer/FinancialCopilot.McpSe
     --no-restore \
     --output /app/publish \
     /p:UseAppHost=false
-RUN rm -f /app/publish/appsettings.Development.json
+RUN rm -f /app/publish/appsettings.json /app/publish/appsettings.Development.json
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 WORKDIR /app

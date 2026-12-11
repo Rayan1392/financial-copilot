@@ -29,6 +29,10 @@ public static class SapioMcpHost
     public static void Configure(WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        // No appsettings.json in this project: a referencing test project would copy it over the API's. Defaults here;
+        // Logging__LogLevel__* environment keys still override them.
+        builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+        builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
         var services = builder.Services;
         services.AddOptions<McpHostOptions>()
             .BindConfiguration(McpHostOptions.SectionName)

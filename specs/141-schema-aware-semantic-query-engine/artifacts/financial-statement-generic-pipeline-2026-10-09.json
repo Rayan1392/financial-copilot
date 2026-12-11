@@ -6,9 +6,9 @@
   "catalogHash": "425b4087f0a266f09dd99f0b5bf8593deab4539f46edeb404beef2b607e74605",
   "companyBinding": {
     "Status": 0,
-    "CompanyId": "a8415e85-2f7f-419f-b5ad-723a049317ac",
+    "CompanyId": "3a3ad70e-8eca-4024-9dca-d34f7a258ff8",
     "CandidateCompanyIds": [
-      "a8415e85-2f7f-419f-b5ad-723a049317ac"
+      "3a3ad70e-8eca-4024-9dca-d34f7a258ff8"
     ],
     "IdentityProvenance": "exact_ticker",
     "DiagnosticCode": null
@@ -22,7 +22,7 @@
       {
         "EntityKind": "Company",
         "UserReference": "\u06A9\u06AF\u0647\u0631",
-        "ResolvedEntityId": "a8415e85-2f7f-419f-b5ad-723a049317ac",
+        "ResolvedEntityId": "3a3ad70e-8eca-4024-9dca-d34f7a258ff8",
         "ResolvedEntityKey": null,
         "IdentityProvenance": "exact_ticker",
         "IdentityVerified": true
@@ -130,7 +130,7 @@
   "sqlParameters": [
     {
       "Name": "company_id",
-      "Value": "a8415e85-2f7f-419f-b5ad-723a049317ac"
+      "Value": "3a3ad70e-8eca-4024-9dca-d34f7a258ff8"
     },
     {
       "Name": "source_item_catalog_id",
@@ -166,14 +166,14 @@
     {
       "Value": 3753,
       "PeriodEnd": "2026-06-21",
-      "StatementId": "ff47059c-41b9-4cdc-9a20-98e4ebd7d50f",
+      "StatementId": "894819cc-3c00-4b3c-961f-18fc1031f985",
       "ProviderName": "NoavaranCurrentApi",
       "StatementType": "IncomeStatement",
       "SourceItemId": 161,
       "SourceUnit": "N/A",
       "SourceItemCatalogId": "3cafc7d3-b0ab-4341-85ef-ebcbc9d60528",
       "IsComposing": false,
-      "CompanyId": "a8415e85-2f7f-419f-b5ad-723a049317ac",
+      "CompanyId": "3a3ad70e-8eca-4024-9dca-d34f7a258ff8",
       "PeriodType": "ThreeMonths",
       "IsAudited": false,
       "IsRepresented": false,
@@ -181,7 +181,7 @@
       "PeriodStart": "2026-03-21",
       "SourcePayloadChecksum": "feature141-statement-fixture",
       "PublishedAt": "2026-07-22",
-      "LastSynchronizedAt": "2026-10-29T20:12:02.963024Z",
+      "LastSynchronizedAt": "2026-12-11T23:12:44.371206Z",
       "WarningsJson": "[]",
       "LogicalVendor": null,
       "SourceMode": null
@@ -190,7 +190,7 @@
   "expectedValue": 3753,
   "actualValue": 3753,
   "effectiveUnit": "IRRPerShare",
-  "finalPersianAnswer": "\u06A9\u06AF\u0647\u0631 \u062F\u0631 \u062F\u0648\u0631\u0647 \u0633\u0647\u200C\u0645\u0627\u0647\u0647 \u0645\u0646\u062A\u0647\u06CC \u0628\u0647 \u06F3\u06F1 \u062E\u0631\u062F\u0627\u062F \u06F1\u06F4\u06F0\u06F5\u060C \u0645\u0642\u062F\u0627\u0631 \u0645\u0627\u0644\u06CC \u06AF\u0632\u0627\u0631\u0634\u200C\u0634\u062F\u0647: \u06F3\u066C\u06F7\u06F5\u06F3 \u0631\u06CC\u0627\u0644 \u0628\u0647\u200C\u0627\u0632\u0627\u06CC \u0647\u0631 \u0633\u0647\u0645.\n\u0645\u0646\u0628\u0639: NoavaranCurrentApi.",
+  "finalPersianAnswer": "\u06A9\u06AF\u0647\u0631 \u062F\u0631 \u062F\u0648\u0631\u0647 \u0633\u0647\u200C\u0645\u0627\u0647\u0647 \u0645\u0646\u062A\u0647\u06CC \u0628\u0647 \u06F3\u06F1 \u062E\u0631\u062F\u0627\u062F \u06F1\u06F4\u06F0\u06F5\u060C \u0633\u0648\u062F \u0639\u0645\u0644\u06CC\u0627\u062A\u06CC \u0647\u0631 \u0633\u0647\u0645 \u0628\u0631 \u0627\u0633\u0627\u0633 \u0635\u0648\u0631\u062A \u0645\u0627\u0644\u06CC \u062C\u062F\u0627\u06AF\u0627\u0646\u0647: \u06F3\u066C\u06F7\u06F5\u06F3 \u0631\u06CC\u0627\u0644 \u0628\u0647\u200C\u0627\u0632\u0627\u06CC \u0647\u0631 \u0633\u0647\u0645.",
   "evidence": [
     {
       "Company": "\u06A9\u06AF\u0647\u0631",

@@ -197,11 +197,12 @@ public sealed class MajorShareholders181UseCaseTests
             outcomes.Add((await test.Cycle.RunDueSlotAsync("worker", default)).Outcome);
         }
 
+        // Change «no-trading-day-retries» (BUG-144): once Wednesday's lists are stored, Thursday evening and Friday do nothing.
         Assert.Equal(
             [ShareholderCycleOutcome.NoNewData, ShareholderCycleOutcome.NoNewData, ShareholderCycleOutcome.Ran,
-             ShareholderCycleOutcome.NoNewData, ShareholderCycleOutcome.NoNewData],
+             ShareholderCycleOutcome.Idle, ShareholderCycleOutcome.Idle],
             outcomes);
-        Assert.Equal(6, test.Runs.Rows.Count);
+        Assert.Equal(4, test.Runs.Rows.Count);
         Assert.Equal(2, test.Runs.Rows.Count(run => run.Status == ShareholderSyncStatus.Completed));
         Assert.Equal(4, test.Source.LatestReads.Count);    // two shares, two runs
     }
@@ -503,7 +504,7 @@ public sealed class MajorShareholders181UseCaseTests
         test.Source.NotOutYet.Clear();
         test.Source.DatedReads.Clear();
         var third = await test.Cycle.RunDueSlotAsync("worker", default);
-        Assert.Equal(ShareholderCycleOutcome.NoNewData, third.Outcome);
+        Assert.Equal(ShareholderCycleOutcome.Idle, third.Outcome);           // BUG-144: Saturday's session stored, chain idle
         Assert.Empty(test.Source.DatedReads);
     }
 
@@ -531,7 +532,7 @@ public sealed class MajorShareholders181UseCaseTests
         test.Clock.Now = DateTimeOffset.Parse("2026-12-05T20:31:00Z");   // Sunday 00:01
 
         Assert.Equal(1, at2300.Run!.Counts.Waiting);
-        Assert.Equal(ShareholderCycleOutcome.NoNewData, at2330.Outcome);   // BUG-138: 23:00 resolved nothing
+        Assert.Equal(ShareholderCycleOutcome.Idle, at2330.Outcome);   // BUG-138: 23:00 resolved nothing; BUG-144: no row
         Assert.Equal(ShareholderCycleOutcome.Idle, (await test.Cycle.RunDueSlotAsync("worker", default)).Outcome);
         Assert.Equal(DateTimeOffset.Parse("2026-12-06T15:30:00Z"), (await test.Queries.GetStatusAsync(default)).NextAttempt);
     }

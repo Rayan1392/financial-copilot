@@ -46,8 +46,70 @@ public static class SymbolCatalogMatcher
                     EntityResolutionMatchKinds.FuzzyCandidate,
                     item.Best.Key)).ToArray(),
                 normalized)
-            : new EntityResolutionResult.NotFound(normalized);
+            : new EntityResolutionResult.NotFound(normalized, TypedText(mention));
     }
+
+    /// <summary>BUG-145: the mention as the user wrote it, normalized letters and single spaces, for the reply only.</summary>
+    public static string TypedText(string? mention) => QueryNormalization.Normalize(mention);
+
+    /// <summary>
+    /// BUG-145: a mention of two to four words that is not a catalog key («اطلس نداره», «ماهانه فباهنر», «شگل نشون») is
+    /// tried by its contiguous sub-phrases, longest first, against exact catalog keys only (ticker, company name,
+    /// approved alias; never a contained name and never similarity). The first length with a match decides: one company
+    /// is Resolved, several are Ambiguous. Null when no sub-phrase is a key.
+    /// </summary>
+    public static EntityResolutionResult? MatchLeftoverWords(
+        SymbolCatalogSnapshot snapshot,
+        string? mention,
+        CanonicalEntityResolutionOptions options,
+        bool tiered)
+    {
+        var words = QueryNormalization.Normalize(mention)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length is < 2 or > MaxLeftoverWords || words.Any(GroupWords.Contains))
+            return null;
+
+        for (var length = words.Length - 1; length >= 1; length--)
+        {
+            var found = new List<KindMatch>();
+            for (var start = 0; start + length <= words.Length; start++)
+            {
+                var phrase = string.Join(' ', words.Skip(start).Take(length));
+                if (QueryNormalization.IsPresentationWord(phrase) || QueryNormalization.IsEntityDistractor(phrase))
+                    continue;
+                var identity = SymbolCatalogSnapshot.NormalizeIdentity(phrase);
+                if (identity.Length < MinimumLeftoverKeyLength)
+                    continue;
+                found.AddRange(tiered
+                    ? ExactMatchByProviderTier(snapshot, identity)
+                    : ExactMatch(snapshot.FindExact(identity)));
+            }
+
+            var distinct = found.DistinctBy(match => match.Entry.CanonicalId).ToArray();
+            if (distinct.Length == 1)
+                return ToResolved(distinct[0]);
+            if (distinct.Length > 1)
+                return ToAmbiguous(distinct, options.MaxCandidates);
+        }
+
+        return null;
+    }
+
+    /// <summary>BUG-145: a fixed rule keeps at most four company words (<c>OptionComparisonIntentRules.MaxCompanyTokens</c> and kin).</summary>
+    private const int MaxLeftoverWords = 4;
+
+    /// <summary>
+    /// BUG-145: a mention about a group, not a company («گروه خودرو», «صنعت سیمان», «شاخص کل»), is never narrowed to a
+    /// company whose ticker is one of its words («خودرو»); industry questions keep today's handling.
+    /// </summary>
+    private static readonly HashSet<string> GroupWords = new(StringComparer.Ordinal)
+    {
+        "گروه", "گروهی", "گروههای", "صنعت", "صنایع", "صنعتی", "همگروه", "همگروهی", "همگروهها", "بازار", "شاخص", "بورس", "فرابورس",
+        "industry", "sector", "group", "index", "market"
+    };
+
+    /// <summary>BUG-145: one-letter keys are never taken from a sentence.</summary>
+    private const int MinimumLeftoverKeyLength = 2;
 
     /// <summary>
     /// Resolved or Ambiguous when the mention equals a catalog key or is uniquely contained in one company's

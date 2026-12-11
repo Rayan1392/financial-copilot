@@ -37,9 +37,9 @@ Delivered as three PRs into develop, in this order (each releasable alone).
 
 ### PR 3 — symbol menu (frontend)
 
-- [ ] 3.1 `useSymbolAnswerScope` hook (pattern of `use-option-underlyings.ts`); `symbolAnalysisPrompts` takes the scope; new prompt id `fund-portfolio` («پرتفوی X»); fallback to today's items while loading/failed.
-- [ ] 3.2 Wire in `symbol-actions-menu.tsx` and `mobile/symbol-sheet.tsx`.
-- [ ] 3.3 CHANGELOG `[Unreleased]` Changed line (Persian) for the menu.
+- [x] 3.1 `useSymbolAnswerScope` hook (pattern of `use-option-underlyings.ts`); `symbolAnalysisPrompts` takes the scope; new prompt id `fund-portfolio` («پرتفوی X»); fallback to today's items while loading/failed.
+- [x] 3.2 Wire in `symbol-actions-menu.tsx` and `mobile/symbol-sheet.tsx`.
+- [x] 3.3 CHANGELOG `[Unreleased]` Changed line (Persian) for the menu.
 
 ## Tests
 

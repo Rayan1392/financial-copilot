@@ -17,6 +17,7 @@ import { symbolAnalysisPrompts, type SymbolPrompt } from "@/lib/chat/symbol-prom
 import { useFollowActions } from "@/lib/workspace/follow-actions";
 import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
 import { useListedOptions } from "@/lib/chat/use-option-underlyings";
+import { useSymbolAnswerScope } from "@/lib/chat/use-symbol-answer-scope";
 
 export interface SymbolSheetSubject {
   symbol: string;
@@ -40,6 +41,7 @@ const PROMPT_ICONS: Record<SymbolPrompt["id"], MobileIcon> = {
   "option-puts": ValuationGaugesIcon,
   "option-hedge": ValuationGaugesIcon,
   "major-shareholders": IndustryComparisonIcon,
+  "fund-portfolio": BalanceSheetIcon,
 };
 const chevron = <ChevronIcon className="size-4 text-muted-foreground" aria-hidden="true" />;
 
@@ -59,10 +61,16 @@ export function SymbolSheet({
   onAskOther: (symbol: string) => void;
 }) {
   const { unfollow, followBySymbol } = useFollowActions();
-  const { valuationGaugeCards, productionSalesTrend, majorShareholders, optionHedge } =
-    useChatCapabilityAvailability();
+  const {
+    valuationGaugeCards,
+    productionSalesTrend,
+    majorShareholders,
+    optionHedge,
+    fundPortfolio,
+  } = useChatCapabilityAvailability();
   const symbol = subject?.symbol ?? "";
   const listedOptions = useListedOptions(symbol);
+  const scope = useSymbolAnswerScope(symbol);
   const title = subject?.companyName ? `${symbol} · ${subject.companyName}` : symbol;
   const close = () => onOpenChange(false);
 
@@ -92,6 +100,8 @@ export function SymbolSheet({
               optionHedge: optionHedge && listedOptions.puts,
               productionSales: productionSalesTrend,
               majorShareholders,
+              fundPortfolio,
+              scope,
             }).map((prompt) => (
               <SheetAction
                 key={prompt.id}

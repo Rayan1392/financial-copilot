@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.96.0] - 2026-12-11
+
 ### Changed
 
 - بخش مدیریت: ابزار داخلی برای بارگذاری تاریخچهٔ روزانهٔ قیمت‌ها و شاخص‌ها از TSETMC (از ۱۳۹۵) که خارج از ساعت بازار و با اجرای آزمایشی اول کار می‌کند؛ مقدمهٔ بخش تحلیل تکنیکال. برای کاربران تغییری ندارد.
@@ -1362,7 +1364,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.95.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.96.0...develop
+[1.96.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.95.0...v1.96.0
 [1.95.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.94.0...v1.95.0
 [1.94.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.93.0...v1.94.0
 [1.93.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.92.0...v1.93.0

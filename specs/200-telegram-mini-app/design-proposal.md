@@ -1,10 +1,10 @@
 # Feature 200 — Sapio as a Telegram Mini App
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-11
 
 | | |
 |---|---|
-| **Status** | **Proposed — not approved.** Gate A pending. No user story, tasks or code before approval. |
+| **Status** | **Gate A: Approved by Kamran on 2026-12-11** (decision card «Approve recommended (A+B+link)», 19:31 UTC). Gate B pending (`tasks.md`). |
 | Feature folder | `specs/200-telegram-mini-app/` (provisional number; renumber at merge if taken) |
 | Layers / Area | backend, frontend, telegram-gateway (bot texts, menu button), ops · Authentication, Telegram, cross-cutting |
 | Priority / Complexity | P1 · L |
@@ -150,7 +150,8 @@ with no backend change**; it only needs the mini-app shell and onboarding text. 
    and `api.sapioai.ir` usually leaves through the user's VPN (a foreign IP). Earlier checks: prod answered from Linode
    (India) but not from US cloud ranges. A short probe (several foreign exits incl. Europe/US + Iran) is the first
    task; if foreign ranges are blocked by the host, the mini app cannot work for those users and this needs its own
-   decision (OQ-495).
+   decision (OQ-495). Owner, 2026-12-11: Iranian Telegram users also use a VPN, so this traffic does come
+   from foreign exits; the probe confirms the site answers them.
 2. **Telegram Web / Desktop iframe:** in web.telegram.org the app runs in a cross-site iframe; the `SameSite=Strict`
    refresh cookie is not sent, so the session lasts one access token. Option A re-signs in from initData on each open,
    which covers it; password users there re-enter the password after expiry. Documented, not fixed.

@@ -12,6 +12,8 @@ namespace FinancialCopilot.Domain.Financial.Shareholders;
 /// every interval until 24:00 Tehran of its day; the caller skips the follow-ups once a run of that moment completed.
 /// Change «partial-publication» (BUG-126, owner 2026-12-08): verify moments (default Sunday to Thursday 08:00) are slots
 /// too; at one of them the session the last run stored is read once more, after TSETMC has finished writing it.
+/// Change «no-trading-day-retries» (BUG-144, owner 2026-12-10): the caller skips any moment once the stored lists follow the
+/// latest closed session, so the Thursday and Friday moments only act while Wednesday's lists are missing.
 /// </summary>
 public sealed class ShareholderAttemptSchedule
 {
@@ -117,7 +119,10 @@ public sealed class ShareholderAttemptSchedule
             var moment = slotMoment;
             if (FollowUpInterval > TimeSpan.Zero && now < EndOfTehranDay(slotMoment))
                 moment = slotMoment + FollowUpInterval * FollowUpsSince(slotMoment, now);
-            if (moment > now - window && (latest is null || moment > latest.Moment))
+            // BUG-144: when a slot and another slot's follow-up fall on the same moment (Thursday 08:00 and the 08:00
+            // follow-up of Thursday 00:00), the moment is the slot's own, so a verify slot is seen as one.
+            if (moment > now - window &&
+                (latest is null || moment > latest.Moment || (moment == latest.Moment && moment == slotMoment)))
                 latest = new ShareholderAttempt(moment, slotMoment);
         }
 

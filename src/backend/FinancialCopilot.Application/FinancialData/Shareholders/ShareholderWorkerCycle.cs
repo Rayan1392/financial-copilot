@@ -95,10 +95,9 @@ public sealed class ShareholderWorkerCycle(
             var knowsSession = publication.AfterSession is not null;
             // BUG-138: a follow-up whose last run was itself a follow-up of this slot and resolved no share stops the chain;
             // the shares still waiting are left to the next session's read.
-            var idle = attempt.IsFollowUp && last is { Slot: { } previous } && previous > attempt.Slot &&
-                       last.Counts.Changed + last.Counts.Unchanged == 0;
-            onlyWaiting = !idle && knowsSession && attempt.IsFollowUp && last is { Counts.Waiting: > 0, Slot: { } lastSlot } &&
-                          lastSlot >= attempt.Slot && last.Publication!.PublishedFor == publication.PublishedFor;
+            var idle = ShareholderFollowUpRule.IsIdle(attempt, last);
+            onlyWaiting = knowsSession && ShareholderFollowUpRule.MayReadWaiting(attempt, last) &&
+                          last!.Publication!.PublishedFor == publication.PublishedFor;
             // Change «partial-publication» (BUG-126): at a verify moment, the session the last run stored is read once more,
             // all shares, now that TSETMC has finished writing it; a part list stored in the evening is replaced.
             if (!onlyWaiting && !idle && knowsSession && settings.Schedule.IsVerifySlot(attempt.Slot) &&

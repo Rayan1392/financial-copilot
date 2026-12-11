@@ -175,7 +175,8 @@ public sealed class MajorShareholders181PartialPublicationTests
         Assert.Equal((1, 1), (morning.Run!.Counts.Waiting, morning.Run.Counts.Empty));
         Assert.Equal(ShareholderCycleOutcome.Ran, first.Outcome);
         Assert.Equal((1, 1, 0), (first.Run!.Counts.Planned, first.Run.Counts.Waiting, first.Run.Counts.Empty));
-        Assert.Equal(ShareholderCycleOutcome.NoNewData, second.Outcome);
+        // BUG-144: with the session stored and the chain idle, the moment is not even recorded.
+        Assert.Equal(ShareholderCycleOutcome.Idle, second.Outcome);
         Assert.Equal(readsAfterFirst, test.Source.DatedReads.Count);
     }
 
@@ -196,7 +197,7 @@ public sealed class MajorShareholders181PartialPublicationTests
 
         Assert.Equal((2, 1, 1), (first.Run!.Counts.Planned, first.Run.Counts.Changed, first.Run.Counts.Waiting));
         Assert.Equal((ShareholderCycleOutcome.Ran, 1), (second.Outcome, second.Run!.Counts.Planned));
-        Assert.Equal(ShareholderCycleOutcome.NoNewData, third.Outcome);
+        Assert.Equal(ShareholderCycleOutcome.Idle, third.Outcome);           // BUG-144: idle chain, session stored
     }
 
     private static Setup MorningWithWaitingShares(params long[] waiting)

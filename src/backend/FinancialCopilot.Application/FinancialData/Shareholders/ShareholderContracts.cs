@@ -389,8 +389,9 @@ public sealed record ShareholderSyncSettings(
 
     /// <summary>
     /// Change «schedule-retry»: the scheduled moment the worker still has to handle now, if any — a due moment not yet
-    /// recorded, and for a follow-up only while no run of its slot has completed. The worker cycle, the backfill (which
-    /// steps aside for it) and the admin status all ask this one place.
+    /// recorded, and for a follow-up only while no run of its slot has completed. Change «no-trading-day-retries»: not when
+    /// the stored lists already follow the latest closed session (see <see cref="IsCaughtUpAsync"/>). The worker cycle, the
+    /// backfill (which steps aside for it) and the admin status all ask this one place.
     /// </summary>
     public async Task<ShareholderAttempt?> PendingAttemptAsync(
         IShareholderSyncRunStore runs, DateTimeOffset now, CancellationToken cancellationToken)
@@ -399,9 +400,10 @@ public sealed record ShareholderSyncSettings(
             Schedule.DueAttempt(now, CatchUpWindow) is not { } attempt ||
             await runs.IsSlotRecordedAsync(attempt.Moment, cancellationToken))
             return null;
-        return attempt.IsFollowUp && await runs.HasCompletedScheduledRunSinceAsync(attempt.Slot, cancellationToken)
-            ? null
-            : attempt;
+        if (attempt.IsFollowUp && await runs.HasCompletedScheduledRunSinceAsync(attempt.Slot, cancellationToken))
+            return null;
+        var last = await runs.GetLastCompletedAllSymbolsRunAsync(cancellationToken);
+        return await IsCaughtUpAsync(attempt, last, runs, cancellationToken) ? null : attempt;
     }
 
     /// <summary>Change «schedule-retry»: the next moment the worker will try: a pending follow-up, else the next slot.</summary>
@@ -409,10 +411,57 @@ public sealed record ShareholderSyncSettings(
         IShareholderSyncRunStore runs, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (!Enabled || !ScheduleEnabled) return null;
-        var next = Schedule.NextSlot(now);
-        return Schedule.NextFollowUp(now) is { } followUp && followUp.Moment < next &&
-               !await runs.HasCompletedScheduledRunSinceAsync(followUp.Slot, cancellationToken)
-            ? followUp.Moment
-            : next;
+        var last = await runs.GetLastCompletedAllSymbolsRunAsync(cancellationToken);
+        var from = now;
+        var limit = now.AddDays(8);
+        ShareholderAttempt candidate;
+        do
+        {
+            var next = Schedule.NextSlot(from);
+            candidate = Schedule.NextFollowUp(from) is { } followUp && followUp.Moment < next &&
+                        !await runs.HasCompletedScheduledRunSinceAsync(followUp.Slot, cancellationToken)
+                ? followUp
+                : new ShareholderAttempt(next, next);
+            if (!await IsCaughtUpAsync(candidate, last, runs, cancellationToken)) return candidate.Moment;
+            from = candidate.Moment;
+        } while (from < limit);
+
+        return candidate.Moment;
     }
+
+    /// <summary>
+    /// Change «no-trading-day-retries» (BUG-144, owner 2026-12-10): the stored lists already follow the latest session that
+    /// had closed at the moment, so nothing new can be published (Thursday and Friday after Wednesday's lists are stored).
+    /// A follow-up that would still re-read waiting shares of its slot's run, and a verify moment until the morning re-read
+    /// of the stored publication has completed, still run.
+    /// </summary>
+    private async Task<bool> IsCaughtUpAsync(
+        ShareholderAttempt attempt, ShareholderSyncRun? last, IShareholderSyncRunStore runs, CancellationToken cancellationToken)
+    {
+        if (last?.Publication is not { AfterSession: { } after } stored || after < TehranTradingSession.LatestClosedAt(attempt.Moment) ||
+            ShareholderFollowUpRule.MayReadWaiting(attempt, last))
+            return false;
+        return !Schedule.IsVerifySlot(attempt.Slot) || await runs.HasCompletedVerifyRunAsync(stored.PublishedFor, cancellationToken);
+    }
+}
+
+/// <summary>
+/// The follow-up rules on the last completed all-symbols run, shared by the worker cycle and the pending-moment check.
+/// </summary>
+public static class ShareholderFollowUpRule
+{
+    /// <summary>
+    /// BUG-138: the last run was itself a follow-up of this slot (its moment is after the slot) and resolved no share, so the
+    /// chain stops; the shares still waiting are left to the next session's read.
+    /// </summary>
+    public static bool IsIdle(ShareholderAttempt attempt, ShareholderSyncRun? last) =>
+        attempt.IsFollowUp && last is { Slot: { } previous } && previous > attempt.Slot &&
+        last.Counts.Changed + last.Counts.Unchanged == 0;
+
+    /// <summary>
+    /// Change «dated-daily-read»: a follow-up of the moment whose run left shares waiting may re-read only those, unless the
+    /// chain is idle.
+    /// </summary>
+    public static bool MayReadWaiting(ShareholderAttempt attempt, ShareholderSyncRun? last) =>
+        !IsIdle(attempt, last) && attempt.IsFollowUp && last is { Counts.Waiting: > 0, Slot: { } lastSlot } && lastSlot >= attempt.Slot;
 }

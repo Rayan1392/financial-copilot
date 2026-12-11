@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.94.0] - 2026-12-11
+
+### Changed
+
+- منوی نماد: برای صندوق‌ها فقط «پرتفوی X»، اختیار معامله (اگر دارد) و سهامداران عمده نشان داده می‌شود و گزینه‌های مخصوص شرکت‌ها (فروش ماهانه، صورت‌های مالی، مقایسه با صنعت و…) دیگر نمی‌آید. «مقایسه با صنعت» هم فقط برای سهم‌هایی می‌آید که P/E، P/S و قیمت تعادلی دارند.
+
 ## [1.93.0] - 2026-12-11
 
 ### Fixed
@@ -1346,7 +1352,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.93.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.94.0...develop
+[1.94.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.93.0...v1.94.0
 [1.93.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.92.0...v1.93.0
 [1.92.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.91.0...v1.92.0
 [1.91.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.90.0...v1.91.0

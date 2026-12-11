@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.95.0] - 2026-12-11
+
+### Changed
+
+- بخش مدیریت: ابزار داخلی و فقط‌خواندنی برای بررسی اینکه تاریخچه قیمت‌ها و شاخص‌ها از TSETMC تا چند سال قبل در دسترس است؛ مقدمه‌ای برای بخش تحلیل تکنیکال. برای کاربران تغییری ندارد.
+
 ## [1.94.0] - 2026-12-11
 
 ### Changed
@@ -1352,7 +1358,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.94.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.95.0...develop
+[1.95.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.94.0...v1.95.0
 [1.94.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.93.0...v1.94.0
 [1.93.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.92.0...v1.93.0
 [1.92.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.91.0...v1.92.0

@@ -1,6 +1,6 @@
 # Tasks: Feature 199 Phase 0 — Technical Analysis Data Foundation
 
-Status: Gate A: Approved by Kamran on 2026-12-11 — plan proposed, Gate B not approved
+Status: Gate B: Approved by Kamran on 2026-12-11
 
 ## Feature Folder
 
@@ -8,10 +8,10 @@ Status: Gate A: Approved by Kamran on 2026-12-11 — plan proposed, Gate B not a
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner (see `specs/FEATURE_DEVELOPMENT_WORKFLOW.md`, "Recording Approval").
+- [x] This file's `Status:` line records Gate B approval by the owner (see `specs/FEATURE_DEVELOPMENT_WORKFLOW.md`, "Recording Approval").
 - [ ] The features in `Depends On` are done (169, 177).
 - [ ] Read `user-story.md`, design §3, §4, §13, §13.1, and the F169 adjustment design §5.6.
-- [ ] OQ-485 (EOD book capture) answered — approving this plan at Gate B answers it "yes, in phase 0".
+- [x] OQ-485 (EOD book capture) answered — approving this plan at Gate B answers it "yes, in phase 0".
 
 ## Implementation Order and Checkpoints
 
@@ -20,8 +20,8 @@ the owner approves the depth.
 
 ### A. Probe (read-only)
 
-- [ ] A1. `TechnicalDataProbe` use case + admin endpoint: sample dates per quarter back to the earliest date that returns rows; flows 0–7 via `GetDailyTradesAsync`; `GetDailyIndicesAsync`; per year/flow rows, instruments, O/H/L completeness, errors; bounded calls, paced.
-- [ ] A2. Inspect the raw `Instrument` / `InstrumentsState` responses for a base-volume column; record the result in the report.
+- [x] A1. `TechnicalHistoryProbe` (was `TechnicalDataProbe`) use case + admin endpoint: sample dates per quarter back to the earliest date that returns rows; flows 0–7 via `GetDailyTradesAsync`; `GetDailyIndicesAsync`; per year/flow rows, instruments, O/H/L completeness, errors; bounded calls, paced.
+- [x] A2. Inspect the raw `Instrument` / `InstrumentsState` responses for a base-volume column; record the result in the report. (Column listing of `Instrument` flows 1–2, `InstrumentsState`, `StaticThresholds`; volume-named columns highlighted.)
 - [ ] A3. Run the probe on production (via the owner, admin endpoint) and send the report. **Checkpoint 1:** owner fixes the backfill start date (OQ-476).
 
 ### B. Storage, backfill and adjusted bars

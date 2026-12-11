@@ -56,6 +56,7 @@ import { Route as TelegramLinkConfirmRouteImport } from './routes/telegram.link.
 import { Route as MCThreadIdRouteImport } from './routes/m.c.$threadId'
 import { Route as MAccountProfileRouteImport } from './routes/m.account.profile'
 import { Route as MAccountMessagesRouteImport } from './routes/m.account.messages'
+import { Route as MAccountHelpRouteImport } from './routes/m.account.help'
 import { Route as MAccountAlertsRouteImport } from './routes/m.account.alerts'
 import { Route as AdminFundPortfolioFundIdRouteImport } from './routes/admin_.fund-portfolio.$fundId'
 import { Route as AdminDataStockmarketRouteImport } from './routes/admin_.data.stockmarket'
@@ -304,6 +305,11 @@ const MAccountMessagesRoute = MAccountMessagesRouteImport.update({
   path: '/account/messages',
   getParentRoute: () => MRoute,
 } as any)
+const MAccountHelpRoute = MAccountHelpRouteImport.update({
+  id: '/account/help',
+  path: '/account/help',
+  getParentRoute: () => MRoute,
+} as any)
 const MAccountAlertsRoute = MAccountAlertsRouteImport.update({
   id: '/account/alerts',
   path: '/account/alerts',
@@ -427,6 +433,7 @@ export interface FileRoutesByFullPath {
   '/admin/data/stockmarket': typeof AdminDataStockmarketRoute
   '/admin/fund-portfolio/$fundId': typeof AdminFundPortfolioFundIdRoute
   '/m/account/alerts': typeof MAccountAlertsRoute
+  '/m/account/help': typeof MAccountHelpRoute
   '/m/account/messages': typeof MAccountMessagesRoute
   '/m/account/profile': typeof MAccountProfileRoute
   '/m/c/$threadId': typeof MCThreadIdRoute
@@ -487,6 +494,7 @@ export interface FileRoutesByTo {
   '/admin/data/stockmarket': typeof AdminDataStockmarketRoute
   '/admin/fund-portfolio/$fundId': typeof AdminFundPortfolioFundIdRoute
   '/m/account/alerts': typeof MAccountAlertsRoute
+  '/m/account/help': typeof MAccountHelpRoute
   '/m/account/messages': typeof MAccountMessagesRoute
   '/m/account/profile': typeof MAccountProfileRoute
   '/m/c/$threadId': typeof MCThreadIdRoute
@@ -550,6 +558,7 @@ export interface FileRoutesById {
   '/admin_/data/stockmarket': typeof AdminDataStockmarketRoute
   '/admin_/fund-portfolio/$fundId': typeof AdminFundPortfolioFundIdRoute
   '/m/account/alerts': typeof MAccountAlertsRoute
+  '/m/account/help': typeof MAccountHelpRoute
   '/m/account/messages': typeof MAccountMessagesRoute
   '/m/account/profile': typeof MAccountProfileRoute
   '/m/c/$threadId': typeof MCThreadIdRoute
@@ -613,6 +622,7 @@ export interface FileRouteTypes {
     | '/admin/data/stockmarket'
     | '/admin/fund-portfolio/$fundId'
     | '/m/account/alerts'
+    | '/m/account/help'
     | '/m/account/messages'
     | '/m/account/profile'
     | '/m/c/$threadId'
@@ -673,6 +683,7 @@ export interface FileRouteTypes {
     | '/admin/data/stockmarket'
     | '/admin/fund-portfolio/$fundId'
     | '/m/account/alerts'
+    | '/m/account/help'
     | '/m/account/messages'
     | '/m/account/profile'
     | '/m/c/$threadId'
@@ -735,6 +746,7 @@ export interface FileRouteTypes {
     | '/admin_/data/stockmarket'
     | '/admin_/fund-portfolio/$fundId'
     | '/m/account/alerts'
+    | '/m/account/help'
     | '/m/account/messages'
     | '/m/account/profile'
     | '/m/c/$threadId'
@@ -1116,6 +1128,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MAccountMessagesRouteImport
       parentRoute: typeof MRoute
     }
+    '/m/account/help': {
+      id: '/m/account/help'
+      path: '/account/help'
+      fullPath: '/m/account/help'
+      preLoaderRoute: typeof MAccountHelpRouteImport
+      parentRoute: typeof MRoute
+    }
     '/m/account/alerts': {
       id: '/m/account/alerts'
       path: '/account/alerts'
@@ -1249,6 +1268,7 @@ interface MRouteChildren {
   MWatchlistRoute: typeof MWatchlistRoute
   MIndexRoute: typeof MIndexRoute
   MAccountAlertsRoute: typeof MAccountAlertsRoute
+  MAccountHelpRoute: typeof MAccountHelpRoute
   MAccountMessagesRoute: typeof MAccountMessagesRoute
   MAccountProfileRoute: typeof MAccountProfileRoute
   MCThreadIdRoute: typeof MCThreadIdRoute
@@ -1263,6 +1283,7 @@ const MRouteChildren: MRouteChildren = {
   MWatchlistRoute: MWatchlistRoute,
   MIndexRoute: MIndexRoute,
   MAccountAlertsRoute: MAccountAlertsRoute,
+  MAccountHelpRoute: MAccountHelpRoute,
   MAccountMessagesRoute: MAccountMessagesRoute,
   MAccountProfileRoute: MAccountProfileRoute,
   MCThreadIdRoute: MCThreadIdRoute,

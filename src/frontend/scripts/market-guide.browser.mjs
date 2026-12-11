@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { chromium, devices } from "playwright-core";
 import { createViteServer, startMockApi } from "./market-guide-browser-server.mjs";
 
-const guideTitle = "راهنمای تحلیل و رصد بازار";
+const guideTitle = "نمونه پرسش‌ها و پاسخ‌ها";
 const executablePath = [
   process.env.CHROME_PATH,
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -38,7 +38,10 @@ try {
   const homeLink = page.getByRole("link", { name: guideTitle });
   await homeLink.focus();
   await page.keyboard.press("Tab");
-  assert.equal(await page.getByLabel("ایمیل").evaluate((el) => el === document.activeElement), true);
+  assert.equal(
+    await page.getByLabel("ایمیل").evaluate((el) => el === document.activeElement),
+    true,
+  );
   assert.equal(await homeLink.evaluate((el) => el.closest("form")), null);
   await page.setViewportSize({ width: 320, height: 800 });
   const guidePosition = await homeLink.boundingBox();
@@ -156,7 +159,9 @@ try {
     const phone = await mobile.newPage();
     phone.setDefaultTimeout(60_000);
     await phone.goto(`${url}/m/account`, { waitUntil: "commit", timeout: 120_000 });
-    await phone.getByRole("link", { name: guideTitle }).tap();
+    // Feature 203: the guide sits on the «راهنما و پشتیبانی» page.
+    await phone.getByRole("link", { name: /راهنما و پشتیبانی/ }).tap();
+    await phone.getByRole("link", { name: new RegExp(guideTitle) }).tap();
     await waitForGuide(phone);
     await phone.waitForFunction(
       (color) => document.documentElement.classList.contains(color),
@@ -169,7 +174,10 @@ try {
       false,
     );
     await button(phone, "بزرگ‌نمایی").tap();
-    await phone.getByRole("dialog").getByRole("img").evaluate((image) => image.decode());
+    await phone
+      .getByRole("dialog")
+      .getByRole("img")
+      .evaluate((image) => image.decode());
     await button(phone, "اندازهٔ اصلی").tap();
     const pans = await phone.getByLabel("تصویر قابل پیمایش").evaluate((el) => {
       el.scrollBy({ left: -150, top: 150 });
@@ -185,8 +193,14 @@ try {
     );
     assert.equal(countQueries(), count);
 
-    await phone.goto(`${url}/market-guide?source=mobile&example=events`, { waitUntil: "commit", timeout: 120_000 });
-    await phone.waitForFunction((color) => document.documentElement.classList.contains(color), theme);
+    await phone.goto(`${url}/market-guide?source=mobile&example=events`, {
+      waitUntil: "commit",
+      timeout: 120_000,
+    });
+    await phone.waitForFunction(
+      (color) => document.documentElement.classList.contains(color),
+      theme,
+    );
     await button(phone, "باز کردن رویدادهای دیده‌بان").tap();
     await phone.waitForURL(
       (target) =>

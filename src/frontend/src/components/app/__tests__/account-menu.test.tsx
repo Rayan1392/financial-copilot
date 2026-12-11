@@ -69,11 +69,9 @@ describe("AccountMenu", () => {
       "href",
       "/telegram-link",
     );
-    // Feature 192: the support page.
-    expect(screen.getByRole("menuitem", { name: "پشتیبانی و ارتباط با ما" })).toHaveAttribute(
-      "href",
-      "/support?source=desktop",
-    );
+    // Feature 203: guides and support live in one «راهنما و پشتیبانی» sub-menu.
+    expect(screen.queryByRole("menuitem", { name: "پشتیبانی و ارتباط با ما" })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "راهنما و پشتیبانی" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "پنل مدیریت" })).not.toBeInTheDocument();
     expect(screen.getByText("۶۶۴ از ۲٬۶۰۰")).toBeInTheDocument();
     // The credit row leads to the account page (plan, expiry, purchases, top-up guidance).
@@ -85,6 +83,34 @@ describe("AccountMenu", () => {
 
     fireEvent.click(screen.getByRole("menuitem", { name: "خروج از حساب" }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  // Feature 203 FR-3: one sub-menu with the same groups as the phone hub; options, hedge and funds guides are new.
+  it("opens the «راهنما و پشتیبانی» sub-menu with every guide and support", async () => {
+    summary.mockResolvedValue({ unreadCount: 0 });
+    renderMenu();
+    await screen.findByTestId("router-ready");
+    fireEvent.keyDown(screen.getByRole("button", { name: "منوی حساب: حساب کاربری" }), {
+      key: "Enter",
+    });
+    const trigger = await screen.findByRole("menuitem", { name: "راهنما و پشتیبانی" });
+    fireEvent.keyDown(trigger, { key: "ArrowLeft" });
+
+    const expected: [string, string][] = [
+      ["راهنمای ساپیو", "/guide?source=desktop"],
+      ["نمونه پرسش‌ها و پاسخ‌ها", "/market-guide?source=desktop"],
+      ["راهنمای اختیار معامله", "/options-guide?source=desktop"],
+      ["راهنمای پوشش ریسک", "/hedge-guide"],
+      ["راهنمای انواع صندوق‌ها", "/funds-guide"],
+      ["پشتیبانی و ارتباط با ما", "/support?source=desktop"],
+    ];
+    for (const [name, href] of expected) {
+      expect(await screen.findByRole("menuitem", { name })).toHaveAttribute("href", href);
+    }
+    expect(screen.getByRole("group", { name: "شروع کار" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "آموزش بازار" })).toBeInTheDocument();
+    // Practice is off in this render.
+    expect(screen.queryByRole("menuitem", { name: "تمرین اختیار معامله" })).toBeNull();
   });
 
   it.each(["full", "rail"] as const)(

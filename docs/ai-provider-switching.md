@@ -146,3 +146,7 @@ admin endpoint changes with it.
 ## Adding Future Providers
 
 Add a new `IHostedAiModelTransport` or `IAiModelClient` implementation, map provider DTOs into `AiModelRequest`, `AiModelResult`, `AiToolCall`, and `AiExecutionUsageFacts`, then register it through DI with an `AiModelProviderDescriptor`. Do not introduce provider SDK types into Application, Billing, Scanner, or orchestration contracts.
+
+## Feature 201: egress tunnel
+
+Calls to foreign AI hosts (`api.openai.com`, `api.anthropic.com`) can leave the Iran server through the `ai-egress` SSH tunnel (`AI_EGRESS_PROXY_URL`). ArvanCloud stays direct. See `docs/deployment/ai-egress-tunnel.md`.

@@ -417,6 +417,11 @@ services:
         # Roll back: AI_MODEL_ROUTE_PROVIDER=OpenAI and `docker compose up -d api worker`.
         AiModelRoutes__Provider: "${AI_MODEL_ROUTE_PROVIDER:-OpenAI}"
         AiModelRoutes__FallbackEnabled: "${AI_MODEL_ROUTE_FALLBACK_ENABLED:-false}"
+        # Feature 201: foreign AI hosts leave through the ai-egress SSH tunnel when set (socks5://ai-egress:1080).
+        # Empty = direct (rollback: AI_EGRESS_PROXY_URL= and `docker compose up -d api worker`).
+        AiEgress__ProxyUrl: "${AI_EGRESS_PROXY_URL:-}"
+        AiEgress__Hosts: "${AI_EGRESS_HOSTS:-api.openai.com,api.anthropic.com}"
+        AiEgress__ConnectTimeoutSeconds: "${AI_EGRESS_CONNECT_TIMEOUT_SECONDS:-5}"
         # Feature 196: Semantic Intent Layer for option questions (Off | Shadow | Canary | Primary); Off = today's behaviour.
         SemanticIntent__Mode: "${SEMANTIC_INTENT_MODE:-Off}"
         SemanticIntent__CanaryPercent: "${SEMANTIC_INTENT_CANARY_PERCENT:-0}"
@@ -849,6 +854,29 @@ services:
       test: ["CMD", "dotnet", "FinancialCopilot.HedgeSolver.dll", "--healthcheck"]
       interval: 30s
       timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # Feature 201: SSH tunnel (SOCKS5 :1080) to the foreign host for calls to foreign AI providers. Not published on the
+  # host. Setup and rollback: docs/operations/ai-egress-tunnel.md. prod-deploy.sh starts it only when
+  # AI_EGRESS_PROXY_URL is set in .env.
+  ai-egress:
+    image: ${AI_EGRESS_IMAGE:-financial-copilot-ai-egress}:${IMAGE_TAG:-latest}
+    pull_policy: never
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      AI_EGRESS_SSH_HOST: ${AI_EGRESS_SSH_HOST:-}
+      AI_EGRESS_SSH_PORT: ${AI_EGRESS_SSH_PORT:-22}
+      AI_EGRESS_SSH_USER: ${AI_EGRESS_SSH_USER:-ai-tunnel}
+    volumes:
+      - ${AI_EGRESS_SECRETS_DIR:-/opt/sapio/secrets/ai-egress}:/keys:ro
+    cpus: 0.5
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "netstat -ltn | grep -q ':1080 '"]
+      interval: 30s
+      timeout: 5s
       retries: 3
       start_period: 20s
 

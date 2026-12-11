@@ -16,6 +16,11 @@ services:
       context: .
       dockerfile: docker/hedge-solver.Dockerfile
 
+  ai-egress:
+    build:
+      context: .
+      dockerfile: docker/ai-egress.Dockerfile
+
   frontend:
     build:
       context: .

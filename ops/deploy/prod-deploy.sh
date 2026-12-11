@@ -10,9 +10,11 @@
 # rolled back: migrations applied at API startup stay applied). postgres, redis, rabbitmq and the Telegram
 # gateway are never touched. The only file it edits is the IMAGE_TAG line of .env.
 #
-# The hedge solver service (Feature 188, OQ-412) is optional: the API falls back to its own solver without it. It is
-# built and recreated after the three services are healthy; a failed build or an unhealthy container is logged as a
-# warning and never fails or rolls back the deploy.
+# The optional services are built and recreated after the three services are healthy; a failed build or an unhealthy
+# container is logged as a warning and never fails or rolls back the deploy:
+# - hedge-solver (Feature 188, OQ-412): the API falls back to its own solver without it.
+# - ai-egress (Feature 201): the SSH tunnel for foreign AI providers; started only when AI_EGRESS_PROXY_URL is set in
+#   .env (the value is never printed). Without it, AI calls through the tunnel fail fast (and fall back when enabled).
 #
 # Output goes to the public Actions log: never print .env values, container logs or remote URLs here.
 
@@ -21,7 +23,7 @@ set -euo pipefail
 readonly COMPOSE_DIR="${FINANCIAL_COPILOT_COMPOSE_DIR:-/opt/sapio/financial-copilot}"
 readonly LOCK_FILE="/run/lock/financial-copilot-deploy.lock"
 readonly SERVICES=(api worker frontend)
-readonly OPTIONAL_SERVICES=(hedge-solver)
+readonly OPTIONAL_SERVICES=(hedge-solver ai-egress)
 readonly OPTIONAL_HEALTH_TIMEOUT_SECONDS=120
 readonly BUILD_FILES=(-f docker-compose.yml -f docker-compose.local-build.yml)
 readonly MIN_FREE_GB=4
@@ -41,6 +43,14 @@ free_gb() { df -BG --output=avail / | tail -1 | tr -dc '0-9'; }
 env_tag() { sed -n 's/^IMAGE_TAG=//p' .env | tail -1; }
 set_env_tag() { sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$1/" .env; }
 recreate() { docker compose up -d --no-deps "${SERVICES[@]}"; }
+ai_egress_enabled() { grep -Eq '^AI_EGRESS_PROXY_URL=.+' .env; }
+optional_fallback() {
+  case "$1" in
+    hedge-solver) echo "the API plans hedges in process" ;;
+    ai-egress) echo "AI calls through the tunnel fail fast (Arvan fallback only if enabled)" ;;
+    *) echo "the API works without it" ;;
+  esac
+}
 
 worker_state() {
   local id
@@ -113,11 +123,18 @@ done
 log "building ${SERVICES[*]} as $new_tag"
 IMAGE_TAG="$new_tag" docker compose "${BUILD_FILES[@]}" build "${SERVICES[@]}"
 
-optional_built=true
-if ! IMAGE_TAG="$new_tag" docker compose "${BUILD_FILES[@]}" build "${OPTIONAL_SERVICES[@]}"; then
-  optional_built=false
-  log "WARNING: ${OPTIONAL_SERVICES[*]} build failed; the API plans hedges in process until the next deploy"
-fi
+optional_ready=()
+for service in "${OPTIONAL_SERVICES[@]}"; do
+  if [[ "$service" == ai-egress ]] && ! ai_egress_enabled; then
+    log "ai-egress not configured (AI_EGRESS_PROXY_URL empty); skipping it"
+    continue
+  fi
+  if IMAGE_TAG="$new_tag" docker compose "${BUILD_FILES[@]}" build "$service"; then
+    optional_ready+=("$service")
+  else
+    log "WARNING: $service build failed; $(optional_fallback "$service") until the next deploy"
+  fi
+done
 
 # 5. Switch, verify, and roll the containers back if the new version is not healthy.
 set_env_tag "$new_tag"
@@ -133,16 +150,16 @@ if ! recreate || ! wait_healthy; then
 fi
 
 # 5b. The optional services: recreate and wait for their container healthcheck; failures are warnings only.
-if [[ "$optional_built" == true ]]; then
-  for service in "${OPTIONAL_SERVICES[@]}"; do
+if ((${#optional_ready[@]} > 0)); then
+  for service in "${optional_ready[@]}"; do
     if ! docker compose up -d --no-deps "$service"; then
-      log "WARNING: $service did not start; the API falls back to its own solver"
+      log "WARNING: $service did not start; $(optional_fallback "$service")"
       continue
     fi
     deadline=$((SECONDS + OPTIONAL_HEALTH_TIMEOUT_SECONDS))
     until [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$service")" 2>/dev/null)" == "healthy" ]]; do
       if ((SECONDS >= deadline)); then
-        log "WARNING: $service not healthy after ${OPTIONAL_HEALTH_TIMEOUT_SECONDS}s; the API falls back to its own solver"
+        log "WARNING: $service not healthy after ${OPTIONAL_HEALTH_TIMEOUT_SECONDS}s; $(optional_fallback "$service")"
         break
       fi
       sleep 5

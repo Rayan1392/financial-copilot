@@ -89,7 +89,11 @@ if (builder.Environment.IsDevelopment())
 builder.Host.UseSerilog((ctx, lc) => lc.ReadFrom.Configuration(ctx.Configuration));
 
 builder.Services.AddControllers();
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddCheck<FinancialCopilot.API.Health.AiEgressHealthCheck>(
+        FinancialCopilot.API.Health.AiEgressHealthCheck.Name,
+        tags: [FinancialCopilot.API.Health.AiEgressHealthCheck.Tag]);
+FinancialCopilot.Infrastructure.AI.Egress.AiEgressServiceCollectionExtensions.AddAiEgressMonitor(builder.Services);
 builder.Services.AddCors(options =>
 {
     var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
@@ -269,7 +273,15 @@ app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthorization();
 
-app.MapHealthChecks("/health");
+// Feature 201: /health stays the deploy gate (must be exactly "Healthy"); the AI tunnel has its own endpoint.
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = check => !check.Tags.Contains(FinancialCopilot.API.Health.AiEgressHealthCheck.Tag)
+});
+app.MapHealthChecks("/health/ai-egress", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains(FinancialCopilot.API.Health.AiEgressHealthCheck.Tag)
+});
 app.MapGet("/api/ui/v1/config", (IConfiguration configuration) =>
     Results.Ok(new
     {

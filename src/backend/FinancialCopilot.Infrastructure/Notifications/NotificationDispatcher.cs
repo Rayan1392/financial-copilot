@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using FinancialCopilot.Application.Notifications;
 using FinancialCopilot.Domain.Financial.Insights;
+using FinancialCopilot.Domain.Identity.Telegram;
 using FinancialCopilot.Domain.Notifications;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -180,8 +181,8 @@ public sealed class NotificationDispatcher(
                 return;
         }
 
-        var recipient = await recipients.ResolveTelegramAsync(actor, cancellationToken);
-        if (recipient is null)
+        var targets = await recipients.ResolveAsync(actor, cancellationToken);
+        if (targets.Count == 0)
         {
             await MarkTerminalAsync(row, NotificationIntentState.Suppressed,
                 NotificationSuppressionReason.MissingTelegramLink, now, total, cancellationToken);
@@ -190,14 +191,14 @@ public sealed class NotificationDispatcher(
         }
 
         if (row.BatchId is not null)
-            await DeliverBatchAsync(row, recipient.ChatId, total, cancellationToken);
+            await DeliverBatchAsync(row, targets, total, cancellationToken);
         else
-            await DeliverAsync([row], recipient.ChatId, Render(row), total, cancellationToken);
+            await DeliverAsync([row], targets, Render(row), total, cancellationToken);
     }
 
     private async Task DeliverBatchAsync(
         NotificationIntentRow claimed,
-        long chatId,
+        IReadOnlyList<MessengerNotificationRecipient> targets,
         MutableResult total,
         CancellationToken cancellationToken)
     {
@@ -223,7 +224,7 @@ public sealed class NotificationDispatcher(
         var content = new StringBuilder("Notification digest\n\n");
         foreach (var item in intents)
             content.AppendLine(Render(item)).AppendLine();
-        await DeliverAsync(intents, chatId, content.ToString().Trim(), total, cancellationToken);
+        await DeliverAsync(intents, targets, content.ToString().Trim(), total, cancellationToken);
         if (intents.All(item => item.Status == NotificationIntentState.Delivered.ToString()))
         {
             batch.Status = "Delivered";
@@ -232,18 +233,76 @@ public sealed class NotificationDispatcher(
         }
     }
 
+    /// <summary>
+    /// Feature 202: sends to each messenger in turn. Part keys carry the messenger (Telegram's are unchanged), so a
+    /// retry skips parts a messenger already received. A transient failure on any messenger retries the intent; a
+    /// permanent failure dead-letters it only when no messenger received it.
+    /// </summary>
     private async Task DeliverAsync(
         IReadOnlyCollection<NotificationIntentRow> intents,
-        long chatId,
+        IReadOnlyList<MessengerNotificationRecipient> targets,
         string message,
         MutableResult total,
         CancellationToken cancellationToken)
     {
+        NotificationTransportResult? permanentFailure = null;
+        var deliveredAnywhere = false;
+        foreach (var target in targets)
+        {
+            var result = await DeliverToAsync(intents, target, message, cancellationToken);
+            switch (result?.Outcome)
+            {
+                case NotificationTransportOutcome.RetryableFailure:
+                    await MarkRetryOrDeadLetterAsync(intents, result.ErrorCode ?? "Retryable",
+                        result.RedactedError ?? "Messenger delivery failed transiently.", result.RetryAfter,
+                        total, cancellationToken);
+                    return;
+                case NotificationTransportOutcome.PermanentFailure:
+                    permanentFailure = result;
+                    logger.LogWarning("Notification delivery to {Platform} failed permanently with {ErrorCode}.",
+                        target.Platform, result.ErrorCode);
+                    break;
+                default:
+                    deliveredAnywhere = true;
+                    break;
+            }
+        }
+
+        if (permanentFailure is not null && !deliveredAnywhere)
+        {
+            foreach (var intent in intents)
+                await MarkTerminalAsync(intent, NotificationIntentState.DeadLettered,
+                    NotificationSuppressionReason.PermanentTransportFailure, timeProvider.GetUtcNow(), total,
+                    cancellationToken, permanentFailure.ErrorCode, permanentFailure.RedactedError);
+            total.DeadLettered += intents.Count;
+            DeadLetters.Add(intents.Count, KeyValuePair.Create<string, object?>("reason", permanentFailure.ErrorCode));
+            return;
+        }
+
+        var deliveredAt = timeProvider.GetUtcNow();
+        foreach (var intent in intents)
+        {
+            await MarkTerminalAsync(intent, NotificationIntentState.Delivered,
+                NotificationSuppressionReason.None, deliveredAt, total, cancellationToken);
+            total.Delivered++;
+            Deliveries.Add(1, KeyValuePair.Create<string, object?>("event_type", intent.EventType));
+            DeliveryLatency.Record(Math.Max(0, (deliveredAt - intent.CreatedAtUtc).TotalMilliseconds));
+        }
+    }
+
+    /// <summary>Sends every part to one messenger; returns the failure that stopped it, or null when all parts arrived.</summary>
+    private async Task<NotificationTransportResult?> DeliverToAsync(
+        IReadOnlyCollection<NotificationIntentRow> intents,
+        MessengerNotificationRecipient target,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        var channel = target.Platform == MessengerPlatform.Telegram ? string.Empty : $"{target.Platform.ToStorage().ToUpperInvariant()}:";
         var parts = Split(message, Math.Clamp(_options.MessagePartLength, 500, 4_000));
         for (var partNumber = 1; partNumber <= parts.Count; partNumber++)
         {
             var partKeys = intents.ToDictionary(item => item.Id,
-                item => $"NOTIFY:{item.Id:N}:PART:{partNumber}");
+                item => $"NOTIFY:{item.Id:N}:{channel}PART:{partNumber}");
             var alreadyDelivered = await dbContext.NotificationDeliveryAttempts.AsNoTracking()
                 .Where(item => partKeys.Values.Contains(item.DeliveryPartKey) && item.Status == "Delivered")
                 .Select(item => item.DeliveryPartKey).ToArrayAsync(cancellationToken);
@@ -257,8 +316,9 @@ public sealed class NotificationDispatcher(
             var attempts = new List<NotificationDeliveryAttemptRow>();
             foreach (var intent in intents.Where(item => !alreadyDelivered.Contains(partKeys[item.Id], StringComparer.Ordinal)))
             {
+                var partKey = partKeys[intent.Id];
                 var number = await dbContext.NotificationDeliveryAttempts.CountAsync(
-                    item => item.NotificationIntentId == intent.Id && item.PartNumber == partNumber,
+                    item => item.NotificationIntentId == intent.Id && item.DeliveryPartKey == partKey,
                     cancellationToken) + 1;
                 var attempt = new NotificationDeliveryAttemptRow
                 {
@@ -274,8 +334,8 @@ public sealed class NotificationDispatcher(
             await dbContext.SaveChangesAsync(cancellationToken);
 
             var providerStarted = timeProvider.GetTimestamp();
-            var result = await telegram.SendAsync(chatId, parts[partNumber - 1],
-                intents.Count == 1 ? partKeys[intents.First().Id] : $"BATCH:{intents.First().BatchId:N}:PART:{partNumber}",
+            var result = await telegram.SendAsync(target.Platform, target.ChatId, parts[partNumber - 1],
+                intents.Count == 1 ? partKeys[intents.First().Id] : $"BATCH:{intents.First().BatchId:N}:{channel}PART:{partNumber}",
                 cancellationToken);
             ProviderLatency.Record(timeProvider.GetElapsedTime(providerStarted).TotalMilliseconds);
             foreach (var attempt in attempts)
@@ -289,34 +349,13 @@ public sealed class NotificationDispatcher(
             }
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            if (result.Outcome == NotificationTransportOutcome.RetryableFailure)
+            if (result.Outcome != NotificationTransportOutcome.Delivered)
             {
-                await MarkRetryOrDeadLetterAsync(intents, result.ErrorCode ?? "Retryable",
-                    result.RedactedError ?? "Telegram delivery failed transiently.", result.RetryAfter,
-                    total, cancellationToken);
-                return;
-            }
-            if (result.Outcome == NotificationTransportOutcome.PermanentFailure)
-            {
-                foreach (var intent in intents)
-                    await MarkTerminalAsync(intent, NotificationIntentState.DeadLettered,
-                        NotificationSuppressionReason.PermanentTransportFailure, timeProvider.GetUtcNow(), total,
-                        cancellationToken, result.ErrorCode, result.RedactedError);
-                total.DeadLettered += intents.Count;
-                DeadLetters.Add(intents.Count, KeyValuePair.Create<string, object?>("reason", result.ErrorCode));
-                return;
+                return result;
             }
         }
 
-        var deliveredAt = timeProvider.GetUtcNow();
-        foreach (var intent in intents)
-        {
-            await MarkTerminalAsync(intent, NotificationIntentState.Delivered,
-                NotificationSuppressionReason.None, deliveredAt, total, cancellationToken);
-            total.Delivered++;
-            Deliveries.Add(1, KeyValuePair.Create<string, object?>("event_type", intent.EventType));
-            DeliveryLatency.Record(Math.Max(0, (deliveredAt - intent.CreatedAtUtc).TotalMilliseconds));
-        }
+        return null;
     }
 
     private async Task MarkRetryOrDeadLetterAsync(

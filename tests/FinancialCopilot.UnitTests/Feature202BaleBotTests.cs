@@ -140,6 +140,105 @@ public sealed class Feature202BaleBotTests
             FinancialCopilot.Infrastructure.Authentication.TelegramAiAssistantAdapter.LocalizeForBale("برای اتصال حساب تلگرام به ربات"));
     }
 
+    [Fact]
+    public async Task Second_messenger_starts_with_alerts_off_and_takes_over_when_the_first_is_unlinked()
+    {
+        await using var db = CreateDb();
+        var user = WebUser();
+        var adapter = new CurrentActor(ActorType.ApiClient, Guid.NewGuid(), user.TenantId, AuthenticationMode.ApiClient, ApiClientId: Guid.NewGuid());
+        var telegram = LinkService(db, MessengerPlatform.Telegram);
+        var bale = LinkService(db, MessengerPlatform.Bale);
+        await LinkAsync(telegram, user, adapter, 10);
+        await LinkAsync(bale, user, adapter, 20);
+
+        Assert.True(db.TelegramAccountLinks.Single(row => row.Platform == "Telegram").NotificationsEnabled);
+        Assert.False(db.TelegramAccountLinks.Single(row => row.Platform == "Bale").NotificationsEnabled);
+
+        await telegram.UnlinkAsync(user, "unlink", CancellationToken.None);
+
+        Assert.True(db.TelegramAccountLinks.Single(row => row.Platform == "Bale" && row.RevokedAtUtc == null).NotificationsEnabled);
+    }
+
+    [Fact]
+    public async Task Alert_recipients_are_the_enabled_links_of_messengers_that_are_on()
+    {
+        await using var db = CreateDb();
+        var actorId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        db.TelegramAccountLinks.AddRange(
+            Link(actorId, tenantId, "Telegram", 11, notifications: true),
+            Link(actorId, tenantId, "Bale", 22, notifications: true));
+        await db.SaveChangesAsync();
+        var actor = new FinancialCopilot.Application.Notifications.NotificationActor(tenantId, actorId, "User");
+
+        var whileOff = await new FinancialCopilot.Infrastructure.Notifications.NotificationRecipientResolver(db, new MessengerAvailability(false))
+            .ResolveAsync(actor, CancellationToken.None);
+        var whileOn = await new FinancialCopilot.Infrastructure.Notifications.NotificationRecipientResolver(db, new MessengerAvailability(true))
+            .ResolveAsync(actor, CancellationToken.None);
+
+        Assert.Equal([MessengerPlatform.Telegram], whileOff.Select(item => item.Platform));
+        Assert.Equal([(MessengerPlatform.Telegram, 11L), (MessengerPlatform.Bale, 22L)], whileOn.Select(item => (item.Platform, item.ChatId)));
+        db.TelegramAccountLinks.Single(row => row.Platform == "Telegram").NotificationsEnabled = false;
+        await db.SaveChangesAsync();
+        var baleOnly = await new FinancialCopilot.Infrastructure.Notifications.NotificationRecipientResolver(db, new MessengerAvailability(true))
+            .ResolveAsync(actor, CancellationToken.None);
+        Assert.Equal([MessengerPlatform.Bale], baleOnly.Select(item => item.Platform));
+    }
+
+    [Fact]
+    public async Task Messengers_page_lists_bale_only_while_on_and_switches_alerts_of_a_linked_messenger()
+    {
+        await using var db = CreateDb();
+        var user = WebUser();
+        db.TelegramAccountLinks.Add(Link(user.ActorId, user.TenantId, "Telegram", 11, notifications: true));
+        await db.SaveChangesAsync();
+
+        var off = await Connections(db, baleEnabled: false).GetMineAsync(user, CancellationToken.None);
+        var on = Connections(db, baleEnabled: true);
+        var view = await on.GetMineAsync(user, CancellationToken.None);
+
+        Assert.False(off.BaleEnabled);
+        Assert.Equal(["telegram"], off.Messengers.Select(item => item.Platform));
+        Assert.Equal(["telegram", "bale"], view.Messengers.Select(item => item.Platform));
+        Assert.True(view.Messengers[0].Linked);
+        Assert.False(view.Messengers[1].Linked);
+        Assert.Equal("https://ble.ir/SapioBot", view.Messengers[1].BotUrl);
+        Assert.Equal(MessengerNotificationsUpdateOutcome.NotLinked,
+            await on.SetNotificationsAsync(user, MessengerPlatform.Bale, true, CancellationToken.None));
+        Assert.Equal(MessengerNotificationsUpdateOutcome.Updated,
+            await on.SetNotificationsAsync(user, MessengerPlatform.Telegram, false, CancellationToken.None));
+        Assert.False(db.TelegramAccountLinks.Single().NotificationsEnabled);
+    }
+
+    private static async Task LinkAsync(TelegramLinkService service, CurrentActor user, CurrentActor adapter, long messengerUserId)
+    {
+        var challenge = await service.CreateWebChallengeAsync(user, $"c{messengerUserId}", CancellationToken.None);
+        var token = challenge.Code ?? challenge.DeepLink[(challenge.DeepLink.IndexOf("link_", StringComparison.Ordinal) + 5)..];
+        var result = await service.ConfirmFromTelegramAsync(
+            adapter, token, new TelegramIdentity(messengerUserId, messengerUserId, null), messengerUserId, $"l{messengerUserId}", CancellationToken.None);
+        Assert.Equal(TelegramLinkOutcome.Linked, result.Outcome);
+    }
+
+    private static TelegramAccountLinkRow Link(Guid actorId, Guid tenantId, string platform, long chatId, bool notifications) => new()
+    {
+        Id = Guid.NewGuid(),
+        Platform = platform,
+        ActorId = actorId,
+        TenantId = tenantId,
+        TelegramUserId = chatId,
+        TelegramChatId = chatId,
+        LinkedAtUtc = DateTimeOffset.UtcNow,
+        LastVerifiedAtUtc = DateTimeOffset.UtcNow,
+        NotificationsEnabled = notifications
+    };
+
+    private static MessengerConnections Connections(AuthDbContext db, bool baleEnabled) => new(
+        db,
+        new MessengerAvailability(baleEnabled),
+        Options.Create(new TelegramLinkOptions { BotUsername = "financialcopilot_bot" }),
+        Options.Create(new BaleOptions()),
+        NullLogger<MessengerConnections>.Instance);
+
     private static TelegramLinkService LinkService(AuthDbContext db, MessengerPlatform platform, bool deepLink = false) =>
         new(
             db,

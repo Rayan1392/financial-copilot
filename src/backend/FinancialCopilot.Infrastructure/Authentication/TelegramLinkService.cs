@@ -204,6 +204,7 @@ public sealed class TelegramLinkService(
 
         link.RevokedAtUtc = now;
         link.LastVerifiedAtUtc = now;
+        await KeepAlertsOnRemainingMessengerAsync(actor.ActorId, actor.TenantId, cancellationToken);
         AddAudit(actor.ActorId, actor.TenantId, link.TelegramUserId, TelegramLinkAuditAction.Unlinked, now, correlationId);
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Telegram link revoked for actor {ActorId} with correlation {CorrelationId}.", actor.ActorId, correlationId);
@@ -249,6 +250,7 @@ public sealed class TelegramLinkService(
 
         link.RevokedAtUtc = now;
         link.LastVerifiedAtUtc = now;
+        await KeepAlertsOnRemainingMessengerAsync(link.ActorId, link.TenantId, cancellationToken);
         AddAudit(
             link.ActorId,
             link.TenantId,
@@ -320,6 +322,7 @@ public sealed class TelegramLinkService(
             ActorId = actor.ActorId,
             TenantId = actor.TenantId,
             TelegramUserId = telegramIdentity.TelegramUserId,
+            NotificationsEnabled = !await HasOtherMessengerLinkAsync(actor.ActorId, actor.TenantId, cancellationToken),
             TelegramChatId = telegramIdentity.TelegramChatId,
             Username = NormalizeUsername(telegramIdentity.Username),
             LinkedAtUtc = now,
@@ -343,9 +346,7 @@ public sealed class TelegramLinkService(
     }
 
     /// <summary>The configured bot's public address; the single place it is built (deep links append to it).</summary>
-    private string BotUrl() => IsBale
-        ? $"https://ble.ir/{Bale.AccountLinking.BotUsername.Trim().TrimStart('@')}"
-        : $"https://t.me/{options.Value.BotUsername.Trim().TrimStart('@')}";
+    private string BotUrl() => MessengerBotUrls.For(platform, options.Value, Bale);
 
     public async Task<CurrentActor?> ResolveActorAsync(long telegramUserId, CancellationToken cancellationToken)
     {
@@ -437,6 +438,7 @@ public sealed class TelegramLinkService(
             Platform = platformValue,
             ActorId = actorId.Value,
             TenantId = tenantId,
+            NotificationsEnabled = !await HasOtherMessengerLinkAsync(actorId.Value, tenantId, cancellationToken),
             TelegramUserId = identity.TelegramUserId,
             TelegramChatId = identity.TelegramChatId,
             Username = NormalizeUsername(identity.Username),
@@ -461,6 +463,27 @@ public sealed class TelegramLinkService(
         {
             if (transaction is not null) await transaction.RollbackAsync(cancellationToken);
             return new TelegramLinkResult(TelegramLinkOutcome.Conflict, null);
+        }
+    }
+
+    /// <summary>Feature 202 (OQ-504): alerts start on only for the first messenger an account links.</summary>
+    private Task<bool> HasOtherMessengerLinkAsync(Guid actorId, Guid tenantId, CancellationToken cancellationToken) =>
+        dbContext.TelegramAccountLinks.AnyAsync(
+            row => row.ActorId == actorId && row.TenantId == tenantId && row.RevokedAtUtc == null && row.Platform != platformValue,
+            cancellationToken);
+
+    /// <summary>
+    /// Feature 202: after an unlink, if the account's remaining messenger has alerts off and no messenger has them on,
+    /// turn them on there so unlinking one messenger never silently stops every alert.
+    /// </summary>
+    private async Task KeepAlertsOnRemainingMessengerAsync(Guid actorId, Guid tenantId, CancellationToken cancellationToken)
+    {
+        var remaining = await dbContext.TelegramAccountLinks
+            .Where(row => row.ActorId == actorId && row.TenantId == tenantId && row.RevokedAtUtc == null && row.Platform != platformValue)
+            .ToListAsync(cancellationToken);
+        if (remaining.Count > 0 && remaining.All(row => !row.NotificationsEnabled))
+        {
+            remaining.OrderBy(row => row.LinkedAtUtc).First().NotificationsEnabled = true;
         }
     }
 

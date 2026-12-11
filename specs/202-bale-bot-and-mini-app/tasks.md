@@ -40,9 +40,9 @@ Status: Gate A: Approved by Kamran on 2026-12-11 (decision card «Approve with r
 
 ### 3. PR 3 — Notifications per messenger
 
-- [ ] 3.1 Per-messenger notification preference (table or link column, see user-story) + defaults (first linked on, second off).
-- [ ] 3.2 Dispatcher sends to each enabled linked messenger through its transport; suppression reasons per platform; tests for both, one, none.
-- [ ] 3.3 `GET api/v1/messengers/me`, `PUT api/v1/messengers/{platform}/notifications`.
+- [x] 3.1 (Column `NotificationsEnabled` on `auth_telegram_account_links`, migration `Feature202MessengerNotifications`, existing rows on. Also: unlinking one messenger turns alerts on for the remaining one when none is on, so unlinking never silently stops all alerts.) Per-messenger notification preference (table or link column, see user-story) + defaults (first linked on, second off).
+- [x] 3.2 (Part keys `NOTIFY:<id>:PART:<n>` unchanged for Telegram, `NOTIFY:<id>:BALE:PART:<n>` for Bale; a transient failure retries the intent and skips parts already delivered; a permanent failure dead-letters only when no messenger received it; Bale texts through `BaleMarkdown.FromPlain`; monthly-alert audience "linked" = any messenger with alerts on.) Dispatcher sends to each enabled linked messenger through its transport; suppression reasons per platform; tests for both, one, none.
+- [x] 3.3 (`MessengersController`; Bale listed only while on; PUT answers 404 for a messenger that is not linked or is off.) `GET api/v1/messengers/me`, `PUT api/v1/messengers/{platform}/notifications`.
 
 ### 4. PR 4 — Bale Mini App
 

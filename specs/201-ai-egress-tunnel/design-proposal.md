@@ -2,7 +2,7 @@
 
 **Status: Proposed — not approved (Gate A pending)**
 
-## Feature Folder   `200-ai-egress-tunnel`
+## Feature Folder   `201-ai-egress-tunnel`
 ## Layers / Area    backend|ops · AI
 ## Priority         P0 (prod AI answers fail with OpenAI's country block)
 ## Complexity       M

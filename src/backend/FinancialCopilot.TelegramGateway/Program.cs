@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
+// Bot API request URLs carry the bot token (Telegram and Bale, Feature 202): never log HttpClient requests for them.
+builder.Logging.AddFilter("System.Net.Http.HttpClient.TelegramGateway.Telegram", LogLevel.Warning);
+builder.Logging.AddFilter("System.Net.Http.HttpClient.TelegramGateway.Bale", LogLevel.Warning);
 builder.Services.AddHttpClient();
 builder.Services.AddRateLimiter(options =>
 {

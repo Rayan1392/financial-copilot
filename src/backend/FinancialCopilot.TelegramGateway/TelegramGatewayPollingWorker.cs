@@ -11,6 +11,8 @@ public sealed class TelegramGatewayPollingWorker(
     ILogger<TelegramGatewayPollingWorker> logger) : BackgroundService
 {
     private readonly TelegramGatewaySettings settings = options.Value;
+
+    private string CorrelationPrefix => FinancialCopilot.Domain.Identity.Telegram.MessengerPlatforms.Key(settings.MessengerPlatform);
     private long offset;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -116,6 +118,13 @@ public sealed class TelegramGatewayPollingWorker(
             return UpdateCompletion.Complete;
         }
 
+        if (update.ChannelPost is not null && settings.IsBale)
+        {
+            // Feature 202: channel posts feed Noavaran monthly reports from Telegram only.
+            LogUnsupported(update.UpdateId, "channel posts are ignored on Bale");
+            return UpdateCompletion.Complete;
+        }
+
         if (update.ChannelPost is { Chat: { } channel } channelPost)
         {
             if (!string.Equals(channel.Type, "channel", StringComparison.OrdinalIgnoreCase) ||
@@ -198,7 +207,7 @@ public sealed class TelegramGatewayPollingWorker(
                         update.UpdateId,
                         outcome);
                 }
-                await telegram.SendMessageAsync(chat.Id, LinkOutcomeText(outcome), null, null, cancellationToken);
+                await telegram.SendMessageAsync(chat.Id, Localize(LinkOutcomeText(outcome)), null, null, cancellationToken);
                 return UpdateCompletion.Complete;
             }
 
@@ -211,7 +220,7 @@ public sealed class TelegramGatewayPollingWorker(
                         cancellationToken)
                         ? "اتصال این حساب تلگرام به ساپیو قطع شد. برای اتصال دوباره، در سایت به صفحهٔ «اتصال حساب تلگرام» بروید و یک پیوند تازه بسازید."
                         : LinkOutcomeText(TelegramLinkConfirmOutcome.Unavailable);
-                await telegram.SendMessageAsync(chat.Id, text, null, null, cancellationToken);
+                await telegram.SendMessageAsync(chat.Id, Localize(text), null, null, cancellationToken);
                 return UpdateCompletion.Complete;
             }
 
@@ -232,7 +241,7 @@ public sealed class TelegramGatewayPollingWorker(
                         message.Text.Trim(),
                         from.LanguageCode ?? "fa-IR",
                         DateTimeOffset.FromUnixTimeSeconds(message.Date),
-                        $"telegram:{update.UpdateId}"),
+                        $"{CorrelationPrefix}:{update.UpdateId}"),
                     cancellationToken);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -298,7 +307,7 @@ public sealed class TelegramGatewayPollingWorker(
                         null,
                         callbackFrom.LanguageCode ?? "fa-IR",
                         DateTimeOffset.UtcNow,
-                        $"telegram:{update.UpdateId}"),
+                        $"{CorrelationPrefix}:{update.UpdateId}"),
                     cancellationToken);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -429,6 +438,10 @@ public sealed class TelegramGatewayPollingWorker(
                 exception.GetType().Name);
         }
     }
+
+    /// <summary>Feature 202: the gateway's own fixed texts name the messenger; Bale calls a bot «بازو».</summary>
+    private string Localize(string text) =>
+        settings.IsBale ? text.Replace("تلگرام", "بله", StringComparison.Ordinal).Replace("ربات", "بازو", StringComparison.Ordinal) : text;
 
     private static string LinkOutcomeText(TelegramLinkConfirmOutcome outcome) => outcome switch
     {

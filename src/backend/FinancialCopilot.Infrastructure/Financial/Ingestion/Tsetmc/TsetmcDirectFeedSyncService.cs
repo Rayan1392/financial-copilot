@@ -895,7 +895,7 @@ public sealed class TsetmcDirectFeedSyncService(
         new(0, 0, 0, BitConverter.GetBytes(insCode).Concat(new byte[8]).Take(8).ToArray());
 
     private static Guid BuildDailyTradeGuid(long insCode, DateOnly date) =>
-        GuidFromLongs(insCode, date.DayNumber);
+        TsetmcDailyTradeIds.For(insCode, date);
 
     private static Guid BuildIntradayTradeGuid(long insCode, DateOnly date, TimeOnly time) =>
         GuidFromLongs(insCode, (long)date.DayNumber * 100000 + time.Hour * 3600 + time.Minute * 60 + time.Second);

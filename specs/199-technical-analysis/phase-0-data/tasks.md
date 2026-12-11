@@ -22,12 +22,14 @@ the owner approves the depth.
 
 - [x] A1. `TechnicalHistoryProbe` (was `TechnicalDataProbe`) use case + admin endpoint: sample dates per quarter back to the earliest date that returns rows; flows 0–7 via `GetDailyTradesAsync`; `GetDailyIndicesAsync`; per year/flow rows, instruments, O/H/L completeness, errors; bounded calls, paced.
 - [x] A2. Inspect the raw `Instrument` / `InstrumentsState` responses for a base-volume column; record the result in the report. (Column listing of `Instrument` flows 1–2, `InstrumentsState`, `StaticThresholds`; volume-named columns highlighted.)
-- [ ] A3. Run the probe on production (via the owner, admin endpoint) and send the report. **Checkpoint 1:** owner fixes the backfill start date (OQ-476).
+- [x] A3. Run the probe on production (via the owner, admin endpoint) and send the report. **Checkpoint 1:** owner fixes the backfill start date (OQ-476). Done 2026-12-11: probe ran on prod (393 calls); owner chose 1395 (2016-03-20); flows 1,2,3,4,6,7 only.
 
 ### B. Storage, backfill and adjusted bars
 
-- [ ] B1. Migration in `FinancialIngestionDbContext`: `AdjustedDailyBars`, `DailyBarRevisions`, `EndOfDayBestLimits`, `InstrumentIdentityLinks`, `TechnicalUniverseMemberships`, `HistoricalBackfillRuns` (+ `InstrumentBaseVolumes` only if A2 found a source). EF configurations and indexes per user story.
-- [ ] B2. `HistoricalDailyBackfill` job: cursor per kind, dry-run, pacing, max calls per run, yields to the live feed, no overwrite, discrepancy log, holiday detection; admin start/status endpoints; one run at a time.
+- [~] B1. Migration in `FinancialIngestionDbContext`: `AdjustedDailyBars`, `DailyBarRevisions`, `EndOfDayBestLimits`, `InstrumentIdentityLinks`, `TechnicalUniverseMemberships`, `HistoricalBackfillRuns` (+ `InstrumentBaseVolumes` only if A2 found a source). EF configurations and indexes per user story.
+  - [x] B1a (2026-12-11, migration `Feature199TechnicalBackfill`): `HistoricalBackfillRuns`, `HistoricalBackfillDiscrepancies`, `HistoricalOrphanDailyBars`, `MarketCalendarDays`. The other tables come with B3–B11.
+- [x] B2. `HistoricalDailyBackfill` job: cursor per kind, dry-run, pacing, max calls per run, yields to the live feed, no overwrite, discrepancy log, holiday detection; admin start/status endpoints; one run at a time.
+  Done 2026-12-11: `TsetmcHistoricalBackfillService` + Worker `HistoricalBackfillWorker`, admin `POST/GET/DELETE api/v1/admin/technical-data/backfill[/{id}]`. Deviations, see user story Assumptions: unknown InsCodes go to `HistoricalOrphanDailyBars` instead of catalog stubs; flows from config (default 1,2,3,4,6,7 per the probe); a date is all-or-nothing and is retried, then listed as failed.
 - [ ] B3. Domain: `OhlcvBar` value object (raw + adjusted fields, validation), `BarFactFlags` / `BarDefectFlags`, flag rules (§4.2–§4.5) as pure functions; band-in-force config type.
 - [ ] B4. Domain: extend `BackwardAdjustment` to adjust open/high/low/close/last with the same factor; volume rule by `TotalShares` change; `volume-unadjusted` window.
 - [ ] B5. `AdjustedDailyBarBuilder` (application) + store: build per instrument, `DataVersion` hash, generations, rebuild on new/changed `PriceAdjustmentEvents` or bar revision; bar revisions recorded instead of overwrites.

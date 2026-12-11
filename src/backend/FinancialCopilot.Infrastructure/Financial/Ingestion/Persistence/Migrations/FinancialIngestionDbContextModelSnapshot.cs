@@ -3338,6 +3338,244 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.ToTable("FundamentalIndexCatchUpRuns", (string)null);
                 });
 
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.HistoricalBackfillDiscrepancyRow", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ExistingProvider")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<long>("InsCode")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("ProviderValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("StoredValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateOnly>("TradingDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId", "TradingDate");
+
+                    b.ToTable("HistoricalBackfillDiscrepancies", (string)null);
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.HistoricalBackfillRunRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Calls")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("CancelRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CancelRequestedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int>("CurrentDateAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("Cursor")
+                        .HasColumnType("date");
+
+                    b.Property<int>("DatesProcessed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Discrepancies")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("DryRun")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("FailedDateList")
+                        .IsRequired()
+                        .HasMaxLength(2400)
+                        .HasColumnType("character varying(2400)");
+
+                    b.Property<int>("FailedDates")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Holidays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("IndexRowsExisting")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("IndexRowsFetched")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("IndexRowsInserted")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OrphanRows")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTimeOffset?>("RetryAfter")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TradeRowsExisting")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TradeRowsFetched")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TradeRowsInserted")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TradingDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Active")
+                        .IsUnique()
+                        .HasFilter("\"Active\"");
+
+                    b.HasIndex("RequestedAt");
+
+                    b.ToTable("HistoricalBackfillRuns", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HistoricalBackfillRuns_Range", "\"FromDate\" <= \"ToDate\"");
+                        });
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.HistoricalOrphanDailyBarRow", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal?>("ClosingPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<byte?>("Flow")
+                        .HasColumnType("smallint");
+
+                    b.Property<long>("InsCode")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<decimal?>("LastTradedPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("PriceFirst")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PriceMax")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PriceMin")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PriceYesterday")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("ProviderName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal?>("TotalCapital")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("TotalTransactions")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateOnly>("TradingDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("Volume")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Symbol");
+
+                    b.HasIndex("Kind", "InsCode", "TradingDate")
+                        .IsUnique();
+
+                    b.ToTable("HistoricalOrphanDailyBars", (string)null);
+                });
+
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.IndustryRelativeValuationCalculationRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4422,6 +4660,28 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                         .HasFilter("\"Scope\" = 'Backfill' AND \"Status\" IN ('Queued', 'Running')");
 
                     b.ToTable("MajorShareholderSyncRuns", (string)null);
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.MarketCalendarDayRow", b =>
+                {
+                    b.Property<DateOnly>("TradingDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("HasTrades")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("IndexRows")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TradeRows")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TradingDate");
+
+                    b.ToTable("MarketCalendarDays", (string)null);
                 });
 
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.MarketPulseSnapshotRow", b =>
@@ -8542,6 +8802,15 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.HasOne("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.FinancialStatementSourceItemCatalogRow", null)
                         .WithMany()
                         .HasForeignKey("SourceItemCatalogId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.HistoricalBackfillDiscrepancyRow", b =>
+                {
+                    b.HasOne("FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.HistoricalBackfillRunRow", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

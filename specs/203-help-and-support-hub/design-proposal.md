@@ -1,6 +1,6 @@
 # Design Proposal — Feature 203: «راهنما و پشتیبانی» hub in the account menu
 
-**Status:** Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-11 (recommended options: practice inside the hub, title «نمونه پرسش‌ها و پاسخ‌ها», hint lines; BUG-146 folded in)
 **Layers / Area:** frontend (+ two label strings in backend) · cross-cutting (Navigation, ProductGuide, Support)
 **Depends On:** None · touches F166 (market guide), F186 (product guide), F192 (support), F174 (option practice), F194 (help assistant)
 

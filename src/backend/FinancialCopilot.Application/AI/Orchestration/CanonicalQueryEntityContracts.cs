@@ -60,7 +60,13 @@ public abstract record EntityResolutionResult
             Candidates.All(candidate => candidate.MatchKind == EntityResolutionMatchKinds.FuzzyCandidate);
     }
 
-    public sealed record NotFound(string NormalizedMention) : EntityResolutionResult;
+    /// <param name="NormalizedMention">The mention as matched (spaces removed); the slot value.</param>
+    /// <param name="TypedMention">BUG-145: the mention as written (single spaces), for the reply only; null when unknown.</param>
+    public sealed record NotFound(string NormalizedMention, string? TypedMention = null) : EntityResolutionResult
+    {
+        /// <summary>The words to show the user: as typed when known, never the glued identity when it had spaces.</summary>
+        public string DisplayMention => string.IsNullOrWhiteSpace(TypedMention) ? NormalizedMention : TypedMention;
+    }
 
     public sealed record Missing(string EntityType) : EntityResolutionResult;
 }

@@ -17,6 +17,9 @@ public sealed class RelatedFollowUpActionFactory(IConversationalCapabilityRegist
 {
     public const int MaximumActions = 4;
 
+    /// <summary>Every related follow-up action id starts with this prefix.</summary>
+    public const string ActionIdPrefix = "related:";
+
     public SuggestedAction? TryCreate(string capabilityCode, string message, string symbol, string relevanceReason)
     {
         if (registry.Find(capabilityCode) is not { Enabled: true })
@@ -46,7 +49,7 @@ public sealed class RelatedFollowUpActionFactory(IConversationalCapabilityRegist
         string capabilityCode, int registryVersion, string message, string symbol, string relevanceReason)
     {
         var idInput = string.Join('\n', relevanceReason, capabilityCode, registryVersion, Canonical(symbol), message);
-        var id = "related:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(idInput))).ToLowerInvariant()[..32];
+        var id = ActionIdPrefix + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(idInput))).ToLowerInvariant()[..32];
         return new SuggestedAction(
             id,
             SuggestedActionKind.RunRelatedCapability,

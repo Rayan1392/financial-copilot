@@ -78,6 +78,21 @@ public sealed class CanonicalQueryEntityResolver(
                 bestAmbiguity = ambiguous;
         }
 
+        // BUG-145: a fixed rule keeps every unknown word next to the company («اطلس نداره», «شگل نشون»). Before any
+        // typo handling, try the words of each multi-word mention against exact catalog keys.
+        EntityResolutionResult.Ambiguous? leftoverAmbiguity = null;
+        foreach (var mention in mentions.Where(mention => mention.Text.Contains(' ', StringComparison.Ordinal)))
+        {
+            var leftover = SymbolCatalogMatcher.MatchLeftoverWords(snapshot, mention.Text, options.Value, _scope.IsActive);
+            if (leftover is EntityResolutionResult.Resolved)
+                return leftover;
+            if (leftover is EntityResolutionResult.Ambiguous ambiguous)
+                leftoverAmbiguity ??= ambiguous;
+        }
+
+        if (leftoverAmbiguity is not null && (bestAmbiguity is null || bestAmbiguity.IsTypoCandidates))
+            return leftoverAmbiguity;
+
         // Feature 178: no mention is a known company. A single word that is one easily-made typing slip away
         // from exactly one trading symbol is taken as that symbol; anything less certain stays a question.
         var corrected = mentions
@@ -100,7 +115,7 @@ public sealed class CanonicalQueryEntityResolver(
         // The word reported as not found is a company mention when there is one, never the product of the question.
         return interpretation.EntityMentions.Count == 0
             ? new EntityResolutionResult.Missing("CompanyOrSymbol")
-            : new EntityResolutionResult.NotFound(NormalizeIdentity((mentions.FirstOrDefault() ?? interpretation.EntityMentions[0]).Text));
+            : NotFoundFor((mentions.FirstOrDefault() ?? interpretation.EntityMentions[0]).Text);
     }
 
     public async Task<EntityResolutionResult> ResolveExactTickerFromTextAsync(
@@ -175,6 +190,9 @@ public sealed class CanonicalQueryEntityResolver(
             if (contiguous) yield return string.Join(' ', window.Select(item => item.Text));
         }
     }
+
+    private static EntityResolutionResult.NotFound NotFoundFor(string text) =>
+        new(NormalizeIdentity(text), SymbolCatalogMatcher.TypedText(text));
 
     private static string NormalizeIdentity(string? value) =>
         QueryNormalization.Normalize(value).Replace(" ", string.Empty, StringComparison.Ordinal);

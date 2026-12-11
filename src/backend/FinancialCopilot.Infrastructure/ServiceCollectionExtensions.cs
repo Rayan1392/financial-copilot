@@ -932,6 +932,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISemanticRoutingDiagnosticSink, LoggingSemanticRoutingDiagnosticSink>();
         services.AddSingleton<ISemanticRoutingOperationalTelemetryQuery, SemanticRoutingOperationalTelemetryQuery>();
         services.AddScoped<ISemanticRoutingRolloutCoordinator, SemanticRoutingRolloutCoordinator>();
+        services.AddScoped<CompanyOnlyQuestionPolicy>();
+        services.AddScoped<IIndustryComparableSymbolsReader, FinancialCopilot.Infrastructure.Financial.Ingestion.EfCoreIndustryComparableSymbolsReader>();
+        services.AddScoped<IGetSymbolAnswerScopeUseCase, GetSymbolAnswerScopeUseCase>();
         services.AddScoped<ISemanticCapabilityDispatcher, SemanticCapabilityDispatcher>();
         services.AddSingleton<ISemanticCapabilityFailureObserver, LoggingSemanticCapabilityFailureObserver>();
         services.AddScoped<ISemanticExecutionCoordinator, SemanticExecutionCoordinator>();

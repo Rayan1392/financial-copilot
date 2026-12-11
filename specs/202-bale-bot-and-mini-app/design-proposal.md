@@ -1,6 +1,6 @@
 # Feature 202 — Sapio on Bale (bot @SapioBot + Mini App)
 
-Status: **Proposed — not approved** (Gate A pending, 2026-12-11)
+Status: **Gate A: Approved by Kamran on 2026-12-11** (decision card «Approve with recommendations», 21:03 UTC; OQ-503..507 as recommended, OQ-502: Sapio has a Bale channel)
 
 | | |
 |---|---|

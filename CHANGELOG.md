@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.93.0] - 2026-12-11
+
 ### Fixed
 
 - گفتگو: وقتی نماد کنار کلمه‌های دیگر نوشته شود (مثل «نماد اطلس چطور اختیار نداره؟» یا «گیج p/s شگل رو نشون بده»)، نماد حالا درست شناخته می‌شود و دیگر پاسخ «نماد «اطلسنداره» را پیدا نکردم» نمی‌آید. اگر نمادی پیدا نشود، پیام همان کلمه‌هایی را نشان می‌دهد که نوشته‌اید. دکمهٔ «تحلیل جامع X» هم وقتی تحلیل تازه‌ای در تحلیل‌اپ نیست، مثل پرسش تایپ‌شده پیشنهاد تحلیل می‌دهد.
@@ -1344,7 +1346,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.92.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.93.0...develop
+[1.93.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.92.0...v1.93.0
 [1.92.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.91.0...v1.92.0
 [1.91.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.90.0...v1.91.0
 [1.90.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.89.0...v1.90.0

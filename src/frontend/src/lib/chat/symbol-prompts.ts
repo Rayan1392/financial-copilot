@@ -1,3 +1,5 @@
+import type { SymbolScope } from "@/lib/chat/symbol-answer-scope";
+
 /**
  * Symbol-analysis prompt templates (Feature 153 decision D-Q1). This module is their only owner; every frontend
  * surface that offers symbol prompts (watchlist, market movers, later surfaces) reuses it. They follow the
@@ -14,7 +16,8 @@ export interface SymbolPrompt {
     | "option-calls"
     | "option-puts"
     | "option-hedge"
-    | "major-shareholders";
+    | "major-shareholders"
+    | "fund-portfolio";
   text: string;
 }
 
@@ -43,6 +46,13 @@ export interface SymbolPromptOptions {
   productionSales?: boolean;
   /** Feature 182: offered only when the API says major shareholders answers are available. */
   majorShareholders?: boolean;
+  /**
+   * BUG-145: what makes sense for this symbol. A fund gets «پرتفوی X», its option items and shareholders when traded;
+   * a share gets today's items, the industry comparison only when it has one. Undefined (loading or failed): today's items.
+   */
+  scope?: SymbolScope;
+  /** Feature 179: «پرتفوی X» is offered for a fund only when the API says fund portfolio answers are available. */
+  fundPortfolio?: boolean;
 }
 
 export function symbolAnalysisPrompts(
@@ -50,6 +60,8 @@ export function symbolAnalysisPrompts(
   options: SymbolPromptOptions = {},
 ): SymbolPrompt[] {
   const ticker = symbol.trim();
+  if (options.scope?.kind === "fund") return fundPrompts(ticker, options, options.scope.isEtf);
+  const industryComparison = options.scope?.kind !== "share" || options.scope.industryComparable;
   return [
     { id: "monthly-sales", text: `روند فروش ماهانه ${ticker} را نشان بده` },
     ...(options.productionSales
@@ -58,7 +70,9 @@ export function symbolAnalysisPrompts(
     { id: "quarterly-report", text: `گزارش فصلی ${ticker}` },
     // Technical analysis is not answered yet, so the menu offers the balance sheet (Feature 154) instead.
     { id: "balance-sheet", text: `ترازنامه ${ticker}` },
-    { id: "industry-comparison", text: `${ticker} را با صنعت خودش مقایسه کن` },
+    ...(industryComparison
+      ? [{ id: "industry-comparison" as const, text: `${ticker} را با صنعت خودش مقایسه کن` }]
+      : []),
     ...(options.valuationGauges
       ? [{ id: "valuation-gauges" as const, text: `گیج‌های ارزش‌گذاری ${ticker}` }]
       : []),
@@ -68,6 +82,21 @@ export function symbolAnalysisPrompts(
     ...(options.optionPuts ? [{ id: "option-puts" as const, text: `اختیار فروش ${ticker}` }] : []),
     ...(options.optionHedge ? [{ id: "option-hedge" as const, text: `پوشش ریسک ${ticker}` }] : []),
     ...(options.majorShareholders
+      ? [{ id: "major-shareholders" as const, text: `سهامداران عمده ${ticker}` }]
+      : []),
+  ];
+}
+
+/** BUG-145: a fund's menu; company-only questions (sales, statements, gauges, industry) do not apply to a fund. */
+function fundPrompts(ticker: string, options: SymbolPromptOptions, isEtf: boolean): SymbolPrompt[] {
+  return [
+    ...(options.fundPortfolio ? [{ id: "fund-portfolio" as const, text: `پرتفوی ${ticker}` }] : []),
+    ...(options.optionCalls
+      ? [{ id: "option-calls" as const, text: `اختیار خرید ${ticker}` }]
+      : []),
+    ...(options.optionPuts ? [{ id: "option-puts" as const, text: `اختیار فروش ${ticker}` }] : []),
+    ...(options.optionHedge ? [{ id: "option-hedge" as const, text: `پوشش ریسک ${ticker}` }] : []),
+    ...(options.majorShareholders && isEtf
       ? [{ id: "major-shareholders" as const, text: `سهامداران عمده ${ticker}` }]
       : []),
   ];

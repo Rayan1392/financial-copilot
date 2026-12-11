@@ -1,4 +1,5 @@
 import type { OptionUnderlyingsAnalysis } from "@/lib/chat/option-underlyings";
+import type { SymbolAnswerScopeResponse } from "@/lib/chat/symbol-answer-scope";
 import {
   optionSelectionFailureCode,
   type OptionSelectionAnalysis,
@@ -885,6 +886,16 @@ export const getOptionUnderlyings = createServerFn({ method: "GET" })
   .middleware([requireFinancialCopilotAuth])
   .handler(async ({ context }) =>
     financialCopilotServerApi<string[]>(context, "/api/v1/market/options/underlyings"),
+  );
+
+/** BUG-145: listed funds and shares with an industry comparison; decides which symbol-menu items are offered. */
+export const getSymbolAnswerScope = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .handler(async ({ context }) =>
+    financialCopilotServerApi<SymbolAnswerScopeResponse>(
+      context,
+      "/api/ai/v1/symbols/answer-scope",
+    ),
   );
 
 /**

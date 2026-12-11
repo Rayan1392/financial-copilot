@@ -62,7 +62,10 @@ public enum ProductGuideAudience
 public enum ProductGuideSectionGate
 {
     None,
-    OptionPractice
+    OptionPractice,
+
+    /// <summary>Feature 200: listed only while Telegram Mini App sign-in is switched on.</summary>
+    TelegramMiniApp
 }
 
 /// <summary>A page or a place in the product, with its route.</summary>

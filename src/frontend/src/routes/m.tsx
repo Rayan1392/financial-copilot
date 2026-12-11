@@ -4,6 +4,7 @@ import { isAuthenticated, subscribeToAuthChanges } from "@/integrations/financia
 import { Toaster } from "@/components/ui/sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { consumeExplicitSignOut } from "@/lib/session-end";
+import { isTelegramMiniApp } from "@/lib/telegram-mini-app/telegram-mini-app";
 
 /**
  * Mobile workspace layout (Feature 153 T07). Reachable on any device; never redirects to desktop.
@@ -36,6 +37,11 @@ function MobileLayout() {
     let active = true;
     const toLogin = (reason?: "expired") => {
       const redirect = window.location.pathname + window.location.search;
+      // Feature 200: inside Telegram the Mini App entry signs in again from Telegram's launch data.
+      if (isTelegramMiniApp()) {
+        void router.navigate({ to: "/tg", search: { redirect }, replace: true });
+        return;
+      }
       void router.navigate({ to: "/auth", search: { redirect, reason }, replace: true });
     };
     void isAuthenticated().then((signedIn) => {

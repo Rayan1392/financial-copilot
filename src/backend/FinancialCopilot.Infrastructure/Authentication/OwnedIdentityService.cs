@@ -46,6 +46,12 @@ public sealed class OwnedIdentityService(
     /// <summary>Authentication method (<c>amr</c>) for sessions created by a TahlilApp launch.</summary>
     public const string TahlilAppAuthenticationMethod = "tahlilapp";
 
+    /// <summary>
+    /// Authentication method (<c>amr</c>) for sessions created from a Telegram Mini App's signed initData (Feature 200).
+    /// Such sessions carry only the <c>User</c> role, also after refresh (OQ-497).
+    /// </summary>
+    public const string TelegramMiniAppAuthenticationMethod = "telegram-mini-app";
+
     private const string AuthenticationMethodClaimType = "amr";
 
     public async Task RegisterAsync(
@@ -177,7 +183,12 @@ public sealed class OwnedIdentityService(
         // Session fixation defence: a refresh token presented with a launch is revoked (Design §12, AC-84).
         if (!string.IsNullOrWhiteSpace(presentedRefreshToken))
         {
-            await RevokeAsync(presentedRefreshToken, "Replaced by TahlilApp launch.", cancellationToken);
+            await RevokeAsync(
+                presentedRefreshToken,
+                authenticationMethod == TelegramMiniAppAuthenticationMethod
+                    ? "Replaced by Telegram Mini App sign-in."
+                    : "Replaced by TahlilApp launch.",
+                cancellationToken);
         }
 
         return await CreateSessionAsync(
@@ -186,9 +197,12 @@ public sealed class OwnedIdentityService(
             authenticationMethod,
             cancellationToken,
             recordSuccessfulAuthentication: true,
-            loginProviderCode: string.Equals(authenticationMethod, TahlilAppAuthenticationMethod, StringComparison.Ordinal)
-                ? UserOperationalMetadataCodes.TahlilApp
-                : UserOperationalMetadataCodes.Unknown);
+            loginProviderCode: authenticationMethod switch
+            {
+                TahlilAppAuthenticationMethod => UserOperationalMetadataCodes.TahlilApp,
+                TelegramMiniAppAuthenticationMethod => UserOperationalMetadataCodes.TelegramMiniApp,
+                _ => UserOperationalMetadataCodes.Unknown
+            });
     }
 
     public async Task<OwnedIdentitySession> RefreshAsync(
@@ -881,7 +895,7 @@ public sealed class OwnedIdentityService(
         var now = timeProvider.GetUtcNow();
         var accessExpiresAt = now.AddMinutes(settings.AccessTokenMinutes);
         var refreshExpiresAt = now.AddDays(settings.RefreshTokenDays);
-        var userRoles = (await users.GetRolesAsync(user)).ToArray();
+        var userRoles = SessionRoles(await users.GetRolesAsync(user), authenticationMethod);
         var permissions = await ResolvePermissionsAsync(userRoles, cancellationToken);
         var accessToken = CreateAccessToken(user, tenantId, userRoles, permissions, authenticationMethod, now, accessExpiresAt);
         var refreshToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
@@ -944,6 +958,15 @@ public sealed class OwnedIdentityService(
             refreshExpiresAt,
             new OwnedIdentityProfile(user.Id, user.Email, tenantId, userRoles.ToArray(), permissions));
     }
+
+    /// <summary>
+    /// Roles a session may carry. A session proven only by Telegram initData is never an admin session (OQ-497):
+    /// an admin signs in with a password to get admin roles.
+    /// </summary>
+    internal static string[] SessionRoles(IEnumerable<string> assignedRoles, string authenticationMethod) =>
+        string.Equals(authenticationMethod, TelegramMiniAppAuthenticationMethod, StringComparison.Ordinal)
+            ? assignedRoles.Where(role => string.Equals(role, UserRole, StringComparison.Ordinal)).ToArray()
+            : assignedRoles.ToArray();
 
     private string CreateAccessToken(
         FinancialCopilotUser user,

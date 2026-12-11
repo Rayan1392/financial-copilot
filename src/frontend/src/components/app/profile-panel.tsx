@@ -22,6 +22,7 @@ import {
 } from "@/integrations/financial-copilot/auth";
 import { MISSING_PROFILE_VALUE, profileDisplayName } from "@/lib/profile-display-name";
 import { ProfileEditor } from "./profile-editor";
+import { useTelegramMiniAppEnabled } from "@/lib/telegram-mini-app/telegram-mini-app";
 
 const ACCOUNT_STATE_LABELS: Record<AccountAuthState, string> = {
   A: "ورود فقط از طریق تحلیل‌اپ",
@@ -348,7 +349,9 @@ function EmailEnrollmentCard() {
         تأیید نشانی ایمیل
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">
-        با ثبت ایمیل، پیوند تأیید به آن ارسال می‌شود. پس از تأیید می‌توانید گذرواژه تعیین کنید.
+        با ثبت ایمیل، پیوند تأیید به آن ارسال می‌شود. پس از تأیید می‌توانید گذرواژه تعیین کنید. با
+        ایمیل و گذرواژه می‌توانید بیرون از تحلیل‌اپ هم وارد شوید.
+        <MiniAppSignInHint />
       </p>
       <form onSubmit={submit} className="mt-4 space-y-3">
         <div>
@@ -431,7 +434,10 @@ function PasswordCard({
 
       {hasPassword ? (
         <div className="mt-3 space-y-3">
-          <p className="text-sm text-muted-foreground">گذرواژه این حساب تعیین شده است.</p>
+          <p className="text-sm text-muted-foreground">
+            گذرواژه این حساب تعیین شده است. با ایمیل و گذرواژه بیرون از تحلیل‌اپ هم وارد شوید.
+            <MiniAppSignInHint />
+          </p>
           <Link to="/forgot-password" className="block text-sm text-emerald">
             بازیابی یا تغییر گذرواژه
           </Link>
@@ -554,4 +560,11 @@ function problemIs(error: unknown, name: string): boolean {
     error.type !== undefined &&
     error.type.endsWith(`/${name}`)
   );
+}
+
+/** Feature 200: names the Telegram Mini App beside the email/password blocks once Mini App sign-in is on. */
+function MiniAppSignInHint() {
+  return useTelegramMiniAppEnabled() ? (
+    <> ساپیو داخل تلگرام هم با همین ایمیل و گذرواژه باز می‌شود.</>
+  ) : null;
 }

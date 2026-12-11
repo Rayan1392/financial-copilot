@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as VerifyEnrollmentRouteImport } from './routes/verify-enrollment'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
+import { Route as TgRouteImport } from './routes/tg'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
@@ -77,6 +78,11 @@ const VerifyEnrollmentRoute = VerifyEnrollmentRouteImport.update({
 const VerifyEmailRoute = VerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TgRoute = TgRouteImport.update({
+  id: '/tg',
+  path: '/tg',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SupportRoute = SupportRouteImport.update({
@@ -390,6 +396,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
+  '/tg': typeof TgRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
   '/alerts': typeof AppAlertsRoute
@@ -449,6 +456,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
+  '/tg': typeof TgRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
   '/alerts': typeof AppAlertsRoute
@@ -511,6 +519,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
+  '/tg': typeof TgRoute
   '/verify-email': typeof VerifyEmailRoute
   '/verify-enrollment': typeof VerifyEnrollmentRoute
   '/_app/alerts': typeof AppAlertsRoute
@@ -573,6 +582,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/support'
+    | '/tg'
     | '/verify-email'
     | '/verify-enrollment'
     | '/alerts'
@@ -632,6 +642,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/support'
+    | '/tg'
     | '/verify-email'
     | '/verify-enrollment'
     | '/alerts'
@@ -693,6 +704,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/support'
+    | '/tg'
     | '/verify-email'
     | '/verify-enrollment'
     | '/_app/alerts'
@@ -755,6 +767,7 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SupportRoute: typeof SupportRoute
+  TgRoute: typeof TgRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   VerifyEnrollmentRoute: typeof VerifyEnrollmentRoute
   AdminGetCompanyIdRoute: typeof AdminGetCompanyIdRoute
@@ -786,6 +799,13 @@ declare module '@tanstack/react-router' {
       path: '/verify-email'
       fullPath: '/verify-email'
       preLoaderRoute: typeof VerifyEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tg': {
+      id: '/tg'
+      path: '/tg'
+      fullPath: '/tg'
+      preLoaderRoute: typeof TgRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support': {
@@ -1274,6 +1294,7 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SupportRoute: SupportRoute,
+  TgRoute: TgRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   VerifyEnrollmentRoute: VerifyEnrollmentRoute,
   AdminGetCompanyIdRoute: AdminGetCompanyIdRoute,

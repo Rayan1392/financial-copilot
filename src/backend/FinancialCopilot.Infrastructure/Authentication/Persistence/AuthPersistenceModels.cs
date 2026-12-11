@@ -54,6 +54,7 @@ public static class UserOperationalMetadataCodes
 {
     public const string Native = "native";
     public const string TahlilApp = "tahlilapp";
+    public const string TelegramMiniApp = "telegram-mini-app";
     public const string Unknown = "unknown";
 }
 

@@ -81,6 +81,10 @@ public static class TelegramAskableQuestionMessages
 {
     public const string TopicHint = "روی یک نمونه بزنید، یا همین پرسش را با نماد خودتان بنویسید.";
     public const string LinkLine = "برای گرفتن پاسخ، حساب تلگرام خود را از داخل ساپیو وصل کنید.";
+
+    /// <summary>Feature 200: shown under `/start` and `/help` while Mini App sign-in is switched on.</summary>
+    public const string MiniAppLine =
+        "ساپیو را کامل داخل تلگرام هم باز کنید: دکمهٔ «باز کردن ساپیو» کنار کادر پیام، یا «Open App» در صفحهٔ ربات.";
     public const string NotListed = "این پرسش دیگر در فهرست نیست. برای فهرست تازه /ask را بفرستید.";
     public const string EmptyCatalog = "پرسش خود را دربارهٔ نمادهای بورسی همین‌جا بنویسید.";
     public const string NewMark = " · تازه";
@@ -90,7 +94,11 @@ public static class TelegramAskableQuestionMessages
     /// Feature 186: the Sapio guide line follows when a guide address is configured; without one the text is unchanged.
     /// Feature 192: the support channels line comes before the guide line.
     /// </summary>
-    public static TelegramAskableMessage Catalog(AskableQuestionCatalogView view, bool linked, string? guideUrl = null)
+    public static TelegramAskableMessage Catalog(
+        AskableQuestionCatalogView view,
+        bool linked,
+        string? guideUrl = null,
+        bool miniAppEnabled = false)
     {
         var text = view.TopicCount == 0
             ? EmptyCatalog
@@ -102,7 +110,7 @@ public static class TelegramAskableQuestionMessages
             .ToArray();
         return new TelegramAskableMessage(
             FinancialCopilot.Application.AI.ProductGuide.ProductGuideReplyComposer.WithLink(
-                $"{WithLinkLine(text, linked)}\n\n{FinancialCopilot.Application.AI.ProductGuide.SupportChannels.TelegramLine}",
+                $"{WithLinkLine(text, linked)}{(miniAppEnabled ? $"\n\n{MiniAppLine}" : string.Empty)}\n\n{FinancialCopilot.Application.AI.ProductGuide.SupportChannels.TelegramLine}",
                 guideUrl),
             actions);
     }

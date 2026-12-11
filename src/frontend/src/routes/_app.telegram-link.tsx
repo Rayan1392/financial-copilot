@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { formatNumber } from "@/lib/format/persian";
+import { useTelegramMiniAppEnabled } from "@/lib/telegram-mini-app/telegram-mini-app";
 
 export const Route = createFileRoute("/_app/telegram-link")({
   head: () => ({ meta: [{ title: "اتصال تلگرام — ساپیو - دستیار هوشمند بازار" }] }),
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/_app/telegram-link")({
 
 function TelegramLinkPage() {
   const [link, setLink] = useState<TelegramLinkView | null>(null);
+  const miniAppEnabled = useTelegramMiniAppEnabled();
   const [challenge, setChallenge] = useState<TelegramLinkChallenge | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -120,6 +122,12 @@ function TelegramLinkPage() {
             <p className="mt-1 text-xs text-muted-foreground">
               از {new Date(link.linkedAtUtc).toLocaleDateString("fa-IR")}
             </p>
+            {miniAppEnabled && (
+              <p className="mt-2 text-xs leading-6 text-muted-foreground">
+                ساپیو را داخل تلگرام هم باز کنید: در ربات ساپیو دکمهٔ «Open App» را بزنید؛ بدون
+                ایمیل و گذرواژه وارد حساب شما می‌شود.
+              </p>
+            )}
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {link.botUrl && (
                 <a

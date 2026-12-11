@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Status** | **Proposed — not approved (revision 2, 2026-12-11).** Gate A pending. No `user-story.md` / `tasks.md` until Gate A. Revision 1: `design-proposal-rev1.md`. |
+| **Status** | **Proposed — not approved (revision 3, final draft, 2026-12-11).** Gate A pending. Revision 3 folds in the owner's 7 notes on revision 2 (§0.1). No `user-story.md` / `tasks.md` until Gate A. Revision 1: `design-proposal-rev1.md`. |
 | Feature folder | `specs/199-technical-analysis/` (provisional number; renumber at merge if taken) |
 | Layers / Area | database, backend, frontend, telegram-gateway (pictures only) · FinancialData, Scanner, AI |
 | Priority / Complexity | P1 · XL (delivered in phases, §14) |
 | Depends on | 169 (adjusted prices, trading states, O/H/L columns), 008/094 (scanner + governed ready filters), 033 (followed symbols / watchlist), 159/191 (gauge cards, Telegram pictures), 187 (fund categories, for "leveraged funds"), 189/196 (free-form routing, Semantic Intent Layer) |
 | Base | `develop` at `fbe7363` (v1.94.0), read 2026-12-11 |
-| Open questions | OQ-TA-01 … OQ-TA-20 (provisional; numbered OQ-473+ when written into `specs/open-questions.md`) |
+| Open questions | OQ-TA-01 … OQ-TA-22 (provisional; numbered OQ-473+ when written into `specs/open-questions.md`) |
 | Requested by | Kamran, 2026-12-11: TradingView "Technicals" gauges + a customer's list; revision 2 from the owner's expert review (same day) |
 
 ## 0. Revision 2 — expert review and what changed
@@ -30,6 +30,18 @@ The owner forwarded a senior TSE technical analyst's review. Each point was chec
 | 11 | Deterministic backend; LLM only parses/explains; three-way validation; no repainting/look-ahead/survivorship bias; thresholds are hypotheses; executability in back-tests | **Accepted.** Thresholds become versioned config with "hypothesis" status until calibrated; event study models next-day entry, queues, halts, costs; delisted symbols included. | §12 |
 | 12 | «رادار تکنیکال بازار» | **Accepted.** A minimal radar (counts per signal type, drill-down) is almost free once the daily snapshot exists, so it ships with the first screener; alerts and watchlist monitoring later. | §11.4, §14 |
 | 13 | Phasing 0→5 | **Accepted with one change:** MA crossovers + threshold screeners + minimal radar in phase 1 (with the gauges), as the review itself asks in point 9. | §14 |
+
+### 0.1 Revision 3 — owner's notes on revision 2 (2026-12-11, 15:07 UTC)
+
+| # | Note | Verdict | Where |
+|---|---|---|---|
+| 1 | A flag is not invalidity; judge each indicator by the data it needs, not a global flag share | **Accepted.** The 10% rule is replaced by a per-indicator data-requirement matrix; `limit-close` is a fact, never a defect. | §4.3 |
+| 2 | 5-year history and adjusted-data quality are the main risk; EMA warm-up of 3×period means ~600 weeks for weekly EMA200; measure coverage before fixing v1 scope | **Accepted.** Warm-up rule revised (3×period was wrong for long periods); phase 0 ends with a coverage report and a **scope checkpoint** before phase 1 is planned. | §4.4, §14 |
+| 3 | Fundamental + technical combinations and simple multi-timeframe filters from the first scanner release, not phase 5 | **Accepted.** Both are in phase 1 (they were in §11 already; §14 wrongly listed "combined answers" in phase 5 — fixed). | §11, §14 |
+| 4 | Pattern validation: recall as well as precision | **Accepted.** Analyst-labelled ground truth set marked independently of the detector; detector enabled only above agreed precision **and** recall. | §12 |
+| 5 | Reproduce results after new adjustment data / historical corrections, keeping data and algorithm versions, without corrupting signal history | **Accepted.** `DataVersion` next to `AlgorithmVersion`; recomputation writes a new generation and never edits what was published. | §13.1 |
+| 6 | Gold funds and market indices | **Accepted with limits.** Gold/commodity ETFs in the phase-1 universe. Indices: overview and index-only screens; stored index history has no open and no volume, so volume indicators and VWMA are "not applicable" (coverage rule handles the rating). | §4.7 |
+| 7 | Business priority: screener, discovery and radar over more indicators and rare patterns | **Accepted.** Stated as a planning rule; wedge and head-and-shoulders moved after radar/alerts. | §2, §10, §14 |
 
 Additions of my own (not in the review): end-of-day order-book capture for queue evidence (§4.2); historical band reconstruction limits (§4.2); TradeOneDay depth probe and survivorship-safe instrument catalog (§4.4); adjusted-series precomputation instead of on-the-fly for 5 years × 800 symbols (§13); a data-quality score per symbol-day that every signal carries (§4.6); regulatory exposure of publishing signals at scale (§15).
 
@@ -60,6 +72,9 @@ by construction. Summary is a deterministic, explainable snapshot, not a forecas
 
 All three read one deterministic engine and one daily snapshot, so the same question gives the same numbers in every
 surface.
+
+**Planning rule (owner note 7):** when capacity is short, screener breadth, combined conditions and the radar come
+before more indicators or rarely used patterns.
 
 ## 3. Current state in the repository
 
@@ -107,12 +122,30 @@ gets the same adjustment factor as closing.
 - Effects on indicators are stated, not corrected: during limit runs oscillators lag the real pressure.
 - Flags: a pole of a flag is measured in % and in number of limit closes.
 
-### 4.3 Bar consistency — flag, never edit (review point 3)
+### 4.3 Bar consistency — flag, never edit; validity per data requirement (review point 3, owner note 1)
 
-Revision 1 proposed clamping the close into [Low, High]; withdrawn. Each bar gets quality flags (`close-outside-range`,
-`missing-ohlc`, `zero-volume`, `below-base-volume`, `limit-close`, `limit-unknown`, `post-halt`, `provisional-adjustment`,
-`volume-unadjusted`). Formulas consume data unchanged. An indicator or signal whose look-back window contains more than
-a configured share of flagged bars (hypothesis: 10%) returns **unreliable** (no value, no vote) with the reason.
+Revision 1 proposed clamping the close into [Low, High]; withdrawn. Data is never edited. Each bar carries flags of two
+kinds:
+
+- **Fact flags** (describe the market, never reduce validity): `limit-close`, `queue-evidence`, `post-halt`,
+  `below-base-volume` (affects only how close was formed, see below), `zero-trade-day`.
+- **Defect flags** (missing or suspect data): `missing-ohlc`, `missing-last`, `close-outside-range`,
+  `volume-unadjusted`, `provisional-adjustment`, `limit-unknown`.
+
+Each indicator, signal and detector declares the **fields it needs** and therefore the **defects that invalidate it**:
+
+| Consumer | Needs | Invalidated by defects in its window |
+|---|---|---|
+| SMA, EMA, Hull, MACD, Momentum, RSI, Stoch RSI, price×MA crosses | close (basis) | `provisional-adjustment` crossing the window; missing close |
+| Stochastic, CCI, Williams %R, ADX, AO, BBP, UO, ATR, Supertrend, Ichimoku, pivots | high, low, close | `missing-ohlc`, `close-outside-range` (above the indicator's own tolerance), `provisional-adjustment` |
+| VWMA, MFI, OBV, RVOL, volume confirmations | volume (+ H/L/C for MFI) | `volume-unadjusted`, plus the H/L defects for MFI |
+| Swings, lines, zones, patterns | high, low, close | `missing-ohlc` near a swing, `provisional-adjustment`, series split at long halts |
+| Breakout confirmed on last price | last | `missing-last` on the confirmation day |
+
+Tolerance per consumer (hypothesis, config): the number of defective bars it may skip (e.g. RSI over 14 bars: 0 defects
+for "ok", ≤ 1 for "degraded"; a 200-bar MA: ≤ 2% defects). `below-base-volume` days are valid for every indicator; they
+are only reported, and S/R/pattern detectors may weight such closes lower (hypothesis to test). Result per value: ok /
+degraded / unreliable with the reasons.
 
 ### 4.4 History depth, catalog and survivorship (review points 4, 11)
 
@@ -124,8 +157,16 @@ a configured share of flagged bars (hypothesis: 10%) returns **unreliable** (no 
 - **Survivorship:** instruments that were delisted or merged stay in the catalog (`IsActive=false`) and in the backfill,
   and the event study includes them. Symbol renames and market transfers: identity by `InsCode`; whether a market
   transfer changes `InsCode` is to be verified in phase 0 and, if so, linked.
-- Weekly MA200 ≈ 4 years and monthly timeframe need the deep history; any indicator without its warm-up (EMA: ≥ 3 ×
-  period before the first used value) returns "داده کافی نیست".
+- **Warm-up (revised, owner note 2):** revision 2's "3 × period" rule would need ~600 weeks (≈ 11.5 years) for weekly
+  EMA200, which no source will give. Revised rule, per indicator, as TradingView does: an SMA/EMA has a value once it
+  has `period` bars (EMA seeded with the SMA of the first `period` bars); EMA-type values are marked **converging**
+  until `2 × period` bars, which is shown on the card and excluded from default screeners for that indicator only.
+  Consequence to accept: weekly SMA/EMA200 need ≥ 200 weeks (≈ 4 years) just to exist; with less history those two
+  votes are missing and the coverage rule (§5.3) decides whether the weekly gauge has a needle.
+- **Scope checkpoint (owner note 2):** phase 0 ends with a coverage report per universe class (shares, ETFs, gold
+  funds, indices): share of symbols with ≥ 1, 2, 4, 5 years of usable daily bars, O/H/L completeness, adjustment-event
+  verification rate, and how many of the 26 votes are computable daily and weekly. Phase 1 scope (weekly timeframe,
+  which votes, monthly) is fixed only after the owner reviews it (OQ-TA-21).
 
 ### 4.5 Corporate actions and volume
 
@@ -140,7 +181,18 @@ instruments, out of scope.
 Every snapshot row and signal carries `quality` (ok / degraded / unreliable) and its flags, so screeners can exclude
 degraded rows by default and the card can say why.
 
-### 4.7 Calendar, halts, eligibility
+### 4.7 Gold funds and market indices (owner note 6)
+
+- **Gold and other commodity ETFs** are exchange-traded with daily bars like shares (price band, volume): in the phase-1
+  universe. NAV vs price is out of scope; the technical analysis is on the traded price.
+- **Indices** (total index, equal-weight, IFB index, industry indices): `DailyIndexSnapshots` stores value, high, low
+  and change, **no open and no volume**, and the history depth before the direct feed is unverified (in the phase-0
+  probe). So: price-based indicators, trend, S/R and patterns run; VWMA, MFI, OBV, RVOL and volume confirmations are
+  "not applicable" (not "missing"); the rating's coverage counts only applicable votes and the card says so. No band,
+  queue or adjustment logic applies. Indices are a separate scope in screeners (never mixed into share lists) and get
+  their own radar line («شاخص کل در روند …»). Phase 1 if the probe shows enough history, otherwise phase 2.
+
+### 4.8 Calendar, halts, eligibility
 
 - Trading week Saturday–Wednesday; indicators run on stored trading days. Weekly = Jalali Sat–Wed week; monthly =
   Jalali month.
@@ -165,7 +217,7 @@ Supertrend 10/3. Used by trend, breakout confirmation, divergences, consolidatio
 
 ### 5.3 No fake-complete gauge (review point 4)
 
-Per group, the card shows "n از m رای". The needle is drawn only if each group has ≥ 80% of its votes (hypothesis;
+Per group, the card shows "n از m رای" (m = votes applicable to the instrument; for indices the volume-based VWMA vote is not applicable). The needle is drawn only if each group has ≥ 80% of its votes (hypothesis;
 OQ-TA-15); otherwise the gauge is greyed with «پوشش ناکافی اندیکاتورها». Missing votes are never counted as neutral.
 
 ### 5.4 Pivots
@@ -226,14 +278,12 @@ Lifecycle: «در حال شکل‌گیری» → «نزدیک به شکست» (c
 «تأییدشده» (confirmed close beyond trigger) → «باطل‌شده» (invalidation level crossed) — plus «منقضی» when it neither
 breaks nor fails within a time limit. Every state change is a stored, dated event; nothing is rewritten.
 
-Order by definability and expected value:
+Order by definability and expected value (owner note 7: rare/subjective ones after radar and alerts):
 
-1. Double top/bottom (incl. neckline).
-2. Bull/bear flag and pennant (pole in % and limit closes).
-3. Ascending/descending/symmetric triangle.
-4. Rectangle/consolidation range and channels (shared with §7).
-5. Head and shoulders / inverse.
-6. Rising/falling wedge (most subjective; «آزمایشی»).
+Phase 4: 1. double top/bottom (incl. neckline); 2. bull/bear flag and pennant (pole in % and limit closes);
+3. ascending/descending/symmetric triangle; 4. rectangle/consolidation range and channels (shared with §7).
+
+Phase 6 (after phase 5): 5. head and shoulders / inverse; 6. rising/falling wedge (most subjective; «آزمایشی»).
 
 Each detector exposes its geometry, trigger level, invalidation level and distance to trigger. A **conditional classic
 target** («هدف کلاسیک الگو، در صورت تأیید؛ تضمینی نیست») is a later option per detector, owner-gated (OQ-TA-08).
@@ -279,8 +329,14 @@ firing on an unusual share of the market is shown with a market-wide note and al
 
 1. **Math:** golden tests per indicator against a reference library computed offline, plus a few TradingView
    screenshots of the same TSE symbol/date from the owner; tolerance 1e-6 relative on the same input.
-2. **Geometry:** for each detector, a labelled review set (e.g. 100 detections across states) reviewed by the owner's
-   analyst; precision reported per state; detector enabled only above an agreed precision (OQ-TA-18).
+2. **Geometry — precision and recall (owner note 4):**
+   - *Precision:* a sample of the detector's outputs (e.g. 100 across states) judged valid/invalid by the owner's analyst.
+   - *Recall:* a separate **ground-truth set**: the analyst marks every instance of the pattern on a fixed sample of
+     charts (e.g. 60 symbol-years, chosen before the detector runs, incl. delisted symbols), without seeing detector
+     output. Recall = share of those found by the detector (matching on dates and levels within a tolerance).
+   - Both reported per state («نزدیک به شکست», «تأییدشده»); a detector is enabled only above agreed values of both
+     (OQ-TA-18), so tightening rules to gain precision is visible as lost recall. The same sets are re-run on every
+     algorithm version (regression).
 3. **Behaviour (event study):** forward 5/10/20-day returns after each signal vs. a same-day eligible-universe baseline,
    on the deep history, with: entry at next day's open (or not filled when the next day opens in a queue in the signal's
    direction, or the symbol is halted), configured trading costs, delisted symbols included, signals computed strictly
@@ -308,7 +364,7 @@ Financial/Technical/                   FinancialData/Technical/            TSETM
 - **Adjusted bars precomputed:** 5 years × ~1,500 instruments on the fly per request is wasteful; a stored
   `AdjustedDailyBars` table (rebuilt for an instrument when a new adjustment event arrives) serves the engine; the F169
   service keeps its contract and reads the same rule.
-- **Snapshot:** one row per (instrument, date, timeframe, basis, algorithm version): votes, values, rating, coverage,
+- **Snapshot:** one row per (instrument, date, timeframe, basis, algorithm version, data version): votes, values, rating, coverage,
   pivots, trend state, nearest zones, quality. **Signals:** append-only events with state transitions and geometry JSON.
   Retention: full history (needed for the radar, event study and "last N days" screeners).
 - **Job:** after the EOD trade sync succeeds; idempotent per (date, version); bounded parallelism; per-symbol failure
@@ -316,16 +372,34 @@ Financial/Technical/                   FinancialData/Technical/            TSETM
   (new rows, old ones kept with their version).
 - **Chat path** reads rows only; custom-period MAs are the only on-demand computation and are bounded.
 
+### 13.1 Versioning and reproducibility (owner note 5)
+
+- **`DataVersion`** of an instrument = fingerprint of its adjustment-event set plus a revision counter of its stored
+  bars. A new or corrected `AdjPrice` event, a re-imported day, or a corrected bar increments it.
+- **`AlgorithmVersion`** = engine + parameter-set version (all thresholds are config, so a threshold change is a new
+  version).
+- **Generations:** a recomputation for (instrument, date range) under a new data or algorithm version writes a **new
+  generation** of snapshot rows and signals. Earlier generations are never updated or deleted; each row records
+  `computedAt`, `DataVersion`, `AlgorithmVersion`, `supersededBy`.
+- **Two views:** "current" (latest generation, used by screeners and cards) and "as published" (what users saw on day D,
+  used by the event study, audits and «چرا دیروز این سهم در لیست بود؟»). The event study uses only as-published signals
+  to avoid look-ahead through later corrections.
+- **Reproduce:** any stored result can be recomputed from (bars at `DataVersion`, `AlgorithmVersion`) and must match;
+  bar revisions are kept (old values retained with their revision) for that purpose.
+- When a new generation removes or changes a signal that was published in the last N days, the radar/admin shows a
+  "revised after data correction" note instead of silently dropping it.
+
 ## 14. Phases (one Gate A; each phase gets its own Gate B task list)
 
 | Phase | Content | Switch |
 |---|---|---|
-| **0 — Data** | TradeOneDay depth probe → backfill (target 5 y), adjusted OHLCV+Last precomputed, bar quality flags, EOD level-1 book capture, base volume store, InsCode continuity check, eligibility, admin coverage tab | none |
-| **1 — Overview + first screener** | 26-vote rating with coverage rule, 6 engine indicators, pivots, card (web/Telegram), MA crossovers (occurred/confirmed, parametric), indicator threshold filters, scanner metric codes + signal condition kind, minimal market radar, disclaimer + guide page, routing change | `TechnicalAnalysis__OverviewEnabled`, `__ScreenerEnabled` |
+| **0 — Data** | TradeOneDay and index depth probe → backfill (target 5 y), adjusted OHLCV+Last precomputed, bar flags + per-indicator requirement matrix, data/bar versioning, EOD level-1 book capture, base volume store, InsCode continuity check, eligibility, admin coverage tab; **ends with the coverage report and the owner's scope checkpoint** (OQ-TA-21) | none |
+| **1 — Overview + first screener** | 26-vote rating with coverage rule, 6 engine indicators, pivots, card (web/Telegram), MA crossovers (occurred/confirmed, parametric), indicator threshold filters, scanner metric codes + signal condition kind, **combined fundamental/valuation/sales + technical conditions, watchlist scope, simple multi-timeframe (same condition daily and weekly)**, universe incl. gold ETFs (+ indices if history allows), minimal market radar, disclaimer + guide page, routing change | `TechnicalAnalysis__OverviewEnabled`, `__ScreenerEnabled` |
 | **2 — Trend, structure, S/R** | Swings, HH/HL, trend state vs new-trend event, MSS, trend lines, channels, zones, breaks, pullbacks, consolidation | `__StructureEnabled` |
 | **3 — Divergences** | Four types × RSI, MACD line, MACD histogram, MFI; confluence | `__DivergenceEnabled` |
-| **4 — Patterns** | Event study + geometry review per detector, then detectors in the §10 order | `__Patterns__<name>` |
-| **5 — Radar+, multi-timeframe, alerts, watchlist monitoring, combined technical-fundamental assistant answers** | On the same signal store | later |
+| **4 — Patterns** | Event study + precision/recall review per detector, then double top/bottom, flag/pennant, triangles, ranges/channels | `__Patterns__<name>` |
+| **5 — Radar+, alerts, watchlist monitoring, advanced multi-timeframe (e.g. weekly trend + daily trigger sequences), LLM explanation text** | On the same signal store | later |
+| **6 — Rare/subjective patterns** | Head and shoulders, wedges | later |
 
 ## 15. Wording, disclaimer, regulation
 
@@ -355,8 +429,8 @@ counts, lists by plan; phases 3–4 screeners Plus and above. Owner decides.
 ## 18. Draft acceptance criteria (finalised after Gate A)
 
 1. Indicator values match golden references (1e-6 relative); the 26 votes and three ratings follow the TV rule table.
-2. No stored bar value is altered; inconsistent bars are flagged and indicators over too many flagged bars return
-   "unreliable".
+2. No stored bar value is altered; each indicator's validity follows its data-requirement row (§4.3); a `limit-close`
+   alone never makes a value unreliable.
 3. A gauge needle appears only when each group meets the coverage rule; the card shows counted votes.
 4. «صف» appears only with end-of-day book evidence; otherwise «بسته‌شدن در سقف/کف دامنه».
 5. Every signal has basis, touched/confirmed, quality, geometry, algorithm version; a stored signal never changes.
@@ -365,6 +439,9 @@ counts, lists by plan; phases 3–4 screeners Plus and above. Owner decides.
    snapshot, with explain-why per condition.
 8. Ineligible and degraded rows never enter default screener results; the reason is visible on the card.
 9. Disclaimer on every output surface.
+10. After a new adjustment event, recomputation creates a new generation; the "as published" view of earlier days is
+    unchanged and reproducible from its data and algorithm versions.
+11. For indices, volume-based votes are "not applicable" and excluded from the coverage denominator.
 
 ## 19. Open questions (owner decides)
 
@@ -374,7 +451,7 @@ counts, lists by plan; phases 3–4 screeners Plus and above. Owner decides.
 | OQ-TA-02 | Labels and disclaimer | **Answered in the review:** «مثبت قوی…منفی قوی»; disclaimer text §15 to confirm. |
 | OQ-TA-03 | Timeframes | Daily + weekly in v1; monthly after deep history is verified. |
 | OQ-TA-04 | History depth | Target 5 years; final depth from the phase-0 probe report. |
-| OQ-TA-05 | Universe and eligibility thresholds | Shares (TSE, IFB, base market) + ETFs incl. leveraged; no options, rights, bonds, fixed-income funds; thresholds as config hypotheses. |
+| OQ-TA-05 | Universe and eligibility thresholds | Shares (TSE, IFB, base market) + equity, leveraged and gold/commodity ETFs + market indices (separate scope); no options, rights, bonds, fixed-income funds; thresholds as config hypotheses. |
 | OQ-TA-06 | Credits and plans | §16. |
 | OQ-TA-07 | «تحلیل تکنیکال X» route (today TahlilApp analysis / refusal) | Sapio overview first; follow-up button to TahlilApp's technical analysis when it exists. |
 | OQ-TA-08 | Conditional pattern targets | Not before phase 4b; per detector, owner-gated, with the "not guaranteed" wording. |
@@ -387,6 +464,8 @@ counts, lists by plan; phases 3–4 screeners Plus and above. Owner decides.
 | OQ-TA-15 | Gauge coverage threshold | ≥ 80% of each group's votes. |
 | OQ-TA-16 | "Confirmed" crossover rule | Hypothesis: 2 closes beyond or ≥ 1%; calibrated in the event study; both states stored anyway. |
 | OQ-TA-17 | "Valid" S/R zone definition shown to users | Strength score ≥ threshold (touches, rejections, volume, age); analyst review in phase 2. |
-| OQ-TA-18 | Precision bar for enabling a detector | Agreed with the owner's analyst after the first geometry review. |
+| OQ-TA-18 | Precision and recall bars for enabling a detector; size of the ground-truth set | Agreed with the owner's analyst after the first review; proposal ≥ 60 symbol-years labelled before the detector runs. |
 | OQ-TA-19 | Legal/regulatory check before publishing market-wide signals | Owner decides. |
 | OQ-TA-20 | Phase 1 needs the scanner signal-condition contract change; accept it in phase 1 or ship phase-1 screeners as ready filters only and extend the scanner in phase 2? | Accept in phase 1 (review point 10: not an island). |
+| OQ-TA-21 | Phase-1 scope after the phase-0 coverage report (weekly timeframe, which votes, indices, monthly) | Owner fixes it at the checkpoint; the agent brings a recommendation with the numbers. |
+| OQ-TA-22 | Who labels the pattern ground-truth set (recall), and when | The owner's analyst, during phase 2, so phase 4 can start with it. |

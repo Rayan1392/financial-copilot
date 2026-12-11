@@ -618,7 +618,7 @@ try {
           waitUntil: "commit",
           timeout: 180_000,
         });
-        await page.getByRole("heading", { level: 1, name: "راهنمای تحلیل و رصد بازار" }).waitFor();
+        await page.getByRole("heading", { level: 1, name: "نمونه پرسش‌ها و پاسخ‌ها" }).waitFor();
         await page.waitForFunction(
           () => {
             const button = document.querySelector("[role='group'] button");

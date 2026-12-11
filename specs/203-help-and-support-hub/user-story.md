@@ -83,8 +83,8 @@ account page and the guide/support pages bounce between each other forever (BUG-
 5. `MARKET_GUIDE_TITLE` = «نمونه پرسش‌ها و پاسخ‌ها» (page h1, document/SEO title, header hint, llms.txt/sitemap text);
    backend guide place label and help-assistant corpus label for `/market-guide` use the same words; the generated
    corpus is regenerated with the repo script.
-6. BUG-146: the «بازگشت به ساپیو» control on `/market-guide`, `/guide`, `/support`, `/options-guide`, `/hedge-guide`,
-   `/funds-guide` is one shared `GuideBackLink`: when the router can go back inside the app it calls `history.back()`;
+6. BUG-146: the «بازگشت به ساپیو» control on `/market-guide`, `/guide`, `/support` is one shared `GuideBackLink`
+   (`/options-guide`, `/hedge-guide`, `/funds-guide` already go back through history and are unchanged): when the router can go back inside the app it calls `history.back()`;
    otherwise it navigates with `replace` to `/m/account` (source mobile), `/chat` (source desktop) or `/` (no source).
    Its `href` stays a real link for crawlers and new tabs.
 7. «اتصال تلگرام» row text and target unchanged in this feature.
@@ -95,14 +95,14 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] AC-1 Phone account page matches FR-1 (Vitest render test checks row order and absence of the four old rows).
-- [ ] AC-2 `/m/account/help` shows the groups and links of FR-2; practice row hidden when practice is off; assistant card hidden when the assistant is off.
-- [ ] AC-3 Desktop account menu shows one «راهنما و پشتیبانی» sub-menu with the FR-3 items (Vitest opens menu and sub-menu).
-- [ ] AC-4 Options, hedge and funds guides are reachable from both menus.
-- [ ] AC-5 No visible text «راهنمای تحلیل و رصد بازار» remains in frontend or backend source (CHANGELOG history excepted).
-- [ ] AC-6 BUG-146: account → guide → back → back lands on the page before the account page (test with memory history); a direct visit to a guide with `source=mobile` goes to `/m/account` with replace.
-- [ ] AC-7 Light and dark screenshots of the phone account page, hub page and desktop sub-menu at 390 px and 1280 px look like the approved mockup.
-- [ ] AC-8 Existing tests updated; lint, test, build green; typecheck adds no error beyond the baseline; backend build + affected tests green.
+- [x] AC-1 Phone account page matches FR-1 (Vitest render test checks row order and absence of the four old rows).
+- [x] AC-2 `/m/account/help` shows the groups and links of FR-2; practice row hidden when practice is off; assistant card hidden when the assistant is off.
+- [x] AC-3 Desktop account menu shows one «راهنما و پشتیبانی» sub-menu with the FR-3 items (Vitest opens menu and sub-menu).
+- [x] AC-4 Options, hedge and funds guides are reachable from both menus.
+- [x] AC-5 No visible text «راهنمای تحلیل و رصد بازار» remains in frontend or backend source (CHANGELOG history excepted).
+- [x] AC-6 BUG-146: account → guide → back → back lands on the page before the account page (test with memory history); a direct visit to a guide with `source=mobile` goes to `/m/account` with replace.
+- [x] AC-7 Light and dark screenshots of the phone account page, hub page and desktop sub-menu at 390 px and 1280 px look like the approved mockup.
+- [x] AC-8 Existing tests updated; lint, test, build green; typecheck adds no error beyond the baseline; backend build + affected tests green.
 
 ## Assumptions
 

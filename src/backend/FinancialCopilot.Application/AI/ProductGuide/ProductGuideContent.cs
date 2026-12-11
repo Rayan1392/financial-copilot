@@ -175,7 +175,7 @@ public static class ProductGuideContent
         new("guides", "راهنماها و تازه‌ها",
             "نمونهٔ پاسخ‌ها با تصویر، آموزش اختیار معامله و امکانات هر نسخهٔ ساپیو.",
             [
-                new("راهنمای تحلیل و رصد بازار", "/market-guide"),
+                new("نمونه پرسش‌ها و پاسخ‌ها", "/market-guide"),
                 new("راهنما و آموزش اختیار معامله", "/options-guide"),
                 new("تاریخچهٔ نسخه‌ها", "/releases")
             ],

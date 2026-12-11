@@ -31,7 +31,7 @@ interface GuideGroup {
   examples: readonly GuideExample[];
 }
 
-export const MARKET_GUIDE_TITLE = "راهنمای تحلیل و رصد بازار";
+export const MARKET_GUIDE_TITLE = "نمونه پرسش‌ها و پاسخ‌ها";
 
 export const marketGuideGroups: readonly GuideGroup[] = [
   {

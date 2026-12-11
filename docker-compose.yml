@@ -154,7 +154,7 @@ services:
         Bale__Enabled: ${BALE_ENABLED:-false}
         Bale__AccountLinking__BotUsername: ${BALE_BOT_USERNAME:-SapioBot}
         Bale__AccountLinking__DeepLinkEnabled: ${BALE_DEEP_LINK_ENABLED:-false}
-        Bale__Membership__RequiredChannelId: ${BALE_REQUIRED_CHANNEL_ID:-}
+        Bale__Membership__RequiredChannelId: ${BALE_REQUIRED_CHANNEL_ID:-@sapioai}
         Bale__Gateway__Enabled: ${BALE_GATEWAY_ENABLED:-false}
         Bale__Gateway__BaseUrl: ${BALE_GATEWAY_BASE_URL:-http://bale-gateway:8080/}
         Bale__Gateway__ServiceId: ${BALE_GATEWAY_SERVICE_ID:-}

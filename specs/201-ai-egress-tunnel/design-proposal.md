@@ -1,6 +1,6 @@
 # Design proposal: AI egress through an SSH tunnel to the foreign host
 
-**Status: Proposed — not approved (Gate A pending)**
+Status: Gate A: Approved by Kamran on 2026-12-11 (defaults Q1–Q4: compose service, ai-tunnel user, only OpenAI/Anthropic hosts, Arvan fallback stays off)
 
 ## Feature Folder   `201-ai-egress-tunnel`
 ## Layers / Area    backend|ops · AI

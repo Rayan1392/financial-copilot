@@ -926,6 +926,36 @@ services:
       retries: 3
       start_period: 20s
 
+  # Feature 204: the private Sapio MCP host (Noavaran Amin pilot). Published on loopback only; the reverse proxy adds TLS.
+  # Market reads use DATA_TOOLS_MCP_READ_CONNECTION_STRING (a read-only role, docs/sapio-data-tools-mcp.md), the client
+  # store and audit the main connection. Kill switch: DATA_TOOLS_MCP_ENABLED (off → /mcp answers 503). prod-deploy.sh
+  # builds and starts it only when DATA_TOOLS_MCP_ENABLED=true in .env.
+  mcp:
+    image: ${MCP_IMAGE:-financial-copilot-mcp}:${IMAGE_TAG:-latest}
+    pull_policy: never
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__FinancialCopilot: Host=postgres;Port=5432;Database=${POSTGRES_DB:-financial_copilot};Username=${POSTGRES_USER:-financial_copilot};Password=${POSTGRES_PASSWORD}
+      DataTools__Mcp__Enabled: ${DATA_TOOLS_MCP_ENABLED:-false}
+      DataTools__Mcp__ReadConnectionString: ${DATA_TOOLS_MCP_READ_CONNECTION_STRING:-}
+      DataTools__Mcp__GlobalMaxConcurrent: ${DATA_TOOLS_MCP_GLOBAL_MAX_CONCURRENT:-8}
+      DataTools__Mcp__AuditRetentionDays: ${DATA_TOOLS_MCP_AUDIT_RETENTION_DAYS:-90}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MCP_PORT:-5075}:8080"
+    cpus: ${MCP_CPUS:-1}
+    mem_limit: ${MCP_MEMORY:-512m}
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://127.0.0.1:8080/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   frontend:
     image: ${FRONTEND_IMAGE:-financial-copilot-frontend}:${IMAGE_TAG:-latest}
     pull_policy: never

@@ -7,6 +7,7 @@ import {
   Database,
   Factory,
   GitCompare,
+  KeyRound,
   LayoutGrid,
   PieChart,
   Plug,
@@ -65,6 +66,13 @@ const navGroups: NavGroup[] = [
         to: "/admin/getCompanyId",
         icon: Factory,
       },
+    ],
+  },
+  {
+    id: "data-tools",
+    label: "ابزارهای داده",
+    items: [
+      { label: "ابزارهای داده (MCP)", to: "/admin/data/mcp", icon: KeyRound, tag: "آزمایشی" },
     ],
   },
   {

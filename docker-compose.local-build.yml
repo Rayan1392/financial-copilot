@@ -27,6 +27,12 @@ services:
       context: .
       dockerfile: docker/ai-egress.Dockerfile
 
+  # Feature 204: the private MCP host.
+  mcp:
+    build:
+      context: .
+      dockerfile: docker/mcp.Dockerfile
+
   frontend:
     build:
       context: .

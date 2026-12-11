@@ -119,7 +119,7 @@ same tools become the scanner's and chat's expression conditions in later phases
 
 ## Data / Schema
 
-New `DataToolsDbContext` (migrations history table `__EFMigrationsHistory_DataTools`), migration `Feature204McpClients`:
+New `DataToolsDbContext` (shared `__EFMigrationsHistory` table, like the other contexts), migration `Feature204McpClients`:
 
 - `McpClients`: `Id` (uuid PK), `Name` (text ≤ 100), `Profile` (text ≤ 40), `TokenHash` (bytea 32, unique),
   `TokenPrefix` (text 8, shown in admin), `CreatedAt`, `CreatedBy`, `ExpiresAt`, `RevokedAt?`, `RevokedBy?`,
@@ -128,7 +128,9 @@ New `DataToolsDbContext` (migrations history table `__EFMigrationsHistory_DataTo
   `ArgumentSummary` (text ≤ 1,000), `CalledAt`, `DurationMs`, `Rows?`, `Outcome` (text ≤ 20), `ErrorCode?` (≤ 60),
   `CorrelationId` (≤ 64). Index `CalledAt` for retention.
 
-The API applies the migration at startup like the other contexts. No change to `FinancialIngestionDbContext` schema.
+The API applies the migration at startup like the other contexts. Deviation (implementation): one
+`FinancialIngestionDbContext` migration, `Feature204DailyTradesDateIndex`, adds index `IX_DailyInstrumentTrades_TradingDate`;
+the screen reads one date range for the whole market and no index on the date alone existed.
 
 ## API (if any)
 
@@ -155,20 +157,36 @@ Admin tab only, RTL, compact with sub-tabs (owner rule 2026-12-08).
 - MCP host: own connection pool (`Maximum Pool Size` from its connection string), optional separate read-only connection
   string `DataTools__Mcp__ReadConnectionString` for market reads.
 - Logs: one structured line per tool call (client name, tool, outcome, ms, rows, correlation id); no token values ever.
-- Metrics on meter `FinancialCopilot.DataTools`: `data_tools.calls`, `.latency_ms`, `.throttled`.
+- Metrics on meter `FinancialCopilot.DataTools`: `data_tools.calls` (tags tool, outcome; `throttled` is an outcome) and
+  `data_tools.latency_ms`.
 
 ## Acceptance Criteria
 
-- [ ] AC-1 The owner's expression parses, normalizes to `volume > 2 * avg(volume, 20) and close_pct[1] > 1 and close_pct > 0 and value > 5000000000`, and evaluates correctly on a fixture (unit test with hand-computed set).
-- [ ] AC-2 Every screen/market response states `asOfTradingDate`, `asOfJalali`, `sessionState`, `asOfReason`, `units.money = IRR`.
-- [ ] AC-3 `price > 100` is rejected with the close/last hint; unknown fields list valid ones; limits are enforced with positions.
-- [ ] AC-4 An instrument with an adjustment event inside a cross-day price span is excluded as `price_adjustment_in_window`; a day-local expression is not affected.
-- [ ] AC-5 The same call on the same data returns identical ordered rows twice (integration).
-- [ ] AC-6 `/mcp` returns 401 without, with an unknown, revoked or expired token; 429 over the per-minute limit; 503 with the switch off; tools/list shows exactly the five tools (tests).
-- [ ] AC-7 Each tool call writes one audit row; token values are never logged or stored in plain text.
-- [ ] AC-8 Admin can create (token shown once), list, revoke clients and filter calls (API tests + Vitest).
+- [x] AC-1 The owner's expression parses, normalizes to `volume > 2 * avg(volume, 20) and close_pct[1] > 1 and close_pct > 0 and value > 5000000000`, and evaluates correctly on a fixture (unit test with hand-computed set).
+- [x] AC-2 Every screen/market response states `asOfTradingDate`, `asOfJalali`, `sessionState`, `asOfReason`, `units.money = IRR`.
+- [x] AC-3 `price > 100` is rejected with the close/last hint; unknown fields list valid ones; limits are enforced with positions.
+- [x] AC-4 An instrument with an adjustment event inside a cross-day price span is excluded as `price_adjustment_in_window`; a day-local expression is not affected.
+- [x] AC-5 The same call on the same data returns identical ordered rows twice (integration).
+- [x] AC-6 `/mcp` returns 401 without, with an unknown, revoked or expired token; 429 over the per-minute limit; 503 with the switch off; tools/list shows exactly the five tools (tests).
+- [x] AC-7 Each tool call writes one audit row; token values are never logged or stored in plain text.
+- [x] AC-8 Admin can create (token shown once), list, revoke clients and filter calls (API tests + Vitest).
 - [ ] AC-9 Golden parity on prod (after release, owner-run via the demo runbook): as-of 2026-12-09 result vs iran-bourse-mcp's 37, differences listed.
-- [ ] AC-10 Architecture tests: Domain `MarketFilters` and Application `DataTools` reference no ASP.NET, EF or MCP SDK; only `FinancialCopilot.McpServer` references the MCP SDK.
+- [x] AC-10 Architecture tests: Domain `MarketFilters` and Application `DataTools` reference no ASP.NET, EF or MCP SDK; only `FinancialCopilot.McpServer` references the MCP SDK.
+
+## Implementation Notes (deviations from the plan, 2026-12-11)
+
+- Field `mcap` is dropped from phase 1: the TSETMC daily feed stores 0 in `MarketValue` (design §5 note).
+- Session state adds `non_trading_day` (Thursday/Friday or a holiday) beside the planned states.
+- `sum(x, n)` is unknown if any day in the window is unknown; `avg/min/max/std/median` tolerate up to 20 % unknown days.
+- Compose: service `mcp` has no compose profile; `ops/deploy/prod-deploy.sh` builds and starts it only when
+  `DATA_TOOLS_MCP_ENABLED=true` (same pattern as `bale-gateway`). Published on `127.0.0.1:${MCP_PORT:-5075}`.
+- The admin page lives in the data console (`/admin/data/mcp`, group «ابزارهای داده»), since the endpoints use the
+  DataAdmin policy.
+- AC-6 revoked/expired tokens are covered by the store test and the handler's code path; the HTTP test covers missing and
+  unknown tokens. AC-8 is covered by the store test, the host test and Vitest; there is no separate API endpoint test.
+- The MCP host tests found and fixed four defects before release: tool parameters were not bound from services, the
+  JSON options had no type resolver, a Tehran-offset time was written to `timestamptz`, and tool refusals were not
+  audited.
 
 ## Assumptions
 

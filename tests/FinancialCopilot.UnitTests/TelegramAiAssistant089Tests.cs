@@ -753,6 +753,52 @@ public sealed class TelegramAiAssistant089Tests
         Assert.Null(ai.LastRequest.AnalysisOptions);
     }
 
+    // Feature 202: the Bale instance of the same adapter.
+    [Fact]
+    public async Task Bale_answer_uses_bale_keys_and_bale_markdown_and_keeps_its_own_replay()
+    {
+        await using var db = CreateDb();
+        var actor = await SeedLinkedActorAsync(db);
+        var ai = new FakeAiQueryOrchestrationService();
+        var bale = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), ai: ai,
+            platform: FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Bale);
+
+        var result = await bale.HandleAsync(Update("وضعیت فولاد", telegramUserId: 1001, updateId: 777), CancellationToken.None);
+
+        Assert.Equal(TelegramAssistantResultStatus.Accepted, result.Status);
+        Assert.Equal("bale:1001", ai.LastRequest!.ExternalUserId);
+        Assert.All(result.Messages, message => Assert.Equal(string.Empty, message.ParseMode));
+        Assert.All(result.Messages, message => Assert.DoesNotContain("\\", message.Text));
+        var processed = Assert.Single(db.TelegramProcessedUpdates);
+        Assert.Equal("Bale", processed.Platform);
+        Assert.Equal("bale:message:777", processed.IdempotencyKey);
+        Assert.Equal("Bale", Assert.Single(db.TelegramConversationBindings).Platform);
+
+        // The same update id on Telegram is a different update, not a replay of Bale's.
+        var telegram = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), ai: ai);
+        var telegramResult = await telegram.HandleAsync(Update("وضعیت فولاد", telegramUserId: 1001, updateId: 777), CancellationToken.None);
+        Assert.Equal(TelegramAssistantResultStatus.Accepted, telegramResult.Status);
+        Assert.Equal("telegram:1001", ai.LastRequest!.ExternalUserId);
+        Assert.Equal(2, ai.CallCount);
+        Assert.Equal(2, db.TelegramConversationBindings.Count());
+    }
+
+    [Fact]
+    public async Task Bale_fixed_texts_name_bale_and_its_bazoo()
+    {
+        await using var db = CreateDb();
+        var bale = CreateAdapter(db, new FakeTelegramIdentityLinkReader(),
+            platform: FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Bale);
+
+        var result = await bale.HandleAsync(Update("سلام", telegramUserId: 55, updateId: 900), CancellationToken.None);
+
+        var message = Assert.Single(result.Messages);
+        Assert.Equal(TelegramAssistantResultStatus.Unlinked, result.Status);
+        Assert.DoesNotContain("تلگرام", message.Text);
+        Assert.Contains("بله", message.Text);
+        Assert.Equal(string.Empty, message.ParseMode);
+    }
+
     private static TelegramAiAssistantAdapter CreateAdapter(
         AuthDbContext db,
         ITelegramIdentityLinkReader? linkReader = null,
@@ -768,7 +814,8 @@ public sealed class TelegramAiAssistant089Tests
         IBillingPurchaseUseCases? billingPurchases = null,
         ITelegramAssistantResponseRenderer? responseRenderer = null,
         ITelegramDisclosurePaginationStateStore? disclosurePaginationStates = null,
-        IAskableQuestionCatalog? askableQuestions = null) =>
+        IAskableQuestionCatalog? askableQuestions = null,
+        FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform platform = FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram) =>
         new(
             db,
             linkReader ?? new FakeTelegramIdentityLinkReader(),
@@ -789,7 +836,8 @@ public sealed class TelegramAiAssistant089Tests
             disclosurePaginationStates ?? new TelegramDisclosurePaginationStateStore(new MemoryCache(new MemoryCacheOptions())),
             TimeProvider.System,
             NullLogger<TelegramAiAssistantAdapter>.Instance,
-            askableQuestions);
+            askableQuestions,
+            platform: platform);
 
     private static AuthDbContext CreateDb()
     {

@@ -150,6 +150,15 @@ services:
         Authentication__TelegramMiniApp__BotId: ${TELEGRAM_MINI_APP_BOT_ID:-0}
         Authentication__TelegramMiniApp__PublicKeyHex: ${TELEGRAM_MINI_APP_PUBLIC_KEY_HEX:-e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d}
         Authentication__TelegramMiniApp__MaxInitDataAgeMinutes: ${TELEGRAM_MINI_APP_MAX_INIT_DATA_AGE_MINUTES:-60}
+        # Feature 202 Bale bot (@SapioBot): off until BALE_ENABLED=true; the API talks to the bale-gateway container.
+        Bale__Enabled: ${BALE_ENABLED:-false}
+        Bale__AccountLinking__BotUsername: ${BALE_BOT_USERNAME:-SapioBot}
+        Bale__AccountLinking__DeepLinkEnabled: ${BALE_DEEP_LINK_ENABLED:-false}
+        Bale__Membership__RequiredChannelId: ${BALE_REQUIRED_CHANNEL_ID:-}
+        Bale__Gateway__Enabled: ${BALE_GATEWAY_ENABLED:-false}
+        Bale__Gateway__BaseUrl: ${BALE_GATEWAY_BASE_URL:-http://bale-gateway:8080/}
+        Bale__Gateway__ServiceId: ${BALE_GATEWAY_SERVICE_ID:-}
+        Bale__Gateway__ServiceSecret: ${BALE_GATEWAY_SERVICE_SECRET:-}
         ChannelMonthlyReports__AutoBackfillEnabled: "true"
         ChannelMonthlyReports__AutoPublishTrendEnabled: "true"
         # The Telegram Bot API token belongs only to the dedicated gateway service below.

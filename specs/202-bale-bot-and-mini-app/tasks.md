@@ -23,20 +23,20 @@ Status: Gate A: Approved by Kamran on 2026-12-11 (decision card «Approve with r
 
 ### 1. PR 1 — Platform model, migration, gateway, Bale text format (switches off)
 
-- [~] 1.1 (PR 1: Domain `MessengerPlatform` + storage/key/Persian name. Contracts carrying it → PR 2 with 1.3.) Domain `MessengerPlatform` value object; Application contracts carry it (`TelegramAssistantUpdate`, link, membership, gift, notification recipient). Missing = Telegram.
+- [x] 1.1 (PR 1: Domain `MessengerPlatform` + storage/key/Persian name. PR 2: each messenger has its own service instance (Telegram = ordinary registration, Bale = keyed), reached through `IMessengerServices<T>`, so contracts did not need a platform field; notification recipient → PR 3.) Domain `MessengerPlatform` value object; Application contracts carry it (`TelegramAssistantUpdate`, link, membership, gift, notification recipient). Missing = Telegram.
 - [x] 1.2 Migrations `Feature202MessengerPlatform` (Auth) and `Feature202GiftPlatform` (Billing): column + index changes per user-story "Data / Schema"; `has-pending-model-changes` clean.
-- [ ] 1.3 (Moved to PR 2: the API routes Bale updates only from PR 2, so no Bale row exists before.) Repositories/queries filter by platform (links, tokens, bindings, processed updates, membership, gift grants).
+- [x] 1.3 (Done in PR 2; admin user filter/links also tell `bale` from `telegram`. Moved to PR 2: the API routes Bale updates only from PR 2, so no Bale row exists before.) Repositories/queries filter by platform (links, tokens, bindings, processed updates, membership, gift grants).
 - [x] 1.4 (Also: Bale channel posts ignored; fixed gateway texts name «بله»/«بازو»; API route segment `api/v1/{telegram|bale}`, so each gateway's API key is limited to its own segment; plain HTTP allowed to a single-label compose host.) Gateway: `Platform` + `BotApiBaseUrl` settings and validation; Bale skips `allowed_updates`/`parse_mode`; tolerant `deleteWebhook`; `platform` in API posts; HttpClient name per platform with logging off.
-- [ ] 1.5 (Moved to PR 2.) API: `IMessengerGatewayClientFactory`, `Bale:Gateway` options (BaseUrl, ServiceId/Secret, timeout), `Bale:Enabled` switch.
-- [~] 1.6 (PR 1: pure `BaleMarkdown` converter from the renderers' MarkdownV2/plain output + tests; wiring into renderer, captions and notifications → PR 2/3.) `MessengerTextFormat` strategy (`TelegramMarkdownV2` = today, `BaleMarkdown`), used by the assistant renderer, picture captions and notification texts; Telegram output byte-identical (golden test).
+- [x] 1.5 (PR 2: keyed Bale `ITelegramGatewayClient` built from `Bale:Gateway` instead of a factory type; `MessengerAvailability` from `Bale:Enabled`; compose `BALE_*` API env.) API: `IMessengerGatewayClientFactory`, `Bale:Gateway` options (BaseUrl, ServiceId/Secret, timeout), `Bale:Enabled` switch.
+- [~] 1.6 (PR 1: pure `BaleMarkdown` converter + tests. PR 2: the Bale assistant converts every reply and caption after rendering, so Telegram output is untouched. Notifications → PR 3.) `MessengerTextFormat` strategy (`TelegramMarkdownV2` = today, `BaleMarkdown`), used by the assistant renderer, picture captions and notification texts; Telegram output byte-identical (golden test).
 - [x] 1.7 (Own image name `financial-copilot-bale-gateway`, state `/opt/sapio/financial-copilot/bale-gateway`.) `docker-compose.yml` service `bale-gateway` + `.env.example` (`BALE_*`); `prod-deploy.sh` optional service gated by `BALE_GATEWAY_ENABLED=true`.
 
 ### 2. PR 2 — Bale bot behaviour
 
-- [ ] 2.1 Commands `/ask`, `/credits`, `/help`, `/start` on Bale (`setMyCommands` on start).
-- [ ] 2.2 Linking per platform: challenge with code (+ deep link if 0.2 passed), bot accepts `/start <code>` and bare code, web confirm, unlink, audit.
-- [ ] 2.3 `/credits` + daily free allowance + channel gift per account across messengers (`Bale:Membership:RequiredChannelId`), membership revalidation per platform.
-- [ ] 2.4 Answer pictures (photo/document) through the Bale gateway; caption limits.
+- [x] 2.1 (Same adapter and gateway `setMyCommands` menu; fixed texts name «بله»/«بازو»; the Telegram Mini App line is not shown on Bale.) Commands `/ask`, `/credits`, `/help`, `/start` on Bale (`setMyCommands` on start).
+- [x] 2.2 (8-character code from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, case-insensitive, letters + digits; web page shows it, button opens https://ble.ir/SapioBot; Bale-first link page gets `&messenger=bale`.) Linking per platform: challenge with code (+ deep link if 0.2 passed), bot accepts `/start <code>` and bare code, web confirm, unlink, audit.
+- [x] 2.3 (Gift history = this account on any messenger or this messenger user on any account; Bale ledger key `bale-channel-gift:…`; Bale revalidation rows wait while Bale is off. The AI-billing gift hook stays Telegram's; Bale members get the gift through `/credits` and revalidation.) `/credits` + daily free allowance + channel gift per account across messengers (`Bale:Membership:RequiredChannelId`), membership revalidation per platform.
+- [x] 2.4 (Pictures go through the same gateway `sendPhoto`; their captions are converted like texts. Caption length on Bale is checked in the rollout probe.) Answer pictures (photo/document) through the Bale gateway; caption limits.
 
 ### 3. PR 3 — Notifications per messenger
 

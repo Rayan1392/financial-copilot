@@ -35,6 +35,12 @@ The desktop account menu (`components/app/account-menu.tsx`) has the same flat g
 
 Mockups: `help-menu-light.png`, `help-menu-dark.png` (static mock, not the real components).
 
+6. **Back-loop fix (BUG-146, folded in at the owner's choice 2026-12-11):** on the phone, `/m/account`'s back button
+   calls `history.back()`, but «بازگشت به ساپیو» on `/market-guide`, `/guide` and `/support` is a `<Link to="/m/account">`
+   that pushes a new entry, so account ↔ guide loop forever and Home is unreachable. A shared `GuideBackLink` goes one
+   step back when the previous entry is inside Sapio, otherwise replaces with the source destination (`/m/account`,
+   `/chat` or `/`). All guide pages in the hub (`/options-guide`, `/hedge-guide`, `/funds-guide` too) use it.
+
 ## Out of scope / coordination
 
 - «اتصال تلگرام» row is left exactly as it is: Feature 202 (Bale, branch `claude/project-thread-p3t6jk`) renames it to

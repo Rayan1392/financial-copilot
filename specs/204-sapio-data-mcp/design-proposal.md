@@ -1,16 +1,16 @@
 # Feature 204 — Sapio Data Tools and MCP Server (market screener + Codal/Noavaran)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-11
 
 | | |
 |---|---|
-| **Status** | **Proposed — not approved.** Gate A pending. No `user-story.md` / `tasks.md` until Gate A; each phase gets its own Gate B. |
+| **Status** | **Gate A: Approved by Kamran on 2026-12-11** (decision card 22:29 UTC, «تأیید Gate A با پیشنهادها»: all §14 proposals accepted). Gate B is per phase; phase 1 plan in `phase-1-market-tools/`. |
 | Feature folder | `specs/204-sapio-data-mcp/` (next free number on `develop` and all open branches, 2026-12-11) |
 | Layers / Area | backend, database, ops (new compose service), frontend (one admin tab) · FinancialData, Scanner, AI, Administration |
 | Priority / Complexity | P1 · L (phased, §12) |
 | Depends on | 199 (phase 0 data: backfill, `MarketCalendarDays`, adjusted bars B5; phase 1 scanner contract), 007/008/094 (scanner plan, executor, ready filters), 196 (Semantic Intent Layer, for the chat face), existing read use cases of 083/144/154/161 (statements), 121/124 monthly activity, major shareholders (F177/BUG-126), fund portfolio (100–110, 187) |
 | Base | `develop` at `de05744e`, read 2026-12-11 |
-| Open questions | provisional OQ-MCP-01 … OQ-MCP-12 (§14), renumbered to OQ-508+ at Gate A |
+| Open questions | OQ-508 … OQ-519 (`specs/open-questions.md`), answered at Gate A with the proposals (§14) |
 | Requested by | Kamran, 2026-12-11, after the iran-bourse-mcp evaluation: "build our own MCP for TSETMC and Codal (on Noavaran data), for Sapio only, and as a demo for Noavaran Amin" |
 
 ## 1. Problem and goal
@@ -58,7 +58,7 @@ F199 (B3/B8) — not called by the MCP.
 | Daily bars | `DailyInstrumentTrades`: `ClosingPrice`, `LastTradedPrice`, `PriceYesterday`, `PriceFirst/Min/Max` (F169), `Volume`, `TotalCapital` (value), `TotalTransactions`, `MarketValue`; F199 backfill run from 2016-03-20 in progress | No window/lag evaluation anywhere; adjusted OHLC only after F199 B5 |
 | Trading calendar | `MarketCalendarDays` (F199 B1a) | Not yet exposed through a read port |
 | Adjustment | `PriceAdjustmentEvents`, `IAdjustedPriceService` (close only, 750 days) | Cross-day price comparisons need F199 B5 |
-| Real/legal money (حقیقی/حقوقی) | Not stored | Needs a new ingestion (ClientType) — out of v1 (§12, OQ-MCP-09) |
+| Real/legal money (حقیقی/حقوقی) | Not stored | Needs a new ingestion (ClientType) — out of v1 (§12, OQ-516) |
 | Scanner | `ScannerCondition` numeric only; F199 phase 1 (approved at Gate A) adds technical metric codes + a signal-condition kind | No expression condition |
 | Statements, monthly activity, shareholders, fund portfolios, symbol catalog | Application read use cases behind chat answers (F083/144/154/161, 121/124, F177/BUG-126 holdings incl. reverse holder query, 100–110 fund portfolios, symbol catalog) | Not callable as typed tools; shapes are answer-card payloads |
 | External machine auth | `ApiKeyAuthenticationHandler` + `ConfiguredApiClientDirectory` (config list), `AddRateLimiter` policies | No per-client scopes, quotas, audit, revocation in DB |
@@ -127,14 +127,14 @@ and echoes both («۵ میلیارد ریال = ۵۰۰ میلیون تومان»
 - Response always contains `asOfTradingDate` (Gregorian + Jalali), `sessionState` (`pre_open | open | closed_pending_eod
   | closed_final`) at call time, and `asOfReason` (e.g. "market not open yet; using Wednesday 1405-09-19").
 - When the market is open, v1 still evaluates on the last stored EOD session and says so; an intraday mode (bar 0 =
-  `LatestMarketQuotes`) is a later option (OQ-MCP-03).
+  `LatestMarketQuotes`) is a later option (OQ-510).
 - Trading days come from `MarketCalendarDays`; `[1]` means the previous **market** trading day, not the symbol's
   previous trade.
 
 ### 5.5 Missing days, halts and adjustments
 
 - Window = the last n **market** days. On a day the symbol did not trade: `volume = value = trades = 0`, price fields
-  null (proposal; OQ-MCP-02). A window with > 20% null price bars → `unknown` for price windows.
+  null (proposal; OQ-509). A window with > 20% null price bars → `unknown` for price windows.
 - **Cross-day price comparisons** (`close > max(high,20)[1]`, `avg(close,50)`) need adjusted bars:
   - before F199 B5: an instrument with a `PriceAdjustmentEvent` inside the window is `unknown` with reason
     "price adjustment in window" (never silently compared on raw prices);
@@ -180,7 +180,7 @@ All tools are read-only, idempotent, bounded, and return provenance (`source`, `
 | `get_fund_portfolio` | a fund's latest/period portfolio; reverse: funds holding a symbol (F100–110) |
 | `get_fund_catalog` | funds by F187 category (only if F187 switches are on) |
 
-Recent Codal disclosures as a tool: only if the stored data is adequate — verified at phase-2 Gate B (OQ-MCP-08).
+Recent Codal disclosures as a tool: only if the stored data is adequate — verified at phase-2 Gate B (OQ-515).
 
 ## 7. Relationship with Feature 199 (no duplication)
 
@@ -188,7 +188,7 @@ Recent Codal disclosures as a tool: only if the stored data is adequate — veri
 |---|---|---|
 | History, calendar, adjusted OHLCV, flags, data versions | F199 phase 0 | Reads them through ports; never ingests |
 | Indicators, signals, snapshot, technical metric codes | F199 phase 1+ | Exposes them as expression fields / tool outputs; no own indicator math |
-| Scanner contract change (new condition kinds) | **One** change, planned together in F199 phase-1 Gate B | Adds `ExpressionCondition` next to F199's `SignalCondition` in the same contract change (OQ-MCP-05) |
+| Scanner contract change (new condition kinds) | **One** change, planned together in F199 phase-1 Gate B | Adds `ExpressionCondition` next to F199's `SignalCondition` in the same contract change (OQ-512) |
 | Bar arithmetic, windows, lag (`avg(volume,20)`, `[1]`) | **F204** | The expression engine; F199 phase 1 may reuse it for "threshold screeners" instead of building its own |
 
 Ordering: F204 phase 1 needs only stored daily bars and the calendar (already on prod), so it can start now and runs in
@@ -230,13 +230,13 @@ Financial/MarketFilters/              DataTools/                               D
 **Licensing.** Statements, monthly activity and fund portfolios come from Noavaran Amin under Sapio's licence. Each tool
 declares a data-source class: `public-market` (TSETMC-derived), `licensed-noavaran`, `sapio-derived`. A Tool Profile
 lists the classes it may see. The only external profile in v1 is `noavaran-demo` (all classes, because the data is
-theirs). Any other external client would need an owner decision and a licence check first (OQ-MCP-07). The endpoint is
+theirs). Any other external client would need an owner decision and a licence check first (OQ-514). The endpoint is
 **private**: not listed, not in `llms.txt`/sitemap, `robots` disallow, no anonymous access.
 
 **Auth.** Bearer tokens issued per MCP Client from an admin endpoint: 32-byte random, shown once, stored as SHA-256
 hash; fields: name, profile, expiry (default 30 days), revoked, created by. Works with Claude Desktop/Claude Code
 (`--header Authorization: Bearer …`) and other clients that accept headers. OAuth 2.1 (needed for claude.ai web custom
-connectors) is a later option (OQ-MCP-04). Optional IP allowlist per client.
+connectors) is a later option (OQ-511). Optional IP allowlist per client.
 
 **Limits (config, per client).** 30 calls/min, 2,000/day, 2 concurrent; per-call timeout 5 s (screen 8 s); response
 ≤ 100 rows / 256 KB; global host concurrency 8. Over limit → MCP error with retry-after, never queued.
@@ -260,7 +260,7 @@ revoking one token ends one client.
   Market Filter Expression + universe + as-of; the validator parses it; the backend executes; the answer starts with an
   interpretation line (the as-of date, close vs last, rial/toman) and an editable expression chip. Ready filters (094)
   for the common shapes («حجم مشکوک», «دو روز مثبت با ارزش بالا»).
-- Credits for chat screens: OQ-MCP-06 (proposal: same as a scanner run).
+- Credits for chat screens: OQ-513 (proposal: same as a scanner run).
 
 ## 11. Validation
 
@@ -298,22 +298,22 @@ Phase 1 alone is enough for the Noavaran demo of the market side; phase 2 adds t
 | SDK churn (MCP spec moves fast) | SDK confined to the host; contract tests on tool list/schemas |
 | Overlap with F141 catalog engine | F204 = few typed tools; F141 = free-form catalog queries. Revisit if F141 resumes. |
 
-## 14. Open questions (owner decides; provisional numbers)
+## 14. Open questions (answered at Gate A, 2026-12-11: the proposals below)
 
 | # | Question | Proposal |
 |---|---|---|
-| OQ-MCP-01 | Build the expression engine in F204 (and let F199 phase-1 threshold screeners reuse it)? | Yes (§7). |
-| OQ-MCP-02 | Missing trading days in windows: volume = 0, price = null, > 20% null → unknown? | Yes. |
-| OQ-MCP-03 | When the market is open, keep the last EOD session as as-of (stated), intraday later? | Yes. |
-| OQ-MCP-04 | External auth: bearer tokens now; OAuth 2.1 only if the demo needs claude.ai web connectors? | Yes. |
-| OQ-MCP-05 | Add `ExpressionCondition` in the same scanner contract change as F199 phase 1? | Yes. |
-| OQ-MCP-06 | Credits for chat screens | Same as a scanner run (2); combined with fundamentals 3 (as F199 §16). |
-| OQ-MCP-07 | External clients beyond Noavaran's pilot | None without a new owner decision and licence check. |
-| OQ-MCP-08 | Codal disclosure tool in phase 2 | Only if stored data is adequate; checked at Gate B. |
-| OQ-MCP-09 | Real/legal money (حقیقی/حقوقی) data | Not in v1; separate ingestion decision (phase 5). |
-| OQ-MCP-10 | Public host name for the pilot (e.g. `mcp.sapioai.ir` on the Iran server behind the existing proxy) | Subdomain on the Iran prod host; owner sets DNS/proxy. |
-| OQ-MCP-11 | Token lifetime and limits for the pilot | 30 days; 30/min, 2,000/day, 2 concurrent. |
-| OQ-MCP-12 | Default universe | `shares` (TSE + IFB + base market shares). |
+| OQ-508 | Build the expression engine in F204 (and let F199 phase-1 threshold screeners reuse it)? | Yes (§7). |
+| OQ-509 | Missing trading days in windows: volume = 0, price = null, > 20% null → unknown? | Yes. |
+| OQ-510 | When the market is open, keep the last EOD session as as-of (stated), intraday later? | Yes. |
+| OQ-511 | External auth: bearer tokens now; OAuth 2.1 only if the demo needs claude.ai web connectors? | Yes. |
+| OQ-512 | Add `ExpressionCondition` in the same scanner contract change as F199 phase 1? | Yes. |
+| OQ-513 | Credits for chat screens | Same as a scanner run (2); combined with fundamentals 3 (as F199 §16). |
+| OQ-514 | External clients beyond Noavaran's pilot | None without a new owner decision and licence check. |
+| OQ-515 | Codal disclosure tool in phase 2 | Only if stored data is adequate; checked at Gate B. |
+| OQ-516 | Real/legal money (حقیقی/حقوقی) data | Not in v1; separate ingestion decision (phase 5). |
+| OQ-517 | Public host name for the pilot (e.g. `mcp.sapioai.ir` on the Iran server behind the existing proxy) | Subdomain on the Iran prod host; owner sets DNS/proxy. |
+| OQ-518 | Token lifetime and limits for the pilot | 30 days; 30/min, 2,000/day, 2 concurrent. |
+| OQ-519 | Default universe | `shares` (TSE + IFB + base market shares). |
 
 ## 15. Draft acceptance criteria (finalised per phase after Gate A)
 

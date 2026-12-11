@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { chatErrorMessage, INSUFFICIENT_CREDIT_TEXT } from "@/lib/chat/chat-errors";
-import { TAHLILAPP_PLANS_LABEL, TAHLILAPP_PLANS_URL } from "@/lib/external-links";
+import { TahlilAppPlansLink } from "@/components/app/tahlilapp-plans-link";
 import { isSubscriptionCooldownMessage } from "@/lib/subscription-cooldown";
 
 /**
@@ -26,14 +26,7 @@ export function ChatErrorNotice({ failure }: { failure: unknown }) {
         </Link>
       )}
       {isSubscriptionCooldownMessage(text) && (
-        <a
-          href={TAHLILAPP_PLANS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="shrink-0 rounded-md px-2 py-1 font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {TAHLILAPP_PLANS_LABEL}
-        </a>
+        <TahlilAppPlansLink className="shrink-0 rounded-md px-2 py-1 font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
       )}
     </div>
   );

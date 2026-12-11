@@ -43,6 +43,29 @@ export async function completeTahlilAppLaunch(code: string) {
   return applySession(await authRequest("/api/auth/v1/tahlilapp/launch", { code }));
 }
 
+/** Feature 200: signs a Telegram-linked account in from the Mini App's signed initData. */
+export async function signInWithTelegramMiniApp(initData: string) {
+  const session = await authJsonRequest<AuthSession & { startParameter?: string | null }>(
+    "/api/auth/v1/telegram-mini-app/session",
+    { initData },
+  );
+  applySession(session);
+  return { startParameter: session.startParameter ?? null };
+}
+
+export type TelegramMiniAppLink = {
+  telegramUsername: string | null;
+  linkedAtUtc: string;
+  alreadyLinked: boolean;
+  /** False when Telegram says the bot may not write to this user yet; alerts need the bot started. */
+  botCanWrite: boolean | null;
+};
+
+/** Feature 200: links the Telegram account that opened the Mini App to the signed-in Sapio account. */
+export async function linkTelegramFromMiniApp(initData: string): Promise<TelegramMiniAppLink> {
+  return authorizedRequest<TelegramMiniAppLink>("POST", "/api/auth/v1/telegram-mini-app/link", { initData });
+}
+
 export async function verifyEmail(token: string) {
   await authJsonRequest<void>("/api/auth/v1/email/verify", { token });
 }

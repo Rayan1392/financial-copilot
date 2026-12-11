@@ -31,12 +31,12 @@ Status: Gate A: Approved by Kamran on 2026-12-11 — Gate B: Approved by Kamran 
 
 ### 2. Frontend — PR 2
 
-- [ ] 2.1 `lib/telegram-mini-app/` adapter: detection, lazy script load with timeout, theme, viewport/safe areas, back button, link helpers, `isTelegramMiniApp()` hook.
-- [ ] 2.2 `/tg` route (noindex, excluded from sitemap/robots list) + allow-listed `start_param` targets.
-- [ ] 2.3 «ورود به ساپیو در تلگرام» screen reusing `AuthScreen`, with preparation steps and guide link.
-- [ ] 2.4 Link card after password sign-in (calls the link endpoint; shows conflicts in plain Persian).
-- [ ] 2.5 Hide PWA install prompt/update toast; replace purchase/top-up buttons with the TahlilApp text inside the mini app; `/m` shell safe areas.
-- [ ] 2.6 `auth.ts`: `signInWithTelegram(initData)`, `linkTelegramFromMiniApp(initData)`.
+- [x] 2.1 `lib/telegram-mini-app/` adapter: detection, lazy script load with timeout, theme, viewport/safe areas, back button, link helpers, `isTelegramMiniApp()` hook.
+- [x] 2.2 `/tg` route (noindex, excluded from sitemap/robots list) + allow-listed `start_param` targets.
+- [x] 2.3 «ورود به ساپیو در تلگرام» screen reusing `AuthScreen`, with preparation steps and guide link.
+- [x] 2.4 Link card after password sign-in (calls the link endpoint; shows conflicts in plain Persian).
+- [x] 2.5 (Deviation: the update toast stays, so Mini App users still get new versions.) Hide PWA install prompt/update toast; replace purchase/top-up buttons with the TahlilApp text inside the mini app; `/m` shell safe areas.
+- [x] 2.6 `auth.ts`: `signInWithTelegram(initData)`, `linkTelegramFromMiniApp(initData)`.
 
 ### 3. Guide, help, bot — PR 3
 
@@ -56,8 +56,8 @@ Status: Gate A: Approved by Kamran on 2026-12-11 — Gate B: Approved by Kamran 
 - [x] Unit: role filter for `telegram-mini-app` amr (login + refresh).
 - [x] Integration: session endpoint (linked / unlinked / disabled / switch off); link endpoint (new / conflict both ways / idempotent).
 - [x] Architecture tests stay green (port in Application, adapter in Infrastructure).
-- [ ] Vitest: adapter detection, `start_param` allow-list, purchase-button replacement, guide section rendering.
-- [ ] Browser check `scripts/telegram-mini-app.browser.mjs` with a fake `Telegram.WebApp` (AC-7, AC-8).
+- [x] Vitest: adapter detection, `start_param` allow-list, purchase-button replacement, guide section rendering.
+- [x] Browser check `scripts/telegram-mini-app.browser.mjs` with a fake `Telegram.WebApp` (AC-7, AC-8).
 
 ## Definition Of Done
 

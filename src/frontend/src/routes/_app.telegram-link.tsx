@@ -120,6 +120,10 @@ function TelegramLinkPage() {
             <p className="mt-1 text-xs text-muted-foreground">
               از {new Date(link.linkedAtUtc).toLocaleDateString("fa-IR")}
             </p>
+            <p className="mt-2 text-xs leading-6 text-muted-foreground">
+              ساپیو را داخل تلگرام هم باز کنید: در ربات ساپیو دکمهٔ «Open App» را بزنید؛ بدون ایمیل
+              و گذرواژه وارد حساب شما می‌شود.
+            </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {link.botUrl && (
                 <a

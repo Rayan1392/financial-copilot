@@ -348,7 +348,8 @@ function EmailEnrollmentCard() {
         تأیید نشانی ایمیل
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">
-        با ثبت ایمیل، پیوند تأیید به آن ارسال می‌شود. پس از تأیید می‌توانید گذرواژه تعیین کنید.
+        با ثبت ایمیل، پیوند تأیید به آن ارسال می‌شود. پس از تأیید می‌توانید گذرواژه تعیین کنید. با
+        ایمیل و گذرواژه می‌توانید بیرون از تحلیل‌اپ هم وارد شوید، مثلاً در ساپیو داخل تلگرام.
       </p>
       <form onSubmit={submit} className="mt-4 space-y-3">
         <div>
@@ -431,7 +432,10 @@ function PasswordCard({
 
       {hasPassword ? (
         <div className="mt-3 space-y-3">
-          <p className="text-sm text-muted-foreground">گذرواژه این حساب تعیین شده است.</p>
+          <p className="text-sm text-muted-foreground">
+            گذرواژه این حساب تعیین شده است. با ایمیل و گذرواژه بیرون از تحلیل‌اپ هم وارد شوید، مثلاً
+            در ساپیو داخل تلگرام.
+          </p>
           <Link to="/forgot-password" className="block text-sm text-emerald">
             بازیابی یا تغییر گذرواژه
           </Link>

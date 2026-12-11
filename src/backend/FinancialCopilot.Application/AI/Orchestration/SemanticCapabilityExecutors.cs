@@ -62,6 +62,12 @@ public sealed class IndustryRelativeValuationCapabilityExecutor(
             var read = await repository.ReadAsync(new IndustryRelativeValuationReadRequest(group, ids, frame.CapabilityCode, limit), cancellationToken);
             if (read is null)
             {
+                // BUG-145 FR-8: one share with no comparable row lacks P/E, P/S or the equilibrium price; say so.
+                if (frame.CapabilityCode == "symbol_vs_industry_relative_valuation" &&
+                    frame.Slots.FirstOrDefault(slot => slot.Type == QuerySlotType.CompanyOrSymbol)?.CanonicalEntity is { } company)
+                    return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData,
+                        DialogueOutcomeReasonCodes.IndustryComparisonNotApplicable,
+                        CompanyOnlyQuestionPolicy.ShareWithoutPeerComparison(company.DisplaySymbol, context.ReplyLanguage));
                 return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData, DialogueOutcomeReasonCodes.SupportedButNoRows);
             }
             return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.Executed, DialogueOutcomeReasonCodes.None,

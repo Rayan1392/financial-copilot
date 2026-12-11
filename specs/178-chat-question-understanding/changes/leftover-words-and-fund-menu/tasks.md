@@ -22,18 +22,18 @@ Delivered as three PRs into develop, in this order (each releasable alone).
 - [x] 1.1 Confirm the exact tables/readers for funds (`IFundAliasCatalog`, fund universe, ETF = traded fund instrument) and listed underlyings; note them in `user-story.md` Data.
 - [x] 1.2 FR-1: `CanonicalQueryEntityResolver` (or `SymbolCatalogMatcher`, one owner) tries contiguous sub-phrases longest first, exact keys only; match kind `leftover_words`; Ambiguous when several.
 - [x] 1.3 FR-4: keep the typed mention on `EntityResolutionResult.NotFound` (new `TypedMention`, display only) and print it in `ComposeUnresolvedSymbol`; identity matching unchanged.
-- [~] 1.4 Moved to PR 2 (task 2.4), see `user-story.md` Implementation Notes. FR-2: fund check after a company NotFound, behind a small Application port (`IFundSymbolLookup`), answers per capability with the FR-2 texts, 0 credits, reason code `subject_is_fund`.
+- [x] 1.4 Moved to PR 2 (task 2.4, done), see `user-story.md` Implementation Notes. FR-2: fund check after a company NotFound, behind a small Application port (`IFundSymbolLookup`), answers per capability with the FR-2 texts, 0 credits, reason code `subject_is_fund`.
 - [x] 1.5 FR-3: allow `SecondAttemptReasons.NotUnderstood` after an early (fixed-rule) interpretation whose company slot is NotFound; keep the rewrite only when it resolves a company or fund; never for a structured action.
 - [x] 1.6 FR-5: `SymbolGroundedFallbackEligibility` accepts the comprehensive-analysis follow-up action (by action kind/id from `RelatedFollowUpActionFactory`).
 - [x] 1.7 `specs/bugs.md` BUG-145 row, OQ-469 … OQ-472 rows, CHANGELOG `[Unreleased]` Fixed line (Persian).
 
 ### PR 2 — answer-scope endpoint + typed industry comparison (backend)
 
-- [ ] 2.1 Application use case `GetSymbolAnswerScope` (read model, no domain change) + Infrastructure query over existing tables; 15-min cache; bounded result (all listed symbols, one row each).
-- [ ] 2.2 `GET api/ai/v1/symbols/answer-scope` (authenticated, rate-limited like option underlyings), explicit timeout on the query, 503 with problem details on failure.
-- [ ] 2.4 FR-2 (moved from PR 1): fund replies for share-only questions, using the symbol kind of 2.1; options/hedge for a
+- [x] 2.1 Application use case `GetSymbolAnswerScope` (read model, no domain change) + Infrastructure query over existing tables; 15-min cache; bounded result (all listed symbols, one row each).
+- [x] 2.2 `GET api/ai/v1/symbols/answer-scope` (authenticated, rate-limited like option underlyings), explicit timeout on the query, 503 with problem details on failure.
+- [x] 2.4 FR-2 (moved from PR 1): fund replies for share-only questions, using the symbol kind of 2.1; options/hedge for a
   fund already work through FR-1 (funds are `Companies` rows) and the option route's own listed/not-listed answer.
-- [ ] 2.3 FR-8: industry comparison for a fund or a share without the three gauges/peers answers with the FR-8 sentence (reason code `industry_comparison_not_applicable`, 0 credits) before the peer query.
+- [x] 2.3 FR-8: industry comparison for a fund or a share without the three gauges/peers answers with the FR-8 sentence (reason code `industry_comparison_not_applicable`, 0 credits) before the peer query.
 
 ### PR 3 — symbol menu (frontend)
 

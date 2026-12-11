@@ -91,7 +91,8 @@ public sealed class SemanticCapabilityDispatcher(
     IConversationalCapabilityRegistry registry,
     IEnumerable<IConversationalCapabilityExecutor> executors,
     ISemanticCapabilityFailureObserver? failureObserver = null,
-    IChatCapabilityAvailability? availability = null) : ISemanticCapabilityDispatcher
+    IChatCapabilityAvailability? availability = null,
+    CompanyOnlyQuestionPolicy? companyOnlyQuestions = null) : ISemanticCapabilityDispatcher
 {
     private readonly IReadOnlyDictionary<string, IConversationalCapabilityExecutor> executors = executors.ToDictionary(item => item.CapabilityCode, StringComparer.Ordinal);
 
@@ -155,6 +156,10 @@ public sealed class SemanticCapabilityDispatcher(
         var executor = executors[frame.CapabilityCode];
         try
         {
+            // BUG-145 FR-2: a company-only question about a fund is answered before any data read.
+            if (companyOnlyQuestions is not null && registry.Find(frame.CapabilityCode) is { } definition &&
+                await companyOnlyQuestions.CheckAsync(frame, definition.ExecutionRoute, cancellationToken) is { } fundReply)
+                return fundReply;
             return await executor.ExecuteAsync(frame, context, cancellationToken);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)

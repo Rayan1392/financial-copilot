@@ -109,6 +109,22 @@ symbols (e.g. «اطلس») whose menu offers share-only questions. The owner ca
 - FR-5: a related follow-up action (id prefix `RelatedFollowUpActionFactory.ActionIdPrefix`) is eligible only when the
   outcome is `comprehensive_analysis_not_recent`, which only the comprehensive-analysis route returns.
 
+## Implementation Notes (PR 2, 2026-12-11)
+
+- FR-2 / FR-8 owner: `CompanyOnlyQuestionPolicy` (Application). Company-only execution routes: monthly activity trend,
+  monthly product comparison, product revenue mix / sales value / sales trend, production-sales trend, financial
+  statement table / period analysis / value search, P/S gauge, valuation gauges, industry relative valuation. A fund is a
+  symbol of `IFundAliasCatalog` (funds with monthly portfolio reports). Checked in `SemanticCapabilityDispatcher` before
+  the executor and on the direct monthly-trend route of the workflow; NoData `subject_is_fund`, zero-charge, never replaced
+  by the Feature 141 fallback. The «پرتفوی X» wording is in the reply text; no extra chip (follow-ups unchanged).
+- FR-8 for a share: `symbol_vs_industry_relative_valuation` with no comparable row → NoData
+  `industry_comparison_not_applicable` with the sentence; no gauges chip in this PR.
+- FR-6 narrowed to what the menu needs (deviation): `GET api/ai/v1/symbols/answer-scope` returns `funds` (listed funds,
+  `isEtf` = has an exchange symbol) and `industryComparable` (members of each group's latest Published peer calculation
+  with P/E, P/S and equilibrium percentages; same calculation choice as the Feature 125 read). Monthly-sales, quarterly
+  and gauge flags per share were left out: shares keep today's items. Server cache 15 min (comparable list), fund
+  catalog 5 min; 10 s read limit, 503 `symbol_answer_scope_unavailable` on failure.
+
 ## Data / Schema
 
 No migration. Reads existing tables: `Companies` (symbol catalog), fund universe / `InvestmentFunds` / `TradingInstruments`

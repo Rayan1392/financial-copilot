@@ -29,6 +29,8 @@ public sealed class Bug145LeftoverWordsTests
         { "گزارش عملکرد ماهانه فباهنر", "فباهنر" },
         { "گزارش عملکرد آبان 1405 بپیوند رو نشان بده", "بپیوند" },
         { "پوشش ریسک نماد دبالک رو بررسی کن", "دبالک" },
+        // Owner, 2026-12-11: «نماد «آگاساش» را … پیدا نکردم» on v1.92.0.
+        { "4.5 میلیارد تومان آگاس دارم چطور بیمه اش کنم؟", "آگاس" },
     };
 
     [Theory] // AC-1, AC-2
@@ -157,6 +159,9 @@ public sealed class Bug145LeftoverWordsTests
     {
         if (ValuationGaugeIntentRules.TryMatch(message) is { } gauge)
             return ValuationGaugeIntentRules.BuildInterpretation(message, gauge, Registry.Version);
+        if (OptionHedgeIntentRules.TryMatch(message) is { } hedge)
+            return OptionAnalyticsIntentRules.BuildInterpretation(
+                message, OptionHedgeIntentRules.ToRequest(hedge.SymbolText, hedge.Spec), Registry.Version);
         if (OptionComparisonIntentRules.TryMatch(message) is { } option)
             return OptionComparisonIntentRules.BuildInterpretation(message, option, Registry.Version);
         if (ProductionSalesTrendIntentRules.TryMatch(message) is { } production)

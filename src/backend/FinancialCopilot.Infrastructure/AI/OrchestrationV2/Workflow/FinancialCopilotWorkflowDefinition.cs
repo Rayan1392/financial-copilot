@@ -95,7 +95,9 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     // Feature 173: the options guide address added as the last line of option no-data and clarifying texts.
     FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions? optionAnswers = null,
     // Feature 186: the guide answer on the generic non-answer; null or ProductGuide:Enabled false = no change.
-    ProductGuideFallbackHandler? productGuideFallbackHandler = null)
+    ProductGuideFallbackHandler? productGuideFallbackHandler = null,
+    // BUG-145 FR-2: a company-only question about a fund (also on the direct monthly-trend route).
+    CompanyOnlyQuestionPolicy? companyOnlyQuestionPolicy = null)
 {
     private string? OptionGuideUrl => optionAnswers?.GuideUrl;
 
@@ -720,6 +722,9 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             var canUseFeature141 = directFeature141 is null && !policyBlocked && !IsCyclicalWavesMode
                 && semanticFrame.EntityCandidates is not { Count: > 0 }
                 && !IsSourceOverridden(semanticFrame.CapabilityCode)
+                // BUG-145: the fund and peer-comparison replies are complete answers of their own.
+                && semantic.Execution.ReasonCode is not (DialogueOutcomeReasonCodes.SubjectIsFund
+                    or DialogueOutcomeReasonCodes.IndustryComparisonNotApplicable)
                 && !HasNoFeature141Fallback(semanticFrame.CapabilityCode)
                 && semantic.Execution.Status is CapabilityExecutionStatus.ClarificationRequired
                 or CapabilityExecutionStatus.DisambiguationRequired
@@ -1246,7 +1251,12 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             if (monthlyActivityTrendResult is null && request.SemanticFrame is { } bypassedFrame)
             {
                 var language = bypassedFrame.Interpretation.ReplyLanguage;
-                var reply = CarriesMultipleCompanyClarification(bypassedFrame)
+                var fundReply = companyOnlyQuestionPolicy is null
+                    ? null
+                    : await companyOnlyQuestionPolicy.CheckAsync(bypassedFrame, CapabilityExecutionRoutes.MonthlyActivityTrend, ct);
+                var reply = fundReply is { Payload: string fundText }
+                    ? new MonthlyReportNoDataReply(CapabilityExecutionStatus.NoData, fundReply.ReasonCode, fundText)
+                    : CarriesMultipleCompanyClarification(bypassedFrame)
                     ? new MonthlyReportNoDataReply(
                         CapabilityExecutionStatus.ClarificationRequired,
                         DialogueOutcomeReasonCodes.MultipleCompaniesNotSupported,

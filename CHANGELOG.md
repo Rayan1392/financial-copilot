@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.97.0] - 2026-12-11
+
+### Fixed
+
+- پاسخ‌های هوش مصنوعی که به‌خاطر محدودیت منطقه‌ای OpenAI خطا می‌دادند، دوباره کار می‌کنند؛ حتی برای تحلیل‌های بلند.
+
 ## [1.96.0] - 2026-12-11
 
 ### Changed
@@ -1364,7 +1370,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.96.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.97.0...develop
+[1.97.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.96.0...v1.97.0
 [1.96.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.95.0...v1.96.0
 [1.95.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.94.0...v1.95.0
 [1.94.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.93.0...v1.94.0

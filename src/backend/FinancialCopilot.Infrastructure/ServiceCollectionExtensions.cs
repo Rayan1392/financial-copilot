@@ -109,6 +109,9 @@ public static class ServiceCollectionExtensions
         var connectionString = configuration.GetConnectionString("FinancialCopilot") ??
             throw new InvalidOperationException("Connection string 'FinancialCopilot' is required.");
 
+        // Feature 201: foreign AI hosts may leave through the ai-egress SSH tunnel (AiEgress:ProxyUrl; empty = direct).
+        FinancialCopilot.Infrastructure.AI.Egress.AiEgressServiceCollectionExtensions.AddAiEgress(services);
+
         services.AddDbContext<BillingDbContext>(options => options.UseNpgsql(connectionString));
         services.AddDbContext<AuthDbContext>(options => options.UseNpgsql(connectionString));
         services.AddDbContext<SemanticCatalogDbContext>(options => options.UseNpgsql(connectionString));
@@ -2645,7 +2648,7 @@ public static class ServiceCollectionExtensions
     internal const string ResponsesGatewayAdapter = "OpenAIResponses";
     /// <summary>Change «claude-chat-fallback»: a gateway asked through <c>/chat/completions</c> (ArvanCloud's Claude models).</summary>
     internal const string ChatCompletionsGatewayAdapter = "OpenAIChatCompletions";
-    private const string ResponsesGatewayHttpClientName = "ResponsesGatewayHostedAiModelTransport";
+    internal const string ResponsesGatewayHttpClientName = "ResponsesGatewayHostedAiModelTransport";
 
     /// <summary>
     /// Feature 195: the configured gateways (Adapter OpenAIResponses, or OpenAIChatCompletions since change

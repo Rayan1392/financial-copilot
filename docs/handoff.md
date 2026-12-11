@@ -128,7 +128,7 @@ on.
 
 - One folder per feature: `specs/NNN-<name>/` with `design-proposal.md` (carries `Status:`), `user-story.md`,
   `tasks.md` (its `Status:` line records Gate B). Changes and bug fixes to a feature:
-  `specs/NNN-<name>/changes/<kebab-name>/`. Templates: `specs/_template/`. Highest feature number today: 200.
+  `specs/NNN-<name>/changes/<kebab-name>/`. Templates: `specs/_template/`. Highest feature number today: 201.
 - Gates: A = design, B = implementation plan. The owner approves with a decision card or a message; write
   "Approved by Kamran on <date>" in the `Status:` line. **Gate C** is used informally for data repairs: the owner
   reviews a production dry-run result before the real run.

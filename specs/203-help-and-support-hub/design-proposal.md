@@ -43,8 +43,11 @@ Mockups: `help-menu-light.png`, `help-menu-dark.png` (static mock, not the real 
 
 ## Out of scope / coordination
 
-- «اتصال تلگرام» row is left exactly as it is: Feature 202 (Bale, branch `claude/project-thread-p3t6jk`) renames it to
-  «اتصال به پیام‌رسان‌ها» (`/messengers`). Whichever PR merges second resolves a one-line conflict.
+- Messenger row (agreed with the Feature 202 Bale thread, owner asked this thread to own all menu edits): F202 never
+  edits `m.account.index.tsx` / `account-menu.tsx`. F203 keeps «اتصال تلگرام» → `/telegram-link` while `/messengers`
+  does not exist. When F202's last slice (PR 5: `/messengers` page with Telegram + Bale cards, `/telegram-link`
+  redirect) merges, a small follow-up in this feature renames the row to «اتصال به پیام‌رسان‌ها» and points it at
+  `/messengers` on phone and desktop (no switch; the page hides the Bale card while `Bale:Enabled` is off).
 - No change to guide page content, routes, backend behaviour, billing or switches.
 
 ## Open questions (owner)

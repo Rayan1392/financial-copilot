@@ -1,0 +1,65 @@
+# Tasks: Feature 199 Phase 0 — Technical Analysis Data Foundation
+
+Status: Gate A: Approved by Kamran on 2026-12-11 — plan proposed, Gate B not approved
+
+## Feature Folder
+
+`199-technical-analysis/phase-0-data`
+
+## Before Starting
+
+- [ ] This file's `Status:` line records Gate B approval by the owner (see `specs/FEATURE_DEVELOPMENT_WORKFLOW.md`, "Recording Approval").
+- [ ] The features in `Depends On` are done (169, 177).
+- [ ] Read `user-story.md`, design §3, §4, §13, §13.1, and the F169 adjustment design §5.6.
+- [ ] OQ-485 (EOD book capture) answered — approving this plan at Gate B answers it "yes, in phase 0".
+
+## Implementation Order and Checkpoints
+
+The work runs in three steps with an owner checkpoint between them. Nothing after step A writes historical data until
+the owner approves the depth.
+
+### A. Probe (read-only)
+
+- [ ] A1. `TechnicalDataProbe` use case + admin endpoint: sample dates per quarter back to the earliest date that returns rows; flows 0–7 via `GetDailyTradesAsync`; `GetDailyIndicesAsync`; per year/flow rows, instruments, O/H/L completeness, errors; bounded calls, paced.
+- [ ] A2. Inspect the raw `Instrument` / `InstrumentsState` responses for a base-volume column; record the result in the report.
+- [ ] A3. Run the probe on production (via the owner, admin endpoint) and send the report. **Checkpoint 1:** owner fixes the backfill start date (OQ-476).
+
+### B. Storage, backfill and adjusted bars
+
+- [ ] B1. Migration in `FinancialIngestionDbContext`: `AdjustedDailyBars`, `DailyBarRevisions`, `EndOfDayBestLimits`, `InstrumentIdentityLinks`, `TechnicalUniverseMemberships`, `HistoricalBackfillRuns` (+ `InstrumentBaseVolumes` only if A2 found a source). EF configurations and indexes per user story.
+- [ ] B2. `HistoricalDailyBackfill` job: cursor per kind, dry-run, pacing, max calls per run, yields to the live feed, no overwrite, discrepancy log, holiday detection; admin start/status endpoints; one run at a time.
+- [ ] B3. Domain: `OhlcvBar` value object (raw + adjusted fields, validation), `BarFactFlags` / `BarDefectFlags`, flag rules (§4.2–§4.5) as pure functions; band-in-force config type.
+- [ ] B4. Domain: extend `BackwardAdjustment` to adjust open/high/low/close/last with the same factor; volume rule by `TotalShares` change; `volume-unadjusted` window.
+- [ ] B5. `AdjustedDailyBarBuilder` (application) + store: build per instrument, `DataVersion` hash, generations, rebuild on new/changed `PriceAdjustmentEvents` or bar revision; bar revisions recorded instead of overwrites.
+- [ ] B6. `IAdjustedPriceService`: raise `MaxTradingDays` to the approved depth; read from the store when present; contract unchanged.
+- [ ] B7. `IndicatorDataRequirements` matrix (domain) with per-consumer tolerances from config.
+- [ ] B8. EOD best-limits capture: Worker step after the session using `GetBestLimitsAsync` per flow for shares/ETFs; `queue-evidence` rule.
+- [ ] B9. Base-volume daily store (only if A2 found a source).
+- [ ] B10. InsCode continuity check + admin confirm/reject (audited).
+- [ ] B11. Universe classification + eligibility policy (config thresholds), daily evaluation; unknown kinds listed.
+- [ ] B12. Dry-run backfill on production → owner reviews counts → real run (owner starts it from the admin tab).
+
+### C. Coverage report
+
+- [ ] C1. Coverage query + admin endpoint (requirement 12), including the 26-vote computability count per timeframe.
+- [ ] C2. Admin tab «پوشش داده تکنیکال» with sub-tabs «پوشش», «اجرای بک‌فیل», «پیوند نمادها»; filters; export.
+- [ ] C3. Produce the coverage report after the real backfill. **Checkpoint 2:** owner fixes phase-1 scope (OQ-493).
+
+## Tests
+
+- [ ] Unit: flag rules (limit-close vs queue-evidence, limit-unknown, missing-ohlc, close-outside-range), OHLC backward adjustment, volume rule, `DataVersion` hashing, requirement matrix, eligibility, classification, InsCode continuity heuristics.
+- [ ] Unit: adjusted close from the store equals `AdjustedPriceService` for fixtures with capital increase, cash dividend, provisional event.
+- [ ] Integration (PostgreSQL): backfill resume after cancellation, no-overwrite + discrepancy, generation on new event with the old generation intact, EOD book capture with a fake client.
+- [ ] Architecture tests: domain types have no infrastructure dependencies.
+- [ ] Existing option analytics tests unchanged and green.
+- [ ] Frontend (Vitest): coverage tab renders report fields, filters, sub-tabs.
+
+## Definition Of Done
+
+- [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`.
+- [ ] `dotnet ef migrations has-pending-model-changes --context FinancialIngestionDbContext` reports none.
+- [ ] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no error beyond `specs/test-baseline.md`.
+- [ ] Acceptance criteria in `user-story.md` all checked.
+- [ ] `specs/README.md` index entry for Feature 199; `docs/` note on adjusted bars, flags and versioning; `docs/handoff.md` §4 updated.
+- [ ] No CHANGELOG line (admin/data only, no user-visible change) unless the owner asks for one.
+- [ ] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`.

@@ -115,7 +115,7 @@ public static class EntityFrameFacts
                 when CompanySlot(slots)?.ValidationState == QuerySlotValidationState.Ambiguous => typo.TypedMention,
             EntityResolutionResult.NotFound notFound
                 when CompanySlot(slots) is { ValidationState: QuerySlotValidationState.Invalid, Detail: DialogueOutcomeReasonCodes.EntityNotFound } =>
-                notFound.NormalizedMention,
+                notFound.DisplayMention,
             _ => null
         };
 
@@ -198,8 +198,13 @@ public sealed class ConversationDialogueGate(
     /// takes it by its fixed rules; otherwise this returns null before anything is written, and the first reading stands.
     /// Null for every other turn, which never returns null.
     /// </param>
+    /// <param name="requireResolvedCompany">
+    /// BUG-145: the rewrite of a fixed-rule question whose share was not found is kept only when the rewritten question
+    /// names a known company; otherwise this returns null before anything is written, and the first reading stands.
+    /// </param>
     private async Task<ConversationDialogueGateResult?> PrepareAsync(AiQueryRequest request, Guid conversationId, bool isV2,
-        CancellationToken cancellationToken, bool secondAttempt = false, IReadOnlyCollection<string>? requiredTargets = null)
+        CancellationToken cancellationToken, bool secondAttempt = false, IReadOnlyCollection<string>? requiredTargets = null,
+        bool requireResolvedCompany = false)
     {
         var scope = new ConversationTaskStateScope(conversationId, request.TenantId, request.ActorId);
         // Feature 178: the company mentions the symbol catalog finds in the message, computed once per turn.
@@ -435,6 +440,8 @@ public sealed class ConversationDialogueGate(
             if (quarterlyEntity is EntityResolutionResult.Resolved or EntityResolutionResult.Ambiguous)
                 entity = quarterlyEntity;
         }
+        if (requireResolvedCompany && entity is not EntityResolutionResult.Resolved)
+            return null;
         if (capability == SymbolSnapshotCapability.Code && eligibleSymbolResolver is not null &&
             entity is EntityResolutionResult.Ambiguous { IsTypoCandidates: true } cardTypo)
             entity = await KeepCardCandidatesAsync(cardTypo, cancellationToken);
@@ -464,8 +471,11 @@ public sealed class ConversationDialogueGate(
                         RewriteTargetsOffered = offered.Count
                     },
                     conversationId, isV2, cancellationToken, secondAttempt: true,
-                    requiredTargets: screener ? offered : null) is { } rewritten)
+                    requiredTargets: screener ? offered : null,
+                    requireResolvedCompany: secondAttemptReason == SecondAttemptReasons.FixedRuleShareNotFound) is { } rewritten)
                 return rewritten;
+            if (rewrite is not null && secondAttemptReason == SecondAttemptReasons.FixedRuleShareNotFound)
+                outcome = SecondAttemptOutcomes.Discarded("share_still_not_found");
             if (rewrite is not null && screener)
                 outcome = SecondAttemptOutcomes.Discarded("not_a_rewrite_target");
             request = request with
@@ -1433,11 +1443,14 @@ public sealed class ConversationDialogueGate(
             request.QuestionRewrite is not null ||
             !string.IsNullOrWhiteSpace(request.SuggestedActionId) ||
             request.Context?.InsightEventId is not null ||
-            earlyInterpretation is not null ||
             active?.PendingAction is not null ||
             hybridResult is { ModelProposalUsed: false, SemanticStatus: "Timeout" or "ProviderError" or "InvalidStructuredOutput" or "Unavailable" } &&
             !IsTruncatedAnswer(hybridResult))
             return null;
+        // BUG-145: a fixed rule answered the shape of the question, but the words it kept as the share are no share
+        // («اطلس نداره»). One rewrite may name it; it is kept only when the rewritten question names a known company.
+        if (earlyInterpretation is not null)
+            return entity is EntityResolutionResult.NotFound ? SecondAttemptReasons.FixedRuleShareNotFound : null;
         if (capability is null || entity is EntityResolutionResult.NotFound)
             return SecondAttemptReasons.NotUnderstood;
         if (capability == ScreenerCapabilityCode)

@@ -40,9 +40,9 @@ public sealed class ComprehensiveAnalysisSemanticRoutingRegressionTests
 
         Assert.Equal("comprehensive_analysis", frame.CapabilityCode);
         var company = Assert.Single(frame.Slots, slot => slot.Type == QuerySlotType.CompanyOrSymbol);
-        Assert.Equal(modelEntity is "فولاد" or "فولاد؟" ? QuerySlotValidationState.Valid : QuerySlotValidationState.Invalid, company.ValidationState);
-        if (company.ValidationState == QuerySlotValidationState.Valid)
-            Assert.Equal(FouladCanonicalId, company.CanonicalEntity!.CanonicalId);
+        // BUG-145 FR-1: a model mention with extra words («بنیادی فولاد») now resolves through the share word it holds.
+        Assert.Equal(QuerySlotValidationState.Valid, company.ValidationState);
+        Assert.Equal(FouladCanonicalId, company.CanonicalEntity!.CanonicalId);
     }
 
     [Fact]

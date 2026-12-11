@@ -94,6 +94,21 @@ symbols (e.g. «اطلس») whose menu offers share-only questions. The owner ca
    specific sentence (fund: FR-2 text; share: «برای X نسبت‌های P/E، P/S و قیمت تعادلی کامل نیست، پس مقایسه با هم‌گروه‌ها
    ممکن نیست.» plus the gauges chip when any gauge exists) instead of `supported_but_no_rows`. 0 credits.
 
+## Implementation Notes (PR 1, 2026-12-11)
+
+- 1.1: funds are rows of `Companies` (with `FundTypeId`/`FundTypeTitle`), so the symbol catalog already holds «اطلس»; FR-1
+  finds it and the option route gives its own listed / not-listed answer. ETF and listed underlyings come from PR 2/3.
+- FR-1 lives in `SymbolCatalogMatcher.MatchLeftoverWords` (one owner), called by `CanonicalQueryEntityResolver` for every
+  multi-word mention before the Feature 178 typo rule: 2–4 words, exact keys only, presentation words skipped, a mention
+  with a group/market word («گروه», «صنعت», «شاخص», «بورس» …) never narrowed. A model mention such as «بنیادی فولاد» now
+  resolves too (`ComprehensiveAnalysisSemanticRoutingRegressionTests` updated).
+- FR-2 moved to PR 2 (task 2.4): the fund wording for share-only questions needs the symbol kind that PR 2 adds.
+- FR-3 uses its own reason `fixed_rule_share_not_found` (not `not_understood`) so the logs show it; a rewrite that still
+  names no company is discarded as `share_still_not_found`.
+- FR-4: `EntityResolutionResult.NotFound.TypedMention` / `DisplayMention`; identity matching unchanged.
+- FR-5: a related follow-up action (id prefix `RelatedFollowUpActionFactory.ActionIdPrefix`) is eligible only when the
+  outcome is `comprehensive_analysis_not_recent`, which only the comprehensive-analysis route returns.
+
 ## Data / Schema
 
 No migration. Reads existing tables: `Companies` (symbol catalog), fund universe / `InvestmentFunds` / `TradingInstruments`

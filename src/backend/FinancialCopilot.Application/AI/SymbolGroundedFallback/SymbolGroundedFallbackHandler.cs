@@ -29,7 +29,7 @@ public static class SymbolGroundedFallbackEligibility
         if (turn.ReportDiscussionApplied) return "report_discussion_turn";
         if (!string.Equals(turn.ReplyLanguage, "fa", StringComparison.OrdinalIgnoreCase)) return "reply_language_not_persian";
         var request = turn.Request;
-        if (!string.IsNullOrWhiteSpace(request.SuggestedActionId) ||
+        if (!string.IsNullOrWhiteSpace(request.SuggestedActionId) && !IsComprehensiveAnalysisFollowUp(turn) ||
             request.Context?.InsightEventId is not null || request.Context?.AlertId is not null)
             return "structured_action";
         // Valuation and investment-advice questions use the fallback (OQ-091); every other fixed availability
@@ -39,6 +39,18 @@ public static class SymbolGroundedFallbackEligibility
             return "fixed_availability_reply";
         return null;
     }
+
+    /// <summary>
+    /// BUG-145 FR-5: the «تحلیل جامع X» follow-up chip only re-asks the typed comprehensive-analysis question, so its
+    /// "no recent analysis" answer gets the same offer as the typed question. Every related follow-up id starts with
+    /// <see cref="RelatedFollowUpActionFactory.ActionIdPrefix"/>, and only the comprehensive-analysis route answers with
+    /// <see cref="DialogueOutcomeReasonCodes.ComprehensiveAnalysisNotRecent"/>; any other structured action stays excluded.
+    /// </summary>
+    internal static bool IsComprehensiveAnalysisFollowUp(SymbolGroundedFallbackRequest turn) =>
+        turn.Request.SuggestedActionId is { } id &&
+        id.StartsWith(RelatedFollowUpActionFactory.ActionIdPrefix, StringComparison.Ordinal) &&
+        turn.Outcome == DialogueOutcome.NoData &&
+        turn.ReasonCode == DialogueOutcomeReasonCodes.ComprehensiveAnalysisNotRecent;
 }
 
 /// <summary>

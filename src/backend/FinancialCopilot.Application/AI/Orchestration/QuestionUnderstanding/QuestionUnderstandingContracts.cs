@@ -78,6 +78,12 @@ public static class SecondAttemptReasons
     /// the message names no exact share; the rewrite is kept only when a gate-routed answer takes it.
     /// </summary>
     public const string NeedsInput = "needs_input";
+
+    /// <summary>
+    /// BUG-145: a fixed rule read the question, but the words it kept as the share are no known share; the rewrite is
+    /// kept only when the rewritten question names a known company.
+    /// </summary>
+    public const string FixedRuleShareNotFound = "fixed_rule_share_not_found";
 }
 
 public sealed record SymbolPromptCandidate(string Symbol, string CompanyName);

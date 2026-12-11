@@ -2145,6 +2145,35 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.HistoryProbe.ITechnicalHistoryProbeRunner,
             FinancialCopilot.Infrastructure.Financial.Technical.TechnicalHistoryProbeRunner>();
+        // Feature 199 phase 0 (B2) — historical daily backfill: the API queues runs, the Worker processes them.
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBackfillOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBackfillOptions.SectionName)
+            .Validate(options => options.IsValid, "TechnicalBackfill settings are out of range.")
+            .Validate(options =>
+            {
+                try
+                {
+                    FinancialCopilot.Application.FinancialData.Technical.Backfill.HistoricalBackfillPolicy
+                        .ParseQuietWindows(options.QuietWindowsTehran);
+                    return true;
+                }
+                catch (FormatException)
+                {
+                    return false;
+                }
+            }, "TechnicalBackfill:QuietWindowsTehran entries must be HH:mm-HH:mm.");
+        services.AddScoped(provider => new FinancialCopilot.Infrastructure.Financial.Technical.TsetmcHistoricalBackfillService(
+            provider.GetRequiredService<FinancialIngestionDbContext>(),
+            provider.GetRequiredService<ITsetmcWebServiceClient>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TsetmcWebServiceOptions>>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBackfillOptions>>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<FinancialCopilot.Infrastructure.Financial.Technical.TsetmcHistoricalBackfillService>>()));
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Backfill.IHistoricalBackfillRuns>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.Technical.TsetmcHistoricalBackfillService>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Backfill.IHistoricalBackfillProcessor>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.Technical.TsetmcHistoricalBackfillService>());
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>

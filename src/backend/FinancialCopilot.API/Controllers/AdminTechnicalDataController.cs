@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FinancialCopilot.API.Security;
+using FinancialCopilot.Application.FinancialData.Technical.Backfill;
 using FinancialCopilot.Application.FinancialData.Technical.HistoryProbe;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,15 +9,17 @@ using Microsoft.AspNetCore.Mvc;
 namespace FinancialCopilot.API.Controllers;
 
 /// <summary>
-/// Feature 199 phase 0 (step A): the read-only TSETMC history-depth probe the owner runs on production before the
-/// backfill depth is fixed (OQ-476). Start returns at once; the run continues in the background and its report is
-/// read with GET. Nothing is written to the database.
+/// Feature 199 phase 0 technical data administration.
+/// Step A: the read-only TSETMC history-depth probe (OQ-476); it runs in the API process and writes nothing.
+/// Step B2: the historical daily backfill; POST queues a run (dry run by default), the Worker processes it outside
+/// market hours, GET reads its counters, DELETE asks it to stop. One active run at a time.
 /// </summary>
 [ApiController]
 [Route("api/v1/admin/technical-data")]
 [Authorize(Policy = AuthorizationPolicies.DataAdmin)]
 public sealed class AdminTechnicalDataController(
     ITechnicalHistoryProbeRunner probeRunner,
+    IHistoricalBackfillRuns backfillRuns,
     ILogger<AdminTechnicalDataController> logger) : ControllerBase
 {
     private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
@@ -56,4 +59,56 @@ public sealed class AdminTechnicalDataController(
     [HttpDelete("probe")]
     public ActionResult CancelProbe() =>
         probeRunner.Cancel() ? Accepted(new { status = "cancelling" }) : NotFound(new { error = "No probe is running." });
+
+    /// <summary>
+    /// Queues a backfill run. Body fields are optional: from (default 2016-03-20, 1395/01/01), to (default the day
+    /// before the direct feed's first day), dryRun (default true). 202 when queued, 409 when a run is active or TSETMC
+    /// is not configured, 400 on a bad range.
+    /// </summary>
+    [HttpPost("backfill")]
+    public async Task<ActionResult> StartBackfill(
+        [FromBody] HistoricalBackfillRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var actor = User.Identity?.Name ?? "unknown";
+        var result = await backfillRuns.StartAsync(request ?? new HistoricalBackfillRequest(), actor, cancellationToken);
+        logger.LogInformation("Admin {Actor} asked for a technical backfill run: {Outcome}.", actor, result.Outcome);
+        return result.Outcome switch
+        {
+            HistoricalBackfillStartOutcome.Started => new JsonResult(result.Run, ResponseJson) { StatusCode = StatusCodes.Status202Accepted },
+            HistoricalBackfillStartOutcome.AlreadyRunning => new JsonResult(
+                new { error = "A backfill run is already active.", run = result.Run }, ResponseJson) { StatusCode = StatusCodes.Status409Conflict },
+            HistoricalBackfillStartOutcome.NotOperational => Conflict(new { error = result.Reason }),
+            _ => BadRequest(new { error = result.Reason })
+        };
+    }
+
+    /// <summary>Latest runs, newest first.</summary>
+    [HttpGet("backfill")]
+    public async Task<ActionResult> ListBackfill([FromQuery] int limit = 20, CancellationToken cancellationToken = default) =>
+        new JsonResult(await backfillRuns.ListAsync(limit, cancellationToken), ResponseJson);
+
+    /// <summary>One run with up to <paramref name="discrepancies"/> stored discrepancies.</summary>
+    [HttpGet("backfill/{id:guid}")]
+    public async Task<ActionResult> GetBackfill(
+        Guid id,
+        [FromQuery] int discrepancies = 50,
+        CancellationToken cancellationToken = default)
+    {
+        var run = await backfillRuns.GetAsync(id, cancellationToken);
+        if (run is null)
+            return NotFound(new { error = "No such backfill run." });
+        var rows = await backfillRuns.DiscrepanciesAsync(id, discrepancies, cancellationToken);
+        return new JsonResult(new { run, discrepancies = rows }, ResponseJson);
+    }
+
+    /// <summary>Asks an active run to stop before its next date. 202 when asked, 404 when the run is not active.</summary>
+    [HttpDelete("backfill/{id:guid}")]
+    public async Task<ActionResult> CancelBackfill(Guid id, CancellationToken cancellationToken)
+    {
+        var actor = User.Identity?.Name ?? "unknown";
+        return await backfillRuns.CancelAsync(id, actor, cancellationToken)
+            ? Accepted(new { status = "cancelling" })
+            : NotFound(new { error = "No active backfill run with this id." });
+    }
 }

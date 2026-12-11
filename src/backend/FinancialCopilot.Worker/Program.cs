@@ -135,6 +135,7 @@ builder.Services.AddHostedService<FeatureComputationConsumerWorker>();
 builder.Services.AddHostedService<DerivedMetricRecalculationWorker>();
 builder.Services.AddHostedService<ConditionalTrackerEvaluationWorker>();
 builder.Services.AddHostedService<RadarEvaluationWorker>();
+builder.Services.AddHostedService<HistoricalBackfillWorker>();
 builder.Services.AddHostedService<MarketMicrostructureDetectionWorker>();
 builder.Services.AddHostedService<MarketInsightGenerationWorker>();
 builder.Services.AddHostedService<MonthlyActivityAlertWorker>();

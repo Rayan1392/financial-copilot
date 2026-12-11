@@ -75,6 +75,10 @@ public sealed class FinancialIngestionDbContext(DbContextOptions<FinancialIngest
     public DbSet<OptionOrderBookLevelRow> OptionOrderBookLevels => Set<OptionOrderBookLevelRow>();
     public DbSet<PriceAdjustmentEventRow> PriceAdjustmentEvents => Set<PriceAdjustmentEventRow>();
     public DbSet<InstrumentTradingStateRow> InstrumentTradingStates => Set<InstrumentTradingStateRow>();
+    public DbSet<HistoricalBackfillRunRow> HistoricalBackfillRuns => Set<HistoricalBackfillRunRow>();
+    public DbSet<HistoricalBackfillDiscrepancyRow> HistoricalBackfillDiscrepancies => Set<HistoricalBackfillDiscrepancyRow>();
+    public DbSet<HistoricalOrphanDailyBarRow> HistoricalOrphanDailyBars => Set<HistoricalOrphanDailyBarRow>();
+    public DbSet<MarketCalendarDayRow> MarketCalendarDays => Set<MarketCalendarDayRow>();
     public DbSet<OptionContractTermChangeRow> OptionContractTermChanges => Set<OptionContractTermChangeRow>();
     public DbSet<RiskFreeRateRow> RiskFreeRates => Set<RiskFreeRateRow>();
     public DbSet<OptionDailyAnalyticsRow> OptionDailyAnalytics => Set<OptionDailyAnalyticsRow>();

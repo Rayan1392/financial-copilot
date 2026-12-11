@@ -186,5 +186,11 @@ filters by universe class and years of history. No user-facing screen.
   so; unverified until the probe).
 - Delisted instruments appear in `TradeOneDay` for dates they traded; they are kept (`IsActive = false`) for
   survivorship-safe studies.
+- Implementation note (B2, 2026-12-11): codes unknown to `TradingInstruments` are stored in `HistoricalOrphanDailyBars`
+  instead of new catalog stubs, because several catalog readers (fund portfolio symbol matching) look symbols up without
+  an `IsActive` filter and old duplicate symbols would make them ambiguous. B10 (identity links) and the coverage report
+  read the orphan table. Backfilled rows use the direct-feed provider name and id, and are inserted beside any
+  StockMarketDB bridge row of the same day (readers already handle several providers per day); the bridge row is never
+  changed, differences are listed as discrepancies.
 - The band-in-force history (percent by market and period) is supplied by the owner or analyst as config; until then
   old bars get `limit-unknown` (OQ-486 covers base-volume periods; band history is listed in the same request).

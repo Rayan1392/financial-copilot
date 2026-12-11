@@ -1,30 +1,9 @@
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { applyTheme, storedTheme, themeStorageKey, type Theme } from "@/lib/theme";
 
-export type Theme = "dark" | "light";
-
-const themeStorageKey = "financial-copilot-theme";
-
-/** Browser UI colors matching `--background` in each theme (the dark one is also in the PWA manifest). */
-const THEME_COLORS: Record<Theme, string> = { dark: "#09090b", light: "#f7f7f9" };
-
-function storedTheme(): Theme {
-  if (typeof window === "undefined") return "dark";
-  try {
-    return window.localStorage.getItem(themeStorageKey) === "light" ? "light" : "dark";
-  } catch {
-    return "dark";
-  }
-}
-
-function applyTheme(theme: Theme) {
-  const root = document.documentElement;
-  root.classList.toggle("light", theme === "light");
-  root.classList.toggle("dark", theme === "dark");
-  root.style.colorScheme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[theme]);
-}
+export type { Theme };
 
 /** Applies the persisted preference after hydration, including on public/auth pages. */
 export function ThemeInitializer() {

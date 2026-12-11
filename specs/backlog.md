@@ -141,4 +141,9 @@ Ideas and deferred work that are not yet a spec.
 - BUG-137 follow-up: market-aware option trade fee (IFB buy 0.102%, TSE/IFB sell 0.103%) once a TSE/IFB market flag is stored for option contracts; today 0.103% is used for both. The reported IRR 200,000,000 per-component fee cap stays unenforced until the official tariff confirms amount, scope and rounding.
 - BUG-137 follow-up: Feature 188 hedge planner contract table could label put asks at or above the strike «قیمت عرضهٔ غیرعادی» like the 168 comparison (the optimizer never picks them, since such a put never lowers the maximum loss).
 - Change 146 `user-stats-credit-report` out of scope: credit history over time (needs daily snapshots); a "last visit" timestamp updated on token refresh (`LastSuccessfulLoginAtUtc` is login-only and refresh tokens roll 30 days); Telegram-only activity split; dark theme for /admin; moving the overview/analysis/trend tabs out of `user-analytics-panel.tsx` into their own files.
+- Feature 200: light/dark pictures for the «ساپیو داخل تلگرام» guide section (like `telegram-guide-pictures.browser.mjs`).
+- Feature 200: help-assistant fixed starter «چطور ساپیو را داخل تلگرام باز کنم؟».
+- Feature 200: gateway sets the bot menu button (`setChatMenuButton` web_app) instead of BotFather, if per-user buttons are needed.
+- Feature 200 (OQ-496): sign-in with mobile number + password or SMS code inside the Mini App.
+- Feature 200: fullscreen mode with Telegram safe-area insets (`contentSafeAreaInset`) for the `/m` shell.
 - Feature 201 follow-up: Claude (Anthropic API) as a provider through the ai-egress tunnel, primary for chat once the Anthropic account has credit; needs a native Messages adapter or a verified json_schema path on the OpenAI-compatible endpoint, Anthropic model prices in ModelPrices, and the route/fallback order Claude → OpenAI/Arvan. Also: remove the spec 198 Caddy site `ai-relay` after the tunnel runs in prod.

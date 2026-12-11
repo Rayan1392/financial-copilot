@@ -56,6 +56,7 @@ export const PRIVATE_PATH_PREFIXES: readonly string[] = [
   "/option-practice",
   "/getCompanyId",
   "/launch",
+  "/tg",
   "/auth",
   "/forgot-password",
   "/reset-password",

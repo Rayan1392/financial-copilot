@@ -5,7 +5,7 @@ import {
   INSUFFICIENT_CREDIT_TEXT,
   type ChatFailure,
 } from "@/lib/chat/chat-errors";
-import { TAHLILAPP_PLANS_LABEL, TAHLILAPP_PLANS_URL } from "@/lib/external-links";
+import { TahlilAppPlansLink } from "@/components/app/tahlilapp-plans-link";
 import { recoveryActions, type SendRecovery } from "@/lib/chat/send-recovery";
 
 export const INDETERMINATE_TEXT =
@@ -73,14 +73,9 @@ export function ChatErrorCard({
       {hasActions && (
         <div className="mt-2 flex flex-wrap gap-2">
           {viewPlans && (
-            <a
-              href={TAHLILAPP_PLANS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+            <TahlilAppPlansLink
               className={`${ACTION} bg-surface text-foreground ring-1 ring-hairline`}
-            >
-              {TAHLILAPP_PLANS_LABEL}
-            </a>
+            />
           )}
           {actions.history && (
             <Link

@@ -10,6 +10,7 @@ import {
 import { useEffect } from "react";
 import { AuthSync } from "@/components/app/auth-sync";
 import { ThemeInitializer } from "@/components/app/theme-toggle";
+import { TelegramMiniAppBridge } from "@/components/app/telegram-mini-app-bridge";
 import { PwaRuntime } from "@/lib/pwa/update-toast";
 import { applyExperienceOverride } from "@/lib/experience/client";
 import { NOINDEX_ROBOTS } from "@/lib/seo/head";
@@ -133,6 +134,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeInitializer />
+      <TelegramMiniAppBridge />
       <AuthSync />
       <ExperienceOverride />
       <Outlet />

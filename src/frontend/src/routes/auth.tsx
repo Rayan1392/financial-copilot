@@ -8,6 +8,7 @@ import { ReleaseVersionLink } from "@/components/release-notes/release-version-l
 import { SignInSupportLinks } from "@/components/app/support/support-channels";
 import { TAHLILAPP_SAPIO_URL } from "@/lib/external-links";
 import { MARKET_GUIDE_TITLE } from "@/lib/market-guide/catalog";
+import { useIsTelegramMiniApp } from "@/lib/telegram-mini-app/telegram-mini-app";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>): { redirect: string; reason?: "expired" } => ({
@@ -35,10 +36,13 @@ export function AuthScreen({
   redirect,
   sessionExpired = false,
   withIntro = false,
+  fillScreen = true,
 }: {
   redirect: string;
   sessionExpired?: boolean;
   withIntro?: boolean;
+  /** False when another block sits above the form (the Telegram Mini App entry). */
+  fillScreen?: boolean;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,13 +50,16 @@ export function AuthScreen({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showLiveSession, setShowLiveSession] = useState(false);
+  // Feature 200 (OQ-498): inside Telegram nothing links to a purchase or sign-up page.
+  const inTelegram = useIsTelegramMiniApp();
 
   useEffect(() => {
     if (!withIntro) return;
 
     const startsAt = Date.parse("2026-11-29T09:30:00Z");
     const endsAt = startsAt + 24 * 60 * 60 * 1000;
-    const updateVisibility = () => setShowLiveSession(Date.now() >= startsAt && Date.now() < endsAt);
+    const updateVisibility = () =>
+      setShowLiveSession(Date.now() >= startsAt && Date.now() < endsAt);
     updateVisibility();
     const interval = window.setInterval(updateVisibility, 30_000);
     return () => window.clearInterval(interval);
@@ -173,14 +180,18 @@ export function AuthScreen({
           هنوز حساب کاربری ندارید؟
           <br />
           برای ثبت‌نام و ورود به ساپیو، از طریق{" "}
-          <a
-            href={TAHLILAPP_SAPIO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-emerald hover:underline focus-visible:underline"
-          >
-            تحلیل‌اپ
-          </a>{" "}
+          {inTelegram ? (
+            "تحلیل‌اپ"
+          ) : (
+            <a
+              href={TAHLILAPP_SAPIO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-emerald hover:underline focus-visible:underline"
+            >
+              تحلیل‌اپ
+            </a>
+          )}{" "}
           اقدام کنید.
         </p>
         <SignInSupportLinks />
@@ -190,7 +201,13 @@ export function AuthScreen({
 
   if (!withIntro) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div
+        className={
+          fillScreen
+            ? "min-h-screen flex items-center justify-center bg-background p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+            : "flex justify-center bg-background p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+        }
+      >
         {card}
       </div>
     );
@@ -220,7 +237,11 @@ function LiveSessionBanner() {
       aria-label="تماشای لایو ساپیو با حضور کامران عبدی در تحلیل‌اپ TV"
       className="group relative isolate grid min-h-44 overflow-hidden rounded-2xl border border-cyan-300/20 bg-[#06121e] shadow-lg shadow-cyan-950/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-52 lg:col-start-1 lg:row-start-2"
     >
-      <img src="/sapio-live-session.png" alt="" className="absolute inset-0 -z-10 size-full object-cover opacity-75 transition-opacity group-hover:opacity-90" />
+      <img
+        src="/sapio-live-session.png"
+        alt=""
+        className="absolute inset-0 -z-10 size-full object-cover opacity-75 transition-opacity group-hover:opacity-90"
+      />
       <div className="flex flex-col justify-end bg-gradient-to-t from-[#04101c] via-[#04101c]/65 to-transparent p-5 text-right sm:p-6">
         <span className="mb-2 inline-flex w-fit items-center gap-2 rounded-full border border-red-300/30 bg-red-950/70 px-3 py-1 text-xs font-semibold text-red-100">
           <span className="size-2 animate-pulse rounded-full bg-red-400" aria-hidden="true" />
@@ -228,7 +249,9 @@ function LiveSessionBanner() {
         </span>
         <span className="text-lg font-bold text-white sm:text-xl">گفت‌وگو با کامران عبدی</span>
         <span className="mt-1 text-sm text-slate-200">دوشنبه ۹ آذر، ساعت ۱۲:۳۰</span>
-        <span className="mt-3 w-fit rounded-lg bg-white px-4 py-2 text-sm font-bold text-slate-950 group-hover:bg-cyan-100">تماشای لایو در تحلیل‌اپ TV</span>
+        <span className="mt-3 w-fit rounded-lg bg-white px-4 py-2 text-sm font-bold text-slate-950 group-hover:bg-cyan-100">
+          تماشای لایو در تحلیل‌اپ TV
+        </span>
       </div>
     </a>
   );

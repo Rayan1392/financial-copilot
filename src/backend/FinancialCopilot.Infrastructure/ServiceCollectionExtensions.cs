@@ -1,4 +1,6 @@
-﻿using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
+﻿using FinancialCopilot.Infrastructure.Authentication.TelegramMiniApp;
+using FinancialCopilot.Application.Authentication.TelegramMiniApp;
+using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using System.Net.Http.Headers;
 using FinancialCopilot.Application.FinancialData.BalanceSheetReport;
@@ -398,6 +400,19 @@ public static class ServiceCollectionExtensions
             .ValidateOnStart();
         services.AddScoped<ITelegramLinkService, TelegramLinkService>();
         services.AddScoped<ITelegramIdentityLinkReader>(provider => provider.GetRequiredService<ITelegramLinkService>());
+        services
+            .AddOptions<TelegramMiniAppOptions>()
+            .Bind(configuration.GetSection(TelegramMiniAppOptions.SectionName))
+            .Validate(options => options.IsValid(),
+                "Telegram Mini App options need a bot id, a 64-hex-character Ed25519 public key, a 1-1440 minute initData age and a 0-600 second clock skew when enabled.")
+            .ValidateOnStart();
+        services.AddSingleton<ITelegramInitDataValidator, TelegramInitDataValidator>();
+        services.AddScoped<ITelegramMiniAppSessionIssuer, TelegramMiniAppSessionIssuer>();
+        services.AddScoped<ITelegramMiniAppLinker>(provider => (TelegramLinkService)provider.GetRequiredService<ITelegramLinkService>());
+        services.AddSingleton(provider => new TelegramMiniAppPolicy(
+            provider.GetRequiredService<IOptions<TelegramMiniAppOptions>>().Value.Enabled));
+        services.AddScoped<TelegramMiniAppSignInUseCase>();
+        services.AddScoped<TelegramMiniAppLinkUseCase>();
         services
             .AddOptions<TelegramMembershipOptions>()
             .Bind(configuration.GetSection(TelegramMembershipOptions.SectionName))
@@ -967,7 +982,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<FinancialCopilot.Application.AI.ProductGuide.IProductGuideDocument>(provider =>
             new FinancialCopilot.Application.AI.ProductGuide.ProductGuideDocument(
                 provider.GetRequiredService<IAskableQuestionCatalog>(),
-                provider.GetService<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>()));
+                provider.GetService<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>(),
+                provider.GetService<TelegramMiniAppPolicy>()));
         services.AddOptions<FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions>()
             .BindConfiguration(FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions.SectionName)
             .Validate(options => { options.Validate(); return true; })

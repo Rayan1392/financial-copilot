@@ -115,6 +115,7 @@ config keys (`ProductGuide__Enabled`); `.env.example` lists them. Last known pro
 | `HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED` (API) + `TELEGRAM_SUPPORT_ENABLED` (Linode gateway) (F197 Telegram support assistant) | off; no CHANGELOG line | owner: Business Mode + Chatbots on `@SapioAI_Support`, then checks A-1…A-4 (`docs/deployment/deploy-develop-to-vps.md`) |
 | `AI_MODEL_ROUTE_PROVIDER` (F195: OpenAI models via `OpenAI` or `Arvan`) | `OpenAI` | owner sets `ARVAN_AI_API_KEY`, then `Arvan` + `docker compose up -d api worker`; startup log line "AI model route" shows the route |
 | `AI_MODEL_ROUTE_FALLBACK_ENABLED` (F195 change claude-chat-fallback: one paid call on Arvan's Claude-Haiku-5.5 when OpenAI fails) | `false` | owner sets `true` + `docker compose up -d api worker`; "AI model route" log shows "fallback"; count with `grep -c "used Arvan/"` |
+| `TELEGRAM_MINI_APP_ENABLED` + `TELEGRAM_MINI_APP_BOT_ID=8405781191` (F200 Telegram Mini App) | off; no CHANGELOG line | owner: BotFather Mini App URL `https://sapioai.ir/tg` + menu button, then switch on and AC-11 check (`docs/deployment/telegram-mini-app.md`) |
 
 Rule: a feature whose switch is off gets **no** CHANGELOG line; add the line in the release after the owner turns it
 on.
@@ -127,7 +128,7 @@ on.
 
 - One folder per feature: `specs/NNN-<name>/` with `design-proposal.md` (carries `Status:`), `user-story.md`,
   `tasks.md` (its `Status:` line records Gate B). Changes and bug fixes to a feature:
-  `specs/NNN-<name>/changes/<kebab-name>/`. Templates: `specs/_template/`. Highest feature number today: 193.
+  `specs/NNN-<name>/changes/<kebab-name>/`. Templates: `specs/_template/`. Highest feature number today: 201.
 - Gates: A = design, B = implementation plan. The owner approves with a decision card or a message; write
   "Approved by Kamran on <date>" in the `Status:` line. **Gate C** is used informally for data repairs: the owner
   reviews a production dry-run result before the real run.

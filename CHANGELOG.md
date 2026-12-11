@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.92.0] - 2026-12-11
+
 ### Fixed
 
 - سهامداران عمده: وقتی لیست‌های پس از معاملات چهارشنبه ذخیره شده باشد، دریافت زمان‌بندی‌شده در پنجشنبه و جمعه (که بورس تعطیل است) دیگر هر ۳۰ دقیقه بی‌فایده تکرار نمی‌شود؛ پنجشنبه فقط بازخوانی ساعت ۸ صبح انجام می‌شود.
@@ -1337,7 +1339,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.91.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.92.0...develop
+[1.92.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.91.0...v1.92.0
 [1.91.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.90.0...v1.91.0
 [1.90.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.89.0...v1.90.0
 [1.89.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.88.0...v1.89.0

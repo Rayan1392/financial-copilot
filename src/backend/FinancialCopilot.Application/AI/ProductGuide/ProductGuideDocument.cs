@@ -1,5 +1,6 @@
 using System.Text;
 using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.Authentication.TelegramMiniApp;
 using FinancialCopilot.Application.OptionPractice;
 
 namespace FinancialCopilot.Application.AI.ProductGuide;
@@ -14,9 +15,13 @@ public sealed class ProductGuideDocument : IProductGuideDocument
     private readonly IReadOnlyList<ProductGuideSection> sections;
     private readonly IAskableQuestionCatalog catalog;
     private readonly OptionPracticeOptions? optionPractice;
+    private readonly TelegramMiniAppPolicy? telegramMiniApp;
 
-    public ProductGuideDocument(IAskableQuestionCatalog catalog, OptionPracticeOptions? optionPractice = null)
-        : this(ProductGuideContent.Sections, catalog, optionPractice)
+    public ProductGuideDocument(
+        IAskableQuestionCatalog catalog,
+        OptionPracticeOptions? optionPractice = null,
+        TelegramMiniAppPolicy? telegramMiniApp = null)
+        : this(ProductGuideContent.Sections, catalog, optionPractice, telegramMiniApp)
     {
     }
 
@@ -24,7 +29,8 @@ public sealed class ProductGuideDocument : IProductGuideDocument
     public ProductGuideDocument(
         IReadOnlyList<ProductGuideSection> sections,
         IAskableQuestionCatalog catalog,
-        OptionPracticeOptions? optionPractice = null)
+        OptionPracticeOptions? optionPractice = null,
+        TelegramMiniAppPolicy? telegramMiniApp = null)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var section in sections)
@@ -36,6 +42,7 @@ public sealed class ProductGuideDocument : IProductGuideDocument
         this.sections = sections;
         this.catalog = catalog;
         this.optionPractice = optionPractice;
+        this.telegramMiniApp = telegramMiniApp;
     }
 
     public ProductGuideView Read()
@@ -52,6 +59,7 @@ public sealed class ProductGuideDocument : IProductGuideDocument
     private bool IsSwitchedOn(ProductGuideSectionGate gate) => gate switch
     {
         ProductGuideSectionGate.OptionPractice => optionPractice?.Enabled == true,
+        ProductGuideSectionGate.TelegramMiniApp => telegramMiniApp?.Enabled == true,
         _ => true
     };
 

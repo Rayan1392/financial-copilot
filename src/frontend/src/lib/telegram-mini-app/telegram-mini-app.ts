@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { buildFinancialCopilotApiUrl } from "@/integrations/financial-copilot/api-url";
 import { safeInternalPath } from "@/lib/safe-redirect";
 
 /**
@@ -169,4 +171,31 @@ export function useIsTelegramMiniApp(): boolean {
   const [inside, setInside] = useState(false);
   useEffect(() => setInside(captureTelegramLaunch(window.location)), []);
   return inside;
+}
+
+/** Whether Mini App sign-in is switched on; false when the server is older or unreachable. */
+export async function getTelegramMiniAppEnabled(): Promise<boolean> {
+  try {
+    const url = buildFinancialCopilotApiUrl(
+      "/api/auth/v1/telegram-mini-app/status",
+      import.meta.env.VITE_FINANCIAL_COPILOT_API_BASE_URL,
+    );
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) return false;
+    const body = (await response.json()) as { enabled?: unknown };
+    return body.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Mini App hints on web pages appear only once the owner has switched Mini App sign-in on. */
+export function useTelegramMiniAppEnabled(): boolean {
+  const query = useQuery({
+    queryKey: ["telegram-mini-app-status"],
+    queryFn: getTelegramMiniAppEnabled,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+  return query.data === true;
 }

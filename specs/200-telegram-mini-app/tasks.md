@@ -9,9 +9,9 @@ Status: Gate A: Approved by Kamran on 2026-12-11 — Gate B: Approved by Kamran 
 ## Before Starting
 
 - [x] This file's `Status:` line records Gate B approval by the owner.
-- [ ] Depends On features done (087, 153, 176, 186, 194 are released).
-- [ ] Read `user-story.md`, the design proposal and the references.
-- [ ] OQ-495 does not block code; it blocks production rollout only.
+- [x] Depends On features done (087, 153, 176, 186, 194 are released).
+- [x] Read `user-story.md`, the design proposal and the references.
+- [x] OQ-495 does not block code; it blocks production rollout only.
 
 ## Implementation Tasks
 
@@ -40,15 +40,15 @@ Status: Gate A: Approved by Kamran on 2026-12-11 — Gate B: Approved by Kamran 
 
 ### 3. Guide, help, bot — PR 3
 
-- [ ] 3.1 `ProductGuideContent.cs`: section `telegram-mini-app`, lines in `telegram` and `credit`, email/password step; pictures (light/dark) via a script like `telegram-guide-pictures.browser.mjs` under `public/guide/telegram-mini-app/`.
-- [ ] 3.2 Hints in `profile-panel.tsx`, `/telegram-link` success, `/auth`.
-- [ ] 3.3 `HelpFixedAnswers` starter «چطور ساپیو را داخل تلگرام باز کنم؟»; `npm run help-corpus`.
-- [ ] 3.4 Bot `/start`, `/help`, unlinked reply texts; gateway sets the menu button (`setChatMenuButton` web_app) on start when `TELEGRAM_MINI_APP_URL` is set.
+- [x] 3.1 (Deviation: no pictures yet, text steps only; pictures → backlog. Section is gated by the switch.) `ProductGuideContent.cs`: section `telegram-mini-app`, lines in `telegram` and `credit`, email/password step; pictures (light/dark) via a script like `telegram-guide-pictures.browser.mjs` under `public/guide/telegram-mini-app/`.
+- [x] 3.2 (Hints show only when `GET api/auth/v1/telegram-mini-app/status` says enabled; `/auth` inside Telegram shows the TahlilApp sign-up as plain text.) Hints in `profile-panel.tsx`, `/telegram-link` success, `/auth`.
+- [~] 3.3 (Deviation: no fixed starter; the help assistant reads the gated guide section through the guide document, so typed questions are answered once the switch is on. Fixed starter → backlog.) `HelpFixedAnswers` starter «چطور ساپیو را داخل تلگرام باز کنم؟»; `npm run help-corpus`.
+- [x] 3.4 (Deviation: `/start` and `/help` get one line when the switch is on; the menu button «باز کردن ساپیو» is set in BotFather, not by the gateway, so no gateway change or Linode rebuild.) Bot `/start`, `/help`, unlinked reply texts; gateway sets the menu button (`setChatMenuButton` web_app) on start when `TELEGRAM_MINI_APP_URL` is set.
 
 ### 4. Ops docs
 
-- [ ] 4.1 `docs/deployment/telegram-mini-app.md`: BotFather steps, `.env` keys, rollout order (API deploy → switch on → gateway rebuild → BotFather), rollback (switch off, remove Mini App URL).
-- [ ] 4.2 `specs/README.md` index row; `docs/handoff.md` switch table row.
+- [x] 4.1 (Rollout order changed: no gateway step.) `docs/deployment/telegram-mini-app.md`: BotFather steps, `.env` keys, rollout order (API deploy → switch on → gateway rebuild → BotFather), rollback (switch off, remove Mini App URL).
+- [x] 4.2 `specs/README.md` index row; `docs/handoff.md` switch table row.
 
 ## Tests
 
@@ -64,6 +64,8 @@ Status: Gate A: Approved by Kamran on 2026-12-11 — Gate B: Approved by Kamran 
 - [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`.
 - [ ] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no new error.
 - [ ] Acceptance criteria in `user-story.md` checked (AC-10/AC-11 by the owner at rollout).
-- [ ] Reference docs updated.
+- [x] Reference docs updated.
 - [ ] CHANGELOG `[Unreleased]` line only after the owner turns `TELEGRAM_MINI_APP_ENABLED` on.
-- [ ] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`.
+- [x] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`.
+
+Note: the planned 4 PRs became one PR (#128) on branch `claude/project-thread-21xmhe`.

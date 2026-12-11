@@ -52,6 +52,16 @@ public sealed class TelegramMiniApp200Tests : IClassFixture<TelegramMiniAppApiFa
     }
 
     [Fact]
+    public async Task Status_reports_the_switch()
+    {
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync("/api/auth/v1/telegram-mini-app/status");
+        using var json = await ReadJsonAsync(response);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(json.RootElement.GetProperty("enabled").GetBoolean());
+    }
+
+    [Fact]
     public async Task Invalid_or_expired_init_data_gets_no_session()
     {
         using var client = _factory.CreateClient();

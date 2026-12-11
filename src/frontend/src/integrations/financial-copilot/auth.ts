@@ -63,7 +63,9 @@ export type TelegramMiniAppLink = {
 
 /** Feature 200: links the Telegram account that opened the Mini App to the signed-in Sapio account. */
 export async function linkTelegramFromMiniApp(initData: string): Promise<TelegramMiniAppLink> {
-  return authorizedRequest<TelegramMiniAppLink>("POST", "/api/auth/v1/telegram-mini-app/link", { initData });
+  return authorizedRequest<TelegramMiniAppLink>("POST", "/api/auth/v1/telegram-mini-app/link", {
+    initData,
+  });
 }
 
 export async function verifyEmail(token: string) {

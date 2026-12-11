@@ -20,10 +20,16 @@ public sealed class TelegramMiniAppAuthController(
     TelegramMiniAppSignInUseCase signIn,
     TelegramMiniAppLinkUseCase link,
     ICurrentActorContext currentActor,
+    TelegramMiniAppPolicy policy,
     IWebHostEnvironment environment,
     ILogger<TelegramMiniAppAuthController> logger) : ControllerBase
 {
     private const string RefreshCookieName = "financial_copilot_refresh";
+
+    /// <summary>Whether Mini App sign-in is on, so the web app shows Mini App hints only after rollout.</summary>
+    [AllowAnonymous]
+    [HttpGet("status")]
+    public ActionResult<TelegramMiniAppStatusResponse> Status() => Ok(new TelegramMiniAppStatusResponse(policy.Enabled));
 
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.PublicAuthentication)]
@@ -130,3 +136,5 @@ public sealed record TelegramMiniAppLinkResponse(
     DateTimeOffset LinkedAtUtc,
     bool AlreadyLinked,
     bool? BotCanWrite);
+
+public sealed record TelegramMiniAppStatusResponse(bool Enabled);

@@ -979,7 +979,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<FinancialCopilot.Application.AI.ProductGuide.IProductGuideDocument>(provider =>
             new FinancialCopilot.Application.AI.ProductGuide.ProductGuideDocument(
                 provider.GetRequiredService<IAskableQuestionCatalog>(),
-                provider.GetService<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>()));
+                provider.GetService<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>(),
+                provider.GetService<TelegramMiniAppPolicy>()));
         services.AddOptions<FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions>()
             .BindConfiguration(FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions.SectionName)
             .Validate(options => { options.Validate(); return true; })

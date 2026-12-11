@@ -3,6 +3,8 @@ using FinancialCopilot.Application.Authentication.TahlilApp;
 using FinancialCopilot.Application.Authentication.TelegramMiniApp;
 using FinancialCopilot.Infrastructure.Authentication;
 using FinancialCopilot.Infrastructure.Authentication.TelegramMiniApp;
+using FinancialCopilot.Application.AI.ProductGuide;
+using FinancialCopilot.Application.Telegram;
 using Microsoft.Extensions.Options;
 using Org.BouncyCastle.Crypto.Parameters;
 
@@ -178,6 +180,28 @@ public sealed class TelegramMiniApp200Tests
         Assert.True(result.AllowsWriteToPrivateMessages);
         Assert.Equal(new TelegramIdentity(9001, 9001, "sapio_user"), linker.Identity);
         Assert.Equal(TelegramMiniAppLinkOutcome.Invalid, invalid.Outcome);
+    }
+
+    [Fact]
+    public void Guide_lists_the_mini_app_section_only_while_the_switch_is_on()
+    {
+        var catalog = AskableQuestionCatalog183Tests.CatalogWithEverythingOn();
+        var off = new ProductGuideDocument(catalog).Read();
+        var on = new ProductGuideDocument(catalog, telegramMiniApp: new TelegramMiniAppPolicy(true)).Read();
+
+        Assert.DoesNotContain(off.Sections, section => section.Id == "telegram-mini-app");
+        var section = Assert.Single(on.Sections, section => section.Id == "telegram-mini-app");
+        Assert.All(section.Places, place => Assert.True(ProductGuideRoutes.IsKnown(place.Path)));
+        Assert.Contains(section.Steps, step => step.Contains("تحلیل‌اپ بخرید", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Bot_start_text_names_the_mini_app_only_while_the_switch_is_on()
+    {
+        var catalog = AskableQuestionCatalog183Tests.CatalogWithEverythingOn().Read();
+
+        Assert.DoesNotContain(TelegramAskableQuestionMessages.MiniAppLine, TelegramAskableQuestionMessages.Catalog(catalog, linked: true).Text);
+        Assert.Contains(TelegramAskableQuestionMessages.MiniAppLine, TelegramAskableQuestionMessages.Catalog(catalog, linked: false, miniAppEnabled: true).Text);
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

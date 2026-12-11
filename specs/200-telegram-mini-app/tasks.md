@@ -65,7 +65,7 @@ Status: Gate A: Approved by Kamran on 2026-12-11 — Gate B: Approved by Kamran 
 - [ ] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no new error.
 - [ ] Acceptance criteria in `user-story.md` checked (AC-10/AC-11 by the owner at rollout).
 - [x] Reference docs updated.
-- [ ] CHANGELOG `[Unreleased]` line only after the owner turns `TELEGRAM_MINI_APP_ENABLED` on.
+- [x] CHANGELOG `[Unreleased]` line only after the owner turns `TELEGRAM_MINI_APP_ENABLED` on (owner confirmed Mini App + sign-in work, 2026-12-11).
 - [x] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`.
 
 Note: the planned 4 PRs became one PR (#128) on branch `claude/project-thread-21xmhe`.

@@ -301,7 +301,8 @@ public sealed class TelegramChannelGiftGrantRowConfiguration : IEntityTypeConfig
     {
         builder.ToTable("billing_telegram_channel_gift_grants");
         builder.HasKey(row => row.Id);
-        builder.HasIndex(row => new { row.TelegramUserId, row.GiftKind, row.PeriodKey }).IsUnique();
+        builder.HasIndex(row => new { row.Platform, row.TelegramUserId, row.GiftKind, row.PeriodKey }).IsUnique();
+        builder.Property(row => row.Platform).HasMaxLength(16).IsRequired();
         builder.HasIndex(row => row.CustomerAccountId);
         builder.Property(row => row.GiftKind).HasMaxLength(32).IsRequired();
         builder.Property(row => row.PeriodKey).HasMaxLength(32).IsRequired();

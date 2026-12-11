@@ -4,6 +4,10 @@ public sealed class TelegramGatewaySettings
 {
     public const string SectionName = "TelegramGateway";
     public bool Enabled { get; set; }
+    /// <summary>Feature 202: <c>Telegram</c> (default) or <c>Bale</c>; one gateway process serves one messenger.</summary>
+    public string Platform { get; set; } = "Telegram";
+    /// <summary>Feature 202: the Bot API host; <c>https://tapi.bale.ai/</c> for Bale. The token is appended as <c>bot{token}/</c>.</summary>
+    public string BotApiBaseUrl { get; set; } = "https://api.telegram.org/";
     public string BotToken { get; set; } = string.Empty;
     public string PrimaryApiBaseUrl { get; set; } = string.Empty;
     public string PrimaryApiKey { get; set; } = string.Empty;
@@ -24,9 +28,24 @@ public sealed class TelegramGatewaySettings
     public string OffsetFilePath { get; set; } = "telegram-gateway-offset.txt";
     public string IdempotencyFilePath { get; set; } = "telegram-gateway-idempotency.json";
 
+    public FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform MessengerPlatform =>
+        FinancialCopilot.Domain.Identity.Telegram.MessengerPlatforms.TryParse(Platform, out var platform)
+            ? platform
+            : FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram;
+
+    public bool IsBale => MessengerPlatform == FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Bale;
+
     public bool HasInboundApiCredentials =>
         !string.IsNullOrWhiteSpace(ServiceId) &&
         !string.IsNullOrWhiteSpace(ServiceSecret);
+
+    /// <summary>
+    /// Plain HTTP to the API is allowed only without the HTTPS rule and only to <c>localhost</c> or a single-label
+    /// compose service name (Feature 202: the Bale gateway runs next to the API and calls <c>http://api:8080/</c>).
+    /// </summary>
+    private static bool IsInternalHost(string host) =>
+        string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+        (host.Length > 0 && !host.Contains('.') && !host.Contains(':') && Uri.CheckHostName(host) == UriHostNameType.Dns);
 
     public bool IsValidForStartup()
     {
@@ -34,8 +53,7 @@ public sealed class TelegramGatewaySettings
             !string.IsNullOrWhiteSpace(BotToken) &&
             Uri.TryCreate(PrimaryApiBaseUrl, UriKind.Absolute, out var api) &&
             (api.Scheme == Uri.UriSchemeHttps ||
-             (!RequireHttps && api.Scheme == Uri.UriSchemeHttp &&
-              string.Equals(api.Host, "localhost", StringComparison.OrdinalIgnoreCase))) &&
+             (!RequireHttps && api.Scheme == Uri.UriSchemeHttp && IsInternalHost(api.Host))) &&
             !string.IsNullOrWhiteSpace(PrimaryApiKey) &&
             PollIntervalSeconds is >= 0 and <= 30 &&
             LongPollTimeoutSeconds is > 0 and <= 50 &&
@@ -46,7 +64,14 @@ public sealed class TelegramGatewaySettings
         var inboundCredentialsArePaired =
             string.IsNullOrWhiteSpace(ServiceId) == string.IsNullOrWhiteSpace(ServiceSecret);
 
+        var platformIsValid =
+            FinancialCopilot.Domain.Identity.Telegram.MessengerPlatforms.TryParse(Platform, out _) &&
+            Uri.TryCreate(BotApiBaseUrl, UriKind.Absolute, out var botApi) &&
+            botApi.Scheme == Uri.UriSchemeHttps &&
+            BotApiBaseUrl.EndsWith('/');
+
         return pollingIsValid &&
+            platformIsValid &&
             inboundCredentialsArePaired &&
             MaximumClockSkewSeconds is > 0 and <= 600 &&
             RateLimitPermitLimit > 0 &&

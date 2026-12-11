@@ -1,6 +1,6 @@
 # Tasks: Sapio on Bale (bot @SapioBot + Mini App)
 
-Status: Gate A: Approved by Kamran on 2026-12-11 (decision card «Approve with recommendations», 21:03 UTC) — plan proposed, Gate B not approved
+Status: Gate A: Approved by Kamran on 2026-12-11 (decision card «Approve with recommendations», 21:03 UTC) — Gate B: Approved by Kamran on 2026-12-11 (decision card «Approve plan», 21:09 UTC; five PRs)
 
 ## Feature Folder
 
@@ -8,28 +8,28 @@ Status: Gate A: Approved by Kamran on 2026-12-11 (decision card «Approve with r
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] This file's `Status:` line records Gate B approval by the owner.
 - [x] Depends On features done (088, 183, 191, 200 are on develop/released).
-- [ ] Read `user-story.md`, the design proposal and the references.
-- [ ] OQ-502 (channel username) blocks only the gift rollout, not code.
+- [x] Read `user-story.md`, the design proposal and the references.
+- [x] OQ-502 (channel username) blocks only the gift rollout, not code.
 
 ## Implementation Tasks
 
 ### 0. Probes (no production change)
 
-- [ ] 0.1 With the owner's Bale token on the owner's PC (Remote Control, token never in chat): `getMe`, `getUpdates`, `sendMessage` with ` *bold* `, `_x_`, `[l](u)` and a symbol with `_`; record how Bale renders them.
-- [ ] 0.2 Deep link: owner opens `https://ble.ir/SapioBot?start=link_probe`; record whether the bot receives `/start link_probe`.
+- [ ] 0.1 (Moved to rollout: run with the deployed gateway and its logs, so the token never leaves the server.) With the owner's Bale token on the owner's PC (Remote Control, token never in chat): `getMe`, `getUpdates`, `sendMessage` with ` *bold* `, `_x_`, `[l](u)` and a symbol with `_`; record how Bale renders them.
+- [ ] 0.2 (Moved to rollout; the deep link is shown only behind `Bale:AccountLinking:DeepLinkEnabled`, code always.) Deep link: owner opens `https://ble.ir/SapioBot?start=link_probe`; record whether the bot receives `/start link_probe`.
 - [ ] 0.3 From the Iran prod server: `curl -sS -m 10 https://tapi.bale.ai/` reachability (owner or RC).
 
 ### 1. PR 1 — Platform model, migration, gateway, Bale text format (switches off)
 
-- [ ] 1.1 Domain `MessengerPlatform` value object; Application contracts carry it (`TelegramAssistantUpdate`, link, membership, gift, notification recipient). Missing = Telegram.
-- [ ] 1.2 Migrations `Feature202MessengerPlatform` (Auth) and `Feature202GiftPlatform` (Billing): column + index changes per user-story "Data / Schema"; `has-pending-model-changes` clean.
-- [ ] 1.3 Repositories/queries filter by platform (links, tokens, bindings, processed updates, membership, gift grants).
-- [ ] 1.4 Gateway: `Platform` + `BotApiBaseUrl` settings and validation; Bale skips `allowed_updates`/`parse_mode`; tolerant `deleteWebhook`; `platform` in API posts; HttpClient name per platform with logging off.
-- [ ] 1.5 API: `IMessengerGatewayClientFactory`, `Bale:Gateway` options (BaseUrl, ServiceId/Secret, timeout), `Bale:Enabled` switch.
-- [ ] 1.6 `MessengerTextFormat` strategy (`TelegramMarkdownV2` = today, `BaleMarkdown`), used by the assistant renderer, picture captions and notification texts; Telegram output byte-identical (golden test).
-- [ ] 1.7 `docker-compose.yml` service `bale-gateway` + `.env.example` (`BALE_*`); `prod-deploy.sh` optional service gated by `BALE_GATEWAY_ENABLED=true`.
+- [~] 1.1 (PR 1: Domain `MessengerPlatform` + storage/key/Persian name. Contracts carrying it → PR 2 with 1.3.) Domain `MessengerPlatform` value object; Application contracts carry it (`TelegramAssistantUpdate`, link, membership, gift, notification recipient). Missing = Telegram.
+- [x] 1.2 Migrations `Feature202MessengerPlatform` (Auth) and `Feature202GiftPlatform` (Billing): column + index changes per user-story "Data / Schema"; `has-pending-model-changes` clean.
+- [ ] 1.3 (Moved to PR 2: the API routes Bale updates only from PR 2, so no Bale row exists before.) Repositories/queries filter by platform (links, tokens, bindings, processed updates, membership, gift grants).
+- [x] 1.4 (Also: Bale channel posts ignored; fixed gateway texts name «بله»/«بازو»; API route segment `api/v1/{telegram|bale}`, so each gateway's API key is limited to its own segment; plain HTTP allowed to a single-label compose host.) Gateway: `Platform` + `BotApiBaseUrl` settings and validation; Bale skips `allowed_updates`/`parse_mode`; tolerant `deleteWebhook`; `platform` in API posts; HttpClient name per platform with logging off.
+- [ ] 1.5 (Moved to PR 2.) API: `IMessengerGatewayClientFactory`, `Bale:Gateway` options (BaseUrl, ServiceId/Secret, timeout), `Bale:Enabled` switch.
+- [~] 1.6 (PR 1: pure `BaleMarkdown` converter from the renderers' MarkdownV2/plain output + tests; wiring into renderer, captions and notifications → PR 2/3.) `MessengerTextFormat` strategy (`TelegramMarkdownV2` = today, `BaleMarkdown`), used by the assistant renderer, picture captions and notification texts; Telegram output byte-identical (golden test).
+- [x] 1.7 (Own image name `financial-copilot-bale-gateway`, state `/opt/sapio/financial-copilot/bale-gateway`.) `docker-compose.yml` service `bale-gateway` + `.env.example` (`BALE_*`); `prod-deploy.sh` optional service gated by `BALE_GATEWAY_ENABLED=true`.
 
 ### 2. PR 2 — Bale bot behaviour
 

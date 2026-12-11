@@ -111,7 +111,7 @@ FUNC      := avg | sum | min | max | std | abs | median | count   -- window func
 | `yclose` | `PriceYesterday` | reference price of the day |
 | `close_pct`, `last_pct` | derived vs `yclose` | day-local, adjustment-safe |
 | `volume`, `value`, `trades` | `Volume`, `TotalCapital`, `TotalTransactions` | `value` in rials |
-| `mcap` | `MarketValue` | rials |
+| ~~`mcap`~~ | `MarketValue` | dropped in phase 1: the TSETMC daily feed stores 0 there (Gate B note) |
 
 A bare `price`, `change` or `pct` is rejected: "ambiguous: use close_pct or last_pct". F199 indicators (e.g. `rsi(14)`,
 `sma(close,50)`) become fields **read from the F199 snapshot** once F199 phase 1 ships (§7); they are not recomputed here.

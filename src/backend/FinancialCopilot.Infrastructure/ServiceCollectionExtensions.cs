@@ -313,6 +313,9 @@ public static class ServiceCollectionExtensions
             .ValidateOnStart();
         services.AddHostedService<FundPortfolioImportProcessingWorker>();
         services.AddDbContext<FinancialIngestionDbContext>(options => options.UseNpgsql(connectionString));
+        // Feature 204: Data Tools (market tools, MCP clients and audit). The MCP host registers its own databases.
+        services.AddDbContext<FinancialCopilot.Infrastructure.DataTools.Persistence.DataToolsDbContext>(options => options.UseNpgsql(connectionString));
+        FinancialCopilot.Infrastructure.DataTools.DataToolsServiceCollectionExtensions.AddSapioDataTools(services);
         services.AddScoped<IFinancialStatementValueSearchService, FinancialStatementValueSearchService>();
         services.AddSingleton<IFinancialStatementValueSearchProvider, ConfiguredFinancialStatementValueSearchProvider>();
         services.AddDbContext<ConversationDbContext>(options => options.UseNpgsql(connectionString));

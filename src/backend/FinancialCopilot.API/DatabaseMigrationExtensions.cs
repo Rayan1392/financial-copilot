@@ -25,6 +25,7 @@ internal static class DatabaseMigrationExtensions
         await MigrateAsync<ConversationDbContext>(services);
         await MigrateAsync<MemoryDbContext>(services);
         await MigrateAsync<OptionPracticeDbContext>(services);
+        await MigrateAsync<FinancialCopilot.Infrastructure.DataTools.Persistence.DataToolsDbContext>(services);
     }
 
     private static async Task MigrateAsync<TDbContext>(IServiceProvider services)

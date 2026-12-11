@@ -516,6 +516,8 @@ public sealed class DailyInstrumentTradeRowConfiguration : IEntityTypeConfigurat
         builder.HasKey(row => row.Id);
         builder.HasIndex(row => new { row.ProviderName, row.ExternalTradeId }).IsUnique();
         builder.HasIndex(row => new { row.TradingInstrumentId, row.TradingDate });
+        // Feature 204: whole-market reads of a date range (screen_market, get_market_day, trading calendar).
+        builder.HasIndex(row => row.TradingDate);
         builder.HasOne<TradingInstrumentRow>()
             .WithMany()
             .HasForeignKey(row => row.TradingInstrumentId)

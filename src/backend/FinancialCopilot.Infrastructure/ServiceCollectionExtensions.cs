@@ -2131,6 +2131,20 @@ public static class ServiceCollectionExtensions
                 ? provider.GetRequiredService<TsetmcInstrumentStateSyncService>()
                 : new NullInstrumentTradingStateSyncService();
         });
+        // Feature 199 phase 0 (step A) — read-only probe of TSETMC history depth and response columns.
+        services.AddHttpClient<ITsetmcResponseSchemaClient, TsetmcWebServiceClient>((provider, client) =>
+        {
+            var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TsetmcWebServiceOptions>>().Value;
+            client.BaseAddress = new Uri(opts.ServiceUrl);
+            client.Timeout = TimeSpan.FromSeconds(opts.TimeoutSeconds);
+        });
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.HistoryProbe.ITechnicalHistorySource,
+            FinancialCopilot.Infrastructure.Financial.Technical.TsetmcTechnicalHistorySource>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.HistoryProbe.TechnicalHistoryProbe(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.HistoryProbe.ITechnicalHistorySource>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.HistoryProbe.ITechnicalHistoryProbeRunner,
+            FinancialCopilot.Infrastructure.Financial.Technical.TechnicalHistoryProbeRunner>();
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>

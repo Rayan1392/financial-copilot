@@ -49,7 +49,7 @@ describe("market guide navigation", () => {
     ["chat", "/chat", "/m"],
     ["watchlist", "/followed-symbols", "/m/watchlist"],
     ["events", "/followed-symbols", "/followed-symbols"],
-    ["telegram", "/telegram-link", "/telegram-link"],
+    ["telegram", "/messengers", "/messengers"],
     ["support", "/messages", "/m/account/messages"],
   ] as const)("routes %s to the existing workspace screens", (action, desktop, mobile) => {
     expect(guideDestination(action, "desktop").to).toBe(desktop);

@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.100.0] - 2026-12-12
+
+### Changed
+
+- بخش مدیریت: ابزار بارگذاری تاریخچهٔ قیمت‌ها حالا می‌تواند قیمت اول، بیشترین و کمترین روز را برای ردیف‌هایی که فقط قیمت پایانی داشتند تکمیل کند، بدون تغییر هیچ مقدار ذخیره‌شده؛ وضعیت تلاش دوباره هم نمایش داده می‌شود. برای کاربران تغییری ندارد.
+
 ## [1.99.0] - 2026-12-12
 
 رفع اشکال راه‌اندازی ابزارهای دادهٔ آزمایشی همکاران.
@@ -1395,7 +1401,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.99.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.100.0...develop
+[1.100.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.99.0...v1.100.0
 [1.99.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.98.0...v1.99.0
 [1.98.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.97.0...v1.98.0
 [1.97.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.96.0...v1.97.0

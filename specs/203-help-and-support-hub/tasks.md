@@ -58,3 +58,10 @@ Status: Gate B: Approved by Kamran on 2026-12-11
 - Real dev server + mock API (Playwright): guide → «بازگشت به ساپیو» → `/m/account/help` → back → `/m/account` → back → `/m`. Screenshots in `screens/`.
 - `scripts/market-guide.browser.mjs` now reaches the guide through the hub row.
 - Follow-up: messenger row → «اتصال به پیام‌رسان‌ها» `/messengers` after Feature 202 PR 5.
+
+## Follow-up: messenger row (2026-12-12)
+
+- [x] Feature 202 PR 138 merged (`/messengers`, `/telegram-link` redirects). Account-menu row on phone and desktop renamed «اتصال تلگرام» → «اتصال به پیام‌رسان‌ها», target `/messengers`, no switch; neutral messengers icon (phone ChatsCircle, desktop MessagesSquare).
+- [x] `MESSENGERS_TITLE` moved to `src/frontend/src/lib/messengers/wording.ts` (one owner for the page and the menu row).
+- [x] No CHANGELOG line here: it belongs to Feature 202's held Bale line, shipped when Bale is switched on.
+- [x] Vitest 1681 passed; same 4 baseline failures; tsc 37 = baseline.

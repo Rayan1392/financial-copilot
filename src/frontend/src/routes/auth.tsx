@@ -8,7 +8,7 @@ import { ReleaseVersionLink } from "@/components/release-notes/release-version-l
 import { SignInSupportLinks } from "@/components/app/support/support-channels";
 import { TAHLILAPP_SAPIO_URL } from "@/lib/external-links";
 import { MARKET_GUIDE_TITLE } from "@/lib/market-guide/catalog";
-import { useIsTelegramMiniApp } from "@/lib/telegram-mini-app/telegram-mini-app";
+import { useIsMessengerMiniApp } from "@/lib/messenger-mini-app/messenger-mini-app";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>): { redirect: string; reason?: "expired" } => ({
@@ -50,8 +50,8 @@ export function AuthScreen({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showLiveSession, setShowLiveSession] = useState(false);
-  // Feature 200 (OQ-498): inside Telegram nothing links to a purchase or sign-up page.
-  const inTelegram = useIsTelegramMiniApp();
+  // Feature 200 (OQ-498), 202: inside the Telegram or Bale Mini App nothing links to a purchase or sign-up page.
+  const inMiniApp = useIsMessengerMiniApp();
 
   useEffect(() => {
     if (!withIntro) return;
@@ -180,7 +180,7 @@ export function AuthScreen({
           هنوز حساب کاربری ندارید؟
           <br />
           برای ثبت‌نام و ورود به ساپیو، از طریق{" "}
-          {inTelegram ? (
+          {inMiniApp ? (
             "تحلیل‌اپ"
           ) : (
             <a

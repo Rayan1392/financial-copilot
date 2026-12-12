@@ -21,7 +21,7 @@ import {
   MessagesIcon,
   SecurityIcon,
   SignOutIcon,
-  TelegramIcon,
+  MessengersIcon,
 } from "@/components/mobile/icons";
 import { IosInstallSheet } from "@/components/mobile/ios-install-sheet";
 import { ReleaseVersionLink } from "@/components/release-notes/release-version-link";
@@ -34,6 +34,7 @@ import { useInstallState } from "@/lib/pwa/install";
 import { markExplicitSignOut } from "@/lib/session-end";
 import { cn } from "@/lib/utils";
 import { HELP_HUB_HINT, HELP_HUB_TITLE } from "@/lib/help-hub/entries";
+import { MESSENGERS_TITLE } from "@/lib/messengers/wording";
 
 export const Route = createFileRoute("/m/account/")({
   head: () => ({ meta: [{ title: "حساب کاربری — ساپیو" }] }),
@@ -136,9 +137,9 @@ function MobileAccount() {
             </li>
           )}
           <li>
-            <Link to="/telegram-link" className={ROW}>
-              <IconTile icon={TelegramIcon} />
-              <span className="flex-1">اتصال تلگرام</span>
+            <Link to="/messengers" className={ROW}>
+              <IconTile icon={MessengersIcon} />
+              <span className="flex-1">{MESSENGERS_TITLE}</span>
               {chevron}
             </Link>
           </li>

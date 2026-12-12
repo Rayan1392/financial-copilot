@@ -1,13 +1,13 @@
 import { TAHLILAPP_PLANS_LABEL, TAHLILAPP_PLANS_URL } from "@/lib/external-links";
-import { useIsTelegramMiniApp } from "@/lib/telegram-mini-app/telegram-mini-app";
+import { useIsMessengerMiniApp } from "@/lib/messenger-mini-app/messenger-mini-app";
 
-/** Shown instead of the plans link inside the Telegram Mini App, where Sapio sells nothing (Feature 200, OQ-498). */
+/** Shown instead of the plans link inside the Telegram or Bale Mini App, where Sapio sells nothing (F200 OQ-498, F202). */
 export const TELEGRAM_PURCHASE_TEXT = "خرید اشتراک و اعتبار از طریق تحلیل‌اپ انجام می‌شود.";
 
-/** The TahlilApp plans link, or plain text inside the Telegram Mini App. */
+/** The TahlilApp plans link, or plain text inside a messenger Mini App. */
 export function TahlilAppPlansLink({ className }: { className: string }) {
-  const inTelegram = useIsTelegramMiniApp();
-  if (inTelegram)
+  const inMiniApp = useIsMessengerMiniApp();
+  if (inMiniApp)
     return (
       <span className="text-xs leading-6 text-muted-foreground">{TELEGRAM_PURCHASE_TEXT}</span>
     );

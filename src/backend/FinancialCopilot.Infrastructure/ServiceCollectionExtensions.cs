@@ -988,7 +988,9 @@ public static class ServiceCollectionExtensions
             new FinancialCopilot.Application.AI.ProductGuide.ProductGuideDocument(
                 provider.GetRequiredService<IAskableQuestionCatalog>(),
                 provider.GetService<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>(),
-                provider.GetService<TelegramMiniAppPolicy>()));
+                provider.GetService<TelegramMiniAppPolicy>(),
+                provider.GetService<MessengerAvailability>(),
+                provider.GetKeyedService<TelegramMiniAppPolicy>(MessengerPlatform.Bale)));
         services.AddOptions<FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions>()
             .BindConfiguration(FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions.SectionName)
             .Validate(options => { options.Validate(); return true; })
@@ -2797,6 +2799,31 @@ public static class ServiceCollectionExtensions
                 provider.GetRequiredKeyedService<ITelegramIdentityLinkReader>(key),
                 provider.GetRequiredKeyedService<ITelegramMembershipService>(key),
                 bale));
+
+        // Bale Mini App: the Feature 200 use cases with Bale's HMAC validator, Bale links and amr bale-mini-app.
+        services.AddOptions<BaleMiniAppOptions>()
+            .Bind(configuration.GetSection(BaleMiniAppOptions.SectionName))
+            .Validate(options => options.IsValid(),
+                "Bale Mini App options need the Bale bot token, a 1-1440 minute initData age and a 0-600 second clock skew when enabled.")
+            .ValidateOnStart();
+        services.AddKeyedSingleton<ITelegramInitDataValidator>(bale, (provider, _) =>
+            ActivatorUtilities.CreateInstance<BaleInitDataValidator>(provider));
+        services.AddKeyedSingleton(bale, (provider, _) => new TelegramMiniAppPolicy(
+            provider.GetRequiredService<IOptions<BaleOptions>>().Value.Enabled &&
+            provider.GetRequiredService<IOptions<BaleMiniAppOptions>>().Value.Enabled));
+        services.AddKeyedScoped<ITelegramMiniAppSessionIssuer>(bale, (provider, _) =>
+            new TelegramMiniAppSessionIssuer(
+                provider.GetRequiredService<IOwnedIdentityService>(),
+                OwnedIdentityService.BaleMiniAppAuthenticationMethod));
+        services.AddKeyedScoped(bale, (provider, key) => new TelegramMiniAppSignInUseCase(
+            provider.GetRequiredKeyedService<ITelegramInitDataValidator>(key),
+            provider.GetRequiredKeyedService<ITelegramIdentityLinkReader>(key),
+            provider.GetRequiredKeyedService<ITelegramMiniAppSessionIssuer>(key),
+            provider.GetRequiredKeyedService<TelegramMiniAppPolicy>(key)));
+        services.AddKeyedScoped(bale, (provider, key) => new TelegramMiniAppLinkUseCase(
+            provider.GetRequiredKeyedService<ITelegramInitDataValidator>(key),
+            provider.GetRequiredKeyedService<TelegramLinkService>(key),
+            provider.GetRequiredKeyedService<TelegramMiniAppPolicy>(key)));
     }
 
     private const string BaleGatewayHttpClientName = "BaleGateway";

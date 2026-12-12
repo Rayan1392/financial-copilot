@@ -131,8 +131,8 @@ describe("MonthlyActivityAlertSettings", () => {
     get.mockResolvedValue({ ...base, telegramLinked: false });
     await renderSettings();
 
-    const link = await screen.findByRole("link", { name: "حساب تلگرام خود را وصل کنید" });
-    expect(link).toHaveAttribute("href", "/telegram-link");
+    const link = await screen.findByRole("link", { name: "حساب تلگرام یا بله خود را وصل کنید" });
+    expect(link).toHaveAttribute("href", "/messengers");
     expect(screen.getByRole("switch")).toBeDisabled();
   });
 
@@ -141,11 +141,15 @@ describe("MonthlyActivityAlertSettings", () => {
     await renderSettings();
 
     expect(await screen.findByText(/در بخش «پیام‌ها»ی برنامه برایتان می‌آید/)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "حساب تلگرام خود را وصل کنید" })).toBeNull();
-    expect(screen.getByText(/تلگرام وصل نیست؛ پیام فقط در «پیام‌ها» می‌آید/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "حساب تلگرام یا بله خود را وصل کنید" })).toBeNull();
+    expect(
+      screen.getByText(/پیام‌رسانی وصل نیست؛ پیام فقط در «پیام‌ها» می‌آید/),
+    ).toBeInTheDocument();
     expect(screen.getByRole("switch")).not.toBeDisabled();
     const text = screen.getByRole("region").textContent ?? "";
-    expect(text).toContain("هنگام ثبت پیام در «پیام‌ها» کسر می‌شود؛ ارسال در تلگرام رایگان است.");
+    expect(text).toContain(
+      "هنگام ثبت پیام در «پیام‌ها» کسر می‌شود؛ ارسال در تلگرام و بله رایگان است.",
+    );
   });
 
   it("tells the user when the setting changed elsewhere", async () => {

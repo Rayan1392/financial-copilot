@@ -4,10 +4,12 @@ using FinancialCopilot.Application.Authentication.TelegramMiniApp;
 namespace FinancialCopilot.Infrastructure.Authentication.TelegramMiniApp;
 
 /// <summary>
-/// Adapter: issues the normal owned-identity session with <c>amr = telegram-mini-app</c>. That method carries no
-/// admin roles, also after refresh (Feature 200 FR-4, OQ-497).
+/// Adapter: issues the normal owned-identity session with <c>amr = telegram-mini-app</c> (or <c>bale-mini-app</c> for the
+/// Bale instance, Feature 202). Those methods carry no admin roles, also after refresh (Feature 200 FR-4, OQ-497).
 /// </summary>
-public sealed class TelegramMiniAppSessionIssuer(IOwnedIdentityService identityService) : ITelegramMiniAppSessionIssuer
+public sealed class TelegramMiniAppSessionIssuer(
+    IOwnedIdentityService identityService,
+    string authenticationMethod = OwnedIdentityService.TelegramMiniAppAuthenticationMethod) : ITelegramMiniAppSessionIssuer
 {
     public async Task<AuthenticatedSessionTokens?> IssueAsync(
         Guid userId,
@@ -21,7 +23,7 @@ public sealed class TelegramMiniAppSessionIssuer(IOwnedIdentityService identityS
             session = await identityService.CreateSessionForLinkedUserAsync(
                 userId,
                 tenantId,
-                OwnedIdentityService.TelegramMiniAppAuthenticationMethod,
+                authenticationMethod,
                 presentedRefreshToken,
                 cancellationToken);
         }

@@ -159,6 +159,10 @@ services:
         Bale__Gateway__BaseUrl: ${BALE_GATEWAY_BASE_URL:-http://bale-gateway:8080/}
         Bale__Gateway__ServiceId: ${BALE_GATEWAY_SERVICE_ID:-}
         Bale__Gateway__ServiceSecret: ${BALE_GATEWAY_SERVICE_SECRET:-}
+        # Bale Mini App (/bale): Bale signs initData only with an HMAC of the bot token, so the API needs the token here.
+        Authentication__BaleMiniApp__Enabled: ${BALE_MINI_APP_ENABLED:-false}
+        Authentication__BaleMiniApp__BotToken: ${BALE_BOT_TOKEN:-}
+        Authentication__BaleMiniApp__MaxInitDataAgeMinutes: ${BALE_MINI_APP_MAX_INIT_DATA_AGE_MINUTES:-60}
         ChannelMonthlyReports__AutoBackfillEnabled: "true"
         ChannelMonthlyReports__AutoPublishTrendEnabled: "true"
         # The Telegram Bot API token belongs only to the dedicated gateway service below.

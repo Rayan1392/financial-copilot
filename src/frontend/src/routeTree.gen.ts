@@ -29,6 +29,7 @@ import { Route as GuideRouteImport } from './routes/guide'
 import { Route as FundsGuideRouteImport } from './routes/funds-guide'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ConfirmEmailChangeRouteImport } from './routes/confirm-email-change'
+import { Route as BaleRouteImport } from './routes/bale'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AppRouteImport } from './routes/_app'
@@ -43,6 +44,7 @@ import { Route as AppTopUpRouteImport } from './routes/_app.top-up'
 import { Route as AppTelegramLinkRouteImport } from './routes/_app.telegram-link'
 import { Route as AppProfileRouteImport } from './routes/_app.profile'
 import { Route as AppOptionPracticeRouteImport } from './routes/_app.option-practice'
+import { Route as AppMessengersRouteImport } from './routes/_app.messengers'
 import { Route as AppMessagesRouteImport } from './routes/_app.messages'
 import { Route as AppGetCompanyIdRouteImport } from './routes/_app.getCompanyId'
 import { Route as AppFollowedSymbolsRouteImport } from './routes/_app.followed-symbols'
@@ -172,6 +174,11 @@ const ConfirmEmailChangeRoute = ConfirmEmailChangeRouteImport.update({
   path: '/confirm-email-change',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BaleRoute = BaleRouteImport.update({
+  id: '/bale',
+  path: '/bale',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
@@ -239,6 +246,11 @@ const AppProfileRoute = AppProfileRouteImport.update({
 const AppOptionPracticeRoute = AppOptionPracticeRouteImport.update({
   id: '/option-practice',
   path: '/option-practice',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMessengersRoute = AppMessengersRouteImport.update({
+  id: '/messengers',
+  path: '/messengers',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMessagesRoute = AppMessagesRouteImport.update({
@@ -391,6 +403,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
+  '/bale': typeof BaleRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/funds-guide': typeof FundsGuideRoute
@@ -417,6 +430,7 @@ export interface FileRoutesByFullPath {
   '/followed-symbols': typeof AppFollowedSymbolsRoute
   '/getCompanyId': typeof AppGetCompanyIdRoute
   '/messages': typeof AppMessagesRoute
+  '/messengers': typeof AppMessengersRoute
   '/option-practice': typeof AppOptionPracticeRoute
   '/profile': typeof AppProfileRoute
   '/telegram-link': typeof AppTelegramLinkRoute
@@ -454,6 +468,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
+  '/bale': typeof BaleRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/funds-guide': typeof FundsGuideRoute
@@ -479,6 +494,7 @@ export interface FileRoutesByTo {
   '/followed-symbols': typeof AppFollowedSymbolsRoute
   '/getCompanyId': typeof AppGetCompanyIdRoute
   '/messages': typeof AppMessagesRoute
+  '/messengers': typeof AppMessengersRoute
   '/option-practice': typeof AppOptionPracticeRoute
   '/profile': typeof AppProfileRoute
   '/telegram-link': typeof AppTelegramLinkRoute
@@ -518,6 +534,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
+  '/bale': typeof BaleRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/funds-guide': typeof FundsGuideRoute
@@ -544,6 +561,7 @@ export interface FileRoutesById {
   '/_app/followed-symbols': typeof AppFollowedSymbolsRoute
   '/_app/getCompanyId': typeof AppGetCompanyIdRoute
   '/_app/messages': typeof AppMessagesRoute
+  '/_app/messengers': typeof AppMessengersRoute
   '/_app/option-practice': typeof AppOptionPracticeRoute
   '/_app/profile': typeof AppProfileRoute
   '/_app/telegram-link': typeof AppTelegramLinkRoute
@@ -583,6 +601,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/auth'
+    | '/bale'
     | '/confirm-email-change'
     | '/forgot-password'
     | '/funds-guide'
@@ -609,6 +628,7 @@ export interface FileRouteTypes {
     | '/followed-symbols'
     | '/getCompanyId'
     | '/messages'
+    | '/messengers'
     | '/option-practice'
     | '/profile'
     | '/telegram-link'
@@ -646,6 +666,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/auth'
+    | '/bale'
     | '/confirm-email-change'
     | '/forgot-password'
     | '/funds-guide'
@@ -671,6 +692,7 @@ export interface FileRouteTypes {
     | '/followed-symbols'
     | '/getCompanyId'
     | '/messages'
+    | '/messengers'
     | '/option-practice'
     | '/profile'
     | '/telegram-link'
@@ -709,6 +731,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/admin'
     | '/auth'
+    | '/bale'
     | '/confirm-email-change'
     | '/forgot-password'
     | '/funds-guide'
@@ -735,6 +758,7 @@ export interface FileRouteTypes {
     | '/_app/followed-symbols'
     | '/_app/getCompanyId'
     | '/_app/messages'
+    | '/_app/messengers'
     | '/_app/option-practice'
     | '/_app/profile'
     | '/_app/telegram-link'
@@ -774,6 +798,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AdminRoute: typeof AdminRoute
   AuthRoute: typeof AuthRoute
+  BaleRoute: typeof BaleRoute
   ConfirmEmailChangeRoute: typeof ConfirmEmailChangeRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   FundsGuideRoute: typeof FundsGuideRoute
@@ -952,6 +977,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfirmEmailChangeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bale': {
+      id: '/bale'
+      path: '/bale'
+      fullPath: '/bale'
+      preLoaderRoute: typeof BaleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -1048,6 +1080,13 @@ declare module '@tanstack/react-router' {
       path: '/option-practice'
       fullPath: '/option-practice'
       preLoaderRoute: typeof AppOptionPracticeRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/messengers': {
+      id: '/_app/messengers'
+      path: '/messengers'
+      fullPath: '/messengers'
+      preLoaderRoute: typeof AppMessengersRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/messages': {
@@ -1256,6 +1295,7 @@ interface AppRouteChildren {
   AppFollowedSymbolsRoute: typeof AppFollowedSymbolsRoute
   AppGetCompanyIdRoute: typeof AppGetCompanyIdRoute
   AppMessagesRoute: typeof AppMessagesRoute
+  AppMessengersRoute: typeof AppMessengersRoute
   AppOptionPracticeRoute: typeof AppOptionPracticeRoute
   AppProfileRoute: typeof AppProfileRoute
   AppTelegramLinkRoute: typeof AppTelegramLinkRoute
@@ -1271,6 +1311,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppFollowedSymbolsRoute: AppFollowedSymbolsRoute,
   AppGetCompanyIdRoute: AppGetCompanyIdRoute,
   AppMessagesRoute: AppMessagesRoute,
+  AppMessengersRoute: AppMessengersRoute,
   AppOptionPracticeRoute: AppOptionPracticeRoute,
   AppProfileRoute: AppProfileRoute,
   AppTelegramLinkRoute: AppTelegramLinkRoute,
@@ -1318,6 +1359,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AdminRoute: AdminRoute,
   AuthRoute: AuthRoute,
+  BaleRoute: BaleRoute,
   ConfirmEmailChangeRoute: ConfirmEmailChangeRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   FundsGuideRoute: FundsGuideRoute,

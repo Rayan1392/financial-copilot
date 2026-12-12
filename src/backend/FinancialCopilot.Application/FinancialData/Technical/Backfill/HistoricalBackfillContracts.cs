@@ -22,15 +22,22 @@ public enum HistoricalBackfillStatus
 /// <summary>
 /// An administrator's backfill request. Dates are market (Tehran) dates; null means the default start (1395/01/01,
 /// OQ-476) and the day before the direct feed's first stored day. <see cref="DryRun"/> reads the provider and counts
-/// what would be written, writing nothing but the run row.
+/// what would be written, writing nothing but the run row. <see cref="FillMissingOhlc"/> also completes open/high/low
+/// on direct-feed rows stored without them (rows read before Feature 169's columns were filled); a stored value is
+/// never changed, only an empty one filled.
 /// </summary>
-public sealed record HistoricalBackfillRequest(DateOnly? From = null, DateOnly? To = null, bool DryRun = true);
+public sealed record HistoricalBackfillRequest(
+    DateOnly? From = null,
+    DateOnly? To = null,
+    bool DryRun = true,
+    bool FillMissingOhlc = false);
 
 /// <summary>Counters and state of a run, as the admin API shows it.</summary>
 public sealed record HistoricalBackfillRunView(
     Guid Id,
     HistoricalBackfillStatus Status,
     bool DryRun,
+    bool FillMissingOhlc,
     DateOnly From,
     DateOnly To,
     DateOnly? Cursor,
@@ -47,11 +54,14 @@ public sealed record HistoricalBackfillRunView(
     int TradeRowsFetched,
     int TradeRowsInserted,
     int TradeRowsExisting,
+    int TradeRowsOhlcFilled,
     int IndexRowsFetched,
     int IndexRowsInserted,
     int IndexRowsExisting,
     int OrphanRows,
     int Discrepancies,
+    int CurrentDateAttempts,
+    DateTimeOffset? RetryAfter,
     string? Error);
 
 /// <summary>A stored value that differs from what the provider returns for the same instrument and day.</summary>

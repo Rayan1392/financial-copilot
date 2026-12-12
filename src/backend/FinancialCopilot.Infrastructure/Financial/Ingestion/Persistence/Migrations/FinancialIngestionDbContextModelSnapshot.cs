@@ -3434,6 +3434,9 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.Property<int>("FailedDates")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("FillMissingOhlc")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3484,6 +3487,9 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                         .HasColumnType("integer");
 
                     b.Property<int>("TradeRowsInserted")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TradeRowsOhlcFilled")
                         .HasColumnType("integer");
 
                     b.Property<int>("TradingDays")

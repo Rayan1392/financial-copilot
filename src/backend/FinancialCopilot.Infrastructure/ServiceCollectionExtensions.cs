@@ -2747,6 +2747,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(provider => new MessengerAvailability(
             provider.GetRequiredService<IOptions<BaleOptions>>().Value.Enabled));
         services.AddScoped(typeof(IMessengerServices<>), typeof(MessengerServices<>));
+        services.AddScoped<IMessengerConnections, MessengerConnections>();
 
         const MessengerPlatform bale = MessengerPlatform.Bale;
         services.AddHttpClient(BaleGatewayHttpClientName);

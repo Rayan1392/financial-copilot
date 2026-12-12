@@ -433,7 +433,8 @@ public sealed class EfCoreMonthlyActivityAlertSubscriptionRepository(
 
 public sealed class EfCoreMonthlyActivityAlertAudienceReader(
     FinancialIngestionDbContext dbContext,
-    ITelegramIdentityLinkReader telegramLinks) : IMonthlyActivityAlertAudienceReader
+    // Feature 202: "linked" = some messenger (Telegram or Bale) receives this actor's alerts.
+    FinancialCopilot.Application.Notifications.INotificationRecipientResolver notificationRecipients) : IMonthlyActivityAlertAudienceReader
 {
     public async Task<IReadOnlyList<AlertAudienceMember>> GetAudienceAsync(
         string externalCompanyId, Guid? afterActorId, int take, CancellationToken cancellationToken)
@@ -478,13 +479,9 @@ public sealed class EfCoreMonthlyActivityAlertAudienceReader(
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        var linked = false;
-        if (Enum.TryParse<ActorType>(actor.ActorType, true, out var actorType) && actorType == ActorType.User)
-        {
-            linked = await telegramLinks.GetCurrentAsync(
-                new CurrentActor(actorType, actor.ActorId, actor.TenantId, AuthenticationMode.WebAppUser, UserId: actor.ActorId),
-                cancellationToken) is not null;
-        }
+        var linked = (await notificationRecipients.ResolveAsync(
+            new FinancialCopilot.Application.Notifications.NotificationActor(actor.TenantId, actor.ActorId, actor.ActorType),
+            cancellationToken)).Count > 0;
 
         return new AlertActorContext(followed, linked);
     }

@@ -24,13 +24,15 @@ public enum HistoricalBackfillStatus
 /// OQ-476) and the day before the direct feed's first stored day. <see cref="DryRun"/> reads the provider and counts
 /// what would be written, writing nothing but the run row. <see cref="FillMissingOhlc"/> also completes open/high/low
 /// on direct-feed rows stored without them (rows read before Feature 169's columns were filled); a stored value is
-/// never changed, only an empty one filled.
+/// never changed, only an empty one filled. <see cref="ReplaceIndexValues"/> (BUG-147) replaces a stored direct-feed
+/// index value that differs from the official IndexB2 close; the old value is kept as a discrepancy row.
 /// </summary>
 public sealed record HistoricalBackfillRequest(
     DateOnly? From = null,
     DateOnly? To = null,
     bool DryRun = true,
-    bool FillMissingOhlc = false);
+    bool FillMissingOhlc = false,
+    bool ReplaceIndexValues = false);
 
 /// <summary>Counters and state of a run, as the admin API shows it.</summary>
 public sealed record HistoricalBackfillRunView(
@@ -38,6 +40,7 @@ public sealed record HistoricalBackfillRunView(
     HistoricalBackfillStatus Status,
     bool DryRun,
     bool FillMissingOhlc,
+    bool ReplaceIndexValues,
     DateOnly From,
     DateOnly To,
     DateOnly? Cursor,
@@ -58,6 +61,7 @@ public sealed record HistoricalBackfillRunView(
     int IndexRowsFetched,
     int IndexRowsInserted,
     int IndexRowsExisting,
+    int IndexRowsReplaced,
     int OrphanRows,
     int Discrepancies,
     int CurrentDateAttempts,

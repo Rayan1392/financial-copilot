@@ -25,6 +25,12 @@ public sealed class HistoricalBackfillRunRow
     /// <summary>Also fill empty open/high/low on existing direct-feed rows (never changes a stored value).</summary>
     public bool FillMissingOhlc { get; set; }
 
+    /// <summary>
+    /// BUG-147: replace stored direct-feed index values that differ from IndexB2's official close (old value kept as
+    /// a discrepancy row, which is then always stored).
+    /// </summary>
+    public bool ReplaceIndexValues { get; set; }
+
     public DateOnly FromDate { get; set; }
 
     public DateOnly ToDate { get; set; }
@@ -69,6 +75,8 @@ public sealed class HistoricalBackfillRunRow
     public int IndexRowsInserted { get; set; }
 
     public int IndexRowsExisting { get; set; }
+
+    public int IndexRowsReplaced { get; set; }
 
     public int OrphanRows { get; set; }
 

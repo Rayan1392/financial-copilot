@@ -3455,8 +3455,14 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
                     b.Property<int>("IndexRowsInserted")
                         .HasColumnType("integer");
 
+                    b.Property<int>("IndexRowsReplaced")
+                        .HasColumnType("integer");
+
                     b.Property<int>("OrphanRows")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("ReplaceIndexValues")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset>("RequestedAt")
                         .HasColumnType("timestamp with time zone");

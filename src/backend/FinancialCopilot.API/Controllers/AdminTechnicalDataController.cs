@@ -62,9 +62,10 @@ public sealed class AdminTechnicalDataController(
 
     /// <summary>
     /// Queues a backfill run. Body fields are optional: from (default 2016-03-20, 1395/01/01), to (default the day
-    /// before the direct feed's first day), dryRun (default true), fillMissingOhlc (default false: also fill empty
-    /// open/high/low on stored direct-feed rows). 202 when queued, 409 when a run is active or TSETMC
-    /// is not configured, 400 on a bad range.
+    /// before the direct feed's first day), dryRun (default true), fillMissingOhlc (default false: fill empty
+    /// open/high/low on stored direct-feed rows), replaceIndexValues (default false, BUG-147: replace stored index
+    /// values that differ from IndexB2). 202 when queued, 409 when a run is active or TSETMC is not configured, 400 on
+    /// a bad range.
     /// </summary>
     [HttpPost("backfill")]
     public async Task<ActionResult> StartBackfill(

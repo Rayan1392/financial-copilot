@@ -52,9 +52,9 @@ Status: Gate A: Approved by Kamran on 2026-12-11 (decision card «Approve with r
 
 ### 5. PR 5 — UI, guide, help, docs
 
-- [ ] 5.1 `/messengers` page with Telegram and Bale cards + toggles; `/telegram-link` redirect; account menu, `/m/account`, alert hints.
-- [ ] 5.2 `/guide` section «اتصال به پیام‌رسان‌ها» (Telegram + Bale), `/support`, `SupportChannels`, bot `/help`, help corpus + fixed answers; regenerate `frontend-guides.generated.md`.
-- [ ] 5.3 Docs: `docs/deployment/bale.md` (BotFather on Bale: Mini App URL `https://sapioai.ir/bale`, menu «باز کردن ساپیو», bot admin in the channel, `.env`, rollback), `docs/handoff.md` switches table, `specs/README.md` index.
+- [x] 5.1 (Account menu rows and `/m/account` are the F203 menu thread's files: it renames «اتصال تلگرام» → «اتصال به پیام‌رسان‌ها» → `/messengers` after this PR merges. Alerts switch per messenger shown when both are linked; the Bale-first confirmation page `/telegram/link/confirm?messenger=bale` uses Bale's routes.) `/messengers` page with Telegram and Bale cards + toggles; `/telegram-link` redirect; account menu, `/m/account`, alert hints.
+- [x] 5.2 (Guide sections `bale` and `bale-mini-app` behind the Bale switches; Telegram section points at `/messengers`; fixed help answer updated; `SupportChannels` unchanged because Sapio has no Bale support account; the Bale bot `/help` already names «بله» since PR 2; the generated corpus had no change.) `/guide` section «اتصال به پیام‌رسان‌ها» (Telegram + Bale), `/support`, `SupportChannels`, bot `/help`, help corpus + fixed answers; regenerate `frontend-guides.generated.md`.
+- [x] 5.3 Docs: `docs/deployment/bale.md` (BotFather on Bale: Mini App URL `https://sapioai.ir/bale`, menu «باز کردن ساپیو», bot admin in the channel, `.env`, rollback), `docs/handoff.md` switches table, `specs/README.md` index.
 
 ## Tests
 

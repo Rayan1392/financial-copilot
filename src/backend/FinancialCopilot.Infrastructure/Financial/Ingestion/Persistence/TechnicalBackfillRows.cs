@@ -22,6 +22,9 @@ public sealed class HistoricalBackfillRunRow
 
     public bool DryRun { get; set; }
 
+    /// <summary>Also fill empty open/high/low on existing direct-feed rows (never changes a stored value).</summary>
+    public bool FillMissingOhlc { get; set; }
+
     public DateOnly FromDate { get; set; }
 
     public DateOnly ToDate { get; set; }
@@ -57,6 +60,9 @@ public sealed class HistoricalBackfillRunRow
     public int TradeRowsInserted { get; set; }
 
     public int TradeRowsExisting { get; set; }
+
+    /// <summary>Existing direct-feed rows whose empty open/high/low were filled (<see cref="FillMissingOhlc"/>).</summary>
+    public int TradeRowsOhlcFilled { get; set; }
 
     public int IndexRowsFetched { get; set; }
 

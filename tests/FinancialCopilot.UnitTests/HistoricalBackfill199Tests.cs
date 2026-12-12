@@ -170,6 +170,43 @@ public sealed class HistoricalBackfill199Tests
     }
 
     [Fact]
+    public async Task FillMissingOhlc_CompletesEmptyFieldsOnlyAndNeverChangesStoredValues()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var sunday = From.AddDays(1);
+        var closeOnly = Trade(fixture.ShareId, Provider, TsetmcDailyTradeIds.For(KnownShare, From), From, close: 1000);
+        var partial = Trade(fixture.ShareId, Provider, TsetmcDailyTradeIds.For(KnownShare, sunday), sunday, close: 1000);
+        partial.PriceMax = 1234; // stored value, must stay
+        fixture.Db.DailyInstrumentTrades.AddRange(closeOnly, partial);
+        await fixture.Db.SaveChangesAsync();
+
+        // Without the switch nothing changes.
+        await fixture.Service().StartAsync(new(From, sunday, DryRun: false), "owner", CancellationToken.None);
+        await RunToEndAsync(fixture);
+        Assert.Null((await fixture.Db.DailyInstrumentTrades.AsNoTracking().SingleAsync(row => row.Id == closeOnly.Id)).PriceFirst);
+
+        // Dry run only counts.
+        await fixture.Service().StartAsync(new(From, sunday, DryRun: true, FillMissingOhlc: true), "owner", CancellationToken.None);
+        await RunToEndAsync(fixture);
+        Assert.Null((await fixture.Db.DailyInstrumentTrades.AsNoTracking().SingleAsync(row => row.Id == closeOnly.Id)).PriceFirst);
+
+        var started = await fixture.Service().StartAsync(
+            new(From, sunday, DryRun: false, FillMissingOhlc: true), "owner", CancellationToken.None);
+        await RunToEndAsync(fixture);
+
+        var run = (await fixture.Service().GetAsync(started.Run!.Id, CancellationToken.None))!;
+        Assert.True(run.FillMissingOhlc);
+        Assert.Equal(2, run.TradeRowsOhlcFilled);
+        Assert.Equal(0, run.TradeRowsInserted);
+        var filled = await fixture.Db.DailyInstrumentTrades.AsNoTracking().SingleAsync(row => row.Id == closeOnly.Id);
+        Assert.Equal((990m, 980m, 1010m), (filled.PriceFirst!.Value, filled.PriceMin!.Value, filled.PriceMax!.Value));
+        Assert.Equal(1000m, filled.ClosingPrice);
+        var kept = await fixture.Db.DailyInstrumentTrades.AsNoTracking().SingleAsync(row => row.Id == partial.Id);
+        Assert.Equal((990m, 980m, 1234m), (kept.PriceFirst!.Value, kept.PriceMin!.Value, kept.PriceMax!.Value));
+        Assert.Equal(1, run.Discrepancies); // the stored 1234 high differs from the provider's 1010
+    }
+
+    [Fact]
     public async Task FailedDate_StoresNothingWaitsThenSkipsIntoTheFailedList()
     {
         await using var fixture = await Fixture.CreateAsync();

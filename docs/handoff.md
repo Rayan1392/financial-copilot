@@ -116,6 +116,7 @@ config keys (`ProductGuide__Enabled`); `.env.example` lists them. Last known pro
 | `AI_MODEL_ROUTE_PROVIDER` (F195: OpenAI models via `OpenAI` or `Arvan`) | `OpenAI` | owner sets `ARVAN_AI_API_KEY`, then `Arvan` + `docker compose up -d api worker`; startup log line "AI model route" shows the route |
 | `AI_MODEL_ROUTE_FALLBACK_ENABLED` (F195 change claude-chat-fallback: one paid call on Arvan's Claude-Haiku-5.5 when OpenAI fails) | `false` | owner sets `true` + `docker compose up -d api worker`; "AI model route" log shows "fallback"; count with `grep -c "used Arvan/"` |
 | `TELEGRAM_MINI_APP_ENABLED` + `TELEGRAM_MINI_APP_BOT_ID=8405781191` (F200 Telegram Mini App) | on since 2026-12-11 (owner checked sign-in in Telegram); CHANGELOG Added line in [Unreleased] | — |
+| `BALE_GATEWAY_ENABLED`, `BALE_ENABLED`, `BALE_MINI_APP_ENABLED` (F202 Sapio on Bale, `@SapioBot`) | `false`; no CHANGELOG line | owner: Bale `.env` + API client, gateway build, probes, `@botfather` Mini App URL (`docs/deployment/bale.md`) |
 | `DATA_TOOLS_MCP_ENABLED` (F204 private MCP host, service `mcp`) | `false`; no CHANGELOG line | owner: read-only role, `.env`, token in «ابزارهای داده (MCP)», golden check AC-9 (`docs/sapio-data-tools-mcp.md`) |
 
 Rule: a feature whose switch is off gets **no** CHANGELOG line; add the line in the release after the owner turns it

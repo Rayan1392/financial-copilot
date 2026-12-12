@@ -61,7 +61,7 @@ const CONFIGS: Record<MiniAppMessenger, MessengerEntryConfig> = {
     botUrl: TELEGRAM_BOT_URL,
     botLabel: "باز کردن ربات ساپیو",
     openButton: "«Open App»",
-    linkSection: "«اتصال تلگرام»",
+    linkSection: "«اتصال به پیام‌رسان‌ها»",
     guideHash: "telegram-mini-app",
     async prepare() {
       if (!captureTelegramLaunch(window.location)) return { inside: false, outdatedClient: false };

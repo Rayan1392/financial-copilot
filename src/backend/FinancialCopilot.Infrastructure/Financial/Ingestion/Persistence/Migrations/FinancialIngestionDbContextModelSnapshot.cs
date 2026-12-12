@@ -2673,6 +2673,8 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.Migrat
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TradingDate");
+
                     b.HasIndex("ProviderName", "ExternalTradeId")
                         .IsUnique();
 

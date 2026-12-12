@@ -553,8 +553,35 @@ public sealed class TsetmcDirectFeedSyncService(
             persisted++;
         }
 
+        await RecordTradingDaysAsync(records, now, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         return persisted;
+    }
+
+    /// <summary>
+    /// Feature 204: a date the live feed stored trades for is a market trading day. Upserted into the calendar the
+    /// F199 backfill keeps, so the Data Tools calendar does not depend on the backfill having reached it.
+    /// </summary>
+    private async Task RecordTradingDaysAsync(
+        IReadOnlyList<TsetmcDailyTradeRecord> records,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        foreach (var group in records.GroupBy(record => record.TradingDate))
+        {
+            var date = group.Key;
+            var day = dbContext.MarketCalendarDays.Local.FirstOrDefault(row => row.TradingDate == date)
+                ?? await dbContext.MarketCalendarDays.FirstOrDefaultAsync(row => row.TradingDate == date, cancellationToken);
+            if (day is null)
+            {
+                day = new MarketCalendarDayRow { TradingDate = date };
+                dbContext.MarketCalendarDays.Add(day);
+            }
+
+            day.HasTrades = true;
+            day.TradeRows = Math.Max(day.TradeRows, group.Count());
+            day.CheckedAt = now;
+        }
     }
 
     private async Task<int> PersistDailyIndicesAsync(

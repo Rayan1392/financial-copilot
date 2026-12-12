@@ -115,7 +115,8 @@ config keys (`ProductGuide__Enabled`); `.env.example` lists them. Last known pro
 | `HELP_ASSISTANT_TELEGRAM_SUPPORT_ENABLED` (API) + `TELEGRAM_SUPPORT_ENABLED` (Linode gateway) (F197 Telegram support assistant) | off; no CHANGELOG line | owner: Business Mode + Chatbots on `@SapioAI_Support`, then checks A-1…A-4 (`docs/deployment/deploy-develop-to-vps.md`) |
 | `AI_MODEL_ROUTE_PROVIDER` (F195: OpenAI models via `OpenAI` or `Arvan`) | `OpenAI` | owner sets `ARVAN_AI_API_KEY`, then `Arvan` + `docker compose up -d api worker`; startup log line "AI model route" shows the route |
 | `AI_MODEL_ROUTE_FALLBACK_ENABLED` (F195 change claude-chat-fallback: one paid call on Arvan's Claude-Haiku-5.5 when OpenAI fails) | `false` | owner sets `true` + `docker compose up -d api worker`; "AI model route" log shows "fallback"; count with `grep -c "used Arvan/"` |
-| `TELEGRAM_MINI_APP_ENABLED` + `TELEGRAM_MINI_APP_BOT_ID=8405781191` (F200 Telegram Mini App) | off; no CHANGELOG line | owner: BotFather Mini App URL `https://sapioai.ir/tg` + menu button, then switch on and AC-11 check (`docs/deployment/telegram-mini-app.md`) |
+| `TELEGRAM_MINI_APP_ENABLED` + `TELEGRAM_MINI_APP_BOT_ID=8405781191` (F200 Telegram Mini App) | on since 2026-12-11 (owner checked sign-in in Telegram); CHANGELOG Added line in [Unreleased] | — |
+| `DATA_TOOLS_MCP_ENABLED` (F204 private MCP host, service `mcp`) | `false`; no CHANGELOG line | owner: read-only role, `.env`, token in «ابزارهای داده (MCP)», golden check AC-9 (`docs/sapio-data-tools-mcp.md`) |
 
 Rule: a feature whose switch is off gets **no** CHANGELOG line; add the line in the release after the owner turns it
 on.
@@ -193,6 +194,8 @@ Watch for:
   (`late-monthly-reports/design-proposal.md`), not yet in the repo.
 - Proposed, not approved: later options phases (collar, conversion "personal fixed income", fund hedging) — owner
   decides when.
+- F204 Sapio Data Tools + private MCP (Noavaran pilot): phase 1 built on branch `claude/project-thread-ic3s18` (PR 134),
+  switch off; runbook `docs/sapio-data-tools-mcp.md`. Phases 2–4 need their own Gate B.
 - Open defects without a decision: BUG-125 (cash-flow picture date line under the title bar). See `specs/bugs.md`.
 
 ---

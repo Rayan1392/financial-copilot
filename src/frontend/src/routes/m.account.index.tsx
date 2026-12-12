@@ -17,13 +17,10 @@ import {
   DarkThemeIcon,
   DesktopIcon,
   DownloadIcon,
-  MarketGuideIcon,
-  ProductGuideIcon,
+  HelpHubIcon,
   MessagesIcon,
-  OptionPracticeIcon,
   SecurityIcon,
   SignOutIcon,
-  SupportIcon,
   TelegramIcon,
 } from "@/components/mobile/icons";
 import { IosInstallSheet } from "@/components/mobile/ios-install-sheet";
@@ -36,11 +33,7 @@ import { useExperienceSwitch } from "@/lib/experience/use-experience-switch";
 import { useInstallState } from "@/lib/pwa/install";
 import { markExplicitSignOut } from "@/lib/session-end";
 import { cn } from "@/lib/utils";
-import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
-import { MARKET_GUIDE_TITLE } from "@/lib/market-guide/catalog";
-import { PRODUCT_GUIDE_TITLE } from "@/lib/product-guide/guide";
-import { PRACTICE_TITLE } from "@/lib/option-practice/wording";
-import { SUPPORT_TITLE } from "@/lib/support/channels";
+import { HELP_HUB_HINT, HELP_HUB_TITLE } from "@/lib/help-hub/entries";
 
 export const Route = createFileRoute("/m/account/")({
   head: () => ({ meta: [{ title: "حساب کاربری — ساپیو" }] }),
@@ -49,6 +42,9 @@ export const Route = createFileRoute("/m/account/")({
 
 const ROW =
   "flex min-h-16 w-full items-center gap-3 px-4 py-2 text-right text-m-body active:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald/40";
+
+const LIST =
+  "overflow-hidden rounded-2xl bg-surface ring-1 ring-hairline [&>li]:border-b [&>li]:border-hairline [&>li:last-child]:border-b-0";
 
 const chevron = (
   <ChevronIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -60,7 +56,6 @@ function MobileAccount() {
   const { data: profile } = useOwnProfile();
   const unread = useUnreadMessages();
   const alerts = useMonthlyActivityAlertAvailable();
-  const { optionPractice } = useChatCapabilityAvailability();
   const account = useQuery({
     queryKey: ["account-summary"],
     queryFn: getAccountSummary,
@@ -108,7 +103,7 @@ function MobileAccount() {
 
         <CreditSummary />
 
-        <ul className="overflow-hidden rounded-2xl bg-surface ring-1 ring-hairline [&>li]:border-b [&>li]:border-hairline [&>li:last-child]:border-b-0">
+        <ul className={LIST}>
           <li>
             <Link to="/m/account/profile" className={ROW}>
               <IconTile icon={SecurityIcon} />
@@ -147,36 +142,22 @@ function MobileAccount() {
               {chevron}
             </Link>
           </li>
+        </ul>
+
+        <ul className={LIST}>
           <li>
-            <Link to="/guide" search={{ source: "mobile" }} className={ROW}>
-              <IconTile icon={ProductGuideIcon} />
-              <span className="flex-1">{PRODUCT_GUIDE_TITLE}</span>
+            <Link to="/m/account/help" className={ROW}>
+              <IconTile icon={HelpHubIcon} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span>{HELP_HUB_TITLE}</span>
+                <span className="truncate text-m-sub text-muted-foreground">{HELP_HUB_HINT}</span>
+              </span>
               {chevron}
             </Link>
           </li>
-          <li>
-            <Link to="/support" search={{ source: "mobile" }} className={ROW}>
-              <IconTile icon={SupportIcon} />
-              <span className="flex-1">{SUPPORT_TITLE}</span>
-              {chevron}
-            </Link>
-          </li>
-          <li>
-            <Link to="/market-guide" search={{ source: "mobile" }} className={ROW}>
-              <IconTile icon={MarketGuideIcon} />
-              <span className="flex-1">{MARKET_GUIDE_TITLE}</span>
-              {chevron}
-            </Link>
-          </li>
-          {optionPractice && (
-            <li>
-              <Link to="/m/option-practice" className={ROW}>
-                <IconTile icon={OptionPracticeIcon} />
-                <span className="flex-1">{PRACTICE_TITLE}</span>
-                {chevron}
-              </Link>
-            </li>
-          )}
+        </ul>
+
+        <ul className={LIST}>
           <li>
             <button
               type="button"

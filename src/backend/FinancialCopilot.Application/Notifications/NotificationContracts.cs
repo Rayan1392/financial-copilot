@@ -1,3 +1,4 @@
+using FinancialCopilot.Domain.Identity.Telegram;
 using FinancialCopilot.Domain.Financial.Insights;
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Domain.Notifications;
@@ -167,11 +168,16 @@ public interface INotificationEntitlementPolicy
     Task<bool> CanDeliverAsync(NotificationActor actor, CancellationToken cancellationToken);
 }
 
-public sealed record TelegramNotificationRecipient(long ChatId);
+/// <summary>Feature 202: one messenger chat that receives the actor's alerts.</summary>
+public sealed record MessengerNotificationRecipient(MessengerPlatform Platform, long ChatId);
 
 public interface INotificationRecipientResolver
 {
-    Task<TelegramNotificationRecipient?> ResolveTelegramAsync(
+    /// <summary>
+    /// Feature 202: every linked messenger whose alerts are on (and that is switched on), Telegram first; empty when
+    /// the actor has none.
+    /// </summary>
+    Task<IReadOnlyList<MessengerNotificationRecipient>> ResolveAsync(
         NotificationActor actor,
         CancellationToken cancellationToken);
 }
@@ -192,7 +198,9 @@ public sealed record NotificationTransportResult(
 
 public interface ITelegramNotificationTransport
 {
+    /// <summary>Feature 202: sends through the messenger's own gateway, in that messenger's text format.</summary>
     Task<NotificationTransportResult> SendAsync(
+        MessengerPlatform platform,
         long chatId,
         string text,
         string deliveryPartIdempotencyKey,

@@ -1,9 +1,10 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
+import { GuideBackLink } from "@/components/app/guide-back-link";
+import { guideBackFallback } from "@/lib/help-hub/return-path";
 import { Lifebuoy } from "@phosphor-icons/react/dist/csr/Lifebuoy";
-import { ArrowRight } from "lucide-react";
+
 import { useState } from "react";
 import { HelpAssistantEmbed } from "@/components/app/help-assistant/help-assistant-entry";
-import { SapioMark } from "@/components/app/sapio-mark";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { isAuthenticated } from "@/integrations/financial-copilot/auth";
 import { clientMobileRedirectTarget } from "@/lib/experience/client";
@@ -38,14 +39,7 @@ export function SupportPage({ source }: { source?: SupportSource }) {
     <main dir="rtl" className="min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-4xl px-4 pb-10 sm:px-8">
         <div className="flex min-h-17 items-center justify-between gap-3">
-          <Link
-            to={mobile ? "/m/account" : source === "desktop" ? "/chat" : "/"}
-            className="flex min-h-11 items-center gap-2 rounded-xl text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ArrowRight className="size-4" aria-hidden="true" />
-            <SapioMark className="size-8 text-emerald" />
-            بازگشت به ساپیو
-          </Link>
+          <GuideBackLink fallback={guideBackFallback(source)} />
           <ThemeToggle />
         </div>
 

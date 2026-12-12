@@ -15,6 +15,8 @@
 # - hedge-solver (Feature 188, OQ-412): the API falls back to its own solver without it.
 # - ai-egress (Feature 201): the SSH tunnel for foreign AI providers; started only when AI_EGRESS_PROXY_URL is set in
 #   .env (the value is never printed). Without it, AI calls through the tunnel fail fast (and fall back when enabled).
+# - bale-gateway (Feature 202): the Bale bot (@SapioBot); started only when BALE_GATEWAY_ENABLED=true in .env.
+# - mcp (Feature 204): the private Sapio MCP host; started only when DATA_TOOLS_MCP_ENABLED=true in .env.
 #
 # Output goes to the public Actions log: never print .env values, container logs or remote URLs here.
 
@@ -23,7 +25,7 @@ set -euo pipefail
 readonly COMPOSE_DIR="${FINANCIAL_COPILOT_COMPOSE_DIR:-/opt/sapio/financial-copilot}"
 readonly LOCK_FILE="/run/lock/financial-copilot-deploy.lock"
 readonly SERVICES=(api worker frontend)
-readonly OPTIONAL_SERVICES=(hedge-solver ai-egress)
+readonly OPTIONAL_SERVICES=(hedge-solver ai-egress bale-gateway mcp)
 readonly OPTIONAL_HEALTH_TIMEOUT_SECONDS=120
 readonly BUILD_FILES=(-f docker-compose.yml -f docker-compose.local-build.yml)
 readonly MIN_FREE_GB=4
@@ -44,10 +46,14 @@ env_tag() { sed -n 's/^IMAGE_TAG=//p' .env | tail -1; }
 set_env_tag() { sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$1/" .env; }
 recreate() { docker compose up -d --no-deps "${SERVICES[@]}"; }
 ai_egress_enabled() { grep -Eq '^AI_EGRESS_PROXY_URL=.+' .env; }
+bale_gateway_enabled() { grep -Eq '^BALE_GATEWAY_ENABLED=true$' .env; }
+mcp_enabled() { grep -Eq '^DATA_TOOLS_MCP_ENABLED=true$' .env; }
 optional_fallback() {
   case "$1" in
     hedge-solver) echo "the API plans hedges in process" ;;
     ai-egress) echo "AI calls through the tunnel fail fast (Arvan fallback only if enabled)" ;;
+    bale-gateway) echo "the Bale bot does not answer (the previous bale-gateway container keeps running if there is one)" ;;
+    mcp) echo "the MCP pilot is unavailable (the previous mcp container keeps running if there is one)" ;;
     *) echo "the API works without it" ;;
   esac
 }
@@ -127,6 +133,14 @@ optional_ready=()
 for service in "${OPTIONAL_SERVICES[@]}"; do
   if [[ "$service" == ai-egress ]] && ! ai_egress_enabled; then
     log "ai-egress not configured (AI_EGRESS_PROXY_URL empty); skipping it"
+    continue
+  fi
+  if [[ "$service" == bale-gateway ]] && ! bale_gateway_enabled; then
+    log "bale-gateway not enabled (BALE_GATEWAY_ENABLED is not true); skipping it"
+    continue
+  fi
+  if [[ "$service" == mcp ]] && ! mcp_enabled; then
+    log "mcp not enabled (DATA_TOOLS_MCP_ENABLED is not true); skipping it"
     continue
   fi
   if IMAGE_TAG="$new_tag" docker compose "${BUILD_FILES[@]}" build "$service"; then

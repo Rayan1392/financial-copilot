@@ -127,6 +127,8 @@ public sealed class SecurityAdminAuditRow
 public sealed class TelegramAccountLinkRow
 {
     public Guid Id { get; set; }
+    /// <summary>Feature 202: messenger of the user/chat ids in this row (<see cref="FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform"/>).</summary>
+    public string Platform { get; set; } = "Telegram";
     public Guid ActorId { get; set; }
     public Guid TenantId { get; set; }
     public long TelegramUserId { get; set; }
@@ -135,12 +137,19 @@ public sealed class TelegramAccountLinkRow
     public DateTimeOffset LinkedAtUtc { get; set; }
     public DateTimeOffset LastVerifiedAtUtc { get; set; }
     public DateTimeOffset? RevokedAtUtc { get; set; }
+    /// <summary>
+    /// Feature 202: whether alerts go to this messenger. The first linked messenger starts on; one linked while another
+    /// is already linked starts off (OQ-504). Existing Telegram links are on.
+    /// </summary>
+    public bool NotificationsEnabled { get; set; } = true;
     public uint Version { get; set; }
 }
 
 public sealed class TelegramLinkTokenRow
 {
     public Guid Id { get; set; }
+    /// <summary>Feature 202: messenger of the user/chat ids in this row (<see cref="FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform"/>).</summary>
+    public string Platform { get; set; } = "Telegram";
     public Guid? ActorId { get; set; }
     public Guid TenantId { get; set; }
     public long? TelegramUserId { get; set; }
@@ -162,6 +171,8 @@ public sealed class TelegramLinkTokenRow
 public sealed class TelegramLinkAuditRow
 {
     public Guid Id { get; set; }
+    /// <summary>Feature 202: messenger of the user/chat ids in this row (<see cref="FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform"/>).</summary>
+    public string Platform { get; set; } = "Telegram";
     public Guid? ActorId { get; set; }
     public Guid TenantId { get; set; }
     public long? TelegramUserId { get; set; }
@@ -174,6 +185,8 @@ public sealed class TelegramLinkAuditRow
 public sealed class TelegramChannelMembershipVerificationRow
 {
     public Guid Id { get; set; }
+    /// <summary>Feature 202: messenger of the user/chat ids in this row (<see cref="FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform"/>).</summary>
+    public string Platform { get; set; } = "Telegram";
     public Guid ActorId { get; set; }
     public Guid TenantId { get; set; }
     public long TelegramUserId { get; set; }
@@ -191,6 +204,8 @@ public sealed class TelegramChannelMembershipVerificationRow
 public sealed class TelegramMembershipRevalidationRow
 {
     public Guid Id { get; set; }
+    /// <summary>Feature 202: messenger of the user/chat ids in this row (<see cref="FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform"/>).</summary>
+    public string Platform { get; set; } = "Telegram";
     public Guid ActorId { get; set; }
     public Guid TenantId { get; set; }
     public long TelegramUserId { get; set; }
@@ -209,6 +224,8 @@ public sealed class TelegramMembershipRevalidationRow
 public sealed class TelegramConversationBindingRow
 {
     public Guid Id { get; set; }
+    /// <summary>Feature 202: messenger of the user/chat ids in this row (<see cref="FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform"/>).</summary>
+    public string Platform { get; set; } = "Telegram";
     public Guid ActorId { get; set; }
     public Guid TenantId { get; set; }
     public long TelegramChatId { get; set; }
@@ -224,6 +241,8 @@ public sealed class TelegramConversationBindingRow
 public sealed class TelegramProcessedUpdateRow
 {
     public Guid Id { get; set; }
+    /// <summary>Feature 202: messenger of the user/chat ids in this row (<see cref="FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform"/>).</summary>
+    public string Platform { get; set; } = "Telegram";
     public string IdempotencyKey { get; set; } = string.Empty;
     public long TelegramUpdateId { get; set; }
     public string? CallbackQueryId { get; set; }

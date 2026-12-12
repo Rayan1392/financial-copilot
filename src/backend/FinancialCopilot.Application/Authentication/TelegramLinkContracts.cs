@@ -3,7 +3,9 @@ namespace FinancialCopilot.Application.Authentication;
 public sealed record TelegramLinkChallenge(
     string DeepLink,
     DateTimeOffset ExpiresAtUtc,
-    string CorrelationId);
+    string CorrelationId,
+    // Feature 202: the short code the user sends to the Bale bot; null on Telegram, whose deep link carries the token.
+    string? Code = null);
 
 public sealed record TelegramWebConfirmationChallenge(
     string ConfirmationUrl,
@@ -21,7 +23,7 @@ public sealed record TelegramLinkView(
     string? Username,
     DateTimeOffset LinkedAtUtc,
     DateTimeOffset LastVerifiedAtUtc,
-    // https://t.me/<bot> so the web app can open the configured bot for an already linked account.
+    // https://t.me/<bot> (or https://ble.ir/<bot> on Bale) so the web app can open the configured bot for an already linked account.
     string? BotUrl = null);
 
 public enum TelegramLinkOutcome

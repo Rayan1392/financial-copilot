@@ -261,9 +261,8 @@ public sealed class CodalAnnouncementAlert121Tests
 
     private sealed class Recipient : INotificationRecipientResolver
     {
-        public Task<TelegramNotificationRecipient?> ResolveTelegramAsync(
-            NotificationActor actor, CancellationToken cancellationToken) =>
-            Task.FromResult<TelegramNotificationRecipient?>(new TelegramNotificationRecipient(123456));
+        public Task<IReadOnlyList<MessengerNotificationRecipient>> ResolveAsync(NotificationActor actor, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<MessengerNotificationRecipient>>([new MessengerNotificationRecipient(FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram, 123456)]);
     }
 
     private sealed class CapturingTransport : ITelegramNotificationTransport
@@ -271,7 +270,7 @@ public sealed class CodalAnnouncementAlert121Tests
         public List<string> Texts { get; } = [];
 
         public Task<NotificationTransportResult> SendAsync(
-            long chatId, string text, string deliveryPartIdempotencyKey, CancellationToken cancellationToken)
+            FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform platform, long chatId, string text, string deliveryPartIdempotencyKey, CancellationToken cancellationToken)
         {
             Texts.Add(text);
             return Task.FromResult(new NotificationTransportResult(NotificationTransportOutcome.Delivered, "m1", null, null));

@@ -50,8 +50,17 @@ public sealed class TelegramAiAssistantAdapter(
     // Feature 186: the Sapio guide address added to `/ask`, `/start` and `/help`; empty = no line.
     FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions? productGuide = null,
     // Feature 200: while Mini App sign-in is on, `/start` and `/help` say how to open Sapio inside Telegram.
-    FinancialCopilot.Application.Authentication.TelegramMiniApp.TelegramMiniAppPolicy? telegramMiniApp = null) : ITelegramAiAssistantAdapter
+    FinancialCopilot.Application.Authentication.TelegramMiniApp.TelegramMiniAppPolicy? telegramMiniApp = null,
+    // Feature 202: the messenger this instance answers. Bale's instance keeps its own links, conversations and
+    // replay keys, and turns the Telegram MarkdownV2 replies into Bale's Markdown.
+    FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform platform = FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram) : ITelegramAiAssistantAdapter
 {
+    private readonly string platformValue = FinancialCopilot.Domain.Identity.Telegram.MessengerPlatforms.ToStorage(platform);
+    private readonly string platformKey = FinancialCopilot.Domain.Identity.Telegram.MessengerPlatforms.Key(platform);
+    private bool IsBale => platform == FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Bale;
+    /// <summary>The Telegram Mini App line is shown only in Telegram (Bale's Mini App comes with its own switch).</summary>
+    private bool ShowTelegramMiniApp => !IsBale && telegramMiniApp?.Enabled == true;
+
     private const int TelegramMessageLimit = 3900;
     private static readonly ActivitySource DisclosurePaginationActivitySource = new("FinancialCopilot.Disclosures.Telegram", "1.0");
     private const int ProcessedUpdateRetentionDays = 7;
@@ -91,6 +100,11 @@ public sealed class TelegramAiAssistantAdapter(
                 null,
                 update.CorrelationId,
                 "در حال حاضر پاسخ‌گویی از طریق تلگرام با خطا روبه‌رو شد. لطفاً چند دقیقه دیگر دوباره تلاش کنید.");
+        }
+
+        if (IsBale)
+        {
+            result = ForBale(result);
         }
 
         await PersistProcessedAsync(update, idempotencyKey, result, cancellationToken);
@@ -177,7 +191,7 @@ public sealed class TelegramAiAssistantAdapter(
                 conversationId,
                 actor.UserId,
                 actor.ApiClientId,
-                ExternalUserId: $"telegram:{update.TelegramUserId.ToString(CultureInfo.InvariantCulture)}",
+                ExternalUserId: $"{platformKey}:{update.TelegramUserId.ToString(CultureInfo.InvariantCulture)}",
                 DisclosurePageSize: 8,
                 ActorType: actor.ActorType,
                 AuthenticationMode: actor.AuthenticationMode,
@@ -218,13 +232,13 @@ public sealed class TelegramAiAssistantAdapter(
 
         var text = NormalizeText(update.Text);
         return !string.IsNullOrWhiteSpace(text) && text.StartsWith('/') && IsAskableCatalogCommand(CommandOf(text))
-            ? TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: false, productGuide?.GuideUrl, telegramMiniApp?.Enabled == true)
+            ? TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: false, productGuide?.GuideUrl, ShowTelegramMiniApp)
             : null;
     }
 
     private TelegramAssistantResult AskableCatalogResult(TelegramAssistantUpdate update, CurrentActor actor)
     {
-        var message = TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: true, productGuide?.GuideUrl, telegramMiniApp?.Enabled == true);
+        var message = TelegramAskableQuestionMessages.Catalog(AskableQuestions(), linked: true, productGuide?.GuideUrl, ShowTelegramMiniApp);
         return BuildResult(
             TelegramAssistantResultStatus.Accepted, actor.ActorId, actor.TenantId, null, update.CorrelationId, message.Text, message.Actions);
     }
@@ -458,7 +472,7 @@ public sealed class TelegramAiAssistantAdapter(
                     parts[3],
                     parts[4],
                     ProviderReference: null,
-                    IdempotencyKey: $"telegram:{update.TelegramUpdateId}:receipt:{checkoutId:N}",
+                    IdempotencyKey: $"{platformKey}:{update.TelegramUpdateId}:receipt:{checkoutId:N}",
                     update.CorrelationId),
                 cancellationToken);
             return RenderCheckout(checkout, actor, update.CorrelationId,
@@ -534,7 +548,7 @@ public sealed class TelegramAiAssistantAdapter(
                 new CreateBillingCheckoutCommand(
                     ToBillableActor(actor),
                     productCode,
-                    $"telegram:{update.TelegramUpdateId}:checkout:{productCode}",
+                    $"{platformKey}:{update.TelegramUpdateId}:checkout:{productCode}",
                     update.CorrelationId),
                 cancellationToken);
             return RenderCheckout(checkout, actor, update.CorrelationId,
@@ -938,7 +952,7 @@ public sealed class TelegramAiAssistantAdapter(
                     actor,
                     parts[1],
                     parts[2],
-                    $"telegram:{update.TelegramUpdateId.ToString(CultureInfo.InvariantCulture)}"),
+                    $"{platformKey}:{update.TelegramUpdateId.ToString(CultureInfo.InvariantCulture)}"),
                 cancellationToken);
             return BuildTrackerResult(rule, actor, update.CorrelationId, "Rule parsed. Confirm before it expires.");
         }
@@ -1512,7 +1526,7 @@ public sealed class TelegramAiAssistantAdapter(
         var response = await aiQueryOrchestrationService.ExecuteAsync(new AiQueryRequest(
             state.OriginalQuery, actor.TenantId, actor.ActorId, update.CorrelationId, state.ConversationId,
             actor.UserId, actor.ApiClientId,
-            ExternalUserId: $"telegram:{update.TelegramUserId.ToString(CultureInfo.InvariantCulture)}",
+            ExternalUserId: $"{platformKey}:{update.TelegramUserId.ToString(CultureInfo.InvariantCulture)}",
             DisclosurePage: salesGrowth ? 1 : page,
             DisclosurePageSize: salesGrowth ? 8 : 8,
             ScannerPage: salesGrowth ? page : 1,
@@ -1712,7 +1726,7 @@ public sealed class TelegramAiAssistantAdapter(
                 conversationId,
                 actor.UserId,
                 actor.ApiClientId,
-                ExternalUserId: $"telegram:{update.TelegramUserId.ToString(CultureInfo.InvariantCulture)}",
+                ExternalUserId: $"{platformKey}:{update.TelegramUserId.ToString(CultureInfo.InvariantCulture)}",
                 DisclosurePageSize: 8,
                 ActorType: actor.ActorType,
                 AuthenticationMode: actor.AuthenticationMode,
@@ -1744,7 +1758,8 @@ public sealed class TelegramAiAssistantAdapter(
         var now = timeProvider.GetUtcNow();
         var messageThreadKey = MessageThreadKey(update);
         var binding = await authDbContext.TelegramConversationBindings.SingleOrDefaultAsync(
-            row => row.ActorId == actor.ActorId &&
+            row => row.Platform == platformValue &&
+                row.ActorId == actor.ActorId &&
                 row.TenantId == actor.TenantId &&
                 row.TelegramChatId == update.TelegramChatId &&
                 row.MessageThreadKey == messageThreadKey &&
@@ -1766,6 +1781,7 @@ public sealed class TelegramAiAssistantAdapter(
         authDbContext.TelegramConversationBindings.Add(new TelegramConversationBindingRow
         {
             Id = Guid.NewGuid(),
+            Platform = platformValue,
             ActorId = actor.ActorId,
             TenantId = actor.TenantId,
             TelegramChatId = update.TelegramChatId,
@@ -1830,7 +1846,8 @@ public sealed class TelegramAiAssistantAdapter(
     {
         var messageThreadKey = MessageThreadKey(update);
         var binding = await authDbContext.TelegramConversationBindings.SingleOrDefaultAsync(
-            row => row.ActorId == actor.ActorId &&
+            row => row.Platform == platformValue &&
+                row.ActorId == actor.ActorId &&
                 row.TenantId == actor.TenantId &&
                 row.TelegramChatId == update.TelegramChatId &&
                 row.MessageThreadKey == messageThreadKey &&
@@ -1911,6 +1928,7 @@ public sealed class TelegramAiAssistantAdapter(
         authDbContext.TelegramProcessedUpdates.Add(new TelegramProcessedUpdateRow
         {
             Id = Guid.NewGuid(),
+            Platform = platformValue,
             IdempotencyKey = idempotencyKey,
             TelegramUpdateId = update.TelegramUpdateId,
             CallbackQueryId = update.CallbackQueryId,
@@ -2003,17 +2021,44 @@ public sealed class TelegramAiAssistantAdapter(
             .ToArray();
     }
 
-    private static string BuildIdempotencyKey(TelegramAssistantUpdate update) =>
-        string.IsNullOrWhiteSpace(update.CallbackQueryId)
+    /// <summary>Telegram keys are unchanged; Feature 202: Bale's update ids are another number space, so its keys carry <c>bale:</c>.</summary>
+    private string BuildIdempotencyKey(TelegramAssistantUpdate update) =>
+        (IsBale ? $"{platformKey}:" : string.Empty) +
+        (string.IsNullOrWhiteSpace(update.CallbackQueryId)
             ? $"message:{update.TelegramUpdateId.ToString(CultureInfo.InvariantCulture)}"
-            : $"callback:{update.TelegramUpdateId.ToString(CultureInfo.InvariantCulture)}:{update.CallbackQueryId.Trim()}";
+            : $"callback:{update.TelegramUpdateId.ToString(CultureInfo.InvariantCulture)}:{update.CallbackQueryId.Trim()}");
 
-    private static Guid BuildBillingOperationId(TelegramAssistantUpdate update)
+    private Guid BuildBillingOperationId(TelegramAssistantUpdate update)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(
             $"financial-copilot:telegram:{BuildIdempotencyKey(update)}"));
         return new Guid(hash.AsSpan(0, 16));
     }
+
+    /// <summary>
+    /// Feature 202: Bale has no parse mode; its Markdown is converted from the Telegram reply. Fixed bot texts (no
+    /// conversation) name Bale and its «بازو» instead of Telegram and «ربات»; an AI answer is left as written.
+    /// </summary>
+    private static TelegramAssistantResult ForBale(TelegramAssistantResult result) =>
+        result with
+        {
+            Messages = result.Messages
+                .Select(message =>
+                {
+                    var text = BaleMarkdown.FromTelegram(message.Text, message.ParseMode);
+                    if (result.ConversationId is null)
+                    {
+                        text = LocalizeForBale(text);
+                    }
+
+                    return message with { Text = text, ParseMode = string.Empty };
+                })
+                .ToArray()
+        };
+
+    internal static string LocalizeForBale(string text) =>
+        text.Replace("تلگرام", "بله", StringComparison.Ordinal)
+            .Replace("ربات", "بازو", StringComparison.Ordinal);
 
     private static int MessageThreadKey(TelegramAssistantUpdate update) =>
         update.MessageThreadId ?? 0;

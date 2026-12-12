@@ -208,13 +208,107 @@ public sealed class NotificationOrchestration097Tests
         return new FinancialIngestionDbContext(options);
     }
 
+    // Feature 202: alerts fan out to every messenger whose alerts are on.
+    [Fact]
+    public async Task Alert_goes_to_each_enabled_messenger_with_its_own_part_key()
+    {
+        await using var db = Database();
+        var clock = new MutableTimeProvider(Now);
+        var intent = await new EfCoreNotificationIntentPublisher(db, clock).EnqueueAsync(Request("both-messengers"), CancellationToken.None);
+        var transport = new SequenceTransport(new NotificationTransportResult(NotificationTransportOutcome.Delivered, "1", null, null));
+        var dispatcher = Dispatcher(db, clock, transport, recipients: new TwoMessengers());
+
+        var result = await dispatcher.DispatchDueAsync(10, CancellationToken.None);
+
+        Assert.Equal(1, result.Delivered);
+        Assert.Equal([FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram, FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Bale],
+            transport.Platforms);
+        var keys = db.NotificationDeliveryAttempts.Where(row => row.NotificationIntentId == intent.Id)
+            .Select(row => row.DeliveryPartKey).OrderBy(key => key).ToArray();
+        Assert.Equal([$"NOTIFY:{intent.Id:N}:BALE:PART:1", $"NOTIFY:{intent.Id:N}:PART:1"], keys);
+    }
+
+    [Fact]
+    public async Task Retry_after_a_bale_failure_does_not_resend_to_telegram()
+    {
+        await using var db = Database();
+        var clock = new MutableTimeProvider(Now);
+        await new EfCoreNotificationIntentPublisher(db, clock).EnqueueAsync(Request("bale-retry"), CancellationToken.None);
+        var transport = new SequenceTransport(
+            new NotificationTransportResult(NotificationTransportOutcome.Delivered, "1", null, null),
+            new NotificationTransportResult(NotificationTransportOutcome.RetryableFailure, null, "Timeout", "Timed out.", TimeSpan.FromSeconds(1)),
+            new NotificationTransportResult(NotificationTransportOutcome.Delivered, "2", null, null));
+        var dispatcher = Dispatcher(db, clock, transport, maximumAttempts: 3, recipients: new TwoMessengers());
+
+        var first = await dispatcher.DispatchDueAsync(10, CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        var second = await dispatcher.DispatchDueAsync(10, CancellationToken.None);
+
+        Assert.Equal(1, first.Retried);
+        Assert.Equal(1, second.Delivered);
+        Assert.Equal(3, transport.SendCount);
+        Assert.Equal(FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Bale, transport.Platforms[^1]);
+    }
+
+    [Fact]
+    public async Task Permanent_failure_on_one_messenger_still_counts_as_delivered_when_the_other_received_it()
+    {
+        await using var db = Database();
+        var clock = new MutableTimeProvider(Now);
+        var intent = await new EfCoreNotificationIntentPublisher(db, clock).EnqueueAsync(Request("bale-blocked"), CancellationToken.None);
+        var transport = new SequenceTransport(
+            new NotificationTransportResult(NotificationTransportOutcome.Delivered, "1", null, null),
+            new NotificationTransportResult(NotificationTransportOutcome.PermanentFailure, null, "Forbidden", "Bot was blocked."));
+        var dispatcher = Dispatcher(db, clock, transport, recipients: new TwoMessengers());
+
+        var result = await dispatcher.DispatchDueAsync(10, CancellationToken.None);
+
+        Assert.Equal(1, result.Delivered);
+        Assert.Equal(0, result.DeadLettered);
+        Assert.Equal(NotificationIntentState.Delivered.ToString(), db.NotificationIntents.Single(row => row.Id == intent.Id).Status);
+    }
+
+    [Fact]
+    public async Task No_enabled_messenger_suppresses_the_alert()
+    {
+        await using var db = Database();
+        var clock = new MutableTimeProvider(Now);
+        var intent = await new EfCoreNotificationIntentPublisher(db, clock).EnqueueAsync(Request("no-messenger"), CancellationToken.None);
+        var transport = new SequenceTransport(new NotificationTransportResult(NotificationTransportOutcome.Delivered, "1", null, null));
+        var dispatcher = Dispatcher(db, clock, transport, recipients: new NoMessengers());
+
+        var result = await dispatcher.DispatchDueAsync(10, CancellationToken.None);
+
+        Assert.Equal(1, result.Suppressed);
+        Assert.Equal(0, transport.SendCount);
+        Assert.Equal(NotificationSuppressionReason.MissingTelegramLink.ToString(),
+            db.NotificationIntents.Single(row => row.Id == intent.Id).DecisionReason);
+    }
+
+    private sealed class TwoMessengers : INotificationRecipientResolver
+    {
+        public Task<IReadOnlyList<MessengerNotificationRecipient>> ResolveAsync(NotificationActor actor, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<MessengerNotificationRecipient>>(
+            [
+                new(FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram, 111),
+                new(FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Bale, 222)
+            ]);
+    }
+
+    private sealed class NoMessengers : INotificationRecipientResolver
+    {
+        public Task<IReadOnlyList<MessengerNotificationRecipient>> ResolveAsync(NotificationActor actor, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<MessengerNotificationRecipient>>([]);
+    }
+
     private static NotificationDispatcher Dispatcher(
         FinancialIngestionDbContext db,
         TimeProvider clock,
         ITelegramNotificationTransport transport,
         int maximumAttempts = 5,
-        int messagePartLength = 3800) =>
-        new(db, new AllowEntitlement(), new Recipient(), transport,
+        int messagePartLength = 3800,
+        INotificationRecipientResolver? recipients = null) =>
+        new(db, new AllowEntitlement(), recipients ?? new Recipient(), transport,
             Options.Create(new NotificationDispatcherOptions
             {
                 BatchSize = 100, LeaseSeconds = 90, MaximumAttempts = maximumAttempts,
@@ -249,23 +343,23 @@ public sealed class NotificationOrchestration097Tests
 
     private sealed class Recipient : INotificationRecipientResolver
     {
-        public Task<TelegramNotificationRecipient?> ResolveTelegramAsync(
-            NotificationActor actor,
-            CancellationToken cancellationToken) =>
-            Task.FromResult<TelegramNotificationRecipient?>(new TelegramNotificationRecipient(123456));
+        public Task<IReadOnlyList<MessengerNotificationRecipient>> ResolveAsync(NotificationActor actor, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<MessengerNotificationRecipient>>([new MessengerNotificationRecipient(FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram, 123456)]);
     }
 
     private sealed class SequenceTransport(params NotificationTransportResult[] results) : ITelegramNotificationTransport
     {
         private int index;
         public int SendCount { get; private set; }
+        public List<FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform> Platforms { get; } = [];
         public Task<NotificationTransportResult> SendAsync(
-            long chatId,
+            FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform platform, long chatId,
             string text,
             string deliveryPartIdempotencyKey,
             CancellationToken cancellationToken)
         {
             SendCount++;
+            Platforms.Add(platform);
             var result = results[Math.Min(index, results.Length - 1)];
             index++;
             return Task.FromResult(result);

@@ -1,4 +1,5 @@
 using FinancialCopilot.Application.Telegram;
+using FinancialCopilot.Domain.Identity.Telegram;
 using Microsoft.Extensions.Options;
 
 namespace FinancialCopilot.TelegramGateway;
@@ -11,6 +12,8 @@ public sealed class TelegramGatewayPollingWorker(
     ILogger<TelegramGatewayPollingWorker> logger) : BackgroundService
 {
     private readonly TelegramGatewaySettings settings = options.Value;
+
+    private string CorrelationPrefix => FinancialCopilot.Domain.Identity.Telegram.MessengerPlatforms.Key(settings.MessengerPlatform);
     private long offset;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -116,6 +119,13 @@ public sealed class TelegramGatewayPollingWorker(
             return UpdateCompletion.Complete;
         }
 
+        if (update.ChannelPost is not null && settings.IsBale)
+        {
+            // Feature 202: channel posts feed Noavaran monthly reports from Telegram only.
+            LogUnsupported(update.UpdateId, "channel posts are ignored on Bale");
+            return UpdateCompletion.Complete;
+        }
+
         if (update.ChannelPost is { Chat: { } channel } channelPost)
         {
             if (!string.Equals(channel.Type, "channel", StringComparison.OrdinalIgnoreCase) ||
@@ -181,11 +191,11 @@ public sealed class TelegramGatewayPollingWorker(
                 return UpdateCompletion.Complete;
             }
 
-            if (message.Text.StartsWith("/start link_", StringComparison.Ordinal))
+            if (TryGetLinkStartParameter(message.Text, chat.Type, out var startParameter))
             {
                 var outcome = await primaryApi.ConfirmLinkAsync(
                     new TelegramLinkConfirmRequest(
-                        message.Text["/start ".Length..],
+                        startParameter,
                         from.Id,
                         chat.Id,
                         from.Username,
@@ -198,7 +208,7 @@ public sealed class TelegramGatewayPollingWorker(
                         update.UpdateId,
                         outcome);
                 }
-                await telegram.SendMessageAsync(chat.Id, LinkOutcomeText(outcome), null, null, cancellationToken);
+                await telegram.SendMessageAsync(chat.Id, Localize(LinkOutcomeText(outcome)), null, null, cancellationToken);
                 return UpdateCompletion.Complete;
             }
 
@@ -211,7 +221,7 @@ public sealed class TelegramGatewayPollingWorker(
                         cancellationToken)
                         ? "اتصال این حساب تلگرام به ساپیو قطع شد. برای اتصال دوباره، در سایت به صفحهٔ «اتصال حساب تلگرام» بروید و یک پیوند تازه بسازید."
                         : LinkOutcomeText(TelegramLinkConfirmOutcome.Unavailable);
-                await telegram.SendMessageAsync(chat.Id, text, null, null, cancellationToken);
+                await telegram.SendMessageAsync(chat.Id, Localize(text), null, null, cancellationToken);
                 return UpdateCompletion.Complete;
             }
 
@@ -232,7 +242,7 @@ public sealed class TelegramGatewayPollingWorker(
                         message.Text.Trim(),
                         from.LanguageCode ?? "fa-IR",
                         DateTimeOffset.FromUnixTimeSeconds(message.Date),
-                        $"telegram:{update.UpdateId}"),
+                        $"{CorrelationPrefix}:{update.UpdateId}"),
                     cancellationToken);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -298,7 +308,7 @@ public sealed class TelegramGatewayPollingWorker(
                         null,
                         callbackFrom.LanguageCode ?? "fa-IR",
                         DateTimeOffset.UtcNow,
-                        $"telegram:{update.UpdateId}"),
+                        $"{CorrelationPrefix}:{update.UpdateId}"),
                     cancellationToken);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -430,6 +440,10 @@ public sealed class TelegramGatewayPollingWorker(
         }
     }
 
+    /// <summary>Feature 202: the gateway's own fixed texts name the messenger; Bale calls a bot «بازو».</summary>
+    private string Localize(string text) =>
+        settings.IsBale ? text.Replace("تلگرام", "بله", StringComparison.Ordinal).Replace("ربات", "بازو", StringComparison.Ordinal) : text;
+
     private static string LinkOutcomeText(TelegramLinkConfirmOutcome outcome) => outcome switch
     {
         TelegramLinkConfirmOutcome.Linked => "حساب تلگرام شما با موفقیت متصل شد.",
@@ -439,6 +453,39 @@ public sealed class TelegramGatewayPollingWorker(
             "این پیوند اتصال منقضی شده یا قبلاً استفاده شده است. در سایت به صفحهٔ «اتصال حساب تلگرام» بروید و یک پیوند تازه بسازید.",
         _ => "اتصال حساب تلگرام در حال حاضر ممکن نشد. لطفاً چند دقیقه دیگر دوباره تلاش کنید."
     };
+
+    /// <summary>
+    /// Telegram: <c>/start link_&lt;token&gt;</c> from the deep link. Feature 202, Bale: the start payload is not
+    /// documented, so the user may also send <c>/start CODE</c> or just the code in the private chat; the API checks it.
+    /// </summary>
+    internal bool TryGetLinkStartParameter(string text, string? chatType, out string startParameter)
+    {
+        startParameter = string.Empty;
+        var value = text.Trim();
+        if (value.StartsWith("/start link_", StringComparison.Ordinal))
+        {
+            startParameter = value["/start ".Length..];
+            return true;
+        }
+
+        if (!settings.IsBale || !string.Equals(chatType, "private", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (value.StartsWith("/start ", StringComparison.Ordinal))
+        {
+            value = value["/start ".Length..].Trim();
+        }
+
+        if (!BaleLinkCode.TryNormalize(value, out var code))
+        {
+            return false;
+        }
+
+        startParameter = $"link_{code}";
+        return true;
+    }
 
     /// <summary>Accepts "/unlink" and Telegram's group form "/unlink@BotName".</summary>
     private static bool IsUnlinkCommand(string text)

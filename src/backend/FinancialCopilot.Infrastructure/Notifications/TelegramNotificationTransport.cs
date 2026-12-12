@@ -1,12 +1,15 @@
+using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.Notifications;
+using FinancialCopilot.Domain.Identity.Telegram;
 using FinancialCopilot.Application.Telegram;
 
 namespace FinancialCopilot.Infrastructure.Notifications;
 
 public sealed class TelegramNotificationTransport(
-    ITelegramGatewayClient gatewayClient) : ITelegramNotificationTransport
+    IMessengerServices<ITelegramGatewayClient> gatewayClients) : ITelegramNotificationTransport
 {
     public async Task<NotificationTransportResult> SendAsync(
+        MessengerPlatform platform,
         long chatId,
         string text,
         string deliveryPartIdempotencyKey,
@@ -14,7 +17,9 @@ public sealed class TelegramNotificationTransport(
     {
         try
         {
-            var result = await gatewayClient.SendMessageAsync(chatId, text, null, deliveryPartIdempotencyKey, null, cancellationToken);
+            // Alert texts are plain; on Bale, characters that would start its Markdown are neutralised.
+            var body = platform == MessengerPlatform.Bale ? BaleMarkdown.FromPlain(text) : text;
+            var result = await gatewayClients.For(platform).SendMessageAsync(chatId, body, null, deliveryPartIdempotencyKey, null, cancellationToken);
             return result.Succeeded
                 ? new NotificationTransportResult(NotificationTransportOutcome.Delivered, result.ProviderMessageId, null, null)
                 : new NotificationTransportResult(result.ErrorCode is "RateLimited" or "Timeout" or "GatewayUnavailable" ? NotificationTransportOutcome.RetryableFailure : NotificationTransportOutcome.PermanentFailure,

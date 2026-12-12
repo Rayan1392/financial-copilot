@@ -321,6 +321,8 @@ public sealed class DailyFreeAllowanceGrantRow
 public sealed class TelegramChannelGiftGrantRow
 {
     public Guid Id { get; set; }
+    /// <summary>Feature 202: messenger of <see cref="TelegramUserId"/> (Telegram or Bale).</summary>
+    public string Platform { get; set; } = "Telegram";
     public long TelegramUserId { get; set; }
     public string GiftKind { get; set; } = string.Empty;
     public string PeriodKey { get; set; } = string.Empty;

@@ -52,6 +52,15 @@ export { BookOpen as MarketGuideIcon } from "@phosphor-icons/react/dist/csr/Book
 export { Question as ProductGuideIcon } from "@phosphor-icons/react/dist/csr/Question";
 export { Lifebuoy as SupportIcon } from "@phosphor-icons/react/dist/csr/Lifebuoy";
 export { GraduationCap as OptionPracticeIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
+// Feature 203: «راهنما و پشتیبانی» hub
+export { Lifebuoy as HelpHubIcon } from "@phosphor-icons/react/dist/csr/Lifebuoy";
+export { Compass as HubProductGuideIcon } from "@phosphor-icons/react/dist/csr/Compass";
+export { BookOpenText as HubMarketGuideIcon } from "@phosphor-icons/react/dist/csr/BookOpenText";
+export { ChartLineUp as HubOptionsGuideIcon } from "@phosphor-icons/react/dist/csr/ChartLineUp";
+export { Umbrella as HubHedgeGuideIcon } from "@phosphor-icons/react/dist/csr/Umbrella";
+export { ChartPieSlice as HubFundsGuideIcon } from "@phosphor-icons/react/dist/csr/ChartPieSlice";
+export { Headset as HubSupportIcon } from "@phosphor-icons/react/dist/csr/Headset";
+export { ChatCircleText as HubAssistantIcon } from "@phosphor-icons/react/dist/csr/ChatCircleText";
 export { ShieldCheck as SecurityIcon } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 export { TelegramLogo as TelegramIcon } from "@phosphor-icons/react/dist/csr/TelegramLogo";
 export { Moon as DarkThemeIcon } from "@phosphor-icons/react/dist/csr/Moon";

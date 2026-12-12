@@ -150,6 +150,15 @@ services:
         Authentication__TelegramMiniApp__BotId: ${TELEGRAM_MINI_APP_BOT_ID:-0}
         Authentication__TelegramMiniApp__PublicKeyHex: ${TELEGRAM_MINI_APP_PUBLIC_KEY_HEX:-e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d}
         Authentication__TelegramMiniApp__MaxInitDataAgeMinutes: ${TELEGRAM_MINI_APP_MAX_INIT_DATA_AGE_MINUTES:-60}
+        # Feature 202 Bale bot (@SapioBot): off until BALE_ENABLED=true; the API talks to the bale-gateway container.
+        Bale__Enabled: ${BALE_ENABLED:-false}
+        Bale__AccountLinking__BotUsername: ${BALE_BOT_USERNAME:-SapioBot}
+        Bale__AccountLinking__DeepLinkEnabled: ${BALE_DEEP_LINK_ENABLED:-false}
+        Bale__Membership__RequiredChannelId: ${BALE_REQUIRED_CHANNEL_ID:-@sapioai}
+        Bale__Gateway__Enabled: ${BALE_GATEWAY_ENABLED:-false}
+        Bale__Gateway__BaseUrl: ${BALE_GATEWAY_BASE_URL:-http://bale-gateway:8080/}
+        Bale__Gateway__ServiceId: ${BALE_GATEWAY_SERVICE_ID:-}
+        Bale__Gateway__ServiceSecret: ${BALE_GATEWAY_SERVICE_SECRET:-}
         ChannelMonthlyReports__AutoBackfillEnabled: "true"
         ChannelMonthlyReports__AutoPublishTrendEnabled: "true"
         # The Telegram Bot API token belongs only to the dedicated gateway service below.
@@ -842,6 +851,47 @@ services:
       retries: 3
       start_period: 15s
 
+  # Feature 202: the Bale bot (@SapioBot). Built from the telegram-gateway Dockerfile, run on the Iran server next to the API
+  # (Bale is reachable from Iran). Internal only: no published port; the API calls http://bale-gateway:8080/ and
+  # the gateway calls http://api:8080/. Started by ops/deploy/prod-deploy.sh only when BALE_GATEWAY_ENABLED=true.
+  bale-gateway:
+    image: ${BALE_GATEWAY_IMAGE:-financial-copilot-bale-gateway}:${IMAGE_TAG:-latest}
+    pull_policy: never
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      TelegramGateway__Enabled: ${BALE_GATEWAY_ENABLED:-false}
+      TelegramGateway__Platform: Bale
+      TelegramGateway__BotApiBaseUrl: ${BALE_BOT_API_BASE_URL:-https://tapi.bale.ai/}
+      TelegramGateway__BotToken: ${BALE_BOT_TOKEN:-}
+      TelegramGateway__PrimaryApiBaseUrl: ${BALE_PRIMARY_API_BASE_URL:-http://api:8080/}
+      TelegramGateway__PrimaryApiKey: ${BALE_PRIMARY_API_KEY:-}
+      TelegramGateway__ServiceId: ${BALE_GATEWAY_SERVICE_ID:-}
+      TelegramGateway__ServiceSecret: ${BALE_GATEWAY_SERVICE_SECRET:-}
+      TelegramGateway__RequireHttps: "false"
+      TelegramGateway__PollIntervalSeconds: ${BALE_GATEWAY_POLL_INTERVAL_SECONDS:-1}
+      TelegramGateway__LongPollTimeoutSeconds: ${BALE_GATEWAY_LONG_POLL_TIMEOUT_SECONDS:-25}
+      TelegramGateway__RequestTimeoutSeconds: ${BALE_GATEWAY_REQUEST_TIMEOUT_SECONDS:-40}
+      TelegramGateway__Limit: ${BALE_GATEWAY_POLLING_LIMIT:-50}
+      TelegramGateway__DeleteWebhookOnStart: "true"
+      TelegramGateway__RegisterCommandsOnStart: "true"
+      TelegramGateway__OffsetFilePath: /var/lib/bale-gateway/offset.txt
+      TelegramGateway__IdempotencyFilePath: /var/lib/bale-gateway/idempotency.json
+      TelegramSupport__Enabled: "false"
+    volumes:
+      - type: bind
+        source: ${BALE_GATEWAY_STATE_HOST_PATH:-/opt/sapio/financial-copilot/bale-gateway}
+        target: /var/lib/bale-gateway
+        bind:
+          create_host_path: true
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
   # Feature 188 (OQ-412): the hedge solver service (CP-SAT needs glibc, so it is not inside the Alpine API image).
   # Internal only: no published port; the API calls http://hedge-solver:8080 and falls back to its own solver.
   hedge-solver:
@@ -880,6 +930,36 @@ services:
     mem_limit: 64m
     healthcheck:
       test: ["CMD-SHELL", "netstat -ltn | grep -q ':1080 '"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # Feature 204: the private Sapio MCP host (Noavaran Amin pilot). Published on loopback only; the reverse proxy adds TLS.
+  # Market reads use DATA_TOOLS_MCP_READ_CONNECTION_STRING (a read-only role, docs/sapio-data-tools-mcp.md), the client
+  # store and audit the main connection. Kill switch: DATA_TOOLS_MCP_ENABLED (off → /mcp answers 503). prod-deploy.sh
+  # builds and starts it only when DATA_TOOLS_MCP_ENABLED=true in .env.
+  mcp:
+    image: ${MCP_IMAGE:-financial-copilot-mcp}:${IMAGE_TAG:-latest}
+    pull_policy: never
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__FinancialCopilot: Host=postgres;Port=5432;Database=${POSTGRES_DB:-financial_copilot};Username=${POSTGRES_USER:-financial_copilot};Password=${POSTGRES_PASSWORD}
+      DataTools__Mcp__Enabled: ${DATA_TOOLS_MCP_ENABLED:-false}
+      DataTools__Mcp__ReadConnectionString: ${DATA_TOOLS_MCP_READ_CONNECTION_STRING:-}
+      DataTools__Mcp__GlobalMaxConcurrent: ${DATA_TOOLS_MCP_GLOBAL_MAX_CONCURRENT:-8}
+      DataTools__Mcp__AuditRetentionDays: ${DATA_TOOLS_MCP_AUDIT_RETENTION_DAYS:-90}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MCP_PORT:-5075}:8080"
+    cpus: ${MCP_CPUS:-1}
+    mem_limit: ${MCP_MEMORY:-512m}
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://127.0.0.1:8080/health/live"]
       interval: 30s
       timeout: 5s
       retries: 3

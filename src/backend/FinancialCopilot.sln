@@ -35,6 +35,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FinancialCopilot.HedgeSolve
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FinancialCopilot.HedgeSolver", "FinancialCopilot.HedgeSolver\FinancialCopilot.HedgeSolver.csproj", "{442BCEE5-4110-4C48-93F5-0478FFEB7AB4}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FinancialCopilot.McpServer", "FinancialCopilot.McpServer\FinancialCopilot.McpServer.csproj", "{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -213,6 +215,18 @@ Global
 		{442BCEE5-4110-4C48-93F5-0478FFEB7AB4}.Release|x64.Build.0 = Release|Any CPU
 		{442BCEE5-4110-4C48-93F5-0478FFEB7AB4}.Release|x86.ActiveCfg = Release|Any CPU
 		{442BCEE5-4110-4C48-93F5-0478FFEB7AB4}.Release|x86.Build.0 = Release|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Debug|x64.Build.0 = Debug|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Debug|x86.Build.0 = Debug|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Release|x64.ActiveCfg = Release|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Release|x64.Build.0 = Release|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Release|x86.ActiveCfg = Release|Any CPU
+		{118D579B-F1E5-40DF-8517-BC9ADE0ACCEA}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

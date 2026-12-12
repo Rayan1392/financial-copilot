@@ -76,6 +76,7 @@ public sealed class TsetmcHistoricalBackfillService(
             Active = true,
             DryRun = request.DryRun,
             FillMissingOhlc = request.FillMissingOhlc,
+            ReplaceIndexValues = request.ReplaceIndexValues,
             FromDate = from,
             ToDate = to,
             RequestedBy = Truncate(requestedBy, 256),
@@ -95,8 +96,8 @@ public sealed class TsetmcHistoricalBackfillService(
         }
 
         logger.LogInformation(
-            "Technical backfill run {RunId} queued by {Actor}: {From}..{To}, dry run {DryRun}, fill missing OHLC {FillOhlc}.",
-            run.Id, run.RequestedBy, from, to, run.DryRun, run.FillMissingOhlc);
+            "Technical backfill run {RunId} queued by {Actor}: {From}..{To}, dry run {DryRun}, fill missing OHLC {FillOhlc}, replace index values {ReplaceIndex}.",
+            run.Id, run.RequestedBy, from, to, run.DryRun, run.FillMissingOhlc, run.ReplaceIndexValues);
         return new(HistoricalBackfillStartOutcome.Started, ToView(run));
     }
 
@@ -487,11 +488,12 @@ public sealed class TsetmcHistoricalBackfillService(
 
         var stored = (await dbContext.DailyIndexSnapshots.AsNoTracking()
                 .Where(row => row.TradingDate == date && allIds.Contains(row.TradingInstrumentId))
-                .Select(row => new { row.TradingInstrumentId, row.ProviderName, row.Value })
+                .Select(row => new { row.Id, row.TradingInstrumentId, row.ProviderName, row.Value })
                 .ToListAsync(cancellationToken))
             .ToLookup(row => row.TradingInstrumentId);
         var orphanCodes = indices.Select(record => record.InsCode).Where(code => !idsByCode.ContainsKey(code)).ToList();
         var storedOrphans = await StoredOrphanCodesAsync(IndexKind, date, orphanCodes, cancellationToken);
+        var toReplace = new Dictionary<Guid, TsetmcDailyIndexRecord>();
 
         foreach (var source in indices)
         {
@@ -507,12 +509,16 @@ public sealed class TsetmcHistoricalBackfillService(
 
             var existing = instrumentIds.SelectMany(id => stored[id]).ToList();
             foreach (var row in existing.Where(row => row.Value is { } value && value != source.Value))
-                AddDiscrepancy(run, IndexKind, source.InsCode, date, "Value", row.ProviderName, row.Value, source.Value, now);
+                AddDiscrepancy(run, IndexKind, source.InsCode, date, "Value", row.ProviderName, row.Value, source.Value, now,
+                    keep: run.ReplaceIndexValues && row.ProviderName == _tsetmc.ProviderName);
 
             // DailyIndexSnapshots is unique per (provider, instrument, day).
-            if (existing.Any(row => row.ProviderName == _tsetmc.ProviderName))
+            var own = existing.FirstOrDefault(row => row.ProviderName == _tsetmc.ProviderName);
+            if (own is not null)
             {
                 run.IndexRowsExisting++;
+                if (run.ReplaceIndexValues && own.Value != source.Value)
+                    toReplace[own.Id] = source;
                 continue;
             }
 
@@ -532,6 +538,35 @@ public sealed class TsetmcHistoricalBackfillService(
                 SourceKind = IndexSourceKind,
                 ObservedAt = now
             });
+        }
+
+        await ReplaceIndexValuesAsync(run, toReplace, now, cancellationToken);
+    }
+
+    /// <summary>
+    /// BUG-147: overwrites stored direct-feed index rows with IndexB2's official values. The previous value is in the
+    /// discrepancy table (stored regardless of the cap); a dry run only counts.
+    /// </summary>
+    private async Task ReplaceIndexValuesAsync(
+        HistoricalBackfillRunRow run,
+        Dictionary<Guid, TsetmcDailyIndexRecord> toReplace,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        run.IndexRowsReplaced += toReplace.Count;
+        if (run.DryRun || toReplace.Count == 0)
+            return;
+        var ids = toReplace.Keys.ToList();
+        var rows = await dbContext.DailyIndexSnapshots.Where(row => ids.Contains(row.Id)).ToListAsync(cancellationToken);
+        foreach (var row in rows)
+        {
+            var source = toReplace[row.Id];
+            row.Value = source.Value;
+            row.High = source.High ?? row.High;
+            row.Low = source.Low ?? row.Low;
+            row.ChangePercent = source.ChangePercent ?? row.ChangePercent;
+            row.SourceKind = IndexSourceKind;
+            row.ObservedAt = now;
         }
     }
 
@@ -591,10 +626,11 @@ public sealed class TsetmcHistoricalBackfillService(
         string existingProvider,
         decimal? storedValue,
         decimal? providerValue,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool keep = false)
     {
         run.Discrepancies++;
-        if (run.DryRun || run.Discrepancies > _options.MaxDiscrepanciesPerRun)
+        if (run.DryRun || (!keep && run.Discrepancies > _options.MaxDiscrepanciesPerRun))
             return;
         dbContext.HistoricalBackfillDiscrepancies.Add(new HistoricalBackfillDiscrepancyRow
         {
@@ -658,10 +694,10 @@ public sealed class TsetmcHistoricalBackfillService(
         logger.LogInformation(
             "Technical backfill run {RunId} {Status} at cursor {Cursor}: {Calls} calls, {Dates} dates ({Holidays} holidays, " +
             "{Failed} failed), trades {Fetched} read / {Inserted} new / {Existing} existing, indices {IndexInserted} new, " +
-            "{Orphans} orphan rows, {Discrepancies} discrepancies, {OhlcFilled} rows with open/high/low filled. {Error}",
+            "{Orphans} orphan rows, {Discrepancies} discrepancies, {OhlcFilled} rows with open/high/low filled, {IndexReplaced} index values replaced. {Error}",
             run.Id, status, run.Cursor, run.Calls, run.DatesProcessed, run.Holidays, run.FailedDates, run.TradeRowsFetched,
             run.TradeRowsInserted, run.TradeRowsExisting, run.IndexRowsInserted, run.OrphanRows, run.Discrepancies,
-            run.TradeRowsOhlcFilled, run.Error);
+            run.TradeRowsOhlcFilled, run.IndexRowsReplaced, run.Error);
     }
 
     private Task<bool> CancellationRequestedAsync(Guid runId, CancellationToken cancellationToken) =>
@@ -716,10 +752,10 @@ public sealed class TsetmcHistoricalBackfillService(
                 .Select(text => DateOnly.ParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture))
                 .ToArray();
         return new HistoricalBackfillRunView(
-            row.Id, status, row.DryRun, row.FillMissingOhlc, row.FromDate, row.ToDate, row.Cursor, row.RequestedBy, row.RequestedAt,
+            row.Id, status, row.DryRun, row.FillMissingOhlc, row.ReplaceIndexValues, row.FromDate, row.ToDate, row.Cursor, row.RequestedBy, row.RequestedAt,
             row.StartedAt, row.FinishedAt, row.Calls, row.DatesProcessed, row.TradingDays, row.Holidays, row.FailedDates,
             failed, row.TradeRowsFetched, row.TradeRowsInserted, row.TradeRowsExisting, row.TradeRowsOhlcFilled,
-            row.IndexRowsFetched, row.IndexRowsInserted, row.IndexRowsExisting, row.OrphanRows, row.Discrepancies,
+            row.IndexRowsFetched, row.IndexRowsInserted, row.IndexRowsExisting, row.IndexRowsReplaced, row.OrphanRows, row.Discrepancies,
             row.CurrentDateAttempts, row.RetryAfter, row.Error);
     }
 }

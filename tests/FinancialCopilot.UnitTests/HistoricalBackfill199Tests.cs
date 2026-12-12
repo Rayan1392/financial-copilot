@@ -207,6 +207,41 @@ public sealed class HistoricalBackfill199Tests
     }
 
     [Fact]
+    public async Task ReplaceIndexValues_OverwritesDifferingDirectFeedValuesAndKeepsTheOldOne()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var indexId = await fixture.Db.TradingInstruments.Where(row => row.InstrumentCode == KnownIndex).Select(row => row.Id).SingleAsync();
+        var tenth = new DailyIndexSnapshotRow
+        {
+            Id = Guid.NewGuid(), ProviderName = Provider, TradingInstrumentId = indexId, TradingDate = From,
+            Value = 7_500, SourceKind = "IntradayClose", ObservedAt = Friday.AddDays(-1)
+        };
+        var same = new DailyIndexSnapshotRow
+        {
+            Id = Guid.NewGuid(), ProviderName = Provider, TradingInstrumentId = indexId, TradingDate = From.AddDays(1),
+            Value = 75_000, SourceKind = "IntradayClose", ObservedAt = Friday.AddDays(-1)
+        };
+        fixture.Db.DailyIndexSnapshots.AddRange(tenth, same);
+        await fixture.Db.SaveChangesAsync();
+
+        await fixture.Service().StartAsync(new(From, From.AddDays(1), DryRun: true, ReplaceIndexValues: true), "owner", CancellationToken.None);
+        await RunToEndAsync(fixture);
+        Assert.Equal(7_500m, (await fixture.Db.DailyIndexSnapshots.AsNoTracking().SingleAsync(row => row.Id == tenth.Id)).Value);
+
+        var started = await fixture.Service().StartAsync(
+            new(From, From.AddDays(1), DryRun: false, ReplaceIndexValues: true), "owner", CancellationToken.None);
+        await RunToEndAsync(fixture);
+
+        var run = (await fixture.Service().GetAsync(started.Run!.Id, CancellationToken.None))!;
+        Assert.Equal(1, run.IndexRowsReplaced);
+        var fixedRow = await fixture.Db.DailyIndexSnapshots.AsNoTracking().SingleAsync(row => row.Id == tenth.Id);
+        Assert.Equal((75_000m, 75_500m, 74_800m, "TechnicalBackfill"), (fixedRow.Value!.Value, fixedRow.High!.Value, fixedRow.Low!.Value, fixedRow.SourceKind));
+        Assert.Equal("IntradayClose", (await fixture.Db.DailyIndexSnapshots.AsNoTracking().SingleAsync(row => row.Id == same.Id)).SourceKind);
+        var kept = await fixture.Db.HistoricalBackfillDiscrepancies.AsNoTracking().SingleAsync(row => row.RunId == run.Id);
+        Assert.Equal((7_500m, 75_000m), (kept.StoredValue!.Value, kept.ProviderValue!.Value));
+    }
+
+    [Fact]
     public async Task FailedDate_StoresNothingWaitsThenSkipsIntoTheFailedList()
     {
         await using var fixture = await Fixture.CreateAsync();

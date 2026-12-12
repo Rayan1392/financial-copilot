@@ -10,7 +10,7 @@
 
 ## [Unreleased]
 
-## [1.200.0] - 2026-12-12
+## [1.100.0] - 2026-12-12
 
 ### Changed
 
@@ -1401,8 +1401,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.200.0...develop
-[1.200.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.99.0...v1.200.0
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.100.0...develop
+[1.100.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.99.0...v1.100.0
 [1.99.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.98.0...v1.99.0
 [1.98.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.97.0...v1.98.0
 [1.97.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.96.0...v1.97.0

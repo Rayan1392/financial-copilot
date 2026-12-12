@@ -26,6 +26,10 @@ public static class CodalToolText
     public const string LicensedNoavaran = "licensed-noavaran";
     public const string Rials = "IRR";
     public const string Tomans = "IRT";
+    public const string MillionRials = "IRR_MILLION";
+    public const string BillionTomans = "IRT_BILLION";
+    /// <summary>The answer carries no money amounts (e.g. the disclosure listing).</summary>
+    public const string NoMoney = "none";
 
     public static CodalToolResponse<T> Fail<T>(string source, string moneyUnit, DataToolError error, IReadOnlyList<SymbolMatch>? suggestions = null)
         where T : class =>

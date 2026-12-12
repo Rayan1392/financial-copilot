@@ -955,6 +955,10 @@ services:
       DataTools__Mcp__ReadConnectionString: ${DATA_TOOLS_MCP_READ_CONNECTION_STRING:-}
       DataTools__Mcp__GlobalMaxConcurrent: ${DATA_TOOLS_MCP_GLOBAL_MAX_CONCURRENT:-8}
       DataTools__Mcp__AuditRetentionDays: ${DATA_TOOLS_MCP_AUDIT_RETENTION_DAYS:-90}
+      # Phase 2 statements: the same report settings as the api service, so both answer alike.
+      QuarterlyFinancialReports__BankingIndustryGroupId: ${QuarterlyFinancialReports__BankingIndustryGroupId:-c96520f9-1d2e-444a-ab46-5bdffd3797d2}
+      QuarterlyFinancialReports__MarketShareBasis__Enabled: ${QUARTERLY_MARKET_SHARE_BASIS_ENABLED:-false}
+      QuarterlyFinancialReports__ShareNominalValueRials: ${SHARE_NOMINAL_VALUE_RIALS:-1000}
     depends_on:
       postgres:
         condition: service_healthy

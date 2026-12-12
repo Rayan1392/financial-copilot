@@ -60,7 +60,7 @@ public static class SapioMcpHost
         // A resolver is required once the options are frozen by the first serialization (MCP tool results).
         var serializer = new JsonSerializerOptions(JsonSerializerDefaults.Web) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
         // Registered as factories so the SDK knows which parameters are services (it collects every McpServerTool/Resource).
-        services.AddSapioCodalReaders(read);
+        services.AddSapioCodalReaders(read, builder.Configuration);
         foreach (var descriptor in DataToolCatalog.All)
             services.AddSingleton(provider => SapioMcpTools.Create(descriptor, serializer, provider));
         services.AddSingleton(provider => FilterLanguageResource(serializer, provider));

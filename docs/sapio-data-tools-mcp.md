@@ -40,7 +40,8 @@ Every market answer carries `asOf` (trading date, Jalali, session state, reason 
 
 Each wraps the chat card of the same question, so the numbers equal Sapio's chat answer. The answer envelope is
 `{ error, source, dataSourceClass, moneyUnit, data, suggestions }`; `data` is the chat card payload. Mind `moneyUnit`:
-shareholder cards are in **tomans (IRT)**, fund cards in **rials (IRR)**. A client sees these tools only when its profile
+shareholder cards are in **tomans (IRT)**, fund cards and fund lists in **rials (IRR)**, statements in **million rials
+(IRR_MILLION)**, monthly sales in **billion tomans (IRT_BILLION)**; the disclosure listing carries no amounts (`none`). A client sees these tools only when its profile
 allows `licensed-noavaran` (`noavaran-demo` and `internal-test` do); otherwise a call answers `forbidden_data_class`.
 
 | Tool | Does |
@@ -49,6 +50,15 @@ allows `licensed-noavaran` (`noavaran-demo` and `internal-test` do); otherwise a
 | `get_holder_holdings` | Reverse: shares a holder (name or part of it) holds ≥ 1% of (change 182 holder-holdings) |
 | `get_fund_portfolio` | A fund's monthly portfolio (latest or `1405/08` / `آبان`), holdings paged (F179) |
 | `get_fund_holders` | Reverse: funds holding / entering / leaving / buying / selling a share over 1–6 months (F180) |
+| `get_financial_statement` | `income` by quarter (1–8, F144), latest `balance` sheet (F154) or `cashflow` report (F161) |
+| `get_monthly_activity` | Monthly sales amount: latest month, last year's month, 12-month average, YTD, chart points (F076) |
+| `list_funds` | Funds of one F187 category (`equity-active`, `fixed-income`, `gold`, …) by market value, paged |
+| `list_disclosures` | Stored Codal letters (`monthly`, `income`, `balance`, `cashflow`), ≤ 90 days, paged (Spec 112) |
+
+Demo questions for the Noavaran pilot (Claude Desktop): «سهامداران عمده فولاد و تغییرات ۳۰ روز اخیر»، «پرتفوی
+صندوق اطلس در آبان»، «کدام صندوق‌ها شپنا را در سه ماه اخیر خریده‌اند؟»، «صورت سود و زیان فصلی فولاد در ۴ فصل
+اخیر»، «فروش ماهانه فولاد در ۱۲ ماه اخیر»، «صندوق‌های طلا را به ترتیب ارزش بازار بیاور»، «اطلاعیه‌های فولاد در ماه
+گذشته». Combine with `screen_market`, e.g. screen first, then statements of the matches.
 
 ### Market Filter Expression
 
@@ -107,8 +117,14 @@ Phase 2 (Codal / Noavaran tools) adds these grants; run once after the phase-2 r
 ```sql
 GRANT SELECT ON "Companies", "MajorShareholderSnapshots", "MajorShareholderHoldings", "MajorShareholderSyncRuns",
   "InvestmentFunds", "FundPortfolioReports", "FundEquityPositionSnapshots", "FundEquityPeriodActivities",
-  "FundBankDepositPositions", "FundPortfolioExtractionIssues", "FundPortfolioGovernedMappings" TO sapio_mcp_reader;
+  "FundBankDepositPositions", "FundPortfolioExtractionIssues", "FundPortfolioGovernedMappings",
+  "NoavaranEligibleCompanies", "FinancialStatements", "FinancialStatementLineItems", "FinancialStatementSourceItems",
+  "CompanyMonthlyActivityTrendSnapshots", "MonthlyReports", "FundClassifications", "LatestMarketQuotes" TO sapio_mcp_reader;
 ```
+
+The statement tools read `QuarterlyFinancialReports__BankingIndustryGroupId` and
+`QuarterlyFinancialReports__MarketShareBasis__Enabled` from the same `.env` keys as the API (compose passes them to
+`mcp`), so both answer alike.
 
 A missing grant shows as `internal_error` on a tool and `permission denied for table …` in `docker compose logs mcp`.
 

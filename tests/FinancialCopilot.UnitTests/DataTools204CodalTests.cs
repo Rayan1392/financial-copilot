@@ -13,7 +13,7 @@ public sealed class DataTools204CodalTests
     [Fact]
     public void Catalog_ListsCodalToolsAsLicensed_AndProfilesAllowThem()
     {
-        Assert.Equal(9, DataToolCatalog.All.Count);
+        Assert.Equal(13, DataToolCatalog.All.Count);
         Assert.All(DataToolCatalog.Phase2Codal, tool => Assert.Equal(DataSourceClass.LicensedNoavaran, tool.DataSource));
         Assert.Equal(DataToolCatalog.All.Count, DataToolCatalog.All.Select(tool => tool.Name).Distinct().Count());
         Assert.True(McpProfiles.Allows(McpProfiles.NoavaranDemo, DataSourceClass.LicensedNoavaran));
@@ -145,7 +145,7 @@ public sealed class DataTools204CodalTests
         public Task<IReadOnlyList<FundAliasEntry>> GetAsync(CancellationToken cancellationToken) => Task.FromResult(entries);
     }
 
-    private sealed class EmptyMarket : IMarketDataReader
+    internal sealed class EmptyMarket : IMarketDataReader
     {
         public Task<IReadOnlyList<DateOnly>> GetTradingDaysAsync(DateOnly onOrBefore, int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<DateOnly>>([]);

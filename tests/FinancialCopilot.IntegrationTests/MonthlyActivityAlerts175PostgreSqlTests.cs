@@ -614,8 +614,8 @@ public sealed class MonthlyActivityAlerts175PostgreSqlTests(PostgreSqlIntegratio
 
     private sealed class Recipient : INotificationRecipientResolver
     {
-        public Task<TelegramNotificationRecipient?> ResolveTelegramAsync(NotificationActor actor, CancellationToken cancellationToken) =>
-            Task.FromResult<TelegramNotificationRecipient?>(new TelegramNotificationRecipient(123456));
+        public Task<IReadOnlyList<MessengerNotificationRecipient>> ResolveAsync(NotificationActor actor, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<MessengerNotificationRecipient>>([new MessengerNotificationRecipient(FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram, 123456)]);
     }
 
     private sealed class RecordingTransport : ITelegramNotificationTransport
@@ -623,15 +623,20 @@ public sealed class MonthlyActivityAlerts175PostgreSqlTests(PostgreSqlIntegratio
         public List<string> Sent { get; } = [];
 
         public Task<NotificationTransportResult> SendAsync(
-            long chatId, string text, string deliveryPartIdempotencyKey, CancellationToken cancellationToken)
+            FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform platform, long chatId, string text, string deliveryPartIdempotencyKey, CancellationToken cancellationToken)
         {
             Sent.Add(text);
             return Task.FromResult(new NotificationTransportResult(NotificationTransportOutcome.Delivered, "1", null, null));
         }
     }
 
-    private sealed class LinkedTelegram : ITelegramIdentityLinkReader
+    private sealed class LinkedTelegram : ITelegramIdentityLinkReader, FinancialCopilot.Application.Notifications.INotificationRecipientResolver
     {
+        public Task<IReadOnlyList<FinancialCopilot.Application.Notifications.MessengerNotificationRecipient>> ResolveAsync(
+            FinancialCopilot.Application.Notifications.NotificationActor actor, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FinancialCopilot.Application.Notifications.MessengerNotificationRecipient>>(
+                [new(FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram, 1)]);
+
         public Task<TelegramLinkView?> GetCurrentAsync(CurrentActor actor, CancellationToken cancellationToken) =>
             Task.FromResult<TelegramLinkView?>(new TelegramLinkView(1, 1, null, Now, Now));
 

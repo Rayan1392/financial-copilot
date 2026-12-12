@@ -7,19 +7,22 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace FinancialCopilot.API.Controllers;
 
 [ApiController]
-[Route("api/v1/telegram")]
+// Feature 202: api/v1/telegram/... and api/v1/bale/... (404 while Bale is off).
+[Route("api/v1/{messenger:regex(^(telegram|bale)$)}")]
 [EnableRateLimiting(RateLimitPolicies.AuthenticatedActor)]
 public sealed class TelegramMembershipController(
-    ITelegramMembershipService membershipService,
+    IMessengerServices<ITelegramMembershipService> membershipServices,
+    MessengerAvailability messengers,
     ICurrentActorContext currentActor) : ControllerBase
 {
     [Authorize(Policy = AuthorizationPolicies.TelegramMembershipReadSelf)]
     [HttpPost("membership/verify")]
-    public async Task<ActionResult<TelegramMembershipVerificationResult>> Verify(CancellationToken cancellationToken)
+    public async Task<ActionResult<TelegramMembershipVerificationResult>> Verify(string messenger, CancellationToken cancellationToken)
     {
+        if (!messengers.TryResolve(messenger, out var platform)) return NotFound();
         try
         {
-            return Ok(await membershipService.VerifyRequiredChannelMembershipAsync(
+            return Ok(await membershipServices.For(platform).VerifyRequiredChannelMembershipAsync(
                 currentActor.Actor,
                 HttpContext.TraceIdentifier,
                 cancellationToken));
@@ -38,9 +41,12 @@ public sealed class TelegramMembershipController(
 
     [Authorize(Policy = AuthorizationPolicies.TelegramMembershipReadSelf)]
     [HttpGet("entitlement/me")]
-    public async Task<ActionResult<TelegramEntitlementView>> GetMyEntitlement(CancellationToken cancellationToken) =>
-        Ok(await membershipService.GetMyTelegramEntitlementAsync(
+    public async Task<ActionResult<TelegramEntitlementView>> GetMyEntitlement(string messenger, CancellationToken cancellationToken)
+    {
+        if (!messengers.TryResolve(messenger, out var platform)) return NotFound();
+        return Ok(await membershipServices.For(platform).GetMyTelegramEntitlementAsync(
             currentActor.Actor,
             HttpContext.TraceIdentifier,
             cancellationToken));
+    }
 }

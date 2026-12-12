@@ -1,26 +1,37 @@
 import { Link } from "@tanstack/react-router";
-import { PRODUCT_GUIDE_TITLE } from "@/lib/product-guide/guide";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
   Bell,
   ChevronDown,
-  CircleHelp,
+  BookOpenText,
+  ChartLine,
+  ChartPie,
+  Compass,
   GraduationCap,
   Headset,
+  LifeBuoy,
   LogOut,
   Mail,
+  MessageSquareText,
   Send,
+  Umbrella,
   Settings,
   UserRound,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuPortal,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -28,19 +39,35 @@ import {
   getStoredAuthenticatedUser,
   subscribeToAuthChanges,
 } from "@/integrations/financial-copilot/auth";
-import { PRACTICE_TITLE } from "@/lib/option-practice/wording";
-import { SUPPORT_TITLE } from "@/lib/support/channels";
+import {
+  HELP_ASSISTANT_ENTRY_TITLE,
+  HELP_HUB_TITLE,
+  visibleHelpHubGroups,
+  type HelpHubIcon,
+} from "@/lib/help-hub/entries";
 import { officialDisplayName } from "@/lib/profile-display-name";
 import { OWN_PROFILE_QUERY_KEY } from "@/lib/workspace/query-keys";
+import { HelpAssistantDesktopSheet } from "./help-assistant/help-assistant-entry";
+import { useHelpAssistantAvailable } from "@/lib/help-assistant/use-help-assistant";
 import { useUnreadMessages } from "./in-app-message-queries";
 import { ALERTS_TITLE, useMonthlyActivityAlertAvailable } from "./monthly-activity-alert-queries";
+
+const HUB_ICONS: Record<HelpHubIcon, LucideIcon> = {
+  "product-guide": Compass,
+  "market-guide": BookOpenText,
+  "options-guide": ChartLine,
+  "hedge-guide": Umbrella,
+  "funds-guide": ChartPie,
+  practice: GraduationCap,
+  support: Headset,
+};
 
 const ITEM_CLASS =
   "flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] focus:bg-emerald-soft/50 focus:text-foreground";
 
 /**
  * The always-available account entry point of the desktop shell: avatar, name/email, remaining credit and the
- * account destinations (profile, Telegram, admin) plus sign-out. It does not depend on a TahlilApp display name
+ * account destinations (profile, Telegram, the Feature 203 «راهنما و پشتیبانی» sub-menu, admin) plus sign-out. It does not depend on a TahlilApp display name
  * (the header chip hides without one), so the profile page is always reachable.
  */
 export function AccountMenu({
@@ -61,6 +88,9 @@ export function AccountMenu({
   const [email, setEmail] = useState<string | null>(null);
   const unread = useUnreadMessages();
   const showAlerts = useMonthlyActivityAlertAvailable();
+  const showAssistant = useHelpAssistantAvailable();
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const groups = visibleHelpHubGroups({ practice: showPractice === true });
   useEffect(() => {
     const update = () => setEmail(getStoredAuthenticatedUser()?.email ?? null);
     update();
@@ -91,17 +121,54 @@ export function AccountMenu({
   );
 
   return (
-    <DropdownMenu dir="rtl">
-      <DropdownMenuTrigger asChild>
-        {variant === "full" ? (
-          <button
-            type="button"
-            className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-right transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/50 data-[state=open]:bg-white/5"
-            aria-label={`منوی حساب: ${primary}${unread.count ? `، ${unread.label} پیام خوانده‌نشده` : ""}`}
-          >
+    <>
+      <DropdownMenu dir="rtl">
+        <DropdownMenuTrigger asChild>
+          {variant === "full" ? (
+            <button
+              type="button"
+              className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-right transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/50 data-[state=open]:bg-white/5"
+              aria-label={`منوی حساب: ${primary}${unread.count ? `، ${unread.label} پیام خوانده‌نشده` : ""}`}
+            >
+              {avatar("size-9")}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-foreground">
+                  {primary}
+                </span>
+                {email && (
+                  <span
+                    dir="ltr"
+                    className="block truncate text-right text-[11px] text-muted-foreground"
+                  >
+                    {email}
+                  </span>
+                )}
+              </span>
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="flex size-11 items-center justify-center rounded-xl transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/50 data-[state=open]:bg-white/5"
+              aria-label={`منوی حساب: ${primary}${unread.count ? `، ${unread.label} پیام خوانده‌نشده` : ""}`}
+              title="حساب کاربری"
+            >
+              {avatar("size-8")}
+            </button>
+          )}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          side={variant === "full" ? "top" : "left"}
+          align={variant === "full" ? "start" : "end"}
+          sideOffset={8}
+          className="w-64 rounded-2xl border-hairline bg-surface p-1.5 text-right shadow-2xl"
+        >
+          <DropdownMenuLabel className="flex items-center gap-2.5 px-2.5 py-2 font-normal">
             {avatar("size-9")}
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium text-foreground">{primary}</span>
+              <span className="block truncate text-sm font-semibold text-foreground">
+                {primary}
+              </span>
               {email && (
                 <span
                   dir="ltr"
@@ -111,131 +178,127 @@ export function AccountMenu({
                 </span>
               )}
             </span>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="flex size-11 items-center justify-center rounded-xl transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/50 data-[state=open]:bg-white/5"
-            aria-label={`منوی حساب: ${primary}${unread.count ? `، ${unread.label} پیام خوانده‌نشده` : ""}`}
-            title="حساب کاربری"
-          >
-            {avatar("size-8")}
-          </button>
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side={variant === "full" ? "top" : "left"}
-        align={variant === "full" ? "start" : "end"}
-        sideOffset={8}
-        className="w-64 rounded-2xl border-hairline bg-surface p-1.5 text-right shadow-2xl"
-      >
-        <DropdownMenuLabel className="flex items-center gap-2.5 px-2.5 py-2 font-normal">
-          {avatar("size-9")}
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-foreground">{primary}</span>
-            {email && (
-              <span
-                dir="ltr"
-                className="block truncate text-right text-[11px] text-muted-foreground"
-              >
-                {email}
-              </span>
-            )}
-          </span>
-        </DropdownMenuLabel>
-        {creditSummary && (
-          // Links to the account page: plan, expiry, purchases and how to top up (purchase stays text-only, D-Q6).
-          <DropdownMenuItem
-            asChild
-            className="mx-1 mb-1 flex cursor-pointer items-center justify-between gap-2 rounded-lg bg-background/70 px-2.5 py-2 text-[12px] focus:bg-emerald-soft/50"
-          >
-            <Link
-              to="/profile"
-              aria-label={`اعتبار هوش مصنوعی: ${creditSummary}. مشاهدهٔ اشتراک و خریدها`}
+          </DropdownMenuLabel>
+          {creditSummary && (
+            // Links to the account page: plan, expiry, purchases and how to top up (purchase stays text-only, D-Q6).
+            <DropdownMenuItem
+              asChild
+              className="mx-1 mb-1 flex cursor-pointer items-center justify-between gap-2 rounded-lg bg-background/70 px-2.5 py-2 text-[12px] focus:bg-emerald-soft/50"
             >
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Wallet className="size-3.5" aria-hidden="true" />
-                اعتبار هوش مصنوعی
-              </span>
-              <span className="font-semibold tabular-nums font-fanum text-foreground">
-                {creditSummary}
-              </span>
-            </Link>
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator className="bg-hairline" />
-        <DropdownMenuItem asChild className={ITEM_CLASS}>
-          <Link to="/profile">
-            <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />
-            پروفایل حساب
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className={ITEM_CLASS}>
-          <Link to="/messages">
-            <Mail className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="flex-1">پیام‌ها</span>
-            {unread.count > 0 && (
-              <span
-                aria-label={`${unread.label} پیام خوانده‌نشده`}
-                className="rounded-full bg-emerald-soft px-2 text-emerald"
+              <Link
+                to="/profile"
+                aria-label={`اعتبار هوش مصنوعی: ${creditSummary}. مشاهدهٔ اشتراک و خریدها`}
               >
-                {unread.label}
-              </span>
-            )}
-          </Link>
-        </DropdownMenuItem>
-        {showAlerts && (
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <Wallet className="size-3.5" aria-hidden="true" />
+                  اعتبار هوش مصنوعی
+                </span>
+                <span className="font-semibold tabular-nums font-fanum text-foreground">
+                  {creditSummary}
+                </span>
+              </Link>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator className="bg-hairline" />
           <DropdownMenuItem asChild className={ITEM_CLASS}>
-            <Link to="/alerts">
-              <Bell className="size-4 text-muted-foreground" aria-hidden="true" />
-              {ALERTS_TITLE}
+            <Link to="/profile">
+              <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />
+              پروفایل حساب
             </Link>
           </DropdownMenuItem>
-        )}
-        <DropdownMenuItem asChild className={ITEM_CLASS}>
-          <Link to="/guide" search={{ source: "desktop" }}>
-            <CircleHelp className="size-4 text-muted-foreground" aria-hidden="true" />
-            {PRODUCT_GUIDE_TITLE}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className={ITEM_CLASS}>
-          <Link to="/support" search={{ source: "desktop" }}>
-            <Headset className="size-4 text-muted-foreground" aria-hidden="true" />
-            {SUPPORT_TITLE}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className={ITEM_CLASS}>
-          <Link to="/telegram-link">
-            <Send className="size-4 text-muted-foreground" aria-hidden="true" />
-            اتصال تلگرام
-          </Link>
-        </DropdownMenuItem>
-        {showPractice && (
           <DropdownMenuItem asChild className={ITEM_CLASS}>
-            <Link to="/option-practice">
-              <GraduationCap className="size-4 text-muted-foreground" aria-hidden="true" />
-              {PRACTICE_TITLE}
+            <Link to="/messages">
+              <Mail className="size-4 text-muted-foreground" aria-hidden="true" />
+              <span className="flex-1">پیام‌ها</span>
+              {unread.count > 0 && (
+                <span
+                  aria-label={`${unread.label} پیام خوانده‌نشده`}
+                  className="rounded-full bg-emerald-soft px-2 text-emerald"
+                >
+                  {unread.label}
+                </span>
+              )}
             </Link>
           </DropdownMenuItem>
-        )}
-        {showAdmin && (
+          {showAlerts && (
+            <DropdownMenuItem asChild className={ITEM_CLASS}>
+              <Link to="/alerts">
+                <Bell className="size-4 text-muted-foreground" aria-hidden="true" />
+                {ALERTS_TITLE}
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem asChild className={ITEM_CLASS}>
-            <Link to="/admin">
-              <Settings className="size-4 text-muted-foreground" aria-hidden="true" />
-              پنل مدیریت
+            <Link to="/telegram-link">
+              <Send className="size-4 text-muted-foreground" aria-hidden="true" />
+              اتصال تلگرام
             </Link>
           </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator className="bg-hairline" />
-        <DropdownMenuItem
-          onSelect={onSignOut}
-          className={`${ITEM_CLASS} text-rose focus:bg-rose/10 focus:text-rose`}
-        >
-          <LogOut className="size-4" aria-hidden="true" />
-          خروج از حساب
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger
+              className={`${ITEM_CLASS} data-[state=open]:bg-emerald-soft/50 [&>svg:last-child]:rotate-180 [&>svg:last-child]:text-muted-foreground`}
+            >
+              <LifeBuoy className="size-4 text-muted-foreground" aria-hidden="true" />
+              <span className="flex-1">{HELP_HUB_TITLE}</span>
+            </DropdownMenuSubTrigger>
+            <DropdownMenuPortal>
+              <DropdownMenuSubContent
+                sideOffset={6}
+                className="w-60 rounded-2xl border-hairline bg-surface p-1.5 text-right shadow-2xl"
+              >
+                {groups.map((group, index) => (
+                  <DropdownMenuGroup key={group.id} aria-label={group.title}>
+                    {index > 0 && <DropdownMenuSeparator className="bg-hairline" />}
+                    <DropdownMenuLabel className="px-2.5 pt-1.5 pb-0.5 text-[11px] font-semibold text-muted-foreground">
+                      {group.title}
+                    </DropdownMenuLabel>
+                    {index === 0 && showAssistant && (
+                      <DropdownMenuItem
+                        className={ITEM_CLASS}
+                        onSelect={() => setAssistantOpen(true)}
+                      >
+                        <MessageSquareText
+                          className="size-4 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        {HELP_ASSISTANT_ENTRY_TITLE}
+                      </DropdownMenuItem>
+                    )}
+                    {group.entries.map((entry) => {
+                      const Icon = HUB_ICONS[entry.icon];
+                      return (
+                        <DropdownMenuItem key={entry.id} asChild className={ITEM_CLASS}>
+                          <Link {...entry.desktop} data-testid={`help-hub-${entry.id}`}>
+                            <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+                            {entry.title}
+                          </Link>
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </DropdownMenuGroup>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuPortal>
+          </DropdownMenuSub>
+          {showAdmin && (
+            <DropdownMenuItem asChild className={ITEM_CLASS}>
+              <Link to="/admin">
+                <Settings className="size-4 text-muted-foreground" aria-hidden="true" />
+                پنل مدیریت
+              </Link>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator className="bg-hairline" />
+          <DropdownMenuItem
+            onSelect={onSignOut}
+            className={`${ITEM_CLASS} text-rose focus:bg-rose/10 focus:text-rose`}
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+            خروج از حساب
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <HelpAssistantDesktopSheet open={assistantOpen} onOpenChange={setAssistantOpen} />
+    </>
   );
 }

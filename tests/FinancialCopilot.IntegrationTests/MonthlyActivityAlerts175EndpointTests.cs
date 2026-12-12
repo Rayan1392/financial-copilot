@@ -148,6 +148,8 @@ public sealed class MonthlyActivityAlertsApiFactory : AiFacadeApiFactory
             ReplaceIngestionDbContext(services, _databaseName);
             services.RemoveAll<ITelegramIdentityLinkReader>();
             services.AddScoped<ITelegramIdentityLinkReader, LinkedTelegram>();
+            services.RemoveAll<FinancialCopilot.Application.Notifications.INotificationRecipientResolver>();
+            services.AddScoped<FinancialCopilot.Application.Notifications.INotificationRecipientResolver, LinkedTelegram>();
         });
     }
 
@@ -170,8 +172,13 @@ public sealed class MonthlyActivityAlertsApiFactory : AiFacadeApiFactory
         db.SaveChanges();
     }
 
-    private sealed class LinkedTelegram : ITelegramIdentityLinkReader
+    private sealed class LinkedTelegram : ITelegramIdentityLinkReader, FinancialCopilot.Application.Notifications.INotificationRecipientResolver
     {
+        public Task<IReadOnlyList<FinancialCopilot.Application.Notifications.MessengerNotificationRecipient>> ResolveAsync(
+            FinancialCopilot.Application.Notifications.NotificationActor actor, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FinancialCopilot.Application.Notifications.MessengerNotificationRecipient>>(
+                [new(FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram, 1)]);
+
         public Task<TelegramLinkView?> GetCurrentAsync(CurrentActor actor, CancellationToken cancellationToken) =>
             Task.FromResult<TelegramLinkView?>(new TelegramLinkView(1, 1, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
 

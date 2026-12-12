@@ -81,7 +81,7 @@ describe("sign-in form usability", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("روند فروش ماهانه و ترکیب محصولات")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "ورود به حساب" })).toBeInTheDocument();
-    const guide = screen.getByRole("link", { name: "راهنمای تحلیل و رصد بازار" });
+    const guide = screen.getByRole("link", { name: "نمونه پرسش‌ها و پاسخ‌ها" });
     expect(guide).toHaveAttribute("href", "/market-guide");
     expect(guide.closest("section")).toHaveAttribute("aria-labelledby", "intro-title");
     expect(guide.closest("form")).toBeNull();
@@ -104,7 +104,7 @@ describe("closed registration auth page", () => {
     expect(screen.getByLabelText("ایمیل")).toHaveAttribute("type", "email");
     expect(screen.getByLabelText("گذرواژه")).toHaveAttribute("type", "password");
     expect(screen.getByRole("button", { name: "ورود" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "راهنمای تحلیل و رصد بازار" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "نمونه پرسش‌ها و پاسخ‌ها" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "گذرواژه را فراموش کرده‌اید؟" })).toHaveAttribute(
       "href",
       "/forgot-password",

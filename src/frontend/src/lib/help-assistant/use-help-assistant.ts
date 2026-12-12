@@ -38,3 +38,9 @@ export function useHelpAssistantStatus() {
     starters: query.data?.starters ?? NO_STARTERS,
   };
 }
+
+/** Feature 203: whether the helper can be opened for this user (on, and signed in). */
+export function useHelpAssistantAvailable(): boolean {
+  const { scope, enabled } = useHelpAssistantStatus();
+  return enabled && !!scope;
+}

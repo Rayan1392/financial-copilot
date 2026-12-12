@@ -5,7 +5,10 @@ import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { APP_BAR_ICON_BUTTON } from "@/components/mobile/app-bar-styles";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { HELP_SUBTITLE, HELP_TITLE } from "@/lib/help-assistant/conversation";
-import { useHelpAssistantStatus } from "@/lib/help-assistant/use-help-assistant";
+import {
+  useHelpAssistantAvailable,
+  useHelpAssistantStatus,
+} from "@/lib/help-assistant/use-help-assistant";
 import { HelpAssistantConversation } from "./help-assistant-conversation";
 
 /**
@@ -13,7 +16,7 @@ import { HelpAssistantConversation } from "./help-assistant-conversation";
  * helper in a side panel. Hidden while the helper is off or the user is a guest.
  */
 export function HelpAssistantLauncher() {
-  const { scope, enabled, remainingToday, starters } = useHelpAssistantStatus();
+  const { scope, enabled } = useHelpAssistantStatus();
   const [open, setOpen] = useState(false);
   if (!enabled || !scope) return null;
   return (
@@ -27,22 +30,37 @@ export function HelpAssistantLauncher() {
         <ChatCircleText weight="duotone" className="size-5" aria-hidden="true" />
         راهنما
       </button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="left" dir="rtl" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <div className="border-b border-hairline py-3 pr-12 pl-4">
-            <SheetTitle className="text-base font-bold">{HELP_TITLE}</SheetTitle>
-            <SheetDescription className="text-xs">{HELP_SUBTITLE}</SheetDescription>
-          </div>
-          <HelpAssistantConversation
-            starters={starters}
-            channel="web"
-            scope={scope}
-            remainingToday={remainingToday}
-            onNavigate={() => setOpen(false)}
-          />
-        </SheetContent>
-      </Sheet>
+      <HelpAssistantDesktopSheet open={open} onOpenChange={setOpen} />
     </>
+  );
+}
+
+/** Feature 194 desktop side sheet; Feature 203 also opens it from the account menu. Renders nothing while unavailable. */
+export function HelpAssistantDesktopSheet({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { scope, enabled, remainingToday, starters } = useHelpAssistantStatus();
+  if (!enabled || !scope) return null;
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="left" dir="rtl" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        <div className="border-b border-hairline py-3 pr-12 pl-4">
+          <SheetTitle className="text-base font-bold">{HELP_TITLE}</SheetTitle>
+          <SheetDescription className="text-xs">{HELP_SUBTITLE}</SheetDescription>
+        </div>
+        <HelpAssistantConversation
+          starters={starters}
+          channel="web"
+          scope={scope}
+          remainingToday={remainingToday}
+          onNavigate={() => onOpenChange(false)}
+        />
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -51,9 +69,9 @@ export function HelpAssistantLauncher() {
  * bottom sheet.
  */
 export function HelpAssistantAppBarButton() {
-  const { scope, enabled, remainingToday, starters } = useHelpAssistantStatus();
+  const available = useHelpAssistantAvailable();
   const [open, setOpen] = useState(false);
-  if (!enabled || !scope) return null;
+  if (!available) return null;
   return (
     <>
       <button
@@ -64,23 +82,38 @@ export function HelpAssistantAppBarButton() {
       >
         <ChatCircleText weight="duotone" className="size-6" aria-hidden="true" />
       </button>
-      <BottomSheet
-        open={open}
-        onOpenChange={setOpen}
-        title={HELP_TITLE}
-        description={HELP_SUBTITLE}
-        fullHeight
-        autoFocus
-      >
-        <HelpAssistantConversation
-          starters={starters}
-          channel="mobile"
-          scope={scope}
-          remainingToday={remainingToday}
-          onNavigate={() => setOpen(false)}
-        />
-      </BottomSheet>
+      <HelpAssistantPhoneSheet open={open} onOpenChange={setOpen} />
     </>
+  );
+}
+
+/** Feature 194 phone bottom sheet; Feature 203 also opens it from `/m/account/help`. Renders nothing while unavailable. */
+export function HelpAssistantPhoneSheet({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { scope, enabled, remainingToday, starters } = useHelpAssistantStatus();
+  if (!enabled || !scope) return null;
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={HELP_TITLE}
+      description={HELP_SUBTITLE}
+      fullHeight
+      autoFocus
+    >
+      <HelpAssistantConversation
+        starters={starters}
+        channel="mobile"
+        scope={scope}
+        remainingToday={remainingToday}
+        onNavigate={() => onOpenChange(false)}
+      />
+    </BottomSheet>
   );
 }
 

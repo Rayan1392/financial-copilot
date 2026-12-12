@@ -137,6 +137,11 @@ public sealed class TelegramAccountLinkRow
     public DateTimeOffset LinkedAtUtc { get; set; }
     public DateTimeOffset LastVerifiedAtUtc { get; set; }
     public DateTimeOffset? RevokedAtUtc { get; set; }
+    /// <summary>
+    /// Feature 202: whether alerts go to this messenger. The first linked messenger starts on; one linked while another
+    /// is already linked starts off (OQ-504). Existing Telegram links are on.
+    /// </summary>
+    public bool NotificationsEnabled { get; set; } = true;
     public uint Version { get; set; }
 }
 

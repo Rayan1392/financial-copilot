@@ -7,22 +7,27 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace FinancialCopilot.API.Controllers;
 
 [ApiController]
-[Route("api/v1/telegram/assistant")]
+// Feature 202: api/v1/telegram/assistant and api/v1/bale/assistant (404 while Bale is off; no channel posts on Bale).
+[Route("api/v1/{messenger:regex(^(telegram|bale)$)}/assistant")]
 [Authorize(Policy = AuthorizationPolicies.ApiClientOnly)]
 [EnableRateLimiting(RateLimitPolicies.AuthenticatedActor)]
 public sealed class TelegramAssistantController(
-    ITelegramAiAssistantAdapter assistantAdapter,
+    FinancialCopilot.Application.Authentication.IMessengerServices<ITelegramAiAssistantAdapter> assistantAdapters,
+    FinancialCopilot.Application.Authentication.MessengerAvailability messengers,
     ITelegramChannelMonthlyReportHandler channelHandler,
     ITelegramChannelFinancialStatementHandler financialStatementHandler,
     FinancialCopilot.Application.Authentication.ICurrentActorContext actorContext) : ControllerBase
 {
     [HttpPost("updates")]
     public async Task<ActionResult<TelegramAssistantResult>> HandleUpdate(
+        string messenger,
         TelegramAssistantUpdateRequest request,
         CancellationToken cancellationToken)
     {
+        if (!messengers.TryResolve(messenger, out var platform)) return NotFound();
         if (request.Kind == TelegramAssistantUpdateKind.ChannelPost &&
-            (request.TelegramUserId != 0 || !string.Equals(request.ChatType, "channel", StringComparison.OrdinalIgnoreCase)))
+            (platform != FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram ||
+             request.TelegramUserId != 0 || !string.Equals(request.ChatType, "channel", StringComparison.OrdinalIgnoreCase)))
         {
             return BadRequest(new TelegramAssistantResult(
                 TelegramAssistantResultStatus.ValidationError, null, null, null, [],
@@ -49,7 +54,7 @@ public sealed class TelegramAssistantController(
         var result = request.Kind == TelegramAssistantUpdateKind.ChannelPost
             ? await financialStatementHandler.HandleIfRecognizedAsync(update, actorContext.Actor, cancellationToken)
                 ?? await channelHandler.HandleAsync(update, actorContext.Actor, cancellationToken)
-            : await assistantAdapter.HandleAsync(update, cancellationToken);
+            : await assistantAdapters.For(platform).HandleAsync(update, cancellationToken);
         return result.Status == TelegramAssistantResultStatus.ValidationError
             ? BadRequest(result)
             : Ok(result);

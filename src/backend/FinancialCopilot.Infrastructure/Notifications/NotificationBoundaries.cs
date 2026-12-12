@@ -1,6 +1,9 @@
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.Notifications;
 using FinancialCopilot.Billing.Contracts;
+using FinancialCopilot.Domain.Identity.Telegram;
+using FinancialCopilot.Infrastructure.Authentication.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCopilot.Infrastructure.Notifications;
 
@@ -36,19 +39,32 @@ public sealed class NotificationEntitlementPolicy(
     }
 }
 
+/// <summary>
+/// Feature 202: the actor's linked messengers whose alerts are on. Bale chats count only while the Bale bot is on.
+/// </summary>
 public sealed class NotificationRecipientResolver(
-    ITelegramIdentityLinkReader linkReader) : INotificationRecipientResolver
+    AuthDbContext authDbContext,
+    MessengerAvailability messengers) : INotificationRecipientResolver
 {
-    public async Task<TelegramNotificationRecipient?> ResolveTelegramAsync(
+    public async Task<IReadOnlyList<MessengerNotificationRecipient>> ResolveAsync(
         NotificationActor actor,
         CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<ActorType>(actor.ActorType, true, out var actorType) || actorType != ActorType.User)
-            return null;
-        var current = new CurrentActor(actorType, actor.ActorId, actor.TenantId,
-            AuthenticationMode.WebAppUser, UserId: actor.ActorId);
-        var link = await linkReader.GetCurrentAsync(current, cancellationToken);
-        return link is null ? null : new TelegramNotificationRecipient(link.TelegramChatId);
+            return [];
+        var links = await authDbContext.TelegramAccountLinks.AsNoTracking()
+            .Where(row => row.ActorId == actor.ActorId && row.TenantId == actor.TenantId &&
+                          row.RevokedAtUtc == null && row.NotificationsEnabled)
+            .Select(row => new { row.Platform, row.TelegramChatId })
+            .ToListAsync(cancellationToken);
+        return links
+            .Select(row => MessengerPlatforms.TryParse(row.Platform, out var platform)
+                ? new MessengerNotificationRecipient(platform, row.TelegramChatId)
+                : null)
+            .OfType<MessengerNotificationRecipient>()
+            .Where(recipient => messengers.IsEnabled(recipient.Platform))
+            .OrderBy(recipient => recipient.Platform)
+            .ToArray();
     }
 }
 

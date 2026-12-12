@@ -25,9 +25,14 @@ public sealed class TelegramMembershipService(
     TimeProvider timeProvider,
     ILogger<TelegramMembershipService> logger,
     IExpiryAwareWalletReadService? spendableWallets = null,
-    ISubscriptionPlanRepository? subscriptionPlans = null)
+    ISubscriptionPlanRepository? subscriptionPlans = null,
+    // Feature 202: the messenger whose channel this instance checks; Bale's instance gets Bale's link reader,
+    // membership provider and channel. The channel gift is per Sapio account, whichever messenger earned it.
+    MessengerPlatform platform = MessengerPlatform.Telegram)
     : ITelegramMembershipService, IDailyFreeAllowanceService, ITelegramChannelGiftService
 {
+    private readonly string platformValue = platform.ToStorage();
+
     private const string GiftOperationCode = "Telegram.ChannelGift";
     private const string GiftAllocationSource = "TelegramChannelGift";
     private const string GrantOperationCode = "Telegram.DailyFreeAllowance";
@@ -189,7 +194,7 @@ public sealed class TelegramMembershipService(
             return TelegramChannelGiftResult.None;
         }
 
-        var history = await LoadGiftHistoryAsync(link.TelegramUserId, cancellationToken);
+        var history = await LoadGiftHistoryAsync(account.Id, link.TelegramUserId, cancellationToken);
         var decision = TelegramChannelGiftPolicy.Decide(
             isVerifiedMember,
             history,
@@ -216,7 +221,7 @@ public sealed class TelegramMembershipService(
             GiftOperationCode,
             decision.Amount,
             policyVersion,
-            $"telegram-channel-gift:{link.TelegramUserId}:{kind}:{decision.PeriodKey}",
+            $"{platform.Key()}-channel-gift:{link.TelegramUserId}:{kind}:{decision.PeriodKey}",
             now,
             AuditDescription: decision.Kind == TelegramChannelGiftKind.Welcome
                 ? "Telegram channel membership welcome gift."
@@ -227,6 +232,7 @@ public sealed class TelegramMembershipService(
         var giftRow = new TelegramChannelGiftGrantRow
         {
             Id = Guid.NewGuid(),
+            Platform = platformValue,
             TelegramUserId = link.TelegramUserId,
             GiftKind = kind,
             PeriodKey = decision.PeriodKey,
@@ -304,12 +310,18 @@ public sealed class TelegramMembershipService(
         }
     }
 
+    /// <summary>
+    /// Feature 202: gifts already given to this Sapio account on any messenger, or to this messenger user on any
+    /// account, so linking a second messenger (or relinking) never earns a second welcome or monthly gift.
+    /// </summary>
     private async Task<IReadOnlyCollection<TelegramChannelGiftHistoryItem>> LoadGiftHistoryAsync(
+        Guid customerAccountId,
         long telegramUserId,
         CancellationToken cancellationToken)
     {
         var rows = await billingDbContext.TelegramChannelGiftGrants.AsNoTracking()
-            .Where(row => row.TelegramUserId == telegramUserId)
+            .Where(row => row.CustomerAccountId == customerAccountId ||
+                (row.Platform == platformValue && row.TelegramUserId == telegramUserId))
             .Select(row => new { row.GiftKind, row.MonthKey })
             .ToListAsync(cancellationToken);
         return rows
@@ -348,7 +360,9 @@ public sealed class TelegramMembershipService(
         {
             var monthKey = TehranPersianMonth.Containing(timeProvider.GetUtcNow()).Key;
             giftReceivedThisMonth = await billingDbContext.TelegramChannelGiftGrants.AsNoTracking()
-                .AnyAsync(row => row.TelegramUserId == link.TelegramUserId && row.MonthKey == monthKey, cancellationToken);
+                .AnyAsync(row => row.MonthKey == monthKey &&
+                    (row.CustomerAccountId == account.Id ||
+                     row.Platform == platformValue && row.TelegramUserId == link.TelegramUserId), cancellationToken);
         }
 
         var wallet = spendableWallets is null
@@ -521,7 +535,7 @@ public sealed class TelegramMembershipService(
         CancellationToken cancellationToken)
     {
         var previous = await authDbContext.TelegramChannelMembershipVerifications
-            .Where(row => row.ActorId == actorId && row.TenantId == tenantId && row.ChannelId == channelId && row.IsLatest)
+            .Where(row => row.Platform == platformValue && row.ActorId == actorId && row.TenantId == tenantId && row.ChannelId == channelId && row.IsLatest)
             .ToListAsync(cancellationToken);
         foreach (var row in previous)
         {
@@ -531,6 +545,7 @@ public sealed class TelegramMembershipService(
         authDbContext.TelegramChannelMembershipVerifications.Add(new TelegramChannelMembershipVerificationRow
         {
             Id = Guid.NewGuid(),
+            Platform = platformValue,
             ActorId = actorId,
             TenantId = tenantId,
             TelegramUserId = telegramUserId,
@@ -555,6 +570,7 @@ public sealed class TelegramMembershipService(
         var channelId = RequireChannelId();
         var row = await authDbContext.TelegramChannelMembershipVerifications.AsNoTracking()
             .SingleOrDefaultAsync(candidate =>
+                candidate.Platform == platformValue &&
                 candidate.ActorId == actorId &&
                 candidate.TenantId == tenantId &&
                 candidate.ChannelId == channelId &&
@@ -683,6 +699,7 @@ public sealed class TelegramMembershipService(
         CancellationToken cancellationToken) =>
         await authDbContext.Set<TelegramAccountLinkRow>().AsNoTracking()
             .SingleOrDefaultAsync(row =>
+                row.Platform == platformValue &&
                 row.ActorId == actorId &&
                 row.TenantId == tenantId &&
                 row.RevokedAtUtc == null,
@@ -698,7 +715,8 @@ public sealed class TelegramMembershipService(
         CancellationToken cancellationToken)
     {
         var row = await authDbContext.TelegramMembershipRevalidations.SingleOrDefaultAsync(
-            candidate => candidate.ActorId == actorId &&
+            candidate => candidate.Platform == platformValue &&
+                candidate.ActorId == actorId &&
                 candidate.TenantId == tenantId &&
                 candidate.ChannelId == channelId,
             cancellationToken);
@@ -707,6 +725,7 @@ public sealed class TelegramMembershipService(
             authDbContext.TelegramMembershipRevalidations.Add(new TelegramMembershipRevalidationRow
             {
                 Id = Guid.NewGuid(),
+                Platform = platformValue,
                 ActorId = actorId,
                 TenantId = tenantId,
                 TelegramUserId = telegramUserId,
@@ -762,8 +781,9 @@ public sealed class TelegramMembershipService(
         return status.IsEligible() ? [recheck] : [join, recheck];
     }
 
-    private static string? BuildJoinUrl(string channelId)
+    private string? BuildJoinUrl(string channelId)
     {
+        var host = platform == MessengerPlatform.Bale ? "https://ble.ir" : "https://t.me";
         var value = channelId.Trim();
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -772,13 +792,13 @@ public sealed class TelegramMembershipService(
 
         if (value.StartsWith("@", StringComparison.Ordinal))
         {
-            return $"https://t.me/{value[1..]}";
+            return $"{host}/{value[1..]}";
         }
 
         return value.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
             value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                 ? value
-                : $"https://t.me/{value.TrimStart('+')}";
+                : $"{host}/{value.TrimStart('+')}";
     }
 
     // Feature 185: the day boundary has one owner, shared with the fund fair-use limit.

@@ -624,6 +624,9 @@ namespace FinancialCopilot.Infrastructure.Authentication.Persistence.Migrations
                     b.Property<DateTimeOffset>("LinkedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("NotificationsEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Platform")
                         .IsRequired()
                         .HasMaxLength(16)

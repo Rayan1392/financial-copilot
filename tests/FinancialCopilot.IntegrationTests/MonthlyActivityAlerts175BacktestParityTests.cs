@@ -225,8 +225,12 @@ public sealed class MonthlyActivityAlerts175BacktestParityTests(PostgreSqlIntegr
             Task.FromResult(AlertChargeResult.InsufficientCredits);
     }
 
-    private sealed class NoTelegram : ITelegramIdentityLinkReader
+    private sealed class NoTelegram : ITelegramIdentityLinkReader, FinancialCopilot.Application.Notifications.INotificationRecipientResolver
     {
+        public Task<IReadOnlyList<FinancialCopilot.Application.Notifications.MessengerNotificationRecipient>> ResolveAsync(
+            FinancialCopilot.Application.Notifications.NotificationActor actor, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FinancialCopilot.Application.Notifications.MessengerNotificationRecipient>>([]);
+
         public Task<TelegramLinkView?> GetCurrentAsync(CurrentActor actor, CancellationToken cancellationToken) =>
             Task.FromResult<TelegramLinkView?>(null);
 

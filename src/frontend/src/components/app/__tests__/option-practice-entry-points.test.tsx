@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
@@ -38,6 +38,8 @@ const { AccountMenu } = await import("../account-menu");
 const { OptionPracticeGuideLink } = await import("../option-practice/option-practice-guide-link");
 const { Route: accountRoute } = await import("@/routes/m.account.index");
 const MobileAccount = accountRoute.options.component!;
+const { Route: helpRoute } = await import("@/routes/m.account.help");
+const MobileHelpHub = helpRoute.options.component!;
 
 async function show(content: ReactNode) {
   const router = createRouter({
@@ -64,6 +66,11 @@ const menu = (showPractice?: boolean) => (
 );
 const openMenu = () =>
   fireEvent.keyDown(screen.getByRole("button", { name: /منوی حساب/ }), { key: "Enter" });
+// Feature 203: the practice sits in the «راهنما و پشتیبانی» sub-menu.
+const openHelpSubMenu = async () =>
+  fireEvent.keyDown(await screen.findByRole("menuitem", { name: "راهنما و پشتیبانی" }), {
+    key: "ArrowLeft",
+  });
 
 beforeEach(() => {
   state.signedIn = true;
@@ -74,13 +81,20 @@ describe("entry points while the practice is on", () => {
   it("is in the account menu", async () => {
     await show(menu(true));
     openMenu();
+    await openHelpSubMenu();
     const item = await screen.findByRole("menuitem", { name: "تمرین اختیار معامله" });
     expect(item).toHaveAttribute("href", "/option-practice");
   });
 
-  it("is on the phone's account page", async () => {
+  it("is on the phone's «راهنما و پشتیبانی» page, not on the account page", async () => {
     await show(<MobileAccount />);
-    const link = await screen.findByRole("link", { name: "تمرین اختیار معامله" });
+    await vi.waitFor(() =>
+      expect(screen.getByRole("link", { name: /راهنما و پشتیبانی/ })).toBeTruthy(),
+    );
+    expect(screen.queryByRole("link", { name: "تمرین اختیار معامله" })).toBeNull();
+    cleanup();
+    await show(<MobileHelpHub />);
+    const link = await screen.findByRole("link", { name: /تمرین اختیار معامله/ });
     expect(link).toHaveAttribute("href", "/m/option-practice");
   });
 
@@ -107,13 +121,16 @@ describe.each([
       <>
         {menu()}
         <MobileAccount />
+        <MobileHelpHub />
         <OptionPracticeGuideLink />
       </>,
     );
     await vi.waitFor(() => expect(state.availability).toHaveBeenCalled());
-    expect(screen.queryByRole("link", { name: "تمرین اختیار معامله" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /تمرین اختیار معامله/ })).toBeNull();
     openMenu();
     expect(await screen.findByRole("menuitem", { name: "پروفایل حساب" })).toBeTruthy();
+    await openHelpSubMenu();
+    expect(await screen.findByRole("menuitem", { name: "راهنمای ساپیو" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "تمرین اختیار معامله" })).toBeNull();
   });
 });

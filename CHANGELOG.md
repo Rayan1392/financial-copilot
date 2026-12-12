@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.101.0] - 2026-12-12
+
 ### Added
 
 - ساپیو حالا در پیام‌رسان بله هم هست: در بازوی ‎@SapioBot همان پرسش‌های سایت را بفرستید، اعتبار رایگان روزانه و هدیهٔ عضویت در کانال ‎@sapioai را بگیرید و هشدارهای کدال را در بله دریافت کنید. حساب را از صفحهٔ تازهٔ «اتصال به پیام‌رسان‌ها» با یک کد کوتاه به بله وصل کنید؛ اگر تلگرام و بله هر دو وصل باشند، در همان صفحه انتخاب می‌کنید هشدارها به کدام‌یک برود. خود ساپیو هم داخل بله با دکمهٔ «باز کردن ساپیو» باز می‌شود و حساب وصل‌شده خودکار وارد می‌شود. راهنمای کامل در «راهنمای ساپیو».
@@ -1409,7 +1411,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.100.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.101.0...develop
+[1.101.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.100.0...v1.101.0
 [1.100.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.99.0...v1.100.0
 [1.99.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.98.0...v1.99.0
 [1.98.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.97.0...v1.98.0

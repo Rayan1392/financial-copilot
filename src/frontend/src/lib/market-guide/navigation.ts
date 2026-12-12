@@ -31,7 +31,7 @@ export function guideDestination(action: GuideAction, source: GuideSource) {
     case "events":
       return { to: "/followed-symbols", search: { tab: "events" } } as const;
     case "telegram":
-      return { to: "/telegram-link" } as const;
+      return { to: "/messengers" } as const;
     case "support":
       return { to: mobile ? "/m/account/messages" : "/messages" } as const;
     case "options-guide":

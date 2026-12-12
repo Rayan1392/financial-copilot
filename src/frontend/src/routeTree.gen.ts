@@ -44,6 +44,7 @@ import { Route as AppTopUpRouteImport } from './routes/_app.top-up'
 import { Route as AppTelegramLinkRouteImport } from './routes/_app.telegram-link'
 import { Route as AppProfileRouteImport } from './routes/_app.profile'
 import { Route as AppOptionPracticeRouteImport } from './routes/_app.option-practice'
+import { Route as AppMessengersRouteImport } from './routes/_app.messengers'
 import { Route as AppMessagesRouteImport } from './routes/_app.messages'
 import { Route as AppGetCompanyIdRouteImport } from './routes/_app.getCompanyId'
 import { Route as AppFollowedSymbolsRouteImport } from './routes/_app.followed-symbols'
@@ -247,6 +248,11 @@ const AppOptionPracticeRoute = AppOptionPracticeRouteImport.update({
   path: '/option-practice',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMessengersRoute = AppMessengersRouteImport.update({
+  id: '/messengers',
+  path: '/messengers',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMessagesRoute = AppMessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
@@ -424,6 +430,7 @@ export interface FileRoutesByFullPath {
   '/followed-symbols': typeof AppFollowedSymbolsRoute
   '/getCompanyId': typeof AppGetCompanyIdRoute
   '/messages': typeof AppMessagesRoute
+  '/messengers': typeof AppMessengersRoute
   '/option-practice': typeof AppOptionPracticeRoute
   '/profile': typeof AppProfileRoute
   '/telegram-link': typeof AppTelegramLinkRoute
@@ -487,6 +494,7 @@ export interface FileRoutesByTo {
   '/followed-symbols': typeof AppFollowedSymbolsRoute
   '/getCompanyId': typeof AppGetCompanyIdRoute
   '/messages': typeof AppMessagesRoute
+  '/messengers': typeof AppMessengersRoute
   '/option-practice': typeof AppOptionPracticeRoute
   '/profile': typeof AppProfileRoute
   '/telegram-link': typeof AppTelegramLinkRoute
@@ -553,6 +561,7 @@ export interface FileRoutesById {
   '/_app/followed-symbols': typeof AppFollowedSymbolsRoute
   '/_app/getCompanyId': typeof AppGetCompanyIdRoute
   '/_app/messages': typeof AppMessagesRoute
+  '/_app/messengers': typeof AppMessengersRoute
   '/_app/option-practice': typeof AppOptionPracticeRoute
   '/_app/profile': typeof AppProfileRoute
   '/_app/telegram-link': typeof AppTelegramLinkRoute
@@ -619,6 +628,7 @@ export interface FileRouteTypes {
     | '/followed-symbols'
     | '/getCompanyId'
     | '/messages'
+    | '/messengers'
     | '/option-practice'
     | '/profile'
     | '/telegram-link'
@@ -682,6 +692,7 @@ export interface FileRouteTypes {
     | '/followed-symbols'
     | '/getCompanyId'
     | '/messages'
+    | '/messengers'
     | '/option-practice'
     | '/profile'
     | '/telegram-link'
@@ -747,6 +758,7 @@ export interface FileRouteTypes {
     | '/_app/followed-symbols'
     | '/_app/getCompanyId'
     | '/_app/messages'
+    | '/_app/messengers'
     | '/_app/option-practice'
     | '/_app/profile'
     | '/_app/telegram-link'
@@ -1070,6 +1082,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOptionPracticeRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/messengers': {
+      id: '/_app/messengers'
+      path: '/messengers'
+      fullPath: '/messengers'
+      preLoaderRoute: typeof AppMessengersRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/messages': {
       id: '/_app/messages'
       path: '/messages'
@@ -1276,6 +1295,7 @@ interface AppRouteChildren {
   AppFollowedSymbolsRoute: typeof AppFollowedSymbolsRoute
   AppGetCompanyIdRoute: typeof AppGetCompanyIdRoute
   AppMessagesRoute: typeof AppMessagesRoute
+  AppMessengersRoute: typeof AppMessengersRoute
   AppOptionPracticeRoute: typeof AppOptionPracticeRoute
   AppProfileRoute: typeof AppProfileRoute
   AppTelegramLinkRoute: typeof AppTelegramLinkRoute
@@ -1291,6 +1311,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppFollowedSymbolsRoute: AppFollowedSymbolsRoute,
   AppGetCompanyIdRoute: AppGetCompanyIdRoute,
   AppMessagesRoute: AppMessagesRoute,
+  AppMessengersRoute: AppMessengersRoute,
   AppOptionPracticeRoute: AppOptionPracticeRoute,
   AppProfileRoute: AppProfileRoute,
   AppTelegramLinkRoute: AppTelegramLinkRoute,

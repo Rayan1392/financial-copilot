@@ -1,5 +1,6 @@
 using System.Text;
 using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.Authentication.TelegramMiniApp;
 using FinancialCopilot.Application.OptionPractice;
 
@@ -16,12 +17,16 @@ public sealed class ProductGuideDocument : IProductGuideDocument
     private readonly IAskableQuestionCatalog catalog;
     private readonly OptionPracticeOptions? optionPractice;
     private readonly TelegramMiniAppPolicy? telegramMiniApp;
+    private readonly MessengerAvailability? messengers;
+    private readonly TelegramMiniAppPolicy? baleMiniApp;
 
     public ProductGuideDocument(
         IAskableQuestionCatalog catalog,
         OptionPracticeOptions? optionPractice = null,
-        TelegramMiniAppPolicy? telegramMiniApp = null)
-        : this(ProductGuideContent.Sections, catalog, optionPractice, telegramMiniApp)
+        TelegramMiniAppPolicy? telegramMiniApp = null,
+        MessengerAvailability? messengers = null,
+        TelegramMiniAppPolicy? baleMiniApp = null)
+        : this(ProductGuideContent.Sections, catalog, optionPractice, telegramMiniApp, messengers, baleMiniApp)
     {
     }
 
@@ -30,7 +35,9 @@ public sealed class ProductGuideDocument : IProductGuideDocument
         IReadOnlyList<ProductGuideSection> sections,
         IAskableQuestionCatalog catalog,
         OptionPracticeOptions? optionPractice = null,
-        TelegramMiniAppPolicy? telegramMiniApp = null)
+        TelegramMiniAppPolicy? telegramMiniApp = null,
+        MessengerAvailability? messengers = null,
+        TelegramMiniAppPolicy? baleMiniApp = null)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var section in sections)
@@ -43,6 +50,8 @@ public sealed class ProductGuideDocument : IProductGuideDocument
         this.catalog = catalog;
         this.optionPractice = optionPractice;
         this.telegramMiniApp = telegramMiniApp;
+        this.messengers = messengers;
+        this.baleMiniApp = baleMiniApp;
     }
 
     public ProductGuideView Read()
@@ -60,6 +69,8 @@ public sealed class ProductGuideDocument : IProductGuideDocument
     {
         ProductGuideSectionGate.OptionPractice => optionPractice?.Enabled == true,
         ProductGuideSectionGate.TelegramMiniApp => telegramMiniApp?.Enabled == true,
+        ProductGuideSectionGate.Bale => messengers?.BaleEnabled == true,
+        ProductGuideSectionGate.BaleMiniApp => baleMiniApp?.Enabled == true,
         _ => true
     };
 

@@ -42,7 +42,7 @@ const primary = `${control} bg-primary text-primary-foreground hover:brightness-
 const workflowLabels = {
   watchlist: "باز کردن دیده‌بان",
   events: "باز کردن رویدادهای دیده‌بان",
-  telegram: "باز کردن اتصال تلگرام",
+  telegram: "باز کردن اتصال به پیام‌رسان‌ها",
   support: "باز کردن پیام‌ها",
   "options-guide": "باز کردن راهنمای اختیار معامله",
   "funds-guide": "باز کردن راهنمای انواع صندوق‌ها",
@@ -270,8 +270,8 @@ function MarketGuide({
               )}
               {example.action === "telegram" && (
                 <p className="mt-4 rounded-xl border border-border p-3 text-sm leading-7 text-muted-foreground">
-                  در «اتصال تلگرام» حساب را به ربات ساپیو متصل کنید. سپس همین پرسش را در گفت‌وگوی
-                  ربات بفرستید.
+                  در «اتصال به پیام‌رسان‌ها» حساب را به ربات تلگرام یا بازوی بله ساپیو متصل کنید.
+                  سپس همین پرسش را در گفت‌وگوی ربات یا بازو بفرستید.
                 </p>
               )}
             </article>

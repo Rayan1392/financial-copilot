@@ -112,8 +112,8 @@ export function MonthlyActivityAlertSettings({
         وقتی گزارش ماهانهٔ یک شرکت تغییر بزرگی در مبلغ فروش یا مقدار تولید نشان بدهد، یا محصول جدیدی
         در آن دیده شود،{" "}
         {inAppDelivery
-          ? "یک پیام در بخش «پیام‌ها»ی برنامه برایتان می‌آید؛ اگر تلگرام را وصل کرده باشید همان پیام در تلگرام هم فرستاده می‌شود."
-          : "یک پیام در تلگرام برایتان فرستاده می‌شود."}
+          ? "یک پیام در بخش «پیام‌ها»ی برنامه برایتان می‌آید؛ اگر تلگرام یا بله را وصل کرده باشید همان پیام آنجا هم فرستاده می‌شود."
+          : "یک پیام در تلگرام یا بله برایتان فرستاده می‌شود."}
       </p>
 
       {failure && (
@@ -142,9 +142,9 @@ export function MonthlyActivityAlertSettings({
         <div className="mt-4 space-y-5">
           {needsTelegram && !current.telegramLinked && (
             <p className="rounded-xl border border-dashed border-hairline px-4 py-3 text-sm leading-7 text-muted-foreground">
-              این هشدار در تلگرام فرستاده می‌شود. ابتدا{" "}
-              <Link to="/telegram-link" className="text-emerald underline">
-                حساب تلگرام خود را وصل کنید
+              این هشدار در تلگرام یا بله فرستاده می‌شود. ابتدا{" "}
+              <Link to="/messengers" className="text-emerald underline">
+                حساب تلگرام یا بله خود را وصل کنید
               </Link>
               .
             </p>
@@ -161,8 +161,11 @@ export function MonthlyActivityAlertSettings({
           </label>
           {inAppDelivery && !current.telegramLinked && (
             <p className="text-xs leading-6 text-muted-foreground">
-              تلگرام وصل نیست؛ پیام فقط در «پیام‌ها» می‌آید. برای دریافت در تلگرام هم، حساب تلگرام
-              خود را وصل کنید.
+              پیام‌رسانی وصل نیست؛ پیام فقط در «پیام‌ها» می‌آید. برای دریافت در تلگرام یا بله هم،{" "}
+              <Link to="/messengers" className="text-emerald underline">
+                آن را وصل کنید
+              </Link>
+              .
             </p>
           )}
 
@@ -258,7 +261,7 @@ export function MonthlyActivityAlertSettings({
             </strong>{" "}
             است و{" "}
             {inAppDelivery
-              ? "هنگام ثبت پیام در «پیام‌ها» کسر می‌شود؛ ارسال در تلگرام رایگان است."
+              ? "هنگام ثبت پیام در «پیام‌ها» کسر می‌شود؛ ارسال در تلگرام و بله رایگان است."
               : "فقط پس از رسیدن پیام کسر می‌شود."}
           </p>
         </div>

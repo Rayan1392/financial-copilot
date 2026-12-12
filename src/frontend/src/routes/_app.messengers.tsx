@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MESSENGERS_TITLE } from "@/lib/messengers/wording";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { BellRing, Bot, CheckCircle2, Copy, ExternalLink, Sparkles } from "lucide-react";
@@ -30,8 +31,6 @@ import { Switch } from "@/components/ui/switch";
 import { formatNumber } from "@/lib/format/persian";
 import { useTelegramMiniAppEnabled } from "@/lib/telegram-mini-app/telegram-mini-app";
 import { useBaleMiniAppEnabled } from "@/lib/messenger-mini-app/bale-mini-app";
-
-export const MESSENGERS_TITLE = "اتصال به پیام‌رسان‌ها";
 
 export const Route = createFileRoute("/_app/messengers")({
   head: () => ({ meta: [{ title: `${MESSENGERS_TITLE} — ساپیو - دستیار هوشمند بازار` }] }),

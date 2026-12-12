@@ -36,6 +36,20 @@ McpServer                           host: bearer auth, limits, quota, audit, kil
 Every market answer carries `asOf` (trading date, Jalali, session state, reason in English and Persian) and
 `units.money = IRR`. Money is in **rials**.
 
+## Tools (phase 2, Codal / Noavaran, data class `licensed-noavaran`)
+
+Each wraps the chat card of the same question, so the numbers equal Sapio's chat answer. The answer envelope is
+`{ error, source, dataSourceClass, moneyUnit, data, suggestions }`; `data` is the chat card payload. Mind `moneyUnit`:
+shareholder cards are in **tomans (IRT)**, fund cards in **rials (IRR)**. A client sees these tools only when its profile
+allows `licensed-noavaran` (`noavaran-demo` and `internal-test` do); otherwise a call answers `forbidden_data_class`.
+
+| Tool | Does |
+|---|---|
+| `get_major_shareholders` | Holders ≥ 1% of a share and changes over latest / d7 / d30 / d90 (F182) |
+| `get_holder_holdings` | Reverse: shares a holder (name or part of it) holds ≥ 1% of (change 182 holder-holdings) |
+| `get_fund_portfolio` | A fund's monthly portfolio (latest or `1405/08` / `آبان`), holdings paged (F179) |
+| `get_fund_holders` | Reverse: funds holding / entering / leaving / buying / selling a share over 1–6 months (F180) |
+
 ### Market Filter Expression
 
 Fields: `close last open high low yclose close_pct last_pct volume value trades`. Lag: `close_pct[1]` (yesterday).
@@ -87,7 +101,18 @@ ALTER ROLE sapio_mcp_reader SET default_transaction_read_only = on;
 ALTER ROLE sapio_mcp_reader SET statement_timeout = '10s';
 ```
 
-Then in `.env`:
+Phase 2 (Codal / Noavaran tools) adds these grants; run once after the phase-2 release (the list is owned by
+`McpReadGrants` and the integration test grants exactly it):
+
+```sql
+GRANT SELECT ON "Companies", "MajorShareholderSnapshots", "MajorShareholderHoldings", "MajorShareholderSyncRuns",
+  "InvestmentFunds", "FundPortfolioReports", "FundEquityPositionSnapshots", "FundEquityPeriodActivities",
+  "FundBankDepositPositions", "FundPortfolioExtractionIssues", "FundPortfolioGovernedMappings" TO sapio_mcp_reader;
+```
+
+A missing grant shows as `internal_error` on a tool and `permission denied for table …` in `docker compose logs mcp`.
+
+Then in `.env` (use a hex-only password: `$`, `%`, `;` or quotes break the connection string):
 `DATA_TOOLS_MCP_READ_CONNECTION_STRING=Host=postgres;Port=5432;Database=financial_copilot;Username=sapio_mcp_reader;Password=…;Maximum Pool Size=10`.
 The client store and audit use the main connection (they write). The API applies the `Feature204McpClients` migration;
 start `mcp` after the API is healthy.

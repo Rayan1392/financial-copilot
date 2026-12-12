@@ -129,7 +129,8 @@ public sealed class DataTools204PostgreSqlTests(DataTools204PostgreSqlFixture fi
 
         var list = await ResultAsync(await client.SendAsync(Rpc("tools/list", new JsonObject(), token)));
         var names = list["tools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>()).Order().ToArray();
-        Assert.Equal(["describe_filter_language", "get_daily_bars", "get_market_day", "screen_market", "search_symbols"], names);
+        Assert.Equal(["describe_filter_language", "get_daily_bars", "get_fund_holders", "get_fund_portfolio", "get_holder_holdings",
+            "get_major_shareholders", "get_market_day", "screen_market", "search_symbols"], names);
 
         var screen = await ResultAsync(await client.SendAsync(Rpc("tools/call", new JsonObject
         {
@@ -179,14 +180,91 @@ public sealed class DataTools204PostgreSqlTests(DataTools204PostgreSqlFixture fi
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready")).StatusCode);
     }
 
-    private static async Task<WebApplication> StartHostAsync(string connectionString, bool enabled)
+    /// <summary>
+    /// Phase 2 AC-7: every Codal tool runs end to end through the MCP host on the read-only role with exactly the
+    /// grants of the runbook (docs/sapio-data-tools-mcp.md), and answers with a typed refusal on empty data, never
+    /// internal_error. A missing grant would surface as internal_error (permission denied).
+    /// </summary>
+    [SkippableFact]
+    public async Task Codal_tools_run_on_the_read_only_role_and_refuse_with_typed_codes()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await SeedMarketAsync(database.ConnectionString);
+        string token;
+        await using (var context = Tools(database.ConnectionString))
+        {
+            var created = await new McpClientAdministration(new EfMcpClientStore(context), TimeProvider.System)
+                .CreateAsync(new CreateMcpClientRequest("codal", McpProfiles.NoavaranDemo, RequestsPerMinute: 100), "owner",
+                    CancellationToken.None);
+            token = created.Token!;
+        }
+
+        var readOnly = await CreateReadOnlyRoleAsync(database.ConnectionString);
+        await using var app = await StartHostAsync(database.ConnectionString, enabled: true, readConnectionString: readOnly);
+        using var client = app.GetTestClient();
+
+        async Task<string> CallAsync(string tool, JsonObject arguments)
+        {
+            var result = await ResultAsync(await client.SendAsync(Rpc("tools/call", new JsonObject
+            {
+                ["name"] = tool,
+                ["arguments"] = arguments
+            }, token)));
+            Assert.True(result["isError"]?.GetValue<bool>() == true, result.ToJsonString());
+            var text = result["content"]![0]!["text"]!.GetValue<string>();
+            Assert.DoesNotContain("internal_error", text, StringComparison.Ordinal);
+            return text;
+        }
+
+        Assert.StartsWith("[not_found]", await CallAsync("get_major_shareholders", new JsonObject { ["symbol"] = "ناموجود" }), StringComparison.Ordinal);
+        Assert.StartsWith("[bad_window]", await CallAsync("get_major_shareholders", new JsonObject { ["symbol"] = "الف", ["window"] = "d5" }), StringComparison.Ordinal);
+        Assert.StartsWith("[no_data]", await CallAsync("get_holder_holdings", new JsonObject { ["holder"] = "صندوق بازنشستگی" }), StringComparison.Ordinal);
+        Assert.StartsWith("[not_found]", await CallAsync("get_fund_portfolio", new JsonObject { ["fund"] = "اطلس" }), StringComparison.Ordinal);
+        var holders = await CallAsync("get_fund_holders", new JsonObject { ["symbol"] = "الف" });
+        Assert.True(holders.StartsWith("[not_found]", StringComparison.Ordinal) || holders.StartsWith("[no_data]", StringComparison.Ordinal), holders);
+
+        // The read-only role cannot write.
+        await using var connection = new NpgsqlConnection(readOnly);
+        await connection.OpenAsync();
+        await using var write = new NpgsqlCommand("DELETE FROM \"TradingInstruments\"", connection);
+        await Assert.ThrowsAsync<PostgresException>(() => write.ExecuteNonQueryAsync());
+    }
+
+    /// <summary>The runbook's role and grants (docs/sapio-data-tools-mcp.md), on a per-test role name.</summary>
+    private static async Task<string> CreateReadOnlyRoleAsync(string connectionString)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        var role = "mcp_reader_" + Guid.NewGuid().ToString("N")[..12];
+        const string password = "readonlytest";
+        await using (var connection = new NpgsqlConnection(connectionString))
+        {
+            await connection.OpenAsync();
+            var tables = string.Join(", ", McpReadGrants.Tables.Select(table => $"\"{table}\""));
+            var sql = $"""
+                CREATE ROLE {role} LOGIN PASSWORD '{password}';
+                GRANT CONNECT ON DATABASE "{builder.Database}" TO {role};
+                GRANT USAGE ON SCHEMA public TO {role};
+                GRANT SELECT ON {tables} TO {role};
+                ALTER ROLE {role} SET default_transaction_read_only = on;
+                """;
+            await using var command = new NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        builder.Username = role;
+        builder.Password = password;
+        return builder.ConnectionString;
+    }
+
+    private static async Task<WebApplication> StartHostAsync(string connectionString, bool enabled, string? readConnectionString = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:FinancialCopilot"] = connectionString,
-            ["DataTools:Mcp:Enabled"] = enabled ? "true" : "false"
+            ["DataTools:Mcp:Enabled"] = enabled ? "true" : "false",
+            ["DataTools:Mcp:ReadConnectionString"] = readConnectionString
         });
         builder.Services.AddSingleton<TimeProvider>(new FixedTime(Now));
         SapioMcpHost.Configure(builder);

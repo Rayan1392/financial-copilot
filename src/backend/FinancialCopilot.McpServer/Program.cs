@@ -60,7 +60,8 @@ public static class SapioMcpHost
         // A resolver is required once the options are frozen by the first serialization (MCP tool results).
         var serializer = new JsonSerializerOptions(JsonSerializerDefaults.Web) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
         // Registered as factories so the SDK knows which parameters are services (it collects every McpServerTool/Resource).
-        foreach (var descriptor in DataToolCatalog.Phase1)
+        services.AddSapioCodalReaders(read);
+        foreach (var descriptor in DataToolCatalog.All)
             services.AddSingleton(provider => SapioMcpTools.Create(descriptor, serializer, provider));
         services.AddSingleton(provider => FilterLanguageResource(serializer, provider));
         services.AddMcpServer(options =>
@@ -75,11 +76,25 @@ public static class SapioMcpHost
                     "Sapio's Tehran market data tools. Money is in rials. Every market answer states its as-of trading day " +
                     "and why; repeat that date to the user. Use describe_filter_language before writing a screen_market " +
                     "expression; use close_pct (closing price) unless the user asks for the last price (last_pct). " +
-                    "Private pilot: do not share the data outside the pilot.";
+                    "Codal/Noavaran tools (shareholders, fund portfolios) return the same figures as Sapio's chat; mind each " +
+                    "answer's moneyUnit (IRR rials or IRT tomans). Private pilot: do not share the data outside the pilot.";
             })
             .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
-            .WithRequestFilters(filters => filters.AddCallToolFilter(next => (context, cancellationToken) =>
-                context.Services!.GetRequiredService<ToolCallGuard>().Wrap(next)(context, cancellationToken)));
+            .WithRequestFilters(filters =>
+            {
+                filters.AddCallToolFilter(next => (context, cancellationToken) =>
+                    context.Services!.GetRequiredService<ToolCallGuard>().Wrap(next)(context, cancellationToken));
+                // A client sees only the tools of the data classes its profile allows (design §9).
+                filters.AddListToolsFilter(next => async (context, cancellationToken) =>
+                {
+                    var result = await next(context, cancellationToken);
+                    var profile = context.User?.FindFirst(McpClaims.Profile)?.Value;
+                    result.Tools = result.Tools
+                        .Where(tool => DataToolCatalog.Find(tool.Name) is { } descriptor && McpProfiles.Allows(profile, descriptor.DataSource))
+                        .ToList();
+                    return result;
+                });
+            });
     }
 
     public static void Map(WebApplication app)

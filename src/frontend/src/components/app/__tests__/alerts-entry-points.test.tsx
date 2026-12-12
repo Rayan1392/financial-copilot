@@ -42,7 +42,8 @@ vi.mock("@/integrations/financial-copilot/monthly-activity-alerts", async (impor
   updateMyMonthlyActivityAlert: () => Promise.reject(new Error("not used")),
 }));
 vi.mock("@/integrations/financial-copilot/telegram-link", () => ({
-  getTelegramLink: () => state.telegramLink(),
+  getMessengerConnections: () => state.telegramLink(),
+  setMessengerNotifications: () => Promise.reject(new Error("not used")),
   getTelegramEntitlement: () => Promise.reject(new Error("not used")),
   createTelegramLinkChallenge: () => Promise.reject(new Error("not used")),
   unlinkTelegram: () => Promise.reject(new Error("not used")),
@@ -79,7 +80,7 @@ const { AccountMenu } = await import("../account-menu");
 const MobileAccount = (await import("@/routes/m.account.index")).Route.options.component!;
 const DesktopAlerts = (await import("@/routes/_app.alerts")).Route.options.component!;
 const MobileAlerts = (await import("@/routes/m.account.alerts")).Route.options.component!;
-const TelegramPage = (await import("@/routes/_app.telegram-link")).Route.options.component!;
+const TelegramPage = (await import("@/routes/_app.messengers")).Route.options.component!;
 
 async function show(content: ReactNode) {
   const router = createRouter({
@@ -104,7 +105,14 @@ async function show(content: ReactNode) {
 const openMenu = () =>
   fireEvent.keyDown(screen.getByRole("button", { name: /منوی حساب/ }), { key: "Enter" });
 const featureOff = () => Promise.reject(new FinancialCopilotApiError("not found", 404));
-const notLinked = () => Promise.reject(new FinancialCopilotApiError("not found", 404));
+const telegramCard = (linked: boolean) =>
+  Promise.resolve({
+    baleEnabled: false,
+    messengers: [
+      { platform: "telegram", linked, notificationsEnabled: true, botUrl: "https://t.me/bot" },
+    ],
+  });
+const notLinked = () => telegramCard(false);
 
 beforeEach(() => {
   state.alert.mockReset().mockResolvedValue(settings);
@@ -144,17 +152,8 @@ describe("while the alert is on", () => {
 
   it.each([
     ["not linked", notLinked],
-    [
-      "linked",
-      () =>
-        Promise.resolve({
-          telegramUserId: 123456789,
-          telegramChatId: 1,
-          linkedAtUtc: "2026-12-01T00:00:00Z",
-          lastVerifiedAtUtc: "2026-12-01T00:00:00Z",
-        }),
-    ],
-  ])("is only pointed to from the Telegram page (%s)", async (name, link) => {
+    ["linked", () => telegramCard(true)],
+  ])("is only pointed to from the messengers page (%s)", async (name, link) => {
     state.telegramLink.mockImplementation(link);
     await show(<TelegramPage />);
     const pointer = await screen.findByRole("link", { name: "«هشدارها»" });

@@ -65,7 +65,13 @@ public enum ProductGuideSectionGate
     OptionPractice,
 
     /// <summary>Feature 200: listed only while Telegram Mini App sign-in is switched on.</summary>
-    TelegramMiniApp
+    TelegramMiniApp,
+
+    /// <summary>Feature 202: listed only while the Bale bot is switched on.</summary>
+    Bale,
+
+    /// <summary>Feature 202: listed only while Bale Mini App sign-in is switched on.</summary>
+    BaleMiniApp
 }
 
 /// <summary>A page or a place in the product, with its route.</summary>
@@ -186,7 +192,7 @@ public static class ProductGuideRoutes
     public static IReadOnlyList<string> Known { get; } =
     [
         "/chat", "/m", "/m/history", "/followed-symbols", "/m/watchlist", "/disclosures", "/alerts", "/messages",
-        "/telegram-link", "/profile", "/top-up", "/option-practice", "/options-guide", "/market-guide", "/releases",
+        "/telegram-link", "/messengers", "/profile", "/top-up", "/option-practice", "/options-guide", "/market-guide", "/releases",
         "/funds-guide", OptionGuideLine.HedgeGuidePath, SupportChannels.PagePath, GuidePath
     ];
 

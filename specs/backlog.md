@@ -147,3 +147,4 @@ Ideas and deferred work that are not yet a spec.
 - Feature 200 (OQ-496): sign-in with mobile number + password or SMS code inside the Mini App.
 - Feature 200: fullscreen mode with Telegram safe-area insets (`contentSafeAreaInset`) for the `/m` shell.
 - Feature 201 follow-up: Claude (Anthropic API) as a provider through the ai-egress tunnel, primary for chat once the Anthropic account has credit; needs a native Messages adapter or a verified json_schema path on the OpenAI-compatible endpoint, Anthropic model prices in ModelPrices, and the route/fallback order Claude → OpenAI/Arvan. Also: remove the spec 198 Caddy site `ai-relay` after the tunnel runs in prod.
+- Feature 202 (deferred): new `/guide` pictures for «اتصال به پیام‌رسان‌ها» (the Telegram pictures still show the old «اتصال تلگرام» menu row and page) and Bale step pictures; a Bale support account answered by the help assistant (F197 on Bale); Bale Rial wallet payments.

@@ -15,7 +15,10 @@ public static class McpReadGrants
         "Companies", "MajorShareholderSnapshots", "MajorShareholderHoldings", "MajorShareholderSyncRuns",
         // Features 179/180 fund card and holders (FinancialProviderDbContext): read paths of the card store and holders query.
         "InvestmentFunds", "FundPortfolioReports", "FundEquityPositionSnapshots", "FundEquityPeriodActivities",
-        "FundBankDepositPositions", "FundPortfolioExtractionIssues", "FundPortfolioGovernedMappings"
+        "FundBankDepositPositions", "FundPortfolioExtractionIssues", "FundPortfolioGovernedMappings",
+        // PR 2: statements (Features 144/154/161), monthly sales (076), disclosure feed (112), fund categories (187).
+        "NoavaranEligibleCompanies", "FinancialStatements", "FinancialStatementLineItems", "FinancialStatementSourceItems",
+        "CompanyMonthlyActivityTrendSnapshots", "MonthlyReports", "FundClassifications", "LatestMarketQuotes"
     ];
 
     public static IReadOnlyList<string> Tables { get; } = [.. MarketTables, .. CodalTables];

@@ -129,8 +129,9 @@ public sealed class DataTools204PostgreSqlTests(DataTools204PostgreSqlFixture fi
 
         var list = await ResultAsync(await client.SendAsync(Rpc("tools/list", new JsonObject(), token)));
         var names = list["tools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>()).Order().ToArray();
-        Assert.Equal(["describe_filter_language", "get_daily_bars", "get_fund_holders", "get_fund_portfolio", "get_holder_holdings",
-            "get_major_shareholders", "get_market_day", "screen_market", "search_symbols"], names);
+        Assert.Equal(["describe_filter_language", "get_daily_bars", "get_financial_statement", "get_fund_holders", "get_fund_portfolio",
+            "get_holder_holdings", "get_major_shareholders", "get_market_day", "get_monthly_activity", "list_disclosures", "list_funds",
+            "screen_market", "search_symbols"], names);
 
         var screen = await ResultAsync(await client.SendAsync(Rpc("tools/call", new JsonObject
         {
@@ -222,6 +223,25 @@ public sealed class DataTools204PostgreSqlTests(DataTools204PostgreSqlFixture fi
         Assert.StartsWith("[not_found]", await CallAsync("get_fund_portfolio", new JsonObject { ["fund"] = "اطلس" }), StringComparison.Ordinal);
         var holders = await CallAsync("get_fund_holders", new JsonObject { ["symbol"] = "الف" });
         Assert.True(holders.StartsWith("[not_found]", StringComparison.Ordinal) || holders.StartsWith("[no_data]", StringComparison.Ordinal), holders);
+
+        // PR 2: statements, monthly sales, fund lists and the disclosure listing.
+        foreach (var statement in new[] { "income", "balance", "cashflow" })
+            Assert.StartsWith("[not_found]", await CallAsync("get_financial_statement",
+                new JsonObject { ["symbol"] = "ناموجود", ["statement"] = statement }), StringComparison.Ordinal);
+        Assert.StartsWith("[bad_statement]", await CallAsync("get_financial_statement",
+            new JsonObject { ["symbol"] = "الف", ["statement"] = "equity" }), StringComparison.Ordinal);
+        var monthly = await CallAsync("get_monthly_activity", new JsonObject { ["symbol"] = "الف" });
+        Assert.True(monthly.StartsWith("[not_found]", StringComparison.Ordinal) || monthly.StartsWith("[no_data]", StringComparison.Ordinal), monthly);
+        Assert.StartsWith("[no_data]", await CallAsync("list_funds", new JsonObject { ["category"] = "equity-active" }), StringComparison.Ordinal);
+        Assert.StartsWith("[bad_category]", await CallAsync("list_funds", new JsonObject { ["category"] = "stocks" }), StringComparison.Ordinal);
+        Assert.StartsWith("[range_too_long]", await CallAsync("list_disclosures",
+            new JsonObject { ["from"] = "2026-01-01", ["to"] = "2026-12-01" }), StringComparison.Ordinal);
+        var listing = await ResultAsync(await client.SendAsync(Rpc("tools/call", new JsonObject
+        {
+            ["name"] = "list_disclosures",
+            ["arguments"] = new JsonObject { ["symbol"] = "الف", ["types"] = new JsonArray("monthly", "income") }
+        }, token)));
+        Assert.True(listing["isError"]?.GetValue<bool>() != true, listing.ToJsonString());
 
         // The read-only role cannot write.
         await using var connection = new NpgsqlConnection(readOnly);

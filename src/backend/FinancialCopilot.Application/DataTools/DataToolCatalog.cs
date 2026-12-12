@@ -16,6 +16,10 @@ public static class DataToolCatalog
     public const string GetHolderHoldings = "get_holder_holdings";
     public const string GetFundPortfolio = "get_fund_portfolio";
     public const string GetFundHolders = "get_fund_holders";
+    public const string GetFinancialStatement = "get_financial_statement";
+    public const string GetMonthlyActivity = "get_monthly_activity";
+    public const string ListFunds = "list_funds";
+    public const string ListDisclosures = "list_disclosures";
 
     public static IReadOnlyList<DataToolDescriptor> Phase1 { get; } =
     [
@@ -62,6 +66,27 @@ public static class DataToolCatalog
         new(GetFundHolders, "Funds holding a share",
             "Reverse lookup: the funds that hold one share by their monthly disclosures, or (measure) entered, exited, " +
             "bought or sold it over 1–6 report months; weights are fractions of each fund's assets, amounts in rials.",
+            DataSourceClass.LicensedNoavaran),
+        new(GetFinancialStatement, "Financial statement of a company",
+            "One company's statement from its Codal filings (Noavaran): statement=income gives the income statement by " +
+            "quarter (1–8 quarters, default 5, with quarter-on-quarter change and EPS), balance the latest balance sheet " +
+            "with its sections and totals, cashflow the cash-flow report. Amounts in million rials (IRR_MILLION); EPS in " +
+            "rials per share. Each report names its periods and whether they are audited.",
+            DataSourceClass.LicensedNoavaran),
+        new(GetMonthlyActivity, "Monthly sales of a company",
+            "Monthly sales amount of one company from its Codal monthly activity reports (Noavaran): latest month, same " +
+            "month last year, 12-month average, year-to-date, growth percents and one point per fiscal month for this " +
+            "and last year. Amounts in billion tomans (IRT_BILLION). months (1–24) asks for the last n reported months.",
+            DataSourceClass.LicensedNoavaran),
+        new(ListFunds, "Funds of a category",
+            "The funds of one category (equity-active, equity-index, equity-sector, leveraged, mixed, fixed-income, " +
+            "capital-protected, gold, silver, other-commodity, real-estate, venture-capital, private-equity, fund-of-funds, " +
+            "project) with symbol, last price, change and market value in rials, largest first, paged.",
+            DataSourceClass.LicensedNoavaran),
+        new(ListDisclosures, "Codal disclosures",
+            "Codal letters Sapio stores (types: monthly, income, balance, cashflow), optionally for one symbol, published " +
+            "within a date range of at most 90 days (default: the last 30 days; Gregorian or Jalali dates), newest first, " +
+            "paged, with the feed's coverage status.",
             DataSourceClass.LicensedNoavaran)
     ];
 

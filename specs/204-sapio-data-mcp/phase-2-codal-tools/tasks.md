@@ -40,14 +40,23 @@ Notes (PR 1, 2026-12-12):
 
 ### PR 2 — statements, monthly activity, catalog, disclosures
 
-- [ ] T6 Tools `get_financial_statement`, `get_monthly_activity`, `list_funds`, `list_disclosures` with the same pattern.
-- [ ] T7 Tests as T5 for these tools.
-- [ ] T8 Runbook `docs/sapio-data-tools-mcp.md`: extra `GRANT SELECT` list, demo questions for Noavaran (Persian), tool
+- [x] T6 Tools `get_financial_statement`, `get_monthly_activity`, `list_funds`, `list_disclosures` with the same pattern.
+- [x] T7 Tests as T5 for these tools.
+- [x] T8 Runbook `docs/sapio-data-tools-mcp.md`: extra `GRANT SELECT` list, demo questions for Noavaran (Persian), tool
       table; `docs/handoff.md` line.
+
+Deviations (PR 2):
+- `get_financial_statement` calls the three report use cases the chat routes to (quarterly income table, Feature 154
+  balance sheet, Feature 161 cash flow) directly, not `IFinancialStatementTableQueryUseCase`: that wrapper only adds
+  the rendered chat text and the `CashFlowReport:Enabled` gate (on in production). Periods: income = 1–8 quarters;
+  balance = latest; cash flow = the report's default view. Annual-only income and older balance dates are not offered.
+- `get_monthly_activity` gives the monthly **sales amount** trend only: `IMonthlyActivityTrendQueryUseCase` ignores
+  `Measure`, and per-product quantities live in other use cases (backlog). Unit billion tomans, as the chat.
+- `moneyUnit` gained `IRR_MILLION`, `IRT_BILLION` and `none` (disclosure listing).
 
 ### Verification
 
-- [ ] T9 Build, unit, architecture and integration tests green against `specs/test-baseline.md`.
+- [x] T9 Build, unit, architecture and integration tests green against `specs/test-baseline.md`.
 - [ ] T10 After release: owner re-runs the GRANT script; golden checks AC-2..AC-4 on prod via Claude Desktop or RC,
       comparing with the chat answers; report differences.
 

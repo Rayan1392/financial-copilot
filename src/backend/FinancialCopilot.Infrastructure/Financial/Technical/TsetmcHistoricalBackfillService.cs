@@ -75,6 +75,7 @@ public sealed class TsetmcHistoricalBackfillService(
             Status = nameof(HistoricalBackfillStatus.Queued),
             Active = true,
             DryRun = request.DryRun,
+            FillMissingOhlc = request.FillMissingOhlc,
             FromDate = from,
             ToDate = to,
             RequestedBy = Truncate(requestedBy, 256),
@@ -94,8 +95,8 @@ public sealed class TsetmcHistoricalBackfillService(
         }
 
         logger.LogInformation(
-            "Technical backfill run {RunId} queued by {Actor}: {From}..{To}, dry run {DryRun}.",
-            run.Id, run.RequestedBy, from, to, run.DryRun);
+            "Technical backfill run {RunId} queued by {Actor}: {From}..{To}, dry run {DryRun}, fill missing OHLC {FillOhlc}.",
+            run.Id, run.RequestedBy, from, to, run.DryRun, run.FillMissingOhlc);
         return new(HistoricalBackfillStartOutcome.Started, ToView(run));
     }
 
@@ -363,15 +364,20 @@ public sealed class TsetmcHistoricalBackfillService(
                 .ToListAsync(cancellationToken))
             .ToLookup(row => row.TradingInstrumentId);
         var externalIds = trades.Select(item => TsetmcDailyTradeIds.For(item.Record.InsCode, date)).ToList();
-        var ownIds = (await dbContext.DailyInstrumentTrades.AsNoTracking()
-                .Where(row => row.ProviderName == _tsetmc.ProviderName && externalIds.Contains(row.ExternalTradeId))
-                .Select(row => row.ExternalTradeId)
-                .ToListAsync(cancellationToken))
-            .ToHashSet();
+        var ownRows = await dbContext.DailyInstrumentTrades.AsNoTracking()
+            .Where(row => row.ProviderName == _tsetmc.ProviderName && externalIds.Contains(row.ExternalTradeId))
+            .Select(row => new { row.Id, row.ExternalTradeId, row.PriceFirst, row.PriceMin, row.PriceMax })
+            .ToListAsync(cancellationToken);
+        var ownIds = ownRows.Select(row => row.ExternalTradeId).ToHashSet();
+        // Rows of the direct feed stored before open/high/low were read (the 2026-06..11 rows have close only).
+        var ownMissingOhlc = ownRows
+            .Where(row => row.PriceFirst is null || row.PriceMin is null || row.PriceMax is null)
+            .ToDictionary(row => row.ExternalTradeId, row => row.Id);
         var orphanCodes = trades.Select(item => item.Record.InsCode).Where(code => !idsByCode.ContainsKey(code)).ToList();
         var storedOrphans = await StoredOrphanCodesAsync(TradeKind, date, orphanCodes, cancellationToken);
 
         var inserted = 0;
+        var toFill = new Dictionary<Guid, DailyTradeValues>();
         foreach (var (flow, source) in trades)
         {
             if (!idsByCode.TryGetValue(source.InsCode, out var instrumentIds))
@@ -405,6 +411,9 @@ public sealed class TsetmcHistoricalBackfillService(
             if (ownIds.Contains(externalId))
             {
                 run.TradeRowsExisting++;
+                if (run.FillMissingOhlc && ownMissingOhlc.TryGetValue(externalId, out var ownRowId) &&
+                    (provider.First is not null || provider.Min is not null || provider.Max is not null))
+                    toFill[ownRowId] = provider;
                 continue;
             }
 
@@ -434,7 +443,33 @@ public sealed class TsetmcHistoricalBackfillService(
             });
         }
 
+        await FillMissingOhlcAsync(run, toFill, cancellationToken);
         return inserted;
+    }
+
+    /// <summary>
+    /// Completes empty open/high/low of stored direct-feed rows with the provider's values. Only null fields are
+    /// written, so a stored value never changes; a dry run only counts.
+    /// </summary>
+    private async Task FillMissingOhlcAsync(
+        HistoricalBackfillRunRow run,
+        Dictionary<Guid, DailyTradeValues> toFill,
+        CancellationToken cancellationToken)
+    {
+        run.TradeRowsOhlcFilled += toFill.Count;
+        if (run.DryRun || toFill.Count == 0)
+            return;
+        var ids = toFill.Keys.ToList();
+        var rows = await dbContext.DailyInstrumentTrades
+            .Where(trade => ids.Contains(trade.Id))
+            .ToListAsync(cancellationToken);
+        foreach (var row in rows)
+        {
+            var provider = toFill[row.Id];
+            row.PriceFirst ??= provider.First;
+            row.PriceMin ??= provider.Min;
+            row.PriceMax ??= provider.Max;
+        }
     }
 
     private async Task StoreIndicesAsync(
@@ -623,9 +658,10 @@ public sealed class TsetmcHistoricalBackfillService(
         logger.LogInformation(
             "Technical backfill run {RunId} {Status} at cursor {Cursor}: {Calls} calls, {Dates} dates ({Holidays} holidays, " +
             "{Failed} failed), trades {Fetched} read / {Inserted} new / {Existing} existing, indices {IndexInserted} new, " +
-            "{Orphans} orphan rows, {Discrepancies} discrepancies. {Error}",
+            "{Orphans} orphan rows, {Discrepancies} discrepancies, {OhlcFilled} rows with open/high/low filled. {Error}",
             run.Id, status, run.Cursor, run.Calls, run.DatesProcessed, run.Holidays, run.FailedDates, run.TradeRowsFetched,
-            run.TradeRowsInserted, run.TradeRowsExisting, run.IndexRowsInserted, run.OrphanRows, run.Discrepancies, run.Error);
+            run.TradeRowsInserted, run.TradeRowsExisting, run.IndexRowsInserted, run.OrphanRows, run.Discrepancies,
+            run.TradeRowsOhlcFilled, run.Error);
     }
 
     private Task<bool> CancellationRequestedAsync(Guid runId, CancellationToken cancellationToken) =>
@@ -680,9 +716,10 @@ public sealed class TsetmcHistoricalBackfillService(
                 .Select(text => DateOnly.ParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture))
                 .ToArray();
         return new HistoricalBackfillRunView(
-            row.Id, status, row.DryRun, row.FromDate, row.ToDate, row.Cursor, row.RequestedBy, row.RequestedAt,
+            row.Id, status, row.DryRun, row.FillMissingOhlc, row.FromDate, row.ToDate, row.Cursor, row.RequestedBy, row.RequestedAt,
             row.StartedAt, row.FinishedAt, row.Calls, row.DatesProcessed, row.TradingDays, row.Holidays, row.FailedDates,
-            failed, row.TradeRowsFetched, row.TradeRowsInserted, row.TradeRowsExisting, row.IndexRowsFetched,
-            row.IndexRowsInserted, row.IndexRowsExisting, row.OrphanRows, row.Discrepancies, row.Error);
+            failed, row.TradeRowsFetched, row.TradeRowsInserted, row.TradeRowsExisting, row.TradeRowsOhlcFilled,
+            row.IndexRowsFetched, row.IndexRowsInserted, row.IndexRowsExisting, row.OrphanRows, row.Discrepancies,
+            row.CurrentDateAttempts, row.RetryAfter, row.Error);
     }
 }

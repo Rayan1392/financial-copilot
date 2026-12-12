@@ -62,7 +62,8 @@ public sealed class AdminTechnicalDataController(
 
     /// <summary>
     /// Queues a backfill run. Body fields are optional: from (default 2016-03-20, 1395/01/01), to (default the day
-    /// before the direct feed's first day), dryRun (default true). 202 when queued, 409 when a run is active or TSETMC
+    /// before the direct feed's first day), dryRun (default true), fillMissingOhlc (default false: also fill empty
+    /// open/high/low on stored direct-feed rows). 202 when queued, 409 when a run is active or TSETMC
     /// is not configured, 400 on a bad range.
     /// </summary>
     [HttpPost("backfill")]

@@ -29,6 +29,7 @@ import { Route as GuideRouteImport } from './routes/guide'
 import { Route as FundsGuideRouteImport } from './routes/funds-guide'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ConfirmEmailChangeRouteImport } from './routes/confirm-email-change'
+import { Route as BaleRouteImport } from './routes/bale'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AppRouteImport } from './routes/_app'
@@ -170,6 +171,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const ConfirmEmailChangeRoute = ConfirmEmailChangeRouteImport.update({
   id: '/confirm-email-change',
   path: '/confirm-email-change',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BaleRoute = BaleRouteImport.update({
+  id: '/bale',
+  path: '/bale',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -391,6 +397,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
+  '/bale': typeof BaleRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/funds-guide': typeof FundsGuideRoute
@@ -454,6 +461,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
+  '/bale': typeof BaleRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/funds-guide': typeof FundsGuideRoute
@@ -518,6 +526,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
+  '/bale': typeof BaleRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/funds-guide': typeof FundsGuideRoute
@@ -583,6 +592,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/auth'
+    | '/bale'
     | '/confirm-email-change'
     | '/forgot-password'
     | '/funds-guide'
@@ -646,6 +656,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/auth'
+    | '/bale'
     | '/confirm-email-change'
     | '/forgot-password'
     | '/funds-guide'
@@ -709,6 +720,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/admin'
     | '/auth'
+    | '/bale'
     | '/confirm-email-change'
     | '/forgot-password'
     | '/funds-guide'
@@ -774,6 +786,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AdminRoute: typeof AdminRoute
   AuthRoute: typeof AuthRoute
+  BaleRoute: typeof BaleRoute
   ConfirmEmailChangeRoute: typeof ConfirmEmailChangeRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   FundsGuideRoute: typeof FundsGuideRoute
@@ -950,6 +963,13 @@ declare module '@tanstack/react-router' {
       path: '/confirm-email-change'
       fullPath: '/confirm-email-change'
       preLoaderRoute: typeof ConfirmEmailChangeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bale': {
+      id: '/bale'
+      path: '/bale'
+      fullPath: '/bale'
+      preLoaderRoute: typeof BaleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -1318,6 +1338,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AdminRoute: AdminRoute,
   AuthRoute: AuthRoute,
+  BaleRoute: BaleRoute,
   ConfirmEmailChangeRoute: ConfirmEmailChangeRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   FundsGuideRoute: FundsGuideRoute,

@@ -8,21 +8,42 @@ import {
   openOutboundLink,
   type TelegramWebApp,
 } from "@/lib/telegram-mini-app/telegram-mini-app";
+import {
+  isBaleMiniApp,
+  loadBaleWebApp,
+  type BaleWebApp,
+} from "@/lib/messenger-mini-app/bale-mini-app";
 
 /** Pages where Telegram's back button stays hidden: leaving them means closing the Mini App. */
-const ROOT_PATHS = new Set(["/m", "/m/", "/tg"]);
+const ROOT_PATHS = new Set(["/m", "/m/", "/tg", "/bale"]);
 
 /**
  * Feature 200: Telegram chrome for the Mini App (ready, full height, theme, header colour, back button, outbound
- * links). Renders nothing and does nothing outside Telegram.
+ * links). Feature 202: the same for Bale's Mini App, with the members Bale offers. Renders nothing and does nothing
+ * outside a messenger.
  */
 export function TelegramMiniAppBridge() {
   const router = useRouter();
   const location = useLocation();
-  const [webApp, setWebApp] = useState<TelegramWebApp | null>(null);
+  const [webApp, setWebApp] = useState<TelegramWebApp | BaleWebApp | null>(null);
 
   useEffect(() => {
-    if (!captureTelegramLaunch(window.location)) return;
+    if (!captureTelegramLaunch(window.location)) {
+      // Bale: the /bale entry loads the script itself; later pages of the same launch reuse it here.
+      if (!isBaleMiniApp()) return;
+      document.documentElement.classList.add("tg-mini-app");
+      let active = true;
+      void loadBaleWebApp().then((loaded) => {
+        if (!active || !loaded) return;
+        loaded.ready?.();
+        loaded.expand?.();
+        adoptThemeIfUnset(loaded.colorScheme === "light" ? "light" : "dark");
+        setWebApp(loaded);
+      });
+      return () => {
+        active = false;
+      };
+    }
     document.documentElement.classList.add("tg-mini-app");
     let active = true;
     void loadTelegramWebApp().then((loaded) => {

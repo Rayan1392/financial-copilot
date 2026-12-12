@@ -46,9 +46,9 @@ Status: Gate A: Approved by Kamran on 2026-12-11 (decision card «Approve with r
 
 ### 4. PR 4 — Bale Mini App
 
-- [ ] 4.1 `BaleInitDataValidator` (HMAC-SHA256, constant time, age/length limits) behind the renamed `IMiniAppInitDataValidator`; options `Authentication:BaleMiniApp` (`Enabled`, bot token from `BALE_BOT_TOKEN`, max age 60).
-- [ ] 4.2 Mini App controller parameterised by platform → `api/auth/v1/bale-mini-app/*`; amr `bale-mini-app` drops admin roles (login + refresh).
-- [ ] 4.3 Frontend `lib/messenger-mini-app/` adapter for `Bale.WebApp` beside Telegram; `/bale` route (noindex) sharing `/tg` screens; purchase buttons hidden; outdated-client notice.
+- [x] 4.1 (Kept the interface name `ITelegramInitDataValidator`; Bale's validator is a keyed instance like the other Bale services, so no rename. Switch `BALE_MINI_APP_ENABLED` and `Bale:Enabled` both needed.) `BaleInitDataValidator` (HMAC-SHA256, constant time, age/length limits) behind the renamed `IMiniAppInitDataValidator`; options `Authentication:BaleMiniApp` (`Enabled`, bot token from `BALE_BOT_TOKEN`, max age 60).
+- [x] 4.2 (Route `api/auth/v1/{telegram|bale}-mini-app`; error types `bale-not-linked`, `bale-init-data-invalid`, `bale-link-conflict`; login provider code `bale-mini-app`.) Mini App controller parameterised by platform → `api/auth/v1/bale-mini-app/*`; amr `bale-mini-app` drops admin roles (login + refresh).
+- [x] 4.3 (`lib/messenger-mini-app/bale-mini-app.ts` + `messenger-mini-app.ts`; shared screens in `components/app/messenger-mini-app-entry.tsx`; Bale's script loads only on `/bale` or after a Bale launch; the Telegram bridge also serves Bale.) Frontend `lib/messenger-mini-app/` adapter for `Bale.WebApp` beside Telegram; `/bale` route (noindex) sharing `/tg` screens; purchase buttons hidden; outdated-client notice.
 
 ### 5. PR 5 — UI, guide, help, docs
 

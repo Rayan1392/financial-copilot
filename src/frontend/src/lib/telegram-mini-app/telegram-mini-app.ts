@@ -157,7 +157,7 @@ export function externalLinkKind(
 
 /** Opens an outbound link the Telegram way; falls back to a new window when the method is missing. */
 export function openOutboundLink(
-  webApp: TelegramWebApp | null,
+  webApp: Pick<TelegramWebApp, "openLink" | "openTelegramLink"> | null,
   href: string,
   kind: "telegram" | "browser",
 ) {

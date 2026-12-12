@@ -43,14 +43,19 @@ export async function completeTahlilAppLaunch(code: string) {
   return applySession(await authRequest("/api/auth/v1/tahlilapp/launch", { code }));
 }
 
-/** Feature 200: signs a Telegram-linked account in from the Mini App's signed initData. */
-export async function signInWithTelegramMiniApp(initData: string) {
+/** Feature 200/202: signs a messenger-linked account in from the Mini App's signed initData. */
+export async function signInWithMiniApp(messenger: "telegram" | "bale", initData: string) {
   const session = await authJsonRequest<AuthSession & { startParameter?: string | null }>(
-    "/api/auth/v1/telegram-mini-app/session",
+    `/api/auth/v1/${messenger}-mini-app/session`,
     { initData },
   );
   applySession(session);
   return { startParameter: session.startParameter ?? null };
+}
+
+/** Feature 200: signs a Telegram-linked account in from the Mini App's signed initData. */
+export async function signInWithTelegramMiniApp(initData: string) {
+  return signInWithMiniApp("telegram", initData);
 }
 
 export type TelegramMiniAppLink = {
@@ -61,11 +66,19 @@ export type TelegramMiniAppLink = {
   botCanWrite: boolean | null;
 };
 
-/** Feature 200: links the Telegram account that opened the Mini App to the signed-in Sapio account. */
-export async function linkTelegramFromMiniApp(initData: string): Promise<TelegramMiniAppLink> {
-  return authorizedRequest<TelegramMiniAppLink>("POST", "/api/auth/v1/telegram-mini-app/link", {
+/** Feature 200/202: links the messenger account that opened the Mini App to the signed-in Sapio account. */
+export async function linkFromMiniApp(
+  messenger: "telegram" | "bale",
+  initData: string,
+): Promise<TelegramMiniAppLink> {
+  return authorizedRequest<TelegramMiniAppLink>("POST", `/api/auth/v1/${messenger}-mini-app/link`, {
     initData,
   });
+}
+
+/** Feature 200: links the Telegram account that opened the Mini App to the signed-in Sapio account. */
+export async function linkTelegramFromMiniApp(initData: string): Promise<TelegramMiniAppLink> {
+  return linkFromMiniApp("telegram", initData);
 }
 
 export async function verifyEmail(token: string) {

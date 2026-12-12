@@ -11,6 +11,8 @@ COPY src/backend/FinancialCopilot.Infrastructure/FinancialCopilot.Infrastructure
 RUN dotnet restore src/backend/FinancialCopilot.McpServer/FinancialCopilot.McpServer.csproj
 
 COPY src/backend/ src/backend/
+# Infrastructure embeds the Samim font (statement pictures); the build fails without it.
+COPY docs/samim-font-v2.0.1/ docs/samim-font-v2.0.1/
 RUN dotnet publish src/backend/FinancialCopilot.McpServer/FinancialCopilot.McpServer.csproj \
     --configuration Release \
     --no-restore \

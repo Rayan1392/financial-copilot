@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { dismiss, isDismissed } from "@/lib/dismissal";
-import { isTelegramMiniApp } from "@/lib/telegram-mini-app/telegram-mini-app";
+import { isMessengerMiniApp } from "@/lib/messenger-mini-app/messenger-mini-app";
 
 /** Install entry points (Feature 153 T20, spec §9.4). Nothing here is shown on first paint or in standalone mode. */
 
@@ -91,7 +91,7 @@ export function useInstallState(): InstallState {
     setSnoozed(isDismissed(INSTALL_SNOOZE_KEY));
     setEnvironment({
       // Feature 200: inside the Telegram Mini App there is nothing to install.
-      standalone: isStandaloneDisplay() || isTelegramMiniApp(),
+      standalone: isStandaloneDisplay() || isMessengerMiniApp(),
       ios: isIosSafari(navigator.userAgent, navigator.maxTouchPoints),
       answered: hasAnswered(),
     });

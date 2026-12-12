@@ -52,6 +52,9 @@ public sealed class OwnedIdentityService(
     /// </summary>
     public const string TelegramMiniAppAuthenticationMethod = "telegram-mini-app";
 
+    /// <summary>Authentication method for sessions created from a Bale Mini App's signed initData (Feature 202); same limits.</summary>
+    public const string BaleMiniAppAuthenticationMethod = "bale-mini-app";
+
     private const string AuthenticationMethodClaimType = "amr";
 
     public async Task RegisterAsync(
@@ -185,9 +188,12 @@ public sealed class OwnedIdentityService(
         {
             await RevokeAsync(
                 presentedRefreshToken,
-                authenticationMethod == TelegramMiniAppAuthenticationMethod
-                    ? "Replaced by Telegram Mini App sign-in."
-                    : "Replaced by TahlilApp launch.",
+                authenticationMethod switch
+                {
+                    TelegramMiniAppAuthenticationMethod => "Replaced by Telegram Mini App sign-in.",
+                    BaleMiniAppAuthenticationMethod => "Replaced by Bale Mini App sign-in.",
+                    _ => "Replaced by TahlilApp launch."
+                },
                 cancellationToken);
         }
 
@@ -201,6 +207,7 @@ public sealed class OwnedIdentityService(
             {
                 TahlilAppAuthenticationMethod => UserOperationalMetadataCodes.TahlilApp,
                 TelegramMiniAppAuthenticationMethod => UserOperationalMetadataCodes.TelegramMiniApp,
+                BaleMiniAppAuthenticationMethod => UserOperationalMetadataCodes.BaleMiniApp,
                 _ => UserOperationalMetadataCodes.Unknown
             });
     }
@@ -960,11 +967,11 @@ public sealed class OwnedIdentityService(
     }
 
     /// <summary>
-    /// Roles a session may carry. A session proven only by Telegram initData is never an admin session (OQ-497):
+    /// Roles a session may carry. A session proven only by Telegram or Bale initData is never an admin session (OQ-497):
     /// an admin signs in with a password to get admin roles.
     /// </summary>
     internal static string[] SessionRoles(IEnumerable<string> assignedRoles, string authenticationMethod) =>
-        string.Equals(authenticationMethod, TelegramMiniAppAuthenticationMethod, StringComparison.Ordinal)
+        authenticationMethod is TelegramMiniAppAuthenticationMethod or BaleMiniAppAuthenticationMethod
             ? assignedRoles.Where(role => string.Equals(role, UserRole, StringComparison.Ordinal)).ToArray()
             : assignedRoles.ToArray();
 

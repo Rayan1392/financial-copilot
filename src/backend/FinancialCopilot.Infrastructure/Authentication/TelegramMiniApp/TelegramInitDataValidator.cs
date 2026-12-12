@@ -91,7 +91,7 @@ public sealed class TelegramInitDataValidator(
     }
 
     /// <summary>Parses <c>a=b&amp;c=d</c>; a repeated or empty key makes the whole string malformed.</summary>
-    private static bool TryParse(string initData, out SortedDictionary<string, string> fields)
+    internal static bool TryParse(string initData, out SortedDictionary<string, string> fields)
     {
         fields = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var pair in initData.Split('&'))
@@ -130,7 +130,7 @@ public sealed class TelegramInitDataValidator(
         }
     }
 
-    private static TelegramMiniAppUser? ParseUser(string json)
+    internal static TelegramMiniAppUser? ParseUser(string json)
     {
         try
         {

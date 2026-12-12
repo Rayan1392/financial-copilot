@@ -3,6 +3,7 @@ using FinancialCopilot.API.Contracts;
 using FinancialCopilot.API.Security;
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.Authentication.TelegramMiniApp;
+using FinancialCopilot.Domain.Identity.Telegram;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -11,16 +12,17 @@ namespace FinancialCopilot.API.Controllers;
 
 /// <summary>
 /// Feature 200: humble adapter for signing in and linking from the Telegram Mini App. Maps the body to the use cases
-/// and their outcomes to HTTP. Raw initData is never logged.
+/// and their outcomes to HTTP. Raw initData is never logged. Feature 202: the same endpoints serve the Bale Mini App
+/// under <c>api/auth/v1/bale-mini-app</c> with Bale's own validator, links and switch (404 while off).
 /// </summary>
 [ApiController]
-[Route("api/auth/v1/telegram-mini-app")]
+[Route("api/auth/v1/{messenger:regex(^(telegram|bale)$)}-mini-app")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class TelegramMiniAppAuthController(
-    TelegramMiniAppSignInUseCase signIn,
-    TelegramMiniAppLinkUseCase link,
+    IMessengerServices<TelegramMiniAppSignInUseCase> signIns,
+    IMessengerServices<TelegramMiniAppLinkUseCase> links,
+    IMessengerServices<TelegramMiniAppPolicy> policies,
     ICurrentActorContext currentActor,
-    TelegramMiniAppPolicy policy,
     IWebHostEnvironment environment,
     ILogger<TelegramMiniAppAuthController> logger) : ControllerBase
 {
@@ -29,22 +31,25 @@ public sealed class TelegramMiniAppAuthController(
     /// <summary>Whether Mini App sign-in is on, so the web app shows Mini App hints only after rollout.</summary>
     [AllowAnonymous]
     [HttpGet("status")]
-    public ActionResult<TelegramMiniAppStatusResponse> Status() => Ok(new TelegramMiniAppStatusResponse(policy.Enabled));
+    public ActionResult<TelegramMiniAppStatusResponse> Status(string messenger) =>
+        Ok(new TelegramMiniAppStatusResponse(policies.For(Platform(messenger)).Enabled));
 
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.PublicAuthentication)]
     [HttpPost("session")]
     public async Task<ActionResult<TelegramMiniAppSessionResponse>> CreateSession(
+        string messenger,
         TelegramMiniAppInitDataRequest request,
         CancellationToken cancellationToken)
     {
+        var platform = Platform(messenger);
         var presentedRefreshToken = Request.Cookies.TryGetValue(RefreshCookieName, out var token) ? token : null;
-        var result = await signIn.ExecuteAsync(
+        var result = await signIns.For(platform).ExecuteAsync(
             new TelegramMiniAppSignInRequest(request.InitData, presentedRefreshToken, HttpContext.TraceIdentifier),
             cancellationToken);
         logger.LogInformation(
-            "Telegram Mini App sign-in {Outcome} {Failure}. Correlation {CorrelationId}.",
-            result.Outcome, result.Failure, HttpContext.TraceIdentifier);
+            "{Messenger} Mini App sign-in {Outcome} {Failure}. Correlation {CorrelationId}.",
+            platform, result.Outcome, result.Failure, HttpContext.TraceIdentifier);
 
         switch (result.Outcome)
         {
@@ -63,11 +68,11 @@ public sealed class TelegramMiniAppAuthController(
             case TelegramMiniAppSignInOutcome.Disabled:
                 return NotFound();
             case TelegramMiniAppSignInOutcome.NotLinked:
-                return MiniAppProblem("telegram-not-linked", "This Telegram account is not linked to a Sapio account.", StatusCodes.Status404NotFound);
+                return MiniAppProblem($"{messenger}-not-linked", "This messenger account is not linked to a Sapio account.", StatusCodes.Status404NotFound);
             case TelegramMiniAppSignInOutcome.AccountDisabled:
                 return MiniAppProblem("account-disabled", "The account is not available.", StatusCodes.Status403Forbidden);
             default:
-                return MiniAppProblem("telegram-init-data-invalid", "The Telegram launch data is invalid or has expired.", StatusCodes.Status401Unauthorized);
+                return MiniAppProblem($"{messenger}-init-data-invalid", "The Mini App launch data is invalid or has expired.", StatusCodes.Status401Unauthorized);
         }
     }
 
@@ -75,13 +80,15 @@ public sealed class TelegramMiniAppAuthController(
     [EnableRateLimiting(RateLimitPolicies.AuthenticatedActor)]
     [HttpPost("link")]
     public async Task<ActionResult<TelegramMiniAppLinkResponse>> Link(
+        string messenger,
         TelegramMiniAppInitDataRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await link.ExecuteAsync(
+        var platform = Platform(messenger);
+        var result = await links.For(platform).ExecuteAsync(
             currentActor.Actor, request.InitData, HttpContext.TraceIdentifier, cancellationToken);
         logger.LogInformation(
-            "Telegram Mini App link {Outcome}. Correlation {CorrelationId}.", result.Outcome, HttpContext.TraceIdentifier);
+            "{Messenger} Mini App link {Outcome}. Correlation {CorrelationId}.", platform, result.Outcome, HttpContext.TraceIdentifier);
 
         return result.Outcome switch
         {
@@ -93,12 +100,16 @@ public sealed class TelegramMiniAppAuthController(
                     result.AllowsWriteToPrivateMessages)),
             TelegramMiniAppLinkOutcome.Disabled => NotFound(),
             TelegramMiniAppLinkOutcome.Conflict => MiniAppProblem(
-                "telegram-link-conflict",
-                "This account or this Telegram account is already linked to another one.",
+                $"{messenger}-link-conflict",
+                "This account or this messenger account is already linked to another one.",
                 StatusCodes.Status409Conflict),
-            _ => MiniAppProblem("telegram-init-data-invalid", "The Telegram launch data is invalid or has expired.", StatusCodes.Status401Unauthorized)
+            _ => MiniAppProblem($"{messenger}-init-data-invalid", "The Mini App launch data is invalid or has expired.", StatusCodes.Status401Unauthorized)
         };
     }
+
+    /// <summary>The route constraint admits only <c>telegram</c> and <c>bale</c>.</summary>
+    private static MessengerPlatform Platform(string messenger) =>
+        MessengerPlatforms.TryParse(messenger, out var platform) ? platform : MessengerPlatform.Telegram;
 
     private ObjectResult MiniAppProblem(string errorCode, string title, int statusCode) =>
         Problem(

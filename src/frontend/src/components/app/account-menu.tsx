@@ -13,8 +13,8 @@ import {
   LifeBuoy,
   LogOut,
   Mail,
+  MessagesSquare,
   MessageSquareText,
-  Send,
   Umbrella,
   Settings,
   UserRound,
@@ -45,6 +45,7 @@ import {
   visibleHelpHubGroups,
   type HelpHubIcon,
 } from "@/lib/help-hub/entries";
+import { MESSENGERS_TITLE } from "@/lib/messengers/wording";
 import { officialDisplayName } from "@/lib/profile-display-name";
 import { OWN_PROFILE_QUERY_KEY } from "@/lib/workspace/query-keys";
 import { HelpAssistantDesktopSheet } from "./help-assistant/help-assistant-entry";
@@ -67,7 +68,7 @@ const ITEM_CLASS =
 
 /**
  * The always-available account entry point of the desktop shell: avatar, name/email, remaining credit and the
- * account destinations (profile, Telegram, the Feature 203 «راهنما و پشتیبانی» sub-menu, admin) plus sign-out. It does not depend on a TahlilApp display name
+ * account destinations (profile, messengers, the Feature 203 «راهنما و پشتیبانی» sub-menu, admin) plus sign-out. It does not depend on a TahlilApp display name
  * (the header chip hides without one), so the profile page is always reachable.
  */
 export function AccountMenu({
@@ -229,9 +230,9 @@ export function AccountMenu({
             </DropdownMenuItem>
           )}
           <DropdownMenuItem asChild className={ITEM_CLASS}>
-            <Link to="/telegram-link">
-              <Send className="size-4 text-muted-foreground" aria-hidden="true" />
-              اتصال تلگرام
+            <Link to="/messengers">
+              <MessagesSquare className="size-4 text-muted-foreground" aria-hidden="true" />
+              {MESSENGERS_TITLE}
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSub>

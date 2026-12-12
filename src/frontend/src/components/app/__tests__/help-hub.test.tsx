@@ -90,10 +90,10 @@ describe("phone account page", () => {
     ]) {
       expect(screen.queryByRole("link", { name: old })).toBeNull();
     }
-    // The messenger row is unchanged (Feature 202 renames it later).
-    expect(screen.getByRole("link", { name: "اتصال تلگرام" })).toHaveAttribute(
+    // Feature 202's messengers page (Telegram + Bale).
+    expect(screen.getByRole("link", { name: "اتصال به پیام‌رسان‌ها" })).toHaveAttribute(
       "href",
-      "/telegram-link",
+      "/messengers",
     );
   });
 });

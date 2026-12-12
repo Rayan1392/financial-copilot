@@ -63,6 +63,7 @@ export { Headset as HubSupportIcon } from "@phosphor-icons/react/dist/csr/Headse
 export { ChatCircleText as HubAssistantIcon } from "@phosphor-icons/react/dist/csr/ChatCircleText";
 export { ShieldCheck as SecurityIcon } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 export { TelegramLogo as TelegramIcon } from "@phosphor-icons/react/dist/csr/TelegramLogo";
+export { ChatsCircle as MessengersIcon } from "@phosphor-icons/react/dist/csr/ChatsCircle";
 export { Moon as DarkThemeIcon } from "@phosphor-icons/react/dist/csr/Moon";
 export { Desktop as DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 export { SignOut as SignOutIcon } from "@phosphor-icons/react/dist/csr/SignOut";

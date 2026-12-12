@@ -65,9 +65,9 @@ describe("AccountMenu", () => {
       "href",
       "/profile",
     );
-    expect(screen.getByRole("menuitem", { name: "اتصال تلگرام" })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: "اتصال به پیام‌رسان‌ها" })).toHaveAttribute(
       "href",
-      "/telegram-link",
+      "/messengers",
     );
     // Feature 203: guides and support live in one «راهنما و پشتیبانی» sub-menu.
     expect(screen.queryByRole("menuitem", { name: "پشتیبانی و ارتباط با ما" })).toBeNull();

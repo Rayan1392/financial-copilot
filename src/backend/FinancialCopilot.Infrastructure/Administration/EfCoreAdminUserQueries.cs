@@ -100,7 +100,10 @@ public sealed partial class EfCoreAdminUserQueries : IAdminUserQueries
                 "tahlilapp" => pageQuery.Where(row => auth.TahlilAppExternalIdentities.Any(link =>
                     link.TenantId == tenantId && link.LocalUserId == row.User.Id && link.Provider == ExternalUserId.Provider && link.Status != "Revoked")),
                 "telegram" => pageQuery.Where(row => auth.TelegramAccountLinks.Any(link =>
-                    link.TenantId == tenantId && link.ActorId == row.User.Id && link.RevokedAtUtc == null)),
+                    link.TenantId == tenantId && link.ActorId == row.User.Id && link.RevokedAtUtc == null && link.Platform == "Telegram")),
+                // Feature 202: Bale links share the table, told apart by Platform.
+                "bale" => pageQuery.Where(row => auth.TelegramAccountLinks.Any(link =>
+                    link.TenantId == tenantId && link.ActorId == row.User.Id && link.RevokedAtUtc == null && link.Platform == "Bale")),
                 _ => pageQuery
             };
         }
@@ -621,7 +624,7 @@ public sealed partial class EfCoreAdminUserQueries : IAdminUserQueries
         var telegramLinks = await auth.TelegramAccountLinks.AsNoTracking()
             .Where(link => link.TenantId == tenantId && link.ActorId == userId)
             .Select(link => new AdminProviderLinkView(
-                "telegram",
+                link.Platform == "Bale" ? "bale" : "telegram",
                 link.RevokedAtUtc == null ? "Active" : "Revoked",
                 MaskExternalId(link.TelegramUserId.ToString()),
                 link.Username,
@@ -829,7 +832,7 @@ public sealed partial class EfCoreAdminUserQueries : IAdminUserQueries
             .ToArrayAsync(cancellationToken);
         var telegram = await auth.TelegramAccountLinks.AsNoTracking()
             .Where(link => link.TenantId == tenantId && userIds.Contains(link.ActorId) && link.RevokedAtUtc == null)
-            .Select(link => new { UserId = link.ActorId, Provider = "telegram" })
+            .Select(link => new { UserId = link.ActorId, Provider = link.Platform == "Bale" ? "bale" : "telegram" })
             .ToArrayAsync(cancellationToken);
         var providerMap = tahlil.Concat(telegram).GroupBy(row => row.UserId)
             .ToDictionary(group => group.Key, group => (IReadOnlyCollection<string>)group.Select(row => row.Provider).Distinct().OrderBy(provider => provider).ToArray());

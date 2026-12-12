@@ -80,6 +80,7 @@ using FinancialCopilot.Application.FinancialData.Metadata;
 using FinancialCopilot.Application.Administration;
 using FinancialCopilot.Application.InAppMessages;
 using FinancialCopilot.Application.Telegram;
+using FinancialCopilot.Domain.Identity.Telegram;
 using FinancialCopilot.Application.Notifications;
 using FinancialCopilot.Infrastructure.Administration;
 using FinancialCopilot.Infrastructure.Notifications;
@@ -461,6 +462,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ITelegramAssistantResponseRenderer, TelegramAssistantResponseRenderer>();
         services.AddSingleton<ITelegramDisclosurePaginationStateStore, TelegramDisclosurePaginationStateStore>();
         services.AddScoped<ITelegramAiAssistantAdapter, TelegramAiAssistantAdapter>();
+        AddBaleMessenger(services, configuration);
         services.AddOptions<TelegramChannelFinancialStatementOptions>()
             .BindConfiguration(TelegramChannelFinancialStatementOptions.SectionName)
             .Validate(options => options.InitialDelayMinutes is > 0 and <= 1440,
@@ -2730,4 +2732,68 @@ public static class ServiceCollectionExtensions
 
     private static bool HasProviderConfiguration(AiProviderOptions options, string providerKey) =>
         string.Equals(options.DefaultProvider, providerKey, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Feature 202: the Bale bot reuses the Telegram services, one instance per messenger. Bale's instances are keyed
+    /// by <see cref="MessengerPlatform.Bale"/>; Telegram's stay the ordinary registrations.
+    /// </summary>
+    private static void AddBaleMessenger(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<BaleOptions>()
+            .Bind(configuration.GetSection(BaleOptions.SectionName))
+            .Validate(options => options.IsValid(),
+                "Bale options need a bot username, a 1-60 minute link lifetime and, when its gateway is on, an HTTPS (or compose-host HTTP) URL, service identity, secret and bounded timeout.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => new MessengerAvailability(
+            provider.GetRequiredService<IOptions<BaleOptions>>().Value.Enabled));
+        services.AddScoped(typeof(IMessengerServices<>), typeof(MessengerServices<>));
+
+        const MessengerPlatform bale = MessengerPlatform.Bale;
+        services.AddHttpClient(BaleGatewayHttpClientName);
+        services.AddKeyedTransient<ITelegramGatewayClient>(bale, (provider, _) => new TelegramGatewayClient(
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient(BaleGatewayHttpClientName),
+            Options.Create(provider.GetRequiredService<IOptions<BaleOptions>>().Value.Gateway),
+            provider.GetRequiredService<ILogger<TelegramGatewayClient>>()));
+        services.AddKeyedScoped<ITelegramChannelMembershipProvider>(bale, (provider, key) =>
+            ActivatorUtilities.CreateInstance<TelegramBotMembershipProvider>(
+                provider, provider.GetRequiredKeyedService<ITelegramGatewayClient>(key)));
+
+        services.AddKeyedScoped<TelegramLinkService>(bale, (provider, _) =>
+            ActivatorUtilities.CreateInstance<TelegramLinkService>(provider, bale));
+        services.AddKeyedScoped<ITelegramLinkService>(bale, (provider, key) => provider.GetRequiredKeyedService<TelegramLinkService>(key));
+        services.AddKeyedScoped<ITelegramIdentityLinkReader>(bale, (provider, key) => provider.GetRequiredKeyedService<TelegramLinkService>(key));
+
+        services.AddKeyedScoped<TelegramMembershipService>(bale, (provider, key) =>
+        {
+            var telegram = provider.GetRequiredService<IOptions<TelegramMembershipOptions>>().Value;
+            var baleChannel = provider.GetRequiredService<IOptions<BaleOptions>>().Value.Membership.RequiredChannelId;
+            var membershipOptions = Options.Create(new TelegramMembershipOptions
+            {
+                RequiredChannelId = baleChannel,
+                VerificationCacheMinutes = telegram.VerificationCacheMinutes,
+                ProviderFailureCacheMinutes = telegram.ProviderFailureCacheMinutes,
+                DailyFreeCredits = telegram.DailyFreeCredits,
+                PolicyVersion = telegram.PolicyVersion,
+                WelcomeGiftCredits = telegram.WelcomeGiftCredits,
+                MonthlyGiftCredits = telegram.MonthlyGiftCredits,
+                GiftPolicyVersion = telegram.GiftPolicyVersion
+            });
+            return ActivatorUtilities.CreateInstance<TelegramMembershipService>(
+                provider,
+                provider.GetRequiredKeyedService<ITelegramIdentityLinkReader>(key),
+                provider.GetRequiredKeyedService<ITelegramChannelMembershipProvider>(key),
+                membershipOptions,
+                bale);
+        });
+        services.AddKeyedScoped<ITelegramMembershipService>(bale, (provider, key) => provider.GetRequiredKeyedService<TelegramMembershipService>(key));
+
+        services.AddKeyedScoped<ITelegramAiAssistantAdapter>(bale, (provider, key) =>
+            ActivatorUtilities.CreateInstance<TelegramAiAssistantAdapter>(
+                provider,
+                provider.GetRequiredKeyedService<ITelegramIdentityLinkReader>(key),
+                provider.GetRequiredKeyedService<ITelegramMembershipService>(key),
+                bale));
+    }
+
+    private const string BaleGatewayHttpClientName = "BaleGateway";
 }

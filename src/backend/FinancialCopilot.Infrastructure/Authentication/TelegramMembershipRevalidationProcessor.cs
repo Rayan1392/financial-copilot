@@ -1,3 +1,4 @@
+using FinancialCopilot.Domain.Identity.Telegram;
 using FinancialCopilot.Infrastructure.Authentication.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,11 +44,15 @@ public sealed class TelegramMembershipRevalidationProcessor(
         var authDbContext = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
         var settings = options.Value;
         var now = timeProvider.GetUtcNow();
+        // Feature 202: Bale rows wait while the Bale bot is off.
+        var baleEnabled = scope.ServiceProvider.GetService<FinancialCopilot.Application.Authentication.MessengerAvailability>()?.BaleEnabled == true;
+        var telegramPlatform = Domain.Identity.Telegram.MessengerPlatform.Telegram.ToStorage();
         var leaseExpiresAt = now.AddSeconds(Math.Max(30, settings.LeaseSeconds));
 
         var rows = await authDbContext.TelegramMembershipRevalidations
             .Where(row =>
                 row.DeadLetteredAtUtc == null &&
+                (baleEnabled || row.Platform == telegramPlatform) &&
                 row.NextDueAtUtc <= now &&
                 (row.LeaseExpiresAtUtc == null || row.LeaseExpiresAtUtc <= now))
             .OrderBy(row => row.NextDueAtUtc)
@@ -72,7 +77,8 @@ public sealed class TelegramMembershipRevalidationProcessor(
             row.ActorId,
             row.TenantId,
             row.ChannelId,
-            row.AttemptCount)).ToList();
+            row.AttemptCount,
+            row.Platform)).ToList();
     }
 
     private async Task ProcessCandidateAsync(
@@ -82,7 +88,10 @@ public sealed class TelegramMembershipRevalidationProcessor(
     {
         using var scope = scopeFactory.CreateScope();
         var authDbContext = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
-        var membershipService = scope.ServiceProvider.GetRequiredService<TelegramMembershipService>();
+        var membershipService = Domain.Identity.Telegram.MessengerPlatforms.TryParse(candidate.Platform, out var platform) &&
+            platform == Domain.Identity.Telegram.MessengerPlatform.Bale
+                ? scope.ServiceProvider.GetRequiredKeyedService<TelegramMembershipService>(platform)
+                : scope.ServiceProvider.GetRequiredService<TelegramMembershipService>();
         var settings = options.Value;
         var now = timeProvider.GetUtcNow();
         var row = await authDbContext.TelegramMembershipRevalidations.SingleOrDefaultAsync(
@@ -177,5 +186,6 @@ public sealed class TelegramMembershipRevalidationProcessor(
         Guid ActorId,
         Guid TenantId,
         string ChannelId,
-        int AttemptCount);
+        int AttemptCount,
+        string Platform);
 }

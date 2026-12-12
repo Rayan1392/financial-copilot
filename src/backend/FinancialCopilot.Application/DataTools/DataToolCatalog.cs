@@ -12,6 +12,10 @@ public static class DataToolCatalog
     public const string GetMarketDay = "get_market_day";
     public const string SearchSymbols = "search_symbols";
     public const string DescribeFilterLanguage = "describe_filter_language";
+    public const string GetMajorShareholders = "get_major_shareholders";
+    public const string GetHolderHoldings = "get_holder_holdings";
+    public const string GetFundPortfolio = "get_fund_portfolio";
+    public const string GetFundHolders = "get_fund_holders";
 
     public static IReadOnlyList<DataToolDescriptor> Phase1 { get; } =
     [
@@ -37,6 +41,33 @@ public static class DataToolCatalog
             "Fields, functions, limits, units and examples of the Market Filter Expression used by screen_market.",
             DataSourceClass.SapioDerived)
     ];
+
+    /// <summary>Phase 2 (Gate B 2026-12-12): Codal / Noavaran data, each a wrapper of the chat card of the same question.</summary>
+    public static IReadOnlyList<DataToolDescriptor> Phase2Codal { get; } =
+    [
+        new(GetMajorShareholders, "Major shareholders of a share",
+            "Holders of ≥ 1% of one listed share (Codal lists stored by Sapio): the latest list with shares and percent, and " +
+            "changes (entered, left, bought, sold) over the latest session, 7, 30 or 90 days. Values in tomans (IRT). The " +
+            "answer states the as-of day of the list.",
+            DataSourceClass.LicensedNoavaran),
+        new(GetHolderHoldings, "Shares a holder owns",
+            "Reverse lookup: the listed shares a major shareholder (named in full or in part, e.g. «صندوق بازنشستگی») holds " +
+            "≥ 1% of, with percent, shares and value in tomans (IRT).",
+            DataSourceClass.LicensedNoavaran),
+        new(GetFundPortfolio, "Portfolio of a fund",
+            "A fund's monthly portfolio from its Codal disclosure (Noavaran): asset mix, holdings with weight and value " +
+            "(rials), new entries, full exits, top purchases and sales of the month. Latest month by default; month as " +
+            "1405/08 or آبان. Holdings are paged.",
+            DataSourceClass.LicensedNoavaran),
+        new(GetFundHolders, "Funds holding a share",
+            "Reverse lookup: the funds that hold one share by their monthly disclosures, or (measure) entered, exited, " +
+            "bought or sold it over 1–6 report months; weights are fractions of each fund's assets, amounts in rials.",
+            DataSourceClass.LicensedNoavaran)
+    ];
+
+    public static IReadOnlyList<DataToolDescriptor> All { get; } = [.. Phase1, .. Phase2Codal];
+
+    public static DataToolDescriptor? Find(string name) => All.FirstOrDefault(tool => tool.Name == name);
 }
 
 public sealed record FilterLanguageReference(

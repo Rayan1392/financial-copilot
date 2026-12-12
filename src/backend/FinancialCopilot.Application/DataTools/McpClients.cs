@@ -92,6 +92,16 @@ public static class McpProfiles
     public const string InternalTest = "internal-test";
 
     public static IReadOnlyList<string> All { get; } = [NoavaranDemo, InternalTest];
+
+    /// <summary>
+    /// The data classes a profile may see (design §9). Both v1 profiles see every class: the Noavaran pilot because the
+    /// licensed data is theirs, the owner's testing because it is the owner. A new profile starts here with fewer.
+    /// </summary>
+    public static bool Allows(string? profile, DataSourceClass dataSource) => profile switch
+    {
+        NoavaranDemo or InternalTest => true,
+        _ => dataSource == DataSourceClass.PublicMarket
+    };
 }
 
 public static class McpTokens

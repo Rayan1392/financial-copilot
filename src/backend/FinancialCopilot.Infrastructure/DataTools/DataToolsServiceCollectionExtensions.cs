@@ -40,6 +40,13 @@ public static class DataToolsServiceCollectionExtensions
         services.TryAddScoped<IMcpClientStore, EfMcpClientStore>();
         services.TryAddScoped<IMcpCallAudit, EfMcpCallAudit>();
         services.TryAddScoped<McpClientAdministration>();
+        // Phase 2: Codal / Noavaran tools; their use cases come from the host (API: main registration; MCP host:
+        // AddSapioCodalReaders).
+        services.TryAddScoped<FinancialCopilot.Application.DataTools.Codal.SymbolSuggestions>();
+        services.TryAddScoped<FinancialCopilot.Application.DataTools.Codal.GetMajorShareholdersTool>();
+        services.TryAddScoped<FinancialCopilot.Application.DataTools.Codal.GetHolderHoldingsTool>();
+        services.TryAddScoped<FinancialCopilot.Application.DataTools.Codal.GetFundPortfolioTool>();
+        services.TryAddScoped<FinancialCopilot.Application.DataTools.Codal.GetFundHoldersTool>();
         return services;
     }
 
@@ -56,6 +63,52 @@ public static class DataToolsServiceCollectionExtensions
             .UseNpgsql(readConnectionString)
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         services.AddDbContext<DataToolsDbContext>(options => options.UseNpgsql(writeConnectionString));
+        return services;
+    }
+
+    /// <summary>
+    /// Feature 204 phase 2, MCP host only: the read use cases the Codal tools wrap, with their EF readers on the read
+    /// connection. Only readers: nothing here writes (the read-only role test proves it). The API does not call this;
+    /// its main infrastructure registration already has them.
+    /// </summary>
+    public static IServiceCollection AddSapioCodalReaders(this IServiceCollection services, string readConnectionString)
+    {
+        services.AddMemoryCache();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddDbContext<FinancialCopilot.Infrastructure.Financial.Providers.Persistence.FinancialProviderDbContext>(options => options
+            .UseNpgsql(readConnectionString)
+            .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+
+        // Feature 182: major shareholders and the holder → shares reverse lookup.
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.MarketPrices.IRawDailyPriceReader,
+            FinancialCopilot.Infrastructure.Financial.MarketPrices.EfCoreRawDailyPriceReader>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.Shareholders.Answers.IMajorShareholdersReader,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.EfCoreMajorShareholdersReader>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.Shareholders.Answers.IGetMajorShareholdersCardUseCase,
+            FinancialCopilot.Application.FinancialData.Shareholders.Answers.GetMajorShareholdersCardUseCase>();
+        services.TryAddSingleton<FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.ShareholderHoldingsCache>();
+        services.TryAddScoped<FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.EfCoreShareholderHoldingsReader>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.Shareholders.Answers.IShareholderHoldingsReader,
+            FinancialCopilot.Infrastructure.Financial.Ingestion.Shareholders.CachedShareholderHoldingsReader>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.Shareholders.Answers.IGetShareholderHoldingsCardUseCase,
+            FinancialCopilot.Application.FinancialData.Shareholders.Answers.GetShareholderHoldingsCardUseCase>();
+
+        // Features 179/180: fund card and the funds holding a share.
+        services.TryAddScoped<FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure.EfCoreFundPortfolioImportStore>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.IFundPortfolioCardStore>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure.EfCoreFundPortfolioImportStore>());
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.IFundSecurityCatalog,
+            FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure.EfCoreFundSecurityCatalog>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.IFundAliasCatalog,
+            FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure.EfCoreFundAliasCatalog>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.IGetFundPortfolioCardUseCase,
+            FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport.GetFundPortfolioCardUseCase>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IFundShareInstruments,
+            FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.EfCoreFundShareInstruments>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IFundHoldersQuery,
+            FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders.EfCoreFundHoldersQuery>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.IGetFundHoldersCardUseCase,
+            FinancialCopilot.Application.FinancialData.FundPortfolio.Holders.GetFundHoldersCardUseCase>();
         return services;
     }
 

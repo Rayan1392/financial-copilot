@@ -175,11 +175,13 @@ public static class FilterEvaluator
 
         private double? Window(WindowNode window, int offset)
         {
+            // A window statistic covers the n trading days BEFORE the day it is evaluated on (owner decision
+            // 2026-12-12): volume > 2*avg(volume,20) compares today with the 20 previous days.
             var values = new List<double>(window.Length);
             var unknown = 0;
             for (var i = 0; i < window.Length; i++)
             {
-                if (Number(window.Series, offset + i) is { } value)
+                if (Number(window.Series, offset + FilterLanguage.WindowStartOffset + i) is { } value)
                     values.Add(value);
                 else
                     unknown++;

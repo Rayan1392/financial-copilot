@@ -53,7 +53,7 @@ public static class FilterAnalysis
     {
         NumberLiteral or FieldReference => 0,
         LagNode lag => lag.Bars + MaxOffset(lag.Inner),
-        WindowNode window => window.Length - 1 + MaxOffset(window.Series),
+        WindowNode window => FilterLanguage.WindowStartOffset + window.Length - 1 + MaxOffset(window.Series),
         CountNode count => count.Length - 1 + MaxOffset(count.Condition),
         AbsoluteNode abs => MaxOffset(abs.Operand),
         NegateNode negate => MaxOffset(negate.Operand),
@@ -81,7 +81,8 @@ public static class FilterAnalysis
                     Walk(lag.Inner, from + lag.Bars, to + lag.Bars);
                     break;
                 case WindowNode window:
-                    Walk(window.Series, from, to + window.Length - 1);
+                    Walk(window.Series, from + FilterLanguage.WindowStartOffset,
+                        to + FilterLanguage.WindowStartOffset + window.Length - 1);
                     break;
                 case CountNode count:
                     Walk(count.Condition, from, to + count.Length - 1);

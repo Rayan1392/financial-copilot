@@ -17,6 +17,13 @@ public static class FilterLanguage
     /// <summary>A window whose share of unknown values is above this is unknown (OQ-509).</summary>
     public const double MaxUnknownShareInWindow = 0.20;
 
+    /// <summary>
+    /// Window statistics (avg, sum, min, max, std, median) start this many trading days before the day they are
+    /// evaluated on: avg(x, n) is the mean of the n previous days, today excluded (owner decision 2026-12-12).
+    /// count(condition, n) is not a statistic of a series and still includes the day itself.
+    /// </summary>
+    public const int WindowStartOffset = 1;
+
     public static IReadOnlyDictionary<string, BarField> Fields { get; } = new Dictionary<string, BarField>(StringComparer.Ordinal)
     {
         ["close"] = BarField.Close,

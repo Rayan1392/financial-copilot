@@ -18,7 +18,7 @@ public static class DataToolCatalog
         new(ScreenMarket, "Screen the Tehran market",
             "Runs a Market Filter Expression over Tehran Stock Exchange / Iran Fara Bourse instruments on one trading day, " +
             "using Sapio's stored end-of-day data. Example: volume > 2*avg(volume,20) and close_pct[1] > 1 and close_pct > 0 " +
-            "and value > 5e9. x[1] is the previous trading day. close_pct uses the closing price (قیمت پایانی), last_pct the " +
+            "and value > 5e9. x[1] is the previous trading day; avg/max/min/sum/std/median(x, n) cover the n days before the evaluated day (today excluded). close_pct uses the closing price (قیمت پایانی), last_pct the " +
             "last trade. Money is in rials. Every answer states the as-of trading day and why it was chosen. Call " +
             "describe_filter_language for fields and functions.",
             DataSourceClass.PublicMarket),
@@ -74,13 +74,13 @@ public sealed class DescribeFilterLanguageTool(DataToolsOptions options)
             },
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                ["avg(x, n)"] = "mean of x over the last n trading days (today included)",
-                ["sum(x, n)"] = "sum over n days (unknown if any day is unknown)",
-                ["min(x, n)"] = "minimum over n days",
-                ["max(x, n)"] = "maximum over n days",
-                ["std(x, n)"] = "sample standard deviation over n days",
-                ["median(x, n)"] = "median over n days",
-                ["count(condition, n)"] = "number of the last n days where the condition holds",
+                ["avg(x, n)"] = "mean of x over the n trading days BEFORE the evaluated day (today excluded)",
+                ["sum(x, n)"] = "sum over the n previous days, today excluded (unknown if any day is unknown)",
+                ["min(x, n)"] = "minimum over the n previous days, today excluded",
+                ["max(x, n)"] = "maximum over the n previous days, today excluded",
+                ["std(x, n)"] = "sample standard deviation over the n previous days, today excluded",
+                ["median(x, n)"] = "median over the n previous days, today excluded",
+                ["count(condition, n)"] = "number of the last n days, today included, where the condition holds",
                 ["abs(x)"] = "absolute value",
                 ["x[n]"] = "x on the n-th previous trading day (works on any field, function or sub-expression)"
             },
@@ -94,11 +94,13 @@ public sealed class DescribeFilterLanguageTool(DataToolsOptions options)
                 ["maxLookbackBars"] = limits.MaxLookbackBars
             },
             [
+                "Window statistics avg/sum/min/max/std/median never include the evaluated day: avg(volume,20) is the 20 days before today; add [n] to shift further back.",
                 "Trading days are market days (Saturday–Wednesday, holidays excluded, learned from stored data).",
                 "On a market day an instrument did not trade, volume/value/trades are 0 and prices are unknown.",
                 "A window with more than 20% unknown values is unknown; unknown never matches and is counted in 'excluded'.",
-                "Comparing prices across days (e.g. close > max(high, 20)[1]) excludes instruments with a capital increase or dividend inside the span (prices are not adjusted yet).",
+                "Comparing prices across days (e.g. close > max(high, 20)) excludes instruments with a capital increase or dividend inside the span (prices are not adjusted yet).",
                 "Without asOf, the latest trading day with stored end-of-day data is used; the answer always says which day and why.",
+                "asOf.sessionState is today's Tehran session at the time of the call, not the state of the as-of day; asOf.tradingDateFinal says whether the as-of day's bars are final.",
                 "'price', 'change' and 'pct' are refused as ambiguous: choose close/last or close_pct/last_pct.",
                 "Numbers: 5e9, 5_000_000_000 and Persian digits are accepted. Money is rials; 5 billion rials = 500 million tomans."
             ],
@@ -107,8 +109,8 @@ public sealed class DescribeFilterLanguageTool(DataToolsOptions options)
                     "volume > 2*avg(volume,20) and close_pct[1] > 1 and close_pct > 0 and value > 5e9"),
                 new("سه روز پیاپی مثبت با ارزش معاملات بالای ۱۰ میلیارد ریال",
                     "count(close_pct > 0, 3) == 3 and value > 1e10"),
-                new("سقف ۲۰ روزه شکسته شده (قیمت پایانی)", "close > max(high, 20)[1]"),
-                new("ارزش معاملات امروز سه برابر میانگین ۵ روز قبل", "value > 3*avg(value, 5)[1]"),
+                new("سقف ۲۰ روزه شکسته شده (قیمت پایانی)", "close > max(high, 20)"),
+                new("ارزش معاملات امروز سه برابر میانگین ۵ روز قبل", "value > 3*avg(value, 5)"),
                 new("نوسان روزانه بیش از ۵٪", "(high - low) / yclose * 100 > 5")
             ],
             MarketUniversePolicy.Codes.Keys.ToList(),

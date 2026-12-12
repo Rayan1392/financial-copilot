@@ -27,7 +27,8 @@ public sealed record MarketAsOf(
     string TradingDateJalali,
     MarketSessionState SessionState,
     string Reason,
-    string ReasonFa)
+    string ReasonFa,
+    bool TradingDateFinal)
 {
     public string SessionStateCode => SessionState switch
     {
@@ -64,7 +65,8 @@ public sealed class MarketAsOfResolver(IMarketDataReader reader, TimeProvider ti
         if (string.IsNullOrWhiteSpace(requested))
         {
             var (defaultReason, defaultReasonFa) = DefaultReason(session, latest, today);
-            return (new MarketAsOf(latest, ToJalali(latest), session, defaultReason, defaultReasonFa), null);
+            return (new MarketAsOf(latest, ToJalali(latest), session, defaultReason, defaultReasonFa,
+                IsFinal(latest, today, session)), null);
         }
 
         if (!TryParseDate(requested, out var date))
@@ -83,8 +85,12 @@ public sealed class MarketAsOfResolver(IMarketDataReader reader, TimeProvider ti
         var reasonFa = exact
             ? $"طبق درخواست: {ToJalali(chosen)}."
             : $"{requested} روز معاملاتی ثبت‌شده نیست؛ روز معاملاتی قبل از آن، {ToJalali(chosen)}، مبنا است.";
-        return (new MarketAsOf(chosen, ToJalali(chosen), session, reasonEn, reasonFa), null);
+        return (new MarketAsOf(chosen, ToJalali(chosen), session, reasonEn, reasonFa, IsFinal(chosen, today, session)), null);
     }
+
+    /// <summary>A past trading day is final; today is final only once its end-of-day bars are stored after the close.</summary>
+    internal static bool IsFinal(DateOnly tradingDate, DateOnly today, MarketSessionState session) =>
+        tradingDate < today || session == MarketSessionState.ClosedFinal;
 
     public static string ToJalali(DateOnly date)
     {

@@ -4,12 +4,23 @@ using FinancialCopilot.Domain.Financial.MarketFilters;
 
 namespace FinancialCopilot.Application.DataTools;
 
-public sealed record AsOfInfo(string TradingDate, string TradingDateJalali, string SessionState, string Reason, string ReasonFa)
+/// <summary>
+/// The as-of day of an answer. SessionState is TODAY's Tehran session at the time of the call (it tells whether a
+/// newer day may still come); TradingDateFinal says whether the as-of day's bars are final.
+/// </summary>
+public sealed record AsOfInfo(
+    string TradingDate,
+    string TradingDateJalali,
+    string SessionState,
+    bool TradingDateFinal,
+    string Reason,
+    string ReasonFa)
 {
     public static AsOfInfo From(MarketAsOf asOf) => new(
         asOf.TradingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
         asOf.TradingDateJalali,
         asOf.SessionStateCode,
+        asOf.TradingDateFinal,
         asOf.Reason,
         asOf.ReasonFa);
 }

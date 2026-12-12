@@ -16,7 +16,7 @@ public sealed class DataTools204ParserTests
         Assert.True(result.Succeeded, result.Error?.Message);
         var expression = result.Expression!;
         Assert.Equal("volume > 2 * avg(volume, 20) and close_pct[1] > 1 and close_pct > 0 and value > 5000000000", expression.Normalized);
-        Assert.Equal(20, expression.LookbackBars);
+        Assert.Equal(21, expression.LookbackBars); // today + the 20 days before it
         Assert.False(expression.ComparesPricesAcrossDays);
         Assert.Equal(["volume", "2 * avg(volume, 20)", "close_pct[1]", "close_pct", "value"],
             expression.Operands.Select(FilterPrinter.Print));
@@ -82,7 +82,8 @@ public sealed class DataTools204ParserTests
     }
 
     [Theory]
-    [InlineData("close > max(high, 20)[1]", true, 0, 20)]
+    [InlineData("close > max(high, 20)", true, 0, 20)]
+    [InlineData("close > max(high, 20)[1]", true, 0, 21)]
     [InlineData("close > yclose", false, 0, 0)]
     [InlineData("close_pct[1] > 1 and volume > avg(volume, 50)", false, 0, 0)]
     [InlineData("close[2] > 100", false, 2, 2)]
@@ -142,12 +143,12 @@ public sealed class DataTools204EvaluatorTests
     [Fact]
     public void MissingDay_CountsZeroVolume_AndUnknownPrice()
     {
-        var series = Series.Build(5, (offset, bar) => offset == 2 ? null : bar with { Volume = 100 });
+        var series = Series.Build(6, (offset, bar) => offset == 2 ? null : bar with { Volume = 100 });
         Assert.Equal(80, FilterEvaluator.Value(FilterExpression.Parse("avg(volume,5) > 0").Expression!.Operands[0], series));
-        // 1 of 5 price bars unknown = 20%: still known; mean of the 4 known closes.
+        // Windows cover the 5 days before the evaluated day. 1 of 5 price bars unknown = 20%: still known.
         Assert.Equal(100, FilterEvaluator.Value(FilterExpressionParser.ParseValue("avg(close, 5)").Expression!.Root, series));
         // 2 of 5 unknown = 40% > 20%: unknown.
-        var sparse = Series.Build(5, (offset, bar) => offset is 1 or 2 ? null : bar);
+        var sparse = Series.Build(6, (offset, bar) => offset is 1 or 2 ? null : bar);
         Assert.Null(FilterEvaluator.Value(FilterExpressionParser.ParseValue("avg(close, 5)").Expression!.Root, sparse));
         Assert.Equal(FilterMatch.Unknown, FilterEvaluator.Evaluate(FilterExpression.Parse("close[1] > 0").Expression!, sparse).Match);
     }
@@ -178,14 +179,16 @@ public sealed class DataTools204EvaluatorTests
     [Fact]
     public void WindowFunctions_AndCount()
     {
-        var series = Series.Build(4, (offset, bar) => bar with { Volume = offset + 1, Close = 100 + offset, Yclose = 100 + offset - (offset == 0 ? 1 : -1) });
+        var series = Series.Build(5, (offset, bar) => bar with { Volume = offset + 1, Close = 100 + offset, Yclose = 100 + offset - (offset == 0 ? 1 : -1) });
         double? Value(string text) => FilterEvaluator.Value(FilterExpressionParser.ParseValue(text).Expression!.Root, series);
-        Assert.Equal(10, Value("sum(volume, 4)"));
-        Assert.Equal(1, Value("min(volume, 4)"));
-        Assert.Equal(4, Value("max(volume, 4)"));
-        Assert.Equal(2.5, Value("median(volume, 4)"));
+        // Statistics exclude the evaluated day: the 4 previous days have volumes 2..5.
+        Assert.Equal(14, Value("sum(volume, 4)"));
+        Assert.Equal(2, Value("min(volume, 4)"));
+        Assert.Equal(5, Value("max(volume, 4)"));
+        Assert.Equal(3.5, Value("median(volume, 4)"));
         Assert.Equal(Math.Sqrt(5d / 3), Value("std(volume, 4)")!.Value, 10);
-        Assert.Equal(3, Value("max(volume, 2)[1]"));
+        Assert.Equal(4, Value("max(volume, 2)[1]"));
+        Assert.Equal(3, Value("avg(volume, 3)"));
         Assert.Equal(1, Value("count(close_pct > 0, 4)"));
         Assert.Equal(5, Value("abs(-5)"));
     }
@@ -263,7 +266,26 @@ public sealed class DataTools204ToolTests
         Assert.Equal("pre_open", asOf.SessionStateCode);
         Assert.Contains("1405/09/18", asOf.ReasonFa, StringComparison.Ordinal);
         Assert.Contains("not opened", asOf.Reason, StringComparison.Ordinal);
+        Assert.True(asOf.TradingDateFinal);
     }
+
+    [Fact]
+    public void AsOf_TodayIsFinalOnlyAfterItsBarsAreStored()
+    {
+        var today = new DateOnly(2026, 12, 9);
+        Assert.True(MarketAsOfResolver.IsFinal(today.AddDays(-1), today, MarketSessionState.Open));
+        Assert.False(MarketAsOfResolver.IsFinal(today, today, MarketSessionState.Open));
+        Assert.False(MarketAsOfResolver.IsFinal(today, today, MarketSessionState.ClosedPendingEod));
+        Assert.True(MarketAsOfResolver.IsFinal(today, today, MarketSessionState.ClosedFinal));
+    }
+
+    [Theory]
+    [InlineData("فولاد مباركه", "فولاد مبارکه")]
+    [InlineData("وكغدير", "وکغدیر")]
+    [InlineData("سايپا", "سایپا")]
+    [InlineData("", "")]
+    public void Symbols_UsePersianLetters(string stored, string shown) =>
+        Assert.Equal(shown, DataToolText.PersianLetters(stored));
 
     [Fact]
     public void Universe_UsesIsinRule()
@@ -316,7 +338,7 @@ public sealed class DataTools204ToolTests
         Assert.Equal(2, first.Rows[0].Explain["close_pct[1]"]);
 
         // A cross-day price comparison excludes the instrument with an adjustment in the span.
-        var breakout = await tool.ExecuteAsync(new ScreenMarketRequest("close > max(high, 20)[1] - 2"), CancellationToken.None);
+        var breakout = await tool.ExecuteAsync(new ScreenMarketRequest("close > max(high, 20) - 2"), CancellationToken.None);
         Assert.Equal(["الف", "ب"], breakout.Rows.Select(row => row.Symbol).Order(StringComparer.Ordinal));
         Assert.Equal(1, breakout.Excluded[FilterUnknownReasons.PriceAdjustmentInWindow]);
 

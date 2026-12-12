@@ -86,7 +86,8 @@ public sealed class EfMarketDataReader(
         var rows = await dbContext.TradingInstruments.AsNoTracking()
             .Select(row => new { row.Id, row.InstrumentCode, row.InstrumentIsin, row.Symbol, row.Name, row.MarketCode, row.InstrumentKind, row.IsActive })
             .ToListAsync(cancellationToken);
-        return rows.Select(row => new MarketInstrument(row.Id, row.InstrumentCode, row.InstrumentIsin, row.Symbol, row.Name,
+        return rows.Select(row => new MarketInstrument(row.Id, row.InstrumentCode, row.InstrumentIsin,
+            DataToolText.PersianLetters(row.Symbol), DataToolText.PersianLetters(row.Name),
             row.MarketCode, row.InstrumentKind, row.IsActive, optionSet.Contains(row.Id))).ToList();
     }
 

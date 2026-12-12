@@ -72,7 +72,18 @@ Gate B recorded from the owner's message of 2026-12-11 22:30 UTC in the project 
 - [x] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md` (and the known cloud-only failures).
 - [x] `dotnet ef migrations has-pending-model-changes` reports none for `DataToolsDbContext` and `FinancialIngestionDbContext`.
 - [x] In `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no error.
-- [~] Acceptance criteria checked (AC-9 after release, by the owner).
+- [x] Acceptance criteria checked. AC-9 run on prod 2026-12-12 (as-of 2026-12-09): Sapio 49, iran-bourse-mcp 37,
+  33 common; differences explained by the avg window (today included then), universe (OL market, iran-bourse's
+  630-instrument universe) and Arabic ي/ك in symbols. No data or adjustment difference.
+
+## Post-release fixes (2026-12-12)
+
+- [x] Owner decision (card): window statistics avg/sum/min/max/std/median(x, n) cover the n trading days BEFORE the
+  evaluated day; count(condition, n) still includes it. Lookback of the golden expression is 21 bars.
+- [x] Symbols and names returned with Persian ی/ک (`DataToolText.PersianLetters`).
+- [x] `asOf.tradingDateFinal`; `asOf.sessionState` documented as today's session at call time.
+- Known: open/high/low are null on stored rows 2026-06-01..2026-11-23 until F199 PR 140's fillMissingOhlc backfill runs.
+- Prod setup note: use a hex-only password in DATA_TOOLS_MCP_READ_CONNECTION_STRING (`$`/`%` broke parsing).
 - [x] Docs updated.
 - [x] No CHANGELOG line (admin/ops only, switch off) unless the owner asks.
 - [x] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`.

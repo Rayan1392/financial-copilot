@@ -35,12 +35,12 @@ involved; they reload only after the user presses the button.
 
 ## Acceptance Criteria
 
-- [ ] A token refresh that returns the same user, tenant, roles and permissions leaves cached query data in place and
+- [x] A token refresh that returns the same user, tenant, roles and permissions leaves cached query data in place and
       does not refetch the queries on screen or invalidate the router.
-- [ ] Sign-in (no token → token), sign-out (token → none) and a different user still drop the previous session's
+- [x] Sign-in (no token → token), sign-out (token → none) and a different user still drop the previous session's
       cached results (existing `auth-sync.test.tsx` cases keep passing).
-- [ ] A change of roles or permissions for the same user still resets.
-- [ ] The first refresh in a new tab (no token in this tab yet) still counts as sign-in.
+- [x] A change of roles or permissions for the same user still resets.
+- [x] The first refresh in a new tab (no token in this tab yet) still counts as sign-in.
 
 ## Assumptions
 

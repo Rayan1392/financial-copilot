@@ -2171,6 +2171,35 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.HistoryProbe.ITechnicalHistoryProbeRunner,
             FinancialCopilot.Infrastructure.Financial.Technical.TechnicalHistoryProbeRunner>();
+        // Feature 199 phase 0 — read-only probe of TSETMC's per-day order book and price limits (public CDN, before B8).
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBookProbeOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBookProbeOptions.SectionName)
+            .Validate(options => options.IsValid, "TechnicalBookProbe settings are out of range.")
+            .ValidateOnStart();
+        services
+            .AddHttpClient<FinancialCopilot.Application.FinancialData.Technical.BookProbe.IBookHistorySource,
+                FinancialCopilot.Infrastructure.Financial.Technical.TsetmcBookHistoryCdnClient>((provider, client) =>
+            {
+                var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                    FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBookProbeOptions>>().Value;
+                client.BaseAddress = new Uri(opts.BaseUrl);
+                // Each call sets its own limit; this is the outer bound.
+                client.Timeout = TimeSpan.FromSeconds(opts.RequestTimeoutSeconds + 5);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; market-data-client)");
+                client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                UseCookies = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            });
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.BookProbe.BookHistoryProbe(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.BookProbe.IBookHistorySource>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.BookProbe.IBookHistoryProbeRunner,
+            FinancialCopilot.Infrastructure.Financial.Technical.BookHistoryProbeRunner>();
         // Feature 199 phase 0 (B2) — historical daily backfill: the API queues runs, the Worker processes them.
         services
             .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBackfillOptions>()

@@ -168,3 +168,79 @@ public sealed class TechnicalBars199Tests
         Assert.Equal(2, built.Count);
     }
 }
+
+/// <summary>Feature 199 phase 0, B7: indicator data-requirement matrix.</summary>
+public sealed class IndicatorDataRequirements199Tests
+{
+    private static IReadOnlyList<BarDefectFlags> Window(int size, params (int Index, BarDefectFlags Flags)[] defects)
+    {
+        var window = Enumerable.Repeat(BarDefectFlags.None, size).ToArray();
+        foreach (var (index, flags) in defects)
+            window[index] = flags;
+        return window;
+    }
+
+    [Fact]
+    public void MissingOhlc_InvalidatesHighLowConsumers_NotCloseOnlyOnes()
+    {
+        var window = Window(14, (3, BarDefectFlags.MissingOhlc), (7, BarDefectFlags.MissingOhlc));
+
+        Assert.Equal(DataValidity.Ok, IndicatorDataRequirements.Evaluate(IndicatorFamily.CloseBased, window, DefectTolerance.Default).Validity);
+        var stochastic = IndicatorDataRequirements.Evaluate(IndicatorFamily.HighLowClose, window, DefectTolerance.Default);
+        Assert.Equal(DataValidity.Unreliable, stochastic.Validity);
+        Assert.Equal(BarDefectFlags.MissingOhlc, stochastic.Reasons);
+        Assert.Equal(2, stochastic.DefectiveBars);
+    }
+
+    [Fact]
+    public void LimitClose_IsAFactAndInvalidatesNothing()
+    {
+        // A run of limit closes built through the real builder: the facts are set, the defect window stays clean.
+        // Each day opens at yesterday's close and ends 5% up at its high (yesterday = previous close, so no provisional factor).
+        var bars = new List<RawDailyBar>();
+        var yesterday = 100m;
+        for (var i = 0; i < 20; i++)
+        {
+            var close = yesterday * 1.05m;
+            bars.Add(new RawDailyBar(new DateOnly(2026, 10, 3).AddDays(i), yesterday, close, yesterday, close, close, yesterday, 1000, 5));
+            yesterday = close;
+        }
+
+        var built = TechnicalBarBuilder.Build(bars, [], bars[^1].TradingDate,
+            TechnicalBarContext.Without() with { Band = _ => new BandOnDay(null, 5) });
+
+        Assert.All(built, bar => Assert.True(bar.Facts.HasFlag(BarFactFlags.LimitClose)));
+        foreach (var family in Enum.GetValues<IndicatorFamily>().Where(family => family is not (IndicatorFamily.Volume or IndicatorFamily.MoneyFlow)))
+            Assert.Equal(DataValidity.Ok, IndicatorDataRequirements.Evaluate(family, built.Select(bar => bar.Defects).ToArray(), DefectTolerance.Default).Validity);
+    }
+
+    [Fact]
+    public void Tolerance_OneDefectIsDegraded_AShareOfALongWindowStaysDegraded()
+    {
+        var rsi = Window(14, (5, BarDefectFlags.VolumeUnadjusted | BarDefectFlags.MissingOhlc));
+        Assert.Equal(DataValidity.Degraded, IndicatorDataRequirements.Evaluate(IndicatorFamily.HighLowClose, rsi, DefectTolerance.Default).Validity);
+
+        var ma200 = Window(200, (1, BarDefectFlags.MissingOhlc), (50, BarDefectFlags.MissingOhlc), (90, BarDefectFlags.MissingOhlc), (150, BarDefectFlags.MissingOhlc));
+        Assert.Equal(DataValidity.Degraded, IndicatorDataRequirements.Evaluate(IndicatorFamily.Structure, ma200, DefectTolerance.Default).Validity);
+    }
+
+    [Fact]
+    public void ProvisionalFactor_OnlyMattersWhenItSplitsTheWindow()
+    {
+        var whole = Enumerable.Repeat(BarDefectFlags.ProvisionalAdjustment, 10).ToArray();
+        var split = Window(10, (0, BarDefectFlags.ProvisionalAdjustment), (1, BarDefectFlags.ProvisionalAdjustment));
+
+        Assert.Equal(DataValidity.Ok, IndicatorDataRequirements.Evaluate(IndicatorFamily.CloseBased, whole, DefectTolerance.Default).Validity);
+        Assert.Equal(DataValidity.Unreliable, IndicatorDataRequirements.Evaluate(IndicatorFamily.CloseBased, split, DefectTolerance.Default).Validity);
+    }
+
+    [Fact]
+    public void VolumeUnadjusted_AffectsVolumeAndMoneyFlowOnly()
+    {
+        var window = Window(20, (0, BarDefectFlags.VolumeUnadjusted), (1, BarDefectFlags.VolumeUnadjusted));
+
+        Assert.Equal(DataValidity.Unreliable, IndicatorDataRequirements.Evaluate(IndicatorFamily.Volume, window, DefectTolerance.Default).Validity);
+        Assert.Equal(DataValidity.Unreliable, IndicatorDataRequirements.Evaluate(IndicatorFamily.MoneyFlow, window, DefectTolerance.Default).Validity);
+        Assert.Equal(DataValidity.Ok, IndicatorDataRequirements.Evaluate(IndicatorFamily.HighLowClose, window, DefectTolerance.Default).Validity);
+    }
+}

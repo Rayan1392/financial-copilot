@@ -34,7 +34,32 @@ public sealed class TechnicalBarsOptions
     /// </summary>
     public string[] BandPeriods { get; init; } = [];
 
+    /// <summary>
+    /// B7: defect tolerance per consumer family (<c>IndicatorFamily</c> name), e.g.
+    /// <c>TechnicalBars__Tolerances__CloseBased__DegradedMaxDefectiveBars=2</c>. Missing families use the default.
+    /// </summary>
+    public Dictionary<string, ToleranceOptions> Tolerances { get; init; } = [];
+
+    public sealed class ToleranceOptions
+    {
+        public int OkMaxDefectiveBars { get; init; }
+        public int DegradedMaxDefectiveBars { get; init; } = 1;
+        public decimal DegradedMaxShare { get; init; } = 0.02m;
+    }
+
+    public DefectTolerance ToleranceFor(IndicatorFamily family) =>
+        Tolerances.TryGetValue(family.ToString(), out var value)
+            ? new DefectTolerance(value.OkMaxDefectiveBars, value.DegradedMaxDefectiveBars, value.DegradedMaxShare)
+            : DefectTolerance.Default;
+
+    private bool TolerancesValid =>
+        Tolerances.All(pair =>
+            Enum.TryParse<IndicatorFamily>(pair.Key, ignoreCase: false, out _) &&
+            pair.Value.OkMaxDefectiveBars >= 0 && pair.Value.DegradedMaxDefectiveBars >= pair.Value.OkMaxDefectiveBars &&
+            pair.Value.DegradedMaxShare is >= 0 and <= 1);
+
     public bool IsValid =>
+        TolerancesValid &&
         TimeOnly.TryParseExact(RunAtTehran, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) &&
         MinimumBars is >= 1 and <= 5000 && DelayBetweenInstrumentsMs is >= 0 and <= 10_000 &&
         PostHaltMinimumMissedDays is >= 1 and <= 100 && BandTolerancePercent is >= 0 and <= 2 &&

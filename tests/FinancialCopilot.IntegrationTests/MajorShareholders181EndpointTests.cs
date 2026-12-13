@@ -31,7 +31,8 @@ public sealed class MajorShareholders181EndpointTests
                  {
                      (HttpMethod.Post, Root + "/sync"), (HttpMethod.Get, Root + "/status"), (HttpMethod.Get, $"{Root}/{Foolad}"),
                      (HttpMethod.Post, Root + "/backfill"), (HttpMethod.Post, $"{Root}/backfill/{Guid.NewGuid()}/stop"),
-                     (HttpMethod.Post, $"{Root}/backfill/{Guid.NewGuid()}/resume"), (HttpMethod.Post, Root + "/repair-sessions")
+                     (HttpMethod.Post, $"{Root}/backfill/{Guid.NewGuid()}/resume"), (HttpMethod.Post, Root + "/repair-sessions"),
+                     (HttpMethod.Post, Root + "/repair-individuals")
                  })
         {
             using var first = await anonymous.SendAsync(Request(method, path));
@@ -100,6 +101,27 @@ public sealed class MajorShareholders181EndpointTests
         Assert.True(repair.GetProperty("dryRun").GetBoolean());
         Assert.Equal(3, repair.GetProperty("sessions").GetArrayLength());
         Assert.Empty(factory.Source.Reads);                                  // the worker reads, not the request
+    }
+
+    [Fact]
+    public async Task RepairIndividuals_IsQueuedAsADryRunByDefault_OneAtATime()
+    {
+        using var factory = new Factory(enabled: true);
+        using var admin = Client(factory);
+
+        using var tooMany = await admin.PostAsJsonAsync(Root + "/repair-individuals", new { checkInstrumentCodes = new[] { 1, 2, 3, 4, 5, 6 } });
+        using var first = await admin.PostAsJsonAsync(Root + "/repair-individuals", new { checkInstrumentCodes = new[] { "32821908911812078" } });
+        using var second = await admin.PostAsJsonAsync(Root + "/repair-individuals", new { dryRun = false });
+        var queued = await first.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        Assert.Equal((HttpStatusCode.Accepted, HttpStatusCode.Conflict), (first.StatusCode, second.StatusCode));
+        Assert.Equal(("Queued", "Repair"), (queued.GetProperty("status").GetString(), queued.GetProperty("trigger").GetString()));
+        var repair = queued.GetProperty("repair");
+        Assert.True(repair.GetProperty("dryRun").GetBoolean());
+        Assert.True(repair.GetProperty("individuals").GetBoolean());
+        Assert.Equal(0, repair.GetProperty("sessions").GetArrayLength());
+        Assert.Empty(factory.Source.Reads);
     }
 
     [Fact]
@@ -348,6 +370,12 @@ public sealed class MajorShareholders181EndpointTests
 
         public Task ConfirmAsync(long instrumentCode, DateOnly observedOn, DateOnly session, CancellationToken cancellationToken) =>
             Task.CompletedTask;
+
+        public Task<bool> RewriteIndividualsAsync(long instrumentCode, DateOnly observedOn, ShareholderList list, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task<IReadOnlyList<StoredIndividualSnapshot>> ListIndividualSnapshotsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<StoredIndividualSnapshot>>([]);
 
         public Task<ShareholdingBaseline> GetBaselineAsync(long instrumentCode, DateOnly day, CancellationToken cancellationToken) =>
             Task.FromResult(new ShareholdingBaseline(null, _lists.Count == 0 ? null

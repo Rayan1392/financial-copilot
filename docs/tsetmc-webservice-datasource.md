@@ -549,7 +549,7 @@ contract, no credentials, and its format can change without notice. Ships dark (
 | `GET Shareholder/GetInstrumentShareHolderLast/{insCode}` | `{"shareHolder":[…]}`: the current list. No date (`dEven` is 0). |
 | `GET Shareholder/{insCode}/{yyyyMMdd}` | `{"shareShareholder":[…]}`: the list of the session on or before the date **and** the list of the next session, each row with its `dEven`. |
 
-Row fields used: `shareHolderName`, `numberOfShares`, `perOfShares`, `dEven`. `shareHolderShareID` is a row id, not a holder id.
+Row fields used: `shareHolderName`, `numberOfShares`, `perOfShares`, `dEven`. `shareHolderShareID` is a row id, not a holder id, and `shareHolderID` is 0 on every row (checked on all 1,151 ordinary shares, 2026-12-13): there is no holder id. Every natural person is named «شخص حقیقی», often several in one list (416 shares that day, up to 24); each such row is stored apart and rows of two lists are paired by share count (BUG-149, change `unnamed-individuals`). Named duplicates are still summed (OQ-328). `POST /api/v1/admin/tsetmc/shareholders/repair-individuals` `{dryRun}` rewrites snapshots stored before that fix.
 Names use Arabic `ي`/`ك`; the key folds them (and ZWNJ, repeated spaces) and rows with the same key are merged.
 
 Date convention (checked 2026-12-03): the `Last` list equals the newest dated list. A dated list is published with the date of the

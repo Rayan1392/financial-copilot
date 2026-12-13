@@ -382,6 +382,24 @@ public sealed class GreenValueBuyers184Tests
     }
 
     [Fact]
+    public void TwoIndividualsOfOneShare_AreTwoPeople_ANewOneIsNotTheOtherBuying()
+    {
+        // BUG-149: an individual of 1,000 kept its shares, a new one of 300 entered; before, they were one buyer of 300.
+        var individual = ShareholderName.Create("شخص حقيقي")!;
+        MajorShareholding I(decimal shares, decimal percent) => new(individual, shares, percent);
+        var lists = new[] { Lists(Akhaber, (Today.AddDays(-40), [I(1_000, 10), H("X", 1_000, 10)]),
+            (Today.AddDays(-1), [I(1_000, 10), I(300, 3), H("X", 1_000, 10)])) };
+
+        var card = GreenValueBuyersCardBuilder.BuildForHolders(
+            Screen(), GreenValueBuyersCardBuilder.CompareHolders(Screen(), lists, ShareholdingWindow.Days30), ShareholdingWindow.Days30);
+
+        var buyer = Assert.Single(card.Buyers);
+        Assert.Equal("شخص حقیقی (اخابر)", buyer.Name);
+        var share = Assert.Single(buyer.Shares);
+        Assert.Null(share.NetAmount);                                          // an entry, not 300 bought by the first
+    }
+
+    [Fact]
     public void TheWindow_ComparesWithTheListInForceThen_AndAnUnchangedLatestSessionIsNoChange()
     {
         var lists = new[]

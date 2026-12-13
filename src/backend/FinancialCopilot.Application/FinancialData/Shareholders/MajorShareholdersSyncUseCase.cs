@@ -163,6 +163,126 @@ public sealed class MajorShareholdersSyncUseCase(
             timeProvider.GetUtcNow() - started);
     }
 
+    /// <summary>
+    /// BUG-149: rewrites every stored snapshot holding «شخص حقیقی» with the separate rows TSETMC gave for its day, only when
+    /// those rows summed give exactly the stored list (<see cref="IndividualsRepairRule"/>). Days, runs and confirmed
+    /// sessions stay. One request per snapshot, paced like a run; a dry run writes nothing. The result is one entry:
+    /// Replaced = rewritten, Unchanged = already separate, Waiting = no list for the day, Mismatch, Failed.
+    /// </summary>
+    public async Task<ShareholderRunResult> RepairIndividualsAsync(ShareholderSyncRun run, CancellationToken cancellationToken)
+    {
+        var request = run.Repair ?? throw new ArgumentException("A repair run carries its request.", nameof(run));
+        var started = timeProvider.GetUtcNow();
+        var stored = await snapshots.ListIndividualSnapshotsAsync(cancellationToken);
+        var known = (await catalog.ListOrdinarySharesAsync(cancellationToken)).ToDictionary(instrument => instrument.InstrumentCode);
+        var byInstrument = stored.GroupBy(snapshot => snapshot.InstrumentCode).ToDictionary(group => group.Key, group => group.ToArray());
+        var instruments = byInstrument.Keys
+            .Select(code => known.TryGetValue(code, out var instrument)
+                ? instrument
+                : new ShareholderInstrument(Guid.Empty, code, code.ToString(System.Globalization.CultureInfo.InvariantCulture), string.Empty, string.Empty))
+            .ToArray();
+        var failures = new List<ShareholderInstrumentFailure>();
+        var pass = new RunPass(ShareholderRunCounts.None with { Planned = instruments.Length });
+        var tally = new IndividualsRepairTally(TehranDay(started));
+        try
+        {
+            await ReadEachAsync(run.Id, instruments, pass, failures, async (instrument, token) =>
+            {
+                var read = await RepairIndividualsOfAsync(instrument, byInstrument[instrument.InstrumentCode], request.DryRun, tally, token);
+                tally.Check(instrument, read, request.CheckInstrumentCodes);
+                return read;
+            }, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            await runs.RecordRepairResultsAsync(run.Id, [tally.ToResult()], CancellationToken.None);
+            await runs.CompleteAsync(run.Id, ShareholderSyncStatus.Abandoned, pass.Counts, null,
+                "The worker stopped during the run.", CancellationToken.None);
+            throw;
+        }
+
+        var results = new[] { tally.ToResult() };
+        await runs.RecordRepairResultsAsync(run.Id, results, CancellationToken.None);
+        await runs.CompleteAsync(run.Id, pass.Status, pass.Counts, null, pass.LastError, CancellationToken.None);
+        return new ShareholderRunResult(run with { RepairResults = results }, pass.Status, pass.Counts, failures,
+            timeProvider.GetUtcNow() - started);
+    }
+
+    /// <summary>The snapshots of one share, oldest first; Failed when a request failed (the rest of the share is skipped).</summary>
+    private async Task<InstrumentRead> RepairIndividualsOfAsync(
+        ShareholderInstrument instrument, IReadOnlyList<StoredIndividualSnapshot> stored, bool dryRun, IndividualsRepairTally tally,
+        CancellationToken cancellationToken)
+    {
+        var rewritten = 0;
+        ShareholderList? last = null;
+        for (var i = 0; i < stored.Count; i++)
+        {
+            if (i > 0 && settings.DelayBetweenInstruments > TimeSpan.Zero)
+                await Task.Delay(settings.DelayBetweenInstruments, timeProvider, cancellationToken);
+
+            var snapshot = stored[i];
+            var answer = await datedSource.GetDatedListsAsync(instrument.InstrumentCode, snapshot.ObservedOn, cancellationToken);
+            if (answer.Lists is null)
+            {
+                tally.Failed++;
+                return new InstrumentRead(ShareholderReadOutcome.Failed, 0, $"{snapshot.ObservedOn:yyyy-MM-dd}: {answer.Error ?? "No answer."}");
+            }
+
+            if (answer.Lists.Count == 0)
+            {
+                tally.Waiting++;
+                continue;
+            }
+
+            var lists = answer.Lists.Select(list => new DatedShareholderList(list.ProviderDate, ShareholderList.From(list.Rows))).ToArray();
+            var choice = IndividualsRepairRule.Choose(snapshot.ObservedOn, snapshot.ProviderDate, snapshot.Fingerprint, lists);
+            switch (choice.Outcome)
+            {
+                case IndividualsRepairOutcome.AlreadySeparate:
+                    tally.AlreadySeparate++;
+                    break;
+                case IndividualsRepairOutcome.Mismatch:
+                    tally.Mismatch++;
+                    break;
+                default:
+                    last = choice.List;
+                    if (dryRun || await snapshots.RewriteIndividualsAsync(instrument.InstrumentCode, snapshot.ObservedOn, choice.List!, cancellationToken))
+                    {
+                        tally.Rewritten++;
+                        rewritten++;
+                    }
+                    else
+                    {
+                        // Another read changed the snapshot in the meantime; it is no longer the merged list.
+                        tally.Mismatch++;
+                    }
+
+                    break;
+            }
+        }
+
+        return new InstrumentRead(rewritten > 0 ? ShareholderReadOutcome.Changed : ShareholderReadOutcome.Unchanged, 0, null,
+            rewritten > 0 ? ShareholdingSnapshotAction.UpgradeInPlace : ShareholdingSnapshotAction.None, last);
+    }
+
+    /// <summary>BUG-149: counts of the individuals repair, as one repair result.</summary>
+    private sealed class IndividualsRepairTally(DateOnly day)
+    {
+        private readonly List<ShareholderRepairCheck> _checks = [];
+        public int Rewritten, AlreadySeparate, Waiting, Mismatch, Failed;
+
+        public void Check(ShareholderInstrument instrument, InstrumentRead read, IReadOnlyList<long> checkInstrumentCodes)
+        {
+            if (!checkInstrumentCodes.Contains(instrument.InstrumentCode)) return;
+            _checks.Add(new ShareholderRepairCheck(instrument.InstrumentCode, instrument.Symbol, read.Outcome.ToString(), read.Action.ToString(),
+                read.List?.Holdings.Select(holding => new ShareholderRepairCheckHolder(holding.Name.Display, holding.Shares, holding.Percent))
+                    .ToArray() ?? []));
+        }
+
+        public ShareholderRepairSessionResult ToResult() =>
+            new(day, 0, Rewritten, 0, AlreadySeparate, Waiting, 0, Failed, _checks.ToArray(), Mismatch);
+    }
+
     /// <summary>The state of one pass over the instruments: counts, last error, and Aborted after too many failures.</summary>
     private sealed class RunPass(ShareholderRunCounts counts)
     {
@@ -308,7 +428,12 @@ public sealed class MajorShareholdersSyncUseCase(
                 $"Total of {list.TotalPercent}% is above {ShareholderList.MaximumTotalPercent}%.", List: list);
         if (dryRun) return new InstrumentRead(decision.Outcome, list.DroppedRows, null, decision.Action, list);
 
-        if (decision.Action != ShareholdingSnapshotAction.None)
+        if (decision is { Action: ShareholdingSnapshotAction.UpgradeInPlace, UpgradeDay: { } upgradeDay })
+        {
+            // BUG-149: the same list, stored before «شخص حقیقی» rows were kept apart; a lost race only delays the rewrite.
+            await snapshots.RewriteIndividualsAsync(instrument.InstrumentCode, upgradeDay, list, cancellationToken);
+        }
+        else if (decision.Action != ShareholdingSnapshotAction.None)
         {
             try
             {

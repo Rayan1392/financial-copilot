@@ -43,6 +43,9 @@ public interface IShareholderInstrumentCatalog
     Task<IReadOnlyList<ShareholderInstrument>> SearchOrdinarySharesAsync(string query, int limit, CancellationToken cancellationToken);
 }
 
+/// <summary>BUG-149: a stored snapshot holding «شخص حقیقی», as the repair needs it.</summary>
+public sealed record StoredIndividualSnapshot(long InstrumentCode, DateOnly ObservedOn, DateOnly? ProviderDate, string Fingerprint);
+
 /// <summary>The snapshots around the day of a read.</summary>
 public sealed record ShareholdingBaseline(StoredShareholdingSnapshot? Earlier, StoredShareholdingSnapshot? SameDay);
 
@@ -93,6 +96,17 @@ public interface IShareholdingSnapshotStore
     /// correctly, so a failed write is logged by the store and not thrown.
     /// </summary>
     Task ConfirmAsync(long instrumentCode, DateOnly observedOn, DateOnly session, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// BUG-149: rewrites the holdings, fingerprint, count and total of the snapshot of <paramref name="observedOn"/> with
+    /// <paramref name="list"/>, keeping its day, run and confirmed session, only when that snapshot holds the same list in
+    /// the old merged form (its fingerprint is <see cref="ShareholderList.LegacyFingerprint"/>). False when nothing was
+    /// rewritten (no such snapshot, or it holds another list).
+    /// </summary>
+    Task<bool> RewriteIndividualsAsync(long instrumentCode, DateOnly observedOn, ShareholderList list, CancellationToken cancellationToken);
+
+    /// <summary>BUG-149: the stored snapshots that hold a «شخص حقیقی» row, by instrument then day.</summary>
+    Task<IReadOnlyList<StoredIndividualSnapshot>> ListIndividualSnapshotsAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Change «dated-daily-read»: the shares that have a snapshot stored or confirmed for <paramref name="session"/> or a
@@ -199,10 +213,15 @@ public sealed record ShareholderSyncRun(
 /// Change «partial-publication» (BUG-126): sessions to read again, oldest first, and a few shares whose read list the
 /// result shows. A dry run writes nothing.
 /// </summary>
+/// <param name="Individuals">
+/// BUG-149: instead of sessions, rewrite every stored snapshot that holds «شخص حقیقی» with the separate rows TSETMC gave
+/// for its day (<see cref="IndividualsRepairRule"/>); <paramref name="Sessions"/> is empty.
+/// </param>
 public sealed record ShareholderRepairRequest(
     IReadOnlyList<DateOnly> Sessions,
     bool DryRun,
-    IReadOnlyList<long> CheckInstrumentCodes)
+    IReadOnlyList<long> CheckInstrumentCodes,
+    bool Individuals = false)
 {
     public const int MaximumSessions = 5;
     public const int MaximumChecks = 5;
@@ -220,6 +239,15 @@ public sealed record ShareholderRepairRequest(
         if (checks.Length > MaximumChecks || checks.Any(code => code <= 0))
             return (null, $"Give at most {MaximumChecks} positive check instrument codes.");
         return (new ShareholderRepairRequest(sessions.ToArray(), dryRun, checks), null);
+    }
+
+    /// <summary>BUG-149: the repair of merged «شخص حقیقی» rows; null, with the reason, for bad check codes.</summary>
+    public static (ShareholderRepairRequest? Request, string? Error) ForIndividuals(bool dryRun, IReadOnlyList<long>? checkInstrumentCodes)
+    {
+        var checks = (checkInstrumentCodes ?? []).Distinct().ToArray();
+        if (checks.Length > MaximumChecks || checks.Any(code => code <= 0))
+            return (null, $"Give at most {MaximumChecks} positive check instrument codes.");
+        return (new ShareholderRepairRequest([], dryRun, checks, Individuals: true), null);
     }
 }
 
@@ -243,7 +271,8 @@ public sealed record ShareholderRepairSessionResult(
     int Waiting,
     int Empty,
     int Failed,
-    IReadOnlyList<ShareholderRepairCheck> Checks);
+    IReadOnlyList<ShareholderRepairCheck> Checks,
+    int Mismatch = 0);
 
 /// <summary>Counts one session of a repair run.</summary>
 public sealed class ShareholderRepairTally(DateOnly session)

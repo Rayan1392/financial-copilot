@@ -698,6 +698,25 @@ public sealed class MajorShareholders181UseCaseTests
                 Rows[index] = Rows[index] with { ConfirmedThrough = ShareholdingConfirmation.Next(Rows[index].ConfirmedThrough, session) };
         }
 
+        public List<(long InstrumentCode, DateOnly ObservedOn)> Rewrites { get; } = [];
+
+        public Task<bool> RewriteIndividualsAsync(long instrumentCode, DateOnly observedOn, ShareholderList list, CancellationToken cancellationToken)
+        {
+            var index = Rows.FindIndex(row => row.InstrumentCode == instrumentCode && row.ObservedOn == observedOn &&
+                                              row.List.Fingerprint == list.LegacyFingerprint);
+            if (!list.HasSeveralIndividuals || index < 0) return Task.FromResult(false);
+            Rows[index] = Rows[index] with { List = list };
+            Rewrites.Add((instrumentCode, observedOn));
+            return Task.FromResult(true);
+        }
+
+        public Task<IReadOnlyList<StoredIndividualSnapshot>> ListIndividualSnapshotsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<StoredIndividualSnapshot>>(Rows
+                .Where(row => row.List.Holdings.Any(holding => ShareholderName.IsUnnamedIndividual(holding.Name.Key)))
+                .OrderBy(row => row.InstrumentCode).ThenBy(row => row.ObservedOn)
+                .Select(row => new StoredIndividualSnapshot(row.InstrumentCode, row.ObservedOn, null, row.List.Fingerprint))
+                .ToArray());
+
         public Task<ShareholdingBaseline> GetBaselineAsync(long instrumentCode, DateOnly day, CancellationToken cancellationToken)
         {
             var mine = Rows.Where(row => row.InstrumentCode == instrumentCode).ToArray();

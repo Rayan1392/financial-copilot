@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.102.0] - 2026-12-13
+
 ### Fixed
 
 - بررسی خودکار فهرست سهامداران عمده دیگر بعد از بازخوانی صبح، از ساعت ۱۲:۳۰ تا ۱۹:۰۰ هر نیم ساعت تکرار نمی‌شود؛ فهرست هر جلسه زودتر از ساعت ۱۹:۰۰ منتشر نمی‌شود و بررسی از همان ساعت شروع می‌شود.
@@ -1415,7 +1417,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.101.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.102.0...develop
+[1.102.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.101.0...v1.102.0
 [1.101.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.100.0...v1.101.0
 [1.100.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.99.0...v1.100.0
 [1.99.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.98.0...v1.99.0

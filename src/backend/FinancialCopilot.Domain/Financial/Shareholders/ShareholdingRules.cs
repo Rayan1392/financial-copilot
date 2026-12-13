@@ -29,37 +29,135 @@ public sealed record HolderChange(
 
 public static class ShareholdingComparison
 {
-    /// <summary>Every holder of either list: current holders in their order, then the holders who left.</summary>
+    /// <summary>
+    /// Every holder of either list: current holders in their order, then the holders who left. Named holders are matched
+    /// by name key. «شخص حقیقی» rows are matched by <see cref="UnnamedIndividualMatcher"/> (BUG-149); each change carries
+    /// the row key of <see cref="HolderRowKeys"/>.
+    /// </summary>
     public static IReadOnlyList<HolderChange> Compare(
         IReadOnlyList<MajorShareholding> previous,
         IReadOnlyList<MajorShareholding> current)
     {
-        var before = previous.ToDictionary(holding => holding.Name.Key, StringComparer.Ordinal);
+        var currentKeys = HolderRowKeys.Of(current);
+        var before = previous
+            .Where(holding => !ShareholderName.IsUnnamedIndividual(holding.Name.Key))
+            .ToDictionary(holding => holding.Name.Key, StringComparer.Ordinal);
+
+        var previousIndividuals = previous.Where(holding => ShareholderName.IsUnnamedIndividual(holding.Name.Key)).ToArray();
+        var currentIndividuals = current.Where(holding => ShareholderName.IsUnnamedIndividual(holding.Name.Key)).ToArray();
+        var pairs = UnnamedIndividualMatcher.Match(
+            previousIndividuals.Select(holding => holding.Shares).ToArray(),
+            currentIndividuals.Select(holding => holding.Shares).ToArray());
+
         var changes = new List<HolderChange>(current.Count + previous.Count);
-        foreach (var holding in current)
+        var individual = 0;
+        for (var index = 0; index < current.Count; index++)
         {
-            if (!before.Remove(holding.Name.Key, out var old))
+            var holding = current[index];
+            MajorShareholding? old;
+            if (ShareholderName.IsUnnamedIndividual(holding.Name.Key))
             {
-                changes.Add(new HolderChange(holding.Name.Display, holding.Name.Key, HolderChangeKind.Entered,
-                    null, holding.Shares, null, holding.Percent));
-                continue;
+                old = pairs[individual++] is { } paired ? previousIndividuals[paired] : null;
+            }
+            else
+            {
+                old = before.Remove(holding.Name.Key, out var named) ? named : null;
             }
 
-            var kind = holding.Shares.CompareTo(old.Shares) switch
-            {
-                > 0 => HolderChangeKind.Increased,
-                < 0 => HolderChangeKind.Decreased,
-                _ => HolderChangeKind.Unchanged
-            };
-            changes.Add(new HolderChange(holding.Name.Display, holding.Name.Key, kind,
-                old.Shares, holding.Shares, old.Percent, holding.Percent));
+            changes.Add(Change(holding.Name.Display, currentKeys[index], old, holding));
         }
 
         changes.AddRange(previous
-            .Where(holding => before.ContainsKey(holding.Name.Key))
-            .Select(holding => new HolderChange(holding.Name.Display, holding.Name.Key, HolderChangeKind.Left,
-                holding.Shares, null, holding.Percent, null)));
+            .Where(holding => !ShareholderName.IsUnnamedIndividual(holding.Name.Key) && before.ContainsKey(holding.Name.Key))
+            .Select(holding => Change(holding.Name.Display, holding.Name.Key, holding, null)));
+        var pairedBefore = pairs.OfType<int>().ToHashSet();
+        changes.AddRange(previousIndividuals
+            .Select((holding, rank) => (holding, rank))
+            .Where(item => !pairedBefore.Contains(item.rank))
+            .Select(item => Change(item.holding.Name.Display, HolderRowKeys.Previous(item.holding.Name.Key, item.rank + 1), item.holding, null)));
         return changes;
+    }
+
+    private static HolderChange Change(string name, string key, MajorShareholding? old, MajorShareholding? now)
+    {
+        if (now is null)
+            return new HolderChange(name, key, HolderChangeKind.Left, old!.Shares, null, old.Percent, null);
+        if (old is null)
+            return new HolderChange(name, key, HolderChangeKind.Entered, null, now.Shares, null, now.Percent);
+
+        var kind = now.Shares.CompareTo(old.Shares) switch
+        {
+            > 0 => HolderChangeKind.Increased,
+            < 0 => HolderChangeKind.Decreased,
+            _ => HolderChangeKind.Unchanged
+        };
+        return new HolderChange(name, key, kind, old.Shares, now.Shares, old.Percent, now.Percent);
+    }
+}
+
+/// <summary>
+/// BUG-149: TSETMC gives natural persons no name and no id, so the «شخص حقیقی» rows of two lists are paired by share count.
+/// First rows with the same count (a person who did not trade, by far the usual case); then the rest by nearest count,
+/// with the smallest total difference; rows left over entered or left the list. A heuristic: two people who both traded
+/// between the lists can be paired the wrong way round, but two people are never summed into one.
+/// </summary>
+public static class UnnamedIndividualMatcher
+{
+    /// <returns>For each current row, the index of its previous row, or null when it entered.</returns>
+    public static int?[] Match(IReadOnlyList<decimal> previous, IReadOnlyList<decimal> current)
+    {
+        var result = new int?[current.Count];
+        var freePrevious = Enumerable.Range(0, previous.Count).ToList();
+        var freeCurrent = new List<int>();
+        for (var index = 0; index < current.Count; index++)
+        {
+            var same = freePrevious.FindIndex(candidate => previous[candidate] == current[index]);
+            if (same < 0)
+            {
+                freeCurrent.Add(index);
+                continue;
+            }
+
+            result[index] = freePrevious[same];
+            freePrevious.RemoveAt(same);
+        }
+
+        foreach (var (now, before) in Nearest(freePrevious.Select(index => (index, previous[index])).ToArray(),
+                     freeCurrent.Select(index => (index, current[index])).ToArray()))
+            result[now] = before;
+        return result;
+    }
+
+    /// <summary>
+    /// Minimum total |difference| pairing of every row of the shorter side with a row of the longer side. On sorted
+    /// counts an optimal pairing keeps the order, so a DP over both sorted sides finds it.
+    /// </summary>
+    private static IEnumerable<(int Current, int Previous)> Nearest((int Index, decimal Shares)[] previous, (int Index, decimal Shares)[] current)
+    {
+        if (previous.Length == 0 || current.Length == 0) yield break;
+        var swap = previous.Length > current.Length;
+        var shorter = (swap ? current : previous).OrderBy(row => row.Shares).ThenBy(row => row.Index).ToArray();
+        var longer = (swap ? previous : current).OrderBy(row => row.Shares).ThenBy(row => row.Index).ToArray();
+
+        // cost[i, j]: best pairing of the first i shorter rows within the first j longer rows (j >= i).
+        var cost = new decimal[shorter.Length + 1, longer.Length + 1];
+        for (var i = 1; i <= shorter.Length; i++)
+        for (var j = 0; j <= longer.Length; j++)
+            cost[i, j] = j < i
+                ? decimal.MaxValue
+                : Math.Min(
+                    j > i ? cost[i, j - 1] : decimal.MaxValue,
+                    cost[i - 1, j - 1] == decimal.MaxValue ? decimal.MaxValue : cost[i - 1, j - 1] + Math.Abs(shorter[i - 1].Shares - longer[j - 1].Shares));
+
+        var pairs = new List<(int Current, int Previous)>(shorter.Length);
+        for (int i = shorter.Length, j = longer.Length; i > 0; j--)
+        {
+            if (j > i && cost[i, j] == cost[i, j - 1]) continue;
+            pairs.Add(swap ? (shorter[i - 1].Index, longer[j - 1].Index) : (longer[j - 1].Index, shorter[i - 1].Index));
+            i--;
+        }
+
+        foreach (var pair in pairs) yield return pair;
     }
 }
 
@@ -99,13 +197,20 @@ public enum ShareholdingSnapshotAction
     ReplaceDay,
 
     /// <summary>The day's snapshot differs from the list, which is back to the earlier day's: remove the day's snapshot.</summary>
-    RemoveDay
+    RemoveDay,
+
+    /// <summary>
+    /// BUG-149: the stored snapshot of <see cref="ShareholdingDecision.UpgradeDay"/> holds this same list in the old form
+    /// with every «شخص حقیقی» summed into one row; rewrite its holdings with the separate rows, keeping its day.
+    /// </summary>
+    UpgradeInPlace
 }
 
 /// <summary>A stored snapshot, as far as the decision needs it.</summary>
 public sealed record StoredShareholdingSnapshot(DateOnly ObservedOn, string Fingerprint, int HolderCount);
 
-public sealed record ShareholdingDecision(ShareholderReadOutcome Outcome, ShareholdingSnapshotAction Action);
+/// <param name="UpgradeDay">The snapshot to rewrite for <see cref="ShareholdingSnapshotAction.UpgradeInPlace"/>.</param>
+public sealed record ShareholdingDecision(ShareholderReadOutcome Outcome, ShareholdingSnapshotAction Action, DateOnly? UpgradeDay = null);
 
 /// <summary>
 /// Feature 181, owner rule of 2026-12-03 (Gate B): the provider's latest list has no date, so a snapshot carries the
@@ -138,6 +243,10 @@ public static class ShareholdingStorageRule
             return datedRead && (sameDay ?? earlier) is { HolderCount: > 0 }
                 ? new(ShareholderReadOutcome.Waiting, ShareholdingSnapshotAction.None)
                 : new(ShareholderReadOutcome.Empty, ShareholdingSnapshotAction.None);
+
+        // BUG-149: the same list stored in the old merged form is not a change; its snapshot gets the separate rows.
+        if (list.HasSeveralIndividuals && (sameDay ?? earlier) is { } stored && stored.Fingerprint == list.LegacyFingerprint)
+            return new(ShareholderReadOutcome.Unchanged, ShareholdingSnapshotAction.UpgradeInPlace, stored.ObservedOn);
 
         var matchesEarlier = earlier?.Fingerprint == list.Fingerprint;
         if (sameDay is null)

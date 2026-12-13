@@ -71,11 +71,18 @@ public static class MajorShareholdersCardBuilder
                 ? Day(oldest)
                 : new MajorShareholdersDay(oldestDay, FiscalCalendarPolicy.ToJalali(oldestDay), false),
             new MajorShareholdersTotals(newest.Holdings.Count, total, Math.Max(0m, 100m - total)),
-            newest.Holdings
-                .Select((holding, index) => new MajorShareholdersHolder(index + 1, holding.Name.Key, holding.Name.Display, holding.Shares, holding.Percent))
-                .ToArray(),
+            HolderRows(newest.Holdings),
             sets,
             dates.ChangedOnLatestSession ? null : ToDay(dates.ListSince));
+    }
+
+    /// <summary>BUG-149: one row per holder; each «شخص حقیقی» row keyed as its change is (<see cref="HolderRowKeys"/>).</summary>
+    private static MajorShareholdersHolder[] HolderRows(IReadOnlyList<MajorShareholding> holdings)
+    {
+        var keys = HolderRowKeys.Of(holdings);
+        return holdings
+            .Select((holding, index) => new MajorShareholdersHolder(index + 1, keys[index], holding.Name.Display, holding.Shares, holding.Percent))
+            .ToArray();
     }
 
     /// <summary>

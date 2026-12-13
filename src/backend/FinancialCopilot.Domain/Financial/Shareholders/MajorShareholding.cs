@@ -41,13 +41,46 @@ public sealed record ShareholderName
     /// TSETMC lists every natural person as «شخص حقیقی» without a name, so one such key stands for different people in
     /// different shares; across shares it must not be read as one holder.
     /// </summary>
-    public static bool IsUnnamedIndividual(string key) => string.Equals(key, UnnamedIndividualKey, StringComparison.Ordinal);
+    /// <remarks>Also true for a row key of one individual (<see cref="HolderRowKeys"/>, «key#n»).</remarks>
+    public static bool IsUnnamedIndividual(string key) =>
+        string.Equals(HolderRowKeys.NameKey(key), UnnamedIndividualKey, StringComparison.Ordinal);
 
     private static readonly string UnnamedIndividualKey = PersianSymbolNormalizer.Normalize("شخص حقیقی");
 
     public bool Equals(ShareholderName? other) => other is not null && other.Key == Key;
 
     public override int GetHashCode() => Key.GetHashCode(StringComparison.Ordinal);
+}
+
+/// <summary>
+/// BUG-149: the key of one row of a list. A named holder has one row, keyed by its name key. «شخص حقیقی» rows are
+/// different people with one name key, so each gets «key#n», n its rank among the list's individuals (1 = largest); an
+/// individual of the earlier list that is in no row of the current one gets «key#pn». Name keys hold no punctuation, so
+/// «#» never comes from a name.
+/// </summary>
+public static class HolderRowKeys
+{
+    public const char Separator = '#';
+
+    /// <summary>The row keys of a list, in its order.</summary>
+    public static string[] Of(IReadOnlyList<MajorShareholding> holdings)
+    {
+        var rank = 0;
+        return holdings
+            .Select(holding => ShareholderName.IsUnnamedIndividual(holding.Name.Key) ? Current(holding.Name.Key, ++rank) : holding.Name.Key)
+            .ToArray();
+    }
+
+    public static string Current(string nameKey, int rank) => $"{nameKey}{Separator}{rank}";
+
+    public static string Previous(string nameKey, int rank) => $"{nameKey}{Separator}p{rank}";
+
+    /// <summary>The name key of a row key.</summary>
+    public static string NameKey(string rowKey)
+    {
+        var at = rowKey.IndexOf(Separator, StringComparison.Ordinal);
+        return at < 0 ? rowKey : rowKey[..at];
+    }
 }
 
 /// <summary>One holder of 1% or more of an instrument: number of shares and percent of the instrument's shares.</summary>

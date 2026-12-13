@@ -37,7 +37,8 @@ public static class SapioMcpHost
         services.AddOptions<McpHostOptions>()
             .BindConfiguration(McpHostOptions.SectionName)
             .Validate(options => options.GlobalMaxConcurrent is > 0 and <= 256 && options.ToolTimeoutSeconds is > 0 and <= 60 &&
-                options.ScreenTimeoutSeconds is > 0 and <= 120 && options.AuditRetentionDays is > 0 and <= 3650 &&
+                options.ScreenTimeoutSeconds is > 0 and <= 120 && options.CodalTimeoutSeconds is > 0 and <= 120 &&
+                options.AuditRetentionDays is > 0 and <= 3650 &&
                 options.MaxRequestBodyBytes is > 1024 and <= 1_048_576, "DataTools:Mcp options out of range.")
             .ValidateOnStart();
         var host = builder.Configuration.GetSection(McpHostOptions.SectionName).Get<McpHostOptions>() ?? new McpHostOptions();
@@ -58,7 +59,11 @@ public static class SapioMcpHost
             services.AddHostedService<McpAuditRetentionService>();
 
         // A resolver is required once the options are frozen by the first serialization (MCP tool results).
-        var serializer = new JsonSerializerOptions(JsonSerializerDefaults.Web) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+        var serializer = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+            Converters = { new PersianLettersStringConverter() }
+        };
         // Registered as factories so the SDK knows which parameters are services (it collects every McpServerTool/Resource).
         services.AddSapioCodalReaders(read, builder.Configuration);
         foreach (var descriptor in DataToolCatalog.All)

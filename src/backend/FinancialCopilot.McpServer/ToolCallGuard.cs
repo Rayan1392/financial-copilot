@@ -58,7 +58,7 @@ public sealed class ToolCallGuard(
             }
             else
             {
-                var seconds = tool == DataToolCatalog.ScreenMarket ? options.Value.ScreenTimeoutSeconds : options.Value.ToolTimeoutSeconds;
+                var seconds = TimeoutSeconds(tool, options.Value);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
                 try
@@ -72,7 +72,9 @@ public sealed class ToolCallGuard(
                 {
                     outcome = "timeout";
                     errorCode = "timeout";
-                    result = Error($"[timeout] The tool did not finish within {seconds} s. Narrow the expression or the universe.");
+                    result = Error(tool == DataToolCatalog.ScreenMarket
+                        ? $"[timeout] The tool did not finish within {seconds} s. Narrow the expression or the universe."
+                        : $"[timeout] The tool did not finish within {seconds} s. Try once more; the first call after a restart is slower.");
                 }
                 catch (McpException exception)
                 {
@@ -141,6 +143,12 @@ public sealed class ToolCallGuard(
             logger.LogWarning(exception, "MCP audit write failed for tool {Tool}.", record.Tool);
         }
     }
+
+    /// <summary>Per-call time limit: screens, Codal / Noavaran tools (heavier chat use cases) and the rest.</summary>
+    internal static int TimeoutSeconds(string? tool, McpHostOptions options) =>
+        tool == DataToolCatalog.ScreenMarket ? options.ScreenTimeoutSeconds
+        : DataToolCatalog.Find(tool ?? string.Empty)?.DataSource == DataSourceClass.LicensedNoavaran ? options.CodalTimeoutSeconds
+        : options.ToolTimeoutSeconds;
 
     private static CallToolResult Error(string message) => new()
     {

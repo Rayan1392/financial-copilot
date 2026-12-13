@@ -213,8 +213,10 @@ public static class SapioMcpTools
         int? months = null,
         [Description("weight (default), value or quantity.")]
         string? order = null,
+        [Description("Funds per list, 1–100 (default 20). counts gives the full totals.")]
+        int? limit = null,
         CancellationToken cancellationToken = default) =>
-        Done(accessor, await tool.ExecuteAsync(new FundHoldersToolRequest(symbol, measure, months, order), cancellationToken),
+        Done(accessor, await tool.ExecuteAsync(new FundHoldersToolRequest(symbol, measure, months, order, limit), cancellationToken),
             card => card.Counts.Holders + card.Counts.Entries + card.Counts.Exits + card.Counts.Buyers + card.Counts.Sellers);
 
     public static async Task<CodalToolResponse<FinancialStatementToolData>> GetFinancialStatementAsync(

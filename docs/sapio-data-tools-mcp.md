@@ -41,7 +41,10 @@ Every market answer carries `asOf` (trading date, Jalali, session state, reason 
 Each wraps the chat card of the same question, so the numbers equal Sapio's chat answer. The answer envelope is
 `{ error, source, dataSourceClass, moneyUnit, data, suggestions }`; `data` is the chat card payload. Mind `moneyUnit`:
 shareholder cards are in **tomans (IRT)**, fund cards and fund lists in **rials (IRR)**, statements in **million rials
-(IRR_MILLION)**, monthly sales in **billion tomans (IRT_BILLION)**; the disclosure listing carries no amounts (`none`). A client sees these tools only when its profile
+(IRR_MILLION)**, monthly sales in **billion tomans (IRT_BILLION)**; the disclosure listing carries no amounts (`none`). MCP answers are the chat card without its audit apparatus (source
+ids, unselected balance-sheet baselines, KPI components, detail coverage); `get_fund_holders` returns only the measure's
+list, up to `limit` funds (default 20). Every string leaves with Persian «ی/ک». `list_disclosures` with a symbol matches
+that symbol exactly. A client sees these tools only when its profile
 allows `licensed-noavaran` (`noavaran-demo` and `internal-test` do); otherwise a call answers `forbidden_data_class`.
 
 | Tool | Does |
@@ -90,7 +93,7 @@ the TSETMC direct feed row wins.
 | `DATA_TOOLS_MCP_GLOBAL_MAX_CONCURRENT` | 8 | All clients together. |
 | `DATA_TOOLS_MCP_AUDIT_RETENTION_DAYS` | 90 | Audit rows older than this are purged daily. |
 | `MCP_PORT` | 5075 | Published on `127.0.0.1` only; the reverse proxy adds TLS. |
-| `DataTools__Mcp__ToolTimeoutSeconds` / `__ScreenTimeoutSeconds` | 5 / 8 | Per call. |
+| `DataTools__Mcp__ToolTimeoutSeconds` / `__ScreenTimeoutSeconds` / `__CodalTimeoutSeconds` | 5 / 8 / 15 | Per call; Codal / Noavaran tools get the longer limit (cold chat use cases). |
 | `DataTools__MaxRows` / `__MaxBars` | 100 / 500 | Result caps. |
 
 Per client (set at creation, OQ-518 defaults): 30 days validity, 30 requests/minute, 2,000 calls/day (resets at

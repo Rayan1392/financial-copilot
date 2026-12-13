@@ -37,7 +37,8 @@ the owner approves the depth.
 - [ ] B6. `IAdjustedPriceService`: raise `MaxTradingDays` to the approved depth; read from the store when present; contract unchanged.
 - [ ] B7. `IndicatorDataRequirements` matrix (domain) with per-consumer tolerances from config.
 - [x] B8a. Read-only probe of the public CDN's per-day order book (`BestLimits/{ins}/{yyyyMMdd}`) and price limits (`MarketData/GetStaticThreshold/{ins}/{yyyyMMdd}`) before deciding B8 (owner's card, 2026-12-11: probe first). Admin `POST/GET/DELETE api/v1/admin/technical-data/book-probe`; samples ages 0–3650 days for فولاد/فملی/شستا, rebuilds the book at 12:30 and flags buy/sell queues against that day's limits; nothing stored. Report → owner decides B8 scope (historical «صف» evidence, limits for limit-unknown days).
-- [ ] B8. EOD best-limits capture: Worker step after the session using `GetBestLimitsAsync` per flow for shares/ETFs; `queue-evidence` rule.
+  Result (2026-12-13, prod): book and limits served back to 2016-12-14; 0.5–4.5 MB per symbol-day, 50–350 ms per call; 13 queues found in 36 samples, all with the best order exactly on the limit and the book at 12:29:56–12:30.
+- [ ] B8. **Deferred by the owner 2026-12-13 (OQ-485 changed: queues are not a priority); not part of phase 0.** EOD best-limits capture: Worker step after the session using `GetBestLimitsAsync` per flow for shares/ETFs; `queue-evidence` rule.
 - [ ] B9. Base-volume daily store (only if A2 found a source).
 - [ ] B10. InsCode continuity check + admin confirm/reject (audited).
 - [ ] B11. Universe classification + eligibility policy (config thresholds), daily evaluation; unknown kinds listed.

@@ -131,7 +131,8 @@ public static class GreenValueBuyersCardBuilder
             .OrderByDescending(row => row.NetAmount).ThenByDescending(row => row.BuyerCount).ThenBy(row => row.Symbol, StringComparer.Ordinal)
             .ToArray();
 
-        // An unnamed individual («شخص حقیقی») is a different person in each share: one row per share, named with it.
+        // An unnamed individual («شخص حقیقی») is a different person in each row (BUG-149: its row key is unique in the share):
+        // one row per individual per share, named with the share.
         var holders = buys.GroupBy(buy => ShareholderName.IsUnnamedIndividual(buy.Item.Key) ? $"{buy.Item.Key}:{buy.Share.Isin}" : buy.Item.Key,
                 StringComparer.Ordinal)
             .Select(group =>

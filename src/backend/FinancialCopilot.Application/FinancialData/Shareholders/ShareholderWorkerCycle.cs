@@ -58,7 +58,9 @@ public sealed class ShareholderWorkerCycle(
 
         // Change «partial-publication»: a repair re-reads given sessions and stands for no new publication.
         if (run.Trigger == ShareholderSyncTrigger.Repair)
-            return new ShareholderCycleResult(ShareholderCycleOutcome.Ran, null, null, await sync.RepairSessionsAsync(run, cancellationToken));
+            return new ShareholderCycleResult(ShareholderCycleOutcome.Ran, null, null, run.Repair is { Individuals: true }
+                ? await sync.RepairIndividualsAsync(run, cancellationToken)
+                : await sync.RepairSessionsAsync(run, cancellationToken));
 
         // A manual run makes no publication check; it still records the newest published date for the next check.
         var publication = (await CheckPublicationAsync(cancellationToken)).Publication;

@@ -82,6 +82,31 @@ public sealed class AdminShareholdersController(
         };
     }
 
+    /// <summary>
+    /// BUG-149: queues the rewrite of stored snapshots whose «شخص حقیقی» rows were summed into one. A dry run (the default)
+    /// writes nothing; the counts (Replaced = rewritten, Mismatch = left as is) are on the run in the status.
+    /// </summary>
+    [HttpPost("repair-individuals")]
+    public async Task<IActionResult> RepairIndividuals(
+        [FromBody] AdminShareholderIndividualsRepairRequest? request, CancellationToken cancellationToken)
+    {
+        var (repair, error) = ShareholderRepairRequest.ForIndividuals(request?.DryRun ?? true, request?.CheckInstrumentCodes);
+        if (repair is null) return BadRequest(new { error });
+
+        var actor = currentActor.Actor;
+        var requestedBy = $"{actor.ActorType}:{actor.ActorId}";
+        var (outcome, run) = await queries.QueueRepairAsync(requestedBy, repair, cancellationToken);
+        logger.LogInformation(
+            "Admin {Actor} asked for the major shareholders individuals repair (dry run {DryRun}): {Outcome}.",
+            requestedBy, repair.DryRun, outcome);
+        return outcome switch
+        {
+            QueueAllSymbolsOutcome.SwitchedOff => Conflict(new { error = SwitchedOff }),
+            QueueAllSymbolsOutcome.Queued => Accepted(ToResponse(run!)),
+            _ => Conflict(new { error = "An all-symbols run is queued or running; try again after it ends." })
+        };
+    }
+
     [HttpGet("status")]
     public async Task<ActionResult<AdminShareholderStatusResponse>> Status(CancellationToken cancellationToken)
     {
@@ -185,7 +210,7 @@ public sealed class AdminShareholdersController(
         run.Publication?.PublishedFor, run.Publication?.AfterSession,
         run.Counts.Planned, run.Counts.Processed, run.Counts.Changed, run.Counts.Unchanged, run.Counts.Empty, run.Counts.Refused,
         run.Counts.Failed, run.Counts.RowsDropped, run.Counts.Waiting, run.RequestedAt, run.StartedAt, run.CompletedAt, run.LastError,
-        run.Repair is { } repair ? new AdminShareholderRepairResponse(repair.Sessions, repair.DryRun, run.RepairResults ?? []) : null);
+        run.Repair is { } repair ? new AdminShareholderRepairResponse(repair.Sessions, repair.DryRun, run.RepairResults ?? [], repair.Individuals) : null);
 
     private static AdminInstrumentShareholdersResponse ToResponse(InstrumentShareholdersView view) => new(
         view.Instrument.InstrumentCode,

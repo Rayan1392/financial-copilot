@@ -47,6 +47,34 @@ public sealed class MajorShareholders181PostgreSqlTests(PostgreSqlIntegrationFix
     }
 
     [SkippableFact]
+    public async Task Individuals_StoredMerged_AreListed_AndRewrittenInPlaceOnlyFromTheSameMergedList()
+    {
+        // BUG-149: a snapshot stored before «شخص حقیقی» rows were kept apart holds their sum.
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var db = database.CreateContext();
+        var instrument = Instrument(AddInstrument(db, 1, "خزر", "IRO1KHAZ0001"), 1);
+        await db.SaveChangesAsync();
+        var store = new EfCoreShareholdingSnapshotStore(db);
+        var split = ShareholderList.From([new("سایپا", 3_688_843_407, 40.987m), new("شخص حقيقي", 835_945_811, 9.288m),
+            new("شخص حقيقي", 197_537_674, 2.194m)]);
+        var merged = ShareholderList.From([new("سایپا", 3_688_843_407, 40.987m), new("شخص حقيقي", 1_033_483_485, 11.482m)]);
+        var other = ShareholderList.From([new("سایپا", 3_688_843_407, 40.987m), new("شخص حقيقي", 1, 0.01m), new("شخص حقيقي", 2, 0.02m)]);
+        await store.ApplyAsync(Write(instrument, Tuesday, ShareholdingSnapshotAction.Insert, merged), default);
+
+        var listed = Assert.Single(await store.ListIndividualSnapshotsAsync(default));
+        Assert.Equal((1L, Tuesday, merged.Fingerprint), (listed.InstrumentCode, listed.ObservedOn, listed.Fingerprint));
+        Assert.False(await store.RewriteIndividualsAsync(1, Tuesday, other, default));
+        Assert.True(await store.RewriteIndividualsAsync(1, Tuesday, split, default));
+        Assert.False(await store.RewriteIndividualsAsync(1, Tuesday, split, default));     // already rewritten
+
+        var (latest, dates) = await store.GetHistoryAsync(1, 10, default);
+        Assert.Equal([Tuesday], dates);
+        Assert.Equal([3_688_843_407m, 835_945_811m, 197_537_674m], latest[0].Holdings.Select(holding => holding.Shares));
+        Assert.Equal(split.Fingerprint, (await store.GetBaselineAsync(1, Tuesday, default)).SameDay!.Fingerprint);
+        Assert.Equal(3, await db.MajorShareholderHoldings.CountAsync());
+    }
+
+    [SkippableFact]
     public async Task Snapshots_InsertReplaceRemove_AndHistory()
     {
         await using var database = await fixture.CreateDatabaseAsync();

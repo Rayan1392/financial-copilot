@@ -1,4 +1,5 @@
 using FinancialCopilot.Application.FinancialData.Shareholders;
+using FinancialCopilot.Domain.Financial.Services;
 using FinancialCopilot.Domain.Financial.Shareholders;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -81,6 +82,49 @@ public sealed class EfCoreShareholdingSnapshotStore(
         var sameDay = rows.FirstOrDefault(row => row.ObservedOn == day);
         var earlier = rows.FirstOrDefault(row => row.ObservedOn < day);
         return new ShareholdingBaseline(earlier, sameDay);
+    }
+
+    public async Task<IReadOnlyList<StoredIndividualSnapshot>> ListIndividualSnapshotsAsync(CancellationToken cancellationToken)
+    {
+        var key = PersianSymbolNormalizer.Normalize("شخص حقیقی");
+        return await db.MajorShareholderSnapshots.AsNoTracking()
+            .Where(row => row.Holdings.Any(holding => holding.HolderNameKey == key))
+            .OrderBy(row => row.InstrumentCode).ThenBy(row => row.ObservedOn)
+            .Select(row => new StoredIndividualSnapshot(row.InstrumentCode, row.ObservedOn, row.ProviderDate, row.Fingerprint))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> RewriteIndividualsAsync(
+        long instrumentCode, DateOnly observedOn, ShareholderList list, CancellationToken cancellationToken)
+    {
+        if (!list.HasSeveralIndividuals) return false;
+        var strategy = db.Database.CreateExecutionStrategy();
+        try
+        {
+            return await strategy.ExecuteAsync(async () =>
+            {
+                db.ChangeTracker.Clear();
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                var snapshot = await db.MajorShareholderSnapshots
+                    .Include(row => row.Holdings)
+                    .SingleOrDefaultAsync(row => row.InstrumentCode == instrumentCode && row.ObservedOn == observedOn &&
+                                                 row.Fingerprint == list.LegacyFingerprint, cancellationToken);
+                if (snapshot is null) return false;
+
+                db.MajorShareholderHoldings.RemoveRange(snapshot.Holdings);
+                snapshot.Fingerprint = list.Fingerprint;
+                snapshot.HolderCount = list.Holdings.Count;
+                snapshot.TotalPercent = list.TotalPercent;
+                db.MajorShareholderHoldings.AddRange(Holdings(snapshot.Id, list));
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return true;
+            });
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+        }
     }
 
     public async Task ApplyAsync(ShareholdingWrite write, CancellationToken cancellationToken)
@@ -304,17 +348,20 @@ public sealed class EfCoreShareholdingSnapshotStore(
             HolderCount = list.Holdings.Count,
             TotalPercent = list.TotalPercent,
             SyncRunId = syncRunId,
-            Holdings = list.Holdings.Select(holding => new MajorShareholderHoldingRow
-            {
-                Id = Guid.NewGuid(),
-                SnapshotId = snapshotId,
-                HolderName = Truncate(holding.Name.Display, 300),
-                HolderNameKey = Truncate(holding.Name.Key, 300),
-                NumberOfShares = decimal.Round(holding.Shares),
-                Percent = decimal.Round(holding.Percent, 3)
-            }).ToList()
+            Holdings = Holdings(snapshotId, list)
         };
     }
+
+    private static List<MajorShareholderHoldingRow> Holdings(Guid snapshotId, ShareholderList list) =>
+        list.Holdings.Select(holding => new MajorShareholderHoldingRow
+        {
+            Id = Guid.NewGuid(),
+            SnapshotId = snapshotId,
+            HolderName = Truncate(holding.Name.Display, 300),
+            HolderNameKey = Truncate(holding.Name.Key, 300),
+            NumberOfShares = decimal.Round(holding.Shares),
+            Percent = decimal.Round(holding.Percent, 3)
+        }).ToList();
 
     /// <summary>A stored holder; the key is the stored one, so a later change of folding cannot split a holder in two.</summary>
     private static MajorShareholding ToHolding(MajorShareholderHoldingRow row) =>

@@ -626,6 +626,10 @@ Every 15 seconds, when `Enabled` is on:
    stored, Thursday has only the 08:00 re-read (and at most one Waiting re-read after it) and Friday nothing; the Thursday and
    Friday moments still check while Wednesday's lists are missing. «نوبت بعدی» skips such moments too. When a slot and another
    slot's follow-up fall on the same moment (Thursday 08:00), the moment counts as the slot's own.
+8. Change «lists-from-1900» (BUG-148, owner 2026-12-13): TSETMC never publishes a session's lists before 19:00 Tehran, so
+   item 7 counts a session as expected from 19:00 of its day (`TehranTradingSession.LatestPublishableAt`), not from its
+   12:30 close. Once the 08:00 re-read (and its Waiting re-read) has the previous session, nothing is checked until the
+   evening moment; follow-ups still check all day while the previous session's lists are missing.
 
 A run reads one instrument at a time with `DelayBetweenRequestsMilliseconds` between them; one instrument's failure never stops
 it, `MaxConsecutiveFailures` failures in a row stop it as `Aborted` (what it stored stays). A worker shutdown leaves it `Abandoned`.

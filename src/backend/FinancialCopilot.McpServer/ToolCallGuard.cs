@@ -43,7 +43,14 @@ public sealed class ToolCallGuard(
                 return Error("[unauthorized] No MCP client.");
 
             var perDay = McpClaims.IntOf(context.User, McpClaims.CallsPerDay, 2_000);
-            if (await UsedTodayAsync(clientId.Value, startedAt, cancellationToken) >= perDay)
+            var profile = context.User?.FindFirst(McpClaims.Profile)?.Value;
+            if (DataToolCatalog.Find(tool) is { } descriptor && !McpProfiles.Allows(profile, descriptor.DataSource))
+            {
+                outcome = "error";
+                errorCode = "forbidden_data_class";
+                result = Error($"[forbidden_data_class] This client's profile does not allow {tool}.");
+            }
+            else if (await UsedTodayAsync(clientId.Value, startedAt, cancellationToken) >= perDay)
             {
                 outcome = "throttled";
                 errorCode = "daily_quota_exceeded";

@@ -196,7 +196,8 @@ Watch for:
 - Proposed, not approved: later options phases (collar, conversion "personal fixed income", fund hedging) — owner
   decides when.
 - F204 Sapio Data Tools + private MCP (Noavaran pilot): phase 1 built on branch `claude/project-thread-ic3s18` (PR 134),
-  switch off; runbook `docs/sapio-data-tools-mcp.md`. Phases 2–4 need their own Gate B.
+  switch off; runbook `docs/sapio-data-tools-mcp.md`. Phase 2 (8 Codal / Noavaran tools, Gate B 2026-12-12) = PR 144
+  + PR 2; after its release the owner re-runs the phase-2 GRANT list. Phases 3–4 need their own Gate B.
 - Open defects without a decision: BUG-125 (cash-flow picture date line under the title bar). See `specs/bugs.md`.
 
 ---

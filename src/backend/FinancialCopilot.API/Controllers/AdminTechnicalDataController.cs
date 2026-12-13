@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FinancialCopilot.API.Security;
 using FinancialCopilot.Application.FinancialData.Technical.Backfill;
+using FinancialCopilot.Application.FinancialData.Technical.BookProbe;
 using FinancialCopilot.Application.FinancialData.Technical.HistoryProbe;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,12 +14,15 @@ namespace FinancialCopilot.API.Controllers;
 /// Step A: the read-only TSETMC history-depth probe (OQ-476); it runs in the API process and writes nothing.
 /// Step B2: the historical daily backfill; POST queues a run (dry run by default), the Worker processes it outside
 /// market hours, GET reads its counters, DELETE asks it to stop. One active run at a time.
+/// Book probe: read-only sampling of TSETMC's per-day order book and price limits (public CDN) before B8; runs in the
+/// API process and writes nothing.
 /// </summary>
 [ApiController]
 [Route("api/v1/admin/technical-data")]
 [Authorize(Policy = AuthorizationPolicies.DataAdmin)]
 public sealed class AdminTechnicalDataController(
     ITechnicalHistoryProbeRunner probeRunner,
+    IBookHistoryProbeRunner bookProbeRunner,
     IHistoricalBackfillRuns backfillRuns,
     ILogger<AdminTechnicalDataController> logger) : ControllerBase
 {
@@ -59,6 +63,42 @@ public sealed class AdminTechnicalDataController(
     [HttpDelete("probe")]
     public ActionResult CancelProbe() =>
         probeRunner.Cancel() ? Accepted(new { status = "cancelling" }) : NotFound(new { error = "No probe is running." });
+
+    /// <summary>
+    /// Starts an order-book history probe. Body fields are optional: instrumentCodes (default فولاد, فملی, شستا), daysBack
+    /// (default 0 to 3650), maxCalls (400), delayBetweenCallsMs (400). 202 when started, 409 when one is running, 400 on a
+    /// bad request.
+    /// </summary>
+    [HttpPost("book-probe")]
+    public ActionResult StartBookProbe([FromBody] BookHistoryProbeRequest? request)
+    {
+        var actor = User.Identity?.Name ?? "unknown";
+        var (outcome, reason) = bookProbeRunner.Start(request ?? new BookHistoryProbeRequest(), actor);
+        logger.LogInformation("Admin {Actor} asked for a book history probe: {Outcome}.", actor, outcome);
+        return outcome switch
+        {
+            BookHistoryProbeStartOutcome.Started => Accepted(new { status = "started", read = "GET api/v1/admin/technical-data/book-probe" }),
+            BookHistoryProbeStartOutcome.AlreadyRunning => Conflict(new { error = "A book probe is already running." }),
+            _ => BadRequest(new { error = reason })
+        };
+    }
+
+    /// <summary>The running or last book probe's report (partial while running). 404 when none has run since the API started.</summary>
+    [HttpGet("book-probe")]
+    public ActionResult GetBookProbe([FromQuery] bool includeSamples = true)
+    {
+        var status = bookProbeRunner.Status;
+        if (status.Report is null && status.Error is null && !status.Running)
+            return NotFound(new { error = "No book probe has run since the API started." });
+
+        var report = status.Report is { } value && !includeSamples ? value with { Samples = [] } : status.Report;
+        return new JsonResult(status with { Report = report }, ResponseJson);
+    }
+
+    /// <summary>Cancels the running book probe; its partial report stays readable.</summary>
+    [HttpDelete("book-probe")]
+    public ActionResult CancelBookProbe() =>
+        bookProbeRunner.Cancel() ? Accepted(new { status = "cancelling" }) : NotFound(new { error = "No book probe is running." });
 
     /// <summary>
     /// Queues a backfill run. Body fields are optional: from (default 2016-03-20, 1395/01/01), to (default the day

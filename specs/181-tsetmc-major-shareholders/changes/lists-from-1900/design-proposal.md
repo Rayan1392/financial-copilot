@@ -1,6 +1,6 @@
 # Design proposal and plan: no shareholder checks for today's session before 19:00 Tehran
 
-Status: Proposed (Gate A and Gate B requested 2026-12-13)
+Status: Gate A: Approved by Kamran on 2026-12-13 (card «تأیید Gate A و Gate B») — Gate B: Approved by Kamran on 2026-12-13 (same card)
 Feature: 181 major shareholders, change `181-tsetmc-major-shareholders/changes/lists-from-1900` (bug, provisional BUG-148)
 Layers / Area: backend · FinancialData
 

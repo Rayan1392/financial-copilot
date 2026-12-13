@@ -434,11 +434,13 @@ public sealed record ShareholderSyncSettings(
     /// had closed at the moment, so nothing new can be published (Thursday and Friday after Wednesday's lists are stored).
     /// A follow-up that would still re-read waiting shares of its slot's run, and a verify moment until the morning re-read
     /// of the stored publication has completed, still run.
+    /// Change «lists-from-1900» (BUG-148, owner 2026-12-13): a session's lists are expected from 19:00 Tehran of its day, not
+    /// from its 12:30 close, so the morning re-read's follow-ups do not check again before the evening moment.
     /// </summary>
     private async Task<bool> IsCaughtUpAsync(
         ShareholderAttempt attempt, ShareholderSyncRun? last, IShareholderSyncRunStore runs, CancellationToken cancellationToken)
     {
-        if (last?.Publication is not { AfterSession: { } after } stored || after < TehranTradingSession.LatestClosedAt(attempt.Moment) ||
+        if (last?.Publication is not { AfterSession: { } after } stored || after < TehranTradingSession.LatestPublishableAt(attempt.Moment) ||
             ShareholderFollowUpRule.MayReadWaiting(attempt, last))
             return false;
         return !Schedule.IsVerifySlot(attempt.Slot) || await runs.HasCompletedVerifyRunAsync(stored.PublishedFor, cancellationToken);

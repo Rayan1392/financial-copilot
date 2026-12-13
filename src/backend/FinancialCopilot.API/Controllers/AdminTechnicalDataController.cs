@@ -5,6 +5,7 @@ using FinancialCopilot.Application.FinancialData.Technical.Backfill;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.BookProbe;
 using FinancialCopilot.Application.FinancialData.Technical.HistoryProbe;
+using FinancialCopilot.Application.FinancialData.Technical.Universe;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,6 +20,8 @@ namespace FinancialCopilot.API.Controllers;
 /// instrument (the Worker refreshes all of them nightly once enabled).
 /// Book probe: read-only sampling of TSETMC's per-day order book and price limits (public CDN) before B8; runs in the
 /// API process and writes nothing.
+/// Instrument kinds (B11 groundwork): read-only census of the catalogue by raw TSETMC codes, so the universe rules are
+/// written from production facts.
 /// </summary>
 [ApiController]
 [Route("api/v1/admin/technical-data")]
@@ -30,6 +33,7 @@ public sealed class AdminTechnicalDataController(
     AdjustedBarRefresher adjustedBarRefresher,
     TimeProvider timeProvider,
     IHistoricalBackfillRuns backfillRuns,
+    IInstrumentKindCensusSource instrumentCensus,
     ILogger<AdminTechnicalDataController> logger) : ControllerBase
 {
     private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
@@ -98,6 +102,29 @@ public sealed class AdminTechnicalDataController(
         return result.Outcome == AdjustedBarRefreshOutcome.NoBars
             ? NotFound(new { error = "No stored daily trades for this instrument." })
             : new JsonResult(result, ResponseJson);
+    }
+
+    /// <summary>
+    /// Census of stored instruments grouped by market code, instrument kind and ISIN prefix, with counts (active, with
+    /// bars, with at least <paramref name="minimumBars"/> trading days, traded in the last <paramref name="recentDays"/>
+    /// calendar days) and the largest examples. Read-only; classifies nothing.
+    /// </summary>
+    [HttpGet("instrument-kinds")]
+    public async Task<ActionResult> InstrumentKinds(
+        [FromQuery] int minimumBars = 200,
+        [FromQuery] int examples = 5,
+        [FromQuery] int recentDays = 30,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new InstrumentKindCensusRequest(minimumBars, examples, recentDays);
+        if (request.Validate() is { } error)
+            return BadRequest(new { error });
+
+        var asOf = HistoricalBackfillPolicy.TehranDate(timeProvider.GetUtcNow());
+        var rows = await instrumentCensus.ListInstrumentsAsync(cancellationToken);
+        var stats = await instrumentCensus.ListBarStatsAsync(cancellationToken);
+        var census = InstrumentKindCensusBuilder.Build(rows, stats, request, asOf, asOf.AddDays(-recentDays));
+        return new JsonResult(census, ResponseJson);
     }
 
     /// <summary>

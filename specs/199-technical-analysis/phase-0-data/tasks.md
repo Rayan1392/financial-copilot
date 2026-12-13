@@ -46,7 +46,8 @@ the owner approves the depth.
 - [ ] B8. **Deferred by the owner 2026-12-13 (OQ-485 changed: queues are not a priority); not part of phase 0.** EOD best-limits capture: Worker step after the session using `GetBestLimitsAsync` per flow for shares/ETFs; `queue-evidence` rule.
 - [ ] B9. Base-volume daily store (only if A2 found a source).
 - [ ] B10. InsCode continuity check + admin confirm/reject (audited).
-- [ ] B11. Universe classification + eligibility policy (config thresholds), daily evaluation; unknown kinds listed.
+- [~] B11. Universe classification + eligibility policy (config thresholds), daily evaluation; unknown kinds listed.
+  - 2026-12-13 groundwork (no rule decided yet): read-only census `GET api/v1/admin/technical-data/instrument-kinds?minimumBars=200&examples=5&recentDays=30` groups the stored catalogue by raw TSETMC market code (YMarNSC), instrument kind (CGdSVal) and ISIN prefix (4 chars), with active / with bars / ≥ minimumBars / traded recently counts and the largest examples. The classification table (share, fund, index, right, bond, option, unknown) is written from its production output, then shown to the owner before eligibility thresholds are fixed. CGrValCot (group code) is not stored on the catalogue row; added only if the census cannot separate kinds without it.
 - [ ] B12. Dry-run backfill on production → owner reviews counts → real run (owner starts it from the admin tab).
 
 ### C. Coverage report

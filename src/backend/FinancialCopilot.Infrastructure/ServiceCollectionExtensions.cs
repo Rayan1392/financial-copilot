@@ -2235,6 +2235,8 @@ public static class ServiceCollectionExtensions
             .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBarsOptions.SectionName)
             .Validate(options => options.IsValid, "TechnicalBars settings are not valid (RunAtTehran HH:mm, BandPeriods 'yyyy-MM-dd..yyyy-MM-dd=percent', not overlapping).")
             .ValidateOnStart();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Universe.IInstrumentKindCensusSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreInstrumentKindCensusSource>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarInputs,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreAdjustedBarInputs>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarStore,

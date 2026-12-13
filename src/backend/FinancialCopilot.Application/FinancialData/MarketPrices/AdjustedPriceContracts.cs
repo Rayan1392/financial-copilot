@@ -56,8 +56,11 @@ public sealed class AdjustedPriceService(
     IRawDailyPriceReader prices,
     IPriceAdjustmentEventStore events) : IAdjustedPriceService
 {
-    /// <summary>Upper bound of one request (design 5.6: about three years of trading days).</summary>
-    public const int MaxTradingDays = 750;
+    /// <summary>
+    /// Upper bound of one request. Feature 169 design 5.6 used about three years; Feature 199 B6 raised it to cover the
+    /// approved history depth from 1395 (OQ-476, about 2,450 trading days to date) with room for the coming years.
+    /// </summary>
+    public const int MaxTradingDays = 3000;
 
     public async Task<AdjustedPriceResult> GetDailySeriesAsync(
         AdjustedPriceRequest request,

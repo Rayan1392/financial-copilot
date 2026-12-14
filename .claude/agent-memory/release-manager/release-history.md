@@ -728,6 +728,7 @@ remains the source of truth for what each version contains.
 | 1.13.0 | 2026-11-15 | 1f4ab9ef | run 43747994724 success | self-service profile editing on web and mobile; assistant response system update |
 | 1.11.0 | 2026-11-12 | 34e0b32 | run 43160802312 success | answers from financial statements (one income-statement item, multi-company comparison) and monthly product reports, safe refusal; desktop shows the question while its answer is prepared (BUG-023) |
 | 1.10.0 | 2026-11-11 | 7b69391 | run 43054189283 success | follow-up suggestion boxes on balance sheet and other single-symbol answers; «تحلیل X» takes the comprehensive-analysis route |
+| 1.107.0 | 2026-12-14 | (see prod merge "Merge develop into prod for v1.107.0") | owner pushes tag | PR 158 (F199 B11 universe classification + eligibility, admin GET technical-data/universe, sub-tab) + PR 159 (F199 B13 band sampling per market, table TechnicalBandPeriods). Migration Feature199TechnicalBandPeriods. |
 | 1.9.0 | 2026-11-11 | 8465aa9 | run 43041307287 success | full TahlilApp analysis text for Max; technical-analysis route; unavailable valuation topics refused without charge; price-unit and "Found metric data" fixes |
 | 1.8.0 | 2026-11-11 | 6c960b1 | run 42917616701 success | TahlilApp comprehensive-analysis card (preview); Telegram /unlink and link-failure reasons |
 | 1.7.0 | 2026-11-10 | 14dadae | run 42830596519 success | |

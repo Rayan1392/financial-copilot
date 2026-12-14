@@ -168,6 +168,11 @@ public static class OptionComparisonIntentRules
         if (!hasOptionWord)
             return null;
 
+        // BUG-151: «میخوام اختیار خرید بگیرم» — a trade verb is the user's intent, never the company.
+        var verbs = OptionTradeVerbs.Mark(tokens);
+        for (var index = 0; index < tokens.Count; index++)
+            if (verbs[index]) consumed[index] = true;
+
         var quantity = 1;
         int? expiryMonth = null;
         DateOnly? expiryDate = null;

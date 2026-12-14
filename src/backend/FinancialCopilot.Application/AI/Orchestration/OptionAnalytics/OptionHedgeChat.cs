@@ -271,6 +271,12 @@ public static class OptionHedgeIntentRules
         "بخرم", "بخریم", "بخرد", "بگیرم", "بگیریم", "بخر", "خرید", "buy"
     };
 
+    /// <summary>BUG-151: words that ask which contract to take.</summary>
+    private static readonly HashSet<string> ChoiceWords = new(StringComparer.Ordinal)
+    {
+        "کدام", "کدوم", "کدامیک", "کدومش", "کدامش", "چه", "چی", "which"
+    };
+
     private static readonly HashSet<string> ProtectionWords = new(StringComparer.Ordinal)
     {
         "ضرر", "ضررم", "زیان", "زیانم", "ریزش", "افت", "محافظت", "حفاظت", "loss", "protect", "protection", "downside"
@@ -330,6 +336,11 @@ public static class OptionHedgeIntentRules
         if (!strong && !buysPut && tokens.Any(OptionAnalyticsIntentRules.AdviceWords.Contains))
             return null;
         var (spec, rest, sawHolding) = Read(tokens);
+        // BUG-151 (owner, 2026-12-14): «با ۳۵ میلیون تومان کدام اختیار فروش وبملت را بگیرم؟» names money and asks which
+        // contract, but says nothing about owning the share: it is a contract selection with a budget, not a hedge. With a
+        // holding («۱۰۰ هزار سهم وبملت دارم»، «… خریدم») or a hedge word it stays here.
+        if (!strong && buysPut && IsContractChoiceWithoutHolding(tokens, spec))
+            return null;
         // BUG-131 (OQ-445): a holding with a maximum-loss target («۱۹۰۰۰۰۰ سهم وبملت … حداکثر زیان ۱۰ درصد») is a hedge
         // question even without a hedge or put word; the gate still requires listed options for the symbol.
         var lossTarget = spec.HasHolding && (spec.LossPercent is not null || spec.LossAmount is not null) && tokens.Any(LossCues.Contains);
@@ -380,6 +391,9 @@ public static class OptionHedgeIntentRules
             tokens.Any(OptionAnalyticsIntentRules.AdviceWords.Contains))
             return null;
         var (spec, rest, _) = Read(tokens);
+        // BUG-151: «با ۳۵ میلیون تومان کدام اختیار فروش وبملت را بگیرم؟» inside a hedge task is a new selection question.
+        if (tokens.Any(BuyWords.Contains) && IsContractChoiceWithoutHolding(tokens, spec))
+            return null;
         return rest.Length is 0 or > MaxSymbolTokens || spec.Problem is not null ? null : (string.Join(' ', rest), spec);
     }
 
@@ -554,6 +568,14 @@ public static class OptionHedgeIntentRules
 
         return (spec, tokens.Where((_, index) => !consumed[index]).ToArray(), sawHolding);
     }
+
+    /// <summary>
+    /// BUG-151 (owner, 2026-12-14): money and a choice word («کدام»، «چه») with no holding said: which contract to take
+    /// with a budget, not a hedge of shares the user owns.
+    /// </summary>
+    private static bool IsContractChoiceWithoutHolding(List<string> tokens, OptionHedgeSpec spec) =>
+        spec.Amount is not null && spec.Shares is null && spec.Reading is null && tokens.Any(ChoiceWords.Contains) &&
+        !tokens.Any(HoldingWords.Contains) && !tokens.Any(BoughtWords.Contains);
 
     /// <summary>A cue within <see cref="CueWindow"/> tokens after <paramref name="index"/>, before any other number.</summary>
     private static bool After(List<string> tokens, int index, HashSet<string> cues)

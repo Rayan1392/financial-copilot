@@ -188,7 +188,7 @@ public static class OptionDeterministicExtractor
     }
 
     private static bool Plausible(string word) =>
-        word.Length >= 2 && !NotSymbols.Contains(word) && !word.Any(char.IsAsciiDigit) && !IntentValueParsers.JalaliMonths.ContainsKey(word) &&
+        word.Length >= 2 && !NotSymbols.Contains(word) && !OptionTradeVerbs.IsWord(word) && !word.Any(char.IsAsciiDigit) && !IntentValueParsers.JalaliMonths.ContainsKey(word) &&
         !MoveWords.Contains(word);
 
     private static bool Pair(IReadOnlyList<string> words, string first, string second) =>

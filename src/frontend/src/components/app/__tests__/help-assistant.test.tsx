@@ -137,6 +137,38 @@ describe("HelpAssistantConversation", () => {
     expect(JSON.parse(sessionStorage.getItem("sapio.help-assistant.v1")!).messages).toHaveLength(2);
   });
 
+  it("opens the TahlilApp plans link in a new tab, outside the router", async () => {
+    api.ask.mockResolvedValue({
+      interactionId: "i9",
+      answer: "پلن را در صفحهٔ ساپیو در تحلیل‌اپ انتخاب کنید.",
+      disposition: "Answered",
+      links: [
+        { label: "پلن‌ها و خرید اشتراک در تحلیل‌اپ", path: "https://tahlilapp.com/sapio#pricing" },
+        { label: "پروفایل حساب", path: "/profile" },
+      ],
+      remainingToday: 29,
+      limit: null,
+    });
+    renderAt(
+      <HelpAssistantConversation
+        channel="web"
+        scope="tenant:user"
+        remainingToday={30}
+        starters={STARTERS}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: /از کجا اعتبار بخرم/ }));
+
+    const plans = await screen.findByRole("link", { name: "پلن‌ها و خرید اشتراک در تحلیل‌اپ" });
+    expect(plans.getAttribute("href")).toBe("https://tahlilapp.com/sapio#pricing");
+    expect(plans.getAttribute("target")).toBe("_blank");
+    expect(plans.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.getByRole("link", { name: "پروفایل حساب" }).getAttribute("href")).toBe(
+      "/profile",
+    );
+  });
+
   it("sends an analysis question to the main chat pre-filled, not sent", async () => {
     api.ask.mockResolvedValue({
       interactionId: "i2",

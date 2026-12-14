@@ -26,6 +26,14 @@ import {
 import { HELP_STATUS_KEY } from "@/lib/help-assistant/use-help-assistant";
 import { cn } from "@/lib/utils";
 
+const LINK_CLASS =
+  "rounded-full border border-emerald/30 bg-emerald-soft px-3 py-1.5 text-xs font-semibold text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40";
+
+/** The helper may link one page outside Sapio (TahlilApp's plans); it opens in a new tab, not through the router. */
+function isExternalLink(path: string): boolean {
+  return path.startsWith("https://");
+}
+
 interface HelpAssistantConversationProps {
   channel: HelpChannel;
   scope: string;
@@ -211,16 +219,28 @@ export function HelpAssistantConversation({
               </p>
               {(message.links.length > 0 || message.disposition === "AskMainChat") && (
                 <div className="flex flex-wrap gap-2">
-                  {message.links.map((link) => (
-                    <Link
-                      key={link.path}
-                      to={link.path}
-                      onClick={() => onNavigate?.()}
-                      className="rounded-full border border-emerald/30 bg-emerald-soft px-3 py-1.5 text-xs font-semibold text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40"
-                    >
-                      {link.label}
-                    </Link>
-                  ))}
+                  {message.links.map((link) =>
+                    isExternalLink(link.path) ? (
+                      <a
+                        key={link.path}
+                        href={link.path}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={LINK_CLASS}
+                      >
+                        {link.label}
+                      </a>
+                    ) : (
+                      <Link
+                        key={link.path}
+                        to={link.path}
+                        onClick={() => onNavigate?.()}
+                        className={LINK_CLASS}
+                      >
+                        {link.label}
+                      </Link>
+                    ),
+                  )}
                   {message.disposition === "AskMainChat" && (
                     <button
                       type="button"

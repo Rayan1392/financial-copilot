@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   InsCodeLink,
   TechnicalCoverageStatus,
+  TechnicalUniverseReport,
 } from "@/integrations/financial-copilot/technical-data-admin-client";
 
 const getTechnicalCoverage = vi.fn<(include: boolean) => Promise<TechnicalCoverageStatus | null>>();
@@ -11,6 +12,7 @@ const listBackfillRuns = vi.fn();
 const listInsCodeLinks = vi.fn<(status?: string) => Promise<InsCodeLink[]>>();
 const scanInsCodeLinks = vi.fn();
 const decideInsCodeLink = vi.fn();
+const getTechnicalUniverse = vi.fn<() => Promise<TechnicalUniverseReport>>();
 
 vi.mock("@/integrations/financial-copilot/technical-data-admin-client", () => ({
   getTechnicalCoverage: (include: boolean) => getTechnicalCoverage(include),
@@ -20,6 +22,7 @@ vi.mock("@/integrations/financial-copilot/technical-data-admin-client", () => ({
   scanInsCodeLinks: () => scanInsCodeLinks(),
   decideInsCodeLink: (id: string, confirm: boolean, note?: string) =>
     decideInsCodeLink(id, confirm, note),
+  getTechnicalUniverse: () => getTechnicalUniverse(),
 }));
 
 const { TechnicalDataPage } = await import("../technical-data-page");
@@ -36,11 +39,13 @@ function coverage(): TechnicalCoverageStatus {
       votes: 26,
       groups: [
         {
+          universeClass: "Share",
           marketCode: "300",
           instrumentKind: "1",
           isinPrefix: "IRO1",
           instruments: 1,
           active: 1,
+          eligible: 1,
           atLeast1Year: 1,
           atLeast2Years: 1,
           atLeast4Years: 1,
@@ -80,8 +85,10 @@ function coverage(): TechnicalCoverageStatus {
         {
           insCode: 46348559193224090,
           symbol: "فولاد",
-          groupKey: "300|1|IRO1",
+          groupKey: "Share|300|1|IRO1",
+          universeClass: "Share",
           isActive: true,
+          eligible: true,
           firstDate: "2022-01-01",
           lastDate: "2026-12-13",
           bars: 1000,
@@ -156,6 +163,91 @@ describe("TechnicalDataPage (Feature 199 C2)", () => {
   it("formats a date-only value as a Shamsi date", () => {
     expect(faDate("2026-03-21")).toContain("۱۴۰۵");
     expect(faDate(null)).toBe("—");
+  });
+});
+
+function universe(): TechnicalUniverseReport {
+  return {
+    asOf: "2026-12-14",
+    settings: {
+      windowMarketDays: 60,
+      minimumTradedDays: 45,
+      minimumMedianDailyValueRial: 0,
+      notTradingAfterMarketDays: 5,
+    },
+    marketDaysInWindow: 60,
+    windowFirstDay: "2026-09-10",
+    windowLastDay: "2026-12-13",
+    catalogueInstruments: 3,
+    classes: [
+      {
+        class: "Share",
+        instruments: 2,
+        active: 2,
+        eligible: 1,
+        ineligibility: { TooFewTradingDays: 1, LowMedianValue: 0, NotTradingNow: 0 },
+        medianValuePercentilesRial: { p10: 1e10, p25: 2e10, p50: 5e10, p75: 1e11, p90: 3e11 },
+      },
+      {
+        class: "UnclassifiedFund",
+        instruments: 1,
+        active: 1,
+        eligible: 0,
+        ineligibility: { TooFewTradingDays: 0, LowMedianValue: 0, NotTradingNow: 0 },
+        medianValuePercentilesRial: {},
+      },
+    ],
+    exclusions: { NotNormalBoard: 5 },
+    instruments: [
+      {
+        insCode: 1,
+        symbol: "فولاد",
+        name: "فولاد مباركه",
+        isin: "IRO1FOLD0001",
+        marketCode: "NO",
+        class: "Share",
+        exclusion: "None",
+        fundCategory: null,
+        isEligible: true,
+        ineligibility: "None",
+        tradedDays: 60,
+        medianDailyValueRial: 3e12,
+        lastTradedDay: "2026-12-13",
+      },
+      {
+        insCode: 2,
+        symbol: "خکم",
+        name: "",
+        isin: "IRO1KAMM0001",
+        marketCode: "NO",
+        class: "Share",
+        exclusion: "None",
+        fundCategory: null,
+        isEligible: false,
+        ineligibility: "TooFewTradingDays",
+        tradedDays: 12,
+        medianDailyValueRial: 0,
+        lastTradedDay: "2026-12-10",
+      },
+    ],
+  };
+}
+
+describe("Universe tab", () => {
+  it("shows classes, value percentiles in billion tomans and ineligibility reasons", async () => {
+    getTechnicalCoverage.mockResolvedValue(null);
+    getTechnicalUniverse.mockResolvedValue(universe());
+    render(<TechnicalDataPage />);
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "دامنهٔ نمادها" }));
+    fireEvent.click(screen.getByRole("tab", { name: "دامنهٔ نمادها" }));
+    expect(await screen.findByText("۱ از ۲")).toBeInTheDocument();
+    expect(screen.getByText("خکم")).toBeInTheDocument();
+    expect(screen.getAllByText("روز معاملهٔ کم").length).toBeGreaterThan(0);
+    expect(screen.getByText(/تابلوی غیرعادی/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("فقط فاقد شرایط"));
+    expect(screen.queryByText("فولاد")).not.toBeInTheDocument();
   });
 });
 

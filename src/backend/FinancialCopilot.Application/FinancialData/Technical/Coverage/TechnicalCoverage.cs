@@ -1,10 +1,22 @@
 using FinancialCopilot.Application.FinancialData.Technical.Backfill;
+using FinancialCopilot.Application.FinancialData.Technical.Universe;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
 
 namespace FinancialCopilot.Application.FinancialData.Technical.Coverage;
 
-/// <summary>An instrument with a current adjusted-bar generation, with its raw catalogue codes (B11 not decided yet).</summary>
-public sealed record CoverageInstrumentInfo(long InsCode, string Symbol, string MarketCode, string InstrumentKind, string IsinPrefix, bool IsActive);
+/// <summary>
+/// An instrument with a current adjusted-bar generation, with its raw catalogue codes and, once classified, its B11
+/// universe class and today's eligibility.
+/// </summary>
+public sealed record CoverageInstrumentInfo(
+    long InsCode,
+    string Symbol,
+    string MarketCode,
+    string InstrumentKind,
+    string IsinPrefix,
+    bool IsActive,
+    TechnicalUniverseClass UniverseClass = TechnicalUniverseClass.Excluded,
+    bool Eligible = false);
 
 public readonly record struct CoverageBarRow(DateOnly TradingDate, BarFactFlags Facts, BarDefectFlags Defects);
 
@@ -29,7 +41,9 @@ public sealed record InstrumentCoverage(
     long InsCode,
     string Symbol,
     string GroupKey,
+    TechnicalUniverseClass UniverseClass,
     bool IsActive,
+    bool Eligible,
     DateOnly FirstDate,
     DateOnly LastDate,
     int Bars,
@@ -43,17 +57,19 @@ public sealed record InstrumentCoverage(
     IReadOnlyList<string> WeeklyMissingVotes);
 
 /// <summary>
-/// One raw code group. Year buckets count instruments whose stored bars span at least that many years.
+/// One universe class and raw code group. Year buckets count instruments whose stored bars span at least that many years.
 /// <c>…GaugeRuleMet</c>: each vote group (oscillators, moving averages) has at least
 /// <see cref="TechnicalCoverageBuilder.GaugeRuleShare"/> of its votes on the newest bar (OQ-487 hypothesis).
 /// Rates are percentages of the group's bars.
 /// </summary>
 public sealed record CoverageGroup(
+    TechnicalUniverseClass UniverseClass,
     string MarketCode,
     string InstrumentKind,
     string IsinPrefix,
     int Instruments,
     int Active,
+    int Eligible,
     int AtLeast1Year,
     int AtLeast2Years,
     int AtLeast4Years,
@@ -97,7 +113,7 @@ public sealed class TechnicalCoverageBuilder
 
     private sealed class GroupTotals
     {
-        public int Instruments, Active, Y1, Y2, Y4, Y5, DailyAll, DailyRule, WeeklyAll, WeeklyRule;
+        public int Instruments, Active, Eligible, Y1, Y2, Y4, Y5, DailyAll, DailyRule, WeeklyAll, WeeklyRule;
         public long Bars, OhlcBars;
         public readonly Dictionary<string, long> Defects = new(StringComparer.Ordinal);
         public readonly Dictionary<string, long> Facts = new(StringComparer.Ordinal);
@@ -105,7 +121,7 @@ public sealed class TechnicalCoverageBuilder
         public readonly List<int> WeeklyVotes = [];
     }
 
-    public static string GroupKey(CoverageInstrumentInfo info) => $"{info.MarketCode}|{info.InstrumentKind}|{info.IsinPrefix}";
+    public static string GroupKey(CoverageInstrumentInfo info) => $"{info.UniverseClass}|{info.MarketCode}|{info.InstrumentKind}|{info.IsinPrefix}";
 
     public void Add(CoverageInstrumentInfo info, IReadOnlyList<CoverageBarRow> bars)
     {
@@ -126,7 +142,7 @@ public sealed class TechnicalCoverageBuilder
         var key = GroupKey(info);
 
         _instruments.Add(new InstrumentCoverage(
-            info.InsCode, info.Symbol, key, info.IsActive, first, last, bars.Count, years, missingOhlc,
+            info.InsCode, info.Symbol, key, info.UniverseClass, info.IsActive, info.Eligible, first, last, bars.Count, years, missingOhlc,
             coverage.Daily, coverage.Weekly, dailyRule, weeklyRule, coverage.DailyMissing, coverage.WeeklyMissing));
 
         if (!_groups.TryGetValue(key, out var group))
@@ -134,6 +150,7 @@ public sealed class TechnicalCoverageBuilder
         var totals = group.Totals;
         totals.Instruments++;
         if (info.IsActive) totals.Active++;
+        if (info.Eligible) totals.Eligible++;
         if (years >= 1) totals.Y1++;
         if (years >= 2) totals.Y2++;
         if (years >= 4) totals.Y4++;
@@ -176,15 +193,17 @@ public sealed class TechnicalCoverageBuilder
             {
                 var totals = entry.Totals;
                 return new CoverageGroup(
-                    entry.Info.MarketCode, entry.Info.InstrumentKind, entry.Info.IsinPrefix,
-                    totals.Instruments, totals.Active, totals.Y1, totals.Y2, totals.Y4, totals.Y5, totals.Bars,
+                    entry.Info.UniverseClass, entry.Info.MarketCode, entry.Info.InstrumentKind, entry.Info.IsinPrefix,
+                    totals.Instruments, totals.Active, totals.Eligible, totals.Y1, totals.Y2, totals.Y4, totals.Y5, totals.Bars,
                     Percent(totals.OhlcBars, totals.Bars),
                     totals.Defects.OrderBy(item => item.Key, StringComparer.Ordinal).ToDictionary(item => item.Key, item => Percent(item.Value, totals.Bars)),
                     totals.Facts.OrderBy(item => item.Key, StringComparer.Ordinal).ToDictionary(item => item.Key, item => Percent(item.Value, totals.Bars)),
                     totals.DailyAll, totals.DailyRule, totals.WeeklyAll, totals.WeeklyRule,
                     Median(totals.DailyVotes), Median(totals.WeeklyVotes));
             })
-            .OrderByDescending(group => group.Instruments)
+            .OrderBy(group => group.UniverseClass == TechnicalUniverseClass.Excluded)
+            .ThenBy(group => group.UniverseClass)
+            .ThenByDescending(group => group.Instruments)
             .ThenBy(group => group.MarketCode, StringComparer.Ordinal)
             .ThenBy(group => group.InstrumentKind, StringComparer.Ordinal)
             .ThenBy(group => group.IsinPrefix, StringComparer.Ordinal)
@@ -233,18 +252,23 @@ public sealed class TechnicalCoverageBuilder
     }
 }
 
-public sealed record TechnicalCoverageRequest(bool IncludeInstruments = true, int BatchSize = 200)
+/// <param name="AnalysedOnly">Skip instruments outside the B11 universe (odd-lot boards, rights, bonds, options…).</param>
+public sealed record TechnicalCoverageRequest(bool IncludeInstruments = true, int BatchSize = 200, bool AnalysedOnly = true)
 {
     public string? Validate() => BatchSize is < 10 or > 2000 ? "batchSize must be between 10 and 2000." : null;
 }
 
 public sealed record TechnicalCoverageProgress(int InstrumentsDone, int InstrumentsTotal);
 
-/// <summary>Feature 199 C1: builds the coverage report in batches. Read-only.</summary>
+/// <summary>
+/// Feature 199 C1: builds the coverage report in batches. Read-only. With the B11 universe service, every instrument
+/// carries its universe class and today's eligibility, and excluded ones are skipped unless asked.
+/// </summary>
 public sealed class TechnicalCoverageReporter(
     ITechnicalCoverageSource source,
     IHistoricalBackfillRuns backfillRuns,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    TechnicalUniverseService? universe = null)
 {
     public async Task<TechnicalCoverageReport> RunAsync(
         TechnicalCoverageRequest request,
@@ -255,6 +279,16 @@ public sealed class TechnicalCoverageReporter(
             throw new ArgumentException(error, nameof(request));
 
         var instruments = await source.ListBuiltInstrumentsAsync(cancellationToken);
+        if (universe is not null)
+        {
+            var today = HistoricalBackfillPolicy.TehranDate(timeProvider.GetUtcNow());
+            var classified = (await universe.EvaluateAsync(today, cancellationToken)).ToDictionary(item => item.InsCode);
+            instruments = instruments
+                .Select(info => classified.TryGetValue(info.InsCode, out var item) ? info with { UniverseClass = item.Class, Eligible = item.IsEligible } : info)
+                .Where(info => !request.AnalysedOnly || info.UniverseClass != TechnicalUniverseClass.Excluded)
+                .ToList();
+        }
+
         var builder = new TechnicalCoverageBuilder();
         var done = 0;
         foreach (var batch in instruments.Chunk(request.BatchSize))

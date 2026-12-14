@@ -2,12 +2,22 @@ import { financialCopilotApi } from "./api-client";
 
 // Feature 199 phase 0: «پوشش داده تکنیکال» (api/v1/admin/technical-data). Enum values arrive as their C# names.
 
+export type UniverseClass =
+  | "Excluded"
+  | "Share"
+  | "EquityFund"
+  | "CommodityFund"
+  | "UnclassifiedFund"
+  | "Index";
+
 export type CoverageGroup = {
+  universeClass: UniverseClass | string;
   marketCode: string;
   instrumentKind: string;
   isinPrefix: string;
   instruments: number;
   active: number;
+  eligible: number;
   atLeast1Year: number;
   atLeast2Years: number;
   atLeast4Years: number;
@@ -36,7 +46,9 @@ export type InstrumentCoverage = {
   insCode: number;
   symbol: string;
   groupKey: string;
+  universeClass: UniverseClass | string;
   isActive: boolean;
+  eligible: boolean;
   firstDate: string;
   lastDate: string;
   bars: number;
@@ -138,7 +150,54 @@ export type InsCodeLinkScan = {
   saved: { added: number; refreshed: number; decidedUnchanged: number; noLongerProposed: number };
 };
 
+export type UniverseInstrument = {
+  insCode: number;
+  symbol: string;
+  name: string;
+  isin: string;
+  marketCode: string;
+  class: UniverseClass | string;
+  exclusion: string;
+  fundCategory: string | null;
+  isEligible: boolean;
+  /** Comma-separated flag names («TooFewTradingDays, NotTradingNow») or «None». */
+  ineligibility: string;
+  tradedDays: number;
+  medianDailyValueRial: number;
+  lastTradedDay: string | null;
+};
+
+export type UniverseClassSummary = {
+  class: UniverseClass | string;
+  instruments: number;
+  active: number;
+  eligible: number;
+  ineligibility: Record<string, number>;
+  medianValuePercentilesRial: Record<string, number>;
+};
+
+export type TechnicalUniverseReport = {
+  asOf: string;
+  settings: {
+    windowMarketDays: number;
+    minimumTradedDays: number;
+    minimumMedianDailyValueRial: number;
+    notTradingAfterMarketDays: number;
+  };
+  marketDaysInWindow: number;
+  windowFirstDay: string | null;
+  windowLastDay: string | null;
+  catalogueInstruments: number;
+  classes: UniverseClassSummary[];
+  exclusions: Record<string, number>;
+  instruments: UniverseInstrument[];
+};
+
 const base = "/api/v1/admin/technical-data";
+
+export function getTechnicalUniverse(): Promise<TechnicalUniverseReport> {
+  return financialCopilotApi<TechnicalUniverseReport>(`${base}/universe?includeInstruments=true`);
+}
 
 /** Null when no report was built since the API started (404). */
 export async function getTechnicalCoverage(

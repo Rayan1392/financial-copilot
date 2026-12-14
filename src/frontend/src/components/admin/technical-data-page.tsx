@@ -9,8 +9,10 @@ import {
   type InsCodeLink,
   type InsCodeLinkStatus,
   type TechnicalCoverageStatus,
+  type TechnicalUniverseReport,
   decideInsCodeLink,
   getTechnicalCoverage,
+  getTechnicalUniverse,
   listBackfillRuns,
   listInsCodeLinks,
   scanInsCodeLinks,
@@ -21,9 +23,13 @@ import {
   BACKFILL_STATUS,
   DEFECT_LABELS,
   EVIDENCE_LABELS,
+  EXCLUSION_LABELS,
   FACT_LABELS,
+  INELIGIBILITY_LABELS,
   LINK_STATUS,
+  UNIVERSE_CLASS_LABELS,
   describeTechnicalDataError,
+  faBillionToman,
   faDate,
   faPercent,
 } from "./technical-data-format";
@@ -61,6 +67,9 @@ export function TechnicalDataPage() {
           <TabsTrigger value="coverage" className={opsTabsTrigger}>
             پوشش
           </TabsTrigger>
+          <TabsTrigger value="universe" className={opsTabsTrigger}>
+            دامنهٔ نمادها
+          </TabsTrigger>
           <TabsTrigger value="backfill" className={opsTabsTrigger}>
             اجرای بک‌فیل
           </TabsTrigger>
@@ -70,6 +79,9 @@ export function TechnicalDataPage() {
         </TabsList>
         <TabsContent value="coverage" className="mt-4">
           <CoverageTab />
+        </TabsContent>
+        <TabsContent value="universe" className="mt-4">
+          <UniverseTab />
         </TabsContent>
         <TabsContent value="backfill" className="mt-4">
           <BackfillTab />
@@ -146,7 +158,7 @@ function CoverageTab() {
     <div className="space-y-5">
       <SectionCard
         title="گزارش پوشش"
-        description="گزارش از کندل‌های ذخیره‌شدهٔ فعلی ساخته می‌شود و فقط تا ری‌استارت سرور می‌ماند. گروه‌بندی فعلاً با کدهای خام TSETMC است تا دسته‌بندی بازار (B11) قطعی شود."
+        description="گزارش از کندل‌های ذخیره‌شدهٔ فعلی ساخته می‌شود و فقط تا ری‌استارت سرور می‌ماند. فقط نمادهای داخل دامنه (سهام، صندوق‌های سهامی/اهرمی و کالایی، صندوق‌های بدون دسته) شمرده می‌شوند و گروه‌ها با دسته و کدهای خام TSETMC جدا شده‌اند."
         actions={
           <>
             <Button type="button" size="sm" variant="ghost" onClick={() => void load()}>
@@ -230,8 +242,9 @@ function CoverageTab() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <OpsHead>دسته</OpsHead>
                     <OpsHead>کد بازار / نوع / ISIN</OpsHead>
-                    <OpsHead numeric>نماد (فعال)</OpsHead>
+                    <OpsHead numeric>نماد (فعال / واجد شرایط)</OpsHead>
                     <OpsHead numeric>≥۱ / ۲ / ۴ / ۵ سال</OpsHead>
                     <OpsHead numeric>کامل بودن OHLC</OpsHead>
                     <OpsHead>پرچم‌ها (نقص / واقعیت)</OpsHead>
@@ -242,13 +255,17 @@ function CoverageTab() {
                 <TableBody>
                   {report.groups.map((group) => (
                     <TableRow
-                      key={`${group.marketCode}|${group.instrumentKind}|${group.isinPrefix}`}
+                      key={`${group.universeClass}|${group.marketCode}|${group.instrumentKind}|${group.isinPrefix}`}
                     >
+                      <TableCell className={opsCell}>
+                        {UNIVERSE_CLASS_LABELS[group.universeClass] ?? group.universeClass}
+                      </TableCell>
                       <TableCell className={`${opsCell} font-mono`} dir="ltr">
                         {group.marketCode} / {group.instrumentKind} / {group.isinPrefix}
                       </TableCell>
                       <TableCell className={opsNumericCell}>
-                        {faNumber(group.instruments)} ({faNumber(group.active)})
+                        {faNumber(group.instruments)} ({faNumber(group.active)} /{" "}
+                        {faNumber(group.eligible)})
                       </TableCell>
                       <TableCell className={opsNumericCell}>
                         {faNumber(group.atLeast1Year)} / {faNumber(group.atLeast2Years)} /{" "}
@@ -406,6 +423,254 @@ function CoverageTab() {
             </SectionCard>
           </TabsContent>
         </Tabs>
+      )}
+    </div>
+  );
+}
+
+function UniverseTab() {
+  const [report, setReport] = useState<TechnicalUniverseReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [classFilter, setClassFilter] = useState("all");
+  const [onlyIneligible, setOnlyIneligible] = useState(false);
+
+  const load = useCallback(async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      setReport(await getTechnicalUniverse());
+    } catch (caught) {
+      setError(describeTechnicalDataError(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const instruments = useMemo(() => {
+    const text = query.trim();
+    return (report?.instruments ?? []).filter(
+      (item) =>
+        (classFilter === "all" || item.class === classFilter) &&
+        (!onlyIneligible || !item.isEligible) &&
+        (!text ||
+          item.symbol.includes(text) ||
+          item.name.includes(text) ||
+          String(item.insCode).includes(text)),
+    );
+  }, [report, query, classFilter, onlyIneligible]);
+
+  const settings = report?.settings;
+
+  return (
+    <div className="space-y-5">
+      <SectionCard
+        title="دامنهٔ تحلیل تکنیکال"
+        description="فقط تابلوی عادی: سهام بورس، فرابورس و بازار پایه، صندوق‌های سهامی و اهرمی، و صندوق‌های طلا و کالایی (انرژی هم). صندوق‌های درآمد ثابت، مختلط و پروژه، حق تقدم، اوراق، اختیار و گواهی‌ها بیرون‌اند. صندوقی که دسته‌اش معلوم نیست فهرست می‌شود ولی تحلیل نمی‌شود؛ دسته را در صفحهٔ صندوق‌ها تعیین کنید."
+        actions={
+          <Button type="button" size="sm" variant="ghost" onClick={() => void load()}>
+            <RefreshCw aria-hidden="true" className="size-4" />
+            تازه‌سازی
+          </Button>
+        }
+      >
+        {error && <ErrorText>{error}</ErrorText>}
+        {loading && !report && <LoadingBlocks count={2} />}
+        {report && settings && (
+          <>
+            <Notice tone="info">
+              شرط ورود در {faNumber(report.marketDaysInWindow)} روز بازار اخیر (
+              {faDate(report.windowFirstDay)} تا {faDate(report.windowLastDay)}): دست‌کم{" "}
+              {faNumber(settings.minimumTradedDays)} روز معامله از{" "}
+              {faNumber(settings.windowMarketDays)}، معامله در{" "}
+              {faNumber(settings.notTradingAfterMarketDays)} روز آخر
+              {settings.minimumMedianDailyValueRial > 0
+                ? `، میانهٔ ارزش روزانه دست‌کم ${faBillionToman(settings.minimumMedianDailyValueRial)} میلیارد تومان`
+                : "؛ کف ارزش معاملات هنوز تعیین نشده (صدک‌های زیر برای انتخاب آن است)"}
+              .
+            </Notice>
+            <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
+              {report.classes.map((item) => (
+                <StatTile
+                  key={item.class}
+                  label={UNIVERSE_CLASS_LABELS[item.class] ?? item.class}
+                  value={`${faNumber(item.eligible)} از ${faNumber(item.instruments)}`}
+                  hint={
+                    item.class === "Index"
+                      ? "شاخص‌ها جدا از انبار شاخص خوانده می‌شوند"
+                      : Object.entries(item.ineligibility)
+                          .filter(([, count]) => count > 0)
+                          .map(
+                            ([flag, count]) =>
+                              `${INELIGIBILITY_LABELS[flag] ?? flag}: ${faNumber(count)}`,
+                          )
+                          .join(" · ") || "واجد شرایط"
+                  }
+                  tone={
+                    item.class === "UnclassifiedFund" && item.instruments > 0
+                      ? "warning"
+                      : "neutral"
+                  }
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </SectionCard>
+
+      {report && (
+        <SectionCard
+          title="میانهٔ ارزش معاملات روزانه (میلیارد تومان)"
+          description="صدک‌های میانهٔ ارزش روزانهٔ نمادهای هر دسته در همین بازه، برای انتخاب کف ارزش معاملات."
+          flush
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <OpsHead>دسته</OpsHead>
+                {["p10", "p25", "p50", "p75", "p90"].map((p) => (
+                  <OpsHead key={p} numeric>
+                    صدک {faNumber(Number(p.slice(1)))}
+                  </OpsHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {report.classes
+                .filter((item) => Object.keys(item.medianValuePercentilesRial).length > 0)
+                .map((item) => (
+                  <TableRow key={item.class}>
+                    <TableCell className={opsCell}>
+                      {UNIVERSE_CLASS_LABELS[item.class] ?? item.class}
+                    </TableCell>
+                    {["p10", "p25", "p50", "p75", "p90"].map((p) => (
+                      <TableCell key={p} className={opsNumericCell}>
+                        {faBillionToman(item.medianValuePercentilesRial[p])}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+            </TableBody>
+          </Table>
+          <div className="flex flex-wrap gap-1 p-3">
+            {Object.entries(report.exclusions).map(([reason, count]) => (
+              <ToneBadge key={reason} tone="neutral">
+                {EXCLUSION_LABELS[reason] ?? reason}: {faNumber(count)}
+              </ToneBadge>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+
+      {report && (
+        <SectionCard
+          title="نمادهای داخل دامنه"
+          flush
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="دسته"
+                value={classFilter}
+                onChange={(event) => setClassFilter(event.target.value)}
+                className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs"
+              >
+                <option value="all">همهٔ دسته‌ها</option>
+                {report.classes.map((item) => (
+                  <option key={item.class} value={item.class}>
+                    {UNIVERSE_CLASS_LABELS[item.class] ?? item.class}
+                  </option>
+                ))}
+              </select>
+              <div className="relative">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute end-2 top-2 size-4 text-slate-400"
+                />
+                <Input
+                  aria-label="جست‌وجوی نماد در دامنه"
+                  placeholder="نماد، نام یا کد"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="h-8 w-44 pe-8"
+                />
+              </div>
+              <label className="flex items-center gap-1.5 text-xs text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={onlyIneligible}
+                  onChange={(event) => setOnlyIneligible(event.target.checked)}
+                />
+                فقط فاقد شرایط
+              </label>
+            </div>
+          }
+        >
+          {instruments.length === 0 ? (
+            <EmptyState icon={Search} title="نمادی با این فیلتر نیست" />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <OpsHead>نماد</OpsHead>
+                  <OpsHead>دسته</OpsHead>
+                  <OpsHead numeric>روز معامله</OpsHead>
+                  <OpsHead numeric>میانهٔ ارزش روزانه</OpsHead>
+                  <OpsHead>آخرین معامله</OpsHead>
+                  <OpsHead>وضعیت</OpsHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {instruments.slice(0, 300).map((item) => (
+                  <TableRow key={item.insCode}>
+                    <TableCell className={opsCell}>
+                      {item.symbol || "—"}
+                      <span className="ms-1 text-xs text-slate-400">{item.name}</span>
+                    </TableCell>
+                    <TableCell className={opsCell}>
+                      {UNIVERSE_CLASS_LABELS[item.class] ?? item.class}
+                    </TableCell>
+                    <TableCell className={opsNumericCell}>{faNumber(item.tradedDays)}</TableCell>
+                    <TableCell className={opsNumericCell}>
+                      {faBillionToman(item.medianDailyValueRial)}
+                    </TableCell>
+                    <TableCell className={opsCell}>{faDate(item.lastTradedDay)}</TableCell>
+                    <TableCell className={opsCell}>
+                      {item.isEligible ? (
+                        <ToneBadge tone="success">واجد شرایط</ToneBadge>
+                      ) : (
+                        <div className="flex flex-wrap gap-1">
+                          {item.class === "UnclassifiedFund" && (
+                            <ToneBadge tone="warning">دستهٔ صندوق نامعلوم</ToneBadge>
+                          )}
+                          {item.ineligibility
+                            .split(",")
+                            .map((flag) => flag.trim())
+                            .filter((flag) => flag && flag !== "None")
+                            .map((flag) => (
+                              <ToneBadge key={flag} tone="neutral">
+                                {INELIGIBILITY_LABELS[flag] ?? flag}
+                              </ToneBadge>
+                            ))}
+                        </div>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          {instruments.length > 300 && (
+            <p className="p-3 text-xs text-slate-500">
+              {faNumber(300)} نماد از {faNumber(instruments.length)} نشان داده شد؛ برای بقیه فیلتر
+              کنید.
+            </p>
+          )}
+        </SectionCard>
       )}
     </div>
   );

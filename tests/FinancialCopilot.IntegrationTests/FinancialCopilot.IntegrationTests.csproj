@@ -49,6 +49,10 @@
     <Content Include="..\FinancialCopilot.UnitTests\Fixtures\FundPortfolio\tekpad-1405-08.xlsx" Link="Fixtures\FundPortfolio\tekpad-1405-08.xlsx">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- Feature 205: one real IME trading day (1405/09/22). -->
+    <Content Include="..\FinancialCopilot.UnitTests\Fixtures\Ime\day-1405-09-22-sample.json" Link="Fixtures\Ime\day-1405-09-22-sample.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

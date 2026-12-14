@@ -61,6 +61,7 @@ import { Route as MAccountMessagesRouteImport } from './routes/m.account.message
 import { Route as MAccountHelpRouteImport } from './routes/m.account.help'
 import { Route as MAccountAlertsRouteImport } from './routes/m.account.alerts'
 import { Route as AdminFundPortfolioFundIdRouteImport } from './routes/admin_.fund-portfolio.$fundId'
+import { Route as AdminDataTechnicalRouteImport } from './routes/admin_.data.technical'
 import { Route as AdminDataStockmarketRouteImport } from './routes/admin_.data.stockmarket'
 import { Route as AdminDataShareholdersRouteImport } from './routes/admin_.data.shareholders'
 import { Route as AdminDataReconciliationRouteImport } from './routes/admin_.data.reconciliation'
@@ -334,6 +335,11 @@ const AdminFundPortfolioFundIdRoute =
     path: '/admin/fund-portfolio/$fundId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminDataTechnicalRoute = AdminDataTechnicalRouteImport.update({
+  id: '/admin_/data/technical',
+  path: '/admin/data/technical',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminDataStockmarketRoute = AdminDataStockmarketRouteImport.update({
   id: '/admin_/data/stockmarket',
   path: '/admin/data/stockmarket',
@@ -452,6 +458,7 @@ export interface FileRoutesByFullPath {
   '/admin/data/reconciliation': typeof AdminDataReconciliationRoute
   '/admin/data/shareholders': typeof AdminDataShareholdersRoute
   '/admin/data/stockmarket': typeof AdminDataStockmarketRoute
+  '/admin/data/technical': typeof AdminDataTechnicalRoute
   '/admin/fund-portfolio/$fundId': typeof AdminFundPortfolioFundIdRoute
   '/m/account/alerts': typeof MAccountAlertsRoute
   '/m/account/help': typeof MAccountHelpRoute
@@ -516,6 +523,7 @@ export interface FileRoutesByTo {
   '/admin/data/reconciliation': typeof AdminDataReconciliationRoute
   '/admin/data/shareholders': typeof AdminDataShareholdersRoute
   '/admin/data/stockmarket': typeof AdminDataStockmarketRoute
+  '/admin/data/technical': typeof AdminDataTechnicalRoute
   '/admin/fund-portfolio/$fundId': typeof AdminFundPortfolioFundIdRoute
   '/m/account/alerts': typeof MAccountAlertsRoute
   '/m/account/help': typeof MAccountHelpRoute
@@ -583,6 +591,7 @@ export interface FileRoutesById {
   '/admin_/data/reconciliation': typeof AdminDataReconciliationRoute
   '/admin_/data/shareholders': typeof AdminDataShareholdersRoute
   '/admin_/data/stockmarket': typeof AdminDataStockmarketRoute
+  '/admin_/data/technical': typeof AdminDataTechnicalRoute
   '/admin_/fund-portfolio/$fundId': typeof AdminFundPortfolioFundIdRoute
   '/m/account/alerts': typeof MAccountAlertsRoute
   '/m/account/help': typeof MAccountHelpRoute
@@ -650,6 +659,7 @@ export interface FileRouteTypes {
     | '/admin/data/reconciliation'
     | '/admin/data/shareholders'
     | '/admin/data/stockmarket'
+    | '/admin/data/technical'
     | '/admin/fund-portfolio/$fundId'
     | '/m/account/alerts'
     | '/m/account/help'
@@ -714,6 +724,7 @@ export interface FileRouteTypes {
     | '/admin/data/reconciliation'
     | '/admin/data/shareholders'
     | '/admin/data/stockmarket'
+    | '/admin/data/technical'
     | '/admin/fund-portfolio/$fundId'
     | '/m/account/alerts'
     | '/m/account/help'
@@ -780,6 +791,7 @@ export interface FileRouteTypes {
     | '/admin_/data/reconciliation'
     | '/admin_/data/shareholders'
     | '/admin_/data/stockmarket'
+    | '/admin_/data/technical'
     | '/admin_/fund-portfolio/$fundId'
     | '/m/account/alerts'
     | '/m/account/help'
@@ -829,6 +841,7 @@ export interface RootRouteChildren {
   AdminDataReconciliationRoute: typeof AdminDataReconciliationRoute
   AdminDataShareholdersRoute: typeof AdminDataShareholdersRoute
   AdminDataStockmarketRoute: typeof AdminDataStockmarketRoute
+  AdminDataTechnicalRoute: typeof AdminDataTechnicalRoute
   AdminFundPortfolioFundIdRoute: typeof AdminFundPortfolioFundIdRoute
   TelegramLinkConfirmRoute: typeof TelegramLinkConfirmRoute
   AdminDataIndexRoute: typeof AdminDataIndexRoute
@@ -1201,6 +1214,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminFundPortfolioFundIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/data/technical': {
+      id: '/admin_/data/technical'
+      path: '/admin/data/technical'
+      fullPath: '/admin/data/technical'
+      preLoaderRoute: typeof AdminDataTechnicalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/data/stockmarket': {
       id: '/admin_/data/stockmarket'
       path: '/admin/data/stockmarket'
@@ -1390,6 +1410,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminDataReconciliationRoute: AdminDataReconciliationRoute,
   AdminDataShareholdersRoute: AdminDataShareholdersRoute,
   AdminDataStockmarketRoute: AdminDataStockmarketRoute,
+  AdminDataTechnicalRoute: AdminDataTechnicalRoute,
   AdminFundPortfolioFundIdRoute: AdminFundPortfolioFundIdRoute,
   TelegramLinkConfirmRoute: TelegramLinkConfirmRoute,
   AdminDataIndexRoute: AdminDataIndexRoute,

@@ -15,7 +15,8 @@ public sealed record AdjustedBarInputs(
     IReadOnlyList<AppliedPriceAdjustment> Events,
     IReadOnlyDictionary<DateOnly, DailyPriceBand> StoredBands,
     IReadOnlyList<DateOnly> MarketTradingDays,
-    IReadOnlySet<DateOnly> ShareCountChangedExDates);
+    IReadOnlySet<DateOnly> ShareCountChangedExDates,
+    decimal? BaseVolume = null);
 
 /// <summary>The price-relevant part of a stored bar, compared to decide between appending and a new generation.</summary>
 public sealed record StoredBarKey(

@@ -4,6 +4,7 @@ using System.Text.Json;
 using FinancialCopilot.Application.DataTools;
 using McpHostOptions = McpServer::FinancialCopilot.McpServer.McpHostOptions;
 using PersianLettersStringConverter = McpServer::FinancialCopilot.McpServer.PersianLettersStringConverter;
+using SapioMcpHost = McpServer::SapioMcpHost;
 using ToolCallGuard = McpServer::FinancialCopilot.McpServer.ToolCallGuard;
 
 namespace FinancialCopilot.IntegrationTests;
@@ -31,5 +32,16 @@ public sealed class DataTools204McpHostRulesTests
         Assert.Equal("عیار", back.GetProperty("symbol").GetString());
         Assert.Equal("صندوق سرمایه کالایی", back.GetProperty("name").GetString());
         Assert.Equal(JsonValueKind.Null, back.GetProperty("missing").ValueKind);
+    }
+
+    [Fact]
+    public void Answers_CarryPersianLettersUnescaped()
+    {
+        var json = JsonSerializer.Serialize(
+            new { name = "فولاد مبارکه اصفهان", note = "a < b & c" }, SapioMcpHost.CreateToolSerializer());
+        Assert.Contains("فولاد مبارکه اصفهان", json);
+        Assert.DoesNotContain("\\u06", json);
+        Assert.DoesNotContain("<", json);
+        Assert.Equal("a < b & c", JsonDocument.Parse(json).RootElement.GetProperty("note").GetString());
     }
 }

@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Reflection;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using System.Text.Unicode;
 using System.Threading.RateLimiting;
 using FinancialCopilot.Application.DataTools;
 using FinancialCopilot.Infrastructure.DataTools;
@@ -58,12 +60,7 @@ public static class SapioMcpHost
         if (host.Enabled)
             services.AddHostedService<McpAuditRetentionService>();
 
-        // A resolver is required once the options are frozen by the first serialization (MCP tool results).
-        var serializer = new JsonSerializerOptions(JsonSerializerDefaults.Web)
-        {
-            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
-            Converters = { new PersianLettersStringConverter() }
-        };
+        var serializer = CreateToolSerializer();
         // Registered as factories so the SDK knows which parameters are services (it collects every McpServerTool/Resource).
         services.AddSapioCodalReaders(read, builder.Configuration);
         foreach (var descriptor in DataToolCatalog.All)
@@ -128,6 +125,20 @@ public static class SapioMcpHost
             .RequireAuthenticatedUser()
             .RequireClaim(McpClaims.Profile, McpProfiles.All));
     }
+
+    /// <summary>
+    /// JSON options for every tool answer. A resolver is required once the options are frozen by the first
+    /// serialization. Persian text is written as UTF-8 letters, not \uXXXX escapes: an escaped letter is six
+    /// characters and costs the client model several tokens instead of about one. HTML-sensitive characters
+    /// (&lt; &gt; &amp; ' ") are still escaped.
+    /// </summary>
+    internal static JsonSerializerOptions CreateToolSerializer() =>
+        new(JsonSerializerDefaults.Web)
+        {
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+            Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
+            Converters = { new PersianLettersStringConverter() }
+        };
 
     private static McpServerResource FilterLanguageResource(JsonSerializerOptions serializer, IServiceProvider services) =>
         McpServerResource.Create(

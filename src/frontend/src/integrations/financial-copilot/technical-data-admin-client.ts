@@ -165,6 +165,9 @@ export type UniverseInstrument = {
   tradedDays: number;
   medianDailyValueRial: number;
   lastTradedDay: string | null;
+  /** Longest untraded run in the window when it counts as a halt (left out of the traded-day count), else 0. */
+  longestHaltMarketDays?: number;
+  requiredTradedDays?: number;
 };
 
 export type UniverseClassSummary = {
@@ -183,6 +186,8 @@ export type TechnicalUniverseReport = {
     minimumTradedDays: number;
     minimumMedianDailyValueRial: number;
     notTradingAfterMarketDays: number;
+    haltMarketDays?: number;
+    minimumTradedDaysAfterHalt?: number;
   };
   marketDaysInWindow: number;
   windowFirstDay: string | null;

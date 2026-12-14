@@ -385,8 +385,10 @@ export function listSnapshotRuns(): Promise<{ running: boolean; runs: TechnicalS
   return financialCopilotApi(`${base}/snapshots/runs`);
 }
 
-export function startSnapshotRun(): Promise<unknown> {
-  return financialCopilotApi(`${base}/snapshots/run`, { method: "POST" });
+/** `historyDays` > 0 also builds the daily snapshots of that many earlier trading days (Feature 199 C2 history). */
+export function startSnapshotRun(historyDays = 0): Promise<unknown> {
+  const query = historyDays > 0 ? `?historyDays=${historyDays}` : "";
+  return financialCopilotApi(`${base}/snapshots/run${query}`, { method: "POST" });
 }
 
 /** Null when nothing is stored for the instrument (404). */

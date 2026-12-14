@@ -126,6 +126,29 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.False(new TechnicalSnapshotsOptions { MaxBars = 100 }.IsValid);
     }
 
+    /// <summary>C2 history: each past day is built only from bars up to that day (no look-ahead) and stored per date.</summary>
+    [Fact]
+    public async Task Daily_history_has_one_snapshot_per_past_day_without_look_ahead()
+    {
+        var bars = Wave(300);
+        var input = await Input(bars);
+
+        var history = TechnicalSnapshotBuilder.BuildDailyHistory(input, 5, true, 0, new TechnicalSnapshotSettings()).ToList();
+
+        Assert.Equal(bars.TakeLast(6).SkipLast(1).Reverse().Select(bar => bar.TradingDate), history.Select(snapshot => snapshot.TradingDate));
+        Assert.All(history, snapshot => Assert.Equal(TechnicalTimeframe.Daily, snapshot.Timeframe));
+        // The day before the newest equals a run made on that day: changing the newest bar does not change it.
+        var changed = TechnicalSnapshotBuilder.BuildDailyHistory(await Input(Wave(300, lastClose: 500)), 1, true, 0, new TechnicalSnapshotSettings()).Single();
+        Assert.Equal(history[0].DataVersion, changed.DataVersion);
+        Assert.Equal(history[0].Rating.Summary.Value, changed.Rating.Summary.Value);
+        var dayBefore = TechnicalSnapshotBuilder.Build(await Input(bars.SkipLast(1).ToList()), true, 0, new TechnicalSnapshotSettings()).Snapshots[0];
+        Assert.Equal(dayBefore.DataVersion, history[0].DataVersion);
+
+        var store = new EfCoreTechnicalSnapshotStore(_db);
+        await SaveAll(store, history);
+        Assert.Equal(5, await _db.TechnicalDailySnapshots.CountAsync(row => row.SupersededAt == null));
+    }
+
     /// <summary>Phase 1 D1: the card is assembled from stored rows only (snapshots, crossings, the last two bars).</summary>
     [Fact]
     public async Task Overview_card_reads_the_stored_snapshots_and_crossings()

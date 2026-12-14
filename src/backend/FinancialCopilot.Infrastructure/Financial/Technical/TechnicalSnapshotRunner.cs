@@ -78,7 +78,7 @@ public sealed class TechnicalSnapshotRunner(
 
     public bool Running => Volatile.Read(ref _running) == 1;
 
-    public TechnicalSnapshotStartOutcome Start(string trigger)
+    public TechnicalSnapshotStartOutcome Start(string trigger, int historyDays = 0)
     {
         lock (_gate)
         {
@@ -89,7 +89,7 @@ public sealed class TechnicalSnapshotRunner(
             {
                 try
                 {
-                    await RunAllAsync(asOf, trigger, lifetime.ApplicationStopping);
+                    await RunAllAsync(asOf, trigger, lifetime.ApplicationStopping, historyDays);
                 }
                 catch (OperationCanceledException)
                 {
@@ -104,13 +104,13 @@ public sealed class TechnicalSnapshotRunner(
         }
     }
 
-    public async Task<TechnicalSnapshotRunResult?> RunAllAsync(DateOnly asOf, string trigger, CancellationToken cancellationToken)
+    public async Task<TechnicalSnapshotRunResult?> RunAllAsync(DateOnly asOf, string trigger, CancellationToken cancellationToken, int historyDays = 0)
     {
         if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
             return null;
         try
         {
-            return await RunCoreAsync(asOf, trigger, cancellationToken);
+            return await RunCoreAsync(asOf, trigger, historyDays, cancellationToken);
         }
         finally
         {
@@ -118,7 +118,7 @@ public sealed class TechnicalSnapshotRunner(
         }
     }
 
-    private async Task<TechnicalSnapshotRunResult?> RunCoreAsync(DateOnly asOf, string trigger, CancellationToken cancellationToken)
+    private async Task<TechnicalSnapshotRunResult?> RunCoreAsync(DateOnly asOf, string trigger, int historyDays, CancellationToken cancellationToken)
     {
         IReadOnlyList<UniverseInstrument> instruments;
         Guid runId;
@@ -140,8 +140,8 @@ public sealed class TechnicalSnapshotRunner(
             runId = await store.StartRunAsync(asOf, trigger, instruments.Count, now, cancellationToken);
         }
 
-        logger.LogInformation("Technical snapshot run {RunId} ({Trigger}) started for {Instruments} instruments as of {AsOf}.",
-            runId, trigger, instruments.Count, asOf);
+        logger.LogInformation("Technical snapshot run {RunId} ({Trigger}) started for {Instruments} instruments as of {AsOf}, {HistoryDays} history days.",
+            runId, trigger, instruments.Count, asOf, historyDays);
         int written = 0, unchanged = 0, noBars = 0, failed = 0, signals = 0;
         var failures = new List<string>();
         string? error = null;
@@ -153,7 +153,7 @@ public sealed class TechnicalSnapshotRunner(
                 {
                     await using var scope = scopeFactory.CreateAsyncScope();
                     var (outcome, signalRows) = await scope.ServiceProvider.GetRequiredService<TechnicalSnapshotService>()
-                        .RunOneAsync(instrument, cancellationToken);
+                        .RunOneAsync(instrument, cancellationToken, historyDays);
                     signals += signalRows;
                     switch (outcome)
                     {

@@ -65,18 +65,7 @@ public static class TechnicalSnapshotBuilder
         var signals = new List<TechnicalSignal>();
         foreach (var series in new[] { daily, weekly })
         {
-            var pivots = series.Timeframe == TechnicalTimeframe.Daily
-                ? Pivots.Evaluate(daily, PivotPeriod.Daily).Concat(Pivots.Evaluate(daily, PivotPeriod.Weekly)).Concat(Pivots.Evaluate(daily, PivotPeriod.Monthly)).ToList()
-                : [];
-            var distances = MaCrossovers.StandardPeriods
-                .SelectMany(period => new[] { (MaKind.Sma, period), (MaKind.Ema, period) })
-                .ToDictionary(pair => $"{pair.Item1.ToString().ToUpperInvariant()}{pair.period}",
-                    pair => MaCrossovers.DistancePercent(series, pair.Item1, pair.period));
-            snapshots.Add(new TechnicalSnapshot(
-                input.InsCode, series.Dates[^1], series.Timeframe, series.Basis, AlgorithmVersion, dataVersion, series.Count, eligible,
-                haltMarketDays, RatingEngine.Evaluate(series, settings.RatingSettings), EngineIndicators.Evaluate(series, settings.RatingSettings),
-                pivots, distances, input.Joined));
-
+            snapshots.Add(Snapshot(input, series, daily, dataVersion, eligible, haltMarketDays, settings));
             foreach (var pair in MaCrossovers.StandardPairs)
             foreach (var cross in MaCrossovers.Find(series, pair, settings.SignalLookbackBars, settings.CrossConfirmation))
                 signals.Add(new TechnicalSignal(input.InsCode, series.Timeframe, series.Basis, pair.Code, cross.Direction, cross.OccurredOn,
@@ -84,6 +73,47 @@ public static class TechnicalSnapshotBuilder
         }
 
         return (snapshots, signals);
+    }
+
+    /// <summary>
+    /// C2 history: the daily snapshot of each of the <paramref name="days"/> trading days before the newest bar, each
+    /// computed only from the bars up to that day (no look-ahead). Weekly snapshots and crossings are not rebuilt (the
+    /// crossings of the newest run already cover <see cref="TechnicalSnapshotSettings.SignalLookbackBars"/> bars).
+    /// Eligibility and halt length are today's (B11 has no history yet).
+    /// </summary>
+    public static IEnumerable<TechnicalSnapshot> BuildDailyHistory(
+        TechnicalInput input,
+        int days,
+        bool eligible,
+        int haltMarketDays,
+        TechnicalSnapshotSettings settings,
+        bool hasVolume = true)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(settings);
+        for (var back = 1; back <= days && input.Bars.Count - back >= 1; back++)
+        {
+            var past = input with { Bars = input.Bars.Take(input.Bars.Count - back).ToList() };
+            var daily = TechnicalSeries.Daily(past.Bars, PriceBasis.Close, hasVolume);
+            yield return Snapshot(past, daily, daily, DataVersion(past), eligible, haltMarketDays, settings);
+        }
+    }
+
+    private static TechnicalSnapshot Snapshot(
+        TechnicalInput input, TechnicalSeries series, TechnicalSeries daily, string dataVersion, bool eligible, int haltMarketDays,
+        TechnicalSnapshotSettings settings)
+    {
+        var pivots = series.Timeframe == TechnicalTimeframe.Daily
+            ? Pivots.Evaluate(daily, PivotPeriod.Daily).Concat(Pivots.Evaluate(daily, PivotPeriod.Weekly)).Concat(Pivots.Evaluate(daily, PivotPeriod.Monthly)).ToList()
+            : [];
+        var distances = MaCrossovers.StandardPeriods
+            .SelectMany(period => new[] { (MaKind.Sma, period), (MaKind.Ema, period) })
+            .ToDictionary(pair => $"{pair.Item1.ToString().ToUpperInvariant()}{pair.period}",
+                pair => MaCrossovers.DistancePercent(series, pair.Item1, pair.period));
+        return new TechnicalSnapshot(
+            input.InsCode, series.Dates[^1], series.Timeframe, series.Basis, AlgorithmVersion, dataVersion, series.Count, eligible,
+            haltMarketDays, RatingEngine.Evaluate(series, settings.RatingSettings), EngineIndicators.Evaluate(series, settings.RatingSettings),
+            pivots, distances, input.Joined);
     }
 
     /// <summary>Hash of every input value the engine reads, so an unchanged input is recognised and a changed one makes a new generation.</summary>
@@ -176,7 +206,9 @@ public sealed class TechnicalSnapshotService(
     TechnicalSnapshotSettings settings,
     TimeProvider timeProvider)
 {
-    public async Task<(SnapshotWriteOutcome? Outcome, int Signals)> RunOneAsync(UniverseInstrument instrument, CancellationToken cancellationToken)
+    /// <param name="historyDays">Also (re)build the daily snapshots of this many trading days before the newest bar (C2 history).</param>
+    public async Task<(SnapshotWriteOutcome? Outcome, int Signals)> RunOneAsync(
+        UniverseInstrument instrument, CancellationToken cancellationToken, int historyDays = 0)
     {
         var input = await inputs.ReadAsync(instrument.InsCode, cancellationToken);
         if (input is null)
@@ -189,6 +221,10 @@ public sealed class TechnicalSnapshotService(
             if (await store.SaveAsync(snapshot, now, cancellationToken) == SnapshotWriteOutcome.Written)
                 outcome = SnapshotWriteOutcome.Written;
         var written = await store.SaveSignalsAsync(instrument.InsCode, signals, now, cancellationToken);
+        foreach (var past in TechnicalSnapshotBuilder.BuildDailyHistory(
+                     input, historyDays, instrument.IsEligible, instrument.LongestHaltMarketDays, settings,
+                     hasVolume: instrument.Class != TechnicalUniverseClass.Index))
+            await store.SaveAsync(past, now, cancellationToken);
         return (outcome, written);
     }
 }
@@ -208,8 +244,9 @@ public interface ITechnicalSnapshotRunner
 {
     bool Running { get; }
 
-    TechnicalSnapshotStartOutcome Start(string trigger);
+    /// <param name="historyDays">0 = newest bar only; otherwise also the daily snapshots of that many earlier trading days.</param>
+    TechnicalSnapshotStartOutcome Start(string trigger, int historyDays = 0);
 
     /// <summary>Null when skipped because another run is in progress.</summary>
-    Task<TechnicalSnapshotRunResult?> RunAllAsync(DateOnly asOf, string trigger, CancellationToken cancellationToken);
+    Task<TechnicalSnapshotRunResult?> RunAllAsync(DateOnly asOf, string trigger, CancellationToken cancellationToken, int historyDays = 0);
 }

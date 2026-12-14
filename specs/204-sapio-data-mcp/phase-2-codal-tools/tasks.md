@@ -57,6 +57,11 @@ Deviations (PR 2):
 ### Verification
 
 - [x] T9 Build, unit, architecture and integration tests green against `specs/test-baseline.md`.
+- [x] T9b Prod test 2026-12-13 (owner's Claude Desktop tools): all 8 tools answer. Fixes (owner card 2026-12-13): Codal
+      tools get a 15 s limit (`CodalTimeoutSeconds`; cold calls hit the 5 s one), compact MCP shapes (`CodalCompact`:
+      fund_holders 345K → measure list ≤ 20 funds; balance anchor + selected baseline; no source ids / KPI components /
+      detail coverage), `list_disclosures` exact symbol (`ExactSymbol`, «فولاد» matched خفولا and فرود), Persian «ی/ک»
+      in every answer (`PersianLettersStringConverter`).
 - [ ] T10 After release: owner re-runs the GRANT script; golden checks AC-2..AC-4 on prod via Claude Desktop or RC,
       comparing with the chat answers; report differences.
 

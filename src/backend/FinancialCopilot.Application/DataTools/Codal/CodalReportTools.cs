@@ -58,7 +58,7 @@ public sealed class GetFinancialStatementTool(
                 return result.Outcome switch
                 {
                     QuarterlyFinancialReportOutcome.SuccessfulTable or QuarterlyFinancialReportOutcome.PartialTable =>
-                        Ok(new(Income, result, null, null)),
+                        Ok(new(Income, CodalCompact.Income(result), null, null)),
                     QuarterlyFinancialReportOutcome.CompanyNotFound => await NotFoundAsync(symbol, cancellationToken),
                     QuarterlyFinancialReportOutcome.CompanyAmbiguous => Fail(Ambiguous(symbol)),
                     QuarterlyFinancialReportOutcome.InvalidQuery => Fail(new("bad_request", result.Reason ?? "The request is not valid.")),
@@ -69,13 +69,13 @@ public sealed class GetFinancialStatementTool(
             {
                 var result = await balanceSheet.ExecuteAsync(new BalanceSheetReportRequest(symbol), cancellationToken);
                 return await MapReportAsync(result.Outcome, result.OutcomeReason ?? result.OutcomeMessage, symbol,
-                    () => new(Balance, null, result, null), cancellationToken);
+                    () => new(Balance, null, CodalCompact.Balance(result), null), cancellationToken);
             }
             case CashFlow:
             {
                 var result = await cashFlow.ExecuteAsync(new CashFlowReportRequest(symbol), cancellationToken);
                 return await MapReportAsync(result.Outcome, result.OutcomeReason ?? result.Message, symbol,
-                    () => new(CashFlow, null, null, result), cancellationToken);
+                    () => new(CashFlow, null, null, CodalCompact.CashFlow(result)), cancellationToken);
             }
             default:
                 return Fail(new("bad_statement", "statement must be income, balance or cashflow."));
@@ -267,7 +267,8 @@ public sealed class ListDisclosuresTool(IDisclosureListingUseCase useCase, TimeP
         {
             var result = await useCase.ExecuteAsync(new DisclosureListingQuery(
                 types.Count == 0 ? null : types, symbol, PublishedFrom: from, PublishedTo: to,
-                Page: request.Page ?? 1, PageSize: request.PageSize ?? 20, Channel: Channel), cancellationToken);
+                Page: request.Page ?? 1, PageSize: request.PageSize ?? 20, Channel: Channel,
+                ExactSymbol: symbol is not null), cancellationToken);
             return CodalToolText.Ok(Source, CodalToolText.NoMoney, result);
         }
         catch (DisclosureListingValidationException exception)

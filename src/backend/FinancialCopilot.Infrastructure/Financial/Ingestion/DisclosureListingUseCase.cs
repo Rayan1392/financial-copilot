@@ -38,7 +38,8 @@ internal sealed class DisclosureListingUseCase(ICompanyDisclosureFeedRepository 
             query.ReceivedTo?.ToUniversalTime(),
             query.ConsolidationScope,
             query.Page,
-            query.PageSize), cancellationToken);
+            query.PageSize,
+            query.ExactSymbol), cancellationToken);
         var types = normalizedTypes is { Length: > 0 }
             ? normalizedTypes
             : Enum.GetValues<CompanyDisclosureType>();

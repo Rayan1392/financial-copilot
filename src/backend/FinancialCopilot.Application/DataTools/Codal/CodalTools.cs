@@ -231,7 +231,8 @@ public static class FundMonthText
 
 // ---------- get_fund_holders ----------
 
-public sealed record FundHoldersToolRequest(string Symbol, string? Measure = null, int? Months = null, string? Order = null);
+public sealed record FundHoldersToolRequest(
+    string Symbol, string? Measure = null, int? Months = null, string? Order = null, int? Limit = null);
 
 /// <summary>Reverse lookup (Feature 180 card): the funds that hold, entered, left, bought or sold one share.</summary>
 public sealed class GetFundHoldersTool(IGetFundHoldersCardUseCase useCase, SymbolSuggestions suggestions)
@@ -256,6 +257,9 @@ public sealed class GetFundHoldersTool(IGetFundHoldersCardUseCase useCase, Symbo
         var order = FundHoldersOrder.Weight;
         if (!string.IsNullOrWhiteSpace(request.Order) && !Enum.TryParse(request.Order.Trim(), ignoreCase: true, out order))
             return CodalToolText.Fail<FundHoldersCard>(Source, CodalToolText.Rials, new("bad_order", "order must be weight, value or quantity."));
+        if (request.Limit is { } limit && (limit < 1 || limit > CodalCompact.MaxFundLimit))
+            return CodalToolText.Fail<FundHoldersCard>(Source, CodalToolText.Rials,
+                new("bad_limit", $"limit must be 1–{CodalCompact.MaxFundLimit}."));
         if (request.Months is { } months && (months < 1 || months > FundHoldersWindow.MaximumMonths))
             return CodalToolText.Fail<FundHoldersCard>(Source, CodalToolText.Rials,
                 new("bad_months", $"months must be 1–{FundHoldersWindow.MaximumMonths}."));
@@ -263,7 +267,8 @@ public sealed class GetFundHoldersTool(IGetFundHoldersCardUseCase useCase, Symbo
         var result = await useCase.ExecuteAsync(null, symbol, new FundHoldersRequest(measure, request.Months, order), cancellationToken);
         return result.Failure switch
         {
-            FundHoldersFailure.None when result.Card is not null => CodalToolText.Ok(Source, CodalToolText.Rials, result.Card),
+            FundHoldersFailure.None when result.Card is not null => CodalToolText.Ok(Source, CodalToolText.Rials,
+                CodalCompact.FundHolders(result.Card, measure, request.Limit ?? CodalCompact.DefaultFundLimit)),
             FundHoldersFailure.NoReports => CodalToolText.Fail<FundHoldersCard>(Source, CodalToolText.Rials,
                 new("no_data", "No fund portfolio reports are stored for that period.")),
             FundHoldersFailure.NoFundHolds => CodalToolText.Fail<FundHoldersCard>(Source, CodalToolText.Rials,

@@ -137,6 +137,9 @@ builder.Services.AddHostedService<ConditionalTrackerEvaluationWorker>();
 builder.Services.AddHostedService<RadarEvaluationWorker>();
 builder.Services.AddHostedService<HistoricalBackfillWorker>();
 builder.Services.AddHostedService<AdjustedBarRefreshWorker>();
+// Feature 205: IME physical trades (daily reads, raw purge) and the admin-started monthly backfill; both off by default.
+builder.Services.AddHostedService<ImeTradesWorker>();
+builder.Services.AddHostedService<ImeBackfillWorker>();
 builder.Services.AddHostedService<MarketMicrostructureDetectionWorker>();
 builder.Services.AddHostedService<MarketInsightGenerationWorker>();
 builder.Services.AddHostedService<MonthlyActivityAlertWorker>();

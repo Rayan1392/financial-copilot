@@ -1,0 +1,102 @@
+# IME physical trades (بورس کالا) — Feature 140 / 205 Slice A
+
+Status: Slice A (ingestion + producer mapping, admin only) on develop; switches off. Slices B (monthly aggregate,
+estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow. Specs:
+`specs/205-ime-monthly-sales-preview/`, `specs/140-ime-daily-trades-ingestion/`.
+
+## Source contract
+
+- `POST https://www.ime.co.ir/subsystems/ime/services/home/imedata.asmx/GetAmareMoamelatList`,
+  `Content-Type: application/json`, no auth, no paging.
+- Body: `{Language:8,fari:false,GregorianFromDate:'1405/09/22',GregorianToDate:'1405/09/22',MainCat:0,Cat:0,SubCat:0,Producer:0}`.
+  The dates are **Shamsi** despite the parameter names.
+- Response: `{"d":"<JSON string>"}`; the string is an array of rows with 34 fields (see the fixture
+  `tests/FinancialCopilot.UnitTests/Fixtures/Ime/day-1405-09-22-sample.json`). A month is about 5,000 rows,
+  4.5 MB, ~4 s. History starts 1387/06/02; a day's trades appear the same afternoon.
+- `robots.txt` disallows only `/DownloadHandler.ashx`.
+- Reachability: refused from outside Iran (cloud and the device VM got 403). Production must call it from the Iran
+  host. First check after deploy = one admin import of a past day (AC-2).
+
+## Units and row kinds
+
+| Field | Meaning |
+|---|---|
+| `Price` | Weighted trade price, rial per unit; `null` when nothing traded |
+| `Quantity` | Traded quantity in `Unit` (decimals occur, e.g. 5.6); `0` = offer with no trade (kept, counts as unsold) |
+| `TotalPrice` | `Price × Quantity`, **thousand rial**. Billion toman = `TotalPrice / 1e7` |
+| `ContractType` | `نقدی`, `نسیه` (spot), `سلف` (forward, delivered later); `… (مچینگ)` = matching-session row |
+| `Symbol` | `<PRODUCER>-<PRODUCT>-<n>`; the prefix before the first hyphen is the producer code |
+| `SettlementDate`, `bArzehRadifTarSarresid` | Gregorian `yyyy/MM/dd` strings |
+
+- Matching rows (`(مچینگ)`) often share `arzehPk` with the main row and can appear on later days; whether they add to
+  a monthly value is OQ-530 (Slice B). They are stored as they come.
+- Some rows (gold, saffron; 30 in a 1400 month) have `Price × Quantity ≠ TotalPrice`. **Deviation from the NFR:**
+  they are stored with `PriceTotalMismatch = true` and counted on the request (column «ناهمخوان»), not rejected.
+- Rejected rows (not stored, counted): missing symbol, bad date, date outside the requested range, negative value.
+
+## What is stored
+
+| Table | Purpose |
+|---|---|
+| `ImeImportRequests` | One row per call: kind (afternoon, morning, admin, backfill), range, status, counters, gzip raw body (purged after 90 days) |
+| `ImeTrades` | The 34 source fields + `ProducerCode`, `ImeProducerId`, `ResolvedCompanyId` (FK `Companies`), `PriceTotalMismatch`; unique `SourceFingerprint` |
+| `ImeProducers`, `ImeProducerNames` | Producer registry by code, every name variant seen |
+| `ImeProducerCompanyMappings` | Manual mappings with history; at most one active per producer |
+| `ImeProducerReviews` | Name-conflict decisions with actor and note |
+| `ImeBackfillRuns`, `ImeBackfillMonths` | Backfill runs and per-month state (a Done month is never read again) |
+
+- Identity: SHA-256 over the 34 fields in source order plus the occurrence number of identical rows in one response.
+  Re-reading a day stores nothing new; mapping changes never change a row's identity.
+- Linkage: a trade gets `ResolvedCompanyId` only through an **active manual mapping** of a producer that has no
+  pending name conflict. Suggestions are hints only.
+- Name conflict: when a code arrives with a new name, the producer becomes «نام متفاوت»; trades under the new name are
+  stored unlinked until review. Trades under the accepted name stay linked. «همان تولیدکننده» accepts the name and links
+  everything; «تولیدکنندهٔ دیگر» (note required) disables the mapping and unlinks every trade of the code.
+
+## Schedule (Worker `ImeTradesWorker`, `IME_TRADES_ENABLED`)
+
+- Sat–Wed (Thu/Fri are not trading days), Tehran time:
+  - 15:00 reads today; 08:00 reads the last three days (late corrections and matching rows).
+  - A failed slot retries every 15 minutes, at most 4 attempts per slot. A request left `Running` by a crash stops
+    blocking after 30 minutes.
+- Two empty or failed afternoon reads in a row log a warning (`IME afternoon read ...`).
+- Daily purge of raw bodies older than 90 days.
+- One import at a time in a process; an outbound call has a 30 s timeout per attempt, 3 retries with jittered backoff
+  on timeout/network/5xx/408/429 only, and a 32 MB response cap.
+
+## Backfill (Worker `ImeBackfillWorker`, `IME_TRADES_BACKFILL_ENABLED`)
+
+- Started from `/admin/data/ime` → «پوشش داده» → «بک‌فیل ماهانه» (or `POST /api/v1/admin/ime/backfill`
+  `{fromYearMonth: 140508}`; default last month). The current month is left to the schedule.
+- Newest month first down to 1400/01 (`ImeTrades__BackfillEarliestYearMonth`), one Shamsi month per call, 5 s pause
+  between months, no calls 08:30–14:00 Tehran on trading days.
+- A failed month is retried after 10 minutes, at most 3 attempts; then the run ends `Failed` listing how many months
+  failed, and a new run retries only those months. Cancel stops before the next month.
+- A run started while the switch is off waits; the API says so.
+
+## Admin API (`api/v1/admin/ime`, DataAdmin)
+
+| Method | Route | What |
+|---|---|---|
+| POST | `import` `{fromShamsi, toShamsi}` | Import now (≤ 31 days, not after today); 502 when IME failed |
+| GET | `import/{id}` | One request's counters |
+| POST/GET | `backfill` | Start / list runs and months |
+| DELETE | `backfill/{id}` | Ask a run to stop |
+| GET | `producers?status=&search=&page=&pageSize=` | Producer list by 90-day sold value |
+| GET | `producers/{id}` | Names, products, mappings, reviews, suggestions |
+| GET | `company-candidates?q=` | Company rows to map to |
+| PUT/DELETE | `producers/{id}/mapping` `{companyId}` | Map / disable; re-links the producer's trades |
+| POST | `producers/{id}/conflict-review` `{decision: SameProducer|DifferentProducer, note}` | Settle a name conflict |
+| GET | `coverage` | «پوشش داده» tab |
+
+## Runbook after deploy
+
+1. Migration `Feature205ImeTrades` runs with the API (8 new tables, nothing else).
+2. `/admin/data/ime` → «پوشش داده» → «خواندن دستی» for one past trading day (e.g. yesterday). Expect a few hundred
+   rows and status «موفق». A failure here means the Iran host cannot reach ime.co.ir: stop and report.
+3. Set `IME_TRADES_ENABLED=true` in `.env`, `docker compose up -d worker`.
+4. Start the backfill, then `IME_TRADES_BACKFILL_ENABLED=true` + `docker compose up -d worker`. About 70 months; with
+   the quiet window it takes a few hours.
+5. «تولیدکنندگان»: map the largest producers first (sorted by sold value; also listed under «تولیدکنندگان پرفروش بدون
+   نگاشت»). Check the company row's symbol before mapping; a code can cover several listed companies' products.
+6. No CHANGELOG line until a user-facing switch (Slice C) is on.

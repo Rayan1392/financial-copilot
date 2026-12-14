@@ -137,9 +137,45 @@ export function getStoredAuthenticatedUser(): AuthUser | null {
   return token ? readUserFromToken(token) : null;
 }
 
-export function subscribeToAuthChanges(listener: () => void) {
-  window.addEventListener(AUTH_CHANGED_EVENT, listener);
-  return () => window.removeEventListener(AUTH_CHANGED_EVENT, listener);
+/** What an auth-changed event says about the session. */
+export type AuthChange = {
+  /**
+   * False when only the token was renewed for the same user, tenant, roles and permissions (the silent refresh before
+   * each 15-minute token expires, BUG-150); true for sign-in, sign-out, another account or changed access.
+   */
+  identityChanged: boolean;
+};
+
+export function subscribeToAuthChanges(listener: (change: AuthChange) => void) {
+  const handler = (event: Event) => {
+    const detail = (event as CustomEvent<Partial<AuthChange> | null>).detail;
+    // An event from elsewhere without a detail cannot prove the identity stayed, so it counts as a change.
+    listener({ identityChanged: detail?.identityChanged !== false });
+  };
+  window.addEventListener(AUTH_CHANGED_EVENT, handler);
+  return () => window.removeEventListener(AUTH_CHANGED_EVENT, handler);
+}
+
+/**
+ * The session identity a token carries: user, tenant, roles and permissions, or null without a valid token. Data a
+ * page shows depends on these only, so two tokens with the same key are the same session for the page.
+ */
+export function sessionIdentityKey(token: string | null): string | null {
+  const user = token ? readUserFromToken(token) : null;
+  if (!user) return null;
+  return JSON.stringify([
+    user.tenantId,
+    user.userId,
+    [...user.roles].sort(),
+    [...user.permissions].sort(),
+  ]);
+}
+
+function dispatchAuthChanged(previousToken: string | null, nextToken: string | null) {
+  const identityChanged = sessionIdentityKey(previousToken) !== sessionIdentityKey(nextToken);
+  window.dispatchEvent(
+    new CustomEvent<AuthChange>(AUTH_CHANGED_EVENT, { detail: { identityChanged } }),
+  );
 }
 
 async function refreshAccessToken() {
@@ -176,19 +212,21 @@ async function authJsonRequest<T>(path: string, body?: unknown): Promise<T> {
 }
 
 function applySession(session: AuthSession) {
+  const previousToken = accessToken ?? readStoredToken();
   accessToken = session.accessToken;
   if (typeof window !== "undefined") {
     sessionStorage.setItem(ACCESS_TOKEN_KEY, session.accessToken);
-    window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+    dispatchAuthChanged(previousToken, session.accessToken);
   }
   return session.accessToken;
 }
 
 function clearSession() {
+  const previousToken = accessToken ?? readStoredToken();
   accessToken = null;
   if (typeof window !== "undefined") {
     sessionStorage.removeItem(ACCESS_TOKEN_KEY);
-    window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+    dispatchAuthChanged(previousToken, null);
   }
 }
 

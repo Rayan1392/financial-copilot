@@ -37,7 +37,9 @@ public sealed record CompanyDisclosureFeedQuery(
     DateTimeOffset? ReceivedTo = null,
     DisclosureConsolidationScope ConsolidationScope = DisclosureConsolidationScope.NonConsolidated,
     int Page = 1,
-    int PageSize = 20);
+    int PageSize = 20,
+    // Feature 204: match SymbolOrCompany to the symbol exactly («فولاد» is not «فولاد شاهرود» or «خفولا»).
+    bool ExactSymbol = false);
 
 public sealed record CompanyDisclosureFeedItem(
     string DisclosureId,

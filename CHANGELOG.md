@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.104.0] - 2026-12-14
+
+### Fixed
+
+- وقتی ساپیو مدتی باز می‌ماند، صفحه هر حدود ۱۵ دقیقه خودبه‌خود از نو بارگذاری نمی‌شود. پیش‌تر تمدید خودکار ورود همهٔ بخش‌های صفحه را پاک می‌کرد و دوباره می‌گرفت. حالا صفحه فقط هنگام ورود، خروج یا تغییر حساب تازه می‌شود.
+
 ## [1.103.0] - 2026-12-13
 
 ### Fixed
@@ -1423,7 +1429,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.103.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.104.0...develop
+[1.104.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.103.0...v1.104.0
 [1.103.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.102.0...v1.103.0
 [1.102.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.101.0...v1.102.0
 [1.101.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.100.0...v1.101.0

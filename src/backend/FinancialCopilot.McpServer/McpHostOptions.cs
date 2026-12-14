@@ -18,6 +18,9 @@ public sealed class McpHostOptions
 
     public int ScreenTimeoutSeconds { get; set; } = 8;
 
+    /// <summary>Codal / Noavaran tools (phase 2): their chat use cases read more and are slower on a cold cache.</summary>
+    public int CodalTimeoutSeconds { get; set; } = 15;
+
     public int AuditRetentionDays { get; set; } = 90;
 
     /// <summary>Largest request body accepted on <c>/mcp</c>.</summary>

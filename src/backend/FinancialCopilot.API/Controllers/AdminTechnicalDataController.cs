@@ -2,8 +2,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FinancialCopilot.API.Security;
 using FinancialCopilot.Application.FinancialData.Technical.Backfill;
+using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.BookProbe;
 using FinancialCopilot.Application.FinancialData.Technical.HistoryProbe;
+using FinancialCopilot.Application.FinancialData.Technical.Universe;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,8 +16,12 @@ namespace FinancialCopilot.API.Controllers;
 /// Step A: the read-only TSETMC history-depth probe (OQ-476); it runs in the API process and writes nothing.
 /// Step B2: the historical daily backfill; POST queues a run (dry run by default), the Worker processes it outside
 /// market hours, GET reads its counters, DELETE asks it to stop. One active run at a time.
+/// Adjusted bars (B5): summary of the stored generations, one instrument's current bars, and an on-demand rebuild of one
+/// instrument (the Worker refreshes all of them nightly once enabled).
 /// Book probe: read-only sampling of TSETMC's per-day order book and price limits (public CDN) before B8; runs in the
 /// API process and writes nothing.
+/// Instrument kinds (B11 groundwork): read-only census of the catalogue by raw TSETMC codes, so the universe rules are
+/// written from production facts.
 /// </summary>
 [ApiController]
 [Route("api/v1/admin/technical-data")]
@@ -23,7 +29,11 @@ namespace FinancialCopilot.API.Controllers;
 public sealed class AdminTechnicalDataController(
     ITechnicalHistoryProbeRunner probeRunner,
     IBookHistoryProbeRunner bookProbeRunner,
+    IAdjustedBarStore adjustedBars,
+    AdjustedBarRefresher adjustedBarRefresher,
+    TimeProvider timeProvider,
     IHistoricalBackfillRuns backfillRuns,
+    IInstrumentKindCensusSource instrumentCensus,
     ILogger<AdminTechnicalDataController> logger) : ControllerBase
 {
     private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
@@ -63,6 +73,59 @@ public sealed class AdminTechnicalDataController(
     [HttpDelete("probe")]
     public ActionResult CancelProbe() =>
         probeRunner.Cancel() ? Accepted(new { status = "cancelling" }) : NotFound(new { error = "No probe is running." });
+
+    /// <summary>Stored adjusted-bar generations: instruments, current bars, superseded generations and flag counts.</summary>
+    [HttpGet("adjusted-bars")]
+    public async Task<ActionResult> AdjustedBarSummary(CancellationToken cancellationToken) =>
+        new JsonResult(await adjustedBars.SummaryAsync(cancellationToken), ResponseJson);
+
+    /// <summary>The newest <paramref name="days"/> current adjusted bars of one instrument, with raw values and flags.</summary>
+    [HttpGet("adjusted-bars/{insCode:long}")]
+    public async Task<ActionResult> AdjustedBarsOf(long insCode, [FromQuery] int days = 30, CancellationToken cancellationToken = default)
+    {
+        var bars = await adjustedBars.ReadCurrentAsync(insCode, days, cancellationToken);
+        return bars.Count == 0 ? NotFound(new { error = "No adjusted bars stored for this instrument." }) : new JsonResult(bars, ResponseJson);
+    }
+
+    /// <summary>
+    /// Builds one instrument now (as of today, Tehran). <paramref name="force"/> makes a new generation even when nothing
+    /// changed (re-evaluates flags). Writes only the adjusted-bar tables.
+    /// </summary>
+    [HttpPost("adjusted-bars/{insCode:long}/rebuild")]
+    public async Task<ActionResult> RebuildAdjustedBars(long insCode, [FromQuery] bool force = false, CancellationToken cancellationToken = default)
+    {
+        var actor = User.Identity?.Name ?? "unknown";
+        var asOf = HistoricalBackfillPolicy.TehranDate(timeProvider.GetUtcNow());
+        var result = await adjustedBarRefresher.RefreshAsync(insCode, asOf, force, cancellationToken);
+        logger.LogInformation("Admin {Actor} rebuilt adjusted bars of {InsCode}: {Outcome} generation {Generation}.",
+            actor, insCode, result.Outcome, result.Generation);
+        return result.Outcome == AdjustedBarRefreshOutcome.NoBars
+            ? NotFound(new { error = "No stored daily trades for this instrument." })
+            : new JsonResult(result, ResponseJson);
+    }
+
+    /// <summary>
+    /// Census of stored instruments grouped by market code, instrument kind and ISIN prefix, with counts (active, with
+    /// bars, with at least <paramref name="minimumBars"/> trading days, traded in the last <paramref name="recentDays"/>
+    /// calendar days) and the largest examples. Read-only; classifies nothing.
+    /// </summary>
+    [HttpGet("instrument-kinds")]
+    public async Task<ActionResult> InstrumentKinds(
+        [FromQuery] int minimumBars = 200,
+        [FromQuery] int examples = 5,
+        [FromQuery] int recentDays = 30,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new InstrumentKindCensusRequest(minimumBars, examples, recentDays);
+        if (request.Validate() is { } error)
+            return BadRequest(new { error });
+
+        var asOf = HistoricalBackfillPolicy.TehranDate(timeProvider.GetUtcNow());
+        var rows = await instrumentCensus.ListInstrumentsAsync(cancellationToken);
+        var stats = await instrumentCensus.ListBarStatsAsync(cancellationToken);
+        var census = InstrumentKindCensusBuilder.Build(rows, stats, request, asOf, asOf.AddDays(-recentDays));
+        return new JsonResult(census, ResponseJson);
+    }
 
     /// <summary>
     /// Starts an order-book history probe. Body fields are optional: instrumentCodes (default فولاد, فملی, شستا), daysBack

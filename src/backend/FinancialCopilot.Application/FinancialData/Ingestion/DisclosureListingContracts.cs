@@ -12,7 +12,8 @@ public sealed record DisclosureListingQuery(
     DisclosureConsolidationScope ConsolidationScope = DisclosureConsolidationScope.NonConsolidated,
     int Page = 1,
     int PageSize = 20,
-    string Channel = "api");
+    string Channel = "api",
+    bool ExactSymbol = false);
 
 public interface IDisclosureListingUseCase
 {

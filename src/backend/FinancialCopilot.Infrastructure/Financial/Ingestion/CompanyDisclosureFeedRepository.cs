@@ -59,6 +59,9 @@ internal sealed class CompanyDisclosureFeedRepository(
         var knownCompanyIds = companies.Select(company => company.Id).ToArray();
         var matchingCompanies = string.IsNullOrWhiteSpace(query.SymbolOrCompany)
             ? companies
+            : query.ExactSymbol
+            ? companies.Where(company => company.Symbol is { } symbol &&
+                string.Equals(PersianLetters(symbol.Trim()), PersianLetters(query.SymbolOrCompany.Trim()), StringComparison.Ordinal)).ToList()
             : companies.Where(company =>
                 (company.Symbol?.Contains(query.SymbolOrCompany, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 company.Name.Contains(query.SymbolOrCompany, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -371,4 +374,7 @@ internal sealed class CompanyDisclosureFeedRepository(
     private static string FormatJalaliDate(DateOnly value) => ShamsiMonthCalculator.FormatJalaliDate(value);
 
     private sealed record CompanyIdentity(Guid Id, string ProviderName, string ExternalCompanyId, string? Symbol, string Name);
+
+    private static string PersianLetters(string text) =>
+        FinancialCopilot.Application.DataTools.DataToolText.PersianLetters(text);
 }

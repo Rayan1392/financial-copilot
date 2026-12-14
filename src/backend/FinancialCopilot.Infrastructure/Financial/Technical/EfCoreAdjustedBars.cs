@@ -1,0 +1,264 @@
+using FinancialCopilot.Application.FinancialData.MarketPrices;
+using FinancialCopilot.Application.FinancialData.Providers;
+using FinancialCopilot.Application.FinancialData.Technical.Bars;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
+using FinancialCopilot.Domain.Financial.MarketPrices.TradingStates;
+using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace FinancialCopilot.Infrastructure.Financial.Technical;
+
+/// <summary>
+/// Feature 199 B5 inputs over the ingestion tables. A day stored by several sources becomes one raw bar: the closing
+/// price and base price follow the Feature 169 reader (the higher value), so the adjusted close equals
+/// <c>AdjustedPriceService</c>'s; open/high/low/last/volume come from the direct TSETMC row when there is one,
+/// otherwise from a row with open/high/low, otherwise the newest row.
+/// </summary>
+public sealed class EfCoreAdjustedBarInputs(
+    FinancialIngestionDbContext dbContext,
+    IPriceAdjustmentEventStore events) : IAdjustedBarInputs
+{
+    private IReadOnlyList<DateOnly>? _marketDays;
+
+    public async Task<AdjustedBarInputs> LoadAsync(long insCode, DateOnly asOf, CancellationToken cancellationToken)
+    {
+        var instrumentIds = await dbContext.TradingInstruments.AsNoTracking()
+            .Where(row => row.InstrumentCode == insCode)
+            .Select(row => row.Id)
+            .ToListAsync(cancellationToken);
+
+        var rows = await dbContext.DailyInstrumentTrades.AsNoTracking()
+            .Where(row => instrumentIds.Contains(row.TradingInstrumentId) && row.TradingDate <= asOf && row.ClosingPrice > 0)
+            .Select(row => new
+            {
+                row.TradingDate, row.ProviderName, row.ClosingPrice, row.LastTradedPrice, row.PriceYesterday,
+                row.PriceFirst, row.PriceMin, row.PriceMax, row.Volume, row.TotalTransactions, row.SourceInsertedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var bars = rows
+            .GroupBy(row => row.TradingDate)
+            .OrderBy(group => group.Key)
+            .Select(group =>
+            {
+                var preferred = group
+                    .OrderByDescending(row => row.ProviderName == ProviderSources.TsetmcWebServiceName)
+                    .ThenByDescending(row => row.PriceFirst > 0 && row.PriceMin > 0 && row.PriceMax > 0)
+                    .ThenByDescending(row => row.SourceInsertedAt)
+                    .First();
+                return new RawDailyBar(
+                    group.Key,
+                    preferred.PriceFirst,
+                    preferred.PriceMax,
+                    preferred.PriceMin,
+                    group.Max(row => row.ClosingPrice),
+                    preferred.LastTradedPrice,
+                    group.Max(row => row.PriceYesterday),
+                    (long)Math.Round(Math.Max(0, preferred.Volume)),
+                    (long)Math.Round(Math.Max(0, preferred.TotalTransactions)));
+            })
+            .ToArray();
+
+        var bands = (await dbContext.InstrumentTradingStates.AsNoTracking()
+                .Where(row => instrumentIds.Contains(row.TradingInstrumentId) && row.TradingDate <= asOf &&
+                              row.LowerLimit > 0 && row.UpperLimit > 0)
+                .Select(row => new { row.TradingDate, row.LowerLimit, row.UpperLimit })
+                .ToListAsync(cancellationToken))
+            .GroupBy(row => row.TradingDate)
+            .Select(group => (group.Key, Band: DailyPriceBand.TryCreate(group.First().LowerLimit, group.First().UpperLimit)))
+            .Where(item => item.Band is not null)
+            .ToDictionary(item => item.Key, item => item.Band!);
+
+        var applied = await events.GetAppliedAsync(insCode, asOf, cancellationToken);
+        _marketDays ??= await dbContext.DailyIndexSnapshots.AsNoTracking()
+            .Select(row => row.TradingDate)
+            .Distinct()
+            .OrderBy(date => date)
+            .ToListAsync(cancellationToken);
+
+        // No share-count history exists before Feature 177's single current value, so no event adjusts volume yet.
+        return new AdjustedBarInputs(insCode, bars, applied, bands, _marketDays.Where(date => date <= asOf).ToArray(), new HashSet<DateOnly>());
+    }
+
+    public async Task<IReadOnlyList<long>> ListInstrumentCodesAsync(int minimumBars, CancellationToken cancellationToken) =>
+        await (from trade in dbContext.DailyInstrumentTrades.AsNoTracking()
+               join instrument in dbContext.TradingInstruments.AsNoTracking() on trade.TradingInstrumentId equals instrument.Id
+               where trade.ClosingPrice > 0
+               group trade.TradingDate by instrument.InstrumentCode into byCode
+               where byCode.Distinct().Count() >= minimumBars
+               orderby byCode.Key
+               select byCode.Key)
+            .ToListAsync(cancellationToken);
+}
+
+/// <summary>Feature 199 B5 store: generations of adjusted bars; a superseded generation is never changed.</summary>
+public sealed class EfCoreAdjustedBarStore(
+    FinancialIngestionDbContext dbContext,
+    TimeProvider timeProvider) : IAdjustedBarStore
+{
+    public async Task<StoredBarGeneration?> GetCurrentAsync(long insCode, CancellationToken cancellationToken)
+    {
+        var generation = await dbContext.AdjustedBarGenerations.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.InsCode == insCode && row.SupersededAt == null, cancellationToken);
+        if (generation is null)
+            return null;
+
+        var bars = await dbContext.AdjustedDailyBars.AsNoTracking()
+            .Where(row => row.InsCode == insCode && row.Generation == generation.Generation)
+            .OrderBy(row => row.TradingDate)
+            .Select(row => new StoredBarKey(
+                row.TradingDate, row.RawOpen, row.RawHigh, row.RawLow, row.RawClose, row.RawLast, row.RawYesterday,
+                row.RawVolume, row.Factor, row.VolumeFactor))
+            .ToListAsync(cancellationToken);
+        return new StoredBarGeneration(generation.Generation, generation.DataVersion, generation.AsOf, bars);
+    }
+
+    public async Task AppendAsync(
+        long insCode,
+        int generation,
+        DateOnly asOf,
+        IReadOnlyList<AdjustedDailyBar> bars,
+        CancellationToken cancellationToken)
+    {
+        var row = await dbContext.AdjustedBarGenerations
+            .SingleAsync(item => item.InsCode == insCode && item.Generation == generation && item.SupersededAt == null, cancellationToken);
+        dbContext.AdjustedDailyBars.AddRange(bars.Select(bar => ToRow(insCode, generation, bar)));
+        row.Bars += bars.Count;
+        row.LastDate = bars.Max(bar => bar.TradingDate) is var last && last > row.LastDate ? last : row.LastDate;
+        row.AsOf = asOf;
+        row.UpdatedAt = timeProvider.GetUtcNow();
+        await dbContext.SaveChangesAsync(cancellationToken);
+        dbContext.ChangeTracker.Clear();
+    }
+
+    public async Task<int> SaveGenerationAsync(
+        long insCode,
+        string dataVersion,
+        DateOnly asOf,
+        string? reason,
+        IReadOnlyList<AdjustedDailyBar> bars,
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        await using var transaction = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        var previous = await dbContext.AdjustedBarGenerations
+            .Where(row => row.InsCode == insCode)
+            .OrderByDescending(row => row.Generation)
+            .ToListAsync(cancellationToken);
+        foreach (var row in previous.Where(row => row.SupersededAt is null))
+            row.SupersededAt = now;
+        // The filtered unique index allows one current row; clear the old one before inserting the new one.
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var generation = previous.Count == 0 ? 1 : previous[0].Generation + 1;
+        dbContext.AdjustedBarGenerations.Add(new AdjustedBarGenerationRow
+        {
+            InsCode = insCode,
+            Generation = generation,
+            DataVersion = dataVersion,
+            AsOf = asOf,
+            Bars = bars.Count,
+            FirstDate = bars[0].TradingDate,
+            LastDate = bars[^1].TradingDate,
+            Reason = reason is { Length: > 200 } ? reason[..200] : reason,
+            BuiltAt = now,
+            UpdatedAt = now
+        });
+        dbContext.AdjustedDailyBars.AddRange(bars.Select(bar => ToRow(insCode, generation, bar)));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
+        dbContext.ChangeTracker.Clear();
+        return generation;
+    }
+
+    public async Task<IReadOnlyList<AdjustedDailyBarView>> ReadCurrentAsync(long insCode, int days, CancellationToken cancellationToken)
+    {
+        var generation = await dbContext.AdjustedBarGenerations.AsNoTracking()
+            .Where(row => row.InsCode == insCode && row.SupersededAt == null)
+            .Select(row => (int?)row.Generation)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (generation is null)
+            return [];
+
+        var rows = await dbContext.AdjustedDailyBars.AsNoTracking()
+            .Where(row => row.InsCode == insCode && row.Generation == generation)
+            .OrderByDescending(row => row.TradingDate)
+            .Take(Math.Clamp(days, 1, 5000))
+            .ToListAsync(cancellationToken);
+        return rows
+            .OrderBy(row => row.TradingDate)
+            .Select(row => new AdjustedDailyBarView(
+                row.TradingDate, row.Generation, row.Open, row.High, row.Low, row.Close, row.Last, row.Volume, row.Factor,
+                row.RawOpen, row.RawHigh, row.RawLow, row.RawClose, row.RawLast, row.RawVolume,
+                ((BarFactFlags)row.FactFlags).ToString(), ((BarDefectFlags)row.DefectFlags).ToString()))
+            .ToArray();
+    }
+
+    public async Task<AdjustedBarStoreSummary> SummaryAsync(CancellationToken cancellationToken)
+    {
+        // One small row per generation; aggregated here because SQLite cannot take the maximum of a DateTimeOffset.
+        var generationRows = await dbContext.AdjustedBarGenerations.AsNoTracking()
+            .Select(row => new { row.SupersededAt, row.Bars, row.UpdatedAt })
+            .ToListAsync(cancellationToken);
+        var current = generationRows.Where(row => row.SupersededAt is null).ToArray();
+
+        var flagGroups = await (from bar in dbContext.AdjustedDailyBars.AsNoTracking()
+                                join generation in dbContext.AdjustedBarGenerations.AsNoTracking()
+                                    on new { bar.InsCode, bar.Generation } equals new { generation.InsCode, generation.Generation }
+                                where generation.SupersededAt == null
+                                group bar by new { bar.FactFlags, bar.DefectFlags } into byFlags
+                                select new { byFlags.Key.FactFlags, byFlags.Key.DefectFlags, Count = byFlags.LongCount() })
+            .ToListAsync(cancellationToken);
+
+        return new AdjustedBarStoreSummary(
+            current.Length,
+            current.Sum(row => (long)row.Bars),
+            generationRows.Count,
+            generationRows.Count - current.Length,
+            generationRows.Count == 0 ? null : generationRows.Max(row => row.UpdatedAt),
+            Expand<BarDefectFlags>(flagGroups.Select(group => (group.DefectFlags, group.Count))),
+            Expand<BarFactFlags>(flagGroups.Select(group => (group.FactFlags, group.Count))));
+    }
+
+    private static Dictionary<string, long> Expand<TFlags>(IEnumerable<(int Value, long Count)> groups) where TFlags : struct, Enum
+    {
+        var result = new Dictionary<string, long>();
+        var list = groups.ToArray();
+        foreach (var flag in Enum.GetValues<TFlags>().Where(flag => Convert.ToInt32(flag) != 0))
+        {
+            var bit = Convert.ToInt32(flag);
+            result[flag.ToString()] = list.Where(group => (group.Value & bit) != 0).Sum(group => group.Count);
+        }
+
+        return result;
+    }
+
+    private static AdjustedDailyBarRow ToRow(long insCode, int generation, AdjustedDailyBar bar) => new()
+    {
+        InsCode = insCode,
+        Generation = generation,
+        TradingDate = bar.TradingDate,
+        RawOpen = bar.Raw.Open,
+        RawHigh = bar.Raw.High,
+        RawLow = bar.Raw.Low,
+        RawClose = bar.Raw.Close,
+        RawLast = bar.Raw.Last,
+        RawYesterday = bar.Raw.Yesterday,
+        RawVolume = bar.Raw.Volume,
+        RawTrades = bar.Raw.Trades,
+        Factor = bar.Factor,
+        VolumeFactor = bar.VolumeFactor,
+        Open = bar.Open,
+        High = bar.High,
+        Low = bar.Low,
+        Close = bar.Close,
+        Last = bar.Last,
+        Volume = bar.Volume,
+        FactFlags = (int)bar.Facts,
+        DefectFlags = (int)bar.Defects
+    };
+}

@@ -2229,6 +2229,23 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.Technical.TsetmcHistoricalBackfillService>());
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Backfill.IHistoricalBackfillProcessor>(provider =>
             provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.Technical.TsetmcHistoricalBackfillService>());
+        // Feature 199 phase 0 (B5) — stored adjusted OHLCV bars by generation; the Worker refreshes them nightly when enabled.
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBarsOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBarsOptions.SectionName)
+            .Validate(options => options.IsValid, "TechnicalBars settings are not valid (RunAtTehran HH:mm, BandPeriods 'yyyy-MM-dd..yyyy-MM-dd=percent', not overlapping).")
+            .ValidateOnStart();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Universe.IInstrumentKindCensusSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreInstrumentKindCensusSource>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarInputs,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreAdjustedBarInputs>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarStore,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreAdjustedBarStore>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Bars.AdjustedBarRefresher(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarInputs>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarStore>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBarsOptions>>().Value.ToSettings()));
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>

@@ -65,7 +65,8 @@ public static class DataToolCatalog
             DataSourceClass.LicensedNoavaran),
         new(GetFundHolders, "Funds holding a share",
             "Reverse lookup: the funds that hold one share by their monthly disclosures, or (measure) entered, exited, " +
-            "bought or sold it over 1–6 report months; weights are fractions of each fund's assets, amounts in rials.",
+            "bought or sold it over 1–6 report months; weights are fractions of each fund's assets, amounts in rials. " +
+            "Only the measure's list is returned (overview: all five), up to limit funds each (default 20); counts has the totals.",
             DataSourceClass.LicensedNoavaran),
         new(GetFinancialStatement, "Financial statement of a company",
             "One company's statement from its Codal filings (Noavaran): statement=income gives the income statement by " +

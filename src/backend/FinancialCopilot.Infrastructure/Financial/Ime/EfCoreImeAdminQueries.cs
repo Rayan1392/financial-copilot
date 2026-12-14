@@ -33,19 +33,16 @@ public sealed class EfCoreImeAdminQueries(
         }
 
         var since = ImeSchedule.TehranDate(timeProvider.GetUtcNow()).AddDays(-90);
-        var activity = db.ImeTrades.AsNoTracking()
-            .Where(trade => trade.TradeDate >= since && trade.Quantity > 0 && trade.ImeProducerId != null)
-            .GroupBy(trade => trade.ImeProducerId)
-            .Select(group => new { ProducerId = group.Key, Value = group.Sum(trade => trade.TotalPrice ?? 0), Trades = group.Count() });
+        var trades = db.ImeTrades.AsNoTracking().Where(trade => trade.TradeDate >= since && trade.Quantity > 0);
 
         var total = await query.CountAsync(cancellationToken);
+        // Correlated scalar subqueries: PostgreSQL cannot be given a left join onto a grouped subquery by EF Core.
         var rows = await query
-            .GroupJoin(activity, producer => (Guid?)producer.Id, item => item.ProducerId, (producer, items) => new { producer, items })
-            .SelectMany(pair => pair.items.DefaultIfEmpty(), (pair, item) => new
+            .Select(producer => new
             {
-                pair.producer,
-                Value = item == null ? 0 : item.Value,
-                Trades = item == null ? 0 : item.Trades
+                producer,
+                Value = trades.Where(trade => trade.ImeProducerId == producer.Id).Sum(trade => trade.TotalPrice ?? 0),
+                Trades = trades.Count(trade => trade.ImeProducerId == producer.Id)
             })
             .OrderByDescending(row => row.Value)
             .ThenBy(row => row.producer.ProducerCode)
@@ -130,18 +127,22 @@ public sealed class EfCoreImeAdminQueries(
             .Select(group => new { group.Key, Count = group.Count() }).ToListAsync(cancellationToken);
 
         var since = (last ?? ImeSchedule.TehranDate(timeProvider.GetUtcNow())).AddDays(-45);
-        var days = await db.ImeTrades.AsNoTracking()
+        // Order on the group key before projecting: EF Core cannot order by a member of a constructed record.
+        var dayRows = await db.ImeTrades.AsNoTracking()
             .Where(trade => trade.TradeDate >= since)
             .GroupBy(trade => trade.TradeDate)
-            .Select(group => new ImeDayCount(
-                group.Key,
-                group.Count(),
-                group.Count(trade => trade.Quantity > 0),
-                group.Sum(trade => trade.Quantity > 0 ? trade.TotalPrice ?? 0 : 0),
-                group.Sum(trade => trade.Quantity > 0 && trade.ResolvedCompanyId != null ? trade.TotalPrice ?? 0 : 0)))
-            .OrderByDescending(day => day.TradeDate)
+            .OrderByDescending(group => group.Key)
             .Take(30)
+            .Select(group => new
+            {
+                TradeDate = group.Key,
+                Rows = group.Count(),
+                SoldRows = group.Count(trade => trade.Quantity > 0),
+                SoldValue = group.Sum(trade => trade.Quantity > 0 ? trade.TotalPrice ?? 0 : 0),
+                MappedValue = group.Sum(trade => trade.Quantity > 0 && trade.ResolvedCompanyId != null ? trade.TotalPrice ?? 0 : 0)
+            })
             .ToListAsync(cancellationToken);
+        var days = dayRows.Select(day => new ImeDayCount(day.TradeDate, day.Rows, day.SoldRows, day.SoldValue, day.MappedValue)).ToList();
 
         var requests = await RequestViewsAsync(db.ImeImportRequests.AsNoTracking().OrderByDescending(request => request.StartedAt).Take(30), cancellationToken);
         var runs = await backfill.ListRunsAsync(5, cancellationToken);

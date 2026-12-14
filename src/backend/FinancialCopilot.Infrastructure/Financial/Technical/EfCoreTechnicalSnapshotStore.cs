@@ -71,14 +71,7 @@ public sealed class EfCoreTechnicalSnapshotStore(FinancialIngestionDbContext dbC
             MovingAveragesPresent = rating.MovingAverages.Present,
             MovingAveragesApplicable = rating.MovingAverages.Applicable,
             MovingAveragesNeedle = rating.MovingAverages.ShowNeedle,
-            PayloadJson = JsonSerializer.Serialize(new
-            {
-                snapshot.Rating,
-                snapshot.Indicators,
-                snapshot.Pivots,
-                snapshot.MaDistancePercent,
-                snapshot.Joined
-            }, PayloadJson),
+            PayloadJson = TechnicalSnapshotPayload.From(snapshot).ToJson(),
             CreatedAt = at
         });
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -207,6 +200,23 @@ public sealed class EfCoreTechnicalSnapshotStore(FinancialIngestionDbContext dbC
                 row.TradingDate, row.Timeframe, row.Basis, row.AlgorithmVersion, row.DataVersion, row.Generation, row.Summary,
                 row.SummaryLabel, row.SummaryNeedle, row.OscillatorsPresent, row.OscillatorsApplicable, row.MovingAveragesPresent,
                 row.MovingAveragesApplicable, row.Eligible, row.HaltMarketDays, row.CreatedAt, row.PayloadJson))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<TechnicalSignal>> ListSignalsAsync(long insCode, DateOnly since, CancellationToken cancellationToken)
+    {
+        var rows = await dbContext.TechnicalSignals.AsNoTracking()
+            .Where(row => row.InsCode == insCode && row.OccurredOn >= since && row.SupersededAt == null)
+            .OrderByDescending(row => row.OccurredOn)
+            .Take(200)
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => new TechnicalSignal(
+                row.InsCode,
+                Enum.Parse<FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine.TechnicalTimeframe>(row.Timeframe),
+                Enum.Parse<FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine.PriceBasis>(row.Basis),
+                row.SignalType,
+                Enum.Parse<FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine.CrossDirection>(row.Direction),
+                row.OccurredOn, row.ConfirmedOn, row.Failed, row.DistancePercent))
             .ToList();
     }
 }

@@ -1,0 +1,73 @@
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
+using static FinancialCopilot.Application.AI.Orchestration.SemanticExecutionResultFactory;
+
+namespace FinancialCopilot.Application.AI.Orchestration;
+
+public static class TechnicalOverviewCapability
+{
+    public const string Code = "technical_overview";
+
+    public const string NoSnapshotReasonCode = "technical_overview_no_snapshot";
+
+    /// <summary>
+    /// Feature 199 phase 1 D4 (OQ-479): the interpretation of «تحلیل/وضعیت تکنیکال X», «تکنیکال X» or «پیوت X» for one
+    /// resolved symbol. The dialogue gate builds it only while <c>TechnicalAnalysis:OverviewEnabled</c> is on; off, the
+    /// message keeps today's route (comprehensive analysis or the unavailable-topic reply).
+    /// </summary>
+    public static QueryInterpretation BuildInterpretation(string message, string symbol, int registryVersion)
+    {
+        const decimal confidence = 1m;
+        var evidence = new InterpretationEvidence(Code, "technical-overview-topic", QueryValueProvenance.UserExplicit);
+        var start = Math.Max(0, message.IndexOf(symbol, StringComparison.Ordinal));
+        return new QueryInterpretation(
+            message,
+            QueryNormalization.Normalize(message),
+            AiDialogueOutcomePolicy.DetectReplyLanguage(message),
+            [new CapabilityCandidate(Code, registryVersion, confidence, [evidence])],
+            [new EntityMention(symbol, start, symbol.Length)],
+            [],
+            null,
+            null,
+            null,
+            [],
+            [],
+            confidence,
+            [evidence],
+            registryVersion,
+            InterpretationConfidencePolicy.Band(confidence));
+    }
+}
+
+/// <summary>
+/// Feature 199 phase 1 D1/D4: the technical overview card of one symbol from stored snapshots. No model call. A symbol
+/// without a snapshot (not in the analysed universe, or too new) gets one sentence and no charge; a card costs one
+/// credit (OQ-478).
+/// </summary>
+public sealed class TechnicalOverviewCapabilityExecutor(
+    TechnicalOverviewQuery query,
+    ICanonicalQueryEntityResolver entityResolver) : IConversationalCapabilityExecutor
+{
+    public const string NoSnapshotFa =
+        "برای این نماد هنوز خلاصهٔ تکنیکال ساخته نشده است؛ خلاصه فقط برای سهام و صندوق‌های بازار عادی با سابقهٔ کافی ساخته می‌شود.";
+
+    public string CapabilityCode => TechnicalOverviewCapability.Code;
+
+    public async Task<CapabilityExecutionResult> ExecuteAsync(
+        ValidatedQueryFrame frame,
+        QueryExecutionContext context,
+        CancellationToken cancellationToken)
+    {
+        var symbolText = frame.Value(QuerySlotType.CompanyOrSymbol);
+        if (symbolText is null) return Missing(frame, DialogueOutcomeReasonCodes.RequiredInputMissing);
+
+        var entity = frame.Slots.FirstOrDefault(slot => slot.Type == QuerySlotType.CompanyOrSymbol)?.CanonicalEntity;
+        if (entity is null && await entityResolver.ResolveMentionAsync(symbolText, cancellationToken) is EntityResolutionResult.Resolved resolved)
+            entity = resolved.Entity;
+        var symbol = entity?.DisplaySymbol ?? symbolText;
+
+        var result = await query.GetAsync(symbol, cancellationToken);
+        if (result.Card is { } card) return Success(frame, card);
+        return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData,
+            TechnicalOverviewCapability.NoSnapshotReasonCode, NoSnapshotFa);
+    }
+}

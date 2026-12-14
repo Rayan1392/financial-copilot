@@ -1,0 +1,266 @@
+using System.Globalization;
+using FinancialCopilot.Application.FinancialData.Technical.Bars;
+using FinancialCopilot.Application.FinancialData.Technical.Engine;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
+
+namespace FinancialCopilot.Application.FinancialData.Technical.Overview;
+
+/// <summary>
+/// Feature 199 phase 1 D1: the technical overview card of one symbol, built only from stored rows (snapshots, crossings,
+/// the newest adjusted bars). Daily and weekly timeframes (OQ-493); basis close (OQ-473). Field names are the wire
+/// contract of the web card and the Telegram picture.
+/// </summary>
+public sealed record TechnicalOverviewCard(
+    string Symbol,
+    string Name,
+    long InsCode,
+    DateOnly TradingDate,
+    string Basis,
+    decimal? Close,
+    decimal? ChangePercent,
+    IReadOnlyList<TechnicalOverviewTimeframe> Timeframes,
+    IReadOnlyList<TechnicalOverviewPivotSet> Pivots,
+    IReadOnlyList<TechnicalOverviewCrossing> RecentCrossings,
+    IReadOnlyList<TechnicalOverviewNote> Notes,
+    bool Eligible,
+    int HaltMarketDays,
+    string AlgorithmVersion,
+    string DataVersion,
+    string Disclaimer);
+
+/// <param name="Timeframe">"Daily" or "Weekly".</param>
+/// <param name="TradingDate">The evaluated bar (the week's last trading day for weekly).</param>
+public sealed record TechnicalOverviewTimeframe(
+    string Timeframe,
+    DateOnly TradingDate,
+    TechnicalOverviewGauge Summary,
+    TechnicalOverviewGauge Oscillators,
+    TechnicalOverviewGauge MovingAverages,
+    IReadOnlyList<TechnicalOverviewVote> Votes,
+    IReadOnlyList<TechnicalOverviewIndicator> Indicators,
+    double? DistanceToSma200Percent);
+
+/// <param name="Label">StrongNegative … StrongPositive; null without a value.</param>
+/// <param name="ShowNeedle">OQ-487 coverage rule met; without it the card shows no needle and keeps "n از m رای".</param>
+public sealed record TechnicalOverviewGauge(
+    double? Value, string? Label, bool ShowNeedle, int Present, int Applicable, int Negative, int Neutral, int Positive);
+
+/// <param name="Signal">Buy, Neutral or Sell (TradingView wording), null without a value.</param>
+/// <param name="State">Ok, Degraded, Converging, WarmUp, Unreliable or NotApplicable.</param>
+public sealed record TechnicalOverviewVote(string Name, string Group, string? Signal, double? Value, string State);
+
+/// <param name="Code">ATR_PERCENT, MFI, OBV_SLOPE20, BB_BANDWIDTH, RVOL, SUPERTREND.</param>
+/// <param name="Direction">+1 / −1 for OBV slope and Supertrend; null otherwise.</param>
+/// <param name="Since">First bar of the current Supertrend direction.</param>
+public sealed record TechnicalOverviewIndicator(string Code, double? Value, string State, int? Direction = null, DateOnly? Since = null);
+
+/// <param name="Period">Daily, Weekly or Monthly (Shamsi month).</param>
+/// <param name="Levels">S3 … R3 in ascending order; DeMark has only S1, P, R1.</param>
+public sealed record TechnicalOverviewPivotSet(string Kind, string Period, DateOnly BasedOnFrom, DateOnly BasedOnTo, IReadOnlyList<TechnicalOverviewLevel> Levels);
+
+public sealed record TechnicalOverviewLevel(string Name, double Value);
+
+/// <param name="SignalType">E.g. PRICE_X_SMA50, SMA50_X_SMA200.</param>
+/// <param name="State">Confirmed, Pending or Failed (OQ-488).</param>
+public sealed record TechnicalOverviewCrossing(
+    string SignalType, string Timeframe, string Direction, DateOnly OccurredOn, DateOnly? ConfirmedOn, string State, double DistancePercent);
+
+/// <param name="Code">ineligible, halt, low-coverage, degraded-votes, joined-history, stale.</param>
+public sealed record TechnicalOverviewNote(string Code, string TextFa);
+
+/// <summary>One instrument found for a symbol: the code whose snapshots are read.</summary>
+public sealed record TechnicalInstrumentRef(long InsCode, string Symbol, string Name);
+
+/// <summary>Port: the analysed instrument of a typed symbol (Persian or Arabic letters), preferring one with snapshots.</summary>
+public interface ITechnicalInstrumentLookup
+{
+    Task<TechnicalInstrumentRef?> FindAsync(string symbol, CancellationToken cancellationToken);
+}
+
+public enum TechnicalOverviewStatus
+{
+    Ready,
+    UnknownSymbol,
+    NoSnapshot
+}
+
+public sealed record TechnicalOverviewResult(TechnicalOverviewStatus Status, TechnicalOverviewCard? Card, string Symbol);
+
+/// <summary>Feature 199 phase 1 D1 use case: reads stored rows only (user-story rule 4); never computes indicators.</summary>
+public sealed class TechnicalOverviewQuery(
+    ITechnicalInstrumentLookup instruments,
+    ITechnicalSnapshotStore snapshots,
+    IAdjustedBarStore bars,
+    TimeProvider timeProvider)
+{
+    public const string Disclaimer =
+        "این خلاصه با قواعد ثابت از داده‌های گذشته محاسبه شده و فقط برای آگاهی است؛ توصیهٔ خرید یا فروش نیست.";
+
+    /// <summary>Crossings shown on the card: those that occurred in the last this many calendar days.</summary>
+    public const int RecentCrossingDays = 30;
+
+    public async Task<TechnicalOverviewResult> GetAsync(string symbol, CancellationToken cancellationToken)
+    {
+        var instrument = await instruments.FindAsync(symbol, cancellationToken);
+        if (instrument is null)
+            return new(TechnicalOverviewStatus.UnknownSymbol, null, symbol);
+
+        var rows = await snapshots.ListCurrentAsync(instrument.InsCode, 10, cancellationToken);
+        if (Newest(rows, TechnicalTimeframe.Daily) is not { } daily)
+            return new(TechnicalOverviewStatus.NoSnapshot, null, instrument.Symbol);
+        var weekly = Newest(rows, TechnicalTimeframe.Weekly);
+
+        var lastBars = await bars.ReadCurrentAsync(instrument.InsCode, 2, cancellationToken);
+        var since = daily.Row.TradingDate.AddDays(-RecentCrossingDays);
+        var signals = await snapshots.ListSignalsAsync(instrument.InsCode, since, cancellationToken);
+        return new(TechnicalOverviewStatus.Ready,
+            Build(instrument, daily, weekly, lastBars, signals, HistoricalToday()), instrument.Symbol);
+    }
+
+    private DateOnly HistoricalToday() => DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+
+    private static (StoredTechnicalSnapshotView Row, TechnicalSnapshotPayload Payload)? Newest(
+        IReadOnlyList<StoredTechnicalSnapshotView> rows, TechnicalTimeframe timeframe) =>
+        rows.Where(row => row.Timeframe == timeframe.ToString() && row.Basis == nameof(PriceBasis.Close))
+            .OrderByDescending(row => row.TradingDate)
+            .Select(row => (Row: row, Payload: TechnicalSnapshotPayload.TryParse(row.PayloadJson)))
+            .Where(item => item.Payload is not null)
+            .Select(item => ((StoredTechnicalSnapshotView, TechnicalSnapshotPayload)?)(item.Row, item.Payload!))
+            .FirstOrDefault();
+
+    /// <summary>Pure assembly of the card; public for tests.</summary>
+    public static TechnicalOverviewCard Build(
+        TechnicalInstrumentRef instrument,
+        (StoredTechnicalSnapshotView Row, TechnicalSnapshotPayload Payload) daily,
+        (StoredTechnicalSnapshotView Row, TechnicalSnapshotPayload Payload)? weekly,
+        IReadOnlyList<AdjustedDailyBarView> lastBars,
+        IReadOnlyList<TechnicalSignal> signals,
+        DateOnly today)
+    {
+        var timeframes = new List<TechnicalOverviewTimeframe> { Timeframe(daily.Row, daily.Payload) };
+        if (weekly is { } week)
+            timeframes.Add(Timeframe(week.Row, week.Payload));
+
+        var last = lastBars.Count > 0 ? lastBars[^1] : null;
+        var previous = lastBars.Count > 1 ? lastBars[^2] : null;
+        decimal? change = last is not null && previous is { Close: > 0 } && last.TradingDate == daily.Row.TradingDate
+            ? Math.Round((last.Close / previous.Close - 1) * 100, 2)
+            : null;
+
+        return new TechnicalOverviewCard(
+            instrument.Symbol,
+            instrument.Name,
+            instrument.InsCode,
+            daily.Row.TradingDate,
+            daily.Row.Basis,
+            last?.TradingDate == daily.Row.TradingDate ? last.Close : null,
+            change,
+            timeframes,
+            daily.Payload.Pivots
+                .Where(pivot => pivot.Kind == PivotKind.Classic && pivot.Period == PivotPeriod.Monthly) // OQ-493: monthly pivots
+                .Select(PivotSet)
+                .ToList(),
+            signals
+                .OrderByDescending(signal => signal.OccurredOn)
+                .ThenBy(signal => signal.Timeframe)
+                .Take(8)
+                .Select(signal => new TechnicalOverviewCrossing(
+                    signal.SignalType, signal.Timeframe.ToString(), signal.Direction.ToString(), signal.OccurredOn, signal.ConfirmedOn,
+                    signal.Failed ? "Failed" : signal.ConfirmedOn is null ? "Pending" : "Confirmed", Math.Round(signal.DistancePercent, 2)))
+                .ToList(),
+            Notes(daily, timeframes, today),
+            daily.Row.Eligible,
+            daily.Row.HaltMarketDays,
+            daily.Row.AlgorithmVersion,
+            daily.Row.DataVersion,
+            Disclaimer);
+    }
+
+    private static TechnicalOverviewTimeframe Timeframe(StoredTechnicalSnapshotView row, TechnicalSnapshotPayload payload)
+    {
+        var rating = payload.Rating;
+        var indicators = payload.Indicators;
+        return new TechnicalOverviewTimeframe(
+            row.Timeframe,
+            row.TradingDate,
+            Gauge(rating.Summary),
+            Gauge(rating.Oscillators),
+            Gauge(rating.MovingAverages),
+            rating.Votes.Select(vote => new TechnicalOverviewVote(
+                vote.Name, vote.Group.ToString(), vote.Signal?.ToString(), Round(vote.Value), vote.State.ToString())).ToList(),
+            [
+                Indicator("ATR_PERCENT", indicators.AtrPercent),
+                Indicator("MFI", indicators.Mfi),
+                Indicator("OBV_SLOPE20", indicators.ObvSlope20) with { Direction = Sign(indicators.ObvSlope20) },
+                Indicator("BB_BANDWIDTH", indicators.BollingerBandwidthPercent),
+                Indicator("RVOL", indicators.Rvol),
+                Indicator("SUPERTREND", indicators.Supertrend) with
+                {
+                    Direction = Sign(indicators.SupertrendDirection),
+                    Since = indicators.SupertrendSince
+                }
+            ],
+            payload.MaDistancePercent.TryGetValue("SMA200", out var distance) ? Round(distance) : null);
+    }
+
+    private static TechnicalOverviewGauge Gauge(GroupRating group) => new(
+        Round(group.Value), group.Label?.ToString(), group.ShowNeedle, group.Present, group.Applicable,
+        group.NegativeVotes, group.NeutralVotes, group.PositiveVotes);
+
+    private static TechnicalOverviewIndicator Indicator(string code, IndicatorValue value) =>
+        new(code, value.HasValue ? Round(value.Value) : null, value.State.ToString());
+
+    private static int? Sign(IndicatorValue value) => value.HasValue && value.Value is { } number && number != 0 ? Math.Sign(number) : null;
+
+    private static TechnicalOverviewPivotSet PivotSet(PivotLevels levels)
+    {
+        var list = new List<TechnicalOverviewLevel>();
+        void Add(string name, double? value)
+        {
+            if (value is { } number && double.IsFinite(number))
+                list.Add(new TechnicalOverviewLevel(name, Math.Round(number, 2)));
+        }
+
+        Add("S3", levels.S3);
+        Add("S2", levels.S2);
+        Add("S1", levels.S1);
+        Add("P", levels.Pivot);
+        Add("R1", levels.R1);
+        Add("R2", levels.R2);
+        Add("R3", levels.R3);
+        return new TechnicalOverviewPivotSet(levels.Kind.ToString(), levels.Period.ToString(), levels.BasedOnFrom, levels.BasedOnTo, list);
+    }
+
+    private static IReadOnlyList<TechnicalOverviewNote> Notes(
+        (StoredTechnicalSnapshotView Row, TechnicalSnapshotPayload Payload) daily,
+        IReadOnlyList<TechnicalOverviewTimeframe> timeframes,
+        DateOnly today)
+    {
+        var notes = new List<TechnicalOverviewNote>();
+        var row = daily.Row;
+        if (!row.Eligible)
+            notes.Add(new("ineligible",
+                "این نماد در روزهای اخیر کم معامله شده است؛ نتیجه برای آگاهی نشان داده می‌شود و در فیلترها نمی‌آید."));
+        if (row.HaltMarketDays >= 5)
+            notes.Add(new("halt", (
+                $"توقف {Fa(row.HaltMarketDays)} روزه در دورهٔ اخیر؛ میانگین‌های بلندمدت هنوز روزهای پیش از توقف را در بر دارند.")));
+        if (timeframes.Any(frame => !frame.Summary.ShowNeedle))
+            notes.Add(new("low-coverage",
+                "برای بخشی از گیج‌ها رأی کافی نیست (سابقهٔ کوتاه یا دادهٔ ناقص)؛ آن گیج بدون عقربه و با تعداد رأی‌ها نشان داده شده است."));
+        var degraded = daily.Payload.Rating.Votes.Count(vote => vote.State is VoteState.Degraded or VoteState.Unreliable);
+        if (degraded > 0)
+            notes.Add(new("degraded-votes", $"{Fa(degraded)} رأی روزانه روی دادهٔ ناقص محاسبه شده یا کنار گذاشته شده است."));
+        foreach (var join in daily.Payload.Joined)
+            notes.Add(new("joined-history",
+                $"سابقهٔ کد قبلی این نماد ({Fa(join.Bars)} روز معاملاتی تا {TechnicalFa.Date(join.To)}) پیوست شده است."));
+        if (today.DayNumber - row.TradingDate.DayNumber > 7)
+            notes.Add(new("stale", $"آخرین روز محاسبه‌شده {TechnicalFa.Date(row.TradingDate)} است."));
+        return notes;
+    }
+
+    private static double? Round(double? value) =>
+        value is { } number && double.IsFinite(number) ? Math.Round(number, 4) : null;
+
+    private static string Fa(int value) => TechnicalFa.Integer(value);
+}

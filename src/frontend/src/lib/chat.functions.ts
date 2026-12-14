@@ -38,6 +38,7 @@ import type { GreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import type { FundCategoryListCard } from "@/lib/chat/fund-category-list";
 import type { GreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
 import type { ImeMonthlyPreviewRow, ImeSalesPreviewCard } from "@/lib/chat/ime-sales-preview";
+import type { TechnicalOverviewCard } from "@/lib/chat/technical-overview";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
 
 export interface ChatThread {
@@ -113,6 +114,8 @@ export interface AssistantChatBlock {
   greenValuationRanking?: GreenValuationRankingCard | null;
   /** Feature 205 Slice C: a company's month on the commodity exchange; null on an unknown shape. */
   imeSalesPreview?: ImeSalesPreviewCard | null;
+  /** Feature 199 phase 1 D2: the technical overview card of one symbol; null on an unknown shape. */
+  technicalOverview?: TechnicalOverviewCard | null;
   /** Feature 205 FR-10: the commodity-exchange row under the monthly sales chart. */
   imeMonthlyPreview?: ImeMonthlyPreviewRow | null;
   disclosureListingResult?: DisclosureListingResult;
@@ -562,6 +565,8 @@ export interface AssistantContentResponse {
   greenValuationRankingCard?: unknown;
   /** Feature 205 Slice C: parsed by `parseImeSalesPreviewCard`; an unknown shape shows the text answer. */
   imeSalesPreviewCard?: unknown;
+  /** Feature 199 phase 1 D2: parsed by `parseTechnicalOverviewCard`; an unknown shape shows the text answer. */
+  technicalOverviewCard?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;

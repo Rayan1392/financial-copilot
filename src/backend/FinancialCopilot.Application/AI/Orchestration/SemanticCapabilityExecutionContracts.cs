@@ -537,6 +537,7 @@ public static class SemanticRouteMapping
         DetectedIntent.FundCategoryList => FundCategoryListCapability.Code,
         DetectedIntent.GreenValuationRanking => GreenValuationRankingCapability.Code,
         DetectedIntent.ImeSalesPreview => ImeSalesPreviewCapability.Code,
+        DetectedIntent.TechnicalOverview => TechnicalOverviewCapability.Code,
         DetectedIntent.OptionContractAnalysis => OptionAnalyticsCapability.ContractAnalysisCode,
         DetectedIntent.OptionVolatility => OptionAnalyticsCapability.VolatilityCode,
         DetectedIntent.OptionScenario => OptionAnalyticsCapability.ScenarioCode,

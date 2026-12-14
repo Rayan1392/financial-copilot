@@ -41,6 +41,7 @@ public sealed class ImeProducerAdministration(
     IImeProducerRepository producers,
     IImeTradeStore trades,
     IImeCompanyDirectory companies,
+    IImeMonthlySalesProjector monthlySales,
     TimeProvider timeProvider)
 {
     public async Task<ImeAdminResult> MapAsync(Guid producerId, Guid companyId, string actor, CancellationToken cancellationToken)
@@ -53,8 +54,9 @@ public sealed class ImeProducerAdministration(
             return new ImeAdminResult(ImeAdminOutcome.Invalid, "Review the producer's name conflict before mapping it.");
 
         var now = timeProvider.GetUtcNow();
+        var before = producer.ResolvedCompanyId;
         producer.MapTo(companyId, Guid.NewGuid(), actor, now);
-        return await SaveAndReResolveAsync(producer, now, cancellationToken);
+        return await SaveAndReResolveAsync(producer, before, now, cancellationToken);
     }
 
     /// <summary>The most mappings one bulk confirmation may carry.</summary>
@@ -82,9 +84,10 @@ public sealed class ImeProducerAdministration(
         var producer = await producers.GetAsync(producerId, cancellationToken);
         if (producer is null) return new ImeAdminResult(ImeAdminOutcome.NotFound, "Producer not found.");
         var now = timeProvider.GetUtcNow();
+        var before = producer.ResolvedCompanyId;
         if (!producer.DisableMapping(actor, now))
             return new ImeAdminResult(ImeAdminOutcome.Invalid, "The producer has no active mapping.");
-        return await SaveAndReResolveAsync(producer, now, cancellationToken);
+        return await SaveAndReResolveAsync(producer, before, now, cancellationToken);
     }
 
     public async Task<ImeAdminResult> ReviewConflictAsync(
@@ -98,14 +101,19 @@ public sealed class ImeProducerAdministration(
             return new ImeAdminResult(ImeAdminOutcome.Invalid, "A note is required when the code names a different producer.");
 
         var now = timeProvider.GetUtcNow();
+        var before = producer.ActiveMapping?.CompanyId;
         producer.ReviewConflict(decision, actor, note, now);
-        return await SaveAndReResolveAsync(producer, now, cancellationToken);
+        return await SaveAndReResolveAsync(producer, before, now, cancellationToken);
     }
 
-    private async Task<ImeAdminResult> SaveAndReResolveAsync(ImeProducer producer, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<ImeAdminResult> SaveAndReResolveAsync(
+        ImeProducer producer, Guid? companyBefore, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await producers.SaveAsync(producer, now, cancellationToken);
         var changed = await trades.ReResolveAsync(producer.Id, producer.ResolvedCompanyId, now, cancellationToken);
+        var touched = new[] { companyBefore, producer.ResolvedCompanyId }.OfType<Guid>().Distinct().ToList();
+        if (changed > 0 && touched.Count > 0)
+            await monthlySales.RecomputeCompaniesAsync(touched, cancellationToken);
         return new ImeAdminResult(ImeAdminOutcome.Done, null, changed);
     }
 }

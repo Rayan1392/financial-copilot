@@ -25,6 +25,8 @@ public sealed class AdminImeController(
     ImeProducerAdministration administration,
     IImeAdminQueries queries,
     IImeCompanyDirectory companies,
+    ImeSalesPreviewQuery preview,
+    IImeMonthlySalesProjector monthlySales,
     IOptions<ImeTradesOptions> options,
     ILogger<AdminImeController> logger) : ControllerBase
 {
@@ -191,6 +193,40 @@ public sealed class AdminImeController(
             morningRead = options.Value.MorningReadTehran,
             rawBodyRetentionDays = options.Value.RawBodyRetentionDays
         }, ResponseJson);
+    }
+
+    /// <summary>
+    /// Slice B admin check (B4): every mapped company's IME value for a Shamsi month (yyyyMM, default this month), the
+    /// estimate of its Codal sales and, once published, the Codal figure. Money in thousand rial.
+    /// </summary>
+    [HttpGet("preview")]
+    public async Task<ActionResult> Preview([FromQuery] int? yearMonth, CancellationToken cancellationToken)
+    {
+        var month = yearMonth ?? ImeShamsiDate.YearMonthOf(ImeSchedule.TehranDate(DateTimeOffset.UtcNow));
+        if (!ImeShamsiDate.IsValidYearMonth(month))
+            return BadRequest(new { error = "yearMonth must be a Shamsi yyyyMM month, e.g. 140509." });
+        return new JsonResult(await preview.ListAsync(month, cancellationToken), ResponseJson);
+    }
+
+    /// <summary>One company's preview with its calibration months and month-to-date comparisons.</summary>
+    [HttpGet("preview/{companyId:guid}")]
+    public async Task<ActionResult> PreviewOfCompany(Guid companyId, [FromQuery] int? yearMonth, CancellationToken cancellationToken)
+    {
+        var month = yearMonth ?? ImeShamsiDate.YearMonthOf(ImeSchedule.TehranDate(DateTimeOffset.UtcNow));
+        if (!ImeShamsiDate.IsValidYearMonth(month))
+            return BadRequest(new { error = "yearMonth must be a Shamsi yyyyMM month, e.g. 140509." });
+        return await preview.GetAsync(companyId, month, cancellationToken) is { } detail
+            ? new JsonResult(detail, ResponseJson)
+            : NotFound(new { error = "No IME sales for this company in the month, or the company row does not exist." });
+    }
+
+    /// <summary>Recomputes the stored monthly aggregate from every trade (first fill after deploy, or repair).</summary>
+    [HttpPost("monthly-sales/rebuild")]
+    public async Task<ActionResult> RebuildMonthlySales(CancellationToken cancellationToken)
+    {
+        var months = await monthlySales.RebuildAllAsync(cancellationToken);
+        logger.LogInformation("Admin {Actor} rebuilt the IME monthly sales aggregate: {Months} month(s).", Actor, months);
+        return new JsonResult(new { months }, ResponseJson);
     }
 
     private ActionResult ToAction(ImeAdminResult result) => result.Outcome switch

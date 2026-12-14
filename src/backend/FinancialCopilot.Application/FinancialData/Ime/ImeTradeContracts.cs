@@ -132,7 +132,11 @@ public sealed record ImeImportResult(
     ImeDateRange Range,
     ImeImportStatus Status,
     ImeImportCounts Counts,
-    string? Error);
+    string? Error)
+{
+    /// <summary>Set when the trades were stored but the monthly aggregate could not be refreshed.</summary>
+    public string? ProjectionError { get; init; }
+}
 
 /// <summary>Persistence of import requests and trade rows.</summary>
 public interface IImeTradeStore

@@ -2,6 +2,7 @@ using FinancialCopilot.Application.FinancialData.Ime;
 using FinancialCopilot.Domain.Financial.Ime;
 using FinancialCopilot.Infrastructure.Financial.Ime;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCopilot.IntegrationTests;
 
@@ -61,9 +62,10 @@ public sealed class Ime205AdminQueriesPostgreSqlTests(PostgreSqlIntegrationFixtu
         var producers = new EfCoreImeProducerRepository(db);
         var directory = new EfCoreImeCompanyDirectory(db);
         var backfillStore = new EfCoreImeBackfillStore(db);
-        var importer = new ImportImeTradesUseCase(new FixtureSource(), store, producers, time);
+        var projector = new EfCoreImeMonthlySalesProjector(db, time);
+        var importer = new ImportImeTradesUseCase(new FixtureSource(), store, producers, projector, time);
         var queries = new EfCoreImeAdminQueries(db, directory, backfillStore, time);
-        var administration = new ImeProducerAdministration(producers, store, directory, time);
+        var administration = new ImeProducerAdministration(producers, store, directory, projector, time);
 
         var import = await importer.ExecuteAsync(new ImeDateRange(Day, Day), ImeImportKind.Admin, "admin", CancellationToken.None);
         Assert.Equal(ImeImportStatus.Succeeded, import.Status);
@@ -110,6 +112,21 @@ public sealed class Ime205AdminQueriesPostgreSqlTests(PostgreSqlIntegrationFixtu
         Assert.Equal(day.SoldValueThousandRial, Assert.Single(coverageWithExport.LastDays).SoldValueThousandRial);
         Assert.Contains(coverageWithExport.RecentRequests, request => request.Market == ImeMarket.Export);
         Assert.NotEmpty(await store.RequestsOfDayAsync(ImeMarket.Export, ImeImportKind.Admin, Day.AddDays(1), CancellationToken.None));
+
+        // Slice B on PostgreSQL: aggregate written by the mapping, rebuild, preview list and detail translate.
+        Assert.True(await db.ImeCompanyMonthlySales.AnyAsync(row => row.CompanyId == companyId));
+        var projectorMonths = await projector.RebuildAllAsync(CancellationToken.None);
+        Assert.Equal(1, projectorMonths);
+        var previewQuery = new ImeSalesPreviewQuery(new EfCoreImeSalesPreviewReader(db), new ImeSalesPreviewThresholds(), time);
+        var month = ImeShamsiDate.YearMonthOf(Day);
+        var page = await previewQuery.ListAsync(month, CancellationToken.None);
+        var previewRow = Assert.Single(page.Rows);
+        Assert.Equal(companyId, previewRow.Company.CompanyId);
+        Assert.True(previewRow.SpotValue + previewRow.ForwardValue > 0);
+        Assert.Equal(ImeEstimateBlock.TooFewElapsedTradingDays, previewRow.Preview.Block);
+        var previewDetail = await previewQuery.GetAsync(companyId, month, CancellationToken.None);
+        Assert.NotNull(previewDetail);
+        Assert.NotEmpty(previewDetail.History);
 
         Assert.Equal(ImeAdminOutcome.Done, (await administration.DisableMappingAsync(shazand.Id, "admin", CancellationToken.None)).Outcome);
         var backfill = new ImeBackfillService(backfillStore, importer, new ImeBackfillSettings(140508, 3, TimeSpan.Zero, []), time);

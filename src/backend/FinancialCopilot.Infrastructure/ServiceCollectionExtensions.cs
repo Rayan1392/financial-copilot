@@ -2671,6 +2671,17 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeAdminQueries, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeAdminQueries>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImportImeTradesUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeProducerAdministration>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeMonthlySalesProjector, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeMonthlySalesProjector>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeSalesPreviewReader, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeSalesPreviewReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewQuery>();
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions.SectionName)
+            .Validate(options => options.IsValid, "ImeSalesPreview: CalibrationMonths 1-24, MinCalibrationMonths 1..CalibrationMonths, MaxShareSpread >= 1, MinElapsedTradingDays >= 1, CalibrationLookbackMonths >= CalibrationMonths.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions>>()
+            .Value.ToThresholds());
         services.AddSingleton(provider => provider
             .GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Infrastructure.Financial.Ime.ImeTradesOptions>>()
             .Value.ToBackfillSettings());

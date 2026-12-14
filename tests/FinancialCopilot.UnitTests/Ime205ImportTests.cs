@@ -98,10 +98,11 @@ public sealed class Ime205ImportTests : IAsyncLifetime
     private static ImeFetchResult Failure() => new(false, 3, 503, TimeSpan.FromSeconds(3), null, null, "HTTP 503");
 
     private ImportImeTradesUseCase Importer(IImeTradeSource source) =>
-        new(source, new EfCoreImeTradeStore(_db), new EfCoreImeProducerRepository(_db), new FixedTime(Now));
+        new(source, new EfCoreImeTradeStore(_db), new EfCoreImeProducerRepository(_db), new EfCoreImeMonthlySalesProjector(_db, new FixedTime(Now)), new FixedTime(Now));
 
     private ImeProducerAdministration Administration() =>
-        new(new EfCoreImeProducerRepository(_db), new EfCoreImeTradeStore(_db), new EfCoreImeCompanyDirectory(_db), new FixedTime(Now));
+        new(new EfCoreImeProducerRepository(_db), new EfCoreImeTradeStore(_db), new EfCoreImeCompanyDirectory(_db),
+            new EfCoreImeMonthlySalesProjector(_db, new FixedTime(Now)), new FixedTime(Now));
 
     [Fact]
     public void Parser_reads_every_row_and_field_of_the_fixture()
@@ -416,5 +417,64 @@ public sealed class Ime205ImportTests : IAsyncLifetime
         var months = await _db.ImeBackfillMonths.OrderBy(month => month.Market).ToListAsync();
         Assert.Equal(["Export", "Physical"], months.Select(month => month.Market));
         Assert.All(months, month => Assert.Equal("Done", month.Status));
+    }
+
+    // ---- Slice B: monthly aggregate kept in step with imports and mappings ----
+
+    [Fact]
+    public async Task Monthly_aggregate_follows_imports_and_mapping_changes()
+    {
+        await Importer(new FakeSource(_ => FixtureResult())).ExecuteAsync(new ImeDateRange(Day, Day), ImeImportKind.Admin, "admin", CancellationToken.None);
+        _db.ChangeTracker.Clear();
+        Assert.Equal(0, await _db.ImeCompanyMonthlySales.CountAsync()); // nothing mapped yet
+
+        var shazand = await _db.ImeProducers.SingleAsync(producer => producer.ProducerCode == "SHPC");
+        await Administration().MapAsync(shazand.Id, _companyId, "admin", CancellationToken.None);
+        _db.ChangeTracker.Clear();
+        var rows = await _db.ImeCompanyMonthlySales.AsNoTracking().Where(row => row.CompanyId == _companyId).ToListAsync();
+        Assert.NotEmpty(rows);
+        Assert.All(rows, row => Assert.Equal(140509, row.YearMonth));
+        var sold = await _db.ImeTrades.Where(trade => trade.ResolvedCompanyId == _companyId && trade.Quantity > 0).SumAsync(trade => trade.ValueThousandRial);
+        Assert.Equal(sold, rows.Sum(row => row.ValueThousandRial));
+
+        // A re-run that stores nothing new leaves the aggregate as it is; a projector rebuild gives the same rows.
+        var projector = new EfCoreImeMonthlySalesProjector(_db, new FixedTime(Now));
+        Assert.Equal(1, await projector.RebuildAllAsync(CancellationToken.None));
+        _db.ChangeTracker.Clear();
+        Assert.Equal(rows.Count, await _db.ImeCompanyMonthlySales.CountAsync());
+
+        await Administration().DisableMappingAsync(shazand.Id, "admin", CancellationToken.None);
+        _db.ChangeTracker.Clear();
+        Assert.Equal(0, await _db.ImeCompanyMonthlySales.CountAsync());
+    }
+
+    [Fact]
+    public void Monthly_aggregator_splits_groups_counts_matching_and_uses_the_dominant_unit()
+    {
+        var company = Guid.NewGuid();
+        var day = new DateOnly(2026, 11, 22); // 1405/09/01
+        ImeTradeFact[] facts =
+        [
+            new(company, day, ImeMarket.Physical, "نقدی", 100, 1000, 120, "تن"),
+            new(company, day.AddDays(1), ImeMarket.Physical, "نقدی (مچینگ)", 10, 100, 10, "تن"),
+            new(company, day, ImeMarket.Physical, "نسیه", 1, 50, 1, "کیلوگرم"),
+            new(company, day, ImeMarket.Physical, "سلف", 20, 300, 20, "تن"),
+            new(company, day, ImeMarket.Export, "نقدی ($)", 5, 70, 8, "1000 کیلوگرم"),
+            new(company, day, ImeMarket.Physical, "نقدی", 0, 0, 40, "تن")
+        ];
+
+        var months = ImeMonthlySalesAggregator.Aggregate(facts);
+        var spot = months.Single(month => month.Group == ImeSalesGroup.Spot);
+        Assert.Equal(140509, spot.YearMonth);
+        Assert.Equal(1150m, spot.ValueThousandRial);
+        Assert.Equal(100m, spot.MatchingValueThousandRial);
+        Assert.Equal("تن", spot.Unit);
+        Assert.Equal(110m, spot.Quantity);
+        Assert.Equal(10m, spot.AveragePriceThousandRial);
+        Assert.Equal(2, spot.TradingDays);
+        Assert.Equal(3, spot.Trades);
+        Assert.Equal(170m, spot.OfferedQuantity);
+        Assert.Equal(300m, months.Single(month => month.Group == ImeSalesGroup.Forward).ValueThousandRial);
+        Assert.Equal(70m, months.Single(month => month.Group == ImeSalesGroup.Export).ValueThousandRial);
     }
 }

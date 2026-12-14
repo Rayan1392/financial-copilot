@@ -341,3 +341,43 @@ public sealed class ImeBackfillMonthRowConfiguration : IEntityTypeConfiguration<
         builder.Property(row => row.Error).HasMaxLength(2000);
     }
 }
+
+/// <summary>Feature 205 Slice B: a company's IME figures for one Shamsi month and group (FR-6), recomputed from trades.</summary>
+public sealed class ImeCompanyMonthlySalesRow
+{
+    public Guid CompanyId { get; set; }
+    public int YearMonth { get; set; }
+    /// <summary><c>Spot</c>, <c>Forward</c>, <c>Export</c> or <c>Other</c>.</summary>
+    public string SalesGroup { get; set; } = string.Empty;
+    public decimal ValueThousandRial { get; set; }
+    public decimal MatchingValueThousandRial { get; set; }
+    public decimal Quantity { get; set; }
+    public string? Unit { get; set; }
+    public decimal? AveragePriceThousandRial { get; set; }
+    public int TradingDays { get; set; }
+    public int Trades { get; set; }
+    public decimal OfferedQuantity { get; set; }
+    public DateOnly? FirstTradeDate { get; set; }
+    public DateOnly? LastTradeDate { get; set; }
+    public DateTimeOffset ComputedAtUtc { get; set; }
+}
+
+public sealed class ImeCompanyMonthlySalesRowConfiguration : IEntityTypeConfiguration<ImeCompanyMonthlySalesRow>
+{
+    public void Configure(EntityTypeBuilder<ImeCompanyMonthlySalesRow> builder)
+    {
+        builder.ToTable("ImeCompanyMonthlySales");
+        builder.HasKey(row => new { row.CompanyId, row.YearMonth, row.SalesGroup });
+        builder.Property(row => row.SalesGroup).HasMaxLength(16);
+        builder.Property(row => row.Unit).HasMaxLength(128);
+        foreach (var name in new[]
+                 {
+                     nameof(ImeCompanyMonthlySalesRow.ValueThousandRial), nameof(ImeCompanyMonthlySalesRow.MatchingValueThousandRial),
+                     nameof(ImeCompanyMonthlySalesRow.Quantity), nameof(ImeCompanyMonthlySalesRow.AveragePriceThousandRial),
+                     nameof(ImeCompanyMonthlySalesRow.OfferedQuantity)
+                 })
+            builder.Property(name).HasPrecision(28, 6);
+        builder.HasIndex(row => row.YearMonth);
+        builder.HasOne<NormalizedCompanyRow>().WithMany().HasForeignKey(row => row.CompanyId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

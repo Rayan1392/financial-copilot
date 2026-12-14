@@ -290,3 +290,105 @@ export function startImeBackfill(
 export function cancelImeBackfill(id: string): Promise<unknown> {
   return financialCopilotApi(`${base}/backfill/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
+
+// ---- Feature 205 Slice B: monthly sales preview (money in thousand rial) ----
+
+export type ImeEstimateBlock =
+  | "None"
+  | "NoImeSales"
+  | "TooFewElapsedTradingDays"
+  | "TooFewCalibrationMonths"
+  | "UnstableShare";
+
+export type ImeCalibrationMonth = {
+  yearMonth: number;
+  imeValue: number;
+  codalSales: number;
+  share: number;
+};
+
+export type ImeSalesPreview = {
+  targetYearMonth: number;
+  monthValue: number;
+  elapsedTradingDays: number;
+  projectedValue: number | null;
+  calibrationUsed: ImeCalibrationMonth[];
+  medianShare: number | null;
+  minShare: number | null;
+  maxShare: number | null;
+  estimate: { low: number; mid: number; high: number } | null;
+  block: ImeEstimateBlock;
+};
+
+export type ImeSalesPreviewRow = {
+  company: ImeMappedCompany;
+  spotValue: number;
+  exportValue: number;
+  forwardValue: number;
+  matchingValue: number;
+  companyTradingDays: number;
+  preview: ImeSalesPreview;
+  codalSales: number | null;
+  estimateErrorPercent: number | null;
+};
+
+export type ImeSalesPreviewPage = {
+  yearMonth: number;
+  monthClosed: boolean;
+  elapsedTradingDays: number;
+  previousMonthTradingDays: number;
+  rows: ImeSalesPreviewRow[];
+};
+
+export type ImePeriodComparison = {
+  yearMonth: number;
+  tradingDaysCompared: number;
+  wholeMonthUsed: boolean;
+  value: number;
+  quantity: number;
+  valueChangePercent: number | null;
+};
+
+export type ImeCompanyMonth = {
+  companyId: string;
+  yearMonth: number;
+  group: "Spot" | "Forward" | "Export" | "Other";
+  valueThousandRial: number;
+  matchingValueThousandRial: number;
+  quantity: number;
+  unit: string | null;
+  averagePriceThousandRial: number | null;
+  tradingDays: number;
+  trades: number;
+  offeredQuantity: number;
+};
+
+export type ImeSalesPreviewDetail = {
+  month: ImeSalesPreviewPage;
+  row: ImeSalesPreviewRow;
+  versusPreviousMonth: ImePeriodComparison | null;
+  versusSameMonthLastYear: ImePeriodComparison | null;
+  history: ImeCompanyMonth[];
+  codalHistory: Record<string, number>;
+};
+
+/** yearMonth yyyyMM (Shamsi); default this month. */
+export function getImeSalesPreview(yearMonth?: number): Promise<ImeSalesPreviewPage> {
+  const query = yearMonth ? `?yearMonth=${yearMonth}` : "";
+  return financialCopilotApi<ImeSalesPreviewPage>(`${base}/preview${query}`);
+}
+
+export function getImeCompanyPreview(
+  companyId: string,
+  yearMonth: number,
+): Promise<ImeSalesPreviewDetail> {
+  return financialCopilotApi<ImeSalesPreviewDetail>(
+    `${base}/preview/${encodeURIComponent(companyId)}?yearMonth=${yearMonth}`,
+  );
+}
+
+export function rebuildImeMonthlySales(): Promise<{ months: number }> {
+  return financialCopilotApi<{ months: number }>(`${base}/monthly-sales/rebuild`, {
+    method: "POST",
+  });
+}

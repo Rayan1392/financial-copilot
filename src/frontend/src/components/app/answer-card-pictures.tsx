@@ -8,6 +8,7 @@ import { GreenValuationRankingCard } from "@/components/app/green-valuation-rank
 import { GreenValueBuyersCard } from "@/components/app/green-value-buyers-card";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
+import { TechnicalOverviewCard } from "@/components/app/technical-overview-card";
 import {
   fundCategoryListImageFileName,
   fundHoldersImageFileName,
@@ -15,7 +16,12 @@ import {
   greenValuationRankingImageFileName,
   greenValueBuyersImageFileName,
   shareholderHoldingsImageFileName,
+  technicalOverviewImageFileName,
 } from "@/lib/chat/answer-image";
+import {
+  shamsiDate,
+  type TechnicalOverviewCard as TechnicalOverviewData,
+} from "@/lib/chat/technical-overview";
 import type { FundCategoryListCard as FundCategoryListData } from "@/lib/chat/fund-category-list";
 import type { FundHoldersCard as FundHoldersData } from "@/lib/chat/fund-holders";
 import {
@@ -114,5 +120,14 @@ export function fundCategoryListPicture(card: FundCategoryListData): AnswerImage
     content: <FundCategoryListCard data={card} />,
     width: CARD_PICTURE_WIDTH,
     fileName: fundCategoryListImageFileName(card.categoryLabel, card.pricesAsOfJalali),
+  };
+}
+
+/** Feature 199 phase 1 D3: the daily card without the timeframe switch, with the brand line. */
+export function technicalOverviewPicture(card: TechnicalOverviewData): AnswerImageSource {
+  return {
+    content: <TechnicalOverviewCard data={card} picture />,
+    width: CARD_PICTURE_WIDTH,
+    fileName: technicalOverviewImageFileName(card.symbol, shamsiDate(card.tradingDate)),
   };
 }

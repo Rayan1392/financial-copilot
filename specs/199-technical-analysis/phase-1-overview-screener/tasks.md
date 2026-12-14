@@ -56,24 +56,26 @@ Status: **Gate B approved by the owner 2026-12-14 19:42 UTC** (card «Approve wi
 ### C. Snapshot job
 - [x] C1. Migration: `TechnicalSnapshotRuns`, `TechnicalDailySnapshots`, `TechnicalSignals`. (`Feature199TechnicalSnapshots`;
       one current row per key by filtered unique index; rating columns copied out of the JSON payload for the scanner.)
-- [~] C2. Worker job after the EOD trade sync and adjusted-bar refresh; idempotent per (date, versions); bounded
+- [x] C2. Worker job after the EOD trade sync and adjusted-bar refresh; idempotent per (date, versions); bounded
       parallelism; per-symbol isolation; generations and "as published" view; backfill of snapshots for the stored history
       (needed by "within N days" and the radar). Done: `TechnicalSnapshotRunner` after `AdjustedBarRefreshWorker` behind
       `TechnicalSnapshots__Enabled` (default off), one instrument at a time (sequential = bounded), per-instrument scope and
       failure, unchanged input writes nothing, new versions supersede (generation + 1), crossings of the last 60 bars
-      stored and superseded on state change. Left: snapshot backfill for past dates (only the newest bar is built).
+      stored and superseded on state change. History: admin `POST snapshots/run?historyDays=N` (≤ 260; button «اجرا با ۶۰ روز گذشته»)
+      builds the daily snapshot of each earlier trading day from the bars up to that day only (`BuildDailyHistory`, no look-ahead);
+      eligibility/halt are today's (B11 has no history). Weekly history and per-day eligibility come later.
 - [~] C3. Admin sub-tab «اجرای اسنپ‌شات» (runs, counts, failures, rerun one date). Sub-tab «اسنپ‌شات‌ها»: runs with
       counts and failures, run all, one instrument's current snapshots and rebuild; rerun of a past date waits for the backfill.
 
 ### D. Overview
 - [x] D1. `TechnicalOverviewQuery` (rows only) and answer payload. `TechnicalOverviewCard` from the current daily/weekly Close snapshots, crossings of the last 30 days and the last two bars; one Persian text (`TechnicalOverviewTextComposer`); snapshot payload now stored as `TechnicalSnapshotPayload`. Pivots shown: Classic monthly only (OQ-493).
 - [x] D2. Web card per `mockups/` (light, dark, phone, low coverage): three gauges with "n از m رای", engine indicators, pivots, recent crossovers, data notes (incl. halt warning), disclaimer. Daily/weekly switch; a gauge without the coverage rule shows no needle and keeps the vote count.
-- [ ] D3. Telegram picture via the F191 renderer (`mockups/f199-card-telegram.png`).
+- [x] D3. Telegram picture via the F191 renderer (`mockups/f199-card-telegram.png`). `AnswerPictureKind.TechnicalOverview`; web «دانلود تصویر» and Telegram share `technicalOverviewPicture` (daily, no switch); caption = title, date, disclaimer.
 - [x] D4. Routing «تحلیل/وضعیت تکنیکال X» → overview behind `TechnicalAnalysis__OverviewEnabled` (OQ-479); off = today. Gate-routed capability `technical_overview`, 1 credit (OQ-478); compose `TECHNICAL_OVERVIEW_ENABLED` (default false).
 - [~] D5. Left for later: the «آخرین» basis switch and the live-price line of the mockup (snapshots hold Close only), snapshot backfill for past dates.
 
 ### E. Guide
-- [ ] E1. Public guide page (method, labels, coverage rule, limits, disclaimer); link from every surface.
+- [x] E1. Public guide page (method, labels, coverage rule, limits, disclaimer); link from every surface. `/technical-guide` (content `src/lib/technical-guide/content.ts`), linked from the card's disclaimer; noindex and kept out of the sitemap/llms/help corpus until slice I.
 
 ### F. Scanner contract change (with Feature 204 phase 3)
 

@@ -48,9 +48,43 @@ describe("answer picture for Telegram (Feature 191 change «valuation-gauge-imag
     "greenValueBuyers",
     "greenValuationRanking",
     "fundCategoryList",
+    "technicalOverview",
   ])("rejects a %s card the web parser does not accept", (kind) => {
     expect(() =>
       answerPictureContent({ kind, card: { unexpected: true } } as AnswerPictureRequest),
     ).toThrow(expect.objectContaining({ code: "NotRenderable" }));
+  });
+
+  it("draws the technical overview card at the card picture width (Feature 199 D3)", () => {
+    const gauge = {
+      value: 0.2,
+      label: "Positive",
+      showNeedle: true,
+      present: 10,
+      applicable: 11,
+      negative: 2,
+      neutral: 3,
+      positive: 5,
+    };
+    const card = {
+      symbol: "فولاد",
+      name: "فولاد مبارکه اصفهان",
+      tradingDate: "2026-12-14",
+      timeframes: [
+        {
+          timeframe: "Daily",
+          tradingDate: "2026-12-14",
+          summary: gauge,
+          oscillators: gauge,
+          movingAverages: gauge,
+          indicators: [],
+        },
+      ],
+      disclaimer: "توصیه نیست.",
+    };
+
+    const picture = answerPictureContent({ kind: "technicalOverview", card });
+
+    expect(picture.width).toBe(560);
   });
 });

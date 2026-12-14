@@ -134,7 +134,16 @@ function GaugeBlock({
   );
 }
 
-export function TechnicalOverviewCard({ data }: { data: CardData }) {
+/**
+ * @param picture The share/Telegram picture: daily timeframe without the switch (the share frame adds the brand).
+ */
+export function TechnicalOverviewCard({
+  data,
+  picture = false,
+}: {
+  data: CardData;
+  picture?: boolean;
+}) {
   const [timeframeIndex, setTimeframeIndex] = useState(0);
   const frame = data.timeframes[Math.min(timeframeIndex, data.timeframes.length - 1)];
   const chips = frame.indicators
@@ -165,11 +174,14 @@ export function TechnicalOverviewCard({ data }: { data: CardData }) {
           </p>
         </div>
         {data.close !== null && (
-          <p className="text-base font-semibold text-foreground" data-testid="technical-close">
+          <p
+            className="flex items-baseline gap-1.5 text-base font-semibold text-foreground"
+            data-testid="technical-close"
+          >
             {formatNumber(data.close)}
             {data.changePercent !== null && (
               <span
-                className={`ms-1 text-xs ${data.changePercent >= 0 ? "text-emerald" : "text-destructive"}`}
+                className={`text-xs ${data.changePercent >= 0 ? "text-emerald" : "text-destructive"}`}
                 dir="ltr"
               >
                 {signedPercentText(data.changePercent)}
@@ -179,7 +191,7 @@ export function TechnicalOverviewCard({ data }: { data: CardData }) {
         )}
       </header>
 
-      {data.timeframes.length > 1 && (
+      {!picture && data.timeframes.length > 1 && (
         <div
           className="inline-flex overflow-hidden rounded-lg text-xs ring-1 ring-hairline"
           role="tablist"
@@ -304,6 +316,14 @@ export function TechnicalOverviewCard({ data }: { data: CardData }) {
 
       <p className="text-[11px] leading-5 text-muted-foreground" data-testid="technical-disclaimer">
         {data.disclaimer}
+        {!picture && (
+          <>
+            {" "}
+            <a href="/technical-guide" className="text-emerald underline-offset-2 hover:underline">
+              روش محاسبه و محدودیت‌ها
+            </a>
+          </>
+        )}
       </p>
     </section>
   );

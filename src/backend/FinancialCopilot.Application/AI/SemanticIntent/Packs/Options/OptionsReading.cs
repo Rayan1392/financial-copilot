@@ -253,7 +253,10 @@ public static class OptionsReadingRules
     private static string? CleanSymbol(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        var words = OptionDomainDetector.Tokens(text).Where(word => !SymbolFillers.Contains(word)).ToArray();
+        // BUG-151: a model span «بگیرم» (or «وبملت را بگیرم») never becomes the underlying.
+        var tokens = OptionDomainDetector.Tokens(text);
+        var verbs = OptionTradeVerbs.Mark(tokens);
+        var words = tokens.Where((word, index) => !verbs[index] && !SymbolFillers.Contains(word)).ToArray();
         return words.Length == 0 ? null : string.Join(' ', words);
     }
 }

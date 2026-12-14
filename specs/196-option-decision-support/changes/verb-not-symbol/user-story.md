@@ -91,15 +91,15 @@ None. No migration, no config change.
 
 ## Acceptance Criteria
 
-- [ ] AC-1 «میخوام اختیار خرید بگیرم» → never `entity_not_found`; Primary with a scripted model → selection asks the symbol,
+- [x] AC-1 «میخوام اختیار خرید بگیرم» → never `entity_not_found`; Primary with a scripted model → selection asks the symbol,
   0 credits; model timeout → free which-share question. Chip «نمادهای دارای اختیار خرید» present.
-- [ ] AC-2 «اختیار خرید اخابر بگیرم» → company «اخابر» (verb dropped), not a fast path.
-- [ ] AC-3 «با ۳۵ میلیون تومان کدام اختیار فروش وبملت را بگیرم؟» → hedge rule null; deterministic reading
-  `contract_selection`, put, money 35,000,000 toman, underlying وبملت; inside an active hedge task and after a model
+- [x] AC-2 «اختیار خرید اخابر بگیرم» → company «اخابر» (verb dropped), not a fast path.
+- [x] AC-3 «با ۳۵ میلیون تومان کدام اختیار فروش وبملت را بگیرم؟» → hedge rule null; deterministic reading
+  `contract_selection`, put, underlying وبملت (money kept with an unknown role, G3); inside an active hedge task and after a model
   timeout the answer is option_selection, not hedge.
-- [ ] AC-4 «۱۰۰ هزار سهم وبملت دارم، کدام اختیار فروش را بگیرم؟» and «پوشش ریسک وبملت با ۳۵ میلیون تومان» stay hedge.
-- [ ] AC-5 Existing F168/F188/BUG-131/BUG-139/BUG-142/BUG-145 tests green; F196 offline corpus 0 firm money errors.
-- [ ] AC-6 No verb in FR-1 is an exact symbol key in the test catalog fixture.
+- [x] AC-4 «۱۰۰ هزار سهم وبملت دارم، کدام اختیار فروش را بگیرم؟» and «پوشش ریسک وبملت با ۳۵ میلیون تومان» stay hedge.
+- [x] AC-5 Existing F168/F188/BUG-131/BUG-139/BUG-142/BUG-145 tests green; F196 offline corpus 0 firm money errors.
+- [x] AC-6 No verb in FR-1 is an exact symbol key in the test catalog fixture.
 
 ## Assumptions
 

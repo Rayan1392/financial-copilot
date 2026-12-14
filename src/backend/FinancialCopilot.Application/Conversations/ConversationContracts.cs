@@ -102,7 +102,9 @@ public sealed record AssistantMessagePayload(
     FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null,
     // Feature 187: the funds of one category; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
-    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null);
+    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null,
+    // Feature 205 Slice C: the commodity exchange preview card; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null);
 
 public sealed record ConversationExchange(
     Guid ConversationId,

@@ -169,7 +169,8 @@ public sealed record AiQueryHttpResponse(
     FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null,
     // Feature 187: the funds of one category; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
-    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null);
+    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null,
+    FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -482,7 +483,8 @@ public sealed record AssistantMessageContentResponse(
     FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null,
     // Feature 187: the funds of one category; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
-    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null);
+    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null,
+    FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,
@@ -616,7 +618,9 @@ public sealed record MonthlyActivityTrendChartResponse(
     DateTimeOffset CalculatedAtUtc,
     // Added for the answer's summary cards; optional so earlier stored answers still deserialize.
     decimal? PreviousMonthSalesAmount = null,
-    decimal? SalesAmountMomGrowthPercent = null);
+    decimal? SalesAmountMomGrowthPercent = null,
+    // Feature 205 FR-10: the commodity-exchange row for the month after the latest Codal report; null when none.
+    FinancialCopilot.Application.FinancialData.Ime.ImeMonthlyPreviewRow? ImePreview = null);
 
 public sealed record MonthlyActivityTrendChartPointResponse(
     int FiscalMonthIndex,

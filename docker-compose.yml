@@ -223,6 +223,8 @@ services:
         ImeTrades__Enabled: ${IME_TRADES_ENABLED:-false}
         ImeTrades__BackfillEnabled: ${IME_TRADES_BACKFILL_ENABLED:-false}
         ImeTrades__ExportEnabled: ${IME_TRADES_EXPORT_ENABLED:-true}
+        # Feature 205 Slice C: the chat answer «فروش X در بورس کالا» (2 credits) and the row under the monthly sales answer; off by default.
+        ImeSalesPreview__Enabled: ${IME_SALES_PREVIEW_ENABLED:-false}
         # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
         ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}
         # Feature 168: option comparison answers. Off until an operator turns the switch on. The

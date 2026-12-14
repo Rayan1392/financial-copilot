@@ -44,6 +44,7 @@ public static class FreeFormParaphrases
             GreenValueBuyersIntentRules.CapabilityOf(text) == code,
         _ when code == GreenValuationRankingCapability.Code => GreenValuationRankingIntentRules.TryMatch(text) is not null,
         _ when code == FundCategoryListCapability.Code => FundCategoryIntentRules.TryMatch(text, Funds) is not null,
+        _ when code == ImeSalesPreviewCapability.Code => ImeSalesPreviewIntentRules.TryMatch(text) is not null,
         _ => throw new InvalidOperationException($"No fixed rule known for rewrite target '{code}'; add it here.")
     };
 }

@@ -300,6 +300,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Feature 205 Slice C: the IME preview is behind ImeSalesPreview:Enabled, off by default in both modes.
+            if (route == CapabilityExecutionRoutes.ImeSalesPreview)
+            {
+                Assert.Equal(ChatCapabilityAvailability.ImeSalesPreviewUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.ImeSalesPreviewUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             // Feature 190: the all-green ranking is behind GreenValuationRanking:Enabled, off by default in both modes.
             if (route == CapabilityExecutionRoutes.GreenValuationRanking)
             {

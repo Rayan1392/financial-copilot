@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using FinancialCopilot.API.Security;
 using FinancialCopilot.Application.FinancialData.Technical.Backfill;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
+using FinancialCopilot.Application.FinancialData.Technical.Coverage;
 using FinancialCopilot.Application.FinancialData.Technical.BookProbe;
 using FinancialCopilot.Application.FinancialData.Technical.HistoryProbe;
 using FinancialCopilot.Application.FinancialData.Technical.Identity;
@@ -25,6 +26,7 @@ namespace FinancialCopilot.API.Controllers;
 /// written from production facts.
 /// InsCode links (B10): a scan proposes codes that continue one another (same symbol, disjoint dates, price
 /// continuity); an administrator confirms or rejects each one, and every decision is logged with actor and time.
+/// Coverage (C1): the phase-0 coverage report (OQ-493), built in the background of the API process; GET reads it.
 /// </summary>
 [ApiController]
 [Route("api/v1/admin/technical-data")]
@@ -38,6 +40,7 @@ public sealed class AdminTechnicalDataController(
     IHistoricalBackfillRuns backfillRuns,
     IInstrumentKindCensusSource instrumentCensus,
     InsCodeContinuityService insCodeLinks,
+    ITechnicalCoverageRunner coverageRunner,
     ILogger<AdminTechnicalDataController> logger) : ControllerBase
 {
     private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
@@ -129,6 +132,36 @@ public sealed class AdminTechnicalDataController(
         var stats = await instrumentCensus.ListBarStatsAsync(cancellationToken);
         var census = InstrumentKindCensusBuilder.Build(rows, stats, request, asOf, asOf.AddDays(-recentDays));
         return new JsonResult(census, ResponseJson);
+    }
+
+    /// <summary>Starts building the coverage report. 202 when started, 409 when one is being built.</summary>
+    [HttpPost("coverage")]
+    public ActionResult StartCoverage([FromBody] TechnicalCoverageRequest? request)
+    {
+        var actor = User.Identity?.Name ?? "unknown";
+        var (outcome, reason) = coverageRunner.Start(request ?? new TechnicalCoverageRequest(), actor);
+        logger.LogInformation("Admin {Actor} asked for the technical coverage report: {Outcome}.", actor, outcome);
+        return outcome switch
+        {
+            TechnicalCoverageStartOutcome.Started => Accepted(new { status = "started", read = "GET api/v1/admin/technical-data/coverage" }),
+            TechnicalCoverageStartOutcome.AlreadyRunning => Conflict(new { error = "The coverage report is already being built." }),
+            _ => BadRequest(new { error = reason })
+        };
+    }
+
+    /// <summary>
+    /// The last coverage report (progress while building). <paramref name="includeInstruments"/> = false drops the
+    /// per-instrument rows. 404 when none was built since the API started.
+    /// </summary>
+    [HttpGet("coverage")]
+    public ActionResult GetCoverage([FromQuery] bool includeInstruments = false)
+    {
+        var status = coverageRunner.Status;
+        if (status is { Running: false, Report: null, Error: null })
+            return NotFound(new { error = "No coverage report was built since the API started. POST it first." });
+
+        var report = status.Report is { } value && !includeInstruments ? value with { Instruments = [] } : status.Report;
+        return new JsonResult(status with { Report = report }, ResponseJson);
     }
 
     /// <summary>Runs the continuity check and stores new proposals; decided links are never changed by a scan.</summary>

@@ -2262,6 +2262,12 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
                 FinancialCopilot.Infrastructure.Financial.Technical.TechnicalInsCodeLinksOptions>>().Value.ToSettings(),
             provider.GetRequiredService<TimeProvider>()));
+        // Feature 199 phase 0 (C1) — coverage report of the stored adjusted bars, built in the background on request.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Coverage.ITechnicalCoverageSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalCoverageSource>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Coverage.TechnicalCoverageReporter>();
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Coverage.ITechnicalCoverageRunner,
+            FinancialCopilot.Infrastructure.Financial.Technical.TechnicalCoverageRunner>();
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>

@@ -1,4 +1,5 @@
 using System.Text;
+using FinancialCopilot.Application.AI.ProductGuide;
 
 namespace FinancialCopilot.Application.AI.HelpAssistant;
 
@@ -31,9 +32,14 @@ public static class HelpFixedAnswers
         new(
             "اعتبار چطور کم می‌شود و از کجا اعتبار بخرم؟",
             "هر پاسخ بسته به نوعش اعتبار هوش مصنوعی مصرف می‌کند؛ پاسخ‌های راهنما رایگان‌اند. " +
-            "اعتبار باقی‌مانده را از منوی حساب، کنار «اعتبار هوش مصنوعی» ببینید. " +
-            "خرید اعتبار و اشتراک از طریق تحلیل‌اپ انجام می‌شود.",
-            ["/profile"])
+            "اعتبار باقی‌مانده را از منوی حساب، کنار «اعتبار هوش مصنوعی» ببینید.\n" +
+            "برای خرید اشتراک:\n" +
+            "۱. به صفحهٔ ساپیو در سایت تحلیل‌اپ (tahlilapp.com/sapio) بروید.\n" +
+            "۲. در بخش «پلن‌ها و قیمت» پلن مناسب را انتخاب کنید.\n" +
+            "۳. پرداخت را کامل کنید.\n" +
+            "۴. با همان حساب تحلیل‌اپ وارد ساپیو شوید.\n" +
+            TahlilAppPurchase.PlansLine,
+            [TahlilAppPurchase.PlansUrl, "/profile"])
     ];
 
     /// <summary>The starter chips of the panel, in order.</summary>

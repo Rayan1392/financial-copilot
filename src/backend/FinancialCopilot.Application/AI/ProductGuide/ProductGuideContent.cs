@@ -11,7 +11,7 @@ namespace FinancialCopilot.Application.AI.ProductGuide;
 public static class ProductGuideContent
 {
     /// <summary>Changes when the hand-written content changes; shown in logs and the API response.</summary>
-    public const string Version = "2026-12-12";
+    public const string Version = "2026-12-14";
 
     public const string Title = "راهنمای ساپیو";
 
@@ -148,7 +148,7 @@ public static class ProductGuideContent
                 "در تلگرام، ربات ساپیو \u2066@financialcopilot_bot\u2069 را باز کنید و دکمهٔ «Open App» یا دکمهٔ «باز کردن ساپیو» کنار کادر پیام را بزنید.",
                 "اگر تلگرام وصل باشد، ساپیو خودکار وارد حساب شما می‌شود. اگر وصل نباشد، با ایمیل و گذرواژه وارد شوید و «وصل کردن این تلگرام» را بزنید تا دفعهٔ بعد خودکار وارد شوید.",
                 "اگر پیام «اطلاعات ورود تلگرام منقضی شده است» آمد، ساپیو را ببندید و دوباره از دکمهٔ «Open App» باز کنید.",
-                "خرید اشتراک و اعتبار داخل تلگرام انجام نمی‌شود؛ از تحلیل‌اپ بخرید."
+                TahlilAppPurchase.NotHere
             ],
             gate: ProductGuideSectionGate.TelegramMiniApp),
 
@@ -173,17 +173,17 @@ public static class ProductGuideContent
                 "در بله، بازوی ساپیو \u2066@SapioBot\u2069 را باز کنید و دکمهٔ «باز کردن ساپیو» را بزنید.",
                 "اگر بله وصل باشد، ساپیو خودکار وارد حساب شما می‌شود. اگر وصل نباشد، با ایمیل و گذرواژه وارد شوید و «وصل کردن این بله» را بزنید.",
                 "اگر پیام «نسخهٔ بله را به‌روز کنید» آمد، بله را از فروشگاه برنامه به‌روز کنید.",
-                "خرید اشتراک و اعتبار داخل بله انجام نمی‌شود؛ از تحلیل‌اپ بخرید."
+                TahlilAppPurchase.NotHere
             ],
             gate: ProductGuideSectionGate.BaleMiniApp),
 
         new("credit", "اعتبار و اشتراک",
-            "هر پاسخ بسته به نوعش اعتبار هوش مصنوعی مصرف می‌کند. پاسخ‌های این راهنما رایگان‌اند.",
-            [new("پروفایل حساب", "/profile")],
+            "هر پاسخ بسته به نوعش اعتبار هوش مصنوعی مصرف می‌کند. پاسخ‌های این راهنما رایگان‌اند. اشتراک و اعتبار را از صفحهٔ ساپیو در سایت تحلیل‌اپ بخرید.",
+            [new(TahlilAppPurchase.PlansLabel, TahlilAppPurchase.PlansUrl), new("پروفایل حساب", "/profile")],
             [
-                "اعتبار باقی‌مانده در منوی حساب، کنار «اعتبار هوش مصنوعی» دیده می‌شود.",
-                "اشتراک و خریدها در «پروفایل حساب» هستند.",
-                "خرید اشتراک و اعتبار از طریق تحلیل‌اپ انجام می‌شود."
+                .. TahlilAppPurchase.PurchaseSteps,
+                TahlilAppPurchase.PlansLine,
+                "اعتبار باقی‌مانده در منوی حساب، کنار «اعتبار هوش مصنوعی» دیده می‌شود؛ پلن فعلی و سابقهٔ خریدها در «پروفایل حساب» است، ولی خرید از آنجا انجام نمی‌شود."
             ]),
 
         new("support", "پیام‌ها و پشتیبانی",

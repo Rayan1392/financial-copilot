@@ -192,7 +192,7 @@ public sealed class TelegramMiniApp200Tests
         Assert.DoesNotContain(off.Sections, section => section.Id == "telegram-mini-app");
         var section = Assert.Single(on.Sections, section => section.Id == "telegram-mini-app");
         Assert.All(section.Places, place => Assert.True(ProductGuideRoutes.IsKnown(place.Path)));
-        Assert.Contains(section.Steps, step => step.Contains("تحلیل‌اپ بخرید", StringComparison.Ordinal));
+        Assert.Contains(TahlilAppPurchase.NotHere, section.Steps);
     }
 
     [Fact]

@@ -29,7 +29,7 @@ M
 ## References
 
 - `specs/204-sapio-data-mcp/design-proposal.md` §10 (internal face), OQ-512, OQ-513.
-- `specs/199-technical-analysis/phase-1-overview-screener/tasks.md` slice F.
+- `specs/199-technical-analysis/phase-1-overview-screener/tasks.md` slice F (Gate B package PR 167, same text as agreed 2026-12-14).
 - `src/backend/FinancialCopilot.Application/Scanner/ScannerPlanContracts.cs` (`ScannerQueryPlan`, `ScannerCondition`).
 - `src/backend/FinancialCopilot.Domain/Financial/MarketFilters/` (`FilterLanguage`, `FilterExpressionParser`, `FilterEvaluator`).
 - `src/backend/FinancialCopilot.Application/FinancialData/Technical/Bars/AdjustedBarContracts.cs` (`IAdjustedBarStore`).

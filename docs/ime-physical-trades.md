@@ -120,6 +120,9 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
 | PUT/DELETE | `producers/{id}/mapping` `{companyId}` | Map / disable; re-links the producer's trades |
 | POST | `producers/{id}/conflict-review` `{decision: SameProducer|DifferentProducer, note}` | Settle a name conflict |
 | GET | `coverage` | «پوشش داده» tab |
+| GET | `preview?yearMonth=` | Slice B: every mapped company's month (spot, export, forward), estimate and Codal error; default current month |
+| GET | `preview/{companyId}?yearMonth=` | One company: comparisons with the previous month and the same month last year, history |
+| POST | `monthly-sales/rebuild` | Rebuild `ImeCompanyMonthlySales` from all stored trades → `{months}` |
 
 ## Runbook after deploy
 
@@ -142,3 +145,26 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
 3. «خواندن دستی» «صادراتی» for the current month up to today (the schedule then keeps it current).
 4. «بک‌فیل ماهانه» with «صادراتی» once the physical run has finished.
 5. New producer codes appear (cement, bitumen…); map them in «تأیید گروهی» / «تولیدکنندگان».
+
+## Monthly aggregate and sales estimate (Slice B)
+
+`ImeCompanyMonthlySales` holds one row per company, Shamsi month and group: «Spot» (physical cash/credit), «Forward»
+(سلف), «Export», «Other». It is rewritten for the imported months after every import that inserted rows and for the
+touched companies after a mapping change; a failure there is logged on the import (`projectionError`) and does not fail
+the import. Values are `ValueThousandRial`; matching rows («مچینگ») count and are also summed apart.
+
+The estimate (`ImeSalesPreviewCalculator`, options section `ImeSalesPreview`):
+
+- Share of a past month = (spot + export) ÷ Codal sales of that month. The last 6 months with both, within 12 months
+  before the target, are used; at least 3 are needed and the largest share ÷ smallest must be ≤ 1.6.
+- During the month the value is projected: month-to-date × previous month's market trading days ÷ elapsed trading days,
+  only after 5 trading days. A closed month uses its value as it is.
+- Estimate = projected ÷ median share; range = projected ÷ largest … projected ÷ smallest share.
+- No estimate, with the reason shown, when there is no IME sale, too few days, too few months, or the share is unstable.
+- `ImeSalesPreview__Enabled` gates the user surfaces of Slice C and stays off; the admin tab works regardless.
+
+### After the Slice B deploy
+
+1. Migration `Feature205ImeMonthlySales` creates `ImeCompanyMonthlySales` (empty).
+2. `/admin/data/ime` → «پیش‌نمایش فروش» → «بازسازی جمع ماهانه» once (fills it from stored trades).
+3. Open a closed month (e.g. ۱۴۰۵/۰۸) and look at the «خطا» column for the large companies; then the current month.

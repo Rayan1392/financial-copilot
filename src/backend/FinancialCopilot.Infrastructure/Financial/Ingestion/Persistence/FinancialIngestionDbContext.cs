@@ -264,6 +264,7 @@ public sealed class FinancialIngestionDbContext(DbContextOptions<FinancialIngest
     public DbSet<ImeProducerReviewRow> ImeProducerReviews => Set<ImeProducerReviewRow>();
     public DbSet<ImeBackfillRunRow> ImeBackfillRuns => Set<ImeBackfillRunRow>();
     public DbSet<ImeBackfillMonthRow> ImeBackfillMonths => Set<ImeBackfillMonthRow>();
+    public DbSet<ImeCompanyMonthlySalesRow> ImeCompanyMonthlySales => Set<ImeCompanyMonthlySalesRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

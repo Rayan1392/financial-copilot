@@ -55,10 +55,18 @@ thread; same importer, mapping and admin page as Slice A.
 
 ### Slice B — monthly aggregate and estimate
 
-- [ ] B1 Domain `ImeMonthlySales` value object and `ImeSalesPreviewCalculator` (pure): MTD same-trading-days comparison (FR-7), calibration share, projection, estimate range and "no estimate" reasons (FR-8); thresholds from `ImeSalesPreview` options.
-- [ ] B2 Migration `Feature205ImeMonthlySales` + `ImeMonthlySalesProjector` recomputing affected `(company, month)` rows after import/re-resolution (idempotent upsert).
-- [ ] B3 `IImeSalesPreviewQuery` (Application) + EF reader joining `ImeCompanyMonthlySales` with Codal monthly sales (existing monthly reader used by `MonthlyActivityTrendQueryUseCase`) → `ImeSalesPreviewResult` (plain DTO).
-- [ ] B4 Admin check endpoint `GET /api/v1/admin/ime/preview/{symbol}` to compare with Codal before the user surfaces go live.
+- [x] B1 Domain `ImeSalesPreviewCalculator` (pure, `Domain/Financial/Ime/ImeSalesPreview.cs`): MTD same-trading-days comparison (FR-7), calibration share, projection, estimate range and "no estimate" reasons (FR-8); thresholds from `ImeSalesPreview` options. Aggregation of trades into groups (spot / forward / export) is `ImeMonthlySalesAggregator` in Application.
+- [x] B2 Migration `Feature205ImeMonthlySales` (table `ImeCompanyMonthlySales`, key company + month + group) + `EfCoreImeMonthlySalesProjector` recomputing affected months after an import and affected companies after a mapping change (replace in one transaction; idempotent). Admin `POST monthly-sales/rebuild` rebuilds everything once after deploy.
+- [x] B3 `ImeSalesPreviewQuery` (Application) + `EfCoreImeSalesPreviewReader` joining `ImeCompanyMonthlySales` with Codal monthly sales (`CompanyMonthlyActivityTrendSnapshots.MonthlySalesAmount`, the snapshot `MonthlyActivityTrendQueryUseCase` reads) → plain records.
+- [x] B4 Admin check endpoints `GET /api/v1/admin/ime/preview?yearMonth=` (all mapped companies, with the estimate error against Codal when Codal is out) and `GET /api/v1/admin/ime/preview/{companyId}?yearMonth=`, plus tab «پیش‌نمایش فروش» in `/admin/data/ime`.
+
+Deviations in Slice B (to confirm at review):
+
+- B4 takes the company id, not the symbol: the admin tab opens a row it already lists, and a symbol can name several company rows.
+- The projection uses market trading days (days with any sold physical trade), not the company's own trading days, so a company that sold on few days is not over-projected.
+- Rows flagged «قیمت × مقدار ≠ جمع» count in the value (Slice A keeps them; the flag stays visible in the producer page).
+- Export value counts in the share and the estimate together with spot; forward (سلف) is shown apart and left out (FR-7).
+- The admin tab was added (not in the plan) so the owner can compare the estimate with Codal before Slice C.
 
 ### Slice C — user surfaces
 

@@ -12,6 +12,7 @@ public sealed class ImportImeTradesUseCase(
     IImeTradeSource source,
     IImeTradeStore store,
     IImeProducerRepository producers,
+    IImeMonthlySalesProjector monthlySales,
     TimeProvider timeProvider)
 {
     /// <summary>The longest range one call may ask for (a Shamsi month is at most 31 days).</summary>
@@ -60,12 +61,32 @@ public sealed class ImportImeTradesUseCase(
         {
             var counts = await StoreRowsAsync(market, requestId, range, fetch.Rows, cancellationToken);
             await store.CompleteRequestAsync(requestId, fetch, ImeImportStatus.Succeeded, counts, null, timeProvider.GetUtcNow(), CancellationToken.None);
-            return new ImeImportResult(requestId, market, kind, range, ImeImportStatus.Succeeded, counts, null);
+            return new ImeImportResult(requestId, market, kind, range, ImeImportStatus.Succeeded, counts, null)
+            {
+                ProjectionError = counts.RowsInserted > 0 ? await ProjectAsync(range, cancellationToken) : null
+            };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await store.CompleteRequestAsync(requestId, fetch, ImeImportStatus.Failed, empty, exception.Message, timeProvider.GetUtcNow(), CancellationToken.None);
             return new ImeImportResult(requestId, market, kind, range, ImeImportStatus.Failed, empty, exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Refreshes the monthly aggregate of the months the import touched. The trades are already stored, so a failure
+    /// here is reported on the result (the next import or an admin rebuild repairs it), never turned into a failed import.
+    /// </summary>
+    private async Task<string?> ProjectAsync(ImeDateRange range, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await monthlySales.RecomputeMonthsAsync(range, cancellationToken);
+            return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return exception.Message;
         }
     }
 

@@ -73,7 +73,7 @@ Status: **Gate B approved by the owner 2026-12-14 19:42 UTC** (card «Approve wi
 - [~] D5. Left for later: the «آخرین» basis switch and the live-price line of the mockup (snapshots hold Close only), snapshot backfill for past dates.
 
 ### E. Guide
-- [ ] E1. Public guide page (method, labels, coverage rule, limits, disclaimer); link from every surface.
+- [x] E1. Public guide page (method, labels, coverage rule, limits, disclaimer); link from every surface. `/technical-guide` (content `src/lib/technical-guide/content.ts`), linked from the card's disclaimer; noindex and kept out of the sitemap/llms/help corpus until slice I.
 
 ### F. Scanner contract change (with Feature 204 phase 3)
 

@@ -17,15 +17,21 @@ Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) a
 ## Slices (one PR each, in order; switches stay off until slice I)
 
 ### A. Engine (domain, no I/O)
-- [ ] A1. `TechnicalSeries` (daily, weekly from daily) with validity per bar from flags; basis close/last.
-- [ ] A2. 15 MA votes, 11 oscillator votes with TradingView parameters and vote rules; warm-up and converging marks.
-- [ ] A3. Engine indicators ATR, MFI, OBV, Bollinger (+ bandwidth), RVOL, Supertrend.
-- [ ] A4. Rating (group means, summary, labels) and coverage rule (OQ-487, config).
-- [ ] A5. Pivots (5 kinds, weekly/monthly periods; daily greyed outside tomorrow's band).
-- [ ] A6. MA crossover detector: occurred/confirmed (OQ-488 config), distance %.
+- [x] A1. `TechnicalSeries` (daily, weekly from daily) with validity per bar from flags; basis close/last. (`Domain/.../Technical/Engine/TechnicalSeries.cs`; a bar without O/H/L uses its close and keeps its defect flag; B7 decides ok/degraded/unreliable per vote window.)
+- [x] A2. 15 MA votes, 11 oscillator votes with TradingView parameters and vote rules; warm-up and converging marks. (`RatingEngine`; `Ta` primitives with Pine semantics, EMA/RMA seeded with the SMA.)
+- [x] A3. Engine indicators ATR, MFI, OBV, Bollinger (+ bandwidth), RVOL, Supertrend. (`EngineIndicators`)
+- [x] A4. Rating (group means, summary, labels) and coverage rule (OQ-487, config `RatingSettings.GaugeCoverageShare` 0.8).
+- [~] A5. Pivots (5 kinds, weekly/monthly periods; daily greyed outside tomorrow's band). Levels done (`Pivots`, Shamsi months); greying daily pivots by tomorrow's band is done with the card (D2).
+- [x] A6. MA crossover detector: occurred/confirmed (OQ-488 config), distance %. (`MaCrossovers`, periods 2–250, standard pairs incl. golden cross.)
 - [ ] A7. Golden reference set: offline-computed values for ~20 symbols × all indicators (fixture files), plus the owner's
       TradingView screenshots compared in a report. Replace `TechnicalRatingVotes.MinimumBars` estimates with the
       engine's real warm-up.
+      [~] 2026-12-14: independent Python reference `tests/fixtures/technical-engine/reference.py` → `golden.json`
+      (synthetic 420-bar series with limit, flat and zero-volume days; all 26 votes and values, ATR, MFI, OBV, Bollinger at
+      12 bars; `TechnicalEngine199Tests`, 1e-6 relative). `MinimumBars` now equals the engine's warm-up (test): Stochastic
+      18, Ichimoku 52 (values as of the bar, not displaced), Stochastic RSI and Bull Bear Power 50 (trend SMA 50).
+      Assumptions to check against the owner's TradingView screenshots: CCI on the typical price (hlc3), trend filter =
+      close vs SMA 50, Ichimoku not displaced. Left: real-symbol fixtures (needs prod bars) and the screenshot report.
 
 ### B. Inputs
 - [ ] B1. Engine input reader over the adjusted-bar store; confirmed InsCode links joined (old code first, factor

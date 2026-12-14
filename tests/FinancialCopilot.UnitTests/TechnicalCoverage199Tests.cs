@@ -38,12 +38,12 @@ public sealed class TechnicalCoverage199Tests
     {
         var full = TechnicalRatingVotes.Count(TradingDays(250), hasVolume: true);
         Assert.Equal(26, full.Daily);
-        // 250 trading days are 50 weeks: SMA/EMA 100 and 200, Ichimoku (77) are missing weekly.
+        // 250 trading days are 50 weeks: SMA/EMA 100 and 200, Ichimoku (52) are missing weekly.
         Assert.Equal(["SMA100", "SMA200", "EMA100", "EMA200", "Ichimoku9-26-52"], full.WeeklyMissing);
 
         var shortHistory = TechnicalRatingVotes.Count(TradingDays(60), hasVolume: true);
         Assert.Contains("SMA100", shortHistory.DailyMissing);
-        Assert.Contains("Ichimoku9-26-52", shortHistory.DailyMissing);
+        Assert.DoesNotContain("Ichimoku9-26-52", shortHistory.DailyMissing); // needs 52 bars (not displaced)
         Assert.DoesNotContain("SMA50", shortHistory.DailyMissing);
 
         // Open/high/low only on the last 20 bars: high/low votes needing more are missing, close votes are not.

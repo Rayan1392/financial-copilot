@@ -124,6 +124,10 @@ public static class CapabilityExecutionRoutes
     public const string ImeSalesPreview = "ime_sales_preview";
     // Feature 199 phase 1 D4: the technical overview card of one symbol from stored snapshots (V2, gate routed).
     public const string TechnicalOverview = "technical_overview";
+    // Feature 199 phase 1 G2: a technical screen of the eligible universe from stored snapshots (V2, gate routed).
+    public const string TechnicalScreen = "technical_screen";
+    // Feature 199 phase 1 H: «رادار تکنیکال بازار», today's counts per signal family (V2, gate routed).
+    public const string TechnicalRadar = "technical_radar";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -134,7 +138,7 @@ public static class CapabilityExecutionRoutes
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
         OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, OptionUnderlyings, OptionHedge, OptionSelection, ProductionSalesTrend,
         FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers,
-        GreenValueMajorHolderBuyers, FundCategoryList, GreenValuationRanking, ImeSalesPreview, TechnicalOverview
+        GreenValueMajorHolderBuyers, FundCategoryList, GreenValuationRanking, ImeSalesPreview, TechnicalOverview, TechnicalScreen, TechnicalRadar
     };
 }
 
@@ -477,6 +481,19 @@ public static class InitialConversationalCapabilityCatalog
             [Example("en", "technical analysis of فولاد"), Example("fa", "وضعیت تکنیکال فولاد")],
             [Slot("symbol", "symbol", true)], [], false)
             with { GateRoutedOnly = true, RewriteHints = ["تحلیل یا وضعیت تکنیکال X", "پیوت X"] },
+        // Feature 199 phase 1 G2: «سهم‌های با RSI زیر ۳۰», «تقاطع طلایی امروز», «سهم‌های بالای میانگین ۲۰۰ روزه»; gate
+        // routed only, behind TechnicalAnalysis:ScreenerEnabled.
+        Definition(TechnicalScreenCapability.Code, CapabilityExecutionRoutes.TechnicalScreen, "list", "technical-screen",
+            [Alias("en", "technical screen of the market"), Alias("fa", "فیلتر تکنیکال بازار")],
+            [Example("en", "stocks with RSI below 30"), Example("fa", "سهم‌های با RSI زیر ۳۰")],
+            [], [], false)
+            with { GateRoutedOnly = true, RewriteHints = ["سهم‌های با RSI زیر ۳۰", "نمادهایی که تقاطع طلایی داشته‌اند"] },
+        // Feature 199 phase 1 H: «رادار تکنیکال بازار»; gate routed only, behind TechnicalAnalysis:RadarEnabled.
+        Definition(TechnicalRadarCapability.Code, CapabilityExecutionRoutes.TechnicalRadar, "summary", "technical-radar",
+            [Alias("en", "technical market radar"), Alias("fa", "رادار تکنیکال بازار")],
+            [Example("en", "technical radar"), Example("fa", "رادار تکنیکال بازار")],
+            [], [], false)
+            with { GateRoutedOnly = true, RewriteHints = ["رادار تکنیکال بازار"] },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -540,6 +557,8 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.MajorShareholders => ["canonical_company_identity", "tsetmc_major_shareholder_snapshots"],
         CapabilityExecutionRoutes.ImeSalesPreview => ["canonical_company_identity", "ime_company_monthly_sales", "codal_monthly_sales"],
         CapabilityExecutionRoutes.TechnicalOverview => ["technical_daily_snapshots", "technical_signals", "adjusted_daily_bars"],
+        CapabilityExecutionRoutes.TechnicalScreen => ["technical_daily_snapshots", "technical_signals"],
+        CapabilityExecutionRoutes.TechnicalRadar => ["technical_daily_snapshots", "technical_signals"],
         CapabilityExecutionRoutes.ShareholderHoldings => ["tsetmc_major_shareholder_snapshots"],
         CapabilityExecutionRoutes.GreenValueFundBuyers => ["cyclicalwaves_v2_gauge_snapshots", "canonical_trade_prices", "fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.FundCategoryList => ["fund_classifications", "canonical_trade_prices"],

@@ -85,6 +85,13 @@ Agreed with the F204 thread on 2026-12-14. F204's part is `specs/204-sapio-data-
 - The `TA_*` registry is owned by F199. `FilterLanguage` derives its `ta.*` names from it, so there is one list. Phase 1 allows only lag `[n]` on snapshot fields; windows over them come after the snapshot history backfill (C2) is verified. A missing snapshot gives `missing_data`, never 0. Crossovers are expressed only as `SignalCondition`.
 - Expressions read adjusted bars from `IAdjustedBarStore` by default; raw bars are available on request. For a past as-of day the series is rescaled so the as-of bar equals its raw value. `value` (rials) is never adjusted.
 - F199 owns the shared explain-why shape (term, value, unit, passed). F204 maps the evaluator's explain terms into it.
+- [x] F0. Own engine first (card 2026-12-14, recommended option; owner answer pending): `TechnicalScreenQuery` over stored
+  daily/weekly snapshots and crossings (`Application/FinancialData/Technical/Screen`). Typed conditions: rating per gauge
+  (needle required, OQ-487), RSI14 level, MACD cross (vote change between stored snapshots), MA crossings (stored signals,
+  window 1–20 bars, confirmed-only option), price above/below and near a standard SMA/EMA; AND of ≤ 4 conditions; daily +
+  weekly = multi-timeframe; optional symbol scope (watchlist); ineligible rows left out and counted (rule 6); order =
+  youngest event, summary rating, symbol (FR-5). Reader `EfCoreTechnicalScreenReader` (close basis, current rows).
+  F1–F6 below (scanner contract, combined with fundamentals, AC-6) follow after F204 PR 179.
 - [ ] F1. Verify how the metric registry can carry timeframe/basis/period parameters; register `TA_*` codes.
 - [ ] F2. `SignalCondition` kind in the plan, validator, parser output schema and executor (MA crossover types).
 - [ ] F3. `ExpressionCondition` (F204) in the same plan change; shared explain-why.
@@ -93,16 +100,26 @@ Agreed with the F204 thread on 2026-12-14. F204's part is `specs/204-sapio-data-
 - [ ] F6. Regression: every 007/008/094 test and the saved plans give identical results.
 
 ### G. Ready filters and chat
-- [ ] G1. 094 catalog entries (rating, RSI levels, MACD cross, golden/death cross, above/below MA200, near MA).
-- [ ] G2. Fixed phrasings in the parser; Semantic Intent Layer mapping when on (F196).
+- [x] G1. 094 catalog entries (rating, RSI levels, MACD cross, golden/death cross, above/below MA200, near MA). 12 `TA_*`
+  ready filters (`TechnicalReadyFilters`, ExecutionKind `TechnicalSnapshot`), listed only while
+  `TechnicalAnalysis__ScreenerEnabled` is on (compose `TECHNICAL_SCREENER_ENABLED`, default false); the "RSI / MACD" unsupported
+  entry becomes "Ichimoku / Stochastic / CCI alone" then. Industry/instrument scopes rejected for now. Billing = the 094 tariff.
+- [~] G2. Fixed phrasings (`TechnicalScreenIntentRules`, gate-routed capability `technical_screen`, 2 credits per OQ-478, web
+  list card + Telegram text). Left: Semantic Intent Layer mapping (F196, off) and the «چه بپرسم؟» questions + product-guide
+  topic, which go with slice I (public content at launch).
 
 ### H. Technical market radar (minimal)
-- [ ] H1. Daily counts per phase-1 family from `TechnicalSignals`, each opening its list; anomaly note.
-- [ ] H2. Web page and Telegram entry.
+- [x] H1. Daily counts per phase-1 family from `TechnicalSignals`, each opening its list; anomaly note. `TechnicalMarketRadarQuery`:
+  12 families (golden/death cross, price × SMA200/SMA50 up/down, MACD cross up/down, RSI < 30 / > 70, rating strong
+  positive/negative) on eligible rows of the newest date; each family's question is read by the G2 rules as the same
+  conditions (test). Anomaly note for crossing families: ≥ 10 and ≥ 2 × the mean of the previous 20 market dates.
+- [x] H2. Web page and Telegram entry. Shipped as a chat answer «رادار تکنیکال بازار» (capability `technical_radar`, free,
+  `TechnicalAnalysis__RadarEnabled` / compose `TECHNICAL_RADAR_ENABLED`, default false): web card with one tile per
+  family (tap = its list) and a Telegram/Bale text. Deviation: no separate web page; the chat card is the web surface.
 
 ### I. Launch
-- [ ] I1. Switches `TechnicalAnalysis__OverviewEnabled`, `__ScreenerEnabled`, `__RadarEnabled`; credits (OQ-478).
-- [ ] I2. CHANGELOG lines (Persian) when the owner turns them on; `docs/` page; handoff §4.
+- [x] I1. Switches `TechnicalAnalysis__OverviewEnabled`, `__ScreenerEnabled`, `__RadarEnabled`; credits (OQ-478). All three in compose and `.env.example`, default false; card 1, screen 2 (empty free), radar free.
+- [~] I2. CHANGELOG lines (Persian) when the owner turns them on; `docs/` page; handoff §4. Runbook `docs/technical-analysis.md` and the handoff switch rows done; CHANGELOG lines held until the switches go on; «چه بپرسم؟» questions, product-guide topic and `/technical-guide` in the sitemap/llms/help corpus go with the launch.
 
 ## Tests
 

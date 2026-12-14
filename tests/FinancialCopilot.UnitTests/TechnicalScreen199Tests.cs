@@ -1,0 +1,337 @@
+using Microsoft.EntityFrameworkCore;
+using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.FinancialData.ProfessionalScanners;
+using FinancialCopilot.Application.FinancialData.Technical.Engine;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
+using FinancialCopilot.Application.FinancialData.Technical.Screen;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
+
+namespace FinancialCopilot.UnitTests;
+
+/// <summary>Feature 199 phase 1 F/G: the technical screen over stored snapshots, its chat phrasings and ready filters.</summary>
+public sealed class TechnicalScreen199Tests
+{
+    private static readonly DateOnly D0 = new(2026, 12, 14);
+    private static readonly DateOnly D1 = new(2026, 12, 13);
+    private static readonly DateOnly D2 = new(2026, 12, 10);
+
+    [Fact]
+    public async Task Every_condition_must_hold_and_ineligible_rows_are_left_out_but_counted()
+    {
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, rsi: 25, summary: 0.6, sma200: 4);
+        reader.Add(2, "ب", D0, rsi: 25, summary: 0.2, sma200: -3);
+        reader.Add(3, "پ", D0, rsi: 45, summary: 0.6, sma200: 4);
+        reader.Add(4, "ت", D0, rsi: 20, summary: 0.7, sma200: 1, eligible: false);
+        var query = new TechnicalScreenQuery(reader);
+
+        var result = await query.ExecuteAsync(new TechnicalScreenRequest(
+            [new RsiCondition(TechnicalTimeframe.Daily, 30, Below: true), new MaPositionCondition(TechnicalTimeframe.Daily, "SMA200", Above: true)]),
+            CancellationToken.None);
+
+        Assert.Equal(TechnicalScreenStatus.Ready, result.Status);
+        Assert.Equal(D0, result.AsOf);
+        var row = Assert.Single(result.Rows);
+        Assert.Equal("الف", row.Symbol);
+        Assert.Equal(2, row.Explanations.Count);
+        Assert.Contains("RSI", row.Explanations[0]);
+        Assert.Contains("میانگین ساده ۲۰۰", row.Explanations[1]);
+        Assert.Equal(1, result.Ineligible);
+    }
+
+    [Fact]
+    public async Task Rows_of_an_older_date_and_gauges_without_needle_never_match()
+    {
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, summary: 0.8);
+        reader.Add(2, "ب", D1, summary: 0.8);
+        reader.Add(3, "پ", D0, summary: 0.8, needle: false);
+        var result = await new TechnicalScreenQuery(reader).ExecuteAsync(new TechnicalScreenRequest(
+            [new RatingCondition(TechnicalTimeframe.Daily, TechnicalGauge.Summary, Positive: true, StrongOnly: true)]), CancellationToken.None);
+
+        Assert.Equal(["الف"], result.Rows.Select(row => row.Symbol));
+    }
+
+    [Fact]
+    public async Task Crossings_are_found_inside_the_window_and_ordered_youngest_first_then_by_rating()
+    {
+        var reader = new FakeReader();
+        foreach (var date in new[] { D0, D1, D2 })
+        {
+            reader.Add(1, "الف", date, summary: 0.2);
+            reader.Add(2, "ب", date, summary: 0.9);
+            reader.Add(3, "پ", date, summary: 0.5);
+            reader.Add(4, "ت", date, summary: 0.5);
+        }
+
+        reader.Signals.Add(Cross(1, D0));
+        reader.Signals.Add(Cross(2, D1));
+        reader.Signals.Add(Cross(3, D0));
+        reader.Signals.Add(Cross(4, D2, failed: true));
+        var query = new TechnicalScreenQuery(reader);
+        var golden = new MaCrossCondition(TechnicalTimeframe.Daily, MaCrossCondition.GoldenCross, CrossDirection.Up, WithinBars: 3);
+
+        var first = await query.ExecuteAsync(new TechnicalScreenRequest([golden]), CancellationToken.None);
+        var second = await query.ExecuteAsync(new TechnicalScreenRequest([golden]), CancellationToken.None);
+
+        Assert.Equal(["پ", "الف", "ب"], first.Rows.Select(row => row.Symbol));
+        Assert.Equal(first.Rows.Select(row => row.InsCode), second.Rows.Select(row => row.InsCode));
+        Assert.Contains("تقاطع طلایی", first.Rows[0].Explanations[0]);
+
+        var today = await query.ExecuteAsync(new TechnicalScreenRequest([golden with { WithinBars = 1 }]), CancellationToken.None);
+        Assert.Equal(["پ", "الف"], today.Rows.Select(row => row.Symbol));
+    }
+
+    [Fact]
+    public async Task Macd_cross_is_a_change_of_the_macd_vote_between_two_stored_snapshots()
+    {
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, macd: VoteSignal.Positive);
+        reader.Add(1, "الف", D1, macd: VoteSignal.Negative);
+        reader.Add(2, "ب", D0, macd: VoteSignal.Positive);
+        reader.Add(2, "ب", D1, macd: VoteSignal.Positive);
+        var result = await new TechnicalScreenQuery(reader).ExecuteAsync(new TechnicalScreenRequest(
+            [new MacdCrossCondition(TechnicalTimeframe.Daily, CrossDirection.Up)]), CancellationToken.None);
+
+        Assert.Equal(["الف"], result.Rows.Select(row => row.Symbol));
+    }
+
+    [Fact]
+    public async Task Daily_and_weekly_conditions_return_only_symbols_meeting_both_and_watchlist_limits_the_scope()
+    {
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, sma200: 3);
+        reader.Add(1, "الف", D1, sma200: 2, timeframe: TechnicalTimeframe.Weekly);
+        reader.Add(2, "ب", D0, sma200: 3);
+        reader.Add(2, "ب", D1, sma200: -2, timeframe: TechnicalTimeframe.Weekly);
+        reader.Add(3, "پ", D0, sma200: 3);
+        reader.Add(3, "پ", D1, sma200: 5, timeframe: TechnicalTimeframe.Weekly);
+        var query = new TechnicalScreenQuery(reader);
+        TechnicalScreenCondition[] both =
+        [
+            new MaPositionCondition(TechnicalTimeframe.Daily, "SMA200", Above: true),
+            new MaPositionCondition(TechnicalTimeframe.Weekly, "SMA200", Above: true)
+        ];
+
+        Assert.Equal(["الف", "پ"], (await query.ExecuteAsync(new TechnicalScreenRequest(both), CancellationToken.None)).Rows.Select(row => row.Symbol));
+        var watch = await query.ExecuteAsync(new TechnicalScreenRequest(both, Symbols: ["پ", "ب"]), CancellationToken.None);
+        Assert.Equal(["پ"], watch.Rows.Select(row => row.Symbol));
+    }
+
+    [Fact]
+    public async Task Invalid_requests_and_an_empty_store_are_reported()
+    {
+        var query = new TechnicalScreenQuery(new FakeReader());
+        Assert.Equal(TechnicalScreenStatus.Invalid,
+            (await query.ExecuteAsync(new TechnicalScreenRequest([new NearMaCondition(TechnicalTimeframe.Daily, "SMA7", 2)]), CancellationToken.None)).Status);
+        Assert.Equal(TechnicalScreenStatus.Invalid, (await query.ExecuteAsync(new TechnicalScreenRequest([]), CancellationToken.None)).Status);
+        Assert.Equal(TechnicalScreenStatus.NoSnapshots,
+            (await query.ExecuteAsync(new TechnicalScreenRequest([new RsiCondition(TechnicalTimeframe.Daily, 30, true)]), CancellationToken.None)).Status);
+    }
+
+    [Theory]
+    [InlineData("سهم‌هایی که RSI زیر ۳۰ دارند", "RSI14_BELOW_30_DAILY")]
+    [InlineData("نمادهای اشباع خرید", "RSI14_ABOVE_70_DAILY")]
+    [InlineData("سهم‌های با تکنیکال مثبت قوی", "RATING_SUMMARY_POS_STRONG_DAILY")]
+    [InlineData("کدام سهم‌ها امروز تقاطع طلایی داشتند؟", "SMA50_X_SMA200_UP_1_DAILY")]
+    [InlineData("فهرست سهم‌هایی که دث کراس کردند", "SMA50_X_SMA200_DOWN_5_DAILY")]
+    [InlineData("سهم‌هایی که قیمتشان بالای میانگین ۲۰۰ روزه رفته", "PRICE_ABOVE_SMA200_DAILY")]
+    [InlineData("نمادهای زیر میانگین ۵۰ روزه", "PRICE_BELOW_SMA50_DAILY")]
+    [InlineData("سهم‌های نزدیک میانگین ۲۰۰ روزه با فاصله ۳ درصد", "NEAR_SMA200_3_DAILY")]
+    [InlineData("سهم‌هایی که در ۱۰ روز اخیر از میانگین ۵۰ روزه عبور کردند", "PRICE_X_SMA50_UP_10_DAILY")]
+    [InlineData("سهم‌های با کراس صعودی MACD هفتگی", "MACD_CROSS_UP_5_WEEKLY")]
+    [InlineData("نمادهای با نوسانگر منفی", "RATING_OSCILLATORS_NEG_DAILY")]
+    public void Fixed_phrasings_map_to_typed_conditions(string message, string code)
+    {
+        var ask = TechnicalScreenIntentRules.TryMatch(message);
+        Assert.NotNull(ask);
+        Assert.Equal(code, Assert.Single(ask.Conditions).Code);
+        Assert.False(ask.Watchlist);
+    }
+
+    [Fact]
+    public void Both_timeframes_and_the_watchlist_are_read_from_the_message()
+    {
+        var ask = TechnicalScreenIntentRules.TryMatch("سهم‌های واچ‌لیست من که روزانه و هفتگی بالای میانگین ۲۰۰ هستند");
+        Assert.NotNull(ask);
+        Assert.True(ask.Watchlist);
+        Assert.Equal(["PRICE_ABOVE_SMA200_DAILY", "PRICE_ABOVE_SMA200_WEEKLY"], ask.Conditions.Select(c => c.Code));
+    }
+
+    [Theory]
+    [InlineData("تحلیل تکنیکال فولاد")]
+    [InlineData("RSI فولاد چنده؟")]
+    [InlineData("سهم‌های با RSI")]
+    [InlineData("سهم‌های بالای میانگین ۷ روزه")]
+    [InlineData("سهم‌های با P/E زیر ۵")]
+    public void Vague_or_single_symbol_questions_keep_their_route(string message) =>
+        Assert.Null(TechnicalScreenIntentRules.TryMatch(message));
+
+    [Fact]
+    public void Technical_ready_filters_are_listed_only_when_the_switch_is_on()
+    {
+        var off = new GovernedProfessionalFilterCatalog();
+        var on = new GovernedProfessionalFilterCatalog(technicalFiltersEnabled: true);
+
+        Assert.DoesNotContain(off.List(new(PageSize: 100)).Items, item => item.Code.StartsWith("TA_", StringComparison.Ordinal));
+        Assert.Contains(off.List(new()).UnsupportedFilters, item => item.RequestedFilter.Contains("RSI"));
+        var page = on.List(new(ProfessionalFilterCategory.Technical, PageSize: 100));
+        Assert.Equal(TechnicalReadyFilters.Definitions.Count, page.Items.Count(item => item.ExecutionKind == ProfessionalFilterExecutionKind.TechnicalSnapshot));
+        Assert.DoesNotContain(page.UnsupportedFilters, item => item.RequestedFilter.Contains("RSI"));
+        Assert.Equal("TA_GOLDEN_CROSS", on.ResolveAlias("گلدن کراس").Definition?.Code);
+
+        foreach (var definition in TechnicalReadyFilters.Definitions)
+        {
+            var conditions = TechnicalReadyFilters.Conditions(definition.Code, on.ValidateParameters(definition, null));
+            Assert.Null(TechnicalScreenQuery.Validate(new TechnicalScreenRequest(conditions)));
+        }
+    }
+
+    [Fact]
+    public void Card_text_lists_rows_reasons_and_the_disclaimer()
+    {
+        var card = new TechnicalScreenCard("فیلتر تکنیکال بازار", D0, "Market", ["RSI روزانه زیر ۳۰"],
+            [new TechnicalScreenRow("الف", "شرکت الف", 1, D0, "Positive", 0.3, ["RSI روزانه ۲۵ (زیر ۳۰)"])], 1, 2, TechnicalScreenQuery.Disclaimer);
+
+        var text = TechnicalScreenTextComposer.Compose(card);
+
+        Assert.Contains("۱. الف — خلاصه: مثبت", text);
+        Assert.Contains("RSI روزانه ۲۵", text);
+        Assert.Contains("۲ نماد کم‌معامله", text);
+        Assert.EndsWith(TechnicalScreenQuery.Disclaimer, text);
+    }
+
+    [Fact]
+    public async Task Ef_reader_returns_current_close_rows_of_the_newest_dates_and_their_crossings()
+    {
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.FinancialIngestionDbContext(
+            new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence.FinancialIngestionDbContext>()
+                .UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var fake = new FakeReader();
+        fake.Add(7, "الف", D0, rsi: 25);
+        var payload = (await fake.ListSnapshotsAsync(TechnicalTimeframe.Daily, [D0], CancellationToken.None))[0].Payload.ToJson();
+        var at = DateTimeOffset.UnixEpoch;
+        foreach (var (date, superseded) in new[] { (D0, (DateTimeOffset?)null), (D1, null), (D2, null), (D0, at) })
+            db.TechnicalDailySnapshots.Add(new() { Id = Guid.NewGuid(), InsCode = 7, TradingDate = date, Timeframe = "Daily", Basis = "Close",
+                AlgorithmVersion = "199.1.0", DataVersion = "v", Generation = superseded is null ? 2 : 1, Eligible = true, PayloadJson = payload,
+                CreatedAt = at, SupersededAt = superseded });
+        db.TechnicalSignals.Add(new() { Id = Guid.NewGuid(), InsCode = 7, Timeframe = "Daily", Basis = "Close", SignalType = MaCrossCondition.GoldenCross,
+            Direction = "Up", OccurredOn = D1, AlgorithmVersion = "199.1.0", CreatedAt = at });
+        db.TradingInstruments.Add(new() { InstrumentCode = 7, Symbol = "فولاد", Name = "فولاد مبارکه", IsActive = true });
+        await db.SaveChangesAsync();
+        var reader = new FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalScreenReader(db);
+
+        Assert.Equal([D0, D1], await reader.ListDatesAsync(TechnicalTimeframe.Daily, 2, CancellationToken.None));
+        var rows = await reader.ListSnapshotsAsync(TechnicalTimeframe.Daily, [D0], CancellationToken.None);
+        Assert.Equal(25, Assert.Single(rows).Payload.Rating.Votes[0].Value);
+        Assert.Single(await reader.ListSignalsAsync([MaCrossCondition.GoldenCross], D2, CancellationToken.None));
+        Assert.Empty(await reader.ListSignalsAsync([MaCrossCondition.GoldenCross], D0, CancellationToken.None));
+        Assert.Equal("فولاد", (await reader.NamesAsync([7], CancellationToken.None))[7].Symbol);
+    }
+
+    [Fact]
+    public void Every_radar_question_is_read_by_the_screen_rules_as_the_same_conditions()
+    {
+        foreach (var family in TechnicalMarketRadarQuery.Families)
+        {
+            var ask = TechnicalScreenIntentRules.TryMatch(family.QuestionFa);
+            Assert.True(ask is not null, family.QuestionFa);
+            Assert.Equal(family.Conditions.Select(c => c.Code), ask!.Conditions.Select(c => c.Code));
+        }
+    }
+
+    [Fact]
+    public async Task Radar_counts_eligible_symbols_per_family_and_flags_an_unusual_day()
+    {
+        var reader = new FakeReader();
+        var dates = Enumerable.Range(0, 21).Select(i => D0.AddDays(-i)).ToList();
+        for (var code = 1; code <= 12; code++)
+        {
+            reader.Add(code, "س" + code, D0, rsi: code <= 3 ? 20 : 50, summary: 0.7, macd: VoteSignal.Positive, eligible: code != 12);
+            reader.Add(code, "س" + code, dates[1], macd: code <= 2 ? VoteSignal.Negative : VoteSignal.Positive);
+            reader.Signals.Add(Cross(code, D0));
+        }
+
+        reader.Signals.Add(Cross(1, dates[5]));
+        foreach (var date in dates.Skip(2))
+            reader.Add(99, "قدیمی", date);
+        var card = await new TechnicalMarketRadarQuery(reader).GetAsync(CancellationToken.None);
+
+        Assert.NotNull(card);
+        Assert.Equal(D0, card.AsOf);
+        Assert.Equal(11, card.Eligible);
+        var golden = card.Families.Single(f => f.Code == "GOLDEN_CROSS");
+        Assert.Equal(11, golden.Count);
+        Assert.NotNull(golden.AnomalyFa);
+        Assert.Equal(3, card.Families.Single(f => f.Code == "RSI_OVERSOLD").Count);
+        Assert.Equal(2, card.Families.Single(f => f.Code == "MACD_CROSS_UP").Count);
+        Assert.Equal(11, card.Families.Single(f => f.Code == "RATING_STRONG_POSITIVE").Count);
+        Assert.Null(card.Families.Single(f => f.Code == "RSI_OVERSOLD").AnomalyFa);
+        Assert.Contains("رادار تکنیکال بازار", TechnicalRadarTextComposer.Compose(card));
+        Assert.Null(await new TechnicalMarketRadarQuery(new FakeReader()).GetAsync(CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("رادار تکنیکال بازار", true)]
+    [InlineData("وضعیت تکنیکال بازار امروز", true)]
+    [InlineData("رادار بازار من", false)]
+    [InlineData("تکنیکال فولاد", false)]
+    public void Radar_phrases_need_the_technical_word(string message, bool matches) =>
+        Assert.Equal(matches, TechnicalRadarIntentRules.Matches(message));
+
+    private static TechnicalSignal Cross(long code, DateOnly on, bool failed = false) =>
+        new(code, TechnicalTimeframe.Daily, PriceBasis.Close, MaCrossCondition.GoldenCross, CrossDirection.Up, on, failed ? null : on, failed, 0.5);
+
+    private sealed class FakeReader : ITechnicalScreenReader
+    {
+        private readonly List<TechnicalScreenSnapshot> _snapshots = [];
+        private readonly Dictionary<long, string> _names = [];
+        public List<TechnicalSignal> Signals { get; } = [];
+
+        public void Add(long code, string symbol, DateOnly date, double? rsi = null, double? summary = null, double? sma200 = null,
+            bool eligible = true, bool needle = true, VoteSignal? macd = null, TechnicalTimeframe timeframe = TechnicalTimeframe.Daily)
+        {
+            _names[code] = symbol;
+            var label = summary switch
+            {
+                null => (RatingLabel?)null,
+                > 0.5 => RatingLabel.StrongPositive,
+                > 0.1 => RatingLabel.Positive,
+                _ => RatingLabel.Neutral
+            };
+            var group = new GroupRating(summary, label, 20, 26, 2, 4, 14, needle);
+            List<VoteResult> votes = [];
+            if (rsi is { } value)
+                votes.Add(new VoteResult(RsiCondition.VoteName, RatingVoteGroup.Oscillator, VoteSignal.Neutral, value, VoteState.Ok));
+            if (macd is { } signal)
+                votes.Add(new VoteResult(MacdCrossCondition.VoteName, RatingVoteGroup.Oscillator, signal, 1, VoteState.Ok));
+            var rating = new TechnicalRating(date, timeframe, PriceBasis.Close, group, group, group, votes);
+            var distances = new Dictionary<string, double?> { ["SMA200"] = sma200, ["SMA50"] = sma200 };
+            _snapshots.Add(new TechnicalScreenSnapshot(code, date, timeframe, eligible, 0,
+                new TechnicalSnapshotPayload(rating, null!, [], distances, [])));
+        }
+
+        public Task<IReadOnlyList<DateOnly>> ListDatesAsync(TechnicalTimeframe timeframe, int take, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<DateOnly>>(_snapshots.Where(s => s.Timeframe == timeframe).Select(s => s.TradingDate)
+                .Distinct().OrderDescending().Take(take).ToList());
+
+        public Task<IReadOnlyList<TechnicalScreenSnapshot>> ListSnapshotsAsync(
+            TechnicalTimeframe timeframe, IReadOnlyCollection<DateOnly> dates, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<TechnicalScreenSnapshot>>(
+                _snapshots.Where(s => s.Timeframe == timeframe && dates.Contains(s.TradingDate)).ToList());
+
+        public Task<IReadOnlyList<TechnicalSignal>> ListSignalsAsync(
+            IReadOnlyCollection<string> signalTypes, DateOnly since, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<TechnicalSignal>>(
+                Signals.Where(s => signalTypes.Contains(s.SignalType) && s.OccurredOn >= since).ToList());
+
+        public Task<IReadOnlyDictionary<long, TechnicalInstrumentRef>> NamesAsync(
+            IReadOnlyCollection<long> insCodes, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<long, TechnicalInstrumentRef>>(
+                insCodes.Where(_names.ContainsKey).ToDictionary(code => code, code => new TechnicalInstrumentRef(code, _names[code], "نام " + _names[code])));
+    }
+}

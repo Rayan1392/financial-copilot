@@ -217,6 +217,10 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<IConversationalCapabilityExecutor, ImeSalesPreviewCapabilityExecutor>();
         // Feature 199 phase 1 D4: the technical overview card; behind TechnicalAnalysis:OverviewEnabled (routed by the gate).
         services.AddScoped<IConversationalCapabilityExecutor, TechnicalOverviewCapabilityExecutor>();
+        // Feature 199 phase 1 G2: technical screen lists; behind TechnicalAnalysis:ScreenerEnabled (routed by the gate).
+        services.AddScoped<IConversationalCapabilityExecutor, TechnicalScreenCapabilityExecutor>();
+        // Feature 199 phase 1 H: «رادار تکنیکال بازار»; behind TechnicalAnalysis:RadarEnabled (routed by the gate).
+        services.AddScoped<IConversationalCapabilityExecutor, TechnicalRadarCapabilityExecutor>();
         // Feature 187: «فهرست صندوق‌های X» from the stored fund categories; behind FundCategories:ChatEnabled.
         services.AddScoped<IFundCategoryMatcher, FundCategoryMatcher>();
         services.AddSingleton<IFundCategoryListObserver, FinancialCopilot.Infrastructure.Financial.FundCatalog.FundCategoryListTelemetry>();
@@ -253,7 +257,11 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             configuration.GetValue<bool>(
                 $"{FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions.SectionName}:Enabled"),
             // Feature 199 phase 1 (OQ-479): «تحلیل تکنیکال X» answers with the overview card; off by default.
-            configuration.GetValue<bool>("TechnicalAnalysis:OverviewEnabled")));
+            configuration.GetValue<bool>("TechnicalAnalysis:OverviewEnabled"),
+            // Feature 199 phase 1 G2: «سهم‌های با RSI زیر ۳۰» and other fixed technical screens; off by default.
+            configuration.GetValue<bool>("TechnicalAnalysis:ScreenerEnabled"),
+            // Feature 199 phase 1 H: «رادار تکنیکال بازار» (free counts); off by default.
+            configuration.GetValue<bool>("TechnicalAnalysis:RadarEnabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

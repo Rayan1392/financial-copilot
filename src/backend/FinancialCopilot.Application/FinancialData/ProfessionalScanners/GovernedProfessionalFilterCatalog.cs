@@ -7,17 +7,29 @@ namespace FinancialCopilot.Application.FinancialData.ProfessionalScanners;
 public sealed class GovernedProfessionalFilterCatalog : IProfessionalFilterCatalog
 {
     public const string EntitlementCode = "AiQuery.Scanner";
-    private readonly IReadOnlyCollection<ProfessionalFilterDefinition> _definitions = BuildDefinitions();
-    private static readonly IReadOnlyCollection<UnsupportedProfessionalFilter> Unsupported =
+    private readonly IReadOnlyCollection<ProfessionalFilterDefinition> _definitions;
+    private readonly IReadOnlyCollection<UnsupportedProfessionalFilter> _unsupported;
+
+    private static readonly UnsupportedProfessionalFilter TechnicalIndicatorsUnsupported =
+        new("RSI / MACD / Ichimoku", "No governed canonical technical metric is persisted for these indicators.");
+
+    // Feature 199 phase 1 G1: with the technical filters on, RSI and MACD have ready filters; other single indicators
+    // (Ichimoku, Stochastic, CCI …) are read only through the technical rating.
+    private static readonly UnsupportedProfessionalFilter OtherIndicatorsUnsupported =
+        new("Ichimoku / Stochastic / CCI alone", "Single indicators other than RSI and MACD count only inside the technical rating filters.");
+
+    private static readonly IReadOnlyCollection<UnsupportedProfessionalFilter> CommonUnsupported =
     [
-        new("RSI / MACD / Ichimoku", "No governed canonical technical metric is persisted for these indicators."),
         new("broker-by-broker order-book depth", "The normalized market feed does not persist broker-level depth evidence."),
         new("opaque smart-money formulas", "Executable or undisclosed formulas are prohibited; only governed metrics and insight events are supported."),
         new("buy or sell recommendations", "Ready filters report deterministic evidence and are not recommendations.")
     ];
 
-    public GovernedProfessionalFilterCatalog()
+    /// <param name="technicalFiltersEnabled">Feature 199 phase 1 G1: <c>TechnicalAnalysis:ScreenerEnabled</c>.</param>
+    public GovernedProfessionalFilterCatalog(bool technicalFiltersEnabled = false)
     {
+        _definitions = technicalFiltersEnabled ? [.. BuildDefinitions(), .. TechnicalReadyFilters.Definitions] : BuildDefinitions();
+        _unsupported = [technicalFiltersEnabled ? OtherIndicatorsUnsupported : TechnicalIndicatorsUnsupported, .. CommonUnsupported];
         var duplicate = _definitions.GroupBy(item => (item.Code, item.Version))
             .FirstOrDefault(group => group.Count() != 1);
         if (duplicate is not null)
@@ -42,7 +54,7 @@ public sealed class GovernedProfessionalFilterCatalog : IProfessionalFilterCatal
         var pages = values.Length == 0 ? 1 : (int)Math.Ceiling(values.Length / (double)pageSize);
         page = Math.Min(page, pages);
         return new ProfessionalCatalogPage(values.Skip((page - 1) * pageSize).Take(pageSize).ToArray(),
-            Unsupported, page, pageSize, values.Length, pages);
+            _unsupported, page, pageSize, values.Length, pages);
     }
 
     public ProfessionalFilterDefinition Get(string code, string? version = null)

@@ -39,6 +39,8 @@ import type { FundCategoryListCard } from "@/lib/chat/fund-category-list";
 import type { GreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
 import type { ImeMonthlyPreviewRow, ImeSalesPreviewCard } from "@/lib/chat/ime-sales-preview";
 import type { TechnicalOverviewCard } from "@/lib/chat/technical-overview";
+import type { TechnicalScreenCard } from "@/lib/chat/technical-screen";
+import type { TechnicalRadarCard } from "@/lib/chat/technical-radar";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
 
 export interface ChatThread {
@@ -116,6 +118,10 @@ export interface AssistantChatBlock {
   imeSalesPreview?: ImeSalesPreviewCard | null;
   /** Feature 199 phase 1 D2: the technical overview card of one symbol; null on an unknown shape. */
   technicalOverview?: TechnicalOverviewCard | null;
+  /** Feature 199 phase 1 G2: the technical screen list; null on an unknown shape. */
+  technicalScreen?: TechnicalScreenCard | null;
+  /** Feature 199 phase 1 H: «رادار تکنیکال بازار»; null on an unknown shape. */
+  technicalRadar?: TechnicalRadarCard | null;
   /** Feature 205 FR-10: the commodity-exchange row under the monthly sales chart. */
   imeMonthlyPreview?: ImeMonthlyPreviewRow | null;
   disclosureListingResult?: DisclosureListingResult;
@@ -567,6 +573,10 @@ export interface AssistantContentResponse {
   imeSalesPreviewCard?: unknown;
   /** Feature 199 phase 1 D2: parsed by `parseTechnicalOverviewCard`; an unknown shape shows the text answer. */
   technicalOverviewCard?: unknown;
+  /** Feature 199 phase 1 G2: parsed by `parseTechnicalScreenCard`; an unknown shape shows the text answer. */
+  technicalScreenCard?: unknown;
+  /** Feature 199 phase 1 H: parsed by `parseTechnicalRadarCard`. */
+  technicalRadarCard?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;

@@ -22,6 +22,45 @@ public enum HedgeVerdict
     NotEffective
 }
 
+/// <summary>
+/// Change «hedge-cost-and-wording» D1 (OQ-537): the price of a hedge judged apart from its protection, by G3 (annualised
+/// cost if the price does not move).
+/// </summary>
+public enum HedgeCostLevel
+{
+    Reasonable,
+
+    High
+}
+
+/// <summary>
+/// Change «hedge-cost-and-wording» D2 (OQ-538): the market inputs of the reference (theoretical) put value: the
+/// underlying's 90-day historical volatility and the annual effective risk-free rate, both fractions. Reference only:
+/// never an executable price and never an optimizer input.
+/// </summary>
+public sealed record HedgeMarketReference
+{
+    public HedgeMarketReference(decimal volatility, decimal riskFreeAnnualRate)
+    {
+        if (volatility <= 0 || volatility > 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(volatility), "The volatility must be in (0, 10].");
+        }
+
+        if (riskFreeAnnualRate <= -1 || riskFreeAnnualRate > 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(riskFreeAnnualRate), "The rate must be in (−1, 10].");
+        }
+
+        Volatility = volatility;
+        RiskFreeAnnualRate = riskFreeAnnualRate;
+    }
+
+    public decimal Volatility { get; }
+
+    public decimal RiskFreeAnnualRate { get; }
+}
+
 /// <summary>A failed gate (D2), in the order the answer names them.</summary>
 public enum HedgeShortfall
 {
@@ -31,7 +70,10 @@ public enum HedgeShortfall
     /// <summary>G2: the effective floor is too far below today's price.</summary>
     FarStrike,
 
-    /// <summary>G3: the annualised cost if the price does not move is too high.</summary>
+    /// <summary>
+    /// G3: the annualised cost if the price does not move is too high. Change «hedge-cost-and-wording» D1: reported as
+    /// <see cref="HedgeCostLevel.High"/>, no longer a shortfall of the protection verdict; kept for saved answers.
+    /// </summary>
     Expensive,
 
     /// <summary>G4: too little of the loss in the stress drop is removed.</summary>
@@ -48,7 +90,8 @@ public sealed record HedgeEffectivenessPolicy
         decimal minimumStressReduction,
         decimal limitedStressReduction,
         decimal stressDrop,
-        IReadOnlyList<decimal> drops)
+        IReadOnlyList<decimal> drops,
+        decimal lockedFloorRatio = DefaultLockedFloorRatio)
     {
         ArgumentNullException.ThrowIfNull(drops);
         RequireFraction(minimumCoverage, nameof(minimumCoverage), allowZero: true);
@@ -76,6 +119,11 @@ public sealed record HedgeEffectivenessPolicy
             RequireDrop(drop, nameof(drops));
         }
 
+        if (lockedFloorRatio <= 0 || lockedFloorRatio > 1.2m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(lockedFloorRatio), "The locked-floor ratio must be in (0, 1.2].");
+        }
+
         MinimumCoverage = minimumCoverage;
         MinimumFloorRatio = minimumFloorRatio;
         MaximumAnnualCost = maximumAnnualCost;
@@ -83,7 +131,11 @@ public sealed record HedgeEffectivenessPolicy
         LimitedStressReduction = limitedStressReduction;
         StressDrop = stressDrop;
         Drops = drops.Distinct().Order().ToArray();
+        LockedFloorRatio = lockedFloorRatio;
     }
+
+    /// <summary>Change «hedge-cost-and-wording» D3 (OQ-539): floor ≥ 97% of today's price counts as a locked price.</summary>
+    public const decimal DefaultLockedFloorRatio = 0.97m;
 
     /// <summary>The proposal's defaults (OQ-428, OQ-433).</summary>
     public static HedgeEffectivenessPolicy Default { get; } = new(0.50m, 0.80m, 0.30m, 0.60m, 0.30m, 0.30m, [0.10m, 0.20m, 0.30m, 0.50m]);
@@ -108,6 +160,9 @@ public sealed record HedgeEffectivenessPolicy
 
     /// <summary>The drops of the scenario table, ascending.</summary>
     public IReadOnlyList<decimal> Drops { get; }
+
+    /// <summary>D3: effective floor ÷ today's price at or above which the hedge locks the price until expiry.</summary>
+    public decimal LockedFloorRatio { get; }
 
     private static void RequireFraction(decimal value, string name, bool allowZero)
     {
@@ -151,7 +206,13 @@ public sealed record HedgeCashBreakdown(decimal PremiumRial, decimal TradeFeeRia
     public decimal CostIfUnchangedRial => CashRial - NetExerciseRial;
 }
 
-/// <summary>The economic figures of one hedge at expiry (D1) and its verdict (D2).</summary>
+/// <summary>
+/// The economic figures of one hedge at expiry (D1) and its verdict (D2). Change «hedge-cost-and-wording»: the verdict
+/// judges protection only (G1, G2, G4) and <see cref="CostLevel"/> judges price (G3); <see cref="UpsideBreakevenPriceRial"/>
+/// is the price at expiry where the whole position (shares + puts) breaks even against today; <see cref="PriceLocked"/>
+/// when the floor is at least <see cref="HedgeEffectivenessPolicy.LockedFloorRatio"/> of today's price;
+/// <see cref="FairPremiumRatio"/> is the puts' asks ÷ their reference value, null without market inputs.
+/// </summary>
 public sealed record HedgeAssessment(
     long CoveredShares,
     decimal Coverage,
@@ -166,7 +227,11 @@ public sealed record HedgeAssessment(
     IReadOnlyList<HedgeDropScenario> Scenarios,
     HedgeVerdict Verdict,
     IReadOnlyList<HedgeShortfall> Shortfalls,
-    HedgeCashBreakdown IfUnchanged);
+    HedgeCashBreakdown IfUnchanged,
+    HedgeCostLevel CostLevel = HedgeCostLevel.Reasonable,
+    decimal? UpsideBreakevenPriceRial = null,
+    bool PriceLocked = false,
+    decimal? FairPremiumRatio = null);
 
 /// <summary>Assesses hedges at expiry, exactly, with the Feature 171/188 exercise rules and fees.</summary>
 public static class HedgeAssessor
@@ -204,7 +269,8 @@ public static class HedgeAssessor
         DateOnly expiry,
         int daysToExpiry,
         IReadOnlyList<HedgeAssessedLeg> legs,
-        HedgeEffectivenessPolicy policy)
+        HedgeEffectivenessPolicy policy,
+        HedgeMarketReference? market = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(costs);
@@ -245,11 +311,12 @@ public static class HedgeAssessor
         var stress = Scenario(policy.StressDrop).Reduction;
         var breakeven = BreakevenPrice(legs, costs) is { } price ? 1 - (price / spot) : (decimal?)null;
 
+        // Change «hedge-cost-and-wording» D1 (OQ-537): protection (G1, G2, G4) and price (G3) are judged apart.
         var shortfalls = new List<HedgeShortfall>();
         if (coverage < policy.MinimumCoverage) shortfalls.Add(HedgeShortfall.Illiquid);
         if (spot == 0 || floor / spot < policy.MinimumFloorRatio) shortfalls.Add(HedgeShortfall.FarStrike);
-        if (annual > policy.MaximumAnnualCost) shortfalls.Add(HedgeShortfall.Expensive);
         if (stress < policy.MinimumStressReduction) shortfalls.Add(HedgeShortfall.WeakEffect);
+        var costLevel = annual > policy.MaximumAnnualCost ? HedgeCostLevel.High : HedgeCostLevel.Reasonable;
         var verdict = shortfalls.Count == 0
             ? HedgeVerdict.Effective
             : !shortfalls.Contains(HedgeShortfall.Illiquid) && stress >= policy.LimitedStressReduction
@@ -270,7 +337,112 @@ public static class HedgeAssessor
             scenarios,
             verdict,
             shortfalls,
-            ifUnchanged);
+            ifUnchanged,
+            costLevel,
+            UpsideBreakevenPrice(q, spot, legs, costs),
+            spot > 0 && covered > 0 && ExerciseFloor(legs, costs) / spot >= policy.LockedFloorRatio,
+            market is null ? null : FairPremiumRatio(spot, daysToExpiry, legs, market));
+    }
+
+    /// <summary>
+    /// D3 (OQ-539): the covered-share weighted exercise floor K·(1 − f_e − τ), before the premium. At or above today's price
+    /// the covered part's loss is the same in every drop and the position gains only above it: the price is locked. (The
+    /// «کف قیمت مؤثر» of the answer is net of the premium and would never show this.)
+    /// </summary>
+    public static decimal ExerciseFloor(IReadOnlyList<HedgeAssessedLeg> legs, OptionTradingCosts costs)
+    {
+        ArgumentNullException.ThrowIfNull(legs);
+        ArgumentNullException.ThrowIfNull(costs);
+        var covered = legs.Sum(leg => (decimal)leg.ContractSize * leg.Contracts);
+        return covered == 0 ? 0 : legs.Sum(leg => costs.PutFloor(leg.StrikeRial) * leg.ContractSize * leg.Contracts) / covered;
+    }
+
+    /// <summary>
+    /// D3: the lowest price at expiry at which shares + puts make no loss against today's price. The whole position's
+    /// P&amp;L, q·(S − spot) + Σ shares·max(0, F − S) − paid with the floor F of <see cref="BreakevenPrice"/>, is piecewise
+    /// linear and non-decreasing (covered ≤ q), so the root is found on the segment where it changes sign.
+    /// </summary>
+    public static decimal? UpsideBreakevenPrice(long holdingShares, decimal spot, IReadOnlyList<HedgeAssessedLeg> legs, OptionTradingCosts costs)
+    {
+        ArgumentNullException.ThrowIfNull(legs);
+        ArgumentNullException.ThrowIfNull(costs);
+        // The engine never covers more than the holding (OQ-402); beyond it the P&L is not monotone and has no single root.
+        if (holdingShares <= 0 || legs.Sum(leg => leg.ContractSize * leg.Contracts) > holdingShares)
+        {
+            return null;
+        }
+
+        var paid = legs.Sum(leg => costs.PremiumPaid(leg.AskRial) * leg.ContractSize * leg.Contracts);
+        var floors = legs
+            .Select(leg => (Floor: costs.PutFloor(leg.StrikeRial), Shares: (decimal)leg.ContractSize * leg.Contracts))
+            .Where(leg => leg.Floor > 0)
+            .ToList();
+        decimal At(decimal price) =>
+            (holdingShares * (price - spot)) + floors.Sum(leg => leg.Shares * Math.Max(0, leg.Floor - price)) - paid;
+
+        var breakpoints = floors.Select(leg => leg.Floor).Append(0m).Distinct().Order().ToList();
+        if (At(0) >= 0)
+        {
+            return 0;
+        }
+
+        for (var index = 0; index < breakpoints.Count; index++)
+        {
+            var low = breakpoints[index];
+            // Slope above `low` up to the next breakpoint: q minus the shares of floors still above the price.
+            var slope = holdingShares - floors.Where(leg => leg.Floor > low).Sum(leg => leg.Shares);
+            var atLow = At(low);
+            if (slope <= 0)
+            {
+                continue;
+            }
+
+            var root = low - (atLow / slope);
+            var high = index + 1 < breakpoints.Count ? breakpoints[index + 1] : decimal.MaxValue;
+            if (root <= high)
+            {
+                return root;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// D2 (OQ-538): Σ ask × shares ÷ Σ BSM put value × shares at today's price, the 90-day volatility and the rate (no
+    /// dividend yield, as Feature 168); null when the reference value cannot be computed.
+    /// </summary>
+    public static decimal? FairPremiumRatio(decimal spot, int daysToExpiry, IReadOnlyList<HedgeAssessedLeg> legs, HedgeMarketReference market)
+    {
+        ArgumentNullException.ThrowIfNull(legs);
+        ArgumentNullException.ThrowIfNull(market);
+        if (spot <= 0 || daysToExpiry < 1)
+        {
+            return null;
+        }
+
+        var years = PricingConventions.YearsFromCalendarDays(daysToExpiry);
+        var rate = PricingConventions.ContinuousRateFromAnnualEffective((double)market.RiskFreeAnnualRate);
+        decimal asks = 0, fair = 0;
+        foreach (var leg in legs)
+        {
+            if (PricingInputs.TryCreate((double)spot, leg.StrikeRial, years, (double)market.Volatility, rate, 0, out var pricing) != PricingInputsRejection.None)
+            {
+                return null;
+            }
+
+            var value = BlackScholesMerton.Price(OptionRight.Put, pricing!);
+            if (!double.IsFinite(value))
+            {
+                return null;
+            }
+
+            var shares = (decimal)leg.ContractSize * leg.Contracts;
+            asks += leg.AskRial * shares;
+            fair += (decimal)value * shares;
+        }
+
+        return fair <= 0 ? null : asks / fair;
     }
 
     /// <summary>

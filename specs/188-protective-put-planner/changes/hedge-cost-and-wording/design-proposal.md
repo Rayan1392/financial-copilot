@@ -1,6 +1,6 @@
 # Change 188 «hedge-cost-and-wording» — protection vs cost, fair price, lost upside, clearer terms
 
-Status: **Gate A approved 2026-12-14 by Kamran** (card «تأیید طرح (OQها طبق پیشنهاد)», OQ-537 to OQ-540 as proposed). Gate B not approved.
+Status: **Gate A approved 2026-12-14 by Kamran** (card «تأیید طرح (OQها طبق پیشنهاد)», OQ-537 to OQ-540 as proposed). Gate B approved 2026-12-14 21:29Z (project chat «گیت A و B مورد تایید است»).
 
 ## Feature Folder   `188-protective-put-planner/changes/hedge-cost-and-wording`
 ## Layers / Area    backend (Domain assessment, payload v2 additive) · frontend (hedge card, hedge guide) · AI (text answer) · Options

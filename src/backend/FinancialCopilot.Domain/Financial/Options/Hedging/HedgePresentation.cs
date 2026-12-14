@@ -107,7 +107,12 @@ public sealed record HedgePresentationResult(IReadOnlyList<ExpiryPresentation> E
 
 public static class HedgePresentation
 {
-    /// <summary>D4: the default expiry is chosen among expiries with at least this many days, when any exists.</summary>
+    /// <summary>
+    /// D4: the default expiry is chosen among expiries with at least this many days, when any exists. Rationale (change
+    /// «hedge-cost-and-wording» D5): a protection of a few days covers almost none of an investor's horizon, leaves no
+    /// time to act before exercise and settlement, and its annualised cost is not comparable with longer ones. Nearer
+    /// expiries are still shown as facts beside it, never ranked (OQ-443).
+    /// </summary>
     public const int MinimumDisplayDays = 14;
 
     /// <summary>D6: at least this many meaningful points to draw the cost–protection view.</summary>
@@ -122,14 +127,15 @@ public static class HedgePresentation
     /// <summary>… and the points together span at least 10 points of loss reduction.</summary>
     public const decimal ParetoReductionSpan = 0.10m;
 
-    public static HedgePresentationResult Present(HedgePlan plan, OptionTradingCosts costs, HedgeEffectivenessPolicy policy)
+    public static HedgePresentationResult Present(
+        HedgePlan plan, OptionTradingCosts costs, HedgeEffectivenessPolicy policy, HedgeMarketReference? market = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(costs);
         ArgumentNullException.ThrowIfNull(policy);
         var expiries = plan.Expiries
             .OrderBy(expiry => expiry.Expiry)
-            .Select(expiry => PresentExpiry(plan.Request, expiry, costs, policy))
+            .Select(expiry => PresentExpiry(plan.Request, expiry, costs, policy, market))
             .ToList();
         return new HedgePresentationResult(expiries, DisplayExpiryOf(expiries));
     }
@@ -144,8 +150,8 @@ public static class HedgePresentation
         var ordered = expiries.OrderBy(expiry => expiry.Expiry).ToList();
         var pool = PoolOf(ordered);
         return (pool.FirstOrDefault(MeetsTarget)
-                ?? pool.FirstOrDefault(expiry => expiry.MainPlan is not null && expiry.Verdict == HedgeVerdict.Effective)
-                ?? pool.FirstOrDefault(expiry => expiry.MainPlan is not null && expiry.Verdict == HedgeVerdict.Limited))?.Expiry;
+                ?? pool.FirstOrDefault(expiry => expiry.MainPlan is { } main && TierOf(main.Assessment) == 0)
+                ?? pool.FirstOrDefault(expiry => expiry.MainPlan is { } main && TierOf(main.Assessment) == 1))?.Expiry;
     }
 
     /// <summary>D1 (hedge-answer-clarity): the rule <see cref="DisplayExpiryOf"/> applied to reach <paramref name="display"/>.</summary>
@@ -164,11 +170,12 @@ public static class HedgePresentation
         }
 
         var withMinimumDays = expiries.Any(expiry => expiry.DaysToExpiry >= MinimumDisplayDays);
-        return (withMinimumDays, shown.Verdict) switch
+        var effectiveAndReasonable = shown.MainPlan is { } main && TierOf(main.Assessment) == 0;
+        return (withMinimumDays, effectiveAndReasonable) switch
         {
-            (true, HedgeVerdict.Effective) => HedgeDisplayReason.NearestEffectiveWithMinimumDays,
+            (true, true) => HedgeDisplayReason.NearestEffectiveWithMinimumDays,
             (true, _) => HedgeDisplayReason.NearestLimitedWithMinimumDays,
-            (false, HedgeVerdict.Effective) => HedgeDisplayReason.NearestEffective,
+            (false, true) => HedgeDisplayReason.NearestEffective,
             _ => HedgeDisplayReason.NearestLimited
         };
     }
@@ -182,7 +189,8 @@ public static class HedgePresentation
             ? ordered.Where(expiry => expiry.DaysToExpiry >= MinimumDisplayDays).ToList()
             : ordered;
 
-    public static ExpiryPresentation PresentExpiry(HedgeRequest request, ExpiryHedgePlan expiry, OptionTradingCosts costs, HedgeEffectivenessPolicy policy)
+    public static ExpiryPresentation PresentExpiry(
+        HedgeRequest request, ExpiryHedgePlan expiry, OptionTradingCosts costs, HedgeEffectivenessPolicy policy, HedgeMarketReference? market = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(expiry);
@@ -204,7 +212,7 @@ public static class HedgePresentation
             }
 
             var legs = HedgeAssessor.LegsOf(expiry.Items, hedge);
-            var assessment = HedgeAssessor.Assess(request, costs, expiry.Expiry, expiry.DaysToExpiry, legs, policy);
+            var assessment = HedgeAssessor.Assess(request, costs, expiry.Expiry, expiry.DaysToExpiry, legs, policy, market);
             candidates.Add(new HedgeCandidate(kind, baseline, sample, isMaximumSample, status, hedge, legs, assessment));
         }
 
@@ -298,10 +306,10 @@ public static class HedgePresentation
             return constraint;
         }
 
-        foreach (var verdict in new[] { HedgeVerdict.Effective, HedgeVerdict.Limited })
+        foreach (var tier in new[] { 0, 1 })
         {
             var best = candidates
-                .Where(candidate => candidate.Assessment.Verdict == verdict)
+                .Where(candidate => TierOf(candidate.Assessment) == tier)
                 .OrderBy(StrongestFirst)
                 .ThenBy(candidate => IndexIn(candidates, candidate))
                 .FirstOrDefault();
@@ -379,6 +387,22 @@ public static class HedgePresentation
 
         var span = kept.Count == 0 ? 0 : kept[^1].Assessment.StressReduction - kept[0].Assessment.StressReduction;
         return kept.Count >= MinimumParetoPoints && span >= ParetoReductionSpan ? kept : [];
+    }
+
+    /// <summary>
+    /// Change «hedge-cost-and-wording» D1: the order in which plans and expiries are preferred, unchanged by splitting the
+    /// verdict. 0 = effective at a reasonable cost; 1 = effective at a high cost, or limited (what «محدود» meant before);
+    /// 2 = not effective. So a costly deep in-the-money hedge still never displaces a reasonably priced effective one.
+    /// </summary>
+    public static int TierOf(HedgeAssessment assessment)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+        return assessment.Verdict switch
+        {
+            HedgeVerdict.Effective when assessment.CostLevel == HedgeCostLevel.Reasonable => 0,
+            HedgeVerdict.Effective or HedgeVerdict.Limited => 1,
+            _ => 2
+        };
     }
 
     /// <summary>Largest stress reduction first, then lower cost if unchanged.</summary>

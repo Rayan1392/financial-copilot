@@ -18,8 +18,19 @@ public static class OptionHedgeWording
     public const string HoldingAcquisitionCost = "داشته: {0} به بهای خرید";
     public const string BookTime = "دفتر سفارش {0}";
 
-    public const string VerdictEffective = "✓ پوشش مؤثر هست، تا سررسید {0} ({1} روز).";
-    public const string VerdictLimited = "◐ پوشش محدود است، تا سررسید {0} ({1} روز).";
+    // Change «hedge-cost-and-wording» D1 (OQ-537): the verdict judges protection; the cost has its own line.
+    public const string VerdictEffective = "✓ قدرت پوشش: مؤثر، تا سررسید {0} ({1} روز).";
+    public const string VerdictLimited = "◐ قدرت پوشش: محدود، تا سررسید {0} ({1} روز).";
+    public const string CostHigh = "هزینهٔ پوشش: بالا (معادل سالانه {0}، آستانه {1}).";
+    public const string CostReasonable = "هزینهٔ پوشش: معقول (معادل سالانه {0}، آستانه {1}).";
+
+    // D2 (OQ-538): reference value only, never a price to trade at.
+    public const string FairAbove = "قیمت این اختیارها حدود {0} بالاتر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.";
+    public const string FairBelow = "قیمت این اختیارها حدود {0} پایین‌تر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.";
+    public const string FairNear = "قیمت این اختیارها نزدیک ارزش نظری با نوسان ۹۰روزهٔ {0} است.";
+
+    // D3 (OQ-539): the floor is at or above today's price, so the upside is given up until expiry.
+    public const string PriceLocked = "کف این ترکیب نزدیک یا بالای قیمت امروز است: تا سررسید زیان شما در هیچ ریزشی از {0} بیشتر نمی‌شود و سود فقط بالای قیمت {1} ({2}) شروع می‌شود؛ عملاً قیمت را تا {3} قفل کرده‌اید.";
     public const string VerdictNone = "✕ در شرایط فعلی پوشش مؤثری برای {0} نیست.";
     public const string Reasons = "دلیل: {0}.";
 
@@ -28,7 +39,7 @@ public static class OptionHedgeWording
     public const string Floor = "کف قیمت مؤثر {0} ({1}) · [US] تحت پوشش {2} (تعداد تحت پوشش، نه حذف زیان)";
     public const string Cash = "پول لازم امروز {0} (با کارمزد) · حداکثر زیان در سررسید {1}";
     public const string MaxLossPartial = " (با قیمت صفر برای [US] بی‌پوشش)";
-    public const string CostIfUnchanged = "زیان اگر قیمت ثابت بماند {0} ({1} ارزش، سالانه {2})؛ نسبت به قیمت امروز و به شرط اعمال و تسویهٔ موفق.";
+    public const string CostIfUnchanged = "زیان اگر قیمت ثابت بماند {0} ({1} ارزش؛ معادل سالانه {2}، اگر همین پوشش با همین قیمت تمدید شود)؛ نسبت به قیمت امروز و به شرط اعمال و تسویهٔ موفق.";
     public const string NoMaxLoss = "بدون زیان";
     public const string DropsTitle = "اثر پوشش در ریزش قیمت تا سررسید:";
     public const string Drop = "ریزش {0}: بدون پوشش {1}، با پوشش {2}؛ {3}";
@@ -36,9 +47,9 @@ public static class OptionHedgeWording
     public const string Increase = "افزایش زیان {0}";
     public const string NoChange = "بدون تغییر زیان";
 
-    public const string DisplayReasonEffective = "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر است.";
+    public const string DisplayReasonEffective = "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر و هزینه‌اش معقول است.";
     public const string DisplayReasonLimited = "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر یا محدود است.";
-    public const string DisplayReasonNearestEffective = "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر است.";
+    public const string DisplayReasonNearestEffective = "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر و هزینه‌اش معقول است.";
     public const string DisplayReasonNearestLimited = "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر یا محدود است.";
     public const string DisplayReasonTarget = "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که هدف شما در آن برآورده می‌شود.";
     public const string DisplayReasonTargetNearest = "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که هدف شما در آن برآورده می‌شود.";
@@ -59,9 +70,10 @@ public static class OptionHedgeWording
     public const string ShorterMeetsTarget = " · هدف شما برآورده می‌شود";
     public const string AlreadyBelowEntry = "قیمت امروز {0} زیر قیمت خرید است؛ این زیان پیش از پوشش وجود دارد.";
     public const string Shorter = "سررسید کوتاه‌تر {0} ({1} روز، {2}): پول لازم امروز {3} · حداکثر زیان در سررسید {4}";
-    public const string Breakeven = "پوشش از ریزش بیش از {0} به بعد سود می‌دهد.";
+    // D4: the puts pay back their cost below this drop; the position itself may still be at a loss.
+    public const string Breakeven = "اگر قیمت تا سررسید بیش از {0} پایین بیاید، زیان شما با پوشش کمتر از حالت بدون پوشش است.";
     public const string WideSpread = "فاصلهٔ قیمت خرید و فروش این قرارداد زیاد است؛ قیمت واقعی خرید ممکن است بیشتر باشد.";
-    public const string Strongest = "بیشترین کاهش زیان در سررسید {0}: {1} در ریزش {2}، با هزینه اگر قیمت ثابت بماند {3} (سالانه {4}).";
+    public const string Strongest = "بیشترین کاهش زیان در سررسید {0}: {1} در ریزش {2}، با هزینه اگر قیمت ثابت بماند {3} (معادل سالانه {4}).";
 
     public const string EntryTitle = "با قیمت خرید {0}:";
     public const string CapitalByMainPlan = "حفظ اصل سرمایه: ممکن است، با همین پوشش.";
@@ -95,7 +107,7 @@ public static class OptionHedgeWording
     {
         ["illiquid"] = "با دفتر سفارش فعلی فقط {0} [US] پوشش‌پذیر است (آستانه {1})",
         ["far_strike"] = "کف قیمت مؤثر {0} زیر قیمت امروز است (آستانه {1})",
-        ["expensive"] = "هزینهٔ سالانهٔ پوشش {0} ارزش [U] است (آستانه {1})",
+        ["expensive"] = "هزینهٔ پوشش معادل سالانه {0} ارزش [U] است (آستانه {1})",
         ["weak_effect"] = "در ریزش {2} فقط {0} از زیان کم می‌شود (آستانه {1})"
     };
 
@@ -104,7 +116,7 @@ public static class OptionHedgeWording
     {
         ["illiquid"] = "دفتر کم‌عمق",
         ["far_strike"] = "اعمال دور",
-        ["expensive"] = "هزینهٔ سالانه {0}",
+        ["expensive"] = "معادل سالانه {0}",
         ["weak_effect"] = "اثر کم"
     };
 
@@ -150,6 +162,7 @@ public static class OptionHedgeWording
         new[]
         {
             Title, Today, HoldingMarketValue, HoldingAcquisitionCost, BookTime, VerdictEffective, VerdictLimited, VerdictNone, Reasons,
+            CostHigh, CostReasonable, FairAbove, FairBelow, FairNear, PriceLocked,
             Plan, Leg, Floor, Cash, MaxLossPartial, CostIfUnchanged, NoMaxLoss, DropsTitle, Drop, Reduction, Increase, NoChange,
             DisplayReasonTarget, DisplayReasonTargetNearest, TargetTitle, TargetBudget, BudgetTitle, BaselineEntry, BaselineCurrent,
             TargetMet, TargetMetAboveBudget, TargetUnreachable, TargetUndetermined, TargetNoBudgetPlan, BudgetPlanLine, TargetNowhere,
@@ -201,11 +214,12 @@ public static class OptionHedgeTextComposer
         {
             builder.AppendLine(Format(shown.Verdict == OptionHedgeInsightCodes.Effective ? OptionHedgeWording.VerdictEffective : OptionHedgeWording.VerdictLimited,
                 LongDate(shown.Expiry), Number(shown.DaysToExpiry)));
+            AppendCost(builder, main, insight.Policy);
             if (shown.Verdict != OptionHedgeInsightCodes.Effective)
-                AppendReasons(builder, a, main.Reasons ?? shown.Shortfalls, insight.Policy);
+                AppendReasons(builder, a, (main.Reasons ?? shown.Shortfalls).Where(r => main.CostLevel is null || r.Code != "expensive").ToList(), insight.Policy);
             AppendTargets(builder, insight, shown);
             AppendDisplayReason(builder, insight, shown);
-            AppendPlan(builder, a, main);
+            AppendPlan(builder, a, main, shown.Expiry);
             if (shown.Entry is { } entry && a.Holding.EntryPriceRial is { } entryPrice)
                 AppendEntry(builder, a, entry, entryPrice);
         }
@@ -264,6 +278,32 @@ public static class OptionHedgeTextComposer
         if (shortfalls.Count == 0) return;
         builder.AppendLine(Format(OptionHedgeWording.Reasons, string.Join("؛ ", shortfalls.Take(3).Select(shortfall => Units(Reason(shortfall, policy), a.UnderlyingClass)))));
     }
+
+    /// <summary>
+    /// Change «hedge-cost-and-wording» D1–D2: the cost level against its threshold and, with market inputs, the puts'
+    /// price against their reference value (±5% reads «نزدیک»). Saved answers without <c>costLevel</c> show neither.
+    /// </summary>
+    private static void AppendCost(StringBuilder builder, OptionHedgePlanView plan, OptionHedgePolicyView policy)
+    {
+        if (plan.CostLevel is null) return;
+        // One line with the fair-price sentence, so the text answer keeps its length.
+        var line = Format(plan.CostLevel == OptionHedgeInsightCodes.CostHigh ? OptionHedgeWording.CostHigh : OptionHedgeWording.CostReasonable,
+            Percent(plan.AnnualCostRatio), Percent(policy.MaximumAnnualCost));
+        builder.AppendLine(FairLine(plan) is { } fair ? line + " " + fair : line);
+    }
+
+    /// <summary>D2: the fair-price sentence, or null without a ratio.</summary>
+    public static string? FairLine(OptionHedgePlanView plan)
+    {
+        if (plan.FairPremiumRatio is not { } ratio || plan.HistoricalVolatility is not { } volatility) return null;
+        var gap = ratio - 1;
+        return Math.Abs(gap) <= FairBand
+            ? Format(OptionHedgeWording.FairNear, Percent(volatility))
+            : Format(gap > 0 ? OptionHedgeWording.FairAbove : OptionHedgeWording.FairBelow, Percent(Math.Abs(gap)), Percent(volatility));
+    }
+
+    /// <summary>D2: within this distance from the reference value the price reads «نزدیک».</summary>
+    public const decimal FairBand = 0.05m;
 
     /// <summary>D1: why this expiry is shown, and each nearer expiry with a plan beside it, as facts (no ranking).</summary>
     private static void AppendDisplayReason(StringBuilder builder, OptionHedgeInsight insight, OptionHedgeExpiryInsight shown)
@@ -362,7 +402,7 @@ public static class OptionHedgeTextComposer
         _ => Format(OptionHedgeWording.ShortfallReasons.GetValueOrDefault(shortfall.Code, "{0}"), Percent(shortfall.Value), Percent(shortfall.Threshold))
     };
 
-    private static void AppendPlan(StringBuilder builder, OptionHedgeAnalysis a, OptionHedgePlanView plan)
+    private static void AppendPlan(StringBuilder builder, OptionHedgeAnalysis a, OptionHedgePlanView plan, DateOnly expiry)
     {
         builder.AppendLine(Format(OptionHedgeWording.Plan, string.Join(" + ", plan.Legs
             .GroupBy(leg => (leg.ContractSymbol, leg.StrikeRial))
@@ -390,7 +430,9 @@ public static class OptionHedgeTextComposer
             }
         }
 
-        if (plan.BreakevenDrop is { } breakeven)
+        if (plan.PriceLocked == true && plan.UpsideBreakevenRial is { } up && plan.UpsideBreakevenRise is { } rise && MaxLossRial(plan) > 0)
+            builder.AppendLine(Format(OptionHedgeWording.PriceLocked, MaxLoss(plan), Rial(up), SignedPercent(rise), LongDate(expiry)));
+        else if (plan.BreakevenDrop is { } breakeven)
             builder.AppendLine(Format(OptionHedgeWording.Breakeven, Percent(breakeven)));
     }
 
@@ -430,6 +472,8 @@ public static class OptionHedgeTextComposer
     private static string ExpiryTag(OptionHedgeExpiryInsight expiry)
     {
         var tag = ShortDate(expiry.Expiry) + " " + OptionHedgeWording.Verdicts.GetValueOrDefault(expiry.Verdict, expiry.Verdict);
+        if (expiry.Verdict == OptionHedgeInsightCodes.Effective && expiry.MainPlan?.CostLevel == OptionHedgeInsightCodes.CostHigh)
+            return tag + " (" + Format(OptionHedgeWording.ShortfallTags["expensive"], Percent(expiry.MainPlan.AnnualCostRatio)) + ")";
         if (expiry.Verdict == OptionHedgeInsightCodes.Effective || expiry.Shortfalls.Count == 0) return tag;
         var shortfall = expiry.Shortfalls[0];
         return tag + " (" + Format(OptionHedgeWording.ShortfallTags.GetValueOrDefault(shortfall.Code, shortfall.Code), Percent(shortfall.Value)) + ")";

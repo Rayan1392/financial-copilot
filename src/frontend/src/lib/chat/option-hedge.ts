@@ -159,13 +159,13 @@ export const OPTION_HEDGE = {
   sharePrice: "قیمت سهم: {0}",
   entryPrice: "قیمت خرید: {0}",
   bookTime: "دفتر سفارش: {0}",
-  bookNotCurrent: "دفتر سفارش جلسهٔ جاری در دست نیست؛ هیچ قراردادی قابل اجرا شمرده نشده است.",
+  bookNotCurrent: "دفتر سفارش جلسهٔ جاری در دست نیست؛ هیچ قراردادی قابل خرید شمرده نشده است.",
   unhedged: "بدون پوشش، اگر قیمت سهم در سررسید به صفر برسد",
   qualifier: "همهٔ ارقام برای روز سررسید است، به شرط درخواست اعمال و تسویهٔ موفق.",
   expiriesTitle: "خلاصهٔ هر سررسید",
   expiriesNote: "به ترتیب تاریخ؛ سررسیدها با هم مقایسه نمی‌شوند.",
   expiryLine: "سررسید {0} ({1} روز)",
-  executable: "{0} از {1} اختیار فروش قابل اجرا",
+  executable: "{0} از {1} اختیار فروش قابل خرید",
   openExpiryTitle: "جزئیات سررسید {0}",
   openExpiryNote: "نزدیک‌ترین سررسید با دست‌کم ۱۴ روز مانده.",
   maximumProtection: "بیشترین حفاظت",
@@ -222,7 +222,7 @@ export const OPTION_HEDGE = {
   sampleZeroLoss: "زیان صفر",
   undeterminedSamples: "{0} نمونه در زمان محاسبه تعیین نشد.",
   budgetTooSmall: "این بودجه برای خرید یک قرارداد کافی نیست.",
-  lossLimitNotAchievable: "این حد زیان در این سررسید با اختیار فروش‌های قابل اجرا ممکن نیست.",
+  lossLimitNotAchievable: "این حد زیان در این سررسید با اختیار فروش‌های قابل خرید ممکن نیست.",
   noHedgeInExpiry: "در این سررسید پوششی که زیان را کم کند نیست",
   leg: "{0} قرارداد {1}، اعمال {2}، فروشنده {3}",
   legLevel: "سطح {0} دفتر",
@@ -236,7 +236,7 @@ export const OPTION_HEDGE = {
   showScenario: "سناریو",
   hideScenario: "بستن سناریو",
   contractsTitle: "اختیار فروش‌های ارزیابی‌شده",
-  contractsCounts: "{0} قرارداد، {1} قابل اجرا",
+  contractsCounts: "{0} قرارداد، {1} قابل خرید",
   showMore: "نمایش بیشتر",
   fillability:
     "تعداد هر قرارداد از سفارش‌های فروش دفتر جاری پر می‌شود و تا لحظهٔ خرید ممکن است تغییر کند.",
@@ -256,8 +256,12 @@ export const OPTION_HEDGE_COLUMNS = {
   ivHv: "ضمنی به تاریخی ۹۰",
 } as const;
 
+/*
+ * Change «hedge-cost-and-wording» D4 (OQ-540): «قابل خرید» means tradable, a current book and a plausible ask; it does
+ * not mean the whole hedge can be bought from that contract, so the row also says how many contracts are on offer.
+ */
 export const OPTION_HEDGE_ROW_STATUS: Record<string, string> = {
-  executable: "قابل اجرا",
+  executable: "قابل خرید",
   stale_book: "دفتر قدیمی",
   no_ask: "بدون سفارش فروش",
   implausible_ask: "قیمت عرضهٔ غیرعادی",
@@ -494,3 +498,13 @@ export const OPTION_HEDGE_ALL_TEXT: readonly string[] = [
   ...Object.values(OPTION_HEDGE_EMPTINESS),
   ...Object.values(OPTION_HEDGE_NOTES),
 ];
+
+/** D4 (OQ-540): the row status, with the contracts on offer for a buyable row: «قابل خرید (۱ قرارداد)». */
+export function hedgeRowStatusText(
+  row: Pick<OptionHedgeContractRow, "status" | "askDepth">,
+): string {
+  const label = OPTION_HEDGE_ROW_STATUS[row.status] ?? row.status;
+  if (row.status !== "executable") return label;
+  const count = toPersianNumerals(row.askDepth.toLocaleString("en-US")).replace(/,/g, "٬");
+  return `${label} (${count} قرارداد)`;
+}

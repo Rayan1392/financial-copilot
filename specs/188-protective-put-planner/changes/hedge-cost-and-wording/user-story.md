@@ -58,6 +58,7 @@ Telegram gateway, migrations.
 ## Assumptions
 
 - The «fair» value uses the same BSM, HV90 window and rate source as the 171 scenario estimate in the use case.
+- «Locked price» (D3, OQ-539) uses the exercise floor K·(1 − exercise fee − tax) before the premium, not the answer's «کف قیمت مؤثر» (which is net of the premium and stays below today for in-the-money puts). Found during implementation.
 - Payload: for new answers `verdict` carries the protection verdict and a new `costLevel` carries G3; old saved answers
   have no `costLevel` and are shown with their stored combined verdict (simpler than the one-release dual field in the
   design's compatibility note).

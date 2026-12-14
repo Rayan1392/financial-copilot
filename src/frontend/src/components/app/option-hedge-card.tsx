@@ -18,7 +18,7 @@ import {
   OPTION_HEDGE_COLUMNS,
   OPTION_HEDGE_EMPTINESS,
   OPTION_HEDGE_NOTES,
-  OPTION_HEDGE_ROW_STATUS,
+  hedgeRowStatusText,
   OPTION_HEDGE_VISIBLE_CONTRACTS,
   baselineText,
   costText,
@@ -551,9 +551,7 @@ function ContractTable({ rows }: { rows: OptionHedgeContractRow[] }) {
               <dl className="grid grid-cols-2 gap-x-3">
                 <dt className="col-span-2 font-medium text-foreground">
                   <bdi>{row.contractSymbol}</bdi>{" "}
-                  <span className="text-muted-foreground">
-                    ({OPTION_HEDGE_ROW_STATUS[row.status] ?? row.status})
-                  </span>
+                  <span className="text-muted-foreground">({hedgeRowStatusText(row)})</span>
                 </dt>
                 <Fact label={OPTION_HEDGE_COLUMNS.expiry}>{formatOptionDate(row.expiry)}</Fact>
                 <Fact label={OPTION_HEDGE_COLUMNS.strike}>{formatRial(row.strikeRial)}</Fact>
@@ -598,7 +596,7 @@ function ContractTable({ rows }: { rows: OptionHedgeContractRow[] }) {
                   <td className="px-2 py-1">{formatOptionDate(row.expiry)}</td>
                   <td className="px-2 py-1">{formatRial(row.strikeRial)}</td>
                   <td className="px-2 py-1">{formatOptionCount(row.contractSize)}</td>
-                  <td className="px-2 py-1">{OPTION_HEDGE_ROW_STATUS[row.status] ?? row.status}</td>
+                  <td className="px-2 py-1">{hedgeRowStatusText(row)}</td>
                   <td className="px-2 py-1">
                     {row.bestAskRial != null ? formatRial(row.bestAskRial) : "—"}
                   </td>

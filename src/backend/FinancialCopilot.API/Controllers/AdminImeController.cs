@@ -1,0 +1,175 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using FinancialCopilot.API.Security;
+using FinancialCopilot.Application.FinancialData.Ime;
+using FinancialCopilot.Domain.Financial.Ime;
+using FinancialCopilot.Infrastructure.Financial.Ime;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+
+namespace FinancialCopilot.API.Controllers;
+
+/// <summary>
+/// Feature 140/205 Slice A: IME (بورس کالا) physical trades administration. Import a range now (same importer as the
+/// schedule), start/read/cancel the monthly backfill (processed by the Worker), list producers, map one to a company
+/// row, disable a mapping, review a name conflict, and read the coverage tab. Every write is logged with its actor.
+/// </summary>
+[ApiController]
+[Route("api/v1/admin/ime")]
+[Authorize(Policy = AuthorizationPolicies.DataAdmin)]
+public sealed class AdminImeController(
+    ImportImeTradesUseCase importer,
+    ImeBackfillService backfill,
+    IImeBackfillStore backfillStore,
+    ImeProducerAdministration administration,
+    IImeAdminQueries queries,
+    IImeCompanyDirectory companies,
+    IOptions<ImeTradesOptions> options,
+    ILogger<AdminImeController> logger) : ControllerBase
+{
+    private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private string Actor => User.Identity?.Name ?? "unknown";
+
+    /// <summary>Imports a Shamsi range (yyyy/MM/dd, at most 31 days, not in the future) now and returns its counters.</summary>
+    [HttpPost("import")]
+    public async Task<ActionResult> Import([FromBody] ImeImportRequestBody body, CancellationToken cancellationToken)
+    {
+        if (!ImeShamsiDate.TryParse(body.FromShamsi, out var from) || !ImeShamsiDate.TryParse(body.ToShamsi ?? body.FromShamsi, out var to))
+            return BadRequest(new { error = "fromShamsi and toShamsi must be Shamsi dates yyyy/MM/dd, e.g. 1405/09/22." });
+        if (to < from)
+            return BadRequest(new { error = "toShamsi is before fromShamsi." });
+        var today = ImeSchedule.TehranDate(DateTimeOffset.UtcNow);
+        if (to > today)
+            return BadRequest(new { error = "The range may not end after today (Tehran)." });
+        var range = new ImeDateRange(from, to);
+        if (range.Days > ImportImeTradesUseCase.MaxRangeDays)
+            return BadRequest(new { error = $"At most {ImportImeTradesUseCase.MaxRangeDays} days per import." });
+
+        var result = await importer.ExecuteAsync(range, ImeImportKind.Admin, Actor, cancellationToken);
+        logger.LogInformation("Admin {Actor} imported IME trades {From}..{To}: {Status}, {Inserted} new rows.",
+            Actor, body.FromShamsi, body.ToShamsi ?? body.FromShamsi, result.Status, result.Counts.RowsInserted);
+        return new JsonResult(result, ResponseJson) { StatusCode = result.Status == ImeImportStatus.Succeeded ? 200 : 502 };
+    }
+
+    [HttpGet("import/{id:guid}")]
+    public async Task<ActionResult> GetImport(Guid id, CancellationToken cancellationToken) =>
+        await queries.GetRequestAsync(id, cancellationToken) is { } view
+            ? new JsonResult(view, ResponseJson)
+            : NotFound(new { error = "Import request not found." });
+
+    /// <summary>Starts the monthly backfill from <c>fromYearMonth</c> (yyyyMM, default last month) down to the configured earliest month.</summary>
+    [HttpPost("backfill")]
+    public async Task<ActionResult> StartBackfill([FromBody] ImeBackfillRequestBody? body, CancellationToken cancellationToken)
+    {
+        var result = await backfill.StartAsync(body?.FromYearMonth, Actor, cancellationToken);
+        logger.LogInformation("Admin {Actor} asked for an IME backfill from {From}: {Outcome}.", Actor, body?.FromYearMonth, result.Outcome);
+        return result.Outcome switch
+        {
+            ImeBackfillStartOutcome.Started => new JsonResult(new
+            {
+                run = result.Run,
+                workerEnabled = options.Value.BackfillEnabled,
+                note = options.Value.BackfillEnabled ? null : "ImeTrades:BackfillEnabled is false: the Worker will not process this run until it is turned on."
+            }, ResponseJson) { StatusCode = 202 },
+            ImeBackfillStartOutcome.AlreadyRunning => Conflict(new { error = "A backfill run is already active.", run = result.Run }),
+            _ => BadRequest(new { error = result.Error })
+        };
+    }
+
+    [HttpGet("backfill")]
+    public async Task<ActionResult> GetBackfill(CancellationToken cancellationToken)
+    {
+        var runs = await backfillStore.ListRunsAsync(10, cancellationToken);
+        var months = await backfillStore.MonthsAsync(999912, options.Value.BackfillEarliestYearMonth, cancellationToken);
+        return new JsonResult(new { workerEnabled = options.Value.BackfillEnabled, runs, months }, ResponseJson);
+    }
+
+    [HttpDelete("backfill/{id:guid}")]
+    public async Task<ActionResult> CancelBackfill(Guid id, CancellationToken cancellationToken)
+    {
+        var cancelled = await backfillStore.RequestCancelAsync(id, cancellationToken);
+        logger.LogInformation("Admin {Actor} asked to cancel IME backfill {RunId}: {Cancelled}.", Actor, id, cancelled);
+        return cancelled ? Accepted(new { status = "cancelling" }) : NotFound(new { error = "No running backfill with this id." });
+    }
+
+    [HttpGet("producers")]
+    public async Task<ActionResult> Producers(
+        [FromQuery] ImeProducerStatus? status, [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default) =>
+        new JsonResult(await queries.ListProducersAsync(new ImeProducerFilter(status, search, page, pageSize), cancellationToken), ResponseJson);
+
+    [HttpGet("producers/{id:guid}")]
+    public async Task<ActionResult> Producer(Guid id, CancellationToken cancellationToken) =>
+        await queries.GetProducerAsync(id, cancellationToken) is { } detail
+            ? new JsonResult(detail, ResponseJson)
+            : NotFound(new { error = "Producer not found." });
+
+    /// <summary>Company rows (Name, CompanySymbol, ProviderName, ExternalCompanyId) matching a name or symbol.</summary>
+    [HttpGet("company-candidates")]
+    public async Task<ActionResult> CompanyCandidates([FromQuery] string q, CancellationToken cancellationToken) =>
+        new JsonResult(await companies.SearchAsync(q ?? string.Empty, 30, cancellationToken), ResponseJson);
+
+    [HttpPut("producers/{id:guid}/mapping")]
+    public async Task<ActionResult> Map(Guid id, [FromBody] ImeMappingRequestBody body, CancellationToken cancellationToken)
+    {
+        var result = await administration.MapAsync(id, body.CompanyId, Actor, cancellationToken);
+        logger.LogInformation("Admin {Actor} mapped IME producer {ProducerId} to company row {CompanyId}: {Outcome}, {Trades} trades re-resolved.",
+            Actor, id, body.CompanyId, result.Outcome, result.ReResolvedTrades);
+        return ToAction(result);
+    }
+
+    [HttpDelete("producers/{id:guid}/mapping")]
+    public async Task<ActionResult> DisableMapping(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await administration.DisableMappingAsync(id, Actor, cancellationToken);
+        logger.LogInformation("Admin {Actor} disabled the mapping of IME producer {ProducerId}: {Outcome}, {Trades} trades re-resolved.",
+            Actor, id, result.Outcome, result.ReResolvedTrades);
+        return ToAction(result);
+    }
+
+    [HttpPost("producers/{id:guid}/conflict-review")]
+    public async Task<ActionResult> ReviewConflict(Guid id, [FromBody] ImeConflictReviewBody body, CancellationToken cancellationToken)
+    {
+        var result = await administration.ReviewConflictAsync(id, body.Decision, body.Note, Actor, cancellationToken);
+        logger.LogInformation("Admin {Actor} reviewed the name conflict of IME producer {ProducerId} as {Decision}: {Outcome}.",
+            Actor, id, body.Decision, result.Outcome);
+        return ToAction(result);
+    }
+
+    [HttpGet("coverage")]
+    public async Task<ActionResult> Coverage(CancellationToken cancellationToken)
+    {
+        var coverage = await queries.CoverageAsync(options.Value.BackfillEarliestYearMonth, cancellationToken);
+        return new JsonResult(new
+        {
+            coverage,
+            scheduleEnabled = options.Value.Enabled,
+            backfillEnabled = options.Value.BackfillEnabled,
+            afternoonRead = options.Value.AfternoonReadTehran,
+            morningRead = options.Value.MorningReadTehran,
+            rawBodyRetentionDays = options.Value.RawBodyRetentionDays
+        }, ResponseJson);
+    }
+
+    private ActionResult ToAction(ImeAdminResult result) => result.Outcome switch
+    {
+        ImeAdminOutcome.Done => new JsonResult(new { status = "done", reResolvedTrades = result.ReResolvedTrades }, ResponseJson),
+        ImeAdminOutcome.NotFound or ImeAdminOutcome.CompanyNotFound => NotFound(new { error = result.Error }),
+        _ => Conflict(new { error = result.Error })
+    };
+}
+
+public sealed record ImeImportRequestBody(string FromShamsi, string? ToShamsi);
+
+public sealed record ImeBackfillRequestBody(int? FromYearMonth);
+
+public sealed record ImeMappingRequestBody(Guid CompanyId);
+
+public sealed record ImeConflictReviewBody(
+    [property: JsonConverter(typeof(JsonStringEnumConverter))] ImeConflictDecision Decision,
+    string? Note);

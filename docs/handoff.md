@@ -94,6 +94,7 @@ Host addresses and SSH ports are in `docs/deployment/`. Deploy details: `docs/de
 | TSETMC | Prices, market watch, share counts, options, major shareholders (`cdn.tsetmc.com`) | `181-*`, `docs/stockmarketdb-*.md` |
 | CyclicalWaves (TahlilApp) | Comprehensive analyses, P/S data | `docs/providers/cyclicalwaves-v2/`; per-capability source choice in ADR 0001 (`FinancialData:CapabilitySources`). |
 | LLM providers | Question understanding, guide answers | `docs/ai-provider-switching.md` |
+| IME (ime.co.ir) | Physical commodity trades per day (Feature 205; early preview of monthly sales) | `docs/ime-physical-trades.md`; reachable only from Iran. |
 
 ### Feature switches
 
@@ -117,6 +118,7 @@ config keys (`ProductGuide__Enabled`); `.env.example` lists them. Last known pro
 | `AI_MODEL_ROUTE_FALLBACK_ENABLED` (F195 change claude-chat-fallback: one paid call on Arvan's Claude-Haiku-5.5 when OpenAI fails) | `false` | owner sets `true` + `docker compose up -d api worker`; "AI model route" log shows "fallback"; count with `grep -c "used Arvan/"` |
 | `TELEGRAM_MINI_APP_ENABLED` + `TELEGRAM_MINI_APP_BOT_ID=8405781191` (F200 Telegram Mini App) | on since 2026-12-11 (owner checked sign-in in Telegram); CHANGELOG Added line in [Unreleased] | — |
 | `BALE_GATEWAY_ENABLED`, `BALE_ENABLED`, `BALE_MINI_APP_ENABLED` (F202 Sapio on Bale, `@SapioBot`) | on since 2026-12-12 (owner's checks passed); CHANGELOG Added line in [Unreleased] | — (`docs/deployment/bale.md`) |
+| `IME_TRADES_ENABLED`, `IME_TRADES_BACKFILL_ENABLED` (F205 Slice A, IME trades ingestion) | `false`; no CHANGELOG line (admin only) | owner: one admin import from prod, then on + backfill + producer mapping (`docs/ime-physical-trades.md`) |
 | `DATA_TOOLS_MCP_ENABLED` (F204 private MCP host, service `mcp`) | `false`; no CHANGELOG line | owner: read-only role, `.env`, token in «ابزارهای داده (MCP)», golden check AC-9 (`docs/sapio-data-tools-mcp.md`) |
 
 Rule: a feature whose switch is off gets **no** CHANGELOG line; add the line in the release after the owner turns it

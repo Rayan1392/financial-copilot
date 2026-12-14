@@ -1,6 +1,6 @@
 # Tasks: IME physical trades as an early preview of monthly sales
 
-Status: Gate A: Approved by Kamran on 2026-12-14 — plan proposed, Gate B not approved
+Status: Gate B: Approved by Kamran on 2026-12-14 (Slice A first; B and C follow as separate PRs)
 
 ## Feature Folder
 
@@ -8,9 +8,9 @@ Status: Gate A: Approved by Kamran on 2026-12-14 — plan proposed, Gate B not a
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
-- [ ] Feature 140 has no code; Slice A implements it here (Gate A covers it). 057/113 are done.
-- [ ] Read `user-story.md`, `design-proposal.md`, `specs/140-ime-daily-trades-ingestion/*`, `docs/monthly-sales-direct-lookup-path.md`.
+- [x] This file's `Status:` line records Gate B approval by the owner.
+- [x] Feature 140 has no code; Slice A implements it here (Gate A covers it). 057/113 are done.
+- [x] Read `user-story.md`, `design-proposal.md`, `specs/140-ime-daily-trades-ingestion/*`, `docs/monthly-sales-direct-lookup-path.md`.
 - [ ] OQ-527 (credits) answered.
 
 ## Implementation Tasks
@@ -20,16 +20,24 @@ Each slice is one PR to develop and can be released alone. Switches stay off unt
 ### Slice A — ingestion and producer mapping (admin only)
 
 - [ ] A0 Reachability: from the prod host (RC) one `curl` POST for yesterday; record status, row count, latency in `docs/ime-physical-trades.md`. Stop and report if refused.
-- [ ] A1 Fixtures: one real day and one real month response (public data) under `tests/.../Fixtures/Ime/`; confirm the 34 fields, types and nulls (F140 T140-02).
-- [ ] A2 Domain (`FinancialCopilot.Domain/FinancialData/Ime/`): `ImeProducerCode` (prefix before first hyphen, normalized, null-safe), `ImeTradeDate` (Shamsi text ⇄ `DateOnly`), `ImeContractGroup` (Spot/Forward from `ContractType`), `ImeProducer` aggregate (registry, name-variant conflict, review, one active Manual mapping), `ImeTradeFingerprint` (SHA-256 over canonical 34 fields).
-- [ ] A3 Application ports and use cases (`Application/FinancialData/Ime/`): `IImeTradeSource`, `IImeTradeStore`, `IImeProducerRepository`, `IImeBackfillStore`; `ImportImeTradesUseCase` (shared by schedule, admin import, backfill), `MapImeProducerUseCase`, `ReviewImeProducerConflictUseCase`, `ReResolveImeProducerTradesUseCase`, `ImeMappingSuggestionQuery`.
-- [ ] A4 Infrastructure client `ImeTradeHttpSource`: typed `HttpClient`, options `ImeTrades` (BaseUrl, Timeout 30 s, MaxRetries 3), jittered retry on transient only, process-wide semaphore, two-stage `d` parse, FR-2/NFR validation, gzip raw body.
-- [ ] A5 Persistence: EF configurations + migration `Feature205ImeTrades` (tables in user-story Data/Schema), filtered unique index on active mapping, FK to `Companies.Id` (Restrict).
-- [ ] A6 Worker `ImeTradesWorker`: Sat–Wed 15:00 (today) and 08:00 (yesterday) Asia/Tehran, guarded by `ImeTrades__Enabled`; daily raw-body purge (90 days, batch 500).
-- [ ] A7 Backfill `ImeBackfillService` + worker loop (pattern of `HistoricalBackfillWorker`/`TsetmcHistoricalBackfillService`): newest month → 1400/01, per-month status, resume, cancel, pause ≥ 5 s, one run at a time, `ImeTrades__BackfillEnabled`.
-- [ ] A8 Admin API (`AdminImeController`, DataAdmin): routes in user-story API table.
-- [ ] A9 Admin UI «بورس کالا» (tabs «تولیدکنندگان», «پوشش داده»): producer list with filters, detail drawer (name variants, products, suggestions, candidate search, map/disable, conflict review), coverage tab (FR-14).
-- [ ] A10 Docs `docs/ime-physical-trades.md` (source contract, units, schedule, switches, ops runbook: backfill, mapping, health).
+- [~] A1 Fixtures: one real day and one real month response (public data) under `tests/.../Fixtures/Ime/`; confirm the 34 fields, types and nulls (F140 T140-02).
+- [x] A2 Domain (`FinancialCopilot.Domain/FinancialData/Ime/`): `ImeProducerCode` (prefix before first hyphen, normalized, null-safe), `ImeTradeDate` (Shamsi text ⇄ `DateOnly`), `ImeContractGroup` (Spot/Forward from `ContractType`), `ImeProducer` aggregate (registry, name-variant conflict, review, one active Manual mapping), `ImeTradeFingerprint` (SHA-256 over canonical 34 fields).
+- [x] A3 Application ports and use cases (`Application/FinancialData/Ime/`): `IImeTradeSource`, `IImeTradeStore`, `IImeProducerRepository`, `IImeBackfillStore`; `ImportImeTradesUseCase` (shared by schedule, admin import, backfill), `MapImeProducerUseCase`, `ReviewImeProducerConflictUseCase`, `ReResolveImeProducerTradesUseCase`, `ImeMappingSuggestionQuery`.
+- [x] A4 Infrastructure client `ImeTradeHttpSource`: typed `HttpClient`, options `ImeTrades` (BaseUrl, Timeout 30 s, MaxRetries 3), jittered retry on transient only, process-wide semaphore, two-stage `d` parse, FR-2/NFR validation, gzip raw body.
+- [x] A5 Persistence: EF configurations + migration `Feature205ImeTrades` (tables in user-story Data/Schema), filtered unique index on active mapping, FK to `Companies.Id` (Restrict).
+- [x] A6 Worker `ImeTradesWorker`: Sat–Wed 15:00 (today) and 08:00 (yesterday) Asia/Tehran, guarded by `ImeTrades__Enabled`; daily raw-body purge (90 days, batch 500).
+- [x] A7 Backfill `ImeBackfillService` + worker loop (pattern of `HistoricalBackfillWorker`/`TsetmcHistoricalBackfillService`): newest month → 1400/01, per-month status, resume, cancel, pause ≥ 5 s, one run at a time, `ImeTrades__BackfillEnabled`.
+- [x] A8 Admin API (`AdminImeController`, DataAdmin): routes in user-story API table.
+- [x] A9 Admin UI «بورس کالا» (tabs «تولیدکنندگان», «پوشش داده»): producer list with filters, detail drawer (name variants, products, suggestions, candidate search, map/disable, conflict review), coverage tab (FR-14).
+- [x] A10 Docs `docs/ime-physical-trades.md` (source contract, units, schedule, switches, ops runbook: backfill, mapping, health).
+
+Slice A notes (2026-12-14):
+- A0 is left for the owner: the cloud session and the device VM are refused by ime.co.ir (403); only a browser in Iran reached it. After deploy, one admin import of a past day from prod (`POST /api/v1/admin/ime/import`) is the reachability check (AC-2).
+- A1: the fixture is one real day (13 rows chosen to cover every row kind: unsold offers, سلف, matching rows sharing an `arzehPk`, decimal quantity, نسیه with `SettlementDate`). The month response (~4.5 MB) was not committed; the month shape is the same array.
+- A2/A3 deviation in names only: `ImeTradeDate`/`ImeTradeFingerprint` live as `ImeShamsiDate`/`ImeTradeRules` in Application (pure, no I/O); the map/review/re-resolve use cases are one `ImeProducerAdministration` class and the suggestion query is `ImeMappingSuggester`.
+- Deviation from NFR "reject Price × Quantity ≠ TotalPrice": real 1400 gold/saffron rows (30 in a month) break it while being genuine trades, so such rows are stored with `PriceTotalMismatch = true` and counted on the request (shown in «پوشش داده»), not rejected. Slice B decides whether flagged rows count.
+- «(مچینگ)» rows are stored as they come; whether they add to the monthly value is OQ-528 (Slice B).
+- Tests in Slice A: `Ime205DomainTests` (codes, names, aggregate, contract groups, Shamsi dates, row rules, fingerprints, schedule) and `Ime205ImportTests` (fixture parse, importer over SQLite: insert, re-run = 0 new, unsold rows kept, failure recorded, mapping + re-resolution + conflict, backfill order/retry/new-run retry); Vitest `ime-data-page.test.tsx`. The admin endpoint authorization is the class-level DataAdmin policy; no integration test was added (integration tests need PostgreSQL, not available in this session).
 
 ### Slice B — monthly aggregate and estimate
 

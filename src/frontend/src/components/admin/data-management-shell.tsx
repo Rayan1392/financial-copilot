@@ -13,6 +13,7 @@ import {
   PieChart,
   Plug,
   Users,
+  Warehouse,
   Waves,
   type LucideIcon,
 } from "lucide-react";
@@ -51,6 +52,7 @@ const navGroups: NavGroup[] = [
       { label: "CyclicalWaves v2", to: "/admin/data/cyclicalwaves-v2", icon: Waves },
       { label: "سهامداران عمده", to: "/admin/data/shareholders", icon: Users },
       { label: "پوشش داده تکنیکال", to: "/admin/data/technical", icon: CandlestickChart },
+      { label: "بورس کالا", to: "/admin/data/ime", icon: Warehouse },
     ],
   },
   {

@@ -1,0 +1,248 @@
+import { financialCopilotApi } from "./api-client";
+
+// Feature 205 Slice A: «بورس کالا» admin page (api/v1/admin/ime). Enum values arrive as their C# names.
+// Money values are in thousand rial, as the IME source reports them.
+
+export type ImeProducerStatus = "Unmapped" | "Mapped" | "Conflict";
+
+export type ImeMappedCompany = {
+  companyId: string;
+  name: string;
+  companySymbol: string | null;
+  providerName: string;
+  externalCompanyId: string;
+};
+
+export type ImeProducerListItem = {
+  id: string;
+  code: string;
+  displayName: string;
+  status: ImeProducerStatus | string;
+  lastSymbol: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  company: ImeMappedCompany | null;
+  soldValueLast90DaysThousandRial: number;
+  tradesLast90Days: number;
+  suggestionCount: number;
+};
+
+export type ImeProducerListPage = {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ImeProducerListItem[];
+};
+
+export type ImeCompanyCandidate = ImeMappedCompany & { tseSymbol: string | null };
+
+export type ImeProducerDetail = {
+  producer: ImeProducerListItem;
+  names: {
+    sourceName: string;
+    normalizedName: string;
+    accepted: boolean;
+    firstSeenAt: string;
+    lastSeenAt: string;
+  }[];
+  mappings: {
+    id: string;
+    company: ImeMappedCompany;
+    isActive: boolean;
+    source: string;
+    mappedBy: string;
+    mappedAt: string;
+    updatedBy: string | null;
+    updatedAt: string | null;
+  }[];
+  reviews: {
+    decision: string;
+    actor: string;
+    note: string | null;
+    at: string;
+    acceptedNames: string[];
+  }[];
+  products: {
+    symbol: string;
+    goodsName: string | null;
+    unit: string | null;
+    lastTradeDate: string;
+    trades: number;
+    soldQuantity: number;
+    soldValueThousandRial: number;
+  }[];
+  suggestions: ImeCompanyCandidate[];
+};
+
+export type ImeImportRequest = {
+  id: string;
+  kind: string;
+  from: string;
+  to: string;
+  status: string;
+  requestedBy: string;
+  startedAt: string;
+  finishedAt: string | null;
+  attempts: number;
+  httpStatus: number | null;
+  durationMs: number;
+  rowsReceived: number;
+  rowsRejected: number;
+  rowsInserted: number;
+  rowsExisting: number;
+  mappedRows: number;
+  unmappedRows: number;
+  conflictRows: number;
+  mismatchRows: number;
+  rawBodyBytes: number | null;
+  rawBodyKept: boolean;
+  error: string | null;
+};
+
+export type ImeBackfillRun = {
+  id: string;
+  status: "Running" | "CancelRequested" | "Cancelled" | "Completed" | "Failed" | string;
+  fromYearMonth: number;
+  toYearMonth: number;
+  requestedBy: string;
+  requestedAt: string;
+  finishedAt: string | null;
+  monthsDone: number;
+  monthsFailed: number;
+  monthsRemaining: number;
+  rowsInserted: number;
+  retryAfter: string | null;
+  error: string | null;
+};
+
+export type ImeBackfillMonth = {
+  yearMonth: number;
+  status: "Pending" | "Done" | "Failed" | string;
+  attempts: number;
+  rowsReceived: number;
+  rowsInserted: number;
+  finishedAt: string | null;
+  error: string | null;
+};
+
+export type ImeDayCount = {
+  tradeDate: string;
+  rows: number;
+  soldRows: number;
+  soldValueThousandRial: number;
+  mappedValueThousandRial: number;
+};
+
+export type ImeCoverage = {
+  coverage: {
+    firstTradeDate: string | null;
+    lastTradeDate: string | null;
+    lastSuccessfulScheduledDay: string | null;
+    totalTrades: number;
+    producers: number;
+    mappedProducers: number;
+    conflictProducers: number;
+    lastDays: ImeDayCount[];
+    recentRequests: ImeImportRequest[];
+    backfillRuns: ImeBackfillRun[];
+    backfillMonths: ImeBackfillMonth[];
+    topUnmappedProducers: ImeProducerListItem[];
+  };
+  scheduleEnabled: boolean;
+  backfillEnabled: boolean;
+  afternoonRead: string;
+  morningRead: string;
+  rawBodyRetentionDays: number;
+};
+
+export type ImeImportResult = {
+  requestId: string;
+  status: string;
+  counts: {
+    rowsReceived: number;
+    rowsInserted: number;
+    rowsExisting: number;
+    rowsRejected: number;
+  };
+  error: string | null;
+};
+
+const base = "/api/v1/admin/ime";
+const json = { "Content-Type": "application/json" };
+
+export function listImeProducers(filter: {
+  status?: ImeProducerStatus;
+  search?: string;
+  page: number;
+  pageSize: number;
+}): Promise<ImeProducerListPage> {
+  const query = new URLSearchParams({
+    page: String(filter.page),
+    pageSize: String(filter.pageSize),
+  });
+  if (filter.status) query.set("status", filter.status);
+  if (filter.search?.trim()) query.set("search", filter.search.trim());
+  return financialCopilotApi<ImeProducerListPage>(`${base}/producers?${query}`);
+}
+
+export function getImeProducer(id: string): Promise<ImeProducerDetail> {
+  return financialCopilotApi<ImeProducerDetail>(`${base}/producers/${encodeURIComponent(id)}`);
+}
+
+export function searchImeCompanies(q: string): Promise<ImeCompanyCandidate[]> {
+  return financialCopilotApi<ImeCompanyCandidate[]>(
+    `${base}/company-candidates?q=${encodeURIComponent(q.trim())}`,
+  );
+}
+
+export function mapImeProducer(id: string, companyId: string): Promise<unknown> {
+  return financialCopilotApi(`${base}/producers/${encodeURIComponent(id)}/mapping`, {
+    method: "PUT",
+    headers: json,
+    body: JSON.stringify({ companyId }),
+  });
+}
+
+export function disableImeMapping(id: string): Promise<unknown> {
+  return financialCopilotApi(`${base}/producers/${encodeURIComponent(id)}/mapping`, {
+    method: "DELETE",
+  });
+}
+
+export function reviewImeConflict(
+  id: string,
+  decision: "SameProducer" | "DifferentProducer",
+  note?: string,
+): Promise<unknown> {
+  return financialCopilotApi(`${base}/producers/${encodeURIComponent(id)}/conflict-review`, {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ decision, note: note?.trim() || null }),
+  });
+}
+
+export function getImeCoverage(): Promise<ImeCoverage> {
+  return financialCopilotApi<ImeCoverage>(`${base}/coverage`);
+}
+
+/** Shamsi dates yyyy/MM/dd; at most 31 days, not after today. */
+export function importImeTrades(fromShamsi: string, toShamsi: string): Promise<ImeImportResult> {
+  return financialCopilotApi<ImeImportResult>(`${base}/import`, {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ fromShamsi, toShamsi }),
+  });
+}
+
+/** fromYearMonth yyyyMM (Shamsi); default last month. */
+export function startImeBackfill(fromYearMonth?: number): Promise<unknown> {
+  return financialCopilotApi(`${base}/backfill`, {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ fromYearMonth: fromYearMonth ?? null }),
+  });
+}
+
+export function cancelImeBackfill(id: string): Promise<unknown> {
+  return financialCopilotApi(`${base}/backfill/${encodeURIComponent(id)}`, { method: "DELETE" });
+}

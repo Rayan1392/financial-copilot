@@ -2097,6 +2097,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMarketWatchShadowComparer, FinancialCopilot.Infrastructure.Financial.Ingestion.Tsetmc.MarketWatch.MarketWatchShadowComparer>();
 
         AddMajorShareholders(services);
+        AddImeTrades(services);
 
         // Feature 167 — listed option contracts: terms, open interest, order book, chain and ranking.
         services.AddHttpClient<ITsetmcOptionWebServiceClient, TsetmcWebServiceClient>((provider, client) =>
@@ -2607,6 +2608,47 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchRunner>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchAssignUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchCycle>();
+    }
+
+    /// <summary>Feature 140/205 Slice A: IME physical trades, producer registry and manual mapping, backfill.</summary>
+    private static void AddImeTrades(IServiceCollection services)
+    {
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Ime.ImeTradesOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Ime.ImeTradesOptions.SectionName)
+            .Validate(options => options.IsValid,
+                "ImeTrades: BaseUrl must be an absolute https URL ending with '/', TradesPath relative, RequestTimeoutSeconds 5-120, " +
+                "MaxRetries 0-5, times HH:mm, quiet windows HH:mm-HH:mm, BackfillEarliestYearMonth a Shamsi yyyyMM not before 138706.")
+            .ValidateOnStart();
+        services
+            .AddHttpClient<FinancialCopilot.Application.FinancialData.Ime.IImeTradeSource,
+                FinancialCopilot.Infrastructure.Financial.Ime.ImeTradeHttpSource>((provider, client) =>
+            {
+                var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                    FinancialCopilot.Infrastructure.Financial.Ime.ImeTradesOptions>>().Value;
+                client.BaseAddress = new Uri(opts.BaseUrl);
+                // Each attempt sets its own, shorter limit; this is the outer bound.
+                client.Timeout = TimeSpan.FromSeconds(opts.RequestTimeoutSeconds + 10);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; market-data-client)");
+                client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                UseCookies = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            });
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeTradeStore, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeTradeStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeProducerRepository, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeProducerRepository>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeCompanyDirectory, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeCompanyDirectory>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeBackfillStore, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeBackfillStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeAdminQueries, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeAdminQueries>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImportImeTradesUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeProducerAdministration>();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Infrastructure.Financial.Ime.ImeTradesOptions>>()
+            .Value.ToBackfillSettings());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeBackfillService>();
     }
 
     private static void AddMajorShareholders(IServiceCollection services)

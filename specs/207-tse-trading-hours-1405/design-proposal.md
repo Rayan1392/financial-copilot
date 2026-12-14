@@ -1,6 +1,6 @@
 # Design proposal: TSE trading hours from 1405/10/08
 
-Status: Proposed — not approved
+Status: Approved — Gate A and Gate B approved together by Kamran on 2026-12-14 (decision card «تأیید طرح و برنامه (A+B)»)
 
 ## Feature Folder   `207-tse-trading-hours-1405`
 ## Layers / Area    backend · frontend · ops / cross-cutting (FinancialData, Scanner, Notifications)
@@ -40,7 +40,7 @@ Every place hard-codes 12:30 (or a time derived from it) on its own. None is dat
 | 9 | `PracticeCalendar` (option practice): close, order cut-off, computed-in-window check | close 12:30, cut-off 12:00 | close 13:00, cut-off 12:30 |
 | 10 | Frontend `option-practice/market-hours.ts` (copy of #9: chain refresh until close+5) | 12:30 | 13:00 |
 | 11 | `TehranTradingSession.Close` (shareholders: latest closed session) | 12:30 | 13:00 |
-| 12 | `OrderBookReplay.SessionClose` (F199 book probe, replays per day) | 123000 | 130000 by date |
+| 12 | `OrderBookReplay.SessionCloseOn` (F199 book probe, replays per day) | 123000 | 130000 by date |
 | 13 | F199 technical backfill quiet window `08:30-13:30` | covers the final read to 13:00 | widen to `08:30-14:00` |
 
 Not affected: IME backfill quiet window 08:30–14:00 (IME's own session), shareholders 19:00/22:00 schedule,
@@ -96,7 +96,7 @@ A future change of hours is then one new row in `TehranMarketHours` (a dated lis
 
 ## 6. Open questions for the owner
 
-- OQ-537: The notice is from TSE. Does Farabourse (IFB markets, its options) also move to 13:00 on the same day?
+- OQ-537 (answered: one schedule for all): The notice is from TSE. Does Farabourse (IFB markets, its options) also move to 13:00 on the same day?
   Sapio polls one schedule for both exchanges; proposal: one schedule (13:00) for all. Extra 30 minutes of
   polling for an instrument that already closed costs nothing.
-- OQ-538: The debt market is not in the notice. Same answer: no separate schedule.
+- OQ-538 (answered: same): The debt market is not in the notice. Same answer: no separate schedule.

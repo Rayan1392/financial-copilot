@@ -464,7 +464,7 @@ public sealed record ShareholderSyncSettings(
     /// A follow-up that would still re-read waiting shares of its slot's run, and a verify moment until the morning re-read
     /// of the stored publication has completed, still run.
     /// Change «lists-from-1900» (BUG-148, owner 2026-12-13): a session's lists are expected from 19:00 Tehran of its day, not
-    /// from its 12:30 close, so the morning re-read's follow-ups do not check again before the evening moment.
+    /// from its close, so the morning re-read's follow-ups do not check again before the evening moment.
     /// </summary>
     private async Task<bool> IsCaughtUpAsync(
         ShareholderAttempt attempt, ShareholderSyncRun? last, IShareholderSyncRunStore runs, CancellationToken cancellationToken)

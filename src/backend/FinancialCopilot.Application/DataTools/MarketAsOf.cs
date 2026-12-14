@@ -1,4 +1,5 @@
 using System.Globalization;
+using FinancialCopilot.Domain.Financial.MarketCalendar;
 
 namespace FinancialCopilot.Application.DataTools;
 
@@ -8,7 +9,7 @@ public enum MarketSessionState
     /// <summary>A trading weekday before 09:00 Tehran time.</summary>
     PreOpen,
 
-    /// <summary>09:00–12:30 Tehran time on a trading weekday.</summary>
+    /// <summary>09:00 to the close (12:30, from 1405/10/08 13:00; Feature 207) Tehran time on a trading weekday.</summary>
     Open,
 
     /// <summary>After the session; today's end-of-day bars are not stored yet.</summary>
@@ -47,8 +48,6 @@ public sealed record MarketAsOf(
 public sealed class MarketAsOfResolver(IMarketDataReader reader, TimeProvider timeProvider)
 {
     private static readonly TimeSpan TehranOffset = TimeSpan.FromHours(3.5);
-    private static readonly TimeOnly SessionOpen = new(9, 0);
-    private static readonly TimeOnly SessionClose = new(12, 30);
     private static readonly PersianCalendar Persian = new();
 
     public async Task<(MarketAsOf? AsOf, DataToolError? Error)> ResolveAsync(
@@ -135,9 +134,10 @@ public sealed class MarketAsOfResolver(IMarketDataReader reader, TimeProvider ti
         if (tehranNow.DayOfWeek is DayOfWeek.Thursday or DayOfWeek.Friday)
             return MarketSessionState.NonTradingDay;
         var time = TimeOnly.FromDateTime(tehranNow.DateTime);
-        if (time < SessionOpen)
+        var hours = TehranMarketHours.On(today);
+        if (time < hours.Open)
             return MarketSessionState.PreOpen;
-        if (time < SessionClose)
+        if (time < hours.Close)
             return MarketSessionState.Open;
         return latestStored == today ? MarketSessionState.ClosedFinal : MarketSessionState.ClosedPendingEod;
     }

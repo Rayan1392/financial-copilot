@@ -38,8 +38,10 @@ public sealed class TechnicalBackfillOptions
 
     /// <summary>
     /// Tehran windows (Saturday to Wednesday) without provider calls: the session and the live feed's end-of-day reads.
+    /// Feature 207: the first window covers the session up to the read after the close, which ends at 13:30 from
+    /// 1405/10/08 (13:00 before), plus a margin.
     /// </summary>
-    public string[] QuietWindowsTehran { get; init; } = ["08:30-13:30", "16:50-17:40", "19:50-20:40"];
+    public string[] QuietWindowsTehran { get; init; } = ["08:30-14:00", "16:50-17:40", "19:50-20:40"];
 
     public bool IsValid =>
         Flows.Length > 0 && Flows.All(flow => flow <= 7) && Flows.Distinct().Count() == Flows.Length &&

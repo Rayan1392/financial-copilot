@@ -176,16 +176,41 @@ public sealed class FinalSessionRead167Tests
         Assert.Empty(test.Warnings);
     }
 
+    [Fact] // Feature 207: from 1405/10/08 the close is 13:00 and the window 13:05–13:30.
+    public async Task FromTheNewHours_TheReadFollowsTheLaterClose()
+    {
+        var test = new Setup();
+        // 2026-12-29 is 28 days after 2026-12-01.
+        await test.TickAsync(At("13:01", days: 28), At("13:04:59", days: 28));
+        Assert.Equal((0, 0, 0), test.Calls);
+        await test.TickAsync(At("13:05", days: 28), At("13:29", days: 28), At("13:31", days: 28));
+
+        Assert.Equal((1, 1, 1), test.Calls);
+        Assert.Empty(test.Warnings);
+    }
+
+    [Fact] // Feature 207: the session read keeps going until 13:00 from 1405/10/08, and not after 12:30 the day before.
+    public async Task TheSessionRead_FollowsTheDaysClose()
+    {
+        var before = new Setup { FinalReadEnabled = false };
+        await before.TickAsync(At("12:45", days: 27));
+        Assert.Equal((0, 0), (before.Feed.Trades, before.Book.SessionReads));
+
+        var after = new Setup { FinalReadEnabled = false };
+        await after.TickAsync(At("12:45", days: 28));
+        Assert.Equal((1, 1), (after.Feed.Trades, after.Book.SessionReads));
+    }
+
     [Theory] // AC-05
-    [InlineData("12:30", false)]
-    [InlineData("12:31", true)]
-    [InlineData("12:59", true)]
-    [InlineData("13:00", false)]
+    [InlineData("0", false)]
+    [InlineData("1", true)]
+    [InlineData("29", true)]
+    [InlineData("30", false)]
     [InlineData(null, true)]
-    public void TheConfiguredTime_StaysBetweenTheSessionAndTheWindowsEnd(string? time, bool valid)
+    public void TheConfiguredTime_StaysBetweenTheSessionAndTheWindowsEnd(string? minutes, bool valid)
     {
         var options = new ConfigurationBuilder()
-            .AddInMemoryCollection([new("Enabled", "true"), .. time is null ? [] : new KeyValuePair<string, string?>[] { new("FinalReadTehran", time) }])
+            .AddInMemoryCollection([new("Enabled", "true"), .. minutes is null ? [] : new KeyValuePair<string, string?>[] { new("FinalReadMinutesAfterClose", minutes) }])
             .Build().Get<TsetmcPollingOptions>()!;
 
         Assert.Equal(valid, options.HasValidFinalRead);

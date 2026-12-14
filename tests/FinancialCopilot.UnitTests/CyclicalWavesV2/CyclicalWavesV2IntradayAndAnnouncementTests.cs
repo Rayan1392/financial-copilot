@@ -68,6 +68,16 @@ public sealed partial class CyclicalWavesV2SyncTests
             DateTimeOffset.Parse(expected),
             CyclicalWavesV2IntradaySchedule.Create("09:00", "12:30", 30).GetNextOccurrence(DateTimeOffset.Parse(after)));
 
+    [Theory] // Feature 207: an empty end follows the close: last slot 12:30 on 1405/10/07, 13:00 from 1405/10/08.
+    [InlineData("2026-12-28T08:30:00Z", "2026-12-28T09:00:00Z")]
+    [InlineData("2026-12-28T09:00:00Z", "2026-12-29T05:30:00Z")]
+    [InlineData("2026-12-29T09:00:00Z", "2026-12-29T09:30:00Z")]
+    [InlineData("2026-12-29T09:30:00Z", "2026-12-30T05:30:00Z")]
+    public void IntradaySchedule_WithoutAnEnd_FollowsTheMarketClose(string after, string expected) =>
+        Assert.Equal(
+            DateTimeOffset.Parse(expected),
+            CyclicalWavesV2IntradaySchedule.Create("09:00", "", 30).GetNextOccurrence(DateTimeOffset.Parse(after)));
+
     [Fact]
     public void IntradaySchedule_AnIntervalThatDoesNotDivideTheWindowStopsBeforeTheEnd()
     {
@@ -87,7 +97,8 @@ public sealed partial class CyclicalWavesV2SyncTests
     [InlineData("12:30", "09:00", 30, false)]
     [InlineData("09:00", "09:00", 30, false)]
     [InlineData("9", "12:30", 30, false)]
-    [InlineData("09:00", "", 30, false)]
+    [InlineData("09:00", "", 30, true)]      // Feature 207: empty end = the day's market close
+    [InlineData("12:30", "", 30, false)]     // must start before the earliest close
     [InlineData("25:00", "26:00", 30, false)]
     public void Options_ValidateTheMarketHoursWindow(string start, string end, int interval, bool valid) =>
         Assert.Equal(valid, new CyclicalWavesV2Options

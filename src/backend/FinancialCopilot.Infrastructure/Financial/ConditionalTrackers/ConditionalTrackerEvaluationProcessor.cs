@@ -5,6 +5,7 @@ using FinancialCopilot.Application.FinancialData.ConditionalTrackers;
 using FinancialCopilot.Application.Notifications;
 using FinancialCopilot.Domain.Financial.ConditionalTrackers;
 using FinancialCopilot.Domain.Financial.Insights;
+using FinancialCopilot.Domain.Financial.MarketCalendar;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Scanner;
 using Microsoft.EntityFrameworkCore;
@@ -523,10 +524,13 @@ public sealed class ConditionalTrackerEvaluationProcessor(
         try { zone = TimeZoneInfo.FindSystemTimeZoneById("Iran Standard Time"); }
         catch (TimeZoneNotFoundException) { zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran"); }
         var local = TimeZoneInfo.ConvertTime(observedAt, zone);
-        var businessDay = local.DayOfWeek is not (DayOfWeek.Thursday or DayOfWeek.Friday);
+        var date = DateOnly.FromDateTime(local.DateTime);
+        var businessDay = TehranMarketHours.IsTradingDay(date);
         var time = TimeOnly.FromDateTime(local.DateTime);
-        return (businessDay && time >= new TimeOnly(9, 0) && time <= new TimeOnly(12, 30),
-            businessDay && time >= new TimeOnly(12, 20) && time <= new TimeOnly(12, 30));
+        // Feature 207: the close is 12:30 until 1405/10/07 and 13:00 from 1405/10/08; «closing» is its last 10 minutes.
+        var hours = TehranMarketHours.On(date);
+        return (businessDay && time >= hours.Open && time <= hours.Close,
+            businessDay && time >= hours.Close.AddMinutes(-10) && time <= hours.Close);
     }
 
     private async Task<IDbContextTransaction?> BeginTransactionAsync(CancellationToken cancellationToken) =>

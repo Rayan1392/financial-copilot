@@ -1,3 +1,5 @@
+using FinancialCopilot.Domain.Financial.MarketCalendar;
+
 namespace FinancialCopilot.Application.FinancialData.Technical.BookProbe;
 
 /// <summary>
@@ -8,8 +10,15 @@ namespace FinancialCopilot.Application.FinancialData.Technical.BookProbe;
 /// </summary>
 public static class OrderBookReplay
 {
-    /// <summary>Continuous trading of shares ends at 12:30 Tehran; later events are orders for the next session.</summary>
-    public const int SessionClose = 123000;
+    /// <summary>
+    /// Continuous trading of shares ends at the day's close (12:30 Tehran until 1405/10/07, 13:00 from 1405/10/08,
+    /// Feature 207) as HHmmss; later events are orders for the next session.
+    /// </summary>
+    public static int SessionCloseOn(DateOnly date)
+    {
+        var close = TehranMarketHours.On(date).Close;
+        return close.Hour * 10_000 + close.Minute * 100 + close.Second;
+    }
 
     public const string BuyQueue = "BuyQueue";
     public const string SellQueue = "SellQueue";
@@ -18,10 +27,10 @@ public static class OrderBookReplay
     public static int CountSnapshots(IReadOnlyList<BookEventRow> rows) => rows.Select(row => row.RefId).Distinct().Count();
 
     /// <summary>
-    /// The five levels after the last event at or before <paramref name="close"/>, with that event's time; null when
-    /// no event happened by then.
+    /// The five levels after the last event at or before <paramref name="close"/> (HHmmss), with that event's time; null
+    /// when no event happened by then.
     /// </summary>
-    public static (int Time, IReadOnlyList<BookEventRow> Levels)? BookAt(IReadOnlyList<BookEventRow> rows, int close = SessionClose)
+    public static (int Time, IReadOnlyList<BookEventRow> Levels)? BookAt(IReadOnlyList<BookEventRow> rows, int close)
     {
         var state = new SortedDictionary<int, BookEventRow>();
         int? time = null;

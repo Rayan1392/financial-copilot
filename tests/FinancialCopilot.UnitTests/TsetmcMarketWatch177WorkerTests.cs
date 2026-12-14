@@ -24,6 +24,10 @@ public sealed class TsetmcMarketWatch177WorkerTests
     [InlineData(TuesdayAfterWindow, 0, 0)]
     [InlineData(TuesdayBeforeOpen, 0, 0)]
     [InlineData(ThursdayMorning, 1, 1)]       // one full read to see the provider's date
+    // Feature 207: from Tuesday 1405/10/08 (2026-12-29) the close is 13:00 and the reads end at 13:15.
+    [InlineData("2026-12-29T09:10:00Z", 1, 1)] // 12:40: still in session, compared
+    [InlineData("2026-12-29T09:40:00Z", 1, 0)] // 13:10: read, no longer compared
+    [InlineData("2026-12-29T09:50:00Z", 0, 0)] // 13:20: after the window
     public async Task ReadsAndComparesInsideTheWindow(string utc, int reads, int comparisons)
     {
         var test = new Setup();
@@ -106,13 +110,19 @@ public sealed class TsetmcMarketWatch177WorkerTests
     }
 
     [Theory]
-    [InlineData("12:45", true)]
-    [InlineData("12:30", true)]
-    [InlineData("12:29", false)]    // would end before the web service does
-    [InlineData("18:01", false)]
-    [InlineData("1245", false)]
-    public void SessionEnd_IsValidated(string value, bool valid) =>
-        Assert.Equal(valid, new TsetmcMarketWatchWorkerOptions { SessionEndTehran = value }.HasValidSessionEnd);
+    [InlineData(15, true)]
+    [InlineData(0, true)]
+    [InlineData(-1, false)]    // would end before the web service does
+    [InlineData(300, true)]
+    [InlineData(301, false)]
+    public void SessionEnd_IsValidated(int minutes, bool valid) =>
+        Assert.Equal(valid, new TsetmcMarketWatchWorkerOptions { SessionEndMinutesAfterClose = minutes }.HasValidSessionEnd);
+
+    [Theory] // Feature 207: 15 minutes after the day's close.
+    [InlineData("2026-12-28", "12:45")]
+    [InlineData("2026-12-29", "13:15")]
+    public void SessionEnd_FollowsTheDaysClose(string day, string expected) =>
+        Assert.Equal(TimeOnly.Parse(expected), new TsetmcMarketWatchWorkerOptions().SessionEndOn(DateOnly.Parse(day)));
 
     private static MarketWatchSchedule Schedule(bool enabled, bool shadow, bool shares) =>
         new(enabled, shadow, shares, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(600), TimeSpan.FromSeconds(60));

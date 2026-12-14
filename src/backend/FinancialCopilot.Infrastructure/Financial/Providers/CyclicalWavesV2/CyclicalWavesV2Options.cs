@@ -24,7 +24,8 @@ public sealed class CyclicalWavesV2Options
     /// <summary>Gauge details and equilibrium ranges during market hours (Saturday to Wednesday, Tehran time).</summary>
     public bool IntradaySyncEnabled { get; set; }
     public string IntradayWindowStartTehran { get; set; } = "09:00";
-    public string IntradayWindowEndTehran { get; set; } = "12:30";
+    /// <summary>Feature 207: empty (the default) follows each day's market close (12:30, from 1405/10/08 13:00).</summary>
+    public string IntradayWindowEndTehran { get; set; } = "";
     public int IntradayIntervalMinutes { get; set; } = 30;
     /// <summary>A CodalMirror monthly report or financial statement post refreshes the symbol's gauges.</summary>
     public bool CodalGaugeRefreshEnabled { get; set; }
@@ -65,7 +66,7 @@ public sealed class CyclicalWavesV2Options
 
         if (!CyclicalWavesV2IntradaySchedule.IsValid(IntradayWindowStartTehran, IntradayWindowEndTehran, IntradayIntervalMinutes))
         {
-            return "CyclicalWavesV2 market-hours sync needs IntradayWindowStartTehran before IntradayWindowEndTehran (HH:mm) " +
+            return "CyclicalWavesV2 market-hours sync needs IntradayWindowStartTehran (HH:mm) before IntradayWindowEndTehran (HH:mm, or empty for the market close) " +
                    $"and IntradayIntervalMinutes {CyclicalWavesV2IntradaySchedule.MinimumIntervalMinutes}-{CyclicalWavesV2IntradaySchedule.MaximumIntervalMinutes}.";
         }
 

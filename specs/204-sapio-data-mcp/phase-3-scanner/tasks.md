@@ -1,6 +1,6 @@
 # Tasks: Feature 204 Phase 3 — Market Filter Expressions in the scanner
 
-Status: **Draft for the joint Gate B with Feature 199 phase 1 (slice F). Not approved.**
+Status: **Gate B approved 2026-12-14 19:42 UTC (joint with Feature 199 phase 1, PR 167 + PR 168).**
 
 ## Feature Folder
 
@@ -8,7 +8,7 @@ Status: **Draft for the joint Gate B with Feature 199 phase 1 (slice F). Not app
 
 ## Before Starting
 
-- [ ] Joint Gate B approved by the owner (F199 phase-1 plan + this file), recorded here.
+- [x] Joint Gate B approved by the owner 2026-12-14 19:42 UTC (card, «Approve with recommendations»): F199 phase-1 plan + this file; OQ-535/536 as proposed.
 - [ ] F199 phase 0 B5 done (adjusted bars live) and F199 slice F1 (`TA_*` registry) merged before task 4.
 
 ## Tasks (they land inside F199 slice F PRs; one contract change)
@@ -20,7 +20,7 @@ Status: **Draft for the joint Gate B with Feature 199 phase 1 (slice F). Not app
 - [ ] 3. Bar source port for the evaluator: `raw` from the current reader, `adjusted` from `IAdjustedBarStore` with
       as-of rescaling; `value` never adjusted; the exclusion reason depends on the basis (F4).
 - [ ] 4. `ta.*` field names derived from the `TA_*` registry (F1); snapshot reads through F199's technical metric source;
-      lag only (OQ-204-P3-2) (F4).
+      lag only (OQ-536) (F4).
 - [ ] 5. Executor: evaluate expressions over the same eligible universe as the other conditions; AND; deterministic
       order (F4).
 - [ ] 6. Explain-why mapping into F199's shared explanation shape (F3).

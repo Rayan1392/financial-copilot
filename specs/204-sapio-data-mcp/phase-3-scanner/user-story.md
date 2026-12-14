@@ -1,6 +1,6 @@
 # User Story: Feature 204 Phase 3 — Market Filter Expressions in the scanner
 
-Status: **Draft for the joint Gate B with Feature 199 phase 1 (slice F). Not approved.**
+Status: **Gate B approved 2026-12-14 19:42 UTC by the owner (card «Approve Gate B for phase 1 (PR 167 + MCP phase 3 PR 168)?» → «Approve with recommendations»), jointly with Feature 199 phase 1.**
 
 ## Feature Folder
 
@@ -81,11 +81,11 @@ conditions (F199), so that I get one list with a reason for every row.
 - AC-6: An invalid expression yields a clarification item with the parser's message (Persian), not an error.
 - AC-7: `ta.*` names in expressions resolve only through the registry; an unknown name is a clarification item.
 
-## Open Questions (provisional, numbered at Gate B)
+## Open Questions (answered at Gate B, recommendations accepted)
 
-- OQ-204-P3-1: Should the MCP tools switch to `adjusted` by default once the store is live? Proposal: no. Keep `raw`,
+- OQ-535: Should the MCP tools switch to `adjusted` by default once the store is live? Proposal: no. Keep `raw`,
   add `priceBasis` as an optional tool argument.
-- OQ-204-P3-2: Should window functions (`avg(ta.rsi14,5)`) be allowed on snapshot fields in phase 1? Proposal: only lag
+- OQ-536: Should window functions (`avg(ta.rsi14,5)`) be allowed on snapshot fields in phase 1? Proposal: only lag
   `[n]` at first; windows once the snapshot history backfill (F199 C2) is verified.
 
 ## Assumptions

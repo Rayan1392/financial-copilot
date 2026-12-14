@@ -1,6 +1,6 @@
 # Tasks: Feature 199 Phase 1 — Technical Overview and First Screener
 
-Status: Ready for Gate B — not approved. Needs the phase-0 coverage checkpoint (OQ-493) and Gate B.
+Status: **Gate B approved by the owner 2026-12-14 19:42 UTC** (card «Approve with recommendations», together with F204 phase 3 PR 168). Daily timeframe first; weekly, indices and monthly pivots are decided from the coverage report (OQ-493).
 
 ## Feature Folder
 
@@ -8,10 +8,9 @@ Status: Ready for Gate B — not approved. Needs the phase-0 coverage checkpoint
 
 ## Before Starting
 
-- [ ] Gate B approval recorded on this line by the owner.
+- [x] Gate B approval recorded on this line by the owner (2026-12-14 19:42 UTC, card; recommendations accepted).
 - [ ] Phase 0 done: B11 universe classification, C3 coverage report reviewed, OQ-493 answered (weekly, votes, indices).
-- [ ] Owner answers before the slices that need them: OQ-473 (default basis close/last), OQ-479 (routing), OQ-488
-      (confirmed rule, hypothesis accepted as config), OQ-478 (credits), OQ-491 (legal check before going public).
+- [x] Owner answers: OQ-473, OQ-478, OQ-479, OQ-481, OQ-487, OQ-488, OQ-491, OQ-492 (Gate B card, recommendations).
 - [x] Joint plan with Feature 204 phase 3 for slice F agreed (one contract change), 2026-12-14.
 
 ## Decisions Asked At Gate B (recommendation in brackets)

@@ -1,6 +1,6 @@
 # User Story: Feature 199 Phase 1 — Technical Overview and First Screener
 
-> **Status: Ready for Gate B — not approved.** Scope items marked *(checkpoint)* are fixed by the owner from the phase-0
+> **Status: Gate B approved 2026-12-14 19:42 UTC (owner card, with F204 phase 3).** Scope items marked *(checkpoint)* are fixed by the owner from the phase-0
 > coverage report (OQ-493) before Gate B; the numbers go into §"Phase-0 Inputs" when the report is in. The scanner contract change is planned together with Feature 204 phase 3
 > (`ExpressionCondition`, OQ-512).
 

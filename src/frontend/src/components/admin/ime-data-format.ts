@@ -15,6 +15,11 @@ export const REQUEST_STATUS: Record<string, { label: string; tone: OpsTone }> = 
   Failed: { label: "ناموفق", tone: "danger" },
 };
 
+export const MARKET_LABEL: Record<string, string> = {
+  Physical: "داخلی",
+  Export: "صادراتی",
+};
+
 export const REQUEST_KIND: Record<string, string> = {
   ScheduledAfternoon: "خواندن عصر",
   ScheduledMorning: "خواندن صبح",

@@ -61,7 +61,10 @@ public sealed record ImeImportRequestView(
     int MismatchRows,
     long? RawBodyBytes,
     bool RawBodyKept,
-    string? Error);
+    string? Error)
+{
+    public ImeMarket Market { get; init; } = ImeMarket.Physical;
+}
 
 public sealed record ImeDayCount(DateOnly TradeDate, int Rows, int SoldRows, decimal SoldValueThousandRial, decimal MappedValueThousandRial);
 

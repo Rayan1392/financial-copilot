@@ -19,8 +19,12 @@ public sealed class ImportImeTradesUseCase(
 
     private static readonly SemaphoreSlim OneImportAtATime = new(1, 1);
 
+    public Task<ImeImportResult> ExecuteAsync(
+        ImeDateRange range, ImeImportKind kind, string requestedBy, CancellationToken cancellationToken) =>
+        ExecuteAsync(ImeMarket.Physical, range, kind, requestedBy, cancellationToken);
+
     public async Task<ImeImportResult> ExecuteAsync(
-        ImeDateRange range, ImeImportKind kind, string requestedBy, CancellationToken cancellationToken)
+        ImeMarket market, ImeDateRange range, ImeImportKind kind, string requestedBy, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(range);
         if (range.Days > MaxRangeDays)
@@ -29,7 +33,7 @@ public sealed class ImportImeTradesUseCase(
         await OneImportAtATime.WaitAsync(cancellationToken);
         try
         {
-            return await RunAsync(range, kind, requestedBy, cancellationToken);
+            return await RunAsync(market, range, kind, requestedBy, cancellationToken);
         }
         finally
         {
@@ -37,38 +41,39 @@ public sealed class ImportImeTradesUseCase(
         }
     }
 
-    private async Task<ImeImportResult> RunAsync(ImeDateRange range, ImeImportKind kind, string requestedBy, CancellationToken cancellationToken)
+    private async Task<ImeImportResult> RunAsync(
+        ImeMarket market, ImeDateRange range, ImeImportKind kind, string requestedBy, CancellationToken cancellationToken)
     {
         var startedAt = timeProvider.GetUtcNow();
-        var requestId = await store.BeginRequestAsync(kind, range, requestedBy, startedAt, cancellationToken);
-        var fetch = await source.FetchAsync(range, cancellationToken);
+        var requestId = await store.BeginRequestAsync(market, kind, range, requestedBy, startedAt, cancellationToken);
+        var fetch = await source.FetchAsync(market, range, cancellationToken);
         var empty = new ImeImportCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
         if (!fetch.Succeeded || fetch.Rows is null)
         {
             var error = fetch.Error ?? "IME returned no readable rows.";
             await store.CompleteRequestAsync(requestId, fetch, ImeImportStatus.Failed, empty, error, timeProvider.GetUtcNow(), CancellationToken.None);
-            return new ImeImportResult(requestId, kind, range, ImeImportStatus.Failed, empty, error);
+            return new ImeImportResult(requestId, market, kind, range, ImeImportStatus.Failed, empty, error);
         }
 
         try
         {
-            var counts = await StoreRowsAsync(requestId, range, fetch.Rows, cancellationToken);
+            var counts = await StoreRowsAsync(market, requestId, range, fetch.Rows, cancellationToken);
             await store.CompleteRequestAsync(requestId, fetch, ImeImportStatus.Succeeded, counts, null, timeProvider.GetUtcNow(), CancellationToken.None);
-            return new ImeImportResult(requestId, kind, range, ImeImportStatus.Succeeded, counts, null);
+            return new ImeImportResult(requestId, market, kind, range, ImeImportStatus.Succeeded, counts, null);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await store.CompleteRequestAsync(requestId, fetch, ImeImportStatus.Failed, empty, exception.Message, timeProvider.GetUtcNow(), CancellationToken.None);
-            return new ImeImportResult(requestId, kind, range, ImeImportStatus.Failed, empty, exception.Message);
+            return new ImeImportResult(requestId, market, kind, range, ImeImportStatus.Failed, empty, exception.Message);
         }
     }
 
     private async Task<ImeImportCounts> StoreRowsAsync(
-        Guid requestId, ImeDateRange range, IReadOnlyList<ImeTradeObservation> rows, CancellationToken cancellationToken)
+        ImeMarket market, Guid requestId, ImeDateRange range, IReadOnlyList<ImeTradeObservation> rows, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        var fingerprints = ImeTradeRules.Fingerprints(rows);
+        var fingerprints = ImeTradeRules.Fingerprints(rows, market);
         var existing = await store.ExistingFingerprintsAsync(range, cancellationToken);
 
         var valid = new List<(ImeTradeObservation Row, DateOnly Date, string Fingerprint, ImeProducerCode? Code)>(rows.Count);
@@ -130,9 +135,10 @@ public sealed class ImportImeTradesUseCase(
             else if (producer?.Status == ImeProducerStatus.Conflict) conflict++;
             else unmapped++;
 
-            var flag = ImeTradeRules.HasPriceTotalMismatch(item.Row);
+            var flag = ImeTradeRules.HasPriceTotalMismatch(item.Row, market);
             if (flag) mismatch++;
-            toStore.Add(new ImeTradeToStore(item.Row, item.Date, item.Fingerprint, item.Code, producer?.Id, companyId, flag));
+            var value = ImeTradeValue.ThousandRial(market, item.Row.Currency, item.Row.TotalPrice, item.Row.ExchangeRate);
+            toStore.Add(new ImeTradeToStore(market, item.Row, item.Date, item.Fingerprint, item.Code, producer?.Id, companyId, flag, value));
         }
 
         var inserted = await store.SaveAsync(requestId, toStore, touched.Values.ToList(), now, cancellationToken);

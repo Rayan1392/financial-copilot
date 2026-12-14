@@ -9,11 +9,13 @@ namespace FinancialCopilot.Infrastructure.Financial.Ime;
 /// <summary>Import requests and trade rows (Feature 205 Slice A).</summary>
 public sealed class EfCoreImeTradeStore(FinancialIngestionDbContext db) : IImeTradeStore
 {
-    public async Task<Guid> BeginRequestAsync(ImeImportKind kind, ImeDateRange range, string requestedBy, DateTimeOffset at, CancellationToken cancellationToken)
+    public async Task<Guid> BeginRequestAsync(
+        ImeMarket market, ImeImportKind kind, ImeDateRange range, string requestedBy, DateTimeOffset at, CancellationToken cancellationToken)
     {
         var row = new ImeImportRequestRow
         {
             Id = Guid.NewGuid(),
+            Market = market.ToString(),
             Kind = kind.ToString(),
             FromDate = range.From,
             ToDate = range.To,
@@ -123,11 +125,12 @@ public sealed class EfCoreImeTradeStore(FinancialIngestionDbContext db) : IImeTr
     }
 
     public async Task<IReadOnlyList<(ImeImportStatus Status, DateTimeOffset StartedAt)>> RequestsOfDayAsync(
-        ImeImportKind kind, DateOnly tehranDate, CancellationToken cancellationToken)
+        ImeMarket market, ImeImportKind kind, DateOnly tehranDate, CancellationToken cancellationToken)
     {
         var kindName = kind.ToString();
+        var marketName = market.ToString();
         var rows = await db.ImeImportRequests.AsNoTracking()
-            .Where(row => row.Kind == kindName && row.TehranStartDate == tehranDate)
+            .Where(row => row.Market == marketName && row.Kind == kindName && row.TehranStartDate == tehranDate)
             .Select(row => new { row.Status, row.StartedAt })
             .ToListAsync(cancellationToken);
         return rows.Select(row => (Enum.Parse<ImeImportStatus>(row.Status), row.StartedAt)).ToList();
@@ -165,7 +168,11 @@ public sealed class EfCoreImeTradeStore(FinancialIngestionDbContext db) : IImeTr
         {
             Id = Guid.NewGuid(),
             ImportRequestId = requestId,
+            Market = trade.Market.ToString(),
             TradeDate = trade.TradeDate,
+            SourceId = trade.Source.SourceId,
+            ExchangeRate = trade.Source.ExchangeRate,
+            ValueThousandRial = trade.ValueThousandRial,
             SourceFingerprint = trade.Fingerprint,
             GoodsName = source.GoodsName,
             Symbol = source.Symbol ?? string.Empty,

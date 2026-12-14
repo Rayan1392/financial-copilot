@@ -41,7 +41,7 @@ public sealed class EfCoreImeAdminQueries(
             .Select(producer => new
             {
                 producer,
-                Value = trades.Where(trade => trade.ImeProducerId == producer.Id).Sum(trade => trade.TotalPrice ?? 0),
+                Value = trades.Where(trade => trade.ImeProducerId == producer.Id).Sum(trade => trade.ValueThousandRial ?? 0),
                 Trades = trades.Count(trade => trade.ImeProducerId == producer.Id)
             })
             .OrderByDescending(row => row.Value)
@@ -63,7 +63,7 @@ public sealed class EfCoreImeAdminQueries(
         var recent = await db.ImeTrades.AsNoTracking()
             .Where(trade => trade.ImeProducerId == id && trade.TradeDate >= since && trade.Quantity > 0)
             .GroupBy(_ => 1)
-            .Select(group => new { Value = group.Sum(trade => trade.TotalPrice ?? 0), Trades = group.Count() })
+            .Select(group => new { Value = group.Sum(trade => trade.ValueThousandRial ?? 0), Trades = group.Count() })
             .SingleOrDefaultAsync(cancellationToken);
         var item = (await ToItemsAsync([(row, recent?.Value ?? 0, recent?.Trades ?? 0)], cancellationToken)).Single();
 
@@ -85,7 +85,7 @@ public sealed class EfCoreImeAdminQueries(
                 LastTradeDate = group.Max(trade => trade.TradeDate),
                 Trades = group.Count(trade => trade.Quantity > 0),
                 Quantity = group.Sum(trade => trade.Quantity > 0 ? trade.Quantity ?? 0 : 0),
-                Value = group.Sum(trade => trade.Quantity > 0 ? trade.TotalPrice ?? 0 : 0)
+                Value = group.Sum(trade => trade.Quantity > 0 ? trade.ValueThousandRial ?? 0 : 0)
             })
             .OrderByDescending(product => product.LastTradeDate)
             .Take(50)
@@ -118,8 +118,9 @@ public sealed class EfCoreImeAdminQueries(
         var total = await db.ImeTrades.AsNoTracking().LongCountAsync(cancellationToken);
         var succeeded = nameof(ImeImportStatus.Succeeded);
         var scheduled = new[] { nameof(ImeImportKind.ScheduledAfternoon), nameof(ImeImportKind.ScheduledMorning) };
+        var physical = nameof(ImeMarket.Physical);
         var lastScheduled = await db.ImeImportRequests.AsNoTracking()
-            .Where(request => request.Status == succeeded && scheduled.Contains(request.Kind))
+            .Where(request => request.Market == physical && request.Status == succeeded && scheduled.Contains(request.Kind))
             .OrderByDescending(request => request.ToDate)
             .Select(request => (DateOnly?)request.ToDate)
             .FirstOrDefaultAsync(cancellationToken);
@@ -128,8 +129,9 @@ public sealed class EfCoreImeAdminQueries(
 
         var since = (last ?? ImeSchedule.TehranDate(timeProvider.GetUtcNow())).AddDays(-45);
         // Order on the group key before projecting: EF Core cannot order by a member of a constructed record.
+        // The day table is the physical floors' health; export rows are counted in their own requests.
         var dayRows = await db.ImeTrades.AsNoTracking()
-            .Where(trade => trade.TradeDate >= since)
+            .Where(trade => trade.Market == physical && trade.TradeDate >= since)
             .GroupBy(trade => trade.TradeDate)
             .OrderByDescending(group => group.Key)
             .Take(30)
@@ -147,7 +149,9 @@ public sealed class EfCoreImeAdminQueries(
         var requests = await RequestViewsAsync(db.ImeImportRequests.AsNoTracking().OrderByDescending(request => request.StartedAt).Take(30), cancellationToken);
         var runs = await backfill.ListRunsAsync(5, cancellationToken);
         var lastFullMonth = ImeShamsiDate.PreviousMonth(ImeShamsiDate.YearMonthOf(ImeSchedule.TehranDate(timeProvider.GetUtcNow())));
-        var months = await backfill.MonthsAsync(lastFullMonth, earliestYearMonth, cancellationToken);
+        var months = (await backfill.MonthsAsync(ImeMarket.Physical, lastFullMonth, earliestYearMonth, cancellationToken))
+            .Concat(await backfill.MonthsAsync(ImeMarket.Export, lastFullMonth, earliestYearMonth, cancellationToken))
+            .ToList();
         var unmapped = await ListProducersAsync(new ImeProducerFilter(ImeProducerStatus.Unmapped, null, 1, 20), cancellationToken);
 
         int Count(ImeProducerStatus status) => statusCounts.FirstOrDefault(item => item.Key == status.ToString())?.Count ?? 0;
@@ -225,7 +229,7 @@ public sealed class EfCoreImeAdminQueries(
     private static async Task<List<ImeImportRequestView>> RequestViewsAsync(IQueryable<ImeImportRequestRow> rows, CancellationToken cancellationToken) =>
         (await rows.Select(row => new
             {
-                row.Id, row.Kind, row.FromDate, row.ToDate, row.Status, row.RequestedBy, row.StartedAt, row.FinishedAt, row.Attempts,
+                row.Id, row.Market, row.Kind, row.FromDate, row.ToDate, row.Status, row.RequestedBy, row.StartedAt, row.FinishedAt, row.Attempts,
                 row.HttpStatus, row.DurationMs, row.RowsReceived, row.RowsRejected, row.RowsInserted, row.RowsExisting, row.MappedRows,
                 row.UnmappedRows, row.ConflictRows, row.MismatchRows, row.RawBodyBytes, Kept = row.RawBodyGzip != null, row.Error
             })
@@ -233,6 +237,9 @@ public sealed class EfCoreImeAdminQueries(
             .Select(row => new ImeImportRequestView(
                 row.Id, Enum.Parse<ImeImportKind>(row.Kind), row.FromDate, row.ToDate, Enum.Parse<ImeImportStatus>(row.Status), row.RequestedBy,
                 row.StartedAt, row.FinishedAt, row.Attempts, row.HttpStatus, row.DurationMs, row.RowsReceived, row.RowsRejected, row.RowsInserted,
-                row.RowsExisting, row.MappedRows, row.UnmappedRows, row.ConflictRows, row.MismatchRows, row.RawBodyBytes, row.Kept, row.Error))
+                row.RowsExisting, row.MappedRows, row.UnmappedRows, row.ConflictRows, row.MismatchRows, row.RawBodyBytes, row.Kept, row.Error)
+            {
+                Market = Enum.Parse<ImeMarket>(row.Market)
+            })
             .ToList();
 }

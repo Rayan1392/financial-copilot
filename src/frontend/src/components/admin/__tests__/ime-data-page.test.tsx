@@ -25,7 +25,7 @@ vi.mock("@/integrations/financial-copilot/ime-admin-client", () => ({
   disableImeMapping: vi.fn(),
   reviewImeConflict: (id: string, decision: string, note?: string) =>
     reviewImeConflict(id, decision, note),
-  importImeTrades: (from: string, to: string) => importImeTrades(from, to),
+  importImeTrades: (from: string, to: string, market?: string) => importImeTrades(from, to, market),
   startImeBackfill: vi.fn(),
   listImeBulkSuggestions: () => listImeBulkSuggestions(),
   bulkMapImeProducers: (items: unknown) => bulkMapImeProducers(items),
@@ -162,7 +162,17 @@ describe("ImeDataPage (Feature 205 Slice A)", () => {
 
     fireEvent.change(screen.getByLabelText("از تاریخ"), { target: { value: "۱۴۰۵/۰۹/۲۲" } });
     fireEvent.click(screen.getByRole("button", { name: /بخوان/ }));
-    await waitFor(() => expect(importImeTrades).toHaveBeenCalledWith("1405/09/22", "1405/09/22"));
+    await waitFor(() =>
+      expect(importImeTrades).toHaveBeenCalledWith("1405/09/22", "1405/09/22", "Physical"),
+    );
+
+    // The export statistics are read through the same form.
+    fireEvent.change(screen.getAllByLabelText("بازار")[0], { target: { value: "Export" } });
+    fireEvent.click(screen.getByRole("button", { name: /بخوان/ }));
+    await waitFor(() =>
+      expect(importImeTrades).toHaveBeenLastCalledWith("1405/09/22", "1405/09/22", "Export"),
+    );
+    expect(await screen.findByText(/^صادراتی:/)).toBeInTheDocument();
   });
 
   it("confirms the ticked single suggestions in one request", async () => {

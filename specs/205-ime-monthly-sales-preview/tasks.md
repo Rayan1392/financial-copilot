@@ -40,6 +40,19 @@ Slice A notes (2026-12-14):
 - «(مچینگ)» rows are stored as they come; they add to the monthly value (OQ-530 answered 2026-12-14: count them; B4 shows both figures).
 - Tests in Slice A: `Ime205DomainTests` (codes, names, aggregate, contract groups, Shamsi dates, row rules, fingerprints, schedule) and `Ime205ImportTests` (fixture parse, importer over SQLite: insert, re-run = 0 new, unsold rows kept, failure recorded, mapping + re-resolution + conflict, backfill order/retry/new-run retry); Vitest `ime-data-page.test.tsx`. The admin endpoint authorization is the class-level DataAdmin policy; no integration test was added (integration tests need PostgreSQL, not available in this session).
 
+### Slice A2 — export statistics (owner's decision 2026-12-14 16:23 Tehran card: «اول صادراتی، بعد بخش B»)
+
+Scope change approved by the owner on a decision card after the discovery note (API, units, Aban 1405 volume) in the
+thread; same importer, mapping and admin page as Slice A.
+
+- [x] A2-1 Domain `ImeMarket` (Physical, Export) and `ImeTradeValue` (thousand rial for both markets; export rial ÷ 1000, dollar × `NerkhArz` ÷ 1000; price × quantity factor).
+- [x] A2-2 `IImeTradeSource.FetchAsync(market, …)`; `ImeTradeHttpSource` GET `subsystems/ime/fiziki/export.ashx` with Shamsi `f`/`t`, parse `{total, rows}`, refuse a paged answer; options `ExportPath`, `ExportEnabled`.
+- [x] A2-3 Importer per market: request market, market-aware fingerprint (physical unchanged) and mismatch check, `ValueThousandRial` on every stored row.
+- [x] A2-4 Migration `Feature205ImeExportTrades`: `Market` on requests/trades/backfill runs/months (month key = market + month), `SourceId`, `ExchangeRate`, `ValueThousandRial` (filled from `TotalPrice` for physical rows).
+- [x] A2-5 Schedule reads both markets with separate slot state; backfill run per market; admin API `market` on import and backfill; producer values use `ValueThousandRial`; day table stays physical.
+- [x] A2-6 Admin page: «بازار» select in «خواندن دستی» and «بک‌فیل ماهانه», market column in requests and backfill months.
+- [x] A2-7 Tests: export fixture `export-1405-08-04-sample.json` (parser, paged refusal, query, values, fingerprints, import, per-market backfill) and the PostgreSQL admin test with export rows; Vitest market select. Docs `docs/ime-physical-trades.md`.
+
 ### Slice B — monthly aggregate and estimate
 
 - [ ] B1 Domain `ImeMonthlySales` value object and `ImeSalesPreviewCalculator` (pure): MTD same-trading-days comparison (FR-7), calibration share, projection, estimate range and "no estimate" reasons (FR-8); thresholds from `ImeSalesPreview` options.

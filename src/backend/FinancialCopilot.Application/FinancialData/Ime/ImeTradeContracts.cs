@@ -42,6 +42,12 @@ public sealed record ImeTradeObservation
     public string? Talar { get; init; }
     public string? PacketName { get; init; }
     public string? Tasvieh { get; init; }
+
+    /// <summary>Export statistics only: the source's row id (<c>ID</c>).</summary>
+    public long? SourceId { get; init; }
+
+    /// <summary>Export statistics only: the day's settlement rate in rial per currency unit (<c>NerkhArz</c>).</summary>
+    public decimal? ExchangeRate { get; init; }
 }
 
 /// <summary>An inclusive range of market dates asked from IME.</summary>
@@ -70,11 +76,11 @@ public sealed record ImeFetchResult(
     IReadOnlyList<ImeTradeObservation>? Rows,
     string? Error);
 
-/// <summary>Port to the IME physical-trades service.</summary>
+/// <summary>Port to the IME trade statistics (physical and export).</summary>
 public interface IImeTradeSource
 {
     /// <summary>Reads every trade row of the range in one call. Never throws for provider failures; see <see cref="ImeFetchResult"/>.</summary>
-    Task<ImeFetchResult> FetchAsync(ImeDateRange range, CancellationToken cancellationToken);
+    Task<ImeFetchResult> FetchAsync(ImeMarket market, ImeDateRange range, CancellationToken cancellationToken);
 }
 
 /// <summary>Why an import was made.</summary>
@@ -95,13 +101,15 @@ public enum ImeImportStatus
 
 /// <summary>A validated row ready to store, with its derived identity and linkage.</summary>
 public sealed record ImeTradeToStore(
+    ImeMarket Market,
     ImeTradeObservation Source,
     DateOnly TradeDate,
     string Fingerprint,
     ImeProducerCode? ProducerCode,
     Guid? ProducerId,
     Guid? ResolvedCompanyId,
-    bool PriceTotalMismatch);
+    bool PriceTotalMismatch,
+    decimal? ValueThousandRial);
 
 /// <summary>Counters of a finished import, as stored on its request row and shown to administrators.</summary>
 public sealed record ImeImportCounts(
@@ -119,6 +127,7 @@ public sealed record ImeImportCounts(
 
 public sealed record ImeImportResult(
     Guid RequestId,
+    ImeMarket Market,
     ImeImportKind Kind,
     ImeDateRange Range,
     ImeImportStatus Status,
@@ -128,7 +137,7 @@ public sealed record ImeImportResult(
 /// <summary>Persistence of import requests and trade rows.</summary>
 public interface IImeTradeStore
 {
-    Task<Guid> BeginRequestAsync(ImeImportKind kind, ImeDateRange range, string requestedBy, DateTimeOffset at, CancellationToken cancellationToken);
+    Task<Guid> BeginRequestAsync(ImeMarket market, ImeImportKind kind, ImeDateRange range, string requestedBy, DateTimeOffset at, CancellationToken cancellationToken);
 
     /// <summary>Fingerprints already stored for trades dated inside the range.</summary>
     Task<IReadOnlySet<string>> ExistingFingerprintsAsync(ImeDateRange range, CancellationToken cancellationToken);
@@ -143,9 +152,9 @@ public interface IImeTradeStore
         Guid requestId, ImeFetchResult fetch, ImeImportStatus status, ImeImportCounts counts, string? error, DateTimeOffset at,
         CancellationToken cancellationToken);
 
-    /// <summary>Succeeded or failed requests of a kind started on a Tehran market date (schedule bookkeeping).</summary>
+    /// <summary>Requests of a market and kind started on a Tehran market date (schedule bookkeeping).</summary>
     Task<IReadOnlyList<(ImeImportStatus Status, DateTimeOffset StartedAt)>> RequestsOfDayAsync(
-        ImeImportKind kind, DateOnly tehranDate, CancellationToken cancellationToken);
+        ImeMarket market, ImeImportKind kind, DateOnly tehranDate, CancellationToken cancellationToken);
 
     /// <summary>Drops raw bodies of successful requests finished before <paramref name="before"/>. Returns how many.</summary>
     Task<int> PurgeRawBodiesAsync(DateTimeOffset before, int batchSize, DateTimeOffset at, CancellationToken cancellationToken);

@@ -1,6 +1,7 @@
-# IME physical trades (بورس کالا) — Feature 140 / 205 Slice A
+# IME physical and export trades (بورس کالا) — Feature 140 / 205 Slice A (+ export statistics)
 
-Status: Slice A (ingestion + producer mapping, admin only) on develop; switches off. Slices B (monthly aggregate,
+Status: Slice A (ingestion + producer mapping, admin only) released in v1.106.0; export statistics («آمار معاملات
+صادراتی», owner's choice 2026-12-14: export before Slice B) added on the same importer. Slices B (monthly aggregate,
 estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow. Specs:
 `specs/205-ime-monthly-sales-preview/`, `specs/140-ime-daily-trades-ingestion/`.
 
@@ -17,6 +18,22 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
 - Reachability: refused from outside Iran (cloud and the device VM got 403). Production must call it from the Iran
   host. First check after deploy = one admin import of a past day (AC-2).
 
+### Export statistics («آمار معاملات صادراتی», `https://www.ime.co.ir/export-stat.html`)
+
+- `GET https://www.ime.co.ir/subsystems/ime/fiziki/export.ashx?f=1405/08/01&t=1405/08/30&m=0&c=0&s=0&p=0&lang=8`
+  (`f`/`t` Shamsi, `m`/`c`/`s` groups, `p` producer, all 0). No auth.
+- Response: `{"total":n,"rows":[…]}` with 40 fields per row; all rows come at once (a month ≈ 1,100 rows, 1 MB,
+  ~13 s). A response whose row count differs from `total` is refused as a paged answer.
+- Same field names as the physical rows for the shared fields, plus `ID` (stored as `SourceId`), `NerkhArz`
+  (stored as `ExchangeRate`, rial per currency unit, the day's settlement rate), `xNamad_xTolidKonandehPK`, group ids
+  and `BasketDetail` (not stored). Producer code = symbol prefix, as for physical rows, so existing mappings apply.
+- Units: `Currency` is `دلار` (then `Price` is $/tonne and `TotalPrice` is US dollars) or `ریال صادراتی` (then
+  `Price` is rial/kg and `TotalPrice` is **rial**, i.e. `Price × Quantity × 1000`). Contract types:
+  `نقدی ($)`, `نقدی ($ مچینگ)`, `نقدی (صادراتی - ریالی)`, `نسیه (صادراتی - ریالی)`, `نقدی (صادراتی ریالی مچینگ)`.
+- Aban 1405: 1,078 offers, 595 traded, about $120M plus 26,000 billion toman of export rial, all on «تالار کالای
+  صادراتی کیش»; mostly cement, clinker, bitumen and small refineries. Large steel/petrochemical producers export
+  outside IME (ملی مس ≈ $3.6M).
+
 ## Units and row kinds
 
 | Field | Meaning |
@@ -28,6 +45,11 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
 | `Symbol` | `<PRODUCER>-<PRODUCT>-<n>`; the prefix before the first hyphen is the producer code |
 | `SettlementDate`, `bArzehRadifTarSarresid` | Gregorian `yyyy/MM/dd` strings |
 
+- `ValueThousandRial` (derived at import, both markets): physical = `TotalPrice`; export rial = `TotalPrice / 1000`;
+  export dollar = `TotalPrice × ExchangeRate / 1000` (null when the rate is missing). Every sum of the admin page and
+  of Slice B uses this column. The migration sets it to `TotalPrice` for the physical rows stored before it.
+- The price × quantity check scales export rial rows by 1000, so they are not flagged.
+
 - Matching rows (`(مچینگ)`) often share `arzehPk` with the main row and can appear on later days; they add to the
   monthly value (OQ-530, answered 2026-12-14). They are stored as they come.
 - Some rows (gold, saffron; 30 in a 1400 month) have `Price × Quantity ≠ TotalPrice`. **Deviation from the NFR:**
@@ -38,14 +60,16 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
 
 | Table | Purpose |
 |---|---|
-| `ImeImportRequests` | One row per call: kind (afternoon, morning, admin, backfill), range, status, counters, gzip raw body (purged after 90 days) |
-| `ImeTrades` | The 34 source fields + `ProducerCode`, `ImeProducerId`, `ResolvedCompanyId` (FK `Companies`), `PriceTotalMismatch`; unique `SourceFingerprint` |
+| `ImeImportRequests` | One row per call: market (`Physical`/`Export`), kind (afternoon, morning, admin, backfill), range, status, counters, gzip raw body (purged after 90 days) |
+| `ImeTrades` | The 34 source fields + `Market`, `SourceId`, `ExchangeRate`, `ValueThousandRial`, `ProducerCode`, `ImeProducerId`, `ResolvedCompanyId` (FK `Companies`), `PriceTotalMismatch`; unique `SourceFingerprint` |
 | `ImeProducers`, `ImeProducerNames` | Producer registry by code, every name variant seen |
 | `ImeProducerCompanyMappings` | Manual mappings with history; at most one active per producer |
 | `ImeProducerReviews` | Name-conflict decisions with actor and note |
-| `ImeBackfillRuns`, `ImeBackfillMonths` | Backfill runs and per-month state (a Done month is never read again) |
+| `ImeBackfillRuns`, `ImeBackfillMonths` | Backfill runs (one market each) and per-market, per-month state (a Done month is never read again) |
 
 - Identity: SHA-256 over the 34 fields in source order plus the occurrence number of identical rows in one response.
+  Export rows add a market prefix, `ID` and the settlement rate, so they never collide with physical rows; physical
+  fingerprints are unchanged.
   Re-reading a day stores nothing new; mapping changes never change a row's identity.
 - Linkage: a trade gets `ResolvedCompanyId` only through an **active manual mapping** of a producer that has no
   pending name conflict. Suggestions are hints only.
@@ -59,15 +83,21 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
   - 15:00 reads today; 08:00 reads the last three days (late corrections and matching rows).
   - A failed slot retries every 15 minutes, at most 4 attempts per slot. A request left `Running` by a crash stops
     blocking after 30 minutes.
-- Two empty or failed afternoon reads in a row log a warning (`IME afternoon read ...`).
+- Each slot runs for the physical and the export statistics; the markets keep separate slot state, so a failed
+  export read never blocks the physical one. `ImeTrades__ExportEnabled=false` (`IME_TRADES_EXPORT_ENABLED`) leaves
+  the export market out of the schedule.
+- Two empty or failed physical afternoon reads in a row log a warning (`IME afternoon read ...`); the export floor
+  has quiet days and is not watched.
 - Daily purge of raw bodies older than 90 days.
 - One import at a time in a process; an outbound call has a 30 s timeout per attempt, 3 retries with jittered backoff
   on timeout/network/5xx/408/429 only, and a 32 MB response cap.
 
 ## Backfill (Worker `ImeBackfillWorker`, `IME_TRADES_BACKFILL_ENABLED`)
 
-- Started from `/admin/data/ime` → «پوشش داده» → «بک‌فیل ماهانه» (or `POST /api/v1/admin/ime/backfill`
-  `{fromYearMonth: 140508}`; default last month). The current month is left to the schedule.
+- Started from `/admin/data/ime` → «پوشش داده» → «بک‌فیل ماهانه», choosing «داخلی» or «صادراتی» (or
+  `POST /api/v1/admin/ime/backfill` `{fromYearMonth: 140508, market: "Export"}`; default last month, physical). The
+  current month is left to the schedule. One run (of either market) is active at a time; month states are per market,
+  so an export run reads months the physical run already finished.
 - Newest month first down to 1400/01 (`ImeTrades__BackfillEarliestYearMonth`), one Shamsi month per call, 5 s pause
   between months, no calls 08:30–14:00 Tehran on trading days.
 - A failed month is retried after 10 minutes, at most 3 attempts; then the run ends `Failed` listing how many months
@@ -78,7 +108,7 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
 
 | Method | Route | What |
 |---|---|---|
-| POST | `import` `{fromShamsi, toShamsi}` | Import now (≤ 31 days, not after today); 502 when IME failed |
+| POST | `import` `{fromShamsi, toShamsi, market?}` | Import now (`market` `Physical` default or `Export`) (≤ 31 days, not after today); 502 when IME failed |
 | GET | `import/{id}` | One request's counters |
 | POST/GET | `backfill` | Start / list runs and months |
 | DELETE | `backfill/{id}` | Ask a run to stop |
@@ -103,3 +133,12 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
    «تولیدکنندگان»: map the largest remaining producers first (sorted by sold value; also listed under «تولیدکنندگان پرفروش بدون
    نگاشت»). Check the company row's symbol before mapping; a code can cover several listed companies' products.
 6. No CHANGELOG line until a user-facing switch (Slice C) is on.
+
+### After the export-statistics deploy
+
+1. Migration `Feature205ImeExportTrades` runs with the API: market columns on requests, trades and backfill tables,
+   `ValueThousandRial` filled for physical rows, backfill month key becomes (market, month).
+2. «خواندن دستی» with «صادراتی» for one past month (e.g. ۱۴۰۵/۰۸/۰۱ to ۱۴۰۵/۰۸/۳۰). Expect about 1,000 rows, «موفق».
+3. «خواندن دستی» «صادراتی» for the current month up to today (the schedule then keeps it current).
+4. «بک‌فیل ماهانه» with «صادراتی» once the physical run has finished.
+5. New producer codes appear (cement, bitumen…); map them in «تأیید گروهی» / «تولیدکنندگان».

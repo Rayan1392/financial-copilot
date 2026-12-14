@@ -5,14 +5,17 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FinancialCopilot.Application.FinancialData.Ime;
+using FinancialCopilot.Domain.Financial.Ime;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace FinancialCopilot.Infrastructure.Financial.Ime;
 
 /// <summary>
-/// IME «آمار معاملات فیزیکی» client (Feature 205 FR-1). One POST per range, Shamsi dates in the body, response
-/// <c>{"d":"&lt;JSON array as a string&gt;"}</c> parsed in two stages. Each attempt has its own time limit and a size
+/// IME statistics client (Feature 205 FR-1). Physical trades («آمار معاملات فیزیکی»): one POST per range, Shamsi
+/// dates in the body, response <c>{"d":"&lt;JSON array as a string&gt;"}</c> parsed in two stages. Export trades
+/// («آمار معاملات صادراتی»): one GET per range, Shamsi dates in the query, response <c>{"total":n,"rows":[…]}</c>; a
+/// response whose row count differs from <c>total</c> (a paged answer) is refused. Each attempt has its own time limit and a size
 /// limit; a timeout, a network error, a 5xx or a 429 is retried with a growing, jittered pause; anything else fails at
 /// once. Never throws for provider failures.
 /// </summary>
@@ -27,10 +30,9 @@ public sealed class ImeTradeHttpSource(HttpClient httpClient, IOptions<ImeTrades
 
     private readonly ImeTradesOptions _options = options.Value;
 
-    public async Task<ImeFetchResult> FetchAsync(ImeDateRange range, CancellationToken cancellationToken)
+    public async Task<ImeFetchResult> FetchAsync(ImeMarket market, ImeDateRange range, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(range);
-        var body = BuildBody(range);
         var stopwatch = Stopwatch.StartNew();
         string? error = null;
         int? status = null;
@@ -46,11 +48,11 @@ public sealed class ImeTradeHttpSource(HttpClient httpClient, IOptions<ImeTrades
                 await Task.Delay(pause, cancellationToken);
             }
 
-            var once = await PostOnceAsync(body, cancellationToken);
+            var once = await SendOnceAsync(() => BuildRequest(market, range), cancellationToken);
             status = once.Status;
             if (once.Raw is not null)
             {
-                var (rows, parseError) = Parse(once.Raw);
+                var (rows, parseError) = market == ImeMarket.Export ? ParseExport(once.Raw) : Parse(once.Raw);
                 stopwatch.Stop();
                 return rows is null
                     ? new ImeFetchResult(false, attempts, status, stopwatch.Elapsed, Gzip(once.Raw), null, parseError)
@@ -58,12 +60,50 @@ public sealed class ImeTradeHttpSource(HttpClient httpClient, IOptions<ImeTrades
             }
 
             error = once.Error;
-            logger.LogWarning("IME trades {From}..{To} attempt {Attempt} failed: {Error}", range.From, range.To, attempt, error);
+            logger.LogWarning("IME {Market} trades {From}..{To} attempt {Attempt} failed: {Error}", market, range.From, range.To, attempt, error);
             if (!once.Retryable) break;
         }
 
         stopwatch.Stop();
         return new ImeFetchResult(false, attempts, status, stopwatch.Elapsed, null, null, error);
+    }
+
+    private HttpRequestMessage BuildRequest(ImeMarket market, ImeDateRange range) => market == ImeMarket.Export
+        ? new HttpRequestMessage(HttpMethod.Get, BuildExportPath(_options.ExportPath, range))
+        : new HttpRequestMessage(HttpMethod.Post, _options.TradesPath)
+        {
+            Content = new StringContent(BuildBody(range), Encoding.UTF8, "application/json")
+        };
+
+    /// <summary>The query the IME export page itself sends (all groups, all producers, Persian).</summary>
+    internal static string BuildExportPath(string exportPath, ImeDateRange range) =>
+        $"{exportPath}?f={ImeShamsiDate.Format(range.From)}&t={ImeShamsiDate.Format(range.To)}&m=0&c=0&s=0&p=0&lang=8";
+
+    /// <summary>Parses the export answer <c>{"total":n,"rows":[…]}</c>. Returns the rows, or null with the reason.</summary>
+    internal static (IReadOnlyList<ImeTradeObservation>? Rows, string? Error) ParseExport(byte[] raw)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(raw);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("rows", out var array) || array.ValueKind != JsonValueKind.Array)
+                return (null, "The export response has no 'rows' array.");
+
+            var rows = new List<ImeTradeObservation>(array.GetArrayLength());
+            foreach (var element in array.EnumerateArray())
+            {
+                var row = element.Deserialize<ExportSourceRow>(RowJson);
+                if (row is not null) rows.Add(row.ToObservation());
+            }
+
+            if (root.TryGetProperty("total", out var total) && total.TryGetInt32(out var count) && count != rows.Count)
+                return (null, $"The export response holds {rows.Count} of {count} rows (paged answer).");
+            return (rows, null);
+        }
+        catch (JsonException exception)
+        {
+            return (null, $"The export response is not valid JSON: {exception.Message}");
+        }
     }
 
     /// <summary>The body the IME page itself sends; dates are Shamsi despite the parameter names.</summary>
@@ -112,16 +152,14 @@ public sealed class ImeTradeHttpSource(HttpClient httpClient, IOptions<ImeTrades
         }
     }
 
-    private async Task<(byte[]? Raw, int? Status, string? Error, bool Retryable)> PostOnceAsync(string body, CancellationToken cancellationToken)
+    private async Task<(byte[]? Raw, int? Status, string? Error, bool Retryable)> SendOnceAsync(
+        Func<HttpRequestMessage> requestFactory, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(_options.RequestTimeoutSeconds));
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, _options.TradesPath)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
-            };
+            using var request = requestFactory();
             using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             var status = (int)response.StatusCode;
             if (!response.IsSuccessStatusCode)
@@ -212,6 +250,51 @@ public sealed class ImeTradeHttpSource(HttpClient httpClient, IOptions<ImeTrades
             BArzehRadifTarSarresid = BArzehRadifTarSarresid, CBrokerSpcName = CBrokerSpcName, ModeDescription = ModeDescription,
             MethodDescription = MethodDescription, MinPrice1 = MinPrice1, Price1 = Price1, Currency = Currency, Unit = Unit,
             ArzehPk = ArzehPk, Talar = Talar, PacketName = PacketName, Tasvieh = Tasvieh
+        };
+    }
+
+    /// <summary>An export statistics row with its exact field names; fields not stored are not read.</summary>
+    private sealed class ExportSourceRow
+    {
+        [JsonPropertyName("ID")] public long? Id { get; init; }
+        public string? GoodsName { get; init; }
+        public string? Symbol { get; init; }
+        public string? ProducerName { get; init; }
+        public string? ContractType { get; init; }
+        public decimal? MinPrice { get; init; }
+        public decimal? Price { get; init; }
+        public decimal? MaxPrice { get; init; }
+        [JsonPropertyName("arze")] public decimal? Arze { get; init; }
+        public decimal? ArzeBasePrice { get; init; }
+        [JsonPropertyName("arzeMinPrice")] public decimal? ArzeMinPrice { get; init; }
+        [JsonPropertyName("taghaza")] public decimal? Taghaza { get; init; }
+        public decimal? TaghazaVoroudi { get; init; }
+        [JsonPropertyName("taghazaMaxPrice")] public decimal? TaghazaMaxPrice { get; init; }
+        public decimal? Quantity { get; init; }
+        public decimal? TotalPrice { get; init; }
+        [JsonPropertyName("date")] public string? Date { get; init; }
+        public string? DeliveryDate { get; init; }
+        public string? Warehouse { get; init; }
+        public string? ArzehKonandeh { get; init; }
+        [JsonPropertyName("bArzehRadifTarSarresid")] public string? BArzehRadifTarSarresid { get; init; }
+        [JsonPropertyName("cBrokerSpcName")] public string? CBrokerSpcName { get; init; }
+        public string? ModeDescription { get; init; }
+        public string? MethodDescription { get; init; }
+        public decimal? NerkhArz { get; init; }
+        public string? Currency { get; init; }
+        public string? Unit { get; init; }
+        [JsonPropertyName("arzehPk")] public string? ArzehPk { get; init; }
+        public string? Talar { get; init; }
+
+        public ImeTradeObservation ToObservation() => new()
+        {
+            GoodsName = GoodsName, Symbol = Symbol, ProducerName = ProducerName, ContractType = ContractType, MinPrice = MinPrice,
+            Price = Price, MaxPrice = MaxPrice, Arze = Arze, ArzeBasePrice = ArzeBasePrice, ArzeMinPrice = ArzeMinPrice,
+            Taghaza = Taghaza, TaghazaVoroudi = TaghazaVoroudi, TaghazaMaxPrice = TaghazaMaxPrice, Quantity = Quantity,
+            TotalPrice = TotalPrice, Date = Date, DeliveryDate = DeliveryDate, Warehouse = Warehouse, ArzehKonandeh = ArzehKonandeh,
+            BArzehRadifTarSarresid = BArzehRadifTarSarresid, CBrokerSpcName = CBrokerSpcName, ModeDescription = ModeDescription,
+            MethodDescription = MethodDescription, Currency = Currency, Unit = Unit, ArzehPk = ArzehPk, Talar = Talar,
+            SourceId = Id, ExchangeRate = NerkhArz
         };
     }
 }

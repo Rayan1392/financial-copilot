@@ -106,3 +106,17 @@ export function describeTechnicalDataError(error: unknown): string {
   }
   return "درخواست انجام نشد؛ دوباره تلاش کنید.";
 }
+
+// Feature 199 phase 1: gauge labels (owner-approved wording, design rev 2).
+export const RATING_LABELS: Record<string, { label: string; tone: OpsTone }> = {
+  StrongPositive: { label: "مثبت قوی", tone: "success" },
+  Positive: { label: "مثبت", tone: "success" },
+  Neutral: { label: "خنثی", tone: "neutral" },
+  Negative: { label: "منفی", tone: "danger" },
+  StrongNegative: { label: "منفی قوی", tone: "danger" },
+};
+
+export const SNAPSHOT_TIMEFRAME_LABELS: Record<string, string> = {
+  Daily: "روزانه",
+  Weekly: "هفتگی",
+};

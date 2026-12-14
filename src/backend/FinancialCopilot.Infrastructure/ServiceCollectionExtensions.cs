@@ -2297,6 +2297,27 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Coverage.TechnicalCoverageReporter>();
         services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Coverage.ITechnicalCoverageRunner,
             FinancialCopilot.Infrastructure.Financial.Technical.TechnicalCoverageRunner>();
+        // Feature 199 phase 1 (B1, C1, C2) — engine input, versioned snapshots and crossings; nightly run off by default.
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalSnapshotsOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalSnapshotsOptions.SectionName)
+            .Validate(options => options.IsValid, "TechnicalSnapshots settings are out of range.")
+            .ValidateOnStart();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Engine.TechnicalInputReader(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarStore>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Identity.IInsCodeLinkStore>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                FinancialCopilot.Infrastructure.Financial.Technical.TechnicalSnapshotsOptions>>().Value.ToInputSettings()));
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Engine.ITechnicalSnapshotStore,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalSnapshotStore>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Engine.TechnicalSnapshotService(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Engine.TechnicalInputReader>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Engine.ITechnicalSnapshotStore>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                FinancialCopilot.Infrastructure.Financial.Technical.TechnicalSnapshotsOptions>>().Value.ToSettings(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Engine.ITechnicalSnapshotRunner,
+            FinancialCopilot.Infrastructure.Financial.Technical.TechnicalSnapshotRunner>();
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>

@@ -216,6 +216,26 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.Equal("فولاد", interpretation.EntityMentions.Single().Text);
     }
 
+    /// <summary>Phase 1 D3: Telegram sends the overview as the web share picture with a short caption.</summary>
+    [Fact]
+    public void Overview_goes_to_telegram_as_the_card_picture()
+    {
+        var gauge = new TechnicalOverviewGauge(0.2, "Positive", true, 10, 11, 2, 3, 5);
+        var frame = new TechnicalOverviewTimeframe("Daily", new DateOnly(2026, 12, 14), gauge, gauge, gauge, [], [], null);
+        var card = new TechnicalOverviewCard("فولاد", "فولاد مبارکه", Code, new DateOnly(2026, 12, 14), "Close", 6120m, 1.8m, [frame], [], [], [],
+            true, 0, "199.1.0", "v", TechnicalOverviewQuery.Disclaimer);
+        var response = new AiQueryResponse(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DetectedIntent.TechnicalOverview,
+            null, null, null, null, null, "x", false, null, null, TechnicalOverviewCard: card);
+
+        var picture = FinancialCopilot.Application.Telegram.AnswerPicture.Select(response)!;
+        var json = JsonSerializer.Serialize(FinancialCopilot.Infrastructure.Authentication.TelegramFinancialStatementImageRenderer.BuildAnswerPictureRequest(picture));
+        var caption = FinancialCopilot.Application.Telegram.TelegramAnswerPictureCaption.Compose(picture);
+
+        Assert.Equal(FinancialCopilot.Application.Telegram.AnswerPictureKind.TechnicalOverview, picture.Kind);
+        Assert.Contains("\"kind\":\"technicalOverview\"", json);
+        Assert.StartsWith("📊 خلاصهٔ تکنیکال فولاد\nپس از معاملات ۱۴۰۵/۰۹/۲۳", caption);
+    }
+
     private sealed class Lookup : ITechnicalInstrumentLookup
     {
         public Task<TechnicalInstrumentRef?> FindAsync(string symbol, CancellationToken cancellationToken) =>

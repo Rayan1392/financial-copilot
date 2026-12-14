@@ -42,11 +42,16 @@ public sealed class TechnicalBars199Tests
     }
 
     [Fact]
-    public void Evaluate_CloseOutsideRange_IsADefectNotAClamp()
+    public void Evaluate_CloseOutsideTheDayRange_IsAFactNotADefectNorAClamp()
     {
-        var (_, defects) = BarFlagRules.Evaluate(Bar(Day1, 120), new BandOnDay(new DailyPriceBand(90, 130), null), 0, BarFlagSettings.Default);
+        // TSE's closing-price rule (owner 2026-12-14): a single-price day can close away from that price.
+        var bar = Bar(Day1, 120);
+        var (facts, defects) = BarFlagRules.Evaluate(bar, new BandOnDay(new DailyPriceBand(90, 130), null), 0, BarFlagSettings.Default);
 
-        Assert.True(defects.HasFlag(BarDefectFlags.CloseOutsideRange));
+        Assert.True(facts.HasFlag(BarFactFlags.CloseOutsideDayRange));
+        Assert.False(defects.HasFlag(BarDefectFlags.CloseOutsideRange));
+        Assert.Equal(120, bar.Close);
+        Assert.Equal(DataValidity.Ok, IndicatorDataRequirements.Evaluate(IndicatorFamily.HighLowClose, [defects, BarDefectFlags.CloseOutsideRange], DefectTolerance.Default).Validity);
     }
 
     [Fact]

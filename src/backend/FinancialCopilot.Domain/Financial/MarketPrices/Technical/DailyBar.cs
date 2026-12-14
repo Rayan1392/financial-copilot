@@ -75,7 +75,14 @@ public enum BarFactFlags
     BelowBaseVolume = 1 << 3,
 
     /// <summary>No volume: the close is carried over, not traded.</summary>
-    ZeroTradeDay = 1 << 4
+    ZeroTradeDay = 1 << 4,
+
+    /// <summary>
+    /// «پایانی بیرون از دامنهٔ معاملات روز»: the closing price lies outside the day's traded high–low. TSE's closing-price
+    /// rule moves the close toward yesterday's on low volume, so it is the market's published price, not bad data
+    /// (owner 2026-12-14, coverage report: 13% of IRO1 and 23% of IRO7 bars, e.g. single-price days of فولاد).
+    /// </summary>
+    CloseOutsideDayRange = 1 << 5
 }
 
 /// <summary>Missing or suspect data. Each consumer decides from its own data requirement whether it is affected.</summary>
@@ -85,6 +92,7 @@ public enum BarDefectFlags
     None = 0,
     MissingOhlc = 1 << 0,
     MissingLast = 1 << 1,
+    /// <summary>Never set since 2026-12-14 (now <see cref="BarFactFlags.CloseOutsideDayRange"/>); kept so stored flags still parse.</summary>
     CloseOutsideRange = 1 << 2,
     VolumeUnadjusted = 1 << 3,
     ProvisionalAdjustment = 1 << 4,

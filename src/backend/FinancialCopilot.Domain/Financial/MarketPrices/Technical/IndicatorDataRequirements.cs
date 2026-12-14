@@ -58,7 +58,7 @@ public sealed record DataValidityResult(DataValidity Validity, int DefectiveBars
 /// </summary>
 public static class IndicatorDataRequirements
 {
-    private const BarDefectFlags HighLowDefects = BarDefectFlags.MissingOhlc | BarDefectFlags.CloseOutsideRange;
+    private const BarDefectFlags HighLowDefects = BarDefectFlags.MissingOhlc;
 
     public static readonly IReadOnlyDictionary<IndicatorFamily, IndicatorDataRequirement> All =
         new Dictionary<IndicatorFamily, IndicatorDataRequirement>

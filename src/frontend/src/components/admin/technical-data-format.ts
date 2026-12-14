@@ -6,7 +6,7 @@ import type { OpsTone } from "./data-ops-labels";
 export const DEFECT_LABELS: Record<string, string> = {
   MissingOhlc: "بدون باز/بیشینه/کمینه",
   MissingLast: "بدون آخرین قیمت",
-  CloseOutsideRange: "پایانی بیرون از دامنهٔ روز",
+  CloseOutsideRange: "پایانی بیرون از دامنهٔ روز (قدیمی)",
   VolumeUnadjusted: "حجم تعدیل‌نشده",
   ProvisionalAdjustment: "تعدیل موقت",
   LimitUnknown: "دامنهٔ نوسان نامعلوم",
@@ -18,6 +18,7 @@ export const FACT_LABELS: Record<string, string> = {
   PostHalt: "پس از توقف",
   BelowBaseVolume: "زیر حجم مبنا",
   ZeroTradeDay: "بدون معامله",
+  CloseOutsideDayRange: "پایانی بیرون از دامنهٔ معاملات روز",
 };
 
 export const UNIVERSE_CLASS_LABELS: Record<string, string> = {

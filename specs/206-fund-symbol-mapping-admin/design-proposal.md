@@ -1,6 +1,6 @@
 # Feature 206 — Admin page to see and change fund and portfolio-line symbol mappings
 
-Status: **Proposed — not approved** (waiting for Gate A)
+Status: Gate A: Approved by Kamran on 2026-12-14 (OQ-531..534 as recommended)
 Date: 2026-12-14 · Requested by the owner (thread "Add admin mapping page for funds")
 
 ## Feature Folder   `206-fund-symbol-mapping-admin`

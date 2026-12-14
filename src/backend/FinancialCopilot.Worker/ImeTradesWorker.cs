@@ -1,4 +1,5 @@
 using FinancialCopilot.Application.FinancialData.Ime;
+using FinancialCopilot.Domain.Financial.Ime;
 using FinancialCopilot.Infrastructure.Financial.Ime;
 using Microsoft.Extensions.Options;
 
@@ -6,7 +7,8 @@ namespace FinancialCopilot.Worker;
 
 /// <summary>
 /// Feature 205 Slice A: the IME daily reads (Saturday–Wednesday: today's trades in the afternoon, the three previous
-/// days in the morning) and the daily purge of raw bodies older than the retention. Idle unless
+/// days in the morning) of the physical and, unless <c>ImeTrades:ExportEnabled</c> is off, the export statistics
+/// (each market has its own slot state), and the daily purge of raw bodies older than the retention. Idle unless
 /// <c>ImeTrades:Enabled</c>. Slot state lives in the request rows, so a restart neither repeats nor skips a read.
 /// </summary>
 public sealed class ImeTradesWorker(
@@ -34,8 +36,12 @@ public sealed class ImeTradesWorker(
         {
             try
             {
-                await RunDueSlotAsync(ImeImportKind.ScheduledMorning, _options.MorningRead, stoppingToken);
-                await RunDueSlotAsync(ImeImportKind.ScheduledAfternoon, _options.AfternoonRead, stoppingToken);
+                foreach (var market in Markets())
+                {
+                    await RunDueSlotAsync(market, ImeImportKind.ScheduledMorning, _options.MorningRead, stoppingToken);
+                    await RunDueSlotAsync(market, ImeImportKind.ScheduledAfternoon, _options.AfternoonRead, stoppingToken);
+                }
+
                 await PurgeOncePerDayAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -58,21 +64,25 @@ public sealed class ImeTradesWorker(
         }
     }
 
-    private async Task RunDueSlotAsync(ImeImportKind kind, TimeOnly slotTime, CancellationToken cancellationToken)
+    private IEnumerable<ImeMarket> Markets() =>
+        _options.ExportEnabled ? [ImeMarket.Physical, ImeMarket.Export] : [ImeMarket.Physical];
+
+    private async Task RunDueSlotAsync(ImeMarket market, ImeImportKind kind, TimeOnly slotTime, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
         var today = ImeSchedule.TehranDate(now);
         await using var scope = scopeFactory.CreateAsyncScope();
         var store = scope.ServiceProvider.GetRequiredService<IImeTradeStore>();
-        var attempts = await store.RequestsOfDayAsync(kind, today, cancellationToken);
+        var attempts = await store.RequestsOfDayAsync(market, kind, today, cancellationToken);
         if (!ImeSchedule.IsDue(now, slotTime, attempts, TimeSpan.FromMinutes(_options.ScheduleRetryMinutes), _options.ScheduleMaxAttemptsPerSlot))
             return;
 
         var importer = scope.ServiceProvider.GetRequiredService<ImportImeTradesUseCase>();
-        var result = await importer.ExecuteAsync(ImeSchedule.RangeOf(kind, today), kind, "schedule", cancellationToken);
+        var result = await importer.ExecuteAsync(market, ImeSchedule.RangeOf(kind, today), kind, "schedule", cancellationToken);
         Log(result);
 
-        if (kind == ImeImportKind.ScheduledAfternoon)
+        // The export floor has quiet days; only the physical floors' afternoon read watches for an empty market.
+        if (market == ImeMarket.Physical && kind == ImeImportKind.ScheduledAfternoon)
         {
             _consecutiveEmptyOrFailed = result.Status == ImeImportStatus.Succeeded && result.Counts.RowsReceived > 0 ? 0 : _consecutiveEmptyOrFailed + 1;
             if (_consecutiveEmptyOrFailed >= 2)
@@ -108,13 +118,13 @@ public sealed class ImeTradesWorker(
         var counts = result.Counts;
         if (result.Status == ImeImportStatus.Succeeded)
             logger.LogInformation(
-                "IME import {Kind} {From}..{To}: {Received} rows, {Inserted} new, {Existing} existing, {Rejected} rejected, " +
+                "IME import {Market} {Kind} {From}..{To}: {Received} rows, {Inserted} new, {Existing} existing, {Rejected} rejected, " +
                 "{Mapped} mapped, {Unmapped} unmapped, {Conflict} in conflict, {NewProducers} new producer(s), {NewConflicts} new conflict(s) {Codes}, " +
                 "{Mismatch} price/total mismatch(es).",
-                result.Kind, result.Range.From, result.Range.To, counts.RowsReceived, counts.RowsInserted, counts.RowsExisting, counts.RowsRejected,
+                result.Market, result.Kind, result.Range.From, result.Range.To, counts.RowsReceived, counts.RowsInserted, counts.RowsExisting, counts.RowsRejected,
                 counts.MappedRows, counts.UnmappedRows, counts.ConflictRows, counts.NewProducers, counts.NewConflicts,
                 string.Join(",", counts.NewConflictCodes ?? []), counts.MismatchRows);
         else
-            logger.LogWarning("IME import {Kind} {From}..{To} failed: {Error}", result.Kind, result.Range.From, result.Range.To, result.Error);
+            logger.LogWarning("IME import {Market} {Kind} {From}..{To} failed: {Error}", result.Market, result.Kind, result.Range.From, result.Range.To, result.Error);
     }
 }

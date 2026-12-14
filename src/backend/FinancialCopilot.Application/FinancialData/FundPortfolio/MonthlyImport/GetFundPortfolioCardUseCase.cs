@@ -114,7 +114,7 @@ public static class FundPortfolioCardBuilder
             if (!mappings.TryGetValue(line.NormalizedName, out var mapping)) return ($"n:{line.NormalizedName}", null, null);
             if (mapping.TradingInstrumentId is { } mapped) return ($"i:{mapped:N}", mapped, mapping.Symbol);
             // BUG-095: «نماد بورسی ندارد» keeps the line under its own report name.
-            if (mapping.NoListedSymbol) return ($"n:{line.NormalizedName}", null, null);
+            if (mapping.NoListedSymbol || mapping.Unmapped) return ($"n:{line.NormalizedName}", null, null);
             var main = FundSecurityName.Normalize(mapping.LinkedName);
             if (byName.TryGetValue(main, out var mainLine) && mainLine.TradingInstrumentId is { } mainId)
                 return ($"i:{mainId:N}", mainId, null);

@@ -13,6 +13,8 @@ const getImeCoverage = vi.fn<() => Promise<ImeCoverage>>();
 const mapImeProducer = vi.fn();
 const reviewImeConflict = vi.fn();
 const importImeTrades = vi.fn();
+const listImeBulkSuggestions = vi.fn();
+const bulkMapImeProducers = vi.fn();
 
 vi.mock("@/integrations/financial-copilot/ime-admin-client", () => ({
   listImeProducers: (filter: unknown) => listImeProducers(filter),
@@ -23,8 +25,11 @@ vi.mock("@/integrations/financial-copilot/ime-admin-client", () => ({
   disableImeMapping: vi.fn(),
   reviewImeConflict: (id: string, decision: string, note?: string) =>
     reviewImeConflict(id, decision, note),
-  importImeTrades: (from: string, to: string) => importImeTrades(from, to),
+  importImeTrades: (from: string, to: string, market?: string) => importImeTrades(from, to, market),
   startImeBackfill: vi.fn(),
+  listImeBulkSuggestions: () => listImeBulkSuggestions(),
+  bulkMapImeProducers: (items: unknown) => bulkMapImeProducers(items),
+  IME_BULK_MAPPING_LIMIT: 100,
   cancelImeBackfill: vi.fn(),
 }));
 
@@ -157,7 +162,41 @@ describe("ImeDataPage (Feature 205 Slice A)", () => {
 
     fireEvent.change(screen.getByLabelText("از تاریخ"), { target: { value: "۱۴۰۵/۰۹/۲۲" } });
     fireEvent.click(screen.getByRole("button", { name: /بخوان/ }));
-    await waitFor(() => expect(importImeTrades).toHaveBeenCalledWith("1405/09/22", "1405/09/22"));
+    await waitFor(() =>
+      expect(importImeTrades).toHaveBeenCalledWith("1405/09/22", "1405/09/22", "Physical"),
+    );
+
+    // The export statistics are read through the same form.
+    fireEvent.change(screen.getAllByLabelText("بازار")[0], { target: { value: "Export" } });
+    fireEvent.click(screen.getByRole("button", { name: /بخوان/ }));
+    await waitFor(() =>
+      expect(importImeTrades).toHaveBeenLastCalledWith("1405/09/22", "1405/09/22", "Export"),
+    );
+    expect(await screen.findByText(/^صادراتی:/)).toBeInTheDocument();
+  });
+
+  it("confirms the ticked single suggestions in one request", async () => {
+    listImeProducers.mockResolvedValue({ total: 0, page: 1, pageSize: 50, items: [] });
+    const item = producer();
+    listImeBulkSuggestions.mockResolvedValue([
+      { producer: item, company: detail(item).suggestions[0] },
+    ]);
+    bulkMapImeProducers.mockResolvedValue({
+      done: 1,
+      failed: 0,
+      results: [{ producerId: "p1", outcome: "Done", error: null, reResolvedTrades: 120 }],
+    });
+    render(<ImeDataPage />);
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "تأیید گروهی" }));
+    fireEvent.click(screen.getByRole("tab", { name: "تأیید گروهی" }));
+    fireEvent.click(await screen.findByLabelText("انتخاب همه"));
+    fireEvent.click(screen.getByRole("button", { name: /تأیید ۱ نگاشت/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "تأیید" }));
+    await waitFor(() =>
+      expect(bulkMapImeProducers).toHaveBeenCalledWith([{ producerId: "p1", companyId: "c1" }]),
+    );
+    expect(await screen.findByText(/۱ نگاشت ثبت شد/)).toBeInTheDocument();
   });
 
   it("shows thousand-rial values in billion toman", () => {

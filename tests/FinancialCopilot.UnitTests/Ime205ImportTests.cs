@@ -1,3 +1,4 @@
+using System.Globalization;
 using FinancialCopilot.Application.FinancialData.Ime;
 using FinancialCopilot.Domain.Financial.Ime;
 using FinancialCopilot.Infrastructure.Financial.Ime;
@@ -77,9 +78,12 @@ public sealed class Ime205ImportTests : IAsyncLifetime
     {
         public List<ImeDateRange> Calls { get; } = [];
 
-        public Task<ImeFetchResult> FetchAsync(ImeDateRange range, CancellationToken cancellationToken)
+        public List<ImeMarket> Markets { get; } = [];
+
+        public Task<ImeFetchResult> FetchAsync(ImeMarket market, ImeDateRange range, CancellationToken cancellationToken)
         {
             Calls.Add(range);
+            Markets.Add(market);
             return Task.FromResult(respond(range));
         }
     }
@@ -94,10 +98,11 @@ public sealed class Ime205ImportTests : IAsyncLifetime
     private static ImeFetchResult Failure() => new(false, 3, 503, TimeSpan.FromSeconds(3), null, null, "HTTP 503");
 
     private ImportImeTradesUseCase Importer(IImeTradeSource source) =>
-        new(source, new EfCoreImeTradeStore(_db), new EfCoreImeProducerRepository(_db), new FixedTime(Now));
+        new(source, new EfCoreImeTradeStore(_db), new EfCoreImeProducerRepository(_db), new EfCoreImeMonthlySalesProjector(_db, new FixedTime(Now)), new FixedTime(Now));
 
     private ImeProducerAdministration Administration() =>
-        new(new EfCoreImeProducerRepository(_db), new EfCoreImeTradeStore(_db), new EfCoreImeCompanyDirectory(_db), new FixedTime(Now));
+        new(new EfCoreImeProducerRepository(_db), new EfCoreImeTradeStore(_db), new EfCoreImeCompanyDirectory(_db),
+            new EfCoreImeMonthlySalesProjector(_db, new FixedTime(Now)), new FixedTime(Now));
 
     [Fact]
     public void Parser_reads_every_row_and_field_of_the_fixture()
@@ -264,5 +269,212 @@ public sealed class Ime205ImportTests : IAsyncLifetime
         _db.ChangeTracker.Clear();
         Assert.Equal("Done", (await _db.ImeBackfillMonths.SingleAsync()).Status);
         Assert.Equal(3, source.Calls.Count);
+    }
+
+    // ---- Export statistics («آمار معاملات صادراتی») ----
+
+    private static readonly DateOnly ExportDay = new(2026, 10, 26); // 1405/08/04
+
+    private static byte[] ExportFixture() =>
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Ime", "export-1405-08-04-sample.json"));
+
+    private static ImeFetchResult ExportFixtureResult()
+    {
+        var raw = ExportFixture();
+        var (rows, error) = ImeTradeHttpSource.ParseExport(raw);
+        return new ImeFetchResult(rows is not null, 1, 200, TimeSpan.FromSeconds(1), raw, rows, error);
+    }
+
+    [Fact]
+    public void Export_parser_reads_rows_with_source_id_and_settlement_rate()
+    {
+        var (rows, error) = ImeTradeHttpSource.ParseExport(ExportFixture());
+        Assert.Null(error);
+        Assert.Equal(4, rows!.Count);
+
+        var dollar = rows.Single(row => row.Symbol == "AAC-PCT2G42.5-BEX-00");
+        Assert.Equal(1390951L, dollar.SourceId);
+        Assert.Equal(1848410m, dollar.ExchangeRate);
+        Assert.Equal("دلار", dollar.Currency);
+        Assert.Equal(15500m, dollar.TotalPrice);
+        Assert.Equal("1405/08/04", dollar.Date);
+
+        var rial = rows.Single(row => row.Symbol == "AZGI-BI6070BEX-00");
+        Assert.Null(rial.ExchangeRate);
+        Assert.Equal("ریال صادراتی", rial.Currency);
+    }
+
+    [Fact]
+    public void Export_parser_refuses_a_paged_answer_and_a_body_without_rows()
+    {
+        var text = System.Text.Encoding.UTF8.GetString(ExportFixture()).Replace("{\"total\":4", "{\"total\":9", StringComparison.Ordinal);
+        var (paged, pagedError) = ImeTradeHttpSource.ParseExport(System.Text.Encoding.UTF8.GetBytes(text));
+        Assert.Null(paged);
+        Assert.Contains("paged", pagedError, StringComparison.Ordinal);
+
+        var (none, noneError) = ImeTradeHttpSource.ParseExport("{\"d\":\"[]\"}"u8.ToArray());
+        Assert.Null(none);
+        Assert.NotNull(noneError);
+    }
+
+    [Fact]
+    public void Export_request_uses_shamsi_dates_in_the_query()
+    {
+        var path = ImeTradeHttpSource.BuildExportPath("subsystems/ime/fiziki/export.ashx", new ImeDateRange(ExportDay, ExportDay.AddDays(1)));
+        Assert.Equal("subsystems/ime/fiziki/export.ashx?f=1405/08/04&t=1405/08/05&m=0&c=0&s=0&p=0&lang=8", path);
+    }
+
+    [Theory]
+    [InlineData("دلار", "15500", "1848410", "28650355")] // $15,500 × 1,848,410 rial/$ ÷ 1000
+    [InlineData("ریال صادراتی", "774410000000", null, "774410000")]
+    public void Export_values_are_stated_in_thousand_rial(string currency, string total, string? rate, string expected)
+    {
+        var value = ImeTradeValue.ThousandRial(
+            ImeMarket.Export, currency, decimal.Parse(total, CultureInfo.InvariantCulture),
+            rate is null ? null : decimal.Parse(rate, CultureInfo.InvariantCulture));
+        Assert.Equal(decimal.Parse(expected, CultureInfo.InvariantCulture), value);
+    }
+
+    [Fact]
+    public void Physical_values_pass_through_and_a_foreign_row_without_rate_has_no_value()
+    {
+        Assert.Equal(888964000m, ImeTradeValue.ThousandRial(ImeMarket.Physical, "ریال", 888964000m, null));
+        Assert.Null(ImeTradeValue.ThousandRial(ImeMarket.Export, "دلار", 15500m, null));
+    }
+
+    [Fact]
+    public void Export_rows_do_not_trip_the_price_total_check_and_fingerprints_differ_by_market()
+    {
+        var rows = ImeTradeHttpSource.ParseExport(ExportFixture()).Rows!;
+        Assert.All(rows, row => Assert.False(ImeTradeRules.HasPriceTotalMismatch(row, ImeMarket.Export)));
+        Assert.True(ImeTradeRules.HasPriceTotalMismatch(rows.Single(row => row.Symbol == "AZGI-BI6070BEX-00"), ImeMarket.Physical));
+
+        var physical = ImeTradeHttpSource.Parse(Fixture()).Rows!;
+        Assert.Equal(ImeTradeRules.Fingerprints(physical), ImeTradeRules.Fingerprints(physical, ImeMarket.Physical));
+        Assert.NotEqual(ImeTradeRules.Fingerprints(rows, ImeMarket.Physical), ImeTradeRules.Fingerprints(rows, ImeMarket.Export));
+    }
+
+    [Fact]
+    public async Task Export_import_stores_rows_with_market_and_rial_value_once()
+    {
+        var source = new FakeSource(_ => ExportFixtureResult());
+        var range = new ImeDateRange(ExportDay, ExportDay);
+
+        var first = await Importer(source).ExecuteAsync(ImeMarket.Export, range, ImeImportKind.Admin, "admin", CancellationToken.None);
+        Assert.Equal(ImeImportStatus.Succeeded, first.Status);
+        Assert.Equal(ImeMarket.Export, first.Market);
+        Assert.Equal(4, first.Counts.RowsInserted);
+        Assert.Equal(0, first.Counts.MismatchRows);
+        Assert.Equal([ImeMarket.Export], source.Markets);
+
+        _db.ChangeTracker.Clear();
+        Assert.Equal(4, await _db.ImeTrades.CountAsync(trade => trade.Market == "Export"));
+        var dollar = await _db.ImeTrades.SingleAsync(trade => trade.SourceId == 1390951L);
+        Assert.Equal(28650355m, dollar.ValueThousandRial);
+        Assert.Equal(1848410m, dollar.ExchangeRate);
+        Assert.Equal("AAC", dollar.ProducerCode);
+        Assert.Equal(0m, (await _db.ImeTrades.SingleAsync(trade => trade.SourceId == 1390993L)).ValueThousandRial);
+        Assert.Equal("Export", (await _db.ImeImportRequests.SingleAsync()).Market);
+        Assert.Equal(4, await _db.ImeProducers.CountAsync()); // AAC CJOV SZCE AZGI
+
+        var again = await Importer(source).ExecuteAsync(ImeMarket.Export, range, ImeImportKind.ScheduledMorning, "schedule", CancellationToken.None);
+        Assert.Equal(0, again.Counts.RowsInserted);
+        Assert.Equal(4, again.Counts.RowsExisting);
+
+        var store = new EfCoreImeTradeStore(_db);
+        Assert.Single(await store.RequestsOfDayAsync(ImeMarket.Export, ImeImportKind.ScheduledMorning, ImeSchedule.TehranDate(Now), CancellationToken.None));
+        Assert.Empty(await store.RequestsOfDayAsync(ImeMarket.Physical, ImeImportKind.ScheduledMorning, ImeSchedule.TehranDate(Now), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Physical_import_records_its_value_in_thousand_rial()
+    {
+        await Importer(new FakeSource(_ => FixtureResult())).ExecuteAsync(new ImeDateRange(Day, Day), ImeImportKind.Admin, "admin", CancellationToken.None);
+        _db.ChangeTracker.Clear();
+        Assert.Equal(13, await _db.ImeTrades.CountAsync(trade => trade.Market == "Physical"));
+        Assert.Equal(0, await _db.ImeTrades.CountAsync(trade => trade.ValueThousandRial != trade.TotalPrice));
+    }
+
+    [Fact]
+    public async Task Export_backfill_keeps_its_own_month_states_beside_the_physical_ones()
+    {
+        var empty = new ImeFetchResult(true, 1, 200, TimeSpan.Zero, "{\"d\":\"[]\"}"u8.ToArray(), [], null);
+        var source = new FakeSource(_ => empty);
+        var service = new ImeBackfillService(new EfCoreImeBackfillStore(_db), Importer(source),
+            new ImeBackfillSettings(140508, 2, TimeSpan.Zero, []), new FixedTime(Now));
+
+        await service.StartAsync(null, "admin", CancellationToken.None);
+        while (await service.StepAsync(CancellationToken.None) != ImeBackfillStep.Finished) { }
+
+        var export = await service.StartAsync(ImeMarket.Export, null, "admin", CancellationToken.None);
+        Assert.Equal(ImeBackfillStartOutcome.Started, export.Outcome);
+        Assert.Equal(ImeMarket.Export, export.Run!.Market);
+        Assert.Equal(ImeBackfillStep.Progressed, await service.StepAsync(CancellationToken.None));
+        Assert.Equal(ImeBackfillStep.Finished, await service.StepAsync(CancellationToken.None));
+
+        Assert.Equal([ImeMarket.Physical, ImeMarket.Export], source.Markets);
+        _db.ChangeTracker.Clear();
+        var months = await _db.ImeBackfillMonths.OrderBy(month => month.Market).ToListAsync();
+        Assert.Equal(["Export", "Physical"], months.Select(month => month.Market));
+        Assert.All(months, month => Assert.Equal("Done", month.Status));
+    }
+
+    // ---- Slice B: monthly aggregate kept in step with imports and mappings ----
+
+    [Fact]
+    public async Task Monthly_aggregate_follows_imports_and_mapping_changes()
+    {
+        await Importer(new FakeSource(_ => FixtureResult())).ExecuteAsync(new ImeDateRange(Day, Day), ImeImportKind.Admin, "admin", CancellationToken.None);
+        _db.ChangeTracker.Clear();
+        Assert.Equal(0, await _db.ImeCompanyMonthlySales.CountAsync()); // nothing mapped yet
+
+        var shazand = await _db.ImeProducers.SingleAsync(producer => producer.ProducerCode == "SHPC");
+        await Administration().MapAsync(shazand.Id, _companyId, "admin", CancellationToken.None);
+        _db.ChangeTracker.Clear();
+        var rows = await _db.ImeCompanyMonthlySales.AsNoTracking().Where(row => row.CompanyId == _companyId).ToListAsync();
+        Assert.NotEmpty(rows);
+        Assert.All(rows, row => Assert.Equal(140509, row.YearMonth));
+        var sold = await _db.ImeTrades.Where(trade => trade.ResolvedCompanyId == _companyId && trade.Quantity > 0).SumAsync(trade => trade.ValueThousandRial);
+        Assert.Equal(sold, rows.Sum(row => row.ValueThousandRial));
+
+        // A re-run that stores nothing new leaves the aggregate as it is; a projector rebuild gives the same rows.
+        var projector = new EfCoreImeMonthlySalesProjector(_db, new FixedTime(Now));
+        Assert.Equal(1, await projector.RebuildAllAsync(CancellationToken.None));
+        _db.ChangeTracker.Clear();
+        Assert.Equal(rows.Count, await _db.ImeCompanyMonthlySales.CountAsync());
+
+        await Administration().DisableMappingAsync(shazand.Id, "admin", CancellationToken.None);
+        _db.ChangeTracker.Clear();
+        Assert.Equal(0, await _db.ImeCompanyMonthlySales.CountAsync());
+    }
+
+    [Fact]
+    public void Monthly_aggregator_splits_groups_counts_matching_and_uses_the_dominant_unit()
+    {
+        var company = Guid.NewGuid();
+        var day = new DateOnly(2026, 11, 22); // 1405/09/01
+        ImeTradeFact[] facts =
+        [
+            new(company, day, ImeMarket.Physical, "نقدی", 100, 1000, 120, "تن"),
+            new(company, day.AddDays(1), ImeMarket.Physical, "نقدی (مچینگ)", 10, 100, 10, "تن"),
+            new(company, day, ImeMarket.Physical, "نسیه", 1, 50, 1, "کیلوگرم"),
+            new(company, day, ImeMarket.Physical, "سلف", 20, 300, 20, "تن"),
+            new(company, day, ImeMarket.Export, "نقدی ($)", 5, 70, 8, "1000 کیلوگرم"),
+            new(company, day, ImeMarket.Physical, "نقدی", 0, 0, 40, "تن")
+        ];
+
+        var months = ImeMonthlySalesAggregator.Aggregate(facts);
+        var spot = months.Single(month => month.Group == ImeSalesGroup.Spot);
+        Assert.Equal(140509, spot.YearMonth);
+        Assert.Equal(1150m, spot.ValueThousandRial);
+        Assert.Equal(100m, spot.MatchingValueThousandRial);
+        Assert.Equal("تن", spot.Unit);
+        Assert.Equal(110m, spot.Quantity);
+        Assert.Equal(10m, spot.AveragePriceThousandRial);
+        Assert.Equal(2, spot.TradingDays);
+        Assert.Equal(3, spot.Trades);
+        Assert.Equal(170m, spot.OfferedQuantity);
+        Assert.Equal(300m, months.Single(month => month.Group == ImeSalesGroup.Forward).ValueThousandRial);
+        Assert.Equal(70m, months.Single(month => month.Group == ImeSalesGroup.Export).ValueThousandRial);
     }
 }

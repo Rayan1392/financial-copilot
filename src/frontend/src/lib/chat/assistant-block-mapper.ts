@@ -5,6 +5,7 @@ import { parseGreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import { parseFundCategoryListCard } from "@/lib/chat/fund-category-list";
 import { parseGreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
 import { parseFundPortfolioCard } from "@/lib/chat/fund-portfolio";
+import { parseImeMonthlyPreviewRow, parseImeSalesPreviewCard } from "@/lib/chat/ime-sales-preview";
 import { parseProductionSalesTrend } from "@/lib/chat/production-sales-trend";
 import type {
   AssistantChatBlock,
@@ -74,6 +75,9 @@ export function mapAssistantBlock(
     fundCategoryList: parseFundCategoryListCard(content?.fundCategoryListCard) ?? undefined,
     greenValuationRanking:
       parseGreenValuationRankingCard(content?.greenValuationRankingCard) ?? undefined,
+    imeSalesPreview: parseImeSalesPreviewCard(content?.imeSalesPreviewCard) ?? undefined,
+    imeMonthlyPreview:
+      parseImeMonthlyPreviewRow(content?.monthlyActivityTrendResult?.imePreview) ?? undefined,
     disclosureListingResult: content?.disclosureListingResult,
     psVisualizationResult: content?.psVisualizationResult,
     financialStatementAnalysisResult,

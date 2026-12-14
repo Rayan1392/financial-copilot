@@ -20,6 +20,7 @@ public static class DataToolCatalog
     public const string GetMonthlyActivity = "get_monthly_activity";
     public const string ListFunds = "list_funds";
     public const string ListDisclosures = "list_disclosures";
+    public const string GetImeMonthlySales = "get_ime_monthly_sales";
 
     public static IReadOnlyList<DataToolDescriptor> Phase1 { get; } =
     [
@@ -91,7 +92,19 @@ public static class DataToolCatalog
             DataSourceClass.LicensedNoavaran)
     ];
 
-    public static IReadOnlyList<DataToolDescriptor> All { get; } = [.. Phase1, .. Phase2Codal];
+    /// <summary>Feature 205 FR-13: the commodity exchange preview, a wrapper of the chat card of the same question.</summary>
+    public static IReadOnlyList<DataToolDescriptor> CommodityExchange { get; } =
+    [
+        new(GetImeMonthlySales, "Commodity exchange sales of a company",
+            "One company's sales on the Iran Mercantile Exchange (physical spot and export; forward contracts apart) for " +
+            "the current month so far or a named Jalali month (1405/09), compared with the same number of trading days of " +
+            "the previous month and of the same month last year, and the estimate of its next Codal monthly sales (range " +
+            "and median share of IME in Codal sales over past months), or why no estimate is given. months (1–12) sets the " +
+            "past months listed with their Codal sales. Money in thousand rials (IRR_THOUSAND). A preview, not a Codal figure.",
+            DataSourceClass.PublicMarket)
+    ];
+
+    public static IReadOnlyList<DataToolDescriptor> All { get; } = [.. Phase1, .. Phase2Codal, .. CommodityExchange];
 
     public static DataToolDescriptor? Find(string name) => All.FirstOrDefault(tool => tool.Name == name);
 }

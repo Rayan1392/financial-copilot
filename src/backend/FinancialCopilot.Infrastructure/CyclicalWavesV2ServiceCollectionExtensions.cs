@@ -211,6 +211,10 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.GreenValuationRanking.IGetGreenValuationRankingUseCase,
             FinancialCopilot.Application.FinancialData.GreenValuationRanking.GetGreenValuationRankingUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, GreenValuationRankingCapabilityExecutor>();
+        // Feature 205 Slice C: one company's month on the commodity exchange; behind ImeSalesPreview:Enabled (the reader and
+        // the query are registered with the IME trades in AddImeTrades).
+        services.AddScoped<IImeSalesPreviewMatcher, ImeSalesPreviewMatcher>();
+        services.AddScoped<IConversationalCapabilityExecutor, ImeSalesPreviewCapabilityExecutor>();
         // Feature 187: «فهرست صندوق‌های X» from the stored fund categories; behind FundCategories:ChatEnabled.
         services.AddScoped<IFundCategoryMatcher, FundCategoryMatcher>();
         services.AddSingleton<IFundCategoryListObserver, FinancialCopilot.Infrastructure.Financial.FundCatalog.FundCategoryListTelemetry>();
@@ -243,7 +247,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             configuration.GetValue<bool>(
                 $"{FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingOptions.SectionName}:Enabled"),
             configuration.GetValue<bool>(
-                $"{FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName}:SelectionEnabled")));
+                $"{FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName}:SelectionEnabled"),
+            configuration.GetValue<bool>(
+                $"{FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions.SectionName}:Enabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

@@ -98,6 +98,12 @@ public sealed record MonthlyActivityTrendResponse(
     public string? RequestedPeriod { get; init; }
     public IReadOnlyCollection<string> RequestedOperations { get; init; } = [];
     public IReadOnlyCollection<string> UnsupportedParts { get; init; } = [];
+
+    /// <summary>
+    /// Feature 205 FR-10: the commodity exchange preview of the month after <see cref="LatestReportMonth"/>, while it has
+    /// IME trades and no Codal report; null otherwise and when <c>ImeSalesPreview:Enabled</c> is off. Free (OQ-529).
+    /// </summary>
+    public FinancialCopilot.Application.FinancialData.Ime.ImeMonthlyPreviewRow? ImePreview { get; init; }
 }
 
 // ---------------------------------------------------------------------------

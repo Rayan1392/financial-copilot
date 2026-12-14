@@ -65,7 +65,8 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool fundPortfolioEnabled = false, bool fundHoldersEnabled = false, bool majorShareholdersEnabled = false,
     bool greenValueFundBuyersEnabled = false, bool greenValueMajorHolderBuyersEnabled = false,
     bool fundCategoryListEnabled = false, bool optionUnderlyingsEnabled = false,
-    bool optionHedgeEnabled = false, bool greenValuationRankingEnabled = false, bool optionSelectionEnabled = false)
+    bool optionHedgeEnabled = false, bool greenValuationRankingEnabled = false, bool optionSelectionEnabled = false,
+    bool imeSalesPreviewEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -98,6 +99,10 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     public const string GreenValueBuyersUnavailableReasonCode = "green_value_buyers_unavailable";
     public const string GreenValueBuyersUnavailableMessageFa = "پاسخ خریداران سهام سه‌سبز در حال حاضر فعال نیست.";
     public const string GreenValueBuyersUnavailableMessageEn = "Answers about buyers of all-green shares are not enabled.";
+    public const string ImeSalesPreviewUnavailableReasonCode = "ime_sales_preview_unavailable";
+    public const string ImeSalesPreviewUnavailableMessageFa = "پیش‌نمایش فروش از بورس کالا در حال حاضر فعال نیست.";
+    public const string ImeSalesPreviewUnavailableMessageEn = "The commodity exchange sales preview is not enabled.";
+
     public const string GreenValuationRankingUnavailableReasonCode = "green_valuation_ranking_unavailable";
     public const string GreenValuationRankingUnavailableMessageFa = "فهرست سهام سه‌سبز در حال حاضر فعال نیست.";
     public const string GreenValuationRankingUnavailableMessageEn = "The list of all-green shares is not enabled.";
@@ -191,6 +196,12 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         FundCategoryListUnavailableReasonCode,
         FundCategoryListUnavailableMessageFa,
         FundCategoryListUnavailableMessageEn);
+
+    private static readonly ChatCapabilityAvailabilityOutcome ImeSalesPreviewUnavailable = new(
+        ChatCapabilityAvailabilityStatus.UnavailableForProvider,
+        ImeSalesPreviewUnavailableReasonCode,
+        ImeSalesPreviewUnavailableMessageFa,
+        ImeSalesPreviewUnavailableMessageEn);
 
     private static readonly ChatCapabilityAvailabilityOutcome GreenValuationRankingUnavailable = new(
         ChatCapabilityAvailabilityStatus.UnavailableForProvider,
@@ -292,6 +303,11 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
             return greenValueMajorHolderBuyersEnabled ? ChatCapabilityAvailabilityOutcome.Available : GreenValueBuyersUnavailable;
 
         // Feature 190: the ranking reads the stored gauges and prices only; behind GreenValuationRanking:Enabled.
+        // Feature 205 Slice C: reads the stored IME aggregate only; behind ImeSalesPreview:Enabled. Off, the matcher
+        // never routes here, so the question keeps its current route (AC-10).
+        if (executionRoute == CapabilityExecutionRoutes.ImeSalesPreview)
+            return imeSalesPreviewEnabled ? ChatCapabilityAvailabilityOutcome.Available : ImeSalesPreviewUnavailable;
+
         if (executionRoute == CapabilityExecutionRoutes.GreenValuationRanking)
             return greenValuationRankingEnabled ? ChatCapabilityAvailabilityOutcome.Available : GreenValuationRankingUnavailable;
 
@@ -330,6 +346,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         FundPortfolioUnavailableReasonCode => persian ? FundPortfolioUnavailableMessageFa : FundPortfolioUnavailableMessageEn,
         FundHoldersUnavailableReasonCode => persian ? FundHoldersUnavailableMessageFa : FundHoldersUnavailableMessageEn,
         FundCategoryListUnavailableReasonCode => persian ? FundCategoryListUnavailableMessageFa : FundCategoryListUnavailableMessageEn,
+        ImeSalesPreviewUnavailableReasonCode => persian ? ImeSalesPreviewUnavailableMessageFa : ImeSalesPreviewUnavailableMessageEn,
         GreenValuationRankingUnavailableReasonCode => persian ? GreenValuationRankingUnavailableMessageFa : GreenValuationRankingUnavailableMessageEn,
         GreenValueBuyersUnavailableReasonCode => persian ? GreenValueBuyersUnavailableMessageFa : GreenValueBuyersUnavailableMessageEn,
         MajorShareholdersUnavailableReasonCode => persian ? MajorShareholdersUnavailableMessageFa : MajorShareholdersUnavailableMessageEn,

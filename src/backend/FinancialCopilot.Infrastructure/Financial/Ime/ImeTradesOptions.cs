@@ -20,6 +20,12 @@ public sealed class ImeTradesOptions
 
     public string TradesPath { get; init; } = "subsystems/ime/services/home/imedata.asmx/GetAmareMoamelatList";
 
+    /// <summary>Export statistics («آمار معاملات صادراتی»), read with a GET.</summary>
+    public string ExportPath { get; init; } = "subsystems/ime/fiziki/export.ashx";
+
+    /// <summary>Whether the daily schedule also reads the export statistics.</summary>
+    public bool ExportEnabled { get; init; } = true;
+
     public int RequestTimeoutSeconds { get; init; } = 30;
 
     public int MaxRetries { get; init; } = 3;
@@ -59,6 +65,7 @@ public sealed class ImeTradesOptions
     public bool IsValid =>
         Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && BaseUrl.EndsWith('/') &&
         !string.IsNullOrWhiteSpace(TradesPath) && !TradesPath.StartsWith('/') &&
+        !string.IsNullOrWhiteSpace(ExportPath) && !ExportPath.StartsWith('/') && !ExportPath.Contains('?') &&
         RequestTimeoutSeconds is >= 5 and <= 120 && MaxRetries is >= 0 and <= 5 && RetryDelayMilliseconds is >= 0 and <= 60_000 &&
         MaxResponseBytes >= 1024 * 1024 && ScheduleRetryMinutes is >= 5 and <= 180 && ScheduleMaxAttemptsPerSlot is >= 1 and <= 10 &&
         RawBodyRetentionDays >= 1 && ImeShamsiDate.IsValidYearMonth(BackfillEarliestYearMonth) && BackfillEarliestYearMonth >= 138706 &&

@@ -61,7 +61,10 @@ public sealed record ImeImportRequestView(
     int MismatchRows,
     long? RawBodyBytes,
     bool RawBodyKept,
-    string? Error);
+    string? Error)
+{
+    public ImeMarket Market { get; init; } = ImeMarket.Physical;
+}
 
 public sealed record ImeDayCount(DateOnly TradeDate, int Rows, int SoldRows, decimal SoldValueThousandRial, decimal MappedValueThousandRial);
 
@@ -80,6 +83,9 @@ public sealed record ImeCoverageView(
     IReadOnlyList<ImeBackfillMonthView> BackfillMonths,
     IReadOnlyList<ImeProducerListItem> TopUnmappedProducers);
 
+/// <summary>An unmapped producer whose name matches exactly one company row: a candidate for bulk confirmation.</summary>
+public sealed record ImeBulkSuggestion(ImeProducerListItem Producer, ImeCompanyCandidate Company);
+
 /// <summary>Read side of the admin page; no business rule lives here.</summary>
 public interface IImeAdminQueries
 {
@@ -90,4 +96,7 @@ public interface IImeAdminQueries
     Task<ImeCoverageView> CoverageAsync(int earliestYearMonth, CancellationToken cancellationToken);
 
     Task<ImeImportRequestView?> GetRequestAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Unmapped producers (no name conflict) with exactly one suggested company row, by 90-day sold value.</summary>
+    Task<IReadOnlyList<ImeBulkSuggestion>> BulkSuggestionsAsync(int limit, CancellationToken cancellationToken);
 }

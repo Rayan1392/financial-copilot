@@ -1,21 +1,36 @@
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Download, Warehouse, Link2, Play, RefreshCw, Search, Square } from "lucide-react";
+import {
+  Ban,
+  CheckCheck,
+  Download,
+  Warehouse,
+  Link2,
+  Play,
+  RefreshCw,
+  Search,
+  Square,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import {
+  IME_BULK_MAPPING_LIMIT,
+  type ImeBulkSuggestion,
   type ImeCompanyCandidate,
   type ImeCoverage,
   type ImeProducerDetail,
   type ImeProducerListPage,
+  type ImeMarket,
   type ImeProducerStatus,
+  bulkMapImeProducers,
   cancelImeBackfill,
   disableImeMapping,
   getImeCoverage,
   getImeProducer,
   importImeTrades,
+  listImeBulkSuggestions,
   listImeProducers,
   mapImeProducer,
   reviewImeConflict,
@@ -28,6 +43,7 @@ import {
   BACKFILL_MONTH_STATUS,
   BACKFILL_RUN_STATUS,
   PRODUCER_STATUS,
+  MARKET_LABEL,
   REQUEST_KIND,
   REQUEST_STATUS,
   faBillionToman,
@@ -53,6 +69,7 @@ import {
   opsTabsList,
   opsTabsTrigger,
 } from "./data-ops-ui";
+import { ImeSalesPreviewTab } from "./ime-sales-preview-tab";
 
 // Feature 205 Slice A (FR-13, FR-14): «بورس کالا» — IME physical trades. Tab «تولیدکنندگان» maps each IME producer to
 // a company row by hand (suggestions are only hints); tab «پوشش داده» shows what was read, the schedule and the
@@ -80,12 +97,24 @@ export function ImeDataPage() {
           <TabsTrigger value="producers" className={opsTabsTrigger}>
             تولیدکنندگان
           </TabsTrigger>
+          <TabsTrigger value="bulk" className={opsTabsTrigger}>
+            تأیید گروهی
+          </TabsTrigger>
+          <TabsTrigger value="preview" className={opsTabsTrigger}>
+            پیش‌نمایش فروش
+          </TabsTrigger>
           <TabsTrigger value="coverage" className={opsTabsTrigger}>
             پوشش داده
           </TabsTrigger>
         </TabsList>
         <TabsContent value="producers" className="mt-4">
           <ProducersTab />
+        </TabsContent>
+        <TabsContent value="bulk" className="mt-4">
+          <BulkTab />
+        </TabsContent>
+        <TabsContent value="preview" className="mt-4">
+          <ImeSalesPreviewTab />
         </TabsContent>
         <TabsContent value="coverage" className="mt-4">
           <CoverageTab />
@@ -582,6 +611,195 @@ function ProducerSheet({
   );
 }
 
+/** Producers whose name matches exactly one company row; ticked rows become normal manual mappings. */
+function BulkTab() {
+  const [items, setItems] = useState<ImeBulkSuggestion[] | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const rows = await listImeBulkSuggestions();
+      setItems(rows);
+      setSelected(new Set());
+    } catch (caught) {
+      setError(describeTechnicalDataError(caught));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const toggle = (id: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const allSelected = !!items?.length && selected.size === items.length;
+
+  const apply = async () => {
+    if (!items) return;
+    const chosen = items
+      .filter((item) => selected.has(item.producer.id))
+      .map((item) => ({ producerId: item.producer.id, companyId: item.company.companyId }));
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    let done = 0;
+    let failed = 0;
+    let trades = 0;
+    try {
+      for (let start = 0; start < chosen.length; start += IME_BULK_MAPPING_LIMIT) {
+        const result = await bulkMapImeProducers(
+          chosen.slice(start, start + IME_BULK_MAPPING_LIMIT),
+        );
+        done += result.done;
+        failed += result.failed;
+        trades += result.results.reduce((sum, row) => sum + row.reResolvedTrades, 0);
+      }
+      setNotice(
+        `${faNumber(done)} نگاشت ثبت شد و ${faNumber(trades)} معامله به شرکت‌ها نسبت داده شد.` +
+          (failed
+            ? ` ${faNumber(failed)} مورد ثبت نشد (مثلاً نام تولیدکننده در این فاصله تغییر کرده است).`
+            : ""),
+      );
+    } catch (caught) {
+      setError(describeTechnicalDataError(caught));
+    } finally {
+      setBusy(false);
+      await load();
+    }
+  };
+
+  return (
+    <SectionCard
+      title="تأیید گروهی نگاشت‌ها"
+      description="تولیدکنندگان بدون نگاشتی که نامشان دقیقاً با یک شرکت می‌خواند. ردیف‌های درست را تیک بزنید؛ هر کدام مثل نگاشت دستی با نام شما ثبت می‌شود و بعداً از تب «تولیدکنندگان» قابل غیرفعال کردن است."
+      flush
+      actions={
+        <ActionButton
+          icon={CheckCheck}
+          variant="default"
+          busy={busy}
+          disabled={selected.size === 0}
+          onRun={() => void apply()}
+          confirm={{
+            title: "تأیید نگاشت‌ها",
+            description: `${faNumber(selected.size)} تولیدکننده به شرکت پیشنهادی نگاشت می‌شوند و معاملاتشان به آن شرکت نسبت داده می‌شود.`,
+            confirmLabel: "تأیید",
+          }}
+        >
+          تأیید {faNumber(selected.size)} نگاشت
+        </ActionButton>
+      }
+    >
+      {notice && (
+        <div className="p-4">
+          <Notice tone="success">{notice}</Notice>
+        </div>
+      )}
+      {error && (
+        <div className="p-4">
+          <ErrorText>{error}</ErrorText>
+        </div>
+      )}
+      {items === null && !error && (
+        <div className="p-4">
+          <LoadingBlocks count={2} />
+        </div>
+      )}
+      {items && items.length === 0 && (
+        <EmptyState icon={CheckCheck} title="پیشنهاد تک‌گزینه‌ای نمانده است">
+          بقیهٔ تولیدکنندگان یا پیشنهادی ندارند یا چند پیشنهاد دارند؛ آن‌ها را از تب «تولیدکنندگان»
+          نگاشت کنید.
+        </EmptyState>
+      )}
+      {items && items.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <OpsHead className="w-10">
+                <input
+                  type="checkbox"
+                  aria-label="انتخاب همه"
+                  checked={allSelected}
+                  onChange={() =>
+                    setSelected(
+                      allSelected ? new Set() : new Set(items.map((item) => item.producer.id)),
+                    )
+                  }
+                />
+              </OpsHead>
+              <OpsHead>تولیدکننده</OpsHead>
+              <OpsHead>شرکت پیشنهادی</OpsHead>
+              <OpsHead numeric>فروش ۹۰ روز</OpsHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map(({ producer, company }) => (
+              <TableRow key={producer.id}>
+                <TableCell className={opsCell}>
+                  <input
+                    type="checkbox"
+                    aria-label={`انتخاب ${producer.displayName}`}
+                    checked={selected.has(producer.id)}
+                    onChange={() => toggle(producer.id)}
+                  />
+                </TableCell>
+                <TableCell className={opsCell}>
+                  {producer.displayName}
+                  <span className="ms-2 font-mono text-[11px] text-slate-400" dir="ltr">
+                    {producer.code}
+                  </span>
+                </TableCell>
+                <TableCell className={opsCell}>
+                  <span className="font-medium">
+                    {company.companySymbol ?? company.tseSymbol ?? "—"}
+                  </span>{" "}
+                  · {company.name}
+                  <span className="ms-2 text-[11px] text-slate-400" dir="ltr">
+                    {company.providerName}
+                  </span>
+                </TableCell>
+                <TableCell className={opsNumericCell}>
+                  {faBillionToman(producer.soldValueLast90DaysThousandRial)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </SectionCard>
+  );
+}
+
+function MarketSelect({
+  value,
+  onChange,
+}: {
+  value: ImeMarket;
+  onChange: (market: ImeMarket) => void;
+}) {
+  return (
+    <select
+      aria-label="بازار"
+      value={value}
+      onChange={(event) => onChange(event.target.value as ImeMarket)}
+      className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm"
+    >
+      <option value="Physical">{MARKET_LABEL.Physical}</option>
+      <option value="Export">{MARKET_LABEL.Export}</option>
+    </select>
+  );
+}
+
 function CoverageTab() {
   const [data, setData] = useState<ImeCoverage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -590,6 +808,8 @@ function CoverageTab() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [backfillFrom, setBackfillFrom] = useState("");
+  const [importMarket, setImportMarket] = useState<ImeMarket>("Physical");
+  const [backfillMarket, setBackfillMarket] = useState<ImeMarket>("Physical");
 
   const load = useCallback(async () => {
     setError(null);
@@ -635,19 +855,22 @@ function CoverageTab() {
   const runImport = () =>
     act(async () => {
       const start = toEnglishDigits(from);
-      const result = await importImeTrades(start, toEnglishDigits(to) || start);
-      return `${faNumber(result.counts.rowsReceived)} ردیف خوانده شد، ${faNumber(result.counts.rowsInserted)} ردیف تازه، ${faNumber(result.counts.rowsExisting)} ردیف از قبل بود.`;
+      const result = await importImeTrades(start, toEnglishDigits(to) || start, importMarket);
+      return `${MARKET_LABEL[importMarket]}: ${faNumber(result.counts.rowsReceived)} ردیف خوانده شد، ${faNumber(result.counts.rowsInserted)} ردیف تازه، ${faNumber(result.counts.rowsExisting)} ردیف از قبل بود.`;
     });
 
   const runBackfill = () =>
     act(async () => {
       const value = toEnglishDigits(backfillFrom).replace("/", "");
-      const response = (await startImeBackfill(value ? Number(value) : undefined)) as {
+      const response = (await startImeBackfill(
+        value ? Number(value) : undefined,
+        backfillMarket,
+      )) as {
         note?: string | null;
       };
       return response?.note
         ? "بک‌فیل ثبت شد، ولی کلید IME_TRADES_BACKFILL_ENABLED خاموش است و Worker آن را اجرا نمی‌کند."
-        : "بک‌فیل ثبت شد؛ Worker ماه‌ها را از جدید به قدیم می‌خواند.";
+        : `بک‌فیل ${MARKET_LABEL[backfillMarket]} ثبت شد؛ Worker ماه‌ها را از جدید به قدیم می‌خواند.`;
     });
 
   if (error && !data) return <ErrorText>{error}</ErrorText>;
@@ -699,6 +922,7 @@ function CoverageTab() {
               void runImport();
             }}
           >
+            <MarketSelect value={importMarket} onChange={setImportMarket} />
             <Input
               aria-label="از تاریخ"
               placeholder="از ۱۴۰۵/۰۹/۰۱"
@@ -730,8 +954,8 @@ function CoverageTab() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="text-sm text-slate-700">
                 {statusBadge(BACKFILL_RUN_STATUS, activeRun.status)}{" "}
-                {faNumber(activeRun.monthsDone)} ماه خوانده‌شده،{" "}
-                {faNumber(activeRun.monthsRemaining)} ماه مانده
+                {MARKET_LABEL[activeRun.market ?? "Physical"]}: {faNumber(activeRun.monthsDone)} ماه
+                خوانده‌شده، {faNumber(activeRun.monthsRemaining)} ماه مانده
               </div>
               <ActionButton
                 icon={Square}
@@ -756,6 +980,7 @@ function CoverageTab() {
                 void runBackfill();
               }}
             >
+              <MarketSelect value={backfillMarket} onChange={setBackfillMarket} />
               <Input
                 aria-label="ماه شروع"
                 placeholder="ماه شروع ۱۴۰۵/۰۸"
@@ -826,6 +1051,7 @@ function CoverageTab() {
             <TableHeader>
               <TableRow>
                 <OpsHead>زمان</OpsHead>
+                <OpsHead>بازار</OpsHead>
                 <OpsHead>نوع</OpsHead>
                 <OpsHead>بازه</OpsHead>
                 <OpsHead>وضعیت</OpsHead>
@@ -840,6 +1066,9 @@ function CoverageTab() {
                 <TableRow key={request.id} title={request.error ?? undefined}>
                   <TableCell className={opsCell}>
                     <DateTimeText value={request.startedAt} />
+                  </TableCell>
+                  <TableCell className={opsCell}>
+                    {MARKET_LABEL[request.market ?? "Physical"]}
                   </TableCell>
                   <TableCell className={opsCell}>
                     {REQUEST_KIND[request.kind] ?? request.kind}
@@ -873,6 +1102,7 @@ function CoverageTab() {
                 <TableHeader>
                   <TableRow>
                     <OpsHead>ماه</OpsHead>
+                    <OpsHead>بازار</OpsHead>
                     <OpsHead>وضعیت</OpsHead>
                     <OpsHead numeric>تلاش</OpsHead>
                     <OpsHead numeric>ردیف تازه</OpsHead>
@@ -880,8 +1110,14 @@ function CoverageTab() {
                 </TableHeader>
                 <TableBody>
                   {coverage.backfillMonths.map((month) => (
-                    <TableRow key={month.yearMonth} title={month.error ?? undefined}>
+                    <TableRow
+                      key={`${month.market ?? "Physical"}-${month.yearMonth}`}
+                      title={month.error ?? undefined}
+                    >
                       <TableCell className={opsCell}>{yearMonthLabel(month.yearMonth)}</TableCell>
+                      <TableCell className={opsCell}>
+                        {MARKET_LABEL[month.market ?? "Physical"]}
+                      </TableCell>
                       <TableCell className={opsCell}>
                         {statusBadge(BACKFILL_MONTH_STATUS, month.status)}
                       </TableCell>

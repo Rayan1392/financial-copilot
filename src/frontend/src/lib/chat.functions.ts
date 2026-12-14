@@ -37,6 +37,7 @@ import type { ShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
 import type { GreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import type { FundCategoryListCard } from "@/lib/chat/fund-category-list";
 import type { GreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
+import type { ImeMonthlyPreviewRow, ImeSalesPreviewCard } from "@/lib/chat/ime-sales-preview";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
 
 export interface ChatThread {
@@ -110,6 +111,10 @@ export interface AssistantChatBlock {
   fundCategoryList?: FundCategoryListCard | null;
   /** Feature 190: today's all-green shares in an order («سه سهم سه‌سبز اول»). */
   greenValuationRanking?: GreenValuationRankingCard | null;
+  /** Feature 205 Slice C: a company's month on the commodity exchange; null on an unknown shape. */
+  imeSalesPreview?: ImeSalesPreviewCard | null;
+  /** Feature 205 FR-10: the commodity-exchange row under the monthly sales chart. */
+  imeMonthlyPreview?: ImeMonthlyPreviewRow | null;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -271,6 +276,8 @@ export interface MonthlyActivityTrendResult {
   /** Optional: answers stored before these fields existed do not carry them. */
   previousMonthSalesAmount?: number;
   salesAmountMomGrowthPercent?: number;
+  /** Feature 205 FR-10: validated by `parseImeMonthlyPreviewRow`; absent when the month after Codal has no IME sale. */
+  imePreview?: ImeMonthlyPreviewRow | null;
   chartPoints: MonthlyActivityTrendChartPoint[];
   insights: MonthlyActivityTrendInsight[];
   missingDataPoints: MonthlyActivityTrendMissingDataPoint[];
@@ -553,6 +560,8 @@ export interface AssistantContentResponse {
   fundCategoryListCard?: unknown;
   /** Feature 190: parsed by `parseGreenValuationRankingCard`; an unknown shape shows the text answer. */
   greenValuationRankingCard?: unknown;
+  /** Feature 205 Slice C: parsed by `parseImeSalesPreviewCard`; an unknown shape shows the text answer. */
+  imeSalesPreviewCard?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;

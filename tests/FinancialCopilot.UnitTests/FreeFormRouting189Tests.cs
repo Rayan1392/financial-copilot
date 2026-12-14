@@ -194,7 +194,8 @@ public sealed class FreeFormRouting189Tests
         Assert.DoesNotContain(UnavailableTopicCapability.Code, targets);
         // 14 since Feature 188 part A made option_underlyings a target; 15 since Feature 190 added green_valuation_ranking;
         // 16 since Feature 188 part B made option_hedge a target.
-        Assert.Equal(16, targets.Length);
+        // 17 since Feature 205 Slice C made ime_monthly_sales_preview a target.
+        Assert.Equal(17, targets.Length);
         Assert.All(Registry.GetRewriteTargets(), item => Assert.True(item.GateRoutedOnly));
         var prompt = LlmQuestionRewriteProvider.SystemPrompt(Registry, Registry.GetAll().Select(item => item.Code).ToArray());
         Assert.DoesNotContain(AssistantHelpCapability.Code + ":", prompt);

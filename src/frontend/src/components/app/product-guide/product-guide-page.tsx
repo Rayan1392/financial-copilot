@@ -183,7 +183,14 @@ function GuideSection({
 
       <div className="mt-3 flex flex-wrap gap-2" aria-label="کجا">
         {section.places.map((place) => (
-          <a key={place.path} href={placePath(place.path, mobile)} className={secondary}>
+          <a
+            key={place.path}
+            href={placePath(place.path, mobile)}
+            className={secondary}
+            {...(place.path.startsWith("https://")
+              ? { target: "_blank", rel: "noopener noreferrer" }
+              : {})}
+          >
             {place.label}
             <ChevronLeft className="size-4" aria-hidden="true" />
           </a>

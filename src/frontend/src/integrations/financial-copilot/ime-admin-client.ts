@@ -5,6 +5,9 @@ import { financialCopilotApi } from "./api-client";
 
 export type ImeProducerStatus = "Unmapped" | "Mapped" | "Conflict";
 
+/** Physical floors («آمار معاملات فیزیکی») or the export floor («آمار معاملات صادراتی»). */
+export type ImeMarket = "Physical" | "Export";
+
 export type ImeMappedCompany = {
   companyId: string;
   name: string;
@@ -76,6 +79,7 @@ export type ImeProducerDetail = {
 
 export type ImeImportRequest = {
   id: string;
+  market?: ImeMarket;
   kind: string;
   from: string;
   to: string;
@@ -101,6 +105,7 @@ export type ImeImportRequest = {
 
 export type ImeBackfillRun = {
   id: string;
+  market?: ImeMarket;
   status: "Running" | "CancelRequested" | "Cancelled" | "Completed" | "Failed" | string;
   fromYearMonth: number;
   toYearMonth: number;
@@ -116,6 +121,7 @@ export type ImeBackfillRun = {
 };
 
 export type ImeBackfillMonth = {
+  market?: ImeMarket;
   yearMonth: number;
   status: "Pending" | "Done" | "Failed" | string;
   attempts: number;
@@ -149,6 +155,7 @@ export type ImeCoverage = {
     topUnmappedProducers: ImeProducerListItem[];
   };
   scheduleEnabled: boolean;
+  exportScheduleEnabled?: boolean;
   backfillEnabled: boolean;
   afternoonRead: string;
   morningRead: string;
@@ -203,6 +210,36 @@ export function mapImeProducer(id: string, companyId: string): Promise<unknown> 
   });
 }
 
+export type ImeBulkSuggestion = { producer: ImeProducerListItem; company: ImeCompanyCandidate };
+
+export type ImeBulkMappingResult = {
+  done: number;
+  failed: number;
+  results: {
+    producerId: string;
+    outcome: string;
+    error: string | null;
+    reResolvedTrades: number;
+  }[];
+};
+
+/** The most mappings one bulk request may carry (server limit). */
+export const IME_BULK_MAPPING_LIMIT = 100;
+
+export function listImeBulkSuggestions(): Promise<ImeBulkSuggestion[]> {
+  return financialCopilotApi<ImeBulkSuggestion[]>(`${base}/bulk-suggestions?limit=500`);
+}
+
+export function bulkMapImeProducers(
+  items: { producerId: string; companyId: string }[],
+): Promise<ImeBulkMappingResult> {
+  return financialCopilotApi<ImeBulkMappingResult>(`${base}/bulk-mapping`, {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ items }),
+  });
+}
+
 export function disableImeMapping(id: string): Promise<unknown> {
   return financialCopilotApi(`${base}/producers/${encodeURIComponent(id)}/mapping`, {
     method: "DELETE",
@@ -226,23 +263,132 @@ export function getImeCoverage(): Promise<ImeCoverage> {
 }
 
 /** Shamsi dates yyyy/MM/dd; at most 31 days, not after today. */
-export function importImeTrades(fromShamsi: string, toShamsi: string): Promise<ImeImportResult> {
+export function importImeTrades(
+  fromShamsi: string,
+  toShamsi: string,
+  market: ImeMarket = "Physical",
+): Promise<ImeImportResult> {
   return financialCopilotApi<ImeImportResult>(`${base}/import`, {
     method: "POST",
     headers: json,
-    body: JSON.stringify({ fromShamsi, toShamsi }),
+    body: JSON.stringify({ fromShamsi, toShamsi, market }),
   });
 }
 
 /** fromYearMonth yyyyMM (Shamsi); default last month. */
-export function startImeBackfill(fromYearMonth?: number): Promise<unknown> {
+export function startImeBackfill(
+  fromYearMonth?: number,
+  market: ImeMarket = "Physical",
+): Promise<unknown> {
   return financialCopilotApi(`${base}/backfill`, {
     method: "POST",
     headers: json,
-    body: JSON.stringify({ fromYearMonth: fromYearMonth ?? null }),
+    body: JSON.stringify({ fromYearMonth: fromYearMonth ?? null, market }),
   });
 }
 
 export function cancelImeBackfill(id: string): Promise<unknown> {
   return financialCopilotApi(`${base}/backfill/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+// ---- Feature 205 Slice B: monthly sales preview (money in thousand rial) ----
+
+export type ImeEstimateBlock =
+  | "None"
+  | "NoImeSales"
+  | "TooFewElapsedTradingDays"
+  | "TooFewCalibrationMonths"
+  | "UnstableShare";
+
+export type ImeCalibrationMonth = {
+  yearMonth: number;
+  imeValue: number;
+  codalSales: number;
+  share: number;
+};
+
+export type ImeSalesPreview = {
+  targetYearMonth: number;
+  monthValue: number;
+  elapsedTradingDays: number;
+  projectedValue: number | null;
+  calibrationUsed: ImeCalibrationMonth[];
+  medianShare: number | null;
+  minShare: number | null;
+  maxShare: number | null;
+  estimate: { low: number; mid: number; high: number } | null;
+  block: ImeEstimateBlock;
+};
+
+export type ImeSalesPreviewRow = {
+  company: ImeMappedCompany;
+  spotValue: number;
+  exportValue: number;
+  forwardValue: number;
+  matchingValue: number;
+  companyTradingDays: number;
+  preview: ImeSalesPreview;
+  codalSales: number | null;
+  estimateErrorPercent: number | null;
+};
+
+export type ImeSalesPreviewPage = {
+  yearMonth: number;
+  monthClosed: boolean;
+  elapsedTradingDays: number;
+  previousMonthTradingDays: number;
+  rows: ImeSalesPreviewRow[];
+};
+
+export type ImePeriodComparison = {
+  yearMonth: number;
+  tradingDaysCompared: number;
+  wholeMonthUsed: boolean;
+  value: number;
+  quantity: number;
+  valueChangePercent: number | null;
+};
+
+export type ImeCompanyMonth = {
+  companyId: string;
+  yearMonth: number;
+  group: "Spot" | "Forward" | "Export" | "Other";
+  valueThousandRial: number;
+  matchingValueThousandRial: number;
+  quantity: number;
+  unit: string | null;
+  averagePriceThousandRial: number | null;
+  tradingDays: number;
+  trades: number;
+  offeredQuantity: number;
+};
+
+export type ImeSalesPreviewDetail = {
+  month: ImeSalesPreviewPage;
+  row: ImeSalesPreviewRow;
+  versusPreviousMonth: ImePeriodComparison | null;
+  versusSameMonthLastYear: ImePeriodComparison | null;
+  history: ImeCompanyMonth[];
+  codalHistory: Record<string, number>;
+};
+
+/** yearMonth yyyyMM (Shamsi); default this month. */
+export function getImeSalesPreview(yearMonth?: number): Promise<ImeSalesPreviewPage> {
+  const query = yearMonth ? `?yearMonth=${yearMonth}` : "";
+  return financialCopilotApi<ImeSalesPreviewPage>(`${base}/preview${query}`);
+}
+
+export function getImeCompanyPreview(
+  companyId: string,
+  yearMonth: number,
+): Promise<ImeSalesPreviewDetail> {
+  return financialCopilotApi<ImeSalesPreviewDetail>(
+    `${base}/preview/${encodeURIComponent(companyId)}?yearMonth=${yearMonth}`,
+  );
+}
+
+export function rebuildImeMonthlySales(): Promise<{ months: number }> {
+  return financialCopilotApi<{ months: number }>(`${base}/monthly-sales/rebuild`, {
+    method: "POST",
+  });
 }

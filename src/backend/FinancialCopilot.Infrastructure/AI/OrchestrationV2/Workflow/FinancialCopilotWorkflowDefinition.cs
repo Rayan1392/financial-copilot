@@ -145,7 +145,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         GreenValueFundBuyersCapability.Code,
         GreenValueMajorHolderBuyersCapability.Code,
         FundCategoryListCapability.Code,
-        GreenValuationRankingCapability.Code
+        GreenValuationRankingCapability.Code,
+        ImeSalesPreviewCapability.Code
     };
 
     private static bool HasNoFeature141Fallback(string capability) =>
@@ -604,6 +605,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         // sales-trend wording; the direct route below would only report that it has no data for the typed word.
         if (request.SemanticFrame is { } semanticFrame &&
             (semanticFrame.CapabilityCode == ProductionSalesTrendCapability.Code ||
+             semanticFrame.CapabilityCode == ImeSalesPreviewCapability.Code ||
              semanticFrame.EntityCandidates is { Count: > 0 } ||
              !MonthlyActivityTrendIntentRules.LooksLikeMonthlyActivityTrendQuery(request.Message)))
         {
@@ -823,6 +825,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                     FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingTextComposer.Compose(rankingCard),
                 FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard categoryCard =>
                     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListTextComposer.Compose(categoryCard),
+                FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard imeCard =>
+                    FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewTextComposer.Compose(imeCard),
                 FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult productionSales =>
                     FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendTextComposer.Compose(productionSales),
                 FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendUnavailable productionUnavailable =>
@@ -906,7 +910,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 ShareholderHoldingsCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Shareholders.Answers.ShareholderHoldingsCard,
                 GreenValueBuyersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard,
                 FundCategoryListCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard,
-                GreenValuationRankingCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard);
+                GreenValuationRankingCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard,
+                ImeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard);
         }
 
         if (request.SemanticFrame is null && request.SemanticRoutingDisposition is "Unsupported" or "Clarification")
@@ -1867,7 +1872,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             ShareholderHoldingsCard: msg.ShareholderHoldingsCard,
             GreenValueBuyersCard: msg.GreenValueBuyersCard,
             FundCategoryListCard: msg.FundCategoryListCard,
-            GreenValuationRankingCard: msg.GreenValuationRankingCard);
+            GreenValuationRankingCard: msg.GreenValuationRankingCard,
+            ImeSalesPreviewCard: msg.ImeSalesPreviewCard);
     }
 
     /// <summary>
@@ -2430,10 +2436,10 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     {
         using var stepActivity = ActivitySource.StartActivity("Step6.Persistence");
 
-        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.OptionHedge or DetectedIntent.OptionSelection or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking
+        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.OptionHedge or DetectedIntent.OptionSelection or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking or DetectedIntent.ImeSalesPreview
             ? msg.AgentResponseText
             : null;
-        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.OptionHedge or DetectedIntent.OptionSelection or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking
+        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.OptionHedge or DetectedIntent.OptionSelection or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking or DetectedIntent.ImeSalesPreview
             ? msg.GroundedAnswer
             : textAnswer;
 
@@ -2491,6 +2497,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              greenValueBuyersCard: msg.GreenValueBuyersCard,
              fundCategoryListCard: msg.FundCategoryListCard,
              greenValuationRankingCard: msg.GreenValuationRankingCard,
+             imeSalesPreviewCard: msg.ImeSalesPreviewCard,
              disclosureListingResult: msg.DisclosureListingResult,
              psVisualizationResult: msg.PsVisualizationResult,
              deterministicSuggestedActions: msg.SuggestedActions,
@@ -2543,6 +2550,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              GreenValueBuyersCard: msg.GreenValueBuyersCard,
              FundCategoryListCard: msg.FundCategoryListCard,
              GreenValuationRankingCard: msg.GreenValuationRankingCard,
+             ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
              GroundedAnalysis: groundedAnalysisHint,
              Sources: AnswerSources(msg));
     }
@@ -2615,6 +2623,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             GreenValueBuyersCard: msg.GreenValueBuyersCard,
             FundCategoryListCard: msg.FundCategoryListCard,
             GreenValuationRankingCard: msg.GreenValuationRankingCard,
+            ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
             DisclosureListingResult: msg.DisclosureListingResult,
             PsVisualizationResult: msg.PsVisualizationResult,
             Outcome: msg.Outcome,
@@ -2768,6 +2777,15 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             sb.AppendLine($"*داده‌های ناقص: {result.MissingDataPoints.Count} دوره موجود نیست.*");
         }
 
+        // Feature 205 FR-10: the commodity exchange preview of the next month, with its disclaimer (FR-11).
+        if (result.ImePreview is { } ime)
+        {
+            sb.AppendLine();
+            sb.AppendLine(ime.TextFa);
+            if (ime.CoverageLineFa is { } coverage) sb.AppendLine(coverage);
+            sb.AppendLine($"*{ime.DisclaimerFa}*");
+        }
+
         sb.AppendLine();
         sb.AppendLine($"*منبع: {ProviderSources.GetDisplayName(result.SourceProviderName)} | محاسبه: {ShamsiMonthCalculator.FormatJalaliDate(result.CalculatedAtUtc)}*");
 
@@ -2873,6 +2891,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         GreenValueMajorHolderBuyersCapability.Code => DetectedIntent.GreenValueMajorHolderBuyers,
         FundCategoryListCapability.Code => DetectedIntent.FundCategoryList,
         GreenValuationRankingCapability.Code => DetectedIntent.GreenValuationRanking,
+        ImeSalesPreviewCapability.Code => DetectedIntent.ImeSalesPreview,
         OptionAnalyticsCapability.ContractAnalysisCode => DetectedIntent.OptionContractAnalysis,
         OptionAnalyticsCapability.VolatilityCode => DetectedIntent.OptionVolatility,
         OptionAnalyticsCapability.ScenarioCode => DetectedIntent.OptionScenario,

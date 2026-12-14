@@ -53,6 +53,9 @@
     <Content Include="..\FinancialCopilot.UnitTests\Fixtures\Ime\day-1405-09-22-sample.json" Link="Fixtures\Ime\day-1405-09-22-sample.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="..\FinancialCopilot.UnitTests\Fixtures\Ime\export-1405-08-04-sample.json" Link="Fixtures\Ime\export-1405-08-04-sample.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

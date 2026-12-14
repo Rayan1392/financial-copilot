@@ -7,6 +7,8 @@ namespace FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 public sealed class ImeImportRequestRow
 {
     public Guid Id { get; set; }
+    /// <summary><c>Physical</c> or <c>Export</c> (Feature 205 export statistics).</summary>
+    public string Market { get; set; } = "Physical";
     public string Kind { get; set; } = string.Empty;
     public DateOnly FromDate { get; set; }
     public DateOnly ToDate { get; set; }
@@ -49,6 +51,8 @@ public sealed class ImeTradeRow
 {
     public Guid Id { get; set; }
     public Guid ImportRequestId { get; set; }
+    /// <summary><c>Physical</c> or <c>Export</c>.</summary>
+    public string Market { get; set; } = "Physical";
     public DateOnly TradeDate { get; set; }
     public string SourceFingerprint { get; set; } = string.Empty;
 
@@ -87,6 +91,12 @@ public sealed class ImeTradeRow
     public string? PacketName { get; set; }
     public string? Tasvieh { get; set; }
 
+    /// <summary>Export rows only: the source row id (<c>ID</c>).</summary>
+    public long? SourceId { get; set; }
+    /// <summary>Export rows only: settlement rate, rial per currency unit (<c>NerkhArz</c>).</summary>
+    public decimal? ExchangeRate { get; set; }
+    /// <summary>Derived at import: the trade value in thousand rial whatever the market and currency.</summary>
+    public decimal? ValueThousandRial { get; set; }
     public string? ProducerCode { get; set; }
     public bool PriceTotalMismatch { get; set; }
     public Guid? ImeProducerId { get; set; }
@@ -154,6 +164,7 @@ public sealed class ImeProducerReviewRow
 public sealed class ImeBackfillRunRow
 {
     public Guid Id { get; set; }
+    public string Market { get; set; } = "Physical";
     public string Status { get; set; } = string.Empty;
     public int FromYearMonth { get; set; }
     public int ToYearMonth { get; set; }
@@ -168,6 +179,7 @@ public sealed class ImeBackfillRunRow
 /// <summary>Backfill state of one Shamsi month, shared by every run (a Done month is not read again).</summary>
 public sealed class ImeBackfillMonthRow
 {
+    public string Market { get; set; } = "Physical";
     public int YearMonth { get; set; }
     public string Status { get; set; } = string.Empty;
     public int Attempts { get; set; }
@@ -185,12 +197,13 @@ public sealed class ImeImportRequestRowConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("ImeImportRequests");
         builder.HasKey(row => row.Id);
+        builder.Property(row => row.Market).HasMaxLength(16).HasDefaultValue("Physical");
         builder.Property(row => row.Kind).HasMaxLength(32);
         builder.Property(row => row.Status).HasMaxLength(16);
         builder.Property(row => row.RequestedBy).HasMaxLength(256);
         builder.Property(row => row.Error).HasMaxLength(2000);
         builder.Property(row => row.RawBodySha256).HasMaxLength(64);
-        builder.HasIndex(row => new { row.Kind, row.TehranStartDate });
+        builder.HasIndex(row => new { row.Market, row.Kind, row.TehranStartDate });
         builder.HasIndex(row => row.StartedAt);
     }
 }
@@ -202,6 +215,7 @@ public sealed class ImeTradeRowConfiguration : IEntityTypeConfiguration<ImeTrade
         builder.ToTable("ImeTrades");
         builder.HasKey(row => row.Id);
         builder.Property(row => row.SourceFingerprint).HasMaxLength(64);
+        builder.Property(row => row.Market).HasMaxLength(16).HasDefaultValue("Physical");
         builder.HasIndex(row => row.SourceFingerprint).IsUnique();
         builder.HasIndex(row => row.TradeDate);
         builder.HasIndex(row => new { row.ResolvedCompanyId, row.TradeDate });
@@ -229,7 +243,8 @@ public sealed class ImeTradeRowConfiguration : IEntityTypeConfiguration<ImeTrade
                      nameof(ImeTradeRow.MinPrice), nameof(ImeTradeRow.Price), nameof(ImeTradeRow.MaxPrice), nameof(ImeTradeRow.Arze),
                      nameof(ImeTradeRow.ArzeBasePrice), nameof(ImeTradeRow.ArzeMinPrice), nameof(ImeTradeRow.Taghaza),
                      nameof(ImeTradeRow.TaghazaVoroudi), nameof(ImeTradeRow.TaghazaMaxPrice), nameof(ImeTradeRow.Quantity),
-                     nameof(ImeTradeRow.TotalPrice), nameof(ImeTradeRow.MinPrice1), nameof(ImeTradeRow.Price1)
+                     nameof(ImeTradeRow.TotalPrice), nameof(ImeTradeRow.MinPrice1), nameof(ImeTradeRow.Price1),
+                     nameof(ImeTradeRow.ExchangeRate), nameof(ImeTradeRow.ValueThousandRial)
                  })
             builder.Property(name).HasPrecision(28, 6);
 
@@ -306,6 +321,7 @@ public sealed class ImeBackfillRunRowConfiguration : IEntityTypeConfiguration<Im
     {
         builder.ToTable("ImeBackfillRuns");
         builder.HasKey(row => row.Id);
+        builder.Property(row => row.Market).HasMaxLength(16).HasDefaultValue("Physical");
         builder.Property(row => row.Status).HasMaxLength(16);
         builder.Property(row => row.RequestedBy).HasMaxLength(256);
         builder.Property(row => row.Error).HasMaxLength(2000);
@@ -318,9 +334,50 @@ public sealed class ImeBackfillMonthRowConfiguration : IEntityTypeConfiguration<
     public void Configure(EntityTypeBuilder<ImeBackfillMonthRow> builder)
     {
         builder.ToTable("ImeBackfillMonths");
-        builder.HasKey(row => row.YearMonth);
+        builder.HasKey(row => new { row.Market, row.YearMonth });
+        builder.Property(row => row.Market).HasMaxLength(16).HasDefaultValue("Physical");
         builder.Property(row => row.YearMonth).ValueGeneratedNever();
         builder.Property(row => row.Status).HasMaxLength(16);
         builder.Property(row => row.Error).HasMaxLength(2000);
+    }
+}
+
+/// <summary>Feature 205 Slice B: a company's IME figures for one Shamsi month and group (FR-6), recomputed from trades.</summary>
+public sealed class ImeCompanyMonthlySalesRow
+{
+    public Guid CompanyId { get; set; }
+    public int YearMonth { get; set; }
+    /// <summary><c>Spot</c>, <c>Forward</c>, <c>Export</c> or <c>Other</c>.</summary>
+    public string SalesGroup { get; set; } = string.Empty;
+    public decimal ValueThousandRial { get; set; }
+    public decimal MatchingValueThousandRial { get; set; }
+    public decimal Quantity { get; set; }
+    public string? Unit { get; set; }
+    public decimal? AveragePriceThousandRial { get; set; }
+    public int TradingDays { get; set; }
+    public int Trades { get; set; }
+    public decimal OfferedQuantity { get; set; }
+    public DateOnly? FirstTradeDate { get; set; }
+    public DateOnly? LastTradeDate { get; set; }
+    public DateTimeOffset ComputedAtUtc { get; set; }
+}
+
+public sealed class ImeCompanyMonthlySalesRowConfiguration : IEntityTypeConfiguration<ImeCompanyMonthlySalesRow>
+{
+    public void Configure(EntityTypeBuilder<ImeCompanyMonthlySalesRow> builder)
+    {
+        builder.ToTable("ImeCompanyMonthlySales");
+        builder.HasKey(row => new { row.CompanyId, row.YearMonth, row.SalesGroup });
+        builder.Property(row => row.SalesGroup).HasMaxLength(16);
+        builder.Property(row => row.Unit).HasMaxLength(128);
+        foreach (var name in new[]
+                 {
+                     nameof(ImeCompanyMonthlySalesRow.ValueThousandRial), nameof(ImeCompanyMonthlySalesRow.MatchingValueThousandRial),
+                     nameof(ImeCompanyMonthlySalesRow.Quantity), nameof(ImeCompanyMonthlySalesRow.AveragePriceThousandRial),
+                     nameof(ImeCompanyMonthlySalesRow.OfferedQuantity)
+                 })
+            builder.Property(name).HasPrecision(28, 6);
+        builder.HasIndex(row => row.YearMonth);
+        builder.HasOne<NormalizedCompanyRow>().WithMany().HasForeignKey(row => row.CompanyId).OnDelete(DeleteBehavior.Cascade);
     }
 }

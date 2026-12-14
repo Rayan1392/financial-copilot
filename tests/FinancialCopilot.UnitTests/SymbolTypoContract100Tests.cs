@@ -88,6 +88,8 @@ public sealed class SymbolTypoContract100Tests
         [OptionAnalyticsCapability.HedgeCode] = OptionRulesRow,
         // Feature 196 S2: reached only through the options pack, whose detector and corpus own the symbol reading.
         [OptionAnalyticsCapability.SelectionCode] = OptionRulesRow,
+        // Feature 205 Slice C: the IME preview matcher takes only an exact share; a mistyped one keeps the sales route.
+        [ImeSalesPreviewCapability.Code] = OptionRulesRow,
         // The industry adapter's ambiguity reaches the frame without candidates (a pair), and «ارزش» of «ارزش گذاری» is
         // read as a company (the summary).
         ["symbol_pair_within_industry"] = IndustryRelativeValuationRow,

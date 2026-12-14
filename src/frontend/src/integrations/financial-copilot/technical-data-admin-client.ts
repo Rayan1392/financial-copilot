@@ -75,6 +75,10 @@ export type TechnicalCoverageReport = {
     holidays: number;
     firstDay: string | null;
     lastDay: string | null;
+    /** Runs of ≥ 5 Saturday–Wednesday holidays (e.g. the war closure), to check against the real calendar. */
+    longClosures?: { from: string; to: string; weekdays: number }[];
+    /** Saturday–Wednesday dates with no calendar row. */
+    missingWeekdays?: number;
   };
   insCodeLinks: Record<string, number>;
   recentBackfillRuns: BackfillRun[];
@@ -165,6 +169,9 @@ export type UniverseInstrument = {
   tradedDays: number;
   medianDailyValueRial: number;
   lastTradedDay: string | null;
+  /** Longest untraded run in the window when it counts as a halt (left out of the traded-day count), else 0. */
+  longestHaltMarketDays?: number;
+  requiredTradedDays?: number;
 };
 
 export type UniverseClassSummary = {
@@ -183,6 +190,8 @@ export type TechnicalUniverseReport = {
     minimumTradedDays: number;
     minimumMedianDailyValueRial: number;
     notTradingAfterMarketDays: number;
+    haltMarketDays?: number;
+    minimumTradedDaysAfterHalt?: number;
   };
   marketDaysInWindow: number;
   windowFirstDay: string | null;

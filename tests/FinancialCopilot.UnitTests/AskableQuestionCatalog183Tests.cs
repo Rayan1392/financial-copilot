@@ -42,8 +42,9 @@ public sealed class AskableQuestionCatalog183Tests
             AskableQuestionCatalogContent.Topics.OrderBy(topic => topic.Order).Select(topic => topic.Title));
         // OQ-348 approved 18 questions; the owner added «سهامداران عمده ‹نماد›» on 2026-12-04; Feature 187 added the
         // fixed-income and leveraged fund lists (Gate B, 2026-12-06); Feature 190 the all-green ranking (2026-12-07);
-        // change «hedge-beta-launch» the protective put hedge (2026-12-08).
-        Assert.Equal(25, AskableQuestionCatalogContent.Questions.Count);
+        // change «hedge-beta-launch» the protective put hedge (2026-12-08); Feature 205 the commodity-exchange sales
+        // preview (2026-12-14, hidden while its switch is off).
+        Assert.Equal(26, AskableQuestionCatalogContent.Questions.Count);
     }
 
     // ---- Change funds-experimental-mark: «آزمایشی» topics ----
@@ -340,6 +341,7 @@ public sealed class AskableQuestionCatalog183Tests
             ["sales-mix"] = Interpreted,
             ["product-trend"] = Interpreted,
             ["ranking"] = Interpreted,
+            ["ime-sales-preview"] = message => ImeSalesPreviewIntentRules.TryMatch(message) is null ? null : ImeSalesPreviewCapability.Code,
             ["option-calls"] = message => OptionComparisonIntentRules.TryMatch(message) is null ? null : OptionComparisonCapability.Code,
             ["option-contract-analysis"] = message => OptionAnalyticsIntentRules.TryMatch(message)?.CapabilityCode,
             ["option-volatility"] = message => OptionAnalyticsIntentRules.TryMatch(message)?.CapabilityCode,

@@ -1,3 +1,5 @@
+using FinancialCopilot.Domain.Financial.Ime;
+
 namespace FinancialCopilot.Application.FinancialData.Ime;
 
 public enum ImeBackfillRunStatus
@@ -16,8 +18,9 @@ public enum ImeBackfillMonthStatus
     Failed
 }
 
-/// <summary>State of one Shamsi month in the backfill (kept across runs: a Done month is never read again).</summary>
+/// <summary>State of one Shamsi month of one market in the backfill (kept across runs: a Done month is never read again).</summary>
 public sealed record ImeBackfillMonthView(
+    ImeMarket Market,
     int YearMonth,
     ImeBackfillMonthStatus Status,
     int Attempts,
@@ -28,6 +31,7 @@ public sealed record ImeBackfillMonthView(
 
 public sealed record ImeBackfillRunView(
     Guid Id,
+    ImeMarket Market,
     ImeBackfillRunStatus Status,
     int FromYearMonth,
     int ToYearMonth,
@@ -55,15 +59,15 @@ public interface IImeBackfillStore
 {
     Task<ImeBackfillRunView?> ActiveRunAsync(CancellationToken cancellationToken);
 
-    Task<ImeBackfillRunView> CreateRunAsync(int fromYearMonth, int toYearMonth, string requestedBy, DateTimeOffset at, CancellationToken cancellationToken);
+    Task<ImeBackfillRunView> CreateRunAsync(ImeMarket market, int fromYearMonth, int toYearMonth, string requestedBy, DateTimeOffset at, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ImeBackfillRunView>> ListRunsAsync(int limit, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<ImeBackfillMonthView>> MonthsAsync(int fromYearMonth, int toYearMonth, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ImeBackfillMonthView>> MonthsAsync(ImeMarket market, int fromYearMonth, int toYearMonth, CancellationToken cancellationToken);
 
     Task<bool> RequestCancelAsync(Guid runId, CancellationToken cancellationToken);
 
-    Task RecordMonthAsync(Guid runId, int yearMonth, ImeImportResult result, DateTimeOffset at, CancellationToken cancellationToken);
+    Task RecordMonthAsync(Guid runId, ImeMarket market, int yearMonth, ImeImportResult result, DateTimeOffset at, CancellationToken cancellationToken);
 
     Task FinishRunAsync(Guid runId, ImeBackfillRunStatus status, string? error, DateTimeOffset at, CancellationToken cancellationToken);
 
@@ -87,8 +91,8 @@ public enum ImeBackfillStep
 
 /// <summary>
 /// The monthly backfill (Feature 205 FR-4): an administrator starts one run; the worker reads one Shamsi month per
-/// step, newest first, down to <see cref="ImeBackfillSettings.EarliestYearMonth"/> (1400/01 by OQ-524). Done months
-/// are skipped (resume), a failed month is retried later up to the attempt limit, and a cancel stops before the next
+/// step, newest first, down to <see cref="ImeBackfillSettings.EarliestYearMonth"/> (1400/01 by OQ-524). A run reads
+/// one market (physical or export); month states are kept per market. Done months are skipped (resume), a failed month is retried later up to the attempt limit, and a cancel stops before the next
 /// month. No IME call is made in a quiet window (the trading session).
 /// </summary>
 public sealed class ImeBackfillService(
@@ -98,7 +102,12 @@ public sealed class ImeBackfillService(
     TimeProvider timeProvider)
 {
     /// <summary>Starts a run from <paramref name="fromYearMonth"/> (default: last month) down to the earliest month.</summary>
-    public async Task<ImeBackfillStartResult> StartAsync(int? fromYearMonth, string requestedBy, CancellationToken cancellationToken)
+    public Task<ImeBackfillStartResult> StartAsync(int? fromYearMonth, string requestedBy, CancellationToken cancellationToken) =>
+        StartAsync(ImeMarket.Physical, fromYearMonth, requestedBy, cancellationToken);
+
+    /// <summary>Starts a run of one market; only one run (of any market) is active at a time.</summary>
+    public async Task<ImeBackfillStartResult> StartAsync(
+        ImeMarket market, int? fromYearMonth, string requestedBy, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
         var lastFullMonth = ImeShamsiDate.PreviousMonth(ImeShamsiDate.YearMonthOf(ImeSchedule.TehranDate(now)));
@@ -113,7 +122,7 @@ public sealed class ImeBackfillService(
         if (await store.ActiveRunAsync(cancellationToken) is { } active)
             return new ImeBackfillStartResult(ImeBackfillStartOutcome.AlreadyRunning, active);
 
-        var run = await store.CreateRunAsync(from, settings.EarliestYearMonth, requestedBy, now, cancellationToken);
+        var run = await store.CreateRunAsync(market, from, settings.EarliestYearMonth, requestedBy, now, cancellationToken);
         return new ImeBackfillStartResult(ImeBackfillStartOutcome.Started, run);
     }
 
@@ -133,7 +142,7 @@ public sealed class ImeBackfillService(
         if (InQuietWindow(now) || run.RetryAfter is { } retryAfter && retryAfter > now)
             return ImeBackfillStep.Waiting;
 
-        var months = await store.MonthsAsync(run.FromYearMonth, run.ToYearMonth, cancellationToken);
+        var months = await store.MonthsAsync(run.Market, run.FromYearMonth, run.ToYearMonth, cancellationToken);
         var byMonth = months.ToDictionary(month => month.YearMonth);
         int? next = null;
         var exhausted = 0;
@@ -160,9 +169,9 @@ public sealed class ImeBackfillService(
             return ImeBackfillStep.Finished;
         }
 
-        var result = await importer.ExecuteAsync(ImeShamsiDate.MonthRange(next.Value), ImeImportKind.Backfill, run.RequestedBy, cancellationToken);
+        var result = await importer.ExecuteAsync(run.Market, ImeShamsiDate.MonthRange(next.Value), ImeImportKind.Backfill, run.RequestedBy, cancellationToken);
         var finishedAt = timeProvider.GetUtcNow();
-        await store.RecordMonthAsync(run.Id, next.Value, result, finishedAt, cancellationToken);
+        await store.RecordMonthAsync(run.Id, run.Market, next.Value, result, finishedAt, cancellationToken);
         await store.SetRetryAfterAsync(run.Id, result.Status == ImeImportStatus.Succeeded ? null : finishedAt + settings.RetryAfter, cancellationToken);
         return ImeBackfillStep.Progressed;
     }

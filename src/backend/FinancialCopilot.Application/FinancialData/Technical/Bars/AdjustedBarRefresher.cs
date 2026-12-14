@@ -32,7 +32,7 @@ public sealed class AdjustedBarRefresher(
             return new AdjustedBarRefreshResult(insCode, AdjustedBarRefreshOutcome.NoBars, 0, 0, null);
 
         var built = Build(input, asOf, settings);
-        var version = DataVersion(built);
+        var version = DataVersion(built, input.BaseVolume);
         var current = await store.GetCurrentAsync(insCode, cancellationToken);
 
         var (append, reason) = force ? (null, "forced") : Plan(current, version, built);
@@ -56,7 +56,8 @@ public sealed class AdjustedBarRefresher(
             input.ShareCountChangedExDates,
             date => BandOnDay.From(date, input.StoredBands.GetValueOrDefault(date), settings.BandPeriods),
             date => missed.GetValueOrDefault(date),
-            settings.Flags);
+            settings.Flags,
+            input.BaseVolume);
         return TechnicalBarBuilder.Build(input.Bars, input.Events, asOf, context);
     }
 
@@ -96,9 +97,10 @@ public sealed class AdjustedBarRefresher(
 
     /// <summary>
     /// Hash of the adjustment applied to the series: every date where the price or volume factor changes, with the
-    /// factors after it, and whether a provisional factor is in force. Raw bars are compared separately.
+    /// factors after it, whether a provisional factor is in force, and the base volume used for the below-base-volume
+    /// flag (so a new base volume re-evaluates the flags). Raw bars are compared separately.
     /// </summary>
-    public static string DataVersion(IReadOnlyList<AdjustedDailyBar> bars)
+    public static string DataVersion(IReadOnlyList<AdjustedDailyBar> bars, decimal? baseVolume = null)
     {
         // Newest first from factor 1, so days added before the first stored one (with the same factor) change nothing.
         var text = new StringBuilder("v1");
@@ -115,6 +117,8 @@ public sealed class AdjustedBarRefresher(
 
         if (bars.Any(bar => bar.Defects.HasFlag(BarDefectFlags.ProvisionalAdjustment)))
             text.Append("|provisional");
+        if (baseVolume is > 0)
+            text.Append(CultureInfo.InvariantCulture, $"|basevol:{baseVolume.Value:0.####}");
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 

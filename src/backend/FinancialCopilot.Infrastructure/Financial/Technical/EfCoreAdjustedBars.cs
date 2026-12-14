@@ -77,7 +77,16 @@ public sealed class EfCoreAdjustedBarInputs(
             .ToListAsync(cancellationToken);
 
         // No share-count history exists before Feature 177's single current value, so no event adjusts volume yet.
-        return new AdjustedBarInputs(insCode, bars, applied, bands, _marketDays.Where(date => date <= asOf).ToArray(), new HashSet<DateOnly>());
+        // Few rows per code; ordered in memory (SQLite cannot order by DateTimeOffset).
+        var baseVolume = (await dbContext.TradingInstruments.AsNoTracking()
+                .Where(row => row.InstrumentCode == insCode && row.BaseVolume > 0)
+                .Select(row => new { row.BaseVolume, row.IsActive, row.BaseVolumeObservedAt })
+                .ToListAsync(cancellationToken))
+            .OrderByDescending(row => row.IsActive).ThenByDescending(row => row.BaseVolumeObservedAt)
+            .Select(row => row.BaseVolume)
+            .FirstOrDefault();
+        return new AdjustedBarInputs(
+            insCode, bars, applied, bands, _marketDays.Where(date => date <= asOf).ToArray(), new HashSet<DateOnly>(), baseVolume);
     }
 
     public async Task<IReadOnlyList<long>> ListInstrumentCodesAsync(int minimumBars, CancellationToken cancellationToken) =>

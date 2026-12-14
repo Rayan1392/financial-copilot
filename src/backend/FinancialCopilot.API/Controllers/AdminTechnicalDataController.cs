@@ -5,6 +5,7 @@ using FinancialCopilot.Application.FinancialData.Technical.Backfill;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.BookProbe;
 using FinancialCopilot.Application.FinancialData.Technical.HistoryProbe;
+using FinancialCopilot.Application.FinancialData.Technical.Identity;
 using FinancialCopilot.Application.FinancialData.Technical.Universe;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,6 +23,8 @@ namespace FinancialCopilot.API.Controllers;
 /// API process and writes nothing.
 /// Instrument kinds (B11 groundwork): read-only census of the catalogue by raw TSETMC codes, so the universe rules are
 /// written from production facts.
+/// InsCode links (B10): a scan proposes codes that continue one another (same symbol, disjoint dates, price
+/// continuity); an administrator confirms or rejects each one, and every decision is logged with actor and time.
 /// </summary>
 [ApiController]
 [Route("api/v1/admin/technical-data")]
@@ -34,6 +37,7 @@ public sealed class AdminTechnicalDataController(
     TimeProvider timeProvider,
     IHistoricalBackfillRuns backfillRuns,
     IInstrumentKindCensusSource instrumentCensus,
+    InsCodeContinuityService insCodeLinks,
     ILogger<AdminTechnicalDataController> logger) : ControllerBase
 {
     private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
@@ -127,6 +131,53 @@ public sealed class AdminTechnicalDataController(
         return new JsonResult(census, ResponseJson);
     }
 
+    /// <summary>Runs the continuity check and stores new proposals; decided links are never changed by a scan.</summary>
+    [HttpPost("inscode-links/scan")]
+    public async Task<ActionResult> ScanInsCodeLinks(CancellationToken cancellationToken)
+    {
+        var actor = User.Identity?.Name ?? "unknown";
+        var result = await insCodeLinks.ScanAsync(cancellationToken);
+        logger.LogInformation("Admin {Actor} scanned InsCode links: {Proposals} proposals, {Added} new.",
+            actor, result.Proposals, result.Saved.Added);
+        return new JsonResult(result, ResponseJson);
+    }
+
+    /// <summary>Stored links; <paramref name="status"/> = Proposed, Confirmed or Rejected (all when omitted).</summary>
+    [HttpGet("inscode-links")]
+    public async Task<ActionResult> InsCodeLinks([FromQuery] InsCodeLinkStatus? status, [FromServices] IInsCodeLinkStore store, CancellationToken cancellationToken) =>
+        new JsonResult(await store.ListAsync(status, cancellationToken), ResponseJson);
+
+    /// <summary>One link with its decision log.</summary>
+    [HttpGet("inscode-links/{id:guid}")]
+    public async Task<ActionResult> InsCodeLinkOf(Guid id, [FromServices] IInsCodeLinkStore store, CancellationToken cancellationToken) =>
+        await store.GetAsync(id, cancellationToken) is { } detail
+            ? new JsonResult(detail, ResponseJson)
+            : NotFound(new { error = "No such link." });
+
+    /// <summary>Confirms a link. 409 when one of its codes already has a confirmed link on that side.</summary>
+    [HttpPost("inscode-links/{id:guid}/confirm")]
+    public Task<ActionResult> ConfirmInsCodeLink(Guid id, [FromBody] InsCodeLinkDecisionRequest? request, CancellationToken cancellationToken) =>
+        DecideInsCodeLinkAsync(id, true, request?.Note, cancellationToken);
+
+    /// <summary>Rejects a link (also allowed for a confirmed one, which un-links it).</summary>
+    [HttpPost("inscode-links/{id:guid}/reject")]
+    public Task<ActionResult> RejectInsCodeLink(Guid id, [FromBody] InsCodeLinkDecisionRequest? request, CancellationToken cancellationToken) =>
+        DecideInsCodeLinkAsync(id, false, request?.Note, cancellationToken);
+
+    private async Task<ActionResult> DecideInsCodeLinkAsync(Guid id, bool confirm, string? note, CancellationToken cancellationToken)
+    {
+        var actor = User.Identity?.Name ?? "unknown";
+        var (outcome, reason) = await insCodeLinks.DecideAsync(id, confirm, actor, note, cancellationToken);
+        logger.LogInformation("Admin {Actor} {Decision} InsCode link {Id}: {Outcome}.", actor, confirm ? "confirmed" : "rejected", id, outcome);
+        return outcome switch
+        {
+            InsCodeLinkDecisionOutcome.Saved => Ok(new { status = confirm ? "confirmed" : "rejected" }),
+            InsCodeLinkDecisionOutcome.NotFound => NotFound(new { error = "No such link." }),
+            InsCodeLinkDecisionOutcome.Conflict => Conflict(new { error = reason }),
+            _ => BadRequest(new { error = reason })
+        };
+    }
+
     /// <summary>
     /// Starts an order-book history probe. Body fields are optional: instrumentCodes (default فولاد, فملی, شستا), daysBack
     /// (default 0 to 3650), maxCalls (400), delayBetweenCallsMs (400). 202 when started, 409 when one is running, 400 on a
@@ -217,3 +268,6 @@ public sealed class AdminTechnicalDataController(
             : NotFound(new { error = "No active backfill run with this id." });
     }
 }
+
+/// <summary>Body of a link decision; the note is optional (at most 500 characters).</summary>
+public sealed record InsCodeLinkDecisionRequest(string? Note);

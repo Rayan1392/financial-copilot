@@ -120,7 +120,11 @@ public enum TechnicalIneligibility
 {
     None = 0,
 
-    /// <summary>Traded on fewer than the required market days of the window.</summary>
+    /// <summary>
+    /// Traded on too few of the window's market days. One closure (the longest run of untraded days, at least
+    /// <see cref="TechnicalEligibilitySettings.HaltMarketDays"/> long) is left out of the count, so a liquid share that was
+    /// halted for a while stays eligible while one that trades on scattered days does not (owner, 2026-12-14).
+    /// </summary>
     TooFewTradingDays = 1,
 
     /// <summary>Median daily traded value of the window below the floor.</summary>
@@ -138,20 +142,34 @@ public sealed record TechnicalEligibilitySettings(
     int WindowMarketDays = 60,
     int MinimumTradedDays = 45,
     decimal MinimumMedianDailyValueRial = 0,
-    int NotTradingAfterMarketDays = 5)
+    int NotTradingAfterMarketDays = 5,
+    int HaltMarketDays = 5,
+    int MinimumTradedDaysAfterHalt = 20)
 {
     public string? Validate() =>
         WindowMarketDays is < 5 or > 500 ? "WindowMarketDays must be between 5 and 500."
         : MinimumTradedDays < 0 || MinimumTradedDays > WindowMarketDays ? "MinimumTradedDays must be between 0 and WindowMarketDays."
         : MinimumMedianDailyValueRial < 0 ? "MinimumMedianDailyValueRial must not be negative."
         : NotTradingAfterMarketDays < 1 || NotTradingAfterMarketDays > WindowMarketDays ? "NotTradingAfterMarketDays must be between 1 and WindowMarketDays."
+        : HaltMarketDays < 1 || HaltMarketDays > WindowMarketDays ? "HaltMarketDays must be between 1 and WindowMarketDays."
+        : MinimumTradedDaysAfterHalt < 0 || MinimumTradedDaysAfterHalt > MinimumTradedDays ? "MinimumTradedDaysAfterHalt must be between 0 and MinimumTradedDays."
         : null;
 }
 
 /// <summary>One instrument's trading in the window: the traded value of each market day it traded (rials).</summary>
 public sealed record TechnicalActivity(IReadOnlyDictionary<DateOnly, decimal> TradedValueByDay);
 
-public sealed record TechnicalEligibilityResult(TechnicalIneligibility Reasons, int TradedDays, decimal MedianDailyValueRial, DateOnly? LastTradedDay)
+/// <param name="LongestHaltMarketDays">
+/// Longest run of untraded market days in the window when it is at least <see cref="TechnicalEligibilitySettings.HaltMarketDays"/>
+/// long, else 0. An eligible instrument with a halt carries it as a warning for its card, not as a reason.
+/// </param>
+public sealed record TechnicalEligibilityResult(
+    TechnicalIneligibility Reasons,
+    int TradedDays,
+    decimal MedianDailyValueRial,
+    DateOnly? LastTradedDay,
+    int LongestHaltMarketDays = 0,
+    int RequiredTradedDays = 0)
 {
     public bool IsEligible => Reasons == TechnicalIneligibility.None;
 }
@@ -174,14 +192,43 @@ public static class TechnicalEligibilityRules
         var median = Median(values);
         DateOnly? last = window.Where(day => activity.TradedValueByDay.TryGetValue(day, out var value) && value > 0).Select(day => (DateOnly?)day).LastOrDefault();
 
+        var halt = LongestUntradedRun(values);
+        if (halt < settings.HaltMarketDays) halt = 0;
+        var required = RequiredTradedDays(window.Count - halt, settings);
+
         var reasons = TechnicalIneligibility.None;
-        if (traded < settings.MinimumTradedDays) reasons |= TechnicalIneligibility.TooFewTradingDays;
+        if (traded < required) reasons |= TechnicalIneligibility.TooFewTradingDays;
         if (settings.MinimumMedianDailyValueRial > 0 && median < settings.MinimumMedianDailyValueRial) reasons |= TechnicalIneligibility.LowMedianValue;
         var recent = window.Skip(Math.Max(0, window.Count - settings.NotTradingAfterMarketDays)).ToList();
         if (recent.Count > 0 && recent.All(day => !(activity.TradedValueByDay.TryGetValue(day, out var value) && value > 0)))
             reasons |= TechnicalIneligibility.NotTradingNow;
 
-        return new TechnicalEligibilityResult(reasons, traded, median, last);
+        return new TechnicalEligibilityResult(reasons, traded, median, last, halt, required);
+    }
+
+    /// <summary>
+    /// The traded-day minimum scaled to the market days outside the halt (same share as
+    /// <see cref="TechnicalEligibilitySettings.MinimumTradedDays"/> of the window), never below
+    /// <see cref="TechnicalEligibilitySettings.MinimumTradedDaysAfterHalt"/> when a halt was left out.
+    /// </summary>
+    public static int RequiredTradedDays(int activeMarketDays, TechnicalEligibilitySettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (activeMarketDays >= settings.WindowMarketDays) return settings.MinimumTradedDays;
+        var scaled = (int)Math.Ceiling((decimal)settings.MinimumTradedDays * Math.Max(0, activeMarketDays) / settings.WindowMarketDays);
+        return Math.Max(scaled, settings.MinimumTradedDaysAfterHalt);
+    }
+
+    private static int LongestUntradedRun(IReadOnlyList<decimal> values)
+    {
+        int longest = 0, current = 0;
+        foreach (var value in values)
+        {
+            current = value > 0 ? 0 : current + 1;
+            longest = Math.Max(longest, current);
+        }
+
+        return longest;
     }
 
     public static decimal Median(IReadOnlyList<decimal> values)

@@ -109,3 +109,18 @@ See `specs/179-fund-portfolio-answers/changes/unlisted-funds/`.
 - **Limits** count real cells (a value or a formula). A sheet still over a limit is skipped with Error
   `SHEET_SKIPPED_LIMIT`; the rest of the file is read.
 - **Codal attachments page.** Since December 2026 the `onclick` quotes are written as `&#39;`; both forms are read.
+
+## Security-name decisions and «نگاشت صندوق‌ها» (Feature 206)
+
+A portfolio line's instrument comes from, in order: the saved decision for its name (`FundPortfolioGovernedMappings`,
+own or inherited from its base name without parentheses), else the matching rules (`FundSecurityResolver`: exact name,
+fund unit, bond numbers, rights). Rule matches are not saved; they are written only on the lines.
+
+Saved decision kinds (`ResolutionJson`): an instrument, a linked main name, «نماد بورسی ندارد» (`noListedSymbol`), and
+«حذف‌شده» (`unmapped`, Feature 206): the name stays without an instrument and the import, reprocess, rebuild and
+«تطبیق اقلام بی‌نماد» do not match it again until an admin picks a symbol.
+
+The admin page `/admin/data/fund-mapping` lists funds and portfolio names with their source and changes them. A change
+writes every stored line and snapshot of the name (all monthly-import revisions) in one transaction under the backfill's
+advisory lock, with an audit row (`security-mapping-changed`, `fund-unlinked`). To undo a removal, pick a symbol or
+«بازگشت به تطبیق خودکار» (deletes the decision and lets the rules decide again).

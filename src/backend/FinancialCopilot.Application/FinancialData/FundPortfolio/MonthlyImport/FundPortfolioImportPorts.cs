@@ -45,8 +45,18 @@ public sealed record FundSecurityMapping(
     Guid? TradingInstrumentId,
     string? Symbol,
     string? LinkedName,
-    bool NoListedSymbol = false)
+    bool NoListedSymbol = false,
+    bool Unmapped = false)
 {
+    /// <summary>
+    /// Feature 206 (OQ-531): an admin took the mapping off. The name is decided (the matching rules do not run for it) and
+    /// stays without an instrument until an admin maps it again.
+    /// </summary>
+    public static FundSecurityMapping UnmappedOf(string normalizedName) => new(normalizedName, null, null, null, Unmapped: true);
+
+    /// <summary>Whether the decision gives the line an instrument, a linked main name or «نماد بورسی ندارد».</summary>
+    public bool Settles => !Unmapped;
+
     /// <summary>The key under which a line is matched across months and aggregated on the card.</summary>
     public string Key => TradingInstrumentId is { } id ? $"i:{id:N}" : $"n:{LinkedName ?? NormalizedName}";
 }

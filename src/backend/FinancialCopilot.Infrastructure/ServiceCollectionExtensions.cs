@@ -135,6 +135,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IConfirmFundPortfolioImportUseCase, ConfirmFundPortfolioImportUseCase>();
         services.AddScoped<IFundAdminUseCases, FundAdminUseCases>();
         services.AddScoped<IFundSymbolBackfillStore, EfCoreFundSymbolBackfillStore>();
+        services.AddScoped<IFundMappingAdminStore, EfCoreFundMappingAdminStore>();
+        services.AddScoped<IFundMappingAdmin, FundMappingAdmin>();
         services.AddScoped<IBackfillFundSecuritySymbolsUseCase, BackfillFundSecuritySymbolsUseCase>();
         services.AddScoped<IApplyFundSymbolChoicesUseCase, ApplyFundSymbolChoicesUseCase>();
         // Change unlisted-funds (OQ-373 a): Codal symbols moved out of FundSymbol for funds with no market instrument.

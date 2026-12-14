@@ -47,7 +47,9 @@ public sealed record UniverseInstrument(
     TechnicalIneligibility Ineligibility,
     int TradedDays,
     decimal MedianDailyValueRial,
-    DateOnly? LastTradedDay);
+    DateOnly? LastTradedDay,
+    int LongestHaltMarketDays = 0,
+    int RequiredTradedDays = 0);
 
 /// <summary>Counts of one class. Eligibility is evaluated for analysed classes except indices (they always trade).</summary>
 public sealed record UniverseClassSummary(
@@ -176,7 +178,8 @@ public sealed class TechnicalUniverseService(
             // An unclassified fund is listed for an administrator but never eligible until its category is known.
             var eligible = result.IsEligible && decision.IsAnalysed;
             return new UniverseInstrument(row.InsCode, row.Symbol, row.Name, row.Isin, row.MarketCode, decision.Class, decision.Exclusion, category,
-                eligible, result.Reasons, result.TradedDays, result.MedianDailyValueRial, result.LastTradedDay);
+                eligible, result.Reasons, result.TradedDays, result.MedianDailyValueRial, result.LastTradedDay,
+                result.LongestHaltMarketDays, result.RequiredTradedDays);
         }).ToList();
 
         return (instruments, window);

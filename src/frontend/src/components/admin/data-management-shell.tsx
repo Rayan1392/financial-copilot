@@ -10,6 +10,7 @@ import {
   GitCompare,
   KeyRound,
   LayoutGrid,
+  Link2,
   PieChart,
   Plug,
   Users,
@@ -65,6 +66,7 @@ const navGroups: NavGroup[] = [
         icon: PieChart,
         alsoActiveOn: ["/admin/data-management/fund-reports"],
       },
+      { label: "نگاشت صندوق‌ها", to: "/admin/data/fund-mapping", icon: Link2 },
       {
         label: "دریافت تولید و فروش ماهانه",
         to: "/admin/getCompanyId",

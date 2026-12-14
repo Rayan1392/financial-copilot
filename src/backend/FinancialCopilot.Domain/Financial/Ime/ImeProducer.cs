@@ -266,7 +266,7 @@ public static class ImeContractTypes
         return ImeContractGroup.Other;
     }
 
-    /// <summary>True for «(مچینگ)» rows, kept apart until OQ-528 decides whether they add to the main session's trades.</summary>
+    /// <summary>True for «(مچینگ)» rows, kept apart until OQ-530 decides whether they add to the main session's trades.</summary>
     public static bool IsMatching(string? contractType) =>
         contractType is not null && contractType.Contains("مچینگ", StringComparison.Ordinal);
 }

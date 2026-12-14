@@ -29,7 +29,7 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
 | `SettlementDate`, `bArzehRadifTarSarresid` | Gregorian `yyyy/MM/dd` strings |
 
 - Matching rows (`(مچینگ)`) often share `arzehPk` with the main row and can appear on later days; whether they add to
-  a monthly value is OQ-528 (Slice B). They are stored as they come.
+  a monthly value is OQ-530 (Slice B). They are stored as they come.
 - Some rows (gold, saffron; 30 in a 1400 month) have `Price × Quantity ≠ TotalPrice`. **Deviation from the NFR:**
   they are stored with `PriceTotalMismatch = true` and counted on the request (column «ناهمخوان»), not rejected.
 - Rejected rows (not stored, counted): missing symbol, bad date, date outside the requested range, negative value.

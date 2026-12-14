@@ -87,7 +87,7 @@ public enum ImeBackfillStep
 
 /// <summary>
 /// The monthly backfill (Feature 205 FR-4): an administrator starts one run; the worker reads one Shamsi month per
-/// step, newest first, down to <see cref="ImeBackfillSettings.EarliestYearMonth"/> (1400/01 by OQ-522). Done months
+/// step, newest first, down to <see cref="ImeBackfillSettings.EarliestYearMonth"/> (1400/01 by OQ-524). Done months
 /// are skipped (resume), a failed month is retried later up to the attempt limit, and a cancel stops before the next
 /// month. No IME call is made in a quiet window (the trading session).
 /// </summary>

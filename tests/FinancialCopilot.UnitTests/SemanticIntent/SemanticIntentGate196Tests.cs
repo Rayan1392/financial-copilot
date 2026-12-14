@@ -328,6 +328,79 @@ public sealed class SemanticIntentGate196Tests
         Assert.Equal([9], spec.ExpiryMonths);
     }
 
+    // ── BUG-151 ──────────────────────────────────────────────────────────────────────────────────────────────
+
+    private const string OwnersVerbQuestion = "میخوام اختیار خرید بگیرم";
+    private const string ReelPutQuestion = "با ۳۵ میلیون تومان کدام اختیار فروش وبملت را بگیرم؟";
+
+    [Fact] // BUG-151 (owner, prod v1.105.0): «بگیرم» was the symbol; the fast path never let the model read the question.
+    public async Task VerbQuestion_IsReadByTheModel_AndAsksForTheShare()
+    {
+        var reading = Envelope([Intent("contract_selection", parameters:
+            [Field("option_side", value: "call", evidence: "اختیار خرید")])]);
+        var extractor = new ScriptedExtractor(reading);
+        var coordinator = Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary }, extractor, out var telemetry, out _);
+
+        var result = await RunGateAsync(OwnersVerbQuestion, coordinator, selectionEnabled: true);
+
+        Assert.Single(extractor.Requests);
+        Assert.DoesNotContain(telemetry.Records, record => record.Outcome == SemanticIntentOutcome.FastPath);
+        Assert.Equal(OptionAnalyticsCapability.SelectionCode, result.Request.SemanticFrame?.CapabilityCode);
+        Assert.True(string.IsNullOrEmpty(result.Request.SemanticFrame!.Value(QuerySlotType.CompanyOrSymbol)));
+    }
+
+    [Fact] // BUG-151: when the model reading fails, the fixed rules ask for the share; «بگیرم» is never looked up.
+    public async Task VerbQuestion_OnTheFallback_HasNoSymbol()
+    {
+        var coordinator = Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary },
+            new ScriptedExtractor(new IntentExtractionException("Timeout", null)), out _, out _);
+
+        var result = await RunGateAsync(OwnersVerbQuestion, coordinator, selectionEnabled: true);
+
+        Assert.Equal(OptionComparisonCapability.Code, result.Request.SemanticFrame?.CapabilityCode);
+        Assert.True(string.IsNullOrEmpty(result.Request.SemanticFrame!.Value(QuerySlotType.CompanyOrSymbol)));
+        Assert.DoesNotContain("بگیرم", result.Request.SemanticFrame!.Slots.Select(slot => slot.Value ?? string.Empty));
+    }
+
+    [Theory] // BUG-151 (owner card 2026-12-14): the reel question is a selection, also after a hedge answer.
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReelPutQuestion_AfterATimeout_IsASelection_EvenInsideAHedgeTask(bool afterHedge)
+    {
+        var coordinator = Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary },
+            new ScriptedExtractor(new IntentExtractionException("Timeout", null)), out _, out _);
+        var conversation = Guid.NewGuid();
+        var states = new InMemoryTaskStateRepository();
+        if (afterHedge)
+        {
+            var hedge = await RunGateAsync("۲۰۰ هزار سهم وبملت دارم، پوشش ریسک", coordinator, selectionEnabled: true,
+                conversationId: conversation, states: states);
+            Assert.Equal(OptionAnalyticsCapability.HedgeCode, hedge.Request.SemanticFrame?.CapabilityCode);
+        }
+
+        var result = await RunGateAsync(ReelPutQuestion, coordinator, selectionEnabled: true, conversationId: conversation, states: states);
+
+        Assert.Equal(OptionAnalyticsCapability.SelectionCode, result.Request.SemanticFrame?.CapabilityCode);
+        Assert.Equal("وبملت", result.Request.SemanticFrame!.Value(QuerySlotType.CompanyOrSymbol));
+        var spec = OptionSelectionSpec.Parse(result.Request.SemanticFrame!.Value(QuerySlotType.MetricSet));
+        Assert.Equal(FinancialCopilot.Domain.Financial.Options.Pricing.OptionRight.Put, spec.Right);
+        // G3: the fixed-rule reading leaves «با ۳۵ میلیون تومان» without a firm role (the model reading may give one).
+        Assert.Null(spec.AllocationRial);
+    }
+
+    [Theory] // BUG-151: a holding or a hedge word keeps the hedge.
+    [InlineData("۱۰۰ هزار سهم وبملت دارم، کدام اختیار فروش را بگیرم؟")]
+    [InlineData("پوشش ریسک وبملت با ۳۵ میلیون تومان")]
+    public async Task PutQuestion_WithAHolding_StaysAHedge(string message)
+    {
+        var coordinator = Coordinator(new SemanticIntentOptions { Mode = SemanticIntentMode.Primary },
+            new ScriptedExtractor(new IntentExtractionException("Timeout", null)), out _, out _);
+
+        var result = await RunGateAsync(message, coordinator, selectionEnabled: true);
+
+        Assert.Equal(OptionAnalyticsCapability.HedgeCode, result.Request.SemanticFrame?.CapabilityCode);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────
 
     private static readonly Guid Tenant = Guid.NewGuid();

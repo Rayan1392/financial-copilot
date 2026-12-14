@@ -152,3 +152,4 @@ Ideas and deferred work that are not yet a spec.
 - Feature 205: product-level matching of IME `GoodsName` to Codal `MonthlyReportLineItems.Title` (per-product price/tonnage preview).
 - Feature 205: IME backfill before 1400/01 (source has data from 1387/06/02).
 - Feature 205: other IME data sets (export ring, certificates of deposit, futures/options).
+- BUG-151 follow-up: trade verbs («بگیرم»، «بخرم») as leftover words in non-option fixed rules (monthly, quarterly, gauges); use `OptionTradeVerbs` or a shared verb table if prod logs show it.

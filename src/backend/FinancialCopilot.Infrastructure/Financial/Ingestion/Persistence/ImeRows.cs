@@ -33,7 +33,7 @@ public sealed class ImeImportRequestRow
     public int NewConflicts { get; set; }
     public string? Error { get; set; }
 
-    /// <summary>The response body, gzip-compressed; dropped 90 days after a successful parse (OQ-524).</summary>
+    /// <summary>The response body, gzip-compressed; dropped 90 days after a successful parse (OQ-526).</summary>
     public byte[]? RawBodyGzip { get; set; }
 
     public long? RawBodyBytes { get; set; }

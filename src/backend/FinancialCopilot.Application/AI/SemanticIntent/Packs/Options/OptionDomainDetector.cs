@@ -209,7 +209,8 @@ public static class OptionDomainDetector
         if (HasMoney(tokens)) signals.Add("money");
         if (tokens.Any(token => token is "درصد" or "%" or "درصدی" or "percent") || message.Contains('٪') || message.Contains('%'))
             signals.Add("percent");
-        if (tokens.Any(DecisionWords.Contains)) signals.Add("decision");
+        // BUG-151: «اختیار خرید بگیرم» states a decision the fixed rules cannot read; the model reads it (no fast path).
+        if (tokens.Any(DecisionWords.Contains) || OptionTradeVerbs.Any(tokens)) signals.Add("decision");
         if (tokens.Any(RiskWords.Contains)) signals.Add("risk");
         if (tokens.Any(MoveWords.Contains)) signals.Add("move");
         if (CapabilityGroups.Count(group => group.Words.Any(tokens.Contains)) >= 2) signals.Add("several_capabilities");

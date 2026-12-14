@@ -1,6 +1,6 @@
 # Feature 205 — IME physical trades as an early preview of monthly sales
 
-Status: Gate A: Approved by Kamran on 2026-12-14 (answers OQ-520..526 as recommended)
+Status: Gate A: Approved by Kamran on 2026-12-14 (answers OQ-522..526 as recommended)
 Date: 2026-12-14 · Requested by the owner (thread "Use IME physical trade data to preview monthly sales")
 
 ## Feature Folder   `205-ime-monthly-sales-preview`

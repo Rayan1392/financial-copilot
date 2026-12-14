@@ -1798,6 +1798,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFollowUpSuggestionProvider, ProductionSalesTrendFollowUpProvider>();
         // Feature 189 (OQ-397): each green-value card offers the other green-value question.
         services.AddScoped<IFollowUpSuggestionProvider, GreenValueBuyersFollowUpProvider>();
+        // BUG-151: the option «which share?» reply offers the list of shares with options.
+        services.AddScoped<IFollowUpSuggestionProvider, OptionAskSymbolFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, BalanceSheetReportFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, IndustryComparisonFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, SingleSymbolFollowUpProvider>();

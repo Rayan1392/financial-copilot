@@ -23,7 +23,7 @@ L (three slices, each released separately)
 
 ## References
 
-- `specs/205-ime-monthly-sales-preview/design-proposal.md` (Gate A approved 2026-12-14, OQ-520..526)
+- `specs/205-ime-monthly-sales-preview/design-proposal.md` (Gate A approved 2026-12-14, OQ-522..526)
 - `specs/140-ime-daily-trades-ingestion/UserStory.md`, `Design.md`, `Tasks.md`, `source-fields.json` (ingestion and producer mapping requirements, kept as is except where this story says otherwise)
 - `docs/monthly-sales-direct-lookup-path.md`, `docs/monthly-activity-alerts.md`
 - Data model: `FinancialIngestionDbContext` (`Companies` = `NormalizedCompanyRow`, `MonthlyReports`, `MonthlyReportLineItems`)
@@ -47,19 +47,19 @@ Codal monthly reports arrive late; IME physical trades are public the same day. 
 
 **Slice A — ingestion (admin only, released alone).** Feature 140 as specified (34 raw fields, raw evidence, source-only fingerprint, producer code from `Symbol` prefix, `ImeProducers` registry with conflicts, manual mapping to one `Companies.Id`, admin mapping screen, re-resolution), with these revisions:
 - daily reads at 15:00 Tehran (today) and 08:00 Tehran (yesterday) on Sat–Wed, replacing F140's single 17:00 read;
-- admin backfill one Shamsi month per step, newest first, from the current month back to **1400/01** (OQ-522), resumable, ≥ 5 s pause between months;
+- admin backfill one Shamsi month per step, newest first, from the current month back to **1400/01** (OQ-524), resumable, ≥ 5 s pause between months;
 - mapping *suggestions* (exact normalized name match against `Companies.Name`/`CompanySymbol`), confirmed by an admin click; never applied automatically;
-- raw response bodies kept gzip-compressed, deleted 90 days after a successful parse (OQ-524);
+- raw response bodies kept gzip-compressed, deleted 90 days after a successful parse (OQ-526);
 - reachability check from the prod host before enabling (the cloud proxy blocks ime.co.ir; IME may refuse foreign IPs).
 
 **Slice B — monthly IME aggregate and estimate (backend, no UI).**
 - per mapped company and Shamsi month: sold tonnage, value, weighted average price, trading days, offered vs sold, split spot (نقدی، نسیه، incl. مچینگ) vs forward (سلف);
 - month-to-date compared with the same number of trading days of the previous month and of the same month last year;
-- calibration per company: `share = IME spot value ÷ Codal monthly sales` for past months; estimate range for the coming report (OQ-521).
+- calibration per company: `share = IME spot value ÷ Codal monthly sales` for past months; estimate range for the coming report (OQ-523).
 
 **Slice C — what users see.**
 - chat answer «فروش بورس کالای X» and close wordings (V2 path);
-- «پیش‌نمایش از بورس کالا» row in the existing monthly sales answer while the next report is not out (OQ-523);
+- «پیش‌نمایش از بورس کالا» row in the existing monthly sales answer while the next report is not out (OQ-525);
 - MCP tool `get_ime_monthly_sales` (Feature 204 host);
 - admin coverage tab (months backfilled, last successful day, unmapped producers by value).
 
@@ -84,7 +84,7 @@ Codal monthly reports arrive late; IME physical trades are public the same day. 
 9. **FR-9 Chat answer (Slice C).** «فروش بورس کالای فولاد»، «فروش فولاد در بورس کالا»، «فولاد این ماه در بورس کالا چقدر فروخته»، «پیش‌بینی گزارش ماهانه فولاد»، «گزارش ماهانه آذر فولاد چطور میشه» → IME preview card for the latest month (or the named month). Unmapped/non-IME company → «این شرکت در بورس کالا فروشی ثبت نکرده یا هنوز به نماد وصل نشده». Wordings without «بورس کالا»/«پیش‌بینی گزارش ماهانه» keep their current routes (no regression on 113 wordings).
 10. **FR-10 Row in the monthly answer.** The monthly sales answer (113) for a mapped company, when the month after its latest Codal report has IME trades, shows one row: «پیش‌نمایش آذر از بورس کالا: … تن، … میلیارد تومان، میانگین قیمت …٪ نسبت به آبان» and, if FR-8 allows, «تخمین فروش گزارش آذر: … تا … میلیارد تومان».
 11. **FR-11 Disclaimer** on every user surface: «فقط فروش داخلی از طریق بورس کالا؛ صادرات و فروش مستقیم در این عدد نیست. تخمین است، نه گزارش رسمی.» plus the company's coverage line «سهم بورس کالا از فروش این شرکت در ۶ ماه گذشته: حدود X٪».
-12. **FR-12 Credits.** The chat answer is billed with the existing `MonthlySalesTrendOperationCode` (OQ-527, to confirm at Gate B). The row inside the monthly answer adds no charge.
+12. **FR-12 Credits.** The chat answer is billed with the existing `MonthlySalesTrendOperationCode` (OQ-529, to confirm at Gate B). The row inside the monthly answer adds no charge.
 13. **FR-13 MCP tool** `get_ime_monthly_sales(symbol, months 1–12)` returns the monthly aggregate, MTD comparison and estimate fields with the same rules, same auth/limits as other F204 tools.
 14. **FR-14 Admin coverage tab** (in the F140 admin page, tabbed per the owner's UI rule): backfill months status, last successful trading day, rows per day (last 30), unmapped producers ordered by sold value with suggestion count.
 
@@ -145,5 +145,5 @@ V2 path: new capability `ime_monthly_sales_preview` with intent rules `ImeSalesP
 
 - The Iran prod host can reach www.ime.co.ir (checked in task A0 before anything is enabled).
 - The service stays unauthenticated and keeps its field names; a change shows up as validation failures, not silent wrong data.
-- Credits for the chat answer equal the monthly sales trend answer (OQ-527).
+- Credits for the chat answer equal the monthly sales trend answer (OQ-529).
 - Producer mapping is done by the owner/admin from the suggestions; until a producer is mapped, its company gets no preview.

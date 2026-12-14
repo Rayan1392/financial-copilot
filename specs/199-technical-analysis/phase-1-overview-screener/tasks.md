@@ -34,16 +34,23 @@ Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) a
       close vs SMA 50, Ichimoku not displaced. Left: real-symbol fixtures (needs prod bars) and the screenshot report.
 
 ### B. Inputs
-- [ ] B1. Engine input reader over the adjusted-bar store; confirmed InsCode links joined (old code first, factor
-      continuity checked; a mismatch drops the join and is reported).
-- [ ] B2. Eligibility per instrument and day from B11 (config thresholds).
+- [x] B1. Engine input reader over the adjusted-bar store; confirmed InsCode links joined (old code first, factor
+      continuity checked; a mismatch drops the join and is reported). (`Application/.../Technical/Engine/TechnicalInputReader.cs`;
+      old bars rescaled by the new code's first factor; skipped joins: old code not built, overlap, jump > 25%.)
+- [~] B2. Eligibility per instrument and day from B11 (config thresholds). Each snapshot stores B11 eligibility and the
+      longest halt on its run date (`Eligible`, `HaltMarketDays`); eligibility for past dates comes with the history backfill (C2).
 
 ### C. Snapshot job
-- [ ] C1. Migration: `TechnicalSnapshotRuns`, `TechnicalDailySnapshots`, `TechnicalSignals`.
-- [ ] C2. Worker job after the EOD trade sync and adjusted-bar refresh; idempotent per (date, versions); bounded
+- [x] C1. Migration: `TechnicalSnapshotRuns`, `TechnicalDailySnapshots`, `TechnicalSignals`. (`Feature199TechnicalSnapshots`;
+      one current row per key by filtered unique index; rating columns copied out of the JSON payload for the scanner.)
+- [~] C2. Worker job after the EOD trade sync and adjusted-bar refresh; idempotent per (date, versions); bounded
       parallelism; per-symbol isolation; generations and "as published" view; backfill of snapshots for the stored history
-      (needed by "within N days" and the radar).
-- [ ] C3. Admin sub-tab «اجرای اسنپ‌شات» (runs, counts, failures, rerun one date).
+      (needed by "within N days" and the radar). Done: `TechnicalSnapshotRunner` after `AdjustedBarRefreshWorker` behind
+      `TechnicalSnapshots__Enabled` (default off), one instrument at a time (sequential = bounded), per-instrument scope and
+      failure, unchanged input writes nothing, new versions supersede (generation + 1), crossings of the last 60 bars
+      stored and superseded on state change. Left: snapshot backfill for past dates (only the newest bar is built).
+- [~] C3. Admin sub-tab «اجرای اسنپ‌شات» (runs, counts, failures, rerun one date). Sub-tab «اسنپ‌شات‌ها»: runs with
+      counts and failures, run all, one instrument's current snapshots and rebuild; rerun of a past date waits for the backfill.
 
 ### D. Overview
 - [ ] D1. `TechnicalOverviewQuery` (rows only) and answer payload.
@@ -84,7 +91,8 @@ Agreed with the F204 thread on 2026-12-14. F204's part is `specs/204-sapio-data-
 ## Tests
 
 - [ ] Golden tests per indicator (A7), vote rule table, coverage rule, warm-up, crossover states.
-- [ ] Snapshot idempotency, generation on new event, "as published" reproducibility, no look-ahead.
+- [~] Snapshot idempotency, generation on new event, "as published" reproducibility, no look-ahead. (Idempotency,
+      supersede/generation and signal state changes on SQLite and PostgreSQL; look-ahead tests come with the history backfill.)
 - [ ] Scanner regression (F6); combined scan determinism; watchlist and multi-timeframe scopes.
 - [ ] Frontend (Vitest): card, gauges greyed on low coverage, radar, admin sub-tab.
 - [ ] Architecture tests.

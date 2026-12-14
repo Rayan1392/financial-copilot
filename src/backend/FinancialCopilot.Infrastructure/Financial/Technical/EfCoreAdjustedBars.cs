@@ -19,6 +19,7 @@ public sealed class EfCoreAdjustedBarInputs(
     IPriceAdjustmentEventStore events) : IAdjustedBarInputs
 {
     private IReadOnlyList<DateOnly>? _marketDays;
+    private IReadOnlyDictionary<string, IReadOnlyList<PriceBandPeriod>>? _bandPeriods;
 
     public async Task<AdjustedBarInputs> LoadAsync(long insCode, DateOnly asOf, CancellationToken cancellationToken)
     {
@@ -77,7 +78,34 @@ public sealed class EfCoreAdjustedBarInputs(
             .ToListAsync(cancellationToken);
 
         // No share-count history exists before Feature 177's single current value, so no event adjusts volume yet.
-        return new AdjustedBarInputs(insCode, bars, applied, bands, _marketDays.Where(date => date <= asOf).ToArray(), new HashSet<DateOnly>());
+        // Few rows per code; ordered in memory (SQLite cannot order by DateTimeOffset).
+        var baseVolume = (await dbContext.TradingInstruments.AsNoTracking()
+                .Where(row => row.InstrumentCode == insCode && row.BaseVolume > 0)
+                .Select(row => new { row.BaseVolume, row.IsActive, row.BaseVolumeObservedAt })
+                .ToListAsync(cancellationToken))
+            .OrderByDescending(row => row.IsActive).ThenByDescending(row => row.BaseVolumeObservedAt)
+            .Select(row => row.BaseVolume)
+            .FirstOrDefault();
+        // B13: band periods applied for the market of the instrument's normal-board row (ISIN prefix).
+        _bandPeriods ??= (await dbContext.TechnicalBandPeriods.AsNoTracking().Where(row => row.SupersededAt == null).ToListAsync(cancellationToken))
+            .GroupBy(row => row.Market, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key,
+                group => (IReadOnlyList<PriceBandPeriod>)group.OrderBy(row => row.From).Select(row => new PriceBandPeriod(row.From, row.To, row.Percent)).ToList(),
+                StringComparer.Ordinal);
+        IReadOnlyList<PriceBandPeriod> marketPeriods = [];
+        if (_bandPeriods.Count > 0)
+        {
+            var isin = await dbContext.TradingInstruments.AsNoTracking()
+                .Where(row => row.InstrumentCode == insCode && row.MarketCode == TechnicalUniverseRules.NormalBoard)
+                .Select(row => row.InstrumentIsin)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (isin is not null && _bandPeriods.TryGetValue(TechnicalUniverseRules.IsinPrefix(isin), out var found))
+                marketPeriods = found;
+        }
+
+        return new AdjustedBarInputs(
+            insCode, bars, applied, bands, _marketDays.Where(date => date <= asOf).ToArray(), new HashSet<DateOnly>(), baseVolume,
+            marketPeriods);
     }
 
     public async Task<IReadOnlyList<long>> ListInstrumentCodesAsync(int minimumBars, CancellationToken cancellationToken) =>

@@ -196,7 +196,16 @@ public static class ProductGuideRoutes
         "/funds-guide", OptionGuideLine.HedgeGuidePath, SupportChannels.PagePath, GuidePath
     ];
 
-    public static bool IsKnown(string? path) => path is not null && Known.Contains(path, StringComparer.Ordinal);
+    /// <summary>
+    /// Addresses outside Sapio that a section may link (change purchase-guidance): only TahlilApp's plans page. They are
+    /// not frontend routes, so the route-file test skips them; every link renderer opens them as they are.
+    /// </summary>
+    public static IReadOnlyList<string> External { get; } = [TahlilAppPurchase.PlansUrl];
+
+    public static bool IsKnown(string? path) =>
+        path is not null && (Known.Contains(path, StringComparer.Ordinal) || IsExternal(path));
+
+    public static bool IsExternal(string? path) => path is not null && External.Contains(path, StringComparer.Ordinal);
 
     /// <summary>Bot commands the guide text may name; they look like paths but are not routes.</summary>
     public static IReadOnlyList<string> TelegramCommands { get; } = ["/start", "/help", "/ask"];

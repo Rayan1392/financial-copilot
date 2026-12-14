@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using FinancialCopilot.Application.AI.ProductGuide;
 using FinancialCopilot.Application.Telegram;
 
 namespace FinancialCopilot.Application.AI.HelpAssistant.TelegramSupport;
@@ -100,8 +101,9 @@ public static class TelegramHelpAnswerRenderer
             yield return rest;
     }
 
+    // A known outside address (the TahlilApp plans page) is linked as it is; a route is linked on the public site.
     private static string Anchor(string site, string path, string label) =>
-        $"<a href=\"{WebUtility.HtmlEncode(site + path)}\">{Escape(label)}</a>";
+        $"<a href=\"{WebUtility.HtmlEncode(ProductGuideRoutes.IsExternal(path) ? path : site + path)}\">{Escape(label)}</a>";
 
     /// <summary>Telegram HTML needs only &lt;, &gt; and &amp; escaped in text.</summary>
     public static string Escape(string text) =>

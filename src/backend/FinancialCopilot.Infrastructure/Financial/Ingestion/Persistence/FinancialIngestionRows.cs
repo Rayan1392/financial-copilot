@@ -818,6 +818,15 @@ public sealed class TradingInstrumentRow
 
     /// <summary>When <see cref="TotalShares"/> was first seen with its present value.</summary>
     public DateTimeOffset? TotalSharesObservedAt { get; set; }
+
+    /// <summary>
+    /// Feature 199 B9: the instrument's current base volume (TSETMC Instrument BaseVol). Only the latest value is kept
+    /// (owner, 2026-12-14: no history needed); null until first read or when TSETMC publishes none.
+    /// </summary>
+    public decimal? BaseVolume { get; set; }
+
+    /// <summary>When <see cref="BaseVolume"/> was first seen with its present value.</summary>
+    public DateTimeOffset? BaseVolumeObservedAt { get; set; }
 }
 
 public sealed class IntradayTradeSnapshotRow

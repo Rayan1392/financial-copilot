@@ -29,7 +29,8 @@ public sealed record TechnicalBarContext(
     IReadOnlySet<DateOnly> ShareCountChangedExDates,
     Func<DateOnly, BandOnDay> Band,
     Func<DateOnly, int> MissedMarketTradingDays,
-    BarFlagSettings Settings)
+    BarFlagSettings Settings,
+    decimal? BaseVolume = null)
 {
     public static TechnicalBarContext Without(BarFlagSettings? settings = null) =>
         new(new HashSet<DateOnly>(), _ => BandOnDay.Unknown, _ => 0, settings ?? BarFlagSettings.Default);
@@ -97,6 +98,11 @@ public static class TechnicalBarBuilder
                 defects |= BarDefectFlags.VolumeUnadjusted;
             if (newestProvisional is { } provisional && bar.TradingDate < provisional)
                 defects |= BarDefectFlags.ProvisionalAdjustment;
+            var volume = (long)Math.Round(bar.Volume / volumeFactor, MidpointRounding.AwayFromZero);
+            // Owner 2026-12-14 (OQ-486): the latest base volume is the yardstick for every day; compared with the
+            // volume in today's share terms. A fact, never a defect.
+            if (context.BaseVolume is > 0 && !facts.HasFlag(BarFactFlags.ZeroTradeDay) && volume < context.BaseVolume)
+                facts |= BarFactFlags.BelowBaseVolume;
 
             result[index] = new AdjustedDailyBar(
                 bar,
@@ -107,7 +113,7 @@ public static class TechnicalBarBuilder
                 Scale(bar.Close, factor),
                 Scale(bar.Last, factor),
                 volumeFactor,
-                (long)Math.Round(bar.Volume / volumeFactor, MidpointRounding.AwayFromZero),
+                volume,
                 facts,
                 defects);
         }

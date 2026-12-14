@@ -219,6 +219,10 @@ services:
         MonthlyActivityAlerts__AppUrl: ${MONTHLY_ACTIVITY_ALERTS_APP_URL:-}
         # BUG-133: Codal-driven catch-up of monthly production/sales reports (worker); off until the owner turns it on.
         MonthlyReportCatchUp__Enabled: ${MONTHLY_REPORT_CATCHUP_ENABLED:-false}
+        # Feature 205: IME (بورس کالا) physical trades: daily reads + raw purge, and the admin-started monthly backfill (worker); off by default.
+        ImeTrades__Enabled: ${IME_TRADES_ENABLED:-false}
+        ImeTrades__BackfillEnabled: ${IME_TRADES_BACKFILL_ENABLED:-false}
+        ImeTrades__ExportEnabled: ${IME_TRADES_EXPORT_ENABLED:-true}
         # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
         ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}
         # Feature 168: option comparison answers. Off until an operator turns the switch on. The

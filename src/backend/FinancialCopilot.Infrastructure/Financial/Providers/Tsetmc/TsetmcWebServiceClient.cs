@@ -184,7 +184,8 @@ public sealed partial class TsetmcWebServiceClient(
                 InstrumentGroupCode: ParseString(r, "CGrValCot"),
                 Valid: ParseString(r, "Valid") switch { "1" => true, "0" => false, _ => null },
                 ListingDate: ParseDateInt(r, "DInMar"),
-                TotalShares: ParseDecimal(r, "ZTitad")));
+                TotalShares: ParseDecimal(r, "ZTitad"),
+                BaseVolume: ParseDecimal(r, "BaseVol")));
         }
         return result;
     }

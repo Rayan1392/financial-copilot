@@ -28,7 +28,8 @@ public sealed record FundImportCheck(string Code, string Status, string Message,
 
 /// <summary>
 /// A name the preview could not match. <c>NoListedSymbolByDefault</c> (BUG-095): a commodity line («شمش…»,
-/// «گواهی سپرده…») is offered with «نماد بورسی ندارد» already chosen.
+/// «گواهی سپرده…») is offered with «نماد بورسی ندارد» already chosen. <c>UnmappedByAdmin</c> (Feature 206): an admin
+/// took this name's mapping off on «نگاشت صندوق‌ها».
 /// </summary>
 public sealed record FundImportUnresolvedLine(
     string RawName,
@@ -37,7 +38,8 @@ public sealed record FundImportUnresolvedLine(
     FundHoldingChangeKind Change,
     decimal? EndingWeight,
     decimal? EndingValue,
-    bool NoListedSymbolByDefault = false);
+    bool NoListedSymbolByDefault = false,
+    bool UnmappedByAdmin = false);
 
 public sealed record FundImportSectionCounts(
     int EquityRows,
@@ -196,24 +198,38 @@ public static class FundLineResolution
         foreach (var (name, mapping) in mappings)
             if (mapping.TradingInstrumentId is { } id) instruments[name] = id;
 
-        var rest = names.Where(name => !mappings.ContainsKey(name)).ToArray();
-        if (rest.Length > 0)
-        {
-            var resolver = await catalog.GetResolverAsync(await store.GetFundsAsync(cancellationToken), cancellationToken);
-            var unmatchedRights = new List<string>();
-            foreach (var name in rest)
-            {
-                if (resolver.Resolve(name, kinds[name]).Instrument is { } instrument)
-                    instruments[name] = instrument.TradingInstrumentId;
-                else if (FundSecurityResolver.IsRightsName(name, kinds[name]))
-                    unmatchedRights.Add(name);
-            }
-
-            foreach (var (name, rights) in await FundRightsByShareMapping.ResolveAsync(unmatchedRights, store, resolver, cancellationToken))
-                instruments[name] = rights.Instrument!.TradingInstrumentId;
-        }
+        var rest = names.Where(name => !mappings.ContainsKey(name)).Select(name => (name, kinds[name])).ToArray();
+        foreach (var (name, id) in await MatchByRulesAsync(rest, store, catalog, cancellationToken))
+            instruments[name] = id;
 
         return (mappings, instruments);
+    }
+
+    /// <summary>
+    /// The matching rules alone (no saved decision): the instrument each name would get, for the names that match. Shared
+    /// by the import and by «بازگشت به تطبیق خودکار» on «نگاشت صندوق‌ها» (Feature 206).
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, Guid>> MatchByRulesAsync(
+        IReadOnlyCollection<(string Name, FundEquitySecurityType? Kind)> names,
+        IFundPortfolioImportStore store,
+        IFundSecurityCatalog catalog,
+        CancellationToken cancellationToken)
+    {
+        var instruments = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        if (names.Count == 0) return instruments;
+        var resolver = await catalog.GetResolverAsync(await store.GetFundsAsync(cancellationToken), cancellationToken);
+        var unmatchedRights = new List<string>();
+        foreach (var (name, kind) in names)
+        {
+            if (resolver.Resolve(name, kind).Instrument is { } instrument)
+                instruments[name] = instrument.TradingInstrumentId;
+            else if (FundSecurityResolver.IsRightsName(name, kind))
+                unmatchedRights.Add(name);
+        }
+
+        foreach (var (name, rights) in await FundRightsByShareMapping.ResolveAsync(unmatchedRights, store, resolver, cancellationToken))
+            instruments[name] = rights.Instrument!.TradingInstrumentId;
+        return instruments;
     }
 
     public static string KeyOf(string normalizedName, IReadOnlyDictionary<string, FundSecurityMapping> mappings, IReadOnlyDictionary<string, Guid> instruments) =>
@@ -221,8 +237,9 @@ public static class FundLineResolution
         : instruments.TryGetValue(normalizedName, out var id) ? $"i:{id:N}"
         : $"n:{normalizedName}";
 
+    /// <summary>An unmapped decision (Feature 206) keeps the name unresolved: it is shown to the admin again.</summary>
     public static bool IsResolved(string normalizedName, IReadOnlyDictionary<string, FundSecurityMapping> mappings, IReadOnlyDictionary<string, Guid> instruments) =>
-        mappings.ContainsKey(normalizedName) || instruments.ContainsKey(normalizedName);
+        mappings.TryGetValue(normalizedName, out var mapping) ? mapping.Settles : instruments.ContainsKey(normalizedName);
 }
 
 public interface IPreviewFundPortfolioImportUseCase
@@ -297,7 +314,8 @@ public sealed class PreviewFundPortfolioImportUseCase(
             .OrderByDescending(line => line.EndingWeight ?? 0m)
             .ThenByDescending(line => line.BeginningValue ?? 0m)
             .Select(line => new FundImportUnresolvedLine(line.RawName, line.NormalizedName, line.Kind, line.Change, line.EndingWeight, line.EndingValue,
-                NoListedSymbolByDefault: line.Kind == FundEquitySecurityType.CommodityCertificate))
+                NoListedSymbolByDefault: line.Kind == FundEquitySecurityType.CommodityCertificate,
+                UnmappedByAdmin: mappings.TryGetValue(line.NormalizedName, out var decision) && decision.Unmapped))
             .ToArray();
 
         return new(new FundImportPreview(

@@ -135,6 +135,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IConfirmFundPortfolioImportUseCase, ConfirmFundPortfolioImportUseCase>();
         services.AddScoped<IFundAdminUseCases, FundAdminUseCases>();
         services.AddScoped<IFundSymbolBackfillStore, EfCoreFundSymbolBackfillStore>();
+        services.AddScoped<IFundMappingAdminStore, EfCoreFundMappingAdminStore>();
+        services.AddScoped<IFundMappingAdmin, FundMappingAdmin>();
         services.AddScoped<IBackfillFundSecuritySymbolsUseCase, BackfillFundSecuritySymbolsUseCase>();
         services.AddScoped<IApplyFundSymbolChoicesUseCase, ApplyFundSymbolChoicesUseCase>();
         // Change unlisted-funds (OQ-373 a): Codal symbols moved out of FundSymbol for funds with no market instrument.
@@ -1798,6 +1800,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFollowUpSuggestionProvider, ProductionSalesTrendFollowUpProvider>();
         // Feature 189 (OQ-397): each green-value card offers the other green-value question.
         services.AddScoped<IFollowUpSuggestionProvider, GreenValueBuyersFollowUpProvider>();
+        // BUG-151: the option «which share?» reply offers the list of shares with options.
+        services.AddScoped<IFollowUpSuggestionProvider, OptionAskSymbolFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, BalanceSheetReportFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, IndustryComparisonFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, SingleSymbolFollowUpProvider>();
@@ -2097,6 +2101,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMarketWatchShadowComparer, FinancialCopilot.Infrastructure.Financial.Ingestion.Tsetmc.MarketWatch.MarketWatchShadowComparer>();
 
         AddMajorShareholders(services);
+        AddImeTrades(services);
 
         // Feature 167 — listed option contracts: terms, open interest, order book, chain and ranking.
         services.AddHttpClient<ITsetmcOptionWebServiceClient, TsetmcWebServiceClient>((provider, client) =>
@@ -2200,6 +2205,17 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.BookProbe.IBookHistoryProbeRunner,
             FinancialCopilot.Infrastructure.Financial.Technical.BookHistoryProbeRunner>();
+        // Feature 199 phase 0 (B13) — historical band percents by sampling TSETMC's limits per market (owner 2026-12-14).
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandSamplingSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreBandSamplingSource>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandPeriodStore,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreBandPeriodStore>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Bands.BandSampler(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandSamplingSource>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.BookProbe.IBookHistorySource>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandSamplingRunner,
+            FinancialCopilot.Infrastructure.Financial.Technical.BandSamplingRunner>();
         // Feature 199 phase 0 (B2) — historical daily backfill: the API queues runs, the Worker processes them.
         services
             .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBackfillOptions>()
@@ -2237,6 +2253,19 @@ public static class ServiceCollectionExtensions
             .ValidateOnStart();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Universe.IInstrumentKindCensusSource,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreInstrumentKindCensusSource>();
+        // Feature 199 phase 0 (B11) — universe classification (owner 2026-12-14) and eligibility thresholds.
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalUniverseOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalUniverseOptions.SectionName)
+            .Validate(options => options.ToSettings().Validate() is null, "TechnicalUniverse eligibility settings are out of range.")
+            .ValidateOnStart();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Universe.ITechnicalUniverseSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalUniverseSource>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Universe.TechnicalUniverseService(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Universe.ITechnicalUniverseSource>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.FundCatalog.IFundClassificationStore>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                FinancialCopilot.Infrastructure.Financial.Technical.TechnicalUniverseOptions>>().Value.ToSettings()));
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarInputs,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreAdjustedBarInputs>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarStore,
@@ -2246,6 +2275,28 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarStore>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
                 FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBarsOptions>>().Value.ToSettings()));
+        // Feature 199 phase 0 (B10) — proposed InsCode continuation links, confirmed or rejected by an administrator.
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalInsCodeLinksOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalInsCodeLinksOptions.SectionName)
+            .Validate(options => options.ToSettings().Validate() is null, "TechnicalInsCodeLinks settings are out of range.")
+            .ValidateOnStart();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Identity.IInstrumentHistorySpans,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreInstrumentHistorySpans>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Identity.IInsCodeLinkStore,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreInsCodeLinkStore>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Identity.InsCodeContinuityService(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Identity.IInstrumentHistorySpans>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Identity.IInsCodeLinkStore>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                FinancialCopilot.Infrastructure.Financial.Technical.TechnicalInsCodeLinksOptions>>().Value.ToSettings(),
+            provider.GetRequiredService<TimeProvider>()));
+        // Feature 199 phase 0 (C1) — coverage report of the stored adjusted bars, built in the background on request.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Coverage.ITechnicalCoverageSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalCoverageSource>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Coverage.TechnicalCoverageReporter>();
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Coverage.ITechnicalCoverageRunner,
+            FinancialCopilot.Infrastructure.Financial.Technical.TechnicalCoverageRunner>();
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>
@@ -2585,6 +2636,58 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchRunner>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchAssignUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.CodalFetchCycle>();
+    }
+
+    /// <summary>Feature 140/205 Slice A: IME physical trades, producer registry and manual mapping, backfill.</summary>
+    private static void AddImeTrades(IServiceCollection services)
+    {
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Ime.ImeTradesOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Ime.ImeTradesOptions.SectionName)
+            .Validate(options => options.IsValid,
+                "ImeTrades: BaseUrl must be an absolute https URL ending with '/', TradesPath relative, RequestTimeoutSeconds 5-120, " +
+                "MaxRetries 0-5, times HH:mm, quiet windows HH:mm-HH:mm, BackfillEarliestYearMonth a Shamsi yyyyMM not before 138706.")
+            .ValidateOnStart();
+        services
+            .AddHttpClient<FinancialCopilot.Application.FinancialData.Ime.IImeTradeSource,
+                FinancialCopilot.Infrastructure.Financial.Ime.ImeTradeHttpSource>((provider, client) =>
+            {
+                var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                    FinancialCopilot.Infrastructure.Financial.Ime.ImeTradesOptions>>().Value;
+                client.BaseAddress = new Uri(opts.BaseUrl);
+                // Each attempt sets its own, shorter limit; this is the outer bound.
+                client.Timeout = TimeSpan.FromSeconds(opts.RequestTimeoutSeconds + 10);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; market-data-client)");
+                client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                UseCookies = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            });
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeTradeStore, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeTradeStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeProducerRepository, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeProducerRepository>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeCompanyDirectory, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeCompanyDirectory>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeBackfillStore, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeBackfillStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeAdminQueries, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeAdminQueries>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImportImeTradesUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeProducerAdministration>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeMonthlySalesProjector, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeMonthlySalesProjector>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeSalesPreviewReader, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeSalesPreviewReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewQuery>();
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions.SectionName)
+            .Validate(options => options.IsValid, "ImeSalesPreview: CalibrationMonths 1-24, MinCalibrationMonths 1..CalibrationMonths, MaxShareSpread >= 1, MinElapsedTradingDays >= 1, CalibrationLookbackMonths >= CalibrationMonths.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider
+            .GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions>>()
+            .Value.ToThresholds());
+        services.AddSingleton(provider => provider
+            .GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Infrastructure.Financial.Ime.ImeTradesOptions>>()
+            .Value.ToBackfillSettings());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeBackfillService>();
     }
 
     private static void AddMajorShareholders(IServiceCollection services)

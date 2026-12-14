@@ -15,7 +15,8 @@ public sealed record TsetmcInstrumentRecord(
     string InstrumentGroupCode, // CGrValCot
     bool? Valid,
     DateOnly ListingDate,
-    decimal TotalShares);
+    decimal TotalShares,
+    decimal BaseVolume = 0); // BaseVol (current base volume only; 0 when not published)
 
 /// <summary>
 /// Intraday trade snapshot from TSETMC TradeLastDay(flow) ASMX method.

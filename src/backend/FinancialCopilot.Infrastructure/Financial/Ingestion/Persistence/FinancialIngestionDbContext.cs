@@ -80,6 +80,9 @@ public sealed class FinancialIngestionDbContext(DbContextOptions<FinancialIngest
     public DbSet<HistoricalOrphanDailyBarRow> HistoricalOrphanDailyBars => Set<HistoricalOrphanDailyBarRow>();
     public DbSet<MarketCalendarDayRow> MarketCalendarDays => Set<MarketCalendarDayRow>();
     public DbSet<AdjustedBarGenerationRow> AdjustedBarGenerations => Set<AdjustedBarGenerationRow>();
+    public DbSet<InsCodeLinkRow> InsCodeLinks => Set<InsCodeLinkRow>();
+    public DbSet<InsCodeLinkDecisionRow> InsCodeLinkDecisions => Set<InsCodeLinkDecisionRow>();
+    public DbSet<TechnicalBandPeriodRow> TechnicalBandPeriods => Set<TechnicalBandPeriodRow>();
     public DbSet<AdjustedDailyBarRow> AdjustedDailyBars => Set<AdjustedDailyBarRow>();
     public DbSet<OptionContractTermChangeRow> OptionContractTermChanges => Set<OptionContractTermChangeRow>();
     public DbSet<RiskFreeRateRow> RiskFreeRates => Set<RiskFreeRateRow>();
@@ -251,6 +254,17 @@ public sealed class FinancialIngestionDbContext(DbContextOptions<FinancialIngest
     public DbSet<CyclicalWavesV2GaugeAvailabilityRow> CyclicalWavesV2GaugeAvailability => Set<CyclicalWavesV2GaugeAvailabilityRow>();
     public DbSet<CyclicalWavesV2GaugeDetailRow> CyclicalWavesV2GaugeDetails => Set<CyclicalWavesV2GaugeDetailRow>();
     public DbSet<CyclicalWavesV2EquilibriumRangeRow> CyclicalWavesV2EquilibriumRanges => Set<CyclicalWavesV2EquilibriumRangeRow>();
+
+    // Feature 140/205: IME physical trades and producer mapping.
+    public DbSet<ImeImportRequestRow> ImeImportRequests => Set<ImeImportRequestRow>();
+    public DbSet<ImeTradeRow> ImeTrades => Set<ImeTradeRow>();
+    public DbSet<ImeProducerRow> ImeProducers => Set<ImeProducerRow>();
+    public DbSet<ImeProducerNameRow> ImeProducerNames => Set<ImeProducerNameRow>();
+    public DbSet<ImeProducerCompanyMappingRow> ImeProducerCompanyMappings => Set<ImeProducerCompanyMappingRow>();
+    public DbSet<ImeProducerReviewRow> ImeProducerReviews => Set<ImeProducerReviewRow>();
+    public DbSet<ImeBackfillRunRow> ImeBackfillRuns => Set<ImeBackfillRunRow>();
+    public DbSet<ImeBackfillMonthRow> ImeBackfillMonths => Set<ImeBackfillMonthRow>();
+    public DbSet<ImeCompanyMonthlySalesRow> ImeCompanyMonthlySales => Set<ImeCompanyMonthlySalesRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

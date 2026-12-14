@@ -388,6 +388,12 @@ public sealed class TsetmcDirectFeedSyncService(
                 .OrderByDescending(company => company.LastSynchronizedAt).ThenBy(company => company.Id)
                 .Select(company => (Guid?)company.Id).FirstOrDefault();
             row.IsActive = source.Valid == true;
+            // Feature 199 B9: keep the latest published base volume; a missing value leaves the stored one.
+            if (source.BaseVolume > 0 && row.BaseVolume != source.BaseVolume)
+            {
+                row.BaseVolume = source.BaseVolume;
+                row.BaseVolumeObservedAt = now;
+            }
             row.SourceChangedAt = now;
             row.LastSynchronizedAt = now;
         }

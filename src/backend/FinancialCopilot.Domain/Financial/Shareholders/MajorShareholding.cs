@@ -75,6 +75,22 @@ public static class HolderRowKeys
 
     public static string Previous(string nameKey, int rank) => $"{nameKey}{Separator}p{rank}";
 
+    /// <summary>The rank n of a current individual's row key «key#n»; null for any other key.</summary>
+    public static int? CurrentRank(string rowKey)
+    {
+        var at = rowKey.IndexOf(Separator, StringComparison.Ordinal);
+        return at >= 0 && int.TryParse(rowKey.AsSpan(at + 1), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var rank) ? rank : null;
+    }
+
+    /// <summary>
+    /// BUG-149 (owner, 2026-12-14): when one card shows more than one «شخص حقیقی», each is named with a number so two people
+    /// are not read as one: «شخص حقیقی ۱» for the largest in the current list, and so on; one that left the list continues
+    /// the numbers after the current individuals.
+    /// </summary>
+    public static string NumberedIndividual(string display, int number) =>
+        $"{display} {string.Concat(number.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(digit => (char)('۰' + (digit - '0'))))}";
+
     /// <summary>The name key of a row key.</summary>
     public static string NameKey(string rowKey)
     {

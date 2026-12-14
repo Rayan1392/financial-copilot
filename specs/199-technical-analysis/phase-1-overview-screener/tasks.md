@@ -66,10 +66,11 @@ Status: **Gate B approved by the owner 2026-12-14 19:42 UTC** (card «Approve wi
       counts and failures, run all, one instrument's current snapshots and rebuild; rerun of a past date waits for the backfill.
 
 ### D. Overview
-- [ ] D1. `TechnicalOverviewQuery` (rows only) and answer payload.
-- [ ] D2. Web card per `mockups/` (light, dark, phone, low coverage): three gauges with "n از m رای", engine indicators, pivots, recent crossovers, data notes (incl. halt warning), disclaimer.
+- [x] D1. `TechnicalOverviewQuery` (rows only) and answer payload. `TechnicalOverviewCard` from the current daily/weekly Close snapshots, crossings of the last 30 days and the last two bars; one Persian text (`TechnicalOverviewTextComposer`); snapshot payload now stored as `TechnicalSnapshotPayload`. Pivots shown: Classic monthly only (OQ-493).
+- [x] D2. Web card per `mockups/` (light, dark, phone, low coverage): three gauges with "n از m رای", engine indicators, pivots, recent crossovers, data notes (incl. halt warning), disclaimer. Daily/weekly switch; a gauge without the coverage rule shows no needle and keeps the vote count.
 - [ ] D3. Telegram picture via the F191 renderer (`mockups/f199-card-telegram.png`).
-- [ ] D4. Routing «تحلیل/وضعیت تکنیکال X» → overview behind `TechnicalAnalysis__OverviewEnabled` (OQ-479); off = today.
+- [x] D4. Routing «تحلیل/وضعیت تکنیکال X» → overview behind `TechnicalAnalysis__OverviewEnabled` (OQ-479); off = today. Gate-routed capability `technical_overview`, 1 credit (OQ-478); compose `TECHNICAL_OVERVIEW_ENABLED` (default false).
+- [~] D5. Left for later: the «آخرین» basis switch and the live-price line of the mockup (snapshots hold Close only), snapshot backfill for past dates.
 
 ### E. Guide
 - [ ] E1. Public guide page (method, labels, coverage rule, limits, disclaimer); link from every surface.

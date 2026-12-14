@@ -308,6 +308,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Feature 199 phase 1 D4: the technical overview is behind TechnicalAnalysis:OverviewEnabled, off by default.
+            if (route == CapabilityExecutionRoutes.TechnicalOverview)
+            {
+                Assert.Equal(ChatCapabilityAvailability.TechnicalOverviewUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.TechnicalOverviewUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             // Feature 190: the all-green ranking is behind GreenValuationRanking:Enabled, off by default in both modes.
             if (route == CapabilityExecutionRoutes.GreenValuationRanking)
             {

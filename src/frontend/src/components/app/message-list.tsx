@@ -67,6 +67,7 @@ import {
   ImeSalesPreviewCard,
 } from "@/components/app/ime-sales-preview-card";
 import { withoutImeMonthlyLines } from "@/lib/chat/ime-sales-preview";
+import { TechnicalOverviewCard } from "@/components/app/technical-overview-card";
 import { FundCategoryListCard } from "@/components/app/fund-category-list-card";
 import type { GreenValueView } from "@/lib/chat/green-value-buyers";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
@@ -362,6 +363,8 @@ function AssistantBlock({
   const greenRankingImage = greenRanking ? greenValuationRankingPicture(greenRanking) : undefined;
   // Feature 205 Slice C: the commodity-exchange card replaces its text on screen; the shared text stays the answer.
   const imeSalesPreview = block.imeSalesPreview ?? null;
+  // Feature 199 phase 1 D2: the technical overview card replaces its text on screen; the shared text stays the answer.
+  const technicalOverview = block.technicalOverview ?? null;
   // Feature 187: the fund category list replaces its text on screen; the picture shows the first page.
   const fundCategoryList = block.fundCategoryList ?? null;
   const fundCategoryImage = fundCategoryList
@@ -415,6 +418,7 @@ function AssistantBlock({
     !greenValueBuyers &&
     !greenRanking &&
     !imeSalesPreview &&
+    !technicalOverview &&
     !fundCategoryList;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
@@ -502,6 +506,7 @@ function AssistantBlock({
           greenValueBuyers ||
           greenRanking ||
           imeSalesPreview ||
+          technicalOverview ||
           fundCategoryList) && (
           <div className="space-y-1">
             {showsMarkdown && (
@@ -568,6 +573,7 @@ function AssistantBlock({
               />
             )}
             {imeSalesPreview && <ImeSalesPreviewCard data={imeSalesPreview} />}
+            {technicalOverview && <TechnicalOverviewCard data={technicalOverview} />}
             {fundCategoryList && (
               <FundCategoryListCard
                 data={fundCategoryList}

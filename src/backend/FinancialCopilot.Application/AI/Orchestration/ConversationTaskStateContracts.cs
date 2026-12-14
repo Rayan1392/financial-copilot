@@ -1585,6 +1585,9 @@ public sealed class ConversationDialogueGate(
         ConversationTaskStateScope scope,
         CancellationToken cancellationToken)
     {
+        if (await TryInterpretTechnicalOverviewAsync(request, scope, cancellationToken) is { } overview)
+            return overview;
+
         if (!_scope.IsActive || capabilityRegistry is null || capabilityAvailability is null ||
             capabilityAvailability.Provider != FinancialDataChatProvider.NoavaranAmin ||
             request.Context?.InsightEventId is not null)
@@ -1621,6 +1624,42 @@ public sealed class ConversationDialogueGate(
         return technical
             ? UnavailableTopicCatalog.BuildTechnicalAnalysisInterpretation(request.Message, resolved.Entity.DisplaySymbol, capabilityRegistry.Version)
             : UnavailableTopicCatalog.BuildAnalysisRequestInterpretation(request.Message, resolved.Entity.DisplaySymbol, capabilityRegistry.Version);
+    }
+
+    /// <summary>
+    /// Feature 199 phase 1 D4 (OQ-479, V2): while <c>TechnicalAnalysis:OverviewEnabled</c> is on, a technical-analysis
+    /// question («تحلیل/وضعیت تکنیکال X», «تکنیکال X», «پیوت X») about one resolved symbol answers with the overview card,
+    /// for every base provider, before comprehensive analysis (BUG-020) and the unavailable-topic reply. Off, or without
+    /// exactly one symbol, or during a pending question, nothing changes.
+    /// </summary>
+    private async Task<QueryInterpretation?> TryInterpretTechnicalOverviewAsync(
+        AiQueryRequest request,
+        ConversationTaskStateScope scope,
+        CancellationToken cancellationToken)
+    {
+        if (!_scope.IsActive || capabilityRegistry is null || capabilityAvailability is null ||
+            request.Context?.InsightEventId is not null ||
+            UnavailableTopicCatalog.Match(request.Message)?.ReasonCode != UnavailableTopicCatalog.TechnicalAnalysisReasonCode ||
+            !capabilityAvailability.EvaluateForV2(CapabilityExecutionRoutes.TechnicalOverview, TechnicalOverviewCapability.Code).IsAvailable)
+            return null;
+
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        if (active?.PendingAction is not null)
+            return null;
+
+        EntityResolutionResult entity;
+        try
+        {
+            entity = await ResolveTopicCompanyAsync(request.Message, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return null;
+        }
+
+        return entity is EntityResolutionResult.Resolved resolved
+            ? TechnicalOverviewCapability.BuildInterpretation(request.Message, resolved.Entity.DisplaySymbol, capabilityRegistry.Version)
+            : null;
     }
 
     /// <summary>
@@ -1887,7 +1926,8 @@ public sealed class ConversationDialogueGate(
         GreenValueMajorHolderBuyersCapability.Code,
         FundCategoryListCapability.Code,
         GreenValuationRankingCapability.Code,
-        ImeSalesPreviewCapability.Code
+        ImeSalesPreviewCapability.Code,
+        TechnicalOverviewCapability.Code
     };
 
     private static bool IsRecordedAsRouted(string? capability) =>

@@ -2318,6 +2318,10 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Engine.ITechnicalSnapshotRunner,
             FinancialCopilot.Infrastructure.Financial.Technical.TechnicalSnapshotRunner>();
+        // Feature 199 phase 1 (D1) — the overview card reads stored snapshots, crossings and the newest bars only.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalInstrumentLookup,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalInstrumentLookup>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>();
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>

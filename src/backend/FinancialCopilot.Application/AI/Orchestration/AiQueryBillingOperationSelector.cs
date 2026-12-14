@@ -49,6 +49,8 @@ public static class AiQueryBillingOperationSelector
                 GreenValuationRankingCapability.Code => DefaultOperationCode,
                 // Feature 205 Slice C (OQ-529): the price of the monthly sales answer, 2 credits; no sale is free.
                 ImeSalesPreviewCapability.Code => MonthlySalesTrendOperationCode,
+                // Feature 199 phase 1 (OQ-478): one credit for the overview card.
+                TechnicalOverviewCapability.Code => DefaultOperationCode,
                 _ => DefaultOperationCode
             };
         }

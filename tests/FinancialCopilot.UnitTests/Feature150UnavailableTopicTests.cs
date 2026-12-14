@@ -116,6 +116,47 @@ public sealed class Feature150UnavailableTopicTests
 
     // ---- 5.1 gate ----
 
+    /// <summary>Feature 199 phase 1 D4 (OQ-479): with TechnicalAnalysis:OverviewEnabled on, a technical question about one
+    /// share answers with the overview card instead of the refusal; valuation and advice keep the refusal.</summary>
+    [Theory]
+    [InlineData("تکنیکال کگهر")]
+    [InlineData("تحلیل تکنیکال کگل")]
+    [InlineData("پیوت های کاما را نشان بده")]
+    public async Task Gate_TechnicalQuestion_WithTheOverviewOn_RoutesToTheOverviewCard(string message)
+    {
+        var on = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty, technicalOverviewEnabled: true);
+
+        var run = await PrepareAsync(message, availability: on);
+
+        var frame = run.Result.Request.SemanticFrame;
+        Assert.Equal(TechnicalOverviewCapability.Code, frame?.CapabilityCode);
+        Assert.Equal(0, run.Provider.Calls);
+        Assert.Equal("کگل", Assert.Single(frame!.Slots).Value);
+    }
+
+    [Theory]
+    [InlineData("قیمت تعادلی فپنتا", Valuation)]
+    [InlineData("فاذر ارزش خرید داره؟", Advice)]
+    public async Task Gate_OtherTopics_WithTheOverviewOn_KeepTheRefusal(string message, string reasonCode)
+    {
+        var on = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty, technicalOverviewEnabled: true);
+
+        var frame = (await PrepareAsync(message, availability: on)).Result.Request.SemanticFrame;
+
+        Assert.Equal(TopicCode, frame?.CapabilityCode);
+        Assert.Equal(reasonCode, UnavailableTopicCatalog.Match(frame!.Interpretation.OriginalText)?.ReasonCode);
+    }
+
+    [Fact]
+    public async Task Gate_TechnicalQuestion_WithTheOverviewOn_DuringAPendingQuestion_KeepsTodayRoute()
+    {
+        var on = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty, technicalOverviewEnabled: true);
+
+        var run = await PrepareAsync("تکنیکال کگهر", availability: on, pending: true);
+
+        Assert.NotEqual(TechnicalOverviewCapability.Code, run.Result.Request.SemanticFrame?.CapabilityCode);
+    }
+
     [Theory]
     [InlineData("تکنیکال کگهر", Technical)]
     [InlineData("پیوت های کاما را نشان بده", Technical)]

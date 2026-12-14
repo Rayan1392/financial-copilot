@@ -1,7 +1,9 @@
 using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.Engine;
+using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.FinancialData.Technical.Identity;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
@@ -122,6 +124,107 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
             options.ToSettings().CrossConfirmation.MinimumGapPercent));
         Assert.False(new TechnicalSnapshotsOptions { GaugeCoverageShare = 1.5 }.IsValid);
         Assert.False(new TechnicalSnapshotsOptions { MaxBars = 100 }.IsValid);
+    }
+
+    /// <summary>Phase 1 D1: the card is assembled from stored rows only (snapshots, crossings, the last two bars).</summary>
+    [Fact]
+    public async Task Overview_card_reads_the_stored_snapshots_and_crossings()
+    {
+        var bars = Wave(300);
+        var store = new EfCoreTechnicalSnapshotStore(_db);
+        var (snapshots, _) = TechnicalSnapshotBuilder.Build(await Input(bars), true, 0, new TechnicalSnapshotSettings());
+        await SaveAll(store, snapshots);
+        var last = bars[^1].TradingDate;
+        await store.SaveSignalsAsync(Code,
+        [
+            new TechnicalSignal(Code, TechnicalTimeframe.Daily, PriceBasis.Close, "PRICE_X_SMA50", CrossDirection.Up, last.AddDays(-3), last, false, 1.2),
+            new TechnicalSignal(Code, TechnicalTimeframe.Daily, PriceBasis.Close, "SMA50_X_SMA200", CrossDirection.Down, last.AddDays(-90), null, false, 0.1)
+        ], Now, CancellationToken.None);
+        var query = new TechnicalOverviewQuery(new Lookup(), store, new OneBars(bars), new FixedTime(Now));
+
+        var result = await query.GetAsync("فولاد", CancellationToken.None);
+
+        Assert.Equal(TechnicalOverviewStatus.Ready, result.Status);
+        var card = result.Card!;
+        Assert.Equal((last, "Close", bars[^1].Close), (card.TradingDate, card.Basis, card.Close));
+        Assert.Equal(Math.Round((bars[^1].Close / bars[^2].Close - 1) * 100, 2), card.ChangePercent);
+        Assert.Equal(["Daily", "Weekly"], card.Timeframes.Select(frame => frame.Timeframe));
+        var daily = card.Timeframes[0];
+        Assert.True(daily.Summary.ShowNeedle);
+        Assert.Equal(daily.Summary.Present, daily.Summary.Negative + daily.Summary.Neutral + daily.Summary.Positive);
+        Assert.Equal(["ATR_PERCENT", "MFI", "OBV_SLOPE20", "BB_BANDWIDTH", "RVOL", "SUPERTREND"], daily.Indicators.Select(indicator => indicator.Code));
+        var pivots = Assert.Single(card.Pivots);
+        Assert.Equal(("Classic", "Monthly"), (pivots.Kind, pivots.Period));
+        Assert.Equal(["S3", "S2", "S1", "P", "R1", "R2", "R3"], pivots.Levels.Select(level => level.Name));
+        // Only crossings of the last 30 days; the 90-day-old one stays out.
+        var crossing = Assert.Single(card.RecentCrossings);
+        Assert.Equal(("PRICE_X_SMA50", "Confirmed"), (crossing.SignalType, crossing.State));
+        Assert.DoesNotContain(card.Notes, note => note.Code is "ineligible" or "halt");
+        Assert.Equal(TechnicalOverviewQuery.Disclaimer, card.Disclaimer);
+
+        var text = TechnicalOverviewTextComposer.Compose(card);
+        Assert.StartsWith("خلاصهٔ تکنیکال فولاد (فولاد مبارکه اصفهان) — ", text);
+        Assert.Contains("نوسانگرها: ", text);
+        Assert.Contains("سطوح پیوت ماهانه (کلاسیک):", text);
+        Assert.Contains("عبور قیمت از میانگین ساده ۵۰ به بالا (روزانه)", text);
+        Assert.EndsWith(TechnicalOverviewQuery.Disclaimer, text);
+    }
+
+    [Fact]
+    public async Task Overview_without_a_symbol_or_a_snapshot_says_so()
+    {
+        var store = new EfCoreTechnicalSnapshotStore(_db);
+        var query = new TechnicalOverviewQuery(new Lookup(), store, new OneBars([]), new FixedTime(Now));
+
+        Assert.Equal(TechnicalOverviewStatus.UnknownSymbol, (await query.GetAsync("ناشناخته", CancellationToken.None)).Status);
+        Assert.Equal(TechnicalOverviewStatus.NoSnapshot, (await query.GetAsync("فولاد", CancellationToken.None)).Status);
+    }
+
+    [Fact]
+    public void Overview_text_shows_no_label_without_a_needle_and_keeps_the_vote_count()
+    {
+        var gauge = new TechnicalOverviewGauge(null, null, false, 5, 11, 1, 2, 2);
+        var frame = new TechnicalOverviewTimeframe("Weekly", new DateOnly(2026, 12, 9), gauge, gauge, gauge, [], [], null);
+        var card = new TechnicalOverviewCard("فولاد", "فولاد", Code, new DateOnly(2026, 12, 9), "Close", null, null, [frame], [], [],
+            [new TechnicalOverviewNote("low-coverage", "یادداشت")], true, 0, "199.1.0", "v", TechnicalOverviewQuery.Disclaimer);
+
+        var text = TechnicalOverviewTextComposer.Compose(card);
+
+        Assert.Contains("هفتگی:", text);
+        Assert.Contains("جمع‌بندی: بدون جمع‌بندی (رأی کافی نیست) — ۲ مثبت، ۲ خنثی، ۱ منفی؛ ۵ از ۱۱ رأی", text);
+        Assert.Contains("۱۴۰۵/۰۹/۱۸", text);
+        Assert.Contains("⚠️ یادداشت", text);
+    }
+
+    /// <summary>Phase 1 D4: behind TechnicalAnalysis:OverviewEnabled (off by default), gate-routed, one credit (OQ-478).</summary>
+    [Fact]
+    public void Overview_capability_is_switched_gate_routed_and_billed_as_one_credit()
+    {
+        var off = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty);
+        var on = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty, technicalOverviewEnabled: true);
+        Assert.False(off.EvaluateForV2(CapabilityExecutionRoutes.TechnicalOverview, TechnicalOverviewCapability.Code).IsAvailable);
+        Assert.True(on.EvaluateForV2(CapabilityExecutionRoutes.TechnicalOverview, TechnicalOverviewCapability.Code).IsAvailable);
+
+        var definition = new ConversationalCapabilityRegistry(InitialConversationalCapabilityCatalog.Create()).Find(TechnicalOverviewCapability.Code)!;
+        Assert.True(definition.GateRoutedOnly);
+        Assert.Equal(CapabilityExecutionRoutes.TechnicalOverview, definition.ExecutionRoute);
+        Assert.Equal(AiQueryBillingOperationSelector.DefaultOperationCode,
+            AiQueryBillingOperationSelector.Select(TechnicalOverviewCapability.Code, "تحلیل تکنیکال فولاد"));
+
+        var interpretation = TechnicalOverviewCapability.BuildInterpretation("تحلیل تکنیکال فولاد", "فولاد", 1);
+        Assert.Equal(TechnicalOverviewCapability.Code, interpretation.CapabilityCandidates.Single().CapabilityCode);
+        Assert.Equal("فولاد", interpretation.EntityMentions.Single().Text);
+    }
+
+    private sealed class Lookup : ITechnicalInstrumentLookup
+    {
+        public Task<TechnicalInstrumentRef?> FindAsync(string symbol, CancellationToken cancellationToken) =>
+            Task.FromResult(symbol == "فولاد" ? new TechnicalInstrumentRef(Code, "فولاد", "فولاد مبارکه اصفهان") : null);
+    }
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private static async Task<List<SnapshotWriteOutcome>> SaveAll(ITechnicalSnapshotStore store, IReadOnlyList<TechnicalSnapshot> snapshots)

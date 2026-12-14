@@ -225,6 +225,8 @@ services:
         ImeTrades__ExportEnabled: ${IME_TRADES_EXPORT_ENABLED:-true}
         # Feature 205 Slice C: the chat answer «فروش X در بورس کالا» (2 credits) and the row under the monthly sales answer; off by default.
         ImeSalesPreview__Enabled: ${IME_SALES_PREVIEW_ENABLED:-false}
+        # Feature 199 phase 1: the technical overview card «تحلیل تکنیکال X» (1 credit); off by default.
+        TechnicalAnalysis__OverviewEnabled: ${TECHNICAL_OVERVIEW_ENABLED:-false}
         # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
         ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}
         # Feature 168: option comparison answers. Off until an operator turns the switch on. The

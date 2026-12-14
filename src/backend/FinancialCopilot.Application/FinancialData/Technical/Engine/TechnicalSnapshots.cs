@@ -122,6 +122,9 @@ public interface ITechnicalSnapshotStore
 
     /// <summary>Current snapshot rows of an instrument (newest date first), as stored JSON for the admin view.</summary>
     Task<IReadOnlyList<StoredTechnicalSnapshotView>> ListCurrentAsync(long insCode, int take, CancellationToken cancellationToken);
+
+    /// <summary>Current crossing rows of an instrument that occurred on or after <paramref name="since"/>, newest first.</summary>
+    Task<IReadOnlyList<TechnicalSignal>> ListSignalsAsync(long insCode, DateOnly since, CancellationToken cancellationToken);
 }
 
 public sealed record TechnicalSnapshotRunCounts(int Written, int Unchanged, int NoBars, int Failed, int SignalsWritten, IReadOnlyList<string> Failures);

@@ -57,6 +57,8 @@ public static class MajorShareholdersCardBuilder
                 set.Left));
         }
 
+        var holders = HolderRows(newest.Holdings);
+        (holders, sets) = NumberIndividuals(holders, sets);
         var asked = ShareholdingWindows.Code(request.Window);
         var total = newest.Holdings.Sum(holding => holding.Percent);
         var oldestDay = snapshotDays.Min();
@@ -71,9 +73,41 @@ public static class MajorShareholdersCardBuilder
                 ? Day(oldest)
                 : new MajorShareholdersDay(oldestDay, FiscalCalendarPolicy.ToJalali(oldestDay), false),
             new MajorShareholdersTotals(newest.Holdings.Count, total, Math.Max(0m, 100m - total)),
-            HolderRows(newest.Holdings),
+            holders,
             sets,
             dates.ChangedOnLatestSession ? null : ToDay(dates.ListSince));
+    }
+
+    /// <summary>
+    /// BUG-149 (owner, 2026-12-14): when the card shows more than one «شخص حقیقی» (in the current list, or one that left
+    /// beside one that stays), each is numbered (<see cref="HolderRowKeys.NumberedIndividual"/>); the same person has the
+    /// same number in the holder list and in every window.
+    /// </summary>
+    private static (MajorShareholdersHolder[] Holders, List<MajorShareholdersChangeSet> Sets) NumberIndividuals(
+        MajorShareholdersHolder[] holders, List<MajorShareholdersChangeSet> sets)
+    {
+        var current = holders.Count(holder => ShareholderName.IsUnnamedIndividual(holder.Key));
+        var mostLeft = sets.Select(set => set.Items.Count(item => item.Kind == "left" && ShareholderName.IsUnnamedIndividual(item.Key)))
+            .DefaultIfEmpty(0).Max();
+        if (current + mostLeft < 2) return (holders, sets);
+
+        string Name(string key, string name) => HolderRowKeys.CurrentRank(key) is { } rank ? HolderRowKeys.NumberedIndividual(name, rank) : name;
+        var numberedHolders = holders.Select(holder => holder with { Name = Name(holder.Key, holder.Name) }).ToArray();
+        var numberedSets = sets.Select(set =>
+        {
+            var left = current;
+            var items = set.Items.Select(item => !ShareholderName.IsUnnamedIndividual(item.Key)
+                    ? item
+                    : item with
+                    {
+                        Name = HolderRowKeys.CurrentRank(item.Key) is { } rank
+                            ? HolderRowKeys.NumberedIndividual(item.Name, rank)
+                            : HolderRowKeys.NumberedIndividual(item.Name, ++left)
+                    })
+                .ToArray();
+            return set with { Items = items };
+        }).ToList();
+        return (numberedHolders, numberedSets);
     }
 
     /// <summary>BUG-149: one row per holder; each «شخص حقیقی» row keyed as its change is (<see cref="HolderRowKeys"/>).</summary>

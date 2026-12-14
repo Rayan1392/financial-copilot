@@ -153,3 +153,6 @@ Ideas and deferred work that are not yet a spec.
 - Feature 205: IME backfill before 1400/01 (source has data from 1387/06/02).
 - Feature 205: other IME data sets (export ring, certificates of deposit, futures/options).
 - BUG-151 follow-up: trade verbs («بگیرم»، «بخرم») as leftover words in non-option fixed rules (monthly, quarterly, gauges); use `OptionTradeVerbs` or a shared verb table if prod logs show it.
+- Feature 206: list market ETFs that have no fund record in Sapio yet on «نگاشت صندوق‌ها» (OQ-532).
+- Feature 206: show which automatic rule (exact name, fund unit, bond numbers, rights) matched a portfolio name, by running the resolver for the page.
+- Feature 206: bulk actions on «اقلام پرتفوی صندوق‌ها» (select many names → one decision).

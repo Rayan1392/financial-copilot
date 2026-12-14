@@ -16,9 +16,9 @@ public sealed class EfCoreFundSymbolBackfillStore(FinancialProviderDbContext db)
     private const string Provider = FundMonthlyDisclosureProfile.ProviderName;
 
     /// <summary>The Postgres advisory lock key of the apply step; a fixed number owned by this job.</summary>
-    private const long LockKey = 0x0F_0179_B0_00;
+    internal const long LockKey = 0x0F_0179_B0_00;
 
-    private static readonly TimeSpan ApplyCommandTimeout = TimeSpan.FromSeconds(120);
+    internal static readonly TimeSpan ApplyCommandTimeout = TimeSpan.FromSeconds(120);
 
     public async Task<IReadOnlyList<FundBackfillName>> GetUnresolvedNamesAsync(CancellationToken cancellationToken)
     {

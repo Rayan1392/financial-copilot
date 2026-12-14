@@ -39,7 +39,7 @@ public static class BarFlagRules
         if (!bar.HasOhlc)
             defects |= BarDefectFlags.MissingOhlc;
         else if (bar.Close > bar.High || bar.Close < bar.Low)
-            defects |= BarDefectFlags.CloseOutsideRange;
+            facts |= BarFactFlags.CloseOutsideDayRange;
         if (bar.Last is null)
             defects |= BarDefectFlags.MissingLast;
 

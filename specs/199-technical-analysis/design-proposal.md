@@ -131,7 +131,7 @@ kinds:
 
 - **Fact flags** (describe the market, never reduce validity): `limit-close`, `queue-evidence`, `post-halt`,
   `below-base-volume` (affects only how close was formed, see below), `zero-trade-day`.
-- **Defect flags** (missing or suspect data): `missing-ohlc`, `missing-last`, `close-outside-range`,
+- **Defect flags** (missing or suspect data): `missing-ohlc`, `missing-last`, ~~`close-outside-range`~~ (a fact flag `close-outside-day-range` since 2026-12-14: TSE's closing-price rule on low volume),
   `volume-unadjusted`, `provisional-adjustment`, `limit-unknown`.
 
 Each indicator, signal and detector declares the **fields it needs** and therefore the **defects that invalidate it**:
@@ -139,7 +139,7 @@ Each indicator, signal and detector declares the **fields it needs** and therefo
 | Consumer | Needs | Invalidated by defects in its window |
 |---|---|---|
 | SMA, EMA, Hull, MACD, Momentum, RSI, Stoch RSI, price×MA crosses | close (basis) | `provisional-adjustment` crossing the window; missing close |
-| Stochastic, CCI, Williams %R, ADX, AO, BBP, UO, ATR, Supertrend, Ichimoku, pivots | high, low, close | `missing-ohlc`, `close-outside-range` (above the indicator's own tolerance), `provisional-adjustment` |
+| Stochastic, CCI, Williams %R, ADX, AO, BBP, UO, ATR, Supertrend, Ichimoku, pivots | high, low, close | `missing-ohlc` (above the indicator's own tolerance), `provisional-adjustment` |
 | VWMA, MFI, OBV, RVOL, volume confirmations | volume (+ H/L/C for MFI) | `volume-unadjusted`, plus the H/L defects for MFI |
 | Swings, lines, zones, patterns | high, low, close | `missing-ohlc` near a swing, `provisional-adjustment`, series split at long halts |
 | Breakout confirmed on last price | last | `missing-last` on the confirmation day |

@@ -9,7 +9,7 @@ Status: **Gate B approved by the owner 2026-12-14 19:42 UTC** (card «Approve wi
 ## Before Starting
 
 - [x] Gate B approval recorded on this line by the owner (2026-12-14 19:42 UTC, card; recommendations accepted).
-- [ ] Phase 0 done: B11 universe classification, C3 coverage report reviewed, OQ-493 answered (weekly, votes, indices).
+- [x] Phase 0 done: B11 universe classification, C3 coverage report reviewed, OQ-493 answered (weekly, votes, indices). (2026-12-14: daily + weekly all classes, monthly pivots, indices later; close outside the day's range is a fact flag.)
 - [x] Owner answers: OQ-473, OQ-478, OQ-479, OQ-481, OQ-487, OQ-488, OQ-491, OQ-492 (Gate B card, recommendations).
 - [x] Joint plan with Feature 204 phase 3 for slice F agreed (one contract change), 2026-12-14.
 

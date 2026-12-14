@@ -53,7 +53,7 @@ coverage C1–C3), 007/008 scanner parser and executor, 094 ready filters, 033 f
   known for history; `limit-close` stays a fact flag (never invalidates).
 - **Base volume (OQ-486):** latest value only; `below-base-volume` is a fact note, not a vote input.
 - **Order book (B8):** deferred; no «صف» claims in phase 1.
-- **Coverage (C3, OQ-493):** *(pending, report after the 2026-12-14 nightly build)*.
+- **Coverage (C3, OQ-493, owner 2026-12-14):** prod report 22:35 Tehran: eligible shares 724 (daily needle rule 98%, weekly 89%), equity funds 156 (94%/54%), commodity funds 36 (94%/42%); median 26 votes. Scope: daily and weekly for every analysed class, monthly pivots, indices in a later slice (no adjusted bars). «Close outside the day's range» (13% IRO1, 23% IRO7 bars, TSE closing-price rule) is a fact flag, not a defect.
 
 ## UI Mockups (for Gate B)
 

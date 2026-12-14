@@ -203,6 +203,36 @@ export function mapImeProducer(id: string, companyId: string): Promise<unknown> 
   });
 }
 
+export type ImeBulkSuggestion = { producer: ImeProducerListItem; company: ImeCompanyCandidate };
+
+export type ImeBulkMappingResult = {
+  done: number;
+  failed: number;
+  results: {
+    producerId: string;
+    outcome: string;
+    error: string | null;
+    reResolvedTrades: number;
+  }[];
+};
+
+/** The most mappings one bulk request may carry (server limit). */
+export const IME_BULK_MAPPING_LIMIT = 100;
+
+export function listImeBulkSuggestions(): Promise<ImeBulkSuggestion[]> {
+  return financialCopilotApi<ImeBulkSuggestion[]>(`${base}/bulk-suggestions?limit=500`);
+}
+
+export function bulkMapImeProducers(
+  items: { producerId: string; companyId: string }[],
+): Promise<ImeBulkMappingResult> {
+  return financialCopilotApi<ImeBulkMappingResult>(`${base}/bulk-mapping`, {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ items }),
+  });
+}
+
 export function disableImeMapping(id: string): Promise<unknown> {
   return financialCopilotApi(`${base}/producers/${encodeURIComponent(id)}/mapping`, {
     method: "DELETE",

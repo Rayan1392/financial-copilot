@@ -57,6 +57,26 @@ public sealed class ImeProducerAdministration(
         return await SaveAndReResolveAsync(producer, now, cancellationToken);
     }
 
+    /// <summary>The most mappings one bulk confirmation may carry.</summary>
+    public const int MaxBulkMappings = 100;
+
+    /// <summary>
+    /// Confirms several mappings an administrator ticked; each is a normal manual mapping (same checks, same history,
+    /// same actor), applied one by one so one refused row does not stop the others.
+    /// </summary>
+    public async Task<IReadOnlyList<(Guid ProducerId, ImeAdminResult Result)>> MapManyAsync(
+        IReadOnlyList<(Guid ProducerId, Guid CompanyId)> mappings, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(mappings);
+        if (mappings.Count > MaxBulkMappings)
+            throw new ArgumentException($"At most {MaxBulkMappings} mappings per request.", nameof(mappings));
+
+        var results = new List<(Guid, ImeAdminResult)>(mappings.Count);
+        foreach (var (producerId, companyId) in mappings.DistinctBy(mapping => mapping.ProducerId))
+            results.Add((producerId, await MapAsync(producerId, companyId, actor, cancellationToken)));
+        return results;
+    }
+
     public async Task<ImeAdminResult> DisableMappingAsync(Guid producerId, string actor, CancellationToken cancellationToken)
     {
         var producer = await producers.GetAsync(producerId, cancellationToken);

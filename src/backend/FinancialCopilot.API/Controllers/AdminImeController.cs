@@ -123,6 +123,38 @@ public sealed class AdminImeController(
         return ToAction(result);
     }
 
+    /// <summary>Unmapped producers with exactly one suggested company row, for the bulk confirmation list.</summary>
+    [HttpGet("bulk-suggestions")]
+    public async Task<ActionResult> BulkSuggestions([FromQuery] int limit = 200, CancellationToken cancellationToken = default) =>
+        new JsonResult(await queries.BulkSuggestionsAsync(limit, cancellationToken), ResponseJson);
+
+    /// <summary>Confirms the ticked suggestions as manual mappings (at most 100); returns one outcome per producer.</summary>
+    [HttpPost("bulk-mapping")]
+    public async Task<ActionResult> BulkMapping([FromBody] ImeBulkMappingRequestBody body, CancellationToken cancellationToken)
+    {
+        if (body.Items is not { Count: > 0 })
+            return BadRequest(new { error = "items is empty." });
+        if (body.Items.Count > ImeProducerAdministration.MaxBulkMappings)
+            return BadRequest(new { error = $"At most {ImeProducerAdministration.MaxBulkMappings} mappings per request." });
+
+        var results = await administration.MapManyAsync(body.Items.Select(item => (item.ProducerId, item.CompanyId)).ToList(), Actor, cancellationToken);
+        var done = results.Count(result => result.Result.Outcome == ImeAdminOutcome.Done);
+        logger.LogInformation("Admin {Actor} bulk-mapped IME producers: {Done} of {Count} done, {Trades} trades re-resolved.",
+            Actor, done, results.Count, results.Sum(result => result.Result.ReResolvedTrades));
+        return new JsonResult(new
+        {
+            done,
+            failed = results.Count - done,
+            results = results.Select(result => new
+            {
+                producerId = result.ProducerId,
+                outcome = result.Result.Outcome,
+                error = result.Result.Error,
+                reResolvedTrades = result.Result.ReResolvedTrades
+            })
+        }, ResponseJson);
+    }
+
     [HttpDelete("producers/{id:guid}/mapping")]
     public async Task<ActionResult> DisableMapping(Guid id, CancellationToken cancellationToken)
     {
@@ -169,6 +201,10 @@ public sealed record ImeImportRequestBody(string FromShamsi, string? ToShamsi);
 public sealed record ImeBackfillRequestBody(int? FromYearMonth);
 
 public sealed record ImeMappingRequestBody(Guid CompanyId);
+
+public sealed record ImeBulkMappingItem(Guid ProducerId, Guid CompanyId);
+
+public sealed record ImeBulkMappingRequestBody(IReadOnlyList<ImeBulkMappingItem>? Items);
 
 public sealed record ImeConflictReviewBody(
     [property: JsonConverter(typeof(JsonStringEnumConverter))] ImeConflictDecision Decision,

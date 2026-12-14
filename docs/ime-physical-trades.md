@@ -85,6 +85,8 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
 | GET | `producers?status=&search=&page=&pageSize=` | Producer list by 90-day sold value |
 | GET | `producers/{id}` | Names, products, mappings, reviews, suggestions |
 | GET | `company-candidates?q=` | Company rows to map to |
+| GET | `bulk-suggestions?limit=` | Unmapped producers whose name matches exactly one company row |
+| POST | `bulk-mapping` `{items: [{producerId, companyId}]}` | Confirm ticked suggestions (≤ 100); each is a normal manual mapping |
 | PUT/DELETE | `producers/{id}/mapping` `{companyId}` | Map / disable; re-links the producer's trades |
 | POST | `producers/{id}/conflict-review` `{decision: SameProducer|DifferentProducer, note}` | Settle a name conflict |
 | GET | `coverage` | «پوشش داده» tab |
@@ -97,6 +99,7 @@ estimate) and C (chat answer, row in the monthly sales answer, MCP tool) follow.
 3. Set `IME_TRADES_ENABLED=true` in `.env`, `docker compose up -d worker`.
 4. Start the backfill, then `IME_TRADES_BACKFILL_ENABLED=true` + `docker compose up -d worker`. About 70 months; with
    the quiet window it takes a few hours.
-5. «تولیدکنندگان»: map the largest producers first (sorted by sold value; also listed under «تولیدکنندگان پرفروش بدون
+5. «تأیید گروهی»: tick the single-suggestion rows that are right and confirm them in one step. Then
+   «تولیدکنندگان»: map the largest remaining producers first (sorted by sold value; also listed under «تولیدکنندگان پرفروش بدون
    نگاشت»). Check the company row's symbol before mapping; a code can cover several listed companies' products.
 6. No CHANGELOG line until a user-facing switch (Slice C) is on.

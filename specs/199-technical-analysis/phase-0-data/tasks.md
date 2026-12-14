@@ -65,6 +65,7 @@ the owner approves the depth.
 - [x] C2. Admin tab «پوشش داده تکنیکال» with sub-tabs «پوشش», «اجرای بک‌فیل», «پیوند نمادها»; filters; export.
   Done 2026-12-14: `/admin/data/technical` (menu «منابع داده»). «پوشش»: build button + progress, summary tiles, inner tabs «گروه‌ها» (years, O/H/L, flag badges, gauge rule daily/weekly), «رأی‌ها» (26 votes), «نمادها» (search, "only without daily gauge rule", first 300 rows), JSON export. «اجرای بک‌فیل»: run list (starting a run stays on the API). «پیوند نمادها»: status filter, rescan, confirm/reject with a note. Vitest `technical-data-page.test.tsx`.
 - [ ] C3. Produce the coverage report after the real backfill. **Checkpoint 2:** owner fixes phase-1 scope (OQ-493).
+  Prepared 2026-12-14: the report's calendar lists long closures (≥ 5 Saturday–Wednesday holidays in a row, e.g. the war closure) and weekdays without a calendar row; `coverage-summary.py` (this folder) turns the JSON into the per-class tables for the checkpoint.
 
 ## Tests
 

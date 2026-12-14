@@ -20,7 +20,73 @@ public sealed record CoverageInstrumentInfo(
 
 public readonly record struct CoverageBarRow(DateOnly TradingDate, BarFactFlags Facts, BarDefectFlags Defects);
 
-public sealed record CalendarCoverage(int WeekdaysRead, int TradingDays, int Holidays, DateOnly? FirstDay, DateOnly? LastDay);
+/// <param name="LongClosures">Runs of at least <see cref="CalendarClosures.LongClosureWeekdays"/> consecutive Saturday–Wednesday
+/// market days marked as holidays (for example the 1404–1405 war closure), so the owner can check them against the real calendar.</param>
+/// <param name="MissingWeekdays">Saturday–Wednesday dates between the first and last day that have no calendar row at all.</param>
+public sealed record CalendarCoverage(
+    int WeekdaysRead,
+    int TradingDays,
+    int Holidays,
+    DateOnly? FirstDay,
+    DateOnly? LastDay,
+    IReadOnlyList<CalendarClosure>? LongClosures = null,
+    int MissingWeekdays = 0);
+
+public sealed record CalendarClosure(DateOnly From, DateOnly To, int Weekdays);
+
+/// <summary>Feature 199 C3: long closures and gaps in the market calendar (read-only check).</summary>
+public static class CalendarClosures
+{
+    public const int LongClosureWeekdays = 5;
+
+    /// <summary>Tehran market weekdays: Saturday to Wednesday.</summary>
+    public static bool IsMarketWeekday(DateOnly date) => date.DayOfWeek is not (DayOfWeek.Thursday or DayOfWeek.Friday);
+
+    public static (IReadOnlyList<CalendarClosure> Closures, int MissingWeekdays) Find(IReadOnlyDictionary<DateOnly, bool> hasTradesByDay)
+    {
+        ArgumentNullException.ThrowIfNull(hasTradesByDay);
+        if (hasTradesByDay.Count == 0)
+            return ([], 0);
+
+        var closures = new List<CalendarClosure>();
+        var missing = 0;
+        DateOnly? runStart = null;
+        DateOnly runEnd = default;
+        var runLength = 0;
+        var last = hasTradesByDay.Keys.Max();
+        for (var day = hasTradesByDay.Keys.Min(); day <= last; day = day.AddDays(1))
+        {
+            if (!IsMarketWeekday(day))
+                continue;
+            if (!hasTradesByDay.TryGetValue(day, out var traded))
+            {
+                missing++;
+                continue;
+            }
+
+            if (!traded)
+            {
+                runStart ??= day;
+                runEnd = day;
+                runLength++;
+                continue;
+            }
+
+            Close();
+        }
+
+        Close();
+        return (closures, missing);
+
+        void Close()
+        {
+            if (runStart is { } start && runLength >= LongClosureWeekdays)
+                closures.Add(new CalendarClosure(start, runEnd, runLength));
+            runStart = null;
+            runLength = 0;
+        }
+    }
+}
 
 /// <summary>Feature 199 C1 inputs. Read-only.</summary>
 public interface ITechnicalCoverageSource

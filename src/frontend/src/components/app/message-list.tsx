@@ -62,6 +62,11 @@ import { MajorShareholdersCard } from "@/components/app/major-shareholders-card"
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
 import { GreenValueBuyersCard } from "@/components/app/green-value-buyers-card";
 import { GreenValuationRankingCard } from "@/components/app/green-valuation-ranking-card";
+import {
+  ImeMonthlyPreviewLine,
+  ImeSalesPreviewCard,
+} from "@/components/app/ime-sales-preview-card";
+import { withoutImeMonthlyLines } from "@/lib/chat/ime-sales-preview";
 import { FundCategoryListCard } from "@/components/app/fund-category-list-card";
 import type { GreenValueView } from "@/lib/chat/green-value-buyers";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
@@ -260,7 +265,10 @@ function AssistantBlock({
       ? ""
       : tableMetadataLabel && isTechnicalMonthlySalesUnitNote(block.message)
         ? ""
-        : withInlineSources(replaceProviderDisplayNames(block.message), block.sources);
+        : withInlineSources(
+            replaceProviderDisplayNames(withoutImeMonthlyLines(block.message, block)),
+            block.sources,
+          );
   const typedQuarterly = block.financialStatementTableResult?.quarterlyResult;
   const typedQuarterlyTable = isRenderableQuarterlyResult(typedQuarterly)
     ? quarterlyFinancialTableModelFromTypedResult(typedQuarterly)
@@ -352,6 +360,8 @@ function AssistantBlock({
   // Feature 190: the all-green ranking replaces its text on screen; the picture shows the page without buttons.
   const greenRanking = block.greenValuationRanking ?? null;
   const greenRankingImage = greenRanking ? greenValuationRankingPicture(greenRanking) : undefined;
+  // Feature 205 Slice C: the commodity-exchange card replaces its text on screen; the shared text stays the answer.
+  const imeSalesPreview = block.imeSalesPreview ?? null;
   // Feature 187: the fund category list replaces its text on screen; the picture shows the first page.
   const fundCategoryList = block.fundCategoryList ?? null;
   const fundCategoryImage = fundCategoryList
@@ -404,6 +414,7 @@ function AssistantBlock({
     !shareholderHoldings &&
     !greenValueBuyers &&
     !greenRanking &&
+    !imeSalesPreview &&
     !fundCategoryList;
   // Feature 125 change «comparison-answer-image-share»: an own-industry comparison leaves the app as a picture of the
   // whole answer. The picture is recognised by the parser the screen uses and has a fixed width; inside it the
@@ -490,6 +501,7 @@ function AssistantBlock({
           shareholderHoldings ||
           greenValueBuyers ||
           greenRanking ||
+          imeSalesPreview ||
           fundCategoryList) && (
           <div className="space-y-1">
             {showsMarkdown && (
@@ -555,6 +567,7 @@ function AssistantBlock({
                 }
               />
             )}
+            {imeSalesPreview && <ImeSalesPreviewCard data={imeSalesPreview} />}
             {fundCategoryList && (
               <FundCategoryListCard
                 data={fundCategoryList}
@@ -614,6 +627,10 @@ function AssistantBlock({
             data={block.monthlyActivityTrendResult}
             psVisualization={block.psVisualizationResult}
           />
+        )}
+
+        {block.monthlyActivityTrendResult && block.imeMonthlyPreview && (
+          <ImeMonthlyPreviewLine row={block.imeMonthlyPreview} />
         )}
 
         {block.monthlyProductComparisonResult && (

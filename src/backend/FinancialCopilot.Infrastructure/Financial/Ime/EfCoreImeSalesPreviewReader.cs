@@ -87,4 +87,29 @@ public sealed class EfCoreImeSalesPreviewReader(FinancialIngestionDbContext db) 
                 row => new ImeMappedCompanyView(row.Id, row.Name, row.CompanySymbol, row.ProviderName, row.ExternalCompanyId),
                 cancellationToken);
     }
+
+    public async Task<Guid?> FindCompanyAsync(string symbol, CancellationToken cancellationToken)
+    {
+        var text = symbol?.Trim() ?? string.Empty;
+        if (text.Length == 0) return null;
+        // Codal and TSETMC spell «ی» and «ک» in both the Persian and the Arabic form.
+        var persian = text.Replace('ي', 'ی').Replace('ك', 'ک');
+        var arabic = persian.Replace('ی', 'ي').Replace('ک', 'ك');
+        var variants = new[] { text, persian, arabic }.Distinct().ToList();
+
+        var ids = await db.Companies.AsNoTracking()
+            .Where(row => (row.CompanySymbol != null && variants.Contains(row.CompanySymbol)) ||
+                          (row.TseSymbol != null && variants.Contains(row.TseSymbol)))
+            .Where(row => db.ImeProducerCompanyMappings.Any(mapping => mapping.IsActive && mapping.CompanyId == row.Id))
+            .Select(row => row.Id)
+            .ToListAsync(cancellationToken);
+        if (ids.Count <= 1) return ids.Count == 0 ? null : ids[0];
+
+        var totals = await db.ImeCompanyMonthlySales.AsNoTracking()
+            .Where(row => ids.Contains(row.CompanyId))
+            .GroupBy(row => row.CompanyId)
+            .Select(group => new { CompanyId = group.Key, Value = group.Sum(row => row.ValueThousandRial) })
+            .ToListAsync(cancellationToken);
+        return totals.OrderByDescending(total => total.Value).Select(total => (Guid?)total.CompanyId).FirstOrDefault() ?? ids[0];
+    }
 }

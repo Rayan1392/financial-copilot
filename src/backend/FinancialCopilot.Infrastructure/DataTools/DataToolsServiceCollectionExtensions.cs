@@ -51,6 +51,8 @@ public static class DataToolsServiceCollectionExtensions
         services.TryAddScoped<FinancialCopilot.Application.DataTools.Codal.GetMonthlyActivityTool>();
         services.TryAddScoped<FinancialCopilot.Application.DataTools.Codal.ListFundsTool>();
         services.TryAddScoped<FinancialCopilot.Application.DataTools.Codal.ListDisclosuresTool>();
+        // Feature 205 FR-13: the commodity exchange preview (API: AddImeTrades; MCP host: AddSapioCodalReaders).
+        services.TryAddScoped<FinancialCopilot.Application.DataTools.Ime.GetImeMonthlySalesTool>();
         return services;
     }
 
@@ -172,6 +174,16 @@ public static class DataToolsServiceCollectionExtensions
             provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.FundCatalog.EfCoreFundCatalogReader>());
         services.TryAddScoped<FinancialCopilot.Application.FinancialData.FundCatalog.IGetFundCategoryListCardUseCase,
             FinancialCopilot.Application.FinancialData.FundCatalog.GetFundCategoryListCardUseCase>();
+
+        // Feature 205 FR-13: the commodity exchange preview, same thresholds section as the API (ImeSalesPreview).
+        services.TryAddSingleton(configuration.GetSection(FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions.SectionName)
+            .Get<FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions>()?.ToThresholds()
+            ?? new FinancialCopilot.Domain.Financial.Ime.ImeSalesPreviewThresholds());
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeSalesPreviewReader,
+            FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeSalesPreviewReader>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewQuery>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.Ime.IGetImeSalesPreviewCardUseCase,
+            FinancialCopilot.Application.FinancialData.Ime.GetImeSalesPreviewCardUseCase>();
         return services;
     }
 

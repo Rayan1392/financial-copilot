@@ -17,6 +17,10 @@ const getBandSampling = vi.fn();
 const startBandSampling = vi.fn();
 const listBandPeriods = vi.fn();
 const applyBandPeriods = vi.fn();
+const listSnapshotRuns = vi.fn();
+const startSnapshotRun = vi.fn();
+const getInstrumentSnapshots = vi.fn();
+const rebuildInstrumentSnapshots = vi.fn();
 
 vi.mock("@/integrations/financial-copilot/technical-data-admin-client", () => ({
   getTechnicalCoverage: (include: boolean) => getTechnicalCoverage(include),
@@ -31,6 +35,10 @@ vi.mock("@/integrations/financial-copilot/technical-data-admin-client", () => ({
   startBandSampling: () => startBandSampling(),
   listBandPeriods: () => listBandPeriods(),
   applyBandPeriods: (markets?: string[]) => applyBandPeriods(markets),
+  listSnapshotRuns: () => listSnapshotRuns(),
+  startSnapshotRun: () => startSnapshotRun(),
+  getInstrumentSnapshots: (code: string) => getInstrumentSnapshots(code),
+  rebuildInstrumentSnapshots: (code: string) => rebuildInstrumentSnapshots(code),
 }));
 
 const { TechnicalDataPage } = await import("../technical-data-page");
@@ -330,5 +338,69 @@ describe("InsCode links tab", () => {
     fireEvent.change(screen.getByLabelText("یادداشت وتجارت"), { target: { value: "checked" } });
     fireEvent.click(screen.getByRole("button", { name: /تأیید/ }));
     await waitFor(() => expect(decideInsCodeLink).toHaveBeenCalledWith("l1", true, "checked"));
+  });
+});
+
+describe("Snapshots tab", () => {
+  it("lists runs, starts one, and shows an instrument's gauges with the halt warning", async () => {
+    getTechnicalCoverage.mockResolvedValue(null);
+    listSnapshotRuns.mockResolvedValue({
+      running: false,
+      runs: [
+        {
+          id: "r1",
+          asOf: "2026-12-14",
+          trigger: "nightly",
+          status: "Completed",
+          instruments: 1038,
+          written: 1000,
+          unchanged: 30,
+          noBars: 6,
+          failed: 2,
+          signalsWritten: 412,
+          startedAt: "2026-12-14T18:00:00Z",
+          finishedAt: "2026-12-14T18:20:00Z",
+          error: null,
+          failures: [],
+        },
+      ],
+    });
+    startSnapshotRun.mockResolvedValue({});
+    getInstrumentSnapshots.mockResolvedValue([
+      {
+        tradingDate: "2026-12-14",
+        timeframe: "Daily",
+        basis: "Close",
+        algorithmVersion: "199.1.0",
+        dataVersion: "abc",
+        generation: 1,
+        summary: 0.6,
+        summaryLabel: "StrongPositive",
+        summaryNeedle: true,
+        oscillatorsPresent: 11,
+        oscillatorsApplicable: 11,
+        movingAveragesPresent: 15,
+        movingAveragesApplicable: 15,
+        eligible: true,
+        haltMarketDays: 7,
+        createdAt: "2026-12-14T18:01:00Z",
+        payload: {},
+      },
+    ]);
+    render(<TechnicalDataPage />);
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "اسنپ‌شات‌ها" }));
+    fireEvent.click(screen.getByRole("tab", { name: "اسنپ‌شات‌ها" }));
+    expect(await screen.findByText("شبانه")).toBeInTheDocument();
+    expect(screen.getByText("۱٬۰۰۰ / ۳۰ / ۶ / ۲")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /اجرای همه/ }));
+    await waitFor(() => expect(startSnapshotRun).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(screen.getByLabelText("InsCode"), { target: { value: "4634 8559193224090" } });
+    fireEvent.click(screen.getByRole("button", { name: /نمایش/ }));
+    expect(await screen.findByText("مثبت قوی")).toBeInTheDocument();
+    expect(getInstrumentSnapshots).toHaveBeenCalledWith("46348559193224090");
+    expect(screen.getByText("توقف ۷ روزه")).toBeInTheDocument();
   });
 });

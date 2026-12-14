@@ -1,5 +1,6 @@
 using FinancialCopilot.Application.FinancialData.Technical.Backfill;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
+using FinancialCopilot.Application.FinancialData.Technical.Engine;
 using FinancialCopilot.Infrastructure.Financial.Technical;
 using Microsoft.Extensions.Options;
 
@@ -8,11 +9,14 @@ namespace FinancialCopilot.Worker;
 /// <summary>
 /// Feature 199 B5: once a day at <see cref="TechnicalBarsOptions.RunAtTehran"/>, refreshes the adjusted bars of every
 /// instrument with enough stored days. Each instrument is its own scope and failure; a failed one is logged and
-/// retried the next night. Off unless <see cref="TechnicalBarsOptions.Enabled"/>.
+/// retried the next night. Off unless <see cref="TechnicalBarsOptions.Enabled"/>. When
+/// <see cref="TechnicalSnapshotsOptions.Enabled"/> is also set, the Feature 199 phase 1 snapshot run follows (C2).
 /// </summary>
 public sealed class AdjustedBarRefreshWorker(
     IServiceScopeFactory scopeFactory,
     IOptions<TechnicalBarsOptions> options,
+    IOptions<TechnicalSnapshotsOptions> snapshotOptions,
+    ITechnicalSnapshotRunner snapshots,
     TimeProvider timeProvider,
     ILogger<AdjustedBarRefreshWorker> logger) : BackgroundService
 {
@@ -37,6 +41,8 @@ public sealed class AdjustedBarRefreshWorker(
                 try
                 {
                     await RefreshAllAsync(today, stoppingToken);
+                    if (snapshotOptions.Value.Enabled)
+                        await snapshots.RunAllAsync(today, "nightly", stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {

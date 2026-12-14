@@ -23,6 +23,12 @@ import {
   listInsCodeLinks,
   scanInsCodeLinks,
   startTechnicalCoverage,
+  type TechnicalSnapshotRow,
+  type TechnicalSnapshotRun,
+  getInstrumentSnapshots,
+  listSnapshotRuns,
+  rebuildInstrumentSnapshots,
+  startSnapshotRun,
 } from "@/integrations/financial-copilot/technical-data-admin-client";
 import { type OpsTone, faNumber } from "./data-ops-labels";
 import {
@@ -34,6 +40,8 @@ import {
   FACT_LABELS,
   INELIGIBILITY_LABELS,
   LINK_STATUS,
+  RATING_LABELS,
+  SNAPSHOT_TIMEFRAME_LABELS,
   UNIVERSE_CLASS_LABELS,
   describeTechnicalDataError,
   faBillionToman,
@@ -83,6 +91,9 @@ export function TechnicalDataPage() {
           <TabsTrigger value="backfill" className={opsTabsTrigger}>
             اجرای بک‌فیل
           </TabsTrigger>
+          <TabsTrigger value="snapshots" className={opsTabsTrigger}>
+            اسنپ‌شات‌ها
+          </TabsTrigger>
           <TabsTrigger value="links" className={opsTabsTrigger}>
             پیوند نمادها
           </TabsTrigger>
@@ -98,6 +109,9 @@ export function TechnicalDataPage() {
         </TabsContent>
         <TabsContent value="backfill" className="mt-4">
           <BackfillTab />
+        </TabsContent>
+        <TabsContent value="snapshots" className="mt-4">
+          <SnapshotsTab />
         </TabsContent>
         <TabsContent value="links" className="mt-4">
           <LinksTab />
@@ -231,6 +245,20 @@ function CoverageTab() {
             />
           </div>
         )}
+        {report && (report.calendar.longClosures?.length || report.calendar.missingWeekdays) ? (
+          <Notice tone="info">
+            تعطیلی‌های طولانی تقویم بازار (۵ روز کاری یا بیشتر):{" "}
+            {(report.calendar.longClosures ?? [])
+              .map(
+                (closure) =>
+                  `${faDate(closure.from)} تا ${faDate(closure.to)} (${faNumber(closure.weekdays)} روز)`,
+              )
+              .join("، ") || "—"}
+            {report.calendar.missingWeekdays
+              ? ` · ${faNumber(report.calendar.missingWeekdays)} روز کاری بدون ردیف تقویم`
+              : ""}
+          </Notice>
+        ) : null}
       </SectionCard>
 
       {report && (
@@ -979,6 +1007,238 @@ function BackfillTab() {
         </Table>
       )}
     </SectionCard>
+  );
+}
+
+// Feature 199 phase 1 (C3): snapshot runs (nightly after the adjusted bars when TechnicalSnapshots__Enabled, or
+// started here) and one instrument's current daily/weekly snapshots with an on-demand rebuild.
+function SnapshotsTab() {
+  const [runs, setRuns] = useState<TechnicalSnapshotRun[] | null>(null);
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [insCode, setInsCode] = useState("");
+  const [rows, setRows] = useState<TechnicalSnapshotRow[] | null | undefined>(undefined);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const result = await listSnapshotRuns();
+      setRuns(result.runs);
+      setRunning(result.running);
+    } catch (caught) {
+      setError(describeTechnicalDataError(caught));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const act = async (action: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await action();
+      setMessage(done);
+      await load();
+    } catch (caught) {
+      setError(describeTechnicalDataError(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const code = insCode.trim();
+  const lookup = () => act(async () => setRows(await getInstrumentSnapshots(code)), "");
+  const rebuild = () =>
+    act(async () => {
+      await rebuildInstrumentSnapshots(code);
+      setRows(await getInstrumentSnapshots(code));
+    }, "اسنپ‌شات این نماد دوباره ساخته شد.");
+
+  return (
+    <div className="space-y-4">
+      <SectionCard
+        title="اجراهای اسنپ‌شات تکنیکال"
+        description="هر شب بعد از ساخت کندل‌های تعدیلی، برای نمادهای دامنهٔ تحلیل امتیاز گیج‌ها، شاخص‌ها، سطوح و تقاطع‌ها ذخیره می‌شود (با سوییچ TechnicalSnapshots__Enabled). ورودی بدون تغییر چیزی نمی‌نویسد."
+        flush
+        actions={
+          <>
+            <Button type="button" size="sm" variant="ghost" onClick={() => void load()}>
+              <RefreshCw aria-hidden="true" className="size-4" />
+              تازه‌سازی
+            </Button>
+            <ActionButton
+              icon={Play}
+              busy={busy || running}
+              onRun={() => void act(startSnapshotRun, "اجرای اسنپ‌شات شروع شد.")}
+            >
+              اجرای همه
+            </ActionButton>
+          </>
+        }
+      >
+        {error && (
+          <div className="p-4">
+            <ErrorText>{error}</ErrorText>
+          </div>
+        )}
+        {message && (
+          <div className="p-4">
+            <Notice tone="info">{message}</Notice>
+          </div>
+        )}
+        {runs === null && !error && (
+          <div className="p-4">
+            <LoadingBlocks count={2} />
+          </div>
+        )}
+        {runs?.length === 0 && <EmptyState icon={CandlestickChart} title="هنوز اجرایی نیست" />}
+        {runs && runs.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <OpsHead>وضعیت</OpsHead>
+                <OpsHead>تاریخ</OpsHead>
+                <OpsHead>شروع‌کننده</OpsHead>
+                <OpsHead numeric>نماد</OpsHead>
+                <OpsHead numeric>نوشته / بدون تغییر / بی‌کندل / ناموفق</OpsHead>
+                <OpsHead numeric>سیگنال</OpsHead>
+                <OpsHead>پایان</OpsHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {runs.map((run) => {
+                const status = BACKFILL_STATUS[run.status] ?? {
+                  label: run.status,
+                  tone: "neutral" as OpsTone,
+                };
+                return (
+                  <TableRow
+                    key={run.id}
+                    title={[run.error, ...run.failures].filter(Boolean).join("\n")}
+                  >
+                    <TableCell className={opsCell}>
+                      <ToneBadge tone={status.tone}>{status.label}</ToneBadge>
+                    </TableCell>
+                    <TableCell className={opsCell}>{faDate(run.asOf)}</TableCell>
+                    <TableCell className={opsCell}>
+                      {run.trigger === "nightly" ? "شبانه" : run.trigger.replace(/^admin:/, "")}
+                    </TableCell>
+                    <TableCell className={opsNumericCell}>{faNumber(run.instruments)}</TableCell>
+                    <TableCell className={opsNumericCell}>
+                      {faNumber(run.written)} / {faNumber(run.unchanged)} / {faNumber(run.noBars)} /{" "}
+                      {faNumber(run.failed)}
+                    </TableCell>
+                    <TableCell className={opsNumericCell}>{faNumber(run.signalsWritten)}</TableCell>
+                    <TableCell className={opsCell}>
+                      <DateTimeText value={run.finishedAt} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="اسنپ‌شات یک نماد"
+        description="کد InsCode نماد را وارد کنید (مثلاً فولاد 46348559193224090)."
+        flush
+        actions={
+          <div className="flex items-center gap-2">
+            <Input
+              dir="ltr"
+              inputMode="numeric"
+              className="h-8 w-52 font-mono"
+              placeholder="InsCode"
+              aria-label="InsCode"
+              value={insCode}
+              onChange={(event) => setInsCode(event.target.value.replace(/[^0-9]/g, ""))}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!code || busy}
+              onClick={() => void lookup()}
+            >
+              <Search aria-hidden="true" className="size-4" />
+              نمایش
+            </Button>
+            <ActionButton
+              icon={RefreshCw}
+              busy={busy}
+              disabled={!code}
+              onRun={() => void rebuild()}
+            >
+              ساخت دوباره
+            </ActionButton>
+          </div>
+        }
+      >
+        {rows === null && (
+          <EmptyState icon={CandlestickChart} title="برای این نماد اسنپ‌شاتی ذخیره نشده است" />
+        )}
+        {rows && rows.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <OpsHead>تاریخ</OpsHead>
+                <OpsHead>بازه</OpsHead>
+                <OpsHead>خلاصه</OpsHead>
+                <OpsHead numeric>اسیلاتورها</OpsHead>
+                <OpsHead numeric>میانگین‌ها</OpsHead>
+                <OpsHead>واجد شرایط</OpsHead>
+                <OpsHead>نسخه</OpsHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => {
+                const label = row.summaryLabel ? RATING_LABELS[row.summaryLabel] : undefined;
+                return (
+                  <TableRow key={`${row.tradingDate}-${row.timeframe}`}>
+                    <TableCell className={opsCell}>{faDate(row.tradingDate)}</TableCell>
+                    <TableCell className={opsCell}>
+                      {SNAPSHOT_TIMEFRAME_LABELS[row.timeframe] ?? row.timeframe}
+                    </TableCell>
+                    <TableCell className={opsCell}>
+                      {label && row.summaryNeedle ? (
+                        <ToneBadge tone={label.tone}>{label.label}</ToneBadge>
+                      ) : (
+                        <ToneBadge tone="neutral">پوشش ناکافی</ToneBadge>
+                      )}
+                    </TableCell>
+                    <TableCell className={opsNumericCell}>
+                      {faNumber(row.oscillatorsPresent)} از {faNumber(row.oscillatorsApplicable)}
+                    </TableCell>
+                    <TableCell className={opsNumericCell}>
+                      {faNumber(row.movingAveragesPresent)} از{" "}
+                      {faNumber(row.movingAveragesApplicable)}
+                    </TableCell>
+                    <TableCell className={opsCell}>
+                      {row.eligible ? "بله" : "خیر"}
+                      {row.haltMarketDays >= 5 && (
+                        <ToneBadge tone="warning">
+                          توقف {faNumber(row.haltMarketDays)} روزه
+                        </ToneBadge>
+                      )}
+                    </TableCell>
+                    <TableCell className={`${opsCell} font-mono`} dir="ltr">
+                      {row.algorithmVersion} · g{row.generation}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </SectionCard>
+    </div>
   );
 }
 

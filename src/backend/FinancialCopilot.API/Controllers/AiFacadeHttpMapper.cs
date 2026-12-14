@@ -93,7 +93,8 @@ public static class AiFacadeHttpMapper
              ShareholderHoldingsCard: result.ShareholderHoldingsCard,
              GreenValueBuyersCard: result.GreenValueBuyersCard,
              FundCategoryListCard: result.FundCategoryListCard,
-             GreenValuationRankingCard: result.GreenValuationRankingCard);
+             GreenValuationRankingCard: result.GreenValuationRankingCard,
+             ImeSalesPreviewCard: result.ImeSalesPreviewCard);
 
     internal static string DepthName(AnalysisDepth depth) => depth == AnalysisDepth.Simple ? "simple" : "deep";
 
@@ -386,7 +387,8 @@ public static class AiFacadeHttpMapper
                 ShareholderHoldingsCard: payload.ShareholderHoldingsCard,
                 GreenValueBuyersCard: payload.GreenValueBuyersCard,
                 FundCategoryListCard: payload.FundCategoryListCard,
-                GreenValuationRankingCard: payload.GreenValuationRankingCard);
+                GreenValuationRankingCard: payload.GreenValuationRankingCard,
+                ImeSalesPreviewCard: payload.ImeSalesPreviewCard);
 
     internal static MonthlyProductComparisonHttpResponse? MapMonthlyProductComparisonResult(MonthlyProductComparisonResponse? result)
     {
@@ -610,7 +612,8 @@ public static class AiFacadeHttpMapper
             ProviderSources.GetDisplayName(result.SourceProviderName),
             result.CalculatedAtUtc,
             result.PreviousMonthSalesAmount,
-            result.SalesAmountMomGrowthPercent);
+            result.SalesAmountMomGrowthPercent,
+            result.ImePreview);
     }
 
     internal static MonthlySalesQualityRankingHttpResponse? MapMonthlySalesQualityRankingResult(

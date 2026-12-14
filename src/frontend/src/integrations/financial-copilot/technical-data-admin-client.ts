@@ -75,6 +75,10 @@ export type TechnicalCoverageReport = {
     holidays: number;
     firstDay: string | null;
     lastDay: string | null;
+    /** Runs of ≥ 5 Saturday–Wednesday holidays (e.g. the war closure), to check against the real calendar. */
+    longClosures?: { from: string; to: string; weekdays: number }[];
+    /** Saturday–Wednesday dates with no calendar row. */
+    missingWeekdays?: number;
   };
   insCodeLinks: Record<string, number>;
   recentBackfillRuns: BackfillRun[];
@@ -336,5 +340,72 @@ export function applyBandPeriods(markets?: string[]): Promise<unknown> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ markets: markets ?? null }),
+  });
+}
+
+// Feature 199 phase 1 (C3): technical snapshot runs and one instrument's current snapshots.
+export type TechnicalSnapshotRun = {
+  id: string;
+  asOf: string;
+  trigger: string;
+  status: string;
+  instruments: number;
+  written: number;
+  unchanged: number;
+  noBars: number;
+  failed: number;
+  signalsWritten: number;
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+  failures: string[];
+};
+
+export type TechnicalSnapshotRow = {
+  tradingDate: string;
+  timeframe: "Daily" | "Weekly";
+  basis: string;
+  algorithmVersion: string;
+  dataVersion: string;
+  generation: number;
+  summary: number | null;
+  summaryLabel: string | null;
+  summaryNeedle: boolean;
+  oscillatorsPresent: number;
+  oscillatorsApplicable: number;
+  movingAveragesPresent: number;
+  movingAveragesApplicable: number;
+  eligible: boolean;
+  haltMarketDays: number;
+  createdAt: string;
+  payload: unknown;
+};
+
+export function listSnapshotRuns(): Promise<{ running: boolean; runs: TechnicalSnapshotRun[] }> {
+  return financialCopilotApi(`${base}/snapshots/runs`);
+}
+
+export function startSnapshotRun(): Promise<unknown> {
+  return financialCopilotApi(`${base}/snapshots/run`, { method: "POST" });
+}
+
+/** Null when nothing is stored for the instrument (404). */
+export async function getInstrumentSnapshots(
+  insCode: string,
+): Promise<TechnicalSnapshotRow[] | null> {
+  try {
+    return await financialCopilotApi<TechnicalSnapshotRow[]>(
+      `${base}/snapshots/${encodeURIComponent(insCode)}`,
+    );
+  } catch (error) {
+    if (error && typeof error === "object" && "status" in error && error.status === 404)
+      return null;
+    throw error;
+  }
+}
+
+export function rebuildInstrumentSnapshots(insCode: string): Promise<unknown> {
+  return financialCopilotApi(`${base}/snapshots/${encodeURIComponent(insCode)}/rebuild`, {
+    method: "POST",
   });
 }

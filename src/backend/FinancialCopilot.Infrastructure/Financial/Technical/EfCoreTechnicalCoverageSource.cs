@@ -68,12 +68,17 @@ public sealed class EfCoreTechnicalCoverageSource(FinancialIngestionDbContext db
         var days = await dbContext.MarketCalendarDays.AsNoTracking()
             .Select(row => new { row.TradingDate, row.HasTrades })
             .ToListAsync(cancellationToken);
+        var (closures, missing) = CalendarClosures.Find(days
+            .GroupBy(day => day.TradingDate)
+            .ToDictionary(group => group.Key, group => group.Any(day => day.HasTrades)));
         return new CalendarCoverage(
             days.Count,
             days.Count(day => day.HasTrades),
             days.Count(day => !day.HasTrades),
             days.Count == 0 ? null : days.Min(day => day.TradingDate),
-            days.Count == 0 ? null : days.Max(day => day.TradingDate));
+            days.Count == 0 ? null : days.Max(day => day.TradingDate),
+            closures,
+            missing);
     }
 
     public async Task<IReadOnlyDictionary<string, int>> InsCodeLinkStatusCountsAsync(CancellationToken cancellationToken) =>

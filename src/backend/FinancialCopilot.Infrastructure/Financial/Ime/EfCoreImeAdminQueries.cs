@@ -161,6 +161,29 @@ public sealed class EfCoreImeAdminQueries(
         return (await RequestViewsAsync(db.ImeImportRequests.AsNoTracking().Where(request => request.Id == id), cancellationToken)).SingleOrDefault();
     }
 
+    public async Task<IReadOnlyList<ImeBulkSuggestion>> BulkSuggestionsAsync(int limit, CancellationToken cancellationToken)
+    {
+        // A few hundred producers in all; read the unmapped ones page by page (bounded) and match them in memory.
+        const int pageSize = 200, maxPages = 10;
+        var unmapped = new List<ImeProducerListItem>();
+        for (var page = 1; page <= maxPages; page++)
+        {
+            var batch = await ListProducersAsync(new ImeProducerFilter(ImeProducerStatus.Unmapped, null, page, pageSize), cancellationToken);
+            unmapped.AddRange(batch.Items.Where(item => item.SuggestionCount == 1));
+            if (page * pageSize >= batch.Total) break;
+        }
+
+        if (unmapped.Count == 0) return [];
+        var index = ImeMappingSuggester.Index(await companies.ListWithSymbolAsync(cancellationToken));
+        return unmapped
+            .Select(item => (item, candidates: ImeMappingSuggester.Suggest([item.DisplayName], index, 2)))
+            .Where(pair => pair.candidates.Count == 1)
+            .OrderByDescending(pair => pair.item.SoldValueLast90DaysThousandRial)
+            .Take(Math.Clamp(limit, 1, 500))
+            .Select(pair => new ImeBulkSuggestion(pair.item, pair.candidates[0]))
+            .ToList();
+    }
+
     private async Task<IReadOnlyList<ImeProducerListItem>> ToItemsAsync(
         IReadOnlyList<(ImeProducerRow Producer, decimal Value, int Trades)> rows, CancellationToken cancellationToken)
     {

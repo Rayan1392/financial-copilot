@@ -1,21 +1,35 @@
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Download, Warehouse, Link2, Play, RefreshCw, Search, Square } from "lucide-react";
+import {
+  Ban,
+  CheckCheck,
+  Download,
+  Warehouse,
+  Link2,
+  Play,
+  RefreshCw,
+  Search,
+  Square,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import {
+  IME_BULK_MAPPING_LIMIT,
+  type ImeBulkSuggestion,
   type ImeCompanyCandidate,
   type ImeCoverage,
   type ImeProducerDetail,
   type ImeProducerListPage,
   type ImeProducerStatus,
+  bulkMapImeProducers,
   cancelImeBackfill,
   disableImeMapping,
   getImeCoverage,
   getImeProducer,
   importImeTrades,
+  listImeBulkSuggestions,
   listImeProducers,
   mapImeProducer,
   reviewImeConflict,
@@ -80,12 +94,18 @@ export function ImeDataPage() {
           <TabsTrigger value="producers" className={opsTabsTrigger}>
             تولیدکنندگان
           </TabsTrigger>
+          <TabsTrigger value="bulk" className={opsTabsTrigger}>
+            تأیید گروهی
+          </TabsTrigger>
           <TabsTrigger value="coverage" className={opsTabsTrigger}>
             پوشش داده
           </TabsTrigger>
         </TabsList>
         <TabsContent value="producers" className="mt-4">
           <ProducersTab />
+        </TabsContent>
+        <TabsContent value="bulk" className="mt-4">
+          <BulkTab />
         </TabsContent>
         <TabsContent value="coverage" className="mt-4">
           <CoverageTab />
@@ -579,6 +599,175 @@ function ProducerSheet({
         </>
       )}
     </DetailSheet>
+  );
+}
+
+/** Producers whose name matches exactly one company row; ticked rows become normal manual mappings. */
+function BulkTab() {
+  const [items, setItems] = useState<ImeBulkSuggestion[] | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const rows = await listImeBulkSuggestions();
+      setItems(rows);
+      setSelected(new Set());
+    } catch (caught) {
+      setError(describeTechnicalDataError(caught));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const toggle = (id: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const allSelected = !!items?.length && selected.size === items.length;
+
+  const apply = async () => {
+    if (!items) return;
+    const chosen = items
+      .filter((item) => selected.has(item.producer.id))
+      .map((item) => ({ producerId: item.producer.id, companyId: item.company.companyId }));
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    let done = 0;
+    let failed = 0;
+    let trades = 0;
+    try {
+      for (let start = 0; start < chosen.length; start += IME_BULK_MAPPING_LIMIT) {
+        const result = await bulkMapImeProducers(
+          chosen.slice(start, start + IME_BULK_MAPPING_LIMIT),
+        );
+        done += result.done;
+        failed += result.failed;
+        trades += result.results.reduce((sum, row) => sum + row.reResolvedTrades, 0);
+      }
+      setNotice(
+        `${faNumber(done)} نگاشت ثبت شد و ${faNumber(trades)} معامله به شرکت‌ها نسبت داده شد.` +
+          (failed
+            ? ` ${faNumber(failed)} مورد ثبت نشد (مثلاً نام تولیدکننده در این فاصله تغییر کرده است).`
+            : ""),
+      );
+    } catch (caught) {
+      setError(describeTechnicalDataError(caught));
+    } finally {
+      setBusy(false);
+      await load();
+    }
+  };
+
+  return (
+    <SectionCard
+      title="تأیید گروهی نگاشت‌ها"
+      description="تولیدکنندگان بدون نگاشتی که نامشان دقیقاً با یک شرکت می‌خواند. ردیف‌های درست را تیک بزنید؛ هر کدام مثل نگاشت دستی با نام شما ثبت می‌شود و بعداً از تب «تولیدکنندگان» قابل غیرفعال کردن است."
+      flush
+      actions={
+        <ActionButton
+          icon={CheckCheck}
+          variant="default"
+          busy={busy}
+          disabled={selected.size === 0}
+          onRun={() => void apply()}
+          confirm={{
+            title: "تأیید نگاشت‌ها",
+            description: `${faNumber(selected.size)} تولیدکننده به شرکت پیشنهادی نگاشت می‌شوند و معاملاتشان به آن شرکت نسبت داده می‌شود.`,
+            confirmLabel: "تأیید",
+          }}
+        >
+          تأیید {faNumber(selected.size)} نگاشت
+        </ActionButton>
+      }
+    >
+      {notice && (
+        <div className="p-4">
+          <Notice tone="success">{notice}</Notice>
+        </div>
+      )}
+      {error && (
+        <div className="p-4">
+          <ErrorText>{error}</ErrorText>
+        </div>
+      )}
+      {items === null && !error && (
+        <div className="p-4">
+          <LoadingBlocks count={2} />
+        </div>
+      )}
+      {items && items.length === 0 && (
+        <EmptyState icon={CheckCheck} title="پیشنهاد تک‌گزینه‌ای نمانده است">
+          بقیهٔ تولیدکنندگان یا پیشنهادی ندارند یا چند پیشنهاد دارند؛ آن‌ها را از تب «تولیدکنندگان»
+          نگاشت کنید.
+        </EmptyState>
+      )}
+      {items && items.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <OpsHead className="w-10">
+                <input
+                  type="checkbox"
+                  aria-label="انتخاب همه"
+                  checked={allSelected}
+                  onChange={() =>
+                    setSelected(
+                      allSelected ? new Set() : new Set(items.map((item) => item.producer.id)),
+                    )
+                  }
+                />
+              </OpsHead>
+              <OpsHead>تولیدکننده</OpsHead>
+              <OpsHead>شرکت پیشنهادی</OpsHead>
+              <OpsHead numeric>فروش ۹۰ روز</OpsHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map(({ producer, company }) => (
+              <TableRow key={producer.id}>
+                <TableCell className={opsCell}>
+                  <input
+                    type="checkbox"
+                    aria-label={`انتخاب ${producer.displayName}`}
+                    checked={selected.has(producer.id)}
+                    onChange={() => toggle(producer.id)}
+                  />
+                </TableCell>
+                <TableCell className={opsCell}>
+                  {producer.displayName}
+                  <span className="ms-2 font-mono text-[11px] text-slate-400" dir="ltr">
+                    {producer.code}
+                  </span>
+                </TableCell>
+                <TableCell className={opsCell}>
+                  <span className="font-medium">
+                    {company.companySymbol ?? company.tseSymbol ?? "—"}
+                  </span>{" "}
+                  · {company.name}
+                  <span className="ms-2 text-[11px] text-slate-400" dir="ltr">
+                    {company.providerName}
+                  </span>
+                </TableCell>
+                <TableCell className={opsNumericCell}>
+                  {faBillionToman(producer.soldValueLast90DaysThousandRial)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </SectionCard>
   );
 }
 

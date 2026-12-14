@@ -65,7 +65,16 @@ public sealed class Ime205AdminQueriesPostgreSqlTests(PostgreSqlIntegrationFixtu
         var filtered = await queries.ListProducersAsync(new ImeProducerFilter(ImeProducerStatus.Unmapped, "shpc", 1, 50), CancellationToken.None);
         var shazand = Assert.Single(filtered.Items);
 
-        Assert.Equal(ImeAdminOutcome.Done, (await administration.MapAsync(shazand.Id, companyId, "admin", CancellationToken.None)).Outcome);
+        // Bulk confirmation: the one producer whose name matches exactly one company row is offered and mapped.
+        var suggestions = await queries.BulkSuggestionsAsync(200, CancellationToken.None);
+        var offered = Assert.Single(suggestions);
+        Assert.Equal(shazand.Id, offered.Producer.Id);
+        Assert.Equal(companyId, offered.Company.CompanyId);
+        var bulk = await administration.MapManyAsync([(shazand.Id, companyId), (Guid.NewGuid(), companyId)], "admin", CancellationToken.None);
+        Assert.Equal(ImeAdminOutcome.Done, bulk[0].Result.Outcome);
+        Assert.Equal(3, bulk[0].Result.ReResolvedTrades);
+        Assert.Equal(ImeAdminOutcome.NotFound, bulk[1].Result.Outcome);
+        Assert.Empty(await queries.BulkSuggestionsAsync(200, CancellationToken.None));
         var detail = await queries.GetProducerAsync(shazand.Id, CancellationToken.None);
         Assert.NotNull(detail);
         Assert.Equal(ImeProducerStatus.Mapped, detail.Producer.Status);

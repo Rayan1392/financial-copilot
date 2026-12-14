@@ -13,6 +13,10 @@ const listInsCodeLinks = vi.fn<(status?: string) => Promise<InsCodeLink[]>>();
 const scanInsCodeLinks = vi.fn();
 const decideInsCodeLink = vi.fn();
 const getTechnicalUniverse = vi.fn<() => Promise<TechnicalUniverseReport>>();
+const getBandSampling = vi.fn();
+const startBandSampling = vi.fn();
+const listBandPeriods = vi.fn();
+const applyBandPeriods = vi.fn();
 
 vi.mock("@/integrations/financial-copilot/technical-data-admin-client", () => ({
   getTechnicalCoverage: (include: boolean) => getTechnicalCoverage(include),
@@ -23,6 +27,10 @@ vi.mock("@/integrations/financial-copilot/technical-data-admin-client", () => ({
   decideInsCodeLink: (id: string, confirm: boolean, note?: string) =>
     decideInsCodeLink(id, confirm, note),
   getTechnicalUniverse: () => getTechnicalUniverse(),
+  getBandSampling: () => getBandSampling(),
+  startBandSampling: () => startBandSampling(),
+  listBandPeriods: () => listBandPeriods(),
+  applyBandPeriods: (markets?: string[]) => applyBandPeriods(markets),
 }));
 
 const { TechnicalDataPage } = await import("../technical-data-page");
@@ -248,6 +256,58 @@ describe("Universe tab", () => {
 
     fireEvent.click(screen.getByLabelText("فقط فاقد شرایط"));
     expect(screen.queryByText("فولاد")).not.toBeInTheDocument();
+  });
+});
+
+describe("Bands tab", () => {
+  it("shows the periods found and applies them", async () => {
+    getTechnicalCoverage.mockResolvedValue(null);
+    listBandPeriods.mockResolvedValue([]);
+    applyBandPeriods.mockResolvedValue({});
+    getBandSampling.mockResolvedValue({
+      running: false,
+      error: null,
+      report: {
+        startedAt: "2026-12-14T13:00:00Z",
+        finishedAt: "2026-12-14T13:05:00Z",
+        from: "2016-03-20",
+        to: "2026-12-13",
+        callsMade: 300,
+        stoppedAtCallLimit: false,
+        cancelled: false,
+        markets: [
+          {
+            market: "IRO1",
+            references: [
+              {
+                insCode: 1,
+                symbol: "فولاد",
+                tradedDays: 2364,
+                firstDay: "2016-03-26",
+                lastDay: "2026-12-13",
+              },
+            ],
+            periods: [
+              { from: "2016-03-26", to: "2020-01-10", percent: 5 },
+              { from: "2020-01-11", to: null, percent: 3 },
+            ],
+            samples: 140,
+            irregularSamples: 2,
+            disagreements: 0,
+            failedCalls: 0,
+            sampleRows: [],
+          },
+        ],
+      },
+    });
+    render(<TechnicalDataPage />);
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "دامنهٔ نوسان" }));
+    fireEvent.click(screen.getByRole("tab", { name: "دامنهٔ نوسان" }));
+    expect(await screen.findByText("سهام بورس")).toBeInTheDocument();
+    expect(screen.getByText(/اکنون/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /اعمال دوره‌ها/ }));
+    await waitFor(() => expect(applyBandPeriods).toHaveBeenCalledTimes(1));
   });
 });
 

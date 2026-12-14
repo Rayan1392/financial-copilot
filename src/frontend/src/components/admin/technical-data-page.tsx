@@ -5,12 +5,18 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import {
+  type AppliedBandPeriod,
   type BackfillRun,
+  type BandSamplingStatus,
   type InsCodeLink,
   type InsCodeLinkStatus,
   type TechnicalCoverageStatus,
   type TechnicalUniverseReport,
+  applyBandPeriods,
   decideInsCodeLink,
+  getBandSampling,
+  listBandPeriods,
+  startBandSampling,
   getTechnicalCoverage,
   getTechnicalUniverse,
   listBackfillRuns,
@@ -21,6 +27,7 @@ import {
 import { type OpsTone, faNumber } from "./data-ops-labels";
 import {
   BACKFILL_STATUS,
+  BAND_MARKET_LABELS,
   DEFECT_LABELS,
   EVIDENCE_LABELS,
   EXCLUSION_LABELS,
@@ -70,6 +77,9 @@ export function TechnicalDataPage() {
           <TabsTrigger value="universe" className={opsTabsTrigger}>
             دامنهٔ نمادها
           </TabsTrigger>
+          <TabsTrigger value="bands" className={opsTabsTrigger}>
+            دامنهٔ نوسان
+          </TabsTrigger>
           <TabsTrigger value="backfill" className={opsTabsTrigger}>
             اجرای بک‌فیل
           </TabsTrigger>
@@ -82,6 +92,9 @@ export function TechnicalDataPage() {
         </TabsContent>
         <TabsContent value="universe" className="mt-4">
           <UniverseTab />
+        </TabsContent>
+        <TabsContent value="bands" className="mt-4">
+          <BandsTab />
         </TabsContent>
         <TabsContent value="backfill" className="mt-4">
           <BackfillTab />
@@ -672,6 +685,191 @@ function UniverseTab() {
           )}
         </SectionCard>
       )}
+    </div>
+  );
+}
+
+function BandsTab() {
+  const [status, setStatus] = useState<BandSamplingStatus | null | undefined>(undefined);
+  const [applied, setApplied] = useState<AppliedBandPeriod[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const [sampling, periods] = await Promise.all([getBandSampling(), listBandPeriods()]);
+      setStatus(sampling);
+      setApplied(periods);
+    } catch (caught) {
+      setError(describeTechnicalDataError(caught));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!status?.running) return;
+    const timer = setTimeout(() => void load(), 3000);
+    return () => clearTimeout(timer);
+  }, [status, load]);
+
+  const run = async (action: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await action();
+      setNotice(done);
+      await load();
+    } catch (caught) {
+      setError(describeTechnicalDataError(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const report = status?.report ?? null;
+  const canApply = !!report?.finishedAt && !report.cancelled && !status?.running;
+
+  return (
+    <div className="space-y-5">
+      <SectionCard
+        title="نمونه‌برداری دامنهٔ نوسان"
+        description="دامنهٔ نوسان هر روز = قیمت پایانی دیروز × درصد دامنهٔ بازار. برای هر بازار دو نماد مرجع پرمعامله هر ۲۰ روز بازار نمونه‌برداری می‌شوند و روز تغییر درصد با نصف‌کردن بازه پیدا می‌شود (از TSETMC، با فاصله بین درخواست‌ها). دوره‌ها بعد از بررسی و «اعمال» در ساخت شبانهٔ کندل‌ها برای پرچم «بسته‌شدن در سقف/کف» به کار می‌روند."
+        actions={
+          <>
+            <Button type="button" size="sm" variant="ghost" onClick={() => void load()}>
+              <RefreshCw aria-hidden="true" className="size-4" />
+              تازه‌سازی
+            </Button>
+            <ActionButton
+              icon={Play}
+              busy={busy || !!status?.running}
+              onRun={() => void run(startBandSampling, "نمونه‌برداری شروع شد.")}
+            >
+              شروع نمونه‌برداری
+            </ActionButton>
+            {canApply && (
+              <ActionButton
+                icon={Check}
+                busy={busy}
+                onRun={() =>
+                  void run(
+                    () => applyBandPeriods(),
+                    "دوره‌ها اعمال شد؛ ساخت شبانه کندل‌ها را دوباره ارزیابی می‌کند.",
+                  )
+                }
+              >
+                اعمال دوره‌ها
+              </ActionButton>
+            )}
+          </>
+        }
+      >
+        {error && <ErrorText>{error}</ErrorText>}
+        {notice && <Notice tone="success">{notice}</Notice>}
+        {status === undefined && !error && <LoadingBlocks count={2} />}
+        {status === null && (
+          <EmptyState icon={CandlestickChart} title="هنوز نمونه‌برداری انجام نشده است">
+            «شروع نمونه‌برداری» حدود چند صد درخواست به TSETMC می‌فرستد و چند دقیقه طول می‌کشد.
+          </EmptyState>
+        )}
+        {status?.running && (
+          <Notice tone="running">
+            در حال نمونه‌برداری: {faNumber(report?.callsMade ?? 0)} درخواست،{" "}
+            {faNumber(report?.markets.length ?? 0)} بازار تمام شده
+          </Notice>
+        )}
+        {status?.error && <ErrorText>{status.error}</ErrorText>}
+        {report?.stoppedAtCallLimit && (
+          <Notice tone="warning">
+            به سقف تعداد درخواست رسید؛ بازارهای باقی‌مانده نمونه‌برداری نشدند.
+          </Notice>
+        )}
+        {report?.cancelled && (
+          <Notice tone="warning">نمونه‌برداری متوقف شد؛ قابل اعمال نیست.</Notice>
+        )}
+      </SectionCard>
+
+      {report && report.markets.length > 0 && (
+        <SectionCard title="دوره‌های پیدا‌شده" flush>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <OpsHead>بازار</OpsHead>
+                <OpsHead>نماد مرجع</OpsHead>
+                <OpsHead>دوره‌ها</OpsHead>
+                <OpsHead numeric>نمونه (نامنظم / ناهمخوان / خطا)</OpsHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {report.markets.map((market) => (
+                <TableRow key={market.market}>
+                  <TableCell className={opsCell}>
+                    {BAND_MARKET_LABELS[market.market] ?? market.market}
+                  </TableCell>
+                  <TableCell className={opsCell}>
+                    {market.references.map((item) => item.symbol).join("، ") || "—"}
+                  </TableCell>
+                  <TableCell className={opsCell}>
+                    <div className="flex flex-wrap gap-1">
+                      {market.periods.map((period) => (
+                        <ToneBadge key={period.from} tone="neutral">
+                          {faDate(period.from)} تا {period.to ? faDate(period.to) : "اکنون"}:{" "}
+                          {faPercent(period.percent)}
+                        </ToneBadge>
+                      ))}
+                      {market.periods.length === 0 && "—"}
+                    </div>
+                  </TableCell>
+                  <TableCell className={opsNumericCell}>
+                    {faNumber(market.samples)} ({faNumber(market.irregularSamples)} /{" "}
+                    {faNumber(market.disagreements)} / {faNumber(market.failedCalls)})
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </SectionCard>
+      )}
+
+      <SectionCard title="دوره‌های اعمال‌شده" flush>
+        {applied.length === 0 ? (
+          <EmptyState icon={CandlestickChart} title="هنوز دوره‌ای اعمال نشده است" />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <OpsHead>بازار</OpsHead>
+                <OpsHead>از</OpsHead>
+                <OpsHead>تا</OpsHead>
+                <OpsHead numeric>درصد</OpsHead>
+                <OpsHead>اعمال</OpsHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {applied.map((period) => (
+                <TableRow key={`${period.market}|${period.from}`}>
+                  <TableCell className={opsCell}>
+                    {BAND_MARKET_LABELS[period.market] ?? period.market}
+                  </TableCell>
+                  <TableCell className={opsCell}>{faDate(period.from)}</TableCell>
+                  <TableCell className={opsCell}>
+                    {period.to ? faDate(period.to) : "اکنون"}
+                  </TableCell>
+                  <TableCell className={opsNumericCell}>{faPercent(period.percent)}</TableCell>
+                  <TableCell className={opsCell}>
+                    <DateTimeText value={period.appliedAt} /> · {period.appliedBy}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </SectionCard>
     </div>
   );
 }

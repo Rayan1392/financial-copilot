@@ -142,7 +142,8 @@ public sealed class BackfillFundSecuritySymbolsUseCase(
         {
             var item = work[name];
             mappings.TryGetValue(name, out var mapping);
-            if (mapping is { NoListedSymbol: true }) { skipped++; continue; }
+            // Feature 206 (OQ-531): a name whose mapping an admin took off stays without an instrument, like «نماد بورسی ندارد».
+            if (mapping is { NoListedSymbol: true } or { Unmapped: true }) { skipped++; continue; }
 
             if (mapping?.TradingInstrumentId is { } savedId)
             {

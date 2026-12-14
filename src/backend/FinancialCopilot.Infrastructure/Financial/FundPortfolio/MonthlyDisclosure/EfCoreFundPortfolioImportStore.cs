@@ -92,6 +92,8 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
             ?? throw new InvalidOperationException("Fund not found.");
         row.FundSymbol = identity.Symbol;
         row.TradingInstrumentId = identity.TradingInstrumentId;
+        // Feature 206: unlinking a fund keeps its old symbol as the Codal symbol; other callers pass it through unchanged.
+        row.CodalSymbol = string.IsNullOrWhiteSpace(identity.CodalSymbol) ? null : Truncate(identity.CodalSymbol.Trim(), 40);
         row.OfficialName = identity.OfficialName is null ? null : Truncate(identity.OfficialName, 512);
         row.AliasesJson = JsonSerializer.Serialize(identity.Aliases, Json);
         row.UpdatedAtUtc = nowUtc;
@@ -382,7 +384,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
             .Where(row => reportIds.Contains(row.ReportId) && row.TradingInstrumentId == null)
             .Select(row => new { row.ReportId, row.NormalizedSecurityName }).Distinct().ToListAsync(cancellationToken);
         var mapped = await GetMappingsAsync(lines.Select(line => line.NormalizedSecurityName).Distinct().ToArray(), cancellationToken);
-        return lines.Where(line => !mapped.ContainsKey(line.NormalizedSecurityName))
+        return lines.Where(line => !(mapped.TryGetValue(line.NormalizedSecurityName, out var mapping) && mapping.Settles))
             .GroupBy(line => line.ReportId).ToDictionary(group => group.Key, group => group.Count());
     }
 
@@ -478,7 +480,7 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
 
             row.NormalizedValue = mapping.LinkedName ?? mapping.Symbol ?? mapping.NormalizedName;
             row.ResolutionJson = JsonSerializer.Serialize(
-                new MappingJson(mapping.TradingInstrumentId, mapping.Symbol, mapping.LinkedName, mapping.NoListedSymbol ? true : null), Json);
+                MappingJson.Of(mapping), Json);
             row.IsApproved = true;
             row.ResolvedByActorId = Truncate(commit.ActorId, 256);
             row.ResolvedAtUtc = commit.ImportedAtUtc;
@@ -486,7 +488,12 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
     }
 
     /// <summary>The saved decision; <c>NoListedSymbol</c> is null unless true, so older rows read the same.</summary>
-    internal sealed record MappingJson(Guid? TradingInstrumentId, string? Symbol, string? LinkedName, bool? NoListedSymbol = null);
+    internal sealed record MappingJson(Guid? TradingInstrumentId, string? Symbol, string? LinkedName, bool? NoListedSymbol = null, bool? Unmapped = null)
+    {
+        /// <summary>Flags are written only when true, so older rows and readers see the same JSON.</summary>
+        public static MappingJson Of(FundSecurityMapping mapping) =>
+            new(mapping.TradingInstrumentId, mapping.Symbol, mapping.LinkedName, mapping.NoListedSymbol ? true : null, mapping.Unmapped ? true : null);
+    }
 
     internal static FundSecurityMapping? ReadMapping(string name, string json)
     {
@@ -494,6 +501,8 @@ public sealed partial class EfCoreFundPortfolioImportStore(FinancialProviderDbCo
         {
             var value = JsonSerializer.Deserialize<MappingJson>(json, Json);
             if (value is null) return null;
+            if (value.Unmapped == true && value.TradingInstrumentId is null)
+                return FundSecurityMapping.UnmappedOf(name);
             if (value.NoListedSymbol == true && value.TradingInstrumentId is null)
                 return new FundSecurityMapping(name, null, null, null, NoListedSymbol: true);
             return value.TradingInstrumentId is null && string.IsNullOrWhiteSpace(value.LinkedName)

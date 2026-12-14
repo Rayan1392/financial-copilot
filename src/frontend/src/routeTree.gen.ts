@@ -69,6 +69,7 @@ import { Route as AdminDataNoavaranRouteImport } from './routes/admin_.data.noav
 import { Route as AdminDataMonitorRouteImport } from './routes/admin_.data.monitor'
 import { Route as AdminDataMcpRouteImport } from './routes/admin_.data.mcp'
 import { Route as AdminDataImeRouteImport } from './routes/admin_.data.ime'
+import { Route as AdminDataFundMappingRouteImport } from './routes/admin_.data.fund-mapping'
 import { Route as AdminDataCyclicalwavesV2RouteImport } from './routes/admin_.data.cyclicalwaves-v2'
 import { Route as AdminDataArchiveRouteImport } from './routes/admin_.data.archive'
 import { Route as AdminDataManagementFundReportsRouteImport } from './routes/admin_.data-management.fund-reports'
@@ -376,6 +377,11 @@ const AdminDataImeRoute = AdminDataImeRouteImport.update({
   path: '/admin/data/ime',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminDataFundMappingRoute = AdminDataFundMappingRouteImport.update({
+  id: '/admin_/data/fund-mapping',
+  path: '/admin/data/fund-mapping',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminDataCyclicalwavesV2Route =
   AdminDataCyclicalwavesV2RouteImport.update({
     id: '/admin_/data/cyclicalwaves-v2',
@@ -458,6 +464,7 @@ export interface FileRoutesByFullPath {
   '/admin/data-management/fund-reports': typeof AdminDataManagementFundReportsRoute
   '/admin/data/archive': typeof AdminDataArchiveRoute
   '/admin/data/cyclicalwaves-v2': typeof AdminDataCyclicalwavesV2Route
+  '/admin/data/fund-mapping': typeof AdminDataFundMappingRoute
   '/admin/data/ime': typeof AdminDataImeRoute
   '/admin/data/mcp': typeof AdminDataMcpRoute
   '/admin/data/monitor': typeof AdminDataMonitorRoute
@@ -524,6 +531,7 @@ export interface FileRoutesByTo {
   '/admin/data-management/fund-reports': typeof AdminDataManagementFundReportsRoute
   '/admin/data/archive': typeof AdminDataArchiveRoute
   '/admin/data/cyclicalwaves-v2': typeof AdminDataCyclicalwavesV2Route
+  '/admin/data/fund-mapping': typeof AdminDataFundMappingRoute
   '/admin/data/ime': typeof AdminDataImeRoute
   '/admin/data/mcp': typeof AdminDataMcpRoute
   '/admin/data/monitor': typeof AdminDataMonitorRoute
@@ -593,6 +601,7 @@ export interface FileRoutesById {
   '/admin_/data-management/fund-reports': typeof AdminDataManagementFundReportsRoute
   '/admin_/data/archive': typeof AdminDataArchiveRoute
   '/admin_/data/cyclicalwaves-v2': typeof AdminDataCyclicalwavesV2Route
+  '/admin_/data/fund-mapping': typeof AdminDataFundMappingRoute
   '/admin_/data/ime': typeof AdminDataImeRoute
   '/admin_/data/mcp': typeof AdminDataMcpRoute
   '/admin_/data/monitor': typeof AdminDataMonitorRoute
@@ -662,6 +671,7 @@ export interface FileRouteTypes {
     | '/admin/data-management/fund-reports'
     | '/admin/data/archive'
     | '/admin/data/cyclicalwaves-v2'
+    | '/admin/data/fund-mapping'
     | '/admin/data/ime'
     | '/admin/data/mcp'
     | '/admin/data/monitor'
@@ -728,6 +738,7 @@ export interface FileRouteTypes {
     | '/admin/data-management/fund-reports'
     | '/admin/data/archive'
     | '/admin/data/cyclicalwaves-v2'
+    | '/admin/data/fund-mapping'
     | '/admin/data/ime'
     | '/admin/data/mcp'
     | '/admin/data/monitor'
@@ -796,6 +807,7 @@ export interface FileRouteTypes {
     | '/admin_/data-management/fund-reports'
     | '/admin_/data/archive'
     | '/admin_/data/cyclicalwaves-v2'
+    | '/admin_/data/fund-mapping'
     | '/admin_/data/ime'
     | '/admin_/data/mcp'
     | '/admin_/data/monitor'
@@ -847,6 +859,7 @@ export interface RootRouteChildren {
   AdminDataManagementFundReportsRoute: typeof AdminDataManagementFundReportsRoute
   AdminDataArchiveRoute: typeof AdminDataArchiveRoute
   AdminDataCyclicalwavesV2Route: typeof AdminDataCyclicalwavesV2Route
+  AdminDataFundMappingRoute: typeof AdminDataFundMappingRoute
   AdminDataImeRoute: typeof AdminDataImeRoute
   AdminDataMcpRoute: typeof AdminDataMcpRoute
   AdminDataMonitorRoute: typeof AdminDataMonitorRoute
@@ -1283,6 +1296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDataImeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/data/fund-mapping': {
+      id: '/admin_/data/fund-mapping'
+      path: '/admin/data/fund-mapping'
+      fullPath: '/admin/data/fund-mapping'
+      preLoaderRoute: typeof AdminDataFundMappingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/data/cyclicalwaves-v2': {
       id: '/admin_/data/cyclicalwaves-v2'
       path: '/admin/data/cyclicalwaves-v2'
@@ -1424,6 +1444,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminDataManagementFundReportsRoute: AdminDataManagementFundReportsRoute,
   AdminDataArchiveRoute: AdminDataArchiveRoute,
   AdminDataCyclicalwavesV2Route: AdminDataCyclicalwavesV2Route,
+  AdminDataFundMappingRoute: AdminDataFundMappingRoute,
   AdminDataImeRoute: AdminDataImeRoute,
   AdminDataMcpRoute: AdminDataMcpRoute,
   AdminDataMonitorRoute: AdminDataMonitorRoute,

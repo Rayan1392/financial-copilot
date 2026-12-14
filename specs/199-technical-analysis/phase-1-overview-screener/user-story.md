@@ -57,6 +57,8 @@ coverage C1–C3), 007/008 scanner parser and executor, 094 ready filters, 033 f
 
 ## UI Mockups (for Gate B)
 
+**Mockups approved by the owner 2026-12-14 19:40 UTC** (the card layout; Gate B for the plan is still pending).
+
 `mockups/` (illustrative numbers, not real data): web light `f199-card-light.png`, dark `f199-card-dark.png`, phone
 `f199-card-mobile.png`, low coverage (summary and MA needles hidden, "n از m رای" kept) `f199-card-low.png`, Telegram
 picture `f199-card-telegram.png`; source `card.html`. Gauge geometry: five equal sectors, negative left, positive right,

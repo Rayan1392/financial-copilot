@@ -49,6 +49,17 @@ export function faBillionToman(rial: number | null | undefined) {
     : (rial / 1e10).toLocaleString("fa-IR", { maximumFractionDigits: rial < 1e10 ? 2 : 1 });
 }
 
+/** Markets of the band sampling: ISIN prefixes of the normal board. */
+export const BAND_MARKET_LABELS: Record<string, string> = {
+  IRO1: "سهام بورس",
+  IRO3: "سهام فرابورس",
+  IRO7: "بازار پایه",
+  IRT1: "صندوق‌های بورس",
+  IRT3: "صندوق‌های فرابورس",
+  IRTK: "صندوق‌های کالایی",
+  IRTE: "صندوق‌های انرژی و پروژه",
+};
+
 export const BACKFILL_STATUS: Record<string, { label: string; tone: OpsTone }> = {
   Queued: { label: "در صف", tone: "info" },
   Running: { label: "در حال اجرا", tone: "running" },

@@ -2200,6 +2200,17 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.BookProbe.IBookHistoryProbeRunner,
             FinancialCopilot.Infrastructure.Financial.Technical.BookHistoryProbeRunner>();
+        // Feature 199 phase 0 (B13) — historical band percents by sampling TSETMC's limits per market (owner 2026-12-14).
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandSamplingSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreBandSamplingSource>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandPeriodStore,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreBandPeriodStore>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Bands.BandSampler(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandSamplingSource>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.BookProbe.IBookHistorySource>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandSamplingRunner,
+            FinancialCopilot.Infrastructure.Financial.Technical.BandSamplingRunner>();
         // Feature 199 phase 0 (B2) — historical daily backfill: the API queues runs, the Worker processes them.
         services
             .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBackfillOptions>()

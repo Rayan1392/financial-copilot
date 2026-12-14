@@ -246,3 +246,90 @@ export function decideInsCodeLink(id: string, confirm: boolean, note?: string): 
     },
   );
 }
+
+export type BandSample = {
+  date: string;
+  insCode: number;
+  symbol: string;
+  refinement: boolean;
+  yesterday: number | null;
+  upper: number | null;
+  lower: number | null;
+  upPercent: number | null;
+  downPercent: number | null;
+  percent: number | null;
+  error: string | null;
+};
+
+export type BandMarketResult = {
+  market: string;
+  references: {
+    insCode: number;
+    symbol: string;
+    tradedDays: number;
+    firstDay: string;
+    lastDay: string;
+  }[];
+  periods: { from: string; to: string | null; percent: number }[];
+  samples: number;
+  irregularSamples: number;
+  disagreements: number;
+  failedCalls: number;
+  sampleRows: BandSample[];
+};
+
+export type BandSamplingStatus = {
+  running: boolean;
+  error: string | null;
+  report: {
+    startedAt: string;
+    finishedAt: string | null;
+    from: string;
+    to: string;
+    callsMade: number;
+    stoppedAtCallLimit: boolean;
+    cancelled: boolean;
+    markets: BandMarketResult[];
+  } | null;
+};
+
+export type AppliedBandPeriod = {
+  market: string;
+  from: string;
+  to: string | null;
+  percent: number;
+  appliedAt: string;
+  appliedBy: string;
+  source: string;
+};
+
+/** Null when no sampling ran since the API started (404). */
+export async function getBandSampling(): Promise<BandSamplingStatus | null> {
+  try {
+    return await financialCopilotApi<BandSamplingStatus>(`${base}/band-sampling`);
+  } catch (error) {
+    if (error && typeof error === "object" && "status" in error && error.status === 404)
+      return null;
+    throw error;
+  }
+}
+
+export function startBandSampling(): Promise<unknown> {
+  return financialCopilotApi(`${base}/band-sampling`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+}
+
+export function listBandPeriods(): Promise<AppliedBandPeriod[]> {
+  return financialCopilotApi<AppliedBandPeriod[]>(`${base}/band-periods`);
+}
+
+export function applyBandPeriods(markets?: string[]): Promise<unknown> {
+  return financialCopilotApi(`${base}/band-periods/apply`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ markets: markets ?? null }),
+  });
+}

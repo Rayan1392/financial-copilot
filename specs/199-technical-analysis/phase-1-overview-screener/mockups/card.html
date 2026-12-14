@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Samim;src:url(Samim-FD.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Samim;src:url(Samim-Bold-FD.woff2) format("woff2");font-weight:700}
+:root{--bg:#f6f7f9;--card:#fff;--line:#e5e7eb;--fg:#0f172a;--muted:#64748b;--soft:#f1f5f9;
+--neg2:#dc2626;--neg1:#f87171;--neu:#94a3b8;--pos1:#4ade80;--pos2:#16a34a;--accent:#059669;--warn-bg:#fff7ed;--warn:#c2410c;--info-bg:#eff6ff;--info:#1d4ed8}
+.dark{--bg:#0b1120;--card:#111827;--line:#1f2937;--fg:#e5e7eb;--muted:#94a3b8;--soft:#1e293b;--warn-bg:#3b1d0a;--warn:#fdba74;--info-bg:#0c1d3b;--info:#93c5fd}
+*{box-sizing:border-box}
+body{margin:0;font-family:Samim,sans-serif;background:var(--bg);color:var(--fg)}
+.frame{padding:24px;background:var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;max-width:760px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sym{font-size:22px;font-weight:700}.name{color:var(--muted);font-size:14px;margin-inline-start:6px}
+.price{font-size:20px;font-weight:700}.chg{color:var(--pos2);font-size:14px;font-weight:700}
+.asof{color:var(--muted);font-size:12px;margin-top:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}
+.seg span{padding:4px 12px;color:var(--muted)}.seg span.on{background:var(--soft);color:var(--fg);font-weight:700}
+.controls{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.gauges{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px;margin-top:10px;align-items:end}
+.g{text-align:center}.g h4{margin:0 0 2px;font-size:14px;color:var(--muted);font-weight:400}
+.g.main h4{font-size:16px;color:var(--fg);font-weight:700}
+.lbl{font-weight:700;font-size:17px;margin-top:-6px}.main .lbl{font-size:21px}
+.cnt{display:flex;justify-content:center;gap:12px;font-size:12px;color:var(--muted);margin-top:4px}
+.cnt b{font-size:14px;color:var(--fg)}
+.cov{font-size:11px;color:var(--muted);margin-top:2px}
+.grey .lbl{color:var(--muted);font-size:13px}
+.sec{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.sec h5{margin:0 0 8px;font-size:14px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted)}
+.chip b{display:block;color:var(--fg);font-size:15px;margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:5px 4px;text-align:center;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:400}
+td.r{color:var(--pos2)}td.s{color:var(--neg2)}
+ul.x{list-style:none;padding:0;margin:0;font-size:13px}ul.x li{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line)}
+.tag{font-size:11px;border-radius:999px;padding:1px 8px;margin-inline-start:6px}
+.t-ok{background:#dcfce7;color:#166534}.t-wait{background:#fef9c3;color:#854d0e}
+.dark .t-ok{background:#14532d;color:#bbf7d0}.dark .t-wait{background:#422006;color:#fde68a}
+.note{border-radius:10px;padding:8px 12px;font-size:13px;margin-top:8px;line-height:1.8}
+.n-warn{background:var(--warn-bg);color:var(--warn)}.n-info{background:var(--info-bg);color:var(--info)}
+.disc{font-size:11px;color:var(--muted);margin-top:14px;line-height:1.8}
+.disc a{color:var(--accent)}
+.mob .card{max-width:390px;padding:14px}
+.mob .gauges{grid-template-columns:1fr 1fr}.mob .g.main{grid-column:1/-1;order:-1}
+.mob .chips{grid-template-columns:repeat(2,1fr)}
+.mob .head{flex-direction:column}
+.tg .card{max-width:540px}.tg .controls{display:none}.tg .gauges{grid-template-columns:1fr 1fr}.tg .g.main{grid-column:1/-1;order:-1}.tg .head{flex-direction:column}.brand{display:none}.tg .brand{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:12px;border-top:1px solid var(--line);padding-top:8px}.tg .disc a{display:none}
+.cap{font-size:13px;color:var(--muted);margin:0 0 8px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]).replace(/\./g,'٫');
+const LBL=['منفی قوی','منفی','خنثی','مثبت','مثبت قوی'];
+const COL=['var(--neg2)','var(--neg1)','var(--neu)','var(--pos1)','var(--pos2)'];
+function labelOf(v){return v<=-0.5?0:v<-0.1?1:v<=0.1?2:v<0.5?3:4}
+function gauge(v,size,grey){
+ const cx=100,cy=100,R=86,r=60;const P=(a,rad)=>{const t=Math.PI*(1-a/180);return[cx+rad*Math.cos(t),cy-rad*Math.sin(t)]};
+ // five sectors, -1 at left (0°) to +1 right (180°)
+ const b=[0,36,72,108,144,180];let s='';
+ for(let i=0;i<5;i++){const[a1,a2]=[b[i]+1,b[i+1]-1];const p1=P(a1,R),p2=P(a2,R),p3=P(a2,r),p4=P(a1,r);
+  s+=`<path d="M${p1}A${R} ${R} 0 0 1 ${p2}L${p3}A${r} ${r} 0 0 0 ${p4}Z" fill="${grey?'var(--soft)':COL[i]}" opacity="${grey?1:(i===labelOf(v)?1:.35)}"/>`}
+ if(!grey){const a=(v+1)*90;const n=P(a,R-8);s+=`<line x1="${cx}" y1="${cy}" x2="${n[0]}" y2="${n[1]}" stroke="var(--fg)" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="5" fill="var(--fg)"/>`}
+ else s+=`<text x="100" y="92" text-anchor="middle" font-size="12" fill="var(--muted)" font-family="Samim">بدون عقربه</text>`;
+ s+=`<text x="-12" y="118" font-size="11" text-anchor="start" fill="var(--muted)" font-family="Samim">منفی قوی</text><text x="212" y="118" text-anchor="end" font-size="11" fill="var(--muted)" font-family="Samim">مثبت قوی</text>`;
+ return `<svg viewBox="-14 0 228 124" width="${size}" direction="ltr">${s}</svg>`;
+}
+function g(title,v,neg,neu,pos,have,all,main,grey){
+ return `<div class="g ${main?'main':''} ${grey?'grey':''}"><h4>${title}</h4>${gauge(v,main?250:190,grey)}
+ <div class="lbl" style="color:${grey?'':COL[labelOf(v)]}">${grey?'پوشش ناکافی اندیکاتورها':LBL[labelOf(v)]}</div>
+ <div class="cnt"><span>منفی <b>${fa(neg)}</b></span><span>خنثی <b>${fa(neu)}</b></span><span>مثبت <b>${fa(pos)}</b></span></div>
+ <div class="cov">${fa(have)} از ${fa(all)} رأی</div></div>`;
+}
+function card(o){
+ const low=o.low;
+ return `<div class="card">
+ <div class="head"><div><span class="sym">${o.sym}</span><span class="name">${o.name}</span>
+  <div class="asof">پس از معاملات ۱۴۰۵/۰۹/۲۳ · مبنای پایانی، تعدیل‌شده</div></div>
+  <div style="text-align:left"><div class="price">${o.price} <span class="chg" dir="ltr">${o.chg}</span></div><div class="asof">قیمت لحظه‌ای ۱۲:۰۵: ${o.live}</div></div></div>
+ <div class="controls"><div class="seg"><span class="on">روزانه</span><span>هفتگی</span></div><div class="seg"><span class="on">پایانی</span><span>آخرین</span></div></div>
+ <div class="gauges">
+  ${g('اسیلاتورها',0.09,2,6,3,11,11,false,false)}
+  ${g('خلاصه',0.4,low?4:3,low?9:8,low?7:14,low?20:25,26,true,low)}
+  ${g('میانگین‌های متحرک',low?0.4:0.73,low?2:1,low?3:2,low?4:11,low?9:14,15,false,low)}
+ </div>
+ ${low?`<div class="note n-info">میانگین‌های ۱۰۰ و ۲۰۰ روزه و ایچیموکو هنوز دادهٔ کافی ندارند (۹۴ روز معامله). عقربه فقط وقتی نشان داده می‌شود که هر گروه دست‌کم ۸۰٪ رأی‌هایش را داشته باشد؛ رأیِ نبوده «خنثی» حساب نمی‌شود.</div>`:''}
+ <div class="sec"><h5>شاخص‌های تکمیلی (خارج از رأی)</h5><div class="chips">
+  <div class="chip">ATR ۱۴<b>${fa('2.9')}٪ قیمت</b></div><div class="chip">MFI ۱۴<b>${fa(64)}</b></div>
+  <div class="chip">حجم نسبی (RVOL)<b>${fa('1.8')}×</b></div><div class="chip">پهنای باند بولینگر<b>${fa('7.4')}٪</b></div>
+  <div class="chip">سوپرترند ۱۰/۳<b style="color:var(--pos2)">صعودی از ۰۹/۱۹</b></div><div class="chip">OBV<b>رو به بالا (۲۰ روز)</b></div></div></div>
+ <div class="sec"><h5>عبورهای اخیر از میانگین</h5><ul class="x">
+  <li><span>قیمت از بالای SMA ۵۰ عبور کرد<span class="tag t-ok">تأییدشده</span></span><span>۱۴۰۵/۰۹/۱۹</span></li>
+  <li><span>EMA ۲۰ از بالای EMA ۵۰ عبور کرد<span class="tag t-wait">رخ داده، منتظر تأیید</span></span><span>۱۴۰۵/۰۹/۲۲</span></li>
+  <li><span>فاصله تا SMA ۲۰۰</span><span dir="ltr">${fa('+6.3')}٪</span></li></ul></div>
+ <div class="sec"><h5>نقاط پیوت (کلاسیک، ماهانه)</h5><table><tr><th>S3</th><th>S2</th><th>S1</th><th>P</th><th>R1</th><th>R2</th><th>R3</th></tr>
+  <tr><td class="s">${fa('5,310')}</td><td class="s">${fa('5,560')}</td><td class="s">${fa('5,790')}</td><td>${fa('6,040')}</td><td class="r">${fa('6,270')}</td><td class="r">${fa('6,520')}</td><td class="r">${fa('6,750')}</td></tr></table></div>
+ <div class="sec"><h5>یادداشت‌های داده</h5>
+  ${o.halt?`<div class="note n-warn">⚠ نماد از ۱۴۰۴/۱۲/۰۶ تا ۱۴۰۵/۰۵/۱۷ بسته بود. میانگین‌های ۱۰۰ و ۲۰۰ روزه هنوز روزهای پیش از توقف را در بر دارند.</div>`:''}
+  <div class="note n-info">۲ روز از ۲۰ روز اخیر در سقف دامنهٔ نوسان بسته شده؛ این روزها حذف نمی‌شوند ولی حرکت واقعی ممکن است بیشتر بوده باشد.</div></div>
+ <div class="brand"><span>sapioai.ir</span><span>روزانه · مبنای پایانی</span></div>
+ <div class="disc">این خلاصه از اندیکاتورهای استاندارد و دادهٔ پایان روز ساخته شده و توصیهٔ خرید یا فروش نیست. <a>روش محاسبه و محدودیت‌ها</a></div>
+ </div>`;
+}
+const q=new URLSearchParams(location.search);const v=q.get('v')||'light';
+const root=document.getElementById('root');
+const fol={sym:'فولاد',name:'فولاد مبارکه اصفهان',price:'۶٬۱۲۰',chg:'+۱٫۸٪',live:'۶٬۱۵۰',halt:true};
+const nw={sym:'نمونه',name:'سهم تازه‌درج (۹۴ روز معامله)',price:'۲٬۴۸۰',chg:'+۰٫۴٪',live:'۲٬۴۹۰',low:true};
+if(v==='dark')document.body.classList.add('dark');
+if(v==='mobile')document.body.classList.add('mob');if(v==='telegram')document.body.classList.add('tg');
+root.innerHTML=`<div class="frame">${card(v==='low'?nw:fol)}</div>`;
+</script>
+</body>
+</html>

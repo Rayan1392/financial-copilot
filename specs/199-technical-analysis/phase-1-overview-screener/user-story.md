@@ -1,7 +1,7 @@
 # User Story: Feature 199 Phase 1 — Technical Overview and First Screener
 
-> **Status: Draft for Gate B — not approved.** Scope items marked *(checkpoint)* are fixed by the owner from the phase-0
-> coverage report (OQ-493) before Gate B. The scanner contract change is planned together with Feature 204 phase 3
+> **Status: Ready for Gate B — not approved.** Scope items marked *(checkpoint)* are fixed by the owner from the phase-0
+> coverage report (OQ-493) before Gate B; the numbers go into §"Phase-0 Inputs" when the report is in. The scanner contract change is planned together with Feature 204 phase 3
 > (`ExpressionCondition`, OQ-512).
 
 ## Feature Folder
@@ -40,6 +40,28 @@ coverage C1–C3), 007/008 scanner parser and executor, 094 ready filters, 033 f
   `IAdjustedBarStore`, `InsCodeContinuityService`
 - Open questions: OQ-473, OQ-478, OQ-479, OQ-481, OQ-487, OQ-488, OQ-491, OQ-492, OQ-493
 
+## Phase-0 Inputs (decided 2026-12-11..14)
+
+- **Universe (OQ-477, B11):** normal board only; shares IRO1/IRO3/IRO7; equity, index, sector and leveraged funds; gold,
+  silver and commodity funds (with «سینرژی»); indices separate; fixed-income, mixed and project funds out; a fund without
+  an F187 category is listed but not analysed (owner 2026-12-14: no fix needed now). Production 2026-12-14: shares 724 of
+  1,601 eligible, equity funds 156/165, commodity funds 36/39, indices 122, 43 funds without a category.
+- **Eligibility (PR 164, owner option A):** one halt (≥ 5 untraded market days) is left out of the traded-day count; the
+  card shows a halt warning («توقف N روزه»; data note when a long average still spans the halt, e.g. the war closure
+  1404/12/06–1405/02/29 and فولاد's longer halt to 1405/05/17).
+- **Price bands (B13):** per-market band periods sampled from TSETMC and applied by the owner, so `limit-close` flags are
+  known for history; `limit-close` stays a fact flag (never invalidates).
+- **Base volume (OQ-486):** latest value only; `below-base-volume` is a fact note, not a vote input.
+- **Order book (B8):** deferred; no «صف» claims in phase 1.
+- **Coverage (C3, OQ-493):** *(pending, report after the 2026-12-14 nightly build)*.
+
+## UI Mockups (for Gate B)
+
+`mockups/` (illustrative numbers, not real data): web light `f199-card-light.png`, dark `f199-card-dark.png`, phone
+`f199-card-mobile.png`, low coverage (summary and MA needles hidden, "n از m رای" kept) `f199-card-low.png`, Telegram
+picture `f199-card-telegram.png`; source `card.html`. Gauge geometry: five equal sectors, negative left, positive right,
+needle at the rating value (−1…+1); a group below the coverage rule shows no needle.
+
 ## Standards Source Of Truth
 
 Obey `.claude/rules/*`. Do not copy rule text into this spec.
@@ -77,7 +99,8 @@ indicators). Today «تحلیل تکنیکال X» goes to TahlilApp or a refusa
    validity) and append-only `TechnicalSignals` (crossover events with state and as-of). Generations per design §13.1:
    current view and "as published" view.
 6. **Overview:** query + answer card on the web and as a Telegram picture (F191 path), with "n از m رای" per group, the
-   six engine indicators, pivots, recent crossovers, data notes (limit-close days, below-base-volume, defects), the
+   six engine indicators, pivots, recent crossovers, data notes (limit-close days, below-base-volume, defects, a halt
+   inside the window of a shown average), the
    disclaimer (§15) and a link to the guide page. Routing: «تحلیل تکنیکال X» / «وضعیت تکنیکال X» go to the overview
    (OQ-479).
 7. **Scanner contract change (joint with F204 phase 3, OQ-492 / OQ-512):**

@@ -1,6 +1,6 @@
 # Tasks: Feature 199 Phase 1 — Technical Overview and First Screener
 
-Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) and Gate B.
+Status: Ready for Gate B — not approved. Needs the phase-0 coverage checkpoint (OQ-493) and Gate B.
 
 ## Feature Folder
 
@@ -12,7 +12,21 @@ Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) a
 - [ ] Phase 0 done: B11 universe classification, C3 coverage report reviewed, OQ-493 answered (weekly, votes, indices).
 - [ ] Owner answers before the slices that need them: OQ-473 (default basis close/last), OQ-479 (routing), OQ-488
       (confirmed rule, hypothesis accepted as config), OQ-478 (credits), OQ-491 (legal check before going public).
-- [ ] Joint plan with Feature 204 phase 3 for slice F agreed (one contract change).
+- [x] Joint plan with Feature 204 phase 3 for slice F agreed (one contract change), 2026-12-14.
+
+## Decisions Asked At Gate B (recommendation in brackets)
+
+| Question | Recommendation |
+|---|---|
+| OQ-473 default basis | closing price; «آخرین» selectable on the card |
+| OQ-479 «تحلیل تکنیکال X» route | Sapio overview, behind `TechnicalAnalysis__OverviewEnabled` |
+| OQ-481 intraday | no; EOD snapshot + live-price line |
+| OQ-487 gauge coverage | ≥ 80% of each group's votes |
+| OQ-488 confirmed crossover | 2 closes beyond or ≥ 1% (config), both states stored |
+| OQ-478 credits | card 1, screener 2, combined with fundamentals 3 (as OQ-513), radar counts free |
+| OQ-491 legal check | owner, before switches go on in prod (not blocking the build) |
+| OQ-492 scanner change in phase 1 | yes (joint with F204 phase 3) |
+| OQ-493 scope | from the coverage report: weekly, votes, indices, monthly |
 
 ## Slices (one PR each, in order; switches stay off until slice I)
 
@@ -30,7 +44,7 @@ Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) a
 ### B. Inputs
 - [ ] B1. Engine input reader over the adjusted-bar store; confirmed InsCode links joined (old code first, factor
       continuity checked; a mismatch drops the join and is reported).
-- [ ] B2. Eligibility per instrument and day from B11 (config thresholds).
+- [ ] B2. Eligibility per instrument and day from B11 (config thresholds, halt rule of PR 164); halt length to the card.
 
 ### C. Snapshot job
 - [ ] C1. Migration: `TechnicalSnapshotRuns`, `TechnicalDailySnapshots`, `TechnicalSignals`.
@@ -41,8 +55,8 @@ Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) a
 
 ### D. Overview
 - [ ] D1. `TechnicalOverviewQuery` (rows only) and answer payload.
-- [ ] D2. Web card: three gauges with "n از m رای", engine indicators, pivots, recent crossovers, data notes, disclaimer.
-- [ ] D3. Telegram picture via the F191 renderer.
+- [ ] D2. Web card per `mockups/` (light, dark, phone, low coverage): three gauges with "n از m رای", engine indicators, pivots, recent crossovers, data notes (incl. halt warning), disclaimer.
+- [ ] D3. Telegram picture via the F191 renderer (`mockups/f199-card-telegram.png`).
 - [ ] D4. Routing «تحلیل/وضعیت تکنیکال X» → overview behind `TechnicalAnalysis__OverviewEnabled` (OQ-479); off = today.
 
 ### E. Guide

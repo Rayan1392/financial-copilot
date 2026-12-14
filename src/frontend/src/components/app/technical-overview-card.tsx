@@ -316,6 +316,14 @@ export function TechnicalOverviewCard({
 
       <p className="text-[11px] leading-5 text-muted-foreground" data-testid="technical-disclaimer">
         {data.disclaimer}
+        {!picture && (
+          <>
+            {" "}
+            <a href="/technical-guide" className="text-emerald underline-offset-2 hover:underline">
+              روش محاسبه و محدودیت‌ها
+            </a>
+          </>
+        )}
       </p>
     </section>
   );

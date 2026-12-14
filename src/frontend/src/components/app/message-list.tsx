@@ -50,6 +50,7 @@ import {
   fundHoldersPicture,
   fundPortfolioPicture,
   greenValuationRankingPicture,
+  technicalOverviewPicture,
   greenValueBuyersPicture,
   shareholderHoldingsPicture,
 } from "@/components/app/answer-card-pictures";
@@ -365,6 +366,9 @@ function AssistantBlock({
   const imeSalesPreview = block.imeSalesPreview ?? null;
   // Feature 199 phase 1 D2: the technical overview card replaces its text on screen; the shared text stays the answer.
   const technicalOverview = block.technicalOverview ?? null;
+  const technicalOverviewImage = technicalOverview
+    ? technicalOverviewPicture(technicalOverview)
+    : undefined;
   // Feature 187: the fund category list replaces its text on screen; the picture shows the first page.
   const fundCategoryList = block.fundCategoryList ?? null;
   const fundCategoryImage = fundCategoryList
@@ -444,6 +448,7 @@ function AssistantBlock({
     greenValueImage ??
     greenRankingImage ??
     fundCategoryImage ??
+    technicalOverviewImage ??
     (markdownPicture
       ? {
           ...markdownPicture,

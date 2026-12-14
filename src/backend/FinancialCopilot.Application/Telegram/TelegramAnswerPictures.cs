@@ -6,6 +6,7 @@ using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Application.FinancialData.GreenValuationRanking;
 using FinancialCopilot.Application.FinancialData.GreenValueBuyers;
 using FinancialCopilot.Application.FinancialData.Shareholders.Answers;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
 using FinancialCopilot.Application.FinancialData.ValuationGauges;
 
 namespace FinancialCopilot.Application.Telegram;
@@ -23,7 +24,8 @@ public enum AnswerPictureKind
     ShareholderHoldings,
     GreenValueBuyers,
     GreenValuationRanking,
-    FundCategoryList
+    FundCategoryList,
+    TechnicalOverview
 }
 
 /// <summary>One answer card to draw: its kind, the typed card as the API sends it to the web, and a name for the file.</summary>
@@ -52,6 +54,9 @@ public sealed record AnswerPicture(AnswerPictureKind Kind, object Card, string N
             return new(AnswerPictureKind.GreenValuationRanking, ranking, "green-ranking");
         if (response.FundCategoryListCard is { } categoryList)
             return categoryList.HasRows() ? new(AnswerPictureKind.FundCategoryList, categoryList, categoryList.CategoryCode) : null;
+        // Feature 199 phase 1 D3: the daily overview card.
+        if (response.TechnicalOverviewCard is { } technical)
+            return new(AnswerPictureKind.TechnicalOverview, technical, technical.Symbol);
         return null;
     }
 }
@@ -91,6 +96,8 @@ public static class TelegramAnswerPictureCaption
                 Line("ارزش‌گذاری", buyers.ValuedOnJalali)),
             GreenValuationRankingCard ranking => ("سهام سه‌سبز امروز", Line("ارزش‌گذاری", ranking.ValuedOnJalali)),
             FundCategoryListCard categoryList => ($"صندوق‌های {categoryList.CategoryLabel}", Line("قیمت‌ها", categoryList.PricesAsOfJalali)),
+            TechnicalOverviewCard technical => ($"خلاصهٔ تکنیکال {technical.Symbol}",
+                "پس از معاملات " + TechnicalFa.Date(technical.TradingDate) + "\n" + technical.Disclaimer),
             _ => throw new ArgumentException($"No caption for {picture.Kind}.", nameof(picture))
         };
         var builder = new StringBuilder("📊 ").Append(title);

@@ -137,7 +137,9 @@ public sealed class StockScreeningCapabilityExecutor(
 public sealed class MonthlyActivityTrendCapabilityExecutor(
     IMonthlyActivityTrendQueryUseCase useCase,
     IMonthlyReportCoverageReader coverageReader,
-    Feature154RoutingScope? routingScope = null) : IConversationalCapabilityExecutor
+    Feature154RoutingScope? routingScope = null,
+    FinancialCopilot.Application.FinancialData.Ime.IGetImeSalesPreviewCardUseCase? imePreview = null,
+    IChatCapabilityAvailability? availability = null) : IConversationalCapabilityExecutor
 {
     private readonly IMonthlyReportCoverageReader _coverageReader = coverageReader;
     private readonly Feature154RoutingScope _scope = routingScope ?? Feature154RoutingScope.V2;
@@ -179,7 +181,7 @@ public sealed class MonthlyActivityTrendCapabilityExecutor(
             RequestedOperations: operations,
             UnsupportedParts: unsupported.Distinct(StringComparer.OrdinalIgnoreCase).ToArray()), cancellationToken);
         if (result is not null)
-            return Success(frame, result);
+            return Success(frame, await WithImePreviewAsync(result, cancellationToken));
         if (!_scope.IsActive)
             return NoData(frame);
 
@@ -187,6 +189,29 @@ public sealed class MonthlyActivityTrendCapabilityExecutor(
         var coverage = await _coverageReader.ReadAsync(symbol, cancellationToken);
         var reply = AiDialogueOutcomePolicy.ComposeMonthlyReportNoData(coverage, frame.Interpretation.ReplyLanguage, symbol);
         return new(frame.CapabilityCode, frame.RegistryVersion, reply.Status, reply.ReasonCode, reply.Text);
+    }
+
+    /// <summary>
+    /// Feature 205 FR-10: one free row for the month after the latest Codal report, behind ImeSalesPreview:Enabled. A
+    /// failure to read it never fails the monthly answer.
+    /// </summary>
+    private async Task<MonthlyActivityTrendResponse> WithImePreviewAsync(MonthlyActivityTrendResponse result, CancellationToken cancellationToken)
+    {
+        if (imePreview is null || availability is null ||
+            !availability.EvaluateForV2(CapabilityExecutionRoutes.ImeSalesPreview, ImeSalesPreviewCapability.Code).IsAvailable ||
+            result.LatestReportMonth is < 1 or > 12)
+            return result;
+        try
+        {
+            var row = await imePreview.RowAfterAsync(
+                result.CompanySymbol, result.LatestReportYear * 100 + result.LatestReportMonth, cancellationToken);
+            return row is null ? result : result with { ImePreview = row };
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The row is an extra: the monthly answer goes out without it.
+            return result;
+        }
     }
 }
 

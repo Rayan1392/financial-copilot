@@ -120,6 +120,8 @@ public static class CapabilityExecutionRoutes
     public const string FundCategoryList = "fund_category_list";
     // Feature 190: today's all-green shares ordered by how far each gauge is below its middle (V2, gate routed).
     public const string GreenValuationRanking = "green_valuation_ranking";
+    // Feature 205 Slice C: one company's month on the commodity exchange and its Codal sales estimate (V2, gate routed).
+    public const string ImeSalesPreview = "ime_sales_preview";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -130,7 +132,7 @@ public static class CapabilityExecutionRoutes
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
         OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, OptionUnderlyings, OptionHedge, OptionSelection, ProductionSalesTrend,
         FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers,
-        GreenValueMajorHolderBuyers, FundCategoryList, GreenValuationRanking
+        GreenValueMajorHolderBuyers, FundCategoryList, GreenValuationRanking, ImeSalesPreview
     };
 }
 
@@ -459,6 +461,13 @@ public static class InitialConversationalCapabilityCatalog
             [Alias("en", "ranking of all-green shares"), Alias("fa", "فهرست و رتبه‌بندی سهام سه‌سبز")],
             [Example("en", "which shares have all three gauges green"), Example("fa", "کدام سهم‌ها سه‌سبزند؟")],
             [], [], false) with { GateRoutedOnly = true, RewriteHints = ["سهام ارزان یا زیر ارزش یا ارزنده بازار، بدون نام سهم و بدون خریدار", "کدام سهم‌ها سه‌سبزند", "رتبه‌بندی یا فهرست سه‌سبزها", "صفحهٔ بعد با «ردیف a تا b»؛ اعداد ردیف همان‌طور بمانند"] },
+        // Feature 205 Slice C: «فروش بورس کالای فولاد», «پیش‌بینی گزارش ماهانه فولاد»; gate routed only, the month travels
+        // in metricSet.
+        Definition(ImeSalesPreviewCapability.Code, CapabilityExecutionRoutes.ImeSalesPreview, "summary", "ime-sales-preview",
+            [Alias("en", "commodity exchange sales preview of one company"), Alias("fa", "فروش ماه جاری یک شرکت در بورس کالا و تخمین گزارش ماهانه")],
+            [Example("en", "IME sales of فولاد this month"), Example("fa", "فروش بورس کالای فولاد"), Example("fa", "پیش‌بینی گزارش ماهانه فولاد")],
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false)
+            with { GateRoutedOnly = true, RewriteHints = ["فروش X در بورس کالا", "پیش‌بینی گزارش ماهانهٔ X"] },
         // Feature 150 change: technical analysis, valuation, and advice questions get a fixed refusal (gate only).
         Definition(UnavailableTopicCapability.Code, CapabilityExecutionRoutes.UnavailableTopic, "summary", "unavailable-topic",
             [Alias("en", "topic not available yet"), Alias("fa", "موضوع پشتیبانی‌نشده")],
@@ -520,6 +529,7 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.FundPortfolio => ["fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.FundHolders => ["canonical_company_identity", "fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.MajorShareholders => ["canonical_company_identity", "tsetmc_major_shareholder_snapshots"],
+        CapabilityExecutionRoutes.ImeSalesPreview => ["canonical_company_identity", "ime_company_monthly_sales", "codal_monthly_sales"],
         CapabilityExecutionRoutes.ShareholderHoldings => ["tsetmc_major_shareholder_snapshots"],
         CapabilityExecutionRoutes.GreenValueFundBuyers => ["cyclicalwaves_v2_gauge_snapshots", "canonical_trade_prices", "fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.FundCategoryList => ["fund_classifications", "canonical_trade_prices"],

@@ -70,13 +70,25 @@ Deviations in Slice B (to confirm at review):
 
 ### Slice C — user surfaces
 
-- [ ] C1 Intent rules `ImeSalesPreviewIntentRules` (FR-9 wordings), capability `ime_monthly_sales_preview` on the V2 path, executor, billing selector (FR-12), golden dataset cases incl. 113 non-regression.
-- [ ] C2 Answer payload + Persian composer (numbers in Persian digits, month names, disclaimer, coverage line, no-data messages); Telegram text rendering.
-- [ ] C3 Frontend `ime-sales-preview-card.tsx` (RTL, light/dark, phone) + renderer registration.
-- [ ] C4 FR-10 row: add optional `imePreview` to the monthly answer payload (backend) and render it under `monthly-activity-trend-chart.tsx`.
-- [ ] C5 MCP tool `get_ime_monthly_sales` in `DataTools` + `SapioMcpTools` (FR-13).
-- [ ] C6 Guide text: one paragraph in the product guide/help assistant source about «پیش‌نمایش فروش از بورس کالا» and its limits.
-- [ ] C7 CHANGELOG Persian line under [Unreleased], held in the PR body until the owner turns `ImeSalesPreview__Enabled` on.
+- [x] C1 Intent rules `ImeSalesPreviewIntentRules` (FR-9 wordings), capability `ime_monthly_sales_preview` on the V2 path, executor, billing selector (FR-12), golden dataset cases incl. 113 non-regression.
+- [x] C2 Answer payload + Persian composer (numbers in Persian digits, month names, disclaimer, coverage line, no-data messages); Telegram text rendering.
+- [x] C3 Frontend `ime-sales-preview-card.tsx` (RTL, light/dark, phone) + renderer registration.
+- [x] C4 FR-10 row: add optional `imePreview` to the monthly answer payload (backend) and render it under `monthly-activity-trend-chart.tsx`.
+- [x] C5 MCP tool `get_ime_monthly_sales` in `DataTools` + `SapioMcpTools` (FR-13).
+- [x] C6 Guide text: one paragraph in the product guide/help assistant source about «پیش‌نمایش فروش از بورس کالا» and its limits.
+- [~] C7 CHANGELOG Persian line under [Unreleased], held in the PR body until the owner turns `ImeSalesPreview__Enabled` on.
+
+Deviations in Slice C (to confirm at review):
+
+- Disclaimer (FR-11) names export too: «فقط فروش داخلی و صادراتی از طریق بورس کالا؛ …» because Slice A2 added export.
+- The chat answer finds the company by symbol through its active producer mapping (ی/ي, ک/ك variants); with several,
+  the largest stored IME total wins.
+- C6: the guide gets a catalog question («فروش ‹نماد› در بورس کالا») that the availability hides while the switch is
+  off; the guide paragraph is held in the PR body with the CHANGELOG line (C7) so a switched-off answer is not described.
+- The FR-10 row is sent as one ready Persian line (`TextFa`) plus the disclaimer; on the web it is drawn under the chart
+  and those lines are taken out of the answer text.
+- Symbol-typo contract: the capability is exempt like the option rules (its rules read the symbol from the wording).
+- No answer picture for the web card yet (sharing uses the text).
 
 ## Tests
 

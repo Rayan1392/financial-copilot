@@ -47,6 +47,8 @@ public static class AiQueryBillingOperationSelector
                 // Feature 187: one credit per category list with a fund (OQ-394).
                 FundCategoryListCapability.Code => DefaultOperationCode,
                 GreenValuationRankingCapability.Code => DefaultOperationCode,
+                // Feature 205 Slice C (OQ-529): the price of the monthly sales answer, 2 credits; no sale is free.
+                ImeSalesPreviewCapability.Code => MonthlySalesTrendOperationCode,
                 _ => DefaultOperationCode
             };
         }
@@ -60,6 +62,9 @@ public static class AiQueryBillingOperationSelector
         {
             return FinancialStatementOperationCode;
         }
+
+        if (ImeSalesPreviewIntentRules.TryMatch(originalMessage) is not null)
+            return MonthlySalesTrendOperationCode;
 
         if (ProductRevenueMixIntentRules.LooksLikeProductRevenueMixQuery(originalMessage, isV2: true))
             return DefaultOperationCode;

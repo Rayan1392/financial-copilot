@@ -25,7 +25,7 @@ public sealed class EfCoreAdminChatHistoryQueries(
         "DisclosureListingResult", "PsVisualizationResult", "MonthlyProductComparisonResult",
         "FinancialStatementValueSearchResult", "MonthlyProductTrendResult", "ProductionSalesTrendResult",
         "FundPortfolioCard", "FundHoldersCard", "MajorShareholdersCard", "ShareholderHoldingsCard", "GreenValueBuyersCard", "FundCategoryListCard",
-        "GreenValuationRankingCard"
+        "GreenValuationRankingCard", "ImeSalesPreviewCard"
     };
 
     public async Task<AdminChatHistoryPage> GetPageAsync(

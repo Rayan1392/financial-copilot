@@ -21,7 +21,8 @@ public sealed class ConversationalCapabilityRegistryTests
         // the gate-routed fund_category_list; 38 since Feature 188 part A added the gate-routed option_underlyings; 39 since
         // Feature 190 added the gate-routed green_valuation_ranking; 40 since
         // Feature 188 part B added the gate-routed option_hedge; 41 since Feature 196 S2 added the gate-routed option_selection.
-        Assert.Equal(41, registry.GetAll().Count);
+        // 42 since Feature 205 Slice C added the gate-routed ime_monthly_sales_preview.
+        Assert.Equal(42, registry.GetAll().Count);
         Assert.DoesNotContain(registry.GetAll(), definition => definition.Code is "unknown" or "clarification");
         Assert.All(registry.GetAll(), definition =>
         {

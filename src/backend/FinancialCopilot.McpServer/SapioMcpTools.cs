@@ -77,6 +77,7 @@ public static class SapioMcpTools
         DataToolCatalog.GetMonthlyActivity => nameof(GetMonthlyActivityAsync),
         DataToolCatalog.ListFunds => nameof(ListFundsAsync),
         DataToolCatalog.ListDisclosures => nameof(ListDisclosuresAsync),
+        DataToolCatalog.GetImeMonthlySales => nameof(GetImeMonthlySalesAsync),
         _ => throw new InvalidOperationException($"Unknown tool {toolName}.")
     };
 
@@ -242,6 +243,19 @@ public static class SapioMcpTools
         CancellationToken cancellationToken = default) =>
         Done(accessor, await tool.ExecuteAsync(new MonthlyActivityToolRequest(symbol, months), cancellationToken),
             data => data.ChartPoints.Count);
+
+    public static async Task<CodalToolResponse<FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard>> GetImeMonthlySalesAsync(
+        FinancialCopilot.Application.DataTools.Ime.GetImeMonthlySalesTool tool,
+        IHttpContextAccessor accessor,
+        [Description("Company symbol in Persian, e.g. فولاد.")]
+        string symbol,
+        [Description("Jalali month, e.g. 1405/09. Omit for the current month so far (or the latest month with a sale).")]
+        string? month = null,
+        [Description("Past months listed with their Codal sales, 1–12 (default 6).")]
+        int? months = null,
+        CancellationToken cancellationToken = default) =>
+        Done(accessor, await tool.ExecuteAsync(new FinancialCopilot.Application.DataTools.Ime.ImeMonthlySalesToolRequest(symbol, months, month), cancellationToken),
+            data => data.History.Count + 1);
 
     public static async Task<CodalToolResponse<ListFundsToolData>> ListFundsAsync(
         ListFundsTool tool,

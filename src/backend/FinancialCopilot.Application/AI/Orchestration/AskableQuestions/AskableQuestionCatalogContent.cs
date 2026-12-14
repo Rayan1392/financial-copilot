@@ -95,6 +95,11 @@ public static class AskableQuestionCatalogContent
         // The product name belongs to one company, so the question cannot take another symbol.
         new("product-trend", "production-sales", "product_sales_trend", "روند فروش گندله کگهر در ۱۲ ماههٔ اخیر",
             "روند فروش گندله کگهر در ۱۲ ماهه اخیر چطور بوده؟", isFixedExample: true),
+        // Feature 205 Slice C: listed only while ImeSalesPreview:Enabled is on (availability hides it otherwise).
+        new("ime-sales-preview", "production-sales", ImeSalesPreviewCapability.Code, $"فروش {Slot} در بورس کالا",
+            $"فروش {Slot} در بورس کالا این ماه چقدر بوده؟", AskableQuestionSlot.Symbol, "فولاد",
+            detail: "پیش‌نمایش فروش ماه جاری از معاملات بورس کالا، پیش از گزارش ماهانهٔ کدال؛ فروش خارج از بورس در آن نیست.",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 14)),
         new("ranking", "production-sales", "monthly_sales_quality_ranking", "رتبه‌بندی گزارش‌های ماهانه",
             "رتبه‌بندی گزارش‌های ماهانه را نشان بده"),
 

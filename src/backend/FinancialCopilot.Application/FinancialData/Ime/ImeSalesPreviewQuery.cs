@@ -19,6 +19,12 @@ public interface IImeSalesPreviewReader
         IReadOnlyCollection<Guid> companyIds, int fromYearMonth, int toYearMonth, CancellationToken cancellationToken);
 
     Task<IReadOnlyDictionary<Guid, ImeMappedCompanyView>> CompaniesAsync(IReadOnlyCollection<Guid> companyIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Slice C: the company an IME producer is mapped to under this exchange symbol; null when none. When several company
+    /// rows carry the symbol, the one with the largest stored IME value.
+    /// </summary>
+    Task<Guid?> FindCompanyAsync(string symbol, CancellationToken cancellationToken);
 }
 
 /// <summary>A company's preview for one month; money in thousand rial.</summary>

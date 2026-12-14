@@ -63,7 +63,9 @@ public enum DetectedIntent
     // Feature 196 S2: option contract selection and sizing (V2).
     OptionSelection,
     // Feature 190: the ranking of all-green shares (V2).
-    GreenValuationRanking
+    GreenValuationRanking,
+    // Feature 205 Slice C: one company's month on the commodity exchange (V2).
+    ImeSalesPreview
 }
 
 public sealed record IntentDetectionInput(
@@ -242,7 +244,9 @@ public sealed record AiQueryResponse(
     // Feature 184: buyers of all-green shares; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null,
     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
-    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null);
+    FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null,
+    // Feature 205 Slice C: the commodity exchange preview card; null on every other turn and on old payloads.
+    FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null);
 
 public sealed record UsageAccountingResult(
     string OperationCode,

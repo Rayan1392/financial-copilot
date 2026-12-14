@@ -2676,6 +2676,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeMonthlySalesProjector, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeMonthlySalesProjector>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeSalesPreviewReader, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeSalesPreviewReader>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewQuery>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IGetImeSalesPreviewCardUseCase,
+            FinancialCopilot.Application.FinancialData.Ime.GetImeSalesPreviewCardUseCase>();
         services
             .AddOptions<FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions>()
             .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions.SectionName)

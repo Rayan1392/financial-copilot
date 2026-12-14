@@ -43,6 +43,9 @@ public sealed class Ime205SalesPreviewQueryTests
         public Task<IReadOnlyDictionary<Guid, ImeMappedCompanyView>> CompaniesAsync(IReadOnlyCollection<Guid> companyIds, CancellationToken ct) =>
             Task.FromResult<IReadOnlyDictionary<Guid, ImeMappedCompanyView>>(
                 new Dictionary<Guid, ImeMappedCompanyView> { [Company] = new(Company, "پتروشیمی شازند", "شاراک", "NoavaranAmin", "1001") });
+
+        public Task<Guid?> FindCompanyAsync(string symbol, CancellationToken ct) =>
+            Task.FromResult<Guid?>(symbol == "شاراک" ? Company : null);
     }
 
     private static ImeCompanyMonth Month(int yearMonth, ImeSalesGroup group, decimal value) =>
@@ -92,5 +95,87 @@ public sealed class Ime205SalesPreviewQueryTests
         Assert.False(detail.VersusPreviousMonth.WholeMonthUsed);
         Assert.Null(detail.VersusSameMonthLastYear);
         Assert.Equal(6, detail.CodalHistory.Count);
+    }
+
+    /// <summary>Six closed months at a 60% share and Azar 1405 so far: 10 of Aban's 20 market days.</summary>
+    private static FakeReader SixMonthsAndAzar()
+    {
+        var reader = new FakeReader();
+        foreach (var month in new[] { 140503, 140504, 140505, 140506, 140507, 140508 })
+        {
+            reader.Months.Add(Month(month, ImeSalesGroup.Spot, 50_000_000));
+            reader.Months.Add(Month(month, ImeSalesGroup.Export, 10_000_000));
+            reader.Codal[month] = 100_000_000;
+        }
+
+        reader.Months.Add(new ImeCompanyMonth(Company, 140509, ImeSalesGroup.Spot, 25_000_000, 0, 1_000, "تن", 26_000, 10, 5, 1, null, null));
+        reader.Months.Add(Month(140509, ImeSalesGroup.Export, 5_000_000));
+        reader.MarketDays[140509] = 10;
+        reader.MarketDays[140508] = 20;
+        return reader;
+    }
+
+    private static GetImeSalesPreviewCardUseCase UseCase(FakeReader reader) =>
+        new(reader, new ImeSalesPreviewQuery(reader, new ImeSalesPreviewThresholds(), new FixedTime(Now)), new FixedTime(Now));
+
+    [Fact]
+    public async Task Chat_card_shows_the_month_the_estimate_the_coverage_and_the_disclaimer()
+    {
+        var result = await UseCase(SixMonthsAndAzar()).ExecuteAsync("شاراک", null, CancellationToken.None);
+
+        var card = Assert.IsType<ImeSalesPreviewCard>(result.Card);
+        Assert.Equal(140509, card.YearMonth);
+        Assert.Equal("آذر ۱۴۰۵", card.MonthLabelFa);
+        Assert.False(card.MonthClosed);
+        Assert.Equal(30_000_000m, card.SalesValue);
+        Assert.Equal(100_000_000m, card.Estimate!.Mid);
+        Assert.Equal(60m, card.CoverageSharePercent);
+        Assert.Equal(6, card.History.Count);
+        Assert.Equal(26_000m, card.AveragePriceThousandRial);
+        Assert.Contains("حدود ۶۰٫۰٪", card.CoverageLineFa);
+        Assert.Equal(ImeSalesPreviewCardBuilder.DisclaimerFa, card.DisclaimerFa);
+
+        var text = ImeSalesPreviewTextComposer.Compose(card);
+        Assert.Contains("فروش شاراک در بورس کالا — آذر ۱۴۰۵ (تا امروز، ۱۰ روز معاملاتی)", text);
+        Assert.Contains("• فروش داخلی: ۲٫۵ میلیارد تومان (۱٬۰۰۰ تن)", text);
+        Assert.Contains("تخمین فروش گزارش ماهانهٔ آذر ۱۴۰۵: حدود ۱۰ میلیارد تومان", text);
+        Assert.Contains(ImeSalesPreviewCardBuilder.DisclaimerFa, text);
+    }
+
+    [Fact]
+    public async Task A_share_without_a_mapped_producer_gets_the_no_sales_reply()
+    {
+        var result = await UseCase(SixMonthsAndAzar()).ExecuteAsync("فولاد", null, CancellationToken.None);
+
+        Assert.Null(result.Card);
+        Assert.Equal(ImeSalesPreviewFailure.NoImeSales, result.Failure);
+    }
+
+    [Fact]
+    public async Task A_named_month_answers_that_month()
+    {
+        var result = await UseCase(SixMonthsAndAzar()).ExecuteAsync("شاراک", 140508, CancellationToken.None);
+
+        Assert.Equal(140508, result.Card!.YearMonth);
+        Assert.True(result.Card.MonthClosed);
+        Assert.Equal(100_000_000m, result.Card.CodalSales);
+    }
+
+    [Fact]
+    public async Task Monthly_answer_row_shows_the_month_after_the_latest_Codal_report_only_while_Codal_has_none()
+    {
+        var reader = SixMonthsAndAzar();
+        var row = await UseCase(reader).RowAfterAsync("شاراک", 140508, CancellationToken.None);
+
+        Assert.NotNull(row);
+        Assert.Equal(140509, row.YearMonth);
+        Assert.StartsWith("پیش‌نمایش آذر ۱۴۰۵ از بورس کالا: ۱٬۰۰۰ تن، ۳ میلیارد تومان", row.TextFa);
+        Assert.Contains("تخمین فروش گزارش آذر ۱۴۰۵: ", row.TextFa);
+
+        // Codal already published Azar: the monthly answer shows the report itself (AC-8).
+        reader.Codal[140509] = 90_000_000;
+        Assert.Null(await UseCase(reader).RowAfterAsync("شاراک", 140508, CancellationToken.None));
+        // No month after the current one.
+        Assert.Null(await UseCase(reader).RowAfterAsync("شاراک", 140509, CancellationToken.None));
     }
 }

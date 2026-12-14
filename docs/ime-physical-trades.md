@@ -168,3 +168,29 @@ The estimate (`ImeSalesPreviewCalculator`, options section `ImeSalesPreview`):
 1. Migration `Feature205ImeMonthlySales` creates `ImeCompanyMonthlySales` (empty).
 2. `/admin/data/ime` → «پیش‌نمایش فروش» → «بازسازی جمع ماهانه» once (fills it from stored trades).
 3. Open a closed month (e.g. ۱۴۰۵/۰۸) and look at the «خطا» column for the large companies; then the current month.
+
+## Chat answer, monthly row and MCP tool (Slice C)
+
+Switch: `ImeSalesPreview__Enabled` (`.env` `IME_SALES_PREVIEW_ENABLED`, default false), read by the API's chat
+availability. While it is off, nothing below reaches users and the catalog question is hidden.
+
+- **Chat answer** (capability `ime_monthly_sales_preview`, route `ime_sales_preview`, V2 path, gate-routed). Wordings:
+  «فروش فولاد در بورس کالا», «پیش‌بینی گزارش ماهانه فملی», «فروش آذر شستا در بورس کالا». Costs 2 credits
+  (`AiQuery.MonthlySalesTrend`, OQ-529); «no IME sale» is a free one-sentence reply. Web shows the card
+  (`ime-sales-preview-card.tsx`); Telegram and history get the Persian text.
+- **Company lookup**: the symbol (ی/ي, ک/ك variants) on `Companies` that have an active producer mapping; with several,
+  the one with the largest stored IME total.
+- **Row under the monthly sales answer** (FR-10): when the month after the latest Codal report has IME sales and no Codal
+  sales yet, `MonthlyActivityTrendResponse.ImePreview` carries one row. It is free and never fails the monthly answer.
+- **MCP / Data Tools**: `get_ime_monthly_sales(symbol, month?, months?)` (group «CommodityExchange», public-market data,
+  money in thousand rial). Not gated by the switch.
+- Disclaimer on every surface: «فقط فروش داخلی و صادراتی از طریق بورس کالا؛ فروش مستقیم و خارج از بورس در این عدد
+  نیست. تخمین است، نه گزارش رسمی.»
+
+### Turning it on
+
+1. Compare a closed month in «پیش‌نمایش فروش» with Codal for the big companies.
+2. Set `IME_SALES_PREVIEW_ENABLED=true` in the server `.env`, then `docker compose up -d api`.
+3. Ask «فروش فولاد در بورس کالا» in chat: card, 2 credits. Ask «روند فروش ماهانه فولاد»: row under the chart while
+   the month is not yet in Codal.
+4. Add the held CHANGELOG line and guide paragraph (in the Slice C PR body) with the next release.

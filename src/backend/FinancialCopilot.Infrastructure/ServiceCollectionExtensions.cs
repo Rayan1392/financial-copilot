@@ -2203,6 +2203,17 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.BookProbe.IBookHistoryProbeRunner,
             FinancialCopilot.Infrastructure.Financial.Technical.BookHistoryProbeRunner>();
+        // Feature 199 phase 0 (B13) — historical band percents by sampling TSETMC's limits per market (owner 2026-12-14).
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandSamplingSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreBandSamplingSource>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandPeriodStore,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreBandPeriodStore>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Bands.BandSampler(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandSamplingSource>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.BookProbe.IBookHistorySource>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Bands.IBandSamplingRunner,
+            FinancialCopilot.Infrastructure.Financial.Technical.BandSamplingRunner>();
         // Feature 199 phase 0 (B2) — historical daily backfill: the API queues runs, the Worker processes them.
         services
             .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBackfillOptions>()
@@ -2240,6 +2251,19 @@ public static class ServiceCollectionExtensions
             .ValidateOnStart();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Universe.IInstrumentKindCensusSource,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreInstrumentKindCensusSource>();
+        // Feature 199 phase 0 (B11) — universe classification (owner 2026-12-14) and eligibility thresholds.
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalUniverseOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalUniverseOptions.SectionName)
+            .Validate(options => options.ToSettings().Validate() is null, "TechnicalUniverse eligibility settings are out of range.")
+            .ValidateOnStart();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Universe.ITechnicalUniverseSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalUniverseSource>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Universe.TechnicalUniverseService(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Universe.ITechnicalUniverseSource>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.FundCatalog.IFundClassificationStore>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                FinancialCopilot.Infrastructure.Financial.Technical.TechnicalUniverseOptions>>().Value.ToSettings()));
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarInputs,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreAdjustedBarInputs>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarStore,

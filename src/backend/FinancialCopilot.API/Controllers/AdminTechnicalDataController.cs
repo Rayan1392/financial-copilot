@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FinancialCopilot.API.Security;
 using FinancialCopilot.Application.FinancialData.Technical.Backfill;
+using FinancialCopilot.Application.FinancialData.Technical.Bands;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.Coverage;
 using FinancialCopilot.Application.FinancialData.Technical.BookProbe;
@@ -26,6 +27,9 @@ namespace FinancialCopilot.API.Controllers;
 /// written from production facts.
 /// InsCode links (B10): a scan proposes codes that continue one another (same symbol, disjoint dates, price
 /// continuity); an administrator confirms or rejects each one, and every decision is logged with actor and time.
+/// Universe (B11): the technical universe classification (owner's rules, 2026-12-14) and eligibility on a day.
+/// Band sampling (B13): samples TSETMC's published limits per market to find the historical band percents; the
+/// administrator reviews the periods and applies them (stored, used by the adjusted-bar build for limit flags).
 /// Coverage (C1): the phase-0 coverage report (OQ-493), built in the background of the API process; GET reads it.
 /// </summary>
 [ApiController]
@@ -41,6 +45,9 @@ public sealed class AdminTechnicalDataController(
     IInstrumentKindCensusSource instrumentCensus,
     InsCodeContinuityService insCodeLinks,
     ITechnicalCoverageRunner coverageRunner,
+    TechnicalUniverseService universe,
+    IBandSamplingRunner bandSampling,
+    IBandPeriodStore bandPeriods,
     ILogger<AdminTechnicalDataController> logger) : ControllerBase
 {
     private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
@@ -132,6 +139,82 @@ public sealed class AdminTechnicalDataController(
         var stats = await instrumentCensus.ListBarStatsAsync(cancellationToken);
         var census = InstrumentKindCensusBuilder.Build(rows, stats, request, asOf, asOf.AddDays(-recentDays));
         return new JsonResult(census, ResponseJson);
+    }
+
+    /// <summary>
+    /// The technical universe on <paramref name="asOf"/> (today, Tehran, when omitted): counts per class, eligibility
+    /// reasons, median daily value percentiles (to pick the value floor) and exclusion reasons. Read-only.
+    /// <paramref name="includeInstruments"/> lists every non-excluded instrument.
+    /// </summary>
+    [HttpGet("universe")]
+    public async Task<ActionResult> Universe([FromQuery] DateOnly? asOf = null, [FromQuery] bool includeInstruments = false,
+        CancellationToken cancellationToken = default)
+    {
+        var day = asOf ?? HistoricalBackfillPolicy.TehranDate(timeProvider.GetUtcNow());
+        var report = await universe.ReportAsync(new TechnicalUniverseRequest(day, includeInstruments), cancellationToken);
+        return new JsonResult(report, ResponseJson);
+    }
+
+    /// <summary>Starts a band sampling run in the background (public TSETMC CDN, paced, call-limited). 202, 409 when one runs.</summary>
+    [HttpPost("band-sampling")]
+    public ActionResult StartBandSampling([FromBody] BandSamplingRequest? request)
+    {
+        var actor = User.Identity?.Name ?? "unknown";
+        var (outcome, reason) = bandSampling.Start(request ?? new BandSamplingRequest(), actor);
+        logger.LogInformation("Admin {Actor} asked for a band sampling run: {Outcome}.", actor, outcome);
+        return outcome switch
+        {
+            BandSamplingStartOutcome.Started => Accepted(new { status = "started", read = "GET api/v1/admin/technical-data/band-sampling" }),
+            BandSamplingStartOutcome.AlreadyRunning => Conflict(new { error = "A band sampling run is already running." }),
+            _ => BadRequest(new { error = reason })
+        };
+    }
+
+    /// <summary>The latest band sampling report (progress while running). 404 when none ran since the API started.</summary>
+    [HttpGet("band-sampling")]
+    public ActionResult GetBandSampling()
+    {
+        var status = bandSampling.Status;
+        return status is { Running: false, Report: null, Error: null }
+            ? NotFound(new { error = "No band sampling ran since the API started. POST it first." })
+            : new JsonResult(status, ResponseJson);
+    }
+
+    [HttpDelete("band-sampling")]
+    public ActionResult CancelBandSampling() =>
+        bandSampling.Cancel() ? Accepted(new { status = "cancelling" }) : NotFound(new { error = "No band sampling is running." });
+
+    /// <summary>The applied band periods per market.</summary>
+    [HttpGet("band-periods")]
+    public async Task<ActionResult> BandPeriods(CancellationToken cancellationToken) =>
+        new JsonResult(await bandPeriods.ListCurrentAsync(cancellationToken), ResponseJson);
+
+    /// <summary>
+    /// Applies the periods of the latest finished, not cancelled sampling for the given markets (all sampled markets
+    /// when omitted). The previous periods of those markets are kept, superseded. The nightly build then makes one new
+    /// generation per instrument of those markets (the periods are part of its data version).
+    /// </summary>
+    [HttpPost("band-periods/apply")]
+    public async Task<ActionResult> ApplyBandPeriods([FromBody] BandPeriodApplyRequest? request, CancellationToken cancellationToken)
+    {
+        var status = bandSampling.Status;
+        if (status.Running || status.Report is not { FinishedAt: not null, Cancelled: false } report)
+            return Conflict(new { error = "Apply needs a finished, not cancelled band sampling report." });
+
+        var actor = User.Identity?.Name ?? "unknown";
+        var wanted = request?.Markets is { Count: > 0 } markets ? markets.ToHashSet(StringComparer.Ordinal) : null;
+        var applied = new List<object>();
+        foreach (var market in report.Markets.Where(item => wanted is null || wanted.Contains(item.Market)))
+        {
+            if (market.Periods.Count == 0)
+                continue;
+            var periods = market.Periods.Select(period => new FinancialCopilot.Domain.Financial.MarketPrices.Technical.PriceBandPeriod(period.From, period.To, period.Percent)).ToList();
+            await bandPeriods.ReplaceAsync(market.Market, periods, actor, $"band-sampling {report.StartedAt:O}", cancellationToken);
+            applied.Add(new { market.Market, periods = periods.Count });
+        }
+
+        logger.LogInformation("Admin {Actor} applied band periods: {Applied}.", actor, JsonSerializer.Serialize(applied));
+        return new JsonResult(new { applied }, ResponseJson);
     }
 
     /// <summary>Starts building the coverage report. 202 when started, 409 when one is being built.</summary>
@@ -304,3 +387,5 @@ public sealed class AdminTechnicalDataController(
 
 /// <summary>Body of a link decision; the note is optional (at most 500 characters).</summary>
 public sealed record InsCodeLinkDecisionRequest(string? Note);
+
+public sealed record BandPeriodApplyRequest(IReadOnlyList<string>? Markets = null);

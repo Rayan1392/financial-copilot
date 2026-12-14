@@ -9,6 +9,7 @@ namespace FinancialCopilot.Application.FinancialData.Technical.Bars;
 /// <param name="StoredBands">Band limits stored since Feature 169, by trading date.</param>
 /// <param name="MarketTradingDays">Dates on which the market traded (any index value stored), oldest first.</param>
 /// <param name="ShareCountChangedExDates">Ex-dates with a known share-count change; empty until a share-count history exists.</param>
+/// <param name="MarketBandPeriods">Band periods applied for the instrument's market (B13); empty → the configured periods.</param>
 public sealed record AdjustedBarInputs(
     long InsCode,
     IReadOnlyList<RawDailyBar> Bars,
@@ -16,7 +17,8 @@ public sealed record AdjustedBarInputs(
     IReadOnlyDictionary<DateOnly, DailyPriceBand> StoredBands,
     IReadOnlyList<DateOnly> MarketTradingDays,
     IReadOnlySet<DateOnly> ShareCountChangedExDates,
-    decimal? BaseVolume = null);
+    decimal? BaseVolume = null,
+    IReadOnlyList<PriceBandPeriod>? MarketBandPeriods = null);
 
 /// <summary>The price-relevant part of a stored bar, compared to decide between appending and a new generation.</summary>
 public sealed record StoredBarKey(

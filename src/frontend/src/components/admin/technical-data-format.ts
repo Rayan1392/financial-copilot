@@ -20,6 +20,46 @@ export const FACT_LABELS: Record<string, string> = {
   ZeroTradeDay: "بدون معامله",
 };
 
+export const UNIVERSE_CLASS_LABELS: Record<string, string> = {
+  Share: "سهام",
+  EquityFund: "صندوق سهامی و اهرمی",
+  CommodityFund: "صندوق طلا و کالایی",
+  UnclassifiedFund: "صندوق بدون دسته",
+  Index: "شاخص",
+  Excluded: "خارج از دامنه",
+};
+
+export const EXCLUSION_LABELS: Record<string, string> = {
+  NotNormalBoard: "تابلوی غیرعادی (خرد، بلوک)",
+  InstrumentTypeOutOfScope: "نوع ابزار خارج از دامنه (حق تقدم، اوراق، اختیار، گواهی…)",
+  FundCategoryOutOfScope: "صندوق خارج از دامنه (درآمد ثابت، مختلط، پروژه…)",
+  MissingCatalogueCodes: "بدون ISIN یا کد بازار",
+};
+
+export const INELIGIBILITY_LABELS: Record<string, string> = {
+  TooFewTradingDays: "روز معاملهٔ کم",
+  LowMedianValue: "ارزش معاملات کم",
+  NotTradingNow: "بدون معامله در روزهای اخیر",
+};
+
+/** Rials as billion tomans (÷ 10¹⁰), the unit the admin pages use for traded value. */
+export function faBillionToman(rial: number | null | undefined) {
+  return rial == null
+    ? "—"
+    : (rial / 1e10).toLocaleString("fa-IR", { maximumFractionDigits: rial < 1e10 ? 2 : 1 });
+}
+
+/** Markets of the band sampling: ISIN prefixes of the normal board. */
+export const BAND_MARKET_LABELS: Record<string, string> = {
+  IRO1: "سهام بورس",
+  IRO3: "سهام فرابورس",
+  IRO7: "بازار پایه",
+  IRT1: "صندوق‌های بورس",
+  IRT3: "صندوق‌های فرابورس",
+  IRTK: "صندوق‌های کالایی",
+  IRTE: "صندوق‌های انرژی و پروژه",
+};
+
 export const BACKFILL_STATUS: Record<string, { label: string; tone: OpsTone }> = {
   Queued: { label: "در صف", tone: "info" },
   Running: { label: "در حال اجرا", tone: "running" },

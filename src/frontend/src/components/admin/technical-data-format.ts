@@ -6,7 +6,7 @@ import type { OpsTone } from "./data-ops-labels";
 export const DEFECT_LABELS: Record<string, string> = {
   MissingOhlc: "بدون باز/بیشینه/کمینه",
   MissingLast: "بدون آخرین قیمت",
-  CloseOutsideRange: "پایانی بیرون از دامنهٔ روز",
+  CloseOutsideRange: "پایانی بیرون از دامنهٔ روز (قدیمی)",
   VolumeUnadjusted: "حجم تعدیل‌نشده",
   ProvisionalAdjustment: "تعدیل موقت",
   LimitUnknown: "دامنهٔ نوسان نامعلوم",
@@ -18,6 +18,7 @@ export const FACT_LABELS: Record<string, string> = {
   PostHalt: "پس از توقف",
   BelowBaseVolume: "زیر حجم مبنا",
   ZeroTradeDay: "بدون معامله",
+  CloseOutsideDayRange: "پایانی بیرون از دامنهٔ معاملات روز",
 };
 
 export const UNIVERSE_CLASS_LABELS: Record<string, string> = {
@@ -106,3 +107,17 @@ export function describeTechnicalDataError(error: unknown): string {
   }
   return "درخواست انجام نشد؛ دوباره تلاش کنید.";
 }
+
+// Feature 199 phase 1: gauge labels (owner-approved wording, design rev 2).
+export const RATING_LABELS: Record<string, { label: string; tone: OpsTone }> = {
+  StrongPositive: { label: "مثبت قوی", tone: "success" },
+  Positive: { label: "مثبت", tone: "success" },
+  Neutral: { label: "خنثی", tone: "neutral" },
+  Negative: { label: "منفی", tone: "danger" },
+  StrongNegative: { label: "منفی قوی", tone: "danger" },
+};
+
+export const SNAPSHOT_TIMEFRAME_LABELS: Record<string, string> = {
+  Daily: "روزانه",
+  Weekly: "هفتگی",
+};

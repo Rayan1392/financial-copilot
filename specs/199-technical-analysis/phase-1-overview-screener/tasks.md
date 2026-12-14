@@ -1,6 +1,6 @@
 # Tasks: Feature 199 Phase 1 — Technical Overview and First Screener
 
-Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) and Gate B.
+Status: **Gate B approved by the owner 2026-12-14 19:42 UTC** (card «Approve with recommendations», together with F204 phase 3 PR 168). Daily timeframe first; weekly, indices and monthly pivots are decided from the coverage report (OQ-493).
 
 ## Feature Folder
 
@@ -8,11 +8,24 @@ Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) a
 
 ## Before Starting
 
-- [ ] Gate B approval recorded on this line by the owner.
-- [ ] Phase 0 done: B11 universe classification, C3 coverage report reviewed, OQ-493 answered (weekly, votes, indices).
-- [ ] Owner answers before the slices that need them: OQ-473 (default basis close/last), OQ-479 (routing), OQ-488
-      (confirmed rule, hypothesis accepted as config), OQ-478 (credits), OQ-491 (legal check before going public).
-- [ ] Joint plan with Feature 204 phase 3 for slice F agreed (one contract change).
+- [x] Gate B approval recorded on this line by the owner (2026-12-14 19:42 UTC, card; recommendations accepted).
+- [x] Phase 0 done: B11 universe classification, C3 coverage report reviewed, OQ-493 answered (weekly, votes, indices). (2026-12-14: daily + weekly all classes, monthly pivots, indices later; close outside the day's range is a fact flag.)
+- [x] Owner answers: OQ-473, OQ-478, OQ-479, OQ-481, OQ-487, OQ-488, OQ-491, OQ-492 (Gate B card, recommendations).
+- [x] Joint plan with Feature 204 phase 3 for slice F agreed (one contract change), 2026-12-14.
+
+## Decisions Asked At Gate B (recommendation in brackets)
+
+| Question | Recommendation |
+|---|---|
+| OQ-473 default basis | closing price; «آخرین» selectable on the card |
+| OQ-479 «تحلیل تکنیکال X» route | Sapio overview, behind `TechnicalAnalysis__OverviewEnabled` |
+| OQ-481 intraday | no; EOD snapshot + live-price line |
+| OQ-487 gauge coverage | ≥ 80% of each group's votes |
+| OQ-488 confirmed crossover | 2 closes beyond or ≥ 1% (config), both states stored |
+| OQ-478 credits | card 1, screener 2, combined with fundamentals 3 (as OQ-513), radar counts free |
+| OQ-491 legal check | owner, before switches go on in prod (not blocking the build) |
+| OQ-492 scanner change in phase 1 | yes (joint with F204 phase 3) |
+| OQ-493 scope | from the coverage report: weekly, votes, indices, monthly |
 
 ## Slices (one PR each, in order; switches stay off until slice I)
 
@@ -34,22 +47,30 @@ Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) a
       close vs SMA 50, Ichimoku not displaced. Left: real-symbol fixtures (needs prod bars) and the screenshot report.
 
 ### B. Inputs
-- [ ] B1. Engine input reader over the adjusted-bar store; confirmed InsCode links joined (old code first, factor
-      continuity checked; a mismatch drops the join and is reported).
-- [ ] B2. Eligibility per instrument and day from B11 (config thresholds).
+- [x] B1. Engine input reader over the adjusted-bar store; confirmed InsCode links joined (old code first, factor
+      continuity checked; a mismatch drops the join and is reported). (`Application/.../Technical/Engine/TechnicalInputReader.cs`;
+      old bars rescaled by the new code's first factor; skipped joins: old code not built, overlap, jump > 25%.)
+- [~] B2. Eligibility per instrument and day from B11 (config thresholds, halt rule of PR 164); halt length to the card. Each snapshot stores B11 eligibility and the
+      longest halt on its run date (`Eligible`, `HaltMarketDays`); eligibility for past dates comes with the history backfill (C2).
 
 ### C. Snapshot job
-- [ ] C1. Migration: `TechnicalSnapshotRuns`, `TechnicalDailySnapshots`, `TechnicalSignals`.
-- [ ] C2. Worker job after the EOD trade sync and adjusted-bar refresh; idempotent per (date, versions); bounded
+- [x] C1. Migration: `TechnicalSnapshotRuns`, `TechnicalDailySnapshots`, `TechnicalSignals`. (`Feature199TechnicalSnapshots`;
+      one current row per key by filtered unique index; rating columns copied out of the JSON payload for the scanner.)
+- [~] C2. Worker job after the EOD trade sync and adjusted-bar refresh; idempotent per (date, versions); bounded
       parallelism; per-symbol isolation; generations and "as published" view; backfill of snapshots for the stored history
-      (needed by "within N days" and the radar).
-- [ ] C3. Admin sub-tab «اجرای اسنپ‌شات» (runs, counts, failures, rerun one date).
+      (needed by "within N days" and the radar). Done: `TechnicalSnapshotRunner` after `AdjustedBarRefreshWorker` behind
+      `TechnicalSnapshots__Enabled` (default off), one instrument at a time (sequential = bounded), per-instrument scope and
+      failure, unchanged input writes nothing, new versions supersede (generation + 1), crossings of the last 60 bars
+      stored and superseded on state change. Left: snapshot backfill for past dates (only the newest bar is built).
+- [~] C3. Admin sub-tab «اجرای اسنپ‌شات» (runs, counts, failures, rerun one date). Sub-tab «اسنپ‌شات‌ها»: runs with
+      counts and failures, run all, one instrument's current snapshots and rebuild; rerun of a past date waits for the backfill.
 
 ### D. Overview
-- [ ] D1. `TechnicalOverviewQuery` (rows only) and answer payload.
-- [ ] D2. Web card: three gauges with "n از m رای", engine indicators, pivots, recent crossovers, data notes, disclaimer.
-- [ ] D3. Telegram picture via the F191 renderer.
-- [ ] D4. Routing «تحلیل/وضعیت تکنیکال X» → overview behind `TechnicalAnalysis__OverviewEnabled` (OQ-479); off = today.
+- [x] D1. `TechnicalOverviewQuery` (rows only) and answer payload. `TechnicalOverviewCard` from the current daily/weekly Close snapshots, crossings of the last 30 days and the last two bars; one Persian text (`TechnicalOverviewTextComposer`); snapshot payload now stored as `TechnicalSnapshotPayload`. Pivots shown: Classic monthly only (OQ-493).
+- [x] D2. Web card per `mockups/` (light, dark, phone, low coverage): three gauges with "n از m رای", engine indicators, pivots, recent crossovers, data notes (incl. halt warning), disclaimer. Daily/weekly switch; a gauge without the coverage rule shows no needle and keeps the vote count.
+- [ ] D3. Telegram picture via the F191 renderer (`mockups/f199-card-telegram.png`).
+- [x] D4. Routing «تحلیل/وضعیت تکنیکال X» → overview behind `TechnicalAnalysis__OverviewEnabled` (OQ-479); off = today. Gate-routed capability `technical_overview`, 1 credit (OQ-478); compose `TECHNICAL_OVERVIEW_ENABLED` (default false).
+- [~] D5. Left for later: the «آخرین» basis switch and the live-price line of the mockup (snapshots hold Close only), snapshot backfill for past dates.
 
 ### E. Guide
 - [ ] E1. Public guide page (method, labels, coverage rule, limits, disclaimer); link from every surface.
@@ -84,7 +105,8 @@ Agreed with the F204 thread on 2026-12-14. F204's part is `specs/204-sapio-data-
 ## Tests
 
 - [ ] Golden tests per indicator (A7), vote rule table, coverage rule, warm-up, crossover states.
-- [ ] Snapshot idempotency, generation on new event, "as published" reproducibility, no look-ahead.
+- [~] Snapshot idempotency, generation on new event, "as published" reproducibility, no look-ahead. (Idempotency,
+      supersede/generation and signal state changes on SQLite and PostgreSQL; look-ahead tests come with the history backfill.)
 - [ ] Scanner regression (F6); combined scan determinism; watchlist and multi-timeframe scopes.
 - [ ] Frontend (Vitest): card, gauges greyed on low coverage, radar, admin sub-tab.
 - [ ] Architecture tests.

@@ -106,7 +106,8 @@ public sealed class AdjustedBarRefresher(
         IReadOnlyList<PriceBandPeriod>? marketBandPeriods = null)
     {
         // Newest first from factor 1, so days added before the first stored one (with the same factor) change nothing.
-        var text = new StringBuilder("v1");
+        // v2 (2026-12-14): close outside the day's range became a fact flag, so every instrument is re-flagged once.
+        var text = new StringBuilder("v2");
         var previousFactor = 1m;
         var previousVolumeFactor = 1m;
         foreach (var bar in bars.Reverse())

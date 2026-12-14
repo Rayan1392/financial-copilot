@@ -5,6 +5,7 @@ using FinancialCopilot.Application.FinancialData.Technical.Backfill;
 using FinancialCopilot.Application.FinancialData.Technical.Bands;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.Coverage;
+using FinancialCopilot.Application.FinancialData.Technical.Engine;
 using FinancialCopilot.Application.FinancialData.Technical.BookProbe;
 using FinancialCopilot.Application.FinancialData.Technical.HistoryProbe;
 using FinancialCopilot.Application.FinancialData.Technical.Identity;
@@ -31,6 +32,8 @@ namespace FinancialCopilot.API.Controllers;
 /// Band sampling (B13): samples TSETMC's published limits per market to find the historical band percents; the
 /// administrator reviews the periods and applies them (stored, used by the adjusted-bar build for limit flags).
 /// Coverage (C1): the phase-0 coverage report (OQ-493), built in the background of the API process; GET reads it.
+/// Snapshots (phase 1 C3): the stored runs of the technical snapshot job, a run started in the background of the API
+/// process, and one instrument's current snapshots with an on-demand rebuild.
 /// </summary>
 [ApiController]
 [Route("api/v1/admin/technical-data")]
@@ -48,6 +51,9 @@ public sealed class AdminTechnicalDataController(
     TechnicalUniverseService universe,
     IBandSamplingRunner bandSampling,
     IBandPeriodStore bandPeriods,
+    ITechnicalSnapshotRunner snapshotRunner,
+    ITechnicalSnapshotStore snapshotStore,
+    TechnicalSnapshotService snapshots,
     ILogger<AdminTechnicalDataController> logger) : ControllerBase
 {
     private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
@@ -215,6 +221,66 @@ public sealed class AdminTechnicalDataController(
 
         logger.LogInformation("Admin {Actor} applied band periods: {Applied}.", actor, JsonSerializer.Serialize(applied));
         return new JsonResult(new { applied }, ResponseJson);
+    }
+
+    /// <summary>Starts a snapshot run of the whole analysed universe. 202 when started, 409 when one is running here.</summary>
+    [HttpPost("snapshots/run")]
+    public ActionResult StartSnapshots()
+    {
+        var actor = User.Identity?.Name ?? "unknown";
+        var outcome = snapshotRunner.Start($"admin:{actor}");
+        logger.LogInformation("Admin {Actor} asked for a technical snapshot run: {Outcome}.", actor, outcome);
+        return outcome == TechnicalSnapshotStartOutcome.Started
+            ? Accepted(new { status = "started", read = "GET api/v1/admin/technical-data/snapshots/runs" })
+            : Conflict(new { error = "A snapshot run is already in progress." });
+    }
+
+    /// <summary>The newest snapshot runs (nightly and admin), with counters and up to 50 failures each.</summary>
+    [HttpGet("snapshots/runs")]
+    public async Task<ActionResult> SnapshotRuns([FromQuery] int take = 20, CancellationToken cancellationToken = default) =>
+        new JsonResult(new { running = snapshotRunner.Running, runs = await snapshotStore.ListRunsAsync(take, cancellationToken) }, ResponseJson);
+
+    /// <summary>An instrument's current snapshot rows, newest first, with their stored payload.</summary>
+    [HttpGet("snapshots/{insCode:long}")]
+    public async Task<ActionResult> GetSnapshots(long insCode, [FromQuery] int take = 10, CancellationToken cancellationToken = default)
+    {
+        var rows = await snapshotStore.ListCurrentAsync(insCode, take, cancellationToken);
+        if (rows.Count == 0)
+            return NotFound(new { error = "No snapshot is stored for this instrument." });
+        return new JsonResult(rows.Select(ToResponse), ResponseJson);
+    }
+
+    /// <summary>
+    /// Builds one instrument's snapshots now (unchanged input writes nothing). 404 when the instrument is not in the
+    /// analysed universe or has no adjusted bars.
+    /// </summary>
+    [HttpPost("snapshots/{insCode:long}/rebuild")]
+    public async Task<ActionResult> RebuildSnapshots(long insCode, CancellationToken cancellationToken = default)
+    {
+        var actor = User.Identity?.Name ?? "unknown";
+        var asOf = HistoricalBackfillPolicy.TehranDate(timeProvider.GetUtcNow());
+        var instrument = (await universe.EvaluateAsync(asOf, cancellationToken)).FirstOrDefault(item => item.InsCode == insCode);
+        if (instrument is null || instrument.Class == FinancialCopilot.Domain.Financial.MarketPrices.Technical.TechnicalUniverseClass.Excluded)
+            return NotFound(new { error = "This instrument is not in the analysed universe." });
+        var (outcome, signals) = await snapshots.RunOneAsync(instrument, cancellationToken);
+        logger.LogInformation("Admin {Actor} rebuilt technical snapshots of {InsCode}: {Outcome}, {Signals} signal rows.",
+            actor, insCode, outcome?.ToString() ?? "NoBars", signals);
+        if (outcome is null)
+            return NotFound(new { error = "No adjusted bars are stored for this instrument." });
+        var rows = await snapshotStore.ListCurrentAsync(insCode, 2, cancellationToken);
+        return new JsonResult(new { outcome, signals, snapshots = rows.Select(ToResponse) }, ResponseJson);
+    }
+
+    private static object ToResponse(StoredTechnicalSnapshotView row)
+    {
+        using var payload = JsonDocument.Parse(row.PayloadJson);
+        return new
+        {
+            row.TradingDate, row.Timeframe, row.Basis, row.AlgorithmVersion, row.DataVersion, row.Generation, row.Summary,
+            row.SummaryLabel, row.SummaryNeedle, row.OscillatorsPresent, row.OscillatorsApplicable, row.MovingAveragesPresent,
+            row.MovingAveragesApplicable, row.Eligible, row.HaltMarketDays, row.CreatedAt,
+            Payload = payload.RootElement.Clone()
+        };
     }
 
     /// <summary>Starts building the coverage report. 202 when started, 409 when one is being built.</summary>

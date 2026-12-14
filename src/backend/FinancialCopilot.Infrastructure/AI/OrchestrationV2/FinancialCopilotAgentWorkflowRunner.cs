@@ -201,7 +201,8 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 greenValueBuyersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard,
                 fundCategoryListCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard,
                 greenValuationRankingCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard,
-                imeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard);
+                imeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard,
+                technicalOverviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard);
             await dialogueGate.RecordOutcomeAsync(request, conversationId, clarification, semantic.Execution.ReasonCode, cancellationToken);
             return new AiQueryResponse(
                 conversationId, persisted.UserMessageId, persisted.AssistantMessageId,
@@ -231,6 +232,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 FundCategoryListCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard,
                 GreenValuationRankingCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard,
                 ImeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard,
+                TechnicalOverviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard,
                 SemanticCapabilityCode: semanticFrame.CapabilityCode,
                 SemanticRegistryVersion: semanticFrame.RegistryVersion);
         }
@@ -570,6 +572,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
         FundCategoryListCapability.Code => DetectedIntent.FundCategoryList,
         GreenValuationRankingCapability.Code => DetectedIntent.GreenValuationRanking,
         ImeSalesPreviewCapability.Code => DetectedIntent.ImeSalesPreview,
+        TechnicalOverviewCapability.Code => DetectedIntent.TechnicalOverview,
         "product_sales_value" => DetectedIntent.MonthlyProductTrend,
         "product_sales_trend" => DetectedIntent.MonthlyProductTrend,
         "financial_statement_table" => DetectedIntent.FinancialStatementTableLookup,

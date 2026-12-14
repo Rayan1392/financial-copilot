@@ -83,6 +83,9 @@ public sealed class FinancialIngestionDbContext(DbContextOptions<FinancialIngest
     public DbSet<InsCodeLinkRow> InsCodeLinks => Set<InsCodeLinkRow>();
     public DbSet<InsCodeLinkDecisionRow> InsCodeLinkDecisions => Set<InsCodeLinkDecisionRow>();
     public DbSet<TechnicalBandPeriodRow> TechnicalBandPeriods => Set<TechnicalBandPeriodRow>();
+    public DbSet<TechnicalDailySnapshotRow> TechnicalDailySnapshots => Set<TechnicalDailySnapshotRow>();
+    public DbSet<TechnicalSignalRow> TechnicalSignals => Set<TechnicalSignalRow>();
+    public DbSet<TechnicalSnapshotRunRow> TechnicalSnapshotRuns => Set<TechnicalSnapshotRunRow>();
     public DbSet<AdjustedDailyBarRow> AdjustedDailyBars => Set<AdjustedDailyBarRow>();
     public DbSet<OptionContractTermChangeRow> OptionContractTermChanges => Set<OptionContractTermChangeRow>();
     public DbSet<RiskFreeRateRow> RiskFreeRates => Set<RiskFreeRateRow>();

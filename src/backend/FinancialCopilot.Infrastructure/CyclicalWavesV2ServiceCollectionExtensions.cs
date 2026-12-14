@@ -215,6 +215,8 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         // the query are registered with the IME trades in AddImeTrades).
         services.AddScoped<IImeSalesPreviewMatcher, ImeSalesPreviewMatcher>();
         services.AddScoped<IConversationalCapabilityExecutor, ImeSalesPreviewCapabilityExecutor>();
+        // Feature 199 phase 1 D4: the technical overview card; behind TechnicalAnalysis:OverviewEnabled (routed by the gate).
+        services.AddScoped<IConversationalCapabilityExecutor, TechnicalOverviewCapabilityExecutor>();
         // Feature 187: «فهرست صندوق‌های X» from the stored fund categories; behind FundCategories:ChatEnabled.
         services.AddScoped<IFundCategoryMatcher, FundCategoryMatcher>();
         services.AddSingleton<IFundCategoryListObserver, FinancialCopilot.Infrastructure.Financial.FundCatalog.FundCategoryListTelemetry>();
@@ -249,7 +251,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             configuration.GetValue<bool>(
                 $"{FinancialCopilot.Application.FinancialData.Options.OptionAnswersOptions.SectionName}:SelectionEnabled"),
             configuration.GetValue<bool>(
-                $"{FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions.SectionName}:Enabled")));
+                $"{FinancialCopilot.Infrastructure.Financial.Ime.ImeSalesPreviewOptions.SectionName}:Enabled"),
+            // Feature 199 phase 1 (OQ-479): «تحلیل تکنیکال X» answers with the overview card; off by default.
+            configuration.GetValue<bool>("TechnicalAnalysis:OverviewEnabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

@@ -66,7 +66,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool greenValueFundBuyersEnabled = false, bool greenValueMajorHolderBuyersEnabled = false,
     bool fundCategoryListEnabled = false, bool optionUnderlyingsEnabled = false,
     bool optionHedgeEnabled = false, bool greenValuationRankingEnabled = false, bool optionSelectionEnabled = false,
-    bool imeSalesPreviewEnabled = false)
+    bool imeSalesPreviewEnabled = false, bool technicalOverviewEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -102,6 +102,9 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     public const string ImeSalesPreviewUnavailableReasonCode = "ime_sales_preview_unavailable";
     public const string ImeSalesPreviewUnavailableMessageFa = "پیش‌نمایش فروش از بورس کالا در حال حاضر فعال نیست.";
     public const string ImeSalesPreviewUnavailableMessageEn = "The commodity exchange sales preview is not enabled.";
+    public const string TechnicalOverviewUnavailableReasonCode = "technical_overview_unavailable";
+    public const string TechnicalOverviewUnavailableMessageFa = "خلاصهٔ تکنیکال نمادها در حال حاضر فعال نیست.";
+    public const string TechnicalOverviewUnavailableMessageEn = "The technical overview is not enabled.";
 
     public const string GreenValuationRankingUnavailableReasonCode = "green_valuation_ranking_unavailable";
     public const string GreenValuationRankingUnavailableMessageFa = "فهرست سهام سه‌سبز در حال حاضر فعال نیست.";
@@ -202,6 +205,12 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         ImeSalesPreviewUnavailableReasonCode,
         ImeSalesPreviewUnavailableMessageFa,
         ImeSalesPreviewUnavailableMessageEn);
+
+    private static readonly ChatCapabilityAvailabilityOutcome TechnicalOverviewUnavailable = new(
+        ChatCapabilityAvailabilityStatus.UnavailableForProvider,
+        TechnicalOverviewUnavailableReasonCode,
+        TechnicalOverviewUnavailableMessageFa,
+        TechnicalOverviewUnavailableMessageEn);
 
     private static readonly ChatCapabilityAvailabilityOutcome GreenValuationRankingUnavailable = new(
         ChatCapabilityAvailabilityStatus.UnavailableForProvider,
@@ -308,6 +317,11 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         if (executionRoute == CapabilityExecutionRoutes.ImeSalesPreview)
             return imeSalesPreviewEnabled ? ChatCapabilityAvailabilityOutcome.Available : ImeSalesPreviewUnavailable;
 
+        // Feature 199 phase 1 D4: reads stored snapshots only; behind TechnicalAnalysis:OverviewEnabled (OQ-479). Off, the
+        // gate never routes here, so «تحلیل تکنیکال X» keeps today's route.
+        if (executionRoute == CapabilityExecutionRoutes.TechnicalOverview)
+            return technicalOverviewEnabled ? ChatCapabilityAvailabilityOutcome.Available : TechnicalOverviewUnavailable;
+
         if (executionRoute == CapabilityExecutionRoutes.GreenValuationRanking)
             return greenValuationRankingEnabled ? ChatCapabilityAvailabilityOutcome.Available : GreenValuationRankingUnavailable;
 
@@ -347,6 +361,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         FundHoldersUnavailableReasonCode => persian ? FundHoldersUnavailableMessageFa : FundHoldersUnavailableMessageEn,
         FundCategoryListUnavailableReasonCode => persian ? FundCategoryListUnavailableMessageFa : FundCategoryListUnavailableMessageEn,
         ImeSalesPreviewUnavailableReasonCode => persian ? ImeSalesPreviewUnavailableMessageFa : ImeSalesPreviewUnavailableMessageEn,
+        TechnicalOverviewUnavailableReasonCode => persian ? TechnicalOverviewUnavailableMessageFa : TechnicalOverviewUnavailableMessageEn,
         GreenValuationRankingUnavailableReasonCode => persian ? GreenValuationRankingUnavailableMessageFa : GreenValuationRankingUnavailableMessageEn,
         GreenValueBuyersUnavailableReasonCode => persian ? GreenValueBuyersUnavailableMessageFa : GreenValueBuyersUnavailableMessageEn,
         MajorShareholdersUnavailableReasonCode => persian ? MajorShareholdersUnavailableMessageFa : MajorShareholdersUnavailableMessageEn,

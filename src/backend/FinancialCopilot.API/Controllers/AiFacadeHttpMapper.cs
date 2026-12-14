@@ -94,7 +94,8 @@ public static class AiFacadeHttpMapper
              GreenValueBuyersCard: result.GreenValueBuyersCard,
              FundCategoryListCard: result.FundCategoryListCard,
              GreenValuationRankingCard: result.GreenValuationRankingCard,
-             ImeSalesPreviewCard: result.ImeSalesPreviewCard);
+             ImeSalesPreviewCard: result.ImeSalesPreviewCard,
+             TechnicalOverviewCard: result.TechnicalOverviewCard);
 
     internal static string DepthName(AnalysisDepth depth) => depth == AnalysisDepth.Simple ? "simple" : "deep";
 
@@ -388,7 +389,8 @@ public static class AiFacadeHttpMapper
                 GreenValueBuyersCard: payload.GreenValueBuyersCard,
                 FundCategoryListCard: payload.FundCategoryListCard,
                 GreenValuationRankingCard: payload.GreenValuationRankingCard,
-                ImeSalesPreviewCard: payload.ImeSalesPreviewCard);
+                ImeSalesPreviewCard: payload.ImeSalesPreviewCard,
+                TechnicalOverviewCard: payload.TechnicalOverviewCard);
 
     internal static MonthlyProductComparisonHttpResponse? MapMonthlyProductComparisonResult(MonthlyProductComparisonResponse? result)
     {

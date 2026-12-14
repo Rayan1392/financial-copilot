@@ -75,6 +75,10 @@ export type TechnicalCoverageReport = {
     holidays: number;
     firstDay: string | null;
     lastDay: string | null;
+    /** Runs of ≥ 5 Saturday–Wednesday holidays (e.g. the war closure), to check against the real calendar. */
+    longClosures?: { from: string; to: string; weekdays: number }[];
+    /** Saturday–Wednesday dates with no calendar row. */
+    missingWeekdays?: number;
   };
   insCodeLinks: Record<string, number>;
   recentBackfillRuns: BackfillRun[];

@@ -231,6 +231,20 @@ function CoverageTab() {
             />
           </div>
         )}
+        {report && (report.calendar.longClosures?.length || report.calendar.missingWeekdays) ? (
+          <Notice tone="info">
+            تعطیلی‌های طولانی تقویم بازار (۵ روز کاری یا بیشتر):{" "}
+            {(report.calendar.longClosures ?? [])
+              .map(
+                (closure) =>
+                  `${faDate(closure.from)} تا ${faDate(closure.to)} (${faNumber(closure.weekdays)} روز)`,
+              )
+              .join("، ") || "—"}
+            {report.calendar.missingWeekdays
+              ? ` · ${faNumber(report.calendar.missingWeekdays)} روز کاری بدون ردیف تقویم`
+              : ""}
+          </Notice>
+        ) : null}
       </SectionCard>
 
       {report && (

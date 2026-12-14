@@ -218,9 +218,11 @@ function universe(): TechnicalUniverseReport {
         fundCategory: null,
         isEligible: true,
         ineligibility: "None",
-        tradedDays: 60,
+        tradedDays: 40,
         medianDailyValueRial: 3e12,
         lastTradedDay: "2026-12-13",
+        longestHaltMarketDays: 20,
+        requiredTradedDays: 30,
       },
       {
         insCode: 2,
@@ -253,6 +255,7 @@ describe("Universe tab", () => {
     expect(screen.getByText("خکم")).toBeInTheDocument();
     expect(screen.getAllByText("روز معاملهٔ کم").length).toBeGreaterThan(0);
     expect(screen.getByText(/تابلوی غیرعادی/)).toBeInTheDocument();
+    expect(screen.getByText("توقف ۲۰ روزه")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("فقط فاقد شرایط"));
     expect(screen.queryByText("فولاد")).not.toBeInTheDocument();

@@ -69,6 +69,12 @@ public sealed class TechnicalUniverseOptions
 
     public int NotTradingAfterMarketDays { get; set; } = 5;
 
+    /// <summary>A run of at least this many untraded market days is a halt and is left out of the traded-day count.</summary>
+    public int HaltMarketDays { get; set; } = 5;
+
+    /// <summary>Lowest traded-day minimum after a halt is left out.</summary>
+    public int MinimumTradedDaysAfterHalt { get; set; } = 20;
+
     public TechnicalEligibilitySettings ToSettings() =>
-        new(WindowMarketDays, MinimumTradedDays, MinimumMedianDailyValueRial, NotTradingAfterMarketDays);
+        new(WindowMarketDays, MinimumTradedDays, MinimumMedianDailyValueRial, NotTradingAfterMarketDays, HaltMarketDays, MinimumTradedDaysAfterHalt);
 }

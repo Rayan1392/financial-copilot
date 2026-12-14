@@ -500,8 +500,11 @@ function UniverseTab() {
               شرط ورود در {faNumber(report.marketDaysInWindow)} روز بازار اخیر (
               {faDate(report.windowFirstDay)} تا {faDate(report.windowLastDay)}): دست‌کم{" "}
               {faNumber(settings.minimumTradedDays)} روز معامله از{" "}
-              {faNumber(settings.windowMarketDays)}، معامله در{" "}
-              {faNumber(settings.notTradingAfterMarketDays)} روز آخر
+              {faNumber(settings.windowMarketDays)}
+              {settings.haltMarketDays
+                ? ` (یک توقف ${faNumber(settings.haltMarketDays)} روزه یا بیشتر از شمارش کنار می‌رود و حداقل به همان نسبت کم می‌شود، نه کمتر از ${faNumber(settings.minimumTradedDaysAfterHalt ?? 0)} روز)`
+                : ""}
+              ، معامله در {faNumber(settings.notTradingAfterMarketDays)} روز آخر
               {settings.minimumMedianDailyValueRial > 0
                 ? `، میانهٔ ارزش روزانه دست‌کم ${faBillionToman(settings.minimumMedianDailyValueRial)} میلیارد تومان`
                 : "؛ کف ارزش معاملات هنوز تعیین نشده (صدک‌های زیر برای انتخاب آن است)"}
@@ -654,7 +657,14 @@ function UniverseTab() {
                     <TableCell className={opsCell}>{faDate(item.lastTradedDay)}</TableCell>
                     <TableCell className={opsCell}>
                       {item.isEligible ? (
-                        <ToneBadge tone="success">واجد شرایط</ToneBadge>
+                        <div className="flex flex-wrap gap-1">
+                          <ToneBadge tone="success">واجد شرایط</ToneBadge>
+                          {(item.longestHaltMarketDays ?? 0) > 0 && (
+                            <ToneBadge tone="warning">
+                              توقف {faNumber(item.longestHaltMarketDays ?? 0)} روزه
+                            </ToneBadge>
+                          )}
+                        </div>
                       ) : (
                         <div className="flex flex-wrap gap-1">
                           {item.class === "UnclassifiedFund" && (

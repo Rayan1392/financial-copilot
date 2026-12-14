@@ -94,13 +94,40 @@ public sealed class TechnicalUniverse199Tests
         var settings = new TechnicalEligibilitySettings();
         Assert.True(TechnicalEligibilityRules.Evaluate(Days, Traded(Enumerable.Range(15, 45), 10), settings).IsEligible);
 
-        var few = TechnicalEligibilityRules.Evaluate(Days, Traded(Enumerable.Range(16, 44), 10), settings);
+        // 44 days with short gaps only (no halt to leave out).
+        var few = TechnicalEligibilityRules.Evaluate(Days, Traded(Enumerable.Range(0, 60).Where(i => i % 4 != 0 && i != 59), 10), settings);
         Assert.Equal(TechnicalIneligibility.TooFewTradingDays, few.Reasons);
         Assert.Equal(44, few.TradedDays);
 
         var halted = TechnicalEligibilityRules.Evaluate(Days, Traded(Enumerable.Range(0, 55), 10), settings);
         Assert.Equal(TechnicalIneligibility.NotTradingNow, halted.Reasons);
         Assert.Equal(Days[54], halted.LastTradedDay);
+    }
+
+    [Fact]
+    public void One_halt_is_left_out_of_the_traded_day_count_but_scattered_gaps_are_not()
+    {
+        var settings = new TechnicalEligibilitySettings();
+
+        // شبندر-like: traded 37 days with one 23-day closure → 37 active days need ceil(45 × 37 / 60) = 28.
+        var halted = TechnicalEligibilityRules.Evaluate(Days, Traded(Enumerable.Range(0, 10).Concat(Enumerable.Range(33, 27)), 10), settings);
+        Assert.True(halted.IsEligible);
+        Assert.Equal((37, 23, 28), (halted.TradedDays, halted.LongestHaltMarketDays, halted.RequiredTradedDays));
+
+        // 36 scattered days: no run reaches 5 days, so the full 45 is required.
+        var scattered = TechnicalEligibilityRules.Evaluate(Days, Traded(Enumerable.Range(0, 60).Where(i => i % 5 is 0 or 2 or 4), 10), settings);
+        Assert.Equal(TechnicalIneligibility.TooFewTradingDays, scattered.Reasons);
+        Assert.Equal((0, 45), (scattered.LongestHaltMarketDays, scattered.RequiredTradedDays));
+
+        // A long halt still needs the floor of 20 traded days after it.
+        var short_ = TechnicalEligibilityRules.Evaluate(Days, Traded(Enumerable.Range(45, 15), 10), settings);
+        Assert.Equal(TechnicalIneligibility.TooFewTradingDays, short_.Reasons);
+        Assert.Equal((45, 20), (short_.LongestHaltMarketDays, short_.RequiredTradedDays));
+
+        // A gap shorter than HaltMarketDays is not a halt.
+        var gap = TechnicalEligibilityRules.Evaluate(Days, Traded(Enumerable.Range(0, 60).Where(i => i is < 20 or > 23), 10), settings);
+        Assert.Equal((0, true), (gap.LongestHaltMarketDays, gap.IsEligible));
+        Assert.NotNull(new TechnicalEligibilitySettings(MinimumTradedDaysAfterHalt: 46).Validate());
     }
 
     [Fact]

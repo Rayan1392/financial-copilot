@@ -21,11 +21,22 @@ public sealed class Ime205AdminQueriesPostgreSqlTests(PostgreSqlIntegrationFixtu
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    /// <summary>The real day for 1405/09/22; an empty day for any other range.</summary>
+    /// <summary>
+    /// The real day for 1405/09/22 (physical), and real export rows moved to that day (export); an empty day for any
+    /// other range.
+    /// </summary>
     private sealed class FixtureSource : IImeTradeSource
     {
-        public Task<ImeFetchResult> FetchAsync(ImeDateRange range, CancellationToken cancellationToken)
+        public Task<ImeFetchResult> FetchAsync(ImeMarket market, ImeDateRange range, CancellationToken cancellationToken)
         {
+            if (market == ImeMarket.Export)
+            {
+                var exportRaw = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Ime", "export-1405-08-04-sample.json"));
+                var (exportRows, exportError) = ImeTradeHttpSource.ParseExport(exportRaw);
+                var moved = range.Contains(Day) ? exportRows!.Select(row => row with { Date = ImeShamsiDate.Format(Day) }).ToList() : [];
+                return Task.FromResult(new ImeFetchResult(true, 1, 200, TimeSpan.Zero, exportRaw, moved, exportError));
+            }
+
             var raw = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Ime", "day-1405-09-22-sample.json"));
             var (rows, error) = ImeTradeHttpSource.Parse(raw);
             return Task.FromResult(new ImeFetchResult(true, 1, 200, TimeSpan.Zero, raw, range.Contains(Day) ? rows : [], error));
@@ -88,12 +99,29 @@ public sealed class Ime205AdminQueriesPostgreSqlTests(PostgreSqlIntegrationFixtu
         Assert.True(day.MappedValueThousandRial > 0 && day.MappedValueThousandRial < day.SoldValueThousandRial);
         Assert.NotNull(await queries.GetRequestAsync(import.RequestId, CancellationToken.None));
 
+        // Export rows: stored beside the physical ones, valued in thousand rial, kept out of the physical day table.
+        var export = await importer.ExecuteAsync(ImeMarket.Export, new ImeDateRange(Day, Day), ImeImportKind.Admin, "admin", CancellationToken.None);
+        Assert.Equal(4, export.Counts.RowsInserted);
+        var withExport = await queries.ListProducersAsync(new ImeProducerFilter(null, null, 1, 50), CancellationToken.None);
+        Assert.Equal(12, withExport.Total);
+        Assert.Equal(774410000m, withExport.Items.Single(item => item.Code == "CJOV").SoldValueLast90DaysThousandRial);
+        var coverageWithExport = await queries.CoverageAsync(140001, CancellationToken.None);
+        Assert.Equal(17, coverageWithExport.TotalTrades);
+        Assert.Equal(day.SoldValueThousandRial, Assert.Single(coverageWithExport.LastDays).SoldValueThousandRial);
+        Assert.Contains(coverageWithExport.RecentRequests, request => request.Market == ImeMarket.Export);
+        Assert.NotEmpty(await store.RequestsOfDayAsync(ImeMarket.Export, ImeImportKind.Admin, Day.AddDays(1), CancellationToken.None));
+
         Assert.Equal(ImeAdminOutcome.Done, (await administration.DisableMappingAsync(shazand.Id, "admin", CancellationToken.None)).Outcome);
         var backfill = new ImeBackfillService(backfillStore, importer, new ImeBackfillSettings(140508, 3, TimeSpan.Zero, []), time);
         Assert.Equal(ImeBackfillStartOutcome.Started, (await backfill.StartAsync(null, "admin", CancellationToken.None)).Outcome);
         Assert.Equal(ImeBackfillStep.Progressed, await backfill.StepAsync(CancellationToken.None));
         Assert.NotEmpty(await backfillStore.ListRunsAsync(10, CancellationToken.None));
-        Assert.NotEmpty(await store.RequestsOfDayAsync(ImeImportKind.Admin, Day.AddDays(1), CancellationToken.None));
+        while (await backfill.StepAsync(CancellationToken.None) != ImeBackfillStep.Finished) { }
+        Assert.Equal(ImeBackfillStartOutcome.Started, (await backfill.StartAsync(ImeMarket.Export, null, "admin", CancellationToken.None)).Outcome);
+        Assert.Equal(ImeBackfillStep.Progressed, await backfill.StepAsync(CancellationToken.None));
+        Assert.Single(await backfillStore.MonthsAsync(ImeMarket.Export, 140508, 140508, CancellationToken.None));
+        Assert.Single(await backfillStore.MonthsAsync(ImeMarket.Physical, 140508, 140508, CancellationToken.None));
+        Assert.NotEmpty(await store.RequestsOfDayAsync(ImeMarket.Physical, ImeImportKind.Admin, Day.AddDays(1), CancellationToken.None));
         await store.PurgeRawBodiesAsync(Now.AddDays(1), 500, Now, CancellationToken.None);
     }
 }

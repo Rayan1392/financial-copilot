@@ -22,6 +22,7 @@ import {
   type ImeCoverage,
   type ImeProducerDetail,
   type ImeProducerListPage,
+  type ImeMarket,
   type ImeProducerStatus,
   bulkMapImeProducers,
   cancelImeBackfill,
@@ -42,6 +43,7 @@ import {
   BACKFILL_MONTH_STATUS,
   BACKFILL_RUN_STATUS,
   PRODUCER_STATUS,
+  MARKET_LABEL,
   REQUEST_KIND,
   REQUEST_STATUS,
   faBillionToman,
@@ -771,6 +773,26 @@ function BulkTab() {
   );
 }
 
+function MarketSelect({
+  value,
+  onChange,
+}: {
+  value: ImeMarket;
+  onChange: (market: ImeMarket) => void;
+}) {
+  return (
+    <select
+      aria-label="بازار"
+      value={value}
+      onChange={(event) => onChange(event.target.value as ImeMarket)}
+      className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm"
+    >
+      <option value="Physical">{MARKET_LABEL.Physical}</option>
+      <option value="Export">{MARKET_LABEL.Export}</option>
+    </select>
+  );
+}
+
 function CoverageTab() {
   const [data, setData] = useState<ImeCoverage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -779,6 +801,8 @@ function CoverageTab() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [backfillFrom, setBackfillFrom] = useState("");
+  const [importMarket, setImportMarket] = useState<ImeMarket>("Physical");
+  const [backfillMarket, setBackfillMarket] = useState<ImeMarket>("Physical");
 
   const load = useCallback(async () => {
     setError(null);
@@ -824,19 +848,22 @@ function CoverageTab() {
   const runImport = () =>
     act(async () => {
       const start = toEnglishDigits(from);
-      const result = await importImeTrades(start, toEnglishDigits(to) || start);
-      return `${faNumber(result.counts.rowsReceived)} ردیف خوانده شد، ${faNumber(result.counts.rowsInserted)} ردیف تازه، ${faNumber(result.counts.rowsExisting)} ردیف از قبل بود.`;
+      const result = await importImeTrades(start, toEnglishDigits(to) || start, importMarket);
+      return `${MARKET_LABEL[importMarket]}: ${faNumber(result.counts.rowsReceived)} ردیف خوانده شد، ${faNumber(result.counts.rowsInserted)} ردیف تازه، ${faNumber(result.counts.rowsExisting)} ردیف از قبل بود.`;
     });
 
   const runBackfill = () =>
     act(async () => {
       const value = toEnglishDigits(backfillFrom).replace("/", "");
-      const response = (await startImeBackfill(value ? Number(value) : undefined)) as {
+      const response = (await startImeBackfill(
+        value ? Number(value) : undefined,
+        backfillMarket,
+      )) as {
         note?: string | null;
       };
       return response?.note
         ? "بک‌فیل ثبت شد، ولی کلید IME_TRADES_BACKFILL_ENABLED خاموش است و Worker آن را اجرا نمی‌کند."
-        : "بک‌فیل ثبت شد؛ Worker ماه‌ها را از جدید به قدیم می‌خواند.";
+        : `بک‌فیل ${MARKET_LABEL[backfillMarket]} ثبت شد؛ Worker ماه‌ها را از جدید به قدیم می‌خواند.`;
     });
 
   if (error && !data) return <ErrorText>{error}</ErrorText>;
@@ -888,6 +915,7 @@ function CoverageTab() {
               void runImport();
             }}
           >
+            <MarketSelect value={importMarket} onChange={setImportMarket} />
             <Input
               aria-label="از تاریخ"
               placeholder="از ۱۴۰۵/۰۹/۰۱"
@@ -919,8 +947,8 @@ function CoverageTab() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="text-sm text-slate-700">
                 {statusBadge(BACKFILL_RUN_STATUS, activeRun.status)}{" "}
-                {faNumber(activeRun.monthsDone)} ماه خوانده‌شده،{" "}
-                {faNumber(activeRun.monthsRemaining)} ماه مانده
+                {MARKET_LABEL[activeRun.market ?? "Physical"]}: {faNumber(activeRun.monthsDone)} ماه
+                خوانده‌شده، {faNumber(activeRun.monthsRemaining)} ماه مانده
               </div>
               <ActionButton
                 icon={Square}
@@ -945,6 +973,7 @@ function CoverageTab() {
                 void runBackfill();
               }}
             >
+              <MarketSelect value={backfillMarket} onChange={setBackfillMarket} />
               <Input
                 aria-label="ماه شروع"
                 placeholder="ماه شروع ۱۴۰۵/۰۸"
@@ -1015,6 +1044,7 @@ function CoverageTab() {
             <TableHeader>
               <TableRow>
                 <OpsHead>زمان</OpsHead>
+                <OpsHead>بازار</OpsHead>
                 <OpsHead>نوع</OpsHead>
                 <OpsHead>بازه</OpsHead>
                 <OpsHead>وضعیت</OpsHead>
@@ -1029,6 +1059,9 @@ function CoverageTab() {
                 <TableRow key={request.id} title={request.error ?? undefined}>
                   <TableCell className={opsCell}>
                     <DateTimeText value={request.startedAt} />
+                  </TableCell>
+                  <TableCell className={opsCell}>
+                    {MARKET_LABEL[request.market ?? "Physical"]}
                   </TableCell>
                   <TableCell className={opsCell}>
                     {REQUEST_KIND[request.kind] ?? request.kind}
@@ -1062,6 +1095,7 @@ function CoverageTab() {
                 <TableHeader>
                   <TableRow>
                     <OpsHead>ماه</OpsHead>
+                    <OpsHead>بازار</OpsHead>
                     <OpsHead>وضعیت</OpsHead>
                     <OpsHead numeric>تلاش</OpsHead>
                     <OpsHead numeric>ردیف تازه</OpsHead>
@@ -1069,8 +1103,14 @@ function CoverageTab() {
                 </TableHeader>
                 <TableBody>
                   {coverage.backfillMonths.map((month) => (
-                    <TableRow key={month.yearMonth} title={month.error ?? undefined}>
+                    <TableRow
+                      key={`${month.market ?? "Physical"}-${month.yearMonth}`}
+                      title={month.error ?? undefined}
+                    >
                       <TableCell className={opsCell}>{yearMonthLabel(month.yearMonth)}</TableCell>
+                      <TableCell className={opsCell}>
+                        {MARKET_LABEL[month.market ?? "Physical"]}
+                      </TableCell>
                       <TableCell className={opsCell}>
                         {statusBadge(BACKFILL_MONTH_STATUS, month.status)}
                       </TableCell>

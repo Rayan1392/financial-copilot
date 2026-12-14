@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace FinancialCopilot.API.Controllers;
 
 /// <summary>
-/// Feature 140/205 Slice A: IME (بورس کالا) physical trades administration. Import a range now (same importer as the
+/// Feature 140/205 Slice A: IME (بورس کالا) physical and export trades administration. Import a range now (same importer as the
 /// schedule), start/read/cancel the monthly backfill (processed by the Worker), list producers, map one to a company
 /// row, disable a mapping, review a name conflict, and read the coverage tab. Every write is logged with its actor.
 /// </summary>
@@ -50,9 +50,10 @@ public sealed class AdminImeController(
         if (range.Days > ImportImeTradesUseCase.MaxRangeDays)
             return BadRequest(new { error = $"At most {ImportImeTradesUseCase.MaxRangeDays} days per import." });
 
-        var result = await importer.ExecuteAsync(range, ImeImportKind.Admin, Actor, cancellationToken);
-        logger.LogInformation("Admin {Actor} imported IME trades {From}..{To}: {Status}, {Inserted} new rows.",
-            Actor, body.FromShamsi, body.ToShamsi ?? body.FromShamsi, result.Status, result.Counts.RowsInserted);
+        var market = body.Market ?? ImeMarket.Physical;
+        var result = await importer.ExecuteAsync(market, range, ImeImportKind.Admin, Actor, cancellationToken);
+        logger.LogInformation("Admin {Actor} imported IME {Market} trades {From}..{To}: {Status}, {Inserted} new rows.",
+            Actor, market, body.FromShamsi, body.ToShamsi ?? body.FromShamsi, result.Status, result.Counts.RowsInserted);
         return new JsonResult(result, ResponseJson) { StatusCode = result.Status == ImeImportStatus.Succeeded ? 200 : 502 };
     }
 
@@ -66,8 +67,9 @@ public sealed class AdminImeController(
     [HttpPost("backfill")]
     public async Task<ActionResult> StartBackfill([FromBody] ImeBackfillRequestBody? body, CancellationToken cancellationToken)
     {
-        var result = await backfill.StartAsync(body?.FromYearMonth, Actor, cancellationToken);
-        logger.LogInformation("Admin {Actor} asked for an IME backfill from {From}: {Outcome}.", Actor, body?.FromYearMonth, result.Outcome);
+        var market = body?.Market ?? ImeMarket.Physical;
+        var result = await backfill.StartAsync(market, body?.FromYearMonth, Actor, cancellationToken);
+        logger.LogInformation("Admin {Actor} asked for an IME {Market} backfill from {From}: {Outcome}.", Actor, market, body?.FromYearMonth, result.Outcome);
         return result.Outcome switch
         {
             ImeBackfillStartOutcome.Started => new JsonResult(new
@@ -85,7 +87,9 @@ public sealed class AdminImeController(
     public async Task<ActionResult> GetBackfill(CancellationToken cancellationToken)
     {
         var runs = await backfillStore.ListRunsAsync(10, cancellationToken);
-        var months = await backfillStore.MonthsAsync(999912, options.Value.BackfillEarliestYearMonth, cancellationToken);
+        var months = (await backfillStore.MonthsAsync(ImeMarket.Physical, 999912, options.Value.BackfillEarliestYearMonth, cancellationToken))
+            .Concat(await backfillStore.MonthsAsync(ImeMarket.Export, 999912, options.Value.BackfillEarliestYearMonth, cancellationToken))
+            .ToList();
         return new JsonResult(new { workerEnabled = options.Value.BackfillEnabled, runs, months }, ResponseJson);
     }
 
@@ -181,6 +185,7 @@ public sealed class AdminImeController(
         {
             coverage,
             scheduleEnabled = options.Value.Enabled,
+            exportScheduleEnabled = options.Value.Enabled && options.Value.ExportEnabled,
             backfillEnabled = options.Value.BackfillEnabled,
             afternoonRead = options.Value.AfternoonReadTehran,
             morningRead = options.Value.MorningReadTehran,
@@ -196,9 +201,14 @@ public sealed class AdminImeController(
     };
 }
 
-public sealed record ImeImportRequestBody(string FromShamsi, string? ToShamsi);
+public sealed record ImeImportRequestBody(
+    string FromShamsi,
+    string? ToShamsi,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))] ImeMarket? Market = null);
 
-public sealed record ImeBackfillRequestBody(int? FromYearMonth);
+public sealed record ImeBackfillRequestBody(
+    int? FromYearMonth,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))] ImeMarket? Market = null);
 
 public sealed record ImeMappingRequestBody(Guid CompanyId);
 

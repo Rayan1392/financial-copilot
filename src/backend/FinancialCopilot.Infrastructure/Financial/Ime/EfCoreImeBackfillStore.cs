@@ -1,4 +1,5 @@
 using FinancialCopilot.Application.FinancialData.Ime;
+using FinancialCopilot.Domain.Financial.Ime;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,11 +18,14 @@ public sealed class EfCoreImeBackfillStore(FinancialIngestionDbContext db) : IIm
         return row is null ? null : await ViewAsync(row, cancellationToken);
     }
 
-    public async Task<ImeBackfillRunView> CreateRunAsync(int fromYearMonth, int toYearMonth, string requestedBy, DateTimeOffset at, CancellationToken cancellationToken)
+    public async Task<ImeBackfillRunView> CreateRunAsync(
+        ImeMarket market, int fromYearMonth, int toYearMonth, string requestedBy, DateTimeOffset at, CancellationToken cancellationToken)
     {
+        var marketName = market.ToString();
         var row = new ImeBackfillRunRow
         {
             Id = Guid.NewGuid(),
+            Market = marketName,
             Status = nameof(ImeBackfillRunStatus.Running),
             FromYearMonth = fromYearMonth,
             ToYearMonth = toYearMonth,
@@ -33,7 +37,7 @@ public sealed class EfCoreImeBackfillStore(FinancialIngestionDbContext db) : IIm
         db.Entry(row).State = EntityState.Detached;
         // Attempts count per run: a new run retries the months an earlier run gave up on. Done months stay done.
         await db.ImeBackfillMonths
-            .Where(month => month.Status == nameof(ImeBackfillMonthStatus.Failed) && month.YearMonth <= fromYearMonth && month.YearMonth >= toYearMonth)
+            .Where(month => month.Market == marketName && month.Status == nameof(ImeBackfillMonthStatus.Failed) && month.YearMonth <= fromYearMonth && month.YearMonth >= toYearMonth)
             .ExecuteUpdateAsync(setters => setters.SetProperty(month => month.Attempts, 0), cancellationToken);
         return await ViewAsync(row, cancellationToken);
     }
@@ -46,14 +50,16 @@ public sealed class EfCoreImeBackfillStore(FinancialIngestionDbContext db) : IIm
         return views;
     }
 
-    public async Task<IReadOnlyList<ImeBackfillMonthView>> MonthsAsync(int fromYearMonth, int toYearMonth, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ImeBackfillMonthView>> MonthsAsync(
+        ImeMarket market, int fromYearMonth, int toYearMonth, CancellationToken cancellationToken)
     {
+        var marketName = market.ToString();
         var rows = await db.ImeBackfillMonths.AsNoTracking()
-            .Where(month => month.YearMonth <= fromYearMonth && month.YearMonth >= toYearMonth)
+            .Where(month => month.Market == marketName && month.YearMonth <= fromYearMonth && month.YearMonth >= toYearMonth)
             .OrderByDescending(month => month.YearMonth)
             .ToListAsync(cancellationToken);
         return rows.Select(row => new ImeBackfillMonthView(
-            row.YearMonth, Enum.Parse<ImeBackfillMonthStatus>(row.Status), row.Attempts, row.RowsReceived, row.RowsInserted, row.FinishedAt, row.Error)).ToList();
+            market, row.YearMonth, Enum.Parse<ImeBackfillMonthStatus>(row.Status), row.Attempts, row.RowsReceived, row.RowsInserted, row.FinishedAt, row.Error)).ToList();
     }
 
     public async Task<bool> RequestCancelAsync(Guid runId, CancellationToken cancellationToken)
@@ -64,12 +70,14 @@ public sealed class EfCoreImeBackfillStore(FinancialIngestionDbContext db) : IIm
         return changed > 0;
     }
 
-    public async Task RecordMonthAsync(Guid runId, int yearMonth, ImeImportResult result, DateTimeOffset at, CancellationToken cancellationToken)
+    public async Task RecordMonthAsync(
+        Guid runId, ImeMarket market, int yearMonth, ImeImportResult result, DateTimeOffset at, CancellationToken cancellationToken)
     {
-        var month = await db.ImeBackfillMonths.SingleOrDefaultAsync(row => row.YearMonth == yearMonth, cancellationToken);
+        var marketName = market.ToString();
+        var month = await db.ImeBackfillMonths.SingleOrDefaultAsync(row => row.Market == marketName && row.YearMonth == yearMonth, cancellationToken);
         if (month is null)
         {
-            month = new ImeBackfillMonthRow { YearMonth = yearMonth };
+            month = new ImeBackfillMonthRow { Market = marketName, YearMonth = yearMonth };
             db.ImeBackfillMonths.Add(month);
         }
 
@@ -108,14 +116,14 @@ public sealed class EfCoreImeBackfillStore(FinancialIngestionDbContext db) : IIm
     private async Task<ImeBackfillRunView> ViewAsync(ImeBackfillRunRow row, CancellationToken cancellationToken)
     {
         var months = await db.ImeBackfillMonths.AsNoTracking()
-            .Where(month => month.YearMonth <= row.FromYearMonth && month.YearMonth >= row.ToYearMonth)
+            .Where(month => month.Market == row.Market && month.YearMonth <= row.FromYearMonth && month.YearMonth >= row.ToYearMonth)
             .Select(month => month.Status)
             .ToListAsync(cancellationToken);
         var total = CountMonths(row.FromYearMonth, row.ToYearMonth);
         var done = months.Count(status => status == nameof(ImeBackfillMonthStatus.Done));
         var failed = months.Count(status => status == nameof(ImeBackfillMonthStatus.Failed));
         return new ImeBackfillRunView(
-            row.Id, Enum.Parse<ImeBackfillRunStatus>(row.Status), row.FromYearMonth, row.ToYearMonth, row.RequestedBy, row.RequestedAt,
+            row.Id, Enum.Parse<ImeMarket>(row.Market), Enum.Parse<ImeBackfillRunStatus>(row.Status), row.FromYearMonth, row.ToYearMonth, row.RequestedBy, row.RequestedAt,
             row.FinishedAt, done, failed, Math.Max(0, total - done), row.RowsInserted, row.RetryAfter, row.Error);
     }
 

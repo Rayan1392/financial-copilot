@@ -5,6 +5,9 @@ import { financialCopilotApi } from "./api-client";
 
 export type ImeProducerStatus = "Unmapped" | "Mapped" | "Conflict";
 
+/** Physical floors («آمار معاملات فیزیکی») or the export floor («آمار معاملات صادراتی»). */
+export type ImeMarket = "Physical" | "Export";
+
 export type ImeMappedCompany = {
   companyId: string;
   name: string;
@@ -76,6 +79,7 @@ export type ImeProducerDetail = {
 
 export type ImeImportRequest = {
   id: string;
+  market?: ImeMarket;
   kind: string;
   from: string;
   to: string;
@@ -101,6 +105,7 @@ export type ImeImportRequest = {
 
 export type ImeBackfillRun = {
   id: string;
+  market?: ImeMarket;
   status: "Running" | "CancelRequested" | "Cancelled" | "Completed" | "Failed" | string;
   fromYearMonth: number;
   toYearMonth: number;
@@ -116,6 +121,7 @@ export type ImeBackfillRun = {
 };
 
 export type ImeBackfillMonth = {
+  market?: ImeMarket;
   yearMonth: number;
   status: "Pending" | "Done" | "Failed" | string;
   attempts: number;
@@ -149,6 +155,7 @@ export type ImeCoverage = {
     topUnmappedProducers: ImeProducerListItem[];
   };
   scheduleEnabled: boolean;
+  exportScheduleEnabled?: boolean;
   backfillEnabled: boolean;
   afternoonRead: string;
   morningRead: string;
@@ -256,20 +263,27 @@ export function getImeCoverage(): Promise<ImeCoverage> {
 }
 
 /** Shamsi dates yyyy/MM/dd; at most 31 days, not after today. */
-export function importImeTrades(fromShamsi: string, toShamsi: string): Promise<ImeImportResult> {
+export function importImeTrades(
+  fromShamsi: string,
+  toShamsi: string,
+  market: ImeMarket = "Physical",
+): Promise<ImeImportResult> {
   return financialCopilotApi<ImeImportResult>(`${base}/import`, {
     method: "POST",
     headers: json,
-    body: JSON.stringify({ fromShamsi, toShamsi }),
+    body: JSON.stringify({ fromShamsi, toShamsi, market }),
   });
 }
 
 /** fromYearMonth yyyyMM (Shamsi); default last month. */
-export function startImeBackfill(fromYearMonth?: number): Promise<unknown> {
+export function startImeBackfill(
+  fromYearMonth?: number,
+  market: ImeMarket = "Physical",
+): Promise<unknown> {
   return financialCopilotApi(`${base}/backfill`, {
     method: "POST",
     headers: json,
-    body: JSON.stringify({ fromYearMonth: fromYearMonth ?? null }),
+    body: JSON.stringify({ fromYearMonth: fromYearMonth ?? null, market }),
   });
 }
 

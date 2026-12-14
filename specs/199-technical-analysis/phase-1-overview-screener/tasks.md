@@ -49,6 +49,13 @@ Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) a
 - [ ] E1. Public guide page (method, labels, coverage rule, limits, disclaimer); link from every surface.
 
 ### F. Scanner contract change (with Feature 204 phase 3)
+
+Agreed with the F204 thread on 2026-12-14. F204's part is `specs/204-sapio-data-mcp/phase-3-scanner/`; its tasks 1–7 are tagged with the F slice each one lands in.
+- `SignalConditions` and `ExpressionConditions` are new **optional collections on `ScannerQueryPlan`**, added the same way `SalesGrowth` was. `ScannerCondition` stays non-polymorphic, so old and saved plans stay byte-identical (F6).
+- An expression is stored as the parser's canonical printed form plus the language version, never as raw user text.
+- The `TA_*` registry is owned by F199. `FilterLanguage` derives its `ta.*` names from it, so there is one list. Phase 1 allows only lag `[n]` on snapshot fields; windows over them come after the snapshot history backfill (C2) is verified. A missing snapshot gives `missing_data`, never 0. Crossovers are expressed only as `SignalCondition`.
+- Expressions read adjusted bars from `IAdjustedBarStore` by default; raw bars are available on request. For a past as-of day the series is rescaled so the as-of bar equals its raw value. `value` (rials) is never adjusted.
+- F199 owns the shared explain-why shape (term, value, unit, passed). F204 maps the evaluator's explain terms into it.
 - [ ] F1. Verify how the metric registry can carry timeframe/basis/period parameters; register `TA_*` codes.
 - [ ] F2. `SignalCondition` kind in the plan, validator, parser output schema and executor (MA crossover types).
 - [ ] F3. `ExpressionCondition` (F204) in the same plan change; shared explain-why.

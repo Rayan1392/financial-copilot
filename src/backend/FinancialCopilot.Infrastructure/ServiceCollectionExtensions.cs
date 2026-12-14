@@ -2237,6 +2237,19 @@ public static class ServiceCollectionExtensions
             .ValidateOnStart();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Universe.IInstrumentKindCensusSource,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreInstrumentKindCensusSource>();
+        // Feature 199 phase 0 (B11) — universe classification (owner 2026-12-14) and eligibility thresholds.
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalUniverseOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalUniverseOptions.SectionName)
+            .Validate(options => options.ToSettings().Validate() is null, "TechnicalUniverse eligibility settings are out of range.")
+            .ValidateOnStart();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Universe.ITechnicalUniverseSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalUniverseSource>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Universe.TechnicalUniverseService(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Universe.ITechnicalUniverseSource>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.FundCatalog.IFundClassificationStore>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                FinancialCopilot.Infrastructure.Financial.Technical.TechnicalUniverseOptions>>().Value.ToSettings()));
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarInputs,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreAdjustedBarInputs>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarStore,

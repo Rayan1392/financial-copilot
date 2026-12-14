@@ -26,6 +26,7 @@ namespace FinancialCopilot.API.Controllers;
 /// written from production facts.
 /// InsCode links (B10): a scan proposes codes that continue one another (same symbol, disjoint dates, price
 /// continuity); an administrator confirms or rejects each one, and every decision is logged with actor and time.
+/// Universe (B11): the technical universe classification (owner's rules, 2026-12-14) and eligibility on a day.
 /// Coverage (C1): the phase-0 coverage report (OQ-493), built in the background of the API process; GET reads it.
 /// </summary>
 [ApiController]
@@ -41,6 +42,7 @@ public sealed class AdminTechnicalDataController(
     IInstrumentKindCensusSource instrumentCensus,
     InsCodeContinuityService insCodeLinks,
     ITechnicalCoverageRunner coverageRunner,
+    TechnicalUniverseService universe,
     ILogger<AdminTechnicalDataController> logger) : ControllerBase
 {
     private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
@@ -132,6 +134,20 @@ public sealed class AdminTechnicalDataController(
         var stats = await instrumentCensus.ListBarStatsAsync(cancellationToken);
         var census = InstrumentKindCensusBuilder.Build(rows, stats, request, asOf, asOf.AddDays(-recentDays));
         return new JsonResult(census, ResponseJson);
+    }
+
+    /// <summary>
+    /// The technical universe on <paramref name="asOf"/> (today, Tehran, when omitted): counts per class, eligibility
+    /// reasons, median daily value percentiles (to pick the value floor) and exclusion reasons. Read-only.
+    /// <paramref name="includeInstruments"/> lists every non-excluded instrument.
+    /// </summary>
+    [HttpGet("universe")]
+    public async Task<ActionResult> Universe([FromQuery] DateOnly? asOf = null, [FromQuery] bool includeInstruments = false,
+        CancellationToken cancellationToken = default)
+    {
+        var day = asOf ?? HistoricalBackfillPolicy.TehranDate(timeProvider.GetUtcNow());
+        var report = await universe.ReportAsync(new TechnicalUniverseRequest(day, includeInstruments), cancellationToken);
+        return new JsonResult(report, ResponseJson);
     }
 
     /// <summary>Starts building the coverage report. 202 when started, 409 when one is being built.</summary>

@@ -56,12 +56,14 @@ Status: **Gate B approved by the owner 2026-12-14 19:42 UTC** (card «Approve wi
 ### C. Snapshot job
 - [x] C1. Migration: `TechnicalSnapshotRuns`, `TechnicalDailySnapshots`, `TechnicalSignals`. (`Feature199TechnicalSnapshots`;
       one current row per key by filtered unique index; rating columns copied out of the JSON payload for the scanner.)
-- [~] C2. Worker job after the EOD trade sync and adjusted-bar refresh; idempotent per (date, versions); bounded
+- [x] C2. Worker job after the EOD trade sync and adjusted-bar refresh; idempotent per (date, versions); bounded
       parallelism; per-symbol isolation; generations and "as published" view; backfill of snapshots for the stored history
       (needed by "within N days" and the radar). Done: `TechnicalSnapshotRunner` after `AdjustedBarRefreshWorker` behind
       `TechnicalSnapshots__Enabled` (default off), one instrument at a time (sequential = bounded), per-instrument scope and
       failure, unchanged input writes nothing, new versions supersede (generation + 1), crossings of the last 60 bars
-      stored and superseded on state change. Left: snapshot backfill for past dates (only the newest bar is built).
+      stored and superseded on state change. History: admin `POST snapshots/run?historyDays=N` (≤ 260; button «اجرا با ۶۰ روز گذشته»)
+      builds the daily snapshot of each earlier trading day from the bars up to that day only (`BuildDailyHistory`, no look-ahead);
+      eligibility/halt are today's (B11 has no history). Weekly history and per-day eligibility come later.
 - [~] C3. Admin sub-tab «اجرای اسنپ‌شات» (runs, counts, failures, rerun one date). Sub-tab «اسنپ‌شات‌ها»: runs with
       counts and failures, run all, one instrument's current snapshots and rebuild; rerun of a past date waits for the backfill.
 

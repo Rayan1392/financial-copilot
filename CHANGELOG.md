@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.108.0] - 2026-12-14
+
+### Fixed
+
+- بخش مدیریت: صفحهٔ «بورس کالا» (فهرست تولیدکنندگان و «پوشش داده») که با خطا باز نمی‌شد درست شد. این صفحه هنوز فقط برای مدیر است و برای کاربران تغییری ندارد.
+
 ## [1.107.0] - 2026-12-14
 
 ### Changed
@@ -1451,7 +1457,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.107.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.108.0...develop
+[1.108.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.107.0...v1.108.0
 [1.107.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.106.0...v1.107.0
 [1.106.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.105.0...v1.106.0
 [1.105.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.104.0...v1.105.0

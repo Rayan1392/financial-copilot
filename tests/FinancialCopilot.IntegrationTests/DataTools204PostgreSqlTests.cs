@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using FinancialCopilot.Application.DataTools;
+using FinancialCopilot.Domain.Financial.MarketFilters;
 using FinancialCopilot.Infrastructure.DataTools;
 using FinancialCopilot.Infrastructure.DataTools.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
@@ -129,9 +130,9 @@ public sealed class DataTools204PostgreSqlTests(DataTools204PostgreSqlFixture fi
 
         var list = await ResultAsync(await client.SendAsync(Rpc("tools/list", new JsonObject(), token)));
         var names = list["tools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>()).Order().ToArray();
-        Assert.Equal(["describe_filter_language", "get_daily_bars", "get_financial_statement", "get_fund_holders", "get_fund_portfolio",
-            "get_holder_holdings", "get_major_shareholders", "get_market_day", "get_monthly_activity", "list_disclosures", "list_funds",
-            "screen_market", "search_symbols"], names);
+        // The catalog owns the tool list (Feature 205 added get_ime_monthly_sales); the host must expose exactly it.
+        Assert.Equal(DataToolCatalog.All.Select(tool => tool.Name).Order(StringComparer.Ordinal), names.Order(StringComparer.Ordinal));
+        Assert.Contains("screen_market", names);
 
         var screen = await ResultAsync(await client.SendAsync(Rpc("tools/call", new JsonObject
         {
@@ -216,6 +217,18 @@ public sealed class DataTools204PostgreSqlTests(DataTools204PostgreSqlFixture fi
             Assert.DoesNotContain("internal_error", text, StringComparison.Ordinal);
             return text;
         }
+
+        // Phase 3 (OQ-535): adjusted prices read AdjustedDailyBars/AdjustedBarGenerations under the same role. No
+        // adjusted bars are seeded, so every instrument is named as missing them; a missing grant would be internal_error.
+        var adjusted = await ResultAsync(await client.SendAsync(Rpc("tools/call", new JsonObject
+        {
+            ["name"] = "screen_market",
+            ["arguments"] = new JsonObject { ["expression"] = "close > max(high, 5)", ["asOf"] = "1405/09/18", ["priceBasis"] = "adjusted" }
+        }, token)));
+        Assert.False(adjusted["isError"]?.GetValue<bool>() == true, adjusted.ToJsonString());
+        var adjustedPayload = JsonNode.Parse(adjusted["content"]![0]!["text"]!.GetValue<string>())!;
+        Assert.Equal("adjusted", adjustedPayload["priceBasis"]!.GetValue<string>());
+        Assert.True(adjustedPayload["excluded"]![FilterUnknownReasons.NoAdjustedBars]!.GetValue<int>() > 0, adjustedPayload.ToJsonString());
 
         Assert.StartsWith("[not_found]", await CallAsync("get_major_shareholders", new JsonObject { ["symbol"] = "ناموجود" }), StringComparison.Ordinal);
         Assert.StartsWith("[bad_window]", await CallAsync("get_major_shareholders", new JsonObject { ["symbol"] = "الف", ["window"] = "d5" }), StringComparison.Ordinal);

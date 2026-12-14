@@ -17,8 +17,8 @@ public enum RatingVoteInput
 /// <summary>
 /// One of TradingView's 26 rating votes (design §1). <paramref name="MinimumBars"/> is the number of bars before the
 /// vote has a value under the design's warm-up rule (§4.4: an average exists once it has its period; EMA-type values
-/// are still converging) plus the earlier value its rule compares with, where it has one. A coverage estimate, checked
-/// against golden references in phase 1.
+/// are still converging) plus the earlier value its rule compares with, where it has one. Equal to the phase-1 engine's
+/// real warm-up (TechnicalEngineWarmUp199Tests); Stochastic RSI and Bull Bear Power also need the 50-bar trend SMA.
 /// </summary>
 public sealed record RatingVote(string Name, RatingVoteGroup Group, RatingVoteInput Input, int MinimumBars);
 
@@ -45,17 +45,17 @@ public static class TechnicalRatingVotes
         new("EMA200", RatingVoteGroup.MovingAverage, RatingVoteInput.Close, 200),
         new("Hull9", RatingVoteGroup.MovingAverage, RatingVoteInput.Close, 11),
         new("VWMA20", RatingVoteGroup.MovingAverage, RatingVoteInput.Volume, 20),
-        new("Ichimoku9-26-52", RatingVoteGroup.MovingAverage, RatingVoteInput.HighLowClose, 77),
+        new("Ichimoku9-26-52", RatingVoteGroup.MovingAverage, RatingVoteInput.HighLowClose, 52),
         new("RSI14", RatingVoteGroup.Oscillator, RatingVoteInput.Close, 16),
-        new("Stochastic14-3-3", RatingVoteGroup.Oscillator, RatingVoteInput.HighLowClose, 19),
+        new("Stochastic14-3-3", RatingVoteGroup.Oscillator, RatingVoteInput.HighLowClose, 18),
         new("CCI20", RatingVoteGroup.Oscillator, RatingVoteInput.HighLowClose, 21),
         new("ADX14", RatingVoteGroup.Oscillator, RatingVoteInput.HighLowClose, 29),
         new("AwesomeOscillator", RatingVoteGroup.Oscillator, RatingVoteInput.HighLowClose, 36),
         new("Momentum10", RatingVoteGroup.Oscillator, RatingVoteInput.Close, 12),
         new("MACD12-26-9", RatingVoteGroup.Oscillator, RatingVoteInput.Close, 34),
-        new("StochRSI3-3-14-14", RatingVoteGroup.Oscillator, RatingVoteInput.Close, 32),
+        new("StochRSI3-3-14-14", RatingVoteGroup.Oscillator, RatingVoteInput.Close, 50),
         new("WilliamsR14", RatingVoteGroup.Oscillator, RatingVoteInput.HighLowClose, 15),
-        new("BullBearPower13", RatingVoteGroup.Oscillator, RatingVoteInput.HighLowClose, 14),
+        new("BullBearPower13", RatingVoteGroup.Oscillator, RatingVoteInput.HighLowClose, 50),
         new("UltimateOscillator7-14-28", RatingVoteGroup.Oscillator, RatingVoteInput.HighLowClose, 29)
     ];
 

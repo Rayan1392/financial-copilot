@@ -36,7 +36,7 @@ Slice A notes (2026-12-14):
 - A1: the fixture is one real day (13 rows chosen to cover every row kind: unsold offers, سلف, matching rows sharing an `arzehPk`, decimal quantity, نسیه with `SettlementDate`). The month response (~4.5 MB) was not committed; the month shape is the same array.
 - A2/A3 deviation in names only: `ImeTradeDate`/`ImeTradeFingerprint` live as `ImeShamsiDate`/`ImeTradeRules` in Application (pure, no I/O); the map/review/re-resolve use cases are one `ImeProducerAdministration` class and the suggestion query is `ImeMappingSuggester`.
 - Deviation from NFR "reject Price × Quantity ≠ TotalPrice": real 1400 gold/saffron rows (30 in a month) break it while being genuine trades, so such rows are stored with `PriceTotalMismatch = true` and counted on the request (shown in «پوشش داده»), not rejected. Slice B decides whether flagged rows count.
-- «(مچینگ)» rows are stored as they come; whether they add to the monthly value is OQ-530 (Slice B).
+- «(مچینگ)» rows are stored as they come; they add to the monthly value (OQ-530 answered 2026-12-14: count them; B4 shows both figures).
 - Tests in Slice A: `Ime205DomainTests` (codes, names, aggregate, contract groups, Shamsi dates, row rules, fingerprints, schedule) and `Ime205ImportTests` (fixture parse, importer over SQLite: insert, re-run = 0 new, unsold rows kept, failure recorded, mapping + re-resolution + conflict, backfill order/retry/new-run retry); Vitest `ime-data-page.test.tsx`. The admin endpoint authorization is the class-level DataAdmin policy; no integration test was added (integration tests need PostgreSQL, not available in this session).
 
 ### Slice B — monthly aggregate and estimate

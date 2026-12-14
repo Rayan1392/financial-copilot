@@ -1,0 +1,68 @@
+import { FinancialCopilotApiError } from "@/integrations/financial-copilot/api-client";
+import type { OpsTone } from "./data-ops-labels";
+
+// Feature 199 phase 0 (C2): labels and formatting of «پوشش داده تکنیکال».
+
+export const DEFECT_LABELS: Record<string, string> = {
+  MissingOhlc: "بدون باز/بیشینه/کمینه",
+  MissingLast: "بدون آخرین قیمت",
+  CloseOutsideRange: "پایانی بیرون از دامنهٔ روز",
+  VolumeUnadjusted: "حجم تعدیل‌نشده",
+  ProvisionalAdjustment: "تعدیل موقت",
+  LimitUnknown: "دامنهٔ نوسان نامعلوم",
+};
+
+export const FACT_LABELS: Record<string, string> = {
+  LimitClose: "بسته‌شدن در سقف/کف",
+  QueueEvidence: "شواهد صف",
+  PostHalt: "پس از توقف",
+  BelowBaseVolume: "زیر حجم مبنا",
+  ZeroTradeDay: "بدون معامله",
+};
+
+export const BACKFILL_STATUS: Record<string, { label: string; tone: OpsTone }> = {
+  Queued: { label: "در صف", tone: "info" },
+  Running: { label: "در حال اجرا", tone: "running" },
+  CancelRequested: { label: "درخواست توقف", tone: "warning" },
+  Cancelled: { label: "متوقف شد", tone: "neutral" },
+  Completed: { label: "تمام شد", tone: "success" },
+  Failed: { label: "ناموفق", tone: "danger" },
+};
+
+export const LINK_STATUS: Record<string, { label: string; tone: OpsTone }> = {
+  Proposed: { label: "پیشنهادی", tone: "warning" },
+  Confirmed: { label: "تأییدشده", tone: "success" },
+  Rejected: { label: "ردشده", tone: "neutral" },
+};
+
+export const EVIDENCE_LABELS: Record<string, string> = {
+  BasePriceMatches: "قیمت مبنا = آخرین پایانی",
+  PriceWithinJump: "پایانی در محدودهٔ پرش مجاز",
+};
+
+/** A date-only value («2025-01-04») as a Shamsi date in Persian digits. */
+export function faDate(value: string | null | undefined) {
+  if (!value) return "—";
+  const date = new Date(`${value.slice(0, 10)}T12:00:00Z`);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString("fa-IR-u-ca-persian", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      });
+}
+
+export function faPercent(value: number | null | undefined) {
+  return value == null ? "—" : `${value.toLocaleString("fa-IR", { maximumFractionDigits: 2 })}٪`;
+}
+
+export function describeTechnicalDataError(error: unknown): string {
+  if (error instanceof FinancialCopilotApiError) {
+    const detail = error.extensions.error;
+    if (typeof detail === "string" && detail) return detail;
+    if (error.status === 403) return "دسترسی مدیریت داده لازم است.";
+    if (error.status === 409) return "این کار در حال اجراست یا با وضعیت فعلی تداخل دارد.";
+  }
+  return "درخواست انجام نشد؛ دوباره تلاش کنید.";
+}

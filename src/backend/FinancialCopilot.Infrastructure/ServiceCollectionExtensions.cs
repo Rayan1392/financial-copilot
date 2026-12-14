@@ -2246,6 +2246,28 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Bars.IAdjustedBarStore>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
                 FinancialCopilot.Infrastructure.Financial.Technical.TechnicalBarsOptions>>().Value.ToSettings()));
+        // Feature 199 phase 0 (B10) — proposed InsCode continuation links, confirmed or rejected by an administrator.
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalInsCodeLinksOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalInsCodeLinksOptions.SectionName)
+            .Validate(options => options.ToSettings().Validate() is null, "TechnicalInsCodeLinks settings are out of range.")
+            .ValidateOnStart();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Identity.IInstrumentHistorySpans,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreInstrumentHistorySpans>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Identity.IInsCodeLinkStore,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreInsCodeLinkStore>();
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Identity.InsCodeContinuityService(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Identity.IInstrumentHistorySpans>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Identity.IInsCodeLinkStore>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                FinancialCopilot.Infrastructure.Financial.Technical.TechnicalInsCodeLinksOptions>>().Value.ToSettings(),
+            provider.GetRequiredService<TimeProvider>()));
+        // Feature 199 phase 0 (C1) — coverage report of the stored adjusted bars, built in the background on request.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Coverage.ITechnicalCoverageSource,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalCoverageSource>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Coverage.TechnicalCoverageReporter>();
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Coverage.ITechnicalCoverageRunner,
+            FinancialCopilot.Infrastructure.Financial.Technical.TechnicalCoverageRunner>();
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>

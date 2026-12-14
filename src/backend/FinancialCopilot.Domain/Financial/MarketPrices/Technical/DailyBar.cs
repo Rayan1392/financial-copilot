@@ -71,7 +71,7 @@ public enum BarFactFlags
     /// <summary>First bar after the instrument missed several market trading days.</summary>
     PostHalt = 1 << 2,
 
-    /// <summary>Volume below the base volume, so the close was formed differently (needs a base-volume source, OQ-486).</summary>
+    /// <summary>Volume (in today's share terms) below the instrument's latest base volume, so the close may have been formed differently (OQ-486: latest value only).</summary>
     BelowBaseVolume = 1 << 3,
 
     /// <summary>No volume: the close is carried over, not traded.</summary>

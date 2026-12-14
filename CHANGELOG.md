@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.105.0] - 2026-12-14
+
+### Changed
+
+- بخش مدیریت: صفحهٔ تازهٔ «پوشش دادهٔ تکنیکال» با گزارش اینکه برای هر گروه نماد چند سال داده هست و کدام شاخص‌های تکنیکال قابل محاسبه‌اند، فهرست اجراهای بارگذاری تاریخچه و بررسی نمادهایی که کدشان عوض شده است. حجم مبنای هر نماد هم ذخیره می‌شود. مقدمهٔ بخش تحلیل تکنیکال؛ برای کاربران تغییری ندارد.
+
 ## [1.104.0] - 2026-12-14
 
 ### Fixed
@@ -1429,7 +1435,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.104.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.105.0...develop
+[1.105.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.104.0...v1.105.0
 [1.104.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.103.0...v1.104.0
 [1.103.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.102.0...v1.103.0
 [1.102.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.101.0...v1.102.0

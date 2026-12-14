@@ -171,7 +171,9 @@ public sealed record AiQueryHttpResponse(
     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
     FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null,
-    FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null);
+    FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null,
+    FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? TechnicalScreenCard = null,
+    FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? TechnicalRadarCard = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -486,7 +488,9 @@ public sealed record AssistantMessageContentResponse(
     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
     FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null,
-    FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null);
+    FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null,
+    FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? TechnicalScreenCard = null,
+    FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? TechnicalRadarCard = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,

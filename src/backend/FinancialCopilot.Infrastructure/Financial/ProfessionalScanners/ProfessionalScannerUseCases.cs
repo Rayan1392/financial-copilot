@@ -6,6 +6,7 @@ using System.Text.Json;
 using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.FinancialData.ProfessionalScanners;
+using FinancialCopilot.Application.FinancialData.Technical.Screen;
 using FinancialCopilot.Application.Scanner;
 using FinancialCopilot.Domain.Financial.Metrics;
 using FinancialCopilot.Domain.Financial.Periods;
@@ -25,7 +26,8 @@ public sealed class ProfessionalScannerUseCases(
     IBillingFacadeHook billing,
     FinancialIngestionDbContext dbContext,
     TimeProvider timeProvider,
-    ILogger<ProfessionalScannerUseCases> logger) : IProfessionalScannerUseCases
+    ILogger<ProfessionalScannerUseCases> logger,
+    TechnicalScreenQuery? technicalScreen = null) : IProfessionalScannerUseCases
 {
     private const int MaximumDateRangeDays = 90;
     private const int TimeoutSeconds = 15;
@@ -66,9 +68,14 @@ public sealed class ProfessionalScannerUseCases(
                     throw new ProfessionalScannerValidationException("Scanner credit reservation was rejected.");
             }
 
-            var result = definition.ExecutionKind == ProfessionalFilterExecutionKind.MetricScanner
-                ? await ExecuteMetricAsync(definition, parameters, command, scope, fromDate, toDate, accessMode, timeout.Token)
-                : await ExecuteEventsAsync(definition, parameters, command, scope, fromDate, toDate, accessMode, timeout.Token);
+            var result = definition.ExecutionKind switch
+            {
+                ProfessionalFilterExecutionKind.MetricScanner =>
+                    await ExecuteMetricAsync(definition, parameters, command, scope, fromDate, toDate, accessMode, timeout.Token),
+                ProfessionalFilterExecutionKind.TechnicalSnapshot =>
+                    await ExecuteTechnicalAsync(definition, parameters, command, scope, fromDate, toDate, accessMode, timeout.Token),
+                _ => await ExecuteEventsAsync(definition, parameters, command, scope, fromDate, toDate, accessMode, timeout.Token)
+            };
             stopwatch.Stop();
             result = result with { Duration = stopwatch.Elapsed };
             if (reservation is not null)
@@ -209,6 +216,49 @@ public sealed class ProfessionalScannerUseCases(
         if (status == ProfessionalExecutionStatus.Stale) messages.Add($"Required metric evidence is stale; oldest dataset freshness is {freshest:O}.");
         return Build(definition, parameters, scope, fromDate, toDate, rows, table.ExecutionFacts.MatchingSymbolCount,
             table.ExecutionFacts.Page, table.ExecutionFacts.PageSize, table.ExecutionFacts.TotalPages,
+            status, accessMode, messages, command.CorrelationId);
+    }
+
+    /// <summary>
+    /// Feature 199 phase 1 G1: a technical ready filter on the newest stored snapshots (the date range does not apply:
+    /// the screen date is the newest market date with snapshots). Industry and instrument-class scopes are not supported.
+    /// </summary>
+    private async Task<ProfessionalScannerExecutionResult> ExecuteTechnicalAsync(
+        ProfessionalFilterDefinition definition, IReadOnlyDictionary<string, string> parameters,
+        ProfessionalExecuteCommand command, ProfessionalScannerScope scope, DateOnly fromDate, DateOnly toDate,
+        ProfessionalAccessMode accessMode, CancellationToken cancellationToken)
+    {
+        if (technicalScreen is null)
+            return Empty(definition, parameters, scope, fromDate, toDate, command, accessMode,
+                ProfessionalExecutionStatus.Unavailable, ["Technical snapshots are not available in this host."]);
+        if (!string.IsNullOrWhiteSpace(scope.IndustryCode) || !string.IsNullOrWhiteSpace(scope.InstrumentClass))
+            throw new ProfessionalScannerValidationException("Technical ready filters run on the whole analysed universe; industry and instrument scopes are not supported yet.");
+
+        var pageSize = Math.Clamp(command.PageSize, 1, TechnicalScreenQuery.MaxTake);
+        var request = new TechnicalScreenRequest(TechnicalReadyFilters.Conditions(definition.Code, parameters),
+            Take: pageSize, Skip: (Math.Max(1, command.Page) - 1) * pageSize);
+        var screen = await technicalScreen.ExecuteAsync(request, cancellationToken);
+        if (screen.Status != TechnicalScreenStatus.Ready || screen.AsOf is not { } asOf)
+            return Empty(definition, parameters, scope, fromDate, toDate, command, accessMode,
+                ProfessionalExecutionStatus.Unavailable, ["Required dataset TechnicalDailySnapshots is unavailable."]);
+
+        var freshness = new DateTimeOffset(asOf.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var period = asOf.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var rows = screen.Rows.Select((row, index) => new ProfessionalScannerResultRow(
+            row.InsCode.ToString(CultureInfo.InvariantCulture), row.Symbol, row.Name, request.Skip + index + 1,
+            row.Summary is { } summary
+                ? [new ProfessionalMatchedValue("TA_RATING_SUMMARY", (decimal)summary, "rating", period, freshness)]
+                : [],
+            row.Explanations.Select(text => new ProfessionalMatchReason(definition.Code, "Matches", null, null, "rule", text)).ToArray(),
+            (decimal)(row.Summary ?? 0), freshness, $"technical-snapshot:{definition.Code}:{row.InsCode}:{period}")).ToArray();
+        var pages = screen.Total == 0 ? 1 : (int)Math.Ceiling(screen.Total / (double)pageSize);
+        var messages = new List<string> { screen.Disclaimer };
+        if (screen.Ineligible > 0)
+            messages.Add($"{screen.Ineligible} thinly traded or halted symbols also matched and were left out.");
+        var stale = timeProvider.GetUtcNow() - freshness > TimeSpan.FromDays(7);
+        var status = rows.Length == 0 && screen.Total == 0 ? ProfessionalExecutionStatus.Empty
+            : stale ? ProfessionalExecutionStatus.Stale : ProfessionalExecutionStatus.Complete;
+        return Build(definition, parameters, scope, asOf, asOf, rows, screen.Total, Math.Max(1, command.Page), pageSize, pages,
             status, accessMode, messages, command.CorrelationId);
     }
 

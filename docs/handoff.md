@@ -119,6 +119,8 @@ config keys (`ProductGuide__Enabled`); `.env.example` lists them. Last known pro
 | `TELEGRAM_MINI_APP_ENABLED` + `TELEGRAM_MINI_APP_BOT_ID=8405781191` (F200 Telegram Mini App) | on since 2026-12-11 (owner checked sign-in in Telegram); CHANGELOG Added line in [Unreleased] | — |
 | `BALE_GATEWAY_ENABLED`, `BALE_ENABLED`, `BALE_MINI_APP_ENABLED` (F202 Sapio on Bale, `@SapioBot`) | on since 2026-12-12 (owner's checks passed); CHANGELOG Added line in [Unreleased] | — (`docs/deployment/bale.md`) |
 | `IME_TRADES_ENABLED`, `IME_TRADES_BACKFILL_ENABLED` (F205 Slice A, IME trades ingestion) | `false`; no CHANGELOG line (admin only) | owner: one admin import from prod, then on + backfill + producer mapping (`docs/ime-physical-trades.md`) |
+| `TechnicalBars__Enabled`, `TechnicalSnapshots__Enabled` (F199 nightly adjusted bars and snapshots) | bars on since 2026-12-14; snapshots: verify | — (`docs/technical-analysis.md`) |
+| `TECHNICAL_OVERVIEW_ENABLED`, `TECHNICAL_SCREENER_ENABLED`, `TECHNICAL_RADAR_ENABLED` (F199 phase 1 overview card, screens + `TA_*` ready filters, radar) | `false`; no CHANGELOG lines | snapshots + 60-day history run, A7 TradingView comparison, OQ-491 legal check (`docs/technical-analysis.md`) |
 | `DATA_TOOLS_MCP_ENABLED` (F204 private MCP host, service `mcp`) | `false`; no CHANGELOG line | owner: read-only role, `.env`, token in «ابزارهای داده (MCP)», golden check AC-9 (`docs/sapio-data-tools-mcp.md`) |
 
 Rule: a feature whose switch is off gets **no** CHANGELOG line; add the line in the release after the owner turns it

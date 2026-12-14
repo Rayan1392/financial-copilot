@@ -47,6 +47,8 @@ public static class FreeFormParaphrases
         _ when code == ImeSalesPreviewCapability.Code => ImeSalesPreviewIntentRules.TryMatch(text) is not null,
         _ when code == TechnicalOverviewCapability.Code =>
             UnavailableTopicCatalog.Match(text)?.ReasonCode == UnavailableTopicCatalog.TechnicalAnalysisReasonCode,
+        _ when code == TechnicalScreenCapability.Code => TechnicalScreenIntentRules.TryMatch(text) is not null,
+        _ when code == TechnicalRadarCapability.Code => TechnicalRadarIntentRules.Matches(text),
         _ => throw new InvalidOperationException($"No fixed rule known for rewrite target '{code}'; add it here.")
     };
 }

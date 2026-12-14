@@ -224,11 +224,14 @@ public sealed class AdminTechnicalDataController(
     }
 
     /// <summary>Starts a snapshot run of the whole analysed universe. 202 when started, 409 when one is running here.</summary>
+    /// <param name="historyDays">C2 history: also build the daily snapshots of this many earlier trading days (0–260).</param>
     [HttpPost("snapshots/run")]
-    public ActionResult StartSnapshots()
+    public ActionResult StartSnapshots([FromQuery] int historyDays = 0)
     {
+        if (historyDays is < 0 or > 260)
+            return BadRequest(new { error = "historyDays must be between 0 and 260." });
         var actor = User.Identity?.Name ?? "unknown";
-        var outcome = snapshotRunner.Start($"admin:{actor}");
+        var outcome = snapshotRunner.Start(historyDays == 0 ? $"admin:{actor}" : $"admin:{actor}:history{historyDays}", historyDays);
         logger.LogInformation("Admin {Actor} asked for a technical snapshot run: {Outcome}.", actor, outcome);
         return outcome == TechnicalSnapshotStartOutcome.Started
             ? Accepted(new { status = "started", read = "GET api/v1/admin/technical-data/snapshots/runs" })

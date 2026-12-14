@@ -66,7 +66,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool greenValueFundBuyersEnabled = false, bool greenValueMajorHolderBuyersEnabled = false,
     bool fundCategoryListEnabled = false, bool optionUnderlyingsEnabled = false,
     bool optionHedgeEnabled = false, bool greenValuationRankingEnabled = false, bool optionSelectionEnabled = false,
-    bool imeSalesPreviewEnabled = false, bool technicalOverviewEnabled = false)
+    bool imeSalesPreviewEnabled = false, bool technicalOverviewEnabled = false, bool technicalScreenEnabled = false, bool technicalRadarEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -105,6 +105,12 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     public const string TechnicalOverviewUnavailableReasonCode = "technical_overview_unavailable";
     public const string TechnicalOverviewUnavailableMessageFa = "خلاصهٔ تکنیکال نمادها در حال حاضر فعال نیست.";
     public const string TechnicalOverviewUnavailableMessageEn = "The technical overview is not enabled.";
+    public const string TechnicalScreenUnavailableReasonCode = "technical_screen_unavailable";
+    public const string TechnicalScreenUnavailableMessageFa = "فیلتر تکنیکال بازار در حال حاضر فعال نیست.";
+    public const string TechnicalScreenUnavailableMessageEn = "The technical screen is not enabled.";
+    public const string TechnicalRadarUnavailableReasonCode = "technical_radar_unavailable";
+    public const string TechnicalRadarUnavailableMessageFa = "رادار تکنیکال بازار در حال حاضر فعال نیست.";
+    public const string TechnicalRadarUnavailableMessageEn = "The technical market radar is not enabled.";
 
     public const string GreenValuationRankingUnavailableReasonCode = "green_valuation_ranking_unavailable";
     public const string GreenValuationRankingUnavailableMessageFa = "فهرست سهام سه‌سبز در حال حاضر فعال نیست.";
@@ -205,6 +211,18 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         ImeSalesPreviewUnavailableReasonCode,
         ImeSalesPreviewUnavailableMessageFa,
         ImeSalesPreviewUnavailableMessageEn);
+
+    private static readonly ChatCapabilityAvailabilityOutcome TechnicalRadarUnavailable = new(
+        ChatCapabilityAvailabilityStatus.UnavailableForProvider,
+        TechnicalRadarUnavailableReasonCode,
+        TechnicalRadarUnavailableMessageFa,
+        TechnicalRadarUnavailableMessageEn);
+
+    private static readonly ChatCapabilityAvailabilityOutcome TechnicalScreenUnavailable = new(
+        ChatCapabilityAvailabilityStatus.UnavailableForProvider,
+        TechnicalScreenUnavailableReasonCode,
+        TechnicalScreenUnavailableMessageFa,
+        TechnicalScreenUnavailableMessageEn);
 
     private static readonly ChatCapabilityAvailabilityOutcome TechnicalOverviewUnavailable = new(
         ChatCapabilityAvailabilityStatus.UnavailableForProvider,
@@ -322,6 +340,14 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         if (executionRoute == CapabilityExecutionRoutes.TechnicalOverview)
             return technicalOverviewEnabled ? ChatCapabilityAvailabilityOutcome.Available : TechnicalOverviewUnavailable;
 
+        // Feature 199 phase 1 G2: technical screen lists from stored snapshots; behind TechnicalAnalysis:ScreenerEnabled.
+        if (executionRoute == CapabilityExecutionRoutes.TechnicalScreen)
+            return technicalScreenEnabled ? ChatCapabilityAvailabilityOutcome.Available : TechnicalScreenUnavailable;
+
+        // Feature 199 phase 1 H: radar counts; behind TechnicalAnalysis:RadarEnabled.
+        if (executionRoute == CapabilityExecutionRoutes.TechnicalRadar)
+            return technicalRadarEnabled ? ChatCapabilityAvailabilityOutcome.Available : TechnicalRadarUnavailable;
+
         if (executionRoute == CapabilityExecutionRoutes.GreenValuationRanking)
             return greenValuationRankingEnabled ? ChatCapabilityAvailabilityOutcome.Available : GreenValuationRankingUnavailable;
 
@@ -362,6 +388,8 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         FundCategoryListUnavailableReasonCode => persian ? FundCategoryListUnavailableMessageFa : FundCategoryListUnavailableMessageEn,
         ImeSalesPreviewUnavailableReasonCode => persian ? ImeSalesPreviewUnavailableMessageFa : ImeSalesPreviewUnavailableMessageEn,
         TechnicalOverviewUnavailableReasonCode => persian ? TechnicalOverviewUnavailableMessageFa : TechnicalOverviewUnavailableMessageEn,
+        TechnicalScreenUnavailableReasonCode => persian ? TechnicalScreenUnavailableMessageFa : TechnicalScreenUnavailableMessageEn,
+        TechnicalRadarUnavailableReasonCode => persian ? TechnicalRadarUnavailableMessageFa : TechnicalRadarUnavailableMessageEn,
         GreenValuationRankingUnavailableReasonCode => persian ? GreenValuationRankingUnavailableMessageFa : GreenValuationRankingUnavailableMessageEn,
         GreenValueBuyersUnavailableReasonCode => persian ? GreenValueBuyersUnavailableMessageFa : GreenValueBuyersUnavailableMessageEn,
         MajorShareholdersUnavailableReasonCode => persian ? MajorShareholdersUnavailableMessageFa : MajorShareholdersUnavailableMessageEn,

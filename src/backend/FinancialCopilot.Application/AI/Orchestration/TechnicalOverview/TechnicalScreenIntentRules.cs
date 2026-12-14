@@ -1,0 +1,224 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using FinancialCopilot.Application.FinancialData.Technical.Screen;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
+
+namespace FinancialCopilot.Application.AI.Orchestration;
+
+/// <summary>What a technical screen question asks: its conditions and whether it is limited to the user's watchlist.</summary>
+public sealed record TechnicalScreenAsk(IReadOnlyList<TechnicalScreenCondition> Conditions, bool Watchlist);
+
+/// <summary>
+/// Feature 199 phase 1 G2: the fixed phrasings of a technical screen («سهم‌هایی که RSI زیر ۳۰ دارند», «نمادهای با تکنیکال
+/// مثبت قوی», «تقاطع طلایی امروز», «سهم‌های بالای میانگین ۲۰۰ روزه», «نزدیک میانگین ۵۰»، «کراس MACD هفتگی», «واچ‌لیست
+/// من»). A message matches only with a list word (سهم‌ها, نمادها, کدام, فهرست …) and at least one technical condition
+/// the rules read in full; anything vague keeps today's route. The rules only map words to typed conditions; the
+/// screen validates and executes them (FR-7).
+/// </summary>
+public static class TechnicalScreenIntentRules
+{
+    public const int MaxMessageLength = 300;
+
+    /// <summary>Window of an event condition without a stated window («در روزهای اخیر»): five market days.</summary>
+    public const int DefaultWithinBars = 5;
+
+    public const double DefaultNearPercent = 2;
+
+    private static readonly string[] ListWords =
+        ["سهم", "سهام", "نماد", "کدام", "کدوم", "فهرست", "لیست", "صندوق", "which", "list", "stocks", "symbols"];
+
+    private static readonly string[] WatchlistWords = ["واچ لیست", "واچلیست", "دیده بان", "دیدهبان", "watchlist"];
+
+    private static readonly string[] CrossWords = ["عبور", "کراس", "قطع", "شکست", "رد کرد", "رد کرده", "cross"];
+
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(100);
+
+    private static readonly Regex MaPattern = new(
+        @"(?:میانگین(?:\s*متحرک)?(?:\s*(ساده|نمایی))?\s*(\d{1,3})(?:\s*روزه)?|\b(sma|ema|ma)\s*(\d{1,3})\b)",
+        RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex RsiNumber = new(
+        @"(زیر|کمتر از|کمتر|پایین|پایینتر از|بالای|بیشتر از|بیشتر|بالاتر از)\s*(\d{1,2}(?:\.\d+)?)",
+        RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex WindowPattern = new(@"(\d{1,2})\s*(?:روز|جلسه|هفته)(?!ه)", RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex PercentPattern = new(@"(\d{1,2}(?:\.\d+)?)\s*(?:درصد|%)", RegexOptions.CultureInvariant, RegexTimeout);
+
+    public static TechnicalScreenAsk? TryMatch(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength)
+            return null;
+        var text = Fold(message);
+        if (!ListWords.Any(text.Contains))
+            return null;
+
+        var timeframes = Timeframes(text);
+        var conditions = new List<TechnicalScreenCondition>();
+        var rest = text;
+
+        // Golden/death cross first: its words contain «میانگین» and numbers the MA rule would read.
+        if (text.Contains("طلایی") || text.Contains("گلدن") || text.Contains("golden"))
+            Add(conditions, timeframes, frame => new MaCrossCondition(frame, MaCrossCondition.GoldenCross, CrossDirection.Up, Window(text)));
+        else if (text.Contains("تقاطع مرگ") || text.Contains("دث کراس") || text.Contains("death cross"))
+            Add(conditions, timeframes, frame => new MaCrossCondition(frame, MaCrossCondition.GoldenCross, CrossDirection.Down, Window(text)));
+        else if (MaPattern.Match(text) is { Success: true } ma)
+        {
+            var average = Average(ma);
+            if (average is null)
+                return null;
+            rest = text.Remove(ma.Index, ma.Length);
+            var before = text[..ma.Index];
+            if (text.Contains("نزدیک"))
+            {
+                var percent = PercentPattern.Match(rest) is { Success: true } found
+                    ? double.Parse(found.Groups[1].Value, CultureInfo.InvariantCulture)
+                    : DefaultNearPercent;
+                Add(conditions, timeframes, frame => new NearMaCondition(frame, average, percent));
+            }
+            else if (CrossWords.Any(text.Contains))
+            {
+                var down = Down(text);
+                Add(conditions, timeframes, frame => new MaCrossCondition(
+                    frame, $"PRICE_X_{average}", down ? CrossDirection.Down : CrossDirection.Up, Window(rest)));
+            }
+            else if (EndsWithAny(before, "بالای", "بالا", "روی", "above"))
+                Add(conditions, timeframes, frame => new MaPositionCondition(frame, average, Above: true));
+            else if (EndsWithAny(before, "زیر", "پایین", "below"))
+                Add(conditions, timeframes, frame => new MaPositionCondition(frame, average, Above: false));
+            else
+                return null;
+        }
+
+        if (text.Contains("rsi") || text.Contains("ار اس ای") || text.Contains("اراسای"))
+        {
+            if (RsiCondition(text) is not { } rsi)
+                return null;
+            Add(conditions, timeframes, frame => rsi with { Timeframe = frame });
+        }
+        else if (text.Contains("اشباع فروش"))
+            Add(conditions, timeframes, frame => new RsiCondition(frame, 30, Below: true));
+        else if (text.Contains("اشباع خرید"))
+            Add(conditions, timeframes, frame => new RsiCondition(frame, 70, Below: false));
+
+        if (text.Contains("macd") || text.Contains("مکدی"))
+        {
+            if (!CrossWords.Any(text.Contains) && !text.Contains("تقاطع"))
+                return null;
+            var down = Down(text, explicitOnly: true);
+            Add(conditions, timeframes, frame => new MacdCrossCondition(frame, down ? CrossDirection.Down : CrossDirection.Up, Window(rest)));
+        }
+
+        if (Rating(text) is { } rating)
+            Add(conditions, timeframes, frame => rating with { Timeframe = frame });
+
+        if (conditions.Count == 0 || conditions.Count > TechnicalScreenQuery.MaxConditions)
+            return null;
+        var ask = new TechnicalScreenAsk(conditions, WatchlistWords.Any(text.Contains));
+        return TechnicalScreenQuery.Validate(new TechnicalScreenRequest(ask.Conditions)) is null ? ask : null;
+    }
+
+    private static void Add(
+        List<TechnicalScreenCondition> conditions, IReadOnlyList<TechnicalTimeframe> timeframes,
+        Func<TechnicalTimeframe, TechnicalScreenCondition> create) =>
+        conditions.AddRange(timeframes.Select(create));
+
+    private static IReadOnlyList<TechnicalTimeframe> Timeframes(string text)
+    {
+        var weekly = text.Contains("هفتگی") || text.Contains("weekly");
+        var daily = text.Contains("روزانه") || text.Contains("daily");
+        if (weekly && daily) return [TechnicalTimeframe.Daily, TechnicalTimeframe.Weekly];
+        return weekly ? [TechnicalTimeframe.Weekly] : [TechnicalTimeframe.Daily];
+    }
+
+    private static string? Average(Match match)
+    {
+        var kind = match.Groups[1].Success
+            ? (match.Groups[1].Value == "نمایی" ? "EMA" : "SMA")
+            : match.Groups[3].Success && match.Groups[3].Value == "ema" ? "EMA" : "SMA";
+        var period = match.Groups[2].Success ? match.Groups[2].Value : match.Groups[4].Value;
+        var average = kind + period;
+        return TechnicalScreenAverages.IsKnown(average) ? average : null;
+    }
+
+    private static RsiCondition? RsiCondition(string text)
+    {
+        if (RsiNumber.Match(text) is { Success: true } match)
+        {
+            var level = double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+            var below = match.Groups[1].Value is "زیر" or "کمتر از" or "کمتر" or "پایین" or "پایینتر از";
+            return new RsiCondition(TechnicalTimeframe.Daily, level, below);
+        }
+
+        if (text.Contains("اشباع فروش")) return new RsiCondition(TechnicalTimeframe.Daily, 30, Below: true);
+        if (text.Contains("اشباع خرید")) return new RsiCondition(TechnicalTimeframe.Daily, 70, Below: false);
+        return null;
+    }
+
+    private static RatingCondition? Rating(string text)
+    {
+        var technical = text.Contains("تکنیکال") || text.Contains("گیج") || text.Contains("سیگنال") || text.Contains("technical") ||
+            text.Contains("نوسانگر") || text.Contains("اسیلاتور") || text.Contains("oscillator");
+        if (!technical) return null;
+        var gauge = text.Contains("نوسانگر") || text.Contains("اسیلاتور") || text.Contains("oscillator")
+            ? TechnicalGauge.Oscillators
+            : text.Contains("میانگین متحرک") && !MaPattern.IsMatch(text) ? TechnicalGauge.MovingAverages : TechnicalGauge.Summary;
+        if (text.Contains("مثبت قوی") || text.Contains("خرید قوی") || text.Contains("strong buy"))
+            return new RatingCondition(TechnicalTimeframe.Daily, gauge, Positive: true, StrongOnly: true);
+        if (text.Contains("منفی قوی") || text.Contains("فروش قوی") || text.Contains("strong sell"))
+            return new RatingCondition(TechnicalTimeframe.Daily, gauge, Positive: false, StrongOnly: true);
+        if (text.Contains("مثبت")) return new RatingCondition(TechnicalTimeframe.Daily, gauge, Positive: true);
+        if (text.Contains("منفی")) return new RatingCondition(TechnicalTimeframe.Daily, gauge, Positive: false);
+        return null;
+    }
+
+    private static int Window(string text)
+    {
+        if (text.Contains("امروز") || text.Contains("today")) return 1;
+        if (WindowPattern.Match(text) is { Success: true } match)
+        {
+            var count = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            if (match.Value.Contains("هفته")) count *= 5;
+            return Math.Clamp(count, 1, MaCrossCondition.MaxWithinBars);
+        }
+
+        if (text.Contains("این هفته") || text.Contains("هفته اخیر") || text.Contains("هفته گذشته")) return 5;
+        if (text.Contains("ماه اخیر") || text.Contains("ماه گذشته")) return MaCrossCondition.MaxWithinBars;
+        return DefaultWithinBars;
+    }
+
+    private static bool Down(string text, bool explicitOnly = false) =>
+        text.Contains("به پایین") || text.Contains("نزولی") || text.Contains("down") ||
+        (!explicitOnly && (text.Contains("به زیر") || (text.Contains("زیر") && !text.Contains("بالای"))));
+
+    private static bool EndsWithAny(string text, params string[] words)
+    {
+        var trimmed = text.TrimEnd();
+        foreach (var filler in new[] { "قیمت", "قیمتشان", "قیمت آنها" })
+            if (trimmed.EndsWith(filler, StringComparison.Ordinal)) trimmed = trimmed[..^filler.Length].TrimEnd();
+        return words.Any(word => trimmed.EndsWith(word, StringComparison.Ordinal));
+    }
+
+    /// <summary>Lower case, Persian letters and ASCII digits, ZWNJ and hamza variants folded, «/» kept.</summary>
+    public static string Fold(string message)
+    {
+        var builder = new StringBuilder(message.Length);
+        foreach (var character in message.ToLowerInvariant())
+        {
+            builder.Append(character switch
+            {
+                >= '۰' and <= '۹' => (char)('0' + (character - '۰')),
+                >= '٠' and <= '٩' => (char)('0' + (character - '٠')),
+                'ي' or 'ى' => 'ی',
+                'ك' => 'ک',
+                'آ' or 'أ' or 'إ' => 'ا',
+                '‌' => '\0',
+                '٫' => '.',
+                _ => character
+            });
+        }
+
+        return Regex.Replace(builder.ToString().Replace("\0", string.Empty), @"\s+", " ", RegexOptions.None, RegexTimeout).Trim();
+    }
+}

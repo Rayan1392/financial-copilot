@@ -134,6 +134,37 @@ public sealed class Feature150UnavailableTopicTests
         Assert.Equal("کگل", Assert.Single(frame!.Slots).Value);
     }
 
+    /// <summary>Feature 199 phase 1 G2: with TechnicalAnalysis:ScreenerEnabled on, a fixed technical screen phrasing answers
+    /// with the screen list without a model call; off, it keeps today's route.</summary>
+    [Theory]
+    [InlineData("سهم‌هایی که RSI زیر ۳۰ دارند")]
+    [InlineData("کدام نمادها امروز تقاطع طلایی داشتند؟")]
+    [InlineData("سهم‌های با تکنیکال مثبت قوی")]
+    public async Task Gate_TechnicalScreenPhrase_RoutesToTheScreenOnlyWhenItsSwitchIsOn(string message)
+    {
+        var on = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty,
+            technicalOverviewEnabled: true, technicalScreenEnabled: true);
+        var off = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty, technicalOverviewEnabled: true);
+
+        var routed = await PrepareAsync(message, availability: on);
+        var kept = await PrepareAsync(message, availability: off);
+
+        Assert.Equal(TechnicalScreenCapability.Code, routed.Result.Request.SemanticFrame?.CapabilityCode);
+        Assert.Equal(0, routed.Provider.Calls);
+        Assert.NotEqual(TechnicalScreenCapability.Code, kept.Result.Request.SemanticFrame?.CapabilityCode);
+    }
+
+    [Fact]
+    public async Task Gate_TechnicalRadarPhrase_RoutesToTheRadarOnlyWhenItsSwitchIsOn()
+    {
+        var on = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty,
+            technicalOverviewEnabled: true, technicalRadarEnabled: true);
+        var off = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty, technicalOverviewEnabled: true);
+
+        Assert.Equal(TechnicalRadarCapability.Code, (await PrepareAsync("رادار تکنیکال بازار", availability: on)).Result.Request.SemanticFrame?.CapabilityCode);
+        Assert.NotEqual(TechnicalRadarCapability.Code, (await PrepareAsync("رادار تکنیکال بازار", availability: off)).Result.Request.SemanticFrame?.CapabilityCode);
+    }
+
     [Theory]
     [InlineData("قیمت تعادلی فپنتا", Valuation)]
     [InlineData("فاذر ارزش خرید داره؟", Advice)]

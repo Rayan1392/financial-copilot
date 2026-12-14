@@ -68,7 +68,8 @@ public interface ITechnicalScreenReader
 public sealed record TechnicalScreenRequest(
     IReadOnlyList<TechnicalScreenCondition> Conditions,
     IReadOnlyCollection<string>? Symbols = null,
-    int Take = 30);
+    int Take = 30,
+    int Skip = 0);
 
 public enum TechnicalScreenStatus
 {
@@ -211,7 +212,7 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
             .ToList();
 
         return new TechnicalScreenResult(
-            TechnicalScreenStatus.Ready, null, asOf, titles, rows.Take(Math.Clamp(request.Take, 1, MaxTake)).ToList(), rows.Count,
+            TechnicalScreenStatus.Ready, null, asOf, titles, rows.Skip(Math.Max(0, request.Skip)).Take(Math.Clamp(request.Take, 1, MaxTake)).ToList(), rows.Count,
             ineligible, Disclaimer);
     }
 

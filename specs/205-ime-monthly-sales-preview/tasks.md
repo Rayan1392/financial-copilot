@@ -1,0 +1,73 @@
+# Tasks: IME physical trades as an early preview of monthly sales
+
+Status: Gate B: Approved by Kamran on 2026-12-14 (Slice A first; B and C follow as separate PRs)
+
+## Feature Folder
+
+`205-ime-monthly-sales-preview`
+
+## Before Starting
+
+- [x] This file's `Status:` line records Gate B approval by the owner.
+- [x] Feature 140 has no code; Slice A implements it here (Gate A covers it). 057/113 are done.
+- [x] Read `user-story.md`, `design-proposal.md`, `specs/140-ime-daily-trades-ingestion/*`, `docs/monthly-sales-direct-lookup-path.md`.
+- [ ] OQ-529 (credits) answered.
+
+## Implementation Tasks
+
+Each slice is one PR to develop and can be released alone. Switches stay off until the owner turns them on.
+
+### Slice A — ingestion and producer mapping (admin only)
+
+- [ ] A0 Reachability: from the prod host (RC) one `curl` POST for yesterday; record status, row count, latency in `docs/ime-physical-trades.md`. Stop and report if refused.
+- [~] A1 Fixtures: one real day and one real month response (public data) under `tests/.../Fixtures/Ime/`; confirm the 34 fields, types and nulls (F140 T140-02).
+- [x] A2 Domain (`FinancialCopilot.Domain/FinancialData/Ime/`): `ImeProducerCode` (prefix before first hyphen, normalized, null-safe), `ImeTradeDate` (Shamsi text ⇄ `DateOnly`), `ImeContractGroup` (Spot/Forward from `ContractType`), `ImeProducer` aggregate (registry, name-variant conflict, review, one active Manual mapping), `ImeTradeFingerprint` (SHA-256 over canonical 34 fields).
+- [x] A3 Application ports and use cases (`Application/FinancialData/Ime/`): `IImeTradeSource`, `IImeTradeStore`, `IImeProducerRepository`, `IImeBackfillStore`; `ImportImeTradesUseCase` (shared by schedule, admin import, backfill), `MapImeProducerUseCase`, `ReviewImeProducerConflictUseCase`, `ReResolveImeProducerTradesUseCase`, `ImeMappingSuggestionQuery`.
+- [x] A4 Infrastructure client `ImeTradeHttpSource`: typed `HttpClient`, options `ImeTrades` (BaseUrl, Timeout 30 s, MaxRetries 3), jittered retry on transient only, process-wide semaphore, two-stage `d` parse, FR-2/NFR validation, gzip raw body.
+- [x] A5 Persistence: EF configurations + migration `Feature205ImeTrades` (tables in user-story Data/Schema), filtered unique index on active mapping, FK to `Companies.Id` (Restrict).
+- [x] A6 Worker `ImeTradesWorker`: Sat–Wed 15:00 (today) and 08:00 (yesterday) Asia/Tehran, guarded by `ImeTrades__Enabled`; daily raw-body purge (90 days, batch 500).
+- [x] A7 Backfill `ImeBackfillService` + worker loop (pattern of `HistoricalBackfillWorker`/`TsetmcHistoricalBackfillService`): newest month → 1400/01, per-month status, resume, cancel, pause ≥ 5 s, one run at a time, `ImeTrades__BackfillEnabled`.
+- [x] A8 Admin API (`AdminImeController`, DataAdmin): routes in user-story API table.
+- [x] A9 Admin UI «بورس کالا» (tabs «تولیدکنندگان», «پوشش داده»): producer list with filters, detail drawer (name variants, products, suggestions, candidate search, map/disable, conflict review), coverage tab (FR-14).
+- [x] A10 Docs `docs/ime-physical-trades.md` (source contract, units, schedule, switches, ops runbook: backfill, mapping, health).
+
+Slice A notes (2026-12-14):
+- A0 is left for the owner: the cloud session and the device VM are refused by ime.co.ir (403); only a browser in Iran reached it. After deploy, one admin import of a past day from prod (`POST /api/v1/admin/ime/import`) is the reachability check (AC-2).
+- A1: the fixture is one real day (13 rows chosen to cover every row kind: unsold offers, سلف, matching rows sharing an `arzehPk`, decimal quantity, نسیه with `SettlementDate`). The month response (~4.5 MB) was not committed; the month shape is the same array.
+- A2/A3 deviation in names only: `ImeTradeDate`/`ImeTradeFingerprint` live as `ImeShamsiDate`/`ImeTradeRules` in Application (pure, no I/O); the map/review/re-resolve use cases are one `ImeProducerAdministration` class and the suggestion query is `ImeMappingSuggester`.
+- Deviation from NFR "reject Price × Quantity ≠ TotalPrice": real 1400 gold/saffron rows (30 in a month) break it while being genuine trades, so such rows are stored with `PriceTotalMismatch = true` and counted on the request (shown in «پوشش داده»), not rejected. Slice B decides whether flagged rows count.
+- «(مچینگ)» rows are stored as they come; they add to the monthly value (OQ-530 answered 2026-12-14: count them; B4 shows both figures).
+- Tests in Slice A: `Ime205DomainTests` (codes, names, aggregate, contract groups, Shamsi dates, row rules, fingerprints, schedule) and `Ime205ImportTests` (fixture parse, importer over SQLite: insert, re-run = 0 new, unsold rows kept, failure recorded, mapping + re-resolution + conflict, backfill order/retry/new-run retry); Vitest `ime-data-page.test.tsx`. The admin endpoint authorization is the class-level DataAdmin policy; no integration test was added (integration tests need PostgreSQL, not available in this session).
+
+### Slice B — monthly aggregate and estimate
+
+- [ ] B1 Domain `ImeMonthlySales` value object and `ImeSalesPreviewCalculator` (pure): MTD same-trading-days comparison (FR-7), calibration share, projection, estimate range and "no estimate" reasons (FR-8); thresholds from `ImeSalesPreview` options.
+- [ ] B2 Migration `Feature205ImeMonthlySales` + `ImeMonthlySalesProjector` recomputing affected `(company, month)` rows after import/re-resolution (idempotent upsert).
+- [ ] B3 `IImeSalesPreviewQuery` (Application) + EF reader joining `ImeCompanyMonthlySales` with Codal monthly sales (existing monthly reader used by `MonthlyActivityTrendQueryUseCase`) → `ImeSalesPreviewResult` (plain DTO).
+- [ ] B4 Admin check endpoint `GET /api/v1/admin/ime/preview/{symbol}` to compare with Codal before the user surfaces go live.
+
+### Slice C — user surfaces
+
+- [ ] C1 Intent rules `ImeSalesPreviewIntentRules` (FR-9 wordings), capability `ime_monthly_sales_preview` on the V2 path, executor, billing selector (FR-12), golden dataset cases incl. 113 non-regression.
+- [ ] C2 Answer payload + Persian composer (numbers in Persian digits, month names, disclaimer, coverage line, no-data messages); Telegram text rendering.
+- [ ] C3 Frontend `ime-sales-preview-card.tsx` (RTL, light/dark, phone) + renderer registration.
+- [ ] C4 FR-10 row: add optional `imePreview` to the monthly answer payload (backend) and render it under `monthly-activity-trend-chart.tsx`.
+- [ ] C5 MCP tool `get_ime_monthly_sales` in `DataTools` + `SapioMcpTools` (FR-13).
+- [ ] C6 Guide text: one paragraph in the product guide/help assistant source about «پیش‌نمایش فروش از بورس کالا» and its limits.
+- [ ] C7 CHANGELOG Persian line under [Unreleased], held in the PR body until the owner turns `ImeSalesPreview__Enabled` on.
+
+## Tests
+
+- [ ] Unit: producer code parsing (F140 examples + malformed), fingerprint stability, conflict rules, mapping uniqueness, validation rejects, contract groups, Shamsi dates, calculator (MTD, short months, calibration thresholds, no-estimate reasons), intent rules.
+- [ ] Integration: importer against fixtures (insert, re-run = 0 new, Quantity 0 rows), backfill resume/cancel, mapping + re-resolution, projector sums (AC-4 fixture), admin endpoints authz, chat answer end-to-end through `POST /api/ai/v1/query`, monthly answer with/without row, switch off.
+- [ ] Architecture: Domain/Application free of HTTP/EF types; new controller is humble.
+- [ ] Frontend (Vitest): card renders values, chips, estimate/no-estimate, disclaimer; admin tabs and filters.
+
+## Definition Of Done
+
+- [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`.
+- [ ] `dotnet ef migrations has-pending-model-changes --context FinancialIngestionDbContext` reports none.
+- [ ] `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no new error.
+- [ ] Acceptance criteria in `user-story.md` checked (AC-2, AC-3 and AC-4 live parts after deploy, by the owner via admin endpoints).
+- [ ] `specs/README.md` index entry, `docs/ime-physical-trades.md`, `docs/handoff.md` state section updated.
+- [ ] Deferred items in `specs/backlog.md` (month-close message, product-level matching, pre-1400 backfill, export ring).

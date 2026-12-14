@@ -17,6 +17,7 @@ Status: Gate A: Approved by Kamran on 2026-12-13 (card, option A: fix + repair h
 - [x] Repair: `repair-individuals` admin endpoint, run trigger, use case (dry-run, per-key sum check, Mismatch count), admin run details; unit + endpoint tests (AC 8).
 - [x] Docs: `specs/bugs.md` BUG-149, OQ-328 note (individuals excluded), `docs/tsetmc-webservice-datasource.md` (shareHolderID 0), CHANGELOG [Unreleased] Fixed line.
 - [x] Build, shareholder + green buyers + architecture tests green (unit 8,386 passed; 2 Feature141 in baseline, 2 TelegramAssistantResponseRenderer089 font env-only failures as on develop; architecture 64; 29 shareholder integration incl. PostgreSQL); PR 148 into develop.
+- [x] Follow-up (owner, 2026-12-14, after the repair): when one card shows more than one «شخص حقیقی», name them «شخص حقیقی ۱»، «۲»… (current list by rank, one that left continues after them), the same in the holder list and every window (`MajorShareholdersCardBuilder.NumberIndividuals`, `HolderRowKeys.NumberedIndividual`); a single individual keeps the plain name; unit tests in `MajorShareholders182Tests`.
 
 ## Rollout (after release, owner's OK at each step)
 

@@ -469,6 +469,47 @@ public sealed class MajorShareholders182Tests
         (await new GetMajorShareholdersCardUseCase(new Reader(Snapshots()), new Prices(new DailyPricePoint(Dec2, 5_000m, 4_900m)))
             .ExecuteAsync(Guid.NewGuid(), "فولاد", new MajorShareholdersRequest(view, ShareholdingWindow.Days30), default)).Card!;
 
+    // ---- BUG-149 (owner, 2026-12-14): several «شخص حقیقی» in one card are numbered ----
+
+    /// <summary>
+    /// خزر: on 6 December two individuals held the share; by 13 December the smaller one fell below 1% and SFC entered.
+    /// The card names the one that stays «شخص حقیقی ۱» everywhere and the one that left «شخص حقیقی ۲».
+    /// </summary>
+    [Fact]
+    public async Task SeveralIndividuals_AreNumbered_TheSameInTheHolderListAndEveryWindow()
+    {
+        var dec13 = new DateOnly(2026, 12, 13);
+        var dec6 = new DateOnly(2026, 12, 6);
+        MajorShareholdersSnapshot[] snapshots =
+        [
+            new(dec13, dec13, null, List(("شرکت الف", 3_000_000_000, 33.3m), ("شخص حقیقی", 835_945_811, 9.29m), ("سبدگردان", 100_000_000, 1.11m))),
+            new(dec6, dec6, null, List(("شرکت الف", 3_000_000_000, 33.3m), ("شخص حقیقی", 835_945_811, 9.29m), ("شخص حقیقی", 157_537_674, 1.75m)))
+        ];
+        var card = (await new GetMajorShareholdersCardUseCase(new Reader(snapshots), new Prices(null))
+            .ExecuteAsync(null, "خزر", new MajorShareholdersRequest(MajorShareholdersView.Changes, ShareholdingWindow.Days7), default)).Card!;
+
+        Assert.Equal(["شرکت الف", "شخص حقیقی ۱", "سبدگردان"], card.Holders.Select(holder => holder.Name));
+        var week = card.ChangeSets.Single(set => set.Window == "d7");
+        var left = Assert.Single(week.Items, item => item.Kind == "left");
+        Assert.Equal(("شخص حقیقی ۲", 157_537_674m), (left.Name, left.PreviousShares));
+        Assert.DoesNotContain(week.Items, item => item.Name == "شخص حقیقی ۱");
+    }
+
+    [Fact]
+    public async Task OneIndividual_KeepsThePlainName()
+    {
+        MajorShareholdersSnapshot[] snapshots =
+        [
+            new(Dec2, Dec2, null, List(("الف", 1_000, 10m), ("شخص حقیقی", 560, 5.6m))),
+            new(Nov24, Nov24, null, List(("الف", 1_000, 10m), ("شخص حقیقی", 500, 5m)))
+        ];
+        var card = (await new GetMajorShareholdersCardUseCase(new Reader(snapshots), new Prices(null))
+            .ExecuteAsync(null, "فولاد", new MajorShareholdersRequest(MajorShareholdersView.Changes, ShareholdingWindow.Days30), default)).Card!;
+
+        Assert.Equal(["الف", "شخص حقیقی"], card.Holders.Select(holder => holder.Name));
+        Assert.All(card.ChangeSets.SelectMany(set => set.Items), item => Assert.DoesNotContain("۱", item.Name));
+    }
+
     private static MajorShareholdersSnapshot[] UnchangedSnapshots() =>
     [
         new(new(2026, 11, 16), new(2026, 11, 16), null, List(("الف", 1_000, 10m), ("ب", 560, 5.6m)), new DateOnly(2026, 12, 3)),

@@ -1,0 +1,83 @@
+# Tasks: Feature 199 Phase 1 — Technical Overview and First Screener
+
+Status: Draft — not approved. Needs the phase-0 coverage checkpoint (OQ-493) and Gate B.
+
+## Feature Folder
+
+`199-technical-analysis/phase-1-overview-screener`
+
+## Before Starting
+
+- [ ] Gate B approval recorded on this line by the owner.
+- [ ] Phase 0 done: B11 universe classification, C3 coverage report reviewed, OQ-493 answered (weekly, votes, indices).
+- [ ] Owner answers before the slices that need them: OQ-473 (default basis close/last), OQ-479 (routing), OQ-488
+      (confirmed rule, hypothesis accepted as config), OQ-478 (credits), OQ-491 (legal check before going public).
+- [ ] Joint plan with Feature 204 phase 3 for slice F agreed (one contract change).
+
+## Slices (one PR each, in order; switches stay off until slice I)
+
+### A. Engine (domain, no I/O)
+- [ ] A1. `TechnicalSeries` (daily, weekly from daily) with validity per bar from flags; basis close/last.
+- [ ] A2. 15 MA votes, 11 oscillator votes with TradingView parameters and vote rules; warm-up and converging marks.
+- [ ] A3. Engine indicators ATR, MFI, OBV, Bollinger (+ bandwidth), RVOL, Supertrend.
+- [ ] A4. Rating (group means, summary, labels) and coverage rule (OQ-487, config).
+- [ ] A5. Pivots (5 kinds, weekly/monthly periods; daily greyed outside tomorrow's band).
+- [ ] A6. MA crossover detector: occurred/confirmed (OQ-488 config), distance %.
+- [ ] A7. Golden reference set: offline-computed values for ~20 symbols × all indicators (fixture files), plus the owner's
+      TradingView screenshots compared in a report. Replace `TechnicalRatingVotes.MinimumBars` estimates with the
+      engine's real warm-up.
+
+### B. Inputs
+- [ ] B1. Engine input reader over the adjusted-bar store; confirmed InsCode links joined (old code first, factor
+      continuity checked; a mismatch drops the join and is reported).
+- [ ] B2. Eligibility per instrument and day from B11 (config thresholds).
+
+### C. Snapshot job
+- [ ] C1. Migration: `TechnicalSnapshotRuns`, `TechnicalDailySnapshots`, `TechnicalSignals`.
+- [ ] C2. Worker job after the EOD trade sync and adjusted-bar refresh; idempotent per (date, versions); bounded
+      parallelism; per-symbol isolation; generations and "as published" view; backfill of snapshots for the stored history
+      (needed by "within N days" and the radar).
+- [ ] C3. Admin sub-tab «اجرای اسنپ‌شات» (runs, counts, failures, rerun one date).
+
+### D. Overview
+- [ ] D1. `TechnicalOverviewQuery` (rows only) and answer payload.
+- [ ] D2. Web card: three gauges with "n از m رای", engine indicators, pivots, recent crossovers, data notes, disclaimer.
+- [ ] D3. Telegram picture via the F191 renderer.
+- [ ] D4. Routing «تحلیل/وضعیت تکنیکال X» → overview behind `TechnicalAnalysis__OverviewEnabled` (OQ-479); off = today.
+
+### E. Guide
+- [ ] E1. Public guide page (method, labels, coverage rule, limits, disclaimer); link from every surface.
+
+### F. Scanner contract change (with Feature 204 phase 3)
+- [ ] F1. Verify how the metric registry can carry timeframe/basis/period parameters; register `TA_*` codes.
+- [ ] F2. `SignalCondition` kind in the plan, validator, parser output schema and executor (MA crossover types).
+- [ ] F3. `ExpressionCondition` (F204) in the same plan change; shared explain-why.
+- [ ] F4. Technical metric source for the executor (snapshot reads, eligible universe, ranking tie-breakers).
+- [ ] F5. Scopes: watchlist (033) and multi-timeframe; fund type when F187 is on.
+- [ ] F6. Regression: every 007/008/094 test and the saved plans give identical results.
+
+### G. Ready filters and chat
+- [ ] G1. 094 catalog entries (rating, RSI levels, MACD cross, golden/death cross, above/below MA200, near MA).
+- [ ] G2. Fixed phrasings in the parser; Semantic Intent Layer mapping when on (F196).
+
+### H. Technical market radar (minimal)
+- [ ] H1. Daily counts per phase-1 family from `TechnicalSignals`, each opening its list; anomaly note.
+- [ ] H2. Web page and Telegram entry.
+
+### I. Launch
+- [ ] I1. Switches `TechnicalAnalysis__OverviewEnabled`, `__ScreenerEnabled`, `__RadarEnabled`; credits (OQ-478).
+- [ ] I2. CHANGELOG lines (Persian) when the owner turns them on; `docs/` page; handoff §4.
+
+## Tests
+
+- [ ] Golden tests per indicator (A7), vote rule table, coverage rule, warm-up, crossover states.
+- [ ] Snapshot idempotency, generation on new event, "as published" reproducibility, no look-ahead.
+- [ ] Scanner regression (F6); combined scan determinism; watchlist and multi-timeframe scopes.
+- [ ] Frontend (Vitest): card, gauges greyed on low coverage, radar, admin sub-tab.
+- [ ] Architecture tests.
+
+## Definition Of Done
+
+- [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green outside `specs/test-baseline.md`.
+- [ ] No pending model changes; frontend lint/test/build green for touched files.
+- [ ] Acceptance criteria in `user-story.md` checked; docs and handoff updated.

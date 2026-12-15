@@ -377,6 +377,8 @@ public static class SemanticBillingCompletionStatus
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard { IsCombined: true } }
             => TechnicalScreenBillingPolicy.CombinedAnsweredStatus,
+        { Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard }
+            => TechnicalScreenBillingPolicy.AnsweredStatus,
         _ => For(result.Status)
     };
 

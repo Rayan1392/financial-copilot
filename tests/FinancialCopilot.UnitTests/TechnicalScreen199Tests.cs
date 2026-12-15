@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.FinancialData.GreenValueBuyers;
 using Microsoft.EntityFrameworkCore;
 using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.FinancialData.FollowedSymbols;
@@ -207,6 +208,18 @@ public sealed class TechnicalScreen199Tests
     }
 
     [Fact]
+    public void Market_dates_skip_a_newer_day_that_only_a_few_symbols_have()
+    {
+        var newer = D0.AddDays(1);
+        // 2026-12-15: one symbol rebuilt by hand on a newer day must not become the market's as-of date.
+        var dates = FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalScreenReader.MarketDates(
+            [(newer, 1), (D0, 1200), (D1, 1190), (D2, 600)], 3);
+        Assert.Equal([D0, D1, D2], dates);
+        Assert.Equal([newer, D0], FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalScreenReader.MarketDates(
+            [(newer, 1100), (D0, 1200)], 2));
+    }
+
+    [Fact]
     public async Task Ef_reader_returns_current_close_rows_of_the_newest_dates_and_their_crossings()
     {
         await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
@@ -352,10 +365,64 @@ public sealed class TechnicalScreen199Tests
     }
 
     [Fact]
+    public void Owner_test_phrasings_of_2026_12_15_are_read()
+    {
+        // A range keeps both bounds.
+        var range = TechnicalScreenIntentRules.TryMatch("سهم‌های با RSI روزانه بالای 70 و زیر 90")!.Conditions.Cast<RsiCondition>().ToList();
+        Assert.Equal([(70d, false), (90d, true)], range.Select(rsi => (rsi.Level, rsi.Below)));
+        // A bare RSI level is a market screen.
+        var bare = Assert.IsType<RsiCondition>(Assert.Single(TechnicalScreenIntentRules.TryMatch("RSI زیر 40")!.Conditions));
+        Assert.Equal((40d, true), (bare.Level, bare.Below));
+        Assert.Null(TechnicalScreenIntentRules.TryMatch("RSI فولاد چنده؟"));
+        // A fundamental level after the RSI one is not read as a second RSI bound.
+        var combined = TechnicalScreenIntentRules.TryMatch("سهم‌های با RSI زیر ۳۰ و P/E زیر ۸")!;
+        Assert.Equal(30, Assert.IsType<RsiCondition>(Assert.Single(combined.Conditions)).Level);
+        Assert.True(TechnicalScreenIntentRules.HasOr("سهمهای با P/E زیر ۸ و RSI زیر ۳۰ «یا» رشد فروش ماهانه و بالای میانگین ۲۰۰"));
+        Assert.True(TechnicalScreenIntentRules.HasOr("سهم‌های با RSI زیر ۳۰ یا بالای میانگین ۲۰۰"));
+        Assert.False(TechnicalScreenIntentRules.HasOr("سهم‌های خزامیا و ریال با RSI زیر ۳۰"));
+    }
+
+    [Fact]
+    public async Task Or_question_gets_one_free_sentence()
+    {
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, rsi: 25);
+        var executor = new TechnicalScreenCapabilityExecutor(new TechnicalScreenQuery(reader), new NoFollowed());
+
+        var result = await executor.ExecuteAsync(Frame("سهم‌های با RSI زیر ۳۰ یا بالای میانگین ۲۰۰"), Context(), CancellationToken.None);
+
+        Assert.Equal(TechnicalScreenCapability.OrNotSupportedReasonCode, result.ReasonCode);
+        Assert.IsNotType<TechnicalScreenCard>(result.Payload);
+    }
+
+    [Fact]
+    public async Task Pe_and_ps_are_read_from_the_valuation_gauges_not_the_scanner()
+    {
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, rsi: 25);
+        reader.Add(2, "ب", D0, rsi: 25);
+        reader.Add(3, "پ", D0, rsi: 25);
+        reader.Add(4, "ت", D0, rsi: 25);
+        var gauges = new FakeGauges(
+            Gauge("الف", pe: 6m), Gauge("ب", pe: 12m), Gauge("پ", pe: -3m), Gauge("ت", pe: null));
+        var scanner = new FakeScanner([]); // the scanner has no P/E rows in production
+        var executor = new TechnicalScreenCapabilityExecutor(new TechnicalScreenQuery(reader), new NoFollowed(),
+            new FakeParser(Plan([Condition("P/E", 8m, "PE_TTM")], clarifyRsi: true)), scanner, valuationRatios: gauges);
+
+        var result = await executor.ExecuteAsync(Frame("سهم‌های با P/E زیر ۸ و RSI زیر ۳۰"), Context(), CancellationToken.None);
+
+        var card = Assert.IsType<TechnicalScreenCard>(result.Payload);
+        Assert.Equal(["الف"], card.Rows.Select(row => row.Symbol)); // a negative P/E (loss) never passes «زیر ۸»
+        Assert.Equal(["P/E کمتر از ۸"], card.FundamentalConditions);
+        Assert.Equal(0, scanner.Calls);
+    }
+
+    [Fact]
     public void Combined_screen_holds_three_credits()
     {
         Assert.Equal(3m, TechnicalScreenBillingPolicy.RequiredCredits(Frame("سهم‌های با P/E زیر ۱۰ و RSI زیر ۳۰")));
-        Assert.Null(TechnicalScreenBillingPolicy.RequiredCredits(Frame("سهم‌های با RSI زیر ۳۰")));
+        Assert.Equal(2m, TechnicalScreenBillingPolicy.RequiredCredits(Frame("سهم‌های با RSI زیر ۳۰")));
+        Assert.Equal(2m, TechnicalScreenBillingPolicy.FixedCredits(TechnicalScreenBillingPolicy.AnsweredStatus));
         Assert.Equal(3m, TechnicalScreenBillingPolicy.FixedCredits(TechnicalScreenBillingPolicy.CombinedAnsweredStatus));
     }
 
@@ -364,9 +431,9 @@ public sealed class TechnicalScreen199Tests
 
     private static QueryExecutionContext Context() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "test", "fa");
 
-    private static ScannerCondition Condition(string term, decimal threshold) =>
-        new(new ScannerMetricReference(term, new MetricCode("PE_RATIO"), new MetricVersion("v1"),
-                new CalculationPolicyVersion("PE_RATIO_v1"), FiscalPeriodType.TrailingTwelveMonths, null),
+    private static ScannerCondition Condition(string term, decimal threshold, string code = "PE_RATIO") =>
+        new(new ScannerMetricReference(term, new MetricCode(code), new MetricVersion("v1"),
+                new CalculationPolicyVersion(code + "_v1"), FiscalPeriodType.TrailingTwelveMonths, null),
             ConditionOperator.LessThan, threshold, FilterOrigin.Explicit);
 
     private static ScannerQueryPlan Plan(IReadOnlyCollection<ScannerCondition> conditions, bool clarifyRsi = false) =>
@@ -379,12 +446,29 @@ public sealed class TechnicalScreen199Tests
             Task.FromResult(new ScannerParseResult(plan, Succeeded: true));
     }
 
+    private static GreenValuationSourceRow Gauge(string ticker, decimal? pe) =>
+        new(ticker, "IRO1" + ticker, ticker, 1, pe, 10m, 1, 2m, 3m, 100m, DateTimeOffset.UtcNow);
+
+    private sealed class FakeGauges(params GreenValuationSourceRow[] rows) : IGreenValuationSourceReader
+    {
+        public Task<GreenValuationSourceSet> ReadAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new GreenValuationSourceSet(rows, 0));
+    }
+
     private sealed class FakeScanner(IReadOnlyList<string> symbols) : IScannerExecutionService
     {
+        public int Calls { get; private set; }
+
         public Task<ScannerTableResult> ExecuteAsync(ScannerExecutionRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(new ScannerTableResult(request.Plan.PlanId, [],
+            Run(request);
+
+        private Task<ScannerTableResult> Run(ScannerExecutionRequest request)
+        {
+            Calls++;
+            return Task.FromResult(new ScannerTableResult(request.Plan.PlanId, [],
                 symbols.Select(symbol => new ScannerTableRow(symbol, null, new Dictionary<string, ScannerTableCell>(), 1, [])).ToList(),
                 new ScannerExecutionFacts(DateTimeOffset.UtcNow, TimeSpan.Zero, symbols.Count, symbols.Count, false), []));
+        }
     }
 
     private sealed class NoFollowed : IGetMyFollowedSymbolsUseCase

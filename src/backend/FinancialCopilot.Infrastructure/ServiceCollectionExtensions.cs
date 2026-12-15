@@ -2322,6 +2322,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalInstrumentLookup,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalInstrumentLookup>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>();
+        // Feature 199 phase 1 (F, G, H) — technical screen, ready filters and radar read stored snapshots and crossings.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.ITechnicalScreenReader,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalScreenReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenQuery>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalMarketRadarQuery>();
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>
@@ -2449,7 +2454,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRadarNotificationPolicyGate, AllowRadarNotificationPolicyGate>();
         services.AddScoped<IRadarUseCases, RadarUseCases>();
         services.AddScoped<IRadarEvaluationProcessor, RadarEvaluationProcessor>();
-        services.AddSingleton<IProfessionalFilterCatalog, GovernedProfessionalFilterCatalog>();
+        // Feature 199 phase 1 G1: technical ready filters are listed only while TechnicalAnalysis:ScreenerEnabled is on.
+        services.AddSingleton<IProfessionalFilterCatalog>(provider => new GovernedProfessionalFilterCatalog(
+            provider.GetRequiredService<IConfiguration>().GetValue<bool>("TechnicalAnalysis:ScreenerEnabled")));
         services.AddScoped<ISavedFilterRepository, SavedFilterRepository>();
         services.AddScoped<IProfessionalScannerEntitlementPolicy, ProfessionalScannerEntitlementPolicy>();
         services.AddScoped<IProfessionalScannerUseCases, ProfessionalScannerUseCases>();

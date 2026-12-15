@@ -126,6 +126,29 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.False(new TechnicalSnapshotsOptions { MaxBars = 100 }.IsValid);
     }
 
+    /// <summary>C2 history: each past day is built only from bars up to that day (no look-ahead) and stored per date.</summary>
+    [Fact]
+    public async Task Daily_history_has_one_snapshot_per_past_day_without_look_ahead()
+    {
+        var bars = Wave(300);
+        var input = await Input(bars);
+
+        var history = TechnicalSnapshotBuilder.BuildDailyHistory(input, 5, true, 0, new TechnicalSnapshotSettings()).ToList();
+
+        Assert.Equal(bars.TakeLast(6).SkipLast(1).Reverse().Select(bar => bar.TradingDate), history.Select(snapshot => snapshot.TradingDate));
+        Assert.All(history, snapshot => Assert.Equal(TechnicalTimeframe.Daily, snapshot.Timeframe));
+        // The day before the newest equals a run made on that day: changing the newest bar does not change it.
+        var changed = TechnicalSnapshotBuilder.BuildDailyHistory(await Input(Wave(300, lastClose: 500)), 1, true, 0, new TechnicalSnapshotSettings()).Single();
+        Assert.Equal(history[0].DataVersion, changed.DataVersion);
+        Assert.Equal(history[0].Rating.Summary.Value, changed.Rating.Summary.Value);
+        var dayBefore = TechnicalSnapshotBuilder.Build(await Input(bars.SkipLast(1).ToList()), true, 0, new TechnicalSnapshotSettings()).Snapshots[0];
+        Assert.Equal(dayBefore.DataVersion, history[0].DataVersion);
+
+        var store = new EfCoreTechnicalSnapshotStore(_db);
+        await SaveAll(store, history);
+        Assert.Equal(5, await _db.TechnicalDailySnapshots.CountAsync(row => row.SupersededAt == null));
+    }
+
     /// <summary>Phase 1 D1: the card is assembled from stored rows only (snapshots, crossings, the last two bars).</summary>
     [Fact]
     public async Task Overview_card_reads_the_stored_snapshots_and_crossings()
@@ -214,6 +237,26 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         var interpretation = TechnicalOverviewCapability.BuildInterpretation("تحلیل تکنیکال فولاد", "فولاد", 1);
         Assert.Equal(TechnicalOverviewCapability.Code, interpretation.CapabilityCandidates.Single().CapabilityCode);
         Assert.Equal("فولاد", interpretation.EntityMentions.Single().Text);
+    }
+
+    /// <summary>Phase 1 D3: Telegram sends the overview as the web share picture with a short caption.</summary>
+    [Fact]
+    public void Overview_goes_to_telegram_as_the_card_picture()
+    {
+        var gauge = new TechnicalOverviewGauge(0.2, "Positive", true, 10, 11, 2, 3, 5);
+        var frame = new TechnicalOverviewTimeframe("Daily", new DateOnly(2026, 12, 14), gauge, gauge, gauge, [], [], null);
+        var card = new TechnicalOverviewCard("فولاد", "فولاد مبارکه", Code, new DateOnly(2026, 12, 14), "Close", 6120m, 1.8m, [frame], [], [], [],
+            true, 0, "199.1.0", "v", TechnicalOverviewQuery.Disclaimer);
+        var response = new AiQueryResponse(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DetectedIntent.TechnicalOverview,
+            null, null, null, null, null, "x", false, null, null, TechnicalOverviewCard: card);
+
+        var picture = FinancialCopilot.Application.Telegram.AnswerPicture.Select(response)!;
+        var json = JsonSerializer.Serialize(FinancialCopilot.Infrastructure.Authentication.TelegramFinancialStatementImageRenderer.BuildAnswerPictureRequest(picture));
+        var caption = FinancialCopilot.Application.Telegram.TelegramAnswerPictureCaption.Compose(picture);
+
+        Assert.Equal(FinancialCopilot.Application.Telegram.AnswerPictureKind.TechnicalOverview, picture.Kind);
+        Assert.Contains("\"kind\":\"technicalOverview\"", json);
+        Assert.StartsWith("📊 خلاصهٔ تکنیکال فولاد\nپس از معاملات ۱۴۰۵/۰۹/۲۳", caption);
     }
 
     private sealed class Lookup : ITechnicalInstrumentLookup

@@ -98,10 +98,12 @@ public static class SapioMcpTools
         int? limit = null,
         [Description("Rows to skip, for paging (use nextOffset of the previous answer).")]
         int? offset = null,
+        [Description("raw (default): prices as published; instruments with a price adjustment between compared days are excluded. adjusted: prices adjusted for capital increases and dividends, the as-of day keeping its published prices.")]
+        string? priceBasis = null,
         CancellationToken cancellationToken = default)
     {
         var response = await tool.ExecuteAsync(
-            new ScreenMarketRequest(expression, asOf, universe, null, sort, sortDescending, limit, offset), cancellationToken);
+            new ScreenMarketRequest(expression, asOf, universe, null, sort, sortDescending, limit, offset, priceBasis), cancellationToken);
         if (response.Error is { } error)
             throw ToolCallFacts.Fail(accessor, error);
         ToolCallFacts.Rows(accessor, response.Rows.Count);

@@ -1,0 +1,257 @@
+using FinancialCopilot.Application.FinancialData.Technical.Engine;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
+
+namespace FinancialCopilot.Application.FinancialData.Technical.Screen;
+
+/// <summary>One stored snapshot of an instrument as the screen reads it.</summary>
+public sealed record TechnicalScreenSnapshot(
+    long InsCode,
+    DateOnly TradingDate,
+    TechnicalTimeframe Timeframe,
+    bool Eligible,
+    int HaltMarketDays,
+    TechnicalSnapshotPayload Payload)
+{
+    public double? Distance(string average) =>
+        Payload.MaDistancePercent.TryGetValue(average, out var value) && value is { } number && double.IsFinite(number) ? number : null;
+}
+
+/// <summary>The market dates of each timeframe the screen reads, newest first (index = age in bars).</summary>
+public sealed class TechnicalScreenCalendar(IReadOnlyDictionary<TechnicalTimeframe, IReadOnlyList<DateOnly>> dates)
+{
+    public IReadOnlyList<DateOnly> Dates(TechnicalTimeframe timeframe) =>
+        dates.TryGetValue(timeframe, out var list) ? list : [];
+
+    public DateOnly? Newest(TechnicalTimeframe timeframe) => Dates(timeframe) is { Count: > 0 } list ? list[0] : null;
+}
+
+/// <summary>Everything stored about one instrument that a screen reads.</summary>
+public sealed class TechnicalScreenInstrument(
+    long insCode,
+    IReadOnlyList<TechnicalScreenSnapshot> snapshots,
+    IReadOnlyList<TechnicalSignal> signals,
+    TechnicalScreenCalendar calendar)
+{
+    public long InsCode { get; } = insCode;
+
+    public IReadOnlyList<TechnicalSignal> Signals { get; } = signals;
+
+    /// <summary>The snapshot on the timeframe's screen date; an instrument not snapshotted that day has none.</summary>
+    public TechnicalScreenSnapshot? Latest(TechnicalTimeframe timeframe) =>
+        calendar.Newest(timeframe) is { } date ? At(timeframe, date) : null;
+
+    public TechnicalScreenSnapshot? At(TechnicalTimeframe timeframe, DateOnly date) =>
+        snapshots.FirstOrDefault(snapshot => snapshot.Timeframe == timeframe && snapshot.TradingDate == date);
+}
+
+/// <summary>Port: bulk reads of the current (not superseded) close-basis rows for a whole-market screen.</summary>
+public interface ITechnicalScreenReader
+{
+    /// <summary>The newest <paramref name="take"/> dates that have snapshots of the timeframe, newest first.</summary>
+    Task<IReadOnlyList<DateOnly>> ListDatesAsync(TechnicalTimeframe timeframe, int take, CancellationToken cancellationToken);
+
+    /// <summary>Snapshots of the timeframe on the given dates (all instruments; eligibility is decided by the caller).</summary>
+    Task<IReadOnlyList<TechnicalScreenSnapshot>> ListSnapshotsAsync(
+        TechnicalTimeframe timeframe, IReadOnlyCollection<DateOnly> dates, CancellationToken cancellationToken);
+
+    /// <summary>Current crossings of the given types that occurred on or after <paramref name="since"/>.</summary>
+    Task<IReadOnlyList<TechnicalSignal>> ListSignalsAsync(
+        IReadOnlyCollection<string> signalTypes, DateOnly since, CancellationToken cancellationToken);
+
+    /// <summary>Symbol and name of each code (Persian letters).</summary>
+    Task<IReadOnlyDictionary<long, TechnicalInstrumentRef>> NamesAsync(IReadOnlyCollection<long> insCodes, CancellationToken cancellationToken);
+}
+
+/// <param name="Symbols">Optional scope (e.g. «واچ‌لیست من», 033): only these symbols; Persian or Arabic letters.</param>
+/// <param name="Take">Rows returned (1..100); <see cref="TechnicalScreenResult.Total"/> counts all matches.</param>
+public sealed record TechnicalScreenRequest(
+    IReadOnlyList<TechnicalScreenCondition> Conditions,
+    IReadOnlyCollection<string>? Symbols = null,
+    int Take = 30,
+    int Skip = 0);
+
+public enum TechnicalScreenStatus
+{
+    Ready,
+    Invalid,
+    NoSnapshots
+}
+
+/// <param name="Explanations">One line per condition, in the request's order (explain-why).</param>
+public sealed record TechnicalScreenRow(
+    string Symbol,
+    string Name,
+    long InsCode,
+    DateOnly TradingDate,
+    string? SummaryLabel,
+    double? Summary,
+    IReadOnlyList<string> Explanations);
+
+/// <param name="AsOf">The daily screen date (newest market date with snapshots).</param>
+/// <param name="Conditions">Persian title of each condition, in the request's order.</param>
+/// <param name="Ineligible">Instruments that met every condition but are left out by B11 (low trading, halt).</param>
+public sealed record TechnicalScreenResult(
+    TechnicalScreenStatus Status,
+    string? Error,
+    DateOnly? AsOf,
+    IReadOnlyList<string> Conditions,
+    IReadOnlyList<TechnicalScreenRow> Rows,
+    int Total,
+    int Ineligible,
+    string Disclaimer);
+
+/// <summary>
+/// Feature 199 phase 1 (slice F, own engine; scanner contract later): screens the eligible universe on stored daily and
+/// weekly snapshots and crossings. Every condition must hold (AND); a condition on daily and the same on weekly is the
+/// simple multi-timeframe scope. Ineligible rows never enter the result (user-story rule 6). Deterministic order
+/// (rule 5): youngest event first, then the summary rating, then the symbol.
+/// </summary>
+public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
+{
+    public const int MaxConditions = 4;
+    public const int MaxTake = 100;
+
+    public const string Disclaimer =
+        "این فهرست با قواعد ثابت از داده‌های پایان روز ساخته شده و فقط برای آگاهی است؛ توصیهٔ خرید یا فروش نیست.";
+
+    public static string? Validate(TechnicalScreenRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Conditions.Count == 0)
+            return "At least one condition is required.";
+        if (request.Conditions.Count > MaxConditions)
+            return $"At most {MaxConditions} conditions.";
+        return request.Conditions.Select(condition => condition.Validate()).FirstOrDefault(error => error is not null);
+    }
+
+    public async Task<TechnicalScreenResult> ExecuteAsync(TechnicalScreenRequest request, CancellationToken cancellationToken)
+    {
+        var titles = request.Conditions.Select(TechnicalScreenTitles.Title).ToList();
+        if (Validate(request) is { } error)
+            return new(TechnicalScreenStatus.Invalid, error, null, titles, [], 0, 0, Disclaimer);
+
+        var timeframes = request.Conditions.Select(condition => condition.Timeframe).Append(TechnicalTimeframe.Daily).Distinct().ToList();
+        var dates = new Dictionary<TechnicalTimeframe, IReadOnlyList<DateOnly>>();
+        var snapshots = new List<TechnicalScreenSnapshot>();
+        foreach (var timeframe in timeframes)
+        {
+            var depth = Math.Max(
+                request.Conditions.Where(condition => condition.Timeframe == timeframe).Select(Depth).DefaultIfEmpty(1).Max(), 1);
+            var list = await reader.ListDatesAsync(timeframe, depth, cancellationToken);
+            dates[timeframe] = list;
+            if (list.Count == 0)
+                continue;
+            var snapshotDates = request.Conditions.Any(condition => condition.Timeframe == timeframe && condition.SnapshotDepth > 1)
+                ? list
+                : [list[0]];
+            snapshots.AddRange(await reader.ListSnapshotsAsync(timeframe, snapshotDates, cancellationToken));
+        }
+
+        var calendar = new TechnicalScreenCalendar(dates);
+        if (calendar.Newest(TechnicalTimeframe.Daily) is not { } asOf)
+            return new(TechnicalScreenStatus.NoSnapshots, null, null, titles, [], 0, 0, Disclaimer);
+
+        var signalTypes = request.Conditions.SelectMany(condition => condition.SignalTypes).Distinct().ToList();
+        var signals = signalTypes.Count == 0
+            ? []
+            : await reader.ListSignalsAsync(signalTypes, OldestDate(request, calendar), cancellationToken);
+
+        var signalsByCode = signals.ToLookup(signal => signal.InsCode);
+        var candidates = snapshots.GroupBy(snapshot => snapshot.InsCode)
+            .Select(group => new TechnicalScreenInstrument(group.Key, group.ToList(), signalsByCode[group.Key].ToList(), calendar))
+            .ToList();
+
+        var matched = new List<(TechnicalScreenInstrument Instrument, IReadOnlyList<TechnicalScreenMatch> Matches, bool Eligible)>();
+        foreach (var instrument in candidates)
+        {
+            var matches = new List<TechnicalScreenMatch>(request.Conditions.Count);
+            foreach (var condition in request.Conditions)
+            {
+                if (condition.Evaluate(instrument, calendar) is not { } match)
+                    break;
+                matches.Add(match);
+            }
+
+            if (matches.Count == request.Conditions.Count)
+                matched.Add((instrument, matches, instrument.Latest(TechnicalTimeframe.Daily) is { Eligible: true }));
+        }
+
+        var names = await reader.NamesAsync(matched.Select(item => item.Instrument.InsCode).ToList(), cancellationToken);
+        var scope = request.Symbols is { Count: > 0 } symbols
+            ? symbols.Select(TechnicalScreenTitles.PersianLetters).ToHashSet(StringComparer.Ordinal)
+            : null;
+
+        var inScope = matched
+            .Where(item => names.TryGetValue(item.Instrument.InsCode, out var name) && (scope is null || scope.Contains(name.Symbol)))
+            .ToList();
+        var ineligible = inScope.Count(item => !item.Eligible);
+        var rows = inScope
+            .Where(item => item.Eligible)
+            .Select(item =>
+            {
+                var daily = item.Instrument.Latest(TechnicalTimeframe.Daily)!;
+                var name = names[item.Instrument.InsCode];
+                var summary = daily.Payload.Rating.Summary;
+                return new
+                {
+                    Row = new TechnicalScreenRow(
+                        name.Symbol, name.Name, item.Instrument.InsCode, daily.TradingDate,
+                        summary.ShowNeedle ? summary.Label?.ToString() : null,
+                        summary.ShowNeedle && summary.Value is { } value ? Math.Round(value, 2) : null,
+                        item.Matches.Select(match => match.ExplanationFa).ToList()),
+                    Age = item.Matches.Select(match => match.AgeMarketDays).Where(age => age is not null).DefaultIfEmpty(null).Min()
+                };
+            })
+            // Declared tie-breakers (FR-5): youngest event, then the summary gauge, then the symbol.
+            .OrderBy(item => item.Age ?? int.MaxValue)
+            .ThenByDescending(item => item.Row.Summary ?? double.MinValue)
+            .ThenBy(item => item.Row.Symbol, StringComparer.Ordinal)
+            .ThenBy(item => item.Row.InsCode)
+            .Select(item => item.Row)
+            .ToList();
+
+        return new TechnicalScreenResult(
+            TechnicalScreenStatus.Ready, null, asOf, titles, rows.Skip(Math.Max(0, request.Skip)).Take(Math.Clamp(request.Take, 1, MaxTake)).ToList(), rows.Count,
+            ineligible, Disclaimer);
+    }
+
+    private static int Depth(TechnicalScreenCondition condition) => condition switch
+    {
+        MaCrossCondition cross => cross.WithinBars,
+        _ => condition.SnapshotDepth
+    };
+
+    private static DateOnly OldestDate(TechnicalScreenRequest request, TechnicalScreenCalendar calendar) =>
+        request.Conditions.OfType<MaCrossCondition>()
+            .Select(condition => calendar.Dates(condition.Timeframe) is { Count: > 0 } list
+                ? list[Math.Min(condition.WithinBars, list.Count) - 1]
+                : DateOnly.MaxValue)
+            .DefaultIfEmpty(DateOnly.MaxValue)
+            .Min();
+}
+
+/// <summary>Persian titles of conditions (list header, chat text).</summary>
+public static class TechnicalScreenTitles
+{
+    public static string Title(TechnicalScreenCondition condition)
+    {
+        var frame = TechnicalFa.Timeframe(condition.Timeframe.ToString());
+        return condition switch
+        {
+            RatingCondition rating => $"{RatingCondition.GaugeFa(rating.Gauge)} {frame} {(rating.Positive ? (rating.StrongOnly ? "مثبت قوی" : "مثبت یا مثبت قوی") : (rating.StrongOnly ? "منفی قوی" : "منفی یا منفی قوی"))}",
+            RsiCondition rsi => $"RSI {frame} {(rsi.Below ? "زیر" : "بالای")} {TechnicalFa.Number((decimal)rsi.Level, 1)}",
+            MacdCrossCondition macd => $"تقاطع MACD {(macd.Direction == CrossDirection.Up ? "به بالا" : "به پایین")} در {Window(macd.WithinBars, condition.Timeframe)}",
+            MaCrossCondition cross => $"{MaCrossCondition.CrossName(cross.SignalType, cross.Direction)} در {Window(cross.WithinBars, condition.Timeframe)}{(cross.ConfirmedOnly ? "، فقط تأییدشده" : "")}",
+            MaPositionCondition position => $"قیمت {(position.Above ? "بالای" : "زیر")} {TechnicalScreenAverages.NameFa(position.Average)} ({frame})",
+            NearMaCondition near => $"نزدیک {TechnicalScreenAverages.NameFa(near.Average)} (حداکثر {TechnicalFa.Percent(near.MaxPercent)}، {frame})",
+            _ => condition.Code
+        };
+    }
+
+    private static string Window(int bars, TechnicalTimeframe timeframe) => bars == 1
+        ? (timeframe == TechnicalTimeframe.Weekly ? "هفتهٔ آخر" : "آخرین روز معاملاتی")
+        : $"{TechnicalFa.Integer(bars)} {(timeframe == TechnicalTimeframe.Weekly ? "هفتهٔ" : "روز معاملاتی")} اخیر";
+
+    public static string PersianLetters(string text) => text.Trim().Replace('ي', 'ی').Replace('ك', 'ک');
+}

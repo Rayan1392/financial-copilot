@@ -227,6 +227,10 @@ services:
         ImeSalesPreview__Enabled: ${IME_SALES_PREVIEW_ENABLED:-false}
         # Feature 199 phase 1: the technical overview card «تحلیل تکنیکال X» (1 credit); off by default.
         TechnicalAnalysis__OverviewEnabled: ${TECHNICAL_OVERVIEW_ENABLED:-false}
+        # Feature 199 phase 1: technical screens in chat and the technical ready filters (2 credits); off by default.
+        TechnicalAnalysis__ScreenerEnabled: ${TECHNICAL_SCREENER_ENABLED:-false}
+        # Feature 199 phase 1: «رادار تکنیکال بازار» (free counts); off by default.
+        TechnicalAnalysis__RadarEnabled: ${TECHNICAL_RADAR_ENABLED:-false}
         # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
         ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}
         # Feature 168: option comparison answers. Off until an operator turns the switch on. The

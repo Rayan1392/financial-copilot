@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, CandlestickChart, Link2, Play, RefreshCw, Search, X } from "lucide-react";
+import { Check, CandlestickChart, History, Link2, Play, RefreshCw, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1074,9 +1074,21 @@ function SnapshotsTab() {
             <ActionButton
               icon={Play}
               busy={busy || running}
-              onRun={() => void act(startSnapshotRun, "اجرای اسنپ‌شات شروع شد.")}
+              onRun={() => void act(() => startSnapshotRun(), "اجرای اسنپ‌شات شروع شد.")}
             >
               اجرای همه
+            </ActionButton>
+            <ActionButton
+              icon={History}
+              busy={busy || running}
+              onRun={() =>
+                void act(
+                  () => startSnapshotRun(60),
+                  "اجرای اسنپ‌شات با ۶۰ روز گذشته شروع شد (برای همهٔ نمادها چند ده دقیقه طول می‌کشد).",
+                )
+              }
+            >
+              اجرا با ۶۰ روز گذشته
             </ActionButton>
           </>
         }

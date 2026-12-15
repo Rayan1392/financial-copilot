@@ -164,6 +164,9 @@ public sealed class DataTools204CodalTests
         public Task<IReadOnlyList<DailyBar>> GetLatestBarsAsync(Guid instrumentId, DateOnly onOrBefore, int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<DailyBar>>([]);
 
+        public Task<IReadOnlyList<AdjustmentFactorMark>> GetAdjustmentFactorsAsync(DateOnly from, DateOnly to, IReadOnlyCollection<long>? insCodes, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<AdjustmentFactorMark>>([]);
+
         public Task<IReadOnlyList<PriceAdjustmentMark>> GetAdjustmentsAsync(DateOnly from, DateOnly to, IReadOnlyCollection<Guid>? instrumentIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<PriceAdjustmentMark>>([]);
 

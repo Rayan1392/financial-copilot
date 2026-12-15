@@ -1,0 +1,71 @@
+using System.Text;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
+
+namespace FinancialCopilot.Application.FinancialData.Technical.Screen;
+
+/// <summary>
+/// Feature 199 phase 1 (G2): the list answer of a technical screen in chat. Field names are the wire contract of the web
+/// card. <see cref="Rows"/> holds at most <see cref="TechnicalScreenQuery.MaxTake"/> rows; <see cref="Total"/> counts all.
+/// </summary>
+/// <param name="Scope">"Market" or "Watchlist".</param>
+public sealed record TechnicalScreenCard(
+    string TitleFa,
+    DateOnly AsOf,
+    string Scope,
+    IReadOnlyList<string> Conditions,
+    IReadOnlyList<TechnicalScreenRow> Rows,
+    int Total,
+    int Ineligible,
+    string Disclaimer)
+{
+    public static TechnicalScreenCard From(TechnicalScreenResult result, bool watchlist)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var title = watchlist ? "فیلتر تکنیکال روی واچ‌لیست من" : "فیلتر تکنیکال بازار";
+        return new TechnicalScreenCard(
+            title, result.AsOf ?? default, watchlist ? "Watchlist" : "Market", result.Conditions, result.Rows, result.Total,
+            result.Ineligible, result.Disclaimer);
+    }
+}
+
+/// <summary>One Persian text of the list (Telegram, Bale, history).</summary>
+public static class TechnicalScreenTextComposer
+{
+    public const int TextRows = 15;
+
+    public static string Compose(TechnicalScreenCard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        var text = new StringBuilder();
+        text.Append("🔎 ").Append(card.TitleFa).Append(" — پس از معاملات ").AppendLine(TechnicalFa.Date(card.AsOf));
+        text.AppendLine("شرط‌ها: " + string.Join(" و ", card.Conditions));
+        if (card.Total == 0)
+        {
+            text.AppendLine().AppendLine("هیچ نمادی همهٔ شرط‌ها را ندارد.");
+        }
+        else
+        {
+            text.AppendLine().Append(TechnicalFa.Integer(card.Total)).AppendLine(" نماد:");
+            var index = 0;
+            foreach (var row in card.Rows.Take(TextRows))
+            {
+                index++;
+                text.Append(TechnicalFa.Integer(index)).Append(". ").Append(row.Symbol);
+                if (row.SummaryLabel is { } label)
+                    text.Append(" — خلاصه: ").Append(TechnicalFa.Label(label));
+                text.AppendLine();
+                foreach (var reason in row.Explanations)
+                    text.Append("   • ").AppendLine(reason);
+            }
+
+            if (card.Total > TextRows)
+                text.Append("… و ").Append(TechnicalFa.Integer(card.Total - TextRows)).AppendLine(" نماد دیگر");
+        }
+
+        if (card.Ineligible > 0)
+            text.Append(TechnicalFa.Integer(card.Ineligible))
+                .AppendLine(" نماد کم‌معامله یا متوقف هم شرط‌ها را داشتند و کنار گذاشته شدند.");
+        text.AppendLine().Append(card.Disclaimer);
+        return text.ToString().TrimEnd();
+    }
+}

@@ -145,6 +145,10 @@ describe("TechnicalOverviewCard", () => {
     expect(screen.getByTestId("technical-pivots")).toHaveTextContent("۶٬۰۴۰");
     expect(screen.getByTestId("technical-notes")).toHaveTextContent("توقف ۱۲۰ روزه");
     expect(screen.getByTestId("technical-disclaimer")).toHaveTextContent(DISCLAIMER);
+    expect(screen.getByRole("link", { name: "روش محاسبه و محدودیت‌ها" })).toHaveAttribute(
+      "href",
+      "/technical-guide",
+    );
   });
 
   it("switches to weekly and shows no needle without enough votes", () => {

@@ -316,6 +316,22 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
                 continue;
             }
 
+            // Feature 199 phase 1 H: the radar is behind TechnicalAnalysis:RadarEnabled, off by default.
+            if (route == CapabilityExecutionRoutes.TechnicalRadar)
+            {
+                Assert.Equal(ChatCapabilityAvailability.TechnicalRadarUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.TechnicalRadarUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
+            // Feature 199 phase 1 G2: the technical screen is behind TechnicalAnalysis:ScreenerEnabled, off by default.
+            if (route == CapabilityExecutionRoutes.TechnicalScreen)
+            {
+                Assert.Equal(ChatCapabilityAvailability.TechnicalScreenUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.TechnicalScreenUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             // Feature 190: the all-green ranking is behind GreenValuationRanking:Enabled, off by default in both modes.
             if (route == CapabilityExecutionRoutes.GreenValuationRanking)
             {

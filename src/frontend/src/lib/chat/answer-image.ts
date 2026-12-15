@@ -99,6 +99,11 @@ export function greenValueBuyersImageFileName(
 }
 
 /** Feature 190: file name of a shared all-green ranking picture: the day the shares were valued. */
+/** Feature 199 phase 1 D3: «تکنیکال-فولاد-1405-09-23.png». */
+export function technicalOverviewImageFileName(symbol: string, tradingDateJalali: string): string {
+  return `تکنیکال-${symbol}-${tradingDateJalali.replaceAll("/", "-")}.png`;
+}
+
 export function greenValuationRankingImageFileName(valuedOnJalali: string): string {
   return `سهام-سه‌سبز-${valuedOnJalali.replaceAll("/", "-")}.png`;
 }

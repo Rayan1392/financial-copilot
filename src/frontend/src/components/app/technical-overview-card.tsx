@@ -19,7 +19,8 @@ import { formatNumber, toPersianDigits } from "@/lib/format/persian";
  * Feature 199 phase 1 D2: the technical overview card, as in the approved mockups
  * (specs/199-technical-analysis/phase-1-overview-screener/mockups/card.html). Three gauges (oscillators, summary,
  * moving averages) per timeframe with their vote counts, a daily/weekly switch, supplementary indicators outside the
- * vote, recent crossings, the monthly Classic pivots, data notes and the disclaimer. A gauge whose coverage rule is not
+ * vote, recent crossings, the Classic pivots (monthly/weekly/daily tabs, monthly by default; the picture shows monthly
+ * only), data notes and the disclaimer. A gauge whose coverage rule is not
  * met shows no needle (OQ-487). The server owns every number; this card only lays them out. Nothing scrolls sideways
  * at 360 px.
  */
@@ -135,6 +136,9 @@ function GaugeBlock({
   );
 }
 
+/** Pivot tabs, monthly first (the default, OQ-493); the owner added weekly and daily on 2026-12-15. */
+const PIVOT_ORDER: Record<string, number> = { Monthly: 0, Weekly: 1, Daily: 2 };
+
 /** Crossings shown in the share picture; the rest are counted (the picture cannot fold a section). */
 const PICTURE_CROSSINGS = 3;
 
@@ -174,7 +178,12 @@ export function TechnicalOverviewCard({
   const chips = frame.indicators
     .map(indicatorChip)
     .filter((chip): chip is NonNullable<typeof chip> => chip !== null);
-  const pivots = data.pivots.find((set) => set.kind === "Classic" && set.levels.length > 0);
+  const [pivotIndex, setPivotIndex] = useState(0);
+  const pivotSets = data.pivots
+    .filter((set) => set.kind === "Classic" && set.levels.length > 0)
+    .sort((a, b) => (PIVOT_ORDER[a.period] ?? 9) - (PIVOT_ORDER[b.period] ?? 9))
+    .slice(0, picture ? 1 : undefined);
+  const pivots = pivotSets[Math.min(pivotIndex, pivotSets.length - 1)];
   const crossings = data.recentCrossings.filter(
     (crossing) => crossing.timeframe === frame.timeframe,
   );
@@ -339,9 +348,34 @@ export function TechnicalOverviewCard({
 
       {pivots && (
         <div className="space-y-1 border-t border-hairline pt-2">
-          <h5 className="text-xs font-semibold text-foreground">
-            نقاط پیوت (کلاسیک، {TIMEFRAME_FA[pivots.period] ?? pivots.period})
-          </h5>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h5 className="text-xs font-semibold text-foreground">
+              {pivotSets.length > 1
+                ? "نقاط پیوت (کلاسیک)"
+                : `نقاط پیوت (کلاسیک، ${TIMEFRAME_FA[pivots.period] ?? pivots.period})`}
+            </h5>
+            {pivotSets.length > 1 && (
+              <div
+                className="inline-flex overflow-hidden rounded-lg text-[11px] ring-1 ring-hairline"
+                role="tablist"
+                aria-label="دورهٔ پیوت"
+                data-testid="technical-pivot-tabs"
+              >
+                {pivotSets.map((set, index) => (
+                  <button
+                    key={set.period}
+                    type="button"
+                    role="tab"
+                    aria-selected={set === pivots}
+                    className={`px-2 py-0.5 ${set === pivots ? "bg-background font-semibold text-foreground" : "text-muted-foreground"}`}
+                    onClick={() => setPivotIndex(index)}
+                  >
+                    {TIMEFRAME_FA[set.period] ?? set.period}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <dl
             className="grid grid-cols-4 gap-1 text-center text-[11px] sm:grid-cols-7"
             data-testid="technical-pivots"

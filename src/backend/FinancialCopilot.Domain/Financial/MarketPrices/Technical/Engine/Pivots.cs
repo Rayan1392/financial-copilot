@@ -42,21 +42,32 @@ public static class Pivots
         ArgumentNullException.ThrowIfNull(daily);
         if (daily.Timeframe != TechnicalTimeframe.Daily)
             throw new ArgumentException("Pivots are computed from a daily series.", nameof(daily));
-        if (daily.Count < 2)
+        if (daily.Count < 1)
             return [];
 
         var periods = Enumerable.Range(0, daily.Count).GroupBy(i => Key(daily.Dates[i], period)).OrderBy(group => group.Key).ToList();
-        if (periods.Count < 2)
+
+        // Levels are for the next session, week or month (owner 2026-12-15). A daily series ends on a closed session, so
+        // the daily levels come from that session; a week ends with its Wednesday session (TSE week Sat–Wed), so after it
+        // the weekly levels come from that week. A month is taken as running until a session of the next month arrives,
+        // so the monthly levels come from the month before the newest one.
+        var lastDay = daily.Dates[^1].DayOfWeek;
+        var newestClosed = period switch
+        {
+            PivotPeriod.Daily => true,
+            PivotPeriod.Weekly => lastDay is DayOfWeek.Wednesday or DayOfWeek.Thursday or DayOfWeek.Friday,
+            _ => false
+        };
+        if (!newestClosed && periods.Count < 2)
             return [];
 
-        // The newest group is the current (possibly incomplete) period; the levels come from the one before it.
-        var previous = periods[^2].OrderBy(i => i).ToList();
-        var current = periods[^1].OrderBy(i => i).ToList();
+        var previous = (newestClosed ? periods[^1] : periods[^2]).OrderBy(i => i).ToList();
         var open = daily.Open[previous[0]];
         var high = previous.Max(i => daily.High[i]);
         var low = previous.Min(i => daily.Low[i]);
         var close = daily.Close[previous[^1]];
-        var currentOpen = daily.Open[current[0]];
+        // Woodie weights the next period's open; before it opens, the based-on close stands in for it.
+        var currentOpen = newestClosed ? close : daily.Open[periods[^1].Min()];
         var from = daily.Dates[previous[0]];
         var to = daily.Dates[previous[^1]];
         return Enum.GetValues<PivotKind>().Select(kind => Levels(kind, period, from, to, open, high, low, close, currentOpen)).ToList();

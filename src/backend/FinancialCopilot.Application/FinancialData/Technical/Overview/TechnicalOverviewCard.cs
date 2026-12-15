@@ -203,7 +203,9 @@ public sealed class TechnicalOverviewQuery(
             change,
             timeframes,
             daily.Payload.Pivots
-                .Where(pivot => pivot.Kind == PivotKind.Classic && pivot.Period == PivotPeriod.Monthly) // OQ-493: monthly pivots
+                // OQ-493 monthly pivots; daily and weekly added as card tabs (owner 2026-12-15). Monthly first (the default tab).
+                .Where(pivot => pivot.Kind == PivotKind.Classic)
+                .OrderByDescending(pivot => pivot.Period)
                 .Select(PivotSet)
                 .ToList(),
             signals

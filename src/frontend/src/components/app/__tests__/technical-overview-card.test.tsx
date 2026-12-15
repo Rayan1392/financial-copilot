@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AssistantChatBlock } from "@/lib/chat.functions";
 import { mapAssistantBlock } from "@/lib/chat/assistant-block-mapper";
@@ -190,7 +190,11 @@ describe("TechnicalOverviewCard", () => {
   it("switches to weekly and shows no needle without enough votes", () => {
     render(<TechnicalOverviewCard data={parseTechnicalOverviewCard(cardJson())!} />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "هفتگی" }));
+    fireEvent.click(
+      within(screen.getByRole("tablist", { name: "بازهٔ زمانی" })).getByRole("tab", {
+        name: "هفتگی",
+      }),
+    );
 
     expect(screen.getAllByTestId("technical-gauge-label")[1]).toHaveTextContent(
       "پوشش ناکافی اندیکاتورها",
@@ -199,6 +203,48 @@ describe("TechnicalOverviewCard", () => {
     expect(screen.getByTestId("technical-gauge-summary")).toHaveTextContent("بدون عقربه");
     // Crossings are listed under their own timeframe.
     expect(screen.queryByText("قیمت به بالای SMA ۵۰ رفت")).toBeNull();
+  });
+});
+
+describe("TechnicalOverviewCard pivot tabs", () => {
+  const pivotSet = (period: string, p: number) => ({
+    kind: "Classic",
+    period,
+    basedOnFrom: "2026-12-13",
+    basedOnTo: "2026-12-13",
+    levels: [
+      { name: "S1", value: p - 100 },
+      { name: "P", value: p },
+      { name: "R1", value: p + 100 },
+    ],
+  });
+  const withAllPivots = () =>
+    parseTechnicalOverviewCard(
+      cardJson({
+        pivots: [pivotSet("Daily", 7000), pivotSet("Weekly", 6500), pivotSet("Monthly", 6040)],
+      }),
+    )!;
+
+  it("starts on monthly and switches to weekly and daily (owner 2026-12-15)", () => {
+    render(<TechnicalOverviewCard data={withAllPivots()} />);
+
+    const tabs = within(screen.getByTestId("technical-pivot-tabs")).getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["ماهانه", "هفتگی", "روزانه"]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("technical-pivots")).toHaveTextContent("۶٬۰۴۰");
+
+    fireEvent.click(tabs[1]);
+    expect(screen.getByTestId("technical-pivots")).toHaveTextContent("۶٬۵۰۰");
+    fireEvent.click(tabs[2]);
+    expect(screen.getByTestId("technical-pivots")).toHaveTextContent("۷٬۰۰۰");
+  });
+
+  it("shows only the monthly pivots in the share picture", () => {
+    render(<TechnicalOverviewCard data={withAllPivots()} picture />);
+
+    expect(screen.queryByTestId("technical-pivot-tabs")).toBeNull();
+    expect(screen.getByText("نقاط پیوت (کلاسیک، ماهانه)")).toBeInTheDocument();
+    expect(screen.getByTestId("technical-pivots")).toHaveTextContent("۶٬۰۴۰");
   });
 });
 

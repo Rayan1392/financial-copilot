@@ -26,6 +26,7 @@ public sealed class AdminImeController(
     IImeAdminQueries queries,
     IImeCompanyDirectory companies,
     ImeSalesPreviewQuery preview,
+    GetImeProductPriceTrendUseCase productPrices,
     IImeMonthlySalesProjector monthlySales,
     IOptions<ImeTradesOptions> options,
     ILogger<AdminImeController> logger) : ControllerBase
@@ -218,6 +219,40 @@ public sealed class AdminImeController(
         return await preview.GetAsync(companyId, month, cancellationToken) is { } detail
             ? new JsonResult(detail, ResponseJson)
             : NotFound(new { error = "No IME sales for this company in the month, or the company row does not exist." });
+    }
+
+    /// <summary>
+    /// Feature 208 A5: a company's products and, with <paramref name="product"/>, its price series per day and month.
+    /// The company is the row id or a symbol (through the active producer mapping); dates are Shamsi yyyy/MM/dd.
+    /// </summary>
+    [HttpGet("product-prices")]
+    public async Task<ActionResult> ProductPrices(
+        [FromQuery] Guid? companyId,
+        [FromQuery] string? symbol,
+        [FromQuery] string? product,
+        [FromQuery] string? fromShamsi,
+        [FromQuery] string? toShamsi,
+        CancellationToken cancellationToken)
+    {
+        if (companyId is null && string.IsNullOrWhiteSpace(symbol))
+            return BadRequest(new { error = "Give companyId or symbol." });
+        DateOnly? from = null, to = null;
+        if (!string.IsNullOrWhiteSpace(fromShamsi))
+        {
+            if (!ImeShamsiDate.TryParse(fromShamsi, out var parsed)) return BadRequest(new { error = "fromShamsi must be yyyy/MM/dd." });
+            from = parsed;
+        }
+
+        if (!string.IsNullOrWhiteSpace(toShamsi))
+        {
+            if (!ImeShamsiDate.TryParse(toShamsi, out var parsed)) return BadRequest(new { error = "toShamsi must be yyyy/MM/dd." });
+            to = parsed;
+        }
+
+        var result = await productPrices.ExecuteAsync(new ImeProductPriceRequest(companyId, symbol, product, from, to), cancellationToken);
+        return result.Status == ImeProductPriceStatus.CompanyNotFound
+            ? NotFound(new { error = "No company row, or the symbol is not mapped to an IME producer." })
+            : new JsonResult(result, ResponseJson);
     }
 
     /// <summary>Recomputes the stored monthly aggregate from every trade (first fill after deploy, or repair).</summary>

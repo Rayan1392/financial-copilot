@@ -194,3 +194,21 @@ availability. While it is off, nothing below reaches users and the catalog quest
 3. Ask «فروش فولاد در بورس کالا» in chat: card, 2 credits. Ask «روند فروش ماهانه فولاد»: row under the chart while
    the month is not yet in Codal.
 4. Add the held CHANGELOG line and guide paragraph (in the Slice C PR body) with the next release.
+
+## Product prices (Feature 208 Slice A)
+
+Read-only over `ImeTrades` (index `ResolvedCompanyId, TradeDate`); no table, no migration, no switch (admin and MCP only).
+
+- **Lines**: cash (نقدی, matching rows included), credit (نسیه), forward (سلف) and export (own currency) are separate
+  series; a goods name with two units is split. Rows with quantity 0 are unsold offers: they count in supply/demand only.
+- **Price** = Σ `ValueThousandRial` ÷ Σ quantity (export: Σ source total ÷ Σ quantity), shown in toman per ton for
+  ton/kg lines (×100, ×100,000 for kg), else per source unit. Base, min and max come from the source price fields,
+  scaled by the same factor. **Competition** = volume-weighted (price − base) ÷ base. **Demand ÷ supply** = Σ تقاضا ÷ Σ عرضه.
+- **Products** are the company's own goods names grouped by head word («شمش فولادی 5SP» → «شمش»); a product text matches
+  the head word first, then an exact name, then contains, then shared words.
+- **Admin**: `GET /api/v1/admin/ime/product-prices?symbol=کگهر&product=گندله&fromShamsi=&toShamsi=` (or `companyId`);
+  without `product` it lists the products. Tab «قیمت محصولات» in `/admin/data/ime`. Default window 12 months, at most 60.
+- **MCP / Data Tools**: `get_ime_product_prices(symbol, product?, from?, to?, granularity=day|month)`.
+- Measured: 12 months of one company over 340k stored rows on local PostgreSQL < 2 s (`Ime208ProductPricePostgreSqlTests`).
+
+After deploy, compare three products with ime.co.ir (task A7): گندله کگهر، کاتد فملی، one steel product.

@@ -21,6 +21,7 @@ public static class DataToolCatalog
     public const string ListFunds = "list_funds";
     public const string ListDisclosures = "list_disclosures";
     public const string GetImeMonthlySales = "get_ime_monthly_sales";
+    public const string GetImeProductPrices = "get_ime_product_prices";
 
     public static IReadOnlyList<DataToolDescriptor> Phase1 { get; } =
     [
@@ -102,6 +103,14 @@ public static class DataToolCatalog
             "the previous month and of the same month last year, and the estimate of its next Codal monthly sales (range " +
             "and median share of IME in Codal sales over past months), or why no estimate is given. months (1–12) sets the " +
             "past months listed with their Codal sales. Money in thousand rials (IRR_THOUSAND). A preview, not a Codal figure.",
+            DataSourceClass.PublicMarket),
+        // Feature 208 A6.
+        new(GetImeProductPrices, "Commodity exchange prices of a company's product",
+            "One company's product on the Iran Mercantile Exchange (e.g. symbol کگهر, product گندله): per day or month the " +
+            "volume-weighted sale price, base price, min/max (toman per ton for rial lines), competition % above the base " +
+            "price, demand ÷ supply and sold quantity, in separate cash (نقدی), credit (نسیه), forward (سلف) and export " +
+            "lines (export in its own currency). Grades of one product are grouped by head word. Without product, the " +
+            "company's product list. Default window: last 12 months; from/to are Jalali dates (1405/01/01).",
             DataSourceClass.PublicMarket)
     ];
 

@@ -78,6 +78,7 @@ public static class SapioMcpTools
         DataToolCatalog.ListFunds => nameof(ListFundsAsync),
         DataToolCatalog.ListDisclosures => nameof(ListDisclosuresAsync),
         DataToolCatalog.GetImeMonthlySales => nameof(GetImeMonthlySalesAsync),
+        DataToolCatalog.GetImeProductPrices => nameof(GetImeProductPricesAsync),
         _ => throw new InvalidOperationException($"Unknown tool {toolName}.")
     };
 
@@ -258,6 +259,23 @@ public static class SapioMcpTools
         CancellationToken cancellationToken = default) =>
         Done(accessor, await tool.ExecuteAsync(new FinancialCopilot.Application.DataTools.Ime.ImeMonthlySalesToolRequest(symbol, months, month), cancellationToken),
             data => data.History.Count + 1);
+
+    public static async Task<CodalToolResponse<FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceResult>> GetImeProductPricesAsync(
+        FinancialCopilot.Application.DataTools.Ime.GetImeProductPricesTool tool,
+        IHttpContextAccessor accessor,
+        [Description("Company symbol in Persian, e.g. کگهر.")]
+        string symbol,
+        [Description("Product in Persian, e.g. گندله, or an exact goods name. Omit to list the company's products.")]
+        string? product = null,
+        [Description("Jalali start date, e.g. 1405/01/01. Default: 12 months before to.")]
+        string? from = null,
+        [Description("Jalali end date, e.g. 1405/09/24. Default: today.")]
+        string? to = null,
+        [Description("day (default) or month.")]
+        string? granularity = null,
+        CancellationToken cancellationToken = default) =>
+        Done(accessor, await tool.ExecuteAsync(new FinancialCopilot.Application.DataTools.Ime.ImeProductPricesToolRequest(symbol, product, from, to, granularity), cancellationToken),
+            data => data.Series.Sum(series => series.Days.Count + series.Months.Count) + data.Products.Count);
 
     public static async Task<CodalToolResponse<ListFundsToolData>> ListFundsAsync(
         ListFundsTool tool,

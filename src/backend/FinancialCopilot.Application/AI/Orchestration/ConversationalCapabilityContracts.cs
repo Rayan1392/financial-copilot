@@ -122,6 +122,8 @@ public static class CapabilityExecutionRoutes
     public const string GreenValuationRanking = "green_valuation_ranking";
     // Feature 205 Slice C: one company's month on the commodity exchange and its Codal sales estimate (V2, gate routed).
     public const string ImeSalesPreview = "ime_sales_preview";
+    // Feature 208 Slice B: a company's product price trend (or product list) on the commodity exchange (V2, gate routed).
+    public const string ImeProductPrice = "ime_product_price";
     // Feature 199 phase 1 D4: the technical overview card of one symbol from stored snapshots (V2, gate routed).
     public const string TechnicalOverview = "technical_overview";
     // Feature 199 phase 1 G2: a technical screen of the eligible universe from stored snapshots (V2, gate routed).
@@ -138,7 +140,7 @@ public static class CapabilityExecutionRoutes
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
         OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, OptionUnderlyings, OptionHedge, OptionSelection, ProductionSalesTrend,
         FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers,
-        GreenValueMajorHolderBuyers, FundCategoryList, GreenValuationRanking, ImeSalesPreview, TechnicalOverview, TechnicalScreen, TechnicalRadar
+        GreenValueMajorHolderBuyers, FundCategoryList, GreenValuationRanking, ImeSalesPreview, ImeProductPrice, TechnicalOverview, TechnicalScreen, TechnicalRadar
     };
 }
 
@@ -474,6 +476,13 @@ public static class InitialConversationalCapabilityCatalog
             [Example("en", "IME sales of فولاد this month"), Example("fa", "فروش بورس کالای فولاد"), Example("fa", "پیش‌بینی گزارش ماهانه فولاد")],
             [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false)
             with { GateRoutedOnly = true, RewriteHints = ["فروش X در بورس کالا", "پیش‌بینی گزارش ماهانهٔ X"] },
+        // Feature 208 Slice B: «روند قیمت گندله کگهر در بورس کالا», «محصولات کگهر در بورس کالا»; gate routed only, the
+        // product and the window travel in metricSet.
+        Definition(ImeProductPriceCapability.Code, CapabilityExecutionRoutes.ImeProductPrice, "summary", "ime-product-price",
+            [Alias("en", "commodity exchange price trend of one product of a company"), Alias("fa", "روند قیمت یک محصول شرکت در بورس کالا")],
+            [Example("en", "IME price trend of گندله کگهر"), Example("fa", "روند قیمت گندله کگهر در بورس کالا"), Example("fa", "محصولات کگهر در بورس کالا")],
+            [Slot("symbol", "symbol", true)], [Slot("metricSet", "metric-list", false)], false)
+            with { GateRoutedOnly = true, RewriteHints = ["روند قیمت محصول X در بورس کالا", "محصولات X در بورس کالا"] },
         // Feature 199 phase 1 D4: «تحلیل تکنیکال فولاد», «وضعیت تکنیکال فولاد», «پیوت فولاد»; gate routed only, behind
         // TechnicalAnalysis:OverviewEnabled (OQ-479).
         Definition(TechnicalOverviewCapability.Code, CapabilityExecutionRoutes.TechnicalOverview, "summary", "technical-overview",
@@ -556,6 +565,7 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.FundHolders => ["canonical_company_identity", "fund_monthly_portfolio_reports"],
         CapabilityExecutionRoutes.MajorShareholders => ["canonical_company_identity", "tsetmc_major_shareholder_snapshots"],
         CapabilityExecutionRoutes.ImeSalesPreview => ["canonical_company_identity", "ime_company_monthly_sales", "codal_monthly_sales"],
+        CapabilityExecutionRoutes.ImeProductPrice => ["canonical_company_identity", "ime_trades", "codal_monthly_sales"],
         CapabilityExecutionRoutes.TechnicalOverview => ["technical_daily_snapshots", "technical_signals", "adjusted_daily_bars"],
         CapabilityExecutionRoutes.TechnicalScreen => ["technical_daily_snapshots", "technical_signals"],
         CapabilityExecutionRoutes.TechnicalRadar => ["technical_daily_snapshots", "technical_signals"],

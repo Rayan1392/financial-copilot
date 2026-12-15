@@ -44,7 +44,8 @@ public sealed class AskableQuestionCatalog183Tests
         // fixed-income and leveraged fund lists (Gate B, 2026-12-06); Feature 190 the all-green ranking (2026-12-07);
         // change «hedge-beta-launch» the protective put hedge (2026-12-08); Feature 205 the commodity-exchange sales
         // preview (2026-12-14, hidden while its switch is off).
-        Assert.Equal(26, AskableQuestionCatalogContent.Questions.Count);
+        // Feature 208 Slice B: the commodity-exchange product price (2026-12-15, hidden while its switch is off).
+        Assert.Equal(27, AskableQuestionCatalogContent.Questions.Count);
     }
 
     // ---- Change funds-experimental-mark: «آزمایشی» topics ----
@@ -342,6 +343,7 @@ public sealed class AskableQuestionCatalog183Tests
             ["product-trend"] = Interpreted,
             ["ranking"] = Interpreted,
             ["ime-sales-preview"] = message => ImeSalesPreviewIntentRules.TryMatch(message) is null ? null : ImeSalesPreviewCapability.Code,
+            ["ime-product-price"] = message => ImeProductPriceIntentRules.TryMatch(message) is null ? null : ImeProductPriceCapability.Code,
             ["option-calls"] = message => OptionComparisonIntentRules.TryMatch(message) is null ? null : OptionComparisonCapability.Code,
             ["option-contract-analysis"] = message => OptionAnalyticsIntentRules.TryMatch(message)?.CapabilityCode,
             ["option-volatility"] = message => OptionAnalyticsIntentRules.TryMatch(message)?.CapabilityCode,

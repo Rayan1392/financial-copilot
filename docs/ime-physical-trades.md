@@ -212,3 +212,26 @@ Read-only over `ImeTrades` (index `ResolvedCompanyId, TradeDate`); no table, no 
 - Measured: 12 months of one company over 340k stored rows on local PostgreSQL < 2 s (`Ime208ProductPricePostgreSqlTests`).
 
 After deploy, compare three products with ime.co.ir (task A7): گندله کگهر، کاتد فملی، one steel product.
+
+## Product price chat answer (Feature 208 Slice B)
+
+Switch `ImeProductPrice__Enabled` (`IME_PRODUCT_PRICE_ENABLED`, default off). Off, the matcher never routes, so every
+wording keeps its current route; the catalog question «روند قیمت گندله کگهر در بورس کالا» is hidden.
+
+- **Wordings** (capability `ime_product_price_trend`, gate routed, no model call): «بورس کالا» plus a price word
+  («قیمت», «نرخ») or a product-list word («محصولات»). «روند قیمت گندله کگهر در بورس کالا», «نرخ فروش کاتد فملی در بورس
+  کالا», «… در ۶ ماه اخیر / ۲ سال گذشته» (window, default 12 months), «محصولات کگهر در بورس کالا». The share is the run of
+  words at the end (then at the start) that resolves exactly to a company; the rest is the product. Without «بورس کالا»
+  nothing changes: «قیمت فولاد» stays the share price, «روند فروش گندله کگهر» the Codal product trend.
+- **Credits** (OQ-543): a trend card 2 (`AiQuery.MonthlySalesTrend`); the product list, a share without IME trades and a
+  product not sold in the window are free. A grade or product chip asks a new trend question.
+- **Card**: headline (last trade, month average and change, competition, demand ÷ supply, change over the window), daily
+  chart of the cash price with the base price, the last 6 months, credit/forward/export lines apart, grade chips.
+- **Codal overlay** (AC-7): the Codal monthly product trend of the same product text; shown only when it resolves to one
+  product whose unit is the card's quantity unit (تن), else a one-line note.
+- Text (Telegram, history): `ImeProductPriceTextComposer`.
+
+### Turning it on
+
+Set `IME_PRODUCT_PRICE_ENABLED=true` in the server `.env`, `docker compose up -d api`, and ask «روند قیمت گندله کگهر در
+بورس کالا» and «محصولات کگهر در بورس کالا». Then add the CHANGELOG line held in the PR body.

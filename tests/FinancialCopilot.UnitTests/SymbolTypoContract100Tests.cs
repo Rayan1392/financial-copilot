@@ -90,6 +90,8 @@ public sealed class SymbolTypoContract100Tests
         [OptionAnalyticsCapability.SelectionCode] = OptionRulesRow,
         // Feature 205 Slice C: the IME preview matcher takes only an exact share; a mistyped one keeps the sales route.
         [ImeSalesPreviewCapability.Code] = OptionRulesRow,
+        // Feature 208 Slice B: the product price matcher takes only an exact share.
+        [ImeProductPriceCapability.Code] = OptionRulesRow,
         // Feature 199 phase 1 D4: the overview is reached only through the dialogue gate's technical topic and an exact share.
         [TechnicalOverviewCapability.Code] = OptionRulesRow,
         // The industry adapter's ambiguity reaches the frame without candidates (a pair), and «ارزش» of «ارزش گذاری» is

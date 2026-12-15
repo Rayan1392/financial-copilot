@@ -177,7 +177,8 @@ public sealed class ConversationDialogueGate(
     IGreenValueBuyersMatcher? greenValueBuyersMatcher = null,
     IFundCategoryMatcher? fundCategoryMatcher = null,
     FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentCoordinator? semanticIntent = null,
-    IImeSalesPreviewMatcher? imeSalesPreviewMatcher = null) : IConversationDialogueGate
+    IImeSalesPreviewMatcher? imeSalesPreviewMatcher = null,
+    IImeProductPriceMatcher? imeProductPriceMatcher = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -253,18 +254,24 @@ public sealed class ConversationDialogueGate(
             optionRequest = await WithOptionContractAsync(optionRequest, cancellationToken);
         // Feature 205 Slice C: «فروش بورس کالای فولاد», «پیش‌بینی گزارش ماهانه فولاد»; before the production and sales
         // rules, which own «فروش» and «گزارش ماهانه». Off (ImeSalesPreview:Enabled), the matcher returns null (AC-10).
+        // Feature 208 Slice B: «روند قیمت گندله کگهر در بورس کالا», «محصولات کگهر در بورس کالا»; needs «بورس کالا» and a
+        // price or product-list word. Off (ImeProductPrice:Enabled), the matcher returns null (AC-6).
+        var imePriceRequest = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
+                              imeProductPriceMatcher is not null && capabilityRegistry is not null
+            ? await imeProductPriceMatcher.MatchAsync(request, cancellationToken)
+            : null;
         var imeRequest = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
-                         imeSalesPreviewMatcher is not null && capabilityRegistry is not null
+                         imePriceRequest is null && imeSalesPreviewMatcher is not null && capabilityRegistry is not null
             ? await imeSalesPreviewMatcher.MatchAsync(request, cancellationToken)
             : null;
         // Change 077 «production-sales-quantity-chart»: a «تولید» question, tried before the sales trend rules below.
         var productionRequest = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
-                                imeRequest is null && productionSalesMatcher is not null && capabilityRegistry is not null
+                                imeRequest is null && imePriceRequest is null && productionSalesMatcher is not null && capabilityRegistry is not null
             ? await productionSalesMatcher.MatchAsync(request, cancellationToken)
             : null;
         // Feature 179: a fund portfolio question, after the option rules and before the symbol snapshot («اهرم» alone).
         var fundRequest = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
-                          productionRequest is null && imeRequest is null && fundPortfolioMatcher is not null && capabilityRegistry is not null
+                          productionRequest is null && imeRequest is null && imePriceRequest is null && fundPortfolioMatcher is not null && capabilityRegistry is not null
             ? await fundPortfolioMatcher.MatchAsync(request, cancellationToken)
             : null;
         // Feature 182: a major shareholders question, after the fund card and before the peer comparison and the sales
@@ -272,11 +279,11 @@ public sealed class ConversationDialogueGate(
         // Change 182 «holder-holdings»: the reverse question («سازمان توسعه سهامدار چه سهم‌هایی است؟»), before the share
         // rules of Feature 182: its holder text names no share, so those rules would leave it to the model.
         var holdingsMatch = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
-                            productionRequest is null && imeRequest is null && fundRequest is null && capabilityRegistry is not null
+                            productionRequest is null && imeRequest is null && imePriceRequest is null && fundRequest is null && capabilityRegistry is not null
             ? shareholderHoldingsMatcher?.Match(request)
             : null;
         var shareholdersMatch = otherRules && gaugeRequest is null && analyticsRequest is null && optionRequest is null &&
-                                productionRequest is null && imeRequest is null && fundRequest is null && holdingsMatch is null &&
+                                productionRequest is null && imeRequest is null && imePriceRequest is null && fundRequest is null && holdingsMatch is null &&
                                 majorShareholdersMatcher is not null && capabilityRegistry is not null
             ? await majorShareholdersMatcher.MatchAsync(request, cancellationToken)
             : null;
@@ -298,6 +305,9 @@ public sealed class ConversationDialogueGate(
             ?? (optionRequest is null || capabilityRegistry is null
                 ? null
                 : OptionComparisonIntentRules.BuildInterpretation(request.Message, optionRequest, capabilityRegistry.Version))
+            ?? (imePriceRequest is null || capabilityRegistry is null
+                ? null
+                : ImeProductPriceIntentRules.BuildInterpretation(request.Message, imePriceRequest, capabilityRegistry.Version))
             ?? (imeRequest is null || capabilityRegistry is null
                 ? null
                 : ImeSalesPreviewIntentRules.BuildInterpretation(request.Message, imeRequest, capabilityRegistry.Version))
@@ -583,6 +593,18 @@ public sealed class ConversationDialogueGate(
                     capability))
                 .ToArray();
         // Feature 205 Slice C: the named month travels in the task state, so a clarified share keeps it.
+        // Feature 208 Slice B: the product and window travel in the task state, so a clarified share keeps them.
+        if (imePriceRequest is not null && capability == ImeProductPriceCapability.Code)
+            validatedFrameSlots = validatedFrameSlots
+                .Where(slot => slot.Type != QuerySlotType.MetricSet)
+                .Append(new ResolvedQuerySlot(
+                    QuerySlotType.MetricSet,
+                    imePriceRequest.SlotValue,
+                    QueryValueProvenance.UserExplicit,
+                    1m,
+                    QuerySlotValidationState.Valid,
+                    capability))
+                .ToArray();
         if (imeRequest is not null && capability == ImeSalesPreviewCapability.Code)
             validatedFrameSlots = validatedFrameSlots
                 .Where(slot => slot.Type != QuerySlotType.MetricSet)
@@ -1971,6 +1993,7 @@ public sealed class ConversationDialogueGate(
         FundCategoryListCapability.Code,
         GreenValuationRankingCapability.Code,
         ImeSalesPreviewCapability.Code,
+        ImeProductPriceCapability.Code,
         TechnicalOverviewCapability.Code,
         TechnicalScreenCapability.Code,
         TechnicalRadarCapability.Code

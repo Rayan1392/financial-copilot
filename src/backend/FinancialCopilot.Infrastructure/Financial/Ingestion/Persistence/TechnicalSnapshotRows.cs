@@ -58,6 +58,9 @@ public sealed class TechnicalSignalRow
 /// <summary>Feature 199 phase 1 C1: one snapshot job run (nightly or admin).</summary>
 public sealed class TechnicalSnapshotRunRow
 {
+    /// <summary>BUG-155: admin triggers carry the actor id ("admin:{guid}:history60" is 52 chars); 32 rejected every admin run.</summary>
+    public const int TriggerMaxLength = 128;
+
     public Guid Id { get; set; }
     public DateOnly AsOf { get; set; }
     public string Trigger { get; set; } = string.Empty;
@@ -115,7 +118,7 @@ public sealed class TechnicalSnapshotRunRowConfiguration : IEntityTypeConfigurat
     {
         builder.ToTable("TechnicalSnapshotRuns");
         builder.HasKey(row => row.Id);
-        builder.Property(row => row.Trigger).HasMaxLength(32);
+        builder.Property(row => row.Trigger).HasMaxLength(TechnicalSnapshotRunRow.TriggerMaxLength);
         builder.Property(row => row.Status).HasMaxLength(16);
         builder.Property(row => row.Error).HasMaxLength(2000);
         builder.HasIndex(row => row.StartedAt);

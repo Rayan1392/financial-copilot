@@ -8,6 +8,7 @@ import {
   indicatorChip,
   shamsiDate,
   signedPercentText,
+  type TechnicalCrossing,
   type TechnicalGauge,
   type TechnicalLabel,
   type TechnicalOverviewCard as CardData,
@@ -134,6 +135,30 @@ function GaugeBlock({
   );
 }
 
+/** Crossings shown in the share picture; the rest are counted (the picture cannot fold a section). */
+const PICTURE_CROSSINGS = 3;
+
+function CrossingList({ crossings }: { crossings: TechnicalCrossing[] }) {
+  return (
+    <ul className="space-y-1 text-xs" data-testid="technical-crossings">
+      {crossings.map((crossing) => (
+        <li
+          key={`${crossing.signalType}-${crossing.direction}-${crossing.occurredOn}`}
+          className="flex flex-wrap justify-between gap-1 border-b border-dashed border-hairline pb-1"
+        >
+          <span>
+            {crossingText(crossing)}
+            <span className="ms-1 rounded-full bg-background px-2 text-[10px] text-muted-foreground ring-1 ring-hairline">
+              {CROSSING_STATE_FA[crossing.state]}
+            </span>
+          </span>
+          <span className="text-muted-foreground">{shamsiDate(crossing.occurredOn)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * @param picture The share/Telegram picture: daily timeframe without the switch (the share frame adds the brand).
  */
@@ -244,31 +269,49 @@ export function TechnicalOverviewCard({
         </div>
       )}
 
-      {(crossings.length > 0 || frame.distanceToSma200Percent !== null) && (
-        <div className="space-y-1 border-t border-hairline pt-2">
-          <h5 className="text-xs font-semibold text-foreground">عبورهای اخیر از میانگین</h5>
-          <ul className="space-y-1 text-xs" data-testid="technical-crossings">
-            {crossings.map((crossing) => (
-              <li
-                key={`${crossing.signalType}-${crossing.direction}-${crossing.occurredOn}`}
-                className="flex flex-wrap justify-between gap-1 border-b border-dashed border-hairline pb-1"
-              >
-                <span>
-                  {crossingText(crossing)}
-                  <span className="ms-1 rounded-full bg-background px-2 text-[10px] text-muted-foreground ring-1 ring-hairline">
-                    {CROSSING_STATE_FA[crossing.state]}
-                  </span>
-                </span>
-                <span className="text-muted-foreground">{shamsiDate(crossing.occurredOn)}</span>
-              </li>
-            ))}
-            {frame.distanceToSma200Percent !== null && (
-              <li className="flex justify-between gap-1">
-                <span>فاصله تا SMA ۲۰۰</span>
-                <span dir="ltr">{signedPercentText(frame.distanceToSma200Percent)}</span>
-              </li>
+      {crossings.length > 0 &&
+        (picture ? (
+          <div className="space-y-1 border-t border-hairline pt-2">
+            <h5 className="text-xs font-semibold text-foreground">عبورهای اخیر از میانگین</h5>
+            <CrossingList crossings={crossings.slice(0, PICTURE_CROSSINGS)} />
+            {crossings.length > PICTURE_CROSSINGS && (
+              <p className="text-[11px] text-muted-foreground">
+                و {(crossings.length - PICTURE_CROSSINGS).toLocaleString("fa-IR")} عبور دیگر
+              </p>
             )}
-          </ul>
+          </div>
+        ) : (
+          <details
+            className="group border-t border-hairline pt-2"
+            data-testid="technical-crossings-drawer"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-foreground">
+              <span>
+                عبورهای اخیر از میانگین
+                <span className="ms-1 font-normal text-muted-foreground">
+                  ({crossings.length.toLocaleString("fa-IR")})
+                </span>
+              </span>
+              <span
+                aria-hidden
+                className="text-muted-foreground transition-transform group-open:rotate-180"
+              >
+                ▾
+              </span>
+            </summary>
+            <div className="mt-1">
+              <CrossingList crossings={crossings} />
+            </div>
+          </details>
+        ))}
+
+      {frame.distanceToSma200Percent !== null && (
+        <div
+          className="flex justify-between gap-1 border-t border-hairline pt-2 text-xs"
+          data-testid="technical-sma200-distance"
+        >
+          <span>فاصله تا SMA ۲۰۰</span>
+          <span dir="ltr">{signedPercentText(frame.distanceToSma200Percent)}</span>
         </div>
       )}
 

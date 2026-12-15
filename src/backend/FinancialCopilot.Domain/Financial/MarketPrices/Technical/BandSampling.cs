@@ -1,3 +1,5 @@
+using FinancialCopilot.Domain.Financial.FundCatalog;
+
 namespace FinancialCopilot.Domain.Financial.MarketPrices.Technical;
 
 /// <summary>
@@ -75,4 +77,59 @@ public static class BandPercentRules
 
         return periods;
     }
+}
+
+/// <summary>
+/// Feature 199 B13 change "ETF band groups" (owner, 2026-12-15: «ETFs by type now, base market later»). Inside the fund
+/// markets IRT1 and IRT3 the price band depends on the fund's type, not on the market: leveraged funds had 6 % in
+/// Azar 1405 while ordinary equity funds had 3 %. A band group is the market prefix plus the fund type; its periods are
+/// sampled from funds of that type and win over the market's own periods. Any other instrument uses its market's.
+/// </summary>
+public static class BandGroupRules
+{
+    public const char Separator = ':';
+    public const string Leveraged = "LEV";
+    public const string Equity = "EQ";
+    public const string Commodity = "COM";
+
+    /// <summary>Fund markets split by type.</summary>
+    public static readonly IReadOnlyList<string> GroupedMarkets = ["IRT1", "IRT3"];
+
+    /// <summary>Every group key, e.g. «IRT1:LEV» (fits the 8-character market column).</summary>
+    public static readonly IReadOnlyList<string> GroupKeys =
+        [.. GroupedMarkets.SelectMany(market => new[] { Leveraged, Equity, Commodity }.Select(group => market + Separator + group))];
+
+    /// <summary>The group key of an instrument, or null when its market is not split or its type is not known.</summary>
+    public static string? GroupKey(string isinPrefix, FundCategory? category)
+    {
+        if (!GroupedMarkets.Contains(isinPrefix) || category is not { } value)
+            return null;
+        return GroupOf(value) is { } group ? isinPrefix + Separator + group : null;
+    }
+
+    /// <summary>The market prefix and the fund categories of a key; no categories for a plain market key.</summary>
+    public static (string Market, IReadOnlyList<FundCategory> Categories) Parse(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var at = key.IndexOf(Separator, StringComparison.Ordinal);
+        if (at < 0)
+            return (key, []);
+        var group = key[(at + 1)..];
+        IReadOnlyList<FundCategory> categories = group switch
+        {
+            Leveraged => [FundCategory.Leveraged],
+            Equity => [FundCategory.EquityActive, FundCategory.EquityIndex, FundCategory.EquitySector],
+            Commodity => [FundCategory.Gold, FundCategory.Silver, FundCategory.OtherCommodity],
+            _ => []
+        };
+        return (key[..at], categories);
+    }
+
+    private static string? GroupOf(FundCategory category) => category switch
+    {
+        FundCategory.Leveraged => Leveraged,
+        FundCategory.EquityActive or FundCategory.EquityIndex or FundCategory.EquitySector => Equity,
+        FundCategory.Gold or FundCategory.Silver or FundCategory.OtherCommodity => Commodity,
+        _ => null
+    };
 }

@@ -323,11 +323,21 @@ export async function getBandSampling(): Promise<BandSamplingStatus | null> {
   }
 }
 
-export function startBandSampling(): Promise<unknown> {
+/** ETF band groups (owner 2026-12-15): leveraged, equity and commodity funds of the IRT1 and IRT3 markets. */
+export const FUND_BAND_GROUPS = [
+  "IRT1:LEV",
+  "IRT1:EQ",
+  "IRT1:COM",
+  "IRT3:LEV",
+  "IRT3:EQ",
+  "IRT3:COM",
+] as const;
+
+export function startBandSampling(markets?: readonly string[]): Promise<unknown> {
   return financialCopilotApi(`${base}/band-sampling`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
+    body: JSON.stringify(markets ? { markets } : {}),
   });
 }
 

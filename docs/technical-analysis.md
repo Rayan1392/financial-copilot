@@ -11,7 +11,8 @@ Everything users see is read from stored rows. No answer computes indicators on 
    (backfill admin `technical-data/backfill`, runbook in `specs/199-technical-analysis/phase-0-data/`).
 2. **Adjusted bars** (`AdjustedDailyBars`, generations): nightly after the EOD sync when `TechnicalBars__Enabled=true`.
    Admin: «پوشش داده تکنیکال» (`/admin/data/technical`). Price bands per market from `TechnicalBandPeriods`
-   (IRO1/IRO3/IRTK/IRTE applied 2026-12-14; IRO7/IRT1/IRT3 held).
+   (IRO1/IRO3/IRTK/IRTE applied 2026-12-14; IRO7/IRT1/IRT3 held). IRT1/IRT3 funds use band groups by type
+   (`IRT1:LEV`/`:EQ`/`:COM`, same for IRT3) when applied: admin «دامنهٔ نوسان» → «صندوق‌ها به تفکیک نوع» → «اعمال دوره‌ها».
 3. **Snapshots** (`TechnicalDailySnapshots`, `TechnicalSignals`, `TechnicalSnapshotRuns`): after the bar refresh when
    `TechnicalSnapshots__Enabled=true`. One daily and one weekly row per eligible instrument (B11 universe), close basis,
    `AlgorithmVersion` 199.1.0. Sub-tab «اسنپ‌شات‌ها»: runs, one instrument's rows, «اجرا با ۶۰ روز گذشته» (builds the past

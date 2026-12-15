@@ -21,7 +21,7 @@ public interface IBandSamplingSource
         IReadOnlyCollection<long> insCodes, DateOnly from, DateOnly to, CancellationToken cancellationToken);
 }
 
-/// <param name="Markets">ISIN prefixes of the analysed universe (default: every share and fund prefix).</param>
+/// <param name="Markets">ISIN prefixes of the analysed universe (default: every share and fund prefix), or ETF band groups.</param>
 /// <param name="StepMarketDays">Coarse sampling step; a change between two coarse samples is then found by bisection.</param>
 /// <param name="ReferenceSymbols">Instruments per market; the second confirms the first on coarse samples.</param>
 public sealed record BandSamplingRequest(
@@ -83,6 +83,9 @@ public sealed class BandSampler(
     public static readonly IReadOnlyList<string> DefaultMarkets =
         [.. TechnicalUniverseRules.SharePrefixes, .. TechnicalUniverseRules.FundPrefixes];
 
+    /// <summary>Markets a request may name: the default markets and the ETF band groups («IRT1:LEV» …).</summary>
+    public static readonly IReadOnlyList<string> AllowedMarkets = [.. DefaultMarkets, .. BandGroupRules.GroupKeys];
+
     /// <summary>The backfill start (OQ-476).</summary>
     public static readonly DateOnly DefaultFrom = new(2016, 3, 20);
 
@@ -99,8 +102,8 @@ public sealed class BandSampler(
         if (request.StepMarketDays is < 2 or > 250) return "StepMarketDays must be 2 to 250.";
         if (request.ReferenceSymbols is < 1 or > 5) return "ReferenceSymbols must be 1 to 5.";
         if (request.From is { } from && request.To is { } to && to < from) return "To must not be before From.";
-        if (request.Markets is { } markets && (markets.Count == 0 || markets.Any(market => !DefaultMarkets.Contains(market))))
-            return $"Markets must be some of {string.Join(", ", DefaultMarkets)}.";
+        if (request.Markets is { } markets && (markets.Count == 0 || markets.Any(market => !AllowedMarkets.Contains(market))))
+            return $"Markets must be some of {string.Join(", ", AllowedMarkets)}.";
         return null;
     }
 

@@ -104,6 +104,17 @@ export function technicalOverviewImageFileName(symbol: string, tradingDateJalali
   return `تکنیکال-${symbol}-${tradingDateJalali.replaceAll("/", "-")}.png`;
 }
 
+/** Feature 205 Slice C: «بورس‌کالا-فولاد-آذر-۱۴۰۵.png». */
+export function imeSalesPreviewImageFileName(symbol: string, monthLabelFa: string): string {
+  return `بورس‌کالا-${safeFileSymbol(symbol)}-${monthLabelFa.replaceAll(" ", "-")}.png`;
+}
+
+/** Feature 208 Slice B: «قیمت-گندله-کگهر-بورس‌کالا.png», or the product list. */
+export function imeProductPriceImageFileName(symbol: string, productLabel: string | null): string {
+  const product = productLabel ? `قیمت-${productLabel.replaceAll(" ", "-")}` : "محصولات";
+  return `${product}-${safeFileSymbol(symbol)}-بورس‌کالا.png`;
+}
+
 export function greenValuationRankingImageFileName(valuedOnJalali: string): string {
   return `سهام-سه‌سبز-${valuedOnJalali.replaceAll("/", "-")}.png`;
 }

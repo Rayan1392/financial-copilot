@@ -1,8 +1,10 @@
 using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.Providers;
+using FinancialCopilot.Application.FinancialData.Technical.Screen;
 using FinancialCopilot.Application.Scanner;
 using FinancialCopilot.Domain.Financial.Metrics;
 using FinancialCopilot.Domain.Financial.MissingAnswer;
+using FinancialCopilot.Domain.Financial.Periods;
 using FinancialCopilot.Domain.Financial.ValueObjects;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +20,10 @@ public sealed class EfCoreScannerExecutionService(
     IFinancialMetricRegistry metricRegistry,
     IMissingAnswerFeedbackCollector feedbackCollector,
     ISalesGrowthComparisonCalculator? salesGrowthCalculator = null,
-    ISalesGrowthCommonEvaluationPeriodSelector? commonPeriodSelector = null) : IScannerExecutionService
+    ISalesGrowthCommonEvaluationPeriodSelector? commonPeriodSelector = null,
+    TechnicalMetricSource? technicalMetrics = null,
+    ScannerExpressionEvaluator? expressionEvaluator = null,
+    ScannerSignalEvaluator? signalEvaluator = null) : IScannerExecutionService
 {
     public async Task<ScannerTableResult> ExecuteAsync(
         ScannerExecutionRequest request,
@@ -78,10 +83,25 @@ public sealed class EfCoreScannerExecutionService(
                 instrument.InstrumentKind == instrumentClass));
         }
         var maximumSymbols = Math.Clamp(request.Universe?.MaximumSymbols ?? 5_000, 1, 5_000);
-        var companyRows = await companyQuery
-            .OrderBy(company => company.ExternalCompanyId)
-            .Take(maximumSymbols)
-            .ToListAsync(cancellationToken);
+        List<NormalizedCompanyRow> companyRows;
+        if (request.Universe?.Symbols is { Count: > 0 } scopeSymbols)
+        {
+            // F199 F5: symbol scope (watchlist). Letters are compared in Persian form, so the filter runs in memory.
+            var scope = scopeSymbols.Select(PersianLetters).Where(symbol => symbol.Length > 0).ToHashSet(StringComparer.Ordinal);
+            companyRows = (await companyQuery.OrderBy(company => company.ExternalCompanyId).ToListAsync(cancellationToken))
+                .Where(company => new[] { company.Ticker, company.TseSymbol, company.CompanySymbol }
+                    .Any(symbol => symbol is not null && scope.Contains(PersianLetters(symbol))))
+                .Take(maximumSymbols)
+                .ToList();
+        }
+        else
+        {
+            companyRows = await companyQuery
+                .OrderBy(company => company.ExternalCompanyId)
+                .Take(maximumSymbols)
+                .ToListAsync(cancellationToken);
+        }
+
         var totalCompanyCount = companyRows.Count;
 
         if (plan.SalesGrowth is not null)
@@ -95,7 +115,9 @@ public sealed class EfCoreScannerExecutionService(
                 cancellationToken);
         }
 
-        if (totalCompanyCount == 0 || !plan.Conditions.Any())
+        var expressionConditions = plan.ExpressionConditions ?? [];
+        var signalConditions = plan.SignalConditions ?? [];
+        if (totalCompanyCount == 0 || (!plan.Conditions.Any() && expressionConditions.Count == 0 && signalConditions.Count == 0))
         {
             await TryCollectMissingAnswerFeedbackAsync(
                 request,
@@ -112,6 +134,8 @@ public sealed class EfCoreScannerExecutionService(
             .ToListAsync(cancellationToken);
         // Feature 148 C1/C1-M: drop legacy and mixed CyclicalWaves-derived rows before any latest-row selection.
         derivedRows = LegacyCyclicalWavesDerivedMetricFilter.Apply(derivedRows);
+        // Feature 199 F4: TA_* metrics come from the newest technical snapshots, never from DerivedMetrics.
+        derivedRows.AddRange(await TechnicalMetricRowsAsync(allRequiredCodes, companyRows, cancellationToken));
 
         // Latest row per (ExternalCompanyId, MetricCode) — highest PeriodEnd wins
         var latestByCompanyMetric = derivedRows
@@ -142,6 +166,30 @@ public sealed class EfCoreScannerExecutionService(
             passingExternalIds.IntersectWith(passing);
         }
 
+        // Feature 204 phase 3 / F199 F3: expression conditions, ANDed with the others over the same companies.
+        var warnings = new List<string>();
+        IReadOnlyDictionary<string, IReadOnlyList<ScannerExpressionExplanation>>? explanationsByCompany = null;
+        ScannerExpressionEvaluation? expressionEvaluation = null;
+        if (expressionConditions.Count > 0)
+        {
+            (explanationsByCompany, expressionEvaluation) = await EvaluateExpressionsAsync(
+                expressionConditions, companyRows.Where(c => passingExternalIds.Contains(c.ExternalCompanyId)).ToList(), cancellationToken);
+            if (expressionEvaluation is null)
+                warnings.Add("Market filter expressions are not available in this host; no symbol was matched.");
+            passingExternalIds.IntersectWith(explanationsByCompany.Keys);
+        }
+
+        // Feature 199 F2: crossing conditions from the stored technical crossings, ANDed as well.
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? signalLinesByCompany = null;
+        if (signalConditions.Count > 0)
+        {
+            signalLinesByCompany = await EvaluateSignalsAsync(
+                signalConditions, companyRows.Where(c => passingExternalIds.Contains(c.ExternalCompanyId)).ToList(), cancellationToken);
+            if (signalLinesByCompany is null)
+                warnings.Add("Technical crossing conditions are not available in this host; no symbol was matched.");
+            passingExternalIds.IntersectWith(signalLinesByCompany?.Keys ?? []);
+        }
+
         var matchingCompanies = companyRows
             .Where(c => passingExternalIds.Contains(c.ExternalCompanyId))
             .OrderBy(c => c.Ticker ?? c.TseSymbol ?? c.CompanySymbol ?? c.ExternalCompanyId, StringComparer.OrdinalIgnoreCase)
@@ -162,7 +210,6 @@ public sealed class EfCoreScannerExecutionService(
         var quoteBySymbol = quoteResult.Observations
             .ToDictionary(q => q.SymbolCode.Value, StringComparer.OrdinalIgnoreCase);
 
-        var warnings = new List<string>();
         var conditionMetricCodes = plan.Conditions
             .Select(c => c.MetricReference.MetricCode.Value)
             .ToList();
@@ -192,7 +239,9 @@ public sealed class EfCoreScannerExecutionService(
                 Score: 0.0,
                 conditionMetricCodes,
                 SourceProvider: company.ProviderName,
-                ExternalCompanyId: company.ExternalCompanyId);
+                ExternalCompanyId: company.ExternalCompanyId,
+                ExpressionExplanations: explanationsByCompany?.GetValueOrDefault(company.ExternalCompanyId),
+                SignalExplanations: signalLinesByCompany?.GetValueOrDefault(company.ExternalCompanyId));
         }).ToList();
 
         foreach (var unavailable in quoteResult.UnavailableSymbols)
@@ -230,8 +279,77 @@ public sealed class EfCoreScannerExecutionService(
             columns,
             paginated,
             new ScannerExecutionFacts(endTime, endTime - startTime, totalCompanyCount, matchingCompanies.Count,
-                FromCache: false, Page: page, PageSize: pageSize, TotalPages: totalPages),
+                FromCache: false, Page: page, PageSize: pageSize, TotalPages: totalPages,
+                EvaluatedSymbolCount: expressionEvaluation?.Evaluated ?? 0,
+                ExcludedByReason: expressionEvaluation?.Excluded),
             warnings);
+    }
+
+    private static string PersianLetters(string text) => text.Trim().Replace('ي', 'ی').Replace('ك', 'ک');
+
+    /// <summary>
+    /// Crossings by company: a company matches when one of its instruments (lowest InsCode explains) met every crossing
+    /// condition and is eligible. Null when this host has no evaluator.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?> EvaluateSignalsAsync(
+        IReadOnlyCollection<ScannerSignalCondition> conditions,
+        IReadOnlyList<NormalizedCompanyRow> companies,
+        CancellationToken cancellationToken)
+    {
+        if (signalEvaluator is null)
+            return null;
+        var evaluation = await signalEvaluator.EvaluateAsync(conditions, cancellationToken);
+        if (evaluation.Matched.Count == 0 || companies.Count == 0)
+            return new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+
+        var companyIds = companies.Select(company => company.Id).ToList();
+        var externalById = companies.ToDictionary(company => company.Id, company => company.ExternalCompanyId);
+        var codes = evaluation.Matched.Keys.ToList();
+        var links = await dbContext.TradingInstruments.AsNoTracking()
+            .Where(instrument => instrument.NormalizedCompanyId != null && companyIds.Contains(instrument.NormalizedCompanyId.Value) &&
+                codes.Contains(instrument.InstrumentCode))
+            .Select(instrument => new { instrument.InstrumentCode, CompanyId = instrument.NormalizedCompanyId!.Value })
+            .ToListAsync(cancellationToken);
+        return links
+            .GroupBy(link => externalById[link.CompanyId], StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => evaluation.Matched[group.Min(link => link.InstrumentCode)],
+                StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Maps companies to their instruments, evaluates the expressions and maps matches back. A company matches when one
+    /// of its instruments meets every expression; the explanation is that of its lowest InsCode (deterministic).
+    /// Evaluation is null when this host has no evaluator.
+    /// </summary>
+    private async Task<(IReadOnlyDictionary<string, IReadOnlyList<ScannerExpressionExplanation>> ByCompany, ScannerExpressionEvaluation? Evaluation)>
+        EvaluateExpressionsAsync(
+            IReadOnlyCollection<ScannerExpressionCondition> conditions,
+            IReadOnlyList<NormalizedCompanyRow> companies,
+            CancellationToken cancellationToken)
+    {
+        var none = new Dictionary<string, IReadOnlyList<ScannerExpressionExplanation>>(StringComparer.OrdinalIgnoreCase);
+        if (expressionEvaluator is null)
+            return (none, null);
+        if (companies.Count == 0)
+            return (none, ScannerExpressionEvaluation.Empty);
+
+        var companyIds = companies.Select(company => company.Id).ToList();
+        var externalById = companies.ToDictionary(company => company.Id, company => company.ExternalCompanyId);
+        var links = await dbContext.TradingInstruments.AsNoTracking()
+            .Where(instrument => instrument.NormalizedCompanyId != null && companyIds.Contains(instrument.NormalizedCompanyId.Value))
+            .Select(instrument => new { instrument.Id, instrument.InstrumentCode, CompanyId = instrument.NormalizedCompanyId!.Value })
+            .ToListAsync(cancellationToken);
+        var evaluation = await expressionEvaluator.EvaluateAsync(conditions, links.Select(link => link.Id).Distinct().ToList(), cancellationToken);
+        var byCompany = links
+            .Where(link => evaluation.Matched.ContainsKey(link.Id))
+            .GroupBy(link => externalById[link.CompanyId], StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => evaluation.Matched[group.OrderBy(link => link.InstrumentCode).ThenBy(link => link.Id).First().Id],
+                StringComparer.OrdinalIgnoreCase);
+        return (byCompany, evaluation);
     }
 
     private async Task<ScannerTableResult> ExecuteSalesGrowthAsync(
@@ -592,6 +710,52 @@ public sealed class EfCoreScannerExecutionService(
         return year > 0 && month is >= 1 and <= 12
             ? new SalesGrowthEvaluationPeriod(year, month)
             : null;
+    }
+
+    /// <summary>
+    /// Feature 199 slice F4: technical metric values as metric rows of the scanned companies, so conditions, columns and
+    /// ranking treat them like any other metric. An instrument with no current eligible snapshot gives no row.
+    /// </summary>
+    private async Task<IReadOnlyList<DerivedMetricRow>> TechnicalMetricRowsAsync(
+        IReadOnlyCollection<string> requiredCodes, IReadOnlyList<NormalizedCompanyRow> companyRows, CancellationToken cancellationToken)
+    {
+        var codes = requiredCodes.Where(TechnicalMetricCatalog.IsTechnical).ToList();
+        if (technicalMetrics is null || codes.Count == 0 || companyRows.Count == 0)
+            return [];
+        var reading = await technicalMetrics.ReadAsync(codes, cancellationToken);
+        if (reading.Values.Count == 0)
+            return [];
+        var companyIds = companyRows.Select(company => company.Id).ToList();
+        var externalById = companyRows.ToDictionary(company => company.Id, company => company.ExternalCompanyId);
+        var insCodes = reading.Values.Select(value => value.InsCode).Distinct().ToList();
+        var links = await dbContext.TradingInstruments.AsNoTracking()
+            .Where(instrument => instrument.NormalizedCompanyId != null && companyIds.Contains(instrument.NormalizedCompanyId.Value) &&
+                insCodes.Contains(instrument.InstrumentCode))
+            .Select(instrument => new { instrument.InstrumentCode, CompanyId = instrument.NormalizedCompanyId!.Value })
+            .ToListAsync(cancellationToken);
+        // One company per instrument code; a company with several instruments keeps its first value per metric.
+        var companyByInsCode = links
+            .GroupBy(link => link.InstrumentCode)
+            .ToDictionary(group => group.Key, group => externalById[group.OrderBy(link => link.CompanyId).First().CompanyId]);
+        var now = timeProvider.GetUtcNow();
+        return reading.Values
+            .Where(value => companyByInsCode.ContainsKey(value.InsCode))
+            .Select(value => new DerivedMetricRow
+            {
+                Id = Guid.Empty,
+                ExternalCompanyId = companyByInsCode[value.InsCode],
+                MetricCode = TechnicalMetricCatalog.Find(value.Code)!.Code,
+                MetricVersion = "v1",
+                PeriodType = nameof(FiscalPeriodType.LatestTradingDay),
+                PeriodStart = value.TradingDate,
+                PeriodEnd = value.TradingDate,
+                Value = value.Value,
+                Unit = TechnicalMetricCatalog.Find(value.Code)!.Unit.Code,
+                ObservedAt = now,
+                LastSynchronizedAt = now
+            })
+            .DistinctBy(row => (row.ExternalCompanyId, row.MetricCode))
+            .ToList();
     }
 
     private async Task TryCollectMissingAnswerFeedbackAsync(

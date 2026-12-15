@@ -59,6 +59,12 @@ export const BAND_MARKET_LABELS: Record<string, string> = {
   IRT3: "صندوق‌های فرابورس",
   IRTK: "صندوق‌های کالایی",
   IRTE: "صندوق‌های انرژی و پروژه",
+  "IRT1:LEV": "صندوق‌های اهرمی بورس",
+  "IRT1:EQ": "صندوق‌های سهامی بورس",
+  "IRT1:COM": "صندوق‌های کالایی بورس",
+  "IRT3:LEV": "صندوق‌های اهرمی فرابورس",
+  "IRT3:EQ": "صندوق‌های سهامی فرابورس",
+  "IRT3:COM": "صندوق‌های کالایی فرابورس",
 };
 
 export const BACKFILL_STATUS: Record<string, { label: string; tone: OpsTone }> = {

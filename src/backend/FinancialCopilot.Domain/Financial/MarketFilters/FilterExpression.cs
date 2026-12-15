@@ -16,6 +16,7 @@ public sealed class FilterExpression
         Normalized = FilterPrinter.Print(root);
         PriceSpan = FilterAnalysis.PriceLevelSpan(root);
         Operands = FilterAnalysis.ExplainOperands(root);
+        TechnicalReads = FilterAnalysis.TechnicalReads(root);
     }
 
     public FilterNode Root { get; }
@@ -38,6 +39,14 @@ public sealed class FilterExpression
     /// <summary>The non-literal operands of every comparison, shown per row to explain why it matched.</summary>
     public IReadOnlyList<FilterNode> Operands { get; }
 
+    /// <summary>
+    /// Feature 199 F1: the <c>ta.*</c> metric codes the expression reads and, per code, the day offsets (0 = as-of day).
+    /// Empty when it reads none. Lag only (OQ-536), so the offsets are exact, not ranges.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlySet<int>> TechnicalReads { get; }
+
+    public bool ReadsTechnical => TechnicalReads.Count > 0;
+
     public static FilterParseResult Parse(string? text, FilterLanguageLimits? limits = null) =>
         FilterExpressionParser.Parse(text, limits);
 
@@ -49,9 +58,54 @@ public static class FilterAnalysis
 {
     public static int LookbackBars(FilterNode node) => MaxOffset(node) + 1;
 
+    /// <summary>Each <c>ta.*</c> code in the tree with the day offsets it is read at.</summary>
+    public static IReadOnlyDictionary<string, IReadOnlySet<int>> TechnicalReads(FilterNode root)
+    {
+        var reads = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
+        Walk(root, 0);
+        return reads.ToDictionary(pair => pair.Key, pair => (IReadOnlySet<int>)pair.Value, StringComparer.Ordinal);
+
+        void Walk(FilterNode node, int offset)
+        {
+            switch (node)
+            {
+                case TechnicalFieldReference technical:
+                    if (!reads.TryGetValue(technical.Code, out var offsets))
+                        reads[technical.Code] = offsets = [];
+                    offsets.Add(offset);
+                    break;
+                case LagNode lag:
+                    Walk(lag.Inner, offset + lag.Bars);
+                    break;
+                case WindowNode window:
+                    // The parser refuses ta.* in windows (OQ-536); walking each day keeps this honest if that changes.
+                    for (var day = 0; day < window.Length; day++)
+                        Walk(window.Series, offset + FilterLanguage.WindowStartOffset + day);
+                    break;
+                case CountNode count:
+                    for (var day = 0; day < count.Length; day++)
+                        Walk(count.Condition, offset + day);
+                    break;
+                case AbsoluteNode abs:
+                    Walk(abs.Operand, offset);
+                    break;
+                case NegateNode negate:
+                    Walk(negate.Operand, offset);
+                    break;
+                case NotNode not:
+                    Walk(not.Operand, offset);
+                    break;
+                case BinaryNode binary:
+                    Walk(binary.Left, offset);
+                    Walk(binary.Right, offset);
+                    break;
+            }
+        }
+    }
+
     private static int MaxOffset(FilterNode node) => node switch
     {
-        NumberLiteral or FieldReference => 0,
+        NumberLiteral or FieldReference or TechnicalFieldReference => 0,
         LagNode lag => lag.Bars + MaxOffset(lag.Inner),
         WindowNode window => FilterLanguage.WindowStartOffset + window.Length - 1 + MaxOffset(window.Series),
         CountNode count => count.Length - 1 + MaxOffset(count.Condition),
@@ -185,6 +239,9 @@ public static class FilterPrinter
                 break;
             case FieldReference field:
                 builder.Append(FilterLanguage.NameOf(field.Field));
+                break;
+            case TechnicalFieldReference technical:
+                builder.Append(FilterLanguage.NameOfTechnical(technical.Code));
                 break;
             case LagNode lag:
                 Write(builder, lag.Inner, 8);

@@ -6,11 +6,13 @@ import {
   fundCategoryQuestion,
   fundChangeText,
   fundCountText,
+  fundShareText,
   fundUnitPrice,
+  isAssetsView,
   type FundCategoryListCard as FundCategoryListCardData,
   type FundCategoryListRow,
 } from "@/lib/chat/fund-category-list";
-import { fundAmountText, persianCount } from "@/lib/format/fund-portfolio";
+import { fundAmountText, jalaliMonthLabel, persianCount } from "@/lib/format/fund-portfolio";
 import { toPersianNumerals } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +21,8 @@ import { cn } from "@/lib/utils";
  * button (no chat round trip), the other categories of the same family as chips that ask the next question, and a link
  * to the category's section of «راهنمای انواع صندوق‌ها». Nothing scrolls sideways: names truncate within the card
  * (360 px phones included). The answer picture shows the first page without buttons. No advice wording.
+ * Feature 209: in the assets view a summary bar gives the sum of the funds' latest Codal total assets, how many funds it
+ * covers and the report month; rows show each fund's total assets and share of the sum.
  */
 
 interface Props {
@@ -33,7 +37,12 @@ export function FundCategoryListCard({ data, onAsk }: Props) {
   const visible = data.rows.slice(0, picture ? data.pageSize : shown);
   const remaining = data.rows.length - visible.length;
   const ask = picture ? undefined : onAsk;
-  const title = `صندوق‌های ${data.categoryLabel}`;
+  const assets = isAssetsView(data) ? data.assets! : null;
+  const title = assets
+    ? `جمع دارایی صندوق‌های ${data.categoryLabel}`
+    : `صندوق‌های ${data.categoryLabel}`;
+  const newest = assets ? jalaliMonthLabel(assets.newestPeriodEndJalali) : "";
+  const oldest = assets ? jalaliMonthLabel(assets.oldestIncludedPeriodEndJalali) : "";
 
   return (
     <section
@@ -53,14 +62,40 @@ export function FundCategoryListCard({ data, onAsk }: Props) {
           className="text-[11px] leading-5 text-muted-foreground"
           data-testid="fund-category-dates"
         >
-          به ترتیب ارزش بازار واحدهای صندوق
-          {data.pricesAsOfJalali ? ` · قیمت‌ها: ${toPersianNumerals(data.pricesAsOfJalali)}` : ""}
+          {assets
+            ? `آخرین گزارش ماهانهٔ هر صندوق در کدال · ${oldest === newest ? newest : `${oldest} تا ${newest}`}`
+            : "به ترتیب ارزش بازار واحدهای صندوق"}
+          {!assets && data.pricesAsOfJalali
+            ? ` · قیمت‌ها: ${toPersianNumerals(data.pricesAsOfJalali)}`
+            : ""}
         </p>
       </header>
 
+      {assets && (
+        <div
+          className="flex min-w-0 items-end justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2"
+          data-testid="fund-category-assets"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] text-muted-foreground">جمع دارایی‌ها</p>
+            <p className="text-base font-semibold tabular-nums text-foreground font-fanum">
+              {fundAmountText(assets.totalAssets)}
+            </p>
+          </div>
+          <p className="shrink-0 text-[11px] tabular-nums text-muted-foreground font-fanum">
+            {persianCount(assets.includedCount)} از {fundCountText(assets.fundCount)}
+          </p>
+        </div>
+      )}
+
       <ol className="min-w-0 divide-y divide-hairline" data-testid="fund-category-rows">
         {visible.map((row, index) => (
-          <Row key={`${row.symbol ?? row.name}-${index}`} row={row} rank={index + 1} />
+          <Row
+            key={`${row.symbol ?? row.name}-${index}`}
+            row={row}
+            rank={index + 1}
+            assetsView={assets !== null}
+          />
         ))}
       </ol>
 
@@ -122,8 +157,47 @@ export function FundCategoryListCard({ data, onAsk }: Props) {
   );
 }
 
-function Row({ row, rank }: { row: FundCategoryListRow; rank: number }) {
+function Row({
+  row,
+  rank,
+  assetsView,
+}: {
+  row: FundCategoryListRow;
+  rank: number;
+  assetsView: boolean;
+}) {
   const change = row.changePercent;
+  if (assetsView)
+    return (
+      <li
+        className="flex min-w-0 items-center gap-2 py-1.5"
+        data-in-sum={row.inSum ? "true" : "false"}
+      >
+        <span className="w-6 shrink-0 text-center text-[11px] tabular-nums text-muted-foreground font-fanum">
+          {persianCount(rank)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-foreground">{row.symbol ?? row.name}</p>
+          {row.symbol && (
+            <p className="truncate text-[11px] text-muted-foreground" title={row.name}>
+              {row.name}
+            </p>
+          )}
+        </div>
+        <div className="shrink-0 text-end">
+          <p className="text-xs tabular-nums text-foreground font-fanum">
+            {row.totalAssets != null ? fundAmountText(row.totalAssets) : "—"}
+          </p>
+          <p className="text-[11px] tabular-nums text-muted-foreground font-fanum">
+            {row.inSum
+              ? `سهم از جمع ${fundShareText(row.shareOfSum)}`
+              : row.totalAssets != null
+                ? `خارج از جمع (گزارش ${jalaliMonthLabel(row.totalAssetsPeriodEndJalali)})`
+                : "خارج از جمع (گزارش ندارد)"}
+          </p>
+        </div>
+      </li>
+    );
   return (
     <li className="flex min-w-0 items-center gap-2 py-1.5">
       <span className="w-6 shrink-0 text-center text-[11px] tabular-nums text-muted-foreground font-fanum">

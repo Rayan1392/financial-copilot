@@ -7,7 +7,21 @@ using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
 namespace FinancialCopilot.Application.AI.Orchestration;
 
 /// <summary>What a technical screen question asks: its conditions and whether it is limited to the user's watchlist.</summary>
-public sealed record TechnicalScreenAsk(IReadOnlyList<TechnicalScreenCondition> Conditions, bool Watchlist);
+public sealed record TechnicalScreenAsk(
+    IReadOnlyList<TechnicalScreenCondition> Conditions,
+    bool Watchlist,
+    IReadOnlyList<ValuationRatioCondition>? Ratios = null)
+{
+    /// <summary>A list by P/E or P/S alone: no technical condition (owner 2026-12-15).</summary>
+    public bool IsValuationOnly => Conditions.Count == 0 && Ratios is { Count: > 0 };
+}
+
+/// <summary>«P/E زیر ۸», «P/S بالای ۲»: one ratio read from the stored valuation gauges.</summary>
+/// <param name="Metric">"PE_TTM" or "PS_TTM" (the scanner's codes).</param>
+public sealed record ValuationRatioCondition(string Metric, bool Below, decimal Level)
+{
+    public string TitleFa => $"{(Metric == "PE_TTM" ? "P/E" : "P/S")} {(Below ? "کمتر از" : "بیشتر از")} {TechnicalScreenIntentRules.PersianNumber(Level)}";
+}
 
 /// <summary>
 /// Feature 199 phase 1 G2: the fixed phrasings of a technical screen («سهم‌هایی که RSI زیر ۳۰ دارند», «نمادهای با تکنیکال
@@ -42,6 +56,16 @@ public static class TechnicalScreenIntentRules
         @"(زیر|کمتر از|کمتر|پایین|پایینتر از|بالای|بیشتر از|بیشتر|بالاتر از)\s*(\d{1,2}(?:\.\d+)?)",
         RegexOptions.CultureInvariant, RegexTimeout);
 
+    private const string Level = @"(?:زیر|کمتر از|کمتر|پایین|پایینتر از|بالای|بیشتر از|بیشتر|بالاتر از)\s*\d{1,2}(?:\.\d+)?";
+
+    /// <summary>
+    /// A bare RSI level with no list word («RSI زیر ۴۰», «rsi روزانه بالای ۷۰ و زیر ۹۰»): the whole message is the
+    /// condition, so it is a screen of the market, not a question about one symbol (owner 2026-12-15).
+    /// </summary>
+    private static readonly Regex BareRsi = new(
+        @"^\s*(?:rsi|ار اس ای|اراسای)\s*(?:(?:روزانه|هفتگی|daily|weekly)\s*)?" + Level + @"(?:\s*و\s*" + Level + @")?\s*[?؟.!]*\s*$",
+        RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex WindowPattern = new(@"(\d{1,2})\s*(?:روز|جلسه|هفته)(?!ه)", RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex PercentPattern = new(@"(\d{1,2}(?:\.\d+)?)\s*(?:درصد|%)", RegexOptions.CultureInvariant, RegexTimeout);
@@ -51,7 +75,7 @@ public static class TechnicalScreenIntentRules
         if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength)
             return null;
         var text = Fold(message);
-        if (!ListWords.Any(text.Contains))
+        if (!ListWords.Any(text.Contains) && !BareRsi.IsMatch(text))
             return null;
 
         var timeframes = Timeframes(text);
@@ -93,9 +117,11 @@ public static class TechnicalScreenIntentRules
 
         if (text.Contains("rsi") || text.Contains("ار اس ای") || text.Contains("اراسای"))
         {
-            if (RsiCondition(text) is not { } rsi)
+            var levels = RsiConditions(text);
+            if (levels.Count == 0)
                 return null;
-            Add(conditions, timeframes, frame => rsi with { Timeframe = frame });
+            foreach (var rsi in levels)
+                Add(conditions, timeframes, frame => rsi with { Timeframe = frame });
         }
         else if (text.Contains("اشباع فروش"))
             Add(conditions, timeframes, frame => new RsiCondition(frame, 30, Below: true));
@@ -113,11 +139,47 @@ public static class TechnicalScreenIntentRules
         if (Rating(text) is { } rating)
             Add(conditions, timeframes, frame => rating with { Timeframe = frame });
 
-        if (conditions.Count == 0 || conditions.Count > TechnicalScreenQuery.MaxConditions)
+        if (conditions.Count == 0)
+            return ValuationOnly(text, WatchlistWords.Any(text.Contains));
+        if (conditions.Count > TechnicalScreenQuery.MaxConditions)
             return null;
         var ask = new TechnicalScreenAsk(conditions, WatchlistWords.Any(text.Contains));
         return TechnicalScreenQuery.Validate(new TechnicalScreenRequest(ask.Conditions)) is null ? ask : null;
     }
+
+    private static readonly Regex RatioPattern = new(
+        @"(?<![a-z])(p\s*/?\s*e|p\s*/?\s*s|پی[\s\0]*ای|پی[\s\0]*اس)(?![a-z])\s*(?:سهم\s*)?(زیر|کمتر از|کمتر|پایین|پایینتر از|بالای|بیشتر از|بیشتر|بالاتر از|<|>)\s*(\d{1,4}(?:\.\d+)?)",
+        RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>
+    /// «سهم‌های با P/E زیر ۸» (and P/S): a list by valuation ratios alone. Null when anything else fundamental is left after
+    /// the ratios, so «P/E زیر ۸ و رشد فروش …» still goes to the general scanner.
+    /// </summary>
+    private static TechnicalScreenAsk? ValuationOnly(string text, bool watchlist)
+    {
+        var ratios = new List<ValuationRatioCondition>();
+        var rest = text;
+        foreach (Match match in RatioPattern.Matches(text))
+        {
+            var word = new string(match.Groups[1].Value.Where(character => !char.IsWhiteSpace(character) && character is not '/' and not '\0').ToArray());
+            var metric = word is "pe" or "پیای" ? "PE_TTM" : "PS_TTM";
+            var below = match.Groups[2].Value is "زیر" or "کمتر از" or "کمتر" or "پایین" or "پایینتر از" or "<";
+            ratios.Add(new ValuationRatioCondition(metric, below, decimal.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture)));
+            rest = rest.Replace(match.Value, " ");
+        }
+
+        if (ratios.Count is 0 or > 4 || FundamentalPattern.IsMatch(rest))
+            return null;
+        return new TechnicalScreenAsk([], watchlist, ratios);
+    }
+
+    public static string PersianNumber(decimal value) =>
+        string.Concat(value.ToString("0.##", CultureInfo.InvariantCulture).Select(character => character switch
+        {
+            >= '0' and <= '9' => (char)('۰' + (character - '0')),
+            '.' => '٫',
+            _ => character
+        }));
 
     private static void Add(
         List<TechnicalScreenCondition> conditions, IReadOnlyList<TechnicalTimeframe> timeframes,
@@ -142,20 +204,36 @@ public static class TechnicalScreenIntentRules
         return TechnicalScreenAverages.IsKnown(average) ? average : null;
     }
 
-    private static RsiCondition? RsiCondition(string text)
+    /// <summary>
+    /// The RSI levels read after the RSI word: one («RSI زیر ۳۰») or a range («RSI بالای ۷۰ و زیر ۹۰», owner 2026-12-15).
+    /// A second level is read only when no fundamental word stands between them, so «RSI زیر ۳۰ و P/E زیر ۸» keeps 30.
+    /// </summary>
+    private static IReadOnlyList<RsiCondition> RsiConditions(string text)
     {
-        // Read the level after the RSI word, so «P/E زیر ۱۰ و RSI زیر ۳۰» reads 30, not the P/E threshold.
+        var levels = new List<RsiCondition>();
         var at = RsiWordIndex(text);
-        if (at >= 0 && RsiNumber.Match(text, at) is { Success: true } match)
+        if (at >= 0)
         {
-            var level = double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
-            var below = match.Groups[1].Value is "زیر" or "کمتر از" or "کمتر" or "پایین" or "پایینتر از";
-            return new RsiCondition(TechnicalTimeframe.Daily, level, below);
+            var from = at;
+            for (var match = RsiNumber.Match(text, at); match.Success && levels.Count < 2; match = match.NextMatch())
+            {
+                if (levels.Count > 0 && FundamentalPattern.IsMatch(text[from..match.Index]))
+                    break;
+                var level = double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+                var below = match.Groups[1].Value is "زیر" or "کمتر از" or "کمتر" or "پایین" or "پایینتر از";
+                if (levels.Count == 1 && levels[0].Below == below)
+                    break;
+                levels.Add(new RsiCondition(TechnicalTimeframe.Daily, level, below));
+                from = match.Index + match.Length;
+            }
+
+            if (levels.Count > 0)
+                return levels;
         }
 
-        if (text.Contains("اشباع فروش")) return new RsiCondition(TechnicalTimeframe.Daily, 30, Below: true);
-        if (text.Contains("اشباع خرید")) return new RsiCondition(TechnicalTimeframe.Daily, 70, Below: false);
-        return null;
+        if (text.Contains("اشباع فروش")) return [new RsiCondition(TechnicalTimeframe.Daily, 30, Below: true)];
+        if (text.Contains("اشباع خرید")) return [new RsiCondition(TechnicalTimeframe.Daily, 70, Below: false)];
+        return [];
     }
 
     private static int RsiWordIndex(string text)
@@ -174,6 +252,12 @@ public static class TechnicalScreenIntentRules
         @"|حاشیه\s*سود|بازده\s*(?:حقوق|دارایی|سرمایه)|رشد\s*(?:فروش|سود|درآمد)|فروش\s*(?:ماهانه|ماه|فصلی|سالانه)" +
         @"|ارزش\s*(?:بازار|دفتری)|مارکت\s*کپ|نسبت\s*(?:جاری|بدهی|سریع)|بدهی|درآمد\s*عملیاتی|تقسیم\s*سود",
         RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex OrWord = new(@"(?:^|[\s«(،,])(?:یا|or)(?=$|[\s»),،])", RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>Whether conditions are joined by «یا» (or): the screen only intersects them (owner test 2026-12-15).</summary>
+    public static bool HasOr(string? message) =>
+        !string.IsNullOrWhiteSpace(message) && message.Length <= MaxMessageLength && OrWord.IsMatch(Fold(message));
 
     /// <summary>Whether a technical screen question also names a fundamental, valuation or Codal condition.</summary>
     public static bool HasFundamentalPart(string? message) =>

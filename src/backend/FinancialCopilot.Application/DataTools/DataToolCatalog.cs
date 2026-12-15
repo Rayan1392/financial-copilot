@@ -1,3 +1,4 @@
+using FinancialCopilot.Domain.Financial.Metrics;
 using FinancialCopilot.Domain.Financial.MarketFilters;
 
 namespace FinancialCopilot.Application.DataTools;
@@ -134,6 +135,14 @@ public sealed record FilterExample(string Question, string Expression);
 /// <summary>The <c>describe_filter_language</c> Data Tool (also served as the MCP resource <c>sapio://filter-language</c>).</summary>
 public sealed class DescribeFilterLanguageTool(DataToolsOptions options)
 {
+    // One list: names from FilterLanguage.TechnicalFields, meaning and unit from the TA_* registry (F199 F1).
+    private static IEnumerable<KeyValuePair<string, string>> TechnicalFieldDescriptions() =>
+        FilterLanguage.TechnicalFields
+            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => TechnicalMetricCatalog.Find(pair.Value) is { } entry
+                ? new KeyValuePair<string, string>(pair.Key, $"{entry.NameEn} «{entry.NameFa}», {entry.Unit.DisplayLabel} (technical snapshot, lag only)")
+                : new KeyValuePair<string, string>(pair.Key, "technical snapshot value (lag only)"));
+
     public FilterLanguageReference Execute()
     {
         var limits = options.Limits;
@@ -151,7 +160,7 @@ public sealed class DescribeFilterLanguageTool(DataToolsOptions options)
                 ["volume"] = "number of shares traded",
                 ["value"] = "traded value «ارزش معاملات», rials",
                 ["trades"] = "number of trades"
-            },
+            }.Concat(TechnicalFieldDescriptions()).ToDictionary(StringComparer.Ordinal),
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["avg(x, n)"] = "mean of x over the n trading days BEFORE the evaluated day (today excluded)",
@@ -182,7 +191,9 @@ public sealed class DescribeFilterLanguageTool(DataToolsOptions options)
                 "Without asOf, the latest trading day with stored end-of-day data is used; the answer always says which day and why.",
                 "asOf.sessionState is today's Tehran session at the time of the call, not the state of the as-of day; asOf.tradingDateFinal says whether the as-of day's bars are final.",
                 "'price', 'change' and 'pct' are refused as ambiguous: choose close/last or close_pct/last_pct.",
-                "Numbers: 5e9, 5_000_000_000 and Persian digits are accepted. Money is rials; 5 billion rials = 500 million tomans."
+                "Numbers: 5e9, 5_000_000_000 and Persian digits are accepted. Money is rials; 5 billion rials = 500 million tomans.",
+                "ta.* fields are Sapio's stored technical snapshots (close basis, adjusted for capital increases and dividends): a daily field is that market day's value, a *_w field is the newest weekly value on or before it. They allow a lag such as ta.rsi14[1] but not avg/sum/min/max/std/median/count yet. A symbol without an eligible snapshot that day is unknown (excluded), never 0.",
+                "Gauge fields ta.rating_* run from -1 (strong sell) to +1 (strong buy); a gauge without enough indicators has no value."
             ],
             [
                 new("حجم بیش از دو برابر میانگین ۲۰ روزه، دیروز بیش از ۱٪ رشد، امروز مثبت، ارزش بالای ۵ میلیارد ریال",
@@ -191,7 +202,8 @@ public sealed class DescribeFilterLanguageTool(DataToolsOptions options)
                     "count(close_pct > 0, 3) == 3 and value > 1e10"),
                 new("سقف ۲۰ روزه شکسته شده (قیمت پایانی)", "close > max(high, 20)"),
                 new("ارزش معاملات امروز سه برابر میانگین ۵ روز قبل", "value > 3*avg(value, 5)"),
-                new("نوسان روزانه بیش از ۵٪", "(high - low) / yclose * 100 > 5")
+                new("نوسان روزانه بیش از ۵٪", "(high - low) / yclose * 100 > 5"),
+                new("RSI از زیر ۳۰ به بالای ۳۰ برگشته و حجم بالای میانگین ۲۰ روزه", "ta.rsi14[1] < 30 and ta.rsi14 >= 30 and volume > avg(volume, 20)")
             ],
             MarketUniversePolicy.Codes.Keys.ToList(),
             new MoneyUnits());

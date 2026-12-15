@@ -77,26 +77,53 @@ public sealed record TechnicalOverviewLevel(string Name, double Value);
 public sealed record TechnicalOverviewCrossing(
     string SignalType, string Timeframe, string Direction, DateOnly OccurredOn, DateOnly? ConfirmedOn, string State, double DistancePercent);
 
-/// <param name="Code">ineligible, halt, low-coverage, degraded-votes, joined-history, stale.</param>
+/// <param name="Code">index, ineligible, halt, low-coverage, degraded-votes, joined-history, stale.</param>
 public sealed record TechnicalOverviewNote(string Code, string TextFa);
 
 /// <summary>One instrument found for a symbol: the code whose snapshots are read.</summary>
-public sealed record TechnicalInstrumentRef(long InsCode, string Symbol, string Name);
+/// <param name="IsIndex">A market index (change "index gauges"): no volume, no open, no live quote.</param>
+public sealed record TechnicalInstrumentRef(long InsCode, string Symbol, string Name, bool IsIndex = false);
+
+/// <summary>
+/// Feature 199 change "index gauges": an index named in a question. A total index is known by its ISINs (in order of
+/// preference); an industry index by the words the user typed, matched against the industry names of the index codes.
+/// </summary>
+/// <param name="Text">The canonical question text («شاخص کل», «شاخص خودرو»); it travels in the symbol slot.</param>
+public sealed record TechnicalIndexName(string Text, string DisplayFa, IReadOnlyList<string> Isins, string? IndustryText)
+{
+    public static readonly TechnicalIndexName Total = new("شاخص کل", "شاخص کل", ["IRX6XTPI0006"], null);
+    public static readonly TechnicalIndexName TotalEqualWeight = new("شاخص کل هم وزن", "شاخص کل (هم‌وزن)", ["IRX6XTPI0026"], null);
+    public static readonly TechnicalIndexName Farabourse = new("شاخص فرابورس", "شاخص کل فرابورس", ["IRX6XOCI0006", "IRXZXOCI0006"], null);
+    public static readonly TechnicalIndexName Price = new("شاخص قیمت", "شاخص قیمت", ["IRXYXTPI0006"], null);
+    public static readonly TechnicalIndexName PriceEqualWeight = new("شاخص قیمت هم وزن", "شاخص قیمت (هم‌وزن)", ["IRXYXTPI0026"], null);
+
+    public static TechnicalIndexName Industry(string words) => new("شاخص " + words, "شاخص " + words, [], words);
+}
 
 /// <summary>Port: the analysed instrument of a typed symbol (Persian or Arabic letters), preferring one with snapshots.</summary>
 public interface ITechnicalInstrumentLookup
 {
     Task<TechnicalInstrumentRef?> FindAsync(string symbol, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Change "index gauges": the index codes an index name matches; one for a total index or an exact industry name,
+    /// several when the industry words match more than one index (the caller asks which), none when unknown.
+    /// </summary>
+    Task<IReadOnlyList<TechnicalInstrumentRef>> FindIndexAsync(TechnicalIndexName name, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<TechnicalInstrumentRef>>([]);
 }
 
 public enum TechnicalOverviewStatus
 {
     Ready,
     UnknownSymbol,
-    NoSnapshot
+    NoSnapshot,
+    /// <summary>Change "index gauges": the industry words match several indices; <see cref="TechnicalOverviewResult.Candidates"/>.</summary>
+    AmbiguousIndex
 }
 
-public sealed record TechnicalOverviewResult(TechnicalOverviewStatus Status, TechnicalOverviewCard? Card, string Symbol);
+public sealed record TechnicalOverviewResult(
+    TechnicalOverviewStatus Status, TechnicalOverviewCard? Card, string Symbol, IReadOnlyList<string>? Candidates = null);
 
 /// <summary>Feature 199 phase 1 D1 use case: reads stored rows only (user-story rule 4); never computes indicators.</summary>
 public sealed class TechnicalOverviewQuery(
@@ -120,7 +147,23 @@ public sealed class TechnicalOverviewQuery(
         var instrument = await instruments.FindAsync(symbol, cancellationToken);
         if (instrument is null)
             return new(TechnicalOverviewStatus.UnknownSymbol, null, symbol);
+        return await ForInstrumentAsync(instrument, cancellationToken);
+    }
 
+    /// <summary>Change "index gauges": the card of a named index; several matches ask which, none is unknown.</summary>
+    public async Task<TechnicalOverviewResult> GetIndexAsync(TechnicalIndexName name, CancellationToken cancellationToken)
+    {
+        var found = await instruments.FindIndexAsync(name, cancellationToken);
+        return found.Count switch
+        {
+            0 => new(TechnicalOverviewStatus.UnknownSymbol, null, name.DisplayFa),
+            1 => await ForInstrumentAsync(found[0], cancellationToken),
+            _ => new(TechnicalOverviewStatus.AmbiguousIndex, null, name.DisplayFa, found.Select(item => item.Symbol).ToList())
+        };
+    }
+
+    private async Task<TechnicalOverviewResult> ForInstrumentAsync(TechnicalInstrumentRef instrument, CancellationToken cancellationToken)
+    {
         var rows = await snapshots.ListCurrentAsync(instrument.InsCode, 10, cancellationToken);
         if (Newest(rows, TechnicalTimeframe.Daily) is not { } daily)
             return new(TechnicalOverviewStatus.NoSnapshot, null, instrument.Symbol);
@@ -130,7 +173,10 @@ public sealed class TechnicalOverviewQuery(
         var since = daily.Row.TradingDate.AddDays(-RecentCrossingDays);
         var signals = await snapshots.ListSignalsAsync(instrument.InsCode, since, cancellationToken);
         var card = Build(instrument, daily, weekly, lastBars, signals, HistoricalToday());
-        return new(TechnicalOverviewStatus.Ready, card with { LivePrice = await LiveAsync(card, cancellationToken) }, instrument.Symbol);
+        // An index has no live quote in the quote resolver (it knows shares and funds).
+        return instrument.IsIndex
+            ? new(TechnicalOverviewStatus.Ready, card, instrument.Symbol)
+            : new(TechnicalOverviewStatus.Ready, card with { LivePrice = await LiveAsync(card, cancellationToken) }, instrument.Symbol);
     }
 
     /// <summary>The live quote when it is newer than the card's day or differs from its close; null on any failure.</summary>
@@ -216,7 +262,7 @@ public sealed class TechnicalOverviewQuery(
                     signal.SignalType, signal.Timeframe.ToString(), signal.Direction.ToString(), signal.OccurredOn, signal.ConfirmedOn,
                     signal.Failed ? "Failed" : signal.ConfirmedOn is null ? "Pending" : "Confirmed", Math.Round(signal.DistancePercent, 2)))
                 .ToList(),
-            Notes(daily, timeframes, today),
+            Notes(instrument, daily, timeframes, today),
             daily.Row.Eligible,
             daily.Row.HaltMarketDays,
             daily.Row.AlgorithmVersion,
@@ -279,13 +325,19 @@ public sealed class TechnicalOverviewQuery(
         return new TechnicalOverviewPivotSet(levels.Kind.ToString(), levels.Period.ToString(), levels.BasedOnFrom, levels.BasedOnTo, list);
     }
 
+    public const string IndexNoteFa =
+        "این یک شاخص است: شاخص حجم معاملات و قیمت باز شدن ندارد، پس نشانگرهای حجمی (MFI، OBV و حجم نسبی) برای آن محاسبه نمی‌شوند و در رأی‌ها نیستند.";
+
     private static IReadOnlyList<TechnicalOverviewNote> Notes(
+        TechnicalInstrumentRef instrument,
         (StoredTechnicalSnapshotView Row, TechnicalSnapshotPayload Payload) daily,
         IReadOnlyList<TechnicalOverviewTimeframe> timeframes,
         DateOnly today)
     {
         var notes = new List<TechnicalOverviewNote>();
         var row = daily.Row;
+        if (instrument.IsIndex)
+            notes.Add(new("index", IndexNoteFa));
         if (!row.Eligible)
             notes.Add(new("ineligible",
                 "این نماد در روزهای اخیر کم معامله شده است؛ نتیجه برای آگاهی نشان داده می‌شود و در فیلترها نمی‌آید."));

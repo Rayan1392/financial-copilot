@@ -60,10 +60,16 @@ public interface IFollowUpSuggestionPipeline
 /// </remarks>
 public sealed class FollowUpSuggestionPipeline(
     IEnumerable<IFollowUpSuggestionProvider> providers,
-    ReportInterpretationFollowUp? reportInterpretation = null) : IFollowUpSuggestionPipeline
+    ReportInterpretationFollowUp? reportInterpretation = null,
+    ImeProductPriceFollowUps? imeProductPrices = null) : IFollowUpSuggestionPipeline
 {
     /// <summary>The most follow-ups one answer presents, on the web and in Telegram (owner, 2026-11-16).</summary>
     public const int MaximumPresentedActions = 5;
+
+    /// <summary>
+    /// With the IME price follow-ups appended after the answer's own (Feature 208, owner card 2026-12-15): at most 8.
+    /// </summary>
+    public const int MaximumPresentedActionsWithImePrices = 8;
 
     private readonly IReadOnlyList<IFollowUpSuggestionProvider> _providers = providers.OrderBy(provider => provider.Order).ToArray();
 
@@ -75,10 +81,27 @@ public sealed class FollowUpSuggestionPipeline(
         foreach (var provider in _providers)
         {
             if (provider.CanHandle(context))
-                return new FollowUpSuggestionResult(WithInterpretationFirst(context, await provider.BuildAsync(context, cancellationToken)), true);
+            {
+                var actions = WithInterpretationFirst(context, await provider.BuildAsync(context, cancellationToken));
+                return new FollowUpSuggestionResult(await WithImePricesAsync(context, actions, cancellationToken), true);
+            }
         }
 
         return FollowUpSuggestionResult.NotApplied;
+    }
+
+    /// <summary>The IME product price suggestions go after the answer's own, never in place of them.</summary>
+    private async Task<IReadOnlyCollection<SuggestedAction>> WithImePricesAsync(
+        FollowUpSuggestionContext context, IReadOnlyCollection<SuggestedAction> actions, CancellationToken cancellationToken)
+    {
+        if (imeProductPrices is null || !ImeProductPriceFollowUps.Applies(context)) return actions;
+        var ime = await imeProductPrices.BuildAsync(context, cancellationToken);
+        if (ime.Count == 0) return actions;
+        var texts = actions.Select(action => action.Message).ToHashSet(StringComparer.Ordinal);
+        return actions
+            .Concat(ime.Where(action => texts.Add(action.Message)))
+            .Take(MaximumPresentedActionsWithImePrices)
+            .ToArray();
     }
 
     private IReadOnlyCollection<SuggestedAction> WithInterpretationFirst(

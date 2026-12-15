@@ -323,11 +323,21 @@ export async function getBandSampling(): Promise<BandSamplingStatus | null> {
   }
 }
 
-export function startBandSampling(): Promise<unknown> {
+/** ETF band groups (owner 2026-12-15): leveraged, equity and commodity funds of the IRT1 and IRT3 markets. */
+export const FUND_BAND_GROUPS = [
+  "IRT1:LEV",
+  "IRT1:EQ",
+  "IRT1:COM",
+  "IRT3:LEV",
+  "IRT3:EQ",
+  "IRT3:COM",
+] as const;
+
+export function startBandSampling(markets?: readonly string[]): Promise<unknown> {
   return financialCopilotApi(`${base}/band-sampling`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
+    body: JSON.stringify(markets ? { markets } : {}),
   });
 }
 
@@ -386,8 +396,12 @@ export function listSnapshotRuns(): Promise<{ running: boolean; runs: TechnicalS
 }
 
 /** `historyDays` > 0 also builds the daily snapshots of that many earlier trading days (Feature 199 C2 history). */
-export function startSnapshotRun(historyDays = 0): Promise<unknown> {
-  const query = historyDays > 0 ? `?historyDays=${historyDays}` : "";
+/** `refresh` re-reads the TSETMC daily trades and rebuilds every analysed symbol's bars before its snapshots. */
+export function startSnapshotRun(historyDays = 0, refresh = false): Promise<unknown> {
+  const params = new URLSearchParams();
+  if (historyDays > 0) params.set("historyDays", String(historyDays));
+  if (refresh) params.set("refresh", "true");
+  const query = params.size > 0 ? `?${params.toString()}` : "";
   return financialCopilotApi(`${base}/snapshots/run${query}`, { method: "POST" });
 }
 

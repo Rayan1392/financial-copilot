@@ -6,6 +6,8 @@ import { FundHoldersCard } from "@/components/app/fund-holders-card";
 import { FundPortfolioCard } from "@/components/app/fund-portfolio-card";
 import { GreenValuationRankingCard } from "@/components/app/green-valuation-ranking-card";
 import { GreenValueBuyersCard } from "@/components/app/green-value-buyers-card";
+import { ImeProductPriceCard } from "@/components/app/ime-product-price-card";
+import { ImeSalesPreviewCard } from "@/components/app/ime-sales-preview-card";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
 import { TechnicalOverviewCard } from "@/components/app/technical-overview-card";
@@ -15,6 +17,8 @@ import {
   fundPortfolioImageFileName,
   greenValuationRankingImageFileName,
   greenValueBuyersImageFileName,
+  imeProductPriceImageFileName,
+  imeSalesPreviewImageFileName,
   shareholderHoldingsImageFileName,
   technicalOverviewImageFileName,
 } from "@/lib/chat/answer-image";
@@ -36,6 +40,8 @@ import type {
   MajorShareholdersWindow,
 } from "@/lib/chat/major-shareholders";
 import type { ShareholderHoldingsCard as ShareholderHoldingsData } from "@/lib/chat/shareholder-holdings";
+import type { ImeProductPriceCard as ImeProductPriceData } from "@/lib/chat/ime-product-price";
+import type { ImeSalesPreviewCard as ImeSalesPreviewData } from "@/lib/chat/ime-sales-preview";
 import type { AnswerImageSource } from "@/lib/chat/use-answer-image";
 
 /** The phone layout every card picture uses. */
@@ -129,5 +135,26 @@ export function technicalOverviewPicture(card: TechnicalOverviewData): AnswerIma
     content: <TechnicalOverviewCard data={card} picture />,
     width: CARD_PICTURE_WIDTH,
     fileName: technicalOverviewImageFileName(card.symbol, shamsiDate(card.tradingDate)),
+  };
+}
+
+/** Feature 205 Slice C: the commodity-exchange month card as it is on screen. */
+export function imeSalesPreviewPicture(card: ImeSalesPreviewData): AnswerImageSource {
+  return {
+    content: <ImeSalesPreviewCard data={card} />,
+    width: CARD_PICTURE_WIDTH,
+    fileName: imeSalesPreviewImageFileName(card.symbol, card.monthLabelFa),
+  };
+}
+
+/** Feature 208 Slice B: the product price card (fixed-width chart) or the product list, without buttons. */
+export function imeProductPricePicture(card: ImeProductPriceData): AnswerImageSource {
+  return {
+    content: <ImeProductPriceCard data={card} />,
+    width: CARD_PICTURE_WIDTH,
+    fileName: imeProductPriceImageFileName(
+      card.symbol,
+      card.mode === "Trend" ? card.productLabel : null,
+    ),
   };
 }

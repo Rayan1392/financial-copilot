@@ -1807,11 +1807,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFollowUpSuggestionProvider, SingleSymbolFollowUpProvider>();
         // Feature 162 change «report-interpretation-suggestion»: the interpretation suggestion exists only while Report
         // Discussion is on. IOptions resolves to the unbound default (Enabled = false) outside V2 mode.
+        // Feature 208 «ime-price-follow-ups»: registered with the V2 capabilities; absent outside V2 mode.
         services.AddScoped<IFollowUpSuggestionPipeline>(provider => new FollowUpSuggestionPipeline(
             provider.GetServices<IFollowUpSuggestionProvider>(),
             new ReportInterpretationFollowUp(provider
                 .GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Application.AI.ReportDiscussion.ReportDiscussionOptions>>()
-                .Value.Enabled)));
+                .Value.Enabled),
+            provider.GetService<ImeProductPriceFollowUps>()));
         // Spec 112 — provider-neutral feed over persisted monthly reports and financial statements.
         services.AddScoped<ICompanyDisclosureFeedRepository, CompanyDisclosureFeedRepository>();
         services.AddSingleton<CompanyDisclosureFeedCache>();
@@ -2326,7 +2328,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.ITechnicalScreenReader,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalScreenReader>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenQuery>();
+        // Change "index gauges": the index card and the radar's total-index line; off by default.
+        services.AddSingleton(new FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalIndexOverviewSettings(
+            configuration.GetValue<bool>("TechnicalAnalysis:OverviewEnabled") &&
+            configuration.GetValue<bool>("TechnicalAnalysis:IndexOverviewEnabled")));
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalMarketRadarQuery>();
+        // Feature 199 slice F4 — TA_* metrics of the general scanner, read from the same stored snapshots.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalMetricSource>();
+        services.AddScoped<FinancialCopilot.Application.Scanner.ScannerSignalEvaluator>();
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>

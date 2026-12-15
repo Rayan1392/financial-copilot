@@ -49,7 +49,11 @@ public sealed record ScannerTableRow(
     /// </summary>
     string? SourceProvider = null,
     string? ExternalCompanyId = null,
-    SalesGrowthRowMetadata? SalesGrowthMetadata = null);
+    SalesGrowthRowMetadata? SalesGrowthMetadata = null,
+    /// <summary>Feature 204 phase 3 / F199 F3: explain-why of each expression condition; null when the plan has none.</summary>
+    IReadOnlyList<ScannerExpressionExplanation>? ExpressionExplanations = null,
+    /// <summary>F199 F2: one Persian line per crossing condition (which crossing, when, confirmed or not); null when none.</summary>
+    IReadOnlyList<string>? SignalExplanations = null);
 
 public sealed record SalesGrowthRowMetadata(
     DateOnly CurrentPeriod,
@@ -122,10 +126,13 @@ public sealed record ScannerExecutionRequest(
     string? QueryText = null,
     ScannerUniverseScope? Universe = null);
 
+// Symbols (F199 F5): optional symbol scope, e.g. the user's watchlist (033); Persian or Arabic letters; matched against
+// the company's ticker, TSE symbol and company symbol.
 public sealed record ScannerUniverseScope(
     string? IndustryCode = null,
     string? InstrumentClass = null,
-    int MaximumSymbols = 5_000);
+    int MaximumSymbols = 5_000,
+    IReadOnlyCollection<string>? Symbols = null);
 
 public interface IScannerExecutionService
 {

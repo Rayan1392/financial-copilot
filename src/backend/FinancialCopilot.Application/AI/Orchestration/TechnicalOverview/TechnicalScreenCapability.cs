@@ -1,3 +1,5 @@
+using FinancialCopilot.Domain.Financial.Metrics;
+using FinancialCopilot.Application.FinancialData.GreenValueBuyers;
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.FinancialData.FollowedSymbols;
 using System.Globalization;
@@ -15,6 +17,8 @@ public static class TechnicalScreenCapability
     public const string EmptyWatchlistReasonCode = "technical_screen_empty_watchlist";
     public const string NotUnderstoodReasonCode = "technical_screen_not_understood";
     public const string FundamentalNotUnderstoodReasonCode = "technical_screen_fundamental_not_understood";
+    public const string OrNotSupportedReasonCode = "technical_screen_or_not_supported";
+    public const string ValuationUnavailableReasonCode = "technical_screen_valuation_unavailable";
 
     /// <summary>
     /// Feature 199 phase 1 G2: the interpretation of a fixed technical screen phrasing. The dialogue gate builds it only
@@ -53,8 +57,23 @@ public sealed class TechnicalScreenCapabilityExecutor(
     IGetMyFollowedSymbolsUseCase followedSymbols,
     IScannerQueryParser? scannerParser = null,
     IScannerExecutionService? scannerExecution = null,
-    TimeProvider? timeProvider = null) : IConversationalCapabilityExecutor
+    TimeProvider? timeProvider = null,
+    IGreenValuationSourceReader? valuationRatios = null) : IConversationalCapabilityExecutor
 {
+    /// <summary>
+    /// P/E and P/S come from the stored valuation gauges (Feature 148), not from the scanner's derived metrics, which hold
+    /// no P/E rows in production (2026-12-15: every «P/E زیر X» combined screen came back empty).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, Func<GreenValuationSourceRow, decimal?>> GaugeRatios =
+        new Dictionary<string, Func<GreenValuationSourceRow, decimal?>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["PE_TTM"] = row => row.PeToday,
+            ["PS_TTM"] = row => row.PsToday
+        };
+
+    public const string OrNotSupportedFa =
+        "فیلتر ترکیبی فعلاً فقط شرط‌های «و» را می‌خواند، نه «یا». هر بخش را جدا بپرسید؛ مثلاً «سهم‌های با P/E زیر ۸ و RSI زیر ۳۰» و بعد «سهم‌های با رشد فروش ماهانه بالای میانگین ۲۰۰ روزه».";
+
     /// <summary>Pages of 100 read from the general scanner for a combined screen (at most 1,000 symbols).</summary>
     public const int MaxFundamentalPages = 10;
 
@@ -77,6 +96,8 @@ public sealed class TechnicalScreenCapabilityExecutor(
     {
         if (TechnicalScreenIntentRules.TryMatch(frame.Interpretation.OriginalText) is not { } ask)
             return Text(frame, TechnicalScreenCapability.NotUnderstoodReasonCode, NotUnderstoodFa);
+        if (TechnicalScreenIntentRules.HasOr(frame.Interpretation.OriginalText))
+            return Text(frame, TechnicalScreenCapability.OrNotSupportedReasonCode, OrNotSupportedFa);
 
         IReadOnlyCollection<string>? symbols = null;
         if (ask.Watchlist)
@@ -88,6 +109,9 @@ public sealed class TechnicalScreenCapabilityExecutor(
             if (symbols.Count == 0)
                 return Text(frame, TechnicalScreenCapability.EmptyWatchlistReasonCode, EmptyWatchlistFa);
         }
+
+        if (ask.IsValuationOnly)
+            return await ValuationListAsync(frame, ask, symbols, cancellationToken);
 
         IReadOnlyList<string>? fundamental = null;
         if (scannerParser is not null && scannerExecution is not null &&
@@ -121,6 +145,56 @@ public sealed class TechnicalScreenCapabilityExecutor(
         };
     }
 
+    public const string ValuationUnavailableFa =
+        "دادهٔ P/E و P/S برای فهرست‌کردن سهم‌ها الان در دسترس نیست؛ کمی بعد دوباره بپرسید.";
+
+    /// <summary>
+    /// «سهم‌های با P/E زیر ۸» (owner 2026-12-15): the shares whose stored valuation gauge passes every ratio, listed with
+    /// their ratio and technical summary. Only positive ratios pass (a loss-making share has no meaningful P/E). Two credits
+    /// for a list; an empty list is free.
+    /// </summary>
+    private async Task<CapabilityExecutionResult> ValuationListAsync(
+        ValidatedQueryFrame frame, TechnicalScreenAsk ask, IReadOnlyCollection<string>? watchlist, CancellationToken cancellationToken)
+    {
+        if (valuationRatios is null)
+            return Text(frame, TechnicalScreenCapability.ValuationUnavailableReasonCode, ValuationUnavailableFa);
+        var set = await valuationRatios.ReadAsync(cancellationToken);
+        var notes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var row in set.Rows)
+        {
+            var values = new List<string>();
+            var passes = true;
+            foreach (var ratio in ask.Ratios!)
+            {
+                if (GaugeRatios[ratio.Metric](row) is not decimal value || value <= 0m ||
+                    !(ratio.Below ? value < ratio.Level : value > ratio.Level))
+                {
+                    passes = false;
+                    break;
+                }
+
+                values.Add($"{(ratio.Metric == "PE_TTM" ? "P/E" : "P/S")} {TechnicalScreenIntentRules.PersianNumber(Math.Round(value, 1))}");
+            }
+
+            if (passes)
+                notes[TechnicalScreenTitles.PersianLetters(row.Ticker)] = string.Join(" · ", values);
+        }
+
+        var lines = ask.Ratios!.Select(ratio => ratio.TitleFa).ToList();
+        IReadOnlyCollection<string> scope = watchlist is null
+            ? notes.Keys.ToList()
+            : watchlist.Where(symbol => notes.ContainsKey(TechnicalScreenTitles.PersianLetters(symbol))).ToList();
+        if (scope.Count == 0)
+            scope = ["\u0000"]; // no share passed: an empty (free) list with its date and conditions
+        var result = await query.ExecuteAsync(new TechnicalScreenRequest([], scope, SymbolNotes: notes), cancellationToken);
+        return result.Status switch
+        {
+            TechnicalScreenStatus.Ready => Success(frame, TechnicalScreenCard.From(result, ask.Watchlist, lines)),
+            TechnicalScreenStatus.NoSnapshots => Text(frame, TechnicalScreenCapability.NoSnapshotReasonCode, NoSnapshotFa),
+            _ => Text(frame, TechnicalScreenCapability.NotUnderstoodReasonCode, NotUnderstoodFa)
+        };
+    }
+
     private sealed record FundamentalPart(
         IReadOnlyList<string>? Conditions, IReadOnlySet<string>? Symbols, CapabilityExecutionResult? Failure);
 
@@ -139,15 +213,39 @@ public sealed class TechnicalScreenCapabilityExecutor(
         var unknown = parsed.Plan.ClarificationItems
             .Where(item => !TechnicalScreenIntentRules.IsTechnicalTerm(item.UserTerminology))
             .ToList();
-        if (!parsed.Succeeded || unknown.Count > 0 || (parsed.Plan.Conditions.Count == 0 && parsed.Plan.SalesGrowth is null))
+        // F1: the scanner may now read TA_* metrics too; the technical part stays with the technical screen's own rules.
+        var fundamentalConditions = parsed.Plan.Conditions
+            .Where(condition => !TechnicalMetricCatalog.IsTechnical(condition.MetricReference.MetricCode.Value))
+            .ToList();
+        if (!parsed.Succeeded || unknown.Count > 0 || (fundamentalConditions.Count == 0 && parsed.Plan.SalesGrowth is null))
             return new(null, null, Text(frame, TechnicalScreenCapability.FundamentalNotUnderstoodReasonCode, FundamentalNotUnderstoodFa));
 
         var plan = parsed.Plan with
         {
+            Conditions = fundamentalConditions,
             ClarificationRequired = false,
             ClarificationMessage = null,
             ClarificationItems = []
         };
+        var lines = FundamentalConditionText.Lines(plan);
+        var ratioConditions = valuationRatios is null
+            ? []
+            : plan.Conditions.Where(condition => GaugeRatios.ContainsKey(condition.MetricReference.MetricCode.Value)).ToList();
+        HashSet<string>? byRatio = null;
+        if (ratioConditions.Count > 0)
+        {
+            var set = await valuationRatios!.ReadAsync(cancellationToken);
+            byRatio = set.Rows
+                .Where(row => ratioConditions.All(condition =>
+                    GaugeRatios[condition.MetricReference.MetricCode.Value](row) is decimal value && value > 0m &&
+                    Passes(value, condition.Operator, condition.Threshold)))
+                .Select(row => TechnicalScreenTitles.PersianLetters(row.Ticker))
+                .ToHashSet(StringComparer.Ordinal);
+            plan = plan with { Conditions = plan.Conditions.Except(ratioConditions).ToList() };
+            if (plan.Conditions.Count == 0 && plan.SalesGrowth is null)
+                return new(lines, byRatio, null);
+        }
+
         var passed = new HashSet<string>(StringComparer.Ordinal);
         for (var page = 1; page <= MaxFundamentalPages; page++)
         {
@@ -166,8 +264,21 @@ public sealed class TechnicalScreenCapabilityExecutor(
                 break;
         }
 
-        return new(FundamentalConditionText.Lines(plan), passed, null);
+        if (byRatio is not null)
+            passed.IntersectWith(byRatio);
+        return new(lines, passed, null);
     }
+
+    /// <summary>A loss-making share has no meaningful P/E, so only a positive ratio can pass (callers check that).</summary>
+    private static bool Passes(decimal value, ConditionOperator op, decimal threshold) => op switch
+    {
+        ConditionOperator.GreaterThan => value > threshold,
+        ConditionOperator.GreaterThanOrEqual => value >= threshold,
+        ConditionOperator.LessThan => value < threshold,
+        ConditionOperator.LessThanOrEqual => value <= threshold,
+        ConditionOperator.Equal => value == threshold,
+        _ => value != threshold
+    };
 
     private static CapabilityExecutionResult Text(ValidatedQueryFrame frame, string reasonCode, string text) =>
         new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData, reasonCode, text);
@@ -224,15 +335,23 @@ public static class FundamentalConditionText
 public static class TechnicalScreenBillingPolicy
 {
     public const decimal CombinedCreditsPerAnswer = 3m;
+    public const decimal CreditsPerAnswer = 2m;
     public const string CombinedAnsweredStatus = "TechnicalScreenCombinedAnswered";
 
-    public static decimal? FixedCredits(string? completionStatus) =>
-        string.Equals(completionStatus, CombinedAnsweredStatus, StringComparison.OrdinalIgnoreCase) ? CombinedCreditsPerAnswer : null;
+    /// <summary>
+    /// A technical-only list with rows. Settled at its own fixed price, so a turn that reached the screen by the semantic
+    /// route after a rewrite (held at the one-credit default) still costs two (owner test 2026-12-15 was charged one).
+    /// </summary>
+    public const string AnsweredStatus = "TechnicalScreenAnswered";
 
-    /// <summary>The hold before a combined screen runs, so a short balance gets the insufficient-credit outcome.</summary>
+    public static decimal? FixedCredits(string? completionStatus) =>
+        string.Equals(completionStatus, CombinedAnsweredStatus, StringComparison.OrdinalIgnoreCase) ? CombinedCreditsPerAnswer
+        : string.Equals(completionStatus, AnsweredStatus, StringComparison.OrdinalIgnoreCase) ? CreditsPerAnswer
+        : null;
+
+    /// <summary>The hold before a screen runs, so a short balance gets the insufficient-credit outcome.</summary>
     public static decimal? RequiredCredits(ValidatedQueryFrame frame) =>
-        frame.CapabilityCode == TechnicalScreenCapability.Code &&
-        TechnicalScreenIntentRules.HasFundamentalPart(frame.Interpretation.OriginalText)
-            ? CombinedCreditsPerAnswer
-            : null;
+        frame.CapabilityCode != TechnicalScreenCapability.Code ? null
+        : TechnicalScreenIntentRules.HasFundamentalPart(frame.Interpretation.OriginalText) ? CombinedCreditsPerAnswer
+        : CreditsPerAnswer;
 }

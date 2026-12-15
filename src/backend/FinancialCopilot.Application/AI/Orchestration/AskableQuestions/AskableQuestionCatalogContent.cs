@@ -21,7 +21,9 @@ public static class AskableQuestionCatalogContent
         new("valuation", "ارزش‌گذاری", 4),
         new("statements", "صورت‌های مالی", 5),
         new("production-sales", "تولید و فروش", 6),
-        new("options", "اختیار معامله", 7)
+        new("options", "اختیار معامله", 7),
+        // Feature 199 phase 1 launch: listed while the technical switches are on (availability hides each question otherwise).
+        new("technical", "تحلیل تکنیکال", 8)
     ];
 
     public static IReadOnlyList<AskableQuestion> Questions { get; } =
@@ -42,6 +44,9 @@ public static class AskableQuestionCatalogContent
             v2Only: true, addedOn: new DateOnly(2026, 12, 6)),
         new("fund-category-leveraged", "funds", FundCategoryListCapability.Code, "فهرست صندوق‌های اهرمی",
             v2Only: true, addedOn: new DateOnly(2026, 12, 6)),
+        // Feature 209: the sum of a category's total assets; the same switch as the list.
+        new("fund-category-assets-leveraged", "funds", FundCategoryListCapability.Code, "جمع دارایی صندوق‌های اهرمی",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 15)),
         // Feature 179, released in v1.48.0.
         new("fund-portfolio", "funds", FundPortfolioCapability.Code, $"پرتفوی {Slot}",
             slot: AskableQuestionSlot.Fund, example: "اهرم", v2Only: true, addedOn: new DateOnly(2026, 12, 2)),
@@ -108,6 +113,21 @@ public static class AskableQuestionCatalogContent
             v2Only: true, addedOn: new DateOnly(2026, 12, 15)),
         new("ranking", "production-sales", "monthly_sales_quality_ranking", "رتبه‌بندی گزارش‌های ماهانه",
             "رتبه‌بندی گزارش‌های ماهانه را نشان بده"),
+
+        // Feature 199 phase 1 launch (2026-12-15): one question per answer type, each hidden while its switch is off.
+        new("technical-overview", "technical", TechnicalOverviewCapability.Code, $"تحلیل تکنیکال {Slot}",
+            slot: AskableQuestionSlot.Symbol, example: "فولاد", detail: "گیج‌های نوسانگر و میانگین · پیوت · عبورهای اخیر",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 15)),
+        new("technical-screen-rsi", "technical", TechnicalScreenCapability.Code, "سهم‌های با RSI زیر ۳۰",
+            isFixedExample: true, detail: "فیلتر کل بازار از داده‌های پایان روز", v2Only: true, addedOn: new DateOnly(2026, 12, 15)),
+        new("technical-screen-golden-cross", "technical", TechnicalScreenCapability.Code, "نمادهایی که این هفته تقاطع طلایی داشته‌اند",
+            isFixedExample: true, v2Only: true, addedOn: new DateOnly(2026, 12, 15)),
+        new("technical-screen-combined", "technical", TechnicalScreenCapability.Code, "سهم‌های با P/E زیر ۸ و RSI زیر ۴۰",
+            isFixedExample: true, detail: "شرط بنیادی و تکنیکال در یک پرسش", v2Only: true, addedOn: new DateOnly(2026, 12, 15)),
+        new("technical-radar", "technical", TechnicalRadarCapability.Code, "رادار تکنیکال بازار",
+            isFixedExample: true, detail: "شمار عبورها و اشباع‌ها در کل بازار", v2Only: true, addedOn: new DateOnly(2026, 12, 15)),
+        new("valuation-pe-list", "valuation", TechnicalScreenCapability.Code, "سهم‌های با P/E زیر ۸",
+            isFixedExample: true, detail: "از گیج‌های ارزش‌گذاری · سهم زیان‌ده نمی‌آید", v2Only: true, addedOn: new DateOnly(2026, 12, 15)),
 
         new("option-calls", "options", OptionComparisonCapability.Code, $"اختیار خرید {Slot}",
             slot: AskableQuestionSlot.Symbol, example: "اخابر", detail: "هزینهٔ مؤثر · سربه‌سر · نرخ ضمنی",

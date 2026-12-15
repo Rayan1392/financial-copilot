@@ -33,6 +33,7 @@ public static class DataToolsServiceCollectionExtensions
         services.TryAddScoped<IMarketDataReader, EfMarketDataReader>();
         services.TryAddScoped<MarketAsOfResolver>();
         services.TryAddScoped<ScreenMarketTool>();
+        services.TryAddScoped<FinancialCopilot.Application.Scanner.ScannerExpressionEvaluator>();
         services.TryAddScoped<GetMarketDayTool>();
         services.TryAddScoped<SearchSymbolsTool>();
         services.TryAddScoped<GetDailyBarsTool>();

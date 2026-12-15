@@ -12,6 +12,15 @@ public interface IInstrumentBarSeries
     double? Get(BarField field, int offset);
 }
 
+/// <summary>
+/// Feature 199 F1: a series that also knows stored technical snapshot values (<c>ta.*</c>). A series without it, or a
+/// day without a snapshot, gives missing data, never 0.
+/// </summary>
+public interface ITechnicalValueSeries
+{
+    double? GetTechnical(string code, int offset);
+}
+
 public enum FilterMatch
 {
     Match,
@@ -140,6 +149,17 @@ public static class FilterEvaluator
                     if (value is null)
                         UnknownReason ??= FilterUnknownReasons.MissingData;
                     return value;
+                case TechnicalFieldReference technical:
+                    if (offset >= series.Length)
+                    {
+                        UnknownReason ??= FilterUnknownReasons.InsufficientHistory;
+                        return null;
+                    }
+
+                    var technicalValue = (series as ITechnicalValueSeries)?.GetTechnical(technical.Code, offset);
+                    if (technicalValue is null)
+                        UnknownReason ??= FilterUnknownReasons.MissingData;
+                    return technicalValue;
                 case LagNode lag:
                     return Number(lag.Inner, offset + lag.Bars);
                 case AbsoluteNode abs:

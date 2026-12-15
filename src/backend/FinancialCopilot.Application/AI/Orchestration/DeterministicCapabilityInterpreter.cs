@@ -34,6 +34,8 @@ public sealed class DeterministicCapabilityInterpreter(
     public const string Feature161GovernedReportEvidence = "feature161-v2-governed-report";
     /// <summary>Evidence value for a governed product-revenue-mix phrase («کگل بیشتر از چه محصولی درآمد دارد؟»).</summary>
     public const string ProductRevenueCompositionEvidence = "product-revenue-composition";
+    /// <summary>BUG-156: a market list with a sales-growth shape (Feature 116), never the revenue mix.</summary>
+    public const string SalesGrowthListEvidence = "feature-116-sales-growth-list";
     /// <summary>Evidence value for an explicit Feature 129 product-sales comparison.</summary>
     public const string MonthlyProductComparisonEvidence = "monthly-product-comparison";
 
@@ -202,19 +204,29 @@ public sealed class DeterministicCapabilityInterpreter(
             ];
         }
         var isProductRevenueCompositionPhrase = ProductRevenueMixIntentRules.LooksLikeProductRevenueMixQuery(original, isV2: _feature154);
-        var isProductRevenueComposition =
+        // BUG-156: «سهم‌های با رشد فروش بالای ۳۰ درصد» is a list of shares, not «سهم فروش» (share of sales). A market
+        // list with a sales-growth shape goes to the scanner (Feature 116) unless it names a product.
+        var isSalesGrowthList = !isProductRevenueCompositionPhrase &&
+            !normalized.Contains("\u0645\u062d\u0635\u0648\u0644", StringComparison.Ordinal) &&
+            SalesGrowthSymbolScannerIntentRules.LooksLikeSalesGrowthScannerQuery(original);
+        var isProductRevenueComposition = !isSalesGrowthList && (
             isProductRevenueCompositionPhrase ||
             ProductSemanticIntentRules.LooksLikeProductRevenueComposition(original) ||
             ProductSemanticIntentRules.LooksLikeProductRevenueComposition(normalized) ||
             normalized.Contains("\u062a\u0631\u06a9\u06cc\u0628", StringComparison.Ordinal) &&
             normalized.Contains("\u0641\u0631\u0648\u0634", StringComparison.Ordinal) &&
-            normalized.Contains("\u0645\u062d\u0635\u0648\u0644", StringComparison.Ordinal);
+            normalized.Contains("\u0645\u062d\u0635\u0648\u0644", StringComparison.Ordinal));
+        if (isSalesGrowthList)
+        {
+            scores["stock_screening"] = Math.Max(scores.GetValueOrDefault("stock_screening"), 0.99m);
+            evidence.Add(new InterpretationEvidence("stock_screening", SalesGrowthListEvidence, QueryValueProvenance.UserExplicit));
+        }
         var monthlyProductTrendQuery = !isProductRevenueComposition &&
             MonthlyProductTrendIntentRules.LooksLikeMonthlyProductTrendQuery(original, companyPhrases)
                 ? MonthlyProductTrendIntentRules.BuildQuery(original, companyPhrases)
                 : null;
         // Feature 154 (V2): statement-table reports with possessive suffixes («ترازنامه‌اش») are never product mentions.
-        var productMention = isProductRevenueComposition || _feature154 && (quarterlyReport || balanceSheetReport)
+        var productMention = isProductRevenueComposition || isSalesGrowthList || _feature154 && (quarterlyReport || balanceSheetReport)
             ? null
             : (monthlyProductTrendQuery is not null &&
                original.TrimStart().StartsWith(MonthlyProductTrendIntentRules.SalesRateTrendPrefix, StringComparison.Ordinal)

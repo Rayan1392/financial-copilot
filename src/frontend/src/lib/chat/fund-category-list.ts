@@ -17,6 +17,23 @@ export interface FundCategoryListRow {
   /** Rial: last price × units. */
   marketValue: number | null;
   hasPortfolio: boolean;
+  /** Feature 209: rial, latest Codal monthly report; absent on schema 1 cards. */
+  totalAssets?: number | null;
+  totalAssetsPeriodEndJalali?: string | null;
+  /** Feature 209 assets view: counted in the sum. */
+  inSum?: boolean;
+  /** Feature 209 assets view: 0.098 is 9.8%. */
+  shareOfSum?: number | null;
+}
+
+/** Feature 209: the sum of the category's latest Codal total assets. */
+export interface FundCategoryAssetsSummary {
+  /** Rial. */
+  totalAssets: number;
+  includedCount: number;
+  fundCount: number;
+  newestPeriodEndJalali: string;
+  oldestIncludedPeriodEndJalali: string;
 }
 
 export interface FundCategoryCount {
@@ -36,6 +53,9 @@ export interface FundCategoryListCard {
   pricesAsOfJalali: string | null;
   pageSize: number;
   guideUrl: string;
+  /** Feature 209: «list» (schema 1 cards have none) or «assets». */
+  view?: "list" | "assets";
+  assets?: FundCategoryAssetsSummary | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -55,7 +75,20 @@ const isRow = (value: unknown): value is FundCategoryListRow =>
   isNullableNumber(value.lastPrice) &&
   isNullableNumber(value.changePercent) &&
   isNullableNumber(value.marketValue) &&
-  typeof value.hasPortfolio === "boolean";
+  typeof value.hasPortfolio === "boolean" &&
+  (value.totalAssets === undefined || isNullableNumber(value.totalAssets)) &&
+  (value.totalAssetsPeriodEndJalali === undefined ||
+    isNullableString(value.totalAssetsPeriodEndJalali)) &&
+  (value.inSum === undefined || typeof value.inSum === "boolean") &&
+  (value.shareOfSum === undefined || isNullableNumber(value.shareOfSum));
+
+const isAssets = (value: unknown): value is FundCategoryAssetsSummary =>
+  isRecord(value) &&
+  isNumber(value.totalAssets) &&
+  isNumber(value.includedCount) &&
+  isNumber(value.fundCount) &&
+  isString(value.newestPeriodEndJalali) &&
+  isString(value.oldestIncludedPeriodEndJalali);
 
 const isCount = (value: unknown): value is FundCategoryCount =>
   isRecord(value) && isString(value.code) && isString(value.label) && isNumber(value.count);
@@ -64,11 +97,17 @@ const isCount = (value: unknown): value is FundCategoryCount =>
 const isGuideUrl = (value: unknown): value is string =>
   isString(value) && value.startsWith("/funds-guide");
 
-/** The card as the API sends it (schema version 1), or null for any other shape or an empty list. */
+/**
+ * The card as the API sends it (schema version 1, or 2 since Feature 209 with the view and the assets sum), or null for
+ * any other shape or an empty list. An assets view without its sum is not a card.
+ */
 export function parseFundCategoryListCard(value: unknown): FundCategoryListCard | null {
   if (
     !isRecord(value) ||
-    value.schemaVersion !== 1 ||
+    (value.schemaVersion !== 1 && value.schemaVersion !== 2) ||
+    (value.view !== undefined && value.view !== "list" && value.view !== "assets") ||
+    (value.view === "assets" && !isAssets(value.assets)) ||
+    (value.assets !== undefined && value.assets !== null && !isAssets(value.assets)) ||
     !isString(value.categoryCode) ||
     !isString(value.categoryLabel) ||
     !isString(value.familyCode) ||
@@ -85,6 +124,17 @@ export function parseFundCategoryListCard(value: unknown): FundCategoryListCard 
   )
     return null;
   return value as unknown as FundCategoryListCard;
+}
+
+/** Feature 209: the card shows the sum of total assets. */
+export function isAssetsView(card: FundCategoryListCard): boolean {
+  return card.view === "assets" && !!card.assets;
+}
+
+/** 0.098 → «۹٫۸٪», 0.8 → «۸۰٪»; null → «—». */
+export function fundShareText(share: number | null | undefined): string {
+  if (share === null || share === undefined) return "—";
+  return `${toPersianNumerals((share * 100).toFixed(1).replace(/\.0$/, ""))}٪`;
 }
 
 /** «فهرست صندوق‌های درآمد ثابت». */

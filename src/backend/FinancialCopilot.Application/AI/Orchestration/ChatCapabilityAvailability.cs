@@ -52,6 +52,12 @@ public interface IChatCapabilityAvailability
     ChatCapabilityAvailabilityOutcome Evaluate(string executionRoute);
 
     ChatCapabilityAvailabilityOutcome EvaluateForV2(string executionRoute, string capabilityCode) => Evaluate(executionRoute);
+
+    /// <summary>
+    /// Feature 199 change "index gauges": «تحلیل تکنیکال شاخص کل» answers with the index card. Needs the overview on too
+    /// (<c>TechnicalAnalysis:IndexOverviewEnabled</c>, off by default).
+    /// </summary>
+    bool TechnicalIndexOverviewEnabled => false;
 }
 
 /// <summary>
@@ -67,9 +73,11 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool fundCategoryListEnabled = false, bool optionUnderlyingsEnabled = false,
     bool optionHedgeEnabled = false, bool greenValuationRankingEnabled = false, bool optionSelectionEnabled = false,
     bool imeSalesPreviewEnabled = false, bool technicalOverviewEnabled = false, bool technicalScreenEnabled = false, bool technicalRadarEnabled = false,
-    bool imeProductPriceEnabled = false)
+    bool imeProductPriceEnabled = false, bool technicalIndexOverviewEnabled = false)
     : IChatCapabilityAvailability
 {
+    public bool TechnicalIndexOverviewEnabled => technicalOverviewEnabled && technicalIndexOverviewEnabled;
+
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
         : this(provider, ChatCapabilitySourceMap.Empty)
     {

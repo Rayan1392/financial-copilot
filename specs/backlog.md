@@ -156,3 +156,4 @@ Ideas and deferred work that are not yet a spec.
 - Feature 206: list market ETFs that have no fund record in Sapio yet on «نگاشت صندوق‌ها» (OQ-532).
 - Feature 206: show which automatic rule (exact name, fund unit, bond numbers, rights) matched a portfolio name, by running the resolver for the page.
 - Feature 206: bulk actions on «اقلام پرتفوی صندوق‌ها» (select many names → one decision).
+- Feature 187: the fund list «ارزش بازار» is last price × `TradingInstruments.TotalShares`, which for fund units looks like the registered capacity, not issued units (اهرم 5.5e9 → 67,822 bn toman vs Codal total assets 48,099 bn toman, 1405/08/30). Use issued units or Codal total assets (found in Feature 209 discovery; owner left it out of 209).

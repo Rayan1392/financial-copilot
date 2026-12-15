@@ -11,7 +11,9 @@ public enum MetricCategory
     Valuation,
     SalesAndProduction,
     CashFlow,
-    FinancialHealth
+    FinancialHealth,
+    /// <summary>Feature 199 slice F1: values read from the stored technical snapshots, not from DerivedMetrics.</summary>
+    Technical
 }
 
 public sealed record MetricUnit(string Code, string DisplayLabel);

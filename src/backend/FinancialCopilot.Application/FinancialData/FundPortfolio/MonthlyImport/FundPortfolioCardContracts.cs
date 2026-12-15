@@ -197,6 +197,12 @@ public sealed record FundPortfolioCard(
     /// </summary>
     public bool IsIncomplete => CompletenessIssues is { Count: > 0 };
 
+    /// <summary>
+    /// Feature 209 requirement 7: the question asked only the fund's total assets («جمع دارایی صندوق اهرم»). The text is
+    /// one sentence and the web and Telegram show no card.
+    /// </summary>
+    public bool TotalAssetsOnly { get; init; }
+
     public bool HasRows() => Holdings.Count > 0 || FullExits.Count > 0;
 }
 

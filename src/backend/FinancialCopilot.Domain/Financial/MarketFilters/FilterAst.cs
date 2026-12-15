@@ -66,6 +66,12 @@ public sealed record NumberLiteral(double Value) : FilterNode(FilterValueType.Nu
 
 public sealed record FieldReference(BarField Field) : FilterNode(FilterValueType.Number);
 
+/// <summary>
+/// Feature 199 F1 / Feature 204 task 4: <c>ta.rsi14</c> and siblings, a stored technical snapshot value (metric code
+/// <see cref="Code"/> of <c>TechnicalMetricCatalog</c>). Lag only (OQ-536): never inside a window or count.
+/// </summary>
+public sealed record TechnicalFieldReference(string Code) : FilterNode(FilterValueType.Number);
+
 /// <summary><c>x[n]</c>: the value of <see cref="Inner"/> n market days before the evaluated day.</summary>
 public sealed record LagNode(FilterNode Inner, int Bars) : FilterNode(Inner.Type);
 

@@ -218,6 +218,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         // Feature 208 Slice B: a company's product price trend or product list; behind ImeProductPrice:Enabled.
         services.AddScoped<IImeProductPriceMatcher, ImeProductPriceMatcher>();
         services.AddScoped<IConversationalCapabilityExecutor, ImeProductPriceCapabilityExecutor>();
+        // Feature 208 «ime-price-follow-ups»: IME product price suggestions after the sales answers' own (switch-gated).
+        services.AddScoped<IImeFollowUpProductSource, ImeFollowUpProductSource>();
+        services.AddScoped<ImeProductPriceFollowUps>();
         // Feature 199 phase 1 D4: the technical overview card; behind TechnicalAnalysis:OverviewEnabled (routed by the gate).
         services.AddScoped<IConversationalCapabilityExecutor, TechnicalOverviewCapabilityExecutor>();
         // Feature 199 phase 1 G2: technical screen lists; behind TechnicalAnalysis:ScreenerEnabled (routed by the gate).
@@ -266,7 +269,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             // Feature 199 phase 1 H: «رادار تکنیکال بازار» (free counts); off by default.
             configuration.GetValue<bool>("TechnicalAnalysis:RadarEnabled"),
             // Feature 208 Slice B: «روند قیمت گندله کگهر در بورس کالا»; off by default (IME_PRODUCT_PRICE_ENABLED).
-            configuration.GetValue<bool>("ImeProductPrice:Enabled")));
+            configuration.GetValue<bool>("ImeProductPrice:Enabled"),
+            // Feature 199 change "index gauges": «تحلیل تکنیکال شاخص کل»; needs OverviewEnabled too; off by default.
+            configuration.GetValue<bool>("TechnicalAnalysis:IndexOverviewEnabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

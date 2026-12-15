@@ -229,6 +229,8 @@ services:
         ImeProductPrice__Enabled: ${IME_PRODUCT_PRICE_ENABLED:-false}
         # Feature 199 phase 1: the technical overview card «تحلیل تکنیکال X» (1 credit); off by default.
         TechnicalAnalysis__OverviewEnabled: ${TECHNICAL_OVERVIEW_ENABLED:-false}
+        # Feature 199 change "index gauges": the overview card for market indices; needs OverviewEnabled; off by default.
+        TechnicalAnalysis__IndexOverviewEnabled: ${TECHNICAL_INDEX_OVERVIEW_ENABLED:-false}
         # Feature 199 phase 1: technical screens in chat and the technical ready filters (2 credits); off by default.
         TechnicalAnalysis__ScreenerEnabled: ${TECHNICAL_SCREENER_ENABLED:-false}
         # Feature 199 phase 1: «رادار تکنیکال بازار» (free counts); off by default.

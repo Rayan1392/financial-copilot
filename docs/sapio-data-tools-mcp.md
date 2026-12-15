@@ -143,6 +143,13 @@ Phase 3 (adjusted prices, `priceBasis=adjusted`) adds two grants; run once after
 GRANT SELECT ON "AdjustedDailyBars", "AdjustedBarGenerations" TO sapio_mcp_reader;
 ```
 
+`ta.*` expression fields (F199 F1, for example `ta.rsi14[1] < 30 and ta.rsi14 >= 30`) read the technical snapshots;
+run once after the release that adds them:
+
+```sql
+GRANT SELECT ON "TechnicalDailySnapshots" TO sapio_mcp_reader;
+```
+
 A missing grant shows as `internal_error` on a tool and `permission denied for table …` in `docker compose logs mcp`.
 
 Then in `.env` (use a hex-only password: `$`, `%`, `;` or quotes break the connection string):

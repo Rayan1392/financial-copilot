@@ -97,12 +97,31 @@ Agreed with the F204 thread on 2026-12-14. F204's part is `specs/204-sapio-data-
   question, technical clarification items dropped (`IsTechnicalTerm`), its symbols (≤ 1,000) scope the technical
   screen; card `FundamentalConditions`; `TechnicalScreenBillingPolicy` 3 credits held and settled (OQ-478); RSI level
   read after the RSI word. Typed contract (F1–F6) still to do.
-- [ ] F1. Verify how the metric registry can carry timeframe/basis/period parameters; register `TA_*` codes.
-- [ ] F2. `SignalCondition` kind in the plan, validator, parser output schema and executor (MA crossover types).
-- [ ] F3. `ExpressionCondition` (F204) in the same plan change; shared explain-why.
-- [ ] F4. Technical metric source for the executor (snapshot reads, eligible universe, ranking tie-breakers).
-- [ ] F5. Scopes: watchlist (033) and multi-timeframe; fund type when F187 is on.
-- [ ] F6. Regression: every 007/008/094 test and the saved plans give identical results.
+- [x] F1. Verify how the metric registry can carry timeframe/basis/period parameters; register `TA_*` codes. The registry
+  has no parameters, so the timeframe is in the code (`TA_RSI14` daily, `TA_RSI14_W` weekly) and the basis is the
+  snapshot's (adjusted close). `Domain/Financial/Metrics/TechnicalMetricCatalog` owns the list (RSI14, three gauges,
+  distance from SMA20/50/200, MFI14, ATR%, RVOL; daily + weekly), category `Technical`, period `LatestTradingDay`, no
+  dependencies (the recalculation processor never computes them). Owner restarted slice F 2026-12-15 (priority list).
+- [x] F2. `SignalCondition` kind in the plan, validator, parser output schema and executor (MA crossover types).
+      Done 2026-12-15: `ScannerSignalCondition` + optional `ScannerQueryPlan.SignalConditions`; `ScannerSignalConditions`
+      (validator, Persian clarification) maps to the screen's own `MaCrossCondition`, and `ScannerSignalEvaluator` runs
+      `TechnicalScreenQuery.MatchAsync` (split out of `ExecuteAsync`), so the scanner and the technical screen use the same
+      crossing rules; eligible only; explain-why = `ScannerTableRow.SignalExplanations`. The parser output schema is not
+      changed: the chat keeps the technical screen's own path (owner 2026-12-15), the LLM plan emits signals in F204 phase 4.
+- [x] F3. `ExpressionCondition` (F204) in the same plan change; shared explain-why. Done 2026-12-15 with F204 phase-3
+      tasks 4–6: `ta.*` expression fields (lag only), `MarketExpressionRunner` shared by `screen_market` and the scanner,
+      `ScannerTableRow.ExpressionExplanations`. The chat parser does not emit expression conditions yet (F204 phase 4).
+- [x] F4. Technical metric source for the executor: `TechnicalMetricSource` reads the newest market date's current
+  eligible snapshots (gauges only with a needle; missing = no value); `EfCoreScannerExecutionService` adds them as
+  metric rows joined company ↔ `TradingInstruments.InstrumentCode`, so conditions, columns and ranking work unchanged.
+  The combined screen (F0b) keeps the technical part on its own rules (TA_* conditions dropped from the scanner plan).
+- [x] F5. Scopes: watchlist (033) and multi-timeframe; fund type when F187 is on. Watchlist: optional
+      `ScannerUniverseScope.Symbols` (Persian/Arabic letters, ticker/TSE/company symbol); multi-timeframe: weekly `TA_*_W`
+      codes, `ta.*_w` fields and weekly crossing conditions. [~] Fund type: the scanner universe is companies, so fund
+      types wait until funds join it (F187 categories are used by the technical screen's universe already).
+- [x] F6. Regression: every 007/008/094 test and the saved plans give identical results. The new plan members are optional
+      collections at the end (old plans and JSON unchanged); unit suite 8877/8881 on 2026-12-15 with only the 4 baseline
+      failures, every scanner, technical-screen and Data Tools test green.
 
 ### G. Ready filters and chat
 - [x] G1. 094 catalog entries (rating, RSI levels, MACD cross, golden/death cross, above/below MA200, near MA). 12 `TA_*`

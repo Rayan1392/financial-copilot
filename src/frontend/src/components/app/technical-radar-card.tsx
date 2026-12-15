@@ -1,5 +1,5 @@
 import { Radar, TriangleAlert } from "lucide-react";
-import { shamsiDate } from "@/lib/chat/technical-overview";
+import { LABEL_FA, shamsiDate, type TechnicalLabel } from "@/lib/chat/technical-overview";
 import type { TechnicalRadarCard as CardData } from "@/lib/chat/technical-radar";
 import { toPersianDigits } from "@/lib/format/persian";
 
@@ -64,6 +64,7 @@ export function TechnicalRadarCard({
           );
         })}
       </div>
+      {data.totalIndex && <IndexLine line={data.totalIndex} asOf={data.asOf} onAsk={onAsk} />}
       <p className="text-xs text-muted-foreground">
         {data.disclaimer}{" "}
         <a href="/technical-guide" className="text-emerald underline-offset-2 hover:underline">
@@ -71,5 +72,38 @@ export function TechnicalRadarCard({
         </a>
       </p>
     </section>
+  );
+}
+
+const labelFa = (label: string | null) =>
+  label && label in LABEL_FA ? LABEL_FA[label as TechnicalLabel] : "نامشخص";
+
+/* Change "index gauges": one line on the total index; a tap opens its card (1 credit). */
+function IndexLine({
+  line,
+  asOf,
+  onAsk,
+}: {
+  line: NonNullable<CardData["totalIndex"]>;
+  asOf: string;
+  onAsk?: (question: string) => void;
+}) {
+  const text = (
+    <>
+      <span className="font-semibold">{line.nameFa}:</span> خلاصه {labelFa(line.summary)}، میانگین‌ها{" "}
+      {labelFa(line.movingAverages)}، نوسان‌نماها {labelFa(line.oscillators)}
+      {line.tradingDate !== asOf && ` (${shamsiDate(line.tradingDate)})`}
+    </>
+  );
+  return onAsk ? (
+    <button
+      type="button"
+      className="w-full rounded-xl border border-border p-2 text-start text-xs hover:bg-muted"
+      onClick={() => onAsk(line.questionFa)}
+    >
+      {text}
+    </button>
+  ) : (
+    <div className="rounded-xl border border-border p-2 text-xs">{text}</div>
   );
 }

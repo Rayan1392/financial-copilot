@@ -245,8 +245,13 @@ public interface ITechnicalSnapshotRunner
     bool Running { get; }
 
     /// <param name="historyDays">0 = newest bar only; otherwise also the daily snapshots of that many earlier trading days.</param>
-    TechnicalSnapshotStartOutcome Start(string trigger, int historyDays = 0);
+    /// <param name="refreshInputs">
+    /// Admin «تازه‌سازی کامل» (owner 2026-12-15): first re-read the TSETMC daily trades, then rebuild each instrument's
+    /// adjusted bars right before its snapshots, so the cards catch up without waiting for the nightly job.
+    /// </param>
+    TechnicalSnapshotStartOutcome Start(string trigger, int historyDays = 0, bool refreshInputs = false);
 
     /// <summary>Null when skipped because another run is in progress.</summary>
-    Task<TechnicalSnapshotRunResult?> RunAllAsync(DateOnly asOf, string trigger, CancellationToken cancellationToken, int historyDays = 0);
+    Task<TechnicalSnapshotRunResult?> RunAllAsync(
+        DateOnly asOf, string trigger, CancellationToken cancellationToken, int historyDays = 0, bool refreshInputs = false);
 }

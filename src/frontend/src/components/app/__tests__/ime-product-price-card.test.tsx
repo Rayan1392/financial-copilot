@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { mapAssistantBlock } from "@/lib/chat/assistant-block-mapper";
 import { chartRows, parseImeProductPriceCard, trendQuestion } from "@/lib/chat/ime-product-price";
 import { ImeProductPriceCard } from "../ime-product-price-card";
+import { AnswerPictureContext } from "../answer-picture";
+import { imeProductPricePicture, imeSalesPreviewPicture } from "../answer-card-pictures";
 
 // Feature 208 Slice B (B4): the product price card, its parser and its chips.
 
@@ -149,5 +151,22 @@ describe("ime product price card", () => {
       "x",
     );
     expect(block.imeProductPrice?.symbol).toBe("کگهر");
+  });
+  it("has a share picture with a fixed-width chart and a file name", () => {
+    const card = parseImeProductPriceCard(trendJson())!;
+    const picture = imeProductPricePicture(card);
+    expect(picture.width).toBe(560);
+    expect(picture.fileName).toBe("قیمت-گندله-کگهر-بورس‌کالا.png");
+
+    const { container } = render(
+      <AnswerPictureContext.Provider value>{picture.content}</AnswerPictureContext.Provider>,
+    );
+    expect(container.querySelector(".recharts-responsive-container")).toBeNull();
+    expect(container.querySelector(".recharts-wrapper")).not.toBeNull();
+  });
+
+  it("gives the sales preview card a share picture too", () => {
+    const picture = imeSalesPreviewPicture({ symbol: "فولاد", monthLabelFa: "آذر ۱۴۰۵" } as never);
+    expect(picture.fileName).toBe("بورس‌کالا-فولاد-آذر-۱۴۰۵.png");
   });
 });

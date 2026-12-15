@@ -60,6 +60,12 @@ public sealed class TechnicalOverviewCapabilityExecutor(
         var symbolText = frame.Value(QuerySlotType.CompanyOrSymbol);
         if (symbolText is null) return Missing(frame, DialogueOutcomeReasonCodes.RequiredInputMissing);
 
+        // Change "index gauges": the gate puts an index name («شاخص کل», «شاخص خودرو») in the symbol slot only while
+        // TechnicalAnalysis:IndexOverviewEnabled is on; no share symbol starts with «شاخص».
+        if (frame.Slots.FirstOrDefault(slot => slot.Type == QuerySlotType.CompanyOrSymbol)?.CanonicalEntity is null &&
+            TechnicalIndexIntentRules.Match(symbolText) is { } index)
+            return Index(frame, await query.GetIndexAsync(index, cancellationToken));
+
         var entity = frame.Slots.FirstOrDefault(slot => slot.Type == QuerySlotType.CompanyOrSymbol)?.CanonicalEntity;
         if (entity is null && await entityResolver.ResolveMentionAsync(symbolText, cancellationToken) is EntityResolutionResult.Resolved resolved)
             entity = resolved.Entity;
@@ -69,5 +75,22 @@ public sealed class TechnicalOverviewCapabilityExecutor(
         if (result.Card is { } card) return Success(frame, card);
         return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData,
             TechnicalOverviewCapability.NoSnapshotReasonCode, NoSnapshotFa);
+    }
+
+    public const string IndexNoSnapshotFa = "برای این شاخص هنوز خلاصهٔ تکنیکال ساخته نشده است.";
+    public const string UnknownIndexFa = "شاخصی با این نام پیدا نکردم. نام صنعت را مثل «شاخص خودرو» یا «شاخص فلزات اساسی» بنویسید.";
+
+    private static CapabilityExecutionResult Index(ValidatedQueryFrame frame, TechnicalOverviewResult result)
+    {
+        if (result.Card is { } card) return Success(frame, card);
+        var message = result.Status switch
+        {
+            TechnicalOverviewStatus.AmbiguousIndex =>
+                "چند شاخص با این نام هست؛ کدام را می‌خواهید؟ " + string.Join("، ", result.Candidates ?? []) + ".",
+            TechnicalOverviewStatus.UnknownSymbol => UnknownIndexFa,
+            _ => IndexNoSnapshotFa
+        };
+        return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData,
+            TechnicalOverviewCapability.NoSnapshotReasonCode, message);
     }
 }

@@ -17,6 +17,7 @@ import {
   getBandSampling,
   listBandPeriods,
   startBandSampling,
+  FUND_BAND_GROUPS,
   getTechnicalCoverage,
   getTechnicalUniverse,
   listBackfillRuns,
@@ -786,9 +787,21 @@ function BandsTab() {
             <ActionButton
               icon={Play}
               busy={busy || !!status?.running}
-              onRun={() => void run(startBandSampling, "نمونه‌برداری شروع شد.")}
+              onRun={() => void run(() => startBandSampling(), "نمونه‌برداری شروع شد.")}
             >
               شروع نمونه‌برداری
+            </ActionButton>
+            <ActionButton
+              icon={Play}
+              busy={busy || !!status?.running}
+              onRun={() =>
+                void run(
+                  () => startBandSampling(FUND_BAND_GROUPS),
+                  "نمونه‌برداری صندوق‌ها به تفکیک نوع شروع شد.",
+                )
+              }
+            >
+              صندوق‌ها به تفکیک نوع
             </ActionButton>
             {canApply && (
               <ActionButton
@@ -1089,6 +1102,18 @@ function SnapshotsTab() {
               }
             >
               اجرا با ۶۰ روز گذشته
+            </ActionButton>
+            <ActionButton
+              icon={RefreshCw}
+              busy={busy || running}
+              onRun={() =>
+                void act(
+                  () => startSnapshotRun(0, true),
+                  "تازه‌سازی کامل شروع شد: اول معاملات روزانه از TSETMC خوانده می‌شود، بعد کندل‌ها و اسنپ‌شات همهٔ نمادها از نو ساخته می‌شوند (حدود نیم ساعت).",
+                )
+              }
+            >
+              تازه‌سازی کامل (داده، کندل، اسنپ‌شات)
             </ActionButton>
           </>
         }

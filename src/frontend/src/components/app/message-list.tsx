@@ -50,6 +50,8 @@ import {
   fundHoldersPicture,
   fundPortfolioPicture,
   greenValuationRankingPicture,
+  imeProductPricePicture,
+  imeSalesPreviewPicture,
   technicalOverviewPicture,
   greenValueBuyersPicture,
   shareholderHoldingsPicture,
@@ -369,6 +371,11 @@ function AssistantBlock({
   const imeSalesPreview = block.imeSalesPreview ?? null;
   // Feature 208 Slice B: the product price card replaces its text on screen; the shared text stays the answer.
   const imeProductPrice = block.imeProductPrice ?? null;
+  const imeImage = imeProductPrice
+    ? imeProductPricePicture(imeProductPrice)
+    : imeSalesPreview
+      ? imeSalesPreviewPicture(imeSalesPreview)
+      : undefined;
   // Feature 199 phase 1 D2: the technical overview card replaces its text on screen; the shared text stays the answer.
   const technicalOverview = block.technicalOverview ?? null;
   // Feature 199 phase 1 G2: the technical screen list replaces its text on screen.
@@ -460,6 +467,7 @@ function AssistantBlock({
     greenRankingImage ??
     fundCategoryImage ??
     technicalOverviewImage ??
+    imeImage ??
     (markdownPicture
       ? {
           ...markdownPicture,

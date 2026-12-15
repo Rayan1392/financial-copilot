@@ -1,3 +1,5 @@
+using FinancialCopilot.Domain.Financial.Metrics;
+
 namespace FinancialCopilot.Domain.Financial.MarketFilters;
 
 /// <summary>Bounds of one expression. Values come from configuration; defaults are design §5.1.</summary>
@@ -44,6 +46,22 @@ public static class FilterLanguage
         ["value"] = BarField.Value,
         ["trades"] = BarField.Trades
     };
+
+    /// <summary>Prefix of the technical snapshot fields.</summary>
+    public const string TechnicalFieldPrefix = "ta.";
+
+    /// <summary>
+    /// Feature 199 F1: <c>ta.*</c> names, derived from <see cref="TechnicalMetricCatalog"/> (one list): <c>TA_RSI14</c> →
+    /// <c>ta.rsi14</c>, <c>TA_RSI14_W</c> → <c>ta.rsi14_w</c>. A daily value is that market day's snapshot; a weekly value is
+    /// the newest weekly snapshot built on or before it (week to date). Lag only, no window or count (OQ-536).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> TechnicalFields { get; } =
+        TechnicalMetricCatalog.Entries.ToDictionary(
+            entry => TechnicalFieldPrefix + entry.Code[TechnicalMetricCatalog.Prefix.Length..].ToLowerInvariant(),
+            entry => entry.Code,
+            StringComparer.Ordinal);
+
+    public static string NameOfTechnical(string code) => TechnicalFields.First(pair => pair.Value == code).Key;
 
     public static IReadOnlyDictionary<string, WindowFunction> WindowFunctions { get; } =
         new Dictionary<string, WindowFunction>(StringComparer.Ordinal)

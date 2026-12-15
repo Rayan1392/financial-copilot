@@ -370,6 +370,9 @@ public static class SemanticBillingCompletionStatus
             => GreenValuationRankingBillingPolicy.AnsweredStatus,
         // Feature 199 phase 1 (OQ-478): radar counts are free, and so is a technical screen that lists no symbol.
         { Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard } => InformationalReply,
+        // Feature 208 (OQ-543): the commodity exchange product list is free.
+        { Payload: FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard { Mode: FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCardMode.ProductList } }
+            => InformationalReply,
         { Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard { Total: 0 } } => InformationalReply,
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard { IsCombined: true } }
@@ -543,6 +546,7 @@ public static class SemanticRouteMapping
         DetectedIntent.FundCategoryList => FundCategoryListCapability.Code,
         DetectedIntent.GreenValuationRanking => GreenValuationRankingCapability.Code,
         DetectedIntent.ImeSalesPreview => ImeSalesPreviewCapability.Code,
+        DetectedIntent.ImeProductPrice => ImeProductPriceCapability.Code,
         DetectedIntent.TechnicalOverview => TechnicalOverviewCapability.Code,
         DetectedIntent.TechnicalScreen => TechnicalScreenCapability.Code,
         DetectedIntent.TechnicalRadar => TechnicalRadarCapability.Code,

@@ -147,6 +147,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         FundCategoryListCapability.Code,
         GreenValuationRankingCapability.Code,
         ImeSalesPreviewCapability.Code,
+        ImeProductPriceCapability.Code,
         TechnicalOverviewCapability.Code,
         TechnicalScreenCapability.Code,
         TechnicalRadarCapability.Code
@@ -609,6 +610,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         if (request.SemanticFrame is { } semanticFrame &&
             (semanticFrame.CapabilityCode == ProductionSalesTrendCapability.Code ||
              semanticFrame.CapabilityCode == ImeSalesPreviewCapability.Code ||
+             semanticFrame.CapabilityCode == ImeProductPriceCapability.Code ||
              semanticFrame.EntityCandidates is { Count: > 0 } ||
              !MonthlyActivityTrendIntentRules.LooksLikeMonthlyActivityTrendQuery(request.Message)))
         {
@@ -836,6 +838,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                     FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingTextComposer.Compose(rankingCard),
                 FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard categoryCard =>
                     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListTextComposer.Compose(categoryCard),
+                FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard imePriceCard =>
+                    FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceTextComposer.Compose(imePriceCard),
                 FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard imeCard =>
                     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewTextComposer.Compose(imeCard),
                 FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard technicalCard =>
@@ -929,6 +933,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 FundCategoryListCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard,
                 GreenValuationRankingCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard,
                 ImeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard,
+                ImeProductPriceCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard,
                 TechnicalOverviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard,
                 TechnicalScreenCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard,
                 TechnicalRadarCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard);
@@ -1894,6 +1899,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             FundCategoryListCard: msg.FundCategoryListCard,
             GreenValuationRankingCard: msg.GreenValuationRankingCard,
             ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
+            ImeProductPriceCard: msg.ImeProductPriceCard,
             TechnicalOverviewCard: msg.TechnicalOverviewCard,
             TechnicalScreenCard: msg.TechnicalScreenCard,
             TechnicalRadarCard: msg.TechnicalRadarCard);
@@ -2459,10 +2465,10 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     {
         using var stepActivity = ActivitySource.StartActivity("Step6.Persistence");
 
-        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.OptionHedge or DetectedIntent.OptionSelection or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking or DetectedIntent.ImeSalesPreview or DetectedIntent.TechnicalOverview or DetectedIntent.TechnicalScreen or DetectedIntent.TechnicalRadar
+        var textAnswer = msg.DetectedIntent is DetectedIntent.Unknown or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.OptionHedge or DetectedIntent.OptionSelection or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking or DetectedIntent.ImeSalesPreview or DetectedIntent.ImeProductPrice or DetectedIntent.TechnicalOverview or DetectedIntent.TechnicalScreen or DetectedIntent.TechnicalRadar
             ? msg.AgentResponseText
             : null;
-        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.OptionHedge or DetectedIntent.OptionSelection or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking or DetectedIntent.ImeSalesPreview or DetectedIntent.TechnicalOverview or DetectedIntent.TechnicalScreen or DetectedIntent.TechnicalRadar
+        var responseTextAnswer = msg.DetectedIntent is DetectedIntent.SymbolLookup or DetectedIntent.ComprehensiveAnalysis or DetectedIntent.ProductRevenueMix or DetectedIntent.MonthlyActivityTrend or DetectedIntent.MonthlyProductComparison or DetectedIntent.MonthlyProductTrend or DetectedIntent.MonthlySalesQualityRanking or DetectedIntent.DisclosureListing or DetectedIntent.FinancialStatementPeriodAnalysis or DetectedIntent.FinancialStatementTableLookup or DetectedIntent.PersonalizedInsightExplanation or DetectedIntent.PsGaugeVisualization or DetectedIntent.FinancialStatementValueSearch or DetectedIntent.ValuationGauges or DetectedIntent.OptionComparison or DetectedIntent.OptionContractAnalysis or DetectedIntent.OptionVolatility or DetectedIntent.OptionScenario or DetectedIntent.OptionScreen or DetectedIntent.OptionUnderlyings or DetectedIntent.OptionHedge or DetectedIntent.OptionSelection or DetectedIntent.ProductionSalesTrend or DetectedIntent.FundPortfolio or DetectedIntent.FundHolders or DetectedIntent.MajorShareholders or DetectedIntent.ShareholderHoldings or DetectedIntent.GreenValueFundBuyers or DetectedIntent.GreenValueMajorHolderBuyers or DetectedIntent.FundCategoryList or DetectedIntent.GreenValuationRanking or DetectedIntent.ImeSalesPreview or DetectedIntent.ImeProductPrice or DetectedIntent.TechnicalOverview or DetectedIntent.TechnicalScreen or DetectedIntent.TechnicalRadar
             ? msg.GroundedAnswer
             : textAnswer;
 
@@ -2521,6 +2527,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              fundCategoryListCard: msg.FundCategoryListCard,
              greenValuationRankingCard: msg.GreenValuationRankingCard,
              imeSalesPreviewCard: msg.ImeSalesPreviewCard,
+             imeProductPriceCard: msg.ImeProductPriceCard,
              technicalOverviewCard: msg.TechnicalOverviewCard,
              technicalScreenCard: msg.TechnicalScreenCard,
              technicalRadarCard: msg.TechnicalRadarCard,
@@ -2577,6 +2584,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              FundCategoryListCard: msg.FundCategoryListCard,
              GreenValuationRankingCard: msg.GreenValuationRankingCard,
              ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
+             ImeProductPriceCard: msg.ImeProductPriceCard,
              TechnicalOverviewCard: msg.TechnicalOverviewCard,
              TechnicalScreenCard: msg.TechnicalScreenCard,
              TechnicalRadarCard: msg.TechnicalRadarCard,
@@ -2653,6 +2661,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             FundCategoryListCard: msg.FundCategoryListCard,
             GreenValuationRankingCard: msg.GreenValuationRankingCard,
             ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
+            ImeProductPriceCard: msg.ImeProductPriceCard,
             TechnicalOverviewCard: msg.TechnicalOverviewCard,
             TechnicalScreenCard: msg.TechnicalScreenCard,
             TechnicalRadarCard: msg.TechnicalRadarCard,
@@ -2924,6 +2933,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         FundCategoryListCapability.Code => DetectedIntent.FundCategoryList,
         GreenValuationRankingCapability.Code => DetectedIntent.GreenValuationRanking,
         ImeSalesPreviewCapability.Code => DetectedIntent.ImeSalesPreview,
+        ImeProductPriceCapability.Code => DetectedIntent.ImeProductPrice,
         TechnicalOverviewCapability.Code => DetectedIntent.TechnicalOverview,
         TechnicalScreenCapability.Code => DetectedIntent.TechnicalScreen,
         TechnicalRadarCapability.Code => DetectedIntent.TechnicalRadar,

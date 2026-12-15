@@ -67,6 +67,7 @@ import {
   ImeMonthlyPreviewLine,
   ImeSalesPreviewCard,
 } from "@/components/app/ime-sales-preview-card";
+import { ImeProductPriceCard } from "@/components/app/ime-product-price-card";
 import { withoutImeMonthlyLines } from "@/lib/chat/ime-sales-preview";
 import { TechnicalOverviewCard } from "@/components/app/technical-overview-card";
 import { TechnicalScreenCard } from "@/components/app/technical-screen-card";
@@ -366,6 +367,8 @@ function AssistantBlock({
   const greenRankingImage = greenRanking ? greenValuationRankingPicture(greenRanking) : undefined;
   // Feature 205 Slice C: the commodity-exchange card replaces its text on screen; the shared text stays the answer.
   const imeSalesPreview = block.imeSalesPreview ?? null;
+  // Feature 208 Slice B: the product price card replaces its text on screen; the shared text stays the answer.
+  const imeProductPrice = block.imeProductPrice ?? null;
   // Feature 199 phase 1 D2: the technical overview card replaces its text on screen; the shared text stays the answer.
   const technicalOverview = block.technicalOverview ?? null;
   // Feature 199 phase 1 G2: the technical screen list replaces its text on screen.
@@ -427,6 +430,7 @@ function AssistantBlock({
     !greenValueBuyers &&
     !greenRanking &&
     !imeSalesPreview &&
+    !imeProductPrice &&
     !technicalOverview &&
     !technicalScreen &&
     !technicalRadar &&
@@ -518,6 +522,7 @@ function AssistantBlock({
           greenValueBuyers ||
           greenRanking ||
           imeSalesPreview ||
+          imeProductPrice ||
           technicalOverview ||
           technicalScreen ||
           technicalRadar ||
@@ -587,6 +592,14 @@ function AssistantBlock({
               />
             )}
             {imeSalesPreview && <ImeSalesPreviewCard data={imeSalesPreview} />}
+            {imeProductPrice && (
+              <ImeProductPriceCard
+                data={imeProductPrice}
+                onAsk={
+                  readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
+                }
+              />
+            )}
             {technicalOverview && <TechnicalOverviewCard data={technicalOverview} />}
             {technicalRadar && (
               <TechnicalRadarCard

@@ -71,6 +71,7 @@ internal sealed class MessagePersistenceFunction(
         FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? fundCategoryListCard = null,
         FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? greenValuationRankingCard = null,
         FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? imeSalesPreviewCard = null,
+        FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard? imeProductPriceCard = null,
         FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? technicalOverviewCard = null,
         FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? technicalScreenCard = null,
         FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? technicalRadarCard = null)
@@ -174,6 +175,7 @@ internal sealed class MessagePersistenceFunction(
                     FundCategoryListCard: fundCategoryListCard,
                     GreenValuationRankingCard: greenValuationRankingCard,
                     ImeSalesPreviewCard: imeSalesPreviewCard,
+                    ImeProductPriceCard: imeProductPriceCard,
                     TechnicalOverviewCard: technicalOverviewCard,
                     TechnicalScreenCard: technicalScreenCard,
                     TechnicalRadarCard: technicalRadarCard)),

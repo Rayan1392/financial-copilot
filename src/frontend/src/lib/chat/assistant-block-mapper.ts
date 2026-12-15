@@ -6,6 +6,7 @@ import { parseFundCategoryListCard } from "@/lib/chat/fund-category-list";
 import { parseGreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
 import { parseFundPortfolioCard } from "@/lib/chat/fund-portfolio";
 import { parseImeMonthlyPreviewRow, parseImeSalesPreviewCard } from "@/lib/chat/ime-sales-preview";
+import { parseImeProductPriceCard } from "@/lib/chat/ime-product-price";
 import { parseTechnicalOverviewCard } from "@/lib/chat/technical-overview";
 import { parseTechnicalScreenCard } from "@/lib/chat/technical-screen";
 import { parseTechnicalRadarCard } from "@/lib/chat/technical-radar";
@@ -79,6 +80,7 @@ export function mapAssistantBlock(
     greenValuationRanking:
       parseGreenValuationRankingCard(content?.greenValuationRankingCard) ?? undefined,
     imeSalesPreview: parseImeSalesPreviewCard(content?.imeSalesPreviewCard) ?? undefined,
+    imeProductPrice: parseImeProductPriceCard(content?.imeProductPriceCard) ?? undefined,
     technicalOverview: parseTechnicalOverviewCard(content?.technicalOverviewCard) ?? undefined,
     technicalScreen: parseTechnicalScreenCard(content?.technicalScreenCard) ?? undefined,
     technicalRadar: parseTechnicalRadarCard(content?.technicalRadarCard) ?? undefined,

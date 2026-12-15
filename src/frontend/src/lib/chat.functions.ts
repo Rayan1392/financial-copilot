@@ -38,6 +38,7 @@ import type { GreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import type { FundCategoryListCard } from "@/lib/chat/fund-category-list";
 import type { GreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
 import type { ImeMonthlyPreviewRow, ImeSalesPreviewCard } from "@/lib/chat/ime-sales-preview";
+import type { ImeProductPriceCard } from "@/lib/chat/ime-product-price";
 import type { TechnicalOverviewCard } from "@/lib/chat/technical-overview";
 import type { TechnicalScreenCard } from "@/lib/chat/technical-screen";
 import type { TechnicalRadarCard } from "@/lib/chat/technical-radar";
@@ -116,6 +117,8 @@ export interface AssistantChatBlock {
   greenValuationRanking?: GreenValuationRankingCard | null;
   /** Feature 205 Slice C: a company's month on the commodity exchange; null on an unknown shape. */
   imeSalesPreview?: ImeSalesPreviewCard | null;
+  /** Feature 208 Slice B: a product price trend or product list on the commodity exchange; null on an unknown shape. */
+  imeProductPrice?: ImeProductPriceCard | null;
   /** Feature 199 phase 1 D2: the technical overview card of one symbol; null on an unknown shape. */
   technicalOverview?: TechnicalOverviewCard | null;
   /** Feature 199 phase 1 G2: the technical screen list; null on an unknown shape. */
@@ -571,6 +574,8 @@ export interface AssistantContentResponse {
   greenValuationRankingCard?: unknown;
   /** Feature 205 Slice C: parsed by `parseImeSalesPreviewCard`; an unknown shape shows the text answer. */
   imeSalesPreviewCard?: unknown;
+  /** Feature 208 Slice B: parsed by `parseImeProductPriceCard`; an unknown shape shows the text answer. */
+  imeProductPriceCard?: unknown;
   /** Feature 199 phase 1 D2: parsed by `parseTechnicalOverviewCard`; an unknown shape shows the text answer. */
   technicalOverviewCard?: unknown;
   /** Feature 199 phase 1 G2: parsed by `parseTechnicalScreenCard`; an unknown shape shows the text answer. */

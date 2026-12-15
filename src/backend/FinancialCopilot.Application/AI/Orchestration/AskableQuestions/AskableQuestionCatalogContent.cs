@@ -100,6 +100,12 @@ public static class AskableQuestionCatalogContent
             $"فروش {Slot} در بورس کالا این ماه چقدر بوده؟", AskableQuestionSlot.Symbol, "فولاد",
             detail: "پیش‌نمایش فروش ماه جاری از معاملات بورس کالا، پیش از گزارش ماهانهٔ کدال؛ فروش خارج از بورس در آن نیست.",
             v2Only: true, addedOn: new DateOnly(2026, 12, 14)),
+        // Feature 208 Slice B: listed only while ImeProductPrice:Enabled is on (availability hides it otherwise). The product
+        // belongs to one company, so the question cannot take another symbol.
+        new("ime-product-price", "production-sales", ImeProductPriceCapability.Code, "روند قیمت گندله کگهر در بورس کالا",
+            "روند قیمت گندله کگهر در بورس کالا", isFixedExample: true,
+            detail: "قیمت هر تن در معاملات نقدی بورس کالا، با قیمت پایه، رقابت و نرخ فروش گزارش ماهانه.",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 15)),
         new("ranking", "production-sales", "monthly_sales_quality_ranking", "رتبه‌بندی گزارش‌های ماهانه",
             "رتبه‌بندی گزارش‌های ماهانه را نشان بده"),
 

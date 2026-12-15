@@ -2710,6 +2710,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewQuery>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeProductPriceReader, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeProductPriceReader>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.GetImeProductPriceTrendUseCase>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IGetImeProductPriceCardUseCase,
+            FinancialCopilot.Application.FinancialData.Ime.GetImeProductPriceCardUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IGetImeSalesPreviewCardUseCase,
             FinancialCopilot.Application.FinancialData.Ime.GetImeSalesPreviewCardUseCase>();
         services

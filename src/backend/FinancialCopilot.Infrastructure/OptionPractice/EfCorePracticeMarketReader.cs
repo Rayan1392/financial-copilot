@@ -75,7 +75,7 @@ public sealed class EfCorePracticeMarketReader(
             .Select(group => new { Date = group.Key, LastComputedAt = group.Max(row => row.ComputedAt) })
             .OrderBy(item => item.Date)
             .ToListAsync(cancellationToken))
-        .Where(item => PracticeClock.MomentOf(item.LastComputedAt).IsAtOrAfter(item.Date, PracticeCalendar.SessionClose))
+        .Where(item => PracticeClock.MomentOf(item.LastComputedAt).IsAtOrAfter(item.Date, PracticeCalendar.SessionCloseOn(item.Date)))
         .Select(item => item.Date)
         .ToArray();
 

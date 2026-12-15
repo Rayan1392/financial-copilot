@@ -43,7 +43,7 @@ each other for the run lease (one `Running` row at a time). `IngestionEnabled` g
 | Run | Switch | When | Content |
 |---|---|---|---|
 | Full | `DailySyncEnabled` | `DailySyncCronUtc`, default `30 2,15 * * *`: 06:00 and 19:00 Tehran, every day | catalog, statement lines, screener and income statements, gauge and equilibrium catalogs and details, analyses |
-| Market hours | `IntradaySyncEnabled` | Saturday to Wednesday, `IntradayWindowStartTehran` (09:00) to `IntradayWindowEndTehran` (12:30) inclusive, every `IntradayIntervalMinutes` (30) | `GaugeDetails`, then `EquilibriumDetails` (two rows in the run history, trigger `Scheduled`) |
+| Market hours | `IntradaySyncEnabled` | Saturday to Wednesday, `IntradayWindowStartTehran` (09:00) to `IntradayWindowEndTehran` inclusive (empty = the day's market close: 12:30, from 1405/10/08 13:00; Feature 207), every `IntradayIntervalMinutes` (30) | `GaugeDetails`, then `EquilibriumDetails` (two rows in the run history, trigger `Scheduled`) |
 | Announcement | `CodalGaugeRefreshEnabled` | first delivery of a CodalMirror monthly report (Feature 133) or financial statement (Feature 143) post | `TickerGaugeEquilibrium` of the announced symbol, trigger `CodalAnnouncement`: once at once and once more after `CodalGaugeRecheckMinutes` (30; 0 turns the second fetch off) |
 | Queued | — | every `RequestedRunPollSeconds` | Admin requests and announcement runs that are due, oldest first, up to 50 per poll |
 

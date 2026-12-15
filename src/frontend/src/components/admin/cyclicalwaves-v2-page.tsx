@@ -294,9 +294,19 @@ export function CyclicalWavesV2Page() {
               </Setting>
               <Setting label="بازه (به وقت تهران)">
                 <span className="whitespace-nowrap">
-                  <span dir="ltr" className="tabular-nums">
-                    {status.intradayWindowStartTehran}–{status.intradayWindowEndTehran}
-                  </span>
+                  {status.intradayWindowEndTehran ? (
+                    <span dir="ltr" className="tabular-nums">
+                      {status.intradayWindowStartTehran}–{status.intradayWindowEndTehran}
+                    </span>
+                  ) : (
+                    <>
+                      از{" "}
+                      <span dir="ltr" className="tabular-nums">
+                        {status.intradayWindowStartTehran}
+                      </span>{" "}
+                      تا پایان بازار
+                    </>
+                  )}
                   {" · "}هر {faNumber(status.intradayIntervalMinutes)} دقیقه
                 </span>
               </Setting>

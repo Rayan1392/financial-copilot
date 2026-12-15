@@ -4,6 +4,7 @@ using FinancialCopilot.Application.FinancialData.Insights;
 using FinancialCopilot.Application.FinancialData.Ingestion;
 using FinancialCopilot.Domain.Financial.Insights;
 using FinancialCopilot.Domain.Financial.Insights.Microstructure;
+using FinancialCopilot.Domain.Financial.MarketCalendar;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -171,7 +172,8 @@ internal sealed class MarketMicrostructureInsightDetector(
                 ? snapshot.TradingTime.Value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)
                 : "daily-cumulative";
             var isTradingSession = !snapshot.TradingTime.HasValue ||
-                snapshot.TradingTime.Value >= new TimeOnly(8, 45) && snapshot.TradingTime.Value <= new TimeOnly(12, 45);
+                snapshot.TradingTime.Value >= new TimeOnly(8, 45) &&
+                snapshot.TradingTime.Value <= TehranMarketHours.On(snapshot.TradingDate).Close.AddMinutes(15); // Feature 207
 
             result.Add(new MarketMicrostructureObservation(
                 company.ExternalCompanyId,

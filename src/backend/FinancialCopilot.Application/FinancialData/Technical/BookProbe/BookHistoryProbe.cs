@@ -140,7 +140,8 @@ public sealed class BookHistoryProbe(
         var rows = book?.Rows ?? [];
         var (upper, lower) = threshold?.Rows is { } limits ? OrderBookReplay.LimitsOn(limits, thresholdDate) : (null, null);
         CloseBookSummary? close = null;
-        if (found is not null && OrderBookReplay.BookAt(rows) is { } atClose)
+        var sessionClose = OrderBookReplay.SessionCloseOn(found ?? requested);
+        if (found is not null && OrderBookReplay.BookAt(rows, sessionClose) is { } atClose)
             close = OrderBookReplay.Summarise(atClose.Time, atClose.Levels, upper, lower);
 
         return new BookSampleResult(
@@ -153,7 +154,7 @@ public sealed class BookHistoryProbe(
             OrderBookReplay.CountSnapshots(rows),
             rows.Count > 0 ? rows.Min(row => row.Time) : null,
             rows.Count > 0 ? rows.Max(row => row.Time) : null,
-            rows.Count(row => row.Time > OrderBookReplay.SessionClose),
+            rows.Count(row => row.Time > sessionClose),
             book?.Bytes ?? 0,
             book?.ElapsedMs ?? 0,
             upper,

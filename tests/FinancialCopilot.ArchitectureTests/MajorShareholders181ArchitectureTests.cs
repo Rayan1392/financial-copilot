@@ -18,7 +18,9 @@ public sealed class MajorShareholders181ArchitectureTests
             "using System.Globalization;",
             "using System.Security.Cryptography;",
             "using System.Text;",
-            "using FinancialCopilot.Domain.Financial.Services;"
+            "using FinancialCopilot.Domain.Financial.Services;",
+            // Feature 207: the close comes from the one owner of the Tehran trading hours (pure, no clock).
+            "using FinancialCopilot.Domain.Financial.MarketCalendar;"
         ];
         var failures = Files(DomainFolder).SelectMany(path =>
         {

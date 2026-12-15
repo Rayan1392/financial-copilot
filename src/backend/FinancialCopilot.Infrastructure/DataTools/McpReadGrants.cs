@@ -10,7 +10,9 @@ public static class McpReadGrants
         [
         "TradingInstruments", "DailyInstrumentTrades", "OptionContracts", "PriceAdjustmentEvents", "MarketCalendarDays",
         // Phase 3: adjusted prices on request (screen_market priceBasis=adjusted, OQ-535).
-        "AdjustedDailyBars", "AdjustedBarGenerations"
+        "AdjustedDailyBars", "AdjustedBarGenerations",
+        // Phase 3 task 4 / F199 F1: ta.* expression fields read the technical snapshots.
+        "TechnicalDailySnapshots"
     ];
 
     public static IReadOnlyList<string> CodalTables { get; } =

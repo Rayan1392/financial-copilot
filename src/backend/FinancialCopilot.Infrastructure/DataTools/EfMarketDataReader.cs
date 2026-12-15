@@ -1,4 +1,8 @@
 using FinancialCopilot.Application.DataTools;
+using FinancialCopilot.Application.FinancialData.Technical.Engine;
+using FinancialCopilot.Application.FinancialData.Technical.Screen;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
+using FinancialCopilot.Domain.Financial.Metrics;
 using FinancialCopilot.Domain.Financial.MarketPrices.Adjustments;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -204,6 +208,59 @@ public sealed class EfMarketDataReader(
             .GroupBy(row => row.TradingInstrumentId)
             .Select(group => new { group.Key, Last = group.Max(row => row.TradingDate) })
             .ToDictionaryAsync(item => item.Key, item => item.Last, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<TechnicalValueMark>> GetTechnicalValuesAsync(
+        IReadOnlyCollection<DateOnly> days,
+        IReadOnlyCollection<long>? insCodes,
+        IReadOnlyCollection<string> codes,
+        CancellationToken cancellationToken)
+    {
+        var entries = codes.Select(TechnicalMetricCatalog.Find).OfType<TechnicalMetricCatalog.Entry>()
+            .DistinctBy(entry => entry.Code).ToList();
+        if (days.Count == 0 || entries.Count == 0)
+            return [];
+
+        Prepare();
+        const string basis = nameof(PriceBasis.Close);
+        var marks = new List<TechnicalValueMark>();
+        foreach (var group in entries.GroupBy(entry => entry.Weekly))
+        {
+            var timeframe = group.Key ? nameof(TechnicalTimeframe.Weekly) : nameof(TechnicalTimeframe.Daily);
+            var query = dbContext.TechnicalDailySnapshots.AsNoTracking()
+                .Where(row => row.Timeframe == timeframe && row.Basis == basis && row.SupersededAt == null && row.Eligible);
+            var list = days.ToList();
+            if (group.Key)
+            {
+                // Weekly: each nightly run writes one weekly snapshot per symbol, so read only the newest snapshot date on
+                // or before each asked day (a few dates), not every payload of the staleness window.
+                var from = days.Min().AddDays(-TechnicalValueSeries.WeeklyStalenessDays);
+                var to = days.Max();
+                var stored = await query.Where(row => row.TradingDate >= from && row.TradingDate <= to)
+                    .Select(row => row.TradingDate).Distinct().ToListAsync(cancellationToken);
+                list = days.Select(day => stored.Where(date => date <= day).DefaultIfEmpty().Max())
+                    .Where(date => date != default).Distinct().ToList();
+                if (list.Count == 0)
+                    continue;
+            }
+
+            query = query.Where(row => list.Contains(row.TradingDate));
+
+            if (insCodes is not null)
+                query = query.Where(row => insCodes.Contains(row.InsCode));
+            var rows = await query.Select(row => new { row.InsCode, row.TradingDate, row.PayloadJson }).ToListAsync(cancellationToken);
+            foreach (var row in rows)
+            {
+                // A row of an older payload shape gives no values, as the overview and the screen skip it.
+                if (TechnicalSnapshotPayload.TryParse(row.PayloadJson) is not { } payload)
+                    continue;
+                foreach (var entry in group)
+                    if (TechnicalMetricSource.Read(entry.Field, payload) is { } value && double.IsFinite(value))
+                        marks.Add(new TechnicalValueMark(row.InsCode, entry.Code, row.TradingDate, Math.Round(value, 4)));
+            }
+        }
+
+        return marks;
     }
 
     private sealed record TradeRow(

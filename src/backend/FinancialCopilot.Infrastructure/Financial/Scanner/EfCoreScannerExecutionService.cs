@@ -21,7 +21,8 @@ public sealed class EfCoreScannerExecutionService(
     IMissingAnswerFeedbackCollector feedbackCollector,
     ISalesGrowthComparisonCalculator? salesGrowthCalculator = null,
     ISalesGrowthCommonEvaluationPeriodSelector? commonPeriodSelector = null,
-    TechnicalMetricSource? technicalMetrics = null) : IScannerExecutionService
+    TechnicalMetricSource? technicalMetrics = null,
+    ScannerExpressionEvaluator? expressionEvaluator = null) : IScannerExecutionService
 {
     public async Task<ScannerTableResult> ExecuteAsync(
         ScannerExecutionRequest request,
@@ -98,7 +99,8 @@ public sealed class EfCoreScannerExecutionService(
                 cancellationToken);
         }
 
-        if (totalCompanyCount == 0 || !plan.Conditions.Any())
+        var expressionConditions = plan.ExpressionConditions ?? [];
+        if (totalCompanyCount == 0 || (!plan.Conditions.Any() && expressionConditions.Count == 0))
         {
             await TryCollectMissingAnswerFeedbackAsync(
                 request,
@@ -147,6 +149,19 @@ public sealed class EfCoreScannerExecutionService(
             passingExternalIds.IntersectWith(passing);
         }
 
+        // Feature 204 phase 3 / F199 F3: expression conditions, ANDed with the others over the same companies.
+        var warnings = new List<string>();
+        IReadOnlyDictionary<string, IReadOnlyList<ScannerExpressionExplanation>>? explanationsByCompany = null;
+        ScannerExpressionEvaluation? expressionEvaluation = null;
+        if (expressionConditions.Count > 0)
+        {
+            (explanationsByCompany, expressionEvaluation) = await EvaluateExpressionsAsync(
+                expressionConditions, companyRows.Where(c => passingExternalIds.Contains(c.ExternalCompanyId)).ToList(), cancellationToken);
+            if (expressionEvaluation is null)
+                warnings.Add("Market filter expressions are not available in this host; no symbol was matched.");
+            passingExternalIds.IntersectWith(explanationsByCompany.Keys);
+        }
+
         var matchingCompanies = companyRows
             .Where(c => passingExternalIds.Contains(c.ExternalCompanyId))
             .OrderBy(c => c.Ticker ?? c.TseSymbol ?? c.CompanySymbol ?? c.ExternalCompanyId, StringComparer.OrdinalIgnoreCase)
@@ -167,7 +182,6 @@ public sealed class EfCoreScannerExecutionService(
         var quoteBySymbol = quoteResult.Observations
             .ToDictionary(q => q.SymbolCode.Value, StringComparer.OrdinalIgnoreCase);
 
-        var warnings = new List<string>();
         var conditionMetricCodes = plan.Conditions
             .Select(c => c.MetricReference.MetricCode.Value)
             .ToList();
@@ -197,7 +211,8 @@ public sealed class EfCoreScannerExecutionService(
                 Score: 0.0,
                 conditionMetricCodes,
                 SourceProvider: company.ProviderName,
-                ExternalCompanyId: company.ExternalCompanyId);
+                ExternalCompanyId: company.ExternalCompanyId,
+                ExpressionExplanations: explanationsByCompany?.GetValueOrDefault(company.ExternalCompanyId));
         }).ToList();
 
         foreach (var unavailable in quoteResult.UnavailableSymbols)
@@ -235,8 +250,44 @@ public sealed class EfCoreScannerExecutionService(
             columns,
             paginated,
             new ScannerExecutionFacts(endTime, endTime - startTime, totalCompanyCount, matchingCompanies.Count,
-                FromCache: false, Page: page, PageSize: pageSize, TotalPages: totalPages),
+                FromCache: false, Page: page, PageSize: pageSize, TotalPages: totalPages,
+                EvaluatedSymbolCount: expressionEvaluation?.Evaluated ?? 0,
+                ExcludedByReason: expressionEvaluation?.Excluded),
             warnings);
+    }
+
+    /// <summary>
+    /// Maps companies to their instruments, evaluates the expressions and maps matches back. A company matches when one
+    /// of its instruments meets every expression; the explanation is that of its lowest InsCode (deterministic).
+    /// Evaluation is null when this host has no evaluator.
+    /// </summary>
+    private async Task<(IReadOnlyDictionary<string, IReadOnlyList<ScannerExpressionExplanation>> ByCompany, ScannerExpressionEvaluation? Evaluation)>
+        EvaluateExpressionsAsync(
+            IReadOnlyCollection<ScannerExpressionCondition> conditions,
+            IReadOnlyList<NormalizedCompanyRow> companies,
+            CancellationToken cancellationToken)
+    {
+        var none = new Dictionary<string, IReadOnlyList<ScannerExpressionExplanation>>(StringComparer.OrdinalIgnoreCase);
+        if (expressionEvaluator is null)
+            return (none, null);
+        if (companies.Count == 0)
+            return (none, ScannerExpressionEvaluation.Empty);
+
+        var companyIds = companies.Select(company => company.Id).ToList();
+        var externalById = companies.ToDictionary(company => company.Id, company => company.ExternalCompanyId);
+        var links = await dbContext.TradingInstruments.AsNoTracking()
+            .Where(instrument => instrument.NormalizedCompanyId != null && companyIds.Contains(instrument.NormalizedCompanyId.Value))
+            .Select(instrument => new { instrument.Id, instrument.InstrumentCode, CompanyId = instrument.NormalizedCompanyId!.Value })
+            .ToListAsync(cancellationToken);
+        var evaluation = await expressionEvaluator.EvaluateAsync(conditions, links.Select(link => link.Id).Distinct().ToList(), cancellationToken);
+        var byCompany = links
+            .Where(link => evaluation.Matched.ContainsKey(link.Id))
+            .GroupBy(link => externalById[link.CompanyId], StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => evaluation.Matched[group.OrderBy(link => link.InstrumentCode).ThenBy(link => link.Id).First().Id],
+                StringComparer.OrdinalIgnoreCase);
+        return (byCompany, evaluation);
     }
 
     private async Task<ScannerTableResult> ExecuteSalesGrowthAsync(

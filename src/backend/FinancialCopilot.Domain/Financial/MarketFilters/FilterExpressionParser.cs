@@ -160,7 +160,8 @@ public static class FilterExpressionParser
                 if (char.IsAsciiLetter(ch) || ch == '_')
                 {
                     var start = i;
-                    while (i < text.Length && (char.IsAsciiLetterOrDigit(text[i]) || text[i] == '_'))
+                    while (i < text.Length && (char.IsAsciiLetterOrDigit(text[i]) || text[i] == '_' ||
+                               (text[i] == '.' && i + 1 < text.Length && char.IsAsciiLetter(text[i + 1]))))
                         i++;
                     var word = text[start..i].ToLowerInvariant();
                     var kind = word switch
@@ -384,10 +385,12 @@ public static class FilterExpressionParser
             }
         }
 
-        private FieldReference ParseField(Token token)
+        private FilterNode ParseField(Token token)
         {
             if (FilterLanguage.Fields.TryGetValue(token.Text, out var field))
                 return Count(new FieldReference(field));
+            if (FilterLanguage.TechnicalFields.TryGetValue(token.Text, out var code))
+                return Count(new TechnicalFieldReference(code));
 
             if (FilterLanguage.AmbiguousNames.TryGetValue(token.Text, out var hint))
                 throw new ParseFailure("ambiguous_name", $"'{token.Text}' is {hint}.", token.Position);
@@ -413,6 +416,7 @@ public static class FilterExpressionParser
                 Expect(TokenKind.Comma, "','");
                 var length = ReadInteger("window", 1, limits.MaxWindow);
                 Expect(TokenKind.RightParen, "')'");
+                RefuseTechnicalInWindow(condition, name);
                 return Count(new CountNode(condition, length));
             }
 
@@ -423,6 +427,7 @@ public static class FilterExpressionParser
                 Expect(TokenKind.Comma, "',' and a window length, for example avg(volume, 20)");
                 var length = ReadInteger("window", 1, limits.MaxWindow);
                 Expect(TokenKind.RightParen, "')'");
+                RefuseTechnicalInWindow(series, name);
                 return Count(new WindowNode(function, series, length));
             }
 
@@ -430,6 +435,27 @@ public static class FilterExpressionParser
                 $"Unknown function '{name.Text}'. Functions: {string.Join(", ", FilterLanguage.WindowFunctions.Keys)}, count, abs.",
                 name.Position);
         }
+
+        // OQ-536: technical fields allow only a lag until their snapshot history is verified (F199 C2).
+        private static void RefuseTechnicalInWindow(FilterNode node, Token name)
+        {
+            if (ContainsTechnical(node))
+                throw new ParseFailure("technical_window",
+                    $"{name.Text}() cannot read ta.* fields yet; use a lag such as ta.rsi14[1].", name.Position);
+        }
+
+        private static bool ContainsTechnical(FilterNode node) => node switch
+        {
+            TechnicalFieldReference => true,
+            LagNode lag => ContainsTechnical(lag.Inner),
+            WindowNode window => ContainsTechnical(window.Series),
+            CountNode count => ContainsTechnical(count.Condition),
+            AbsoluteNode abs => ContainsTechnical(abs.Operand),
+            NegateNode negate => ContainsTechnical(negate.Operand),
+            NotNode not => ContainsTechnical(not.Operand),
+            BinaryNode binary => ContainsTechnical(binary.Left) || ContainsTechnical(binary.Right),
+            _ => false
+        };
 
         private int ReadInteger(string what, int minimum, int maximum)
         {

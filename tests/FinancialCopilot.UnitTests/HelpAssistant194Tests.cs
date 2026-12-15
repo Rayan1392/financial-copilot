@@ -430,7 +430,7 @@ public sealed class HelpAssistant194Tests
         var part = FrontendGuidesHelpCorpusPart.Load();
 
         Assert.Equal(
-            ["/funds-guide", "/hedge-guide", "/market-guide", "/options-guide", "/support"],
+            ["/funds-guide", "/hedge-guide", "/market-guide", "/options-guide", "/support", "/technical-guide"],
             part.RouteLabels.Keys.Order(StringComparer.Ordinal));
         Assert.All(part.RouteLabels, pair => Assert.False(string.IsNullOrWhiteSpace(pair.Value)));
         Assert.DoesNotContain("<!--", part.Text);

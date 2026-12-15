@@ -19,6 +19,7 @@ public sealed class ProductGuideHelpCorpus(IProductGuideDocument guide, IEnumera
         ["/options-guide"] = "راهنمای اختیار معامله",
         ["/funds-guide"] = "راهنمای صندوق‌ها",
         ["/hedge-guide"] = "راهنمای پوشش ریسک",
+        ["/technical-guide"] = "راهنمای خلاصهٔ تکنیکال",
         ["/market-guide"] = "نمونه پرسش‌ها و پاسخ‌ها",
         ["/releases"] = "تازه‌های ساپیو"
     };

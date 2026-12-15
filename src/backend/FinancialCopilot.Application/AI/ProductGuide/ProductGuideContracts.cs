@@ -193,7 +193,7 @@ public static class ProductGuideRoutes
     [
         "/chat", "/m", "/m/history", "/followed-symbols", "/m/watchlist", "/disclosures", "/alerts", "/messages",
         "/telegram-link", "/messengers", "/profile", "/top-up", "/option-practice", "/options-guide", "/market-guide", "/releases",
-        "/funds-guide", OptionGuideLine.HedgeGuidePath, SupportChannels.PagePath, GuidePath
+        "/funds-guide", OptionGuideLine.HedgeGuidePath, "/technical-guide", SupportChannels.PagePath, GuidePath
     ];
 
     /// <summary>

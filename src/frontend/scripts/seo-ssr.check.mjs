@@ -90,6 +90,7 @@ const pages = {
   "/options-guide": "اختیار معامله چیست",
   "/funds-guide": "درآمد ثابت",
   "/hedge-guide": "پوشش ریسک چیست",
+  "/technical-guide": "میانگین‌های متحرک",
   "/market-guide": "تولید و فروش",
   "/support": "تلگرام",
 };

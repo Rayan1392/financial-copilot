@@ -657,6 +657,14 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
                     semanticReservation, requiredHedgeCredits, ct);
             }
+            // Feature 199 (OQ-478): a combined technical and fundamental screen holds its three credits before the read.
+            if (semanticReservation is not null
+                && TechnicalScreenBillingPolicy.RequiredCredits(semanticFrame) is { } requiredScreenCredits
+                && semanticReservation.ReservedCredits < requiredScreenCredits)
+            {
+                semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
+                    semanticReservation, requiredScreenCredits, ct);
+            }
             // Feature 185: a fund turn past the day's fair-use limit holds the multiplied price before any read, so a short
             // balance gets the insufficient-credit outcome and no card. Below the limit the hold is unchanged.
             if (semanticReservation is not null && FundFairUsePolicy.CapabilityCodes.Contains(semanticFrame.CapabilityCode))

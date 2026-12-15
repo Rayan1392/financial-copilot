@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
 
 namespace FinancialCopilot.Application.FinancialData.Technical.Screen;
@@ -8,6 +9,10 @@ namespace FinancialCopilot.Application.FinancialData.Technical.Screen;
 /// card. <see cref="Rows"/> holds at most <see cref="TechnicalScreenQuery.MaxTake"/> rows; <see cref="Total"/> counts all.
 /// </summary>
 /// <param name="Scope">"Market" or "Watchlist".</param>
+/// <param name="FundamentalConditions">
+/// A combined screen (FR-9): the fundamental, valuation or Codal conditions the general scanner applied first, as Persian
+/// lines; the technical conditions ran only on the symbols that passed them. Null for a technical-only screen.
+/// </param>
 public sealed record TechnicalScreenCard(
     string TitleFa,
     DateOnly AsOf,
@@ -16,15 +21,27 @@ public sealed record TechnicalScreenCard(
     IReadOnlyList<TechnicalScreenRow> Rows,
     int Total,
     int Ineligible,
-    string Disclaimer)
+    string Disclaimer,
+    IReadOnlyList<string>? FundamentalConditions = null)
 {
-    public static TechnicalScreenCard From(TechnicalScreenResult result, bool watchlist)
+    [JsonIgnore]
+    public bool IsCombined => FundamentalConditions is { Count: > 0 };
+
+    public static TechnicalScreenCard From(
+        TechnicalScreenResult result, bool watchlist, IReadOnlyList<string>? fundamentalConditions = null)
     {
         ArgumentNullException.ThrowIfNull(result);
-        var title = watchlist ? "فیلتر تکنیکال روی واچ‌لیست من" : "فیلتر تکنیکال بازار";
+        var combined = fundamentalConditions is { Count: > 0 };
+        var title = (watchlist, combined) switch
+        {
+            (true, true) => "فیلتر بنیادی و تکنیکال روی واچ‌لیست من",
+            (true, false) => "فیلتر تکنیکال روی واچ‌لیست من",
+            (false, true) => "فیلتر بنیادی و تکنیکال بازار",
+            _ => "فیلتر تکنیکال بازار"
+        };
         return new TechnicalScreenCard(
             title, result.AsOf ?? default, watchlist ? "Watchlist" : "Market", result.Conditions, result.Rows, result.Total,
-            result.Ineligible, result.Disclaimer);
+            result.Ineligible, result.Disclaimer, combined ? fundamentalConditions : null);
     }
 }
 
@@ -38,7 +55,9 @@ public static class TechnicalScreenTextComposer
         ArgumentNullException.ThrowIfNull(card);
         var text = new StringBuilder();
         text.Append("🔎 ").Append(card.TitleFa).Append(" — پس از معاملات ").AppendLine(TechnicalFa.Date(card.AsOf));
-        text.AppendLine("شرط‌ها: " + string.Join(" و ", card.Conditions));
+        if (card.IsCombined)
+            text.AppendLine("شرط‌های بنیادی: " + string.Join(" و ", card.FundamentalConditions!));
+        text.AppendLine((card.IsCombined ? "شرط‌های تکنیکال: " : "شرط‌ها: ") + string.Join(" و ", card.Conditions));
         if (card.Total == 0)
         {
             text.AppendLine().AppendLine("هیچ نمادی همهٔ شرط‌ها را ندارد.");

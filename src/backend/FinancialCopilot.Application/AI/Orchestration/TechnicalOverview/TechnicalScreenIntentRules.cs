@@ -144,7 +144,9 @@ public static class TechnicalScreenIntentRules
 
     private static RsiCondition? RsiCondition(string text)
     {
-        if (RsiNumber.Match(text) is { Success: true } match)
+        // Read the level after the RSI word, so «P/E زیر ۱۰ و RSI زیر ۳۰» reads 30, not the P/E threshold.
+        var at = RsiWordIndex(text);
+        if (at >= 0 && RsiNumber.Match(text, at) is { Success: true } match)
         {
             var level = double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
             var below = match.Groups[1].Value is "زیر" or "کمتر از" or "کمتر" or "پایین" or "پایینتر از";
@@ -154,6 +156,43 @@ public static class TechnicalScreenIntentRules
         if (text.Contains("اشباع فروش")) return new RsiCondition(TechnicalTimeframe.Daily, 30, Below: true);
         if (text.Contains("اشباع خرید")) return new RsiCondition(TechnicalTimeframe.Daily, 70, Below: false);
         return null;
+    }
+
+    private static int RsiWordIndex(string text)
+    {
+        foreach (var word in new[] { "rsi", "ار اس ای", "اراسای" })
+            if (text.IndexOf(word, StringComparison.Ordinal) is var index and >= 0)
+                return index;
+        return -1;
+    }
+
+    // Fundamental, valuation and Codal words the general scanner (007/008) reads. A technical screen that also names one
+    // of them is a combined screen (FR-9): the scanner reads that part and the technical screen runs on its symbols.
+    private static readonly Regex FundamentalPattern = new(
+        @"(?<![a-z])(?:p\s*/?\s*e|p\s*/?\s*b|p\s*/?\s*s|eps|dps|roe|roa|ev\s*/?\s*ebitda)(?![a-z])" +
+        @"|پی\s*ای|پی\s*بی|پی\s*اس|قیمت\s*به\s*(?:سود|درآمد|ارزش\s*دفتری|فروش)|سود\s*(?:هر\s*سهم|خالص|عملیاتی|ناخالص|نقدی|سهام)" +
+        @"|حاشیه\s*سود|بازده\s*(?:حقوق|دارایی|سرمایه)|رشد\s*(?:فروش|سود|درآمد)|فروش\s*(?:ماهانه|ماه|فصلی|سالانه)" +
+        @"|ارزش\s*(?:بازار|دفتری)|مارکت\s*کپ|نسبت\s*(?:جاری|بدهی|سریع)|بدهی|درآمد\s*عملیاتی|تقسیم\s*سود",
+        RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>Whether a technical screen question also names a fundamental, valuation or Codal condition.</summary>
+    public static bool HasFundamentalPart(string? message) =>
+        !string.IsNullOrWhiteSpace(message) && message.Length <= MaxMessageLength && FundamentalPattern.IsMatch(Fold(message));
+
+    /// <summary>
+    /// Whether a term the scanner parser could not resolve is one of the technical words these rules read, so a combined
+    /// question does not ask the user about «RSI» or «میانگین ۲۰۰ روزه».
+    /// </summary>
+    public static bool IsTechnicalTerm(string? term)
+    {
+        if (string.IsNullOrWhiteSpace(term)) return false;
+        var text = Fold(term);
+        return RsiWordIndex(text) >= 0 || text.Contains("macd") || text.Contains("مکدی") || text.Contains("اشباع") ||
+            MaPattern.IsMatch(text) || text.Contains("میانگین") || text.Contains("طلایی") || text.Contains("گلدن") ||
+            text.Contains("golden") || text.Contains("تقاطع") || text.Contains("کراس") || text.Contains("cross") ||
+            text.Contains("تکنیکال") || text.Contains("technical") || text.Contains("گیج") || text.Contains("سیگنال") ||
+            text.Contains("نوسانگر") || text.Contains("اسیلاتور") || text.Contains("oscillator") || text.Contains("sma") ||
+            text.Contains("ema") || text.Contains("واچ") || text.Contains("دیده بان") || text.Contains("watchlist");
     }
 
     private static RatingCondition? Rating(string text)

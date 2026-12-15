@@ -57,6 +57,16 @@ describe("technical screen card", () => {
     expect(onAsk).toHaveBeenCalledWith("وضعیت تکنیکال فولاد");
   });
 
+  it("shows the fundamental conditions of a combined screen", () => {
+    render(
+      <TechnicalScreenCard
+        data={parseTechnicalScreenCard({ ...wire, fundamentalConditions: ["P/E کمتر از ۸"] })!}
+        onAsk={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("technical-screen-fundamental")).toHaveTextContent("P/E کمتر از ۸");
+  });
+
   it("says so when nothing matches", () => {
     render(
       <TechnicalScreenCard

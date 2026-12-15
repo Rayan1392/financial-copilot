@@ -39,8 +39,24 @@ export function TechnicalScreenCard({
         <div className="text-xs text-muted-foreground">
           پس از معاملات {shamsiDate(data.asOf)} · {toPersianDigits(String(data.total))} نماد
         </div>
+        {data.fundamentalConditions.length > 0 && (
+          <div
+            className="flex flex-wrap items-center gap-1"
+            data-testid="technical-screen-fundamental"
+          >
+            <span className="text-xs text-muted-foreground">بنیادی:</span>
+            {data.fundamentalConditions.map((condition) => (
+              <span key={condition} className="rounded-full bg-emerald/10 px-2 py-0.5 text-xs">
+                {condition}
+              </span>
+            ))}
+          </div>
+        )}
         {data.conditions.length > 0 && (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+            {data.fundamentalConditions.length > 0 && (
+              <span className="text-xs text-muted-foreground">تکنیکال:</span>
+            )}
             {data.conditions.map((condition) => (
               <span key={condition} className="rounded-full bg-muted px-2 py-0.5 text-xs">
                 {condition}

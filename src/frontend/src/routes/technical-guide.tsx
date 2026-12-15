@@ -11,14 +11,13 @@ import {
   TECHNICAL_GUIDE_TITLE,
   type TechnicalGuideBlock,
 } from "@/lib/technical-guide/content";
+import { publicPageHead } from "@/lib/seo/head";
 
 // Feature 199 phase 1 E1: the technical overview guide. A standalone top-level route (outside `_app`), so guests open
-// it too. Static content, no API call; the overview card links to it. Not in the public page list (sitemap, llms.txt,
-// help assistant corpus) until the overview is turned on in production (slice I).
+// it too. Static content, no API call; the overview card links to it. A public page (sitemap, llms.txt, help assistant
+// corpus) since the overview is on in production.
 export const Route = createFileRoute("/technical-guide")({
-  head: () => ({
-    meta: [{ title: `${TECHNICAL_GUIDE_TITLE} — ساپیو` }, { name: "robots", content: "noindex" }],
-  }),
+  head: () => publicPageHead("/technical-guide"),
   component: TechnicalGuidePage,
 });
 

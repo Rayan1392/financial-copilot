@@ -38,14 +38,16 @@ public sealed class AskableQuestionCatalog183Tests
     public void Content_IsTheApprovedNineteenQuestionsInSixTopics()
     {
         Assert.Equal(
-            ["صندوق‌ها", "پوشش ریسک", "سهامداران", "ارزش‌گذاری", "صورت‌های مالی", "تولید و فروش", "اختیار معامله"],
+            ["صندوق‌ها", "پوشش ریسک", "سهامداران", "ارزش‌گذاری", "صورت‌های مالی", "تولید و فروش", "اختیار معامله", "تحلیل تکنیکال"],
             AskableQuestionCatalogContent.Topics.OrderBy(topic => topic.Order).Select(topic => topic.Title));
         // OQ-348 approved 18 questions; the owner added «سهامداران عمده ‹نماد›» on 2026-12-04; Feature 187 added the
         // fixed-income and leveraged fund lists (Gate B, 2026-12-06); Feature 190 the all-green ranking (2026-12-07);
         // change «hedge-beta-launch» the protective put hedge (2026-12-08); Feature 205 the commodity-exchange sales
         // preview (2026-12-14, hidden while its switch is off).
         // Feature 208 Slice B: the commodity-exchange product price (2026-12-15, hidden while its switch is off).
-        Assert.Equal(27, AskableQuestionCatalogContent.Questions.Count);
+        // Feature 199 launch guide: the technical-analysis topic (overview, screens, radar) and the P/E-only list
+        // (2026-12-15, each hidden while its switch is off).
+        Assert.Equal(33, AskableQuestionCatalogContent.Questions.Count);
     }
 
     // ---- Change funds-experimental-mark: «آزمایشی» topics ----
@@ -166,8 +168,8 @@ public sealed class AskableQuestionCatalog183Tests
     {
         var view = Catalog(EverythingOn()).Read();
 
-        Assert.Equal(23, view.QuestionCount);
-        Assert.Equal(7, view.TopicCount);
+        Assert.Equal(29, view.QuestionCount);
+        Assert.Equal(8, view.TopicCount);
         Assert.Equal(view.QuestionCount, view.Topics.Sum(topic => topic.Questions.Count));
     }
 
@@ -295,7 +297,7 @@ public sealed class AskableQuestionCatalog183Tests
         var afterTheWindow = Catalog(EverythingOn(), now: Today.AddDays(60)).Read();
 
         Assert.Equal(
-            ["funds", "shareholders", "hedge", "valuation", "statements", "production-sales", "options"],
+            ["funds", "shareholders", "hedge", "valuation", "statements", "production-sales", "options", "technical"],
             withNew.Topics.Select(topic => topic.Topic.Id));
         Assert.True(withNew.Topics[0].IsNew);
         Assert.True(withNew.Topics[1].IsNew);
@@ -344,6 +346,13 @@ public sealed class AskableQuestionCatalog183Tests
             ["ranking"] = Interpreted,
             ["ime-sales-preview"] = message => ImeSalesPreviewIntentRules.TryMatch(message) is null ? null : ImeSalesPreviewCapability.Code,
             ["ime-product-price"] = message => ImeProductPriceIntentRules.TryMatch(message) is null ? null : ImeProductPriceCapability.Code,
+            ["technical-overview"] = message => UnavailableTopicCatalog.Match(message)?.ReasonCode == UnavailableTopicCatalog.TechnicalAnalysisReasonCode
+                ? TechnicalOverviewCapability.Code : null,
+            ["technical-screen-rsi"] = TechnicalScreen,
+            ["technical-screen-golden-cross"] = TechnicalScreen,
+            ["technical-screen-combined"] = TechnicalScreen,
+            ["valuation-pe-list"] = TechnicalScreen,
+            ["technical-radar"] = message => TechnicalRadarIntentRules.Matches(message) ? TechnicalRadarCapability.Code : null,
             ["option-calls"] = message => OptionComparisonIntentRules.TryMatch(message) is null ? null : OptionComparisonCapability.Code,
             ["option-contract-analysis"] = message => OptionAnalyticsIntentRules.TryMatch(message)?.CapabilityCode,
             ["option-volatility"] = message => OptionAnalyticsIntentRules.TryMatch(message)?.CapabilityCode,
@@ -372,6 +381,9 @@ public sealed class AskableQuestionCatalog183Tests
         new DeterministicCapabilityInterpreter(
                 Registry, null, Feature154RoutingScope.V2, new Feature161CashFlowRoutingScope(true, Feature154RoutingScope.V2))
             .Interpret(message).CapabilityCandidates.FirstOrDefault()?.CapabilityCode;
+
+    private static string? TechnicalScreen(string message) =>
+        TechnicalScreenIntentRules.TryMatch(message) is null ? null : TechnicalScreenCapability.Code;
 
     private static string? FundMeasure(string message, params FundHoldersMeasure[] expected) =>
         FundHoldersIntentRules.TryMatch(message) is { } match && expected.Contains(match.Request.Measure)
@@ -402,7 +414,10 @@ public sealed class AskableQuestionCatalog183Tests
             greenValueFundBuyersEnabled: true,
             greenValueMajorHolderBuyersEnabled: true,
             greenValuationRankingEnabled: true,
-            optionHedgeEnabled: true);
+            optionHedgeEnabled: true,
+            technicalOverviewEnabled: true,
+            technicalScreenEnabled: true,
+            technicalRadarEnabled: true);
 
     internal static AskableQuestionCatalog Catalog(
         IChatCapabilityAvailability availability,

@@ -9,6 +9,7 @@ import { MARKET_GUIDE_TITLE } from "@/lib/market-guide/catalog";
 import { OPTIONS_GUIDE_TITLE } from "@/lib/options-guide/navigation";
 import { PRODUCT_GUIDE_TITLE } from "@/lib/product-guide/guide";
 import { SUPPORT_TITLE } from "@/lib/support/channels";
+import { TECHNICAL_GUIDE_TITLE } from "@/lib/technical-guide/content";
 
 export type PublicPageKind = "home" | "guide" | "support";
 
@@ -28,6 +29,7 @@ export const PUBLIC_PAGE_PATHS = [
   "/options-guide",
   "/funds-guide",
   "/hedge-guide",
+  "/technical-guide",
   "/market-guide",
   "/support",
 ] as const;
@@ -74,6 +76,14 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     title: HEDGE_GUIDE_TITLE,
     description:
       "پوشش ریسک سهم با خرید اختیار فروش در ساپیو: چطور بپرسید، هر بخش پاسخ چه معنایی دارد و هزینه و زیان احتمالی چطور نشان داده می‌شود.",
+    kind: "guide",
+    changeFrequency: "monthly",
+  },
+  {
+    path: "/technical-guide",
+    title: TECHNICAL_GUIDE_TITLE,
+    description:
+      "خلاصهٔ تکنیکال ساپیو: گیج‌های اسیلاتور و میانگین متحرک، برچسب‌ها، تقاطع‌ها، سطوح پیوت و فیلتر سهم‌ها با RSI و P/E به زبان ساده.",
     kind: "guide",
     changeFrequency: "monthly",
   },

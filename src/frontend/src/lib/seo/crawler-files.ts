@@ -21,6 +21,11 @@ import {
   HEDGE_GUIDE_PARTS,
   HEDGE_GUIDE_WHAT,
 } from "@/lib/hedge-guide/content";
+import {
+  TECHNICAL_GUIDE_INTRO,
+  TECHNICAL_GUIDE_NOT_ADVICE,
+  TECHNICAL_GUIDE_SECTIONS,
+} from "@/lib/technical-guide/content";
 import { marketGuideGroups } from "@/lib/market-guide/catalog";
 import {
   OPTIONS_GUIDE_FAQ,
@@ -267,6 +272,17 @@ function fundsBlock(block: FundsGuideBlock): string[] {
   ];
 }
 
+function technicalGuideText(style: GuideTextStyle): string[] {
+  return [
+    ...pageHeader("/technical-guide", style),
+    ...TECHNICAL_GUIDE_INTRO,
+    "",
+    ...TECHNICAL_GUIDE_SECTIONS.flatMap(fundsBlock),
+    TECHNICAL_GUIDE_NOT_ADVICE,
+    "",
+  ];
+}
+
 function fundsGuideText(style: GuideTextStyle): string[] {
   return [
     ...pageHeader("/funds-guide", style),
@@ -357,6 +373,9 @@ export function frontendGuidesText(style: GuideTextStyle = CRAWLER_STYLE): strin
     "---",
     "",
     ...hedgeGuideText(style),
+    "---",
+    "",
+    ...technicalGuideText(style),
     "---",
     "",
     ...marketGuideText(style),

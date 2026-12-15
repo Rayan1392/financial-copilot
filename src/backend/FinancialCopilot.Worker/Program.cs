@@ -115,13 +115,13 @@ builder.Services
     .Validate(options => options.HasValidIntervals,
         "TsetmcPolling intervals must be positive; option intervals must be at least 10 seconds.")
     .Validate(options => options.HasValidFinalRead,
-        "TsetmcPolling:FinalReadTehran must be between 12:31 and 12:59.")
+        "TsetmcPolling:FinalReadMinutesAfterClose must be between 1 and 29.")
     .ValidateOnStart();
 builder.Services
     .AddOptions<TsetmcMarketWatchWorkerOptions>()
     .BindConfiguration(TsetmcMarketWatchWorkerOptions.SectionName)
     .Validate(options => options.HasValidSessionEnd,
-        "TsetmcMarketWatchWorker:SessionEndTehran must be HH:mm between 12:30 and 18:00.")
+        "TsetmcMarketWatchWorker:SessionEndMinutesAfterClose must be between 0 and 300.")
     .ValidateOnStart();
 builder.Services
     .AddOptions<ComprehensiveAnalysisBlogOptions>()

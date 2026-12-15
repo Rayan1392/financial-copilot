@@ -67,6 +67,12 @@ public sealed record DailyBar(
 /// <summary>A price adjustment (capital increase, dividend…) of an instrument, by the first day it affects.</summary>
 public sealed record PriceAdjustmentMark(Guid InstrumentId, DateOnly EffectiveDate, decimal? Factor);
 
+/// <summary>
+/// The stored backward factor of one instrument-day in the current adjusted-bar generation (Feature 199 B5): adjusted
+/// price = published price × factor.
+/// </summary>
+public sealed record AdjustmentFactorMark(long InsCode, DateOnly Date, decimal Factor);
+
 /// <summary>Read port over stored market data (Infrastructure implements it; read-only, bounded, with time limits).</summary>
 public interface IMarketDataReader
 {
@@ -90,6 +96,16 @@ public interface IMarketDataReader
         Guid instrumentId,
         DateOnly onOrBefore,
         int count,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Backward factors of the current adjusted-bar generation with dates in [from, to]; all instruments when
+    /// <paramref name="insCodes"/> is null. An instrument without adjusted bars has no rows.
+    /// </summary>
+    Task<IReadOnlyList<AdjustmentFactorMark>> GetAdjustmentFactorsAsync(
+        DateOnly from,
+        DateOnly to,
+        IReadOnlyCollection<long>? insCodes,
         CancellationToken cancellationToken);
 
     Task<IReadOnlyList<PriceAdjustmentMark>> GetAdjustmentsAsync(

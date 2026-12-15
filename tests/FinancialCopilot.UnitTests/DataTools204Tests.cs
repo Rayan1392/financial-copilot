@@ -350,6 +350,51 @@ public sealed class DataTools204ToolTests
         Assert.Equal(2, sorted.NextOffset);
     }
 
+    [Fact]
+    public async Task Screen_AdjustedBasis_EvaluatesAcrossAdjustments_AndNamesMissingFactors()
+    {
+        var days = Enumerable.Range(0, 25).Select(i => Wednesday.AddDays(-i)).ToList();
+        var a = Instrument("IRO1AAAA0001", "الف");
+        var b = Instrument("IRO1BBBB0001", "ب");
+        var c = Instrument("IRO1CCCC0001", "ج");
+        var bars = new List<DailyBar>();
+        foreach (var instrument in new[] { a, b, c })
+        {
+            for (var i = 0; i < days.Count; i++)
+                bars.Add(new DailyBar(instrument.Id, days[i], i == 0 ? 103 : 100, i == 0 ? 103 : 100, 100, 100, 104, 99,
+                    1_000, 1e9m, 50));
+        }
+
+        // ج had a 10% adjustment effective days[2]; its stored factors are 0.9 before it. ب has no adjusted bars.
+        var factors = days.Select((day, i) => new AdjustmentFactorMark(a.InsCode, day, 1m))
+            .Concat(days.Select((day, i) => new AdjustmentFactorMark(c.InsCode, day, i >= 3 ? 0.9m : 1m)))
+            .ToList();
+        var reader = new FakeReader(days)
+        {
+            Instruments = [a, b, c], Bars = bars, Factors = factors,
+            Adjustments = [new PriceAdjustmentMark(c.Id, days[2], 0.9m)]
+        };
+        var tool = Tool(reader);
+        var request = new ScreenMarketRequest("close > max(high, 20) - 2");
+
+        var raw = await tool.ExecuteAsync(request, CancellationToken.None);
+        Assert.Equal("raw", raw.PriceBasis);
+        Assert.Equal(1, raw.Excluded[FilterUnknownReasons.PriceAdjustmentInWindow]);
+
+        var adjusted = await tool.ExecuteAsync(request with { PriceBasis = "adjusted" }, CancellationToken.None);
+        Assert.Null(adjusted.Error);
+        Assert.Equal("adjusted", adjusted.PriceBasis);
+        Assert.Equal(["الف", "ج"], adjusted.Rows.Select(row => row.Symbol).Order(StringComparer.Ordinal));
+        Assert.False(adjusted.Excluded.ContainsKey(FilterUnknownReasons.PriceAdjustmentInWindow));
+        Assert.Equal(1, adjusted.Excluded[FilterUnknownReasons.NoAdjustedBars]);
+        Assert.Equal(103, adjusted.Rows.Single(row => row.Symbol == "ج").Close);
+        Assert.Equal(102, adjusted.Rows.Single(row => row.Symbol == "ج").Explain["max(high, 20) - 2"]);
+        Assert.Contains(ScreenMarketTool.AdjustedSource, adjusted.DataSources);
+
+        var bad = await tool.ExecuteAsync(request with { PriceBasis = "nominal" }, CancellationToken.None);
+        Assert.Equal("bad_price_basis", bad.Error!.Code);
+    }
+
     private static ScreenMarketTool Tool(FakeReader reader) =>
         new(reader, new MarketAsOfResolver(reader, new FixedTime(new DateTimeOffset(2026, 12, 12, 4, 30, 0, TimeSpan.Zero))), new DataToolsOptions());
 
@@ -371,6 +416,7 @@ public sealed class DataTools204ToolTests
         public IReadOnlyList<MarketInstrument> Instruments { get; init; } = [];
         public IReadOnlyList<DailyBar> Bars { get; init; } = [];
         public IReadOnlyList<PriceAdjustmentMark> Adjustments { get; init; } = [];
+        public IReadOnlyList<AdjustmentFactorMark> Factors { get; init; } = [];
 
         public Task<IReadOnlyList<DateOnly>> GetTradingDaysAsync(DateOnly onOrBefore, int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<DateOnly>>(calendar.Where(day => day <= onOrBefore).OrderDescending().Take(count).ToList());
@@ -387,6 +433,10 @@ public sealed class DataTools204ToolTests
         public Task<IReadOnlyList<DailyBar>> GetLatestBarsAsync(Guid instrumentId, DateOnly onOrBefore, int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<DailyBar>>(Bars.Where(bar => bar.InstrumentId == instrumentId && bar.Date <= onOrBefore)
                 .OrderByDescending(bar => bar.Date).Take(count).ToList());
+
+        public Task<IReadOnlyList<AdjustmentFactorMark>> GetAdjustmentFactorsAsync(DateOnly from, DateOnly to, IReadOnlyCollection<long>? insCodes, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<AdjustmentFactorMark>>(Factors.Where(mark => mark.Date >= from && mark.Date <= to &&
+                (insCodes is null || insCodes.Contains(mark.InsCode))).ToList());
 
         public Task<IReadOnlyList<PriceAdjustmentMark>> GetAdjustmentsAsync(DateOnly from, DateOnly to, IReadOnlyCollection<Guid>? instrumentIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<PriceAdjustmentMark>>(Adjustments.Where(mark => mark.EffectiveDate >= from && mark.EffectiveDate <= to &&

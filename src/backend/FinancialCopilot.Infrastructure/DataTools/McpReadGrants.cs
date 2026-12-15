@@ -7,7 +7,11 @@ namespace FinancialCopilot.Infrastructure.DataTools;
 public static class McpReadGrants
 {
     public static IReadOnlyList<string> MarketTables { get; } =
-        ["TradingInstruments", "DailyInstrumentTrades", "OptionContracts", "PriceAdjustmentEvents", "MarketCalendarDays"];
+        [
+        "TradingInstruments", "DailyInstrumentTrades", "OptionContracts", "PriceAdjustmentEvents", "MarketCalendarDays",
+        // Phase 3: adjusted prices on request (screen_market priceBasis=adjusted, OQ-535).
+        "AdjustedDailyBars", "AdjustedBarGenerations"
+    ];
 
     public static IReadOnlyList<string> CodalTables { get; } =
     [

@@ -9,7 +9,9 @@ import type { OptionHedgeAnalysis } from "@/lib/chat/option-hedge";
 import {
   HEDGE_INSIGHT,
   HEDGE_VERDICT,
+  costLineText,
   displayReasonText,
+  fairLineText,
   targetLines,
   formatCount,
   formatPercentShort,
@@ -78,6 +80,7 @@ export function OptionHedgeInsightAnswer({
           expiry={expiry}
           verdict={verdict}
           reasons={reasons}
+          plan={expiry.mainPlan ? plan : null}
         />
 
         {targets.length > 0 && (
@@ -170,7 +173,9 @@ export function OptionHedgeInsightAnswer({
                 {HEDGE_INSIGHT.wideSpread}
               </p>
             )}
-            {plan.scenarios && plan.scenarios.length > 0 && <Drops plan={plan} />}
+            {plan.scenarios && plan.scenarios.length > 0 && (
+              <Drops plan={plan} expiry={expiry.expiry} />
+            )}
             {plan.payoff && plan.payoff.length > 1 && (
               <OptionHedgePayoffChart
                 points={plan.payoff}
@@ -245,21 +250,36 @@ function VerdictBanner({
   expiry,
   verdict,
   reasons,
+  plan,
 }: {
   analysis: OptionHedgeAnalysis;
   insight: OptionHedgeInsight;
   expiry: OptionHedgeExpiryInsight;
   verdict: string;
   reasons: OptionHedgeShortfallView[];
+  plan: OptionHedgePlanView | null;
 }) {
   const unit = useUnitText();
   const date = formatOptionDate(expiry.expiry);
   const days = formatCount(expiry.daysToExpiry);
+  // Change «hedge-cost-and-wording» D1: protection verdict + its own cost line; saved answers keep the combined verdict.
+  const costLine = plan ? costLineText(plan, insight.policy) : null;
+  const fairLine = plan && costLine ? fairLineText(plan) : null;
+  const saved = costLine === null;
+  const shownReasons = saved ? reasons : reasons.filter((reason) => reason.code !== "expensive");
   const text =
     verdict === "effective"
-      ? fillWording(HEDGE_INSIGHT.verdictEffective, date, days)
+      ? fillWording(
+          saved ? HEDGE_INSIGHT.verdictEffectiveSaved : HEDGE_INSIGHT.verdictEffective,
+          date,
+          days,
+        )
       : verdict === "limited"
-        ? fillWording(HEDGE_INSIGHT.verdictLimited, date, days)
+        ? fillWording(
+            saved ? HEDGE_INSIGHT.verdictLimitedSaved : HEDGE_INSIGHT.verdictLimited,
+            date,
+            days,
+          )
         : insight.verdict === "not_effective" || insight.verdict === "none"
           ? fillWording(HEDGE_INSIGHT.verdictNone, analysis.underlyingSymbol)
           : fillWording(HEDGE_INSIGHT.verdictNotEffectiveHere, date, days);
@@ -282,12 +302,26 @@ function VerdictBanner({
         </span>
         {text}
       </p>
-      {verdict !== "effective" && reasons.length > 0 && (
+      {costLine && (
+        <p
+          className="text-xs leading-6 text-foreground"
+          data-testid="hedge-cost-level"
+          data-cost-level={plan?.costLevel ?? undefined}
+        >
+          {costLine}
+          {fairLine && (
+            <span className="block text-muted-foreground" data-testid="hedge-fair-price">
+              {fairLine}
+            </span>
+          )}
+        </p>
+      )}
+      {verdict !== "effective" && shownReasons.length > 0 && (
         <ul
           className="mt-1 list-inside list-disc text-xs leading-6 text-foreground"
           data-testid="hedge-reasons"
         >
-          {reasons.slice(0, 3).map((shortfall) => (
+          {shownReasons.slice(0, 3).map((shortfall) => (
             <li key={shortfall.code}>{unit(shortfallText(shortfall, insight.policy))}</li>
           ))}
         </ul>
@@ -428,7 +462,7 @@ function Fact({
   );
 }
 
-function Drops({ plan }: { plan: OptionHedgePlanView }) {
+function Drops({ plan, expiry }: { plan: OptionHedgePlanView; expiry: string }) {
   const scenarios = plan.scenarios ?? [];
   return (
     <div className="mt-3" data-testid="hedge-drops">
@@ -467,11 +501,47 @@ function Drops({ plan }: { plan: OptionHedgePlanView }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-        {plan.breakevenDrop != null
-          ? fillWording(HEDGE_INSIGHT.breakeven, formatPercentShort(plan.breakevenDrop))
-          : HEDGE_INSIGHT.noBreakeven}
-      </p>
+      {/* Change «hedge-cost-and-wording» D3–D4: a locked price says the upside is given up; else the breakeven drop. */}
+      {plan.priceLocked && plan.upsideBreakevenRial != null && plan.upsideBreakevenRise != null ? (
+        <p
+          className="mt-1 text-xs leading-6 font-medium text-foreground"
+          data-testid="hedge-price-locked"
+        >
+          {fillWording(
+            HEDGE_INSIGHT.priceLocked,
+            maxLossText(plan),
+            formatRialPrice(plan.upsideBreakevenRial),
+            signedPercent(plan.upsideBreakevenRise),
+            formatOptionDate(expiry),
+          )}
+        </p>
+      ) : (
+        <p
+          className="mt-1 text-[11px] leading-5 text-muted-foreground"
+          data-testid="hedge-breakeven"
+        >
+          {plan.breakevenDrop != null
+            ? fillWording(HEDGE_INSIGHT.breakeven, formatPercentShort(plan.breakevenDrop))
+            : HEDGE_INSIGHT.noBreakeven}
+        </p>
+      )}
+      {!plan.priceLocked &&
+        plan.upsideBreakevenRial != null &&
+        plan.upsideBreakevenRise != null && (
+          <p
+            className="text-[11px] leading-5 text-muted-foreground"
+            data-testid="hedge-upside-breakeven"
+          >
+            {fillWording(
+              HEDGE_INSIGHT.upsideBreakeven,
+              formatRialPrice(plan.upsideBreakevenRial),
+              signedPercent(plan.upsideBreakevenRise),
+            )}
+          </p>
+        )}
+      {plan.costLevel && (
+        <p className="text-[11px] leading-5 text-muted-foreground">{HEDGE_INSIGHT.annualNote}</p>
+      )}
     </div>
   );
 }
@@ -603,4 +673,8 @@ export function HedgeThresholds({ insight }: { insight: OptionHedgeInsight }) {
       </ul>
     </div>
   );
+}
+
+function signedPercent(fraction: number): string {
+  return (fraction > 0 ? "+" : fraction < 0 ? "−" : "") + formatPercentShort(Math.abs(fraction));
 }

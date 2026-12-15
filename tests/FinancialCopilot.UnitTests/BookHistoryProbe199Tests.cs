@@ -24,13 +24,19 @@ public sealed class BookHistoryProbe199Tests
             Row(3, 130000, 1, 999, 1100, 0, 0)       // next-session order
         ];
 
-        var book = OrderBookReplay.BookAt(rows);
+        var book = OrderBookReplay.BookAt(rows, OrderBookReplay.SessionCloseOn(new DateOnly(2026, 12, 13)));
 
         Assert.NotNull(book);
         Assert.Equal(100000, book.Value.Time);
         Assert.Equal([150L, 200L], book.Value.Levels.Select(level => level.BidVolume));
         Assert.Equal(3, OrderBookReplay.CountSnapshots(rows));
     }
+
+    [Theory] // Feature 207: 12:30 until 1405/10/07, 13:00 from 1405/10/08.
+    [InlineData("2026-12-28", 123000)]
+    [InlineData("2026-12-29", 130000)]
+    public void SessionClose_FollowsTheDayOfTheBook(string date, int expected) =>
+        Assert.Equal(expected, OrderBookReplay.SessionCloseOn(DateOnly.Parse(date)));
 
     [Fact]
     public void Summarise_BestBidAtUpperLimitWithOnlyUntradableAsks_IsBuyQueue()

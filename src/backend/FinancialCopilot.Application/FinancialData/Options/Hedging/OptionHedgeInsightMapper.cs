@@ -12,7 +12,8 @@ internal sealed class OptionHedgeInsightMapper(
     OptionTradingCosts costs,
     OptionHedgeEffectivenessOptions options,
     IReadOnlyList<OptionHedgeContractRow> rows,
-    Func<HedgeSolution?, IReadOnlyList<OptionHedgeOutcomeView>> outcomes)
+    Func<HedgeSolution?, IReadOnlyList<OptionHedgeOutcomeView>> outcomes,
+    HedgeMarketReference? market = null)
 {
     /// <summary>D7: the payoff chart spans −60% … +40% of today's price in 2.5% steps (OQ-433), plus the kinks.</summary>
     private const decimal PayoffFrom = -0.60m;
@@ -22,7 +23,7 @@ internal sealed class OptionHedgeInsightMapper(
     public OptionHedgeInsight Map(string emptiness)
     {
         var policy = options.ToPolicy();
-        var presentation = HedgePresentation.Present(plan, costs, policy);
+        var presentation = HedgePresentation.Present(plan, costs, policy, market);
         var expiries = presentation.Expiries.Select(Expiry).ToList();
         var display = presentation.Expiries.FirstOrDefault(expiry => expiry.Expiry == presentation.DisplayExpiry);
         var verdict = emptiness != OptionHedgeCodes.EmptinessNone || presentation.Expiries.All(expiry => expiry.Verdict is null)
@@ -189,7 +190,15 @@ internal sealed class OptionHedgeInsightMapper(
                 Money(a.IfUnchanged.PremiumRial),
                 Money(a.IfUnchanged.TradeFeeRial),
                 Money(a.IfUnchanged.ExerciseValueRial),
-                Money(a.IfUnchanged.ExerciseCostsRial)));
+                Money(a.IfUnchanged.ExerciseCostsRial)),
+            a.CostLevel == HedgeCostLevel.High ? OptionHedgeInsightCodes.CostHigh : OptionHedgeInsightCodes.CostReasonable,
+            a.FairPremiumRatio is { } fair ? Ratio(fair) : null,
+            a.FairPremiumRatio is not null && market is not null ? Ratio(market.Volatility) : null,
+            a.UpsideBreakevenPriceRial is { } up ? Math.Round(up, 2, MidpointRounding.AwayFromZero) : null,
+            a.UpsideBreakevenPriceRial is { } rise && plan.Request.CurrentPriceRial > 0
+                ? Ratio((rise / plan.Request.CurrentPriceRial) - 1)
+                : null,
+            a.PriceLocked);
     }
 
     private IReadOnlyList<OptionHedgePayoffPoint> Payoff(DateOnly expiry, HedgeCandidate candidate)

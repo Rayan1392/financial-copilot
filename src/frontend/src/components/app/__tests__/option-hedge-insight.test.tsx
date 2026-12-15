@@ -107,7 +107,7 @@ describe("option hedge answer, version 2", () => {
     const verdict = screen.getByTestId("hedge-verdict");
     expect(verdict.dataset.verdict).toBe("limited");
     const reasons = screen.getByTestId("hedge-reasons").textContent ?? "";
-    expect(reasons).toContain("هزینهٔ سالانهٔ پوشش ۴۳٪ ارزش سهم است (آستانه ۳۰٪)");
+    expect(reasons).toContain("هزینهٔ پوشش معادل سالانه ۴۳٪ ارزش سهم است (آستانه ۳۰٪)");
     expect(reasons).toContain("در ریزش ۳۰٪ فقط ۳۷٪ از زیان کم می‌شود (آستانه ۶۰٪)");
     expect(screen.getByTestId("hedge-entry-profit").textContent).toContain(
       HEDGE_INSIGHT.profitPartial,

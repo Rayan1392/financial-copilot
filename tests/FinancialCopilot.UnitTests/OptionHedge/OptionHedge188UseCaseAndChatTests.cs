@@ -514,13 +514,18 @@ public sealed class OptionHedge188UseCaseAndChatTests
 
         Assert.Equal("پوشش ریسک ۱۰۰٬۰۰۰ سهم اخابر با اختیار فروش", lines[0]);
         Assert.StartsWith("قیمت امروز ۱۰٬۰۰۰ ریال · ارزش ۱۰۰ میلیون تومان", lines[1]);
-        Assert.StartsWith("✓ پوشش مؤثر هست، تا سررسید ۲۱ بهمن ۱۴۰۵ (۷۳ روز).", lines[3]);
+        // Change hedge-cost-and-wording D1–D2: protection verdict, then the cost level, then the fair-price reference.
+        Assert.StartsWith("✓ قدرت پوشش: مؤثر، تا سررسید ۲۱ بهمن ۱۴۰۵ (۷۳ روز).", lines[3]);
+        Assert.Equal("هزینهٔ پوشش: معقول (معادل سالانه ۲۷٪، آستانه ۳۰٪). قیمت این اختیارها حدود ۱۶۲٪ بالاتر از ارزش نظری با نوسان ۹۰روزهٔ ۳۳٪ است.", lines[4]);
         // Change hedge-answer-clarity D1: the reason of the default expiry follows the verdict.
-        Assert.Equal("این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم ۱۴ روز مانده است که پوشش آن مؤثر است.", lines[4]);
-        Assert.StartsWith("خرید: ۶۰ قرارداد طمخا1002 (اعمال ۱۰٬۰۰۰ ریال، ۷۰۰ تا ۷۶۰ ریال) + ۴۰ قرارداد طمخا1001", lines[5]);
+        Assert.Equal("این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم ۱۴ روز مانده است که پوشش آن مؤثر و هزینه‌اش معقول است.", lines[5]);
+        Assert.StartsWith("خرید: ۶۰ قرارداد طمخا1002 (اعمال ۱۰٬۰۰۰ ریال، ۷۰۰ تا ۷۶۰ ریال) + ۴۰ قرارداد طمخا1001", lines[6]);
         // D4: cash today, the maximum loss at expiry and the loss if unchanged are three separate figures.
-        Assert.StartsWith("پول لازم امروز ", lines[6]);
-        Assert.Contains("حداکثر زیان در سررسید", lines[6]);
+        Assert.StartsWith("پول لازم امروز ", lines[7]);
+        Assert.Contains("حداکثر زیان در سررسید", lines[7]);
+        Assert.Contains("معادل سالانه ۲۷٪، اگر همین پوشش با همین قیمت تمدید شود", text);
+        Assert.Contains("اگر قیمت تا سررسید بیش از ۹٫۷٪ پایین بیاید، زیان شما با پوشش کمتر از حالت بدون پوشش است.", text);
+        Assert.DoesNotContain("سود می‌دهد", text);
         Assert.Contains("زیان اگر قیمت ثابت بماند ۵٫۴۷ میلیون تومان", text);
         Assert.Contains("نسبت به قیمت امروز و به شرط اعمال و تسویهٔ موفق", text);
         Assert.Contains("سهام تحت پوشش ۱۰۰٪ (تعداد تحت پوشش، نه حذف زیان)", text);
@@ -579,7 +584,8 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.Null(shown.Entry!.Profit!.KeptByMainPlan);
         Assert.Null(shown.Entry.Capital.MinimumLossRial);
         var text = OptionHedgeTextComposer.Compose(a);
-        Assert.Contains("◐ پوشش محدود است", text);
+        Assert.Contains("◐ قدرت پوشش: محدود", text);
+        Assert.Contains("هزینهٔ پوشش: بالا (معادل سالانه ۴۳٪، آستانه ۳۰٪).", text);
         Assert.Contains("سهام تحت پوشش ۵۰٪", text);
         Assert.Contains("حفظ سود فعلی (۲۰ میلیون تومان): حفظ کامل آن ممکن نیست.", text);
         Assert.Contains(OptionHedgeWording.CapitalNotPossibleNoFigure, text);
@@ -1162,5 +1168,74 @@ public sealed class OptionHedge188UseCaseAndChatTests
         public SymbolLookupPeriodSelector? ResolvePeriodSelector(string userMessage, MetricCode metricCode) => null;
         public string ResolveDisplayLabel(MetricCode metricCode, SymbolLookupPeriodSelector? selector) => metricCode.Value;
         public string StripResolvedPhrase(string userMessage, DirectMetricRoutingMatch match) => userMessage;
+    }
+
+    // ── Change hedge-cost-and-wording (D2, D3, AC-3, AC-4, AC-7) ─────────────────
+
+    [Theory]
+    [InlineData(1.03, "قیمت این اختیارها نزدیک ارزش نظری با نوسان ۹۰روزهٔ ۶۰٪ است.")]
+    [InlineData(0.95, "قیمت این اختیارها نزدیک ارزش نظری با نوسان ۹۰روزهٔ ۶۰٪ است.")]
+    [InlineData(1.25, "قیمت این اختیارها حدود ۲۵٪ بالاتر از ارزش نظری با نوسان ۹۰روزهٔ ۶۰٪ است.")]
+    [InlineData(0.8, "قیمت این اختیارها حدود ۲۰٪ پایین‌تر از ارزش نظری با نوسان ۹۰روزهٔ ۶۰٪ است.")]
+    public async Task TheFairPriceLine_ReadsNear_WithinFivePercent(double ratio, string expected)
+    {
+        var main = await MainPlanAsync();
+
+        Assert.Equal(expected, OptionHedgeTextComposer.FairLine(main with { FairPremiumRatio = (decimal)ratio, HistoricalVolatility = 0.6m }));
+        Assert.Null(OptionHedgeTextComposer.FairLine(main with { FairPremiumRatio = null, HistoricalVolatility = null }));
+    }
+
+    [Fact]
+    public async Task ALockedPrice_SaysTheUpsideIsGivenUp_InsteadOfTheBreakeven()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+        var insight = a.Insight!;
+        var shown = insight.Expiries.Single(expiry => expiry.Expiry == insight.DisplayExpiry);
+        var locked = shown with { MainPlan = shown.MainPlan! with { PriceLocked = true, UpsideBreakevenRial = 10_600m, UpsideBreakevenRise = 0.06m } };
+        var text = OptionHedgeTextComposer.Compose(a with
+        {
+            Insight = insight with { Expiries = insight.Expiries.Select(expiry => expiry.Expiry == shown.Expiry ? locked : expiry).ToList() }
+        });
+
+        Assert.Contains("کف این ترکیب نزدیک یا بالای قیمت امروز است: تا سررسید زیان شما در هیچ ریزشی از ۹٫۹۹ میلیون تومان بیشتر نمی‌شود و سود فقط بالای قیمت ۱۰٬۶۰۰ ریال (+۶٪) شروع می‌شود؛ عملاً قیمت را تا ۲۱ بهمن ۱۴۰۵ قفل کرده‌اید.", text);
+        Assert.DoesNotContain("زیان شما با پوشش کمتر از حالت بدون پوشش است", text);
+    }
+
+    [Fact]
+    public async Task ASavedAnswer_WithoutTheCostLevel_KeepsItsOldVerdictLines()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+        var insight = a.Insight!;
+        var saved = insight with
+        {
+            Expiries = insight.Expiries.Select(expiry => expiry.MainPlan is null ? expiry : expiry with
+            {
+                MainPlan = expiry.MainPlan with { CostLevel = null, FairPremiumRatio = null, HistoricalVolatility = null, PriceLocked = null }
+            }).ToList()
+        };
+
+        var text = OptionHedgeTextComposer.Compose(a with { Insight = saved });
+
+        Assert.DoesNotContain("هزینهٔ پوشش:", text);
+        Assert.DoesNotContain("ارزش نظری", text);
+    }
+
+    [Fact]
+    public async Task TheMainPlan_CarriesTheCostLevel_TheReferenceVolatility_AndTheUpsideBreakeven()
+    {
+        var main = await MainPlanAsync();
+
+        Assert.Equal(OptionHedgeInsightCodes.CostReasonable, main.CostLevel);
+        Assert.NotNull(main.FairPremiumRatio);
+        Assert.NotNull(main.HistoricalVolatility);
+        Assert.False(main.PriceLocked);
+        Assert.True(main.UpsideBreakevenRial > 10_000m);
+        Assert.Equal(Math.Round(main.UpsideBreakevenRial!.Value / 10_000m - 1, 4), main.UpsideBreakevenRise);
+    }
+
+    private async Task<OptionHedgePlanView> MainPlanAsync()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+        return a.Insight!.Expiries.Single(expiry => expiry.Expiry == a.Insight.DisplayExpiry).MainPlan!;
     }
 }

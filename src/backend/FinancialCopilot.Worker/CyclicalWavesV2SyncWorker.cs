@@ -14,7 +14,7 @@ namespace FinancialCopilot.Worker;
 ///
 /// Market-hours runs — gated by <c>IntradaySyncEnabled</c>: gauge details and then equilibrium ranges at
 /// every slot of <see cref="CyclicalWavesV2IntradaySchedule"/> (default Saturday to Wednesday, 09:00 to
-/// 12:30 Tehran, every 30 minutes). A slot that is a whole interval late is dropped; slots are never caught
+/// the day's market close, every 30 minutes; Feature 207). A slot that is a whole interval late is dropped; slots are never caught
 /// up after a restart.
 ///
 /// Queued runs — Admin requests and CodalMirror announcement refreshes, drained on every poll.

@@ -901,7 +901,7 @@ export const OPTIONS_GUIDE_GLOSSARY: readonly OptionsGuideGlossaryEntry[] = [
     term: "بیشترین حفاظت",
     english: "Maximum protection",
     definition:
-      "ترکیبی از اختیار فروش‌های قابل اجرا که بیشترین زیان در سررسید را کمترین کند، بی‌آنکه از داشته بیشتر شود.",
+      "ترکیبی از اختیار فروش‌های قابل خرید که بیشترین زیان در سررسید را کمترین کند، بی‌آنکه از داشته بیشتر شود.",
     section: "protective-put",
   },
   {

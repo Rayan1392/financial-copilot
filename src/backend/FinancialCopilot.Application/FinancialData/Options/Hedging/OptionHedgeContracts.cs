@@ -86,8 +86,11 @@ public sealed class OptionHedgeEffectivenessOptions
     /// <summary>A used put with a relative bid–ask spread above this carries a warning.</summary>
     public decimal WideSpread { get; init; } = 0.15m;
 
+    /// <summary>Change «hedge-cost-and-wording» D3 (OQ-541): effective floor ÷ today's price from which the price counts as locked.</summary>
+    public decimal LockedFloorRatio { get; init; } = HedgeEffectivenessPolicy.DefaultLockedFloorRatio;
+
     public HedgeEffectivenessPolicy ToPolicy() => new(
-        MinimumCoverage, MinimumFloorRatio, MaximumAnnualCost, MinimumStressReduction, LimitedStressReduction, StressDrop, Drops);
+        MinimumCoverage, MinimumFloorRatio, MaximumAnnualCost, MinimumStressReduction, LimitedStressReduction, StressDrop, Drops, LockedFloorRatio);
 
     public IReadOnlyList<string> Validate()
     {
@@ -399,7 +402,10 @@ public sealed record OptionHedgeShortfallView(string Code, decimal Value, decima
 /// maximum net loss per baseline (the zero-price loss for a partial hedge); the main body shows it only for full cover.
 /// <see cref="Scenarios"/> and <see cref="Payoff"/> are filled for the main plan, the strongest result and the alternatives.
 /// <see cref="Reasons"/> (this plan's own failed gates with figures) and <see cref="CashBreakdown"/> come with change
-/// «hedge-answer-clarity»; saved answers before it have neither.
+/// «hedge-answer-clarity»; saved answers before it have neither. Change «hedge-cost-and-wording»: <see cref="Verdict"/> judges
+/// protection only; <see cref="CostLevel"/> (<c>reasonable</c>/<c>high</c>), <see cref="FairPremiumRatio"/> (asks ÷ reference
+/// value at <see cref="HistoricalVolatility"/>), <see cref="UpsideBreakevenRial"/>/<see cref="UpsideBreakevenRise"/> and
+/// <see cref="PriceLocked"/> are null in answers saved before it.
 /// </summary>
 public sealed record OptionHedgePlanView(
     string Kind,
@@ -424,7 +430,13 @@ public sealed record OptionHedgePlanView(
     IReadOnlyList<OptionHedgeDropView>? Scenarios = null,
     IReadOnlyList<OptionHedgePayoffPoint>? Payoff = null,
     IReadOnlyList<OptionHedgeShortfallView>? Reasons = null,
-    OptionHedgeCashBreakdownView? CashBreakdown = null);
+    OptionHedgeCashBreakdownView? CashBreakdown = null,
+    string? CostLevel = null,
+    decimal? FairPremiumRatio = null,
+    decimal? HistoricalVolatility = null,
+    decimal? UpsideBreakevenRial = null,
+    decimal? UpsideBreakevenRise = null,
+    bool? PriceLocked = null);
 
 /// <summary>At expiry after a drop: P&amp;L in rial without and with the hedge, and the share of the loss removed.</summary>
 public sealed record OptionHedgeDropView(decimal Drop, decimal PriceRial, decimal UnhedgedProfitLossRial, decimal HedgedProfitLossRial, decimal Reduction);
@@ -457,6 +469,10 @@ public sealed record OptionHedgeMetrics(int Items, int Expiries, long NodesUsed,
 /// <summary>Verdict codes of <see cref="OptionHedgeInsight"/> and <see cref="OptionHedgeExpiryInsight"/>.</summary>
 public static class OptionHedgeInsightCodes
 {
+    /// <summary>Change «hedge-cost-and-wording» D1: <see cref="OptionHedgePlanView.CostLevel"/> codes.</summary>
+    public const string CostReasonable = "reasonable";
+    public const string CostHigh = "high";
+
     public const string Effective = "effective";
     public const string Limited = "limited";
     public const string NotEffective = "not_effective";

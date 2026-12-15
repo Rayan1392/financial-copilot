@@ -1,20 +1,27 @@
+using FinancialCopilot.Domain.Financial.MarketCalendar;
+
 namespace FinancialCopilot.Domain.OptionPractice;
 
 /// <summary>
-/// Trading days of the practice (Feature 174, OQ-245): Saturday to Wednesday, 09:00 to 12:30 Tehran time. Holidays are
+/// Trading days of the practice (Feature 174, OQ-245): Saturday to Wednesday, from 09:00 to the close of
+/// <see cref="TehranMarketHours"/> (Feature 207: 12:30 until 1405/10/07, 13:00 from 1405/10/08) Tehran time. Holidays are
 /// not stored, so a holiday is a session day without data and an order waits for the next date with data. All times are
 /// Tehran wall-clock times given by the caller; nothing here reads a clock.
 /// </summary>
 public static class PracticeCalendar
 {
     public static readonly TimeOnly SessionOpen = new(9, 0);
-    public static readonly TimeOnly SessionClose = new(12, 30);
+
+    /// <summary>How long before the close the order cut-off is (12:00 for a 12:30 close, 12:30 for a 13:00 close).</summary>
+    public static readonly TimeSpan OrderCutOffBeforeClose = TimeSpan.FromMinutes(30);
+
+    public static TimeOnly SessionCloseOn(DateOnly date) => TehranMarketHours.On(date).Close;
 
     /// <summary>
-    /// An order created at or after this time belongs to the next session day; from this time of a date on, what will be
-    /// judged on that date can no longer be withdrawn.
+    /// An order created at or after this time of <paramref name="date"/> belongs to the next session day; from this time
+    /// of a date on, what will be judged on that date can no longer be withdrawn.
     /// </summary>
-    public static readonly TimeOnly OrderCutOff = new(12, 0);
+    public static TimeOnly OrderCutOffOn(DateOnly date) => SessionCloseOn(date).Add(-OrderCutOffBeforeClose);
 
     /// <summary>A buy is refused when the underlying has no quote in this many session days.</summary>
     public const int MaximumSessionsWithoutQuote = 5;
@@ -31,12 +38,12 @@ public static class PracticeCalendar
 
     /// <summary>The date on which an order created at this moment is judged for the first time.</summary>
     public static DateOnly TradingDateOf(DateOnly date, TimeOnly time) =>
-        IsSessionDay(date) && time < OrderCutOff ? date : NextSessionDay(date);
+        IsSessionDay(date) && time < OrderCutOffOn(date) ? date : NextSessionDay(date);
 
     public static DateOnly TradingDateOf(PracticeMoment moment) => TradingDateOf(moment.Date, moment.Time);
 
     public static bool IsInSession(PracticeMoment moment) =>
-        IsSessionDay(moment.Date) && moment.Time >= SessionOpen && moment.Time <= SessionClose;
+        IsSessionDay(moment.Date) && moment.Time >= SessionOpen && moment.Time <= SessionCloseOn(moment.Date);
 
     /// <summary>True when at most five session days have passed since the last quote, <paramref name="date"/> included.</summary>
     public static bool IsRecentlyQuoted(DateOnly? quotedOn, DateOnly date)
@@ -56,7 +63,7 @@ public static class PracticeCalendar
     public static bool IsComputedInItsWindow(DateOnly tradingDate, DateOnly computedDate, TimeOnly computedTime)
     {
         var computed = computedDate.ToDateTime(computedTime);
-        return computed >= tradingDate.ToDateTime(SessionClose) &&
+        return computed >= tradingDate.ToDateTime(SessionCloseOn(tradingDate)) &&
                computed < NextSessionDay(tradingDate).ToDateTime(SessionOpen);
     }
 
@@ -69,9 +76,9 @@ public static class PracticeCalendar
     public static bool IsAwaitingJudgement(DateOnly first, PracticeMoment now, IReadOnlyCollection<DateOnly> datesWithData)
     {
         ArgumentNullException.ThrowIfNull(datesWithData);
-        if (datesWithData.Any(date => date >= first && now.IsAtOrAfter(date, OrderCutOff))) return true;
+        if (datesWithData.Any(date => date >= first && now.IsAtOrAfter(date, OrderCutOffOn(date)))) return true;
         var latest = now.Date;
-        while (!IsSessionDay(latest) || !now.IsAtOrAfter(latest, OrderCutOff)) latest = latest.AddDays(-1);
+        while (!IsSessionDay(latest) || !now.IsAtOrAfter(latest, OrderCutOffOn(latest))) latest = latest.AddDays(-1);
         return latest >= first && !now.IsAtOrAfter(NextSessionDay(latest), SessionOpen);
     }
 }

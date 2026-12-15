@@ -329,7 +329,7 @@ services:
         CyclicalWavesV2__DailySyncCronUtc: ${CYCLICALWAVES_V2_DAILY_SYNC_CRON_UTC:-30 2,15 * * *}
         CyclicalWavesV2__IntradaySyncEnabled: ${CYCLICALWAVES_V2_INTRADAY_SYNC_ENABLED:-false}
         CyclicalWavesV2__IntradayWindowStartTehran: ${CYCLICALWAVES_V2_INTRADAY_WINDOW_START_TEHRAN:-09:00}
-        CyclicalWavesV2__IntradayWindowEndTehran: ${CYCLICALWAVES_V2_INTRADAY_WINDOW_END_TEHRAN:-12:30}
+        CyclicalWavesV2__IntradayWindowEndTehran: ${CYCLICALWAVES_V2_INTRADAY_WINDOW_END_TEHRAN:-}
         CyclicalWavesV2__IntradayIntervalMinutes: ${CYCLICALWAVES_V2_INTRADAY_INTERVAL_MINUTES:-30}
         CyclicalWavesV2__CodalGaugeRefreshEnabled: ${CYCLICALWAVES_V2_CODAL_GAUGE_REFRESH_ENABLED:-false}
         CyclicalWavesV2__CodalGaugeRecheckMinutes: ${CYCLICALWAVES_V2_CODAL_GAUGE_RECHECK_MINUTES:-30}

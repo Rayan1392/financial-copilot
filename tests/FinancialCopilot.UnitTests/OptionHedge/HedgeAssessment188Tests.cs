@@ -56,14 +56,17 @@ public sealed class HedgeAssessment188Tests
     }
 
     [Fact]
-    public void ExpensiveShortHedge_IsLimited()
+    public void ExpensiveShortHedge_ProtectsEffectively_AtAHighCost()
     {
+        // Change «hedge-cost-and-wording» D1 (OQ-539): G3 no longer limits the protection verdict.
         var assessment = Assess(30, Leg(2_400, 200, 200));
 
         Assert.Equal(0.08m, assessment.CostIfUnchangedRatio);
         Assert.Equal(0.6m, assessment.StressReduction);
-        Assert.Equal(HedgeVerdict.Limited, assessment.Verdict);
-        Assert.Equal([HedgeShortfall.Expensive], assessment.Shortfalls);
+        Assert.Equal(HedgeVerdict.Effective, assessment.Verdict);
+        Assert.Empty(assessment.Shortfalls);
+        Assert.Equal(HedgeCostLevel.High, assessment.CostLevel);
+        Assert.Equal(1, HedgePresentation.TierOf(assessment));
     }
 
     [Fact]
@@ -183,7 +186,8 @@ public sealed class HedgeAssessment188Tests
 
         var maximum = view.Candidates.Single(c => c.Kind == HedgeCandidateKind.MaximumProtection);
         Assert.Equal(3_200, Assert.Single(maximum.Legs).StrikeRial);
-        Assert.Equal(HedgeShortfall.Expensive, Assert.Single(maximum.Assessment.Shortfalls));
+        Assert.Empty(maximum.Assessment.Shortfalls);
+        Assert.Equal(HedgeCostLevel.High, maximum.Assessment.CostLevel);
         Assert.Equal(HedgeVerdict.Effective, view.Verdict);
         Assert.NotSame(maximum, view.MainPlan);
         Assert.True(view.MainPlan!.Assessment.AnnualCostRatio <= Policy.MaximumAnnualCost);

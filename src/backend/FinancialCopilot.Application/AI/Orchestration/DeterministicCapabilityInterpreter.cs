@@ -17,8 +17,10 @@ public sealed class DeterministicCapabilityInterpreter(
     IConversationalCapabilityRegistry registry,
     IQueryInterpretationTelemetrySink? telemetrySink = null,
     Feature154RoutingScope? feature154 = null,
-    Feature161CashFlowRoutingScope? feature161 = null) : ICapabilityInterpreter
+    Feature161CashFlowRoutingScope? feature161 = null,
+    FinancialCopilot.Application.Scanner.ChatScreenerOptions? chatScreener = null) : ICapabilityInterpreter
 {
+    private readonly bool _marketExpressions = chatScreener?.ExpressionsEnabled == true;
     // Feature 154 (V2 only): possessive forms and comparison cues are never company hints (R-26).
     private static readonly HashSet<string> Feature154NonEntityWords = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -350,6 +352,13 @@ public sealed class DeterministicCapabilityInterpreter(
                 : "symbol_vs_industry_relative_valuation";
             scores[code] = Math.Max(scores.GetValueOrDefault(code), 0.98m);
             evidence.Add(new InterpretationEvidence(code, "feature-125-canonical-pair-candidate", QueryValueProvenance.UserExplicit));
+        }
+
+        // Feature 204 phase 4: a list over end-of-day market data goes to the screener (switch on only).
+        if (_marketExpressions && MarketScreenPhrasing.Matches(original))
+        {
+            scores["stock_screening"] = Math.Max(scores.GetValueOrDefault("stock_screening"), 0.96m);
+            evidence.Add(new InterpretationEvidence("stock_screening", MarketScreenPhrasing.Evidence, QueryValueProvenance.UserExplicit));
         }
 
         if (ContainsAny(normalized, MetricWords) && ContainsAny(normalized,

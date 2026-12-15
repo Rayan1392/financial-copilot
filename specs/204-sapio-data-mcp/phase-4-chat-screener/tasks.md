@@ -15,16 +15,17 @@ Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the 
 
 ### Slice A — parser and plan (PR 1, switch off)
 
-- [ ] 0. Probe: 10 screen phrasings on the routing evaluation (no model calls) and, with the owner's OK, 5 on prod chat:
-      which capability answers today. Record in `report.md`.
-- [ ] 1. `ChatScreenerOptions` (`ChatScreener:ExpressionsEnabled`, `RepairAttempts` = 1, `LiveEvalLimit` = 40), validated.
-- [ ] 2. Language guide for the prompt generated from `FilterLanguage` + `TechnicalMetricCatalog` (one owner of field
+- [~] 0. Probe: 10 screen phrasings on the routing evaluation (no model calls) and, with the owner's OK, 5 on prod chat:
+      which capability answers today. Record in `report.md`. Offline part done 2026-12-15 (3/10 deterministic,
+      2/10 F199 rules); live part waits for the owner's OK.
+- [x] 1. `ChatScreenerOptions` (`ChatScreener:ExpressionsEnabled`, `RepairAttempts` = 1, `LiveEvalLimit` = 40), validated.
+- [x] 2. Language guide for the prompt generated from `FilterLanguage` + `TechnicalMetricCatalog` (one owner of field
       names; a test fails when a field is added without a guide line); Persian examples.
-- [ ] 3. `LlmScannerQueryParser`: optional `marketExpression` in the schema and prompt when the switch is on;
+- [x] 3. `LlmScannerQueryParser`: optional `marketExpression` in the schema and prompt when the switch is on;
       `ScannerExpressionConditions.Validate`; one repair call; clarification item on failure.
-- [ ] 4. As-of words («امروز», «دیروز», Jalali dates) → `AsOf`; universe words («صندوق», «همه نمادها») → universe.
-- [ ] 5. Plan cache key includes the expression and `FilterLanguage.Version`.
-- [ ] 6. Tests: schema off/on (AC-1), golden (AC-2), repair (AC-4), combined (AC-5), cache key.
+- [x] 4. As-of words («امروز», «دیروز», Jalali dates) → `AsOf`; universe words («صندوق», «همه نمادها») → universe.
+- [x] 5. Plan cache key includes the expression and `FilterLanguage.Version`.
+- [x] 6. Tests: schema off/on (AC-1), golden (AC-2), repair (AC-4), combined (AC-5), cache key.
 
 ### Slice B — routing, answer, credits (PR 2)
 

@@ -233,6 +233,8 @@ services:
         TechnicalAnalysis__IndexOverviewEnabled: ${TECHNICAL_INDEX_OVERVIEW_ENABLED:-false}
         # Feature 199 phase 1: technical screens in chat and the technical ready filters (2 credits); off by default.
         TechnicalAnalysis__ScreenerEnabled: ${TECHNICAL_SCREENER_ENABLED:-false}
+        # Feature 204 phase 4: Market Filter Expressions in the chat screener («حجم بیش از دو برابر میانگین ۲۰ روزه»); off by default.
+        ChatScreener__ExpressionsEnabled: ${CHAT_SCREENER_EXPRESSIONS_ENABLED:-false}
         # Feature 199 phase 1: «رادار تکنیکال بازار» (free counts); off by default.
         TechnicalAnalysis__RadarEnabled: ${TECHNICAL_RADAR_ENABLED:-false}
         # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.

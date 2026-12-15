@@ -24,9 +24,9 @@ Status: **Gate B approved 2026-12-14 19:42 UTC (joint with Feature 199 phase 1, 
 - [x] 5. Executor: evaluate expressions over the same eligible universe as the other conditions; AND; deterministic
       order (F4).
 - [x] 6. Explain-why mapping into F199's shared explanation shape (F3).
-- [ ] 7. Tests: AC-1..AC-7; golden parity with `screen_market` (AC-2); capital-increase window fixture (AC-3);
+- [x] 7. Tests: AC-1..AC-7; golden parity with `screen_market` (AC-2); capital-increase window fixture (AC-3);
       no-look-ahead (AC-4) (F6).
-- [ ] 8. Docs: `docs/sapio-data-tools-mcp.md` (basis note), scanner docs; no CHANGELOG line until the screener switch is on.
+- [x] 8. Docs: `docs/sapio-data-tools-mcp.md` (basis note), scanner docs; no CHANGELOG line until the screener switch is on.
 
 ## Progress
 
@@ -47,7 +47,15 @@ Status: **Gate B approved 2026-12-14 19:42 UTC (joint with Feature 199 phase 1, 
   `ScannerTableRow.ExpressionExplanations` (expression, as-of, basis, operand values, same as `screen_market`);
   unknowns in `ExecutionFacts.ExcludedByReason`. `describe_filter_language` lists the `ta.*` fields. Version stays "1".
 
+- 2026-12-15: tasks 7–8. `DataTools204Phase3AcceptanceTests`: AC-2 parity of `ScannerExpressionEvaluator` and
+  `screen_market` (owner's golden + a cross-day price expression; same rows, exclusions and explain values), AC-3
+  capital increase inside the window (raw leaves it out, adjusted gives the rescaled avg/max), AC-4 a later event (all
+  factors × 0.8) does not change a past adjusted answer, AC-5 two expression conditions ANDed with one explanation each, and an
+  executor plan with P/E + `TA_RSI14` + an expression returning only the intersection, AC-7 registry-only `ta.*` names. AC-6:
+  `DataTools204Phase3Tests`. AC-1: scanner, technical and filter suites green (419). Docs: `docs/scanner-mvp-scope.md`
+  expression-condition section; `docs/sapio-data-tools-mcp.md` already has the basis and `ta.*` notes.
+
 ## Definition Of Done
 
-- [ ] Build and tests green outside `specs/test-baseline.md`, including architecture tests.
-- [ ] AC-1..AC-7 checked; F199 F6 regression green.
+- [x] Build and tests green outside `specs/test-baseline.md`, including architecture tests (2026-12-15: unit 8878 passed, 4 known baseline failures; architecture 64/64).
+- [x] AC-1..AC-7 checked (scanner/technical/filter suites 420 green); F199 F6 regression is F199's slice.

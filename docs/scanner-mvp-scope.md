@@ -125,6 +125,28 @@ After Tool Routing selects the Scanner Tool, `IScannerQueryParser` should produc
 }
 ```
 
+## Market Filter Expression Conditions (Feature 204 phase 3)
+
+A plan may also carry `expressionConditions`: Market Filter Expressions (the `screen_market` language, see
+`docs/sapio-data-tools-mcp.md`) over stored end-of-day bars, for example
+`volume > 2*avg(volume,20) and close_pct > 0` or `ta.rsi14[1] < 30 and ta.rsi14 >= 30`.
+
+- Validation: `ScannerExpressionConditions.Validate` parses with the Domain parser and stores the canonical text, the
+  language version (`FilterLanguage.Version`), universe, optional as-of day and price basis. A parse error, an unknown
+  name (including a `ta.*` name not in `TechnicalMetricCatalog`) or a `ta.*` field inside a window becomes a Persian
+  `ScannerClarificationItem`, never an exception. Old plans without the collection are unchanged.
+- Price basis: the scanner defaults to `adjusted` (prices rescaled to the as-of day by the current adjusted-bar
+  generation; a later adjustment event does not change a past answer). `raw` keeps published prices and leaves out an
+  instrument whose compared price days straddle an adjustment (`price_adjustment_in_window`). The MCP tool defaults to
+  `raw` (OQ-535).
+- Execution: `ScannerExpressionEvaluator` runs each condition through `MarketExpressionRunner`, the same evaluation
+  path as `screen_market`, so a plan with one expression returns the same set as `screen_market` with the same
+  arguments. Conditions are ANDed with the metric conditions; instruments that cannot be judged are counted in
+  `ExecutionFacts.ExcludedByReason` (missing data, no adjusted bars …), never treated as a match or as zero.
+- Explain-why: each matched row carries `ExpressionExplanations` (canonical expression, as-of day, basis, and the value of
+  every non-literal compared operand).
+- Tests: `DataTools204Phase3AcceptanceTests` (AC-2..AC-7), `TechnicalExpressionFields199Tests`.
+
 ## Validation Rules
 
 Reject or clarify when:

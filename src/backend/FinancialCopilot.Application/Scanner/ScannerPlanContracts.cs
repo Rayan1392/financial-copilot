@@ -1,3 +1,4 @@
+using FinancialCopilot.Domain.Financial.MarketFilters;
 using FinancialCopilot.Domain.Financial.Metrics;
 
 namespace FinancialCopilot.Application.Scanner;
@@ -29,6 +30,18 @@ public sealed record ScannerCondition(
     FilterOrigin Origin,
     string? OriginReason = null);
 
+// Feature 204 phase 3: a Market Filter Expression condition. Stored as the parser's canonical text plus the grammar
+// version (FilterLanguage.Version), never as the user's words. Universe is a MarketUniversePolicy code; AsOf null means
+// the latest day with stored end-of-day data. Combined with the other conditions by AND.
+public sealed record ScannerExpressionCondition(
+    string Expression,
+    string LanguageVersion,
+    string Universe,
+    DateOnly? AsOf,
+    PriceAdjustmentBasis PriceBasis,
+    FilterOrigin Origin,
+    string? OriginReason = null);
+
 public sealed record ScannerColumnRequest(
     string Identifier,
     bool IsUserRequested);
@@ -55,7 +68,8 @@ public sealed record ScannerQueryPlan(
     IReadOnlyCollection<string> ColumnOverflowWarnings,
     DateTimeOffset ParsedAt,
     string PolicyVersion,
-    SalesGrowthScannerPlan? SalesGrowth = null)
+    SalesGrowthScannerPlan? SalesGrowth = null,
+    IReadOnlyCollection<ScannerExpressionCondition>? ExpressionConditions = null)
 {
     public const int MaxDisplayColumns = 10;
 }

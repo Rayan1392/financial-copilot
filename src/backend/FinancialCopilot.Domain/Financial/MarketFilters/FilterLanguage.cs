@@ -14,6 +14,12 @@ public sealed record FilterLanguageLimits(
 /// <summary>One owner of the expression vocabulary: field and function names, and names refused as ambiguous.</summary>
 public static class FilterLanguage
 {
+    /// <summary>
+    /// Version of the expression grammar and meaning. A stored expression (scanner plan, Feature 204 phase 3) carries
+    /// it, so a later change of meaning can be told apart. Bump it when a field, function or rule changes meaning.
+    /// </summary>
+    public const string Version = "1";
+
     /// <summary>A window whose share of unknown values is above this is unknown (OQ-509).</summary>
     public const double MaxUnknownShareInWindow = 0.20;
 

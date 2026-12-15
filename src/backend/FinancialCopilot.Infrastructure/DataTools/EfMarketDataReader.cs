@@ -121,6 +121,24 @@ public sealed class EfMarketDataReader(
         return Pick(rows).OrderByDescending(bar => bar.Date).Take(count).ToList();
     }
 
+    public async Task<IReadOnlyList<AdjustmentFactorMark>> GetAdjustmentFactorsAsync(
+        DateOnly from,
+        DateOnly to,
+        IReadOnlyCollection<long>? insCodes,
+        CancellationToken cancellationToken)
+    {
+        Prepare();
+        var query = from bar in dbContext.AdjustedDailyBars.AsNoTracking()
+                    join generation in dbContext.AdjustedBarGenerations.AsNoTracking()
+                        on new { bar.InsCode, bar.Generation } equals new { generation.InsCode, generation.Generation }
+                    where generation.SupersededAt == null && bar.TradingDate >= @from && bar.TradingDate <= to
+                    select new { bar.InsCode, bar.TradingDate, bar.Factor };
+        if (insCodes is not null)
+            query = query.Where(row => insCodes.Contains(row.InsCode));
+        var rows = await query.ToListAsync(cancellationToken);
+        return rows.Select(row => new AdjustmentFactorMark(row.InsCode, row.TradingDate, row.Factor)).ToArray();
+    }
+
     public async Task<IReadOnlyList<PriceAdjustmentMark>> GetAdjustmentsAsync(
         DateOnly from,
         DateOnly to,

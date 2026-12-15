@@ -28,7 +28,8 @@ public static class DataToolCatalog
             "Runs a Market Filter Expression over Tehran Stock Exchange / Iran Fara Bourse instruments on one trading day, " +
             "using Sapio's stored end-of-day data. Example: volume > 2*avg(volume,20) and close_pct[1] > 1 and close_pct > 0 " +
             "and value > 5e9. x[1] is the previous trading day; avg/max/min/sum/std/median(x, n) cover the n days before the evaluated day (today excluded). close_pct uses the closing price (قیمت پایانی), last_pct the " +
-            "last trade. Money is in rials. Every answer states the as-of trading day and why it was chosen. Call " +
+            "last trade. Money is in rials. priceBasis=adjusted compares prices adjusted for capital increases and dividends " +
+            "(default raw). Every answer states the as-of trading day and why it was chosen. Call " +
             "describe_filter_language for fields and functions.",
             DataSourceClass.PublicMarket),
         new(GetDailyBars, "Daily bars of one instrument",

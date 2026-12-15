@@ -1,12 +1,11 @@
 using FinancialCopilot.Application.FinancialData.MarketViews;
+using FinancialCopilot.Domain.Financial.MarketCalendar;
 
 namespace FinancialCopilot.Infrastructure.Financial.MarketViews;
 
 internal static class MarketPulseCalculator
 {
     private static readonly TimeSpan IranOffset = TimeSpan.FromHours(3.5);
-    private static readonly TimeOnly MarketOpen = new(9, 0);
-    private static readonly TimeOnly MarketClose = new(12, 30);
 
     internal sealed record Session(
         DateOnly TradingDate,
@@ -34,12 +33,14 @@ internal static class MarketPulseCalculator
         if (day is DayOfWeek.Thursday or DayOfWeek.Friday)
             return new Session(date, MarketPulseSessionState.Holiday, "holiday");
 
-        if (time < MarketOpen)
+        // Feature 207: the close is 12:30 until 1405/10/07 and 13:00 from 1405/10/08.
+        var hours = TehranMarketHours.On(date);
+        if (time < hours.Open)
             return new Session(date, MarketPulseSessionState.PreOpen, "pre-open");
 
-        if (time <= MarketClose)
+        if (time <= hours.Close)
         {
-            var minutes = Math.Max(0, (int)(time.ToTimeSpan() - MarketOpen.ToTimeSpan()).TotalMinutes);
+            var minutes = Math.Max(0, (int)(time.ToTimeSpan() - hours.Open.ToTimeSpan()).TotalMinutes);
             var slot = minutes / Math.Max(1, cadenceMinutes);
             return new Session(date, MarketPulseSessionState.Open, $"open-{slot:D3}");
         }

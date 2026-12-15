@@ -1585,6 +1585,12 @@ public sealed class ConversationDialogueGate(
         ConversationTaskStateScope scope,
         CancellationToken cancellationToken)
     {
+        if (await TryInterpretTechnicalScreenAsync(request, scope, cancellationToken) is { } screen)
+            return screen;
+
+        if (await TryInterpretTechnicalRadarAsync(request, scope, cancellationToken) is { } radar)
+            return radar;
+
         if (await TryInterpretTechnicalOverviewAsync(request, scope, cancellationToken) is { } overview)
             return overview;
 
@@ -1632,6 +1638,44 @@ public sealed class ConversationDialogueGate(
     /// for every base provider, before comprehensive analysis (BUG-020) and the unavailable-topic reply. Off, or without
     /// exactly one symbol, or during a pending question, nothing changes.
     /// </summary>
+    /// <summary>
+    /// Feature 199 phase 1 G2: while <c>TechnicalAnalysis:ScreenerEnabled</c> is on, a fixed technical screen phrasing
+    /// («سهم‌های با RSI زیر ۳۰», «نمادهایی که امروز تقاطع طلایی داشته‌اند») answers with a list from stored snapshots, before
+    /// the overview and the unavailable-topic reply. Off, or during a pending question, nothing changes.
+    /// </summary>
+    private async Task<QueryInterpretation?> TryInterpretTechnicalScreenAsync(
+        AiQueryRequest request,
+        ConversationTaskStateScope scope,
+        CancellationToken cancellationToken)
+    {
+        if (!_scope.IsActive || capabilityRegistry is null || capabilityAvailability is null ||
+            !TechnicalScreenGate.Matches(request) ||
+            !capabilityAvailability.EvaluateForV2(CapabilityExecutionRoutes.TechnicalScreen, TechnicalScreenCapability.Code).IsAvailable)
+            return null;
+
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        return active?.PendingAction is not null
+            ? null
+            : TechnicalScreenCapability.BuildInterpretation(request.Message, capabilityRegistry.Version);
+    }
+
+    /// <summary>Feature 199 phase 1 H: «رادار تکنیکال بازار» while <c>TechnicalAnalysis:RadarEnabled</c> is on.</summary>
+    private async Task<QueryInterpretation?> TryInterpretTechnicalRadarAsync(
+        AiQueryRequest request,
+        ConversationTaskStateScope scope,
+        CancellationToken cancellationToken)
+    {
+        if (!_scope.IsActive || capabilityRegistry is null || capabilityAvailability is null ||
+            request.Context?.InsightEventId is not null || !TechnicalRadarIntentRules.Matches(request.Message) ||
+            !capabilityAvailability.EvaluateForV2(CapabilityExecutionRoutes.TechnicalRadar, TechnicalRadarCapability.Code).IsAvailable)
+            return null;
+
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        return active?.PendingAction is not null
+            ? null
+            : TechnicalRadarCapability.BuildInterpretation(request.Message, capabilityRegistry.Version);
+    }
+
     private async Task<QueryInterpretation?> TryInterpretTechnicalOverviewAsync(
         AiQueryRequest request,
         ConversationTaskStateScope scope,
@@ -1927,7 +1971,9 @@ public sealed class ConversationDialogueGate(
         FundCategoryListCapability.Code,
         GreenValuationRankingCapability.Code,
         ImeSalesPreviewCapability.Code,
-        TechnicalOverviewCapability.Code
+        TechnicalOverviewCapability.Code,
+        TechnicalScreenCapability.Code,
+        TechnicalRadarCapability.Code
     };
 
     private static bool IsRecordedAsRouted(string? capability) =>

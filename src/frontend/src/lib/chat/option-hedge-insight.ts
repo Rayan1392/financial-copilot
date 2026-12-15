@@ -164,7 +164,7 @@ export const HEDGE_INSIGHT = {
   holdingAcquisitionCost: "داشته: {0} به بهای خرید",
   entryPrice: "قیمت خرید {0}",
   bookTime: "دفتر سفارش {0}",
-  // Change «hedge-cost-and-wording» D1 (OQ-537): the verdict judges protection; the cost has its own line.
+  // Change «hedge-cost-and-wording» D1 (OQ-539): the verdict judges protection; the cost has its own line.
   verdictEffective: "قدرت پوشش: مؤثر، تا سررسید {0} ({1} روز)",
   verdictLimited: "قدرت پوشش: محدود، تا سررسید {0} ({1} روز)",
   // Answers saved before the change: one combined verdict.
@@ -172,11 +172,11 @@ export const HEDGE_INSIGHT = {
   verdictLimitedSaved: "پوشش محدود است، تا سررسید {0} ({1} روز)",
   costHigh: "هزینهٔ پوشش: بالا (معادل سالانه {0}، آستانه {1}).",
   costReasonable: "هزینهٔ پوشش: معقول (معادل سالانه {0}، آستانه {1}).",
-  // D2 (OQ-538): reference value only, never a price to trade at.
+  // D2 (OQ-540): reference value only, never a price to trade at.
   fairAbove: "قیمت این اختیارها حدود {0} بالاتر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.",
   fairBelow: "قیمت این اختیارها حدود {0} پایین‌تر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.",
   fairNear: "قیمت این اختیارها نزدیک ارزش نظری با نوسان ۹۰روزهٔ {0} است.",
-  // D3 (OQ-539): the exercise floor is at or above today's price.
+  // D3 (OQ-541): the exercise floor is at or above today's price.
   priceLocked:
     "کف این ترکیب نزدیک یا بالای قیمت امروز است: تا سررسید زیان شما در هیچ ریزشی از {0} بیشتر نمی‌شود و سود فقط بالای قیمت {1} ({2}) شروع می‌شود؛ عملاً قیمت را تا {3} قفل کرده‌اید.",
   upsideBreakeven: "داشته و اختیارها با هم در سررسید از قیمت {0} ({1}) به بعد سود می‌دهند.",

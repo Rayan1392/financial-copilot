@@ -257,7 +257,7 @@ export const OPTION_HEDGE_COLUMNS = {
 } as const;
 
 /*
- * Change «hedge-cost-and-wording» D4 (OQ-540): «قابل خرید» means tradable, a current book and a plausible ask; it does
+ * Change «hedge-cost-and-wording» D4 (OQ-542): «قابل خرید» means tradable, a current book and a plausible ask; it does
  * not mean the whole hedge can be bought from that contract, so the row also says how many contracts are on offer.
  */
 export const OPTION_HEDGE_ROW_STATUS: Record<string, string> = {
@@ -499,7 +499,7 @@ export const OPTION_HEDGE_ALL_TEXT: readonly string[] = [
   ...Object.values(OPTION_HEDGE_NOTES),
 ];
 
-/** D4 (OQ-540): the row status, with the contracts on offer for a buyable row: «قابل خرید (۱ قرارداد)». */
+/** D4 (OQ-542): the row status, with the contracts on offer for a buyable row: «قابل خرید (۱ قرارداد)». */
 export function hedgeRowStatusText(
   row: Pick<OptionHedgeContractRow, "status" | "askDepth">,
 ): string {

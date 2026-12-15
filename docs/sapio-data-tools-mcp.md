@@ -76,6 +76,14 @@ Unknown results are counted, never matched: `missing_data`, `insufficient_histor
 `price_adjustment_in_window` (a price compared across days with an adjustment event in that span; same-day
 expressions are not affected and only carry the `adjustmentInWindow` flag).
 
+Price basis (phase 3, OQ-535): `screen_market` reads published prices by default (`priceBasis=raw`).
+`priceBasis=adjusted` reads the stored backward factors of the current adjusted-bar generation (Feature 199,
+`AdjustedDailyBars`) and multiplies every price level by `factor(day) / factor(as-of)`, so the as-of day keeps its
+published prices and a later event never changes a past answer. Day percents, volume and value are not changed (volume is
+as published until a share-count history exists). With `adjusted`, `price_adjustment_in_window` no longer applies; an
+instrument without an adjusted bar on the as-of day is counted as `no_adjusted_bars`. The scanner's expression
+conditions use `adjusted` by default.
+
 Universe (phase-1 approximation until F199 B11): `shares` = active `IRO…0001` ISINs that are not option contracts,
 `etfs` = `IRT…`, `all_traded` = anything with a bar on the day.
 
@@ -128,6 +136,12 @@ GRANT SELECT ON "Companies", "MajorShareholderSnapshots", "MajorShareholderHoldi
 The statement tools read `QuarterlyFinancialReports__BankingIndustryGroupId` and
 `QuarterlyFinancialReports__MarketShareBasis__Enabled` from the same `.env` keys as the API (compose passes them to
 `mcp`), so both answer alike.
+
+Phase 3 (adjusted prices, `priceBasis=adjusted`) adds two grants; run once after its release:
+
+```sql
+GRANT SELECT ON "AdjustedDailyBars", "AdjustedBarGenerations" TO sapio_mcp_reader;
+```
 
 A missing grant shows as `internal_error` on a tool and `permission denied for table …` in `docker compose logs mcp`.
 

@@ -86,7 +86,7 @@ public sealed class OptionHedgeEffectivenessOptions
     /// <summary>A used put with a relative bid–ask spread above this carries a warning.</summary>
     public decimal WideSpread { get; init; } = 0.15m;
 
-    /// <summary>Change «hedge-cost-and-wording» D3 (OQ-539): effective floor ÷ today's price from which the price counts as locked.</summary>
+    /// <summary>Change «hedge-cost-and-wording» D3 (OQ-541): effective floor ÷ today's price from which the price counts as locked.</summary>
     public decimal LockedFloorRatio { get; init; } = HedgeEffectivenessPolicy.DefaultLockedFloorRatio;
 
     public HedgeEffectivenessPolicy ToPolicy() => new(

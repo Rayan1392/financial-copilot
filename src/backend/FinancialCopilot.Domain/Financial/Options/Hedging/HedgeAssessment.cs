@@ -23,7 +23,7 @@ public enum HedgeVerdict
 }
 
 /// <summary>
-/// Change «hedge-cost-and-wording» D1 (OQ-537): the price of a hedge judged apart from its protection, by G3 (annualised
+/// Change «hedge-cost-and-wording» D1 (OQ-539): the price of a hedge judged apart from its protection, by G3 (annualised
 /// cost if the price does not move).
 /// </summary>
 public enum HedgeCostLevel
@@ -34,7 +34,7 @@ public enum HedgeCostLevel
 }
 
 /// <summary>
-/// Change «hedge-cost-and-wording» D2 (OQ-538): the market inputs of the reference (theoretical) put value: the
+/// Change «hedge-cost-and-wording» D2 (OQ-540): the market inputs of the reference (theoretical) put value: the
 /// underlying's 90-day historical volatility and the annual effective risk-free rate, both fractions. Reference only:
 /// never an executable price and never an optimizer input.
 /// </summary>
@@ -134,7 +134,7 @@ public sealed record HedgeEffectivenessPolicy
         LockedFloorRatio = lockedFloorRatio;
     }
 
-    /// <summary>Change «hedge-cost-and-wording» D3 (OQ-539): floor ≥ 97% of today's price counts as a locked price.</summary>
+    /// <summary>Change «hedge-cost-and-wording» D3 (OQ-541): floor ≥ 97% of today's price counts as a locked price.</summary>
     public const decimal DefaultLockedFloorRatio = 0.97m;
 
     /// <summary>The proposal's defaults (OQ-428, OQ-433).</summary>
@@ -311,7 +311,7 @@ public static class HedgeAssessor
         var stress = Scenario(policy.StressDrop).Reduction;
         var breakeven = BreakevenPrice(legs, costs) is { } price ? 1 - (price / spot) : (decimal?)null;
 
-        // Change «hedge-cost-and-wording» D1 (OQ-537): protection (G1, G2, G4) and price (G3) are judged apart.
+        // Change «hedge-cost-and-wording» D1 (OQ-539): protection (G1, G2, G4) and price (G3) are judged apart.
         var shortfalls = new List<HedgeShortfall>();
         if (coverage < policy.MinimumCoverage) shortfalls.Add(HedgeShortfall.Illiquid);
         if (spot == 0 || floor / spot < policy.MinimumFloorRatio) shortfalls.Add(HedgeShortfall.FarStrike);
@@ -345,7 +345,7 @@ public static class HedgeAssessor
     }
 
     /// <summary>
-    /// D3 (OQ-539): the covered-share weighted exercise floor K·(1 − f_e − τ), before the premium. At or above today's price
+    /// D3 (OQ-541): the covered-share weighted exercise floor K·(1 − f_e − τ), before the premium. At or above today's price
     /// the covered part's loss is the same in every drop and the position gains only above it: the price is locked. (The
     /// «کف قیمت مؤثر» of the answer is net of the premium and would never show this.)
     /// </summary>
@@ -409,7 +409,7 @@ public static class HedgeAssessor
     }
 
     /// <summary>
-    /// D2 (OQ-538): Σ ask × shares ÷ Σ BSM put value × shares at today's price, the 90-day volatility and the rate (no
+    /// D2 (OQ-540): Σ ask × shares ÷ Σ BSM put value × shares at today's price, the 90-day volatility and the rate (no
     /// dividend yield, as Feature 168); null when the reference value cannot be computed.
     /// </summary>
     public static decimal? FairPremiumRatio(decimal spot, int daysToExpiry, IReadOnlyList<HedgeAssessedLeg> legs, HedgeMarketReference market)

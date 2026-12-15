@@ -58,7 +58,7 @@ public sealed class HedgeAssessment188Tests
     [Fact]
     public void ExpensiveShortHedge_ProtectsEffectively_AtAHighCost()
     {
-        // Change «hedge-cost-and-wording» D1 (OQ-537): G3 no longer limits the protection verdict.
+        // Change «hedge-cost-and-wording» D1 (OQ-539): G3 no longer limits the protection verdict.
         var assessment = Assess(30, Leg(2_400, 200, 200));
 
         Assert.Equal(0.08m, assessment.CostIfUnchangedRatio);

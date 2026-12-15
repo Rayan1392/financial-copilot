@@ -13,7 +13,9 @@ public sealed class OptionPractice174ArchitectureTests
         string[] figures =
         [
             "PracticeSettlement.cs: using FinancialCopilot.Domain.Financial.Options.Analytics;",
-            "PracticeSettlement.cs: using FinancialCopilot.Domain.Financial.Options.Pricing;"
+            "PracticeSettlement.cs: using FinancialCopilot.Domain.Financial.Options.Pricing;",
+            // Feature 207: the session hours come from the one owner of the Tehran trading hours (pure, no clock).
+            "PracticeCalendar.cs: using FinancialCopilot.Domain.Financial.MarketCalendar;"
         ];
         var failures = Files("FinancialCopilot.Domain").SelectMany(path =>
         {

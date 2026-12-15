@@ -18,18 +18,18 @@ public static class OptionHedgeWording
     public const string HoldingAcquisitionCost = "داشته: {0} به بهای خرید";
     public const string BookTime = "دفتر سفارش {0}";
 
-    // Change «hedge-cost-and-wording» D1 (OQ-537): the verdict judges protection; the cost has its own line.
+    // Change «hedge-cost-and-wording» D1 (OQ-539): the verdict judges protection; the cost has its own line.
     public const string VerdictEffective = "✓ قدرت پوشش: مؤثر، تا سررسید {0} ({1} روز).";
     public const string VerdictLimited = "◐ قدرت پوشش: محدود، تا سررسید {0} ({1} روز).";
     public const string CostHigh = "هزینهٔ پوشش: بالا (معادل سالانه {0}، آستانه {1}).";
     public const string CostReasonable = "هزینهٔ پوشش: معقول (معادل سالانه {0}، آستانه {1}).";
 
-    // D2 (OQ-538): reference value only, never a price to trade at.
+    // D2 (OQ-540): reference value only, never a price to trade at.
     public const string FairAbove = "قیمت این اختیارها حدود {0} بالاتر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.";
     public const string FairBelow = "قیمت این اختیارها حدود {0} پایین‌تر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.";
     public const string FairNear = "قیمت این اختیارها نزدیک ارزش نظری با نوسان ۹۰روزهٔ {0} است.";
 
-    // D3 (OQ-539): the floor is at or above today's price, so the upside is given up until expiry.
+    // D3 (OQ-541): the floor is at or above today's price, so the upside is given up until expiry.
     public const string PriceLocked = "کف این ترکیب نزدیک یا بالای قیمت امروز است: تا سررسید زیان شما در هیچ ریزشی از {0} بیشتر نمی‌شود و سود فقط بالای قیمت {1} ({2}) شروع می‌شود؛ عملاً قیمت را تا {3} قفل کرده‌اید.";
     public const string VerdictNone = "✕ در شرایط فعلی پوشش مؤثری برای {0} نیست.";
     public const string Reasons = "دلیل: {0}.";

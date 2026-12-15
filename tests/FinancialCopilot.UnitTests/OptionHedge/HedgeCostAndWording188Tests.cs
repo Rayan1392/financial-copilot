@@ -5,8 +5,8 @@ using FinancialCopilot.Domain.Financial.Options.Pricing;
 namespace FinancialCopilot.UnitTests.OptionHedge;
 
 /// <summary>
-/// Feature 188 change «hedge-cost-and-wording»: protection verdict apart from the cost level (D1, OQ-537), the reference
-/// value of the puts (D2, OQ-538), the upward breakeven and the locked price (D3, OQ-539). The اهرم-like case mirrors the
+/// Feature 188 change «hedge-cost-and-wording»: protection verdict apart from the cost level (D1, OQ-539), the reference
+/// value of the puts (D2, OQ-540), the upward breakeven and the locked price (D3, OQ-541). The اهرم-like case mirrors the
 /// owner's 17,100-unit answer (30 Dey, 42 days): puts ≈3% in the money, loss if unchanged ≈8% (≈70% a year).
 /// </summary>
 public sealed class HedgeCostAndWording188Tests

@@ -230,6 +230,16 @@ Set `Enabled: true` and provide credentials to activate the Phase 2 direct feed.
 
 The `TsetmcPollingWorker` hosted service drives all TSETMC data collection automatically on the Iranian equity market calendar. All times are **IRST (UTC+03:30)** — Iran does not observe DST.
 
+**Trading hours by date (Feature 207).** The one owner is `TehranMarketHours`
+(`FinancialCopilot.Domain/Financial/MarketCalendar`). TSE notice 181/1405150068 (1405/09/23):
+
+| Days | Continuous trading | Closing-price trading |
+|------|--------------------|-----------------------|
+| until 1405/10/07 (2026-12-28) | 09:00 – 12:30 | 12:45 – 13:00 |
+| from 1405/10/08 (2026-12-29) | 09:00 – 13:00 | 13:15 – 13:30 |
+
+Every window below that names 12:30 follows the close of its day; times set beside the close are offsets from it.
+
 ### Intraday data (trades + indices)
 
 | Days | Window | Cadence |
@@ -242,7 +252,7 @@ Calls `SynchronizeIntradayTradesAsync` and `SynchronizeIntradayIndicesAsync` (TS
 
 | Days | Window | Cadence |
 |------|--------|---------|
-| Saturday – Wednesday | `FinalReadTehran` (12:35) – 13:00 | Once per dataset; at most three attempts, 60 seconds apart |
+| Saturday – Wednesday | close + `FinalReadMinutesAfterClose` (5: 12:35, from 1405/10/08 13:05) – end of closing-price trading (13:00, then 13:30) | Once per dataset; at most three attempts, 60 seconds apart |
 
 The last read of the session starts at or before 12:30:00, so it is up to 90 seconds older than the close. Intraday trades,
 intraday indices and, with `OptionOrderBookEnabled`, the option order book are therefore read once more. After the close an
@@ -488,7 +498,7 @@ Not in the market watch: daily history, indices, trading status, option terms, a
 
 Its own background service, so the market watch cannot delay `TsetmcPollingWorker`.
 
-- Saturday to Wednesday, 09:00 to `TsetmcMarketWatchWorker:SessionEndTehran` (default 12:45): one read per `PollIntervalSeconds`.
+- Saturday to Wednesday, 09:00 to the close + `TsetmcMarketWatchWorker:SessionEndMinutesAfterClose` (default 15: 12:45, from 1405/10/08 13:15): one read per `PollIntervalSeconds`.
 - Until 12:30, while the web service is polling: a shadow comparison every `ShadowCompareIntervalSeconds`.
 - Thursday and Friday: one full read with its date check after 09:00 (at most three attempts), and one comparison row.
 - With only `TotalSharesEnabled` on, only full reads are made.
@@ -520,11 +530,11 @@ service's `ZTitad` ("TSETMC share count check"); it writes nothing. Registered c
   "ReinitAfterSeconds": 120,
   "ShadowCompareIntervalSeconds": 60
 },
-"TsetmcMarketWatchWorker": { "SessionEndTehran": "12:45" }
+"TsetmcMarketWatchWorker": { "SessionEndMinutesAfterClose": 15 }
 ```
 
 Start-up refuses: an interval below 10 seconds, a base URL that is not absolute `https` ending in `/`, `ShadowEnabled` or
-`TotalSharesEnabled` without `Enabled`, and a session end outside 12:30–18:00.
+`TotalSharesEnabled` without `Enabled`, and a session end outside 0–300 minutes after the close.
 
 ### Runbook
 

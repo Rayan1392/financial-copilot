@@ -11,7 +11,7 @@ Status: Gate A approved by Kamran 2026-12-14 (card «تأیید طرح (OQها �
 - [x] This file's `Status:` line records Gate B approval by the owner.
 - [x] Depends On changes are released (v1.71.0, v1.82.0, v1.83.0).
 - [x] Read `user-story.md`, `design-proposal.md` and their references.
-- [x] No open question blocks this change (OQ-537–540 answered at Gate A).
+- [x] No open question blocks this change (OQ-539–540 answered at Gate A).
 
 ## Implementation Tasks
 

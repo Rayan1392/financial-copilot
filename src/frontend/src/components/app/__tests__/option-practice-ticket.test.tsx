@@ -523,6 +523,14 @@ describe("refresh", () => {
     expect(isMarketRefreshTime(new Date("2026-12-03T06:30:00Z"))).toBe(false); // Thursday
     expect(isMarketRefreshTime(new Date("2026-12-05T06:30:00Z"))).toBe(true); // Saturday
   });
+
+  it("keeps the 12:30 close until 1405/10/07 and closes at 13:00 from 1405/10/08 (Feature 207)", () => {
+    expect(isMarketRefreshTime(new Date("2026-12-28T09:05:00Z"))).toBe(true); // Monday 10/07 12:35
+    expect(isMarketRefreshTime(new Date("2026-12-28T09:06:00Z"))).toBe(false); // Monday 10/07 12:36
+    expect(isMarketRefreshTime(new Date("2026-12-29T09:06:00Z"))).toBe(true); // Tuesday 10/08 12:36
+    expect(isMarketRefreshTime(new Date("2026-12-29T09:35:00Z"))).toBe(true); // Tuesday 10/08 13:05
+    expect(isMarketRefreshTime(new Date("2026-12-29T09:36:00Z"))).toBe(false); // Tuesday 10/08 13:06
+  });
 });
 
 describe("one side when both do not fit", () => {

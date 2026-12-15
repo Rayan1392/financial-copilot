@@ -1,6 +1,6 @@
 # Change 188 «hedge-cost-and-wording» — protection vs cost, fair price, lost upside, clearer terms
 
-Status: **Gate A approved 2026-12-14 by Kamran** (card «تأیید طرح (OQها طبق پیشنهاد)», OQ-537 to OQ-540 as proposed). Gate B approved 2026-12-14 21:29Z (project chat «گیت A و B مورد تایید است»).
+Status: **Gate A approved 2026-12-14 by Kamran** (card «تأیید طرح (OQها طبق پیشنهاد)», OQ-539 to OQ-542 as proposed). Gate B approved 2026-12-14 21:29Z (project chat «گیت A و B مورد تایید است»).
 
 ## Feature Folder   `188-protective-put-planner/changes/hedge-cost-and-wording`
 ## Layers / Area    backend (Domain assessment, payload v2 additive) · frontend (hedge card, hedge guide) · AI (text answer) · Options
@@ -38,20 +38,20 @@ removed in a 30% drop 73%, in a 50% drop 83%. Verdict «محدود», only becau
 
 ## Design
 
-**D1 — Protection and cost as two lines (F1, OQ-537).** The verdict keeps its three words but is computed from G1, G2
+**D1 — Protection and cost as two lines (F1, OQ-539).** The verdict keeps its three words but is computed from G1, G2
 and G4 only («قدرت پوشش: مؤثر / محدود / مؤثر نیست»). G3 becomes a separate line «هزینهٔ پوشش: معقول / بالا» against the
 same configurable threshold, with its figure. The main-plan and default-expiry rules (D3/D4 of
 investor-centric-hedge-answer, OQ-429/430) keep working on the new verdict; cost still orders ties (lower loss if
 unchanged first). Effect in the case: «قدرت پوشش: مؤثر · هزینهٔ پوشش: بالا (معادل سالانه ۷۰٪، آستانه ۳۰٪)».
 
-**D2 — Fair price at today's volatility (F2, OQ-538).** For the plan's own legs, a reference price per put from
+**D2 — Fair price at today's volatility (F2, OQ-540).** For the plan's own legs, a reference price per put from
 Black–Scholes–Merton with the underlying's 90-day historical volatility and the configured risk-free rate (the inputs
 the 171 scenario already uses). Shown as one line under the cost: «قیمت این اختیارها حدود X٪ بالاتر/پایین‌تر از ارزش
 نظری با نوسان ۹۰روزه (Y٪) است». Reference only: never an executable price, never an optimizer input (Gate A rule
 «BSM never executable» stays). Omitted when HV90 or the rate is missing. The cost threshold itself stays fixed.
 
 **D3 — Lost upside (F3).** Two new assessment figures: the upward breakeven of the whole position (price at expiry
-where shares + puts break even against today) and a flag when the effective floor is ≥ 97% of today's price (OQ-539).
+where shares + puts break even against today) and a flag when the effective floor is ≥ 97% of today's price (OQ-541).
 When flagged, the answer adds: «کف این ترکیب نزدیک یا بالای قیمت امروز است: تا سررسید زیان شما در هر ریزشی حدود Z
 می‌ماند و سود فقط بالای قیمت W (+V٪) شروع می‌شود؛ عملاً قیمت را تا {date} قفل کرده‌اید.» Without the flag, only the
 upward breakeven line is shown in «جزئیات محاسبه».
@@ -93,7 +93,7 @@ the comparison instead), billing.
 
 | OQ | Question | Proposal | Alternative |
 |---|---|---|---|
-| OQ-537 | Split the verdict into protection and cost? | Yes, D1: verdict from G1/G2/G4; cost as its own line | Keep one verdict, add the fair-price line only |
-| OQ-538 | How to treat volatility in the cost judgement? | Show the fair-price ratio (D2); threshold stays fixed | Scale the threshold by HV90 (e.g. max(30%, 1.25 × fair annual cost)) |
-| OQ-539 | When is the price «locked»? | Effective floor ≥ 97% of today's price | Floor ≥ 100% of today's price only |
-| OQ-540 | Rename row status «قابل اجرا»? | «قابل خرید (N قرارداد)» | Keep the word, add the count only |
+| OQ-539 | Split the verdict into protection and cost? | Yes, D1: verdict from G1/G2/G4; cost as its own line | Keep one verdict, add the fair-price line only |
+| OQ-540 | How to treat volatility in the cost judgement? | Show the fair-price ratio (D2); threshold stays fixed | Scale the threshold by HV90 (e.g. max(30%, 1.25 × fair annual cost)) |
+| OQ-541 | When is the price «locked»? | Effective floor ≥ 97% of today's price | Floor ≥ 100% of today's price only |
+| OQ-542 | Rename row status «قابل اجرا»? | «قابل خرید (N قرارداد)» | Keep the word, add the count only |

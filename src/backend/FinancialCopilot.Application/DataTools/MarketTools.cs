@@ -35,7 +35,8 @@ public sealed record ScreenMarketRequest(
     string? Sort = null,
     bool SortDescending = true,
     int? Limit = null,
-    int? Offset = null);
+    int? Offset = null,
+    string? PriceBasis = null);
 
 public sealed record ScreenMarketRow(
     string Symbol,
@@ -65,7 +66,8 @@ public sealed record ScreenMarketResponse(
     int? NextOffset,
     MoneyUnits Units,
     IReadOnlyList<string> DataSources,
-    long ComputedInMs)
+    long ComputedInMs,
+    string PriceBasis = PriceAdjustmentBasisNames.Raw)
 {
     public static ScreenMarketResponse Failed(DataToolError error, string universe = "shares") => new(
         error, null, null, universe, 0, 0, 0, new Dictionary<string, int>(), [], "value", 0, null, new MoneyUnits(),
@@ -76,6 +78,7 @@ public sealed record ScreenMarketResponse(
 public sealed class ScreenMarketTool(IMarketDataReader reader, MarketAsOfResolver asOfResolver, DataToolsOptions options)
 {
     public const string TsetmcSource = "TSETMC end-of-day trades stored by Sapio (DailyInstrumentTrades)";
+    public const string AdjustedSource = "Sapio adjusted bars, current generation (AdjustedDailyBars, Feature 199)";
 
     public async Task<ScreenMarketResponse> ExecuteAsync(ScreenMarketRequest request, CancellationToken cancellationToken)
     {
@@ -86,6 +89,11 @@ public sealed class ScreenMarketTool(IMarketDataReader reader, MarketAsOfResolve
         if (!MarketUniversePolicy.TryParse(request.Universe, out var universe, out var universeError))
             return ScreenMarketResponse.Failed(universeError!);
         var universeCode = MarketUniversePolicy.CodeOf(universe);
+
+        // The MCP tools keep published prices unless asked (OQ-535).
+        if (!PriceAdjustmentBasisNames.TryParse(request.PriceBasis, PriceAdjustmentBasis.Raw, out var basis))
+            return ScreenMarketResponse.Failed(
+                new DataToolError("bad_price_basis", "priceBasis must be raw or adjusted.", null), universeCode);
 
         var parsed = FilterExpression.Parse(request.Expression, settings.Limits);
         if (!parsed.Succeeded)
@@ -115,6 +123,11 @@ public sealed class ScreenMarketTool(IMarketDataReader reader, MarketAsOfResolve
         var adjustments = lookback > 1
             ? await reader.GetAdjustmentsAsync(tradingDays[^1], asOf.TradingDate, null, cancellationToken)
             : [];
+        var factorsByCode = basis == PriceAdjustmentBasis.Adjusted
+            ? (await reader.GetAdjustmentFactorsAsync(tradingDays[^1], asOf.TradingDate, null, cancellationToken))
+                .GroupBy(mark => mark.InsCode)
+                .ToDictionary(group => group.Key, group => group.ToDictionary(mark => mark.Date, mark => mark.Factor))
+            : null;
 
         var barsByInstrument = bars.GroupBy(bar => bar.InstrumentId)
             .ToDictionary(group => group.Key, group => (IReadOnlyDictionary<DateOnly, DailyBar>)group.ToDictionary(bar => bar.Date));
@@ -139,7 +152,7 @@ public sealed class ScreenMarketTool(IMarketDataReader reader, MarketAsOfResolve
                 continue;
             }
 
-            var series = new AlignedBarSeries(tradingDays, ownBars);
+            var aligned = new AlignedBarSeries(tradingDays, ownBars);
             if (tradingDays.Count < expression.LookbackBars)
             {
                 Count(excluded, FilterUnknownReasons.InsufficientHistory);
@@ -148,7 +161,21 @@ public sealed class ScreenMarketTool(IMarketDataReader reader, MarketAsOfResolve
 
             var hasAdjustment = adjustmentsByInstrument.TryGetValue(instrument.Id, out var adjustmentDates) &&
                 adjustmentDates.Any(date => date > tradingDays[^1] && date <= asOf.TradingDate);
-            if (expression.PriceSpan is { } span && expression.ComparesPricesAcrossDays && adjustmentDates is not null &&
+            IInstrumentBarSeries series = aligned;
+            if (factorsByCode is not null)
+            {
+                var adjusted = factorsByCode.TryGetValue(instrument.InsCode, out var factors)
+                    ? AdjustedBarSeries.Create(aligned, tradingDays.Select(day => factors.TryGetValue(day, out var factor) ? factor : (decimal?)null).ToArray())
+                    : null;
+                if (adjusted is null)
+                {
+                    Count(excluded, FilterUnknownReasons.NoAdjustedBars);
+                    continue;
+                }
+
+                series = adjusted;
+            }
+            else if (expression.PriceSpan is { } span && expression.ComparesPricesAcrossDays && adjustmentDates is not null &&
                 AdjustmentInside(adjustmentDates, tradingDays, span))
             {
                 Count(excluded, FilterUnknownReasons.PriceAdjustmentInWindow);
@@ -169,7 +196,7 @@ public sealed class ScreenMarketTool(IMarketDataReader reader, MarketAsOfResolve
             var explain = new Dictionary<string, double?>(StringComparer.Ordinal);
             foreach (var operand in expression.Operands)
                 explain[FilterPrinter.Print(operand)] = Round(FilterEvaluator.Value(operand, series));
-            var today = series.BarAt(0);
+            var today = aligned.BarAt(0);
             var sortValue = sort is null
                 ? (double?)(double)(today?.Value ?? 0m)
                 : FilterEvaluator.Value(sort.Root, series);
@@ -212,8 +239,9 @@ public sealed class ScreenMarketTool(IMarketDataReader reader, MarketAsOfResolve
             offset,
             next,
             new MoneyUnits(),
-            [TsetmcSource],
-            stopwatch.ElapsedMilliseconds);
+            basis == PriceAdjustmentBasis.Adjusted ? [TsetmcSource, AdjustedSource] : [TsetmcSource],
+            stopwatch.ElapsedMilliseconds,
+            PriceAdjustmentBasisNames.NameOf(basis));
     }
 
     /// <summary>True when an adjustment's first affected day lies between the oldest and newest compared price days.</summary>

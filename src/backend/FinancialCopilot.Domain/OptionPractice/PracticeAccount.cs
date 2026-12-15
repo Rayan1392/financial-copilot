@@ -248,7 +248,7 @@ public sealed class PracticeAccount
     public static bool IsExerciseClosed(PracticePosition position, PracticeMoment now)
     {
         ArgumentNullException.ThrowIfNull(position);
-        return now.IsAtOrAfter(position.Contract.Expiry, PracticeCalendar.OrderCutOff);
+        return now.IsAtOrAfter(position.Contract.Expiry, PracticeCalendar.OrderCutOffOn(position.Contract.Expiry));
     }
 
     /// <summary>Closes the cycle without valuing anything and starts the next one with the full balance.</summary>

@@ -5,7 +5,7 @@
 ## Priority         P2
 ## Complexity       M
 ## Depends On       188 changes investor-centric-hedge-answer, hedge-answer-clarity, hedge-targets (all released)
-## References       design-proposal.md in this folder; specs/open-questions.md OQ-402, OQ-428–431, OQ-443, OQ-537–540;
+## References       design-proposal.md in this folder; specs/open-questions.md OQ-402, OQ-428–431, OQ-443, OQ-539–540;
                     src/backend/FinancialCopilot.Domain/Financial/Options/Hedging/HedgeAssessment.cs, HedgePresentation.cs;
                     src/backend/FinancialCopilot.Domain/Financial/Options/Pricing/BlackScholesMerton.cs;
                     src/backend/FinancialCopilot.Application/FinancialData/Options/Hedging/{ProtectivePutHedgeUseCase,OptionHedgeInsightMapper,OptionHedgeContracts}.cs;
@@ -23,14 +23,14 @@ weak one, or a breakeven as a profit.
 ## Scope
 
 1. Verdict «قدرت پوشش» from G1 coverage, G2 floor and G4 stress effect only; G3 becomes «هزینهٔ پوشش: معقول / بالا»
-   (OQ-537). Main plan and default expiry rules use the new verdict; thresholds unchanged and configurable.
+   (OQ-539). Main plan and default expiry rules use the new verdict; thresholds unchanged and configurable.
 2. Fair-price ratio of the plan's puts: market ask ÷ BSM put value at HV90 and the configured risk-free rate, premium
-   weighted over the plan's legs; shown as a reference line, never a price to trade at (OQ-538). Missing HV90 or rate →
+   weighted over the plan's legs; shown as a reference line, never a price to trade at (OQ-540). Missing HV90 or rate →
    no line.
 3. Upward breakeven of the whole position at expiry, and «price locked» when the effective floor ≥ 97% of today's price
-   (OQ-539), with the sentence of design D3.
+   (OQ-541), with the sentence of design D3.
 4. Wording: breakeven sentence (D4), «معادل سالانه» label with the rolling explanation on first use, row status
-   «قابل خرید (N قرارداد)» (OQ-540), hedge guide updated.
+   «قابل خرید (N قرارداد)» (OQ-542), hedge guide updated.
 5. 14-day rule rationale recorded in the 188 design (no behaviour change).
 
 ## Out of Scope
@@ -58,7 +58,7 @@ Telegram gateway, migrations.
 ## Assumptions
 
 - The «fair» value uses the same BSM, HV90 window and rate source as the 171 scenario estimate in the use case.
-- «Locked price» (D3, OQ-539) uses the exercise floor K·(1 − exercise fee − tax) before the premium, not the answer's «کف قیمت مؤثر» (which is net of the premium and stays below today for in-the-money puts). Found during implementation.
+- «Locked price» (D3, OQ-541) uses the exercise floor K·(1 − exercise fee − tax) before the premium, not the answer's «کف قیمت مؤثر» (which is net of the premium and stays below today for in-the-money puts). Found during implementation.
 - Payload: for new answers `verdict` carries the protection verdict and a new `costLevel` carries G3; old saved answers
   have no `costLevel` and are shown with their stored combined verdict (simpler than the one-release dual field in the
   design's compatibility note).

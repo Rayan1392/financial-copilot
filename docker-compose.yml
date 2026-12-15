@@ -227,6 +227,10 @@ services:
         ImeSalesPreview__Enabled: ${IME_SALES_PREVIEW_ENABLED:-false}
         # Feature 199 phase 1: the technical overview card «تحلیل تکنیکال X» (1 credit); off by default.
         TechnicalAnalysis__OverviewEnabled: ${TECHNICAL_OVERVIEW_ENABLED:-false}
+        # Feature 199 phase 1: technical screens in chat and the technical ready filters (2 credits); off by default.
+        TechnicalAnalysis__ScreenerEnabled: ${TECHNICAL_SCREENER_ENABLED:-false}
+        # Feature 199 phase 1: «رادار تکنیکال بازار» (free counts); off by default.
+        TechnicalAnalysis__RadarEnabled: ${TECHNICAL_RADAR_ENABLED:-false}
         # Change 077: monthly production and sales quantity answers («روند تولید و فروش X»); off by default.
         ProductionSalesTrend__Enabled: ${PRODUCTION_SALES_TREND_ENABLED:-false}
         # Feature 168: option comparison answers. Off until an operator turns the switch on. The
@@ -325,7 +329,7 @@ services:
         CyclicalWavesV2__DailySyncCronUtc: ${CYCLICALWAVES_V2_DAILY_SYNC_CRON_UTC:-30 2,15 * * *}
         CyclicalWavesV2__IntradaySyncEnabled: ${CYCLICALWAVES_V2_INTRADAY_SYNC_ENABLED:-false}
         CyclicalWavesV2__IntradayWindowStartTehran: ${CYCLICALWAVES_V2_INTRADAY_WINDOW_START_TEHRAN:-09:00}
-        CyclicalWavesV2__IntradayWindowEndTehran: ${CYCLICALWAVES_V2_INTRADAY_WINDOW_END_TEHRAN:-12:30}
+        CyclicalWavesV2__IntradayWindowEndTehran: ${CYCLICALWAVES_V2_INTRADAY_WINDOW_END_TEHRAN:-}
         CyclicalWavesV2__IntradayIntervalMinutes: ${CYCLICALWAVES_V2_INTRADAY_INTERVAL_MINUTES:-30}
         CyclicalWavesV2__CodalGaugeRefreshEnabled: ${CYCLICALWAVES_V2_CODAL_GAUGE_REFRESH_ENABLED:-false}
         CyclicalWavesV2__CodalGaugeRecheckMinutes: ${CYCLICALWAVES_V2_CODAL_GAUGE_RECHECK_MINUTES:-30}

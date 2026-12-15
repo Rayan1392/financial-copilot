@@ -3,6 +3,7 @@ using FinancialCopilot.Application.FinancialData.MarketPrices;
 using FinancialCopilot.Application.FinancialData.Options;
 using FinancialCopilot.Application.FinancialData.Options.Analytics;
 using FinancialCopilot.Application.OptionPractice;
+using FinancialCopilot.Domain.Financial.MarketCalendar;
 using Microsoft.Extensions.Options;
 
 namespace FinancialCopilot.Worker;
@@ -58,11 +59,14 @@ public sealed class TsetmcPollingOptions
     /// </summary>
     public bool FinalReadEnabled { get; init; } = true;
 
-    /// <summary>When the read after the close starts (Tehran): 12:31 to 12:59.</summary>
-    public TimeOnly FinalReadTehran { get; init; } = new(12, 35);
+    /// <summary>
+    /// Feature 207: how many minutes after the day's close the read after the close starts, 1 to 29 (5: 12:35 until
+    /// 1405/10/07, 13:05 from 1405/10/08). Replaces the fixed «FinalReadTehran» time.
+    /// </summary>
+    public int FinalReadMinutesAfterClose { get; init; } = 5;
 
     public bool HasValidFinalRead =>
-        FinalReadTehran >= FinalSessionRead.Earliest && FinalReadTehran <= FinalSessionRead.Latest;
+        FinalReadMinutesAfterClose is >= FinalSessionRead.EarliestMinutesAfterClose and <= FinalSessionRead.LatestMinutesAfterClose;
 
     public const int MinimumIntervalSeconds = 10;
 
@@ -76,11 +80,15 @@ public sealed class TsetmcPollingOptions
 /// <summary>
 /// Polls the TSETMC web service on the Iranian equity market schedule:
 ///
+/// Session hours come from <see cref="TehranMarketHours"/> (Feature 207): the close is 12:30 until 1405/10/07 and
+/// 13:00 from 1405/10/08; closing-price trading ends at 13:00, then 13:30.
+///
 /// Intraday trades + intraday indices
-///   — Saturday through Wednesday, 09:00–12:30 IRST, every <see cref="TsetmcPollingOptions.IntradayIntervalSeconds"/> seconds.
+///   — Saturday through Wednesday, from the open to the day's close, every <see cref="TsetmcPollingOptions.IntradayIntervalSeconds"/> seconds.
 ///
 /// Final read of the session — BUG-079
-///   — Saturday through Wednesday, from <see cref="TsetmcPollingOptions.FinalReadTehran"/> until 13:00: intraday trades,
+///   — Saturday through Wednesday, from <see cref="TsetmcPollingOptions.FinalReadMinutesAfterClose"/> after the close
+///   until the end of closing-price trading: intraday trades,
 ///   intraday indices and the option order book, each until it succeeded once and at most three times. The practice
 ///   session check does not follow it.
 ///
@@ -123,14 +131,12 @@ public sealed class TsetmcPollingWorker(
 {
     // Iran Standard Time offset — fixed, no DST.
     private static readonly TimeSpan IrstOffset = TimeSpan.FromHours(3.5);
-    private static readonly TimeOnly IntradayOpen = new(9, 0);
-    private static readonly TimeOnly IntradayClose = new(12, 30);
     private static readonly TimeOnly EodWeekday = new(17, 0);   // Sat–Tue
     private static readonly TimeOnly EodWednesday = new(20, 0); // Wed
 
-    private readonly FinalSessionRead _finalTrades = new("IntradayTrades", pollingOptions.Value.FinalReadTehran);
-    private readonly FinalSessionRead _finalIndices = new("IntradayIndices", pollingOptions.Value.FinalReadTehran);
-    private readonly FinalSessionRead _finalOrderBook = new("OptionOrderBook", pollingOptions.Value.FinalReadTehran);
+    private readonly FinalSessionRead _finalTrades = new("IntradayTrades", pollingOptions.Value.FinalReadMinutesAfterClose);
+    private readonly FinalSessionRead _finalIndices = new("IntradayIndices", pollingOptions.Value.FinalReadMinutesAfterClose);
+    private readonly FinalSessionRead _finalOrderBook = new("OptionOrderBook", pollingOptions.Value.FinalReadMinutesAfterClose);
 
     private DateTimeOffset _nextIntraday = DateTimeOffset.MinValue;
     private DateTimeOffset _nextOptionContracts = DateTimeOffset.MinValue;
@@ -161,8 +167,8 @@ public sealed class TsetmcPollingWorker(
         var timeNow = TimeOnly.FromDateTime(irstNow.DateTime);
         var dow = irstNow.DayOfWeek; // Saturday=6, Sunday=0..Friday=5 in .NET DayOfWeek
 
-        // ── Intraday: Sat(6)–Wed(3), 09:00–12:30 ──────────────────────────
-        if (IsIranTradingDay(dow) && timeNow >= IntradayOpen && timeNow <= IntradayClose)
+        // ── Intraday: Sat(6)–Wed(3), from the open to the day's close ─────
+        if (IsIranTradingDay(dow) && TehranMarketHours.IsContinuousTrading(today, timeNow))
         {
             if (_nextIntraday <= utcNow)
             {
@@ -206,7 +212,7 @@ public sealed class TsetmcPollingWorker(
             _nextInstrumentState = DateTimeOffset.MinValue;
         }
 
-        // ── Final read of the session: Sat–Wed, after the close, until 13:00 ──
+        // ── Final read of the session: Sat–Wed, after the close, until closing-price trading ends ──
         if (pollingOptions.Value.FinalReadEnabled && IsIranTradingDay(dow))
         {
             await RunFinalReadAsync(_finalTrades, ct => RunIntradayTradesAsync(ct, rowsRequired: true), stoppingToken);

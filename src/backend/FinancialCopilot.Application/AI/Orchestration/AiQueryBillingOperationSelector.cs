@@ -51,6 +51,10 @@ public static class AiQueryBillingOperationSelector
                 ImeSalesPreviewCapability.Code => MonthlySalesTrendOperationCode,
                 // Feature 199 phase 1 (OQ-478): one credit for the overview card.
                 TechnicalOverviewCapability.Code => DefaultOperationCode,
+                // Feature 199 phase 1 (OQ-478): two credits for a technical screen list.
+                TechnicalScreenCapability.Code => MonthlySalesTrendOperationCode,
+                // Feature 199 phase 1 (OQ-478): radar counts settle as an informational reply (free).
+                TechnicalRadarCapability.Code => DefaultOperationCode,
                 _ => DefaultOperationCode
             };
         }

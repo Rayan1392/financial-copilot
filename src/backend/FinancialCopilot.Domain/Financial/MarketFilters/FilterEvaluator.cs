@@ -26,6 +26,9 @@ public static class FilterUnknownReasons
     public const string InsufficientHistory = "insufficient_history";
     public const string PriceAdjustmentInWindow = "price_adjustment_in_window";
     public const string DivisionByZero = "division_by_zero";
+
+    /// <summary>Adjusted prices were asked for but the instrument has no stored adjusted bar on the as-of day.</summary>
+    public const string NoAdjustedBars = "no_adjusted_bars";
 }
 
 public sealed record FilterOutcome(FilterMatch Match, string? UnknownReason)

@@ -9,6 +9,7 @@ import {
   YAxis,
 } from "recharts";
 import { Tags } from "lucide-react";
+import { useIsAnswerPicture } from "@/components/app/answer-picture";
 import { signedPercentText } from "@/lib/chat/ime-sales-preview";
 import {
   BUCKET_LABEL_FA,
@@ -30,6 +31,8 @@ import { formatNumber, toPersianNumerals } from "@/lib/format/persian";
  */
 
 const COLORS = { price: "#059669", base: "#64748b", codal: "#d97706" };
+/** The share picture is 560 px wide; the card pads 12 px on each side. */
+const PICTURE_CHART_WIDTH = 536;
 
 type AskHandler = (question: string) => void;
 
@@ -106,6 +109,7 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 function Trend({ data, onAsk }: { data: ImePriceCardData; onAsk?: AskHandler }) {
+  const picture = useIsAnswerPicture();
   const main = data.mainSeries!;
   const summary = data.summary;
   const unit = main.priceUnit;
@@ -113,6 +117,53 @@ function Trend({ data, onAsk }: { data: ImePriceCardData; onAsk?: AskHandler }) 
   const months = main.months.filter((point) => point.price !== null).slice(-6);
   const codal = new Map(data.codalRates.map((point) => [point.yearMonth, point.rateToman]));
   const title = `قیمت ${data.productLabel ?? "محصول"} ${data.symbol} در بورس کالا`;
+  // A picture is drawn off screen at a fixed width, where a measuring container would still be empty.
+  const chart = (size: { width?: number; height?: number }) => (
+    <ComposedChart data={rows} {...size} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
+      <CartesianGrid strokeDasharray="3 3" className="stroke-hairline" vertical={false} />
+      <XAxis
+        dataKey="key"
+        tickFormatter={(_, index) => rows[index]?.label ?? ""}
+        minTickGap={24}
+        fontSize={10}
+      />
+      <YAxis
+        width={64}
+        fontSize={10}
+        domain={["auto", "auto"]}
+        tickFormatter={(value: number) =>
+          formatNumber(value / 1_000_000, { maximumFractionDigits: 1 }) + "M"
+        }
+      />
+      <Tooltip
+        formatter={(value: number, name: string) => [priceText(value), name]}
+        labelFormatter={(label: string) => label}
+      />
+      <Line
+        type="monotone"
+        dataKey="price"
+        name="قیمت فروش"
+        stroke={COLORS.price}
+        dot={false}
+        strokeWidth={2}
+        connectNulls
+        isAnimationActive={!picture}
+      />
+      <Line
+        type="monotone"
+        dataKey="basePrice"
+        name="قیمت پایه"
+        stroke={COLORS.base}
+        strokeDasharray="4 3"
+        dot={false}
+        connectNulls
+        isAnimationActive={!picture}
+      />
+      {data.codalRates.length > 0 && (
+        <Scatter dataKey="codal" name="نرخ کدال" fill={COLORS.codal} isAnimationActive={!picture} />
+      )}
+    </ComposedChart>
+  );
 
   return (
     <Shell title={title} data={data}>
@@ -163,50 +214,13 @@ function Trend({ data, onAsk }: { data: ImePriceCardData; onAsk?: AskHandler }) 
 
       {rows.length > 1 && (
         <div className="h-56 w-full min-w-0" dir="ltr" data-testid="ime-price-chart">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-hairline" vertical={false} />
-              <XAxis
-                dataKey="key"
-                tickFormatter={(_, index) => rows[index]?.label ?? ""}
-                minTickGap={24}
-                fontSize={10}
-              />
-              <YAxis
-                width={64}
-                fontSize={10}
-                domain={["auto", "auto"]}
-                tickFormatter={(value: number) =>
-                  formatNumber(value / 1_000_000, { maximumFractionDigits: 1 }) + "M"
-                }
-              />
-              <Tooltip
-                formatter={(value: number, name: string) => [priceText(value), name]}
-                labelFormatter={(label: string) => label}
-              />
-              <Line
-                type="monotone"
-                dataKey="price"
-                name="قیمت فروش"
-                stroke={COLORS.price}
-                dot={false}
-                strokeWidth={2}
-                connectNulls
-              />
-              <Line
-                type="monotone"
-                dataKey="basePrice"
-                name="قیمت پایه"
-                stroke={COLORS.base}
-                strokeDasharray="4 3"
-                dot={false}
-                connectNulls
-              />
-              {data.codalRates.length > 0 && (
-                <Scatter dataKey="codal" name="نرخ کدال" fill={COLORS.codal} />
-              )}
-            </ComposedChart>
-          </ResponsiveContainer>
+          {picture ? (
+            <>{chart({ width: PICTURE_CHART_WIDTH, height: 224 })}</>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              {chart({})}
+            </ResponsiveContainer>
+          )}
         </div>
       )}
       <p className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">

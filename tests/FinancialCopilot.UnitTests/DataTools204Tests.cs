@@ -395,6 +395,25 @@ public sealed class DataTools204ToolTests
         Assert.Equal("bad_price_basis", bad.Error!.Code);
     }
 
+    [Fact]
+    public async Task Screen_LoadsOnlyTheUniversesInstruments()
+    {
+        var days = Enumerable.Range(0, 5).Select(i => Wednesday.AddDays(-i)).ToList();
+        var share = Instrument("IRO1AAAA0001", "الف");
+        var option = new MarketInstrument(Guid.NewGuid(), 777, "IRO9AAAA0001", "ضالف", "اختیار الف", "TSE", "O", true, true);
+        var bars = new[] { share, option }
+            .SelectMany(instrument => days.Select(day => new DailyBar(instrument.Id, day, 100, 100, 100, 100, 101, 99, 1_000, 1e9m, 5)))
+            .ToList();
+        var reader = new FakeReader(days) { Instruments = [share, option], Bars = bars };
+
+        var result = await Tool(reader).ExecuteAsync(
+            new ScreenMarketRequest("close >= close[3]", PriceBasis: "adjusted"), CancellationToken.None);
+
+        Assert.Null(result.Error);
+        Assert.Equal([share.Id], reader.BarRequests.Single()!);
+        Assert.Equal([share.InsCode], reader.FactorRequests.Single()!);
+    }
+
     private static ScreenMarketTool Tool(FakeReader reader) =>
         new(reader, new MarketAsOfResolver(reader, new FixedTime(new DateTimeOffset(2026, 12, 12, 4, 30, 0, TimeSpan.Zero))), new DataToolsOptions());
 
@@ -417,6 +436,8 @@ public sealed class DataTools204ToolTests
         public IReadOnlyList<DailyBar> Bars { get; init; } = [];
         public IReadOnlyList<PriceAdjustmentMark> Adjustments { get; init; } = [];
         public IReadOnlyList<AdjustmentFactorMark> Factors { get; init; } = [];
+        public List<IReadOnlyCollection<Guid>?> BarRequests { get; } = [];
+        public List<IReadOnlyCollection<long>?> FactorRequests { get; } = [];
 
         public Task<IReadOnlyList<DateOnly>> GetTradingDaysAsync(DateOnly onOrBefore, int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<DateOnly>>(calendar.Where(day => day <= onOrBefore).OrderDescending().Take(count).ToList());
@@ -426,17 +447,23 @@ public sealed class DataTools204ToolTests
 
         public Task<IReadOnlyList<MarketInstrument>> GetInstrumentsAsync(CancellationToken cancellationToken) => Task.FromResult(Instruments);
 
-        public Task<IReadOnlyList<DailyBar>> GetBarsAsync(DateOnly from, DateOnly to, IReadOnlyCollection<Guid>? instrumentIds, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<DailyBar>>(Bars.Where(bar => bar.Date >= from && bar.Date <= to &&
+        public Task<IReadOnlyList<DailyBar>> GetBarsAsync(DateOnly from, DateOnly to, IReadOnlyCollection<Guid>? instrumentIds, CancellationToken cancellationToken)
+        {
+            BarRequests.Add(instrumentIds);
+            return Task.FromResult<IReadOnlyList<DailyBar>>(Bars.Where(bar => bar.Date >= from && bar.Date <= to &&
                 (instrumentIds is null || instrumentIds.Contains(bar.InstrumentId))).ToList());
+        }
 
         public Task<IReadOnlyList<DailyBar>> GetLatestBarsAsync(Guid instrumentId, DateOnly onOrBefore, int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<DailyBar>>(Bars.Where(bar => bar.InstrumentId == instrumentId && bar.Date <= onOrBefore)
                 .OrderByDescending(bar => bar.Date).Take(count).ToList());
 
-        public Task<IReadOnlyList<AdjustmentFactorMark>> GetAdjustmentFactorsAsync(DateOnly from, DateOnly to, IReadOnlyCollection<long>? insCodes, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<AdjustmentFactorMark>>(Factors.Where(mark => mark.Date >= from && mark.Date <= to &&
+        public Task<IReadOnlyList<AdjustmentFactorMark>> GetAdjustmentFactorsAsync(DateOnly from, DateOnly to, IReadOnlyCollection<long>? insCodes, CancellationToken cancellationToken)
+        {
+            FactorRequests.Add(insCodes);
+            return Task.FromResult<IReadOnlyList<AdjustmentFactorMark>>(Factors.Where(mark => mark.Date >= from && mark.Date <= to &&
                 (insCodes is null || insCodes.Contains(mark.InsCode))).ToList());
+        }
 
         public Task<IReadOnlyList<PriceAdjustmentMark>> GetAdjustmentsAsync(DateOnly from, DateOnly to, IReadOnlyCollection<Guid>? instrumentIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<PriceAdjustmentMark>>(Adjustments.Where(mark => mark.EffectiveDate >= from && mark.EffectiveDate <= to &&

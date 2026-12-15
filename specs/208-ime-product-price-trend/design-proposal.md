@@ -1,6 +1,6 @@
 # Feature 208 — IME product price trend («روند قیمت گندله کگهر در بورس کالا»)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-15 (OQ-543..547 as recommended)
 Date: 2026-12-15 · Requested by the owner (thread "IME monthly sales preview": «امکان اینکه روند قیمتی یک محصول از یک شرکت را بصورت نمودار دید وجود دارد؟ بطور مثال قیمت فروش تناژی گندله کگهر»)
 
 ## Feature Folder   `208-ime-product-price-trend`

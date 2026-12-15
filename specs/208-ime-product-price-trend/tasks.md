@@ -1,0 +1,50 @@
+# Tasks: IME product price trend
+
+Status: Gate A: Approved by Kamran on 2026-12-15 — plan proposed, Gate B not approved
+
+## Feature Folder
+
+`208-ime-product-price-trend`
+
+## Before Starting
+
+- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] Depends On: 205 Slice A/A2 released (v1.110.0), 129 exists.
+- [x] Read `user-story.md`, `design-proposal.md`, `docs/ime-physical-trades.md`.
+- [x] No open question blocks this spec (OQ-543..547 answered at Gate A).
+
+## Implementation Tasks
+
+### Slice A — read model, admin, MCP (no user surface)
+
+- [ ] A1 Domain: `ImeProductPriceCalculator` (pure): daily/monthly volume-weighted price, competition, demand ÷ supply, tonnage, min/max; cash vs credit vs forward vs export buckets; unit split; toman-per-ton conversion.
+- [ ] A2 Domain: `ImeGoodsNameRules` normalise + group by head word, match user product text (contains → token overlap), grades list.
+- [ ] A3 Application: `IImeProductPriceReader` port + `GetImeProductPriceTrendUseCase` (company by symbol via active mapping, as 205 C; window; product resolution; product list).
+- [ ] A4 Infrastructure: `EfCoreImeProductPriceReader` on `ImeTrades` (`ResolvedCompanyId, TradeDate` index; projection of needed columns only). Measure AC-9 on PostgreSQL; add a monthly product aggregate only if too slow (would need a migration and a short note to the owner).
+- [ ] A5 Admin API `GET /api/v1/admin/ime/product-prices?companyId=&goods=&from=&to=` and `GET …/product-prices/goods?companyId=`; tab «قیمت محصولات» (company picker, product chips, chart, monthly table), compact per the admin UI rule.
+- [ ] A6 Data tool + MCP `get_ime_product_prices(symbol, product?, from?, to?, granularity)`; catalog count updates.
+- [ ] A7 Cross-check: on prod after deploy, compare 3 products (گندله کگهر، کاتد فملی، one steel product) with ime.co.ir; record in docs.
+
+### Slice B — chat answer (switch `ImeProductPrice__Enabled`, off)
+
+- [ ] B1 Intent rules (price/rate/نرخ/قیمت + product + company + «بورس کالا»; product list wording), capability `ime_product_price_trend`, executor, billing (2 credits; list free), availability, non-regression with 129 and 205 C wordings.
+- [ ] B2 Codal overlay: match company's Codal product titles/units (`MonthlyReportLineItems`) to the goods group; monthly sale rate per point.
+- [ ] B3 Payload + Persian text composer + Telegram text; workflow threading as in 205 C.
+- [ ] B4 Web card with chart (RTL, light/dark, phone), product/grade chips (free re-ask), product list card.
+- [ ] B5 Catalog question (hidden while off), docs, `.env.example`/compose `IME_PRODUCT_PRICE_ENABLED`; CHANGELOG line held in the PR body until the switch is on.
+
+## Tests
+
+- [ ] Unit: calculator (fixture day/month, unsold offers, credit/forward/export buckets, unit split, conversion), goods-name rules, intent rules + non-regression, billing.
+- [ ] Integration (PostgreSQL): reader on a fixture, admin endpoints authz, AC-9 timing.
+- [ ] Architecture tests unchanged green.
+- [ ] Frontend (Vitest): admin tab, chat card, chips.
+
+## Definition Of Done
+
+- [ ] `dotnet test` green except `specs/test-baseline.md`.
+- [ ] No pending model changes (or the one planned aggregate migration).
+- [ ] Frontend lint/test/build green.
+- [ ] Acceptance criteria AC-1..AC-9 checked.
+- [ ] `specs/README.md` index entry, `docs/ime-physical-trades.md` section.
+- [ ] CHANGELOG line when the switch is turned on.

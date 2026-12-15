@@ -129,6 +129,26 @@ describe("parseTechnicalOverviewCard", () => {
 });
 
 describe("TechnicalOverviewCard", () => {
+  it("shows three crossings in the share picture and counts the rest", () => {
+    const crossing = (day: number) => ({
+      signalType: "PRICE_X_SMA50",
+      timeframe: "Daily",
+      direction: "Up",
+      occurredOn: `2026-12-${String(day).padStart(2, "0")}`,
+      confirmedOn: null,
+      state: "Occurred",
+      distancePercent: 1.2,
+    });
+    const data = parseTechnicalOverviewCard(
+      cardJson({ recentCrossings: [1, 2, 3, 4, 5].map(crossing) }),
+    )!;
+    render(<TechnicalOverviewCard data={data} picture />);
+
+    expect(screen.queryByTestId("technical-crossings-drawer")).toBeNull();
+    expect(screen.getByTestId("technical-crossings").querySelectorAll("li")).toHaveLength(3);
+    expect(screen.getByText("و ۲ عبور دیگر")).toBeInTheDocument();
+  });
+
   it("shows the gauges, vote counts, indicators, crossings, pivots, notes and disclaimer", () => {
     render(<TechnicalOverviewCard data={parseTechnicalOverviewCard(cardJson())!} />);
 
@@ -142,6 +162,8 @@ describe("TechnicalOverviewCard", () => {
     expect(screen.getByTestId("technical-indicators")).toHaveTextContent("صعودی از ۰۹/۱۹");
     expect(screen.getByTestId("technical-indicators")).not.toHaveTextContent("RVOL");
     expect(screen.getByTestId("technical-crossings")).toHaveTextContent("تأییدشده");
+    // Owner 2026-12-15: the crossings fold away and start closed on the web card.
+    expect(screen.getByTestId("technical-crossings-drawer")).not.toHaveAttribute("open");
     expect(screen.getByTestId("technical-pivots")).toHaveTextContent("۶٬۰۴۰");
     expect(screen.getByTestId("technical-notes")).toHaveTextContent("توقف ۱۲۰ روزه");
     expect(screen.getByTestId("technical-disclaimer")).toHaveTextContent(DISCLAIMER);

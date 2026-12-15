@@ -343,7 +343,9 @@ public sealed record SalesGrowthTableMetadataResponse(
     string TargetPeriodPolicyVersion,
     string CalculationPolicyVersion,
     bool MixedPeriods,
-    string? SelectionReason);
+    string? SelectionReason,
+    bool TargetPeriodRequested = false,
+    DateOnly? NewestCompleteCommonPeriod = null);
 
 public sealed record ScannerExecutionFactsResponse(
     DateTimeOffset ExecutedAt,

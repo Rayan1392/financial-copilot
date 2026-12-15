@@ -132,12 +132,16 @@ public sealed class ExplainableAnswerBuilder(
             ? BuildSalesGrowthExplanation(plan, result)
             : explanationOutput?.ExplanationText;
 
+        var followUps = plan.SalesGrowth is not null
+            ? BuildSalesGrowthFollowUps(plan, result)
+            : explanationOutput?.SuggestedFollowUpQuestions ?? [];
+
         return new ExplainableAnswer(
             filterChips,
             metricEvidence,
             dataCitations,
             confidence,
-            explanationOutput?.SuggestedFollowUpQuestions ?? [],
+            followUps,
             explanationText);
     }
 
@@ -260,13 +264,36 @@ public sealed class ExplainableAnswerBuilder(
         var targetPeriod = metadata?.TargetCommonPeriod.ToString("yyyy/MM") ??
                            (salesPlan.TargetCommonPeriod?.ToString("yyyy/MM") ?? "نامشخص");
         var rows = result?.Rows.Count ?? 0;
-        var lines = new List<string>
+        var targetDate = metadata?.TargetCommonPeriod ?? salesPlan.TargetCommonPeriod;
+        var requested = metadata?.TargetPeriodRequested ?? salesPlan.TargetCommonPeriod is not null;
+        var lines = new List<string>();
+        if (targetDate is { } target)
         {
-            rows == 0
-                ? "برای این شرط نماد منطبقی یافت نشد."
-                : $"{rows} نماد با {threshold} فروش آخرین ماه کامل نسبت به {baseline} در دوره {FormatPersianDigits(targetPeriod)} نمایش داده شده‌اند.",
-            $"مبنای محاسبه: {baseline}؛ دوره هدف: {FormatPersianDigits(targetPeriod)}."
-        };
+            // Change named-month-top-growth: name the month and what it is compared with, in words.
+            lines.Add($"رشد فروش {SalesGrowthRequestedMonth.Display(target)} نسبت به {BaselineMonthDisplay(semantics.Baseline, target)}، به ترتیب بیشترین رشد.");
+        }
+
+        if (requested && metadata?.SelectionStatus == SalesGrowthCommonPeriodSelectionStatus.Unavailable && targetDate is { } missing)
+        {
+            lines.Add($"گزارش ماهانهٔ {SalesGrowthRequestedMonth.Display(missing)} هنوز از هیچ شرکتی کامل نیامده است.");
+        }
+        else if (requested && metadata?.SelectionStatus == SalesGrowthCommonPeriodSelectionStatus.Partial && targetDate is { } partial)
+        {
+            lines.Add(
+                $"گزارش ماهانهٔ {SalesGrowthRequestedMonth.Display(partial)} هنوز کامل نیامده: {FormatPersianNumber(metadata.CoverageNumerator)} از " +
+                $"{FormatPersianNumber(metadata.CoverageDenominator)} شرکت گزارش داده‌اند و فهرست فقط همین‌ها را دارد.");
+        }
+
+        if (requested && metadata is { SelectionStatus: not SalesGrowthCommonPeriodSelectionStatus.Available, NewestCompleteCommonPeriod: { } newest } &&
+            newest != targetDate)
+        {
+            lines.Add($"تازه‌ترین ماهِ کامل: {SalesGrowthRequestedMonth.Display(newest)}.");
+        }
+
+        lines.Add(rows == 0
+            ? "برای این شرط نماد منطبقی یافت نشد."
+            : $"{rows} نماد با {threshold} فروش نسبت به {baseline} در دوره {FormatPersianDigits(targetPeriod)} نمایش داده شده‌اند.");
+        lines.Add($"مبنای محاسبه: {baseline}؛ دوره هدف: {FormatPersianDigits(targetPeriod)}.");
 
         if (semantics.Origin == FilterOrigin.InferredDefault)
         {
@@ -289,7 +316,7 @@ public sealed class ExplainableAnswerBuilder(
             lines.Add($"هشدار داده: {string.Join(" ؛ ", result.MissingDataWarnings)}");
         }
 
-        if (rows == 0 && result?.SalesGrowthMetadata?.SelectionStatus is
+        if (rows == 0 && !requested && result?.SalesGrowthMetadata?.SelectionStatus is
             SalesGrowthCommonPeriodSelectionStatus.Partial or SalesGrowthCommonPeriodSelectionStatus.Unavailable)
         {
             lines.Add("به‌دلیل نبود پوشش کافی یا داده کامل، رتبه‌بندی انجام نشد.");
@@ -297,6 +324,44 @@ public sealed class ExplainableAnswerBuilder(
 
         return string.Join(Environment.NewLine, lines);
     }
+
+    /// <summary>
+    /// Ready questions for the sales-growth list: the other basis when none was named, and the newest complete month
+    /// when the named one is not fully reported (change named-month-top-growth).
+    /// </summary>
+    private static IReadOnlyList<string> BuildSalesGrowthFollowUps(ScannerQueryPlan plan, ScannerTableResult? result)
+    {
+        var salesPlan = plan.SalesGrowth!;
+        var metadata = result?.SalesGrowthMetadata;
+        var target = metadata?.TargetCommonPeriod ?? salesPlan.TargetCommonPeriod;
+        var followUps = new List<string>();
+        if (target is { } month &&
+            salesPlan.Semantics.BaselineOrigin == FilterOrigin.InferredDefault &&
+            salesPlan.Semantics.Baseline == SalesGrowthComparisonBaseline.SameMonthPreviousYear)
+        {
+            followUps.Add($"بیشترین رشد فروش {SalesGrowthRequestedMonth.Display(month)} نسبت به ماه قبل");
+        }
+
+        if (metadata is { TargetPeriodRequested: true, NewestCompleteCommonPeriod: { } newest } &&
+            metadata.SelectionStatus != SalesGrowthCommonPeriodSelectionStatus.Available &&
+            newest != target)
+        {
+            followUps.Add($"بیشترین رشد فروش {SalesGrowthRequestedMonth.Display(newest)}");
+        }
+
+        return followUps;
+    }
+
+    private static string BaselineMonthDisplay(SalesGrowthComparisonBaseline baseline, DateOnly target) =>
+        baseline switch
+        {
+            SalesGrowthComparisonBaseline.SameMonthPreviousYear =>
+                SalesGrowthRequestedMonth.Display(new SalesGrowthEvaluationPeriod(target.Year - 1, target.Month)),
+            SalesGrowthComparisonBaseline.PreviousMonth => SalesGrowthRequestedMonth.Display(target.Month == 1
+                ? new SalesGrowthEvaluationPeriod(target.Year - 1, 12)
+                : new SalesGrowthEvaluationPeriod(target.Year, target.Month - 1)),
+            _ => GetBaselineDisplay(baseline)
+        };
 
     private static string GetBaselineDisplay(SalesGrowthComparisonBaseline baseline) =>
         baseline switch

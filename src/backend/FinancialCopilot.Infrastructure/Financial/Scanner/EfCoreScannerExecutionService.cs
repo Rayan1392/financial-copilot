@@ -382,11 +382,14 @@ public sealed class EfCoreScannerExecutionService(
             .ToArray();
 
         var selection = periodSelector.Select(observations, companyRows.Count);
-        var targetPeriod = salesPlan.TargetCommonPeriod is not null
-            ? new SalesGrowthEvaluationPeriod(
-                salesPlan.TargetCommonPeriod.Value.Year,
-                salesPlan.TargetCommonPeriod.Value.Month)
-            : selection.TargetPeriod;
+        // Change named-month-top-growth: a month the user named stays the target; its own coverage decides the status.
+        SalesGrowthEvaluationPeriod? requestedPeriod = salesPlan.TargetCommonPeriod is { } named
+            ? new SalesGrowthEvaluationPeriod(named.Year, named.Month)
+            : null;
+        var requestedAssessment = requestedPeriod is { } requested
+            ? periodSelector.Assess(observations, companyRows.Count, requested)
+            : null;
+        var targetPeriod = requestedPeriod ?? selection.TargetPeriod;
 
         var warnings = new List<string>();
         if (targetPeriod is null || selection.Status != SalesGrowthCommonPeriodSelectionStatus.Available &&
@@ -527,13 +530,15 @@ public sealed class EfCoreScannerExecutionService(
             eligibleSymbolCount,
             companyRows.Count,
             companyRows.Count == 0 ? 0m : Math.Round(eligibleSymbolCount * 100m / companyRows.Count, 2),
-            salesPlan.TargetCommonPeriod is null
-                ? selection.Status
-                : SalesGrowthCommonPeriodSelectionStatus.Available,
+            requestedAssessment?.Status ?? selection.Status,
             selection.PolicyVersion,
             salesPlan.Semantics.Policies.Calculation,
             selection.MixedPeriodsAllowed,
-            selection.Reason);
+            requestedAssessment?.Reason ?? selection.Reason,
+            TargetPeriodRequested: requestedPeriod is not null,
+            NewestCompleteCommonPeriod: selection.Status == SalesGrowthCommonPeriodSelectionStatus.Available
+                ? selection.TargetPeriod?.FirstDay
+                : null);
 
         await TryCollectMissingAnswerFeedbackAsync(
             request,

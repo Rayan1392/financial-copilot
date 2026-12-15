@@ -70,6 +70,12 @@ public sealed record FundCategoryMember(
 {
     /// <summary>Units × last price, in rial; null without both.</summary>
     public decimal? MarketValue => LastPrice is > 0 && Units is > 0 ? LastPrice * Units : null;
+
+    /// <summary>Feature 209: total assets of the fund's latest Codal monthly report, rial; null without a report.</summary>
+    public decimal? TotalAssets { get; init; }
+
+    /// <summary>Feature 209: the period end of that report.</summary>
+    public DateOnly? TotalAssetsPeriodEnd { get; init; }
 }
 
 /// <summary>The classified funds with their quotes, read once and kept for <see cref="FundCategoriesOptions.ListCacheSeconds"/>.</summary>

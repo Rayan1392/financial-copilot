@@ -194,6 +194,8 @@ const isHoldingList = (value: unknown): value is FundPortfolioHolding[] =>
 /** The validated card, or null for a missing or unknown shape. */
 export function parseFundPortfolioCard(value: unknown): FundPortfolioCard | null {
   if (!isRecord(value)) return null;
+  // Feature 209: «جمع دارایی صندوق اهرم» is answered by one sentence; the chat shows the text, not the card.
+  if (value.totalAssetsOnly === true) return null;
   const { mix, counts, previousMonth, months } = value;
   const valid =
     typeof value.fundId === "string" &&

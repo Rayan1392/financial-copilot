@@ -1,6 +1,6 @@
 # Design Proposal: Fund total assets in chat (one fund, and the sum of a fund category)
 
-Status: Gate A: Approved by Kamran on 2026-12-15
+Status: Gate A: Approved by Kamran on 2026-12-15 (Gate B approved the same day)
 
 ## Feature Folder
 

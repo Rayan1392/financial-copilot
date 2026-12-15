@@ -21,6 +21,7 @@ public static class FundPortfolioTextComposer
 
     public static string Compose(FundPortfolioCard card)
     {
+        if (card.TotalAssetsOnly) return ComposeTotalAssets(card);
         var builder = new StringBuilder();
         builder.Append("پرتفوی صندوق ").Append(FundName(card.Symbol, card.OfficialName, card.FundName))
             .Append(" — ").Append(MonthLabel(card.PeriodEndJalali)).Append('\n');
@@ -105,6 +106,23 @@ public static class FundPortfolioTextComposer
         var askedLabel = asked.Year is { } year ? $"{MonthNames[asked.Month - 1]} {Year(year)}" : MonthNames[asked.Month - 1];
         var months = string.Join("، ", onFile.Select(item => MonthLabel(item.PeriodEndJalali)));
         return $"گزارش پرتفوی صندوق {fundName} برای {askedLabel} ثبت نشده است. ماه‌های ثبت‌شده: {months}.";
+    }
+
+    /// <summary>Feature 209 requirement 7: «کل دارایی صندوق اهرم طبق گزارش ماهانهٔ ۱۴۰۵/۰۸/۳۰: ۴۸٬۰۹۹ میلیارد تومان.»</summary>
+    public static string ComposeTotalAssets(FundPortfolioCard card)
+    {
+        var name = FundName(card.Symbol, card.OfficialName, card.FundName);
+        var date = Digits(card.PeriodEndJalali ?? card.PeriodEndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        var builder = new StringBuilder();
+        if (card.TotalAssets is { } total)
+            builder.Append("کل دارایی صندوق ").Append(name).Append(" طبق گزارش ماهانهٔ ").Append(date).Append(" در کدال: ")
+                .Append(BillionToman(total)).Append(" میلیارد تومان.");
+        else
+            builder.Append("گزارش ماهانهٔ ").Append(date).Append(" صندوق ").Append(name).Append(" جمع کل دارایی‌ها را ندارد.");
+        if (card.IsIncomplete) builder.Append('\n').Append("⚠️ ").Append(IncompleteNote);
+        builder.Append('\n').Append("این عدد ماهانه است و وضعیت لحظه‌ای نیست. برای دیدن ترکیب دارایی‌ها بپرسید «پرتفوی صندوق ")
+            .Append(name).Append("».");
+        return builder.ToString();
     }
 
     public static string FundName(string? symbol, string? officialName, string nameInReports) =>

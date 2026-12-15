@@ -146,11 +146,38 @@ public static class FundPortfolioIntentRules
         };
     }
 
+    /// <summary>Feature 209: words that ask for a fund's size and nothing else («ارزش صندوق اهرم»).</summary>
+    private static readonly HashSet<string> SizeOnlyWords = new(StringComparer.Ordinal) { "ارزش", "اندازه", "اندازهٔ", "اندازهی", "حجم", "بزرگی", "aum", "size" };
+
+    /// <summary>Feature 209: verbs of a size question («چقدر دارایی دارد»).</summary>
+    private static readonly HashSet<string> HaveWords = new(StringComparer.Ordinal) { "دارد", "داره", "داراست", "has" };
+
+    /// <summary>A Feature 209 size word: an assets word, a size word, or «دارد» beside them.</summary>
+    private static bool IsSizeWord(string token)
+    {
+        var bare = token.Replace("\u200c", string.Empty, StringComparison.Ordinal);
+        return FundCategoryIntentRules.AssetWords.Contains(bare) || FundCategoryIntentRules.SizeWords.Contains(bare) || HaveWords.Contains(bare);
+    }
+
+    /// <summary>
+    /// Feature 209 requirement 7: the message asks only for the fund's total assets («جمع دارایی صندوق اهرم», «ارزش صندوق
+    /// اهرم چقدر است») — a size-only word, or «دارایی» with a size word — and has no portfolio word. «دارایی صندوق اهرم»
+    /// alone keeps the portfolio card: it asks for holdings as often as size.
+    /// </summary>
+    public static bool IsTotalAssetsQuestion(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return false;
+        var tokens = OptionComparisonIntentRules.Tokens(message).Select(token => token.Replace("\u200c", string.Empty, StringComparison.Ordinal)).ToList();
+        if (tokens.Any(PortfolioWords.Contains)) return false;
+        if (tokens.Any(SizeOnlyWords.Contains)) return true;
+        return tokens.Any(FundCategoryIntentRules.AssetWords.Contains) && tokens.Any(FundCategoryIntentRules.SizeWords.Contains);
+    }
+
     /// <summary>A word the fund rules read around a fund name: trigger, framing, request or month word, or a month's year.</summary>
     private static bool IsFramingWord(IReadOnlyList<string> tokens, int index)
     {
         var token = tokens[index];
-        return FundWords.Contains(token) || PortfolioWords.Contains(token) || Fillers.Contains(token) ||
+        return FundWords.Contains(token) || PortfolioWords.Contains(token) || Fillers.Contains(token) || IsSizeWord(token) ||
                MonthWords.ContainsKey(token) || PersianRequestWords.Contains(token) ||
                index > 0 && MonthWords.ContainsKey(tokens[index - 1]) && ReadYear(token) is not null;
     }
@@ -198,7 +225,7 @@ public static class FundPortfolioIntentRules
                 }
 
                 if (Fillers.Contains(token) || FundWords.Contains(token) || PortfolioWords.Contains(token) ||
-                    PersianRequestWords.Contains(token))
+                    PersianRequestWords.Contains(token) || IsSizeWord(token))
                     consumed[index] = true;
                 else
                     return null;

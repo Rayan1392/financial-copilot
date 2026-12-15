@@ -105,15 +105,15 @@ Same cache as the catalog (`FundCategories:ListCacheSeconds`); no extra query (r
 
 ## Acceptance Criteria
 
-- [ ] AC-1 «جمع دارایی صندوق‌های اهرمی», «دارایی صندوق‌های طلا چقدره؟», «مجموع دارایی صندوق‌های بخشی», «ارزش کل صندوق‌های
+- [x] AC-1 «جمع دارایی صندوق‌های اهرمی», «دارایی صندوق‌های طلا چقدره؟», «مجموع دارایی صندوق‌های بخشی», «ارزش کل صندوق‌های
   سهامی» → assets view of the right category.
-- [ ] AC-2 «فهرست صندوق‌های اهرمی», «صندوق‌های طلا کدامند؟» → list view, unchanged text.
-- [ ] AC-3 Sum equals the sum of in-window rows; coverage and month shown; a fund with an older or no report is outside the sum
+- [x] AC-2 «فهرست صندوق‌های اهرمی», «صندوق‌های طلا کدامند؟» → list view, unchanged text.
+- [x] AC-3 Sum equals the sum of in-window rows; coverage and month shown; a fund with an older or no report is outside the sum
   and named.
-- [ ] AC-4 «جمع دارایی صندوق اهرم», «ارزش صندوق اهرم چقدر است» → one-fund short text with month; «دارایی صندوق اهرم» and
+- [x] AC-4 «جمع دارایی صندوق اهرم», «ارزش صندوق اهرم چقدر است» → one-fund short text with month; «دارایی صندوق اهرم» and
   «پرتفوی صندوق اهرم» → today's portfolio card.
-- [ ] AC-5 Web card and Telegram picture show the summary bar in the assets view; list view unchanged.
-- [ ] AC-6 Switch `FundCategories:ChatEnabled` off → the category sum question is not routed to this answer.
+- [x] AC-5 Web card and Telegram picture show the summary bar in the assets view; list view unchanged.
+- [x] AC-6 Switch `FundCategories:ChatEnabled` off → the category sum question is not routed to this answer.
 
 ## Assumptions
 

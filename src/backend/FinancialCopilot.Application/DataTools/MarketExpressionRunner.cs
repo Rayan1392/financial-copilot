@@ -26,6 +26,9 @@ public sealed record MarketExpressionRun(IReadOnlyList<DateOnly> TradingDays, IR
 /// </summary>
 public sealed class MarketExpressionRunner(IMarketDataReader reader)
 {
+    /// <summary>Calendar days before the window searched for the newest built adjusted bar (nightly build lag).</summary>
+    public const int AdjustedFreshnessDays = 30;
+
     /// <param name="candidates">Instruments to evaluate (already filtered by universe and scope).</param>
     /// <param name="readAllInstruments">True when the candidates are every stored instrument, so reads skip the id list.</param>
     /// <param name="requireBarOnAsOf">True for all_traded: an instrument without an as-of bar is not a member.</param>
@@ -57,11 +60,14 @@ public sealed class MarketExpressionRunner(IMarketDataReader reader)
         long[]? candidateCodes = readAllInstruments ? null : candidates.Select(instrument => instrument.InsCode).Distinct().ToArray();
         var oldest = tradingDays[^1];
         var bars = await reader.GetBarsAsync(oldest, asOf, candidateIds, cancellationToken);
-        var adjustments = lookback > 1
-            ? await reader.GetAdjustmentsAsync(oldest, asOf, candidateIds, cancellationToken)
+        // Adjusted reads start a little earlier so the newest built factor is found when the nightly build has not
+        // reached the newest market days yet (see FactorsOf).
+        var adjustedFrom = oldest.AddDays(-AdjustedFreshnessDays);
+        var adjustments = lookback > 1 || basis == PriceAdjustmentBasis.Adjusted
+            ? await reader.GetAdjustmentsAsync(basis == PriceAdjustmentBasis.Adjusted ? adjustedFrom : oldest, asOf, candidateIds, cancellationToken)
             : [];
         var factorsByCode = basis == PriceAdjustmentBasis.Adjusted
-            ? (await reader.GetAdjustmentFactorsAsync(oldest, asOf, candidateCodes, cancellationToken))
+            ? (await reader.GetAdjustmentFactorsAsync(adjustedFrom, asOf, candidateCodes, cancellationToken))
                 .GroupBy(mark => mark.InsCode)
                 .ToDictionary(group => group.Key, group => group.ToDictionary(mark => mark.Date, mark => mark.Factor))
             : null;
@@ -100,7 +106,7 @@ public sealed class MarketExpressionRunner(IMarketDataReader reader)
             if (factorsByCode is not null)
             {
                 var adjusted = factorsByCode.TryGetValue(instrument.InsCode, out var factors)
-                    ? AdjustedBarSeries.Create(aligned, tradingDays.Select(day => factors.TryGetValue(day, out var factor) ? factor : (decimal?)null).ToArray())
+                    ? AdjustedBarSeries.Create(aligned, FactorsOf(tradingDays, factors, adjustmentDates))
                     : null;
                 if (adjusted is null)
                 {
@@ -134,6 +140,30 @@ public sealed class MarketExpressionRunner(IMarketDataReader reader)
 
         static MarketExpressionResult Excluded(MarketInstrument instrument, string reason) =>
             new(instrument, null, reason, null, null, false);
+    }
+
+    /// <summary>
+    /// Backward factors per market day (newest first). Days after the newest built adjusted bar (the nightly build has not
+    /// run yet) take that bar's factor when no adjustment event falls after it: backward factors change only at an event,
+    /// so the value is exact. With an event after the newest built bar those days stay unknown (no adjusted bars yet).
+    /// </summary>
+    public static decimal?[] FactorsOf(
+        IReadOnlyList<DateOnly> tradingDaysNewestFirst,
+        IReadOnlyDictionary<DateOnly, decimal> factors,
+        IReadOnlyCollection<DateOnly>? adjustmentDates)
+    {
+        var result = tradingDaysNewestFirst.Select(day => factors.TryGetValue(day, out var factor) ? factor : (decimal?)null).ToArray();
+        if (factors.Count == 0 || result[0] is not null)
+            return result;
+
+        var newestBuilt = factors.Keys.Max();
+        if (newestBuilt >= tradingDaysNewestFirst[0] ||
+            adjustmentDates?.Any(date => date > newestBuilt && date <= tradingDaysNewestFirst[0]) == true)
+            return result;
+
+        for (var i = 0; i < result.Length && tradingDaysNewestFirst[i] > newestBuilt; i++)
+            result[i] = factors[newestBuilt];
+        return result;
     }
 
     /// <summary>The non-literal comparison operands of a matched row with their values (explain-why), rounded to 4 places.</summary>

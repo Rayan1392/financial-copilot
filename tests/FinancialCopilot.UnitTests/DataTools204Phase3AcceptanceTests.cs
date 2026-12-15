@@ -219,6 +219,58 @@ public sealed class DataTools204Phase3AcceptanceTests
         Assert.Equal(120, explanation.Values["close"]);
     }
 
+    [Fact]
+    public async Task AdjustedBasis_NewestDayBeforeTheNightlyBuild_UsesTheNewestBuiltFactor_UnlessAnEventFollowedIt()
+    {
+        // Adjusted bars were built up to days[2] (an earlier 0.5 event on days[4]); days[1] and days[0] are newer.
+        var days = TradingDays(8);
+        var quiet = Share(41, "آرام");
+        var split = Share(42, "رویداد");
+        var bars = new[] { quiet, split }.SelectMany(i => days.Select((day, n) => n < 4
+                ? new DailyBar(i.Id, day, 100, 100, 100, 100, 101, 99, 1_000, 1e9m, 10)
+                : new DailyBar(i.Id, day, 200, 200, 200, 200, 202, 198, 1_000, 1e9m, 10)))
+            .ToList();
+        var factors = new[] { quiet, split }.SelectMany(i => days.Select((day, n) => (day, n))
+                .Where(item => item.n >= 2)
+                .Select(item => new AdjustmentFactorMark(i.InsCode, item.day, item.n < 4 ? 1m : 0.5m)))
+            .ToList();
+        var reader = new FakeReader(days)
+        {
+            Instruments = [quiet, split], Bars = bars, Factors = factors,
+            Adjustments =
+            [
+                new PriceAdjustmentMark(quiet.Id, days[3], 0.5m), new PriceAdjustmentMark(split.Id, days[3], 0.5m),
+                // A new event after the newest built bar: its factors are not known until the next build.
+                new PriceAdjustmentMark(split.Id, days[0], 0.9m)
+            ]
+        };
+
+        var window = await Screen(reader).ExecuteAsync(
+            new ScreenMarketRequest("close >= max(close, 6)", AsOf: "2026-12-09", PriceBasis: "adjusted"), CancellationToken.None);
+        var today = await Screen(reader).ExecuteAsync(
+            new ScreenMarketRequest("close > 50", AsOf: "2026-12-09", PriceBasis: "adjusted"), CancellationToken.None);
+
+        var row = Assert.Single(window.Rows);
+        Assert.Equal("آرام", row.Symbol);
+        Assert.Equal(100, row.Explain["max(close, 6)"]);
+        Assert.Equal(1, window.Excluded[FilterUnknownReasons.NoAdjustedBars]);
+        Assert.Equal(["آرام"], today.Rows.Select(r => r.Symbol));
+        Assert.Equal(1, today.Excluded[FilterUnknownReasons.NoAdjustedBars]);
+    }
+
+    [Fact]
+    public void FactorsOf_FillsOnlyDaysAfterTheNewestBuiltBar_AndOnlyWithoutALaterEvent()
+    {
+        var days = TradingDays(4);
+        var built = new Dictionary<DateOnly, decimal> { [days[2]] = 1m, [days[3]] = 0.8m };
+
+        Assert.Equal([1m, 1m, 1m, 0.8m], MarketExpressionRunner.FactorsOf(days, built, null));
+        Assert.Equal([null, null, 1m, 0.8m], MarketExpressionRunner.FactorsOf(days, built, [days[1]]));
+        // An event on or before the newest built bar is already in its factors.
+        Assert.Equal([1m, 1m, 1m, 0.8m], MarketExpressionRunner.FactorsOf(days, built, [days[2]]));
+        Assert.Equal([null, null, null, null], MarketExpressionRunner.FactorsOf(days, new Dictionary<DateOnly, decimal>(), null));
+    }
+
     [Theory]
     [InlineData("ta.macd > 0", "unknown_field")]
     [InlineData("avg(ta.rsi14, 5) > 50", "technical_window")]

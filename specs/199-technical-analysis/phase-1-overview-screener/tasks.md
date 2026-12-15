@@ -103,7 +103,9 @@ Agreed with the F204 thread on 2026-12-14. F204's part is `specs/204-sapio-data-
   distance from SMA20/50/200, MFI14, ATR%, RVOL; daily + weekly), category `Technical`, period `LatestTradingDay`, no
   dependencies (the recalculation processor never computes them). Owner restarted slice F 2026-12-15 (priority list).
 - [ ] F2. `SignalCondition` kind in the plan, validator, parser output schema and executor (MA crossover types).
-- [ ] F3. `ExpressionCondition` (F204) in the same plan change; shared explain-why.
+- [x] F3. `ExpressionCondition` (F204) in the same plan change; shared explain-why. Done 2026-12-15 with F204 phase-3
+      tasks 4–6: `ta.*` expression fields (lag only), `MarketExpressionRunner` shared by `screen_market` and the scanner,
+      `ScannerTableRow.ExpressionExplanations`. The chat parser does not emit expression conditions yet (F204 phase 4).
 - [x] F4. Technical metric source for the executor: `TechnicalMetricSource` reads the newest market date's current
   eligible snapshots (gauges only with a needle; missing = no value); `EfCoreScannerExecutionService` adds them as
   metric rows joined company ↔ `TradingInstruments.InstrumentCode`, so conditions, columns and ranking work unchanged.

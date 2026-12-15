@@ -49,7 +49,9 @@ public sealed record ScannerTableRow(
     /// </summary>
     string? SourceProvider = null,
     string? ExternalCompanyId = null,
-    SalesGrowthRowMetadata? SalesGrowthMetadata = null);
+    SalesGrowthRowMetadata? SalesGrowthMetadata = null,
+    /// <summary>Feature 204 phase 3 / F199 F3: explain-why of each expression condition; null when the plan has none.</summary>
+    IReadOnlyList<ScannerExpressionExplanation>? ExpressionExplanations = null);
 
 public sealed record SalesGrowthRowMetadata(
     DateOnly CurrentPeriod,

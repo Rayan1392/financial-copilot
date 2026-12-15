@@ -73,6 +73,12 @@ public sealed record PriceAdjustmentMark(Guid InstrumentId, DateOnly EffectiveDa
 /// </summary>
 public sealed record AdjustmentFactorMark(long InsCode, DateOnly Date, decimal Factor);
 
+/// <summary>
+/// Feature 199 F1: one stored technical snapshot value (<c>TA_*</c> code of <c>TechnicalMetricCatalog</c>) of one
+/// instrument, dated by the snapshot's market day. Only current, eligible, close-basis snapshots give values.
+/// </summary>
+public sealed record TechnicalValueMark(long InsCode, string Code, DateOnly Date, double Value);
+
 /// <summary>Read port over stored market data (Infrastructure implements it; read-only, bounded, with time limits).</summary>
 public interface IMarketDataReader
 {
@@ -118,6 +124,19 @@ public interface IMarketDataReader
     Task<IReadOnlyDictionary<Guid, DateOnly>> GetLastBarDatesAsync(
         IReadOnlyCollection<Guid> instrumentIds,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Feature 199 F1: technical snapshot values of <paramref name="codes"/>. Daily codes come only from snapshots dated
+    /// on one of <paramref name="days"/>; weekly codes (<c>_W</c>) from weekly snapshots dated up to
+    /// <see cref="TechnicalValueSeries.WeeklyStalenessDays"/> before the oldest day, so each day can take the newest one on
+    /// or before it. All instruments when <paramref name="insCodes"/> is null. A reader without snapshots returns none.
+    /// </summary>
+    Task<IReadOnlyList<TechnicalValueMark>> GetTechnicalValuesAsync(
+        IReadOnlyCollection<DateOnly> days,
+        IReadOnlyCollection<long>? insCodes,
+        IReadOnlyCollection<string> codes,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<TechnicalValueMark>>([]);
 }
 
 /// <summary>A tool failure the caller can act on (bad input, nothing found); not an infrastructure error.</summary>

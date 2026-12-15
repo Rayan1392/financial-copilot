@@ -1,6 +1,6 @@
 # Change to Feature 116: «بیشترین رشد فروش در آبان» (named month + bare superlative)
 
-Status: Gate A: Approved by Kamran on 2026-12-15 (card «تأیید، پایه پیش‌فرض: آبان پارسال»)
+Status: Gate A: Approved by Kamran on 2026-12-15 (card «تأیید، پایه پیش‌فرض: آبان پارسال») — Gate B: Approved by Kamran on 2026-12-15 (card «تأیید Gate B، پیاده کن»)
 Layers / Area: backend · Scanner, AI routing
 Feature folder (after Gate A): `specs/116-ai-sales-growth-symbol-scanner/changes/named-month-top-growth/`
 

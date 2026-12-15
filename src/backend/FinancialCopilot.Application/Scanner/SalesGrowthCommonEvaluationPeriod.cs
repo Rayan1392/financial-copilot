@@ -122,6 +122,15 @@ public interface ISalesGrowthCommonEvaluationPeriodSelector
     SalesGrowthCommonPeriodSelectionResult Select(
         IReadOnlyCollection<SalesGrowthPeriodObservation> observations,
         int eligibleUniverseSymbolCount);
+
+    /// <summary>
+    /// Coverage of a month the user named (change named-month-top-growth): Available at or above the policy minimum,
+    /// Partial below it, Unavailable when no company has reported it. The month is never swapped for another one.
+    /// </summary>
+    SalesGrowthCommonPeriodSelectionResult Assess(
+        IReadOnlyCollection<SalesGrowthPeriodObservation> observations,
+        int eligibleUniverseSymbolCount,
+        SalesGrowthEvaluationPeriod requestedPeriod);
 }
 
 /// <summary>
@@ -198,6 +207,41 @@ public sealed class SalesGrowthCommonEvaluationPeriodSelector : ISalesGrowthComm
             $"No common period reached the configured minimum coverage of {_options.MinimumCommonPeriodCoveragePercent:0.##}%.");
     }
 
+    public SalesGrowthCommonPeriodSelectionResult Assess(
+        IReadOnlyCollection<SalesGrowthPeriodObservation> observations,
+        int eligibleUniverseSymbolCount,
+        SalesGrowthEvaluationPeriod requestedPeriod)
+    {
+        ArgumentNullException.ThrowIfNull(observations);
+        if (!requestedPeriod.IsValid)
+        {
+            return Unavailable("The requested period is not a valid month.");
+        }
+
+        var reported = observations
+            .Where(observation =>
+                observation.Period == requestedPeriod &&
+                observation.IsComplete &&
+                !string.IsNullOrWhiteSpace(observation.ExternalCompanyId))
+            .Select(observation => observation.ExternalCompanyId.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .Count();
+        var coverage = new PeriodCoverage(requestedPeriod, reported, Math.Max(eligibleUniverseSymbolCount, 1));
+        if (eligibleUniverseSymbolCount <= 0 || reported == 0)
+        {
+            return CreateResult(
+                SalesGrowthCommonPeriodSelectionStatus.Unavailable,
+                coverage with { Denominator = Math.Max(eligibleUniverseSymbolCount, 0) },
+                "No company has a complete report for the requested month.");
+        }
+
+        return coverage.CoveragePercent >= _options.MinimumCommonPeriodCoveragePercent
+            ? CreateResult(SalesGrowthCommonPeriodSelectionStatus.Available, coverage,
+                "The requested month satisfies the configured common-period coverage policy.")
+            : CreateResult(SalesGrowthCommonPeriodSelectionStatus.Partial, coverage,
+                $"The requested month is below the configured minimum coverage of {_options.MinimumCommonPeriodCoveragePercent:0.##}%.");
+    }
+
     private SalesGrowthCommonPeriodSelectionResult CreateResult(
         SalesGrowthCommonPeriodSelectionStatus status,
         PeriodCoverage coverage,
@@ -228,7 +272,7 @@ public sealed class SalesGrowthCommonEvaluationPeriodSelector : ISalesGrowthComm
         int Numerator,
         int Denominator)
     {
-        public decimal CoveragePercent => Math.Round(
+        public decimal CoveragePercent => Denominator == 0 ? 0m : Math.Round(
             Numerator * 100m / Denominator,
             2,
             MidpointRounding.AwayFromZero);

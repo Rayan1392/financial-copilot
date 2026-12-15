@@ -403,6 +403,74 @@ public sealed class ExplainableAnswerBuilderTests
         Assert.Equal(SalesGrowthSymbolScanner.Intent, answer.FilterChips.Single().MetricCode);
     }
 
+    [Theory] // change named-month-top-growth, AC 4 and AC 6
+    [InlineData(SalesGrowthCommonPeriodSelectionStatus.Available, 210, null)]
+    [InlineData(SalesGrowthCommonPeriodSelectionStatus.Partial, 90, "گزارش ماهانهٔ آبان ۱۴۰۵ هنوز کامل نیامده: ۹۰ از ۳۰۰ شرکت")]
+    [InlineData(SalesGrowthCommonPeriodSelectionStatus.Unavailable, 0, "گزارش ماهانهٔ آبان ۱۴۰۵ هنوز از هیچ شرکتی کامل نیامده است.")]
+    public async Task Build_SalesGrowth_NamedMonthIsNamedWithItsCoverage(
+        SalesGrowthCommonPeriodSelectionStatus status, int reported, string? coverageSentence)
+    {
+        var salesPlan = new SalesGrowthScannerPlan(
+            new SalesGrowthScannerSemantics(
+                SalesGrowthComparisonBaseline.SameMonthPreviousYear,
+                SalesGrowthThresholdKind.Positive,
+                ConditionOperator.GreaterThan,
+                null,
+                FilterOrigin.InferredDefault,
+                SalesGrowthPolicyVersions.V1),
+            TargetCommonPeriod: new DateOnly(1405, 8, 1));
+        var plan = new ScannerQueryPlan(
+            Guid.NewGuid(), "بیشترین رشد فروش در آبان", "fa",
+            [new ScannerCondition(D.MetricRef("MONTHLY_SALES_GROWTH_YOY"), ConditionOperator.GreaterThan, 0m, FilterOrigin.InferredDefault)],
+            [], false, null, [], [], DateTimeOffset.UtcNow, "v1", salesPlan);
+        var rows = reported == 0 ? [] : new[] { D.Row("A", "MONTHLY_SALES_GROWTH_PERCENT", 42m, live: false) };
+        var result = D.Result(plan.PlanId, rows) with
+        {
+            SalesGrowthMetadata = new SalesGrowthTableMetadata(
+                new DateOnly(1405, 8, 1), reported, 300, Math.Round(reported * 100m / 300, 2), status,
+                SalesGrowthPolicyVersions.V1.TargetPeriod, SalesGrowthPolicyVersions.V1.Calculation, false, null,
+                TargetPeriodRequested: true,
+                NewestCompleteCommonPeriod: new DateOnly(1405, 7, 1))
+        };
+
+        var answer = await MakeBuilder(throwOnGenerate: true).BuildAsync(
+            new ExplainableAnswerRequest(plan, result, Guid.NewGuid(), "corr"), CancellationToken.None);
+
+        Assert.StartsWith("رشد فروش آبان ۱۴۰۵ نسبت به آبان ۱۴۰۴", answer.ExplanationText);
+        Assert.Contains("بیشترین رشد فروش آبان ۱۴۰۵ نسبت به ماه قبل", answer.SuggestedFollowUpQuestions);
+        if (coverageSentence is null)
+        {
+            Assert.DoesNotContain("هنوز", answer.ExplanationText);
+            Assert.Single(answer.SuggestedFollowUpQuestions);
+        }
+        else
+        {
+            Assert.Contains(coverageSentence, answer.ExplanationText);
+            Assert.Contains("تازه‌ترین ماهِ کامل: مهر ۱۴۰۵.", answer.ExplanationText);
+            Assert.Contains("بیشترین رشد فروش مهر ۱۴۰۵", answer.SuggestedFollowUpQuestions);
+        }
+    }
+
+    [Fact]
+    public async Task Build_SalesGrowth_PreviousMonthBasisNamesThePreviousMonth()
+    {
+        var salesPlan = new SalesGrowthScannerPlan(
+            new SalesGrowthScannerSemantics(
+                SalesGrowthComparisonBaseline.PreviousMonth, SalesGrowthThresholdKind.Positive, ConditionOperator.GreaterThan,
+                null, FilterOrigin.Explicit, SalesGrowthPolicyVersions.V1, FilterOrigin.Explicit, FilterOrigin.InferredDefault),
+            TargetCommonPeriod: new DateOnly(1405, 1, 1));
+        var plan = new ScannerQueryPlan(
+            Guid.NewGuid(), "بیشترین رشد فروش فروردین نسبت به ماه قبل", "fa",
+            [new ScannerCondition(D.MetricRef("MONTHLY_SALES_GROWTH_MOM"), ConditionOperator.GreaterThan, 0m, FilterOrigin.Explicit)],
+            [], false, null, [], [], DateTimeOffset.UtcNow, "v1", salesPlan);
+
+        var answer = await MakeBuilder(throwOnGenerate: true).BuildAsync(
+            new ExplainableAnswerRequest(plan, D.Result(plan.PlanId, []), Guid.NewGuid(), "corr"), CancellationToken.None);
+
+        Assert.StartsWith("رشد فروش فروردین ۱۴۰۵ نسبت به اسفند ۱۴۰۴", answer.ExplanationText);
+        Assert.Empty(answer.SuggestedFollowUpQuestions);
+    }
+
     [Fact]
     public async Task Build_SalesGrowth_EmptyPartialResultDisclosesUnavailableStatus()
     {

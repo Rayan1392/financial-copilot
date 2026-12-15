@@ -235,7 +235,9 @@ public static class AiFacadeHttpMapper
                 metadata.TargetPeriodPolicyVersion.Value,
                 metadata.CalculationPolicyVersion.Value,
                 metadata.MixedPeriods,
-                metadata.SelectionReason);
+                metadata.SelectionReason,
+                metadata.TargetPeriodRequested,
+                metadata.NewestCompleteCommonPeriod);
 
     internal static IReadOnlyDictionary<string, ScannerTableCellResponse> MapCells(
         IReadOnlyCollection<ScannerTableColumn> columns,

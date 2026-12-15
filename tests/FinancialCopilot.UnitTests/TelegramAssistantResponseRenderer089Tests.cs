@@ -268,11 +268,12 @@ public sealed class TelegramAssistantResponseRenderer089Tests
         Assert.Equal(1, message.Text.Split("تکمیل درخواست", StringSplitOptions.None).Length - 1);
     }
 
-    // Feature 162 change «report-interpretation-suggestion» (owner, 2026-11-16): up to five suggestions.
+    // Feature 162 change «report-interpretation-suggestion» (owner, 2026-11-16): up to five suggestions; Feature 208
+    // «ime-price-follow-ups» (owner, 2026-12-15): up to eight with the IME price suggestions.
     [Fact]
-    public void Suggested_actions_show_at_most_five()
+    public void Suggested_actions_show_at_most_eight()
     {
-        var actions = Enumerable.Range(1, 6).Select(index => new SuggestedAction(
+        var actions = Enumerable.Range(1, 9).Select(index => new SuggestedAction(
             $"id-{index}", SuggestedActionKind.RunRelatedCapability, $"label{index}", $"message{index}",
             "monthly_activity_trend", new Dictionary<string, string>(), "test", 1)).ToArray();
         var response = new AiQueryResponse(
@@ -282,8 +283,8 @@ public sealed class TelegramAssistantResponseRenderer089Tests
 
         var text = string.Join("\n", CreateRenderer().Render(response, "fa-IR").Select(message => message.Text)).Replace("\\", string.Empty);
 
-        Assert.Contains("message5", text);
-        Assert.DoesNotContain("message6", text);
+        Assert.Contains("message8", text);
+        Assert.DoesNotContain("message9", text);
     }
 
     private static TelegramAssistantResponseRenderer CreateRenderer() =>

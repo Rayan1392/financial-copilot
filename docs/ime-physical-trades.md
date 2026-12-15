@@ -230,6 +230,11 @@ wording keeps its current route; the catalog question «روند قیمت گند
 - **Codal overlay** (AC-7): the Codal monthly product trend of the same product text; shown only when it resolves to one
   product whose unit is the card's quantity unit (تن), else a one-line note.
 - Text (Telegram, history): `ImeProductPriceTextComposer`.
+- **Suggestions under sales answers** (owner, 2026-12-15): after the monthly sales chart, product revenue mix, production
+  and sales chart and a Codal product trend, up to 4 «روند قیمت {محصول} {نماد} در بورس کالا» buttons, one per product the
+  company sold on IME in the last 12 months (largest value first; a Codal product trend puts its own product first),
+  after the answer's own suggestions, at most 8 in all. They come from IME trades, not from the Codal product list, and
+  stay apart from the Codal «روند فروش {محصول}» buttons. Only while the switch is on (`ImeProductPriceFollowUps`).
 
 ### Turning it on
 

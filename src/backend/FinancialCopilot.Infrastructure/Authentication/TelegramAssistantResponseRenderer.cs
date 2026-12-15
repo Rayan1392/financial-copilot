@@ -804,7 +804,7 @@ public sealed class TelegramAssistantResponseRenderer(
         builder.AppendLine();
         builder.AppendLine(response.ReplyLanguage == "fa" ? "پیشنهادها:" : "Suggestions:");
         var index = 1;
-        foreach (var action in response.SuggestedActions.Take(FollowUpSuggestionPipeline.MaximumPresentedActions))
+        foreach (var action in response.SuggestedActions.Take(FollowUpSuggestionPipeline.MaximumPresentedActionsWithImePrices))
             builder.AppendLine($"{index++}. {action.LocalizedLabel} — {action.Message}");
     }
 

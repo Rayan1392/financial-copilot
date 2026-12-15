@@ -1,4 +1,6 @@
+using FinancialCopilot.Application.FinancialData.Ingestion;
 using FinancialCopilot.Application.FinancialData.Technical.Backfill;
+using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.Engine;
 using FinancialCopilot.Application.FinancialData.Technical.Universe;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
@@ -78,7 +80,7 @@ public sealed class TechnicalSnapshotRunner(
 
     public bool Running => Volatile.Read(ref _running) == 1;
 
-    public TechnicalSnapshotStartOutcome Start(string trigger, int historyDays = 0)
+    public TechnicalSnapshotStartOutcome Start(string trigger, int historyDays = 0, bool refreshInputs = false)
     {
         lock (_gate)
         {
@@ -89,7 +91,7 @@ public sealed class TechnicalSnapshotRunner(
             {
                 try
                 {
-                    await RunAllAsync(asOf, trigger, lifetime.ApplicationStopping, historyDays);
+                    await RunAllAsync(asOf, trigger, lifetime.ApplicationStopping, historyDays, refreshInputs);
                 }
                 catch (OperationCanceledException)
                 {
@@ -104,13 +106,14 @@ public sealed class TechnicalSnapshotRunner(
         }
     }
 
-    public async Task<TechnicalSnapshotRunResult?> RunAllAsync(DateOnly asOf, string trigger, CancellationToken cancellationToken, int historyDays = 0)
+    public async Task<TechnicalSnapshotRunResult?> RunAllAsync(
+        DateOnly asOf, string trigger, CancellationToken cancellationToken, int historyDays = 0, bool refreshInputs = false)
     {
         if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
             return null;
         try
         {
-            return await RunCoreAsync(asOf, trigger, historyDays, cancellationToken);
+            return await RunCoreAsync(asOf, trigger, historyDays, refreshInputs, cancellationToken);
         }
         finally
         {
@@ -118,7 +121,8 @@ public sealed class TechnicalSnapshotRunner(
         }
     }
 
-    private async Task<TechnicalSnapshotRunResult?> RunCoreAsync(DateOnly asOf, string trigger, int historyDays, CancellationToken cancellationToken)
+    private async Task<TechnicalSnapshotRunResult?> RunCoreAsync(
+        DateOnly asOf, string trigger, int historyDays, bool refreshInputs, CancellationToken cancellationToken)
     {
         IReadOnlyList<UniverseInstrument> instruments;
         Guid runId;
@@ -133,6 +137,9 @@ public sealed class TechnicalSnapshotRunner(
                     trigger, last.Id, last.StartedAt);
                 return null;
             }
+
+            if (refreshInputs)
+                await SyncDailyTradesAsync(scope.ServiceProvider, trigger, cancellationToken);
 
             instruments = (await scope.ServiceProvider.GetRequiredService<TechnicalUniverseService>().EvaluateAsync(asOf, cancellationToken))
                 .Where(instrument => instrument.Exclusion == TechnicalUniverseExclusion.None)
@@ -152,6 +159,9 @@ public sealed class TechnicalSnapshotRunner(
                 try
                 {
                     await using var scope = scopeFactory.CreateAsyncScope();
+                    if (refreshInputs)
+                        await scope.ServiceProvider.GetRequiredService<AdjustedBarRefresher>()
+                            .RefreshAsync(instrument.InsCode, asOf, force: false, cancellationToken);
                     var (outcome, signalRows) = await scope.ServiceProvider.GetRequiredService<TechnicalSnapshotService>()
                         .RunOneAsync(instrument, cancellationToken, historyDays);
                     signals += signalRows;
@@ -194,5 +204,27 @@ public sealed class TechnicalSnapshotRunner(
         }
 
         return new TechnicalSnapshotRunResult(runId, new TechnicalSnapshotRunCounts(written, unchanged, noBars, failed, signals, failures));
+    }
+
+    /// <summary>
+    /// The end-of-day read can miss a session (2026-12-14 was absent until a manual read the next day), so a full refresh
+    /// re-reads it first. A failed read is logged and the run goes on with the stored days.
+    /// </summary>
+    private async Task SyncDailyTradesAsync(IServiceProvider services, string trigger, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await services.GetRequiredService<ITsetmcDirectFeedSyncService>().SynchronizeDailyTradesAsync(cancellationToken);
+            logger.LogInformation("Technical full refresh ({Trigger}): daily trades {Fetched} fetched, {Persisted} persisted in {Duration}.",
+                trigger, result.RowsFetched, result.RowsPersisted, result.Duration);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Technical full refresh ({Trigger}): daily trades read failed; continuing with stored days.", trigger);
+        }
     }
 }

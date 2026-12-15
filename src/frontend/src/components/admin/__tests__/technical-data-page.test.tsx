@@ -36,7 +36,8 @@ vi.mock("@/integrations/financial-copilot/technical-data-admin-client", () => ({
   listBandPeriods: () => listBandPeriods(),
   applyBandPeriods: (markets?: string[]) => applyBandPeriods(markets),
   listSnapshotRuns: () => listSnapshotRuns(),
-  startSnapshotRun: () => startSnapshotRun(),
+  startSnapshotRun: (historyDays?: number, refresh?: boolean) =>
+    startSnapshotRun(historyDays, refresh),
   getInstrumentSnapshots: (code: string) => getInstrumentSnapshots(code),
   rebuildInstrumentSnapshots: (code: string) => rebuildInstrumentSnapshots(code),
 }));
@@ -396,6 +397,12 @@ describe("Snapshots tab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /اجرای همه/ }));
     await waitFor(() => expect(startSnapshotRun).toHaveBeenCalledTimes(1));
+    // Owner 2026-12-15: one button re-reads the daily trades and rebuilds bars and snapshots of every symbol.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /تازه‌سازی کامل/ })).not.toBeDisabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /تازه‌سازی کامل/ }));
+    await waitFor(() => expect(startSnapshotRun).toHaveBeenLastCalledWith(0, true));
 
     fireEvent.change(screen.getByLabelText("InsCode"), { target: { value: "4634 8559193224090" } });
     fireEvent.click(screen.getByRole("button", { name: /نمایش/ }));

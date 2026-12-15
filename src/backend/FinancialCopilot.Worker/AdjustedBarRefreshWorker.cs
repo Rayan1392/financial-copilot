@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.FinancialData.Ingestion;
 using FinancialCopilot.Application.FinancialData.Technical.Backfill;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.Engine;
@@ -69,8 +70,28 @@ public sealed class AdjustedBarRefreshWorker(
     {
         IReadOnlyList<long> codes;
         await using (var scope = scopeFactory.CreateAsyncScope())
+        {
+            // The 17:00 end-of-day read missed session 2026-12-14 (TSETMC had it later), so the nightly build re-reads
+            // the last stored days first. A failed read is logged; the bars are then built from what is stored.
+            try
+            {
+                var sync = await scope.ServiceProvider.GetRequiredService<ITsetmcDirectFeedSyncService>()
+                    .SynchronizeDailyTradesAsync(cancellationToken);
+                logger.LogInformation("Adjusted bar refresh: daily trades re-read, {Fetched} fetched, {Persisted} persisted in {Duration}.",
+                    sync.RowsFetched, sync.RowsPersisted, sync.Duration);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Adjusted bar refresh: daily trades re-read failed; building from stored days.");
+            }
+
             codes = await scope.ServiceProvider.GetRequiredService<IAdjustedBarInputs>()
                 .ListInstrumentCodesAsync(_options.MinimumBars, cancellationToken);
+        }
 
         var started = timeProvider.GetUtcNow();
         var counts = new Dictionary<AdjustedBarRefreshOutcome, int>();

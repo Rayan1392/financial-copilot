@@ -117,7 +117,15 @@ public sealed record LlmScannerParseOutput(
     IReadOnlyCollection<LlmConditionCandidate> Conditions,
     IReadOnlyCollection<string> RequestedColumns,
     bool ClarificationRequired,
-    string? ClarificationMessage);
+    string? ClarificationMessage,
+    LlmMarketExpressionCandidate? MarketExpression = null);
+
+// Feature 204 phase 4: the model's proposed Market Filter Expression, as written, before validation.
+public sealed record LlmMarketExpressionCandidate(
+    string? Expression,
+    string? Universe,
+    string? AsOf,
+    string? PriceBasis);
 
 public interface IScannerQueryParser
 {

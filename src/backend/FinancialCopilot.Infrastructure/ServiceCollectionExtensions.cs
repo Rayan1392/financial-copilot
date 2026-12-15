@@ -1237,6 +1237,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISnapshotMonthlyActivitySymbolMetricLookupService>(provider =>
             provider.GetRequiredService<SnapshotMonthlyActivitySymbolMetricLookupService>());
         services.AddScoped<ISymbolMetricLookupService, SwitchableMonthlyActivitySymbolMetricLookupService>();
+        // Feature 204 phase 4: Market Filter Expressions in the chat screener (switch off by default).
+        services.AddOptions<ChatScreenerOptions>()
+            .BindConfiguration(ChatScreenerOptions.SectionName)
+            .Validate(options => options.IsValid, "ChatScreener: RepairAttempts must be 0–2 and LiveEvalLimit 1–200.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider.GetRequiredService<IOptions<ChatScreenerOptions>>().Value);
         services.AddScoped<IScannerQueryParser, LlmScannerQueryParser>();
         services.AddScoped<IScannerQueryPlanValidator, ScannerQueryPlanValidator>();
         services.AddScoped<IScannerResultColumnPolicy, ScannerResultColumnPolicy>();

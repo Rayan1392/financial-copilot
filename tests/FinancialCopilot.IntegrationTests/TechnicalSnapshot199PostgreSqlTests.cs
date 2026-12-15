@@ -48,6 +48,11 @@ public sealed class TechnicalSnapshot199PostgreSqlTests(PostgreSqlIntegrationFix
         await store.FinishRunAsync(runId, new TechnicalSnapshotRunCounts(1, 0, 0, 0, inserted, []), null, Now.AddMinutes(1), CancellationToken.None);
         var run = Assert.Single(await store.ListRunsAsync(5, CancellationToken.None));
         Assert.Equal("Completed", run.Status);
+
+        // BUG-155: the admin trigger carries the actor id and history days (52 chars); varchar(32) rejected it on prod.
+        const string adminTrigger = "admin:86ad7abb-206c-4e43-b6d2-06c5c3f3884d:history60";
+        var adminRun = await store.StartRunAsync(new DateOnly(2026, 12, 15), adminTrigger, 1, Now.AddHours(2), CancellationToken.None);
+        Assert.Equal(adminTrigger, (await db.TechnicalSnapshotRuns.SingleAsync(row => row.Id == adminRun)).Trigger);
     }
 
     /// <summary>300 weekday bars of a slow wave; <paramref name="lastBump"/> changes the newest close.</summary>

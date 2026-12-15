@@ -143,7 +143,7 @@ public sealed class EfCoreTechnicalSnapshotStore(FinancialIngestionDbContext dbC
         {
             Id = Guid.NewGuid(),
             AsOf = asOf,
-            Trigger = trigger,
+            Trigger = trigger.Length <= TechnicalSnapshotRunRow.TriggerMaxLength ? trigger : trigger[..TechnicalSnapshotRunRow.TriggerMaxLength],
             Status = "Running",
             Instruments = instruments,
             StartedAt = at

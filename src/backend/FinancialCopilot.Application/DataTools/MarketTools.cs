@@ -119,12 +119,23 @@ public sealed class ScreenMarketTool(IMarketDataReader reader, MarketAsOfResolve
         var lookback = Math.Max(expression.LookbackBars, sort?.LookbackBars ?? 1);
         var tradingDays = await reader.GetTradingDaysAsync(asOf.TradingDate, lookback, cancellationToken);
         var instruments = await reader.GetInstrumentsAsync(cancellationToken);
-        var bars = await reader.GetBarsAsync(tradingDays[^1], asOf.TradingDate, null, cancellationToken);
+        // Load only the universe's instruments: the stored trades also hold options and orphan codes, which made long
+        // windows read several times the rows the screen can use (prod: a 60-day window ran past the time limit).
+        var candidates = instruments
+            .Where(instrument => MarketUniversePolicy.Includes(universe, instrument, request.Markets))
+            .ToList();
+        // all_traded keeps every instrument, so a list of ids would only make the query longer.
+        Guid[]? candidateIds = universe == MarketUniverse.AllTraded && request.Markets is not { Count: > 0 }
+            ? null
+            : candidates.Select(instrument => instrument.Id).ToArray();
+        var bars = await reader.GetBarsAsync(tradingDays[^1], asOf.TradingDate, candidateIds, cancellationToken);
         var adjustments = lookback > 1
-            ? await reader.GetAdjustmentsAsync(tradingDays[^1], asOf.TradingDate, null, cancellationToken)
+            ? await reader.GetAdjustmentsAsync(tradingDays[^1], asOf.TradingDate, candidateIds, cancellationToken)
             : [];
         var factorsByCode = basis == PriceAdjustmentBasis.Adjusted
-            ? (await reader.GetAdjustmentFactorsAsync(tradingDays[^1], asOf.TradingDate, null, cancellationToken))
+            ? (await reader.GetAdjustmentFactorsAsync(tradingDays[^1], asOf.TradingDate,
+                    candidateIds is null ? null : candidates.Select(instrument => instrument.InsCode).Distinct().ToArray(),
+                    cancellationToken))
                 .GroupBy(mark => mark.InsCode)
                 .ToDictionary(group => group.Key, group => group.ToDictionary(mark => mark.Date, mark => mark.Factor))
             : null;
@@ -134,8 +145,7 @@ public sealed class ScreenMarketTool(IMarketDataReader reader, MarketAsOfResolve
         var adjustmentsByInstrument = adjustments.GroupBy(mark => mark.InstrumentId)
             .ToDictionary(group => group.Key, group => group.Select(mark => mark.EffectiveDate).ToArray());
 
-        var members = instruments
-            .Where(instrument => MarketUniversePolicy.Includes(universe, instrument, request.Markets))
+        var members = candidates
             .Where(instrument => universe != MarketUniverse.AllTraded ||
                 (barsByInstrument.TryGetValue(instrument.Id, out var own) && own.ContainsKey(asOf.TradingDate)))
             .ToList();

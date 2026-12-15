@@ -1,4 +1,5 @@
 using FinancialCopilot.Domain.Financial.MarketFilters;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
 using FinancialCopilot.Domain.Financial.Metrics;
 
 namespace FinancialCopilot.Application.Scanner;
@@ -42,6 +43,18 @@ public sealed record ScannerExpressionCondition(
     FilterOrigin Origin,
     string? OriginReason = null);
 
+// Feature 199 F2: a stored technical event condition (an MA crossing: price × SMA/EMA, golden/death cross) that
+// occurred within the last WithinBars market dates of its timeframe. SignalType is a MaCrossovers.StandardPairs code.
+// Read from TechnicalSignals (close basis); failed crossings never match. Combined with the other conditions by AND.
+public sealed record ScannerSignalCondition(
+    string SignalType,
+    CrossDirection Direction,
+    TechnicalTimeframe Timeframe,
+    int WithinBars,
+    bool ConfirmedOnly,
+    FilterOrigin Origin,
+    string? OriginReason = null);
+
 public sealed record ScannerColumnRequest(
     string Identifier,
     bool IsUserRequested);
@@ -69,7 +82,8 @@ public sealed record ScannerQueryPlan(
     DateTimeOffset ParsedAt,
     string PolicyVersion,
     SalesGrowthScannerPlan? SalesGrowth = null,
-    IReadOnlyCollection<ScannerExpressionCondition>? ExpressionConditions = null)
+    IReadOnlyCollection<ScannerExpressionCondition>? ExpressionConditions = null,
+    IReadOnlyCollection<ScannerSignalCondition>? SignalConditions = null)
 {
     public const int MaxDisplayColumns = 10;
 }

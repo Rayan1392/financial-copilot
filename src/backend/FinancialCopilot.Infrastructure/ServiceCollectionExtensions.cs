@@ -2331,6 +2331,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalMarketRadarQuery>();
         // Feature 199 slice F4 — TA_* metrics of the general scanner, read from the same stored snapshots.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalMetricSource>();
+        services.AddScoped<FinancialCopilot.Application.Scanner.ScannerSignalEvaluator>();
         // Feature 169 — governed risk-free rate history.
         services.AddScoped<FinancialCopilot.Infrastructure.Financial.Options.EfCoreRiskFreeRateStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.IRiskFreeRateProvider>(provider =>

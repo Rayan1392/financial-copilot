@@ -93,6 +93,16 @@ public sealed record TechnicalScreenRow(
     double? Summary,
     IReadOnlyList<string> Explanations);
 
+/// <summary>One instrument that met every condition, with its daily snapshot on the screen date (null if none).</summary>
+public sealed record TechnicalScreenInstrumentMatch(
+    long InsCode,
+    IReadOnlyList<TechnicalScreenMatch> Matches,
+    bool Eligible,
+    TechnicalScreenSnapshot? Daily);
+
+/// <param name="AsOf">The daily screen date; null when no daily snapshots exist.</param>
+public sealed record TechnicalScreenMatches(DateOnly? AsOf, IReadOnlyList<TechnicalScreenInstrumentMatch> Matches);
+
 /// <param name="AsOf">The daily screen date (newest market date with snapshots).</param>
 /// <param name="Conditions">Persian title of each condition, in the request's order.</param>
 /// <param name="Ineligible">Instruments that met every condition but are left out by B11 (low trading, halt).</param>
@@ -136,72 +146,31 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
         if (Validate(request) is { } error)
             return new(TechnicalScreenStatus.Invalid, error, null, titles, [], 0, 0, Disclaimer);
 
-        var timeframes = request.Conditions.Select(condition => condition.Timeframe).Append(TechnicalTimeframe.Daily).Distinct().ToList();
-        var dates = new Dictionary<TechnicalTimeframe, IReadOnlyList<DateOnly>>();
-        var snapshots = new List<TechnicalScreenSnapshot>();
-        foreach (var timeframe in timeframes)
-        {
-            var depth = Math.Max(
-                request.Conditions.Where(condition => condition.Timeframe == timeframe).Select(Depth).DefaultIfEmpty(1).Max(), 1);
-            var list = await reader.ListDatesAsync(timeframe, depth, cancellationToken);
-            dates[timeframe] = list;
-            if (list.Count == 0)
-                continue;
-            var snapshotDates = request.Conditions.Any(condition => condition.Timeframe == timeframe && condition.SnapshotDepth > 1)
-                ? list
-                : [list[0]];
-            snapshots.AddRange(await reader.ListSnapshotsAsync(timeframe, snapshotDates, cancellationToken));
-        }
-
-        var calendar = new TechnicalScreenCalendar(dates);
-        if (calendar.Newest(TechnicalTimeframe.Daily) is not { } asOf)
+        var found = await MatchAsync(request.Conditions, cancellationToken);
+        if (found.AsOf is not { } asOf)
             return new(TechnicalScreenStatus.NoSnapshots, null, null, titles, [], 0, 0, Disclaimer);
+        var matched = found.Matches;
 
-        var signalTypes = request.Conditions.SelectMany(condition => condition.SignalTypes).Distinct().ToList();
-        var signals = signalTypes.Count == 0
-            ? []
-            : await reader.ListSignalsAsync(signalTypes, OldestDate(request, calendar), cancellationToken);
-
-        var signalsByCode = signals.ToLookup(signal => signal.InsCode);
-        var candidates = snapshots.GroupBy(snapshot => snapshot.InsCode)
-            .Select(group => new TechnicalScreenInstrument(group.Key, group.ToList(), signalsByCode[group.Key].ToList(), calendar))
-            .ToList();
-
-        var matched = new List<(TechnicalScreenInstrument Instrument, IReadOnlyList<TechnicalScreenMatch> Matches, bool Eligible)>();
-        foreach (var instrument in candidates)
-        {
-            var matches = new List<TechnicalScreenMatch>(request.Conditions.Count);
-            foreach (var condition in request.Conditions)
-            {
-                if (condition.Evaluate(instrument, calendar) is not { } match)
-                    break;
-                matches.Add(match);
-            }
-
-            if (matches.Count == request.Conditions.Count)
-                matched.Add((instrument, matches, instrument.Latest(TechnicalTimeframe.Daily) is { Eligible: true }));
-        }
-
-        var names = await reader.NamesAsync(matched.Select(item => item.Instrument.InsCode).ToList(), cancellationToken);
+        var names = await reader.NamesAsync(matched.Select(item => item.InsCode).ToList(), cancellationToken);
         var scope = request.Symbols is { Count: > 0 } symbols
             ? symbols.Select(TechnicalScreenTitles.PersianLetters).ToHashSet(StringComparer.Ordinal)
             : null;
 
         var inScope = matched
-            .Where(item => names.TryGetValue(item.Instrument.InsCode, out var name) && (scope is null || scope.Contains(TechnicalScreenTitles.PersianLetters(name.Symbol))))
+            .Where(item => names.TryGetValue(item.InsCode, out var name) && (scope is null || scope.Contains(TechnicalScreenTitles.PersianLetters(name.Symbol))))
             .ToList();
         var ineligible = inScope.Count(item => !item.Eligible);
         var rows = inScope
             .Where(item => item.Eligible)
             .Select(item =>
             {
-                var daily = item.Instrument.Latest(TechnicalTimeframe.Daily)!;
-                var name = names[item.Instrument.InsCode];
+                var daily = item.Daily!;
+                var name = names[item.InsCode];
                 var summary = daily.Payload.Rating.Summary;
                 return new
                 {
                     Row = new TechnicalScreenRow(
-                        name.Symbol, name.Name, item.Instrument.InsCode, daily.TradingDate,
+                        name.Symbol, name.Name, item.InsCode, daily.TradingDate,
                         summary.ShowNeedle ? summary.Label?.ToString() : null,
                         summary.ShowNeedle && summary.Value is { } value ? Math.Round(value, 2) : null,
                         Explanations(request, name.Symbol, item.Matches)),
@@ -221,6 +190,65 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
             ineligible, Disclaimer);
     }
 
+    /// <summary>
+    /// Every instrument that meets all <paramref name="conditions"/> on the stored snapshots and crossings, eligible or
+    /// not (the caller decides; the screen and the general scanner both leave ineligible ones out). Unordered.
+    /// </summary>
+    public async Task<TechnicalScreenMatches> MatchAsync(IReadOnlyList<TechnicalScreenCondition> conditions, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(conditions);
+        var timeframes = conditions.Select(condition => condition.Timeframe).Append(TechnicalTimeframe.Daily).Distinct().ToList();
+        var dates = new Dictionary<TechnicalTimeframe, IReadOnlyList<DateOnly>>();
+        var snapshots = new List<TechnicalScreenSnapshot>();
+        foreach (var timeframe in timeframes)
+        {
+            var depth = Math.Max(
+                conditions.Where(condition => condition.Timeframe == timeframe).Select(Depth).DefaultIfEmpty(1).Max(), 1);
+            var list = await reader.ListDatesAsync(timeframe, depth, cancellationToken);
+            dates[timeframe] = list;
+            if (list.Count == 0)
+                continue;
+            var snapshotDates = conditions.Any(condition => condition.Timeframe == timeframe && condition.SnapshotDepth > 1)
+                ? list
+                : [list[0]];
+            snapshots.AddRange(await reader.ListSnapshotsAsync(timeframe, snapshotDates, cancellationToken));
+        }
+
+        var calendar = new TechnicalScreenCalendar(dates);
+        if (calendar.Newest(TechnicalTimeframe.Daily) is not { } asOf)
+            return new TechnicalScreenMatches(null, []);
+
+        var signalTypes = conditions.SelectMany(condition => condition.SignalTypes).Distinct().ToList();
+        var signals = signalTypes.Count == 0
+            ? []
+            : await reader.ListSignalsAsync(signalTypes, OldestDate(conditions, calendar), cancellationToken);
+
+        var signalsByCode = signals.ToLookup(signal => signal.InsCode);
+        var candidates = snapshots.GroupBy(snapshot => snapshot.InsCode)
+            .Select(group => new TechnicalScreenInstrument(group.Key, group.ToList(), signalsByCode[group.Key].ToList(), calendar))
+            .ToList();
+
+        var matched = new List<TechnicalScreenInstrumentMatch>();
+        foreach (var instrument in candidates)
+        {
+            var matches = new List<TechnicalScreenMatch>(conditions.Count);
+            foreach (var condition in conditions)
+            {
+                if (condition.Evaluate(instrument, calendar) is not { } match)
+                    break;
+                matches.Add(match);
+            }
+
+            if (matches.Count == conditions.Count)
+            {
+                var daily = instrument.Latest(TechnicalTimeframe.Daily);
+                matched.Add(new TechnicalScreenInstrumentMatch(instrument.InsCode, matches, daily is { Eligible: true }, daily));
+            }
+        }
+
+        return new TechnicalScreenMatches(asOf, matched);
+    }
+
     private static IReadOnlyList<string> Explanations(
         TechnicalScreenRequest request, string symbol, IReadOnlyList<TechnicalScreenMatch> matches)
     {
@@ -236,8 +264,8 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
         _ => condition.SnapshotDepth
     };
 
-    private static DateOnly OldestDate(TechnicalScreenRequest request, TechnicalScreenCalendar calendar) =>
-        request.Conditions.OfType<MaCrossCondition>()
+    private static DateOnly OldestDate(IReadOnlyList<TechnicalScreenCondition> conditions, TechnicalScreenCalendar calendar) =>
+        conditions.OfType<MaCrossCondition>()
             .Select(condition => calendar.Dates(condition.Timeframe) is { Count: > 0 } list
                 ? list[Math.Min(condition.WithinBars, list.Count) - 1]
                 : DateOnly.MaxValue)

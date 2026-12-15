@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FinancialCopilot.Application.FinancialData.FundCatalog;
 using FinancialCopilot.Application.FinancialData.Technical.Bands;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
@@ -10,11 +11,31 @@ using Microsoft.Extensions.Logging;
 namespace FinancialCopilot.Infrastructure.Financial.Technical;
 
 /// <summary>Feature 199 B13 inputs over the catalogue, the daily trades and the index days. Read-only.</summary>
-public sealed class EfCoreBandSamplingSource(FinancialIngestionDbContext dbContext) : IBandSamplingSource
+public sealed class EfCoreBandSamplingSource(
+    FinancialIngestionDbContext dbContext,
+    IFundClassificationStore? fundClassifications = null) : IBandSamplingSource
 {
+    /// <param name="isinPrefix">A market prefix («IRO1») or an ETF band group («IRT1:LEV»): then only funds of that type.</param>
     public async Task<IReadOnlyList<BandReference>> ReferencesAsync(string isinPrefix, int count, CancellationToken cancellationToken)
     {
-        var prefix = isinPrefix.Trim().ToUpperInvariant();
+        var (market, categories) = BandGroupRules.Parse(isinPrefix.Trim().ToUpperInvariant());
+        var prefix = market;
+        HashSet<long>? allowed = null;
+        if (categories.Count > 0)
+        {
+            if (fundClassifications is null)
+                return [];
+            var ids = (await fundClassifications.LoadAllAsync(cancellationToken))
+                .Where(item => item.Key.TradingInstrumentId is not null && categories.Contains(item.Category))
+                .Select(item => item.Key.TradingInstrumentId!.Value)
+                .ToList();
+            allowed = (await dbContext.TradingInstruments.AsNoTracking()
+                    .Where(row => ids.Contains(row.Id))
+                    .Select(row => row.InstrumentCode)
+                    .ToListAsync(cancellationToken))
+                .ToHashSet();
+        }
+
         var stats = await (from trade in dbContext.DailyInstrumentTrades.AsNoTracking()
                            join instrument in dbContext.TradingInstruments.AsNoTracking() on trade.TradingInstrumentId equals instrument.Id
                            where instrument.MarketCode == TechnicalUniverseRules.NormalBoard && instrument.InstrumentIsin.StartsWith(prefix)
@@ -23,6 +44,7 @@ public sealed class EfCoreBandSamplingSource(FinancialIngestionDbContext dbConte
                            select new { byCode.Key.InstrumentCode, byCode.Key.Symbol, Days = byCode.Distinct().Count(), First = byCode.Min(), Last = byCode.Max() })
             .ToListAsync(cancellationToken);
         return stats
+            .Where(item => allowed is null || allowed.Contains(item.InstrumentCode))
             .GroupBy(item => item.InstrumentCode)
             .Select(group => group.OrderByDescending(item => item.Days).First())
             .OrderByDescending(item => item.Days).ThenBy(item => item.First).ThenBy(item => item.InstrumentCode)

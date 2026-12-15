@@ -17,6 +17,7 @@ import {
   getBandSampling,
   listBandPeriods,
   startBandSampling,
+  FUND_BAND_GROUPS,
   getTechnicalCoverage,
   getTechnicalUniverse,
   listBackfillRuns,
@@ -786,9 +787,21 @@ function BandsTab() {
             <ActionButton
               icon={Play}
               busy={busy || !!status?.running}
-              onRun={() => void run(startBandSampling, "نمونه‌برداری شروع شد.")}
+              onRun={() => void run(() => startBandSampling(), "نمونه‌برداری شروع شد.")}
             >
               شروع نمونه‌برداری
+            </ActionButton>
+            <ActionButton
+              icon={Play}
+              busy={busy || !!status?.running}
+              onRun={() =>
+                void run(
+                  () => startBandSampling(FUND_BAND_GROUPS),
+                  "نمونه‌برداری صندوق‌ها به تفکیک نوع شروع شد.",
+                )
+              }
+            >
+              صندوق‌ها به تفکیک نوع
             </ActionButton>
             {canApply && (
               <ActionButton

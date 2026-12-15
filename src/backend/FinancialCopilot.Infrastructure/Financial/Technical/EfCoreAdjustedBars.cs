@@ -1,4 +1,6 @@
+using FinancialCopilot.Application.FinancialData.FundCatalog;
 using FinancialCopilot.Application.FinancialData.MarketPrices;
+using FinancialCopilot.Domain.Financial.FundCatalog;
 using FinancialCopilot.Application.FinancialData.Providers;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
@@ -16,10 +18,12 @@ namespace FinancialCopilot.Infrastructure.Financial.Technical;
 /// </summary>
 public sealed class EfCoreAdjustedBarInputs(
     FinancialIngestionDbContext dbContext,
-    IPriceAdjustmentEventStore events) : IAdjustedBarInputs
+    IPriceAdjustmentEventStore events,
+    IFundClassificationStore? fundClassifications = null) : IAdjustedBarInputs
 {
     private IReadOnlyList<DateOnly>? _marketDays;
     private IReadOnlyDictionary<string, IReadOnlyList<PriceBandPeriod>>? _bandPeriods;
+    private IReadOnlyDictionary<Guid, FundCategory>? _fundCategories;
 
     public async Task<AdjustedBarInputs> LoadAsync(long insCode, DateOnly asOf, CancellationToken cancellationToken)
     {
@@ -108,8 +112,18 @@ public sealed class EfCoreAdjustedBarInputs(
                 .Where(row => row.InstrumentCode == insCode && row.MarketCode == TechnicalUniverseRules.NormalBoard)
                 .Select(row => row.InstrumentIsin)
                 .FirstOrDefaultAsync(cancellationToken);
-            if (isin is not null && _bandPeriods.TryGetValue(TechnicalUniverseRules.IsinPrefix(isin), out var found))
-                marketPeriods = found;
+            if (isin is not null)
+            {
+                var prefix = TechnicalUniverseRules.IsinPrefix(isin);
+                // ETF band groups: a fund's own type (leveraged, equity, commodity) wins over its market.
+                var group = BandGroupRules.GroupedMarkets.Contains(prefix)
+                    ? BandGroupRules.GroupKey(prefix, await FundCategoryAsync(instrumentIds, cancellationToken))
+                    : null;
+                if (group is not null && _bandPeriods.TryGetValue(group, out var byGroup))
+                    marketPeriods = byGroup;
+                else if (_bandPeriods.TryGetValue(prefix, out var found))
+                    marketPeriods = found;
+            }
         }
 
         return new AdjustedBarInputs(
@@ -166,6 +180,19 @@ public sealed class EfCoreAdjustedBarInputs(
         }
 
         return bars;
+    }
+
+    /// <summary>The Feature 187 category on any provider row of the code (a known one first); null without one.</summary>
+    private async Task<FundCategory?> FundCategoryAsync(IReadOnlyCollection<Guid> instrumentIds, CancellationToken cancellationToken)
+    {
+        if (fundClassifications is null)
+            return null;
+        _fundCategories ??= (await fundClassifications.LoadAllAsync(cancellationToken))
+            .Where(item => item.Key.TradingInstrumentId is not null)
+            .GroupBy(item => item.Key.TradingInstrumentId!.Value)
+            .ToDictionary(group => group.Key, group => group.First().Category);
+        var categories = instrumentIds.Select(id => _fundCategories.TryGetValue(id, out var category) ? category : (FundCategory?)null).ToList();
+        return categories.FirstOrDefault(category => category is not null and not FundCategory.Unknown) ?? categories.FirstOrDefault(category => category is not null);
     }
 
     private async Task<IReadOnlyList<DateOnly>> MarketDaysAsync(CancellationToken cancellationToken) =>

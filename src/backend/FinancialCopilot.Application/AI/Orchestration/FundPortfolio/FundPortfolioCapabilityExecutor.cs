@@ -28,7 +28,11 @@ public sealed class FundPortfolioCapabilityExecutor(IGetFundPortfolioCardUseCase
             return Missing(frame, DialogueOutcomeReasonCodes.RequiredInputMissing);
 
         var result = await useCase.ExecuteAsync(request.FundId, null, request.Month, cancellationToken);
-        if (result.Card is { } card) return Success(frame, card);
+        // Feature 209 requirement 7: «جمع دارایی صندوق اهرم» gets one sentence from the same report.
+        if (result.Card is { } card)
+            return Success(frame, FundPortfolioIntentRules.IsTotalAssetsQuestion(frame.Interpretation.OriginalText)
+                ? card with { TotalAssetsOnly = true }
+                : card);
 
         var name = result.Fund is { } fund ? FundPortfolioTextComposer.FundName(fund.Symbol, fund.OfficialName, fund.NameInReports) : "این صندوق";
         return result.Failure == FundPortfolioCardFailure.MonthNotOnFile && request.Month is { } month

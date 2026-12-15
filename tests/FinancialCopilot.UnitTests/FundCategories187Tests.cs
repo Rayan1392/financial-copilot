@@ -321,7 +321,7 @@ public sealed class FundCategories187Tests
         new(FinancialDataChatProvider.CyclicalWaves, ChatCapabilitySourceMap.Empty, fundPortfolioEnabled: true, fundHoldersEnabled: true,
             majorShareholdersEnabled: true, fundCategoryListEnabled: enabled);
 
-    private static async Task<ConversationDialogueGateResult> RunGateAsync(string message, bool enabled)
+    internal static async Task<ConversationDialogueGateResult> RunGateAsync(string message, bool enabled)
     {
         var resolver = new CanonicalQueryEntityResolver(
             new FinancialIngestionDbContext(
@@ -389,7 +389,7 @@ public sealed class FundCategories187Tests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private sealed class Aliases : IFundAliasCatalog
+    internal sealed class Aliases : IFundAliasCatalog
     {
         public static readonly IReadOnlyList<FundAliasEntry> Funds =
             [new(Guid.Parse("11111111-1111-1111-1111-111111111111"), "اهرم", "اهرم", ["اهرم", "اهرمی کاریزما"])];

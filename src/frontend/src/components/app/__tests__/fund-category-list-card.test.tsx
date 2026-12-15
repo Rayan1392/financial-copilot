@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AssistantChatBlock } from "@/lib/chat.functions";
 import {
   fundChangeText,
+  fundShareText,
   parseFundCategoryListCard,
   type FundCategoryListCard as CardData,
 } from "@/lib/chat/fund-category-list";
@@ -46,11 +47,86 @@ describe("parseFundCategoryListCard", () => {
   });
 
   it("refuses another version, an empty list, a bad row or a foreign guide address", () => {
-    expect(parseFundCategoryListCard({ ...card(), schemaVersion: 2 })).toBeNull();
+    expect(parseFundCategoryListCard({ ...card(), schemaVersion: 3 })).toBeNull();
     expect(parseFundCategoryListCard({ ...card(), rows: [] })).toBeNull();
     expect(parseFundCategoryListCard({ ...card(), rows: [{ name: 1 }] })).toBeNull();
     expect(parseFundCategoryListCard({ ...card(), guideUrl: "https://example.com" })).toBeNull();
     expect(parseFundCategoryListCard(null)).toBeNull();
+  });
+});
+
+// Feature 209: the assets view.
+function assetsCard(): CardData {
+  const base = rows(3);
+  return card({
+    schemaVersion: 2,
+    view: "assets",
+    total: 3,
+    assets: {
+      totalAssets: 600_000_000_000_000,
+      includedCount: 2,
+      fundCount: 3,
+      newestPeriodEndJalali: "1405/08/30",
+      oldestIncludedPeriodEndJalali: "1405/07/30",
+    },
+    rows: [
+      {
+        ...base[0],
+        totalAssets: 480_000_000_000_000,
+        totalAssetsPeriodEndJalali: "1405/08/30",
+        inSum: true,
+        shareOfSum: 0.8,
+      },
+      {
+        ...base[1],
+        totalAssets: 120_000_000_000_000,
+        totalAssetsPeriodEndJalali: "1405/07/30",
+        inSum: true,
+        shareOfSum: 0.2,
+      },
+      {
+        ...base[2],
+        totalAssets: null,
+        totalAssetsPeriodEndJalali: null,
+        inSum: false,
+        shareOfSum: null,
+      },
+    ],
+  });
+}
+
+describe("Feature 209 assets view", () => {
+  it("parses schema 2 and refuses an assets view without its sum", () => {
+    expect(parseFundCategoryListCard(assetsCard())).not.toBeNull();
+    expect(parseFundCategoryListCard({ ...assetsCard(), assets: null })).toBeNull();
+    expect(
+      parseFundCategoryListCard({ ...card(), schemaVersion: 2, view: "list", assets: null }),
+    ).not.toBeNull();
+  });
+
+  it("shows the sum, the coverage and each fund's share", () => {
+    render(<FundCategoryListCard data={assetsCard()} />);
+    const bar = screen.getByTestId("fund-category-assets");
+    expect(bar.textContent).toContain("جمع دارایی‌ها");
+    expect(bar.textContent).toContain("۲ از ۳ صندوق");
+    expect(screen.getByTestId("fund-category-dates").textContent).toContain(
+      "مهر ۱۴۰۵ تا آبان ۱۴۰۵",
+    );
+    const items = within(screen.getByTestId("fund-category-rows")).getAllByRole("listitem");
+    expect(items[0].textContent).toContain("سهم از جمع ۸۰٪");
+    expect(items[2].textContent).toContain("خارج از جمع (گزارش ندارد)");
+  });
+
+  it("keeps the list view as it was", () => {
+    render(<FundCategoryListCard data={card()} />);
+    expect(screen.queryByTestId("fund-category-assets")).toBeNull();
+    expect(screen.getByTestId("fund-category-dates").textContent).toContain("به ترتیب ارزش بازار");
+  });
+
+  it("writes shares with Persian digits", () => {
+    expect(fundShareText(0.098)).toBe("۹٫۸٪");
+    expect(fundShareText(0.8)).toBe("۸۰٪");
+    expect(fundShareText(null)).toBe("—");
   });
 });
 

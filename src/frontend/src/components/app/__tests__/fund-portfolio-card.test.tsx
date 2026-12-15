@@ -374,6 +374,9 @@ describe("fund portfolio payload", () => {
 
   it("rejects an unknown shape, so the text answer is shown", () => {
     expect(parseFundPortfolioCard(null)).toBeNull();
+    // Feature 209: the one-fund total assets answer shows its sentence, not the card.
+    expect(parseFundPortfolioCard({ ...card(), totalAssetsOnly: true })).toBeNull();
+    expect(parseFundPortfolioCard({ ...card(), totalAssetsOnly: false })).not.toBeNull();
     expect(parseFundPortfolioCard({ ...card(), holdings: [{ key: 1 }] })).toBeNull();
     expect(
       parseFundPortfolioCard({ ...card(), previousMonth: { status: "later", mismatches: 0 } }),

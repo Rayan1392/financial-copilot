@@ -94,7 +94,11 @@ public sealed class EfCoreFundCatalogReader(
                 quote is { LatestPrice: > 0 } ? quote.LatestPrice : null,
                 quote?.PriceChangePercentage,
                 item.Units,
-                quote?.TradingDate));
+                quote?.TradingDate)
+            {
+                TotalAssets = item.TotalAssets,
+                TotalAssetsPeriodEnd = item.TotalAssetsPeriodEnd
+            });
         }
 
         cache.Set(CacheKey, (IReadOnlyList<FundCategoryMember>)members,
@@ -104,7 +108,13 @@ public sealed class EfCoreFundCatalogReader(
 
     public void Invalidate() => cache.Remove(CacheKey);
 
-    private sealed record UniverseItem(FundUniverseEntry Entry, decimal? Units, bool HasPortfolio);
+    private sealed record UniverseItem(FundUniverseEntry Entry, decimal? Units, bool HasPortfolio)
+    {
+        /// <summary>Feature 209: total assets of the latest Codal monthly report, rial.</summary>
+        public decimal? TotalAssets { get; init; }
+
+        public DateOnly? TotalAssetsPeriodEnd { get; init; }
+    }
 
     private async Task<IReadOnlyList<UniverseItem>> ReadUniverseAsync(CancellationToken cancellationToken)
     {
@@ -198,7 +208,13 @@ public sealed class EfCoreFundCatalogReader(
                     shares?.Gold, shares?.Silver, string.IsNullOrWhiteSpace(officialName) ? null : officialName.Trim(),
                     fundId is { } withShares ? equityShares.GetValueOrDefault(withShares) : null),
                 main.Units,
-                fundId is { } withReport && latestReports.ContainsKey(withReport)));
+                fundId is { } withReport && latestReports.ContainsKey(withReport))
+            {
+                TotalAssets = fundId is { } assetsFund ? ReportTotal(latestReports.GetValueOrDefault(assetsFund)?.TotalAssetsAmount) : null,
+                TotalAssetsPeriodEnd = fundId is { } periodFund && ReportTotal(latestReports.GetValueOrDefault(periodFund)?.TotalAssetsAmount) is not null
+                    ? latestReports[periodFund].PeriodEndDate
+                    : null
+            });
         }
 
         // Funds with no exchange symbol (change «unlisted-funds») are listed by their Sapio fund id.
@@ -209,13 +225,21 @@ public sealed class EfCoreFundCatalogReader(
                     commodities.GetValueOrDefault(fund.Id)?.Gold, commodities.GetValueOrDefault(fund.Id)?.Silver, null,
                     equityShares.GetValueOrDefault(fund.Id)),
                 null,
-                latestReports.ContainsKey(fund.Id)));
+                latestReports.ContainsKey(fund.Id))
+            {
+                TotalAssets = ReportTotal(latestReports.GetValueOrDefault(fund.Id)?.TotalAssetsAmount),
+                TotalAssetsPeriodEnd = ReportTotal(latestReports.GetValueOrDefault(fund.Id)?.TotalAssetsAmount) is not null
+                    ? latestReports[fund.Id].PeriodEndDate
+                    : null
+            });
 
         if (unmappedTitles.Count > 0)
             logger.LogInformation("Fund categories: provider fund type titles with no mapping. Titles={Titles}",
                 string.Join(" | ", unmappedTitles.Take(20)));
         return items;
     }
+
+    private static decimal? ReportTotal(decimal? amount) => amount is > 0m ? amount : null;
 
     private static string Display(string? name, string? companyName) =>
         !string.IsNullOrWhiteSpace(name) ? name.Trim() : companyName?.Trim() ?? string.Empty;
@@ -235,6 +259,6 @@ public sealed class FundCategoryListTelemetry(ILogger<FundCategoryListTelemetry>
 {
     public void Answered(FundCategoryListAnswerLog answer) =>
         logger.LogInformation(
-            "Fund category list answered. Category={Category} Funds={Funds} FundsWithPrice={FundsWithPrice} Outcome={Outcome} DurationMs={DurationMs} CorrelationId={CorrelationId}",
-            answer.Category, answer.Funds, answer.FundsWithPrice, answer.Outcome, answer.DurationMs, answer.CorrelationId);
+            "Fund category list answered. Category={Category} View={View} Funds={Funds} FundsWithPrice={FundsWithPrice} FundsInSum={FundsInSum} Outcome={Outcome} DurationMs={DurationMs} CorrelationId={CorrelationId}",
+            answer.Category, answer.View, answer.Funds, answer.FundsWithPrice, answer.FundsInSum, answer.Outcome, answer.DurationMs, answer.CorrelationId);
 }

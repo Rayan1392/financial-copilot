@@ -34,6 +34,18 @@ public static class FundCategoryIntentRules
         "عنوان", "نوع", "دسته", "دستهٔ", "ایران", "the", "list", "of", "show", "me", "all", "which", "are", "what", "please"
     };
 
+    /// <summary>Feature 209: a word asking for the size of the funds; it turns the answer into the assets view.</summary>
+    public static readonly IReadOnlySet<string> AssetWords = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "دارایی", "داراییها", "داراییهای", "داراییهاشون", "ارزش", "اندازه", "اندازهٔ", "اندازهی", "حجم", "بزرگی", "assets", "aum", "size"
+    };
+
+    /// <summary>Feature 209: framing words of a size question («جمع», «چقدر»); allowed only beside an <see cref="AssetWords"/> word.</summary>
+    public static readonly IReadOnlySet<string> SizeWords = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "جمع", "مجموع", "کل", "چقدر", "چقدره", "چقد", "چند", "میزان", "مقدار", "total", "sum", "how", "much", "is", "net"
+    };
+
     /// <summary>Category phrases, longest first; each is a run of whole tokens.</summary>
     private static readonly (string[] Words, FundCategory Category)[] Phrases =
     [
@@ -98,7 +110,10 @@ public static class FundCategoryIntentRules
     }
 
     /// <summary>The category of a message by the words alone (the executor reads the slot this way).</summary>
-    public static FundCategory? Parse(string? message)
+    public static FundCategory? Parse(string? message) => ParseRequest(message)?.Category;
+
+    /// <summary>Feature 209: the category and whether the list or the sum of total assets is asked.</summary>
+    public static (FundCategory Category, FundCategoryView View)? ParseRequest(string? message)
     {
         if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength) return null;
         var tokens = Tokens(message);
@@ -133,6 +148,8 @@ public static class FundCategoryIntentRules
         var fundWord = false;
         var plural = false;
         var listWord = false;
+        var assetWord = false;
+        var sizeWords = new List<int>();
         for (var index = 0; index < tokens.Count; index++)
         {
             var token = tokens[index];
@@ -146,10 +163,28 @@ public static class FundCategoryIntentRules
 
             if (PluralMarks.Contains(token)) continue;
             if (ListWords.Contains(token)) listWord = true;
-            if (!Framing.Contains(token)) return null;
+            if (AssetWords.Contains(token))
+            {
+                assetWord = true;
+                continue;
+            }
+
+            if (Framing.Contains(token)) continue;
+            if (SizeWords.Contains(token))
+            {
+                sizeWords.Add(index);
+                continue;
+            }
+
+            return null;
         }
 
-        return fundWord && (plural || listWord) ? found.Single() : null;
+        // A size word with no assets word («چند صندوق اهرمی داریم») is not a sum question.
+        if (sizeWords.Count > 0 && !assetWord) return null;
+        if (!fundWord || !(plural || listWord || assetWord)) return null;
+        // «دارایی‌های صندوق‌های اهرمی» or «جمع دارایی صندوق‌های اهرمی» asks for the sum; a list word keeps the list.
+        var view = assetWord && !listWord ? FundCategoryView.Assets : FundCategoryView.List;
+        return (found.Single(), view);
     }
 
     private static List<string> Tokens(string message) =>
@@ -214,6 +249,7 @@ public sealed class FundCategoryListCapabilityExecutor(
     public const string EmptyReasonCode = "fund_category_list_empty";
     public const string NotReadyReasonCode = "fund_category_list_not_ready";
     public const string NoCategoryReasonCode = "fund_category_list_no_category";
+    public const string NoAssetsReasonCode = "fund_category_list_no_assets";
 
     public string CapabilityCode => FundCategoryListCapability.Code;
 
@@ -222,21 +258,28 @@ public sealed class FundCategoryListCapabilityExecutor(
         QueryExecutionContext context,
         CancellationToken cancellationToken)
     {
-        if (FundCategoryIntentRules.Parse(frame.Interpretation.OriginalText) is not { } category)
+        if (FundCategoryIntentRules.ParseRequest(frame.Interpretation.OriginalText) is not var (category, view))
             return NoDataText(frame, NoCategoryReasonCode, FundCategoryListTextComposer.NotReadyText);
 
         var started = Stopwatch.GetTimestamp();
-        var result = await useCase.ExecuteAsync(category, cancellationToken);
+        var result = await useCase.ExecuteAsync(category, view, cancellationToken);
+        var noAssets = result.Card is { IsAssetsView: true, Assets: null };
         observer?.Answered(new FundCategoryListAnswerLog(
             FundCategories.Code(category),
             result.Card?.Total ?? 0,
             result.Card?.Rows.Count(row => row.MarketValue is not null) ?? 0,
-            result.Card is not null ? "Answered" : result.CatalogEmpty ? "NotReady" : "Empty",
+            noAssets ? "NoAssets" : result.Card is not null ? "Answered" : result.CatalogEmpty ? "NotReady" : "Empty",
             Stopwatch.GetElapsedTime(started).TotalMilliseconds,
-            context.CorrelationId));
+            context.CorrelationId)
+        {
+            View = view == FundCategoryView.Assets ? FundCategoryListCard.AssetsView : FundCategoryListCard.ListView,
+            FundsInSum = result.Card?.Assets?.IncludedCount
+        });
 
         return result switch
         {
+            { Card: { IsAssetsView: true, Assets: null } } =>
+                NoDataText(frame, NoAssetsReasonCode, FundCategoryListTextComposer.NoAssetsText(category)),
             { Card: { } card } => Success(frame, card),
             { CatalogEmpty: true } => NoDataText(frame, NotReadyReasonCode, FundCategoryListTextComposer.NotReadyText),
             _ => NoDataText(frame, EmptyReasonCode, FundCategoryListTextComposer.EmptyText(category))
@@ -254,7 +297,14 @@ public sealed record FundCategoryListAnswerLog(
     int FundsWithPrice,
     string Outcome,
     double DurationMs,
-    string? CorrelationId);
+    string? CorrelationId)
+{
+    /// <summary>Feature 209: «list» or «assets».</summary>
+    public string View { get; init; } = FundCategoryListCard.ListView;
+
+    /// <summary>Feature 209: funds counted in the sum (assets view).</summary>
+    public int? FundsInSum { get; init; }
+}
 
 public interface IFundCategoryListObserver
 {

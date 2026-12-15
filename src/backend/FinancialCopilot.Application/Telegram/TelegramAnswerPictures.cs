@@ -40,8 +40,9 @@ public sealed record AnswerPicture(AnswerPictureKind Kind, object Card, string N
         ArgumentNullException.ThrowIfNull(response);
         if (response.ValuationGaugeCards is { } gauges)
             return gauges.HasDisplayableData() ? new(AnswerPictureKind.ValuationGauges, gauges, gauges.Symbol) : null;
+        // Feature 209: the one-fund total assets answer is a sentence, not a picture.
         if (response.FundPortfolioCard is { } portfolio)
-            return new(AnswerPictureKind.FundPortfolio, portfolio, portfolio.Symbol ?? portfolio.FundName);
+            return portfolio.TotalAssetsOnly ? null : new(AnswerPictureKind.FundPortfolio, portfolio, portfolio.Symbol ?? portfolio.FundName);
         if (response.FundHoldersCard is { } fundHolders)
             return new(AnswerPictureKind.FundHolders, fundHolders, fundHolders.Symbol);
         if (response.MajorShareholdersCard is { } shareholders)

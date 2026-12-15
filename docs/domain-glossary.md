@@ -142,6 +142,10 @@ The funds whose monthly portfolio disclosures show one company's ordinary shares
 
 The kind of a fund by what it holds (Feature 187): سهامی عادی, سهامی شاخصی, بخشی, اهرمی, مختلط, درآمد ثابت, تضمین سرمایه, طلا, نقره, کالایی, املاک, جسورانه, خصوصی, فراصندوق, پروژه, or «نامشخص» while the evidence is not enough. One owner: `FundCategory` in `Domain/Financial/FundCatalog`; the stable code («fixed-income») is stored and sent to clients. A fund's category comes from the words of its exchange name, then its official (Codal) name, then the provider's fund type, then its latest stored portfolio («کالای» funds by their gold and silver certificates; a kindless name with shares at 70% or more of total assets is سهامی عادی). A data admin's choice, made with a reason, is never overwritten by a later automatic run. Board copies of one fund («اهرم», «اهرم2») are one fund.
 
+### Fund Total Assets (کل دارایی صندوق)
+
+The «جمع کل دارایی‌ها» of a fund's latest Codal monthly portfolio report (`FundPortfolioReports.TotalAssetsAmount`), in rial; shown in میلیارد تومان (Feature 209). It is monthly, never a live NAV. The **total assets of a fund category** is the sum over the category's funds whose latest report ends within 62 days of the category's newest report (OQ-548); funds without such a report are named as outside the sum. Not the same as the fund list's «ارزش بازار» (last price × registered units).
+
 ### Bonus Shares (سهام جایزه)
 
 Shares a fund receives from a capital increase out of the company's reserves. In a monthly portfolio disclosure they appear as a purchase with zero cost (OQ-310). They are not counted in the fund's purchases of the month. A partly paid line («۵۰٪ تادیه») is shown under its main symbol once a data admin links it.

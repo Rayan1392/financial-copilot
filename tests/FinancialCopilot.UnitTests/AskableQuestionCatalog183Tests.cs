@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.FinancialData.FundCatalog;
 using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.Holders;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
@@ -47,7 +48,8 @@ public sealed class AskableQuestionCatalog183Tests
         // Feature 208 Slice B: the commodity-exchange product price (2026-12-15, hidden while its switch is off).
         // Feature 199 launch guide: the technical-analysis topic (overview, screens, radar) and the P/E-only list
         // (2026-12-15, each hidden while its switch is off).
-        Assert.Equal(33, AskableQuestionCatalogContent.Questions.Count);
+        // Feature 209: the leveraged funds' total assets (2026-12-15, hidden while FundCategories:ChatEnabled is off).
+        Assert.Equal(34, AskableQuestionCatalogContent.Questions.Count);
     }
 
     // ---- Change funds-experimental-mark: «آزمایشی» topics ----
@@ -333,6 +335,7 @@ public sealed class AskableQuestionCatalog183Tests
             ["major-shareholders"] = message => MajorShareholdersIntentRules.TryMatch(message) is null ? null : MajorShareholdersCapability.Code,
             ["fund-category-fixed-income"] = message => FundCategoryIntentRules.TryMatch(message, []) is null ? null : FundCategoryListCapability.Code,
             ["fund-category-leveraged"] = message => FundCategoryIntentRules.TryMatch(message, []) is null ? null : FundCategoryListCapability.Code,
+            ["fund-category-assets-leveraged"] = message => FundCategoryIntentRules.ParseRequest(message) is (_, FundCategoryView.Assets) ? FundCategoryListCapability.Code : null,
             ["valuation-gauges"] = message => ValuationGaugeIntentRules.TryMatch(message) is null ? null : ValuationGaugeCapability.Code,
             ["industry-comparison"] = message => PeerComparisonIntentRules.IsExplicitComparison(message)
                 ? ChatCapabilityAvailability.PeerComparisonCapabilityCode : null,

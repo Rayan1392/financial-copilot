@@ -1,6 +1,6 @@
 # User Story: Feature 204 Phase 4 — Market Filter Expressions in Sapio chat
 
-Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the phase-4 plan (screener in Sapio chat)?» → «Approve, OQs as proposed»). OQ-550..552 answered as proposed.**
+Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the phase-4 plan (screener in Sapio chat)?» → «Approve, OQs as proposed»). OQ-551..552 answered as proposed.**
 
 ## Feature Folder
 
@@ -56,14 +56,14 @@ Sapio read my question, so that I can check it and change it.
 
 ## Scope
 
-1. **Parser output** (OQ-550): the scanner parse schema gains an optional `marketExpression` object
+1. **Parser output** (OQ-551): the scanner parse schema gains an optional `marketExpression` object
    `{expression, universe?, asOf?, priceBasis?}`. The prompt carries a short, cacheable language guide generated from
    `FilterLanguage` (fields, `ta.*` names from `TechnicalMetricCatalog`, functions, lag, units in rials, the
    window-excludes-today rule) and 8–10 Persian examples. Metric conditions (P/E, P/S, sales growth) stay as today.
 2. **Validation and one repair**: `ScannerExpressionConditions.Validate`; on a parse error the parser makes at most one
    repair call with the parser's message; still invalid → clarification item with the Persian message (no table).
 3. **Plan**: `ScannerQueryPlan.ExpressionConditions` carries the validated condition; combined plans keep the AND
-   semantics of phase 3. Default universe `shares` (OQ-519); default basis `adjusted` in chat (OQ-551); as-of from the
+   semantics of phase 3. Default universe `shares` (OQ-519); default basis `adjusted` in chat (OQ-552); as-of from the
    question («دیروز», «۲۲ آذر») or the resolver's latest stored day.
 4. **Routing**: `stock_screening` aliases/examples for trading-statistics screens («حجم مشکوک», «ارزش معاملات»,
    «میانگین ۲۰ روزه», «سه روز مثبت»); F199's `TechnicalScreenIntentRules` keep their phrasings (fast path, no LLM);
@@ -72,7 +72,7 @@ Sapio read my question, so that I can check it and change it.
    «آخرین قیمت», money in rials with toman in brackets — and the canonical expression as a copyable chip; each row shows
    the explain values (phase 3 `ExpressionExplanations`); excluded counts by reason in one line («۶۶ نماد به‌خاطر
    افزایش سرمایه در بازه بررسی نشد»). Web, PWA and Telegram text.
-6. **Ready filters (094)**: 5 ready expression filters as chips, per OQ-552.
+6. **Ready filters (094)**: 5 ready expression filters as chips, per OQ-553.
 7. **Credits**: OQ-513 as answered — 2 credits per run, 3 when the plan also has a fundamental metric condition.
 8. **Switch**: `ChatScreener:ExpressionsEnabled` (default false): off = today's parser schema and behavior.
 
@@ -80,7 +80,7 @@ Sapio read my question, so that I can check it and change it.
 
 - Codal fields inside expressions (`eps`, `sales`…): fundamentals stay metric conditions (P/E, P/S, sales growth).
 - Intraday as-of, real/legal money, order book (phase 5).
-- A Semantic Intent pack (unless OQ-550 is answered «pack»).
+- A Semantic Intent pack (unless OQ-551 is answered «pack»).
 - Free-text explanations written by the model about the result rows.
 
 ## Acceptance Criteria
@@ -100,13 +100,13 @@ Sapio read my question, so that I can check it and change it.
 
 ## Open Questions (owner, at Gate B)
 
-- **OQ-550** — Gate A said a F196 Semantic Intent «screener pack». Proposal: extend the scanner parser's one LLM call
+- **OQ-551** — Gate A said a F196 Semantic Intent «screener pack». Proposal: extend the scanner parser's one LLM call
   instead (the chat already routes screen questions there; the F196 routing executes the options pack only, so a pack
   would add a second model call or new routing code). Recommended: **extend the scanner parser**; a pack can wrap the
   same validator later if multi-intent screen questions appear.
-- **OQ-551** — Default price basis in chat: **adjusted** (same as the scanner; the MCP stays raw, OQ-535). The answer
+- **OQ-552** — Default price basis in chat: **adjusted** (same as the scanner; the MCP stays raw, OQ-535). The answer
   says «قیمت‌های تعدیل‌شده».
-- **OQ-552** — Ready filters: «حجم مشکوک» (`volume > 2*avg(volume,20) and value > 5e9`), «دو روز مثبت با ارزش بالا»
+- **OQ-553** — Ready filters: «حجم مشکوک» (`volume > 2*avg(volume,20) and value > 5e9`), «دو روز مثبت با ارزش بالا»
   (`close_pct > 0 and close_pct[1] > 0 and value > 1e10`), «سقف ۲۰ روزه شکسته» (`close > max(high,20)`), «RSI از زیر ۳۰
   برگشت» (`ta.rsi14[1] < 30 and ta.rsi14 >= 30`), «بالای میانگین ۲۰۰ روزه» (`close > avg(close,200)`). Owner may edit.
 

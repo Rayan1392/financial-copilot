@@ -1,6 +1,6 @@
 # Tasks: Feature 204 Phase 4 — Market Filter Expressions in Sapio chat
 
-Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the phase-4 plan (screener in Sapio chat)?» → «Approve, OQs as proposed»). OQ-550..552 answered as proposed.**
+Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the phase-4 plan (screener in Sapio chat)?» → «Approve, OQs as proposed»). OQ-551..552 answered as proposed.**
 
 ## Feature Folder
 
@@ -8,7 +8,7 @@ Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the 
 
 ## Before Starting
 
-- [x] Gate B approved by the owner 2026-12-15 20:18 UTC, OQ-550..552 as proposed.
+- [x] Gate B approved by the owner 2026-12-15 20:18 UTC, OQ-551..552 as proposed.
 - [x] Phase 3 done and released (v1.115.0).
 
 ## Tasks
@@ -32,7 +32,7 @@ Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the 
 - [ ] 7. `stock_screening` aliases/examples; order after F199 fixed rules; routing regression (AC-6).
 - [ ] 8. Interpretation line + expression chip (web/PWA) and Telegram text; explain values per row; exclusion line (AC-9).
 - [ ] 9. Credits: expression run 2, with fundamentals 3, clarification 0 (AC-7); billing tests.
-- [ ] 10. Ready filters (OQ-552) in the 094 catalog as chips.
+- [ ] 10. Ready filters (OQ-553) in the 094 catalog as chips.
 
 ### Slice C — evaluation and docs (PR 3)
 

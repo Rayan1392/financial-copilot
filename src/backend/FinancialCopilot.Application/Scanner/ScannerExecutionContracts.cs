@@ -79,7 +79,11 @@ public sealed record SalesGrowthTableMetadata(
     CalculationPolicyVersion TargetPeriodPolicyVersion,
     CalculationPolicyVersion CalculationPolicyVersion,
     bool MixedPeriods,
-    string? SelectionReason);
+    string? SelectionReason,
+    // Change named-month-top-growth: the user named the target month; the newest month that meets the coverage
+    // policy is offered when the named month is not fully reported.
+    bool TargetPeriodRequested = false,
+    DateOnly? NewestCompleteCommonPeriod = null);
 
 public sealed record ScannerExecutionFacts(
     DateTimeOffset ExecutedAt,

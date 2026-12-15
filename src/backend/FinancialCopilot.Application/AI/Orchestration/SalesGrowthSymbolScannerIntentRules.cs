@@ -58,10 +58,30 @@ public static class SalesGrowthSymbolScannerIntentRules
         "سال", "قبل", "گذشته", "مشابه", "میانگین", "متوسط", "درصد", "برابر", "شرکت", "سهام"
     ];
 
+    // Change named-month-top-growth (BUG-157): «بیشترین رشد فروش در آبان» names no list word but ranks the market.
+    private static readonly string[] SuperlativeTerms =
+    [
+        "بیشترین", "بالاترین", "بزرگترین", "بزرگ ترین", "بیشتر از همه", "top", "highest", "largest", "biggest", "most"
+    ];
+
+    // Words a market-wide superlative may carry besides sales, growth, basis, month and year words. Anything else
+    // (a company name) keeps the question on its single-symbol route.
+    private static readonly HashSet<string> SuperlativeFillerWords =
+    [
+        "بیشترین", "بالاترین", "بزرگترین", "بزرگ", "ترین", "از", "همه", "در", "طی", "را", "کدام", "کدوم", "چه", "کی",
+        "داشتند", "داشته", "داشتن", "اند", "است", "بوده", "اخیر", "امسال", "پارسال", "جاری", "دوره", "گزارش", "این",
+        "top", "highest", "largest", "biggest", "most", "in", "during", "this"
+    ];
+
+    private static readonly string[] NormalizedSuperlativeTerms = SuperlativeTerms.Select(Normalize).ToArray();
+
     public static bool LooksLikeSalesGrowthScannerQuery(string? query)
     {
         if (string.IsNullOrWhiteSpace(query))
             return false;
+
+        if (LooksLikeMarketWideSuperlative(query))
+            return true;
 
         var normalized = Normalize(query);
         var hasDiscoveryShape = ContainsAny(normalized, NormalizedDiscoveryTerms);
@@ -91,7 +111,8 @@ public static class SalesGrowthSymbolScannerIntentRules
             return false;
 
         var normalized = Normalize(query);
-        if (ContainsAny(normalized, NormalizedDiscoveryTerms)
+        if (LooksLikeMarketWideSuperlative(query)
+            || ContainsAny(normalized, NormalizedDiscoveryTerms)
             || !ContainsAny(normalized, NormalizedSalesTerms)
             || !ContainsAny(normalized, NormalizedGrowthTerms)
             || (System.Text.RegularExpressions.Regex.IsMatch(normalized, @"\d")
@@ -104,6 +125,34 @@ public static class SalesGrowthSymbolScannerIntentRules
         return normalized
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Any(token => token.Length is >= 2 and <= 20 && !LookupStopWords.Contains(token));
+    }
+
+    /// <summary>
+    /// «بیشترین رشد فروش در آبان»: a superlative over sales growth with nothing left that could be a company. Month
+    /// names, years and basis words are allowed; «بیشترین رشد فروش فولاد» is not this shape.
+    /// </summary>
+    public static bool LooksLikeMarketWideSuperlative(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return false;
+
+        var normalized = Normalize(query);
+        if (!ContainsAny(normalized, NormalizedSuperlativeTerms)
+            || !ContainsAny(normalized, NormalizedSalesTerms)
+            || !normalized.Contains("رشد", StringComparison.Ordinal)
+               && !normalized.Contains("افزایش", StringComparison.Ordinal)
+               && !normalized.Contains("growth", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return normalized
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .All(token => LookupStopWords.Contains(token)
+                          || SuperlativeFillerWords.Contains(token)
+                          || FinancialCopilot.Application.Scanner.SalesGrowthRequestedMonth.IsMonthWord(token)
+                          || token.All(char.IsAsciiDigit)
+                          || token is "%" or "رشد" or "فروش" or "افزایش" or "قبل" or "ماهه" or "ماهانه");
     }
 
     public static string Normalize(string value)

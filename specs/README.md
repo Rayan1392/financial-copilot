@@ -149,7 +149,7 @@ These specs capture and act on unanswered queries to continuously improve metric
 
 ### Feature 116 — AI Sales-Growth Symbol Scanner
 
-`116-ai-sales-growth-symbol-scanner` provides governed multi-symbol monthly-sales growth discovery through the existing AI facade. It reuses persisted normalized data and the generic scanner table, with explicit baselines for previous month, same month previous year, and the prior twelve-month average. See the [operating documentation](../docs/feature-116-sales-growth-scanner.md) for aliases, default comparison policy, supported questions, routing boundaries, and Web/Telegram behavior.
+`116-ai-sales-growth-symbol-scanner` provides governed multi-symbol monthly-sales growth discovery through the existing AI facade. It reuses persisted normalized data and the generic scanner table, with explicit baselines for previous month, same month previous year, and the prior twelve-month average. See the [operating documentation](../docs/feature-116-sales-growth-scanner.md) for aliases, default comparison policy, supported questions, routing boundaries, and Web/Telegram behavior. Change [named-month-top-growth](116-ai-sales-growth-symbol-scanner/changes/named-month-top-growth/user-story.md) (BUG-157, Gates A and B approved 2026-12-15): «بیشترین رشد فروش در آبان» routes to the list, a named Jalali month is the target month with its own coverage, and the answer names the month and the basis month.
 
 ---
 

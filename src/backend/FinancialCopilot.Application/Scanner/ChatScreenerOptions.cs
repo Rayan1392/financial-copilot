@@ -3,7 +3,7 @@ using FinancialCopilot.Domain.Financial.MarketFilters;
 namespace FinancialCopilot.Application.Scanner;
 
 /// <summary>
-/// Feature 204 phase 4: Market Filter Expressions in the chat screener (OQ-550). Off by default; with the switch off the
+/// Feature 204 phase 4: Market Filter Expressions in the chat screener (OQ-551). Off by default; with the switch off the
 /// scanner parser's prompt, schema and plans are exactly as before (AC-1).
 /// </summary>
 public sealed class ChatScreenerOptions

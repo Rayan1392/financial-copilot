@@ -251,6 +251,14 @@ public sealed class LlmScannerQueryParser(
             return false;
         }
 
+        // Change named-month-top-growth: a named Jalali month («در آبان») is the target month of the list; its words
+        // («پارسال», «۱۴۰۵») are taken out before the basis and threshold are read.
+        var requestedMonth = SalesGrowthRequestedMonth.Read(request.UserQuery, timeProvider.GetUtcNow());
+        if (requestedMonth is not null)
+        {
+            normalized = requestedMonth.RemoveFrom(normalized);
+        }
+
         var baseline = ResolveFeature116Baseline(normalized, out var baselineOrigin);
         var thresholdKind = Feature116ContainsAny(normalized, "\u0628\u0631\u0627\u0628\u0631", " times", " multiple")
             ? SalesGrowthThresholdKind.Multiple
@@ -315,7 +323,8 @@ public sealed class LlmScannerQueryParser(
                     : FilterOrigin.InferredDefault,
                 SalesGrowthPolicyVersions.V1,
                 baselineOrigin,
-                thresholdOrigin));
+                thresholdOrigin),
+            TargetCommonPeriod: requestedMonth?.Period.FirstDay);
 
         var language = normalized.Any(character => character is >= '\u0600' and <= '\u06ff')
             ? "fa"

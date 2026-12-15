@@ -198,21 +198,43 @@ export function TechnicalOverviewCard({
             پس از معاملات {shamsiDate(data.tradingDate)} · مبنای پایانی، تعدیل‌شده
           </p>
         </div>
-        {data.close !== null && (
-          <p
-            className="flex items-baseline gap-1.5 text-base font-semibold text-foreground"
-            data-testid="technical-close"
-          >
-            {formatNumber(data.close)}
-            {data.changePercent !== null && (
+        {data.livePrice ? (
+          <div className="text-end" data-testid="technical-live">
+            <p className="flex items-baseline justify-end gap-1.5 text-base font-semibold text-foreground">
+              <span className="rounded-full bg-emerald/10 px-1.5 text-[10px] font-normal text-emerald">
+                {data.livePrice.live ? "لحظه‌ای" : "آخرین قیمت"}
+              </span>
+              {formatNumber(data.livePrice.price)}
               <span
-                className={`text-xs ${data.changePercent >= 0 ? "text-emerald" : "text-destructive"}`}
+                className={`text-xs ${data.livePrice.changePercent >= 0 ? "text-emerald" : "text-destructive"}`}
                 dir="ltr"
               >
-                {signedPercentText(data.changePercent)}
+                {signedPercentText(data.livePrice.changePercent)}
               </span>
+            </p>
+            {data.close !== null && (
+              <p className="text-[11px] text-muted-foreground" data-testid="technical-close">
+                پایانی {shamsiDate(data.tradingDate)}: {formatNumber(data.close)}
+              </p>
             )}
-          </p>
+          </div>
+        ) : (
+          data.close !== null && (
+            <p
+              className="flex items-baseline gap-1.5 text-base font-semibold text-foreground"
+              data-testid="technical-close"
+            >
+              {formatNumber(data.close)}
+              {data.changePercent !== null && (
+                <span
+                  className={`text-xs ${data.changePercent >= 0 ? "text-emerald" : "text-destructive"}`}
+                  dir="ltr"
+                >
+                  {signedPercentText(data.changePercent)}
+                </span>
+              )}
+            </p>
+          )
         )}
       </header>
 

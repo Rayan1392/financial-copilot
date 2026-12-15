@@ -2,6 +2,8 @@ using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.Engine;
 using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.FinancialData.Providers;
+using FinancialCopilot.Domain.Financial.ValueObjects;
 using FinancialCopilot.Application.FinancialData.Technical.Identity;
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
@@ -217,6 +219,28 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.Contains("جمع‌بندی: بدون جمع‌بندی (رأی کافی نیست) — ۲ مثبت، ۲ خنثی، ۱ منفی؛ ۵ از ۱۱ رأی", text);
         Assert.Contains("۱۴۰۵/۰۹/۱۸", text);
         Assert.Contains("⚠️ یادداشت", text);
+    }
+
+    [Fact]
+    public void Live_price_is_shown_when_newer_than_the_card_day_and_kept_out_of_the_gauges()
+    {
+        var gauge = new TechnicalOverviewGauge(0.5, "Positive", true, 26, 26, 2, 7, 17);
+        var frame = new TechnicalOverviewTimeframe("Daily", new DateOnly(2026, 12, 13), gauge, gauge, gauge, [], [], null);
+        var card = new TechnicalOverviewCard("خزر", "فنرسازی زر", Code, new DateOnly(2026, 12, 13), "Close", 3390m, 1.8m, [frame], [], [],
+            [], true, 0, "199.1.0", "v", TechnicalOverviewQuery.Disclaimer);
+        MarketQuoteObservation Quote(decimal price, DateOnly day, MarketQuoteSource source = MarketQuoteSource.LiveQuote) =>
+            new(new SymbolCode("خزر"), price, 1.4m, DateTimeOffset.UtcNow, source, null!, day);
+
+        var live = TechnicalOverviewQuery.LivePriceFrom(Quote(3570m, new DateOnly(2026, 12, 15)), card);
+        Assert.NotNull(live);
+        Assert.True(live!.Live);
+        Assert.Null(TechnicalOverviewQuery.LivePriceFrom(Quote(3390m, new DateOnly(2026, 12, 13)), card));
+        Assert.Null(TechnicalOverviewQuery.LivePriceFrom(Quote(3300m, new DateOnly(2026, 12, 12)), card));
+        Assert.Null(TechnicalOverviewQuery.LivePriceFrom(null, card));
+
+        var text = TechnicalOverviewTextComposer.Compose(card with { LivePrice = live });
+        Assert.Contains("قیمت لحظه‌ای: ۳٬۵۷۰", text);
+        Assert.Contains("گیج‌ها بر پایهٔ معاملات ۱۴۰۵/۰۹/۲۲ است.", text);
     }
 
     /// <summary>Phase 1 D4: behind TechnicalAnalysis:OverviewEnabled (off by default), gate-routed, one credit (OQ-478).</summary>

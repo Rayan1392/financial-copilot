@@ -25,7 +25,7 @@ public static class SalesGrowthSymbolScannerIntentRules
     [
         "sales growth", "growth", "grew", "increased", "increase", "improved",
         "higher", "times", "رشد", "افزایش", "افزایش داشته",
-        "بیشتر شده", "بهتر شده", "بهتر", "بهبود فروش", "بالاتر رفته", "چند برابر شده"
+        "بیشتر شده", "بهتر شده", "بهتر", "بهبود فروش", "بالاتر رفته", "چند برابر شده", "برابر شده"
     ];
 
     private static readonly string[] ComparisonTerms =

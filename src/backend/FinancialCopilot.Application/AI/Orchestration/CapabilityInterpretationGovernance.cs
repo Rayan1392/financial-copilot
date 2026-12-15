@@ -94,7 +94,11 @@ public static class CapabilityRoutingPrecedence
             "symbol_vs_industry_relative_valuation" or "industry_relative_valuation_ranking" or
             "industry_relative_valuation_summary" or "symbol_pair_within_industry");
 
-        var preferred = hasThreshold && candidates.Any(candidate => candidate.CapabilityCode == "stock_screening") ? "stock_screening"
+        var isSalesGrowthList = interpretation.Evidence.Any(item =>
+            item.Category == "stock_screening" && item.Value == DeterministicCapabilityInterpreter.SalesGrowthListEvidence) &&
+            candidates.Any(candidate => candidate.CapabilityCode == "stock_screening");
+        var preferred = isSalesGrowthList ? "stock_screening"
+            : hasThreshold && candidates.Any(candidate => candidate.CapabilityCode == "stock_screening") ? "stock_screening"
             : hasGauge && hasPs ? "ps_gauge_visualization"
             : isQuarterlyReportRequest ? "financial_statement_table"
             : hasStatement && hasAnalysis ? "financial_statement_period_analysis"

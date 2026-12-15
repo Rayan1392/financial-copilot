@@ -47,6 +47,20 @@ Slice B notes:
   the note instead of a guess.
 - No Telegram picture: Telegram gets the text (`ImeProductPriceTextComposer`).
 
+## Change «ime-price-follow-ups» (owner, 2026-12-15)
+
+Owner asked (13:07 UTC) for «روند قیمت {محصول} {نماد} در بورس کالا» suggestions under the sales answers, one per product
+the company offered on IME; clarified (13:17 UTC) that they come from IME data (the Codal product mix may miss products)
+and stay apart from the Codal «روند فروش {محصول}» suggestions. Card answered 13:20 UTC «مورد تایید است» with the
+recommended option (Gate A+B for this change): up to 4 after the answer's own, at most 8 in all.
+
+- [x] F1 `ImeProductPriceFollowUps` + `IImeFollowUpProductSource` (sold products of the last 12 months by value): after
+  the monthly sales chart, product revenue mix, production and sales chart and Codal product trend (same product first);
+  only while `ImeProductPrice:Enabled`; each text must route back through `ImeProductPriceIntentRules`; a failed read
+  drops the buttons only.
+- [x] F2 `FollowUpSuggestionPipeline` appends them (duplicates of own texts skipped); Telegram text list up to 8.
+- [x] F3 Unit tests `Ime208PriceFollowUpTests`; Telegram limit test updated to 8.
+
 ## Tests
 
 - [ ] Unit: calculator (fixture day/month, unsold offers, credit/forward/export buckets, unit split, conversion), goods-name rules, intent rules + non-regression, billing.

@@ -1807,11 +1807,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFollowUpSuggestionProvider, SingleSymbolFollowUpProvider>();
         // Feature 162 change «report-interpretation-suggestion»: the interpretation suggestion exists only while Report
         // Discussion is on. IOptions resolves to the unbound default (Enabled = false) outside V2 mode.
+        // Feature 208 «ime-price-follow-ups»: registered with the V2 capabilities; absent outside V2 mode.
         services.AddScoped<IFollowUpSuggestionPipeline>(provider => new FollowUpSuggestionPipeline(
             provider.GetServices<IFollowUpSuggestionProvider>(),
             new ReportInterpretationFollowUp(provider
                 .GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Application.AI.ReportDiscussion.ReportDiscussionOptions>>()
-                .Value.Enabled)));
+                .Value.Enabled),
+            provider.GetService<ImeProductPriceFollowUps>()));
         // Spec 112 — provider-neutral feed over persisted monthly reports and financial statements.
         services.AddScoped<ICompanyDisclosureFeedRepository, CompanyDisclosureFeedRepository>();
         services.AddSingleton<CompanyDisclosureFeedCache>();

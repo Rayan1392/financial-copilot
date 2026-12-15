@@ -1,6 +1,6 @@
 # Tasks: IME product price trend
 
-Status: Gate A: Approved by Kamran on 2026-12-15 — plan proposed, Gate B not approved
+Status: Gate A approved by Kamran 2026-12-15; Gate B approved by Kamran 2026-12-15 04:47 UTC («تأیید، شروع از بخش A»; Slice B after the owner checks Slice A numbers)
 
 ## Feature Folder
 
@@ -8,7 +8,7 @@ Status: Gate A: Approved by Kamran on 2026-12-15 — plan proposed, Gate B not a
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] This file's `Status:` line records Gate B approval by the owner.
 - [x] Depends On: 205 Slice A/A2 released (v1.110.0), 129 exists.
 - [x] Read `user-story.md`, `design-proposal.md`, `docs/ime-physical-trades.md`.
 - [x] No open question blocks this spec (OQ-543..547 answered at Gate A).
@@ -17,13 +17,19 @@ Status: Gate A: Approved by Kamran on 2026-12-15 — plan proposed, Gate B not a
 
 ### Slice A — read model, admin, MCP (no user surface)
 
-- [ ] A1 Domain: `ImeProductPriceCalculator` (pure): daily/monthly volume-weighted price, competition, demand ÷ supply, tonnage, min/max; cash vs credit vs forward vs export buckets; unit split; toman-per-ton conversion.
-- [ ] A2 Domain: `ImeGoodsNameRules` normalise + group by head word, match user product text (contains → token overlap), grades list.
-- [ ] A3 Application: `IImeProductPriceReader` port + `GetImeProductPriceTrendUseCase` (company by symbol via active mapping, as 205 C; window; product resolution; product list).
-- [ ] A4 Infrastructure: `EfCoreImeProductPriceReader` on `ImeTrades` (`ResolvedCompanyId, TradeDate` index; projection of needed columns only). Measure AC-9 on PostgreSQL; add a monthly product aggregate only if too slow (would need a migration and a short note to the owner).
-- [ ] A5 Admin API `GET /api/v1/admin/ime/product-prices?companyId=&goods=&from=&to=` and `GET …/product-prices/goods?companyId=`; tab «قیمت محصولات» (company picker, product chips, chart, monthly table), compact per the admin UI rule.
-- [ ] A6 Data tool + MCP `get_ime_product_prices(symbol, product?, from?, to?, granularity)`; catalog count updates.
+- [x] A1 Domain: `ImeProductPriceCalculator` (pure): daily/monthly volume-weighted price, competition, demand ÷ supply, tonnage, min/max; cash vs credit vs forward vs export buckets; unit split; toman-per-ton conversion.
+- [x] A2 Domain: `ImeGoodsNameRules` normalise + group by head word, match user product text (contains → token overlap), grades list.
+- [x] A3 Application: `IImeProductPriceReader` port + `GetImeProductPriceTrendUseCase` (company by symbol via active mapping, as 205 C; window; product resolution; product list).
+- [x] A4 Infrastructure: `EfCoreImeProductPriceReader` on `ImeTrades` (`ResolvedCompanyId, TradeDate` index; projection of needed columns only). Measure AC-9 on PostgreSQL; add a monthly product aggregate only if too slow (would need a migration and a short note to the owner).
+- [x] A5 Admin API `GET /api/v1/admin/ime/product-prices?companyId=&goods=&from=&to=` and `GET …/product-prices/goods?companyId=`; tab «قیمت محصولات» (company picker, product chips, chart, monthly table), compact per the admin UI rule.
+- [x] A6 Data tool + MCP `get_ime_product_prices(symbol, product?, from?, to?, granularity)`; catalog count updates.
 - [ ] A7 Cross-check: on prod after deploy, compare 3 products (گندله کگهر، کاتد فملی، one steel product) with ime.co.ir; record in docs.
+
+Slice A notes:
+
+- A4 measured < 2 s on 340k rows (local PostgreSQL): no aggregate table, no migration.
+- The admin endpoint takes a symbol as well as a company id (the tab starts from a symbol).
+- Product text matches the head word before an exact name, so «گندله» gets every گندله grade; a grade is asked by its full name.
 
 ### Slice B — chat answer (switch `ImeProductPrice__Enabled`, off)
 

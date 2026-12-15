@@ -392,3 +392,66 @@ export function rebuildImeMonthlySales(): Promise<{ months: number }> {
     method: "POST",
   });
 }
+
+// Feature 208 Slice A: a company's IME product prices (api/v1/admin/ime/product-prices). Prices arrive in toman per
+// ton for rial lines (export lines in their own currency); quantities in tons when the source unit is ton or kg.
+
+export type ImePriceBucket = "Cash" | "Credit" | "Forward" | "Export" | "Other";
+
+export type ImePricePoint = {
+  from: string;
+  to: string;
+  yearMonth: number;
+  price: number | null;
+  basePrice: number | null;
+  minPrice: number | null;
+  maxPrice: number | null;
+  competitionPercent: number | null;
+  demandToSupply: number | null;
+  soldQuantity: number;
+  offeredQuantity: number;
+  valueThousandRial: number;
+  trades: number;
+};
+
+export type ImePriceSeries = {
+  bucket: ImePriceBucket;
+  sourceUnit: string | null;
+  currency: string | null;
+  priceUnit: string;
+  quantityUnit: string;
+  days: ImePricePoint[];
+  months: ImePricePoint[];
+};
+
+export type ImeProductGroup = {
+  key: string;
+  label: string;
+  names: string[];
+  valueThousandRial: number;
+  lastTradeDate: string | null;
+};
+
+export type ImeProductPriceResult = {
+  status: "Ok" | "CompanyNotFound" | "NoGoods" | "ProductNotFound";
+  company: ImeMappedCompany | null;
+  from: string;
+  to: string;
+  products: ImeProductGroup[];
+  product: ImeProductGroup | null;
+  goodsNames: string[];
+  series: ImePriceSeries[];
+};
+
+export function getImeProductPrices(query: {
+  symbol: string;
+  product?: string;
+  fromShamsi?: string;
+  toShamsi?: string;
+}): Promise<ImeProductPriceResult> {
+  const params = new URLSearchParams({ symbol: query.symbol });
+  if (query.product) params.set("product", query.product);
+  if (query.fromShamsi) params.set("fromShamsi", query.fromShamsi);
+  if (query.toShamsi) params.set("toShamsi", query.toShamsi);
+  return financialCopilotApi<ImeProductPriceResult>(`${base}/product-prices?${params.toString()}`);
+}

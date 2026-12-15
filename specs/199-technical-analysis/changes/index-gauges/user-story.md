@@ -7,7 +7,7 @@
 ## Depends On       199-technical-analysis phase 0 and phase 1 (engine, snapshots, overview card)
 ## References       `specs/199-technical-analysis/design-proposal.md` §4.7 (Gate A, 2026-12-11), OQ-493 (indices in a later slice), `docs/technical-analysis.md`
 
-Status: **Proposed — awaiting Gate B.** The design (§4.7) was approved at Gate A; OQ-493 moved indices out of phase 1.
+Status: **Gate B approved 2026-12-15 15:23 UTC (owner card, «Approve the plan»).** Design §4.7 approved at Gate A.
 
 ## Story
 

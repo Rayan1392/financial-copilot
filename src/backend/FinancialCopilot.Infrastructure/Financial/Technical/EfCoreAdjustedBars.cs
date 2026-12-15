@@ -37,6 +37,19 @@ public sealed class EfCoreAdjustedBarInputs(
             })
             .ToListAsync(cancellationToken);
 
+        // Change "index gauges": an index has no trade rows; its bars come from the stored index values.
+        if (rows.Count == 0)
+        {
+            var indexBars = await IndexBarsAsync(instrumentIds, asOf, cancellationToken);
+            if (indexBars.Count > 0)
+            {
+                _marketDays ??= await MarketDaysAsync(cancellationToken);
+                return new AdjustedBarInputs(insCode, indexBars, [], new Dictionary<DateOnly, DailyPriceBand>(),
+                    _marketDays.Where(date => date <= asOf).ToArray(), new HashSet<DateOnly>(),
+                    Source: AdjustedBarInputs.IndexValuesSource);
+            }
+        }
+
         var bars = rows
             .GroupBy(row => row.TradingDate)
             .OrderBy(group => group.Key)
@@ -71,11 +84,7 @@ public sealed class EfCoreAdjustedBarInputs(
             .ToDictionary(item => item.Key, item => item.Band!);
 
         var applied = await events.GetAppliedAsync(insCode, asOf, cancellationToken);
-        _marketDays ??= await dbContext.DailyIndexSnapshots.AsNoTracking()
-            .Select(row => row.TradingDate)
-            .Distinct()
-            .OrderBy(date => date)
-            .ToListAsync(cancellationToken);
+        _marketDays ??= await MarketDaysAsync(cancellationToken);
 
         // No share-count history exists before Feature 177's single current value, so no event adjusts volume yet.
         // Few rows per code; ordered in memory (SQLite cannot order by DateTimeOffset).
@@ -108,14 +117,62 @@ public sealed class EfCoreAdjustedBarInputs(
             marketPeriods);
     }
 
-    public async Task<IReadOnlyList<long>> ListInstrumentCodesAsync(int minimumBars, CancellationToken cancellationToken) =>
-        await (from trade in dbContext.DailyInstrumentTrades.AsNoTracking()
-               join instrument in dbContext.TradingInstruments.AsNoTracking() on trade.TradingInstrumentId equals instrument.Id
-               where trade.ClosingPrice > 0
-               group trade.TradingDate by instrument.InstrumentCode into byCode
-               where byCode.Distinct().Count() >= minimumBars
-               orderby byCode.Key
-               select byCode.Key)
+    public async Task<IReadOnlyList<long>> ListInstrumentCodesAsync(int minimumBars, CancellationToken cancellationToken)
+    {
+        var traded = await (from trade in dbContext.DailyInstrumentTrades.AsNoTracking()
+                            join instrument in dbContext.TradingInstruments.AsNoTracking() on trade.TradingInstrumentId equals instrument.Id
+                            where trade.ClosingPrice > 0
+                            group trade.TradingDate by instrument.InstrumentCode into byCode
+                            where byCode.Distinct().Count() >= minimumBars
+                            select byCode.Key)
+            .ToListAsync(cancellationToken);
+        // Indices: codes with enough stored index values (change "index gauges").
+        var indices = await (from value in dbContext.DailyIndexSnapshots.AsNoTracking()
+                             join instrument in dbContext.TradingInstruments.AsNoTracking() on value.TradingInstrumentId equals instrument.Id
+                             where value.Value > 0
+                             group value.TradingDate by instrument.InstrumentCode into byCode
+                             where byCode.Distinct().Count() >= minimumBars
+                             select byCode.Key)
+            .ToListAsync(cancellationToken);
+        return traded.Concat(indices).Distinct().Order().ToList();
+    }
+
+    /// <summary>
+    /// One bar per stored index day: close and last = the index value, high/low as stored, base = the previous stored
+    /// value. TSETMC publishes no open and no volume for an index; open is taken as the previous value (the index starts
+    /// the session there), volume 0. A day stored by several sources prefers the direct TSETMC row, then the newest.
+    /// </summary>
+    private async Task<IReadOnlyList<RawDailyBar>> IndexBarsAsync(IReadOnlyCollection<Guid> instrumentIds, DateOnly asOf, CancellationToken cancellationToken)
+    {
+        var rows = await dbContext.DailyIndexSnapshots.AsNoTracking()
+            .Where(row => instrumentIds.Contains(row.TradingInstrumentId) && row.TradingDate <= asOf && row.Value > 0)
+            .Select(row => new { row.TradingDate, row.ProviderName, row.Value, row.High, row.Low, row.ObservedAt })
+            .ToListAsync(cancellationToken);
+        var days = rows
+            .GroupBy(row => row.TradingDate)
+            .OrderBy(group => group.Key)
+            .Select(group => group
+                .OrderByDescending(row => row.ProviderName == ProviderSources.TsetmcWebServiceName)
+                .ThenByDescending(row => row.ObservedAt)
+                .First())
+            .ToList();
+        var bars = new List<RawDailyBar>(days.Count);
+        decimal? previous = null;
+        foreach (var day in days)
+        {
+            var value = day.Value!.Value;
+            bars.Add(new RawDailyBar(day.TradingDate, previous, day.High, day.Low, value, value, previous, 0, null));
+            previous = value;
+        }
+
+        return bars;
+    }
+
+    private async Task<IReadOnlyList<DateOnly>> MarketDaysAsync(CancellationToken cancellationToken) =>
+        await dbContext.DailyIndexSnapshots.AsNoTracking()
+            .Select(row => row.TradingDate)
+            .Distinct()
+            .OrderBy(date => date)
             .ToListAsync(cancellationToken);
 }
 

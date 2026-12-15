@@ -61,6 +61,13 @@ public interface ITechnicalScreenReader
 
     /// <summary>Symbol and name of each code (Persian letters).</summary>
     Task<IReadOnlyDictionary<long, TechnicalInstrumentRef>> NamesAsync(IReadOnlyCollection<long> insCodes, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Change "index gauges": the newest current daily snapshot of the total index (TEDPIX). Index snapshots never appear
+    /// in <see cref="ListSnapshotsAsync"/> or <see cref="ListSignalsAsync"/> (no index in a screen, radar count or scanner).
+    /// </summary>
+    Task<TechnicalScreenSnapshot?> TotalIndexSnapshotAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<TechnicalScreenSnapshot?>(null);
 }
 
 /// <param name="Symbols">Optional scope (e.g. «واچ‌لیست من», 033): only these symbols; Persian or Arabic letters.</param>

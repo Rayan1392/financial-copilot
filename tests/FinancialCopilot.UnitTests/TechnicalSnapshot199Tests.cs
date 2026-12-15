@@ -152,6 +152,30 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.Equal(5, await _db.TechnicalDailySnapshots.CountAsync(row => row.SupersededAt == null));
     }
 
+    /// <summary>Change "index gauges": an index card carries the no-volume note; several industry matches ask which.</summary>
+    [Fact]
+    public async Task Index_card_has_the_index_note_and_an_ambiguous_name_lists_the_candidates()
+    {
+        var bars = Wave(300);
+        var store = new EfCoreTechnicalSnapshotStore(_db);
+        var (snapshots, _) = TechnicalSnapshotBuilder.Build(await Input(bars), true, 0, new TechnicalSnapshotSettings(), hasVolume: false);
+        await SaveAll(store, snapshots);
+        var query = new TechnicalOverviewQuery(new Lookup(), store, new OneBars(bars), new FixedTime(Now));
+
+        var result = await query.GetIndexAsync(TechnicalIndexName.Total, CancellationToken.None);
+
+        Assert.Equal(TechnicalOverviewStatus.Ready, result.Status);
+        Assert.Equal("شاخص کل", result.Card!.Symbol);
+        Assert.Contains(result.Card.Notes, note => note.Code == "index" && note.TextFa == TechnicalOverviewQuery.IndexNoteFa);
+        Assert.Null(result.Card.LivePrice);
+
+        var ambiguous = await query.GetIndexAsync(TechnicalIndexName.Industry("فلزات"), CancellationToken.None);
+        Assert.Equal(TechnicalOverviewStatus.AmbiguousIndex, ambiguous.Status);
+        Assert.Equal(["شاخص فلزات اساسی", "شاخص فلزات گرانبها"], ambiguous.Candidates);
+        Assert.Equal(TechnicalOverviewStatus.UnknownSymbol,
+            (await query.GetIndexAsync(TechnicalIndexName.Industry("ناشناخته"), CancellationToken.None)).Status);
+    }
+
     /// <summary>Phase 1 D1: the card is assembled from stored rows only (snapshots, crossings, the last two bars).</summary>
     [Fact]
     public async Task Overview_card_reads_the_stored_snapshots_and_crossings()
@@ -291,6 +315,14 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
     {
         public Task<TechnicalInstrumentRef?> FindAsync(string symbol, CancellationToken cancellationToken) =>
             Task.FromResult(symbol == "فولاد" ? new TechnicalInstrumentRef(Code, "فولاد", "فولاد مبارکه اصفهان") : null);
+
+        public Task<IReadOnlyList<TechnicalInstrumentRef>> FindIndexAsync(TechnicalIndexName name, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<TechnicalInstrumentRef>>(name.IndustryText switch
+            {
+                null => [new TechnicalInstrumentRef(Code, name.DisplayFa, name.DisplayFa, IsIndex: true)],
+                "فلزات" => [new(1, "شاخص فلزات اساسی", "شاخص فلزات اساسی", true), new(2, "شاخص فلزات گرانبها", "شاخص فلزات گرانبها", true)],
+                _ => []
+            });
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

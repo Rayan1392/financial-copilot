@@ -2328,6 +2328,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.ITechnicalScreenReader,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalScreenReader>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenQuery>();
+        // Change "index gauges": the index card and the radar's total-index line; off by default.
+        services.AddSingleton(new FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalIndexOverviewSettings(
+            configuration.GetValue<bool>("TechnicalAnalysis:OverviewEnabled") &&
+            configuration.GetValue<bool>("TechnicalAnalysis:IndexOverviewEnabled")));
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalMarketRadarQuery>();
         // Feature 199 slice F4 — TA_* metrics of the general scanner, read from the same stored snapshots.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalMetricSource>();

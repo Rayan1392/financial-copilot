@@ -32,7 +32,7 @@ public sealed class AdjustedBarRefresher(
             return new AdjustedBarRefreshResult(insCode, AdjustedBarRefreshOutcome.NoBars, 0, 0, null);
 
         var built = Build(input, asOf, settings);
-        var version = DataVersion(built, input.BaseVolume, input.MarketBandPeriods);
+        var version = DataVersion(built, input.BaseVolume, input.MarketBandPeriods, input.Source);
         var current = await store.GetCurrentAsync(insCode, cancellationToken);
 
         var (append, reason) = force ? (null, "forced") : Plan(current, version, built);
@@ -103,7 +103,7 @@ public sealed class AdjustedBarRefresher(
     /// periods re-evaluates the limit flags once). Raw bars are compared separately.
     /// </summary>
     public static string DataVersion(IReadOnlyList<AdjustedDailyBar> bars, decimal? baseVolume = null,
-        IReadOnlyList<PriceBandPeriod>? marketBandPeriods = null)
+        IReadOnlyList<PriceBandPeriod>? marketBandPeriods = null, string? source = null)
     {
         // Newest first from factor 1, so days added before the first stored one (with the same factor) change nothing.
         // v2 (2026-12-14): close outside the day's range became a fact flag, so every instrument is re-flagged once.
@@ -125,6 +125,9 @@ public sealed class AdjustedBarRefresher(
             text.Append(CultureInfo.InvariantCulture, $"|basevol:{baseVolume.Value:0.####}");
         foreach (var period in marketBandPeriods ?? [])
             text.Append(CultureInfo.InvariantCulture, $"|band:{period.From:yyyyMMdd}-{period.To:yyyyMMdd}:{period.Percent:0.###}");
+        // Change "index gauges": the source of the raw bars when it is not the trade rows.
+        if (!string.IsNullOrEmpty(source))
+            text.Append("|src:").Append(source);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 

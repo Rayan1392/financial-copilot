@@ -208,6 +208,124 @@ public sealed class TechnicalExpressionFields199Tests
         Assert.Contains(result.MissingDataWarnings, warning => warning.Contains("not available", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Scanner_SymbolScope_KeepsOnlyTheWatchlist()
+    {
+        var (reader, a, b, c) = Market();
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new FinancialIngestionDbContext(
+            new DbContextOptionsBuilder<FinancialIngestionDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        foreach (var instrument in new[] { a, b, c })
+            Company(db, instrument);
+        await db.SaveChangesAsync();
+        var condition = ScannerExpressionConditions.Validate(new ScannerExpressionDraft("ta.rsi14 > 0")).Condition!;
+        var plan = new ScannerQueryPlan(Guid.NewGuid(), "x", "fa", [], [], false, null, [], [], DateTimeOffset.UtcNow, "v1",
+            ExpressionConditions: [condition]);
+        var service = Scanner(db, new ScannerExpressionEvaluator(reader, Resolver(reader), new DataToolsOptions()));
+
+        var all = await service.ExecuteAsync(new ScannerExecutionRequest(plan, D0), CancellationToken.None);
+        var scoped = await service.ExecuteAsync(
+            new ScannerExecutionRequest(plan, D0, Universe: new ScannerUniverseScope(Symbols: ["ب", " الف "])), CancellationToken.None);
+        var scopedB = await service.ExecuteAsync(
+            new ScannerExecutionRequest(plan, D0, Universe: new ScannerUniverseScope(Symbols: ["ب"])), CancellationToken.None);
+
+        Assert.Equal(2, all.Rows.Count);
+        Assert.Equal(2, scoped.Rows.Count);
+        Assert.Equal(b.Symbol, Assert.Single(scopedB.Rows).SymbolCode);
+        Assert.Equal(1, scopedB.ExecutionFacts.TotalSymbolsEvaluated);
+    }
+
+    // ---- F2: crossing conditions ----
+
+    [Theory]
+    [InlineData("SMA50_X_SMA999", 1)]
+    [InlineData("SMA50_X_SMA200", 0)]
+    [InlineData("SMA50_X_SMA200", 21)]
+    public void SignalCondition_Invalid_AsksInPersian(string type, int within)
+    {
+        var validation = ScannerSignalConditions.Validate(new ScannerSignalDraft(type, CrossDirection.Up, WithinBars: within));
+
+        Assert.False(validation.Succeeded);
+        Assert.NotNull(validation.Clarification);
+    }
+
+    [Fact]
+    public void SignalCondition_Valid_IsNormalized()
+    {
+        var validation = ScannerSignalConditions.Validate(new ScannerSignalDraft("sma50_x_sma200", CrossDirection.Up, WithinBars: 5));
+
+        Assert.Equal("SMA50_X_SMA200", validation.Condition!.SignalType);
+        Assert.Equal(5, validation.Condition.WithinBars);
+    }
+
+    [Fact]
+    public async Task Scanner_SignalCondition_MatchesEligibleRecentCrossings_WithExplainWhy()
+    {
+        var (_, a, b, c) = Market();
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new FinancialIngestionDbContext(
+            new DbContextOptionsBuilder<FinancialIngestionDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        foreach (var instrument in new[] { a, b, c })
+            Company(db, instrument);
+        await db.SaveChangesAsync();
+        var screenReader = new ScreenReader();
+        foreach (var day in Days)
+        {
+            screenReader.Snapshot(11, day, eligible: true);
+            screenReader.Snapshot(12, day, eligible: true);
+            screenReader.Snapshot(13, day, eligible: false);
+        }
+
+        screenReader.Signals.Add(Golden(11, D1, confirmed: true));
+        screenReader.Signals.Add(Golden(12, D2, confirmed: true)); // 3 market dates back: outside a 2-bar window
+        screenReader.Signals.Add(Golden(13, D0, confirmed: false)); // ineligible
+        var condition = ScannerSignalConditions.Validate(new ScannerSignalDraft("SMA50_X_SMA200", CrossDirection.Up, WithinBars: 2)).Condition!;
+        var plan = new ScannerQueryPlan(Guid.NewGuid(), "تقاطع طلایی", "fa", [], [], false, null, [], [], DateTimeOffset.UtcNow, "v1",
+            SignalConditions: [condition]);
+        var service = new EfCoreScannerExecutionService(db, new ScannerResultColumnPolicy(), new NoQuotes(), new ScannerResultRanker(),
+            TimeProvider.System, new FinancialMetricRegistry(PhaseOneFinancialSemanticCatalog.Definitions, []), new NoFeedback(),
+            signalEvaluator: new ScannerSignalEvaluator(new TechnicalScreenQuery(screenReader)));
+
+        var result = await service.ExecuteAsync(new ScannerExecutionRequest(plan, D0), CancellationToken.None);
+
+        var row = Assert.Single(result.Rows);
+        Assert.Equal(a.Symbol, row.SymbolCode);
+        var line = Assert.Single(row.SignalExplanations!);
+        Assert.Contains("تقاطع طلایی", line, StringComparison.Ordinal);
+        Assert.Contains("تأییدشده", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TechnicalScreen_StillOrdersAndCountsTheSame_AfterTheMatchSplit()
+    {
+        var screenReader = new ScreenReader();
+        foreach (var day in Days)
+        {
+            screenReader.Snapshot(11, day, eligible: true);
+            screenReader.Snapshot(12, day, eligible: true);
+            screenReader.Snapshot(13, day, eligible: false);
+        }
+
+        screenReader.Signals.Add(Golden(11, D1, confirmed: true));
+        screenReader.Signals.Add(Golden(12, D0, confirmed: false));
+        screenReader.Signals.Add(Golden(13, D0, confirmed: false));
+
+        var result = await new TechnicalScreenQuery(screenReader).ExecuteAsync(
+            new TechnicalScreenRequest([new MaCrossCondition(TechnicalTimeframe.Daily, "SMA50_X_SMA200", CrossDirection.Up, 3)]),
+            CancellationToken.None);
+
+        Assert.Equal(TechnicalScreenStatus.Ready, result.Status);
+        Assert.Equal(["ب", "الف"], result.Rows.Select(row => row.Symbol)); // youngest crossing first
+        Assert.Equal(1, result.Ineligible);
+    }
+
+    private static TechnicalSignal Golden(long insCode, DateOnly on, bool confirmed) =>
+        new(insCode, TechnicalTimeframe.Daily, PriceBasis.Close, "SMA50_X_SMA200", CrossDirection.Up, on, confirmed ? on : null, false, 1.2);
+
     // ---- EF reader ----
 
     [Fact]
@@ -310,6 +428,41 @@ public sealed class TechnicalExpressionFields199Tests
     {
         public Task CollectAsync(MissingAnswerFeedbackRequest request, CancellationToken cancellationToken) =>
             Task.CompletedTask;
+    }
+
+    private sealed class ScreenReader : ITechnicalScreenReader
+    {
+        private readonly List<TechnicalScreenSnapshot> snapshots = [];
+
+        public List<TechnicalSignal> Signals { get; } = [];
+
+        public void Snapshot(long insCode, DateOnly date, bool eligible)
+        {
+            var group = new GroupRating(0.2, RatingLabel.Positive, 20, 26, 2, 4, 14, true);
+            var rating = new TechnicalRating(date, TechnicalTimeframe.Daily, PriceBasis.Close, group, group, group, []);
+            snapshots.Add(new TechnicalScreenSnapshot(insCode, date, TechnicalTimeframe.Daily, eligible, 0,
+                new TechnicalSnapshotPayload(rating, null!, [], new Dictionary<string, double?>(), [])));
+        }
+
+        public Task<IReadOnlyList<DateOnly>> ListDatesAsync(TechnicalTimeframe timeframe, int take, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<DateOnly>>(snapshots.Where(s => s.Timeframe == timeframe).Select(s => s.TradingDate)
+                .Distinct().OrderDescending().Take(take).ToList());
+
+        public Task<IReadOnlyList<TechnicalScreenSnapshot>> ListSnapshotsAsync(
+            TechnicalTimeframe timeframe, IReadOnlyCollection<DateOnly> dates, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<TechnicalScreenSnapshot>>(snapshots.Where(s => s.Timeframe == timeframe && dates.Contains(s.TradingDate)).ToList());
+
+        public Task<IReadOnlyList<TechnicalSignal>> ListSignalsAsync(
+            IReadOnlyCollection<string> signalTypes, DateOnly since, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<TechnicalSignal>>(Signals.Where(s => signalTypes.Contains(s.SignalType) && s.OccurredOn >= since).ToList());
+
+        public Task<IReadOnlyDictionary<long, FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalInstrumentRef>> NamesAsync(
+            IReadOnlyCollection<long> insCodes, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<long, FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalInstrumentRef>>(
+                new Dictionary<long, FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalInstrumentRef>
+                {
+                    [11] = new(11, "الف", "الف نام"), [12] = new(12, "ب", "ب نام"), [13] = new(13, "ج", "ج نام")
+                });
     }
 
     private sealed class FakeReader(IReadOnlyList<DateOnly> days) : IMarketDataReader

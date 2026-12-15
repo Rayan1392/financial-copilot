@@ -264,6 +264,49 @@ public sealed class DataTools204PostgreSqlTests(DataTools204PostgreSqlFixture fi
     }
 
     /// <summary>The runbook's role and grants (docs/sapio-data-tools-mcp.md), on a per-test role name.</summary>
+    [SkippableFact]
+    public async Task Adjustment_factors_come_from_the_current_generation_only()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await SeedMarketAsync(database.ConnectionString);
+        var days = new[] { AsOf.AddDays(-2), AsOf.AddDays(-1), AsOf };
+        await using (var seed = Ingestion(database.ConnectionString))
+        {
+            // Generation 1 of instrument 1 was superseded by generation 2; instrument 2 has none.
+            seed.AdjustedBarGenerations.AddRange(
+                Generation(1, 1, superseded: true), Generation(1, 2, superseded: false), Generation(3, 1, superseded: false));
+            foreach (var (code, generation, factor) in new[] { (1L, 1, 0.5m), (1L, 2, 0.8m), (3L, 1, 1m) })
+                foreach (var day in days)
+                    seed.AdjustedDailyBars.Add(new AdjustedDailyBarRow
+                    {
+                        InsCode = code, Generation = generation, TradingDate = day, RawClose = 100, Close = 100 * factor,
+                        Factor = factor, VolumeFactor = 1
+                    });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var context = Ingestion(database.ConnectionString);
+        var time = new FixedTime(Now);
+        var reader = new EfMarketDataReader(context, new MarketCalendarCache(time), new DataToolsOptions(),
+            new DataToolsReadSettings(new TsetmcWebServiceOptions().ProviderName), time);
+
+        var all = await reader.GetAdjustmentFactorsAsync(days[1], AsOf, null, CancellationToken.None);
+        Assert.Equal(4, all.Count);
+        Assert.All(all.Where(mark => mark.InsCode == 1), mark => Assert.Equal(0.8m, mark.Factor));
+
+        var some = await reader.GetAdjustmentFactorsAsync(days[0], AsOf, [1L, 2L], CancellationToken.None);
+        Assert.Equal(3, some.Count);
+        Assert.All(some, mark => Assert.Equal(1L, mark.InsCode));
+        Assert.Empty(await reader.GetAdjustmentFactorsAsync(days[0], AsOf, [2L], CancellationToken.None));
+
+        static AdjustedBarGenerationRow Generation(long code, int generation, bool superseded) => new()
+        {
+            InsCode = code, Generation = generation, DataVersion = "v", AsOf = AsOf, Bars = 3,
+            FirstDate = AsOf.AddDays(-2), LastDate = AsOf, BuiltAt = Now, UpdatedAt = Now,
+            SupersededAt = superseded ? Now : null
+        };
+    }
+
     private static async Task<string> CreateReadOnlyRoleAsync(string connectionString)
     {
         var builder = new NpgsqlConnectionStringBuilder(connectionString);

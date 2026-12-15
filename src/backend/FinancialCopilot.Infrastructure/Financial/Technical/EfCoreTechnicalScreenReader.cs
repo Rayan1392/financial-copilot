@@ -18,16 +18,35 @@ public sealed class EfCoreTechnicalScreenReader(FinancialIngestionDbContext dbCo
     /// <summary>Bound on dates per read (C2 history keeps 60 days).</summary>
     public const int MaxDates = 30;
 
+    /// <summary>
+    /// Market dates, newest first. A date counts only when at least <see cref="MarketDateShare"/> of the busiest recent
+    /// date's instruments have a snapshot on it: one symbol rebuilt by hand on a newer day (2026-12-15, خزر alone on
+    /// 23 Azar) must not become the whole market's «as of» date and hide every other symbol.
+    /// </summary>
     public async Task<IReadOnlyList<DateOnly>> ListDatesAsync(TechnicalTimeframe timeframe, int take, CancellationToken cancellationToken)
     {
         var name = timeframe.ToString();
-        return await dbContext.TechnicalDailySnapshots.AsNoTracking()
+        var counts = await dbContext.TechnicalDailySnapshots.AsNoTracking()
             .Where(row => row.Timeframe == name && row.Basis == Basis && row.SupersededAt == null)
-            .Select(row => row.TradingDate)
-            .Distinct()
-            .OrderByDescending(date => date)
-            .Take(Math.Clamp(take, 1, MaxDates))
+            .GroupBy(row => row.TradingDate)
+            .Select(group => new { Date = group.Key, Count = group.Count() })
+            .OrderByDescending(item => item.Date)
+            .Take(MaxDates + DateCountSlack)
             .ToListAsync(cancellationToken);
+        return MarketDates(counts.Select(item => (item.Date, item.Count)).ToList(), Math.Clamp(take, 1, MaxDates));
+    }
+
+    /// <summary>Share of the busiest date's snapshot count a date needs to count as a market date.</summary>
+    public const double MarketDateShare = 0.5;
+
+    private const int DateCountSlack = 10;
+
+    public static IReadOnlyList<DateOnly> MarketDates(IReadOnlyList<(DateOnly Date, int Count)> counts, int take)
+    {
+        if (counts.Count == 0)
+            return [];
+        var floor = counts.Max(item => item.Count) * MarketDateShare;
+        return counts.Where(item => item.Count >= floor).Select(item => item.Date).OrderByDescending(date => date).Take(take).ToList();
     }
 
     public async Task<IReadOnlyList<TechnicalScreenSnapshot>> ListSnapshotsAsync(

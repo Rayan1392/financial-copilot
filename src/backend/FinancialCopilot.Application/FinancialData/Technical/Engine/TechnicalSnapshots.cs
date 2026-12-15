@@ -47,7 +47,7 @@ public sealed record TechnicalSnapshotSettings(int SignalLookbackBars = 60, Rati
 public static class TechnicalSnapshotBuilder
 {
     /// <summary>Bumped whenever a rule, parameter or formula of the engine changes; a new version recomputes every row.</summary>
-    public const string AlgorithmVersion = "199.1.0";
+    public const string AlgorithmVersion = "199.1.1"; // 199.1.1: daily/weekly pivots from the closed session/week (2026-12-15)
 
     public static (IReadOnlyList<TechnicalSnapshot> Snapshots, IReadOnlyList<TechnicalSignal> Signals) Build(
         TechnicalInput input,

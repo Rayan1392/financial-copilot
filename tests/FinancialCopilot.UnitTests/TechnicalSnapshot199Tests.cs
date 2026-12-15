@@ -2,6 +2,8 @@ using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.Engine;
 using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.FinancialData.Providers;
+using FinancialCopilot.Domain.Financial.ValueObjects;
 using FinancialCopilot.Application.FinancialData.Technical.Identity;
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
@@ -49,6 +51,7 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.True(daily.Rating.Summary.ShowNeedle);
         Assert.NotNull(daily.MaDistancePercent["SMA200"]);
         Assert.Contains(daily.Pivots, pivot => pivot.Period == PivotPeriod.Monthly);
+        Assert.Contains(daily.Pivots, pivot => pivot.Period == PivotPeriod.Daily && pivot.BasedOnTo == input.Bars[^1].TradingDate);
         Assert.Empty(snapshots[1].Pivots);
         Assert.NotEmpty(signals);
         Assert.All(signals, signal => Assert.True(signal.OccurredOn >= input.Bars[^60].TradingDate || signal.Timeframe == TechnicalTimeframe.Weekly));
@@ -176,8 +179,9 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.True(daily.Summary.ShowNeedle);
         Assert.Equal(daily.Summary.Present, daily.Summary.Negative + daily.Summary.Neutral + daily.Summary.Positive);
         Assert.Equal(["ATR_PERCENT", "MFI", "OBV_SLOPE20", "BB_BANDWIDTH", "RVOL", "SUPERTREND"], daily.Indicators.Select(indicator => indicator.Code));
-        var pivots = Assert.Single(card.Pivots);
-        Assert.Equal(("Classic", "Monthly"), (pivots.Kind, pivots.Period));
+        Assert.Equal(["Monthly", "Weekly", "Daily"], card.Pivots.Select(set => set.Period));
+        Assert.All(card.Pivots, set => Assert.Equal("Classic", set.Kind));
+        var pivots = card.Pivots[0];
         Assert.Equal(["S3", "S2", "S1", "P", "R1", "R2", "R3"], pivots.Levels.Select(level => level.Name));
         // Only crossings of the last 30 days; the 90-day-old one stays out.
         var crossing = Assert.Single(card.RecentCrossings);
@@ -189,6 +193,8 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.StartsWith("خلاصهٔ تکنیکال فولاد (فولاد مبارکه اصفهان) — ", text);
         Assert.Contains("نوسانگرها: ", text);
         Assert.Contains("سطوح پیوت ماهانه (کلاسیک):", text);
+        Assert.Contains("سطوح پیوت هفتگی (کلاسیک):", text);
+        Assert.Contains("سطوح پیوت روزانه (کلاسیک):", text);
         Assert.Contains("عبور قیمت از میانگین ساده ۵۰ به بالا (روزانه)", text);
         Assert.EndsWith(TechnicalOverviewQuery.Disclaimer, text);
     }
@@ -217,6 +223,28 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.Contains("جمع‌بندی: بدون جمع‌بندی (رأی کافی نیست) — ۲ مثبت، ۲ خنثی، ۱ منفی؛ ۵ از ۱۱ رأی", text);
         Assert.Contains("۱۴۰۵/۰۹/۱۸", text);
         Assert.Contains("⚠️ یادداشت", text);
+    }
+
+    [Fact]
+    public void Live_price_is_shown_when_newer_than_the_card_day_and_kept_out_of_the_gauges()
+    {
+        var gauge = new TechnicalOverviewGauge(0.5, "Positive", true, 26, 26, 2, 7, 17);
+        var frame = new TechnicalOverviewTimeframe("Daily", new DateOnly(2026, 12, 13), gauge, gauge, gauge, [], [], null);
+        var card = new TechnicalOverviewCard("خزر", "فنرسازی زر", Code, new DateOnly(2026, 12, 13), "Close", 3390m, 1.8m, [frame], [], [],
+            [], true, 0, "199.1.0", "v", TechnicalOverviewQuery.Disclaimer);
+        MarketQuoteObservation Quote(decimal price, DateOnly day, MarketQuoteSource source = MarketQuoteSource.LiveQuote) =>
+            new(new SymbolCode("خزر"), price, 1.4m, DateTimeOffset.UtcNow, source, null!, day);
+
+        var live = TechnicalOverviewQuery.LivePriceFrom(Quote(3570m, new DateOnly(2026, 12, 15)), card);
+        Assert.NotNull(live);
+        Assert.True(live!.Live);
+        Assert.Null(TechnicalOverviewQuery.LivePriceFrom(Quote(3390m, new DateOnly(2026, 12, 13)), card));
+        Assert.Null(TechnicalOverviewQuery.LivePriceFrom(Quote(3300m, new DateOnly(2026, 12, 12)), card));
+        Assert.Null(TechnicalOverviewQuery.LivePriceFrom(null, card));
+
+        var text = TechnicalOverviewTextComposer.Compose(card with { LivePrice = live });
+        Assert.Contains("قیمت لحظه‌ای: ۳٬۵۷۰", text);
+        Assert.Contains("گیج‌ها بر پایهٔ معاملات ۱۴۰۵/۰۹/۲۲ است.", text);
     }
 
     /// <summary>Phase 1 D4: behind TechnicalAnalysis:OverviewEnabled (off by default), gate-routed, one credit (OQ-478).</summary>

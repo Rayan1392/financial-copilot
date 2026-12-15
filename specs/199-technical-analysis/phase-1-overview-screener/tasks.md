@@ -68,7 +68,7 @@ Status: **Gate B approved by the owner 2026-12-14 19:42 UTC** (card «Approve wi
       counts and failures, run all, one instrument's current snapshots and rebuild; rerun of a past date waits for the backfill.
 
 ### D. Overview
-- [x] D1. `TechnicalOverviewQuery` (rows only) and answer payload. `TechnicalOverviewCard` from the current daily/weekly Close snapshots, crossings of the last 30 days and the last two bars; one Persian text (`TechnicalOverviewTextComposer`); snapshot payload now stored as `TechnicalSnapshotPayload`. Pivots shown: Classic monthly only (OQ-493).
+- [x] D1. `TechnicalOverviewQuery` (rows only) and answer payload. `TechnicalOverviewCard` from the current daily/weekly Close snapshots, crossings of the last 30 days and the last two bars; one Persian text (`TechnicalOverviewTextComposer`); snapshot payload now stored as `TechnicalSnapshotPayload`. Pivots shown: Classic monthly only (OQ-493). 2026-12-15 (owner): Classic monthly, weekly and daily as card tabs, monthly default; the picture keeps monthly only; daily levels from the newest closed session, weekly from the newest week once its Wednesday is in (AlgorithmVersion 199.1.1).
 - [x] D2. Web card per `mockups/` (light, dark, phone, low coverage): three gauges with "n از m رای", engine indicators, pivots, recent crossovers, data notes (incl. halt warning), disclaimer. Daily/weekly switch; a gauge without the coverage rule shows no needle and keeps the vote count.
 - [x] D3. Telegram picture via the F191 renderer (`mockups/f199-card-telegram.png`). `AnswerPictureKind.TechnicalOverview`; web «دانلود تصویر» and Telegram share `technicalOverviewPicture` (daily, no switch); caption = title, date, disclaimer.
 - [x] D4. Routing «تحلیل/وضعیت تکنیکال X» → overview behind `TechnicalAnalysis__OverviewEnabled` (OQ-479); off = today. Gate-routed capability `technical_overview`, 1 credit (OQ-478); compose `TECHNICAL_OVERVIEW_ENABLED` (default false).
@@ -92,6 +92,11 @@ Agreed with the F204 thread on 2026-12-14. F204's part is `specs/204-sapio-data-
   weekly = multi-timeframe; optional symbol scope (watchlist); ineligible rows left out and counted (rule 6); order =
   youngest event, summary rating, symbol (FR-5). Reader `EfCoreTechnicalScreenReader` (close basis, current rows).
   F1–F6 below (scanner contract, combined with fundamentals, AC-6) follow after F204 PR 179.
+- [x] F0b. Combined fundamental + technical screen on the own engine (owner 2026-12-15: «own engine now, scanner
+  later»; «مدام منتظر نباش»): `TechnicalScreenIntentRules.HasFundamentalPart`; the general scanner parser reads the
+  question, technical clarification items dropped (`IsTechnicalTerm`), its symbols (≤ 1,000) scope the technical
+  screen; card `FundamentalConditions`; `TechnicalScreenBillingPolicy` 3 credits held and settled (OQ-478); RSI level
+  read after the RSI word. Typed contract (F1–F6) still to do.
 - [ ] F1. Verify how the metric registry can carry timeframe/basis/period parameters; register `TA_*` codes.
 - [ ] F2. `SignalCondition` kind in the plan, validator, parser output schema and executor (MA crossover types).
 - [ ] F3. `ExpressionCondition` (F204) in the same plan change; shared explain-why.

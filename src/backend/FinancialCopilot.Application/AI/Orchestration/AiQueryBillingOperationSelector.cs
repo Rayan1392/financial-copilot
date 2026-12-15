@@ -49,6 +49,8 @@ public static class AiQueryBillingOperationSelector
                 GreenValuationRankingCapability.Code => DefaultOperationCode,
                 // Feature 205 Slice C (OQ-529): the price of the monthly sales answer, 2 credits; no sale is free.
                 ImeSalesPreviewCapability.Code => MonthlySalesTrendOperationCode,
+                // Feature 208 (OQ-543): a product price trend costs 2 credits; the product list settles free.
+                ImeProductPriceCapability.Code => MonthlySalesTrendOperationCode,
                 // Feature 199 phase 1 (OQ-478): one credit for the overview card.
                 TechnicalOverviewCapability.Code => DefaultOperationCode,
                 // Feature 199 phase 1 (OQ-478): two credits for a technical screen list.
@@ -69,7 +71,7 @@ public static class AiQueryBillingOperationSelector
             return FinancialStatementOperationCode;
         }
 
-        if (ImeSalesPreviewIntentRules.TryMatch(originalMessage) is not null)
+        if (ImeSalesPreviewIntentRules.TryMatch(originalMessage) is not null || ImeProductPriceIntentRules.TryMatch(originalMessage) is not null)
             return MonthlySalesTrendOperationCode;
 
         if (ProductRevenueMixIntentRules.LooksLikeProductRevenueMixQuery(originalMessage, isV2: true))

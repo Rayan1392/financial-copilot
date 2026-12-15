@@ -8,6 +8,7 @@ import {
   indicatorChip,
   shamsiDate,
   signedPercentText,
+  type TechnicalCrossing,
   type TechnicalGauge,
   type TechnicalLabel,
   type TechnicalOverviewCard as CardData,
@@ -18,7 +19,8 @@ import { formatNumber, toPersianDigits } from "@/lib/format/persian";
  * Feature 199 phase 1 D2: the technical overview card, as in the approved mockups
  * (specs/199-technical-analysis/phase-1-overview-screener/mockups/card.html). Three gauges (oscillators, summary,
  * moving averages) per timeframe with their vote counts, a daily/weekly switch, supplementary indicators outside the
- * vote, recent crossings, the monthly Classic pivots, data notes and the disclaimer. A gauge whose coverage rule is not
+ * vote, recent crossings, the Classic pivots (monthly/weekly/daily tabs, monthly by default; the picture shows monthly
+ * only), data notes and the disclaimer. A gauge whose coverage rule is not
  * met shows no needle (OQ-487). The server owns every number; this card only lays them out. Nothing scrolls sideways
  * at 360 px.
  */
@@ -134,6 +136,33 @@ function GaugeBlock({
   );
 }
 
+/** Pivot tabs, monthly first (the default, OQ-493); the owner added weekly and daily on 2026-12-15. */
+const PIVOT_ORDER: Record<string, number> = { Monthly: 0, Weekly: 1, Daily: 2 };
+
+/** Crossings shown in the share picture; the rest are counted (the picture cannot fold a section). */
+const PICTURE_CROSSINGS = 3;
+
+function CrossingList({ crossings }: { crossings: TechnicalCrossing[] }) {
+  return (
+    <ul className="space-y-1 text-xs" data-testid="technical-crossings">
+      {crossings.map((crossing) => (
+        <li
+          key={`${crossing.signalType}-${crossing.direction}-${crossing.occurredOn}`}
+          className="flex flex-wrap justify-between gap-1 border-b border-dashed border-hairline pb-1"
+        >
+          <span>
+            {crossingText(crossing)}
+            <span className="ms-1 rounded-full bg-background px-2 text-[10px] text-muted-foreground ring-1 ring-hairline">
+              {CROSSING_STATE_FA[crossing.state]}
+            </span>
+          </span>
+          <span className="text-muted-foreground">{shamsiDate(crossing.occurredOn)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * @param picture The share/Telegram picture: daily timeframe without the switch (the share frame adds the brand).
  */
@@ -149,7 +178,12 @@ export function TechnicalOverviewCard({
   const chips = frame.indicators
     .map(indicatorChip)
     .filter((chip): chip is NonNullable<typeof chip> => chip !== null);
-  const pivots = data.pivots.find((set) => set.kind === "Classic" && set.levels.length > 0);
+  const [pivotIndex, setPivotIndex] = useState(0);
+  const pivotSets = data.pivots
+    .filter((set) => set.kind === "Classic" && set.levels.length > 0)
+    .sort((a, b) => (PIVOT_ORDER[a.period] ?? 9) - (PIVOT_ORDER[b.period] ?? 9))
+    .slice(0, picture ? 1 : undefined);
+  const pivots = pivotSets[Math.min(pivotIndex, pivotSets.length - 1)];
   const crossings = data.recentCrossings.filter(
     (crossing) => crossing.timeframe === frame.timeframe,
   );
@@ -173,21 +207,43 @@ export function TechnicalOverviewCard({
             پس از معاملات {shamsiDate(data.tradingDate)} · مبنای پایانی، تعدیل‌شده
           </p>
         </div>
-        {data.close !== null && (
-          <p
-            className="flex items-baseline gap-1.5 text-base font-semibold text-foreground"
-            data-testid="technical-close"
-          >
-            {formatNumber(data.close)}
-            {data.changePercent !== null && (
+        {data.livePrice ? (
+          <div className="text-end" data-testid="technical-live">
+            <p className="flex items-baseline justify-end gap-1.5 text-base font-semibold text-foreground">
+              <span className="rounded-full bg-emerald/10 px-1.5 text-[10px] font-normal text-emerald">
+                {data.livePrice.live ? "لحظه‌ای" : "آخرین قیمت"}
+              </span>
+              {formatNumber(data.livePrice.price)}
               <span
-                className={`text-xs ${data.changePercent >= 0 ? "text-emerald" : "text-destructive"}`}
+                className={`text-xs ${data.livePrice.changePercent >= 0 ? "text-emerald" : "text-destructive"}`}
                 dir="ltr"
               >
-                {signedPercentText(data.changePercent)}
+                {signedPercentText(data.livePrice.changePercent)}
               </span>
+            </p>
+            {data.close !== null && (
+              <p className="text-[11px] text-muted-foreground" data-testid="technical-close">
+                پایانی {shamsiDate(data.tradingDate)}: {formatNumber(data.close)}
+              </p>
             )}
-          </p>
+          </div>
+        ) : (
+          data.close !== null && (
+            <p
+              className="flex items-baseline gap-1.5 text-base font-semibold text-foreground"
+              data-testid="technical-close"
+            >
+              {formatNumber(data.close)}
+              {data.changePercent !== null && (
+                <span
+                  className={`text-xs ${data.changePercent >= 0 ? "text-emerald" : "text-destructive"}`}
+                  dir="ltr"
+                >
+                  {signedPercentText(data.changePercent)}
+                </span>
+              )}
+            </p>
+          )
         )}
       </header>
 
@@ -244,39 +300,82 @@ export function TechnicalOverviewCard({
         </div>
       )}
 
-      {(crossings.length > 0 || frame.distanceToSma200Percent !== null) && (
-        <div className="space-y-1 border-t border-hairline pt-2">
-          <h5 className="text-xs font-semibold text-foreground">عبورهای اخیر از میانگین</h5>
-          <ul className="space-y-1 text-xs" data-testid="technical-crossings">
-            {crossings.map((crossing) => (
-              <li
-                key={`${crossing.signalType}-${crossing.direction}-${crossing.occurredOn}`}
-                className="flex flex-wrap justify-between gap-1 border-b border-dashed border-hairline pb-1"
-              >
-                <span>
-                  {crossingText(crossing)}
-                  <span className="ms-1 rounded-full bg-background px-2 text-[10px] text-muted-foreground ring-1 ring-hairline">
-                    {CROSSING_STATE_FA[crossing.state]}
-                  </span>
-                </span>
-                <span className="text-muted-foreground">{shamsiDate(crossing.occurredOn)}</span>
-              </li>
-            ))}
-            {frame.distanceToSma200Percent !== null && (
-              <li className="flex justify-between gap-1">
-                <span>فاصله تا SMA ۲۰۰</span>
-                <span dir="ltr">{signedPercentText(frame.distanceToSma200Percent)}</span>
-              </li>
+      {crossings.length > 0 &&
+        (picture ? (
+          <div className="space-y-1 border-t border-hairline pt-2">
+            <h5 className="text-xs font-semibold text-foreground">عبورهای اخیر از میانگین</h5>
+            <CrossingList crossings={crossings.slice(0, PICTURE_CROSSINGS)} />
+            {crossings.length > PICTURE_CROSSINGS && (
+              <p className="text-[11px] text-muted-foreground">
+                و {(crossings.length - PICTURE_CROSSINGS).toLocaleString("fa-IR")} عبور دیگر
+              </p>
             )}
-          </ul>
+          </div>
+        ) : (
+          <details
+            className="group border-t border-hairline pt-2"
+            data-testid="technical-crossings-drawer"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-foreground">
+              <span>
+                عبورهای اخیر از میانگین
+                <span className="ms-1 font-normal text-muted-foreground">
+                  ({crossings.length.toLocaleString("fa-IR")})
+                </span>
+              </span>
+              <span
+                aria-hidden
+                className="text-muted-foreground transition-transform group-open:rotate-180"
+              >
+                ▾
+              </span>
+            </summary>
+            <div className="mt-1">
+              <CrossingList crossings={crossings} />
+            </div>
+          </details>
+        ))}
+
+      {frame.distanceToSma200Percent !== null && (
+        <div
+          className="flex justify-between gap-1 border-t border-hairline pt-2 text-xs"
+          data-testid="technical-sma200-distance"
+        >
+          <span>فاصله تا SMA ۲۰۰</span>
+          <span dir="ltr">{signedPercentText(frame.distanceToSma200Percent)}</span>
         </div>
       )}
 
       {pivots && (
         <div className="space-y-1 border-t border-hairline pt-2">
-          <h5 className="text-xs font-semibold text-foreground">
-            نقاط پیوت (کلاسیک، {TIMEFRAME_FA[pivots.period] ?? pivots.period})
-          </h5>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h5 className="text-xs font-semibold text-foreground">
+              {pivotSets.length > 1
+                ? "نقاط پیوت (کلاسیک)"
+                : `نقاط پیوت (کلاسیک، ${TIMEFRAME_FA[pivots.period] ?? pivots.period})`}
+            </h5>
+            {pivotSets.length > 1 && (
+              <div
+                className="inline-flex overflow-hidden rounded-lg text-[11px] ring-1 ring-hairline"
+                role="tablist"
+                aria-label="دورهٔ پیوت"
+                data-testid="technical-pivot-tabs"
+              >
+                {pivotSets.map((set, index) => (
+                  <button
+                    key={set.period}
+                    type="button"
+                    role="tab"
+                    aria-selected={set === pivots}
+                    className={`px-2 py-0.5 ${set === pivots ? "bg-background font-semibold text-foreground" : "text-muted-foreground"}`}
+                    onClick={() => setPivotIndex(index)}
+                  >
+                    {TIMEFRAME_FA[set.period] ?? set.period}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <dl
             className="grid grid-cols-4 gap-1 text-center text-[11px] sm:grid-cols-7"
             data-testid="technical-pivots"

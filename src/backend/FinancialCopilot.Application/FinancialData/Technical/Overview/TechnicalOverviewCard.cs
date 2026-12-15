@@ -1,6 +1,9 @@
 using System.Globalization;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.Engine;
+using FinancialCopilot.Application.Scanner;
+using FinancialCopilot.Application.FinancialData.Providers;
+using FinancialCopilot.Domain.Financial.ValueObjects;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
 
@@ -27,7 +30,15 @@ public sealed record TechnicalOverviewCard(
     int HaltMarketDays,
     string AlgorithmVersion,
     string DataVersion,
-    string Disclaimer);
+    string Disclaimer,
+    TechnicalOverviewLivePrice? LivePrice = null);
+
+/// <summary>
+/// D5 (owner 2026-12-15): the latest traded price from the live quote, shown beside the closed-day close. The gauges stay
+/// on the closed day's snapshot (TradingView rule); this line only tells where the price is now.
+/// </summary>
+/// <param name="Live">True during or after today's session from the live quote; false for a previous-day fallback.</param>
+public sealed record TechnicalOverviewLivePrice(decimal Price, decimal ChangePercent, DateOnly TradingDate, DateTimeOffset AsOf, bool Live);
 
 /// <param name="Timeframe">"Daily" or "Weekly".</param>
 /// <param name="TradingDate">The evaluated bar (the week's last trading day for weekly).</param>
@@ -92,8 +103,12 @@ public sealed class TechnicalOverviewQuery(
     ITechnicalInstrumentLookup instruments,
     ITechnicalSnapshotStore snapshots,
     IAdjustedBarStore bars,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IMarketQuoteResolver? quotes = null)
 {
+    /// <summary>Time limit of the live quote read; past it the card is shown without the live line.</summary>
+    public static readonly TimeSpan LiveQuoteTimeout = TimeSpan.FromSeconds(2);
+
     public const string Disclaimer =
         "این خلاصه با قواعد ثابت از داده‌های گذشته محاسبه شده و فقط برای آگاهی است؛ توصیهٔ خرید یا فروش نیست.";
 
@@ -114,8 +129,38 @@ public sealed class TechnicalOverviewQuery(
         var lastBars = await bars.ReadCurrentAsync(instrument.InsCode, 2, cancellationToken);
         var since = daily.Row.TradingDate.AddDays(-RecentCrossingDays);
         var signals = await snapshots.ListSignalsAsync(instrument.InsCode, since, cancellationToken);
-        return new(TechnicalOverviewStatus.Ready,
-            Build(instrument, daily, weekly, lastBars, signals, HistoricalToday()), instrument.Symbol);
+        var card = Build(instrument, daily, weekly, lastBars, signals, HistoricalToday());
+        return new(TechnicalOverviewStatus.Ready, card with { LivePrice = await LiveAsync(card, cancellationToken) }, instrument.Symbol);
+    }
+
+    /// <summary>The live quote when it is newer than the card's day or differs from its close; null on any failure.</summary>
+    private async Task<TechnicalOverviewLivePrice?> LiveAsync(TechnicalOverviewCard card, CancellationToken cancellationToken)
+    {
+        if (quotes is null)
+            return null;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(LiveQuoteTimeout);
+            var result = await quotes.ResolveAsync([new SymbolCode(card.Symbol)], timeout.Token);
+            return LivePriceFrom(result.Observations.FirstOrDefault(), card);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Pure rule of the live line; public for tests.</summary>
+    public static TechnicalOverviewLivePrice? LivePriceFrom(MarketQuoteObservation? quote, TechnicalOverviewCard card)
+    {
+        if (quote is null || quote.LatestPrice <= 0)
+            return null;
+        var tradingDate = quote.TradingDate != default ? quote.TradingDate : DateOnly.FromDateTime(quote.AsOf.UtcDateTime);
+        if (tradingDate < card.TradingDate || (tradingDate == card.TradingDate && quote.LatestPrice == card.Close))
+            return null;
+        return new TechnicalOverviewLivePrice(quote.LatestPrice, Math.Round(quote.PriceChangePercentage, 2), tradingDate, quote.AsOf,
+            quote.Source == MarketQuoteSource.LiveQuote);
     }
 
     private DateOnly HistoricalToday() => DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
@@ -158,7 +203,9 @@ public sealed class TechnicalOverviewQuery(
             change,
             timeframes,
             daily.Payload.Pivots
-                .Where(pivot => pivot.Kind == PivotKind.Classic && pivot.Period == PivotPeriod.Monthly) // OQ-493: monthly pivots
+                // OQ-493 monthly pivots; daily and weekly added as card tabs (owner 2026-12-15). Monthly first (the default tab).
+                .Where(pivot => pivot.Kind == PivotKind.Classic)
+                .OrderByDescending(pivot => pivot.Period)
                 .Select(PivotSet)
                 .ToList(),
             signals

@@ -38,8 +38,13 @@ OQ-491 legal check → switches. CHANGELOG lines are added in the release after 
   standard SMA/EMA (5, 10, 20, 30, 50, 100, 200). AND of at most 4; the same condition on daily and weekly = both.
 - Ineligible rows (B11: thin trading, halts) never appear; their count is shown.
 - Order: youngest event, then summary rating, then symbol (deterministic).
-- Not yet: combination with fundamentals (P/E …) through the general scanner (F1–F6, after F204 PR 179), industry or
-  fund-type scopes, Semantic Intent Layer mapping.
+- Combined with fundamentals (FR-9, 2026-12-15): a screen question that also names a fundamental, valuation or Codal
+  term («سهم‌های با P/E زیر ۸ و RSI زیر ۳۰») sends the whole question to the general scanner parser (007/008); terms it
+  cannot resolve that are technical words are dropped, any other unknown term gets one free sentence. The scanner's
+  matching symbols (up to 10 pages of 100) become the technical screen's symbol scope. The card shows «بنیادی:» and
+  «تکنیکال:» condition chips; a combined list with symbols costs 3 credits (OQ-478), an empty one is free.
+- Not yet: the typed scanner contract (`SignalCondition`, `ta.*` in expressions, F1–F6 with F204 phase 3 tasks 4–8),
+  industry or fund-type scopes, Semantic Intent Layer mapping.
 
 ## Troubleshooting
 

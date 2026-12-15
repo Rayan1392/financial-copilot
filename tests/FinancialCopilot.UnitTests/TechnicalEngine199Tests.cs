@@ -160,6 +160,17 @@ public sealed class TechnicalEngine199Tests
         var flat = days.Select(_ => 100.0).ToList();
         var esfand = Pivots.Evaluate(TechnicalSeries.FromArrays(days, flat, flat, flat, flat, flat), PivotPeriod.Monthly);
         Assert.Equal((new DateOnly(2025, 2, 19), new DateOnly(2025, 3, 20)), (esfand[0].BasedOnFrom, esfand[0].BasedOnTo));
+
+        // Daily levels come from the newest (closed) session; weekly from the newest week once its Wednesday is in,
+        // otherwise from the week before. 2025-03-25 is a Tuesday: its week (Sat 03-22..) is still open.
+        var daily = Pivots.Evaluate(TechnicalSeries.FromArrays(days, flat, flat, flat, flat, flat), PivotPeriod.Daily);
+        Assert.Equal((days[^1], days[^1]), (daily[0].BasedOnFrom, daily[0].BasedOnTo));
+        var weekly = Pivots.Evaluate(TechnicalSeries.FromArrays(days, flat, flat, flat, flat, flat), PivotPeriod.Weekly);
+        Assert.Equal((new DateOnly(2025, 3, 15), new DateOnly(2025, 3, 21)), (weekly[0].BasedOnFrom, weekly[0].BasedOnTo));
+        var toWednesday = days.Take(days.Count + 1).Append(new DateOnly(2025, 3, 26)).ToList();
+        var flatWed = toWednesday.Select(_ => 100.0).ToList();
+        var weeklyClosed = Pivots.Evaluate(TechnicalSeries.FromArrays(toWednesday, flatWed, flatWed, flatWed, flatWed, flatWed), PivotPeriod.Weekly);
+        Assert.Equal((new DateOnly(2025, 3, 22), new DateOnly(2025, 3, 26)), (weeklyClosed[0].BasedOnFrom, weeklyClosed[0].BasedOnTo));
     }
 
     [Fact]

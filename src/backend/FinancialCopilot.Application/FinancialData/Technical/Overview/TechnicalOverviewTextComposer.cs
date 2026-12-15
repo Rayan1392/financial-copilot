@@ -23,6 +23,15 @@ public static class TechnicalOverviewTextComposer
                 text.Append(" (").Append(TechnicalFa.SignedPercent((double)change)).Append(')');
         }
 
+        if (card.LivePrice is { } live)
+        {
+            text.Append('\n').Append(live.Live ? "قیمت لحظه‌ای: " : "آخرین قیمت: ").Append(TechnicalFa.Number(live.Price, 0))
+                .Append(" (").Append(TechnicalFa.SignedPercent((double)live.ChangePercent)).Append(')');
+            if (live.TradingDate != card.TradingDate)
+                text.Append(" — ").Append(TechnicalFa.Date(live.TradingDate));
+            text.Append("\nگیج‌ها بر پایهٔ معاملات ").Append(TechnicalFa.Date(card.TradingDate)).Append(" است.");
+        }
+
         foreach (var frame in card.Timeframes)
         {
             text.Append("\n\n").Append(TechnicalFa.Timeframe(frame.Timeframe)).Append(':');

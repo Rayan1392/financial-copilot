@@ -66,7 +66,8 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     bool greenValueFundBuyersEnabled = false, bool greenValueMajorHolderBuyersEnabled = false,
     bool fundCategoryListEnabled = false, bool optionUnderlyingsEnabled = false,
     bool optionHedgeEnabled = false, bool greenValuationRankingEnabled = false, bool optionSelectionEnabled = false,
-    bool imeSalesPreviewEnabled = false, bool technicalOverviewEnabled = false, bool technicalScreenEnabled = false, bool technicalRadarEnabled = false)
+    bool imeSalesPreviewEnabled = false, bool technicalOverviewEnabled = false, bool technicalScreenEnabled = false, bool technicalRadarEnabled = false,
+    bool imeProductPriceEnabled = false)
     : IChatCapabilityAvailability
 {
     public ChatCapabilityAvailability(FinancialDataChatProvider provider)
@@ -102,6 +103,9 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
     public const string ImeSalesPreviewUnavailableReasonCode = "ime_sales_preview_unavailable";
     public const string ImeSalesPreviewUnavailableMessageFa = "پیش‌نمایش فروش از بورس کالا در حال حاضر فعال نیست.";
     public const string ImeSalesPreviewUnavailableMessageEn = "The commodity exchange sales preview is not enabled.";
+    public const string ImeProductPriceUnavailableReasonCode = "ime_product_price_unavailable";
+    public const string ImeProductPriceUnavailableMessageFa = "روند قیمت محصولات در بورس کالا در حال حاضر فعال نیست.";
+    public const string ImeProductPriceUnavailableMessageEn = "Commodity exchange product prices are not enabled.";
     public const string TechnicalOverviewUnavailableReasonCode = "technical_overview_unavailable";
     public const string TechnicalOverviewUnavailableMessageFa = "خلاصهٔ تکنیکال نمادها در حال حاضر فعال نیست.";
     public const string TechnicalOverviewUnavailableMessageEn = "The technical overview is not enabled.";
@@ -205,6 +209,12 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         FundCategoryListUnavailableReasonCode,
         FundCategoryListUnavailableMessageFa,
         FundCategoryListUnavailableMessageEn);
+
+    private static readonly ChatCapabilityAvailabilityOutcome ImeProductPriceUnavailable = new(
+        ChatCapabilityAvailabilityStatus.UnavailableForProvider,
+        ImeProductPriceUnavailableReasonCode,
+        ImeProductPriceUnavailableMessageFa,
+        ImeProductPriceUnavailableMessageEn);
 
     private static readonly ChatCapabilityAvailabilityOutcome ImeSalesPreviewUnavailable = new(
         ChatCapabilityAvailabilityStatus.UnavailableForProvider,
@@ -332,6 +342,10 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         // Feature 190: the ranking reads the stored gauges and prices only; behind GreenValuationRanking:Enabled.
         // Feature 205 Slice C: reads the stored IME aggregate only; behind ImeSalesPreview:Enabled. Off, the matcher
         // never routes here, so the question keeps its current route (AC-10).
+        // Feature 208 Slice B: reads stored IME trades only; behind ImeProductPrice:Enabled (AC-6).
+        if (executionRoute == CapabilityExecutionRoutes.ImeProductPrice)
+            return imeProductPriceEnabled ? ChatCapabilityAvailabilityOutcome.Available : ImeProductPriceUnavailable;
+
         if (executionRoute == CapabilityExecutionRoutes.ImeSalesPreview)
             return imeSalesPreviewEnabled ? ChatCapabilityAvailabilityOutcome.Available : ImeSalesPreviewUnavailable;
 
@@ -387,6 +401,7 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         FundHoldersUnavailableReasonCode => persian ? FundHoldersUnavailableMessageFa : FundHoldersUnavailableMessageEn,
         FundCategoryListUnavailableReasonCode => persian ? FundCategoryListUnavailableMessageFa : FundCategoryListUnavailableMessageEn,
         ImeSalesPreviewUnavailableReasonCode => persian ? ImeSalesPreviewUnavailableMessageFa : ImeSalesPreviewUnavailableMessageEn,
+        ImeProductPriceUnavailableReasonCode => persian ? ImeProductPriceUnavailableMessageFa : ImeProductPriceUnavailableMessageEn,
         TechnicalOverviewUnavailableReasonCode => persian ? TechnicalOverviewUnavailableMessageFa : TechnicalOverviewUnavailableMessageEn,
         TechnicalScreenUnavailableReasonCode => persian ? TechnicalScreenUnavailableMessageFa : TechnicalScreenUnavailableMessageEn,
         TechnicalRadarUnavailableReasonCode => persian ? TechnicalRadarUnavailableMessageFa : TechnicalRadarUnavailableMessageEn,

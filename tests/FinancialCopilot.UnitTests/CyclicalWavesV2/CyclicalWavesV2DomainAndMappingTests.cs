@@ -301,6 +301,14 @@ public sealed class CyclicalWavesV2DomainAndMappingTests
             }
 
             // Feature 205 Slice C: the IME preview is behind ImeSalesPreview:Enabled, off by default in both modes.
+            // Feature 208 Slice B: behind ImeProductPrice:Enabled, off by default in both modes.
+            if (route == CapabilityExecutionRoutes.ImeProductPrice)
+            {
+                Assert.Equal(ChatCapabilityAvailability.ImeProductPriceUnavailableReasonCode, inNoavaran.ReasonCode);
+                Assert.Equal(ChatCapabilityAvailability.ImeProductPriceUnavailableReasonCode, inCyclicalWaves.ReasonCode);
+                continue;
+            }
+
             if (route == CapabilityExecutionRoutes.ImeSalesPreview)
             {
                 Assert.Equal(ChatCapabilityAvailability.ImeSalesPreviewUnavailableReasonCode, inNoavaran.ReasonCode);

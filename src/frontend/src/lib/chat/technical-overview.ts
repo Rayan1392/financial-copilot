@@ -65,6 +65,14 @@ export interface TechnicalNote {
   textFa: string;
 }
 
+/** D5: the latest traded price now, beside the closed-day close the gauges use. */
+export interface TechnicalLivePrice {
+  price: number;
+  changePercent: number;
+  tradingDate: string;
+  live: boolean;
+}
+
 export interface TechnicalOverviewCard {
   symbol: string;
   name: string;
@@ -78,6 +86,7 @@ export interface TechnicalOverviewCard {
   notes: TechnicalNote[];
   eligible: boolean;
   disclaimer: string;
+  livePrice: TechnicalLivePrice | null;
 }
 
 const LABELS: readonly TechnicalLabel[] = [
@@ -213,6 +222,18 @@ export function parseTechnicalOverviewCard(value: unknown): TechnicalOverviewCar
         : null,
     ),
     eligible: value.eligible !== false,
+    livePrice:
+      isRecord(value.livePrice) &&
+      isNumber(value.livePrice.price) &&
+      isNumber(value.livePrice.changePercent) &&
+      isString(value.livePrice.tradingDate)
+        ? {
+            price: value.livePrice.price,
+            changePercent: value.livePrice.changePercent,
+            tradingDate: value.livePrice.tradingDate,
+            live: value.livePrice.live === true,
+          }
+        : null,
     disclaimer: value.disclaimer,
   };
 }

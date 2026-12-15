@@ -196,7 +196,8 @@ public sealed class FreeFormRouting189Tests
         // 16 since Feature 188 part B made option_hedge a target.
         // 17 since Feature 205 Slice C made ime_monthly_sales_preview a target.
         // 18 since Feature 199 phase 1 D4 made technical_overview a target; 19 since G2 added technical_screen; 20 with technical_radar (H).
-        Assert.Equal(20, targets.Length);
+        // 21 since Feature 208 Slice B made ime_product_price_trend a target.
+        Assert.Equal(21, targets.Length);
         Assert.All(Registry.GetRewriteTargets(), item => Assert.True(item.GateRoutedOnly));
         var prompt = LlmQuestionRewriteProvider.SystemPrompt(Registry, Registry.GetAll().Select(item => item.Code).ToArray());
         Assert.DoesNotContain(AssistantHelpCapability.Code + ":", prompt);

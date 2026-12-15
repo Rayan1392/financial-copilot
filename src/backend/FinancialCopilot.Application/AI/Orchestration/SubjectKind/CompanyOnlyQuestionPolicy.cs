@@ -20,6 +20,7 @@ public sealed class CompanyOnlyQuestionPolicy(IFundAliasCatalog funds)
         CapabilityExecutionRoutes.ProductSalesTrend,
         CapabilityExecutionRoutes.ProductionSalesTrend,
         CapabilityExecutionRoutes.ImeSalesPreview,
+        CapabilityExecutionRoutes.ImeProductPrice,
         CapabilityExecutionRoutes.FinancialStatementTable,
         CapabilityExecutionRoutes.FinancialStatementPeriodAnalysis,
         CapabilityExecutionRoutes.FinancialStatementValueSearch,

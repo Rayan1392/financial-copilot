@@ -202,6 +202,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 fundCategoryListCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard,
                 greenValuationRankingCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard,
                 imeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard,
+                imeProductPriceCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard,
                 technicalOverviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard,
                 technicalScreenCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard,
                 technicalRadarCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard);
@@ -234,6 +235,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 FundCategoryListCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard,
                 GreenValuationRankingCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard,
                 ImeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard,
+                ImeProductPriceCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard,
                 TechnicalOverviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard,
                 TechnicalScreenCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard,
                 TechnicalRadarCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard,
@@ -576,6 +578,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
         FundCategoryListCapability.Code => DetectedIntent.FundCategoryList,
         GreenValuationRankingCapability.Code => DetectedIntent.GreenValuationRanking,
         ImeSalesPreviewCapability.Code => DetectedIntent.ImeSalesPreview,
+        ImeProductPriceCapability.Code => DetectedIntent.ImeProductPrice,
         TechnicalOverviewCapability.Code => DetectedIntent.TechnicalOverview,
         TechnicalScreenCapability.Code => DetectedIntent.TechnicalScreen,
         TechnicalRadarCapability.Code => DetectedIntent.TechnicalRadar,

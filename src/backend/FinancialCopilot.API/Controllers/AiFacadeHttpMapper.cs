@@ -95,6 +95,7 @@ public static class AiFacadeHttpMapper
              FundCategoryListCard: result.FundCategoryListCard,
              GreenValuationRankingCard: result.GreenValuationRankingCard,
              ImeSalesPreviewCard: result.ImeSalesPreviewCard,
+             ImeProductPriceCard: result.ImeProductPriceCard,
              TechnicalOverviewCard: result.TechnicalOverviewCard,
              TechnicalScreenCard: result.TechnicalScreenCard,
              TechnicalRadarCard: result.TechnicalRadarCard);
@@ -392,6 +393,7 @@ public static class AiFacadeHttpMapper
                 FundCategoryListCard: payload.FundCategoryListCard,
                 GreenValuationRankingCard: payload.GreenValuationRankingCard,
                 ImeSalesPreviewCard: payload.ImeSalesPreviewCard,
+                ImeProductPriceCard: payload.ImeProductPriceCard,
                 TechnicalOverviewCard: payload.TechnicalOverviewCard,
                 TechnicalScreenCard: payload.TechnicalScreenCard,
                 TechnicalRadarCard: payload.TechnicalRadarCard);

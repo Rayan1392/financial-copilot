@@ -33,11 +33,19 @@ Slice A notes:
 
 ### Slice B — chat answer (switch `ImeProductPrice__Enabled`, off)
 
-- [ ] B1 Intent rules (price/rate/نرخ/قیمت + product + company + «بورس کالا»; product list wording), capability `ime_product_price_trend`, executor, billing (2 credits; list free), availability, non-regression with 129 and 205 C wordings.
-- [ ] B2 Codal overlay: match company's Codal product titles/units (`MonthlyReportLineItems`) to the goods group; monthly sale rate per point.
-- [ ] B3 Payload + Persian text composer + Telegram text; workflow threading as in 205 C.
-- [ ] B4 Web card with chart (RTL, light/dark, phone), product/grade chips (free re-ask), product list card.
-- [ ] B5 Catalog question (hidden while off), docs, `.env.example`/compose `IME_PRODUCT_PRICE_ENABLED`; CHANGELOG line held in the PR body until the switch is on.
+- [x] B1 Intent rules (price/rate/نرخ/قیمت + product + company + «بورس کالا»; product list wording), capability `ime_product_price_trend`, executor, billing (2 credits; list free), availability, non-regression with 129 and 205 C wordings.
+- [x] B2 Codal overlay: match company's Codal product titles/units (`MonthlyReportLineItems`) to the goods group; monthly sale rate per point.
+- [x] B3 Payload + Persian text composer + Telegram text; workflow threading as in 205 C.
+- [x] B4 Web card with chart (RTL, light/dark, phone), product/grade chips (free re-ask), product list card.
+- [x] B5 Catalog question (hidden while off), docs, `.env.example`/compose `IME_PRODUCT_PRICE_ENABLED`; CHANGELOG line held in the PR body until the switch is on.
+
+Slice B notes:
+
+- Started on the owner's go 2026-12-15 10:03 UTC («بخش B را شروع کن»), before A7 was recorded.
+- Grade and product chips ask a new question (a trend is 2 credits, the list free); no separate free re-ask path.
+- The Codal overlay reuses `IMonthlyProductTrendQueryUseCase` with the product label; an ambiguous Codal product shows
+  the note instead of a guess.
+- No Telegram picture: Telegram gets the text (`ImeProductPriceTextComposer`).
 
 ## Tests
 

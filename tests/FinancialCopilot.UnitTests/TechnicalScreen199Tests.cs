@@ -1,5 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.FinancialData.FollowedSymbols;
+using FinancialCopilot.Application.Scanner;
+using FinancialCopilot.Domain.Financial.Metrics;
+using FinancialCopilot.Domain.Financial.Periods;
 using FinancialCopilot.Application.FinancialData.ProfessionalScanners;
 using FinancialCopilot.Application.FinancialData.Technical.Engine;
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
@@ -282,6 +286,112 @@ public sealed class TechnicalScreen199Tests
     [InlineData("تکنیکال فولاد", false)]
     public void Radar_phrases_need_the_technical_word(string message, bool matches) =>
         Assert.Equal(matches, TechnicalRadarIntentRules.Matches(message));
+
+    [Fact]
+    public void Combined_question_reads_the_rsi_level_after_the_rsi_word_and_is_recognised_as_combined()
+    {
+        const string message = "سهم‌های با P/E زیر ۱۰ و RSI زیر ۳۰";
+        var ask = TechnicalScreenIntentRules.TryMatch(message);
+
+        var rsi = Assert.IsType<RsiCondition>(Assert.Single(ask!.Conditions));
+        Assert.Equal(30, rsi.Level);
+        Assert.True(rsi.Below);
+        Assert.True(TechnicalScreenIntentRules.HasFundamentalPart(message));
+        Assert.True(TechnicalScreenIntentRules.HasFundamentalPart("سهم‌های با سود هر سهم مثبت و بالای میانگین ۲۰۰ روزه"));
+        Assert.False(TechnicalScreenIntentRules.HasFundamentalPart("سهم‌های با RSI زیر ۳۰"));
+        Assert.False(TechnicalScreenIntentRules.HasFundamentalPart("نمادهایی که امروز تقاطع طلایی داشته‌اند"));
+        Assert.True(TechnicalScreenIntentRules.IsTechnicalTerm("RSI"));
+        Assert.True(TechnicalScreenIntentRules.IsTechnicalTerm("میانگین ۲۰۰ روزه"));
+        Assert.False(TechnicalScreenIntentRules.IsTechnicalTerm("P/E"));
+    }
+
+    [Fact]
+    public async Task Combined_screen_runs_the_technical_part_only_on_symbols_that_passed_the_fundamental_part()
+    {
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, rsi: 25);
+        reader.Add(2, "ب", D0, rsi: 25);
+        reader.Add(3, "پ", D0, rsi: 50);
+        var parser = new FakeParser(Plan([Condition("P/E", 10m)], clarifyRsi: true));
+        var scanner = new FakeScanner(["الف", "پ", "ج"]);
+        var executor = new TechnicalScreenCapabilityExecutor(new TechnicalScreenQuery(reader), new NoFollowed(), parser, scanner);
+
+        var result = await executor.ExecuteAsync(Frame("سهم‌های با P/E زیر ۱۰ و RSI زیر ۳۰"), Context(), CancellationToken.None);
+
+        var card = Assert.IsType<TechnicalScreenCard>(result.Payload);
+        Assert.Equal(["الف"], card.Rows.Select(row => row.Symbol));
+        Assert.Equal(["P/E کمتر از ۱۰"], card.FundamentalConditions);
+        Assert.Equal("فیلتر بنیادی و تکنیکال بازار", card.TitleFa);
+        Assert.Equal(TechnicalScreenBillingPolicy.CombinedAnsweredStatus, SemanticBillingCompletionStatus.For(result));
+        Assert.Contains("شرط‌های بنیادی: P/E کمتر از ۱۰", TechnicalScreenTextComposer.Compose(card));
+    }
+
+    [Fact]
+    public async Task Combined_screen_with_no_fundamental_match_is_an_empty_free_list_and_an_unknown_term_is_not_run()
+    {
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, rsi: 25);
+        var empty = new TechnicalScreenCapabilityExecutor(new TechnicalScreenQuery(reader), new NoFollowed(),
+            new FakeParser(Plan([Condition("P/E", 10m)])), new FakeScanner([]));
+
+        var result = await empty.ExecuteAsync(Frame("سهم‌های با P/E زیر ۱۰ و RSI زیر ۳۰"), Context(), CancellationToken.None);
+        var card = Assert.IsType<TechnicalScreenCard>(result.Payload);
+        Assert.Equal(0, card.Total);
+        Assert.Equal(SemanticBillingCompletionStatus.InformationalReply, SemanticBillingCompletionStatus.For(result));
+
+        var unknownPlan = Plan([], clarifyRsi: false) with
+        {
+            ClarificationRequired = true,
+            ClarificationItems = [new ScannerClarificationItem("شاخص عجیب", "unknown", [])]
+        };
+        var unknown = new TechnicalScreenCapabilityExecutor(new TechnicalScreenQuery(reader), new NoFollowed(),
+            new FakeParser(unknownPlan), new FakeScanner(["الف"]));
+        var refused = await unknown.ExecuteAsync(Frame("سهم‌های با P/E زیر ۱۰ و RSI زیر ۳۰"), Context(), CancellationToken.None);
+        Assert.Equal(TechnicalScreenCapability.FundamentalNotUnderstoodReasonCode, refused.ReasonCode);
+        Assert.IsNotType<TechnicalScreenCard>(refused.Payload);
+    }
+
+    [Fact]
+    public void Combined_screen_holds_three_credits()
+    {
+        Assert.Equal(3m, TechnicalScreenBillingPolicy.RequiredCredits(Frame("سهم‌های با P/E زیر ۱۰ و RSI زیر ۳۰")));
+        Assert.Null(TechnicalScreenBillingPolicy.RequiredCredits(Frame("سهم‌های با RSI زیر ۳۰")));
+        Assert.Equal(3m, TechnicalScreenBillingPolicy.FixedCredits(TechnicalScreenBillingPolicy.CombinedAnsweredStatus));
+    }
+
+    private static ValidatedQueryFrame Frame(string message) =>
+        new(TechnicalScreenCapability.Code, 1, [], TechnicalScreenCapability.BuildInterpretation(message, 1));
+
+    private static QueryExecutionContext Context() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "test", "fa");
+
+    private static ScannerCondition Condition(string term, decimal threshold) =>
+        new(new ScannerMetricReference(term, new MetricCode("PE_RATIO"), new MetricVersion("v1"),
+                new CalculationPolicyVersion("PE_RATIO_v1"), FiscalPeriodType.TrailingTwelveMonths, null),
+            ConditionOperator.LessThan, threshold, FilterOrigin.Explicit);
+
+    private static ScannerQueryPlan Plan(IReadOnlyCollection<ScannerCondition> conditions, bool clarifyRsi = false) =>
+        new(Guid.NewGuid(), "q", "fa", conditions, [], clarifyRsi, null,
+            clarifyRsi ? [new ScannerClarificationItem("RSI", "unknown", [])] : [], [], DateTimeOffset.UtcNow, "v1");
+
+    private sealed class FakeParser(ScannerQueryPlan plan) : IScannerQueryParser
+    {
+        public Task<ScannerParseResult> ParseAsync(ScannerParseRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(new ScannerParseResult(plan, Succeeded: true));
+    }
+
+    private sealed class FakeScanner(IReadOnlyList<string> symbols) : IScannerExecutionService
+    {
+        public Task<ScannerTableResult> ExecuteAsync(ScannerExecutionRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(new ScannerTableResult(request.Plan.PlanId, [],
+                symbols.Select(symbol => new ScannerTableRow(symbol, null, new Dictionary<string, ScannerTableCell>(), 1, [])).ToList(),
+                new ScannerExecutionFacts(DateTimeOffset.UtcNow, TimeSpan.Zero, symbols.Count, symbols.Count, false), []));
+    }
+
+    private sealed class NoFollowed : IGetMyFollowedSymbolsUseCase
+    {
+        public Task<IReadOnlyCollection<FollowedSymbolDto>> ExecuteAsync(GetMyFollowedSymbolsQuery query, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<FollowedSymbolDto>>([]);
+    }
 
     private static TechnicalSignal Cross(long code, DateOnly on, bool failed = false) =>
         new(code, TechnicalTimeframe.Daily, PriceBasis.Close, MaCrossCondition.GoldenCross, CrossDirection.Up, on, failed ? null : on, failed, 0.5);

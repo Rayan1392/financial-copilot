@@ -70,6 +70,7 @@ import {
   opsTabsTrigger,
 } from "./data-ops-ui";
 import { ImeSalesPreviewTab } from "./ime-sales-preview-tab";
+import { ImeProductPricesTab } from "./ime-product-prices-tab";
 
 // Feature 205 Slice A (FR-13, FR-14): «بورس کالا» — IME physical trades. Tab «تولیدکنندگان» maps each IME producer to
 // a company row by hand (suggestions are only hints); tab «پوشش داده» shows what was read, the schedule and the
@@ -103,6 +104,9 @@ export function ImeDataPage() {
           <TabsTrigger value="preview" className={opsTabsTrigger}>
             پیش‌نمایش فروش
           </TabsTrigger>
+          <TabsTrigger value="prices" className={opsTabsTrigger}>
+            قیمت محصولات
+          </TabsTrigger>
           <TabsTrigger value="coverage" className={opsTabsTrigger}>
             پوشش داده
           </TabsTrigger>
@@ -115,6 +119,9 @@ export function ImeDataPage() {
         </TabsContent>
         <TabsContent value="preview" className="mt-4">
           <ImeSalesPreviewTab />
+        </TabsContent>
+        <TabsContent value="prices" className="mt-4">
+          <ImeProductPricesTab />
         </TabsContent>
         <TabsContent value="coverage" className="mt-4">
           <CoverageTab />

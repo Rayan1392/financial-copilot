@@ -128,16 +128,30 @@ public sealed class EfMarketDataReader(
         CancellationToken cancellationToken)
     {
         Prepare();
-        var query = from bar in dbContext.AdjustedDailyBars.AsNoTracking()
-                    join generation in dbContext.AdjustedBarGenerations.AsNoTracking()
-                        on new { bar.InsCode, bar.Generation } equals new { generation.InsCode, generation.Generation }
-                    where generation.SupersededAt == null && bar.TradingDate >= @from && bar.TradingDate <= to
-                    select new { bar.InsCode, bar.TradingDate, bar.Factor };
+        // Two steps: the current generation of each instrument first (one row each), then only that generation's bars
+        // through the (InsCode, Generation, TradingDate) index. Joining the tables let PostgreSQL read the bars of every
+        // generation (each rebuild keeps the old one), which made a 60-day adjusted screen pass the time limit on prod.
+        var generations = dbContext.AdjustedBarGenerations.AsNoTracking().Where(row => row.SupersededAt == null);
         if (insCodes is not null)
-            query = query.Where(row => insCodes.Contains(row.InsCode));
-        var rows = await query.ToListAsync(cancellationToken);
+            generations = generations.Where(row => insCodes.Contains(row.InsCode));
+        var current = await generations.Select(row => new { row.InsCode, row.Generation }).ToListAsync(cancellationToken);
+        if (current.Count == 0)
+            return [];
+
+        var codes = current.Select(row => row.InsCode).ToArray();
+        var numbers = current.Select(row => row.Generation).ToArray();
+        var rows = await dbContext.Database.SqlQuery<FactorRow>($"""
+                SELECT bar."InsCode", bar."TradingDate", bar."Factor"
+                FROM unnest({codes}, {numbers}) AS current_generation("InsCode", "Generation")
+                JOIN "AdjustedDailyBars" AS bar
+                  ON bar."InsCode" = current_generation."InsCode" AND bar."Generation" = current_generation."Generation"
+                WHERE bar."TradingDate" >= {from} AND bar."TradingDate" <= {to}
+                """)
+            .ToListAsync(cancellationToken);
         return rows.Select(row => new AdjustmentFactorMark(row.InsCode, row.TradingDate, row.Factor)).ToArray();
     }
+
+    private sealed record FactorRow(long InsCode, DateOnly TradingDate, decimal Factor);
 
     public async Task<IReadOnlyList<PriceAdjustmentMark>> GetAdjustmentsAsync(
         DateOnly from,

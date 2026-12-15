@@ -136,21 +136,24 @@ describe("FR-10 monthly-answer row", () => {
   });
 
   it("is mapped from monthlyActivityTrendResult.imePreview", () => {
-    const block = mapAssistantBlock({
-      message: "x",
-      monthlyActivityTrendResult: {
-        companySymbol: "فولاد",
-        latestReportYear: 1405,
-        latestReportMonth: 8,
-        unitLabelFa: "میلیون ریال",
-        chartPoints: [],
-        insights: [],
-        missingDataPoints: [],
-        sourceProviderName: "Codal",
-        calculatedAtUtc: "2026-12-14T00:00:00Z",
-        imePreview: rowJson,
-      },
-    } as never);
+    const block = mapAssistantBlock(
+      {
+        message: "x",
+        monthlyActivityTrendResult: {
+          companySymbol: "فولاد",
+          latestReportYear: 1405,
+          latestReportMonth: 8,
+          unitLabelFa: "میلیون ریال",
+          chartPoints: [],
+          insights: [],
+          missingDataPoints: [],
+          sourceProviderName: "Codal",
+          calculatedAtUtc: "2026-12-14T00:00:00Z",
+          imePreview: rowJson,
+        },
+      } as never,
+      "x",
+    );
     expect(block.imeMonthlyPreview?.textFa).toBe(rowJson.textFa);
   });
 });

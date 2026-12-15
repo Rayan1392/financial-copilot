@@ -10,6 +10,16 @@
 
 ## [Unreleased]
 
+## [1.113.0] - 2026-12-15
+
+### Added
+
+- بخش مدیریت: در صفحهٔ «داده‌های بورس کالا» تب تازهٔ «قیمت محصولات» قیمت هر محصول یک شرکت در بورس کالا (مثلاً گندلهٔ کگهر) را به تومان بر تن نشان می‌دهد: نمودار روزانه و جدول ماهانه با قیمت پایه، درصد رقابت و نسبت تقاضا به عرضه، جدا برای معاملات نقدی، نسیه، سلف و صادراتی.
+
+### Fixed
+
+- غربال بازار با قیمت تعدیل‌شده در بازه‌های طولانی سریع‌تر شد و دیگر به محدودیت زمانی نمی‌خورد.
+
 ## [1.112.0] - 2026-12-15
 
 ### Added
@@ -1493,7 +1503,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.112.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.113.0...develop
+[1.113.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.112.0...v1.113.0
 [1.112.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.111.0...v1.112.0
 [1.111.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.110.0...v1.111.0
 [1.110.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.109.0...v1.110.0

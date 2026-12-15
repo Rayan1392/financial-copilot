@@ -280,7 +280,12 @@ public sealed class ProtectivePutHedgeUseCase(
 
         // Version 2 (change investor-centric-hedge-answer): the investor view decides the expiry opened first (OQ-429);
         // with no effective or limited expiry the engine's open expiry stays the one the details show.
-        var insight = new OptionHedgeInsightMapper(plan, costs, effectiveness, rows, mapper.Outcomes).Map(emptiness);
+        // Change «hedge-cost-and-wording» D2: the same 90-day volatility and rate as the scenario estimate; reference only.
+        var hv90 = context.HistoricalVolatility.FirstOrDefault(estimate => estimate.WindowReturns == 90)?.AnnualizedVolatility;
+        var market = hv90 is > 0 and <= 10 && context.RiskFreeAnnualRate is { } annualRate && annualRate > -1 && annualRate <= 10
+            ? new HedgeMarketReference((decimal)hv90.Value, annualRate)
+            : null;
+        var insight = new OptionHedgeInsightMapper(plan, costs, effectiveness, rows, mapper.Outcomes, market).Map(emptiness);
         var openExpiry = insight.DisplayExpiry ?? plan.OpenExpiry;
         var expiries = plan.Expiries.Select(expiry =>
         {

@@ -70,6 +70,17 @@ export interface OptionHedgePlanView {
   reasons?: OptionHedgeShortfallView[] | null;
   /** Change «hedge-answer-clarity» D4: cash today against the loss if unchanged (absent in older answers). */
   cashBreakdown?: OptionHedgeCashBreakdownView | null;
+  /**
+   * Change «hedge-cost-and-wording» (absent in older answers): `verdict` judges protection only and `costLevel` the price
+   * (G3); the puts' asks ÷ their reference value at the 90-day volatility; the upward breakeven of shares + puts at
+   * expiry; and whether the exercise floor locks the price until expiry.
+   */
+  costLevel?: "reasonable" | "high" | string | null;
+  fairPremiumRatio?: number | null;
+  historicalVolatility?: number | null;
+  upsideBreakevenRial?: number | null;
+  upsideBreakevenRise?: number | null;
+  priceLocked?: boolean | null;
 }
 
 export interface OptionHedgeCashBreakdownView {
@@ -153,8 +164,22 @@ export const HEDGE_INSIGHT = {
   holdingAcquisitionCost: "داشته: {0} به بهای خرید",
   entryPrice: "قیمت خرید {0}",
   bookTime: "دفتر سفارش {0}",
-  verdictEffective: "پوشش مؤثر هست، تا سررسید {0} ({1} روز)",
-  verdictLimited: "پوشش محدود است، تا سررسید {0} ({1} روز)",
+  // Change «hedge-cost-and-wording» D1 (OQ-539): the verdict judges protection; the cost has its own line.
+  verdictEffective: "قدرت پوشش: مؤثر، تا سررسید {0} ({1} روز)",
+  verdictLimited: "قدرت پوشش: محدود، تا سررسید {0} ({1} روز)",
+  // Answers saved before the change: one combined verdict.
+  verdictEffectiveSaved: "پوشش مؤثر هست، تا سررسید {0} ({1} روز)",
+  verdictLimitedSaved: "پوشش محدود است، تا سررسید {0} ({1} روز)",
+  costHigh: "هزینهٔ پوشش: بالا (معادل سالانه {0}، آستانه {1}).",
+  costReasonable: "هزینهٔ پوشش: معقول (معادل سالانه {0}، آستانه {1}).",
+  // D2 (OQ-540): reference value only, never a price to trade at.
+  fairAbove: "قیمت این اختیارها حدود {0} بالاتر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.",
+  fairBelow: "قیمت این اختیارها حدود {0} پایین‌تر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.",
+  fairNear: "قیمت این اختیارها نزدیک ارزش نظری با نوسان ۹۰روزهٔ {0} است.",
+  // D3 (OQ-541): the exercise floor is at or above today's price.
+  priceLocked:
+    "کف این ترکیب نزدیک یا بالای قیمت امروز است: تا سررسید زیان شما در هیچ ریزشی از {0} بیشتر نمی‌شود و سود فقط بالای قیمت {1} ({2}) شروع می‌شود؛ عملاً قیمت را تا {3} قفل کرده‌اید.",
+  upsideBreakeven: "داشته و اختیارها با هم در سررسید از قیمت {0} ({1}) به بعد سود می‌دهند.",
   verdictNotEffectiveHere: "پوشش مؤثری تا سررسید {0} ({1} روز) نیست",
   verdictNone: "در شرایط فعلی پوشش مؤثری برای {0} نیست",
   reasons: "دلیل",
@@ -171,7 +196,8 @@ export const HEDGE_INSIGHT = {
   maxLossPartialNote: "با قیمت صفر برای سهام بی‌پوشش",
   floorNote: "{0} زیر قیمت امروز",
   costIfUnchanged: "زیان اگر قیمت ثابت بماند",
-  costNote: "{0} ارزش، سالانه {1}",
+  costNote: "{0} ارزش، معادل سالانه {1}",
+  annualNote: "معادل سالانه: اگر همین پوشش با همین قیمت تمدید شود.",
   cash: "پول لازم امروز",
   cashNote: "پرداخت امروز با کارمزد",
   coverage: "سهام تحت پوشش",
@@ -186,7 +212,9 @@ export const HEDGE_INSIGHT = {
   reductionCell: "{0} کاهش",
   increaseCell: "{0} افزایش زیان",
   noChangeCell: "بدون تغییر",
-  breakeven: "پوشش از ریزش بیش از {0} به بعد سود می‌دهد.",
+  // D4: the puts pay back their cost below this drop; the position itself may still be at a loss.
+  breakeven:
+    "اگر قیمت تا سررسید بیش از {0} پایین بیاید، زیان شما با پوشش کمتر از حالت بدون پوشش است.",
   noBreakeven: "در بازهٔ ریزش‌های بالا، پوشش هزینه‌اش را برنمی‌گرداند.",
   payoffTitle: "سود و زیان در سررسید",
   payoffAxisX: "قیمت سهم در سررسید (ریال)",
@@ -218,11 +246,11 @@ export const HEDGE_INSIGHT = {
   noProfit: "قیمت امروز از قیمت خرید بیشتر نیست؛ سودی برای حفظ نیست.",
   expiriesTitle: "سررسیدها",
   displayReasonEffective:
-    "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر است.",
+    "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر و هزینه‌اش معقول است.",
   displayReasonLimited:
     "این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم {0} روز مانده است که پوشش آن مؤثر یا محدود است.",
   displayReasonNearestEffective:
-    "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر است.",
+    "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر و هزینه‌اش معقول است.",
   displayReasonNearestLimited:
     "این سررسید نشان داده شده چون نزدیک‌ترین سررسیدی است که پوشش آن مؤثر یا محدود است.",
   displayReasonTarget:
@@ -273,7 +301,7 @@ export const HEDGE_INSIGHT = {
   thresholdsTitle: "معیارهای اثربخشی",
   thresholdCoverage: "سهام تحت پوشش دست‌کم {0}",
   thresholdFloor: "کف قیمت مؤثر دست‌کم {0} قیمت امروز",
-  thresholdCost: "هزینهٔ سالانه حداکثر {0} ارزش",
+  thresholdCost: "هزینهٔ پوشش «معقول»: معادل سالانه حداکثر {0} ارزش (جدا از قدرت پوشش)",
   thresholdStress: "کاهش زیان در ریزش {0} دست‌کم {1} (محدود: دست‌کم {2})",
   thresholdSpread: "هشدار فاصلهٔ خرید و فروش بیش از {0}",
   worstCaseTitle: "بدترین حالت این پوشش (قیمت صفر برای سهام بی‌پوشش)",
@@ -307,14 +335,14 @@ export function unitText(text: string, underlyingClass: string | null | undefine
 export const HEDGE_SHORTFALL: Record<string, string> = {
   illiquid: "با دفتر سفارش فعلی فقط {0} سهام پوشش‌پذیر است (آستانه {1})",
   far_strike: "کف قیمت مؤثر {0} زیر قیمت امروز است (آستانه {1})",
-  expensive: "هزینهٔ سالانهٔ پوشش {0} ارزش سهم است (آستانه {1})",
+  expensive: "هزینهٔ پوشش معادل سالانه {0} ارزش سهم است (آستانه {1})",
   weak_effect: "در ریزش {2} فقط {0} از زیان کم می‌شود (آستانه {1})",
 };
 
 export const HEDGE_SHORTFALL_TAG: Record<string, string> = {
   illiquid: "دفتر کم‌عمق",
   far_strike: "اعمال دور",
-  expensive: "هزینهٔ سالانه {0}",
+  expensive: "معادل سالانه {0}",
   weak_effect: "اثر کم",
 };
 
@@ -678,3 +706,35 @@ export const HEDGE_INSIGHT_ALL_TEXT: readonly string[] = [
   ...Object.values(HEDGE_SHORTFALL),
   ...Object.values(HEDGE_SHORTFALL_TAG),
 ];
+
+/** Change «hedge-cost-and-wording» D2: within this distance from the reference value the price reads «نزدیک». */
+export const HEDGE_FAIR_BAND = 0.05;
+
+/** D1: the cost line of a plan, or null for an answer saved before the change. */
+export function costLineText(
+  plan: OptionHedgePlanView,
+  policy: OptionHedgePolicyView,
+): string | null {
+  if (!plan.costLevel) return null;
+  return fillWording(
+    plan.costLevel === "high" ? HEDGE_INSIGHT.costHigh : HEDGE_INSIGHT.costReasonable,
+    formatPercentShort(plan.annualCostRatio),
+    formatPercentShort(policy.maximumAnnualCost),
+  );
+}
+
+/** D2: the fair-price sentence, or null without a ratio (same rule as the server's text answer). */
+export function fairLineText(plan: OptionHedgePlanView): string | null {
+  const ratio = plan.fairPremiumRatio;
+  const volatility = plan.historicalVolatility;
+  if (ratio == null || volatility == null) return null;
+  const gap = ratio - 1;
+  if (Math.abs(gap) <= HEDGE_FAIR_BAND + 1e-9) {
+    return fillWording(HEDGE_INSIGHT.fairNear, formatPercentShort(volatility));
+  }
+  return fillWording(
+    gap > 0 ? HEDGE_INSIGHT.fairAbove : HEDGE_INSIGHT.fairBelow,
+    formatPercentShort(Math.abs(gap)),
+    formatPercentShort(volatility),
+  );
+}

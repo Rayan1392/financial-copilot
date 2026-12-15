@@ -209,6 +209,11 @@ public sealed class ConversationDialogueGate(
         bool requireResolvedCompany = false)
     {
         var scope = new ConversationTaskStateScope(conversationId, request.TenantId, request.ActorId);
+        // Feature 199 change "index gauges": «تحلیل تکنیکال شاخص کل» before every company rule, which would read «کل»
+        // or an industry word («خودرو») as a share. Off (TechnicalAnalysis:IndexOverviewEnabled), nothing changes.
+        if ((requiredTargets is null || requiredTargets.Contains(TechnicalOverviewCapability.Code)) &&
+            await TryPrepareTechnicalIndexOverviewAsync(request, scope, cancellationToken) is { } indexOverview)
+            return indexOverview;
         // Feature 178: the company mentions the symbol catalog finds in the message, computed once per turn.
         var resolutionOptions = entityResolutionOptions ?? new CanonicalEntityResolutionOptions();
         var snapshot = isV2 && symbolCatalog is not null ? await symbolCatalog.GetSnapshotAsync(cancellationToken) : null;
@@ -1726,6 +1731,57 @@ public sealed class ConversationDialogueGate(
         return entity is EntityResolutionResult.Resolved resolved
             ? TechnicalOverviewCapability.BuildInterpretation(request.Message, resolved.Entity.DisplaySymbol, capabilityRegistry.Version)
             : null;
+    }
+
+    /// <summary>
+    /// Feature 199 change "index gauges" (task 4): a technical question about a market index («تحلیل تکنیکال شاخص کل»,
+    /// «وضعیت تکنیکال شاخص هم وزن», «تکنیکال شاخص خودرو») answers with the overview card of that index. The index name
+    /// travels in the symbol slot with no company entity; the executor reads it back with the same rule. Only while the
+    /// overview and <c>TechnicalAnalysis:IndexOverviewEnabled</c> are on, never during a pending question.
+    /// </summary>
+    private async Task<ConversationDialogueGateResult?> TryPrepareTechnicalIndexOverviewAsync(
+        AiQueryRequest request,
+        ConversationTaskStateScope scope,
+        CancellationToken cancellationToken)
+    {
+        if (!_scope.IsActive || capabilityRegistry is null || capabilityAvailability is null ||
+            request.Context?.InsightEventId is not null || !capabilityAvailability.TechnicalIndexOverviewEnabled ||
+            UnavailableTopicCatalog.Match(request.Message)?.ReasonCode != UnavailableTopicCatalog.TechnicalAnalysisReasonCode ||
+            TechnicalIndexIntentRules.Match(request.Message) is not { } index ||
+            !capabilityAvailability.EvaluateForV2(CapabilityExecutionRoutes.TechnicalOverview, TechnicalOverviewCapability.Code).IsAvailable)
+            return null;
+
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        if (active?.PendingAction is not null)
+            return null;
+
+        var interpretation = TechnicalOverviewCapability.BuildInterpretation(request.Message, index.Text, capabilityRegistry.Version);
+        eventSink?.Record(new SemanticDialogueEvent(
+            SemanticEventName.InterpretationCompleted,
+            request.CorrelationId,
+            TechnicalOverviewCapability.Code,
+            interpretation.RegistryVersion,
+            "technical-index-overview",
+            request.ExternalUserId?.StartsWith("telegram:", StringComparison.Ordinal) == true ? "telegram" : "web-ai",
+            timeProvider.GetUtcNow()));
+        var frame = new ValidatedQueryFrame(
+            TechnicalOverviewCapability.Code,
+            interpretation.RegistryVersion,
+            [new ResolvedQuerySlot(QuerySlotType.CompanyOrSymbol, index.Text, QueryValueProvenance.UserExplicit, 1m,
+                QuerySlotValidationState.Valid, TechnicalOverviewCapability.Code)],
+            interpretation,
+            TechnicalOverviewCapability.Code,
+            interpretation.Confidence);
+        return new ConversationDialogueGateResult(
+            request with
+            {
+                OriginalUserMessage = request.OriginalUserMessage ?? request.Message,
+                SemanticFrame = frame,
+                SemanticShadowFrame = null,
+                SemanticRoutingDisposition = "SemanticPrimary"
+            },
+            null,
+            []);
     }
 
     /// <summary>

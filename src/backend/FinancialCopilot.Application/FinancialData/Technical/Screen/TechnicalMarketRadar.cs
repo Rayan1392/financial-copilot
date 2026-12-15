@@ -15,8 +15,19 @@ public sealed record TechnicalRadarFamily(
     string Code, string TitleFa, string QuestionFa, int Count, double? AverageCount, string? AnomalyFa);
 
 /// <summary>Feature 199 phase 1 H: «رادار تکنیکال بازار», today's counts per phase-1 signal family. Free (OQ-478).</summary>
+/// <param name="TotalIndex">Change "index gauges": one line on the total index; null while the index switch is off.</param>
 public sealed record TechnicalRadarCard(
-    DateOnly AsOf, int Eligible, IReadOnlyList<TechnicalRadarFamily> Families, string Disclaimer);
+    DateOnly AsOf, int Eligible, IReadOnlyList<TechnicalRadarFamily> Families, string Disclaimer,
+    TechnicalRadarIndexLine? TotalIndex = null);
+
+/// <summary>Change "index gauges": the three gauge labels of the total index on its newest daily snapshot.</summary>
+/// <param name="Summary">StrongNegative … StrongPositive, null without enough votes; the same for the other two.</param>
+/// <param name="QuestionFa">The question that opens the index card.</param>
+public sealed record TechnicalRadarIndexLine(
+    string NameFa, DateOnly TradingDate, string? Summary, string? MovingAverages, string? Oscillators, string QuestionFa);
+
+/// <summary>Change "index gauges": whether the index card and the radar's index line are on.</summary>
+public sealed record TechnicalIndexOverviewSettings(bool Enabled);
 
 /// <summary>
 /// Feature 199 phase 1 H1 (minimal radar, <c>TechnicalMarketRadar</c>): counts of eligible instruments per signal family on
@@ -24,8 +35,11 @@ public sealed record TechnicalRadarCard(
 /// the previous <see cref="AnomalyWindow"/> market dates; a day at least twice that mean (and at least
 /// <see cref="AnomalyMinimum"/>) gets an anomaly note. Reads stored rows only.
 /// </summary>
-public sealed class TechnicalMarketRadarQuery(ITechnicalScreenReader reader)
+public sealed class TechnicalMarketRadarQuery(ITechnicalScreenReader reader, TechnicalIndexOverviewSettings? indexSettings = null)
 {
+    public const string TotalIndexNameFa = "شاخص کل";
+    public const string TotalIndexQuestionFa = "تحلیل تکنیکال شاخص کل";
+
     public const int AnomalyWindow = 20;
     public const int AnomalyMinimum = 10;
 
@@ -100,7 +114,19 @@ public sealed class TechnicalMarketRadarQuery(ITechnicalScreenReader reader)
             return new TechnicalRadarFamily(family.Code, family.TitleFa, family.QuestionFa, count, average, anomaly);
         }).ToList();
 
-        return new TechnicalRadarCard(asOf, eligible.Count, families, Disclaimer);
+        var index = indexSettings?.Enabled == true ? await reader.TotalIndexSnapshotAsync(cancellationToken) : null;
+        return new TechnicalRadarCard(asOf, eligible.Count, families, Disclaimer, index is null ? null : IndexLine(index));
+    }
+
+    /// <summary>Pure; public for tests.</summary>
+    public static TechnicalRadarIndexLine IndexLine(TechnicalScreenSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var rating = snapshot.Payload.Rating;
+        static string? Label(Domain.Financial.MarketPrices.Technical.Engine.GroupRating group) =>
+            group.ShowNeedle ? group.Label?.ToString() : null;
+        return new TechnicalRadarIndexLine(TotalIndexNameFa, snapshot.TradingDate, Label(rating.Summary), Label(rating.MovingAverages),
+            Label(rating.Oscillators), TotalIndexQuestionFa);
     }
 }
 
@@ -120,8 +146,20 @@ public static class TechnicalRadarTextComposer
                 text.Append("   ⚠️ ").AppendLine(anomaly);
         }
 
+        if (card.TotalIndex is { } index)
+        {
+            text.Append("• ").Append(index.NameFa).Append(": خلاصه ").Append(LabelFa(index.Summary))
+                .Append("، میانگین‌ها ").Append(LabelFa(index.MovingAverages))
+                .Append("، نوسان‌نماها ").Append(LabelFa(index.Oscillators));
+            if (index.TradingDate != card.AsOf)
+                text.Append(" (").Append(TechnicalFa.Date(index.TradingDate)).Append(')');
+            text.AppendLine();
+        }
+
         text.AppendLine().AppendLine("برای دیدن فهرست هر مورد، همان را بپرسید؛ مثلاً «" + card.Families[0].QuestionFa + "».");
         text.Append(card.Disclaimer);
         return text.ToString();
     }
+
+    private static string LabelFa(string? label) => label is null ? "نامشخص" : TechnicalFa.Label(label);
 }

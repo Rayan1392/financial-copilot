@@ -39,6 +39,100 @@ public sealed class EfCoreTechnicalInstrumentLookup(FinancialIngestionDbContext 
         return new TechnicalInstrumentRef(best.InstrumentCode, PersianLetters(best.Symbol), PersianLetters(best.Name));
     }
 
+    /// <summary>
+    /// Change "index gauges". Index codes are TSETMC market "ID" (ISIN prefix IRX); their symbols carry a trailing «6»
+    /// («شاخص كل6», «34-خودرو6»). A total index is taken by ISIN in the name's order, preferring a code with a current
+    /// snapshot. An industry index matches its name without the leading number and the «6»: an exact name wins; otherwise
+    /// every name that contains the typed words (test codes «تست…» are never offered).
+    /// </summary>
+    public async Task<IReadOnlyList<TechnicalInstrumentRef>> FindIndexAsync(TechnicalIndexName name, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var indices = (await dbContext.TradingInstruments.AsNoTracking()
+                .Where(row => row.MarketCode == IndexMarketCode || row.InstrumentIsin.StartsWith("IRX"))
+                .Select(row => new { row.InstrumentCode, row.InstrumentIsin, row.Symbol, row.IsActive, row.LastSynchronizedAt })
+                .ToListAsync(cancellationToken))
+            .Where(row => !IndexName(row.Symbol).Contains("تست", StringComparison.Ordinal))
+            .ToList();
+        if (indices.Count == 0)
+            return [];
+
+        var codes = indices.Select(row => row.InstrumentCode).Distinct().ToList();
+        var withSnapshot = (await dbContext.TechnicalDailySnapshots.AsNoTracking()
+                .Where(row => codes.Contains(row.InsCode) && row.SupersededAt == null && row.Timeframe == "Daily")
+                .Select(row => row.InsCode)
+                .Distinct()
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        if (name.IndustryText is null)
+        {
+            var best = indices
+                .Where(row => name.Isins.Contains(row.InstrumentIsin, StringComparer.Ordinal))
+                .OrderByDescending(row => withSnapshot.Contains(row.InstrumentCode))
+                .ThenBy(row => IndexOf(name.Isins, row.InstrumentIsin))
+                .ThenByDescending(row => row.IsActive)
+                .ThenByDescending(row => row.LastSynchronizedAt)
+                .FirstOrDefault();
+            return best is null ? [] : [new TechnicalInstrumentRef(best.InstrumentCode, name.DisplayFa, name.DisplayFa, IsIndex: true)];
+        }
+
+        var typed = Compact(name.IndustryText);
+        var industries = indices
+            .Where(row => !row.InstrumentIsin.StartsWith("IRX6XTPI", StringComparison.Ordinal) &&
+                          !row.InstrumentIsin.StartsWith("IRXYXTPI", StringComparison.Ordinal))
+            .GroupBy(row => IndexName(row.Symbol), StringComparer.Ordinal)
+            .Select(group => group
+                .OrderByDescending(row => withSnapshot.Contains(row.InstrumentCode))
+                .ThenByDescending(row => row.IsActive)
+                .ThenByDescending(row => row.LastSynchronizedAt)
+                .First())
+            .ToList();
+        var exact = industries.Where(row => Compact(IndexName(row.Symbol)) == typed).ToList();
+        var matches = exact.Count > 0
+            ? exact
+            : industries.Where(row => Compact(IndexName(row.Symbol)).Contains(typed, StringComparison.Ordinal)).ToList();
+        return matches
+            .OrderByDescending(row => withSnapshot.Contains(row.InstrumentCode))
+            .ThenBy(row => IndexName(row.Symbol), StringComparer.Ordinal)
+            .Take(MaxIndexCandidates)
+            .Select(row => new TechnicalInstrumentRef(row.InstrumentCode, IndexDisplay(row.Symbol), IndexDisplay(row.Symbol), IsIndex: true))
+            .ToList();
+    }
+
+    public const string IndexMarketCode = "ID";
+    public const int MaxIndexCandidates = 6;
+
+    /// <summary>«34-خودرو6» → «خودرو»; «شاخص كل6» → «شاخص کل».</summary>
+    internal static string IndexName(string symbol)
+    {
+        var text = PersianLetters(symbol).Trim();
+        if (text.EndsWith('6'))
+            text = text[..^1].TrimEnd();
+        var dash = text.IndexOf('-', StringComparison.Ordinal);
+        if (dash > 0 && text[..dash].Trim().All(char.IsAsciiDigit))
+            text = text[(dash + 1)..].Trim();
+        return text;
+    }
+
+    internal static string IndexDisplay(string symbol)
+    {
+        var name = IndexName(symbol);
+        return name.StartsWith("شاخص", StringComparison.Ordinal) ? name : "شاخص " + name;
+    }
+
+    /// <summary>Letters only, so «فلزات اساسي» and «فلزات‌اساسی» compare equal.</summary>
+    private static string Compact(string text) =>
+        new(PersianLetters(text).Where(char.IsLetter).ToArray());
+
+    private static int IndexOf(IReadOnlyList<string> isins, string isin)
+    {
+        for (var index = 0; index < isins.Count; index++)
+            if (string.Equals(isins[index], isin, StringComparison.Ordinal))
+                return index;
+        return int.MaxValue;
+    }
+
     internal static List<string> Spellings(string symbol) =>
         new[] { symbol, PersianLetters(symbol), ArabicLetters(symbol) }.Distinct(StringComparer.Ordinal).ToList();
 

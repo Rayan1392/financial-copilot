@@ -26,10 +26,26 @@ All switches are in the production `.env` (passed through `env_file`), then `doc
 | `TECHNICAL_OVERVIEW_ENABLED` → `TechnicalAnalysis__OverviewEnabled` | «تحلیل/وضعیت تکنیکال X», «پیوت X» → overview card (web) / picture (Telegram, Bale) | 1 |
 | `TECHNICAL_SCREENER_ENABLED` → `TechnicalAnalysis__ScreenerEnabled` | fixed screen phrasings in chat («سهم‌های با RSI زیر ۳۰», «تقاطع طلایی امروز», «بالای میانگین ۲۰۰ روزه», «نزدیک میانگین ۵۰»، «کراس MACD»، «تکنیکال مثبت قوی», «واچ‌لیست من», «روزانه و هفتگی») and the 12 `TA_*` ready filters of `/scanner` | 2 (an empty list is free); ready filters use the 094 tariff |
 | `TECHNICAL_RADAR_ENABLED` → `TechnicalAnalysis__RadarEnabled` | «رادار تکنیکال بازار»: counts per family, each tile asks its list | free |
+| `TECHNICAL_INDEX_OVERVIEW_ENABLED` → `TechnicalAnalysis__IndexOverviewEnabled` (needs the overview switch) | «تحلیل تکنیکال شاخص کل / هم وزن / فرابورس / قیمت», «تکنیکال شاخص خودرو» → the overview card of the index; the radar gets a total-index line | 1 (unknown or ambiguous name is free) |
 
 Order before turning them on: `TechnicalBars__Enabled=true` → `TechnicalSnapshots__Enabled=true` → one nightly run (or
 «اجرای اسنپ‌شات» on the admin sub-tab) → «اجرا با ۶۰ روز گذشته» once → check a few cards against TradingView (A7) →
 OQ-491 legal check → switches. CHANGELOG lines are added in the release after a switch goes on.
+
+## Market indices (change `changes/index-gauges`)
+
+- Bars: an index has no trade rows, so `EfCoreAdjustedBarInputs` builds its bars from `DailyIndexSnapshots` (one row
+  per day, the direct TSETMC row first): close = last = the index value, high/low as stored, open = the previous
+  value (TSETMC publishes no index open), volume 0, factor 1. The bar `DataVersion` carries `src:index-values`.
+  Every index bar has the zero-trade fact flag (no volume); the first bar has `MissingOhlc`.
+- Snapshots run with `hasVolume: false`: MFI, OBV, RVOL are not applicable and the card says so (note `index`).
+  Eligibility is the universe's (enough bars).
+- Names: «شاخص» is required. Nothing/«کل»/«بورس» = TEDPIX (`IRX6XTPI0006`); «هم وزن» = `IRX6XTPI0026`;
+  «فرابورس» = `IRX6XOCI0006`/`IRXZXOCI0006`; «قیمت» (± «هم وزن») = `IRXYXTPI0006`/`…0026`; anything else = an
+  industry index by name (symbol «34-خودرو6» → «خودرو»; exact name first, else every name containing the words, up
+  to 6, asked back). Test codes («تست…») never match.
+- Indices never enter a screen, a radar count, the `TA_*` scanner filters or crossing lists
+  (`EfCoreTechnicalScreenReader` drops market `ID` / ISIN `IRX…` codes). No live price line on an index card.
 
 ## Screen rules (slice F, own engine)
 

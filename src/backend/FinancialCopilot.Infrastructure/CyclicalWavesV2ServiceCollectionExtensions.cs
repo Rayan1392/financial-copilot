@@ -269,7 +269,9 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             // Feature 199 phase 1 H: «رادار تکنیکال بازار» (free counts); off by default.
             configuration.GetValue<bool>("TechnicalAnalysis:RadarEnabled"),
             // Feature 208 Slice B: «روند قیمت گندله کگهر در بورس کالا»; off by default (IME_PRODUCT_PRICE_ENABLED).
-            configuration.GetValue<bool>("ImeProductPrice:Enabled")));
+            configuration.GetValue<bool>("ImeProductPrice:Enabled"),
+            // Feature 199 change "index gauges": «تحلیل تکنیکال شاخص کل»; needs OverviewEnabled too; off by default.
+            configuration.GetValue<bool>("TechnicalAnalysis:IndexOverviewEnabled")));
         services.AddScoped<CyclicalWavesV2RelativeValuationInputReader>();
         services.AddOptions<ComprehensiveAnalysisPresentationOptions>()
             .BindConfiguration(ComprehensiveAnalysisPresentationOptions.SectionName)

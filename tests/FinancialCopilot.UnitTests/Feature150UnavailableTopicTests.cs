@@ -134,6 +134,28 @@ public sealed class Feature150UnavailableTopicTests
         Assert.Equal("کگل", Assert.Single(frame!.Slots).Value);
     }
 
+    /// <summary>Feature 199 change "index gauges": with the index switch on, «تحلیل تکنیکال شاخص کل» routes to the overview
+    /// card with the index name in the symbol slot (no company entity, no model call); off, it keeps today's route.</summary>
+    [Theory]
+    [InlineData("تحلیل تکنیکال شاخص کل", "شاخص کل")]
+    [InlineData("وضعیت تکنیکال شاخص خودرو", "شاخص خودرو")]
+    public async Task Gate_IndexTechnicalQuestion_RoutesToTheIndexCardOnlyWhenItsSwitchIsOn(string message, string slot)
+    {
+        var on = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty,
+            technicalOverviewEnabled: true, technicalIndexOverviewEnabled: true);
+        var off = new ChatCapabilityAvailability(FinancialDataChatProvider.NoavaranAmin, ChatCapabilitySourceMap.Empty, technicalOverviewEnabled: true);
+
+        var routed = await PrepareAsync(message, availability: on);
+        var kept = await PrepareAsync(message, availability: off);
+
+        var frame = routed.Result.Request.SemanticFrame;
+        Assert.Equal(TechnicalOverviewCapability.Code, frame?.CapabilityCode);
+        Assert.Equal(0, routed.Provider.Calls);
+        var value = Assert.Single(frame!.Slots);
+        Assert.Equal((slot, (CanonicalQueryEntity?)null), (value.Value, value.CanonicalEntity));
+        Assert.NotEqual(slot, kept.Result.Request.SemanticFrame?.Slots.FirstOrDefault()?.Value);
+    }
+
     /// <summary>Feature 199 phase 1 G2: with TechnicalAnalysis:ScreenerEnabled on, a fixed technical screen phrasing answers
     /// with the screen list without a model call; off, it keeps today's route.</summary>
     [Theory]

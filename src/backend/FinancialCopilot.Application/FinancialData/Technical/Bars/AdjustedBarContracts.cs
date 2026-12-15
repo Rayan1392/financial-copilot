@@ -18,7 +18,12 @@ public sealed record AdjustedBarInputs(
     IReadOnlyList<DateOnly> MarketTradingDays,
     IReadOnlySet<DateOnly> ShareCountChangedExDates,
     decimal? BaseVolume = null,
-    IReadOnlyList<PriceBandPeriod>? MarketBandPeriods = null);
+    IReadOnlyList<PriceBandPeriod>? MarketBandPeriods = null,
+    string? Source = null)
+{
+    /// <summary>Change "index gauges": bars built from stored index values (no open, no volume, factor 1).</summary>
+    public const string IndexValuesSource = "index-values";
+}
 
 /// <summary>The price-relevant part of a stored bar, compared to decide between appending and a new generation.</summary>
 public sealed record StoredBarKey(

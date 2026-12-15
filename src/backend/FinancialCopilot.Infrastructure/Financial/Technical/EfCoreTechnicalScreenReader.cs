@@ -58,6 +58,7 @@ public sealed class EfCoreTechnicalScreenReader(FinancialIngestionDbContext dbCo
         var list = dates.Take(MaxDates).ToList();
         var rows = await dbContext.TechnicalDailySnapshots.AsNoTracking()
             .Where(row => row.Timeframe == name && row.Basis == Basis && row.SupersededAt == null && list.Contains(row.TradingDate))
+            .Where(row => !IndexCodes().Contains(row.InsCode))
             .Select(row => new { row.InsCode, row.TradingDate, row.Eligible, row.HaltMarketDays, row.PayloadJson })
             .ToListAsync(cancellationToken);
         var result = new List<TechnicalScreenSnapshot>(rows.Count);
@@ -79,6 +80,7 @@ public sealed class EfCoreTechnicalScreenReader(FinancialIngestionDbContext dbCo
         var types = signalTypes.ToList();
         var rows = await dbContext.TechnicalSignals.AsNoTracking()
             .Where(row => row.OccurredOn >= since && types.Contains(row.SignalType) && row.SupersededAt == null && row.Basis == Basis)
+            .Where(row => !IndexCodes().Contains(row.InsCode))
             .ToListAsync(cancellationToken);
         return rows.Select(row => new TechnicalSignal(
                 row.InsCode,
@@ -106,6 +108,36 @@ public sealed class EfCoreTechnicalScreenReader(FinancialIngestionDbContext dbCo
                 group => group.Key,
                 group => new TechnicalInstrumentRef(group.Key, PersianLetters(group.First().Symbol), PersianLetters(group.First().Name)));
     }
+
+    /// <summary>The total index (TEDPIX) by ISIN; the change "index gauges" radar line.</summary>
+    public const string TotalIndexIsin = "IRX6XTPI0006";
+
+    public async Task<TechnicalScreenSnapshot?> TotalIndexSnapshotAsync(CancellationToken cancellationToken)
+    {
+        const string daily = nameof(TechnicalTimeframe.Daily);
+        var codes = dbContext.TradingInstruments.AsNoTracking()
+            .Where(row => row.InstrumentIsin == TotalIndexIsin)
+            .Select(row => row.InstrumentCode);
+        var rows = await dbContext.TechnicalDailySnapshots.AsNoTracking()
+            .Where(row => codes.Contains(row.InsCode) && row.Timeframe == daily && row.Basis == Basis && row.SupersededAt == null)
+            .OrderByDescending(row => row.TradingDate)
+            .Select(row => new { row.InsCode, row.TradingDate, row.Eligible, row.HaltMarketDays, row.PayloadJson })
+            .Take(3)
+            .ToListAsync(cancellationToken);
+        foreach (var row in rows)
+            if (TechnicalSnapshotPayload.TryParse(row.PayloadJson) is { } payload)
+                return new TechnicalScreenSnapshot(row.InsCode, row.TradingDate, TechnicalTimeframe.Daily, row.Eligible, row.HaltMarketDays, payload);
+        return null;
+    }
+
+    /// <summary>
+    /// Change "index gauges": index codes (TSETMC market "ID", ISIN prefix IRX). Their snapshots exist for the index card
+    /// and the radar line only; they never enter a screen, a radar count or the scanner.
+    /// </summary>
+    private IQueryable<long> IndexCodes() =>
+        dbContext.TradingInstruments.AsNoTracking()
+            .Where(row => row.MarketCode == EfCoreTechnicalInstrumentLookup.IndexMarketCode || row.InstrumentIsin.StartsWith("IRX"))
+            .Select(row => row.InstrumentCode);
 
     private static string PersianLetters(string text) => text.Replace('ي', 'ی').Replace('ك', 'ک');
 }

@@ -110,5 +110,25 @@ describe("technical radar card", () => {
     expect(screen.getByText(/بیش از دو برابر/)).toBeTruthy();
     fireEvent.click(screen.getByText("RSI زیر ۳۰"));
     expect(onAsk).toHaveBeenCalledWith("سهم‌های با RSI زیر ۳۰");
+    expect(screen.queryByText(/شاخص کل:/)).toBeNull();
+  });
+
+  it("shows the total index line when the server sends it; a tap opens the index card", () => {
+    const withIndex = {
+      ...radar,
+      totalIndex: {
+        nameFa: "شاخص کل",
+        tradingDate: "2026-12-14",
+        summary: "Positive",
+        movingAverages: "StrongPositive",
+        oscillators: null,
+        questionFa: "تحلیل تکنیکال شاخص کل",
+      },
+    };
+    const onAsk = vi.fn();
+    render(<TechnicalRadarCard data={parseTechnicalRadarCard(withIndex)!} onAsk={onAsk} />);
+    expect(screen.getByText(/خلاصه مثبت، میانگین‌ها\s+مثبت قوی، نوسان‌نماها نامشخص/)).toBeTruthy();
+    fireEvent.click(screen.getByText("شاخص کل:"));
+    expect(onAsk).toHaveBeenCalledWith("تحلیل تکنیکال شاخص کل");
   });
 });

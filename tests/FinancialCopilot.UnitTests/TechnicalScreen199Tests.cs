@@ -169,7 +169,8 @@ public sealed class TechnicalScreen199Tests
     [InlineData("RSI فولاد چنده؟")]
     [InlineData("سهم‌های با RSI")]
     [InlineData("سهم‌های بالای میانگین ۷ روزه")]
-    [InlineData("سهم‌های با P/E زیر ۵")]
+    // «سهم‌های با P/E زیر ۵» is a valuation list since 2026-12-15 (owner); see Pe_alone_lists_the_shares_from_the_valuation_gauges.
+    [InlineData("سهم‌های با P/E فولاد")]
     public void Vague_or_single_symbol_questions_keep_their_route(string message) =>
         Assert.Null(TechnicalScreenIntentRules.TryMatch(message));
 
@@ -415,6 +416,40 @@ public sealed class TechnicalScreen199Tests
         Assert.Equal(["الف"], card.Rows.Select(row => row.Symbol)); // a negative P/E (loss) never passes «زیر ۸»
         Assert.Equal(["P/E کمتر از ۸"], card.FundamentalConditions);
         Assert.Equal(0, scanner.Calls);
+    }
+
+    [Fact]
+    public async Task Pe_alone_lists_the_shares_from_the_valuation_gauges()
+    {
+        var ask = TechnicalScreenIntentRules.TryMatch("سهم‌های با P/E زیر ۸")!;
+        Assert.True(ask.IsValuationOnly);
+        Assert.Equal(("PE_TTM", true, 8m), (ask.Ratios![0].Metric, ask.Ratios[0].Below, ask.Ratios[0].Level));
+        Assert.True(TechnicalScreenIntentRules.TryMatch("سهم‌های با پی‌اس بالای ۲")!.IsValuationOnly);
+        // Another fundamental word goes to the general scanner, as before.
+        Assert.Null(TechnicalScreenIntentRules.TryMatch("سهم‌های با P/E زیر ۸ و رشد فروش بالای ۳۰ درصد"));
+        Assert.Null(TechnicalScreenIntentRules.TryMatch("P/E فولاد"));
+
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, summary: 0.2);
+        reader.Add(2, "ب", D0);
+        reader.Add(3, "پ", D0);
+        var executor = new TechnicalScreenCapabilityExecutor(new TechnicalScreenQuery(reader), new NoFollowed(),
+            valuationRatios: new FakeGauges(Gauge("الف", pe: 6.24m), Gauge("ب", pe: 12m), Gauge("پ", pe: -3m)));
+
+        var result = await executor.ExecuteAsync(Frame("سهم‌های با P/E زیر ۸"), Context(), CancellationToken.None);
+
+        var card = Assert.IsType<TechnicalScreenCard>(result.Payload);
+        Assert.Equal("فیلتر ارزش‌گذاری بازار", card.TitleFa);
+        var row = Assert.Single(card.Rows);
+        Assert.Equal(("الف", "P/E ۶٫۲"), (row.Symbol, row.Explanations[0]));
+        Assert.Equal(["P/E کمتر از ۸"], card.FundamentalConditions);
+        Assert.Empty(card.Conditions);
+        Assert.Equal(TechnicalScreenBillingPolicy.AnsweredStatus, SemanticBillingCompletionStatus.For(result));
+        Assert.Contains("شرط‌ها: P/E کمتر از ۸", TechnicalScreenTextComposer.Compose(card));
+
+        var none = await executor.ExecuteAsync(Frame("سهم‌های با P/E زیر ۲"), Context(), CancellationToken.None);
+        Assert.Equal(0, Assert.IsType<TechnicalScreenCard>(none.Payload).Total);
+        Assert.Equal(SemanticBillingCompletionStatus.InformationalReply, SemanticBillingCompletionStatus.For(none));
     }
 
     [Fact]

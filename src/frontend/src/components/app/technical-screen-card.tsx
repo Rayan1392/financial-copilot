@@ -44,7 +44,9 @@ export function TechnicalScreenCard({
             className="flex flex-wrap items-center gap-1"
             data-testid="technical-screen-fundamental"
           >
-            <span className="text-xs text-muted-foreground">بنیادی:</span>
+            {data.conditions.length > 0 && (
+              <span className="text-xs text-muted-foreground">بنیادی:</span>
+            )}
             {data.fundamentalConditions.map((condition) => (
               <span key={condition} className="rounded-full bg-emerald/10 px-2 py-0.5 text-xs">
                 {condition}

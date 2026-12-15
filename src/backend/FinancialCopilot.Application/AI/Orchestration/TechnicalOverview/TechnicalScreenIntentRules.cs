@@ -7,7 +7,21 @@ using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
 namespace FinancialCopilot.Application.AI.Orchestration;
 
 /// <summary>What a technical screen question asks: its conditions and whether it is limited to the user's watchlist.</summary>
-public sealed record TechnicalScreenAsk(IReadOnlyList<TechnicalScreenCondition> Conditions, bool Watchlist);
+public sealed record TechnicalScreenAsk(
+    IReadOnlyList<TechnicalScreenCondition> Conditions,
+    bool Watchlist,
+    IReadOnlyList<ValuationRatioCondition>? Ratios = null)
+{
+    /// <summary>A list by P/E or P/S alone: no technical condition (owner 2026-12-15).</summary>
+    public bool IsValuationOnly => Conditions.Count == 0 && Ratios is { Count: > 0 };
+}
+
+/// <summary>«P/E زیر ۸», «P/S بالای ۲»: one ratio read from the stored valuation gauges.</summary>
+/// <param name="Metric">"PE_TTM" or "PS_TTM" (the scanner's codes).</param>
+public sealed record ValuationRatioCondition(string Metric, bool Below, decimal Level)
+{
+    public string TitleFa => $"{(Metric == "PE_TTM" ? "P/E" : "P/S")} {(Below ? "کمتر از" : "بیشتر از")} {TechnicalScreenIntentRules.PersianNumber(Level)}";
+}
 
 /// <summary>
 /// Feature 199 phase 1 G2: the fixed phrasings of a technical screen («سهم‌هایی که RSI زیر ۳۰ دارند», «نمادهای با تکنیکال
@@ -125,11 +139,47 @@ public static class TechnicalScreenIntentRules
         if (Rating(text) is { } rating)
             Add(conditions, timeframes, frame => rating with { Timeframe = frame });
 
-        if (conditions.Count == 0 || conditions.Count > TechnicalScreenQuery.MaxConditions)
+        if (conditions.Count == 0)
+            return ValuationOnly(text, WatchlistWords.Any(text.Contains));
+        if (conditions.Count > TechnicalScreenQuery.MaxConditions)
             return null;
         var ask = new TechnicalScreenAsk(conditions, WatchlistWords.Any(text.Contains));
         return TechnicalScreenQuery.Validate(new TechnicalScreenRequest(ask.Conditions)) is null ? ask : null;
     }
+
+    private static readonly Regex RatioPattern = new(
+        @"(?<![a-z])(p\s*/?\s*e|p\s*/?\s*s|پی[\s\0]*ای|پی[\s\0]*اس)(?![a-z])\s*(?:سهم\s*)?(زیر|کمتر از|کمتر|پایین|پایینتر از|بالای|بیشتر از|بیشتر|بالاتر از|<|>)\s*(\d{1,4}(?:\.\d+)?)",
+        RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>
+    /// «سهم‌های با P/E زیر ۸» (and P/S): a list by valuation ratios alone. Null when anything else fundamental is left after
+    /// the ratios, so «P/E زیر ۸ و رشد فروش …» still goes to the general scanner.
+    /// </summary>
+    private static TechnicalScreenAsk? ValuationOnly(string text, bool watchlist)
+    {
+        var ratios = new List<ValuationRatioCondition>();
+        var rest = text;
+        foreach (Match match in RatioPattern.Matches(text))
+        {
+            var word = new string(match.Groups[1].Value.Where(character => !char.IsWhiteSpace(character) && character is not '/' and not '\0').ToArray());
+            var metric = word is "pe" or "پیای" ? "PE_TTM" : "PS_TTM";
+            var below = match.Groups[2].Value is "زیر" or "کمتر از" or "کمتر" or "پایین" or "پایینتر از" or "<";
+            ratios.Add(new ValuationRatioCondition(metric, below, decimal.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture)));
+            rest = rest.Replace(match.Value, " ");
+        }
+
+        if (ratios.Count is 0 or > 4 || FundamentalPattern.IsMatch(rest))
+            return null;
+        return new TechnicalScreenAsk([], watchlist, ratios);
+    }
+
+    public static string PersianNumber(decimal value) =>
+        string.Concat(value.ToString("0.##", CultureInfo.InvariantCulture).Select(character => character switch
+        {
+            >= '0' and <= '9' => (char)('۰' + (character - '0')),
+            '.' => '٫',
+            _ => character
+        }));
 
     private static void Add(
         List<TechnicalScreenCondition> conditions, IReadOnlyList<TechnicalTimeframe> timeframes,

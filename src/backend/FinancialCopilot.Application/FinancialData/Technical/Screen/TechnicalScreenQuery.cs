@@ -65,11 +65,16 @@ public interface ITechnicalScreenReader
 
 /// <param name="Symbols">Optional scope (e.g. «واچ‌لیست من», 033): only these symbols; Persian or Arabic letters.</param>
 /// <param name="Take">Rows returned (1..100); <see cref="TechnicalScreenResult.Total"/> counts all matches.</param>
+/// <param name="SymbolNotes">
+/// Optional first explanation line per symbol (Persian letters), e.g. «P/E ۶٫۲» from a valuation filter. With a scope
+/// and no condition, the list is the scope's eligible symbols (a P/E-only list, owner 2026-12-15).
+/// </param>
 public sealed record TechnicalScreenRequest(
     IReadOnlyList<TechnicalScreenCondition> Conditions,
     IReadOnlyCollection<string>? Symbols = null,
     int Take = 30,
-    int Skip = 0);
+    int Skip = 0,
+    IReadOnlyDictionary<string, string>? SymbolNotes = null);
 
 public enum TechnicalScreenStatus
 {
@@ -118,8 +123,8 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
     public static string? Validate(TechnicalScreenRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Conditions.Count == 0)
-            return "At least one condition is required.";
+        if (request.Conditions.Count == 0 && request.Symbols is not { Count: > 0 })
+            return "At least one condition (or a symbol scope) is required.";
         if (request.Conditions.Count > MaxConditions)
             return $"At most {MaxConditions} conditions.";
         return request.Conditions.Select(condition => condition.Validate()).FirstOrDefault(error => error is not null);
@@ -183,7 +188,7 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
             : null;
 
         var inScope = matched
-            .Where(item => names.TryGetValue(item.Instrument.InsCode, out var name) && (scope is null || scope.Contains(name.Symbol)))
+            .Where(item => names.TryGetValue(item.Instrument.InsCode, out var name) && (scope is null || scope.Contains(TechnicalScreenTitles.PersianLetters(name.Symbol))))
             .ToList();
         var ineligible = inScope.Count(item => !item.Eligible);
         var rows = inScope
@@ -199,7 +204,7 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
                         name.Symbol, name.Name, item.Instrument.InsCode, daily.TradingDate,
                         summary.ShowNeedle ? summary.Label?.ToString() : null,
                         summary.ShowNeedle && summary.Value is { } value ? Math.Round(value, 2) : null,
-                        item.Matches.Select(match => match.ExplanationFa).ToList()),
+                        Explanations(request, name.Symbol, item.Matches)),
                     Age = item.Matches.Select(match => match.AgeMarketDays).Where(age => age is not null).DefaultIfEmpty(null).Min()
                 };
             })
@@ -214,6 +219,15 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
         return new TechnicalScreenResult(
             TechnicalScreenStatus.Ready, null, asOf, titles, rows.Skip(Math.Max(0, request.Skip)).Take(Math.Clamp(request.Take, 1, MaxTake)).ToList(), rows.Count,
             ineligible, Disclaimer);
+    }
+
+    private static IReadOnlyList<string> Explanations(
+        TechnicalScreenRequest request, string symbol, IReadOnlyList<TechnicalScreenMatch> matches)
+    {
+        var lines = matches.Select(match => match.ExplanationFa).ToList();
+        if (request.SymbolNotes is { } notes && notes.TryGetValue(TechnicalScreenTitles.PersianLetters(symbol), out var note))
+            lines.Insert(0, note);
+        return lines;
     }
 
     private static int Depth(TechnicalScreenCondition condition) => condition switch

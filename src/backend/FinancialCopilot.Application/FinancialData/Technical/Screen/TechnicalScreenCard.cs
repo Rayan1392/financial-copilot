@@ -25,14 +25,21 @@ public sealed record TechnicalScreenCard(
     IReadOnlyList<string>? FundamentalConditions = null)
 {
     [JsonIgnore]
-    public bool IsCombined => FundamentalConditions is { Count: > 0 };
+    public bool IsCombined => FundamentalConditions is { Count: > 0 } && Conditions.Count > 0;
+
+    /// <summary>A list by P/E or P/S alone (owner 2026-12-15): valuation conditions and no technical one.</summary>
+    [JsonIgnore]
+    public bool IsValuationOnly => FundamentalConditions is { Count: > 0 } && Conditions.Count == 0;
 
     public static TechnicalScreenCard From(
         TechnicalScreenResult result, bool watchlist, IReadOnlyList<string>? fundamentalConditions = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         var combined = fundamentalConditions is { Count: > 0 };
-        var title = (watchlist, combined) switch
+        var valuationOnly = combined && result.Conditions.Count == 0;
+        var title = valuationOnly
+            ? watchlist ? "فیلتر ارزش‌گذاری روی واچ‌لیست من" : "فیلتر ارزش‌گذاری بازار"
+            : (watchlist, combined) switch
         {
             (true, true) => "فیلتر بنیادی و تکنیکال روی واچ‌لیست من",
             (true, false) => "فیلتر تکنیکال روی واچ‌لیست من",
@@ -55,9 +62,14 @@ public static class TechnicalScreenTextComposer
         ArgumentNullException.ThrowIfNull(card);
         var text = new StringBuilder();
         text.Append("🔎 ").Append(card.TitleFa).Append(" — پس از معاملات ").AppendLine(TechnicalFa.Date(card.AsOf));
-        if (card.IsCombined)
-            text.AppendLine("شرط‌های بنیادی: " + string.Join(" و ", card.FundamentalConditions!));
-        text.AppendLine((card.IsCombined ? "شرط‌های تکنیکال: " : "شرط‌ها: ") + string.Join(" و ", card.Conditions));
+        if (card.IsValuationOnly)
+            text.AppendLine("شرط‌ها: " + string.Join(" و ", card.FundamentalConditions!));
+        else
+        {
+            if (card.IsCombined)
+                text.AppendLine("شرط‌های بنیادی: " + string.Join(" و ", card.FundamentalConditions!));
+            text.AppendLine((card.IsCombined ? "شرط‌های تکنیکال: " : "شرط‌ها: ") + string.Join(" و ", card.Conditions));
+        }
         if (card.Total == 0)
         {
             text.AppendLine().AppendLine("هیچ نمادی همهٔ شرط‌ها را ندارد.");

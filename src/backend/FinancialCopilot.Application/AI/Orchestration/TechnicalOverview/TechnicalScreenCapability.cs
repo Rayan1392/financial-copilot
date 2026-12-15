@@ -17,6 +17,7 @@ public static class TechnicalScreenCapability
     public const string NotUnderstoodReasonCode = "technical_screen_not_understood";
     public const string FundamentalNotUnderstoodReasonCode = "technical_screen_fundamental_not_understood";
     public const string OrNotSupportedReasonCode = "technical_screen_or_not_supported";
+    public const string ValuationUnavailableReasonCode = "technical_screen_valuation_unavailable";
 
     /// <summary>
     /// Feature 199 phase 1 G2: the interpretation of a fixed technical screen phrasing. The dialogue gate builds it only
@@ -108,6 +109,9 @@ public sealed class TechnicalScreenCapabilityExecutor(
                 return Text(frame, TechnicalScreenCapability.EmptyWatchlistReasonCode, EmptyWatchlistFa);
         }
 
+        if (ask.IsValuationOnly)
+            return await ValuationListAsync(frame, ask, symbols, cancellationToken);
+
         IReadOnlyList<string>? fundamental = null;
         if (scannerParser is not null && scannerExecution is not null &&
             TechnicalScreenIntentRules.HasFundamentalPart(frame.Interpretation.OriginalText))
@@ -135,6 +139,56 @@ public sealed class TechnicalScreenCapabilityExecutor(
         return result.Status switch
         {
             TechnicalScreenStatus.Ready => Success(frame, TechnicalScreenCard.From(result, ask.Watchlist, fundamental)),
+            TechnicalScreenStatus.NoSnapshots => Text(frame, TechnicalScreenCapability.NoSnapshotReasonCode, NoSnapshotFa),
+            _ => Text(frame, TechnicalScreenCapability.NotUnderstoodReasonCode, NotUnderstoodFa)
+        };
+    }
+
+    public const string ValuationUnavailableFa =
+        "دادهٔ P/E و P/S برای فهرست‌کردن سهم‌ها الان در دسترس نیست؛ کمی بعد دوباره بپرسید.";
+
+    /// <summary>
+    /// «سهم‌های با P/E زیر ۸» (owner 2026-12-15): the shares whose stored valuation gauge passes every ratio, listed with
+    /// their ratio and technical summary. Only positive ratios pass (a loss-making share has no meaningful P/E). Two credits
+    /// for a list; an empty list is free.
+    /// </summary>
+    private async Task<CapabilityExecutionResult> ValuationListAsync(
+        ValidatedQueryFrame frame, TechnicalScreenAsk ask, IReadOnlyCollection<string>? watchlist, CancellationToken cancellationToken)
+    {
+        if (valuationRatios is null)
+            return Text(frame, TechnicalScreenCapability.ValuationUnavailableReasonCode, ValuationUnavailableFa);
+        var set = await valuationRatios.ReadAsync(cancellationToken);
+        var notes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var row in set.Rows)
+        {
+            var values = new List<string>();
+            var passes = true;
+            foreach (var ratio in ask.Ratios!)
+            {
+                if (GaugeRatios[ratio.Metric](row) is not decimal value || value <= 0m ||
+                    !(ratio.Below ? value < ratio.Level : value > ratio.Level))
+                {
+                    passes = false;
+                    break;
+                }
+
+                values.Add($"{(ratio.Metric == "PE_TTM" ? "P/E" : "P/S")} {TechnicalScreenIntentRules.PersianNumber(Math.Round(value, 1))}");
+            }
+
+            if (passes)
+                notes[TechnicalScreenTitles.PersianLetters(row.Ticker)] = string.Join(" · ", values);
+        }
+
+        var lines = ask.Ratios!.Select(ratio => ratio.TitleFa).ToList();
+        IReadOnlyCollection<string> scope = watchlist is null
+            ? notes.Keys.ToList()
+            : watchlist.Where(symbol => notes.ContainsKey(TechnicalScreenTitles.PersianLetters(symbol))).ToList();
+        if (scope.Count == 0)
+            scope = ["\u0000"]; // no share passed: an empty (free) list with its date and conditions
+        var result = await query.ExecuteAsync(new TechnicalScreenRequest([], scope, SymbolNotes: notes), cancellationToken);
+        return result.Status switch
+        {
+            TechnicalScreenStatus.Ready => Success(frame, TechnicalScreenCard.From(result, ask.Watchlist, lines)),
             TechnicalScreenStatus.NoSnapshots => Text(frame, TechnicalScreenCapability.NoSnapshotReasonCode, NoSnapshotFa),
             _ => Text(frame, TechnicalScreenCapability.NotUnderstoodReasonCode, NotUnderstoodFa)
         };

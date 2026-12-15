@@ -51,6 +51,7 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.True(daily.Rating.Summary.ShowNeedle);
         Assert.NotNull(daily.MaDistancePercent["SMA200"]);
         Assert.Contains(daily.Pivots, pivot => pivot.Period == PivotPeriod.Monthly);
+        Assert.Contains(daily.Pivots, pivot => pivot.Period == PivotPeriod.Daily && pivot.BasedOnTo == input.Bars[^1].TradingDate);
         Assert.Empty(snapshots[1].Pivots);
         Assert.NotEmpty(signals);
         Assert.All(signals, signal => Assert.True(signal.OccurredOn >= input.Bars[^60].TradingDate || signal.Timeframe == TechnicalTimeframe.Weekly));
@@ -178,8 +179,9 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.True(daily.Summary.ShowNeedle);
         Assert.Equal(daily.Summary.Present, daily.Summary.Negative + daily.Summary.Neutral + daily.Summary.Positive);
         Assert.Equal(["ATR_PERCENT", "MFI", "OBV_SLOPE20", "BB_BANDWIDTH", "RVOL", "SUPERTREND"], daily.Indicators.Select(indicator => indicator.Code));
-        var pivots = Assert.Single(card.Pivots);
-        Assert.Equal(("Classic", "Monthly"), (pivots.Kind, pivots.Period));
+        Assert.Equal(["Monthly", "Weekly", "Daily"], card.Pivots.Select(set => set.Period));
+        Assert.All(card.Pivots, set => Assert.Equal("Classic", set.Kind));
+        var pivots = card.Pivots[0];
         Assert.Equal(["S3", "S2", "S1", "P", "R1", "R2", "R3"], pivots.Levels.Select(level => level.Name));
         // Only crossings of the last 30 days; the 90-day-old one stays out.
         var crossing = Assert.Single(card.RecentCrossings);
@@ -191,6 +193,8 @@ public sealed class TechnicalSnapshot199Tests : IAsyncLifetime
         Assert.StartsWith("خلاصهٔ تکنیکال فولاد (فولاد مبارکه اصفهان) — ", text);
         Assert.Contains("نوسانگرها: ", text);
         Assert.Contains("سطوح پیوت ماهانه (کلاسیک):", text);
+        Assert.Contains("سطوح پیوت هفتگی (کلاسیک):", text);
+        Assert.Contains("سطوح پیوت روزانه (کلاسیک):", text);
         Assert.Contains("عبور قیمت از میانگین ساده ۵۰ به بالا (روزانه)", text);
         Assert.EndsWith(TechnicalOverviewQuery.Disclaimer, text);
     }

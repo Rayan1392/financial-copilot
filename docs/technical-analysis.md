@@ -52,3 +52,4 @@ OQ-491 legal check → switches. CHANGELOG lines are added in the release after 
 - A symbol missing from every list: it is not eligible (sub-tab «دامنهٔ نمادها») or its snapshot is older than the newest
   market date (halted).
 - MACD-cross lists empty right after launch: run «اجرا با ۶۰ روز گذشته» (the cross needs yesterday's snapshot).
+- Cards a day behind (a session missing from DailyInstrumentTrades): press «تازه‌سازی کامل (داده، کندل، اسنپ‌شات)» on the «اسنپ‌شات‌ها» sub-tab (`POST snapshots/run?refresh=true`): re-reads the TSETMC daily trades, then rebuilds each analysed symbol's adjusted bars right before its snapshots. The nightly bar build also re-reads the daily trades first since 2026-12-15 (session 2026-12-14 was missed by the 17:00 end-of-day read).

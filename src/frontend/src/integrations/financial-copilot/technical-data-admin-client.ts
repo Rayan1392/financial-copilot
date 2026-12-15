@@ -386,8 +386,12 @@ export function listSnapshotRuns(): Promise<{ running: boolean; runs: TechnicalS
 }
 
 /** `historyDays` > 0 also builds the daily snapshots of that many earlier trading days (Feature 199 C2 history). */
-export function startSnapshotRun(historyDays = 0): Promise<unknown> {
-  const query = historyDays > 0 ? `?historyDays=${historyDays}` : "";
+/** `refresh` re-reads the TSETMC daily trades and rebuilds every analysed symbol's bars before its snapshots. */
+export function startSnapshotRun(historyDays = 0, refresh = false): Promise<unknown> {
+  const params = new URLSearchParams();
+  if (historyDays > 0) params.set("historyDays", String(historyDays));
+  if (refresh) params.set("refresh", "true");
+  const query = params.size > 0 ? `?${params.toString()}` : "";
   return financialCopilotApi(`${base}/snapshots/run${query}`, { method: "POST" });
 }
 

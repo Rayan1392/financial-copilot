@@ -23,6 +23,8 @@ export interface TechnicalScreenCard {
   total: number;
   ineligible: number;
   disclaimer: string;
+  /** A combined screen: the fundamental conditions the general scanner applied first (empty otherwise). */
+  fundamentalConditions: string[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -67,5 +69,6 @@ export function parseTechnicalScreenCard(value: unknown): TechnicalScreenCard | 
     total: value.total,
     ineligible: typeof value.ineligible === "number" ? value.ineligible : 0,
     disclaimer: value.disclaimer,
+    fundamentalConditions: strings(value.fundamentalConditions),
   };
 }

@@ -371,6 +371,9 @@ public static class SemanticBillingCompletionStatus
         // Feature 199 phase 1 (OQ-478): radar counts are free, and so is a technical screen that lists no symbol.
         { Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard } => InformationalReply,
         { Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard { Total: 0 } } => InformationalReply,
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
+            Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard { IsCombined: true } }
+            => TechnicalScreenBillingPolicy.CombinedAnsweredStatus,
         _ => For(result.Status)
     };
 

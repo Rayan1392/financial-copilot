@@ -92,6 +92,11 @@ Agreed with the F204 thread on 2026-12-14. F204's part is `specs/204-sapio-data-
   weekly = multi-timeframe; optional symbol scope (watchlist); ineligible rows left out and counted (rule 6); order =
   youngest event, summary rating, symbol (FR-5). Reader `EfCoreTechnicalScreenReader` (close basis, current rows).
   F1–F6 below (scanner contract, combined with fundamentals, AC-6) follow after F204 PR 179.
+- [x] F0b. Combined fundamental + technical screen on the own engine (owner 2026-12-15: «own engine now, scanner
+  later»; «مدام منتظر نباش»): `TechnicalScreenIntentRules.HasFundamentalPart`; the general scanner parser reads the
+  question, technical clarification items dropped (`IsTechnicalTerm`), its symbols (≤ 1,000) scope the technical
+  screen; card `FundamentalConditions`; `TechnicalScreenBillingPolicy` 3 credits held and settled (OQ-478); RSI level
+  read after the RSI word. Typed contract (F1–F6) still to do.
 - [ ] F1. Verify how the metric registry can carry timeframe/basis/period parameters; register `TA_*` codes.
 - [ ] F2. `SignalCondition` kind in the plan, validator, parser output schema and executor (MA crossover types).
 - [ ] F3. `ExpressionCondition` (F204) in the same plan change; shared explain-why.

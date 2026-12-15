@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.112.0] - 2026-12-15
+
 ### Added
 
 - تحلیل تکنیکال در گفتگو: «تحلیل تکنیکال فولاد» یا «وضعیت تکنیکال شستا» کارت گیج‌های تکنیکال را نشان می‌دهد؛ گیج خلاصه، نوسانگرها و میانگین‌های متحرک برای روزانه و هفتگی، با سطح‌های پیوت ماهانه و هشدار وقتی دادهٔ نماد کم است. در تلگرام و بله همین کارت به‌صورت تصویر می‌آید. هر پاسخ ۱ اعتبار است.
@@ -1491,7 +1493,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.111.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.112.0...develop
+[1.112.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.111.0...v1.112.0
 [1.111.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.110.0...v1.111.0
 [1.110.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.109.0...v1.110.0
 [1.109.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.108.0...v1.109.0

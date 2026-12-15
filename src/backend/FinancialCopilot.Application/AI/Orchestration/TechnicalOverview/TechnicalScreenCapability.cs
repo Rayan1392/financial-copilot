@@ -1,3 +1,4 @@
+using FinancialCopilot.Domain.Financial.Metrics;
 using FinancialCopilot.Application.FinancialData.GreenValueBuyers;
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.FinancialData.FollowedSymbols;
@@ -212,11 +213,16 @@ public sealed class TechnicalScreenCapabilityExecutor(
         var unknown = parsed.Plan.ClarificationItems
             .Where(item => !TechnicalScreenIntentRules.IsTechnicalTerm(item.UserTerminology))
             .ToList();
-        if (!parsed.Succeeded || unknown.Count > 0 || (parsed.Plan.Conditions.Count == 0 && parsed.Plan.SalesGrowth is null))
+        // F1: the scanner may now read TA_* metrics too; the technical part stays with the technical screen's own rules.
+        var fundamentalConditions = parsed.Plan.Conditions
+            .Where(condition => !TechnicalMetricCatalog.IsTechnical(condition.MetricReference.MetricCode.Value))
+            .ToList();
+        if (!parsed.Succeeded || unknown.Count > 0 || (fundamentalConditions.Count == 0 && parsed.Plan.SalesGrowth is null))
             return new(null, null, Text(frame, TechnicalScreenCapability.FundamentalNotUnderstoodReasonCode, FundamentalNotUnderstoodFa));
 
         var plan = parsed.Plan with
         {
+            Conditions = fundamentalConditions,
             ClarificationRequired = false,
             ClarificationMessage = null,
             ClarificationItems = []

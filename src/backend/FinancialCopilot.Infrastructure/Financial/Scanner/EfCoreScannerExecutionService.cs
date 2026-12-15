@@ -1,8 +1,10 @@
 using System.Text.Json;
 using FinancialCopilot.Application.FinancialData.Providers;
+using FinancialCopilot.Application.FinancialData.Technical.Screen;
 using FinancialCopilot.Application.Scanner;
 using FinancialCopilot.Domain.Financial.Metrics;
 using FinancialCopilot.Domain.Financial.MissingAnswer;
+using FinancialCopilot.Domain.Financial.Periods;
 using FinancialCopilot.Domain.Financial.ValueObjects;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +20,8 @@ public sealed class EfCoreScannerExecutionService(
     IFinancialMetricRegistry metricRegistry,
     IMissingAnswerFeedbackCollector feedbackCollector,
     ISalesGrowthComparisonCalculator? salesGrowthCalculator = null,
-    ISalesGrowthCommonEvaluationPeriodSelector? commonPeriodSelector = null) : IScannerExecutionService
+    ISalesGrowthCommonEvaluationPeriodSelector? commonPeriodSelector = null,
+    TechnicalMetricSource? technicalMetrics = null) : IScannerExecutionService
 {
     public async Task<ScannerTableResult> ExecuteAsync(
         ScannerExecutionRequest request,
@@ -112,6 +115,8 @@ public sealed class EfCoreScannerExecutionService(
             .ToListAsync(cancellationToken);
         // Feature 148 C1/C1-M: drop legacy and mixed CyclicalWaves-derived rows before any latest-row selection.
         derivedRows = LegacyCyclicalWavesDerivedMetricFilter.Apply(derivedRows);
+        // Feature 199 F4: TA_* metrics come from the newest technical snapshots, never from DerivedMetrics.
+        derivedRows.AddRange(await TechnicalMetricRowsAsync(allRequiredCodes, companyRows, cancellationToken));
 
         // Latest row per (ExternalCompanyId, MetricCode) — highest PeriodEnd wins
         var latestByCompanyMetric = derivedRows
@@ -592,6 +597,52 @@ public sealed class EfCoreScannerExecutionService(
         return year > 0 && month is >= 1 and <= 12
             ? new SalesGrowthEvaluationPeriod(year, month)
             : null;
+    }
+
+    /// <summary>
+    /// Feature 199 slice F4: technical metric values as metric rows of the scanned companies, so conditions, columns and
+    /// ranking treat them like any other metric. An instrument with no current eligible snapshot gives no row.
+    /// </summary>
+    private async Task<IReadOnlyList<DerivedMetricRow>> TechnicalMetricRowsAsync(
+        IReadOnlyCollection<string> requiredCodes, IReadOnlyList<NormalizedCompanyRow> companyRows, CancellationToken cancellationToken)
+    {
+        var codes = requiredCodes.Where(TechnicalMetricCatalog.IsTechnical).ToList();
+        if (technicalMetrics is null || codes.Count == 0 || companyRows.Count == 0)
+            return [];
+        var reading = await technicalMetrics.ReadAsync(codes, cancellationToken);
+        if (reading.Values.Count == 0)
+            return [];
+        var companyIds = companyRows.Select(company => company.Id).ToList();
+        var externalById = companyRows.ToDictionary(company => company.Id, company => company.ExternalCompanyId);
+        var insCodes = reading.Values.Select(value => value.InsCode).Distinct().ToList();
+        var links = await dbContext.TradingInstruments.AsNoTracking()
+            .Where(instrument => instrument.NormalizedCompanyId != null && companyIds.Contains(instrument.NormalizedCompanyId.Value) &&
+                insCodes.Contains(instrument.InstrumentCode))
+            .Select(instrument => new { instrument.InstrumentCode, CompanyId = instrument.NormalizedCompanyId!.Value })
+            .ToListAsync(cancellationToken);
+        // One company per instrument code; a company with several instruments keeps its first value per metric.
+        var companyByInsCode = links
+            .GroupBy(link => link.InstrumentCode)
+            .ToDictionary(group => group.Key, group => externalById[group.OrderBy(link => link.CompanyId).First().CompanyId]);
+        var now = timeProvider.GetUtcNow();
+        return reading.Values
+            .Where(value => companyByInsCode.ContainsKey(value.InsCode))
+            .Select(value => new DerivedMetricRow
+            {
+                Id = Guid.Empty,
+                ExternalCompanyId = companyByInsCode[value.InsCode],
+                MetricCode = TechnicalMetricCatalog.Find(value.Code)!.Code,
+                MetricVersion = "v1",
+                PeriodType = nameof(FiscalPeriodType.LatestTradingDay),
+                PeriodStart = value.TradingDate,
+                PeriodEnd = value.TradingDate,
+                Value = value.Value,
+                Unit = TechnicalMetricCatalog.Find(value.Code)!.Unit.Code,
+                ObservedAt = now,
+                LastSynchronizedAt = now
+            })
+            .DistinctBy(row => (row.ExternalCompanyId, row.MetricCode))
+            .ToList();
     }
 
     private async Task TryCollectMissingAnswerFeedbackAsync(

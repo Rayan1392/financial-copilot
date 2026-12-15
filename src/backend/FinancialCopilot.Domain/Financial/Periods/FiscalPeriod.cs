@@ -9,7 +9,9 @@ public enum FiscalPeriodType
     TwelveMonths,
     LatestQuarter,
     LatestMonth,
-    TrailingTwelveMonths
+    TrailingTwelveMonths,
+    /// <summary>Feature 199 slice F1: a value of the newest closed trading day (technical snapshot metrics).</summary>
+    LatestTradingDay
 }
 
 public sealed record FiscalPeriod

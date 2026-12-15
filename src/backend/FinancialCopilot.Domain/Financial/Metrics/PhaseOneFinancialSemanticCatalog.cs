@@ -501,7 +501,9 @@ public static class PhaseOneFinancialSemanticCatalog
             [Dependency("OPERATING_PROFIT_MARGIN")]),
         DefineRatio("DEBT_TO_EQUITY", "Debt to Equity", MetricCategory.FinancialHealth, Ratio,
             [Alias("debt to equity", "en-US", "DEBT_TO_EQUITY"), Alias("d/e ratio", "en-US", "DEBT_TO_EQUITY"),
-             Alias("نسبت بدهی به حقوق صاحبان سهام", "fa-IR", "DEBT_TO_EQUITY")])
+             Alias("نسبت بدهی به حقوق صاحبان سهام", "fa-IR", "DEBT_TO_EQUITY")]),
+        // Feature 199 slice F1: technical snapshot metrics (TA_*), owned by TechnicalMetricCatalog.
+        .. TechnicalMetricCatalog.Definitions(EffectiveFrom)
     ];
 
     public static IReadOnlyCollection<MetricCalculationPolicy> Policies { get; } =

@@ -97,10 +97,17 @@ Agreed with the F204 thread on 2026-12-14. F204's part is `specs/204-sapio-data-
   question, technical clarification items dropped (`IsTechnicalTerm`), its symbols (≤ 1,000) scope the technical
   screen; card `FundamentalConditions`; `TechnicalScreenBillingPolicy` 3 credits held and settled (OQ-478); RSI level
   read after the RSI word. Typed contract (F1–F6) still to do.
-- [ ] F1. Verify how the metric registry can carry timeframe/basis/period parameters; register `TA_*` codes.
+- [x] F1. Verify how the metric registry can carry timeframe/basis/period parameters; register `TA_*` codes. The registry
+  has no parameters, so the timeframe is in the code (`TA_RSI14` daily, `TA_RSI14_W` weekly) and the basis is the
+  snapshot's (adjusted close). `Domain/Financial/Metrics/TechnicalMetricCatalog` owns the list (RSI14, three gauges,
+  distance from SMA20/50/200, MFI14, ATR%, RVOL; daily + weekly), category `Technical`, period `LatestTradingDay`, no
+  dependencies (the recalculation processor never computes them). Owner restarted slice F 2026-12-15 (priority list).
 - [ ] F2. `SignalCondition` kind in the plan, validator, parser output schema and executor (MA crossover types).
 - [ ] F3. `ExpressionCondition` (F204) in the same plan change; shared explain-why.
-- [ ] F4. Technical metric source for the executor (snapshot reads, eligible universe, ranking tie-breakers).
+- [x] F4. Technical metric source for the executor: `TechnicalMetricSource` reads the newest market date's current
+  eligible snapshots (gauges only with a needle; missing = no value); `EfCoreScannerExecutionService` adds them as
+  metric rows joined company ↔ `TradingInstruments.InstrumentCode`, so conditions, columns and ranking work unchanged.
+  The combined screen (F0b) keeps the technical part on its own rules (TA_* conditions dropped from the scanner plan).
 - [ ] F5. Scopes: watchlist (033) and multi-timeframe; fund type when F187 is on.
 - [ ] F6. Regression: every 007/008/094 test and the saved plans give identical results.
 

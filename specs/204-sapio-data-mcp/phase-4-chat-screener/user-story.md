@@ -1,7 +1,6 @@
 # User Story: Feature 204 Phase 4 — Market Filter Expressions in Sapio chat
 
-Status: **Proposed for Gate B (2026-12-15). Not approved.** Gate A covers phase 4 (design-proposal §10, §12, approved
-2026-12-11 22:29 UTC). One design change against Gate A is proposed and needs the owner's answer: OQ-550.
+Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the phase-4 plan (screener in Sapio chat)?» → «Approve, OQs as proposed»). OQ-550..552 answered as proposed.**
 
 ## Feature Folder
 

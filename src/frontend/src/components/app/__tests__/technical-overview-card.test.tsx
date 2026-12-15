@@ -129,6 +129,20 @@ describe("parseTechnicalOverviewCard", () => {
 });
 
 describe("TechnicalOverviewCard", () => {
+  it("shows the live price beside the closed-day close the gauges use", () => {
+    const data = parseTechnicalOverviewCard(
+      cardJson({
+        close: 3390,
+        livePrice: { price: 3570, changePercent: 1.4, tradingDate: "2026-12-15", live: true },
+      }),
+    )!;
+    render(<TechnicalOverviewCard data={data} />);
+
+    expect(screen.getByTestId("technical-live")).toHaveTextContent("لحظه‌ای");
+    expect(screen.getByTestId("technical-live")).toHaveTextContent("۳٬۵۷۰");
+    expect(screen.getByTestId("technical-close")).toHaveTextContent("پایانی");
+  });
+
   it("shows three crossings in the share picture and counts the rest", () => {
     const crossing = (day: number) => ({
       signalType: "PRICE_X_SMA50",

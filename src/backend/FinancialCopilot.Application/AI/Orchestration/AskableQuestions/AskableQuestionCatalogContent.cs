@@ -10,9 +10,8 @@ public static class AskableQuestionCatalogContent
 
     public static IReadOnlyList<AskableTopic> Topics { get; } =
     [
-        // Not every fund's portfolio is imported yet (owner, 2026-12-05): drop the note once they all are.
-        new("funds", "صندوق‌ها", 1,
-            experimentalNote: "پرتفوی همه‌ی صندوق‌ها هنوز وارد ساپیو نشده و پاسخ‌ها ممکن است کامل نباشند."),
+        // The «آزمایشی» mark (change funds-experimental-mark, 2026-12-05) was dropped by the owner on 2026-12-16.
+        new("funds", "صندوق‌ها", 1),
         // Change «hedge-beta-launch» (owner, 2026-12-08): the hedge is new and experimental; it follows only the hedge
         // switch, not the option starter card. Drop the note once the owner calls the hedge finished.
         new("hedge", "پوشش ریسک", 2,

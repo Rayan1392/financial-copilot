@@ -318,6 +318,11 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<FinancialIngestionDbContext>(options => options.UseNpgsql(connectionString));
         // Feature 204: Data Tools (market tools, MCP clients and audit). The MCP host registers its own databases.
         services.AddDbContext<FinancialCopilot.Infrastructure.DataTools.Persistence.DataToolsDbContext>(options => options.UseNpgsql(connectionString));
+        // 2026-12-16 live test: in the API the market reads share the chat request's DbContext, and a cold full-market
+        // expression read after a deploy needed more than the MCP's 5 s per-command limit (the first screen failed).
+        // The chat keeps a 20 s limit per market command; the MCP host keeps 5 s.
+        services.TryAddSingleton(new FinancialCopilot.Infrastructure.DataTools.DataToolsReadSettings(
+            new TsetmcWebServiceOptions().ProviderName, CommandTimeoutSeconds: 20));
         FinancialCopilot.Infrastructure.DataTools.DataToolsServiceCollectionExtensions.AddSapioDataTools(services);
         services.AddScoped<IFinancialStatementValueSearchService, FinancialStatementValueSearchService>();
         services.AddSingleton<IFinancialStatementValueSearchProvider, ConfiguredFinancialStatementValueSearchProvider>();

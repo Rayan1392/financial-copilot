@@ -358,6 +358,40 @@ public sealed class AiFacadeBillingHook(
         return await EnsureReservedCapacityCoreAsync(handle, proposed.Credits, cancellationToken);
     }
 
+    /// <summary>
+    /// 2026-12-16 (prod 500 «سهم‌هایی با رشد فروش ماهانه بالای ۵۰ درصد که امروز مثبت بسته‌اند»): a fixed price learned only
+    /// from the answer (a model-routed list that turned into a combined market screen, 3 credits) can be above the hold
+    /// made before the run (2 credits), and committing above the hold threw. The hold is raised to the price; when the
+    /// balance cannot cover it, the answer settles at the hold instead of failing after the work is done.
+    /// </summary>
+    private async Task<(UsageChargeResult Charge, BillingReservationHandle Handle)> FitFixedChargeAsync(
+        BillingReservationHandle handle, string? completionStatus, UsageChargeResult charge, CancellationToken cancellationToken)
+    {
+        if (charge.CreditsCharged <= handle.ReservedCredits || string.Equals(handle.QuotaMode, "Unlimited", StringComparison.Ordinal))
+            return (charge, handle);
+        var account = await accounts.FindAsync(handle.CustomerAccountId, cancellationToken);
+        if (account is not null)
+        {
+            try
+            {
+                var reservation = await reservationUpgrader.EnsureReservedCapacityAsync(
+                    account, handle.ReservationId, charge.CreditsCharged, cancellationToken);
+                handle = handle with { ReservedCredits = reservation.ReservedCredits, QuotaMode = reservation.QuotaMode.ToString(), SourceSubscriptionId = reservation.SourceSubscriptionId, SourceSubscriptionExpiresAtUtc = reservation.SourceSubscriptionExpiresAtUtc };
+                if (charge.CreditsCharged <= handle.ReservedCredits)
+                    return (charge, handle);
+            }
+            catch (FinancialCopilot.Billing.InsufficientCreditException)
+            {
+                // The balance is short: settle at the hold below.
+            }
+        }
+
+        logger.LogWarning(
+            "FixedChargeAboveHold CompletionStatus={CompletionStatus} Price={Price} Hold={Hold}; settled at the hold.",
+            completionStatus, charge.CreditsCharged, handle.ReservedCredits);
+        return (charge with { CreditsCharged = handle.ReservedCredits }, handle);
+    }
+
     private async Task<BillingReservationHandle> EnsureReservedCapacityCoreAsync(
         BillingReservationHandle handle,
         decimal requiredCredits,
@@ -444,6 +478,7 @@ public sealed class AiFacadeBillingHook(
             charge = charge with { CreditsCharged = tierCredits };
             (charge, handle, fundFairUseNote, auditDescription) =
                 await ApplyFundFairUseAsync(handle, request.CompletionStatus, charge, cancellationToken);
+            (charge, handle) = await FitFixedChargeAsync(handle, request.CompletionStatus, charge, cancellationToken);
         }
         else if (!EnforcesUsageBasedCredits(handle.OperationCode))
         {

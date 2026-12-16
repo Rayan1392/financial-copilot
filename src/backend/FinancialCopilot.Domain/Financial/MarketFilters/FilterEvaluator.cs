@@ -38,6 +38,9 @@ public static class FilterUnknownReasons
 
     /// <summary>Adjusted prices were asked for but the instrument has no stored adjusted bar on the as-of day.</summary>
     public const string NoAdjustedBars = "no_adjusted_bars";
+
+    /// <summary>The instrument had no trade in the expression's window (halted or not traded).</summary>
+    public const string NoTradesInWindow = "no_trades_in_window";
 }
 
 public sealed record FilterOutcome(FilterMatch Match, string? UnknownReason)

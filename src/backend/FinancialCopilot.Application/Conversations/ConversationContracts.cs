@@ -15,7 +15,9 @@ public sealed record ConversationSummary(
     DateTimeOffset StartedAt,
     DateTimeOffset UpdatedAt,
     int MessageCount,
-    string Title);
+    string Title,
+    // Feature 213: what the conversation is about (null for conversations stored before it).
+    ConversationKind? Kind = null);
 
 public sealed record ConversationDetail(
     Guid ConversationId,
@@ -121,7 +123,10 @@ public sealed record ConversationExchange(
     string UserContent,
     string AssistantContent,
     string? ScannerQueryPlanJson,
-    AssistantMessagePayload AssistantPayload);
+    AssistantMessagePayload AssistantPayload,
+    // Feature 213: kind and list visibility from ConversationTitle; a greeting-only exchange is not substantive.
+    ConversationKind? Kind = null,
+    bool IsSubstantive = true);
 
 public sealed record PersistedConversationExchange(
     Guid UserMessageId,
@@ -158,6 +163,18 @@ public interface IConversationRepository
         Guid actorId,
         int limit,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Feature 213 FR-19: the conversation list, without greeting-only conversations except <paramref name="includeId"/>
+    /// (the open one). The default (fakes) lists everything.
+    /// </summary>
+    Task<IReadOnlyCollection<ConversationSummary>> ListVisibleByActorAsync(
+        Guid tenantId,
+        Guid actorId,
+        int limit,
+        Guid? includeId,
+        CancellationToken cancellationToken) =>
+        ListByActorAsync(tenantId, actorId, limit, cancellationToken);
 
     Task TouchAsync(
         Guid conversationId,

@@ -48,11 +48,24 @@ import { parseScreenPage, screenPageFailure, type ScreenPage } from "@/lib/chat/
 import { parseTechnicalScreenCard } from "@/lib/chat/technical-screen";
 import type { ScreenPageResult } from "@/components/app/screen-page-context";
 
+/** Feature 213: what a conversation is about, for its icon in the list. */
+export type ConversationKind =
+  | "Symbol"
+  | "Fund"
+  | "Screener"
+  | "Statements"
+  | "Options"
+  | "Market"
+  | "Help"
+  | "General";
+
 export interface ChatThread {
   id: string;
   title: string;
   created_at: string;
   updated_at: string;
+  /** Null for conversations stored before Feature 213 and for new empty ones. */
+  kind?: ConversationKind | null;
 }
 
 export interface ChatMessage {
@@ -542,6 +555,7 @@ interface ConversationSummaryResponse {
   title: string;
   startedAt: string;
   updatedAt: string;
+  kind?: ConversationKind | null;
 }
 
 interface QueryResponse extends AssistantContentResponse {
@@ -740,16 +754,25 @@ export interface FinancialStatementAnalysisResult {
   warnings: string[];
 }
 
-/** The API accepts 1–100; omitting the limit keeps the API default (20) that desktop has always used. */
+/**
+ * The API accepts 1–100; omitting the limit keeps the API default (20). Greeting-only conversations are left out
+ * (Feature 213) except `includeId`, the conversation that is open.
+ */
 export const listThreadsInput = z
-  .object({ limit: z.number().int().min(1).max(100).optional() })
+  .object({
+    limit: z.number().int().min(1).max(100).optional(),
+    includeId: z.string().uuid().optional(),
+  })
   .optional();
 
 export const listThreads = createServerFn({ method: "GET" })
   .middleware([requireFinancialCopilotAuth])
   .inputValidator((d) => listThreadsInput.parse(d))
   .handler(async ({ context, data }) => {
-    const query = data?.limit === undefined ? "" : `?limit=${data.limit}`;
+    const search = new URLSearchParams();
+    if (data?.limit !== undefined) search.set("limit", String(data.limit));
+    if (data?.includeId) search.set("includeId", data.includeId);
+    const query = search.size === 0 ? "" : `?${search.toString()}`;
     const rows = await financialCopilotServerApi<ConversationSummaryResponse[]>(
       context,
       `/api/ai/v1/conversations${query}`,
@@ -1150,6 +1173,7 @@ function mapThread(row: ConversationSummaryResponse): ChatThread {
     title: row.title,
     created_at: row.startedAt,
     updated_at: row.updatedAt,
+    kind: row.kind ?? null,
   };
 }
 

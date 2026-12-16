@@ -815,13 +815,16 @@ public sealed class AiQueryOrchestrationService(
             Symbol: guidanceSubject.Symbol,
             AttemptedCapability: guidanceSubject.AttemptedCapability));
 
+        var label = ConversationTitle.For(
+            request.OriginalUserMessage ?? request.Message, detectedIntent, outcome.ReasonCode, guidanceSubject.Symbol);
+
         var persistedExchange = await conversationRepository.PersistExchangeAsync(
             new ConversationExchange(
                 conversationId,
                 request.TenantId,
                 request.ActorId,
                 timeProvider.GetUtcNow(),
-                BuildConversationTitle(request.OriginalUserMessage ?? request.Message),
+                label.Title,
                 request.OriginalUserMessage ?? request.Message,
                 assistantContent,
                 planJson,
@@ -854,7 +857,9 @@ public sealed class AiQueryOrchestrationService(
                     SuggestedActions: suggestedActions,
                     SemanticCapabilityCode: request.SemanticFrame?.CapabilityCode ?? request.SemanticShadowFrame?.CapabilityCode,
                     SemanticRegistryVersion: request.SemanticFrame?.RegistryVersion ?? request.SemanticShadowFrame?.RegistryVersion,
-                    FinancialStatementValueSearchResult: financialStatementValueSearchResult)),
+                    FinancialStatementValueSearchResult: financialStatementValueSearchResult),
+                Kind: label.Kind,
+                IsSubstantive: label.IsSubstantive),
             createConversation,
             cancellationToken);
 
@@ -1018,15 +1023,6 @@ public sealed class AiQueryOrchestrationService(
         {
             // Collection must never disturb the lookup response.
         }
-    }
-
-    private static string BuildConversationTitle(string message)
-    {
-        const int maxLength = 80;
-        var normalized = string.Join(' ', message.Split(
-            [' ', '\t', '\r', '\n'],
-            StringSplitOptions.RemoveEmptyEntries));
-        return normalized.Length <= maxLength ? normalized : normalized[..maxLength];
     }
 
     private static string BuildEnrichedMessage(string originalMessage, AuthorizedMemoryContext memoryContext)

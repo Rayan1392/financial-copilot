@@ -48,13 +48,20 @@ Slice C notes (deviations, recorded at implementation):
 
 ### Slice D — conversation list (PR 3)
 
-- [ ] D1 Application `ConversationTitle` + `ConversationKind` rules from intent and subject; replace both `BuildConversationTitle` copies; unit tests on sample questions from the screenshot.
-- [ ] D2 Mark greeting/capability-help exchanges as non-substantive (F121 assistant-help route and guide answers); first substantive exchange sets title/kind/flag.
-- [ ] D3 `ConversationRow` columns + configuration + migration `Feature213ConversationKind` with the data step (normalized F121 phrases, `MessageCount ≤ 2`); `has-pending-model-changes` clean.
-- [ ] D4 Dry-run count: read-only SQL in the PR description and run on the local prod restore; report the number to the owner before merge (OQ-578).
-- [ ] D5 List API: `kind`, `includeId`, hide non-substantive; contract tests.
-- [ ] D6 Desktop sidebar: search + `Ctrl K`, Tehran-date groups, kind icons, limit 50; phone `/m/history` grouping/icons/search.
-- [ ] D7 Tests + screenshots + CHANGELOG line.
+- [x] D1 Application `ConversationTitle` + `ConversationKind` rules from intent and subject; replace both `BuildConversationTitle` copies; unit tests on sample questions from the screenshot.
+- [x] D2 Mark greeting/capability-help exchanges as non-substantive (F121 assistant-help route and guide answers); first substantive exchange sets title/kind/flag.
+- [x] D3 `ConversationRow` columns + configuration + migration `Feature213ConversationKind` with the data step (normalized F121 phrases, `MessageCount ≤ 2`); `has-pending-model-changes` clean.
+- [x] D4 Dry-run count: read-only SQL in the PR description and run on the local prod restore; report the number to the owner before merge (OQ-578).
+- [x] D5 List API: `kind`, `includeId`, hide non-substantive; contract tests.
+- [x] D6 Desktop sidebar: search + `Ctrl K`, Tehran-date groups, kind icons, limit 50; phone `/m/history` grouping/icons/search.
+- [x] D7 Tests + screenshots + CHANGELOG line.
+
+Slice D notes (deviations, recorded at implementation):
+- D1: titles come from the answered intent and the resolved symbol slot only; fund answers have no fund-name slot, so they keep the question (cut to 60 characters at a word boundary). Questions are not substantive when the F121 rules match the wording or the answer took the assistant-help route.
+- D3: the data step compares a compacted title (lower case, Arabic yeh/kaf, no spaces/ZWNJ/punctuation) with the F121 greeting, introduction and capability phrases frozen in the migration. Tested on PostgreSQL 16 (seven sample rows); `has-pending-model-changes` clean.
+- D4: owner ran the count on the local prod restore on 2026-12-16: 4 conversations of 3 users are hidden (OQ-578).
+- D6: groups use the device time zone (the existing phone helper), not a fixed Tehran zone; for users in Iran they are the same. Search spelling «جست‌وجو» per the terminology glossary.
+- Sidebar credit line joins «از … ، تا …» with «،» (the «·» read as a Persian zero there too).
 
 ### Slice B — headline and «تازه» (PR 4)
 

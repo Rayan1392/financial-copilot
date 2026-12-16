@@ -345,7 +345,13 @@ public static class AiFacadeHttpMapper
     }
 
     internal static ConversationSummaryResponse MapConversationSummary(ConversationSummary summary) =>
-        new(summary.ConversationId, summary.StartedAt, summary.UpdatedAt, summary.MessageCount, summary.Title);
+        new(
+            summary.ConversationId,
+            summary.StartedAt,
+            summary.UpdatedAt,
+            summary.MessageCount,
+            summary.Title,
+            summary.Kind?.ToString());
 
     internal static MessageResponse MapMessage(MessageRecord message) =>
         new(

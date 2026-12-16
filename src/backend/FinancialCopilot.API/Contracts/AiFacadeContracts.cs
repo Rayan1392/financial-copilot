@@ -471,7 +471,9 @@ public sealed record ConversationSummaryResponse(
     DateTimeOffset StartedAt,
     DateTimeOffset UpdatedAt,
     int MessageCount,
-    string Title);
+    string Title,
+    // Feature 213: Symbol, Fund, Screener, Statements, Options, Market, Help or General; null before it.
+    string? Kind = null);
 
 public sealed record ConversationDetailResponse(
     Guid ConversationId,

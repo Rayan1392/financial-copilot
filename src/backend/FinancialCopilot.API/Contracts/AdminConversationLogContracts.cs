@@ -26,7 +26,8 @@ public sealed record AdminConversationLogItemHttpResponse(
     DateTimeOffset QuestionCreatedAtUtc,
     DateTimeOffset? AnswerCreatedAtUtc,
     string Status,
-    string Channel);
+    string Channel,
+    int? AnswerMilliseconds = null);
 
 public sealed record AdminConversationLogPageHttpResponse(
     IReadOnlyList<AdminConversationLogItemHttpResponse> Items,
@@ -43,7 +44,11 @@ public sealed record AdminConversationLogUsageHttpResponse(
     int? TotalTokens,
     decimal CreditsCharged,
     string CompletionStatus,
-    string? ExecutionRoute);
+    string? ExecutionRoute,
+    IReadOnlyList<AdminConversationLogStageTimingHttpResponse>? StageTimings = null);
+
+/// <summary>Change «first-answer-speed»: one stage of the answer (for example «gate», «execute», «total»).</summary>
+public sealed record AdminConversationLogStageTimingHttpResponse(string Stage, int Milliseconds);
 
 /// <summary>
 /// <see cref="AssistantContent"/> is the stored answer mapped exactly as the chat's messages endpoint maps it, without

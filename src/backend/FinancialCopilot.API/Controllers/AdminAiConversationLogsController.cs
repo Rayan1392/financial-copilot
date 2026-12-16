@@ -113,7 +113,8 @@ public sealed class AdminAiConversationLogsController(
             item.QuestionCreatedAtUtc,
             item.AnswerCreatedAtUtc,
             item.Status.ToString(),
-            item.Channel.ToString());
+            item.Channel.ToString(),
+            item.AnswerMilliseconds);
 
     private static AdminConversationLogUserHttpResponse MapUser(AdminConversationLogUser user) =>
         new(user.UserId, user.DisplayName, user.Email, user.MaskedMobile, user.HasUserAccount,
@@ -135,7 +136,8 @@ public sealed class AdminAiConversationLogsController(
                     usage.TotalTokens,
                     usage.CreditsCharged,
                     usage.CompletionStatus,
-                    usage.ExecutionRoute)
+                    usage.ExecutionRoute,
+                    usage.StageTimings?.Select(timing => new AdminConversationLogStageTimingHttpResponse(timing.Stage, timing.Milliseconds)).ToArray())
                 : null,
             AiFacadeHttpMapper.MapAssistantContent(answer.Payload) is { } content
                 ? content with { ScannerPlan = null, Usage = null, MemoryDisclosures = null }

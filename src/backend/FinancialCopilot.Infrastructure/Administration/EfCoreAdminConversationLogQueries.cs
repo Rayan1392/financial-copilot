@@ -65,7 +65,19 @@ public sealed class EfCoreAdminConversationLogQueries(
                                  AND length(m."AssistantPayloadJson"::jsonb ->> 'Outcome') <= 9
                             THEN (m."AssistantPayloadJson"::jsonb ->> 'Outcome')::int
                        END
-                   END AS "Outcome"
+                   END AS "Outcome",
+                   CASE WHEN pg_input_is_valid(m."AssistantPayloadJson", 'jsonb') THEN
+                       (SELECT CASE WHEN jsonb_typeof(t -> 'Milliseconds') = 'number'
+                                         AND (t ->> 'Milliseconds') ~ '^[0-9]+$'
+                                         AND length(t ->> 'Milliseconds') <= 9
+                                    THEN (t ->> 'Milliseconds')::int END
+                        FROM jsonb_array_elements(
+                                 CASE WHEN jsonb_typeof(m."AssistantPayloadJson"::jsonb -> 'Usage' -> 'StageTimings') = 'array'
+                                      THEN m."AssistantPayloadJson"::jsonb -> 'Usage' -> 'StageTimings'
+                                      ELSE '[]'::jsonb END) AS t
+                        WHERE t ->> 'Stage' = 'total'
+                        LIMIT 1)
+                   END AS "AnswerMilliseconds"
             FROM "Messages" AS m
             WHERE m."ConversationId" = q."ConversationId"
               AND m."Role" = 'Assistant'
@@ -126,7 +138,8 @@ public sealed class EfCoreAdminConversationLogQueries(
                            a."AnswerId",
                            a."AnswerPreview",
                            a."AnswerCreatedAt",
-                           a."Outcome"
+                           a."Outcome",
+                           a."AnswerMilliseconds"
                     {TurnSource}
                     {FirstAnswerJoin}
                     WHERE {filter.Where}
@@ -143,7 +156,8 @@ public sealed class EfCoreAdminConversationLogQueries(
                            a."AnswerId",
                            a."AnswerPreview",
                            a."AnswerCreatedAt",
-                           a."Outcome"
+                           a."Outcome",
+                           a."AnswerMilliseconds"
                     FROM (
                         SELECT q."Id", q."ConversationId", q."Content", q."CreatedAt", c."Title", c."ActorId"
                         {TurnSource}
@@ -181,7 +195,8 @@ public sealed class EfCoreAdminConversationLogQueries(
             row.QuestionCreatedAt,
             row.AnswerCreatedAt,
             AdminConversationLogQueryRules.StatusOf(row.AnswerId is not null, row.Outcome),
-            telegram.Contains(row.ConversationId) ? AdminConversationLogChannel.Telegram : AdminConversationLogChannel.Web))
+            telegram.Contains(row.ConversationId) ? AdminConversationLogChannel.Telegram : AdminConversationLogChannel.Web,
+            row.AnswerMilliseconds))
             .ToArray();
 
         logger.LogInformation(
@@ -335,7 +350,8 @@ public sealed class EfCoreAdminConversationLogQueries(
                 usage.TotalTokens,
                 usage.CreditsCharged,
                 usage.CompletionStatus,
-                usage.ExecutionRoute);
+                usage.ExecutionRoute,
+                usage.StageTimings);
 
     private static string? NormalizeTitle(string? title) =>
         string.IsNullOrWhiteSpace(title) || string.Equals(title, DefaultConversationTitle, StringComparison.Ordinal)
@@ -460,6 +476,7 @@ public sealed class EfCoreAdminConversationLogQueries(
         public string? AnswerPreview { get; set; }
         public DateTimeOffset? AnswerCreatedAt { get; set; }
         public int? Outcome { get; set; }
+        public int? AnswerMilliseconds { get; set; }
     }
 
     private sealed class AnswerRow

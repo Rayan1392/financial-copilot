@@ -78,7 +78,9 @@ public sealed record AdminConversationLogItem(
     DateTimeOffset QuestionCreatedAtUtc,
     DateTimeOffset? AnswerCreatedAtUtc,
     AdminConversationLogStatus Status,
-    AdminConversationLogChannel Channel);
+    AdminConversationLogChannel Channel,
+    // Change «first-answer-speed»: the answer's stored «total» stage time; null for answers saved before it.
+    int? AnswerMilliseconds = null);
 
 public sealed record AdminConversationLogPage(
     IReadOnlyList<AdminConversationLogItem> Items,
@@ -96,7 +98,9 @@ public sealed record AdminConversationLogUsage(
     int? TotalTokens,
     decimal CreditsCharged,
     string CompletionStatus,
-    string? ExecutionRoute);
+    string? ExecutionRoute,
+    // Change «first-answer-speed»: stage timings stored with the answer; null for older answers.
+    IReadOnlyList<FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTiming>? StageTimings = null);
 
 /// <summary>
 /// One stored answer. <see cref="Payload"/> is the persisted structured answer, mapped for display by the same mapper

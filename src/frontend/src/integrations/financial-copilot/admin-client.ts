@@ -486,6 +486,8 @@ export type AdminConversationLogItem = {
   answerCreatedAtUtc: string | null;
   status: AdminConversationLogStatus;
   channel: AdminConversationLogChannel;
+  /** Change «first-answer-speed»: the stored total answer time; null for older answers. */
+  answerMilliseconds?: number | null;
 };
 export type AdminConversationLogPage = {
   items: AdminConversationLogItem[];
@@ -503,7 +505,10 @@ export type AdminConversationLogUsage = {
   creditsCharged: number;
   completionStatus: string;
   executionRoute: string | null;
+  /** Change «first-answer-speed»: how long each stage of the answer took; null for older answers. */
+  stageTimings?: AdminConversationLogStageTiming[] | null;
 };
+export type AdminConversationLogStageTiming = { stage: string; milliseconds: number };
 export type AdminConversationLogAnswer = {
   messageId: string;
   content: string;

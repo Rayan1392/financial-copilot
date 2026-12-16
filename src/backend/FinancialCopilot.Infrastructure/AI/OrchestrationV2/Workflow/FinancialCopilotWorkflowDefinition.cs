@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.ExceptionServices;
 using FinancialCopilot.Application.AI.ModelProviders;
 using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.AI.Orchestration.Timing;
 using FinancialCopilot.Application.AI.Evaluation;
 using FinancialCopilot.Application.AI.GroundedAnalysis;
 using FinancialCopilot.Application.AI.ReportDiscussion;
@@ -97,7 +98,9 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     // Feature 186: the guide answer on the generic non-answer; null or ProductGuide:Enabled false = no change.
     ProductGuideFallbackHandler? productGuideFallbackHandler = null,
     // BUG-145 FR-2: a company-only question about a fund (also on the direct monthly-trend route).
-    CompanyOnlyQuestionPolicy? companyOnlyQuestionPolicy = null)
+    CompanyOnlyQuestionPolicy? companyOnlyQuestionPolicy = null,
+    // Change «first-answer-speed»: times the stages of the turn for the admin log.
+    FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTimer? stageTimer = null)
 {
     private string? OptionGuideUrl => optionAnswers?.GuideUrl;
 
@@ -263,41 +266,53 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             routingLatencySink?.Record(new SemanticRoutingLatencySample(
                 request.CorrelationId,
                 TotalRequestMs: Stopwatch.GetElapsedTime(requestStart).TotalMilliseconds));
+            if (stageTimer is not null)
+                logger.LogInformation(
+                    "Chat turn stages. CorrelationId={CorrelationId} Stages={Stages}",
+                    request.CorrelationId, TurnStageTimer.Describe(stageTimer.Snapshot()));
         }
     }
 
     // ── Workflow graph construction ──────────────────────────────────────────────────────
 
+    private async ValueTask<T> TimedAsync<T>(string stage, Func<ValueTask<T>> step)
+    {
+        if (stageTimer is null)
+            return await step();
+        using var _ = stageTimer.Measure(stage);
+        return await step();
+    }
+
     private Microsoft.Agents.AI.Workflows.Workflow Build(AiQueryRequest request, CancellationToken ct)
     {
         // Step 1: Conversation validation + memory retrieval
         ExecutorBinding step1 = ((Func<WorkflowStartMessage, IWorkflowContext, CancellationToken, ValueTask<MemoryRetrievedMessage>>)
-            ((msg, _, token) => ExecuteConversationAndMemoryStepAsync(msg, token)))
+            ((msg, _, token) => TimedAsync(TurnStages.Memory, () => ExecuteConversationAndMemoryStepAsync(msg, token))))
             .BindAsExecutor("step1-conversation-memory");
 
         // Step 2: Billing reservation
         ExecutorBinding step2 = ((Func<MemoryRetrievedMessage, IWorkflowContext, CancellationToken, ValueTask<BillingReservedMessage>>)
-            ((msg, _, token) => ExecuteBillingReservationStepAsync(msg, token)))
+            ((msg, _, token) => TimedAsync(TurnStages.BillingReserve, () => ExecuteBillingReservationStepAsync(msg, token))))
             .BindAsExecutor("step2-billing-reservation");
 
         // Step 3: Agent execution (tool calling loop)
         ExecutorBinding step3 = ((Func<BillingReservedMessage, IWorkflowContext, CancellationToken, ValueTask<AgentExecutedMessage>>)
-            ((msg, _, token) => ExecuteAgentStepAsync(msg, token)))
+            ((msg, _, token) => TimedAsync(TurnStages.Execute, () => ExecuteAgentStepAsync(msg, token))))
             .BindAsExecutor("step3-agent-execution");
 
         // Step 4: Result computation (intent, explainability, consistency, confidence)
         ExecutorBinding step4 = ((Func<AgentExecutedMessage, IWorkflowContext, CancellationToken, ValueTask<ResultsComputedMessage>>)
-            ((msg, _, token) => ExecuteResultComputationStepAsync(msg, token)))
+            ((msg, _, token) => TimedAsync(TurnStages.Results, () => ExecuteResultComputationStepAsync(msg, token))))
             .BindAsExecutor("step4-result-computation");
 
         // Step 5: Side effects — feedback collection + memory audit (fire-and-forget-safe)
         ExecutorBinding step5 = ((Func<ResultsComputedMessage, IWorkflowContext, CancellationToken, ValueTask<ResultsComputedMessage>>)
-            ((msg, _, token) => ExecuteSideEffectsStepAsync(msg, token)))
+            ((msg, _, token) => TimedAsync(TurnStages.SideEffects, () => ExecuteSideEffectsStepAsync(msg, token))))
             .BindAsExecutor("step5-side-effects");
 
         // Step 6: Persistence
         ExecutorBinding step6 = ((Func<ResultsComputedMessage, IWorkflowContext, CancellationToken, ValueTask<PersistenceCompletedMessage>>)
-            ((msg, _, token) => ExecutePersistenceStepAsync(msg, token)))
+            ((msg, _, token) => TimedAsync(TurnStages.Persist, () => ExecutePersistenceStepAsync(msg, token))))
             .BindAsExecutor("step6-persistence");
 
         // Step 7: Final response — returns AiQueryResponse.
@@ -348,18 +363,23 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 request, conversationId, createConversation, timeProvider.GetUtcNow(), OfferTurn: offerTurn);
         }
 
-        var reservation = await billingFunctions.TryReserveAsync(request, ct);
+        BillingReservationHandle? reservation;
+        using (stageTimer?.Measure(TurnStages.BillingReserve))
+            reservation = await billingFunctions.TryReserveAsync(request, ct);
         try
         {
             if (PeerComparisonIntentRules.ShouldRouteEarly(request, capabilityAvailability))
             {
-                var peerComparison = await dialogueGate.PrepareForV2Async(request, conversationId, ct);
+                ConversationDialogueGateResult peerComparison;
+                using (stageTimer?.Measure(TurnStages.Gate))
+                    peerComparison = await dialogueGate.PrepareForV2Async(request, conversationId, ct);
                 return new WorkflowStartMessage(
                     peerComparison.Request, conversationId, createConversation, timeProvider.GetUtcNow(), reservation);
             }
 
             // Feature 162: a question about the conversation's active report is answered without the dialogue gate;
             // a hand-back runs the gate and the normal route exactly as before, carrying the marker to persistence.
+            var discussionTimer = stageTimer?.Measure(TurnStages.ReportDiscussion);
             var discussion = await TryReportDiscussionAsync(
                 request,
                 conversationId,
@@ -373,13 +393,16 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                     }
                 },
                 ct);
+            discussionTimer?.Dispose();
             if (discussion.Kind == ReportDiscussionTurnKind.Reply)
             {
                 return new WorkflowStartMessage(
                     request, conversationId, createConversation, timeProvider.GetUtcNow(), reservation, discussion);
             }
 
-            var prepared = await dialogueGate.PrepareForV2Async(request, conversationId, ct);
+            ConversationDialogueGateResult prepared;
+            using (stageTimer?.Measure(TurnStages.Gate))
+                prepared = await dialogueGate.PrepareForV2Async(request, conversationId, ct);
             var preparedRequest = discussion.Kind == ReportDiscussionTurnKind.HandBack
                 ? prepared.Request with { ReportDiscussionHandBack = discussion.Marker }
                 : prepared.Request;

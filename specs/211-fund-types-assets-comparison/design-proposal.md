@@ -1,6 +1,6 @@
 # Feature 211 — Fund types list and total-assets comparison chart
 
-**Status: Proposed — not approved (Gate A pending)**
+**Status: Approved — Gate A and Gate B by Kamran on 2026-12-16 11:26 UTC (card «تأیید هر دو گام (A و B)»; OQ-562–566 as proposed)**
 
 ## Feature Folder   `211-fund-types-assets-comparison`
 ## Layers / Area    backend · frontend · telegram-gateway (text/picture only) · FinancialData · Conversations

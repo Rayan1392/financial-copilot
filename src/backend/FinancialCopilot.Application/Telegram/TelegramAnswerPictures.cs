@@ -54,7 +54,10 @@ public sealed record AnswerPicture(AnswerPictureKind Kind, object Card, string N
         if (response.GreenValuationRankingCard is { } ranking)
             return new(AnswerPictureKind.GreenValuationRanking, ranking, "green-ranking");
         if (response.FundCategoryListCard is { } categoryList)
-            return categoryList.HasRows() ? new(AnswerPictureKind.FundCategoryList, categoryList, categoryList.CategoryCode) : null;
+            // Feature 211: the types list goes as text; the comparison as its picture.
+            return categoryList.HasRows() && !categoryList.IsTypesView
+                ? new(AnswerPictureKind.FundCategoryList, categoryList, categoryList.CategoryCode)
+                : null;
         // Feature 199 phase 1 D3: the daily overview card.
         if (response.TechnicalOverviewCard is { } technical)
             return new(AnswerPictureKind.TechnicalOverview, technical, technical.Symbol);
@@ -96,6 +99,10 @@ public static class TelegramAnswerPictureCaption
                     : "صندوق‌های خریدار سهام سه‌سبز",
                 Line("ارزش‌گذاری", buyers.ValuedOnJalali)),
             GreenValuationRankingCard ranking => ("سهام سه‌سبز امروز", Line("ارزش‌گذاری", ranking.ValuedOnJalali)),
+            FundCategoryListCard { Comparison: { } comparison } => (comparison.AllTypes
+                    ? "مقایسهٔ جمع دارایی انواع صندوق‌ها"
+                    : $"مقایسهٔ جمع دارایی صندوق‌های {string.Join("، ", comparison.Rows.Select(row => row.Label))}",
+                Line("گزارش ماهانه", FundTypesTextComposer.Period(comparison))),
             FundCategoryListCard categoryList => ($"صندوق‌های {categoryList.CategoryLabel}", Line("قیمت‌ها", categoryList.PricesAsOfJalali)),
             TechnicalOverviewCard technical => ($"خلاصهٔ تکنیکال {technical.Symbol}",
                 "پس از معاملات " + TechnicalFa.Date(technical.TradingDate) + "\n" + technical.Disclaimer),

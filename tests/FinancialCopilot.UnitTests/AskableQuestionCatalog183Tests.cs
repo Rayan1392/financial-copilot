@@ -49,7 +49,8 @@ public sealed class AskableQuestionCatalog183Tests
         // Feature 199 launch guide: the technical-analysis topic (overview, screens, radar) and the P/E-only list
         // (2026-12-15, each hidden while its switch is off).
         // Feature 209: the leveraged funds' total assets (2026-12-15, hidden while FundCategories:ChatEnabled is off).
-        Assert.Equal(34, AskableQuestionCatalogContent.Questions.Count);
+        // Feature 211: the fund types and their comparison (2026-12-16, the same switch).
+        Assert.Equal(36, AskableQuestionCatalogContent.Questions.Count);
     }
 
     // ---- Change funds-experimental-mark: «آزمایشی» topics ----
@@ -336,6 +337,10 @@ public sealed class AskableQuestionCatalog183Tests
             ["fund-category-fixed-income"] = message => FundCategoryIntentRules.TryMatch(message, []) is null ? null : FundCategoryListCapability.Code,
             ["fund-category-leveraged"] = message => FundCategoryIntentRules.TryMatch(message, []) is null ? null : FundCategoryListCapability.Code,
             ["fund-category-assets-leveraged"] = message => FundCategoryIntentRules.ParseRequest(message) is (_, FundCategoryView.Assets) ? FundCategoryListCapability.Code : null,
+            ["fund-types"] = message => FundCategoryIntentRules.TryMatchQuestion(message, []) is { View: FundCategoryView.Types }
+                ? FundCategoryListCapability.Code : null,
+            ["fund-types-comparison"] = message => FundCategoryIntentRules.TryMatchQuestion(message, []) is { View: FundCategoryView.Comparison }
+                ? FundCategoryListCapability.Code : null,
             ["valuation-gauges"] = message => ValuationGaugeIntentRules.TryMatch(message) is null ? null : ValuationGaugeCapability.Code,
             ["industry-comparison"] = message => PeerComparisonIntentRules.IsExplicitComparison(message)
                 ? ChatCapabilityAvailability.PeerComparisonCapabilityCode : null,

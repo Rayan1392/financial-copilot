@@ -146,6 +146,8 @@ The kind of a fund by what it holds (Feature 187): سهامی عادی, سهام
 
 The «جمع کل دارایی‌ها» of a fund's latest Codal monthly portfolio report (`FundPortfolioReports.TotalAssetsAmount`), in rial; shown in میلیارد تومان (Feature 209). It is monthly, never a live NAV. The **total assets of a fund category** is the sum over the category's funds whose latest report ends within 62 days of the category's newest report (OQ-548); funds without such a report are named as outside the sum. Not the same as the fund list's «ارزش بازار» (last price × registered units).
 
+The **fund types comparison** (Feature 211) puts each type's total assets side by side, each computed exactly as the one-type sum (its own 62-day window), with its share of the compared total and its coverage («x از y صندوق»). The **fund types list** shows the type titles in four reader groups (سهامی، درآمد ثابت و مختلط، کالایی، سایر); that grouping belongs to the answer, not to `FundCategoryFamily`.
+
 ### Bonus Shares (سهام جایزه)
 
 Shares a fund receives from a capital increase out of the company's reserves. In a monthly portfolio disclosure they appear as a purchase with zero cost (OQ-310). They are not counted in the fund's purchases of the month. A partly paid line («۵۰٪ تادیه») is shown under its main symbol once a data admin links it.

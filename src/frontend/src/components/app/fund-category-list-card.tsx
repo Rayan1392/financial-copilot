@@ -15,6 +15,7 @@ import {
 import { fundAmountText, jalaliMonthLabel, persianCount } from "@/lib/format/fund-portfolio";
 import { toPersianNumerals } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
+import { FundTypesComparisonCard, FundTypesListCard } from "@/components/app/fund-types-card";
 
 /*
  * Feature 187: the funds of one category, largest market value first. One page of rows at a time with a «نمایش بیشتر»
@@ -32,6 +33,13 @@ interface Props {
 }
 
 export function FundCategoryListCard({ data, onAsk }: Props) {
+  // Feature 211: the types list and the comparison of the types' total assets.
+  if (data.view === "types") return <FundTypesListCard data={data} onAsk={onAsk} />;
+  if (data.view === "comparison") return <FundTypesComparisonCard data={data} onAsk={onAsk} />;
+  return <FundCategoryFundsCard data={data} onAsk={onAsk} />;
+}
+
+function FundCategoryFundsCard({ data, onAsk }: Props) {
   const picture = useIsAnswerPicture();
   const [shown, setShown] = useState(data.pageSize);
   const visible = data.rows.slice(0, picture ? data.pageSize : shown);

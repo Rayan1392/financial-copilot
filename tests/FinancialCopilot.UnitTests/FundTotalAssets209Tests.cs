@@ -91,7 +91,7 @@ public sealed class FundTotalAssets209Tests
         var card = FundCategoryListCardBuilder.Build(FundCategory.Leveraged, Members(), FundCategoryView.Assets);
 
         Assert.Equal(FundCategoryListCard.AssetsView, card.View);
-        Assert.Equal(2, card.SchemaVersion);
+        Assert.Equal(FundCategoryListCard.CurrentSchemaVersion, card.SchemaVersion);
         Assert.NotNull(card.Assets);
         Assert.Equal(480_000_000_000_000m + 120_000_000_000_000m, card.Assets!.TotalAssets);
         Assert.Equal(2, card.Assets.IncludedCount);

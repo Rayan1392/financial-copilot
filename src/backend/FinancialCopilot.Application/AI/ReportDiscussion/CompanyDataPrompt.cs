@@ -27,6 +27,8 @@ public static class CompanyDataPrompt
     /// <summary>The order supporting sections are left out at step 4 (the first is dropped first).</summary>
     private static readonly CompanyDataSectionKind[] DropOrder =
     [
+        // Change «technical-context» (FR-4): the technical view goes first, so it never shrinks the fundamental analysis.
+        CompanyDataSectionKind.Technical,
         CompanyDataSectionKind.CashFlow,
         CompanyDataSectionKind.BalanceSheet,
         CompanyDataSectionKind.MonthlyActivity,
@@ -101,7 +103,13 @@ public static class CompanyDataPrompt
 
     private static CompanyDataSection Trim(CompanyDataSection section)
     {
-        var periods = section.Kind == CompanyDataSectionKind.MonthlyActivity ? SupportingMonthlyPeriods : SupportingStatementPeriods;
+        var periods = section.Kind switch
+        {
+            CompanyDataSectionKind.MonthlyActivity => SupportingMonthlyPeriods,
+            // Change «technical-context» (FR-4): the daily view only.
+            CompanyDataSectionKind.Technical => 1,
+            _ => SupportingStatementPeriods
+        };
         return section.Data.PeriodsNewestFirst.Count > periods
             ? section with { Data = section.Data.KeepNewestPeriods(periods) }
             : section;

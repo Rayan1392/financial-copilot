@@ -18,7 +18,12 @@ public enum ReportFamily
     /// Change «local-company-data-context»: only a supporting section of the company data pack. It is never an active
     /// report: <see cref="ActiveReportResolver"/> does not return it (OQ-110 keeps the discussable cash-flow family open).
     /// </summary>
-    CashFlowStatement
+    CashFlowStatement,
+    /// <summary>
+    /// Change «technical-context» (163/162): only a supporting section of the company data pack, built from the Feature 199
+    /// technical overview. Never an active report and never scored.
+    /// </summary>
+    TechnicalOverview
 }
 
 /// <summary>What the single discussion model call decided for the turn (D3).</summary>

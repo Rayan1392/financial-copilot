@@ -60,17 +60,17 @@ C. A Persian chat never shows an English internal clarification: the two parsers
 
 ## Acceptance Criteria
 
-- [ ] AC-1: With a fund catalog holding «ارزش» and «اهرم», «ارزش صندوق اهرم چقدر است؟» routes to `fund_portfolio` with the
+- [x] AC-1: With a fund catalog holding «ارزش» and «اهرم», «ارزش صندوق اهرم چقدر است؟» routes to `fund_portfolio` with the
       total-assets-only answer for اهرم, and no pending action is stored.
-- [ ] AC-2: «صندوق ارزش», «پرتفوی ارزش» and «ارزش» alone still mean the fund «ارزش»; «اهرم و ارزش» (two names, no size
+- [x] AC-2: «صندوق ارزش», «پرتفوی ارزش» and «ارزش» alone still mean the fund «ارزش»; «اهرم و ارزش» (two names, no size
       question) keeps today's route.
-- [ ] AC-3: After a pending company disambiguation, «سهم‌های با P/E زیر ۸» and «RSI زیر ۴۰» route to `technical_screen`,
+- [x] AC-3: After a pending company disambiguation, «سهم‌های با P/E زیر ۸» and «RSI زیر ۴۰» route to `technical_screen`,
       and the conversation has no pending action afterwards.
-- [ ] AC-4: After a pending company disambiguation, a message the screen rule does not read («اولی») still resolves the
+- [x] AC-4: After a pending company disambiguation, a message the screen rule does not read («اولی») still resolves the
       pending question as today.
-- [ ] AC-5: For reply language fa, a clarification detail such as `Metric term 'ارزش' is not recognized in the supported
+- [x] AC-5: For reply language fa, a clarification detail such as `Metric term 'ارزش' is not recognized in the supported
       catalog.` is not shown; the Persian text is shown instead. The two parsers' "not recognized" clarification is Persian.
-- [ ] AC-6: No migration, no configuration change; build and tests green with no failure outside `specs/test-baseline.md`.
+- [x] AC-6: No migration, no configuration change; build and tests green with no failure outside `specs/test-baseline.md`.
 
 ## Assumptions
 

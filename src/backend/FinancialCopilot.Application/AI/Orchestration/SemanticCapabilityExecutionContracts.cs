@@ -383,6 +383,10 @@ public static class SemanticBillingCompletionStatus
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial, Payload: SemanticScannerPayload scanner }
             when MarketScreenBillingPolicy.StatusFor(scanner) is { } marketScreenStatus
             => marketScreenStatus,
+        // Feature 210 (OQ-558): any other scanner list with rows (sales growth, P/E-P/S) costs two credits like the screens.
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial, Payload: SemanticScannerPayload listed }
+            when listed.Table.Rows.Count > 0
+            => FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenPagingPolicy.ListAnsweredStatus,
         _ => For(result.Status)
     };
 

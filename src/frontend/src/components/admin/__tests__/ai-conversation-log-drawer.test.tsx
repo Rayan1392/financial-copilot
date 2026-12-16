@@ -167,7 +167,8 @@ describe("AiConversationLogDrawer", { timeout: 20_000 }, () => {
 
     expect(adminApi.aiConversationLogTurn).toHaveBeenCalledWith("turn-1");
     expect(within(dialog).getByLabelText("راهنمای نمودار")).toBeInTheDocument();
-    expect(within(dialog).getByText("خودرو")).toBeInTheDocument();
+    // Feature 210: the screener renders a table and a phone list; CSS shows one.
+    expect(within(dialog).getAllByText("خودرو").length).toBeGreaterThan(0);
     expect(within(dialog).getAllByRole("table").length).toBeGreaterThanOrEqual(2);
 
     expect(within(dialog).queryByRole("group", { name: "کارهای پاسخ" })).not.toBeInTheDocument();

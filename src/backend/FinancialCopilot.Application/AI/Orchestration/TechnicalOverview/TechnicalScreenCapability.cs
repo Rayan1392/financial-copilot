@@ -111,7 +111,7 @@ public sealed class TechnicalScreenCapabilityExecutor(
         }
 
         if (ask.IsValuationOnly)
-            return await ValuationListAsync(frame, ask, symbols, cancellationToken);
+            return await ValuationListAsync(frame, ask, symbols, RowsFor(context), cancellationToken);
 
         IReadOnlyList<string>? fundamental = null;
         if (scannerParser is not null && scannerExecution is not null &&
@@ -136,7 +136,7 @@ public sealed class TechnicalScreenCapabilityExecutor(
             }
         }
 
-        var result = await query.ExecuteAsync(new TechnicalScreenRequest(ask.Conditions, symbols), cancellationToken);
+        var result = await query.ExecuteAsync(new TechnicalScreenRequest(ask.Conditions, symbols, Take: RowsFor(context)), cancellationToken);
         return result.Status switch
         {
             TechnicalScreenStatus.Ready => Success(frame, TechnicalScreenCard.From(result, ask.Watchlist, fundamental)),
@@ -144,6 +144,13 @@ public sealed class TechnicalScreenCapabilityExecutor(
             _ => Text(frame, TechnicalScreenCapability.NotUnderstoodReasonCode, NotUnderstoodFa)
         };
     }
+
+    /// <summary>
+    /// Feature 210: the web chat asks for <see cref="ScreenPaging.ScreenPagingPolicy.MaxRows"/> rows and shows them ten at
+    /// a time from the stored answer; every other caller keeps the screen's default.
+    /// </summary>
+    internal static int RowsFor(QueryExecutionContext context) =>
+        context.PageSize >= ScreenPaging.ScreenPagingPolicy.MaxRows ? ScreenPaging.ScreenPagingPolicy.MaxRows : 30;
 
     public const string ValuationUnavailableFa =
         "دادهٔ P/E و P/S برای فهرست‌کردن سهم‌ها الان در دسترس نیست؛ کمی بعد دوباره بپرسید.";
@@ -154,7 +161,8 @@ public sealed class TechnicalScreenCapabilityExecutor(
     /// for a list; an empty list is free.
     /// </summary>
     private async Task<CapabilityExecutionResult> ValuationListAsync(
-        ValidatedQueryFrame frame, TechnicalScreenAsk ask, IReadOnlyCollection<string>? watchlist, CancellationToken cancellationToken)
+        ValidatedQueryFrame frame, TechnicalScreenAsk ask, IReadOnlyCollection<string>? watchlist, int take,
+        CancellationToken cancellationToken)
     {
         if (valuationRatios is null)
             return Text(frame, TechnicalScreenCapability.ValuationUnavailableReasonCode, ValuationUnavailableFa);
@@ -186,7 +194,7 @@ public sealed class TechnicalScreenCapabilityExecutor(
             : watchlist.Where(symbol => notes.ContainsKey(TechnicalScreenTitles.PersianLetters(symbol))).ToList();
         if (scope.Count == 0)
             scope = ["\u0000"]; // no share passed: an empty (free) list with its date and conditions
-        var result = await query.ExecuteAsync(new TechnicalScreenRequest([], scope, SymbolNotes: notes), cancellationToken);
+        var result = await query.ExecuteAsync(new TechnicalScreenRequest([], scope, Take: take, SymbolNotes: notes), cancellationToken);
         return result.Status switch
         {
             TechnicalScreenStatus.Ready => Success(frame, TechnicalScreenCard.From(result, ask.Watchlist, lines)),

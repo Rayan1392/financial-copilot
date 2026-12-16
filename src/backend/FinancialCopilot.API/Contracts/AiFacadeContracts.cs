@@ -15,7 +15,30 @@ public sealed record AiQueryHttpRequest(
     AiQueryContextHttpRequest? Context = null,
     string? SuggestedActionId = null,
     Guid? IdempotencyKey = null,
-    AnalysisOptionsHttpRequest? AnalysisOptions = null);
+    AnalysisOptionsHttpRequest? AnalysisOptions = null,
+    // Feature 210: the web chat shows filter answers ten rows at a time and opens more through the screen-pages endpoint.
+    bool ScreenPaging = false);
+
+/// <summary>Feature 210: how far a filter answer is opened, and what the next ten rows cost.</summary>
+public sealed record ScreenPageHttpResponse(
+    int RowsShown,
+    int StoredRows,
+    int TotalMatches,
+    bool HasMore,
+    bool Expired,
+    decimal CreditsPerPage,
+    int PageSize);
+
+/// <summary>Feature 210: the body of a request for the next ten rows; the key makes a retry charge once.</summary>
+public sealed record ScreenPageHttpRequest(Guid IdempotencyKey);
+
+/// <summary>Feature 210: the next rows of one filter answer (one of the two tables is set) and its new paging state.</summary>
+public sealed record ScreenPageRowsHttpResponse(
+    Guid AssistantMessageId,
+    int RankFrom,
+    ScreenPageHttpResponse ScreenPage,
+    ScannerTableResponse? ScannerTable = null,
+    FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? TechnicalScreenCard = null);
 
 /// <summary>
 /// The analysis choice (change «sol-deep-analysis-web-search», FR-4). <c>depth</c> is <c>simple</c> or <c>deep</c>.
@@ -174,7 +197,9 @@ public sealed record AiQueryHttpResponse(
     FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard? ImeProductPriceCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? TechnicalScreenCard = null,
-    FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? TechnicalRadarCard = null);
+    FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? TechnicalRadarCard = null,
+    // Feature 210: present when a filter answer has more rows than it shows.
+    ScreenPageHttpResponse? ScreenPage = null);
 
 public sealed record MonthlyProductTrendHttpResponse(
     string ResultDiscriminator,
@@ -511,7 +536,9 @@ public sealed record AssistantMessageContentResponse(
     FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard? ImeProductPriceCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? TechnicalScreenCard = null,
-    FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? TechnicalRadarCard = null);
+    FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? TechnicalRadarCard = null,
+    // Feature 210: present when a filter answer has more rows than it shows.
+    ScreenPageHttpResponse? ScreenPage = null);
 
 public sealed record ComprehensiveAnalysisResultResponse(
     IReadOnlyCollection<ComprehensiveAnalysisItemResponse> Items,

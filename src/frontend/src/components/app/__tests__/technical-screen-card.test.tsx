@@ -45,15 +45,17 @@ describe("technical screen card", () => {
   it("shows rows, reasons, counts and the guide link, and a tap asks for the overview", () => {
     const onAsk = vi.fn();
     render(<TechnicalScreenCard data={parseTechnicalScreenCard(wire)!} onAsk={onAsk} />);
+    // Feature 210: the same table shell as the other filter answers (table from 576 px, list below).
+    expect(screen.getByTestId("screener-table")).toBeTruthy();
     expect(screen.getByText("RSI روزانه زیر ۳۰")).toBeTruthy();
-    expect(screen.getByText(/RSI روزانه ۲۵/)).toBeTruthy();
-    expect(screen.getByText(/خلاصه: مثبت/)).toBeTruthy();
+    expect(screen.getAllByText(/RSI روزانه ۲۵/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("مثبت").length).toBeGreaterThan(0);
     expect(screen.getByText(/۲ نماد کم‌معامله/)).toBeTruthy();
     expect(screen.getByText(/از ۳ نماد نشان داده شده/)).toBeTruthy();
     expect(screen.getByText("روش محاسبه و محدودیت‌ها").getAttribute("href")).toBe(
       "/technical-guide",
     );
-    fireEvent.click(screen.getByText("فولاد"));
+    fireEvent.click(screen.getAllByText("فولاد")[0]);
     expect(onAsk).toHaveBeenCalledWith("وضعیت تکنیکال فولاد");
   });
 
@@ -64,7 +66,8 @@ describe("technical screen card", () => {
         onAsk={vi.fn()}
       />,
     );
-    expect(screen.getByTestId("technical-screen-fundamental")).toHaveTextContent("P/E کمتر از ۸");
+    expect(screen.getByText("بنیادی: P/E کمتر از ۸")).toBeTruthy();
+    expect(screen.getByText("تکنیکال: RSI روزانه زیر ۳۰")).toBeTruthy();
   });
 
   it("says so when nothing matches", () => {

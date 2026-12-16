@@ -17,7 +17,7 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -274,6 +274,55 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence.Migrations
                     b.HasIndex("TenantId", "ActorId");
 
                     b.ToTable("OptionSelectionSnapshots", (string)null);
+                });
+
+            modelBuilder.Entity("FinancialCopilot.Infrastructure.Conversations.Persistence.ScreenResultSnapshotRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssistantMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastPageOperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("PagesOpened")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StoredRows")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("TotalMatches")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssistantMessageId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "ActorId");
+
+                    b.ToTable("ScreenResultSnapshots", (string)null);
                 });
 
             modelBuilder.Entity("FinancialCopilot.Infrastructure.Conversations.Persistence.SemanticIntentTurnRow", b =>

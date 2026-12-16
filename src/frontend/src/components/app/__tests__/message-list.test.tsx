@@ -258,13 +258,13 @@ describe("MessageList", () => {
     expect(screen.getByRole("columnheader", { name: "متوسط فروش ۱۲ ماهه" })).toBeInTheDocument();
     expect(container).not.toHaveTextContent("AVG_12M_MONTHLY_SALES");
     expect(container).not.toHaveTextContent("Average 12 Month Sales");
-    expect(container).toHaveTextContent("دنبال می‌شود");
-    expect(container).not.toHaveTextContent("دنبال کردن نماد");
+    // Feature 210: a followed symbol shows the check icon, never the follow button.
+    expect(screen.getAllByRole("img", { name: "کچاد دنبال می‌شود" }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /دنبال کردن/ })).not.toBeInTheDocument();
 
-    const tableContainer = metadata.closest("[dir='rtl']");
-    expect(tableContainer).not.toBeNull();
-    expect(tableContainer?.querySelector("table")).not.toBeNull();
-    expect(tableContainer?.querySelector("p")).toBeNull();
+    const tableContainer = screen.getByTestId("screener-table");
+    expect(tableContainer).toContainElement(metadata);
+    expect(tableContainer.querySelector("table")).not.toBeNull();
   });
 
   it("does not display zero confidence when backend confidence is missing", () => {
@@ -407,9 +407,14 @@ describe("MessageList", () => {
       />,
     );
 
-    expect(screen.getByTestId("sales-growth-table-status")).toBeInTheDocument();
-    expect(screen.getByTestId("sales-growth-table-status")).toHaveTextContent("Official filing");
-    expect(screen.getByRole("status")).toHaveTextContent("baseline unavailable");
+    // Feature 210: period, basis and coverage live in the screener header; partial data shows as a warning chip.
+    const card = screen.getByTestId("screener-table");
+    expect(card).toHaveTextContent("مبنا: ماه قبل");
+    expect(card).toHaveTextContent("۱ از ۲");
+    expect(card).toHaveTextContent("گزارش‌های این ماه هنوز کامل نیست");
+    expect(card).not.toHaveTextContent("2026");
+    const statuses = screen.getAllByRole("status").map((element) => element.textContent);
+    expect(statuses.some((text) => text?.includes("baseline unavailable"))).toBe(true);
     expect(screen.getByRole("table")).toBeInTheDocument();
   });
 
@@ -460,10 +465,13 @@ describe("MessageList", () => {
       />,
     );
 
-    const values = screen.getByTestId("expression-values");
-    expect(values).toHaveTextContent("volume = ۲۵۰ میلیون");
-    expect(values).toHaveTextContent("avg(volume, 20) = ۹۰ میلیون");
-    expect(values).toHaveTextContent("close_pct = ۱٫۲۵");
-    expect(values).not.toHaveTextContent("missing");
+    // Feature 210: the values behind the expression become named columns.
+    expect(screen.getByRole("columnheader", { name: "حجم" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "میانگین حجم ۲۰ روزه" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "تغییر قیمت" })).toBeInTheDocument();
+    const card = screen.getByTestId("screener-table");
+    expect(card).toHaveTextContent("۲۵۰ میلیون");
+    expect(card).toHaveTextContent("+۱٫۳٪");
+    expect(card).not.toHaveTextContent("missing");
   });
 });

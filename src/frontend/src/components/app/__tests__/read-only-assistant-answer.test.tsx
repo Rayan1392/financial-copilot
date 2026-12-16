@@ -79,7 +79,7 @@ describe("ReadOnlyAssistantAnswer", () => {
     expect(screen.getByRole("group", { name: "کارهای پاسخ" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "کار پیشنهادی" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "پرسش پیشنهادی" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "دنبال کردن نماد" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "دنبال کردن خودرو" }).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "صفحه بعد" })).toBeEnabled();
   });
 
@@ -87,13 +87,14 @@ describe("ReadOnlyAssistantAnswer", () => {
     const { container } = renderWithQuery(<ReadOnlyAssistantAnswer block={block()} />);
 
     expect(container).toHaveTextContent("نتیجهٔ جست‌وجو");
-    expect(container).toHaveTextContent("P/E: < 5");
+    // Feature 210: the filter chip sits in the screener header with Persian digits.
+    expect(container).toHaveTextContent("P/E: < ۵");
     expect(within(container.querySelector("table")!).getByText("خودرو")).toBeInTheDocument();
     expect(container).toHaveTextContent("اعتبار مصرف شد");
     expect(screen.queryByRole("group", { name: "کارهای پاسخ" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "کار پیشنهادی" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "پرسش پیشنهادی" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "دنبال کردن نماد" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /دنبال کردن/ })).not.toBeInTheDocument();
     // The page the user saw is still shown; its paging buttons cannot be used.
     for (const button of screen.queryAllByRole("button")) expect(button).toBeDisabled();
   });
@@ -107,6 +108,6 @@ describe("ReadOnlyAssistantAnswer", () => {
 
     expect(screen.getByTestId("symbol-snapshot-card")).toBeInTheDocument();
     expect(container).toHaveTextContent("فولاد مبارکه");
-    expect(screen.queryByRole("button", { name: "دنبال کردن نماد" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /دنبال کردن/ })).not.toBeInTheDocument();
   });
 });

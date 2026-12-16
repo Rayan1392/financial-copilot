@@ -1,6 +1,6 @@
 # Tasks: Screener answer table — one shell, no sideways scroll, pages of 10
 
-Status: Gate A: Approved by Kamran on 2026-12-16 — plan proposed, Gate B not approved
+Status: Gate A: Approved by Kamran on 2026-12-16 — Gate B: Approved by Kamran on 2026-12-16 05:44 UTC (OQ-558–OQ-560 as proposed)
 
 ## Feature Folder
 
@@ -8,10 +8,10 @@ Status: Gate A: Approved by Kamran on 2026-12-16 — plan proposed, Gate B not a
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] This file's `Status:` line records Gate B approval by the owner.
 - [ ] The features in `Depends On` are done.
 - [ ] Read `user-story.md`, the references it lists, and the relevant `docs/` files.
-- [ ] OQ-558–OQ-560 answered (or the proposed answers accepted at Gate B).
+- [x] OQ-558–OQ-560 answered (as proposed, Gate B card).
 
 ## Implementation Tasks
 

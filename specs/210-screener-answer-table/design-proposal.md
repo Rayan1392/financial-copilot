@@ -1,6 +1,6 @@
 # Design Proposal: Screener answer table (one shell, no sideways scroll, pages of 10)
 
-Status: Gate A: Approved by Kamran on 2026-12-16 for all three tables, on condition that nothing scrolls sideways (05:34 UTC). Paging part added from the owner's own proposal (05:33 UTC); its design is presented with the Gate B plan.
+Status: Gate A: Approved by Kamran on 2026-12-16 for all three tables, on condition that nothing scrolls sideways (05:34 UTC). Gate B (plan, paging design, OQ-558–560): Approved by Kamran on 2026-12-16 05:44 UTC.
 
 ## Feature Folder
 

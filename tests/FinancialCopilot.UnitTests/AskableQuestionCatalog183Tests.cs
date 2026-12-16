@@ -56,13 +56,13 @@ public sealed class AskableQuestionCatalog183Tests
     // ---- Change funds-experimental-mark: «آزمایشی» topics ----
 
     [Fact]
-    public void Content_MarksTheFundsAndHedgeTopicsExperimental_WithTheirReasons()
+    public void Content_MarksOnlyTheHedgeTopicExperimental_NotFundsOrShareholders()
     {
+        // The owner dropped the funds mark on 2026-12-16; shareholders never had one.
         var experimental = AskableQuestionCatalogContent.Topics.Where(topic => topic.IsExperimental).ToArray();
 
-        Assert.Equal(["funds", "hedge"], experimental.Select(topic => topic.Id));
-        Assert.Equal("پرتفوی همه‌ی صندوق‌ها هنوز وارد ساپیو نشده و پاسخ‌ها ممکن است کامل نباشند.", experimental[0].ExperimentalNote);
-        Assert.Equal("موتور پوشش ریسک تازه است؛ ارقام برای روز سررسید است و پیش از خرید، دفتر سفارش را ببینید.", experimental[1].ExperimentalNote);
+        Assert.Equal(["hedge"], experimental.Select(topic => topic.Id));
+        Assert.Equal("موتور پوشش ریسک تازه است؛ ارقام برای روز سررسید است و پیش از خرید، دفتر سفارش را ببینید.", experimental[0].ExperimentalNote);
     }
 
     // ---- Change hedge-beta-launch: the hedge as a new, experimental topic ----

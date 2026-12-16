@@ -118,7 +118,8 @@ public sealed class AssistantHelpCapabilityQuestionsTests
         Assert.Equal(catalog.QuestionCount, lines.Count(line => line.StartsWith("• ", StringComparison.Ordinal)));
         Assert.Contains("• کدام صندوق‌ها «نماد» دارند؟", lines);
         Assert.Contains("• پرتفوی «صندوق»", lines);
-        Assert.Contains("صندوق‌ها (آزمایشی)", lines);
+        Assert.Contains("صندوق‌ها", lines);
+        Assert.DoesNotContain("صندوق‌ها (آزمایشی)", lines);
         Assert.DoesNotContain("{slot}", reply.Text);
         Assert.Equal("برای پرسیدن، روی یکی از نمونه‌ها بزنید یا نام نماد را جای «نماد» بنویسید.", lines[^1]);
     }

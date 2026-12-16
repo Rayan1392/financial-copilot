@@ -1,0 +1,139 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:D;src:url(dastkhat-fanum-variable.woff2) format("woff2");font-weight:100 900}
+:root{--bg:oklch(0.975 0.004 270);--fg:oklch(0.22 0.01 270);--card:oklch(1 0 0);--mut:oklch(0.94 0.008 270);--mfg:oklch(0.46 0.012 270);--pri:oklch(0.54 0.14 160);--bd:oklch(0.55 0.012 270/0.22);--up:#16a34a;--dn:#e11d48;--chip:oklch(0.95 0.03 160);--chipbd:oklch(0.8 0.06 160);--warn:#b45309}
+.dark{--bg:oklch(0.145 0.005 270);--fg:oklch(0.93 0.005 270);--card:oklch(0.18 0.005 270);--mut:oklch(0.22 0.005 270);--mfg:oklch(0.62 0.01 270);--pri:oklch(0.72 0.16 160);--bd:oklch(1 0 0/0.09);--up:#4ade80;--dn:#fb7185;--chip:oklch(0.25 0.03 160);--chipbd:oklch(0.4 0.06 160);--warn:#fbbf24}
+*{box-sizing:border-box}body{margin:0;font-family:D,sans-serif;background:#888}
+.frame{background:var(--bg);color:var(--fg);padding:18px 16px 22px;font-size:14px;line-height:1.75}
+.phone{width:390px}.desk{width:980px;padding:26px 34px}
+.user{display:flex;justify-content:flex-start}.user span{background:var(--chip);border-radius:16px;padding:6px 16px;margin-bottom:12px}
+.lead{margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;overflow:hidden}
+.hd{padding:12px 14px;border-bottom:1px solid var(--bd);background:var(--mut)}
+.hd h3{margin:0;font-size:15px;font-weight:700}.hd .sub{color:var(--mfg);font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-bottom:1px solid var(--bd)}
+.kpi{padding:9px 12px;border-left:1px solid var(--bd)}.kpi:last-child{border-left:0}
+.kpi .l{color:var(--mfg);font-size:11.5px}.kpi .v{font-weight:700;font-size:15px}.kpi .u{color:var(--mfg);font-size:11px;font-weight:400}
+.seg{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.seg b{font-weight:500;font-size:12px;border:1px solid var(--bd);border-radius:999px;padding:2px 11px;color:var(--mfg)}
+.seg b.on{background:var(--pri);color:var(--card);border-color:var(--pri)}
+.row{padding:10px 14px;border-bottom:1px solid var(--bd)}.row:last-child{border-bottom:0}
+.r1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.pn{color:var(--pri);font-weight:600}.pn small{color:var(--mfg);font-weight:400;font-size:11px;margin-right:4px}
+.val{font-weight:700;white-space:nowrap}.val small{color:var(--mfg);font-weight:400;font-size:11px}
+.bar{height:4px;background:var(--mut);border-radius:4px;margin:5px 0 4px}.bar i{display:block;height:4px;border-radius:4px;background:var(--pri);opacity:.75}
+.r2{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mfg);font-size:12px}
+.up{color:var(--up)}.dn{color:var(--dn)}.fg{color:var(--fg)}
+.foot{color:var(--mfg);font-size:11.5px;padding:9px 14px;border-top:1px solid var(--bd)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chips span{background:var(--chip);border:1px solid var(--chipbd);color:var(--pri);border-radius:999px;padding:4px 14px;font-size:13px}
+.credit{color:var(--mfg);font-size:12px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--mfg);font-weight:500;font-size:12px;text-align:right;padding:8px 10px;border-bottom:1px solid var(--bd);background:var(--mut)}
+td{padding:9px 10px;border-bottom:1px solid var(--bd);white-space:nowrap}tr:last-child td{border-bottom:0}td.n{font-feature-settings:"tnum"}
+.grade td{color:var(--mfg);font-size:12px;background:color-mix(in oklch,var(--mut) 40%,transparent)}
+.menu{background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 8px 24px #0002;width:270px}
+.menu div{padding:9px 14px;border-bottom:1px solid var(--bd);font-size:13.5px}.menu div:last-child{border-bottom:0}
+.menu .new{color:var(--pri);font-weight:600}.badge{font-size:10px;background:var(--chip);color:var(--pri);border-radius:6px;padding:0 6px;margin-right:6px}
+.tg{background:#dfe9d6;padding:16px}.tg.dark{background:#0e1621}.bub{background:#fff;border-radius:12px;padding:10px 12px;max-width:340px;font-size:13.5px;line-height:1.8;color:#111}.dark .bub{background:#182533;color:#e8eef4}
+.bub b{font-weight:700}.tgt{color:#6b7c8a;font-size:11px;text-align:left}
+.tag{display:inline-block;font-size:10.5px;border-radius:6px;padding:0 6px;border:1px solid var(--bd);color:var(--mfg);margin-right:4px}
+.note{background:color-mix(in oklch,var(--warn) 12%,transparent);color:var(--warn);font-size:11.5px;padding:6px 14px}
+</style></head><body>
+
+<!-- 1: company products card, phone -->
+<section id="s1"><div class="frame phone">
+<div class="user"><span>محصولات شاراک در بورس کالا</span></div>
+<p class="lead">شاراک (پتروشیمی شازند) در ۹۰ روز اخیر ۴ کالا در بورس کالا فروخته است. برای روند قیمت هر کالا، نامش را بزنید.</p>
+<div class="card">
+ <div class="hd"><h3>محصولات شاراک در بورس کالا</h3><div class="sub">۲۶ شهریور تا ۲۵ آذر ۱۴۰۵ · کد تولیدکننده SHPC</div></div>
+ <div class="kpis"><div class="kpi"><div class="l">ارزش فروش</div><div class="v">۲۷٬۷۵۰ <span class="u">میلیارد تومان</span></div></div>
+ <div class="kpi"><div class="l">نسبت به ۹۰ روز قبل</div><div class="v up">+۱۸٪ ↑</div></div>
+ <div class="kpi"><div class="l">فروش رفته از عرضه</div><div class="v">۸۴٪</div></div></div>
+ <div class="seg"><b class="on">همه (۴)</b><b>نقدی</b><b>نسیه</b><b>سلف</b><b>صادراتی</b></div>
+ <div class="row"><div class="r1"><span class="pn">پلی‌اتیلن سنگین لوله</span><span class="val">۲۳٬۸۲۰ <small>میلیارد · ۸۶٪</small></span></div>
+  <div class="bar"><i style="width:86%"></i></div>
+  <div class="r2"><span>آخرین نرخ <b class="fg">۶۸٫۴</b> میلیون تومان/تن</span><span class="up">ماه: +۴٫۱٪</span><span>رقابت ۱۲٪</span><span>تقاضا ÷ عرضه ۱٫۶</span><span>۲۵ آذر</span></div></div>
+ <div class="row"><div class="r1"><span class="pn">تری‌اتانول‌آمین <small>۲ گرید</small></span><span class="val">۲٬۸۳۶ <small>میلیارد · ۱۰٪</small></span></div>
+  <div class="bar"><i style="width:10%"></i></div>
+  <div class="r2"><span>آخرین نرخ <b class="fg">۹۱٫۲</b> میلیون تومان/تن</span><span class="dn">ماه: −۲٫۳٪</span><span>رقابت ۳٪</span><span>تقاضا ÷ عرضه ۱٫۱</span><span>۲۵ آذر</span></div></div>
+ <div class="row"><div class="r1"><span class="pn">منواتانول‌آمین</span><span class="val">۱٬۰۹۴ <small>میلیارد · ۴٪</small></span></div>
+  <div class="bar"><i style="width:4%"></i></div>
+  <div class="r2"><span>آخرین نرخ <b class="fg">۷۴٫۸</b> میلیون تومان/تن</span><span class="up">ماه: +۰٫۹٪</span><span>رقابت ۰٪</span><span>تقاضا ÷ عرضه ۰٫۸</span><span>۲۵ آذر</span></div></div>
+ <div class="row"><div class="r1"><span class="pn">پروپیلن گلایکول</span><span class="val">— <small>فروش نرفت</small></span></div>
+  <div class="r2"><span>۳ عرضه بی‌خریدار در ۹۰ روز</span><span>آخرین عرضه ۱۸ آذر</span></div></div>
+ <div class="foot">قیمت‌ها نقدی داخلی، وزنی با حجم. رقابت = نرخ معامله نسبت به قیمت پایه. فروش خارج از بورس و قراردادهای بلندمدت در این فهرست نیست.</div>
+</div>
+<div class="credit">۱ اعتبار مصرف شد</div>
+<div class="chips"><span>روند قیمت پلی‌اتیلن سنگین شاراک</span><span>فروش شاراک در بورس کالا این ماه</span><span>روند فروش ماهانه شاراک</span></div>
+<div class="credit" style="opacity:.75">داده‌ی نمونه برای طراحی</div>
+</div></section>
+
+<!-- 2: desktop -->
+<section id="s2"><div class="frame desk">
+<div class="user"><span>محصولات شاراک در بورس کالا</span></div>
+<div class="card">
+ <div class="hd" style="display:flex;justify-content:space-between;align-items:center"><div><h3>محصولات شاراک در بورس کالا</h3><div class="sub">۲۶ شهریور تا ۲۵ آذر ۱۴۰۵ · کد تولیدکننده SHPC · ۴ کالا</div></div>
+ <div class="seg" style="border:0;padding:0"><b>۳۰ روز</b><b class="on">۹۰ روز</b><b>۱۲ ماه</b></div></div>
+ <div class="kpis" style="grid-template-columns:repeat(4,1fr)"><div class="kpi"><div class="l">ارزش فروش</div><div class="v">۲۷٬۷۵۰ <span class="u">میلیارد تومان</span></div></div>
+ <div class="kpi"><div class="l">نسبت به ۹۰ روز قبل</div><div class="v up">+۱۸٪ ↑</div></div>
+ <div class="kpi"><div class="l">فروش رفته از عرضه</div><div class="v">۸۴٪</div></div>
+ <div class="kpi"><div class="l">صادراتی / سلف</div><div class="v">۰٪ / ۶٪</div></div></div>
+ <div class="seg"><b class="on">همه</b><b>داخلی نقدی</b><b>نسیه</b><b>سلف</b><b>صادراتی</b></div>
+ <table><tr><th>کالا</th><th>ارزش فروش (میلیارد تومان)</th><th>سهم</th><th>مقدار (تن)</th><th>آخرین نرخ (میلیون تومان/تن)</th><th>تغییر ماه</th><th>رقابت</th><th>تقاضا ÷ عرضه</th><th>آخرین معامله</th></tr>
+ <tr><td class="pn">پلی‌اتیلن سنگین لوله CRP100B</td><td class="n">۲۳٬۸۲۰</td><td><div class="bar" style="width:70px;margin:0"><i style="width:86%"></i></div></td><td class="n">۳۵۴٬۲۰۰</td><td class="n fg">۶۸٫۴</td><td class="up">+۴٫۱٪</td><td>۱۲٪</td><td>۱٫۶</td><td>۱۴۰۵/۰۹/۲۵</td></tr>
+ <tr><td class="pn">تری‌اتانول‌آمین ▾</td><td class="n">۲٬۸۳۶</td><td><div class="bar" style="width:70px;margin:0"><i style="width:10%"></i></div></td><td class="n">۳۰٬۹۰۰</td><td class="n">۹۱٫۲</td><td class="dn">−۲٫۳٪</td><td>۳٪</td><td>۱٫۱</td><td>۱۴۰۵/۰۹/۲۵</td></tr>
+ <tr class="grade"><td>&nbsp;&nbsp;· گرید TEAB</td><td>۱٬۸۷۴</td><td></td><td>۲۰٬۳۰۰</td><td>۹۱٫۸</td><td>−۲٫۰٪</td><td>۴٪</td><td>۱٫۲</td><td>۱۴۰۵/۰۹/۲۵</td></tr>
+ <tr class="grade"><td>&nbsp;&nbsp;· گرید TEAKG</td><td>۹۶۲</td><td></td><td>۱۰٬۶۰۰</td><td>۹۰٫۱</td><td>−۲٫۸٪</td><td>۱٪</td><td>۰٫۹</td><td>۱۴۰۵/۰۹/۲۵</td></tr>
+ <tr><td class="pn">منواتانول‌آمین</td><td class="n">۱٬۰۹۴</td><td><div class="bar" style="width:70px;margin:0"><i style="width:4%"></i></div></td><td class="n">۱۴٬۶۰۰</td><td class="n">۷۴٫۸</td><td class="up">+۰٫۹٪</td><td>۰٪</td><td>۰٫۸</td><td>۱۴۰۵/۰۹/۲۵</td></tr>
+ <tr><td class="pn">پروپیلن گلایکول</td><td>—</td><td></td><td>۰</td><td>—</td><td>—</td><td>—</td><td>۰٫۰</td><td>عرضه ۱۴۰۵/۰۹/۱۸</td></tr>
+ </table>
+ <div class="foot">مرتب‌شده بر اساس ارزش فروش. روی نام کالا بزنید تا نمودار روند قیمت (۲ اعتبار) باز شود. قیمت‌ها نقدی داخلی، وزنی با حجم؛ فروش خارج از بورس در این فهرست نیست.</div>
+</div>
+<div class="credit">۱ اعتبار مصرف شد · داده‌ی نمونه برای طراحی</div>
+</div></section>
+
+<!-- 3: entry points: symbol menu + summary card row -->
+<section id="s3"><div class="frame phone">
+<div style="font-weight:700;margin-bottom:8px">۱) منوی نماد</div>
+<div class="menu"><div>روند فروش ماهانه شاراک را نشان بده</div><div>روند تولید و فروش شاراک</div><div class="new">محصولات شاراک در بورس کالا<span class="badge">تازه</span></div><div>گزارش فصلی شاراک</div><div>تحلیل تکنیکال شاراک</div><div>سهامداران عمده شاراک</div></div>
+<div style="color:var(--mfg);font-size:12px;margin:6px 0 16px">فقط برای شرکت‌هایی که تولیدکننده‌ی نگاشت‌شده در بورس کالا دارند.</div>
+<div style="font-weight:700;margin-bottom:8px">۲) ردیف تازه در کارت خلاصه‌ی نماد و کارت مقایسه</div>
+<div class="card"><div class="row"><div style="color:var(--mfg);font-size:12.5px">بورس کالا · آذر ۱۴۰۵ تا ۲۵ام</div>
+<div class="r1"><span class="val" style="font-size:16px">۸٬۹۴۰ <small>میلیارد تومان</small></span><span class="up" style="font-size:13px">+۱۱٪ ↑ نسبت به همین روزهای آبان</span></div>
+<div class="r2"><span>کالای اصلی: پلی‌اتیلن سنگین ۶۸٫۴ م.ت/تن</span><span class="up">+۴٫۱٪</span></div></div></div>
+<div class="chips"><span>محصولات شاراک در بورس کالا</span></div>
+<div style="font-weight:700;margin:18px 0 8px">۳) پیشنهاد زیر پاسخ فروش ماهانه</div>
+<div class="chips" style="margin-top:0"><span>محصولات شاراک در بورس کالا</span><span>روند قیمت پلی‌اتیلن سنگین شاراک</span></div>
+<div class="credit" style="opacity:.75">داده‌ی نمونه برای طراحی</div>
+</div></section>
+
+<!-- 4: market movers -->
+<section id="s4"><div class="frame phone">
+<div class="user"><span>بیشترین تغییر قیمت در بورس کالا این هفته</span></div>
+<div class="card">
+<div class="hd"><h3>تغییر قیمت کالاها در بورس کالا</h3><div class="sub">هفته‌ی ۲۲ تا ۲۵ آذر در برابر هفته‌ی قبل · نقدی داخلی</div></div>
+<div class="seg"><b class="on">همه</b><b>فولاد و معدن</b><b>پتروشیمی</b><b>فرآورده نفتی</b><b>فلزات رنگی</b></div>
+<div style="padding:8px 14px 0;font-weight:600;font-size:13px" class="up">بیشترین رشد</div>
+<div class="row"><div class="r1"><span class="pn">کاتد مس</span><span class="up val">+۷٫۸٪</span></div><div class="r2"><span>۸۹۵ م.ت/تن</span><span>فملی، فباهنر</span><span>رقابت ۹٪</span></div></div>
+<div class="row"><div class="r1"><span class="pn">پلی‌اتیلن سنگین لوله</span><span class="up val">+۴٫۱٪</span></div><div class="r2"><span>۶۸٫۴ م.ت/تن</span><span>شاراک، شپترو، شجم</span><span>رقابت ۱۲٪</span></div></div>
+<div class="row"><div class="r1"><span class="pn">میلگرد A3</span><span class="up val">+۳٫۲٪</span></div><div class="r2"><span>۳۳٫۱ م.ت/تن</span><span>ذوب، فخاس، ...</span><span>تقاضا ÷ عرضه ۱٫۴</span></div></div>
+<div style="padding:8px 14px 0;font-weight:600;font-size:13px" class="dn">بیشترین افت</div>
+<div class="row"><div class="r1"><span class="pn">گندله سنگ آهن</span><span class="dn val">−۵٫۰٪</span></div><div class="r2"><span>۹٫۸ م.ت/تن</span><span>کگل، کگهر</span><span>۴۰٪ عرضه بی‌خریدار</span></div></div>
+<div class="row"><div class="r1"><span class="pn">قیر ۶۰/۷۰</span><span class="dn val">−۲٫۶٪</span></div><div class="r2"><span>۲۱٫۴ م.ت/تن</span><span>شبندر، شپنا</span><span>رقابت ۰٪</span></div></div>
+<div class="foot">کالاهایی که در هر دو هفته دست‌کم ۳ روز معامله داشته‌اند؛ نام نمادها فقط برای تولیدکنندگان نگاشت‌شده.</div>
+</div>
+<div class="credit">۲ اعتبار مصرف شد · داده‌ی نمونه برای طراحی</div>
+</div></section>
+
+<!-- 5: telegram weekly digest / alert -->
+<section id="s5"><div class="frame phone tg">
+<div class="bub"><b>بورس کالا · هفته‌ی ۲۲ تا ۲۵ آذر</b><br>نمادهای دیده‌بان شما:<br>
+<b>فملی</b>: فروش هفته ۱۲٬۴۰۰ میلیارد تومان (+۹٪). کاتد ۸۹۵ م.ت/تن (+۷٫۸٪)<br>
+<b>شاراک</b>: ۲٬۱۱۰ میلیارد (−۳٪). پلی‌اتیلن سنگین ۶۸٫۴ (+۴٫۱٪)<br>
+<b>کگل</b>: ۴۰٪ گندله‌ی عرضه‌شده فروش نرفت؛ نرخ −۵٪<br>
+<span style="color:#2b8a3e">جزئیات: «محصولات فملی در بورس کالا»</span>
+<div class="tgt">۱۸:۰۵</div></div>
+<div style="height:10px"></div>
+<div class="bub"><b>هشدار بورس کالا · شاراک</b><br>نرخ پلی‌اتیلن سنگین امروز ۷۲٫۱ م.ت/تن شد: <b>+۸٪</b> نسبت به میانگین ماه قبل، رقابت ۲۱٪.<div class="tgt">۱۶:۲۰</div></div>
+<div style="color:#5a6b5a;font-size:11px;margin-top:8px">داده‌ی نمونه برای طراحی</div>
+</div></section>
+</body></html>

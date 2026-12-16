@@ -15,22 +15,37 @@ public static class ImeProductPriceCapability
 /// <param name="ProductText">The product («گندله»); null lists the company's products (free, OQ-543).</param>
 /// <param name="Months">A named window in months, or null for 12 (OQ-544).</param>
 /// <param name="ListOnly">«محصولات کگهر در بورس کالا»: the product list, never a trend.</param>
+/// <param name="Days">Feature 214: a window named in days («۳۰ روز اخیر»), or null.</param>
 public sealed record ImeProductPriceQuestion(
     IReadOnlyList<string> Words,
     string? CompanyText = null,
     string? ProductText = null,
     int? Months = null,
-    bool ListOnly = false)
+    bool ListOnly = false,
+    int? Days = null)
 {
     private const string Key = "ime-price=";
+    private const string DaysKey = "|d";
 
     /// <summary>The window and the product as they travel in the task state, so a clarified share keeps them.</summary>
-    public string SlotValue => Key + (Months ?? 0).ToString(CultureInfo.InvariantCulture) + "|" + (ProductText ?? string.Empty);
+    public string SlotValue => Key + (Months ?? 0).ToString(CultureInfo.InvariantCulture) + "|" + (ProductText ?? string.Empty)
+                               + (Days is { } days ? DaysKey + days.ToString(CultureInfo.InvariantCulture) : string.Empty);
+
+    /// <summary>Feature 214: the window in days carried by <see cref="SlotValue"/>, or null.</summary>
+    public static int? ParseDays(string? value)
+    {
+        if (value?.StartsWith(Key, StringComparison.Ordinal) != true) return null;
+        var at = value.LastIndexOf(DaysKey, StringComparison.Ordinal);
+        if (at < 0 || !int.TryParse(value[(at + DaysKey.Length)..], NumberStyles.None, CultureInfo.InvariantCulture, out var days)) return null;
+        return days is >= 1 and <= GetImeCompanyProductsUseCase.MaxDays ? days : null;
+    }
 
     public static (int? Months, string? Product) ParseSlot(string? value)
     {
         if (value?.StartsWith(Key, StringComparison.Ordinal) != true) return (null, null);
         var text = value[Key.Length..];
+        var daysAt = text.LastIndexOf(DaysKey, StringComparison.Ordinal);
+        if (daysAt >= 0 && text.IndexOf('|', StringComparison.Ordinal) < daysAt) text = text[..daysAt];
         var bar = text.IndexOf('|', StringComparison.Ordinal);
         if (bar < 0 || !int.TryParse(text[..bar], NumberStyles.None, CultureInfo.InvariantCulture, out var months)) return (null, null);
         var product = text[(bar + 1)..].Trim();
@@ -81,6 +96,9 @@ public static class ImeProductPriceIntentRules
         "تخمین", "هدف", "سهام", "شاخص", "دلار", "طلا", "سکه", "اختیار", "تکنیکال", "حمایت", "مقاومت"
     };
 
+    /// <summary>Feature 214: list framing allowed beside a product-list word.</summary>
+    private static readonly HashSet<string> ListFramingWords = new(StringComparer.Ordinal) { "فهرست", "لیست", "همه" };
+
     private static readonly Dictionary<string, int> NumberWords = new(StringComparer.Ordinal)
     {
         ["یک"] = 1, ["دو"] = 2, ["سه"] = 3, ["شش"] = 6
@@ -90,7 +108,9 @@ public static class ImeProductPriceIntentRules
     {
         if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength) return null;
         var tokens = OptionComparisonIntentRules.Tokens(message);
-        if (tokens.Count == 0 || tokens.Any(RejectWords.Contains)) return null;
+        // Feature 214: «فهرست/لیست محصولات X در بورس کالا» is the product list, not a ranking.
+        var listed = tokens.Any(ListWords.Contains);
+        if (tokens.Count == 0 || tokens.Any(token => RejectWords.Contains(token) && !(listed && ListFramingWords.Contains(token)))) return null;
 
         var consumed = new bool[tokens.Count];
         if (!ReadExchange(tokens, consumed)) return null;
@@ -98,11 +118,11 @@ public static class ImeProductPriceIntentRules
         var list = tokens.Any(ListWords.Contains);
         if (!price && !list) return null;
         for (var index = 0; index < tokens.Count; index++)
-            if (PriceWords.Contains(tokens[index]) || ListWords.Contains(tokens[index]))
+            if (PriceWords.Contains(tokens[index]) || ListWords.Contains(tokens[index]) || (list && ListFramingWords.Contains(tokens[index])))
                 consumed[index] = true;
 
-        var months = ReadWindow(tokens, consumed);
-        if (months == -1) return null;
+        var (months, days) = ReadWindow(tokens, consumed);
+        if (months == -1 || days == -1) return null;
 
         var words = new List<string>();
         for (var index = 0; index < tokens.Count; index++)
@@ -116,7 +136,7 @@ public static class ImeProductPriceIntentRules
         }
 
         if (words.Count > MaxNameWords) return null;
-        return new ImeProductPriceQuestion(words, Months: months, ListOnly: list && !price);
+        return new ImeProductPriceQuestion(words, Months: months, ListOnly: list && !price, Days: days);
     }
 
     /// <summary>
@@ -174,10 +194,14 @@ public static class ImeProductPriceIntentRules
         return found;
     }
 
-    /// <summary>«۶ ماه», «۱۲ ماهه», «۲ سال», «یک سال», «یکسال»: the window in months; null when none; -1 when out of range.</summary>
-    private static int? ReadWindow(IReadOnlyList<string> tokens, bool[] consumed)
+    /// <summary>
+    /// «۶ ماه», «۱۲ ماهه», «۲ سال», «یک سال», «یکسال»: the window in months; «۳۰ روز», «۹۰ روزه» (Feature 214): in days.
+    /// Null when none; -1 when out of range.
+    /// </summary>
+    private static (int? Months, int? Days) ReadWindow(IReadOnlyList<string> tokens, bool[] consumed)
     {
         int? months = null;
+        int? days = null;
         for (var index = 0; index < tokens.Count; index++)
         {
             var token = tokens[index];
@@ -195,15 +219,23 @@ public static class ImeProductPriceIntentRules
             else if (!NumberWords.TryGetValue(token, out count))
                 continue;
             var unit = tokens[index + 1];
+            if (unit is "روز" or "روزه" or "day" or "days")
+            {
+                if (count is < 1 or > GetImeCompanyProductsUseCase.MaxDays) return (null, -1);
+                days = count;
+                consumed[index] = consumed[index + 1] = true;
+                continue;
+            }
+
             var factor = unit is "ماه" or "ماهه" or "month" or "months" ? 1 : unit is "سال" or "ساله" or "year" or "years" ? 12 : 0;
             if (factor == 0) continue;
             var value = count * factor;
-            if (value is < 1 or > GetImeProductPriceTrendUseCase.MaxMonths) return -1;
+            if (value is < 1 or > GetImeProductPriceTrendUseCase.MaxMonths) return (-1, null);
             months = value;
             consumed[index] = consumed[index + 1] = true;
         }
 
-        return months;
+        return (months, days);
     }
 
     private static bool IsVocabulary(string token) =>
@@ -290,11 +322,22 @@ public sealed class ImeProductPriceCapabilityExecutor(
             entity = resolved.Entity;
         var symbol = entity?.DisplaySymbol ?? symbolText;
 
-        var (months, product) = ImeProductPriceQuestion.ParseSlot(frame.Value(QuerySlotType.MetricSet));
-        var result = await useCase.ExecuteAsync(symbol, product, months, cancellationToken);
+        var slot = frame.Value(QuerySlotType.MetricSet);
+        var (months, product) = ImeProductPriceQuestion.ParseSlot(slot);
+        var result = await useCase.ExecuteAsync(symbol, product, months, cancellationToken, ImeProductPriceQuestion.ParseDays(slot));
         if (result.Card is { } card) return Success(frame, card);
         return result.Failure == ImeProductPriceCardFailure.NoSales
             ? new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData, NoSalesReasonCode, ImeProductPriceTextComposer.NoSalesFa)
             : new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData, NoImeTradesReasonCode, ImeProductPriceTextComposer.NoImeTradesFa);
     }
+}
+
+/// <summary>Feature 214 (OQ-586): a company products card with rows settles at one credit; empty answers are free.</summary>
+public static class ImeCompanyProductsBillingPolicy
+{
+    public const decimal CreditsPerAnswer = 1m;
+    public const string AnsweredStatus = "ImeCompanyProductsAnswered";
+
+    public static decimal? FixedCredits(string? completionStatus) =>
+        string.Equals(completionStatus, AnsweredStatus, StringComparison.OrdinalIgnoreCase) ? CreditsPerAnswer : null;
 }

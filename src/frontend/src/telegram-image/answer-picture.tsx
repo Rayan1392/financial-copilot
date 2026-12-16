@@ -12,6 +12,7 @@ import {
   fundPortfolioPicture,
   greenValuationRankingPicture,
   greenValueBuyersPicture,
+  imeProductPricePicture,
   majorShareholdersPicture,
   shareholderHoldingsPicture,
   symbolSnapshotPicture,
@@ -22,6 +23,7 @@ import { renderNodeToPngBlob } from "@/lib/chat/answer-image";
 import { parseFundCategoryListCard } from "@/lib/chat/fund-category-list";
 import { parseFundHoldersCard } from "@/lib/chat/fund-holders";
 import { parseFundPortfolioCard } from "@/lib/chat/fund-portfolio";
+import { parseImeProductPriceCard } from "@/lib/chat/ime-product-price";
 import { parseGreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
 import { parseGreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import { parseMajorShareholdersCard } from "@/lib/chat/major-shareholders";
@@ -40,7 +42,8 @@ export type AnswerCardKind =
   | "greenValuationRanking"
   | "fundCategoryList"
   | "technicalOverview"
-  | "symbolSnapshot";
+  | "symbolSnapshot"
+  | "imeCompanyProducts";
 
 export type AnswerPictureRequest =
   | { kind: "valuationGauges"; data: ValuationGaugeCardsResult }
@@ -147,6 +150,11 @@ function cardSource(request: {
     case "symbolSnapshot": {
       const card = parseSymbolSnapshotResult(request.card);
       return card ? symbolSnapshotPicture(card) : null;
+    }
+    // Feature 214 (AC-9): the company products card.
+    case "imeCompanyProducts": {
+      const card = parseImeProductPriceCard(request.card);
+      return card?.mode === "CompanyProducts" ? imeProductPricePicture(card) : null;
     }
     default:
       return undefined;

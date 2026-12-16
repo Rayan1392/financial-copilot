@@ -384,6 +384,11 @@ public static class SemanticBillingCompletionStatus
             => GreenValuationRankingBillingPolicy.AnsweredStatus,
         // Feature 199 phase 1 (OQ-478): radar counts are free, and so is a technical screen that lists no symbol.
         { Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard } => InformationalReply,
+        // Feature 214 (OQ-586): the full company products card with rows settles at one credit.
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
+            Payload: FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard { Mode: FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCardMode.CompanyProducts } companyProductsCard }
+            when companyProductsCard.HasRows()
+            => ImeCompanyProductsBillingPolicy.AnsweredStatus,
         // Feature 208 (OQ-543): the commodity exchange product list is free.
         { Payload: FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard { Mode: FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCardMode.ProductList } }
             => InformationalReply,

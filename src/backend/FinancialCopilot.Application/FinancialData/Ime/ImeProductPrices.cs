@@ -88,7 +88,7 @@ public sealed class GetImeProductPriceTrendUseCase(
         if (goods.Count == 0)
             return Empty(ImeProductPriceStatus.NoGoods, company, range);
 
-        var products = Products(goods);
+        var products = Groups(goods);
         if (string.IsNullOrWhiteSpace(request.Product))
             return new ImeProductPriceResult(ImeProductPriceStatus.Ok, company, range.From, range.To, products, null, [], []);
 
@@ -102,7 +102,8 @@ public sealed class GetImeProductPriceTrendUseCase(
         return new ImeProductPriceResult(ImeProductPriceStatus.Ok, company, range.From, range.To, products, product, names, series);
     }
 
-    private static IReadOnlyList<ImeProductGroupView> Products(IReadOnlyList<ImeGoodsSummary> goods)
+    /// <summary>The company's goods grouped by head word (Feature 214 reuses it), largest value first.</summary>
+    public static IReadOnlyList<ImeProductGroupView> Groups(IReadOnlyList<ImeGoodsSummary> goods)
     {
         var byName = goods.GroupBy(item => item.GoodsName, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
         return ImeGoodsNameRules.Groups(byName.Keys)

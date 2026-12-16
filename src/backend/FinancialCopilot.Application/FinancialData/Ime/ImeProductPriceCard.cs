@@ -13,7 +13,9 @@ public enum ImeProductPriceCardMode
     /// <summary>The price trend of one product (2 credits, OQ-543).</summary>
     Trend,
     /// <summary>The company's products on the exchange; free (OQ-543).</summary>
-    ProductList
+    ProductList,
+    /// <summary>Feature 214: every product of the company with value, share, price and demand; 1 credit (OQ-586).</summary>
+    CompanyProducts
 }
 
 /// <summary>One month of the Codal monthly report's sale rate of the matched product, toman per unit (AC-7).</summary>
@@ -69,9 +71,15 @@ public sealed record ImeProductPriceCard(
     string? CodalNoteFa,
     IReadOnlyList<ImeProductPriceListItem> Products,
     string? NoteFa,
-    string DisclaimerFa)
+    string DisclaimerFa,
+    ImeCompanyProductsView? CompanyProducts = null)
 {
-    public bool HasRows() => Mode == ImeProductPriceCardMode.Trend ? MainSeries is not null : Products.Count > 0;
+    public bool HasRows() => Mode switch
+    {
+        ImeProductPriceCardMode.Trend => MainSeries is not null,
+        ImeProductPriceCardMode.CompanyProducts => CompanyProducts?.HasRows() == true,
+        _ => Products.Count > 0
+    };
 }
 
 public enum ImeProductPriceCardFailure
@@ -90,21 +98,30 @@ public interface IGetImeProductPriceCardUseCase
 {
     /// <param name="product">The product text; null lists the company's products (free).</param>
     /// <param name="months">Window in months, 1–60; null is 12 (OQ-544).</param>
-    Task<ImeProductPriceCardResult> ExecuteAsync(string symbol, string? product, int? months, CancellationToken cancellationToken);
+    /// <param name="days">Feature 214: a window named in days («۳۰ روز اخیر»); a trend reads it as whole months.</param>
+    Task<ImeProductPriceCardResult> ExecuteAsync(string symbol, string? product, int? months, CancellationToken cancellationToken, int? days = null);
 }
 
 public sealed class GetImeProductPriceCardUseCase(
     GetImeProductPriceTrendUseCase trend,
     IImeProductPriceReader reader,
     TimeProvider timeProvider,
-    IMonthlyProductTrendQueryUseCase? codal = null) : IGetImeProductPriceCardUseCase
+    IMonthlyProductTrendQueryUseCase? codal = null,
+    ImeCompanyProductsSettings? companyProductsSettings = null,
+    GetImeCompanyProductsUseCase? companyProducts = null) : IGetImeProductPriceCardUseCase
 {
     /// <summary>The list card's last price and tonnage read this many days back from today.</summary>
     public const int ListLookbackDays = 62;
 
-    public async Task<ImeProductPriceCardResult> ExecuteAsync(string symbol, string? product, int? months, CancellationToken cancellationToken)
+    public async Task<ImeProductPriceCardResult> ExecuteAsync(
+        string symbol, string? product, int? months, CancellationToken cancellationToken, int? days = null)
     {
+        // Feature 214: with its switch on, the product list is the full products card (1 credit, OQ-586).
+        if (string.IsNullOrWhiteSpace(product) && companyProductsSettings?.Enabled == true && companyProducts is not null)
+            return await CompanyProductsAsync(symbol, months, days, cancellationToken);
+
         var today = ImeSchedule.TehranDate(timeProvider.GetUtcNow());
+        if (months is null && days is { } namedDays) months = Math.Max(1, (int)Math.Ceiling(namedDays / 30m));
         var window = Math.Clamp(months ?? GetImeProductPriceTrendUseCase.DefaultMonths, 1, GetImeProductPriceTrendUseCase.MaxMonths);
         var from = today.AddMonths(-window).AddDays(1);
         var result = await trend.ExecuteAsync(new ImeProductPriceRequest(null, symbol, product, from, today), cancellationToken);
@@ -125,6 +142,16 @@ public sealed class GetImeProductPriceCardUseCase(
         var card = ImeProductPriceCardBuilder.Trend(displaySymbol, company.Name, result);
         if (!card.HasRows()) return new(null, ImeProductPriceCardFailure.NoSales);
         return new(await WithCodalAsync(card, displaySymbol, cancellationToken), ImeProductPriceCardFailure.None);
+    }
+
+    private async Task<ImeProductPriceCardResult> CompanyProductsAsync(string symbol, int? months, int? days, CancellationToken cancellationToken)
+    {
+        var window = days ?? (months is { } named ? ImeCompanyProductsCardBuilder.DaysOfMonths(named) : null);
+        var result = await companyProducts!.ExecuteAsync(new ImeCompanyProductsRequest(null, symbol, window), cancellationToken);
+        if (result is not { Status: ImeCompanyProductsStatus.Ok, Company: { } company, View: { } view })
+            return new(null, ImeProductPriceCardFailure.NoImeTrades);
+        var card = ImeCompanyProductsCardBuilder.Card(company.CompanySymbol ?? symbol, company.Name, view, result.WidenedFromDays);
+        return new(card, ImeProductPriceCardFailure.None);
     }
 
     private async Task<IReadOnlyList<ImeProductPriceListItem>> ListItemsAsync(
@@ -307,8 +334,12 @@ public static class ImeProductPriceTextComposer
     /// <summary>Months of the text's table.</summary>
     public const int TextMonths = 6;
 
-    public static string Compose(ImeProductPriceCard card) =>
-        card.Mode == ImeProductPriceCardMode.ProductList ? ComposeList(card) : ComposeTrend(card);
+    public static string Compose(ImeProductPriceCard card) => card.Mode switch
+    {
+        ImeProductPriceCardMode.ProductList => ComposeList(card),
+        ImeProductPriceCardMode.CompanyProducts => ImeCompanyProductsCardBuilder.Text(card),
+        _ => ComposeTrend(card)
+    };
 
     private static string ComposeTrend(ImeProductPriceCard card)
     {

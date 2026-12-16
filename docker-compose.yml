@@ -227,6 +227,8 @@ services:
         ImeSalesPreview__Enabled: ${IME_SALES_PREVIEW_ENABLED:-false}
         # Feature 208 Slice B: the chat answer «روند قیمت گندله کگهر در بورس کالا» (2 credits; product list free); off by default.
         ImeProductPrice__Enabled: ${IME_PRODUCT_PRICE_ENABLED:-false}
+        # Feature 214: «محصولات X در بورس کالا» as the full products card (1 credit; off: the free 208 list); off by default.
+        ImeCompanyProducts__Enabled: ${IME_COMPANY_PRODUCTS_ENABLED:-false}
         # Feature 199 phase 1: the technical overview card «تحلیل تکنیکال X» (1 credit); off by default.
         TechnicalAnalysis__OverviewEnabled: ${TECHNICAL_OVERVIEW_ENABLED:-false}
         # Feature 199 change "index gauges": the overview card for market indices; needs OverviewEnabled; off by default.

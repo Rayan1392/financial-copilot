@@ -2756,6 +2756,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewQuery>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeProductPriceReader, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeProductPriceReader>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.GetImeProductPriceTrendUseCase>();
+        // Feature 214: the company products card (switch ImeCompanyProducts:Enabled, off: the 208 list stays).
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.GetImeCompanyProductsUseCase>();
+        services.AddSingleton(provider => new FinancialCopilot.Application.FinancialData.Ime.ImeCompanyProductsSettings(
+            provider.GetRequiredService<IConfiguration>().GetValue<bool>(
+                FinancialCopilot.Application.FinancialData.Ime.ImeCompanyProductsSettings.SectionName + ":Enabled")));
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IGetImeProductPriceCardUseCase,
             FinancialCopilot.Application.FinancialData.Ime.GetImeProductPriceCardUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IGetImeSalesPreviewCardUseCase,

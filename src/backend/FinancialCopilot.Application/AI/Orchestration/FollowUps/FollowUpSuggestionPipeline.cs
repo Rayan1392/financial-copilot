@@ -19,7 +19,8 @@ public sealed record FollowUpSuggestionContext(
     FinancialStatementTableResult? FinancialStatementTable = null,
     FinancialStatementAnalysisResponse? FinancialStatementAnalysis = null,
     IndustryRelativeValuationReadModel? IndustryComparison = null,
-    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrend = null)
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrend = null,
+    SymbolComparisonCard? SymbolComparison = null)
 {
     public bool IsAnsweredOrPartial => Outcome is DialogueOutcome.Answered or DialogueOutcome.PartialAnswer;
 }
@@ -70,6 +71,18 @@ public sealed class FollowUpSuggestionPipeline(
     /// With the IME price follow-ups appended after the answer's own (Feature 208, owner card 2026-12-15): at most 8.
     /// </summary>
     public const int MaximumPresentedActionsWithImePrices = 8;
+
+    /// <summary>
+    /// Change «symbol-card-enrich» (owner, 2026-12-16): the symbol-only card offers everything the symbol menu offers,
+    /// plus the technical overview and the product mix, so its own cap is 12.
+    /// </summary>
+    public const int MaximumSymbolSnapshotActions = 12;
+
+    /// <summary>
+    /// Feature 212: a comparison offers each symbol's card and its technical overview (6); the more-than-three reply
+    /// offers the first three plus each symbol's card (up to 7).
+    /// </summary>
+    public const int MaximumSymbolComparisonActions = 1 + SymbolComparisonCapability.MaxListedSymbols;
 
     private readonly IReadOnlyList<IFollowUpSuggestionProvider> _providers = providers.OrderBy(provider => provider.Order).ToArray();
 

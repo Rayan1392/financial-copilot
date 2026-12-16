@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ChevronRight, ChevronLeft, ShieldCheck } from "lucide-react";
 import type {
   AssistantChatBlock,
@@ -53,6 +53,7 @@ import {
   greenValuationRankingPicture,
   imeProductPricePicture,
   imeSalesPreviewPicture,
+  symbolSnapshotPicture,
   technicalOverviewPicture,
   greenValueBuyersPicture,
   shareholderHoldingsPicture,
@@ -69,6 +70,7 @@ import { MajorShareholdersCard } from "@/components/app/major-shareholders-card"
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
 import { GreenValueBuyersCard } from "@/components/app/green-value-buyers-card";
 import { GreenValuationRankingCard } from "@/components/app/green-valuation-ranking-card";
+import { SymbolComparisonCard } from "@/components/app/symbol-comparison-card";
 import {
   ImeMonthlyPreviewLine,
   ImeSalesPreviewCard,
@@ -283,6 +285,7 @@ function AssistantBlock({
   readOnly?: boolean;
 }) {
   const compact = useAnswerDensity() === "compact";
+  const answerMessageId = useContext(OptionAnswerMessageContext);
   const suggestedActions = (block.suggestedActions ?? []).filter(
     (action) => action.kind !== OPEN_QUESTION_CATALOG_KIND || onOpenQuestionCatalog !== undefined,
   );
@@ -393,6 +396,9 @@ function AssistantBlock({
   const greenValueImage = greenValueBuyers ? greenValueBuyersPicture(greenValueBuyers) : undefined;
   // Feature 190: the all-green ranking replaces its text on screen; the picture shows the page without buttons.
   const greenRanking = block.greenValuationRanking ?? null;
+  // Feature 212: two or three symbols side by side; the more-than-three reply has no columns and shows its text.
+  const symbolComparison =
+    block.symbolComparison && block.symbolComparison.columns.length >= 2 ? block.symbolComparison : null;
   const greenRankingImage = greenRanking ? greenValuationRankingPicture(greenRanking) : undefined;
   // Feature 205 Slice C: the commodity-exchange card replaces its text on screen; the shared text stays the answer.
   const imeSalesPreview = block.imeSalesPreview ?? null;
@@ -410,6 +416,10 @@ function AssistantBlock({
   const technicalRadar = block.technicalRadar ?? null;
   const technicalOverviewImage = technicalOverview
     ? technicalOverviewPicture(technicalOverview)
+    : undefined;
+  // Change «symbol-card-enrich» (owner 2026-12-16): the symbol-only card can leave the app as its picture.
+  const symbolSnapshotImage = block.symbolSnapshotResult
+    ? symbolSnapshotPicture(block.symbolSnapshotResult)
     : undefined;
   // Feature 187: the fund category list replaces its text on screen; the picture shows the first page.
   const fundCategoryList = block.fundCategoryList ?? null;
@@ -463,6 +473,7 @@ function AssistantBlock({
     !shareholderHoldings &&
     !greenValueBuyers &&
     !greenRanking &&
+    !symbolComparison &&
     !imeSalesPreview &&
     !imeProductPrice &&
     !technicalOverview &&
@@ -494,6 +505,7 @@ function AssistantBlock({
     greenRankingImage ??
     fundCategoryImage ??
     technicalOverviewImage ??
+    symbolSnapshotImage ??
     imeImage ??
     (markdownPicture
       ? {
@@ -556,6 +568,7 @@ function AssistantBlock({
           shareholderHoldings ||
           greenValueBuyers ||
           greenRanking ||
+          symbolComparison ||
           imeSalesPreview ||
           imeProductPrice ||
           technicalOverview ||
@@ -574,6 +587,9 @@ function AssistantBlock({
                 data={symbolSnapshot}
                 followed={followedSymbols?.has(symbolSnapshot.symbol) ?? false}
                 showFollow={!readOnly}
+                onAskTechnical={
+                  readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
+                }
               />
             )}
             {valuationGauges && <ValuationGaugeCards data={valuationGauges} />}
@@ -618,6 +634,7 @@ function AssistantBlock({
                 }
               />
             )}
+            {symbolComparison && <SymbolComparisonCard data={symbolComparison} />}
             {greenRanking && (
               <GreenValuationRankingCard
                 data={greenRanking}
@@ -800,6 +817,7 @@ function AssistantBlock({
             onRegenerate={onRegenerate}
             image={answerImage}
             imageFormats={shareholderFormats}
+            pictureKey={answerMessageId ? `answer:${answerMessageId}` : undefined}
             disabled={actionsDisabled}
           />
         )}

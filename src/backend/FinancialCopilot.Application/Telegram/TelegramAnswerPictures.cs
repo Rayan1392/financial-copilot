@@ -25,7 +25,8 @@ public enum AnswerPictureKind
     GreenValueBuyers,
     GreenValuationRanking,
     FundCategoryList,
-    TechnicalOverview
+    TechnicalOverview,
+    SymbolSnapshot
 }
 
 /// <summary>One answer card to draw: its kind, the typed card as the API sends it to the web, and a name for the file.</summary>
@@ -61,6 +62,9 @@ public sealed record AnswerPicture(AnswerPictureKind Kind, object Card, string N
         // Feature 199 phase 1 D3: the daily overview card.
         if (response.TechnicalOverviewCard is { } technical)
             return new(AnswerPictureKind.TechnicalOverview, technical, technical.Symbol);
+        // Change «symbol-card-enrich» (owner, 2026-12-16): the symbol-only card goes as its picture, like the web share.
+        if (response.SymbolSnapshotResult is { } snapshot)
+            return snapshot.HasData() ? new(AnswerPictureKind.SymbolSnapshot, snapshot, snapshot.Symbol) : null;
         return null;
     }
 }
@@ -106,6 +110,8 @@ public static class TelegramAnswerPictureCaption
             FundCategoryListCard categoryList => ($"صندوق‌های {categoryList.CategoryLabel}", Line("قیمت‌ها", categoryList.PricesAsOfJalali)),
             TechnicalOverviewCard technical => ($"خلاصهٔ تکنیکال {technical.Symbol}",
                 "پس از معاملات " + TechnicalFa.Date(technical.TradingDate) + "\n" + technical.Disclaimer),
+            SymbolSnapshotResult snapshot => ($"خلاصهٔ نماد {snapshot.Symbol}",
+                Line("تاریخ معامله", snapshot.Price.TradingDateJalali)),
             _ => throw new ArgumentException($"No caption for {picture.Kind}.", nameof(picture))
         };
         var builder = new StringBuilder("📊 ").Append(title);

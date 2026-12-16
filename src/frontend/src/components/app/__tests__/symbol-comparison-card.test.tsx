@@ -1,0 +1,179 @@
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { MessageList } from "../message-list";
+import { SymbolComparisonCard } from "../symbol-comparison-card";
+import type { AssistantChatBlock, SymbolSnapshotResult } from "@/lib/chat.functions";
+import {
+  parseSymbolComparisonCard,
+  type SymbolComparisonCard as ComparisonData,
+} from "@/lib/chat/symbol-comparison";
+import { mapAssistantBlock } from "@/lib/chat/assistant-block-mapper";
+
+vi.mock("@/components/app/follow-symbol-button", () => ({
+  FollowSymbolButton: () => null,
+}));
+
+const gauge = (label: string) => ({
+  value: 0.4,
+  label,
+  showNeedle: true,
+  present: 10,
+  applicable: 10,
+  negative: 2,
+  neutral: 3,
+  positive: 5,
+});
+
+function snapshot(symbol: string, company: string, empty = false): SymbolSnapshotResult {
+  if (empty)
+    return {
+      symbol,
+      companyName: company,
+      introFa: "",
+      price: { status: "NoData", noticeFa: "-" },
+      monthlySales: { status: "NoData", noticeFa: "-" },
+      quarterlyReport: { status: "NoData", noticeFa: "-" },
+    };
+  return {
+    symbol,
+    companyName: company,
+    groupName: "برق",
+    introFa: "",
+    price: { status: "Available", latestPrice: 4820, dailyChangePercent: 1.24, tradingDateJalali: "1405/09/25" },
+    monthlySales: {
+      status: "Available",
+      periodLabelFa: "آبان 1405",
+      unitLabelFa: "میلیارد تومان",
+      salesAmount: 3412,
+      yearOverYearPercent: 62,
+    },
+    quarterlyReport: {
+      status: "Available",
+      periodLabelFa: "فصل دوم 1405",
+      rows: [
+        { labelFa: "سود خالص", unitLabelFa: "میلیون ریال", value: 1980412, yearOverYearPercent: 41, itemId: 143 },
+        { labelFa: "سود هر سهم", unitLabelFa: "ریال", value: 264, yearOverYearPercent: null, itemId: 160 },
+      ],
+    },
+    technical: {
+      status: "Available",
+      tradingDateJalali: "1405/09/25",
+      summary: gauge("Positive"),
+      oscillators: gauge("Neutral"),
+      movingAverages: gauge("StrongPositive"),
+    },
+  } as SymbolSnapshotResult;
+}
+
+const two: ComparisonData = {
+  version: 1,
+  introFa: "مقایسهٔ آخرین داده‌های «بجهرم» و «بپیوند».",
+  symbols: ["بجهرم", "بپیوند"],
+  columns: [
+    {
+      snapshot: snapshot("بجهرم", "نیروگاه جهرم"),
+      pe: { status: "Available", current: "5.9", distanceToAveragePercent: "-18.0" },
+    },
+    {
+      snapshot: snapshot("بپیوند", "گسترش انرژی پاسارگاد"),
+      pe: { status: "Available", current: "9.4", distanceToAveragePercent: "11.0" },
+    },
+  ],
+};
+
+describe("SymbolComparisonCard", () => {
+  it("shows one column per symbol and every row", () => {
+    render(<SymbolComparisonCard data={two} />);
+
+    const card = screen.getByTestId("symbol-comparison-card");
+    expect(within(card).getByRole("heading", { name: "بجهرم" })).toBeInTheDocument();
+    expect(within(card).getByRole("heading", { name: "بپیوند" })).toBeInTheDocument();
+    for (const row of ["comparison-price", "comparison-technical", "comparison-pe", "comparison-monthly", "comparison-quarterly"])
+      expect(screen.getByTestId(row)).toBeInTheDocument();
+    expect(screen.getByText("۱۸٪ زیر میانگین")).toBeInTheDocument();
+    expect(screen.getByText("۱۱٪ بالای میانگین")).toBeInTheDocument();
+    expect(screen.getAllByTestId("comparison-technical-label").map((label) => label.textContent)).toEqual([
+      "مثبت",
+      "مثبت",
+    ]);
+  });
+
+  it("leaves out a row no symbol has data for and marks a missing cell", () => {
+    const noPe: ComparisonData = {
+      ...two,
+      columns: [
+        { snapshot: snapshot("بجهرم", "نیروگاه جهرم"), pe: { status: "NoData" } },
+        { snapshot: snapshot("بپیوند", "گسترش انرژی پاسارگاد", true), pe: { status: "NoData" } },
+      ],
+    };
+
+    render(<SymbolComparisonCard data={noPe} />);
+
+    expect(screen.queryByTestId("comparison-pe")).not.toBeInTheDocument();
+    expect(screen.getByText("قیمتی ثبت نشده")).toBeInTheDocument();
+  });
+
+  it("draws nothing without two to three columns", () => {
+    const { container } = render(<SymbolComparisonCard data={{ ...two, columns: two.columns.slice(0, 1) }} />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("parseSymbolComparisonCard", () => {
+  it("keeps readable columns and drops broken ones", () => {
+    const parsed = parseSymbolComparisonCard({
+      version: 1,
+      introFa: "x",
+      symbols: ["بجهرم", "بپیوند"],
+      columns: [{ snapshot: two.columns[0].snapshot, pe: two.columns[0].pe }, { snapshot: { symbol: "" } }],
+    });
+
+    expect(parsed?.columns).toHaveLength(1);
+    expect(parseSymbolComparisonCard({ symbols: "x" })).toBeNull();
+  });
+
+  it("is read from the assistant content", () => {
+    const block = mapAssistantBlock({ textAnswer: "متن", symbolComparisonCard: two } as never, "");
+
+    expect(block.symbolComparison?.columns).toHaveLength(2);
+  });
+});
+
+describe("MessageList with a symbol comparison", () => {
+  const block = (card: ComparisonData): AssistantChatBlock => ({
+    message: "متن تلگرام و تاریخچه",
+    intent: "SymbolComparison",
+    replyLanguage: "fa",
+    creditsUsed: 6,
+    suggestedQuestions: [],
+    suggestedActions: [],
+    filters: [],
+    citations: [],
+    symbolComparison: card,
+  });
+
+  const renderBlock = (card: ComparisonData) =>
+    render(
+      <MessageList
+        messages={[{ id: "m1", role: "assistant", content: block(card), created_at: "2026-12-16T00:00:00Z" }]}
+        loading={false}
+        streaming={false}
+        onSuggested={vi.fn()}
+      />,
+    );
+
+  it("shows the card instead of the text", () => {
+    renderBlock(two);
+
+    expect(screen.getByTestId("symbol-comparison-card")).toBeInTheDocument();
+    expect(screen.queryByText("متن تلگرام و تاریخچه")).not.toBeInTheDocument();
+  });
+
+  it("shows the text of the more-than-three reply", () => {
+    renderBlock({ ...two, symbols: ["الف", "ب", "ج", "د"], columns: [] });
+
+    expect(screen.queryByTestId("symbol-comparison-card")).not.toBeInTheDocument();
+    expect(screen.getByText("متن تلگرام و تاریخچه")).toBeInTheDocument();
+  });
+});

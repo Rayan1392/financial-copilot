@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
 
 namespace FinancialCopilot.Application.AI.Orchestration;
 
@@ -10,6 +11,9 @@ public sealed class SymbolSnapshotOptions
     public bool Enabled { get; set; }
     public int SectionTimeoutMilliseconds { get; set; } = 2000;
     public int TurnBudgetMilliseconds { get; set; } = 4000;
+
+    /// <summary>Feature 212: two or three bare tickers get the comparison card. Needs <see cref="Enabled"/> too.</summary>
+    public bool ComparisonEnabled { get; set; } = true;
 }
 
 public static class SymbolSnapshotCapability
@@ -64,11 +68,16 @@ public sealed record SymbolSnapshotMonthlySales(
     decimal? MonthOverMonthPercent = null,
     decimal? YearOverYearPercent = null);
 
+/// <param name="ItemId">
+/// Feature 212: the statement item (143 net profit, 160 EPS, …), so the comparison card can pick rows by meaning.
+/// Null on rows stored before it.
+/// </param>
 public sealed record SymbolSnapshotQuarterlyRow(
     string LabelFa,
     string UnitLabelFa,
     decimal? Value,
-    decimal? YearOverYearPercent);
+    decimal? YearOverYearPercent,
+    int? ItemId = null);
 
 public sealed record SymbolSnapshotQuarterlyReport(
     SymbolSnapshotSectionStatus Status,
@@ -76,6 +85,18 @@ public sealed record SymbolSnapshotQuarterlyReport(
     string? PeriodLabelFa = null,
     bool? IsAudited = null,
     IReadOnlyList<SymbolSnapshotQuarterlyRow>? Rows = null);
+
+/// <summary>
+/// Change «symbol-card-enrich»: the three daily technical gauges of the newest stored snapshot (Feature 199), the same
+/// values the full technical card shows for that day. Only an Available section is shown; the card never charges for it.
+/// </summary>
+/// <param name="TradingDateJalali">The evaluated daily bar, for example 1405/09/25.</param>
+public sealed record SymbolSnapshotTechnical(
+    SymbolSnapshotSectionStatus Status,
+    string? TradingDateJalali = null,
+    TechnicalOverviewGauge? Summary = null,
+    TechnicalOverviewGauge? Oscillators = null,
+    TechnicalOverviewGauge? MovingAverages = null);
 
 public sealed record SymbolSnapshotResult(
     string Symbol,
@@ -85,7 +106,9 @@ public sealed record SymbolSnapshotResult(
     string IntroFa,
     SymbolSnapshotPrice Price,
     SymbolSnapshotMonthlySales MonthlySales,
-    SymbolSnapshotQuarterlyReport QuarterlyReport)
+    SymbolSnapshotQuarterlyReport QuarterlyReport,
+    // Change «symbol-card-enrich»: optional, so answers stored before it still read; not part of HasData/IsComplete.
+    SymbolSnapshotTechnical? Technical = null)
 {
     public bool HasData() =>
         Price.Status == SymbolSnapshotSectionStatus.Available ||

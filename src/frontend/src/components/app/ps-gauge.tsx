@@ -107,23 +107,27 @@ export function PsGauge({
         )}
         <circle cx="150" cy="142" r="5" fill="black" />
       </svg>
-      {!compact && <div className="mx-auto w-fit rounded border border-hairline px-3 py-1 text-xs">
-        آخرین: {ttm === undefined ? "—" : toPersianDigits(ttm.toFixed(2))}
-      </div>}
+      {!compact && (
+        <div className="mx-auto w-fit rounded border border-hairline px-3 py-1 text-xs">
+          آخرین: {ttm === undefined ? "—" : toPersianDigits(ttm.toFixed(2))}
+        </div>
+      )}
       {!compact && (
         <div className="mt-3 rounded border border-hairline px-3 py-2 text-center text-sm">
           {data.companyName ?? data.companySymbol}
         </div>
       )}
-      {!compact && <div className="mt-3 flex justify-center gap-8 text-xs text-muted-foreground" dir="ltr">
-        <span>
-          PS Forward ({data.forwardPs.value === undefined ? "—" : data.forwardPs.value.toFixed(2)}){" "}
-          <b className="text-blue-600">---</b>
-        </span>
-        <span>
-          TTM ({ttm === undefined ? "—" : ttm.toFixed(2)}) <b>━━</b>
-        </span>
-      </div>}
+      {!compact && (
+        <div className="mt-3 flex justify-center gap-8 text-xs text-muted-foreground" dir="ltr">
+          <span>
+            PS Forward ({data.forwardPs.value === undefined ? "—" : data.forwardPs.value.toFixed(2)}
+            ) <b className="text-blue-600">---</b>
+          </span>
+          <span>
+            TTM ({ttm === undefined ? "—" : ttm.toFixed(2)}) <b>━━</b>
+          </span>
+        </div>
+      )}
     </section>
   );
 }

@@ -23,6 +23,7 @@
     "test:balance-sheet-browser": "node scripts/balance-sheet-report.browser.mjs",
     "test:cash-flow-browser": "node scripts/cash-flow-report.browser.mjs",
     "test:symbol-snapshot-browser": "node scripts/symbol-snapshot-card.browser.mjs",
+    "test:symbol-comparison-browser": "node scripts/symbol-comparison-card.browser.mjs",
     "test:screener-table-browser": "node scripts/screener-table.browser.mjs",
     "test:valuation-gauges-browser": "node scripts/valuation-gauge-cards.browser.mjs",
     "test:production-sales-browser": "node scripts/production-sales-trend-card.browser.mjs",

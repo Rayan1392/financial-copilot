@@ -89,7 +89,7 @@ public sealed class MarketExpressionRunner(IMarketDataReader reader)
 
             if (!barsByInstrument.TryGetValue(instrument.Id, out var ownBars))
             {
-                results.Add(Excluded(instrument, "no_trades_in_window"));
+                results.Add(Excluded(instrument, FilterUnknownReasons.NoTradesInWindow));
                 continue;
             }
 

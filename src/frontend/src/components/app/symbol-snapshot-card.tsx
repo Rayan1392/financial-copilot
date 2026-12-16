@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { SymbolSnapshotResult } from "@/lib/chat.functions";
 import { FollowSymbolButton } from "@/components/app/follow-symbol-button";
+import { GaugeDial, LABEL_INDEX, SECTOR_COLORS } from "@/components/app/technical-overview-card";
+import { LABEL_FA, type TechnicalGauge } from "@/lib/chat/technical-overview";
 import { formatNumber, formatPercent, toPersianDigits } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
 
@@ -57,21 +59,127 @@ function Section({
   );
 }
 
+/** Change «symbol-card-enrich»: one of the three daily gauges, smaller than on the full technical card. */
+function SnapshotGauge({
+  title,
+  gauge,
+  main,
+}: {
+  title: string;
+  gauge: TechnicalGauge;
+  main?: boolean;
+}) {
+  const label = gauge.showNeedle && gauge.label && gauge.label in LABEL_INDEX ? gauge.label : null;
+  return (
+    <div className="min-w-0 text-center">
+      <h4
+        className={
+          main ? "text-xs font-semibold text-foreground" : "text-[11px] text-muted-foreground"
+        }
+      >
+        {title}
+      </h4>
+      <GaugeDial gauge={gauge} size={main ? 168 : 136} />
+      <p
+        className={
+          label
+            ? "-mt-1 text-xs font-semibold sm:text-sm"
+            : "-mt-1 text-[11px] text-muted-foreground"
+        }
+        style={label ? { color: SECTOR_COLORS[LABEL_INDEX[label]] } : undefined}
+        data-testid="snapshot-gauge-label"
+      >
+        {label ? LABEL_FA[label] : "پوشش ناکافی"}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Change «symbol-card-enrich» (owner, 2026-12-16): the three daily gauges of the newest technical snapshot, the same
+ * values as «تحلیل تکنیکال X». With `onAsk` the whole section is one button that sends that question.
+ */
+function TechnicalSection({
+  symbol,
+  technical,
+  onAsk,
+}: {
+  symbol: string;
+  technical: NonNullable<SymbolSnapshotResult["technical"]>;
+  onAsk?: (question: string) => void;
+}) {
+  const { summary, oscillators, movingAverages } = technical;
+  if (technical.status !== "Available" || !summary || !oscillators || !movingAverages) return null;
+  const question = `تحلیل تکنیکال ${symbol}`;
+  const body = (
+    <>
+      <h3 className="flex flex-wrap items-baseline gap-x-2 text-xs font-medium text-muted-foreground">
+        <span>تحلیل تکنیکال</span>
+        {technical.tradingDateJalali && (
+          <span className="font-normal">
+            روزانه · {toPersianDigits(technical.tradingDateJalali)}
+          </span>
+        )}
+      </h3>
+      <div
+        className="grid grid-cols-[1fr_1.2fr_1fr] items-end gap-1.5 pt-1"
+        data-testid="snapshot-technical-gauges"
+      >
+        <SnapshotGauge title="اسیلاتورها" gauge={oscillators} />
+        <SnapshotGauge title="خلاصه" gauge={summary} main />
+        <SnapshotGauge title="میانگین‌های متحرک" gauge={movingAverages} />
+      </div>
+      {onAsk && (
+        <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1 text-[11px] text-muted-foreground">
+          <span>برای خلاصهٔ کامل تکنیکال بزنید</span>
+          <span className="font-medium text-emerald">
+            <bdi>{question}</bdi> ←
+          </span>
+        </p>
+      )}
+    </>
+  );
+  return onAsk ? (
+    <button
+      type="button"
+      onClick={() => onAsk(question)}
+      aria-label={question}
+      data-testid="snapshot-technical"
+      className="block w-full space-y-1.5 p-3 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald/40 sm:p-4"
+    >
+      {body}
+    </button>
+  ) : (
+    <div className="space-y-1.5 p-3 sm:p-4" data-testid="snapshot-technical">
+      {body}
+    </div>
+  );
+}
+
 function auditLabel(isAudited?: boolean | null): string | null {
   if (isAudited === undefined || isAudited === null) return null;
   return isAudited ? "حسابرسی‌شده" : "حسابرسی‌نشده";
 }
 
-/** The default answer to a message that is only a ticker: latest price, monthly sales and quarterly report. */
+/**
+ * The default answer to a message that is only a ticker: latest price, technical gauges (change «symbol-card-enrich»),
+ * monthly sales and quarterly report.
+ */
 export function SymbolSnapshotCard({
   data,
   followed = false,
   showFollow = true,
+  onAskTechnical,
+  picture = false,
 }: {
   data: SymbolSnapshotResult;
   followed?: boolean;
   /** False in the read-only admin view (Feature 164). */
   showFollow?: boolean;
+  /** Sends «تحلیل تکنیکال X» when the gauges are pressed; absent in read-only views and pictures. */
+  onAskTechnical?: (question: string) => void;
+  /** The share/Telegram picture: no intro sentence, no follow button, gauges not a button. */
+  picture?: boolean;
 }) {
   const { price, monthlySales: monthly, quarterlyReport: quarterly } = data;
   const details = [data.marketName, data.groupName].filter(Boolean).join(" · ");
@@ -83,7 +191,7 @@ export function SymbolSnapshotCard({
 
   return (
     <div className="space-y-3" dir="rtl">
-      <p className="text-sm leading-7">{data.introFa}</p>
+      {!picture && <p className="text-sm leading-7">{data.introFa}</p>}
       <section
         aria-label={`خلاصهٔ نماد ${data.symbol}`}
         data-testid="symbol-snapshot-card"
@@ -97,7 +205,9 @@ export function SymbolSnapshotCard({
             </h2>
             {details && <p className="text-[11px] leading-5 text-muted-foreground">{details}</p>}
           </div>
-          {showFollow && <FollowSymbolButton symbol={data.symbol} compact followed={followed} />}
+          {showFollow && !picture && (
+            <FollowSymbolButton symbol={data.symbol} compact followed={followed} />
+          )}
         </header>
 
         <Section title="آخرین قیمت" notice={price.status === "Available" ? null : price.noticeFa}>
@@ -114,6 +224,14 @@ export function SymbolSnapshotCard({
             </p>
           )}
         </Section>
+
+        {data.technical && (
+          <TechnicalSection
+            symbol={data.symbol}
+            technical={data.technical}
+            onAsk={picture ? undefined : onAskTechnical}
+          />
+        )}
 
         <Section
           title="فروش ماهانه"

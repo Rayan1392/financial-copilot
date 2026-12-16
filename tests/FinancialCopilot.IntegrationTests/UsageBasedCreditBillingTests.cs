@@ -246,6 +246,38 @@ public sealed class UsageBasedCreditBillingHookTests(UsageBasedCreditBillingApiF
         Assert.Equal(8m, _billing.ReadWallet(account.AccountId).Balance);
     }
 
+    [Fact]
+    public async Task FixedPriceAboveTheHold_RaisesTheHold_AndCharges()
+    {
+        // 2026-12-16 prod 500: a model-routed list became a combined market screen (3 credits) above its 2-credit hold.
+        var account = await _billing.CreateAccountAsync(balance: 10m);
+        var correlationId = NewCorrelationId();
+
+        var handle = await _billing.ReserveAsync(account, correlationId);
+        Assert.True(handle.ReservedCredits < 3m);
+        var usage = await _billing.FinalizeAsync(handle, FinancialCopilot.Application.AI.Orchestration.MarketScreenBillingPolicy.CombinedAnsweredStatus);
+
+        Assert.Equal(3m, usage!.CreditsCharged);
+        var wallet = _billing.ReadWallet(account.AccountId);
+        Assert.Equal(7m, wallet.Balance);
+        Assert.Equal(0m, wallet.ReservedAmount);
+    }
+
+    [Fact]
+    public async Task FixedPriceAboveTheHold_WithAShortBalance_SettlesAtTheHold()
+    {
+        var account = await _billing.CreateAccountAsync(balance: 1m);
+        var correlationId = NewCorrelationId();
+
+        var handle = await _billing.ReserveAsync(account, correlationId);
+        var usage = await _billing.FinalizeAsync(handle, FinancialCopilot.Application.AI.Orchestration.MarketScreenBillingPolicy.CombinedAnsweredStatus);
+
+        Assert.Equal(handle.ReservedCredits, usage!.CreditsCharged);
+        var wallet = _billing.ReadWallet(account.AccountId);
+        Assert.Equal(1m - handle.ReservedCredits, wallet.Balance);
+        Assert.Equal(0m, wallet.ReservedAmount);
+    }
+
     [Theory]
     [InlineData("ClarificationRequired")]
     [InlineData("ValidationFailed")]

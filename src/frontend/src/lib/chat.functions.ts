@@ -37,9 +37,10 @@ import type { ShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
 import type { GreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import type { FundCategoryListCard } from "@/lib/chat/fund-category-list";
 import type { GreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
+import type { SymbolComparisonCard } from "@/lib/chat/symbol-comparison";
 import type { ImeMonthlyPreviewRow, ImeSalesPreviewCard } from "@/lib/chat/ime-sales-preview";
 import type { ImeProductPriceCard } from "@/lib/chat/ime-product-price";
-import type { TechnicalOverviewCard } from "@/lib/chat/technical-overview";
+import type { TechnicalGauge, TechnicalOverviewCard } from "@/lib/chat/technical-overview";
 import type { TechnicalScreenCard } from "@/lib/chat/technical-screen";
 import type { TechnicalRadarCard } from "@/lib/chat/technical-radar";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
@@ -118,6 +119,8 @@ export interface AssistantChatBlock {
   fundCategoryList?: FundCategoryListCard | null;
   /** Feature 190: today's all-green shares in an order («سه سهم سه‌سبز اول»). */
   greenValuationRanking?: GreenValuationRankingCard | null;
+  /** Feature 212: two or three symbols side by side; null on an unknown shape. */
+  symbolComparison?: SymbolComparisonCard | null;
   /** Feature 205 Slice C: a company's month on the commodity exchange; null on an unknown shape. */
   imeSalesPreview?: ImeSalesPreviewCard | null;
   /** Feature 208 Slice B: a product price trend or product list on the commodity exchange; null on an unknown shape. */
@@ -340,8 +343,18 @@ export interface SymbolSnapshotResult {
       unitLabelFa: string;
       value?: number | null;
       yearOverYearPercent?: number | null;
+      /** Feature 212: the statement item (143 net profit, 160 EPS); absent on older answers. */
+      itemId?: number | null;
     }> | null;
   };
+  /** Change «symbol-card-enrich»: the three daily technical gauges; absent on older answers or when unavailable. */
+  technical?: {
+    status: SymbolSnapshotSectionStatus;
+    tradingDateJalali?: string | null;
+    summary?: TechnicalGauge | null;
+    oscillators?: TechnicalGauge | null;
+    movingAverages?: TechnicalGauge | null;
+  } | null;
 }
 
 export interface MonthlyProductComparisonResult {
@@ -584,6 +597,8 @@ export interface AssistantContentResponse {
   fundCategoryListCard?: unknown;
   /** Feature 190: parsed by `parseGreenValuationRankingCard`; an unknown shape shows the text answer. */
   greenValuationRankingCard?: unknown;
+  /** Feature 212: parsed by `parseSymbolComparisonCard`; an unknown shape shows the text answer. */
+  symbolComparisonCard?: unknown;
   /** Feature 205 Slice C: parsed by `parseImeSalesPreviewCard`; an unknown shape shows the text answer. */
   imeSalesPreviewCard?: unknown;
   /** Feature 208 Slice B: parsed by `parseImeProductPriceCard`; an unknown shape shows the text answer. */
@@ -909,6 +924,8 @@ export interface ChatCapabilityAvailability {
   optionUnderlyings?: boolean;
   /** Feature 188 part B: the protective put hedge in chat and its «پوشش ریسک X» shortcut; absent on an older API. */
   optionHedge?: boolean;
+  /** Change «symbol-card-enrich»: «تحلیل تکنیکال X» in the symbol menu; absent on an older API. */
+  technicalOverview?: boolean;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })
@@ -1004,6 +1021,31 @@ export const openScreenPage = createServerFn({ method: "POST" })
       if (error instanceof FinancialCopilotApiError)
         return { ok: false, failure: screenPageFailure(error.status, error.message) };
       return { ok: false, failure: "failed" };
+    }
+  });
+
+/** Owner 2026-12-16: the outcome of charging one answer picture before it is made. */
+export type AnswerPictureCharge = { ok: true } | { ok: false; insufficientCredit: boolean };
+
+/**
+ * Owner 2026-12-16: every web answer picture (copy, share, chart download) costs one credit, charged before the picture
+ * is made. The same key is charged once per person, so copying and then sharing the same picture costs one credit.
+ */
+export const chargeAnswerPicture = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((d) => z.object({ pictureKey: z.string().min(1).max(200) }).parse(d))
+  .handler(async ({ context, data }): Promise<AnswerPictureCharge> => {
+    try {
+      await financialCopilotServerApi<{ creditsPerPicture: number }>(
+        context,
+        "/api/ai/v1/answer-pictures",
+        { method: "POST", body: JSON.stringify({ pictureKey: data.pictureKey }) },
+      );
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError)
+        return { ok: false, insufficientCredit: error.status === 402 };
+      return { ok: false, insufficientCredit: false };
     }
   });
 

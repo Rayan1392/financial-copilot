@@ -303,7 +303,9 @@ export function ContextPanel({
                     مثبت
                   </span>
                   <span>
-                    <span className="font-semibold tabular-nums font-fanum">{formatNumber(breadth.flat)}</span>{" "}
+                    <span className="font-semibold tabular-nums font-fanum">
+                      {formatNumber(breadth.flat)}
+                    </span>{" "}
                     بدون تغییر
                   </span>
                   <span>

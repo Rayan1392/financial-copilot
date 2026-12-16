@@ -318,6 +318,11 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<FinancialIngestionDbContext>(options => options.UseNpgsql(connectionString));
         // Feature 204: Data Tools (market tools, MCP clients and audit). The MCP host registers its own databases.
         services.AddDbContext<FinancialCopilot.Infrastructure.DataTools.Persistence.DataToolsDbContext>(options => options.UseNpgsql(connectionString));
+        // 2026-12-16 live test: in the API the market reads share the chat request's DbContext, and a cold full-market
+        // expression read after a deploy needed more than the MCP's 5 s per-command limit (the first screen failed).
+        // The chat keeps a 20 s limit per market command; the MCP host keeps 5 s.
+        services.TryAddSingleton(new FinancialCopilot.Infrastructure.DataTools.DataToolsReadSettings(
+            new TsetmcWebServiceOptions().ProviderName, CommandTimeoutSeconds: 20));
         FinancialCopilot.Infrastructure.DataTools.DataToolsServiceCollectionExtensions.AddSapioDataTools(services);
         services.AddScoped<IFinancialStatementValueSearchService, FinancialStatementValueSearchService>();
         services.AddSingleton<IFinancialStatementValueSearchProvider, ConfiguredFinancialStatementValueSearchProvider>();
@@ -973,10 +978,14 @@ public static class ServiceCollectionExtensions
         services.Configure<SymbolSnapshotOptions>(configuration.GetSection(SymbolSnapshotOptions.SectionName));
         services.AddSingleton<SymbolSnapshotOptions>(provider => provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<SymbolSnapshotOptions>>().Value);
         services.AddSingleton<ISymbolSnapshotSectionObserver, FinancialCopilot.Infrastructure.AI.OrchestrationV2.LoggingSymbolSnapshotSectionObserver>();
-        services.AddSingleton<ISymbolSnapshotFollowUpSuggestionService, SymbolSnapshotFollowUpSuggestionService>();
+        services.AddScoped<ISymbolSnapshotFollowUpSuggestionService, SymbolSnapshotFollowUpSuggestionService>();
         services.AddScoped<IEligibleSymbolResolver, FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.NoavaranEligibleSymbolResolver>();
         services.AddScoped<ISymbolSnapshotUseCase, SymbolSnapshotUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, SymbolSnapshotCapabilityExecutor>();
+        // Feature 212: each column is read in its own scope, so the two or three columns run in parallel.
+        services.AddScoped<SymbolComparisonColumnReader>();
+        services.AddScoped<ISymbolComparisonColumnReader, FinancialCopilot.Infrastructure.AI.OrchestrationV2.ScopedSymbolComparisonColumnReader>();
+        services.AddScoped<IConversationalCapabilityExecutor, SymbolComparisonCapabilityExecutor>();
         // Feature 183: the one list of askable questions; web, phone, Telegram and the help reply read it.
         services.AddSingleton<IAskableQuestionCatalog>(provider => new AskableQuestionCatalog(
             provider.GetRequiredService<IConversationalCapabilityRegistry>(),
@@ -1807,6 +1816,7 @@ public static class ServiceCollectionExtensions
         // The first eight providers are the former if/else chain (same order); the last two are new (Answered only).
         services.AddSingleton<RelatedFollowUpActionFactory>();
         services.AddScoped<IFollowUpSuggestionProvider, SymbolSnapshotFollowUpProvider>();
+        services.AddScoped<IFollowUpSuggestionProvider, SymbolComparisonFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, AssistantHelpFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, ProductRevenueMixFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, MonthlySalesProductFollowUpProvider>();
@@ -2342,6 +2352,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalInstrumentLookup,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalInstrumentLookup>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>();
+        // Change «symbol-card-enrich»: the symbol-only card reads the daily gauges through the same query.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalDailyGaugesReader>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>());
         // Feature 199 phase 1 (F, G, H) — technical screen, ready filters and radar read stored snapshots and crossings.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.ITechnicalScreenReader,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalScreenReader>();

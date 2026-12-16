@@ -3,6 +3,7 @@ import type { ScannerTable } from "@/lib/chat.functions";
 import {
   billionToman,
   buildScreenerTableModel,
+  expressionLabel,
   jalaliPeriod,
   signedPercent,
 } from "@/lib/chat/screener-table-model";
@@ -199,5 +200,20 @@ describe("screener table model (Feature 210)", () => {
     expect(row.values.LATEST_PRICE?.text).toBe("۲٬۰۴۵");
     expect(row.values.DAILY_CHANGE_PERCENT).toMatchObject({ text: "−۱٫۸٪", tone: "down" });
     expect(row.extra).toBe("ارزش بازار ۲۵۰ میلیارد");
+  });
+});
+
+describe("expressionLabel", () => {
+  it("reads expression values in Persian (owner 2026-12-16: raw header broke in RTL)", () => {
+    expect(expressionLabel("volume")).toBe("حجم");
+    expect(expressionLabel("avg(volume, 20)")).toBe("میانگین حجم ۲۰ روزه");
+    expect(expressionLabel("2 * avg(volume, 20)")).toBe("۲ × میانگین حجم ۲۰ روزه");
+    expect(expressionLabel("max(high,20)")).toBe("سقف ۲۰ روزه");
+    expect(expressionLabel("close[1]")).toBe("قیمت پایانی ۱ روز قبل");
+    expect(expressionLabel("1.5 * close[20]")).toBe("۱٫۵ × قیمت پایانی ۲۰ روز قبل");
+  });
+
+  it("isolates what it cannot read so RTL does not reorder it", () => {
+    expect(expressionLabel("foo(bar) + 1")).toBe("\u2066foo(bar) + 1\u2069");
   });
 });

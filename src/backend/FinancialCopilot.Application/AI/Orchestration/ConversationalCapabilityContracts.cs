@@ -84,6 +84,8 @@ public static class CapabilityExecutionRoutes
     public const string RegisteredFinancialSource = "registered_financial_source";
     public const string MonthlyProductComparison = "monthly_product_comparison";
     public const string SymbolSnapshot = "symbol_snapshot";
+    // Feature 212: two or three bare tickers side by side.
+    public const string SymbolComparison = "symbol_comparison";
     public const string AssistantHelp = "assistant_help";
     public const string UnavailableTopic = "unavailable_topic";
     public const string ValuationGauges = "valuation_gauges";
@@ -140,7 +142,8 @@ public static class CapabilityExecutionRoutes
         RegisteredFinancialSource, MonthlyProductComparison, SymbolSnapshot, AssistantHelp, UnavailableTopic, ValuationGauges,
         OptionComparison, OptionContractAnalysis, OptionVolatility, OptionScenario, OptionScreen, OptionUnderlyings, OptionHedge, OptionSelection, ProductionSalesTrend,
         FundPortfolio, FundHolders, MajorShareholders, ShareholderHoldings, GreenValueFundBuyers,
-        GreenValueMajorHolderBuyers, FundCategoryList, GreenValuationRanking, ImeSalesPreview, ImeProductPrice, TechnicalOverview, TechnicalScreen, TechnicalRadar
+        GreenValueMajorHolderBuyers, FundCategoryList, GreenValuationRanking, ImeSalesPreview, ImeProductPrice, TechnicalOverview, TechnicalScreen, TechnicalRadar,
+        SymbolComparison
     };
 }
 
@@ -356,6 +359,11 @@ public static class InitialConversationalCapabilityCatalog
             [Alias("en", "symbol snapshot"), Alias("fa", "خلاصه نماد")],
             [Example("en", "فولاد"), Example("fa", "فولاد")],
             [Slot("symbol", "symbol", true)], [], false) with { GateRoutedOnly = true, RewriteHints = ["وضعیت یک نماد", "خلاصهٔ سهم"] },
+        // Feature 212: a message that is only two or three tickers (gate routed; the tickers travel in metricSet).
+        Definition(SymbolComparisonCapability.Code, CapabilityExecutionRoutes.SymbolComparison, "comparison", "symbol-comparison",
+            [Alias("en", "symbol comparison card"), Alias("fa", "مقایسهٔ چند نماد")],
+            [Example("en", "فولاد و فملی"), Example("fa", "نماد بجهرم و بپیوند")],
+            [], [Slot("metricSet", "metric-list", false)], false) with { GateRoutedOnly = true },
         Definition(AssistantHelpCapability.Code, CapabilityExecutionRoutes.AssistantHelp, "summary", "assistant-help",
             [Alias("en", "assistant help"), Alias("fa", "راهنمای دستیار")],
             [Example("en", "hello"), Example("fa", "سلام")],
@@ -543,6 +551,7 @@ public static class InitialConversationalCapabilityCatalog
         CapabilityExecutionRoutes.PsGaugeVisualization => ["canonical_company_identity", "normalized_financial_metrics"],
         CapabilityExecutionRoutes.PersonalizedInsightExplanation => ["personalized_market_insights"],
         CapabilityExecutionRoutes.SymbolSnapshot => ["canonical_company_identity", "monthly_activity_reports", "financial_statements"],
+        CapabilityExecutionRoutes.SymbolComparison => ["canonical_company_identity", "monthly_activity_reports", "financial_statements", "cyclicalwaves_v2_gauge_snapshots"],
         CapabilityExecutionRoutes.IndustryRelativeValuation => ["published_industry_relative_valuation_snapshot"],
         CapabilityExecutionRoutes.AssistantHelp => ["assistant_help_copy"],
         CapabilityExecutionRoutes.UnavailableTopic => ["unavailable_topic_copy"],

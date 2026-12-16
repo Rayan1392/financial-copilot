@@ -17,11 +17,7 @@ export function OrchestrationDiagnosticsPanel({
         onClick={() => setExpanded((v) => !v)}
         className="flex items-center gap-1 px-2 py-1 text-muted-foreground hover:text-foreground w-full text-left"
       >
-        {expanded ? (
-          <ChevronDown className="h-3 w-3" />
-        ) : (
-          <ChevronRight className="h-3 w-3" />
-        )}
+        {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         <Cpu className="h-3 w-3" />
         <span>Orchestration diagnostics</span>
         {orchestration.providerFallbackOccurred && (

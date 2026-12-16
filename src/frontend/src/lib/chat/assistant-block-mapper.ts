@@ -4,6 +4,7 @@ import { parseShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
 import { parseGreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import { parseFundCategoryListCard } from "@/lib/chat/fund-category-list";
 import { parseGreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
+import { parseSymbolComparisonCard } from "@/lib/chat/symbol-comparison";
 import { parseFundPortfolioCard } from "@/lib/chat/fund-portfolio";
 import { parseImeMonthlyPreviewRow, parseImeSalesPreviewCard } from "@/lib/chat/ime-sales-preview";
 import { parseImeProductPriceCard } from "@/lib/chat/ime-product-price";
@@ -80,6 +81,7 @@ export function mapAssistantBlock(
     fundCategoryList: parseFundCategoryListCard(content?.fundCategoryListCard) ?? undefined,
     greenValuationRanking:
       parseGreenValuationRankingCard(content?.greenValuationRankingCard) ?? undefined,
+    symbolComparison: parseSymbolComparisonCard(content?.symbolComparisonCard) ?? undefined,
     imeSalesPreview: parseImeSalesPreviewCard(content?.imeSalesPreviewCard) ?? undefined,
     imeProductPrice: parseImeProductPriceCard(content?.imeProductPriceCard) ?? undefined,
     technicalOverview: parseTechnicalOverviewCard(content?.technicalOverviewCard) ?? undefined,

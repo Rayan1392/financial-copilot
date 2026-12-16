@@ -1,6 +1,6 @@
 # Change «technical-context» — technical data in the company analysis, plus fixes on the same reply
 
-Status: **Proposed — not approved** (Gate A pending)
+Status: **Approved at Gate A** by Kamran 2026-12-16 17:40 UTC (card «تأیید با پیشنهادها»: OQ-580..583 as recommended)
 Feature: 163 symbol-grounded fallback answer (and 162 report discussion, which shares the data pack)
 Layers / Area: backend, frontend · AI, FinancialData, Scanner
 Asked by: Kamran, 2026-12-16 («آیا امکان ارسال اطلاعات مربوط به تحلیل تکنیکال {نماد} هم هست؟»)

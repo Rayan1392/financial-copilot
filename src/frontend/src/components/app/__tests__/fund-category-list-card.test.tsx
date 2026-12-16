@@ -47,7 +47,7 @@ describe("parseFundCategoryListCard", () => {
   });
 
   it("refuses another version, an empty list, a bad row or a foreign guide address", () => {
-    expect(parseFundCategoryListCard({ ...card(), schemaVersion: 3 })).toBeNull();
+    expect(parseFundCategoryListCard({ ...card(), schemaVersion: 4 })).toBeNull();
     expect(parseFundCategoryListCard({ ...card(), rows: [] })).toBeNull();
     expect(parseFundCategoryListCard({ ...card(), rows: [{ name: 1 }] })).toBeNull();
     expect(parseFundCategoryListCard({ ...card(), guideUrl: "https://example.com" })).toBeNull();

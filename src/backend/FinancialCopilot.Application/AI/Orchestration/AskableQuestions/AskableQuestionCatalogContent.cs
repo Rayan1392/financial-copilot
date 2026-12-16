@@ -47,6 +47,11 @@ public static class AskableQuestionCatalogContent
         // Feature 209: the sum of a category's total assets; the same switch as the list.
         new("fund-category-assets-leveraged", "funds", FundCategoryListCapability.Code, "جمع دارایی صندوق‌های اهرمی",
             v2Only: true, addedOn: new DateOnly(2026, 12, 15)),
+        // Feature 211: the type titles (free) and the comparison of the types' total assets; the same switch.
+        new("fund-types", "funds", FundCategoryListCapability.Code, "انواع صندوق‌ها",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 16)),
+        new("fund-types-comparison", "funds", FundCategoryListCapability.Code, "مقایسه جمع دارایی انواع صندوق‌ها",
+            v2Only: true, addedOn: new DateOnly(2026, 12, 16)),
         // Feature 179, released in v1.48.0.
         new("fund-portfolio", "funds", FundPortfolioCapability.Code, $"پرتفوی {Slot}",
             slot: AskableQuestionSlot.Fund, example: "اهرم", v2Only: true, addedOn: new DateOnly(2026, 12, 2)),

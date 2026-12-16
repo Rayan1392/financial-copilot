@@ -272,8 +272,7 @@ public static class FundPortfolioIntentRules
     private static ((FundAliasEntry Fund, int Start, int Length)? Match, int FundsNamed) FindFund(
         IReadOnlyList<string> tokens, IReadOnlyList<FundAliasEntry> funds)
     {
-        (FundAliasEntry Fund, int Start, int Length)? best = null;
-        var fundsSeen = new HashSet<Guid>();
+        var matches = new List<(FundAliasEntry Fund, int Start, int Length)>();
         foreach (var fund in funds)
         {
             foreach (var alias in fund.Aliases)
@@ -283,15 +282,30 @@ public static class FundPortfolioIntentRules
                 for (var start = 0; start + aliasTokens.Count <= tokens.Count; start++)
                 {
                     if (!aliasTokens.Select((token, offset) => tokens[start + offset] == token).All(same => same)) continue;
-                    fundsSeen.Add(fund.FundId);
-                    if (best is null || aliasTokens.Count > best.Value.Length) best = (fund, start, aliasTokens.Count);
+                    matches.Add((fund, start, aliasTokens.Count));
                 }
             }
         }
 
+        // BUG-159: «ارزش» is the symbol of a fund (ارزش آفرین بیدار). Beside another fund's name a one-word size match is
+        // the size word of a Feature 209 question («ارزش صندوق اهرم چقدر است؟»), not a second fund.
+        if (matches.Select(match => match.Fund.FundId).Distinct().Count() > 1)
+        {
+            var named = matches.Where(match => !IsSizeWordMatch(tokens, match.Start, match.Length)).ToList();
+            if (named.Count > 0) matches = named;
+        }
+
+        (FundAliasEntry Fund, int Start, int Length)? best = null;
+        foreach (var match in matches)
+            if (best is null || match.Length > best.Value.Length) best = match;
+        var fundsNamed = matches.Select(match => match.Fund.FundId).Distinct().Count();
+
         // Two funds named in one message are a comparison, which this answer does not give.
-        return (fundsSeen.Count == 1 ? best : null, fundsSeen.Count);
+        return (fundsNamed == 1 ? best : null, fundsNamed);
     }
+
+    private static bool IsSizeWordMatch(IReadOnlyList<string> tokens, int start, int length) =>
+        length == 1 && SizeOnlyWords.Contains(tokens[start].Replace("\u200c", string.Empty, StringComparison.Ordinal));
 
     private static int? ReadYear(string token) =>
         token.Length == 4 && int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var year) && year is >= 1380 and <= 1499

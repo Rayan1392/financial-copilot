@@ -1681,7 +1681,7 @@ public sealed class ConversationDialogueGate(
             return null;
 
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
-        return active?.PendingAction is not null
+        return BlocksMarketScreen(active?.PendingAction)
             ? null
             : TechnicalScreenCapability.BuildInterpretation(request.Message, capabilityRegistry.Version);
     }
@@ -1698,10 +1698,17 @@ public sealed class ConversationDialogueGate(
             return null;
 
         var active = await stateService.GetActiveAsync(scope, cancellationToken);
-        return active?.PendingAction is not null
+        return BlocksMarketScreen(active?.PendingAction)
             ? null
             : TechnicalRadarCapability.BuildInterpretation(request.Message, capabilityRegistry.Version);
     }
+
+    /// <summary>
+    /// BUG-159: a market screen or radar question names no company, so it cannot answer a pending "which company?"
+    /// question; it starts a new task instead of falling to the guide answer. Any other pending question still wins.
+    /// </summary>
+    private static bool BlocksMarketScreen(PendingDialogueAction? pending) =>
+        pending is not null && pending.ExpectedSlot != QuerySlotType.CompanyOrSymbol;
 
     private async Task<QueryInterpretation?> TryInterpretTechnicalOverviewAsync(
         AiQueryRequest request,

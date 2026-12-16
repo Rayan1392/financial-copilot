@@ -1,6 +1,6 @@
 # Design proposal — suggestion buttons in Telegram and Bale
 
-Status: Proposed — not approved (Gate A pending)
+Status: Approved at Gate A by Kamran on 2026-12-16 (21:43 UTC, card «تأیید طبق پیشنهادها»; OQ-600..603 as recommended)
 
 ## Feature Folder   `121-capability-guidance-and-suggested-actions/changes/messenger-suggestion-buttons`
 ## Layers / Area    backend|telegram-gateway · Telegram · Conversations
@@ -73,7 +73,7 @@ because a suggestion runs a full answer that can take up to ~90 s.
 
 A button press leaves no user message in the chat, so the answer's first line will be
 `❓ {question}` (e.g. «❓ جریان وجوه نقد ساینا») — only for answers started from a suggestion button or a number.
-(See OQ-593.)
+(See OQ-601.)
 
 ### 4. Number reply fallback (cheap, recommended)
 
@@ -90,7 +90,7 @@ number goes to the AI as today. This also fixes old posts that were sent before 
 | In-memory token (like paging, 15 min) | Buttons die after 15 min and on every API restart; suggestions are tapped later. |
 | New table for suggestion tokens | A migration for data we already store on the assistant message. |
 | Reply keyboard (buttons under the input box) | Not "attached to the post"; Bale and Telegram show one global keyboard; stale after the next answer. |
-| Keep the numbered list as well as buttons | Duplicate text; long captions get cut. Can keep it if the owner prefers (OQ-592). |
+| Keep the numbered list as well as buttons | Duplicate text; long captions get cut. Can keep it if the owner prefers (OQ-600). |
 
 ## Risks
 
@@ -103,17 +103,17 @@ number goes to the AI as today. This also fixes old posts that were sent before 
 
 ## Release / operations
 
-- No migration, no new config switch (proposed: ship on; OQ-594 if the owner wants a switch).
+- No migration, no new config switch (proposed: ship on; OQ-602 if the owner wants a switch).
 - Gateway code changes (answer `sg1:` callbacks first): the Linode Telegram gateway image must be rebuilt at release
   (`docs/handoff.md`); `bale-gateway` in the Iran compose is rebuilt by the normal prod deploy.
 - CHANGELOG `Changed` line (Persian): suggestions in Telegram and Bale are buttons.
 
 ## Open questions
 
-- **OQ-592** Remove the numbered text list once buttons exist? Recommended: remove.
-- **OQ-593** Start the answer with «❓ question» after a button/number? Recommended: yes.
-- **OQ-594** Behind a switch, or on at release? Recommended: on (no switch); old behaviour is the bug.
-- **OQ-595** Number-reply fallback in scope? Recommended: yes, 24 h window, numbers 1–9.
+- **OQ-600** Remove the numbered text list once buttons exist? Recommended: remove.
+- **OQ-601** Start the answer with «❓ question» after a button/number? Recommended: yes.
+- **OQ-602** Behind a switch, or on at release? Recommended: on (no switch); old behaviour is the bug.
+- **OQ-603** Number-reply fallback in scope? Recommended: yes, 24 h window, numbers 1–9.
 
 ## Acceptance (draft, finalized after Gate A)
 

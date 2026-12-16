@@ -1154,6 +1154,9 @@ function ScannerResultTable({
                           {cell.freshnessStatus}
                         </span>
                       )}
+                      {column.identifier.toUpperCase() === "SYMBOL" && (
+                        <ExpressionValues row={row} />
+                      )}
                       {showFollow &&
                         column.identifier.toUpperCase() === "SYMBOL" &&
                         row.symbolCode && (
@@ -1205,6 +1208,31 @@ function ScannerResultTable({
       )}
     </div>
   );
+}
+
+/** Feature 204 phase 4: the values that made a row match a market filter expression (e.g. volume, avg(volume,20)). */
+function ExpressionValues({ row }: { row: ScannerTable["rows"][number] }) {
+  const values = (row.expressionExplanations ?? [])
+    .flatMap((item) => Object.entries(item.values))
+    .filter((entry): entry is [string, number] => entry[1] !== null && entry[1] !== undefined)
+    .slice(0, 4);
+  if (values.length === 0) return null;
+  return (
+    <span
+      className="mt-1 block text-[10px] text-muted-foreground"
+      dir="ltr"
+      data-testid="expression-values"
+    >
+      {values.map(([name, value]) => `${name} = ${formatExpressionValue(value)}`).join(" · ")}
+    </span>
+  );
+}
+
+function formatExpressionValue(value: number) {
+  const magnitude = Math.abs(value);
+  if (magnitude >= 1e9) return `${toPersianNumerals(Number((value / 1e9).toFixed(1)))} میلیارد`;
+  if (magnitude >= 1e6) return `${toPersianNumerals(Number((value / 1e6).toFixed(1)))} میلیون`;
+  return toPersianNumerals(Number(value.toFixed(2)));
 }
 
 function containsPersianText(text: string) {

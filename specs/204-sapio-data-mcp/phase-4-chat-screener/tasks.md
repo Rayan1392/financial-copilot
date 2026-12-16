@@ -29,10 +29,10 @@ Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the 
 
 ### Slice B — routing, answer, credits (PR 2)
 
-- [ ] 7. `stock_screening` aliases/examples; order after F199 fixed rules; routing regression (AC-6).
-- [ ] 8. Interpretation line + expression chip (web/PWA) and Telegram text; explain values per row; exclusion line (AC-9).
-- [ ] 9. Credits: expression run 2, with fundamentals 3, clarification 0 (AC-7); billing tests.
-- [ ] 10. Ready filters (OQ-553) in the 094 catalog as chips.
+- [x] 7. `stock_screening` aliases/examples; order after F199 fixed rules; routing regression (AC-6).
+- [x] 8. Interpretation line + expression chip (web/PWA) and Telegram text; explain values per row; exclusion line (AC-9).
+- [x] 9. Credits: expression run 2, with fundamentals 3, clarification 0 (AC-7); billing tests.
+- [ ] 10. Ready filters (OQ-553) in the 094 catalog as chips. (Separate PR: needs a market-expression execution kind in the 094 runner.)
 
 ### Slice C — evaluation and docs (PR 3)
 

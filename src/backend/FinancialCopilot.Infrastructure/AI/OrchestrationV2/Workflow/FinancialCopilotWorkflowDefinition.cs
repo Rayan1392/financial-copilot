@@ -667,6 +667,14 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
                     semanticReservation, requiredScreenCredits, ct);
             }
+            // Feature 204 phase 4 (OQ-513): a market-data screen holds two credits (three with fundamentals) before the parse.
+            if (semanticReservation is not null
+                && MarketScreenBillingPolicy.RequiredCredits(semanticFrame) is { } requiredMarketScreenCredits
+                && semanticReservation.ReservedCredits < requiredMarketScreenCredits)
+            {
+                semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
+                    semanticReservation, requiredMarketScreenCredits, ct);
+            }
             // Feature 185: a fund turn past the day's fair-use limit holds the multiplied price before any read, so a short
             // balance gets the insufficient-credit outcome and no card. Below the limit the hold is unchanged.
             if (semanticReservation is not null && FundFairUsePolicy.CapabilityCodes.Contains(semanticFrame.CapabilityCode))
@@ -3342,11 +3350,17 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         if (intent == DetectedIntent.Scanner
             && scannerResult?.Table is not null
             && scannerResult.Plan is not null)
+        {
             // Null candidate forces ValidateScanner to return the deterministic count sentence.
             // Scanner prose must never enumerate symbols — the table carries the full results.
-            return consistencyValidator
+            var countSentence = consistencyValidator
                 .ValidateScanner(scannerResult.Table, scannerResult.Plan, null, context)
                 .Answer;
+            // Feature 204 phase 4 (AC-9): an expression screen also says how the question was read.
+            return MarketScreenTextComposer.Applies(scannerResult.Plan)
+                ? $"{countSentence}\n\n{MarketScreenTextComposer.Interpretation(scannerResult.Plan, scannerResult.Table)}"
+                : countSentence;
+        }
 
         return candidateProse;
     }

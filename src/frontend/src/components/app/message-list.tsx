@@ -10,7 +10,6 @@ import type {
 import type { AnalysisChoice } from "@/lib/chat/analysis-choice";
 import {
   formatNumber,
-  formatPercent,
   isolateSignedNumbers,
   toPersianDigits,
   toPersianNumerals,
@@ -41,7 +40,9 @@ import { parseProductRevenueMix } from "@/lib/chat/product-revenue-mix";
 import { parseIndustryComparison } from "@/components/app/industry-comparison/industry-comparison-model";
 import { AnalysisProgress, AssistantAvatar } from "@/components/app/analysis-progress";
 import { PsGauge } from "@/components/app/ps-gauge";
-import { FollowSymbolButton } from "@/components/app/follow-symbol-button";
+import { ScreenerTable } from "@/components/app/screener-table";
+import type { ScreenPage } from "@/lib/chat/screen-paging";
+import { buildScreenerTableModel } from "@/lib/chat/screener-table-model";
 import { SymbolSnapshotCard } from "@/components/app/symbol-snapshot-card";
 import { ValuationGaugeCards } from "@/components/app/valuation-gauge-cards";
 import { gaugePictureWidth } from "@/lib/chat/valuation-gauges";
@@ -59,6 +60,9 @@ import {
 import { OptionComparisonCard } from "@/components/app/option-comparison-card";
 import { OptionAnswerMessageContext } from "@/components/app/option-answer-refresh-context";
 import { OptionAnswerRefreshScopeProvider } from "@/components/app/option-answer-refresh-scope";
+import { ScreenPageScopeProvider } from "@/components/app/screen-page-scope";
+import { ScreenPager } from "@/components/app/screen-pager";
+import { useScreenPaging } from "@/components/app/use-screen-paging";
 import { ProductionSalesTrendCard } from "@/components/app/production-sales-trend-card";
 import { FundHoldersCard } from "@/components/app/fund-holders-card";
 import { MajorShareholdersCard } from "@/components/app/major-shareholders-card";
@@ -203,7 +207,9 @@ export function MessageList({
   // Change 168 «option-answer-refresh»: only a conversation of the viewer gives its option cards a refresh.
   return threadId ? (
     <OptionAnswerRefreshScopeProvider threadId={threadId}>
-      <FundPortfolioMonthScopeProvider>{list}</FundPortfolioMonthScopeProvider>
+      <ScreenPageScopeProvider threadId={threadId}>
+        <FundPortfolioMonthScopeProvider>{list}</FundPortfolioMonthScopeProvider>
+      </ScreenPageScopeProvider>
     </OptionAnswerRefreshScopeProvider>
   ) : (
     list
@@ -267,6 +273,12 @@ function AssistantBlock({
   const compact = useAnswerDensity() === "compact";
   const isSuccessfulProductTrend = block.monthlyProductTrendResult?.resolutionState === "Resolved";
   const tableMetadataLabel = block.tableMetadataLabel ?? getMonthlySalesMetadataLabel(block);
+  // Feature 210: the screener shell shows the filters as chips in its own header.
+  const showsScreenerTable = Boolean(
+    !isSuccessfulProductTrend &&
+    block.table &&
+    (block.table.rows.length > 0 || isRenderableEmptyTable(block.table)),
+  );
   const message =
     isSuccessfulProductTrend || block.monthlyProductComparisonResult
       ? ""
@@ -620,6 +632,7 @@ function AssistantBlock({
             {technicalScreen && (
               <TechnicalScreenCard
                 data={technicalScreen}
+                screenPage={block.screenPage ?? undefined}
                 onAsk={
                   readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
                 }
@@ -653,7 +666,7 @@ function AssistantBlock({
           </div>
         )}
 
-        {block.filters.length > 0 && (
+        {block.filters.length > 0 && !showsScreenerTable && (
           <div className="flex flex-wrap gap-2">
             {block.filters.map((filter) => (
               <span
@@ -666,18 +679,26 @@ function AssistantBlock({
           </div>
         )}
 
-        {!isSuccessfulProductTrend &&
-          block.table &&
-          (block.table.rows.length > 0 || isRenderableEmptyTable(block.table)) && (
-            <ScannerResultTable
-              table={block.table}
-              metadataLabel={tableMetadataLabel}
-              originalQuery={disclosureOriginalQuery}
-              onPageChange={onPageChange}
-              followedSymbols={followedSymbols}
-              showFollow={!readOnly}
-            />
-          )}
+        {showsScreenerTable && block.table && (
+          <ScannerResultTable
+            table={block.table}
+            metadataLabel={tableMetadataLabel}
+            filters={block.filters}
+            onAskSymbol={
+              readOnly || actionsDisabled
+                ? undefined
+                : (symbol) =>
+                    onSuggested(
+                      block.table?.salesGrowthMetadata ? `روند فروش ماهانه ${symbol}` : symbol,
+                    )
+            }
+            originalQuery={disclosureOriginalQuery}
+            onPageChange={onPageChange}
+            followedSymbols={followedSymbols}
+            showFollow={!readOnly}
+            screenPage={block.screenPage ?? undefined}
+          />
+        )}
 
         {block.monthlyActivityTrendResult && (
           <MonthlyActivityTrendChart
@@ -1083,156 +1104,75 @@ function DisclosureListingTable({
 function ScannerResultTable({
   table,
   metadataLabel,
+  filters,
   originalQuery,
   onPageChange,
   followedSymbols,
   showFollow = true,
+  onAskSymbol,
+  screenPage,
 }: {
   table: ScannerTable;
   metadataLabel?: string;
+  filters?: AssistantChatBlock["filters"];
   originalQuery?: string;
   onPageChange?: (page: number, originalQuery?: string, pageSize?: number) => void;
   followedSymbols?: ReadonlySet<string>;
   showFollow?: boolean;
+  onAskSymbol?: (symbol: string) => void;
+  /** Feature 210: the answer shows ten saved rows and opens more on request; no re-sent question. */
+  screenPage?: ScreenPage;
 }) {
-  const isPersianTable = isRtlFinancialTable(table);
+  const paging = useScreenPaging(screenPage, (result) => result.table?.rows ?? []);
   const { page, pageSize, totalPages, matchingSymbolCount } = table.executionFacts;
-  const hasPagination = totalPages > 1;
-  const isSalesGrowth = Boolean(table.salesGrowthMetadata);
+  const shown =
+    paging.appended.length > 0 ? { ...table, rows: [...table.rows, ...paging.appended] } : table;
+  const model = buildScreenerTableModel(shown, { filters, unitNote: metadataLabel });
+  const rankFrom = (Math.max(1, page) - 1) * Math.max(1, pageSize) + 1;
 
   return (
-    <div className="space-y-2">
-      <div
-        className="rounded-2xl overflow-x-auto ring-1 ring-hairline bg-surface/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40"
-        dir={isPersianTable ? "rtl" : "ltr"}
-        // Focusable so keyboard users can scroll a table wider than a phone screen (WCAG 2.1.1).
-        tabIndex={0}
-        role="region"
-        aria-label="جدول نتایج"
-      >
-        {metadataLabel && (
-          <div
-            className="flex justify-start px-4 pt-2 text-[10px] text-muted-foreground"
-            data-testid="table-metadata"
-            dir="ltr"
-          >
-            <span dir="rtl">{metadataLabel}</span>
-          </div>
-        )}
-
-        {isSalesGrowth && <SalesGrowthTableStatus table={table} />}
-        <table className={`w-full text-sm ${isPersianTable ? "text-right" : "text-left"}`}>
-          <thead className="bg-white/5">
-            <tr>
-              {table.columns.map((column) => (
-                <th
-                  key={column.identifier}
-                  className={`px-4 py-2.5 font-medium text-muted-foreground text-xs ${
-                    isPersianTable ? "text-right" : "text-left"
-                  }`}
+    <ScreenerTable
+      model={model}
+      rankFrom={screenPage ? 1 : rankFrom}
+      followedSymbols={followedSymbols}
+      showFollow={showFollow}
+      onAskSymbol={onAskSymbol}
+      footer={
+        screenPage ? (
+          <ScreenPager paging={paging} />
+        ) : (
+          totalPages > 1 && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-fanum">
+                {toPersianDigits(matchingSymbolCount)} نتیجه · صفحه {toPersianDigits(page)} از{" "}
+                {toPersianDigits(totalPages)}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={page <= 1 || !onPageChange}
+                  onClick={() => onPageChange?.(page - 1, originalQuery, pageSize)}
+                  className="grid size-7 place-items-center rounded-md transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-30"
+                  aria-label="صفحه قبل"
                 >
-                  {isPersianTable ? localizeColumnDisplayName(column) : column.displayName}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-hairline">
-            {table.rows.map((row) => (
-              <tr key={row.symbolCode}>
-                {table.columns.map((column) => {
-                  const cell = getRenderableCell(row, column.identifier);
-                  return (
-                    <td
-                      key={column.identifier}
-                      className={`px-4 py-2.5 text-foreground/80 mono ${
-                        isPersianTable ? "text-right" : "text-left"
-                      }`}
-                    >
-                      {formatScannerCell(cell, column.identifier, isSalesGrowth)}
-                      {shouldShowFreshnessStatus(cell?.freshnessStatus) && (
-                        <span className="block text-[9px] text-muted-foreground">
-                          {cell.freshnessStatus}
-                        </span>
-                      )}
-                      {column.identifier.toUpperCase() === "SYMBOL" && (
-                        <ExpressionValues row={row} />
-                      )}
-                      {showFollow &&
-                        column.identifier.toUpperCase() === "SYMBOL" &&
-                        row.symbolCode && (
-                          <span className="mt-1 block">
-                            <FollowSymbolButton
-                              symbol={row.symbolCode}
-                              compact
-                              followed={followedSymbols?.has(row.symbolCode) ?? false}
-                            />
-                          </span>
-                        )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {hasPagination && (
-        <div
-          className="flex items-center justify-between px-1 text-xs text-muted-foreground"
-          dir="rtl"
-        >
-          <span>
-            {toPersianDigits(matchingSymbolCount)} نتیجه · صفحه {toPersianDigits(page)} از{" "}
-            {toPersianDigits(totalPages)}
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              disabled={page <= 1 || !onPageChange}
-              onClick={() => onPageChange?.(page - 1, originalQuery, pageSize)}
-              className="p-1 rounded-md hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition"
-              aria-label="صفحه قبل"
-            >
-              <ChevronRight className="size-3.5" />
-            </button>
-            <button
-              disabled={page >= totalPages || !onPageChange}
-              onClick={() => onPageChange?.(page + 1, originalQuery, pageSize)}
-              className="p-1 rounded-md hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition"
-              aria-label="صفحه بعد"
-            >
-              <ChevronLeft className="size-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+                  <ChevronRight className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages || !onPageChange}
+                  onClick={() => onPageChange?.(page + 1, originalQuery, pageSize)}
+                  className="grid size-7 place-items-center rounded-md transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-30"
+                  aria-label="صفحه بعد"
+                >
+                  <ChevronLeft className="size-3.5" />
+                </button>
+              </div>
+            </div>
+          )
+        )
+      }
+    />
   );
-}
-
-/** Feature 204 phase 4: the values that made a row match a market filter expression (e.g. volume, avg(volume,20)). */
-function ExpressionValues({ row }: { row: ScannerTable["rows"][number] }) {
-  const values = (row.expressionExplanations ?? [])
-    .flatMap((item) => Object.entries(item.values))
-    .filter((entry): entry is [string, number] => entry[1] !== null && entry[1] !== undefined)
-    .slice(0, 4);
-  if (values.length === 0) return null;
-  return (
-    <span
-      className="mt-1 block text-[10px] text-muted-foreground"
-      dir="ltr"
-      data-testid="expression-values"
-    >
-      {values.map(([name, value]) => `${name} = ${formatExpressionValue(value)}`).join(" · ")}
-    </span>
-  );
-}
-
-function formatExpressionValue(value: number) {
-  const magnitude = Math.abs(value);
-  if (magnitude >= 1e9) return `${toPersianNumerals(Number((value / 1e9).toFixed(1)))} میلیارد`;
-  if (magnitude >= 1e6) return `${toPersianNumerals(Number((value / 1e6).toFixed(1)))} میلیون`;
-  return toPersianNumerals(Number(value.toFixed(2)));
 }
 
 function containsPersianText(text: string) {
@@ -1241,149 +1181,6 @@ function containsPersianText(text: string) {
 
 function isRenderableEmptyTable(table: ScannerTable) {
   return Boolean(table.salesGrowthMetadata || table.missingDataWarnings.length > 0);
-}
-
-function SalesGrowthTableStatus({ table }: { table: ScannerTable }) {
-  const metadata = table.salesGrowthMetadata;
-  const rowMetadata = table.rows[0]?.salesGrowthMetadata;
-  if (!metadata) return null;
-
-  const statusLabel =
-    metadata.selectionStatus === "Available"
-      ? "قابل استفاده"
-      : metadata.selectionStatus === "Partial"
-        ? "ناقص"
-        : "در دسترس نیست";
-  const baseline = rowMetadata?.baselinePeriod
-    ? `مبنای مقایسه: ${formatPeriod(rowMetadata.baselinePeriod)}`
-    : rowMetadata?.baselineWindow.length
-      ? `پنجره مبنا: ${formatPeriod(rowMetadata.baselineWindow[0])} تا ${formatPeriod(rowMetadata.baselineWindow[rowMetadata.baselineWindow.length - 1])}`
-      : undefined;
-
-  return (
-    <div
-      className="space-y-1 px-4 py-2 text-[11px] text-muted-foreground"
-      dir="rtl"
-      data-testid="sales-growth-table-status"
-    >
-      <div>
-        دوره هدف: {formatPeriod(metadata.targetCommonPeriod)} · پوشش:{" "}
-        {toPersianDigits(metadata.coverageNumerator)} از{" "}
-        {toPersianDigits(metadata.coverageDenominator)} (
-        {toPersianNumerals(metadata.coveragePercent)}
-        ٪) · وضعیت: {statusLabel}
-      </div>
-      {baseline && <div>{baseline}</div>}
-      {rowMetadata?.freshnessSource && <div>منبع تازگی: {rowMetadata.freshnessSource}</div>}
-      {rowMetadata?.latestObservedAtUtc && (
-        <div>آخرین مشاهده: {formatPeriod(rowMetadata.latestObservedAtUtc)}</div>
-      )}
-      {metadata.mixedPeriods && (
-        <div className="text-amber-500">هشدار: نتایج دوره‌های ترکیبی دارند.</div>
-      )}
-      {table.missingDataWarnings.map((warning) => (
-        <div key={warning} className="text-amber-500" role="status">
-          {warning}
-        </div>
-      ))}
-      {table.rows.length === 0 && <div>داده‌ای برای نمایش وجود ندارد.</div>}
-    </div>
-  );
-}
-
-function formatPeriod(value: string) {
-  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/u);
-  return toPersianDigits(match ? `${match[1]}/${match[2]}` : value);
-}
-
-function formatScannerCell(
-  cell: ScannerTable["rows"][number]["cells"][string] | undefined,
-  columnIdentifier: string,
-  isSalesGrowth: boolean,
-) {
-  if (!cell || (cell.formattedValue === undefined && cell.value === undefined)) {
-    return isSalesGrowth ? "در دسترس نیست" : "—";
-  }
-  if (cell.formattedValue !== undefined) return cell.formattedValue;
-  if (cell.value === undefined) return isSalesGrowth ? "در دسترس نیست" : "—";
-
-  const key = columnIdentifier.toUpperCase();
-  return key.includes("GROWTH_PERCENT") || key.includes("CHANGE_PCT")
-    ? formatPercent(cell.value, false)
-    : formatNumber(cell.value, { maximumFractionDigits: 2 });
-}
-
-function shouldShowFreshnessStatus(status?: string) {
-  return Boolean(status && status !== "Persisted");
-}
-
-function getRenderableCell(row: ScannerTable["rows"][number], columnIdentifier: string) {
-  const key = columnIdentifier.toUpperCase();
-  if (key === "SYMBOL") {
-    return {
-      ...row.cells[columnIdentifier],
-      formattedValue: row.symbolCode || row.cells[columnIdentifier]?.formattedValue,
-      freshnessStatus: row.cells[columnIdentifier]?.freshnessStatus ?? "Persisted",
-    };
-  }
-
-  if (key === "COMPANY_NAME" || key === "COMPANY") {
-    return {
-      ...row.cells[columnIdentifier],
-      formattedValue: row.companyName || row.cells[columnIdentifier]?.formattedValue,
-      freshnessStatus: row.cells[columnIdentifier]?.freshnessStatus ?? "Persisted",
-    };
-  }
-
-  return row.cells[columnIdentifier];
-}
-
-function localizeColumnDisplayName(column: ScannerTable["columns"][number]) {
-  const key = column.identifier.toUpperCase();
-  const displayName = column.displayName.toUpperCase();
-  if (key === "PE_TTM" || displayName === "PE_TTM") return "PE_TTM";
-  if (key === "PS_TTM" || displayName === "PS_TTM") return "PS_TTM";
-
-  const localizedLabels: Record<string, string> = {
-    SYMBOL: "نماد",
-    COMPANY: "شرکت",
-    PE_TTM: "نسبت قیمت به درآمد دوازده‌ماهه",
-    PS_TTM: "نسبت قیمت به فروش دوازده‌ماهه",
-    LATEST_PRICE: "آخرین قیمت",
-    DAILY_CHANGE_PERCENT: "تغییر روزانه %",
-    MARKET_CAP: "ارزش بازار",
-    AVG_12M_MONTHLY_SALES: "متوسط فروش ۱۲ ماهه",
-  };
-
-  const salesGrowthLabels: Record<string, string> = {
-    MONTHLY_SALES: "فروش آخرین دوره",
-    MONTHLY_SALES_BASELINE_PREVIOUS_MONTH: "فروش ماه قبل",
-    MONTHLY_SALES_BASELINE_SAME_MONTH_PREVIOUS_YEAR: "فروش ماه مشابه سال قبل",
-    MONTHLY_SALES_BASELINE_AVERAGE_PREVIOUS_12_MONTHS: "میانگین فروش ۱۲ ماه قبل",
-    MONTHLY_SALES_GROWTH_PERCENT: "درصد رشد",
-    MONTHLY_SALES_GROWTH_MULTIPLE: "نسبت فروش",
-  };
-
-  return (
-    salesGrowthLabels[key] ??
-    localizedLabels[key] ??
-    localizedLabels[displayName] ??
-    column.displayName
-  );
-}
-
-function isRtlFinancialTable(table: ScannerTable) {
-  if (table.columns.some((column) => containsPersianText(column.displayName))) return true;
-
-  return table.rows.some((row) => {
-    if (containsPersianText(row.symbolCode) || containsPersianText(row.companyName ?? "")) {
-      return true;
-    }
-
-    return Object.values(row.cells).some((cell) =>
-      containsPersianText(String(cell?.formattedValue ?? cell?.value ?? "")),
-    );
-  });
 }
 
 function StreamingPlaceholder() {

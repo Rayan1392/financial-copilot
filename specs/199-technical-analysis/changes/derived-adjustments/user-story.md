@@ -70,7 +70,12 @@ adjusted basis and MCP `priceBasis: adjusted`.
    ex-date, it is **not** applied to bars and is listed as unsupported; if those days have no `PriceYesterday`, it is applied.
 4. A gap on one of the 2 newest stored days stays provisional (defect `ProvisionalAdjustment`, as today); older ones
    are facts (`BarFactFlags.DerivedAdjustment`) and do not make indicators unreliable.
-5. Ratios above 1 are never applied from the chain (OQ-204).
+5. ~~Ratios above 1 are never applied from the chain (OQ-204).~~ Changed after the prod dry run (2026-12-16, OQ-558,
+   answered by the owner 07:31 UTC: yes): a raised base price (ratio above 1.005, at most 20) is applied too — it is the
+   exchange correcting an earlier base price (غپینو 2026-05-20 970 → 2026-05-21 3,066).
+5a. Dry-run fixes (2026-12-16): a published event that the base price of its ex-date confirms is kept even below the
+   0.5% threshold (small dividends); a base price counts only when the day's close and the next stored close are within
+   10× of it (TSETMC placeholders such as 1 rial, ومشان 2019-04-08); duplicate published rows apply once.
 6. Volume (OQ-557): a derived factor ≤ 0.8 (capital increase or unit split) also adjusts volume (volume ÷ factor);
    above 0.8 (dividend size) volume stays raw and is flagged `VolumeUnadjusted` for 20 days, as today.
 7. Switch `TechnicalBars__DerivedAdjustments` (set directly in `.env`, like `TechnicalBars__Enabled`; default **false**). Off = today's

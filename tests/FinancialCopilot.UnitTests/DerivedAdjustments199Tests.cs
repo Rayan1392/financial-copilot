@@ -161,7 +161,7 @@ public sealed class DerivedAdjustments199Tests
     }
 
     [Fact]
-    public void GapOnTheNewestDays_IsProvisional_AndARaisedBasePriceIsIgnored()
+    public void GapOnTheNewestDays_IsProvisional_AndARaisedBasePriceIsApplied()
     {
         var bars = new[]
         {
@@ -171,7 +171,9 @@ public sealed class DerivedAdjustments199Tests
 
         var built = Build(bars);
 
-        Assert.All(built.Take(4), bar => Assert.Equal(0.5m, bar.Factor));
+        // 1000 → base 1100 (raised, ×1.1) on 12-02, then 1100 → 550 (×0.5) on 12-07.
+        Assert.Equal(0.55m, built[0].Factor);
+        Assert.All(built.Skip(1).Take(3), bar => Assert.Equal(0.5m, bar.Factor));
         Assert.True(built[0].Defects.HasFlag(BarDefectFlags.ProvisionalAdjustment));
         Assert.False(built[4].Facts.HasFlag(BarFactFlags.DerivedAdjustment));
     }
@@ -230,5 +232,70 @@ public sealed class DerivedAdjustments199Tests
         var off = AdjustedBarRefresher.Build(input, AsOf, AdjustedBarSettings.Default);
 
         Assert.Equal(off.Select(bar => bar.Factor), on.Select(bar => bar.Factor));
+    }
+
+    [Fact]
+    public void SmallPublishedDividend_BelowTheGapThreshold_IsKeptWhenTheBasePriceConfirmsIt()
+    {
+        // ومشان 2020-10-07: base 59,286 after a close of 59,436; AdjPrice factor 0.997476.
+        var bars = new[] { Row(20201005, 59000, 59436, 5), Row(20201007, 59286, 59300, 5), Row(20201010, 59300, 59500, 5), Row(20201011, 59500, 59600, 5) };
+        var dividend = new AppliedPriceAdjustment(new DateOnly(2020, 10, 6), new DateOnly(2020, 10, 7), 0.997476m,
+            PriceAdjustmentEventStatus.Verified);
+
+        var resolved = BaseGapAdjustment.Resolve(bars.Select(bar => new DailyPricePoint(bar.TradingDate, bar.Close, bar.Yesterday)).ToArray(), [dividend], AsOf);
+
+        var boundary = Assert.Single(resolved.Boundaries);
+        Assert.Equal(AdjustmentBoundarySource.Confirmed, boundary.Source);
+        Assert.Equal(0.997476m, boundary.Factor);
+        Assert.Empty(resolved.Unsupported);
+    }
+
+    [Fact]
+    public void PlaceholderBasePrice_IsNotAGap_AndThePublishedEventAppliesAsPublished()
+    {
+        // ومشان 2019-04-08 on TSETMC: base price 1 rial (placeholder), close 561; AdjPrice factor 0.85.
+        var bars = new[] { Row(20190406, 1000, 1000, 5), Row(20190408, 1, 561, 2), Row(20190409, 561, 561, 0), Row(20190410, 561, 570, 3) };
+        var published = new AppliedPriceAdjustment(new DateOnly(2019, 4, 7), new DateOnly(2019, 4, 8), 0.85m, PriceAdjustmentEventStatus.Verified);
+
+        var resolved = BaseGapAdjustment.Resolve(bars.Select(bar => new DailyPricePoint(bar.TradingDate, bar.Close, bar.Yesterday)).ToArray(), [published], AsOf);
+
+        var boundary = Assert.Single(resolved.Boundaries);
+        Assert.Equal(AdjustmentBoundarySource.Published, boundary.Source);
+        Assert.Equal(0.85m, boundary.Factor);
+    }
+
+    [Fact]
+    public void DuplicatePublishedRows_WithDifferentFactors_AreAppliedOnce()
+    {
+        // سفاسی 2019-04-13: two AdjPrice rows (0.043494 and 0.045477) for one ex-date; today's rule applied both.
+        var bars = new[] { Row(20190410, 22000, 22187, 5), Row(20190413, 1009, 1010, 5), Row(20190414, 1010, 1020, 5), Row(20190415, 1020, 1030, 5) };
+        var exDate = new DateOnly(2019, 4, 13);
+        var events = new[]
+        {
+            new AppliedPriceAdjustment(new DateOnly(2019, 4, 11), exDate, 0.043494m, PriceAdjustmentEventStatus.Verified),
+            new AppliedPriceAdjustment(new DateOnly(2019, 4, 11), exDate, 0.045477m, PriceAdjustmentEventStatus.Verified)
+        };
+
+        var resolved = BaseGapAdjustment.Resolve(bars.Select(bar => new DailyPricePoint(bar.TradingDate, bar.Close, bar.Yesterday)).ToArray(), events, AsOf);
+
+        var boundary = Assert.Single(resolved.Boundaries);
+        Assert.InRange(boundary.Factor, 0.0454m, 0.0455m);
+    }
+
+    [Fact]
+    public void ExchangeCorrection_LowThenRaisedBasePrice_CombinesToTheRealFactor()
+    {
+        // غپینو on TSETMC: close 5,650; 2026-05-20 base 970 (close 999); 2026-05-21 base 3,066 (close 3,156).
+        var bars = new[]
+        {
+            Row(20260517, 5600, 5650, 5), Row(20260520, 970, 999, 75), Row(20260521, 3066, 3156, 870),
+            Row(20260524, 3156, 3200, 50), Row(20260525, 3200, 3210, 50)
+        };
+
+        var built = Build(bars);
+
+        // (970 ÷ 5,650) × (3,066 ÷ 999): both base-price changes apply, so the old bars are not a third of their size.
+        Assert.InRange(built[0].Factor, 0.5268m, 0.5270m);
+        Assert.InRange(built[1].Factor, 3.0690m, 3.0692m);
     }
 }

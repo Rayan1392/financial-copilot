@@ -321,7 +321,13 @@ public sealed class FundCategories187Tests
         new(FinancialDataChatProvider.CyclicalWaves, ChatCapabilitySourceMap.Empty, fundPortfolioEnabled: true, fundHoldersEnabled: true,
             majorShareholdersEnabled: true, fundCategoryListEnabled: enabled);
 
-    internal static async Task<ConversationDialogueGateResult> RunGateAsync(string message, bool enabled)
+    internal static async Task<ConversationDialogueGateResult> RunGateAsync(string message, bool enabled) =>
+        (await RunGateWithStateAsync(message, enabled, Aliases.Funds, technicalScreen: false, pending: null)).Result;
+
+    /// <summary>BUG-159: the gate with a chosen fund list, the technical screen switch and a pending action already stored.</summary>
+    internal static async Task<(ConversationDialogueGateResult Result, ConversationTaskState? State)> RunGateWithStateAsync(
+        string message, bool enabled, IReadOnlyList<FundAliasEntry> funds, bool technicalScreen, PendingDialogueAction? pending,
+        bool recordAnswered = false)
     {
         var resolver = new CanonicalQueryEntityResolver(
             new FinancialIngestionDbContext(
@@ -329,9 +335,13 @@ public sealed class FundCategories187Tests
             Microsoft.Extensions.Options.Options.Create(ResolutionOptions),
             null,
             new FixedCatalog(SymbolCatalog.Value));
-        var availability = Availability(enabled);
+        var availability = new ChatCapabilityAvailability(FinancialDataChatProvider.CyclicalWaves, ChatCapabilitySourceMap.Empty,
+            fundPortfolioEnabled: true, fundHoldersEnabled: true, majorShareholdersEnabled: true, fundCategoryListEnabled: enabled,
+            technicalScreenEnabled: technicalScreen);
+        var stateService = new ConversationTaskStateService(new InMemoryTaskStateRepository(), TimeProvider.System, new ConversationTaskStateOptions());
+        var catalog = new ListAliases(funds);
         var gate = new ConversationDialogueGate(
-            new ConversationTaskStateService(new InMemoryTaskStateRepository(), TimeProvider.System, new ConversationTaskStateOptions()),
+            stateService,
             new DeterministicCapabilityInterpreter(Registry),
             resolver,
             new CapabilitySlotValidator(Registry),
@@ -345,11 +355,22 @@ public sealed class FundCategories187Tests
             symbolCatalog: new FixedCatalog(SymbolCatalog.Value),
             entityResolutionOptions: ResolutionOptions,
             capabilityAvailability: availability,
-            fundPortfolioMatcher: new FundPortfolioMatcher(availability, new Aliases()),
-            fundCategoryMatcher: new FundCategoryMatcher(availability, new Aliases()));
+            fundPortfolioMatcher: new FundPortfolioMatcher(availability, catalog),
+            fundCategoryMatcher: new FundCategoryMatcher(availability, catalog));
         var conversationId = Guid.NewGuid();
         var request = new AiQueryRequest(message, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid().ToString("N"), ConversationId: conversationId);
-        return await gate.PrepareForV2Async(request, conversationId, CancellationToken.None);
+        var scope = new ConversationTaskStateScope(conversationId, request.TenantId, request.ActorId);
+        if (pending is not null)
+            await stateService.RecordPendingAsync(scope, null, [], pending, "earlier-turn", CancellationToken.None);
+        var result = await gate.PrepareForV2Async(request, conversationId, CancellationToken.None);
+        if (recordAnswered)
+            await gate.RecordOutcomeAsync(result.Request, conversationId, clarificationRequired: false, clarificationReason: null, CancellationToken.None);
+        return (result, await stateService.GetActiveAsync(scope, CancellationToken.None));
+    }
+
+    private sealed class ListAliases(IReadOnlyList<FundAliasEntry> funds) : IFundAliasCatalog
+    {
+        public Task<IReadOnlyList<FundAliasEntry>> GetAsync(CancellationToken cancellationToken) => Task.FromResult(funds);
     }
 
     private static SymbolCatalogSnapshot LoadFixtureCatalog()

@@ -227,8 +227,8 @@ public sealed class LlmSymbolLookupParser(
 
             if (resolution.Status == MetricResolutionStatus.NotFound)
             {
-                clarificationMessages.Add(
-                    $"Metric term '{pair.MetricTerm}' is not recognized in the supported catalog.");
+                // BUG-159: this text can reach the user; a Persian question gets a Persian sentence.
+                clarificationMessages.Add(MetricClarificationText.NotRecognized(pair.MetricTerm, request.Message));
                 EmitLearningSignal(pair.MetricTerm, language, MetricResolutionStatus.NotFound,
                     request.CorrelationId, cancellationToken);
             }
@@ -266,7 +266,7 @@ public sealed class LlmSymbolLookupParser(
         {
             var message = clarificationMessages.Count > 0
                 ? string.Join(" ", clarificationMessages)
-                : "None of the requested metric terms could be resolved.";
+                : MetricClarificationText.NoneResolved(request.Message);
             return new SymbolLookupParseResult(resolvedPairs, LookupParseStatus.ClarificationRequired, message);
         }
 

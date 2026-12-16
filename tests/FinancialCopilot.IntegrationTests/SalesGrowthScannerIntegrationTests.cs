@@ -241,6 +241,13 @@ public sealed class SalesGrowthScannerApiFactory : AiFacadeApiFactory
         db.SaveChanges();
     }
 
+    // BUG-160: prod stores CalendarYear/CalendarMonth as the Gregorian date the Jalali month starts on (Aban 1405 →
+    // 2026/10). The seed's Report* values are the period; the calendar columns are deliberately different (Jalali
+    // month + 2, year + 621) so a scanner that reads them instead of Report* fails these tests.
+    private static int GregorianYear(int reportYear, int reportMonth) => reportYear + 621 + (reportMonth > 10 ? 1 : 0);
+
+    private static int GregorianMonth(int reportMonth) => (reportMonth + 1) % 12 + 1;
+
     private static void SeedCompanySnapshots(FinancialIngestionDbContext db, string id, string symbol)
     {
         var now = DateTimeOffset.UtcNow;
@@ -249,7 +256,7 @@ public sealed class SalesGrowthScannerApiFactory : AiFacadeApiFactory
         db.CompanyMonthlyActivityTrendSnapshots.Add(new CompanyMonthlyActivityTrendSnapshotRow
         {
             Id = Guid.NewGuid(), ExternalCompanyId = id, CompanySymbol = symbol, CompanyName = $"{symbol} Corp",
-            ReportYear = 2026, ReportMonth = 6, CalendarYear = 2026, CalendarMonth = 6, MonthlySalesAmount = current,
+            ReportYear = 2026, ReportMonth = 6, CalendarYear = GregorianYear(2026, 6), CalendarMonth = GregorianMonth(6), MonthlySalesAmount = current,
             SourceProviderName = "deterministic-test", SourceReportId = $"{id}-202606", CalculatedAtUtc = now,
             IsComparablePreviousYearAvailable = id != "ccc", IsAverage12MonthComplete = id is not "eee", DataCompletenessScore = 1m
         });
@@ -258,7 +265,7 @@ public sealed class SalesGrowthScannerApiFactory : AiFacadeApiFactory
             db.CompanyMonthlyActivityTrendSnapshots.Add(new CompanyMonthlyActivityTrendSnapshotRow
             {
                 Id = Guid.NewGuid(), ExternalCompanyId = id, CompanySymbol = symbol, ReportYear = 2025, ReportMonth = 6,
-                CalendarYear = 2025, CalendarMonth = 6, MonthlySalesAmount = 100m, SourceProviderName = "deterministic-test",
+                CalendarYear = GregorianYear(2025, 6), CalendarMonth = GregorianMonth(6), MonthlySalesAmount = 100m, SourceProviderName = "deterministic-test",
                 SourceReportId = $"{id}-202506", CalculatedAtUtc = now, IsComparablePreviousYearAvailable = true,
                 IsAverage12MonthComplete = true, DataCompletenessScore = 1m
             });
@@ -274,7 +281,7 @@ public sealed class SalesGrowthScannerApiFactory : AiFacadeApiFactory
             db.CompanyMonthlyActivityTrendSnapshots.Add(new CompanyMonthlyActivityTrendSnapshotRow
             {
                 Id = Guid.NewGuid(), ExternalCompanyId = id, CompanySymbol = symbol, ReportYear = period.Year,
-                ReportMonth = (byte)period.Month, CalendarYear = period.Year, CalendarMonth = period.Month,
+                ReportMonth = (byte)period.Month, CalendarYear = GregorianYear(period.Year, period.Month), CalendarMonth = GregorianMonth(period.Month),
                 MonthlySalesAmount = period == new DateOnly(2026, 5, 1) ? previous : 100m,
                 SourceProviderName = "deterministic-test", SourceReportId = $"{id}-{period:yyyyMM}",
                 CalculatedAtUtc = now, IsComparablePreviousYearAvailable = true, IsAverage12MonthComplete = true,

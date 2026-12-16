@@ -148,6 +148,10 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
             .ValidateOnStart();
         services.AddSingleton(provider => provider
             .GetRequiredService<IOptions<FinancialCopilot.Application.FinancialData.Options.Selection.OptionSelectionOptions>>().Value);
+        // Feature 210: filter answers in pages of ten, read from the answer's stored rows.
+        services.AddScoped<FinancialCopilot.Application.AI.Orchestration.ScreenPaging.IScreenResultSnapshotStore,
+            FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreScreenResultSnapshotStore>();
+        services.AddScoped<FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenResultPaging>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionSnapshotStore,
             FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreOptionSelectionSnapshotStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionUseCase,

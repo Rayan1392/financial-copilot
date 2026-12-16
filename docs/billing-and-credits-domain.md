@@ -131,6 +131,21 @@ normal price × a multiplier. Nothing is blocked.
   `fund-fair-use: answer n of limit today (plan), xm`; the answer carries `usage.fundFairUseNote` (web, phone, Telegram).
 - A failed count settles at the normal price (warning log, counter `fund_fair_use_count_failed`).
 
+## Filter Answers In Pages (Feature 210)
+
+Filter answers in the web chat (F116 sales growth, P/E-P/S scanner, F204 expression screen, F199 technical and valuation
+screens) show ten rows; «X نماد بعدی (۲ اعتبار)» opens the next ten.
+
+- First page (OQ-558): every list with rows costs 2 credits (`ScreenListAnswered` for a plain scanner list, held before
+  the read; market and technical screens keep their own 2 / 3); an empty list is free.
+- Further pages: `POST /api/ai/v1/conversations/{conversationId}/messages/{messageId}/screen-pages` with an
+  `idempotencyKey`. Operation `AiQuery.Scanner`, hold raised to 2, settled with status `ScreenPageOpened` (2 credits).
+  No new message, no model call, no new run: the rows come from the answer's stored payload (at most
+  `ScreenPagingPolicy.MaxRows` = 100). A repeated key returns the same rows with one charge; a concurrent open gets 409
+  and its hold is released; 402 insufficient credit, 410 after 7 days, 404 for another actor's answer.
+- Paging state: `ScreenResultSnapshots` (ConversationDbContext) keeps pages opened per assistant message; a reload
+  shows the opened rows without a charge. Telegram lists are unchanged (OQ-560).
+
 ## Telegram Channel Gift (change 088, 2026-12-06)
 
 - Members of the required Telegram channel get a welcome gift (10 credits once per Telegram account) and a monthly gift

@@ -76,6 +76,8 @@ export type AdjustmentComparisonReport = {
     confirmedBoundaries: number;
     publishedBoundaries: number;
     provisionalBoundaries: number;
+    /** Base price raised above the previous close (an exchange correction), applied too. */
+    raisedBoundaries?: number;
     unsupportedPublished: number;
     bars: number;
     barsWithoutYesterday: number;

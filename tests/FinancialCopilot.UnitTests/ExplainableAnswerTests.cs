@@ -397,7 +397,9 @@ public sealed class ExplainableAnswerBuilderTests
         Assert.Contains("ماه مشابه سال قبل", answer.ExplanationText);
         Assert.Contains("۳۰٪", answer.ExplanationText);
         Assert.Contains("مبنای مقایسه مشخص نشده بود", answer.ExplanationText);
-        Assert.Contains("پوشش دوره مشترک", answer.ExplanationText);
+        // Feature 210 (AC-9): one sentence plus warnings; the table header shows the coverage.
+        Assert.DoesNotContain("پوشش دوره مشترک", answer.ExplanationText);
+        Assert.DoesNotContain("مبنای محاسبه", answer.ExplanationText);
         Assert.NotNull(answer.ExplanationText);
         Assert.True(answer.FilterChips.Single().IsInferred);
         Assert.Equal(SalesGrowthSymbolScanner.Intent, answer.FilterChips.Single().MetricCode);

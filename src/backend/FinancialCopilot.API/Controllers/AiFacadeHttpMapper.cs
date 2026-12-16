@@ -107,6 +107,20 @@ public static class AiFacadeHttpMapper
              TechnicalScreenCard: result.TechnicalScreenCard,
              TechnicalRadarCard: result.TechnicalRadarCard);
 
+    /// <summary>Feature 210: the paging state as the chat reads it.</summary>
+    internal static ScreenPageHttpResponse? MapScreenPage(
+        FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenPageState? state) =>
+        state is null
+            ? null
+            : new ScreenPageHttpResponse(
+                state.RowsShown,
+                state.StoredRows,
+                state.TotalMatches,
+                state.HasMore,
+                state.Expired,
+                state.CreditsPerPage,
+                FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenPagingPolicy.PageSize);
+
     internal static string DepthName(AnalysisDepth depth) => depth == AnalysisDepth.Simple ? "simple" : "deep";
 
     internal static GroundedAnalysisHttpResponse? MapGroundedAnalysisHint(GroundedAnalysisHint? hint) =>

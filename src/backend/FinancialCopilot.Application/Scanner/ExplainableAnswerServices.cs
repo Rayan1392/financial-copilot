@@ -115,8 +115,9 @@ public sealed class ExplainableAnswerBuilder(
                 explanationOutput = await explanationGenerator.GenerateAsync(
                     new ScannerExplanationRequest(
                         plan.OriginalUserQuery,
-                        result.Rows.Count,
-                        result.Rows.Select(r => r.SymbolCode).ToList(),
+                        // Feature 210: count every match; name only the first page the answer shows.
+                        Math.Max(result.Rows.Count, result.ExecutionFacts.MatchingSymbolCount),
+                        result.Rows.Take(FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenPagingPolicy.PageSize).Select(r => r.SymbolCode).ToList(),
                         filterChips,
                         request.TenantId,
                         request.CorrelationId),
@@ -264,13 +265,26 @@ public sealed class ExplainableAnswerBuilder(
         var targetPeriod = metadata?.TargetCommonPeriod.ToString("yyyy/MM") ??
                            (salesPlan.TargetCommonPeriod?.ToString("yyyy/MM") ?? "نامشخص");
         var rows = result?.Rows.Count ?? 0;
+        // Feature 210: the list may hold more rows than one page shows; the sentence counts every match.
+        var matches = Math.Max(rows, result?.ExecutionFacts.MatchingSymbolCount ?? 0);
         var targetDate = metadata?.TargetCommonPeriod ?? salesPlan.TargetCommonPeriod;
         var requested = metadata?.TargetPeriodRequested ?? salesPlan.TargetCommonPeriod is not null;
         var lines = new List<string>();
+        // Feature 210 (AC-9): one sentence; the table header names the month, the basis and the coverage. Warnings follow.
         if (targetDate is { } target)
         {
             // Change named-month-top-growth: name the month and what it is compared with, in words.
-            lines.Add($"رشد فروش {SalesGrowthRequestedMonth.Display(target)} نسبت به {BaselineMonthDisplay(semantics.Baseline, target)}، به ترتیب بیشترین رشد.");
+            lines.Add(
+                $"رشد فروش {SalesGrowthRequestedMonth.Display(target)} نسبت به {BaselineMonthDisplay(semantics.Baseline, target)}: " +
+                (rows == 0
+                    ? "برای این شرط نماد منطبقی یافت نشد."
+                    : $"{FormatPersianNumber(matches)} نماد با {threshold}، به ترتیب بیشترین رشد."));
+        }
+        else
+        {
+            lines.Add(rows == 0
+                ? "برای این شرط نماد منطبقی یافت نشد."
+                : $"{FormatPersianNumber(matches)} نماد با {threshold} فروش نسبت به {baseline} در دوره {FormatPersianDigits(targetPeriod)}.");
         }
 
         if (requested && metadata?.SelectionStatus == SalesGrowthCommonPeriodSelectionStatus.Unavailable && targetDate is { } missing)
@@ -290,25 +304,14 @@ public sealed class ExplainableAnswerBuilder(
             lines.Add($"تازه‌ترین ماهِ کامل: {SalesGrowthRequestedMonth.Display(newest)}.");
         }
 
-        lines.Add(rows == 0
-            ? "برای این شرط نماد منطبقی یافت نشد."
-            : $"{rows} نماد با {threshold} فروش نسبت به {baseline} در دوره {FormatPersianDigits(targetPeriod)} نمایش داده شده‌اند.");
-        lines.Add($"مبنای محاسبه: {baseline}؛ دوره هدف: {FormatPersianDigits(targetPeriod)}.");
-
         if (semantics.Origin == FilterOrigin.InferredDefault)
         {
             lines.Add($"چون مبنای مقایسه مشخص نشده بود، {baseline} در نظر گرفته شد.");
         }
 
-        if (metadata is not null)
+        if (metadata is { MixedPeriods: true })
         {
-            lines.Add(
-                $"پوشش دوره مشترک: {FormatPersianNumber(metadata.CoverageNumerator)} از {FormatPersianNumber(metadata.CoverageDenominator)} نماد ({FormatPersianNumber(metadata.CoveragePercent)}٪). "+
-                $"وضعیت: {GetSelectionStatusDisplay(metadata.SelectionStatus)}.");
-            if (metadata.MixedPeriods)
-            {
-                lines.Add("هشدار: نتایج ممکن است شامل دوره‌های متفاوت باشند و وضعیت دوره ترکیبی است.");
-            }
+            lines.Add("هشدار: نتایج ممکن است شامل دوره‌های متفاوت باشند و وضعیت دوره ترکیبی است.");
         }
 
         if (result?.MissingDataWarnings is { Count: > 0 })
@@ -319,7 +322,9 @@ public sealed class ExplainableAnswerBuilder(
         if (rows == 0 && !requested && result?.SalesGrowthMetadata?.SelectionStatus is
             SalesGrowthCommonPeriodSelectionStatus.Partial or SalesGrowthCommonPeriodSelectionStatus.Unavailable)
         {
-            lines.Add("به‌دلیل نبود پوشش کافی یا داده کامل، رتبه‌بندی انجام نشد.");
+            lines.Add(result.SalesGrowthMetadata.SelectionStatus == SalesGrowthCommonPeriodSelectionStatus.Unavailable
+                ? "دادهٔ دورهٔ مشترک در دسترس نیست؛ به‌دلیل نبود پوشش کافی یا داده کامل، رتبه‌بندی انجام نشد."
+                : "به‌دلیل نبود پوشش کافی یا داده کامل، رتبه‌بندی انجام نشد.");
         }
 
         return string.Join(Environment.NewLine, lines);
@@ -382,15 +387,6 @@ public sealed class ExplainableAnswerBuilder(
             ConditionOperator.Equal => "برابر با",
             ConditionOperator.NotEqual => "غیر از",
             _ => "طبق"
-        };
-
-    private static string GetSelectionStatusDisplay(SalesGrowthCommonPeriodSelectionStatus status) =>
-        status.ToString() switch
-        {
-            nameof(SalesGrowthCommonPeriodSelectionStatus.Available) => "قابل استفاده",
-            nameof(SalesGrowthCommonPeriodSelectionStatus.Partial) => "ناقص",
-            nameof(SalesGrowthCommonPeriodSelectionStatus.Unavailable) => "در دسترس نیست",
-            _ => status.ToString()
         };
 
     private static string FormatPersianNumber(decimal value) =>

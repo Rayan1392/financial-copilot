@@ -101,6 +101,8 @@ public static class FundCategoryIntentRules
             if (aliasTokens.Count == 0) continue;
             // A one-word alias that is itself a category word («اهرمی», «طلا») does not name a fund here.
             if (aliasTokens.Count == 1 && Phrases.Any(phrase => phrase.Words.Length == 1 && phrase.Words[0] == aliasTokens[0])) continue;
+            // BUG-159: nor does a one-word alias that is a size word («ارزش» is a fund's symbol): «ارزش صندوق‌های اهرمی».
+            if (aliasTokens.Count == 1 && AssetWords.Contains(aliasTokens[0].Replace("\u200c", string.Empty, StringComparison.Ordinal))) continue;
             for (var start = 0; start + aliasTokens.Count <= tokens.Count; start++)
                 if (aliasTokens.Select((token, offset) => tokens[start + offset] == token).All(same => same))
                     return null;

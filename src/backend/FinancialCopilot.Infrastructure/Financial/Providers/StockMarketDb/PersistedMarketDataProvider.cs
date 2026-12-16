@@ -4,15 +4,21 @@ using FinancialCopilot.Domain.Financial.Entities;
 using FinancialCopilot.Domain.Financial.ValueObjects;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.NadpcoApi;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FinancialCopilot.Infrastructure.Financial.Providers.StockMarketDb;
 
 public sealed class PersistedMarketDataProvider(
     FinancialIngestionDbContext dbContext,
     //IMarketQuoteSourcePriority sourcePriority,
-    TimeProvider timeProvider) : IMarketDataProvider
+    TimeProvider timeProvider,
+    ILogger<PersistedMarketDataProvider>? logger = null) : IMarketDataProvider
 {
+    /// <summary>A latest-quote read slower than this logs its step timings (BUG-165: price reads past the 2 s card limit).</summary>
+    private static readonly TimeSpan SlowQuoteRead = TimeSpan.FromMilliseconds(500);
+
     // PrimarySourceName is evaluated per-request so a live config change (Phase 4 cutover)
     // takes effect without restarting the process.
     //private string _providerName => sourcePriority.PrimarySourceName;
@@ -29,13 +35,16 @@ public sealed class PersistedMarketDataProvider(
 
         // Canonical trade tables, resolved for all symbols at once: a fixed handful of queries instead of
         // ~4 sequential round trips per symbol (the watchlist took ~1.2 s for four symbols).
+        var started = Stopwatch.GetTimestamp();
         var instrumentIdsBySymbol = await ResolveInstrumentIdsAsync(
             symbols.Select(symbol => symbol.Value).Distinct().ToList(),
             cancellationToken);
+        var instrumentsResolved = Stopwatch.GetTimestamp();
         foreach (var observation in await ResolveFromCanonicalTradeTablesAsync(instrumentIdsBySymbol, today, cancellationToken))
         {
             observations[observation.SymbolCode.Value] = observation;
         }
+        var canonicalRead = Stopwatch.GetTimestamp();
 
         // Two resolution paths, unioned:
         // 1. Company-linked: quote -> instrument -> normalized company -> TseSymbol. This is the
@@ -90,6 +99,17 @@ public sealed class PersistedMarketDataProvider(
 
         var available = observations.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var unavailable = symbols.Where(item => !available.Contains(item.Value)).ToArray();
+        var total = Stopwatch.GetElapsedTime(started);
+        if (total >= SlowQuoteRead)
+            logger?.LogWarning(
+                "Slow latest-quote read. Symbols={Symbols} Instruments={Instruments} TotalMs={TotalMs} InstrumentsMs={InstrumentsMs} CanonicalMs={CanonicalMs} LatestQuotesMs={LatestQuotesMs} Found={Found}",
+                string.Join(',', codes),
+                instrumentIdsBySymbol.Values.Sum(ids => ids.Count),
+                Math.Round(total.TotalMilliseconds),
+                Math.Round(Stopwatch.GetElapsedTime(started, instrumentsResolved).TotalMilliseconds),
+                Math.Round(Stopwatch.GetElapsedTime(instrumentsResolved, canonicalRead).TotalMilliseconds),
+                Math.Round(Stopwatch.GetElapsedTime(canonicalRead).TotalMilliseconds),
+                observations.Count);
         return new BatchMarketQuoteResult(observations.Values.ToArray(), unavailable);
     }
 

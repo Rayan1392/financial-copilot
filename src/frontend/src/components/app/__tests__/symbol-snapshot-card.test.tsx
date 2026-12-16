@@ -57,6 +57,23 @@ describe("SymbolSnapshotCard", () => {
     expect(region.getByText(/۳٬۴۵۰/)).toBeInTheDocument();
   });
 
+  it("shows the market value in billion toman under the price (change «market-value»)", () => {
+    render(
+      <SymbolSnapshotCard
+        data={{ ...snapshot, price: { ...snapshot.price, marketValueRials: 8_970 * 1e10 } }}
+      />,
+    );
+
+    const line = screen.getByTestId("symbol-snapshot-market-value");
+    expect(line).toHaveTextContent("ارزش بازار: ۸٬۹۷۰ میلیارد تومان");
+  });
+
+  it("has no market value line without a value", () => {
+    render(<SymbolSnapshotCard data={snapshot} />);
+
+    expect(screen.queryByTestId("symbol-snapshot-market-value")).not.toBeInTheDocument();
+  });
+
   it("keeps the sign of a change in text and shows a dash for a missing value", () => {
     render(<SymbolSnapshotCard data={snapshot} />);
 

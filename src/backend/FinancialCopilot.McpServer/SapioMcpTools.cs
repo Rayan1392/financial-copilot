@@ -79,6 +79,7 @@ public static class SapioMcpTools
         DataToolCatalog.ListDisclosures => nameof(ListDisclosuresAsync),
         DataToolCatalog.GetImeMonthlySales => nameof(GetImeMonthlySalesAsync),
         DataToolCatalog.GetImeProductPrices => nameof(GetImeProductPricesAsync),
+        DataToolCatalog.GetImeCompanyProducts => nameof(GetImeCompanyProductsAsync),
         _ => throw new InvalidOperationException($"Unknown tool {toolName}.")
     };
 
@@ -276,6 +277,17 @@ public static class SapioMcpTools
         CancellationToken cancellationToken = default) =>
         Done(accessor, await tool.ExecuteAsync(new FinancialCopilot.Application.DataTools.Ime.ImeProductPricesToolRequest(symbol, product, from, to, granularity), cancellationToken),
             data => data.Series.Sum(series => series.Days.Count + series.Months.Count) + data.Products.Count);
+
+    public static async Task<CodalToolResponse<FinancialCopilot.Application.FinancialData.Ime.ImeCompanyProductsView>> GetImeCompanyProductsAsync(
+        FinancialCopilot.Application.DataTools.Ime.GetImeCompanyProductsTool tool,
+        IHttpContextAccessor accessor,
+        [Description("Company symbol in Persian, e.g. شاراک.")]
+        string symbol,
+        [Description("Window ending today in days, 1–1830 (default 90; 30 and 365 are the card's other windows).")]
+        int? days = null,
+        CancellationToken cancellationToken = default) =>
+        Done(accessor, await tool.ExecuteAsync(new FinancialCopilot.Application.DataTools.Ime.ImeCompanyProductsToolRequest(symbol, days), cancellationToken),
+            data => data.Products.Count);
 
     public static async Task<CodalToolResponse<ListFundsToolData>> ListFundsAsync(
         ListFundsTool tool,

@@ -70,6 +70,7 @@ import { MajorShareholdersCard } from "@/components/app/major-shareholders-card"
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
 import { GreenValueBuyersCard } from "@/components/app/green-value-buyers-card";
 import { GreenValuationRankingCard } from "@/components/app/green-valuation-ranking-card";
+import { SymbolActionsMenu } from "@/components/app/symbol-actions-menu";
 import { SymbolComparisonCard } from "@/components/app/symbol-comparison-card";
 import {
   ImeMonthlyPreviewLine,
@@ -398,7 +399,9 @@ function AssistantBlock({
   const greenRanking = block.greenValuationRanking ?? null;
   // Feature 212: two or three symbols side by side; the more-than-three reply has no columns and shows its text.
   const symbolComparison =
-    block.symbolComparison && block.symbolComparison.columns.length >= 2 ? block.symbolComparison : null;
+    block.symbolComparison && block.symbolComparison.columns.length >= 2
+      ? block.symbolComparison
+      : null;
   const greenRankingImage = greenRanking ? greenValuationRankingPicture(greenRanking) : undefined;
   // Feature 205 Slice C: the commodity-exchange card replaces its text on screen; the shared text stays the answer.
   const imeSalesPreview = block.imeSalesPreview ?? null;
@@ -634,7 +637,24 @@ function AssistantBlock({
                 }
               />
             )}
-            {symbolComparison && <SymbolComparisonCard data={symbolComparison} />}
+            {symbolComparison && (
+              <SymbolComparisonCard
+                data={symbolComparison}
+                symbolMenu={
+                  readOnly || actionsDisabled
+                    ? undefined
+                    : (symbol, companyName, trigger) => (
+                        <SymbolActionsMenu
+                          symbol={symbol}
+                          companyName={companyName}
+                          trigger={trigger}
+                          side="bottom"
+                          onAsk={(question) => onSuggested(question)}
+                        />
+                      )
+                }
+              />
+            )}
             {greenRanking && (
               <GreenValuationRankingCard
                 data={greenRanking}
@@ -799,7 +819,10 @@ function AssistantBlock({
                 <ShieldCheck className="size-3 text-emerald" />
                 اطمینان {toPersianDigits(Math.round(block.confidence * 100))}٪
               </span>
-              <span>·</span>
+              {/* BUG-166: spaces only for copied text («۵۸٪ · ۰ اعتبار»); the flex gap keeps the look. */}
+              <span>
+                <span className="sr-only"> </span>·<span className="sr-only"> </span>
+              </span>
             </>
           )}
           <span>{toPersianDigits(block.creditsUsed)} اعتبار مصرف شد</span>

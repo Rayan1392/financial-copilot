@@ -27,6 +27,7 @@ All switches are in the production `.env` (passed through `env_file`), then `doc
 | `TECHNICAL_OVERVIEW_ENABLED` → `TechnicalAnalysis__OverviewEnabled` | «تحلیل/وضعیت تکنیکال X», «پیوت X» → overview card (web) / picture (Telegram, Bale) | 1 |
 | `TECHNICAL_SCREENER_ENABLED` → `TechnicalAnalysis__ScreenerEnabled` | fixed screen phrasings in chat («سهم‌های با RSI زیر ۳۰», «تقاطع طلایی امروز», «بالای میانگین ۲۰۰ روزه», «نزدیک میانگین ۵۰»، «کراس MACD»، «تکنیکال مثبت قوی», «واچ‌لیست من», «روزانه و هفتگی») and the 12 `TA_*` ready filters of `/scanner` | 2 (an empty list is free); ready filters use the 094 tariff |
 | `TECHNICAL_RADAR_ENABLED` → `TechnicalAnalysis__RadarEnabled` | «رادار تکنیکال بازار»: counts per family, each tile asks its list | free |
+| `GROUNDED_ANALYSIS_TECHNICAL_ENABLED` → `GroundedAnalysis__DataPack__TechnicalEnabled` | the paid company analysis (163 offer «X را تحلیل کن», 162 «تحلیل کن») also sends the closed-session technical view as a supporting `Technical` section; one «نمای تکنیکال» item; offer text names the session date; dropped first when the prompt is over budget | unchanged (8 / 12 / 16 / 25) |
 | `TECHNICAL_INDEX_OVERVIEW_ENABLED` → `TechnicalAnalysis__IndexOverviewEnabled` (needs the overview switch) | «تحلیل تکنیکال شاخص کل / هم وزن / فرابورس / قیمت», «تکنیکال شاخص خودرو» → the overview card of the index; the radar gets a total-index line | 1 (unknown or ambiguous name is free) |
 
 Order before turning them on: `TechnicalBars__Enabled=true` → `TechnicalSnapshots__Enabled=true` → one nightly run (or

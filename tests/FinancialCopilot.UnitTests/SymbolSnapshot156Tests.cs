@@ -24,7 +24,8 @@ public sealed class SymbolSnapshot156Tests
     private const string Symbol = "اخابر";
 
     private static readonly ConversationalCapabilityRegistry Registry = new(InitialConversationalCapabilityCatalog.Create());
-    private static readonly EligibleSymbol Eligible = new(Symbol, "مخابرات ایران", "بورس", "مخابرات");
+    private static readonly Guid CompanyId = Guid.Parse("9aa9dc55-c011-4630-a060-7f8127672984");
+    private static readonly EligibleSymbol Eligible = new(Symbol, "مخابرات ایران", "بورس", "مخابرات", CompanyId);
 
     // ---- Detection (AC-01, AC-02, AC-03) ----
 
@@ -127,6 +128,64 @@ public sealed class SymbolSnapshot156Tests
     {
         Assert.Equal(15, (int)DetectedIntent.Unknown);
         Assert.Equal(16, (int)DetectedIntent.SymbolSnapshot);
+    }
+
+    // ---- Change «market-value»: last price × the main instrument's share count ----
+
+    [Fact]
+    public async Task MarketValue_IsTheLastPriceTimesTheShareCount()
+    {
+        var shares = new FakeShareCounts(26_000_000_000m);
+        var result = await RunWithSharesAsync(shares);
+
+        Assert.Equal(3450m * 26_000_000_000m, result.Price.MarketValueRials);
+        Assert.Equal(8970m, result.Price.MarketValueBillionToman);
+        Assert.Equal(CompanyId, shares.AskedFor);
+        Assert.Contains("ارزش بازار: ۸٬۹۷۰ میلیارد تومان", SymbolSnapshotTextComposer.Compose(result), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MarketValue_WithoutACountOrOnAFailedRead_LeavesThePriceAlone(bool fail)
+    {
+        var result = await RunWithSharesAsync(new FakeShareCounts(null, fail));
+
+        Assert.Equal(SymbolSnapshotSectionStatus.Available, result.Price.Status);
+        Assert.Equal(3450m, result.Price.LatestPrice);
+        Assert.Null(result.Price.MarketValueRials);
+        Assert.DoesNotContain("ارزش بازار", SymbolSnapshotTextComposer.Compose(result), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MarketValue_IsNotReadWithoutAPrice()
+    {
+        var shares = new FakeShareCounts(26_000_000_000m);
+        var result = await RunWithSharesAsync(shares, failing: "price");
+
+        Assert.NotEqual(SymbolSnapshotSectionStatus.Available, result.Price.Status);
+        Assert.Null(result.Price.MarketValueRials);
+        Assert.Null(shares.AskedFor);
+    }
+
+    private static async Task<SymbolSnapshotResult> RunWithSharesAsync(FakeShareCounts shares, string? failing = null)
+    {
+        var sources = new FakeSources { Failing = failing };
+        return (await new SymbolSnapshotUseCase(
+                new FakeEligible(), sources, sources, sources, new SymbolSnapshotOptions(), new OpenAvailability(),
+                shareCounts: shares)
+            .ExecuteAsync(Symbol, "correlation", CancellationToken.None))!;
+    }
+
+    private sealed class FakeShareCounts(decimal? count, bool fail = false) : ISymbolShareCountReader
+    {
+        public Guid? AskedFor { get; private set; }
+
+        public Task<decimal?> FindAsync(Guid companyId, CancellationToken cancellationToken)
+        {
+            AskedFor = companyId;
+            return fail ? throw new InvalidOperationException("share count read failed") : Task.FromResult(count);
+        }
     }
 
     // ---- Use case (AC-07 to AC-11) ----
@@ -306,12 +365,14 @@ public sealed class SymbolSnapshot156Tests
         var group = new NormalizedIndustryGroupRow { Id = Guid.NewGuid(), ProviderName = "NoavaranCurrentApi", ExternalId = "g", Name = "مخابرات" };
         db.Markets.Add(market);
         db.IndustryGroups.Add(group);
-        db.NoavaranEligibleCompanies.Add(Company(Symbol, "مخابرات ایران", market.Id, group.Id));
+        var company = Company(Symbol, "مخابرات ایران", market.Id, group.Id);
+        db.NoavaranEligibleCompanies.Add(company);
         await db.SaveChangesAsync();
 
         var result = await NewResolver(db).ResolveAsync(Symbol, CancellationToken.None);
 
-        Assert.Equal(new EligibleSymbol(Symbol, "مخابرات ایران", "بورس", "مخابرات"), result);
+        // Change «market-value»: the company id travels with the symbol, for the share count read.
+        Assert.Equal(new EligibleSymbol(Symbol, "مخابرات ایران", "بورس", "مخابرات", company.Id), result);
     }
 
     [Fact]

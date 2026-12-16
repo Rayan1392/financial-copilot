@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import { Tags } from "lucide-react";
 import { useIsAnswerPicture } from "@/components/app/answer-picture";
+import { ImeCompanyProductsCard } from "@/components/app/ime-company-products-card";
 import { signedPercentText } from "@/lib/chat/ime-sales-preview";
 import {
   BUCKET_LABEL_FA,
@@ -43,6 +44,8 @@ export function ImeProductPriceCard({
   data: ImePriceCardData;
   onAsk?: AskHandler;
 }) {
+  if (data.mode === "CompanyProducts" && data.companyProducts)
+    return <ImeCompanyProductsCard data={data} onAsk={onAsk} />;
   return data.mode === "ProductList" ? (
     <ProductList data={data} onAsk={onAsk} />
   ) : (

@@ -240,3 +240,29 @@ wording keeps its current route; the catalog question «روند قیمت گند
 
 Set `IME_PRODUCT_PRICE_ENABLED=true` in the server `.env`, `docker compose up -d api`, and ask «روند قیمت گندله کگهر در
 بورس کالا» and «محصولات کگهر در بورس کالا». Then add the CHANGELOG line held in the PR body.
+
+## Company products card (Feature 214 Slice A)
+
+Switch `ImeCompanyProducts__Enabled` (`IME_COMPANY_PRODUCTS_ENABLED`, default off). It works only with the Feature 208
+switch on, because it reuses the same wording rules and capability (`ime_product_price_trend`). Off, the list wording
+keeps today's free 208 list (≤12 items, 62 days, chip + last price).
+
+- **Wordings**: «محصولات {نماد} در بورس کالا», «فهرست/لیست/همه محصولات …», with a window «۳۰ روز اخیر», «۳ ماه اخیر»,
+  «۱۲ ماه اخیر» (default 90 days, OQ-587). A short window with no trade widens once to 12 months and the answer says so.
+- **Figures** (`ImeCompanyProductsCalculator`, payload `ImeProductPriceCard` mode `CompanyProducts`): total value in
+  billion toman over all markets (cash, credit, forward, export; export in rial via `ValueThousandRial`), change against
+  the previous window of the same length, export and forward share, sold ÷ offered (ton and kilogram rows), and one row per
+  product group (head word; «پلی اتیلن» and «پلی پروپیلن» stay apart) with value, share, sold quantity, last cash price,
+  change, competition, demand ÷ supply, last trade, and its grades. Offered-but-unsold products come last. Each row also
+  carries the four market segments so the web card filters without a new request.
+- **Credits** (OQ-586): 1 (`ImeCompanyProductsAnswered` fitted on the reservation); a share without IME trades is free.
+- **Card**: KPI tiles, window switch (30 days / 90 days / 12 months, a new question), segment chips, phone list and desktop
+  table, grades open per row, «نمایش همه» after 10 rows; a product tap asks its 208 price trend. Telegram/Bale: text
+  (top 8 rows) and picture `ime-products`.
+- **MCP**: `get_ime_company_products` (symbol, days 1..1830).
+
+### Turning it on
+
+With `IME_PRODUCT_PRICE_ENABLED=true`, set `IME_COMPANY_PRODUCTS_ENABLED=true` in the server `.env`, `docker compose up
+-d api`, and ask «محصولات شاراک در بورس کالا» and «محصولات شاراک در بورس کالا در ۳۰ روز اخیر»; compare the totals with the
+admin producer drawer (/admin/data/ime). Then add the CHANGELOG line held in the PR body.

@@ -126,7 +126,7 @@ public sealed class ReportDiscussionContextBuilder(ReportDiscussionOptions optio
         int inputTokenTarget,
         int maxInputTokens)
     {
-        var systemPrompt = AnalysisSystemPromptFor(pack.Primary.Data.Family, choice);
+        var systemPrompt = GroundedAnalysis.WithTechnicalRules(AnalysisSystemPromptFor(pack.Primary.Data.Family, choice), pack);
         var trimmedQuestion = question.Length > MaxQuestionChars ? question[..MaxQuestionChars] : question;
         var fullHistory = RenderHistory(recentMessagesOldestFirst, options.RecentMessages);
         var shortHistory = RenderHistory(recentMessagesOldestFirst, Math.Min(options.RecentMessages, ShortHistoryMessages));

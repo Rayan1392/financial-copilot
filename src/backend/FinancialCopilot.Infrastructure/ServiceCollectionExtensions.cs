@@ -981,6 +981,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISymbolSnapshotFollowUpSuggestionService, SymbolSnapshotFollowUpSuggestionService>();
         services.AddScoped<IEligibleSymbolResolver, FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.NoavaranEligibleSymbolResolver>();
         services.AddScoped<ISymbolSnapshotUseCase, SymbolSnapshotUseCase>();
+        // Change «market-value»: last price × the TSETMC market-watch share count of the main instrument.
+        services.AddScoped<ISymbolShareCountReader, FinancialCopilot.Infrastructure.Financial.Ingestion.IssuedShareCountSymbolReader>();
         services.AddScoped<IConversationalCapabilityExecutor, SymbolSnapshotCapabilityExecutor>();
         // Feature 212: each column is read in its own scope, so the two or three columns run in parallel.
         services.AddScoped<SymbolComparisonColumnReader>();
@@ -1337,7 +1339,8 @@ public static class ServiceCollectionExtensions
                 provider.GetRequiredService<IFinancialStatementTableQueryUseCase>(),
                 provider.GetRequiredService<IMonthlyActivityTrendQueryUseCase>(),
                 provider.GetRequiredService<GroundedAnalysisOptions>(),
-                configuration.GetValue<bool>($"{CashFlowReportOptions.SectionName}:Enabled")));
+                configuration.GetValue<bool>($"{CashFlowReportOptions.SectionName}:Enabled"),
+                provider.GetService<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalOverviewCardReader>()));
             services.AddScoped<FinancialCopilot.Application.AI.ReportDiscussion.ReportDiscussionHandler>();
             // Feature 163 Symbol-Grounded Fallback: V2 only, off unless SymbolGroundedFallback:Enabled is true.
             services.AddOptions<FinancialCopilot.Application.AI.SymbolGroundedFallback.SymbolGroundedFallbackOptions>()
@@ -2355,6 +2358,8 @@ public static class ServiceCollectionExtensions
         // Change «symbol-card-enrich»: the symbol-only card reads the daily gauges through the same query.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalDailyGaugesReader>(provider =>
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalOverviewCardReader>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>());
         // Feature 199 phase 1 (F, G, H) — technical screen, ready filters and radar read stored snapshots and crossings.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.ITechnicalScreenReader,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalScreenReader>();
@@ -2751,6 +2756,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewQuery>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeProductPriceReader, FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeProductPriceReader>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.GetImeProductPriceTrendUseCase>();
+        // Feature 214: the company products card (switch ImeCompanyProducts:Enabled, off: the 208 list stays).
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.GetImeCompanyProductsUseCase>();
+        services.AddSingleton(provider => new FinancialCopilot.Application.FinancialData.Ime.ImeCompanyProductsSettings(
+            provider.GetRequiredService<IConfiguration>().GetValue<bool>(
+                FinancialCopilot.Application.FinancialData.Ime.ImeCompanyProductsSettings.SectionName + ":Enabled")));
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IGetImeProductPriceCardUseCase,
             FinancialCopilot.Application.FinancialData.Ime.GetImeProductPriceCardUseCase>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Ime.IGetImeSalesPreviewCardUseCase,

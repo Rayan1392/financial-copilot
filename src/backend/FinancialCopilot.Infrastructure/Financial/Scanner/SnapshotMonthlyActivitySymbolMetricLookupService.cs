@@ -400,7 +400,7 @@ public sealed class SnapshotMonthlyActivitySymbolMetricLookupService(
 
             if (allMissing)
             {
-                warnings.Add($"No data available for {column.DisplayName}.");
+                warnings.Add($"داده‌ای برای {column.DisplayName} در دسترس نیست.");
             }
         }
 

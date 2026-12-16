@@ -34,7 +34,13 @@ function snapshot(
     marketName: "فرابورس",
     groupName: "عرضه برق، گاز، بخار و آب گرم",
     introFa: "",
-    price: { status: "Available", latestPrice: price, dailyChangePercent: change, tradingDateJalali: "1405/09/25" },
+    price: {
+      status: "Available",
+      latestPrice: price,
+      dailyChangePercent: change,
+      tradingDateJalali: "1405/09/25",
+      marketValueRials: price * 2.5e10,
+    },
     monthlySales: {
       status: "Available",
       periodLabelFa: "آبان 1405",

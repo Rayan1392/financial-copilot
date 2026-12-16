@@ -51,13 +51,18 @@ public sealed record ExternalSource(
 /// Persisted on the assistant message of a 163 offer (FR-7). The question is the user message of the same exchange
 /// and is read from the conversation, never copied here.
 /// </summary>
+/// <param name="TechnicalAsOf">
+/// Change «technical-context» (FR-6): the session date of the technical view named in the offer text; null when the
+/// analysis will not send one (switch off, no snapshot) and on offers stored before the change.
+/// </param>
 public sealed record GroundedAnalysisOffer(
     Guid OfferId,
     string CompanyCanonicalId,
     string Symbol,
     string NewestPeriod,
     string PricingVersion,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    DateOnly? TechnicalAsOf = null);
 
 /// <summary>Persisted on an answered analysis: what ran and at which tier (no amount, no token count).</summary>
 /// <param name="SectionsUsed">

@@ -100,6 +100,11 @@ public sealed class GroundedAnalysisDataPackOptions
     public int SectionTimeoutSeconds { get; set; } = 3;
     /// <summary>Time limit of all section reads together; a section not started in time is left out.</summary>
     public int TotalTimeoutSeconds { get; set; } = 8;
+    /// <summary>
+    /// Change «technical-context» (FR-7): also send the Feature 199 technical overview of the closed session as a
+    /// supporting section. Off by default (env <c>GROUNDED_ANALYSIS_TECHNICAL_ENABLED</c>).
+    /// </summary>
+    public bool TechnicalEnabled { get; set; }
 }
 
 /// <summary>Monitoring only (PO-7, FR-12): never read by billing.</summary>

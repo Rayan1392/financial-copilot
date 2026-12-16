@@ -1,0 +1,70 @@
+# Tasks: Home page UI/UX pass
+
+Status: Gate A: Approved by Kamran on 2026-12-16 (OQ-576–579 as recommended) — plan proposed, Gate B not approved
+
+## Feature Folder
+
+`213-home-page-ux`
+
+## Before Starting
+
+- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] Depends On: none.
+- [ ] Read `user-story.md`, `design-proposal.md` and the referenced code.
+- [x] No open question blocks this spec (OQ-576–579 answered).
+
+One PR per slice to `develop`, in the order A → C → D → B (OQ-579). No release tag.
+
+## Implementation Tasks
+
+### Slice A — frontend quick wins (PR 1)
+
+- [ ] A1 `TOPIC_ICONS`: add `technical: CandlestickChart`; test that every topic id in the catalog fixture has an icon.
+- [ ] A2 `prompt-input.tsx`: auto-grow textarea (1–6 rows), send button states, desktop hint line; keep Enter/Shift+Enter.
+- [ ] A3 Rotating placeholder hook (`use-rotating-example.ts`): catalog examples × watchlist symbols, 8 s, pause on focus/text, reduced motion off; unit tests with fake timers.
+- [ ] A4 Move `ReleaseVersionLink` from the home footer into `account-menu.tsx` (desktop + phone); remove `showVersion`.
+- [ ] A5 `context-panel.tsx`: watchlist cap 5 rows, «دیده‌بان (N)», «همهٔ N نماد ←»; title «بازار»; index type sizes.
+- [ ] A6 `credit-progress.ts` thresholds 20/10; sidebar card and `components/mobile/credit-summary.tsx` new layout with «افزایش».
+- [ ] A7 `styles.css` market tokens (light/dark) + Tailwind colors; switch `SignedChange`, `ChangePill`, breadth bars; contrast check script output in the PR.
+- [ ] A8 Screenshots light/dark 1440/1024 + phone 390; CHANGELOG Changed line.
+
+### Slice C — market summary (PR 2)
+
+- [ ] C1 Move session resolution to Domain (`TehranMarketSession.Resolve(now, hours)`) used by `MarketPulseCalculator` and the summary; unit tests for each state incl. F207 13:00 close.
+- [ ] C2 `MarketSummary` contract: `Session`, index `ChangeValue` + `History`, `TradeValue`, `TradeValueAverage20`, `Breadth`, `TopByValue`, `GainersAtLimit`, `LosersAtLimit` (all optional).
+- [ ] C3 `MarketSummaryService`: previous value + 20-session history per named index (one query); latest-session `TotalCapital` sums and 20-session average over the mover universe; breadth from latest quotes; holiday downgrade when no quote is from today.
+- [ ] C4 `MarketMoverRanking`: value list, tie-break by trade value, limit counts (price band from F199 band periods, else session max change).
+- [ ] C5 Timing check on the local prod restore (< 500 ms cache fill), SQL cross-check of trade value and breadth for one session.
+- [ ] C6 Frontend types + `context-panel.tsx`: session badge, abs change, sparkline component, two tiles, three tabs, limit line; rail tooltip text; `/m/market` reads new fields where it shows the same items.
+- [ ] C7 Tests (xUnit ranking/session/summary with SQLite or in-memory fixtures as existing tests do; Vitest for badge text and sparkline); screenshots; CHANGELOG line.
+
+### Slice D — conversation list (PR 3)
+
+- [ ] D1 Application `ConversationTitle` + `ConversationKind` rules from intent and subject; replace both `BuildConversationTitle` copies; unit tests on sample questions from the screenshot.
+- [ ] D2 Mark greeting/capability-help exchanges as non-substantive (F121 assistant-help route and guide answers); first substantive exchange sets title/kind/flag.
+- [ ] D3 `ConversationRow` columns + configuration + migration `Feature213ConversationKind` with the data step (normalized F121 phrases, `MessageCount ≤ 2`); `has-pending-model-changes` clean.
+- [ ] D4 Dry-run count: read-only SQL in the PR description and run on the local prod restore; report the number to the owner before merge (OQ-578).
+- [ ] D5 List API: `kind`, `includeId`, hide non-substantive; contract tests.
+- [ ] D6 Desktop sidebar: search + `Ctrl K`, Tehran-date groups, kind icons, limit 50; phone `/m/history` grouping/icons/search.
+- [ ] D7 Tests + screenshots + CHANGELOG line.
+
+### Slice B — headline and «تازه» (PR 4)
+
+- [ ] B1 `AskableQuestionCatalog.IsNew`: 14 days, max 2 topics by newest question; unit tests with fixed dates; update F183 docs/OQ-349 note.
+- [ ] B2 `QUESTION_HEADLINE` → new text; «همهٔ پرسش‌ها» link opens the catalog (focus/Escape tests kept); summary «۱۴ روز اخیر»; phone headline text.
+- [ ] B3 Check Telegram/Bale question menus still render with the new flag; screenshots; CHANGELOG line.
+
+## Tests
+
+- [ ] Unit / integration tests per slice as listed.
+- [ ] Frontend Vitest for UI logic per slice.
+
+## Definition Of Done
+
+- [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release`: no failure outside `specs/test-baseline.md`.
+- [ ] `dotnet ef migrations has-pending-model-changes` clean for the conversation DbContext (Slice D).
+- [ ] `src/frontend`: `npm run lint`, `npm run test`, `npm run build` green; `npm run typecheck` adds no error beyond the baseline.
+- [ ] Acceptance criteria AC-1…AC-17 checked.
+- [ ] `specs/README.md` entry updated; `docs/` sections touched (market summary contract, conversations) updated.
+- [ ] Persian user-facing lines under `## [Unreleased]` in `CHANGELOG.md`.
+- [ ] Real-money flow / queues and `@` autocomplete recorded in `specs/backlog.md`.

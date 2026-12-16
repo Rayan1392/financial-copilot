@@ -87,8 +87,8 @@ No migration. `BarFactFlags.DerivedAdjustment` is a new bit in the existing int 
 
 ## Acceptance Criteria
 
-- AC-1 Golden cases (unit tests from TSETMC values read 2026-12-15): تپسی factor 0.149817 at 2026-11-09; طلا 0.1 at
-  2026-11-02; سها 0.01 at 2026-11-15; جوین 0.921630 at 2026-11-23 and 0.290249 at 2026-11-24, and the AdjPrice
+- AC-1 Golden cases (unit tests from TSETMC values read 2026-12-15): تپسی factor 0.149817 at 2026-11-09; طلا 0.0999998 at
+  2026-11-02; سها 0.00999972 at 2026-11-15; جوین 0.921630 at 2026-11-23 and 0.290249 at 2026-11-24, and the AdjPrice
   event dated 2026-12-08 not applied.
 - AC-2 فولاد: the 12 known factor changes stay the same (± 0.1%) with the switch on.
 - AC-3 Switch off: bars and DataVersion are byte-identical to today's for the existing tests.

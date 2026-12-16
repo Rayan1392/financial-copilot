@@ -3,7 +3,9 @@ namespace FinancialCopilot.Application.AI.Orchestration;
 /// <summary>
 /// Feature 212: decides whether a message can be a bare list of tickers («نماد بجهرم و بپیوند», «فولاد، فملی و کگل»,
 /// «بجهرم بپیوند»). Only the words of the message are read here; whether each word is a ticker is the resolver's job.
-/// A message with any other word («مقایسه», «بهتره», «کدوم») is not a list (OQ-573).
+/// The comparison wording around the list is accepted too («مقایسه شپاکسا و شگل؟», «مقایسهٔ بین X و Y», «X و Y را
+/// مقایسه کن»): the old pair comparison inside an industry is retired (change «comparison-wording», OQ-573 revised).
+/// A message with any other word («بهتره», «کدوم», «صنعتش») is not a list.
 /// </summary>
 public static class SymbolComparisonIntentRules
 {
@@ -18,6 +20,9 @@ public static class SymbolComparisonIntentRules
     private static readonly HashSet<string> LeadingFillers = new(StringComparer.Ordinal) { "نماد", "نمادهای", "سهم", "سهمهای", "سهام" };
     private static readonly HashSet<string> PluralSuffixes = new(StringComparer.Ordinal) { "ها", "های" };
     private static readonly HashSet<string> Connectors = new(StringComparer.Ordinal) { "و", "با" };
+    private static readonly HashSet<string> CompareWords = new(StringComparer.Ordinal) { "مقایسه", "مقایسهٔ", "مقایسهی", "مقایسۀ" };
+    private static readonly HashSet<string> CompareVerbs = new(StringComparer.Ordinal) { "کن", "کنید", "بکن", "بکنید", "کنیم" };
+    private static readonly HashSet<string> ObjectMarkers = new(StringComparer.Ordinal) { "را", "رو" };
 
     /// <summary>
     /// The words of the message after the leading filler, or null when the message cannot be a list. Punctuation
@@ -29,6 +34,8 @@ public static class SymbolComparisonIntentRules
             return null;
 
         var words = QueryNormalization.Normalize(message).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (!StripComparisonWording(words))
+            return null;
         if (words.Count > 1 && LeadingFillers.Contains(words[0]))
         {
             words.RemoveAt(0);
@@ -37,6 +44,30 @@ public static class SymbolComparisonIntentRules
         }
 
         return words.Count is >= 2 and <= MaxWords ? words : null;
+    }
+
+    /// <summary>
+    /// Removes one comparison wording: a leading «مقایسه[ٔ/ی] (بین)» or a trailing «(را/رو) مقایسه کن». Returns false
+    /// when the comparison word appears in another place, so the message is not a plain list.
+    /// </summary>
+    private static bool StripComparisonWording(List<string> words)
+    {
+        if (words.Count > 2 && CompareWords.Contains(words[0]))
+        {
+            words.RemoveAt(0);
+            if (words.Count > 2 && words[0] == "ی")
+                words.RemoveAt(0);
+            if (words.Count > 2 && words[0] == "بین")
+                words.RemoveAt(0);
+        }
+        else if (words.Count > 3 && CompareVerbs.Contains(words[^1]) && CompareWords.Contains(words[^2]))
+        {
+            words.RemoveRange(words.Count - 2, 2);
+            if (ObjectMarkers.Contains(words[^1]))
+                words.RemoveAt(words.Count - 1);
+        }
+
+        return !words.Any(CompareWords.Contains);
     }
 
     /// <summary>

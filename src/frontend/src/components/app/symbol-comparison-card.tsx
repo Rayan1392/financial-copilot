@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { GaugeDial, LABEL_INDEX, SECTOR_COLORS } from "@/components/app/technical-overview-card";
 import { LABEL_FA, type TechnicalGauge } from "@/lib/chat/technical-overview";
@@ -85,6 +85,8 @@ function Cell({ children }: { children: ReactNode }) {
 
 function PriceCell({ column }: { column: SymbolComparisonColumn }) {
   const price = column.snapshot.price;
+  // A read that failed or ran out of time is not "no price": say so, as the symbol card does.
+  if (price.status === "Unavailable") return <Missing>فعلاً در دسترس نیست</Missing>;
   if (price.status !== "Available" || price.latestPrice === undefined || price.latestPrice === null)
     return <Missing>قیمتی ثبت نشده</Missing>;
   return (
@@ -122,6 +124,7 @@ function TechnicalCell({ column, narrow }: { column: SymbolComparisonColumn; nar
 function PeCell({ column }: { column: SymbolComparisonColumn }) {
   const pe = column.pe;
   const current = pe.current ? Number(pe.current) : Number.NaN;
+  if (pe.status === "Unavailable") return <Missing>فعلاً در دسترس نیست</Missing>;
   if (pe.status !== "Available" || !Number.isFinite(current)) return <Missing>دادهٔ P/E ثبت نشده</Missing>;
   const distance = pe.distanceToAveragePercent ? Number(pe.distanceToAveragePercent) : Number.NaN;
   return (
@@ -144,6 +147,7 @@ function PeCell({ column }: { column: SymbolComparisonColumn }) {
 
 function MonthlyCell({ column }: { column: SymbolComparisonColumn }) {
   const monthly = column.snapshot.monthlySales;
+  if (monthly.status === "Unavailable") return <Missing>فعلاً در دسترس نیست</Missing>;
   if (monthly.status !== "Available" || monthly.salesAmount === undefined || monthly.salesAmount === null)
     return <Missing>گزارش ماهانه ثبت نشده</Missing>;
   return (
@@ -162,6 +166,7 @@ function QuarterlyCell({ column }: { column: SymbolComparisonColumn }) {
   const rows = quarterly.rows ?? [];
   const netProfit = rows.find((row) => row.itemId === NET_PROFIT_ITEM);
   const eps = rows.find((row) => row.itemId === EPS_ITEM);
+  if (quarterly.status === "Unavailable") return <Missing>فعلاً در دسترس نیست</Missing>;
   if (quarterly.status !== "Available" || (!netProfit?.value && netProfit?.value !== 0))
     return <Missing>گزارش فصلی ثبت نشده</Missing>;
   return (
@@ -187,10 +192,16 @@ function QuarterlyCell({ column }: { column: SymbolComparisonColumn }) {
 export function SymbolComparisonCard({
   data,
   picture = false,
+  symbolMenu,
 }: {
   data: SymbolComparisonData;
   /** The share picture: no intro sentence. */
   picture?: boolean;
+  /**
+   * Wraps a symbol name (a button) in the symbol menu. The chat passes it; the card itself does not import the menu,
+   * so the share picture and the browser fixture stay free of router and query hooks.
+   */
+  symbolMenu?: (symbol: string, companyName: string | null | undefined, trigger: ReactElement) => ReactNode;
 }) {
   const columns = data.columns;
   const count = columns.length;
@@ -212,7 +223,19 @@ export function SymbolComparisonCard({
           {columns.map((column) => (
             <div key={column.snapshot.symbol} className="min-w-0">
               <h2 className="text-sm font-semibold leading-6 text-emerald break-words @[560px]:text-base">
-                {column.snapshot.symbol}
+                {symbolMenu && !picture
+                  ? symbolMenu(
+                      column.snapshot.symbol,
+                      column.snapshot.companyName,
+                      <button
+                        type="button"
+                        className="rounded-sm text-start underline decoration-emerald/40 decoration-dotted underline-offset-4 hover:decoration-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/50"
+                        aria-label={`گزینه‌های ${column.snapshot.symbol}`}
+                      >
+                        {column.snapshot.symbol}
+                      </button>,
+                    )
+                  : column.snapshot.symbol}
               </h2>
               <p className="truncate text-[11px] leading-5 text-muted-foreground">{column.snapshot.companyName}</p>
               {column.snapshot.groupName && (

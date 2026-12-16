@@ -15,10 +15,10 @@ namespace FinancialCopilot.UnitTests;
 public sealed class ChatScreener204Phase4EvalTests
 {
     /// <summary>
-    /// Wrong readings that do not depend on the model (report.md): q37 «رشد فروش ماهانه … که امروز مثبت» takes the
-    /// Feature 116 sales-growth fast path, which builds its plan without the model, so the expression part is lost.
+    /// Wrong readings that do not depend on the model (report.md). q37 left the list with change
+    /// sales-growth-with-expression (the sales-growth fast path now asks the model for the market part).
     /// </summary>
-    private static readonly HashSet<string> KnownMisses = ["q37"];
+    private static readonly HashSet<string> KnownMisses = [];
 
     private static readonly Guid TenantId = Guid.Parse("9a1b2c3d-4e5f-6789-abcd-ef0123456789");
 

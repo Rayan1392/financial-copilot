@@ -496,6 +496,18 @@ public sealed class EfCoreScannerExecutionService(
             }
         }
 
+        // Change sales-growth-with-expression: the market expression is ANDed over the sales-growth matches.
+        IReadOnlyDictionary<string, IReadOnlyList<ScannerExpressionExplanation>>? salesExplanations = null;
+        ScannerExpressionEvaluation? salesExpressionEvaluation = null;
+        if (plan.ExpressionConditions is { Count: > 0 } salesExpressions)
+        {
+            (salesExplanations, salesExpressionEvaluation) = await EvaluateExpressionsAsync(
+                salesExpressions, matched.Select(item => item.Company).ToList(), cancellationToken);
+            if (salesExpressionEvaluation is null)
+                warnings.Add("Market filter expressions are not available in this host; no symbol was matched.");
+            matched = matched.Where(item => salesExplanations.ContainsKey(item.Company.ExternalCompanyId)).ToList();
+        }
+
         var ranked = matched
             .OrderByDescending(item => item.Calculation.GrowthPercent ?? decimal.MinValue)
             .ThenBy(item => CompanyDisplayResolver.FirstNonBlank(
@@ -513,6 +525,11 @@ public sealed class EfCoreScannerExecutionService(
             latestOtherMetrics,
             plan.Conditions.Select(condition => condition.MetricReference.MetricCode.Value).ToArray(),
             salesPlan.Semantics)).ToArray();
+        if (salesExplanations is not null)
+            rows = rows.Select(row => row with
+            {
+                ExpressionExplanations = row.ExternalCompanyId is { } id && salesExplanations.TryGetValue(id, out var lines) ? lines : null
+            }).ToArray();
 
         var pageSize = Math.Clamp(request.PageSize, 1, SalesGrowthScannerPlan.MaximumPageSize);
         var totalPages = rows.Length == 0 ? 1 : (int)Math.Ceiling(rows.Length / (double)pageSize);
@@ -563,7 +580,8 @@ public sealed class EfCoreScannerExecutionService(
                 TotalPages: totalPages,
                 EligibleSymbolCount: eligibleSymbolCount,
                 EvaluatedSymbolCount: evaluatedCount,
-                ExcludedByReason: new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+                // With a market expression the answer reports the symbols the expression could not judge, by reason.
+                ExcludedByReason: salesExpressionEvaluation?.Excluded ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["missing_or_unusable_data"] = excludedMissingCount,
                     ["sales_growth_threshold"] = excludedThresholdCount,

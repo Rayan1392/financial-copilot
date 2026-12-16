@@ -163,6 +163,9 @@ parser prompt, schema, plans and answers are unchanged (AC-1).
   universe, fundamental conditions and how many symbols were not judged, by reason. Rows carry
   `expressionExplanations`; the web shows those values under each symbol.
 - Credits: 2 per run, 3 with a fundamental metric (OQ-513). An empty list or a clarification costs nothing.
+- Monthly sales growth + a market condition (change `sales-growth-with-expression`): the Feature 116 fast path keeps
+  its plan; when the question also has a market word (`LlmScannerQueryParser.SalesGrowthMarketHints`), one model call
+  adds the expression, and `ExecuteSalesGrowthAsync` keeps only the sales-growth matches that meet it (3 credits).
 - Ready filters: five `MX_*` filters in the 094 catalog (`MarketExpressionReadyFilters`, execution kind
   `MarketExpression`), listed only while the switch is on.
 - Guide: section «فیلتر دلخواه بازار» (`market-screen`), listed only while the switch is on.

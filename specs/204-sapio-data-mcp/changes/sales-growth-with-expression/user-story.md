@@ -9,7 +9,7 @@
 ##                  src/backend/FinancialCopilot.Application/Scanner/LlmScannerQueryParser.cs,
 ##                  src/backend/FinancialCopilot.Infrastructure/Financial/Scanner/EfCoreScannerExecutionService.cs
 
-Status: Design chosen by the owner on a card 2026-12-16 05:07 UTC («ترکیب کامل دو شرط»). Gate B pending.
+Status: Design chosen by the owner on a card 2026-12-16 05:07 UTC («ترکیب کامل دو شرط»); Gate B approved 2026-12-16 05:10 UTC.
 
 ## Story
 

@@ -17,13 +17,16 @@ public sealed class Bug159SizeWordFundSymbolTests
 
     private static readonly IReadOnlyList<FundAliasEntry> Funds =
     [
-        new(Leverage, "اهرم", "اهرم", ["اهرم", "اهرمی کاریزما"]),
+        // The aliases prod stores for اهرم (admin fund mapping, 2026-12-16), «صندوق اهرم» among them.
+        new(Leverage, "اهرم", "اهرم", ["اهرم", "صندوق سرمایه گذاری اهرمی کاریزما", "صندوق اهرمی کاریزما", "صندوق اهرم"]),
         new(Arzesh, "ارزش آفرین بیدار", "ارزش", ["ارزش", "ارزش آفرین بیدار"])
     ];
 
     [Theory]
     [InlineData("ارزش صندوق اهرم چقدر است؟")]
     [InlineData("ارزش صندوق اهرم")]
+    [InlineData("جمع دارایی صندوق اهرم")]
+    [InlineData("کل دارایی صندوق اهرم")]
     public void SizeWord_BesideAnotherFund_IsTheSizeWord(string message)
     {
         var request = FundPortfolioIntentRules.TryMatch(message, Funds);
@@ -39,6 +42,16 @@ public sealed class Bug159SizeWordFundSymbolTests
     [InlineData("ارزش")]
     public void SizeWordSymbol_Alone_IsStillTheFund(string message) =>
         Assert.Equal(Arzesh, FundPortfolioIntentRules.TryMatch(message, Funds)?.FundId);
+
+    [Theory]
+    [InlineData("پرتفوی صندوق اهرم")]
+    [InlineData("صندوق اهرم")]
+    [InlineData("پرتفوی صندوق اهرم آبان")]
+    public void AliasStartingWithTheFundWord_KeepsThePortfolioCard(string message)
+    {
+        Assert.Equal(Leverage, FundPortfolioIntentRules.TryMatch(message, Funds)?.FundId);
+        Assert.False(FundPortfolioIntentRules.IsTotalAssetsQuestion(message));
+    }
 
     [Fact]
     public void TwoFundNames_WithoutSizeQuestion_KeepTheirRoute() =>

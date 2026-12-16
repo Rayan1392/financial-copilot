@@ -1,6 +1,6 @@
 # Feature 214 — IME company products list and the IME product roadmap («محصولات X در بورس کالا»)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-16 19:55 UTC («با گیت A موافقم»; OQ-586..591 as recommended)
 Date: 2026-12-16 · Requested by the owner: «چطور میشه کل محصولات یک شرکت را در یک فهرست مشاهده کرد شبیه آن چیزی که در پنل ادمین پیاده سازی شده … بعنوان یک مدیرمحصول نرم افزار مالی و بورس کالا و متخصص UI/UX پلن بده که چطور بصورت مفید از این دیتای بورس کالا در ساپیو استفاده کنیم. علاوه بر مواردی که الان داره استفاده میشه.»
 
 ## Feature Folder   `214-ime-company-products`

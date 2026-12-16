@@ -379,6 +379,10 @@ public static class SemanticBillingCompletionStatus
             => TechnicalScreenBillingPolicy.CombinedAnsweredStatus,
         { Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard }
             => TechnicalScreenBillingPolicy.AnsweredStatus,
+        // Feature 204 phase 4 (OQ-513): an expression screen that lists a symbol, 2 credits (3 with fundamentals).
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial, Payload: SemanticScannerPayload scanner }
+            when MarketScreenBillingPolicy.StatusFor(scanner) is { } marketScreenStatus
+            => marketScreenStatus,
         _ => For(result.Status)
     };
 

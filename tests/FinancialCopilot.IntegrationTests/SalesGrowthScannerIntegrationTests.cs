@@ -105,6 +105,35 @@ public sealed class SalesGrowthScannerIntegrationTests : IClassFixture<SalesGrow
         }
     }
 
+    [Fact] // change named-month-top-growth AC 2/4: the named month is the target, with its own coverage.
+    public async Task NamedReportedMonth_IsTheTargetAndAvailable()
+    {
+        var result = await ExecuteAsync(new SalesGrowthScannerPlan(
+            new SalesGrowthScannerSemantics(SalesGrowthComparisonBaseline.SameMonthPreviousYear, SalesGrowthThresholdKind.Positive,
+                ConditionOperator.GreaterThan, null, FilterOrigin.InferredDefault, SalesGrowthPolicyVersions.V1),
+            TargetCommonPeriod: new DateOnly(2026, 6, 1)));
+
+        Assert.Equal(["AAA", "DDD", "BBB", "EEE"], result.Rows.Select(row => row.SymbolCode).ToArray());
+        Assert.True(result.SalesGrowthMetadata!.TargetPeriodRequested);
+        Assert.Equal(SalesGrowthCommonPeriodSelectionStatus.Available, result.SalesGrowthMetadata.SelectionStatus);
+        Assert.Equal(new DateOnly(2026, 6, 1), result.SalesGrowthMetadata.TargetCommonPeriod);
+    }
+
+    [Fact] // change named-month-top-growth AC 4: a month nobody reported is said so, never swapped for another month.
+    public async Task NamedUnreportedMonth_IsUnavailableAndOffersTheNewestMonth()
+    {
+        var result = await ExecuteAsync(new SalesGrowthScannerPlan(
+            new SalesGrowthScannerSemantics(SalesGrowthComparisonBaseline.SameMonthPreviousYear, SalesGrowthThresholdKind.Positive,
+                ConditionOperator.GreaterThan, null, FilterOrigin.InferredDefault, SalesGrowthPolicyVersions.V1),
+            TargetCommonPeriod: new DateOnly(2026, 9, 1)));
+
+        Assert.Empty(result.Rows);
+        Assert.Equal(new DateOnly(2026, 9, 1), result.SalesGrowthMetadata!.TargetCommonPeriod);
+        Assert.Equal(SalesGrowthCommonPeriodSelectionStatus.Unavailable, result.SalesGrowthMetadata.SelectionStatus);
+        Assert.Equal(0, result.SalesGrowthMetadata.CoverageNumerator);
+        Assert.Equal(new DateOnly(2026, 6, 1), result.SalesGrowthMetadata.NewestCompleteCommonPeriod);
+    }
+
     [Fact]
     public async Task CompositionWithPeFilter_RemovesRowsFailingTheOtherCondition()
     {

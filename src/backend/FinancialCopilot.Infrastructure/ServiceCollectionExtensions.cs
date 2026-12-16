@@ -992,7 +992,8 @@ public static class ServiceCollectionExtensions
                 provider.GetService<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>(),
                 provider.GetService<TelegramMiniAppPolicy>(),
                 provider.GetService<MessengerAvailability>(),
-                provider.GetKeyedService<TelegramMiniAppPolicy>(MessengerPlatform.Bale)));
+                provider.GetKeyedService<TelegramMiniAppPolicy>(MessengerPlatform.Bale),
+                provider.GetService<ChatScreenerOptions>()));
         services.AddOptions<FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions>()
             .BindConfiguration(FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions.SectionName)
             .Validate(options => { options.Validate(); return true; })
@@ -1237,7 +1238,23 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISnapshotMonthlyActivitySymbolMetricLookupService>(provider =>
             provider.GetRequiredService<SnapshotMonthlyActivitySymbolMetricLookupService>());
         services.AddScoped<ISymbolMetricLookupService, SwitchableMonthlyActivitySymbolMetricLookupService>();
+        // Feature 204 phase 4: Market Filter Expressions in the chat screener (switch off by default).
+        services.AddOptions<ChatScreenerOptions>()
+            .BindConfiguration(ChatScreenerOptions.SectionName)
+            .Validate(options => options.IsValid, "ChatScreener: RepairAttempts must be 0–2 and LiveEvalLimit 1–200.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider.GetRequiredService<IOptions<ChatScreenerOptions>>().Value);
         services.AddScoped<IScannerQueryParser, LlmScannerQueryParser>();
+        // Feature 204 phase 4 task 11: admin live eval of the parser with expressions on (no market data, no billing).
+        services.AddScoped(provider => new FinancialCopilot.Application.Scanner.Evaluation.ChatScreenerEvaluation(
+            provider.GetRequiredService<IAiModelExecutionService>(),
+            provider.GetRequiredService<IMetricAliasResolver>(),
+            provider.GetRequiredService<IScannerQueryPlanValidator>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ChatScreenerOptions>(),
+            provider.GetService<FinancialCopilot.Application.DataTools.DataToolsOptions>() ?? new FinancialCopilot.Application.DataTools.DataToolsOptions()));
+        services.AddSingleton<FinancialCopilot.Application.Scanner.Evaluation.IChatScreenerEvalRunner,
+            FinancialCopilot.Infrastructure.Financial.Scanner.ChatScreenerEvalRunner>();
         services.AddScoped<IScannerQueryPlanValidator, ScannerQueryPlanValidator>();
         services.AddScoped<IScannerResultColumnPolicy, ScannerResultColumnPolicy>();
         services.AddScoped<IScannerResultRanker, ScannerResultRanker>();
@@ -2465,7 +2482,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRadarEvaluationProcessor, RadarEvaluationProcessor>();
         // Feature 199 phase 1 G1: technical ready filters are listed only while TechnicalAnalysis:ScreenerEnabled is on.
         services.AddSingleton<IProfessionalFilterCatalog>(provider => new GovernedProfessionalFilterCatalog(
-            provider.GetRequiredService<IConfiguration>().GetValue<bool>("TechnicalAnalysis:ScreenerEnabled")));
+            provider.GetRequiredService<IConfiguration>().GetValue<bool>("TechnicalAnalysis:ScreenerEnabled"),
+            provider.GetRequiredService<ChatScreenerOptions>().ExpressionsEnabled));
         services.AddScoped<ISavedFilterRepository, SavedFilterRepository>();
         services.AddScoped<IProfessionalScannerEntitlementPolicy, ProfessionalScannerEntitlementPolicy>();
         services.AddScoped<IProfessionalScannerUseCases, ProfessionalScannerUseCases>();

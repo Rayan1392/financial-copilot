@@ -10,6 +10,7 @@ using FinancialCopilot.Application.FinancialData.Providers;
 using FinancialCopilot.Application.Memory;
 using FinancialCopilot.Application.Notifications;
 using FinancialCopilot.Application.Scanner;
+using FinancialCopilot.Domain.Financial.MarketFilters;
 
 namespace FinancialCopilot.API.Controllers;
 
@@ -33,7 +34,13 @@ public static class AiFacadeHttpMapper
                 result.ScannerPlan.Conditions.Count,
                 result.ScannerPlan.ClarificationRequired,
                 result.ScannerPlan.ClarificationMessage,
-                result.ScannerPlan.ColumnOverflowWarnings),
+                result.ScannerPlan.ColumnOverflowWarnings,
+                result.ScannerPlan.ExpressionConditions?.Select(condition => new ScannerExpressionResponse(
+                    condition.Expression,
+                    condition.LanguageVersion,
+                    condition.Universe,
+                    condition.AsOf,
+                    condition.PriceBasis == PriceAdjustmentBasis.Adjusted ? PriceAdjustmentBasisNames.Adjusted : PriceAdjustmentBasisNames.Raw)).ToList()),
             MapScannerTable(result.ScannerTable),
             MapSymbolLookupTable(result.SymbolLookupTable),
             MapExplainableAnswer(result.ExplainableAnswer),
@@ -178,7 +185,10 @@ public static class AiFacadeHttpMapper
                 r.CompanyName,
                 MapCells(table.Columns, r),
                 r.Score,
-                r.MatchedConditionMetrics)).ToList(),
+                r.MatchedConditionMetrics,
+                SalesGrowthMetadata: null,
+                ExpressionExplanations: r.ExpressionExplanations?.Select(item => new ScannerExpressionExplanationResponse(
+                    item.Expression, item.AsOf, item.PriceBasis, item.Values)).ToList())).ToList(),
             new ScannerExecutionFactsResponse(
                 table.ExecutionFacts.ExecutedAt,
                 table.ExecutionFacts.Duration,
@@ -235,7 +245,9 @@ public static class AiFacadeHttpMapper
                 metadata.TargetPeriodPolicyVersion.Value,
                 metadata.CalculationPolicyVersion.Value,
                 metadata.MixedPeriods,
-                metadata.SelectionReason);
+                metadata.SelectionReason,
+                metadata.TargetPeriodRequested,
+                metadata.NewestCompleteCommonPeriod);
 
     internal static IReadOnlyDictionary<string, ScannerTableCellResponse> MapCells(
         IReadOnlyCollection<ScannerTableColumn> columns,

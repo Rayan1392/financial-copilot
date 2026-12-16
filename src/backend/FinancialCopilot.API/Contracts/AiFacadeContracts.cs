@@ -284,7 +284,22 @@ public sealed record ScannerPlanResponse(
     int ConditionCount,
     bool ClarificationRequired,
     string? ClarificationMessage,
-    IReadOnlyCollection<string> ColumnOverflowWarnings);
+    IReadOnlyCollection<string> ColumnOverflowWarnings,
+    // Feature 204 phase 4: the Market Filter Expressions the screen ran (shown as a chip); null when none.
+    IReadOnlyCollection<ScannerExpressionResponse>? Expressions = null);
+
+public sealed record ScannerExpressionResponse(
+    string Expression,
+    string LanguageVersion,
+    string Universe,
+    DateOnly? AsOf,
+    string PriceBasis);
+
+public sealed record ScannerExpressionExplanationResponse(
+    string Expression,
+    DateOnly AsOf,
+    string PriceBasis,
+    IReadOnlyDictionary<string, double?> Values);
 
 public sealed record ScannerTableColumnResponse(
     string Identifier,
@@ -307,7 +322,9 @@ public sealed record ScannerTableRowResponse(
     IReadOnlyDictionary<string, ScannerTableCellResponse> Cells,
     double Score,
     IReadOnlyCollection<string> MatchedConditionMetrics,
-    SalesGrowthRowMetadataResponse? SalesGrowthMetadata = null);
+    SalesGrowthRowMetadataResponse? SalesGrowthMetadata = null,
+    // Feature 204 phase 4: the values behind each expression condition for this symbol; null when none.
+    IReadOnlyList<ScannerExpressionExplanationResponse>? ExpressionExplanations = null);
 
 public sealed record SalesGrowthEvidenceResponse(
     string ExternalCompanyId,
@@ -343,7 +360,9 @@ public sealed record SalesGrowthTableMetadataResponse(
     string TargetPeriodPolicyVersion,
     string CalculationPolicyVersion,
     bool MixedPeriods,
-    string? SelectionReason);
+    string? SelectionReason,
+    bool TargetPeriodRequested = false,
+    DateOnly? NewestCompleteCommonPeriod = null);
 
 public sealed record ScannerExecutionFactsResponse(
     DateTimeOffset ExecutedAt,

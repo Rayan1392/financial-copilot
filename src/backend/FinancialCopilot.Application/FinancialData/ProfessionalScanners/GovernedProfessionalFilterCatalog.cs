@@ -26,9 +26,15 @@ public sealed class GovernedProfessionalFilterCatalog : IProfessionalFilterCatal
     ];
 
     /// <param name="technicalFiltersEnabled">Feature 199 phase 1 G1: <c>TechnicalAnalysis:ScreenerEnabled</c>.</param>
-    public GovernedProfessionalFilterCatalog(bool technicalFiltersEnabled = false)
+    /// <param name="marketExpressionFiltersEnabled">Feature 204 phase 4 (OQ-553): <c>ChatScreener:ExpressionsEnabled</c>.</param>
+    public GovernedProfessionalFilterCatalog(bool technicalFiltersEnabled = false, bool marketExpressionFiltersEnabled = false)
     {
-        _definitions = technicalFiltersEnabled ? [.. BuildDefinitions(), .. TechnicalReadyFilters.Definitions] : BuildDefinitions();
+        _definitions =
+        [
+            .. BuildDefinitions(),
+            .. technicalFiltersEnabled ? TechnicalReadyFilters.Definitions : [],
+            .. marketExpressionFiltersEnabled ? MarketExpressionReadyFilters.Definitions : []
+        ];
         _unsupported = [technicalFiltersEnabled ? OtherIndicatorsUnsupported : TechnicalIndicatorsUnsupported, .. CommonUnsupported];
         var duplicate = _definitions.GroupBy(item => (item.Code, item.Version))
             .FirstOrDefault(group => group.Count() != 1);

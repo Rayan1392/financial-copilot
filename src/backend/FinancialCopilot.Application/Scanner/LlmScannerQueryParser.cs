@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using FinancialCopilot.Application.AI.ModelProviders;
+using FinancialCopilot.Application.DataTools;
 using FinancialCopilot.Domain.Financial.Metrics;
 using FinancialCopilot.Domain.Financial.Periods;
 
@@ -11,8 +12,13 @@ public sealed class LlmScannerQueryParser(
     IMetricAliasResolver aliasResolver,
     IScannerQueryPlanValidator validator,
     TimeProvider timeProvider,
-    IMetricAliasLearningSignalCollector? learningSignalCollector = null) : IScannerQueryParser
+    IMetricAliasLearningSignalCollector? learningSignalCollector = null,
+    ChatScreenerOptions? screenerOptions = null,
+    DataToolsOptions? dataToolsOptions = null) : IScannerQueryParser
 {
+    private readonly ChatScreenerOptions _screener = screenerOptions ?? new ChatScreenerOptions();
+    private readonly DataToolsOptions _dataTools = dataToolsOptions ?? new DataToolsOptions();
+
     private const string PolicyVersion = "v1";
     private const string SchemaName = "ScannerParseOutput";
 
@@ -74,6 +80,30 @@ public sealed class LlmScannerQueryParser(
         "\"inferredDefault\":false,\"inferredReason\":null}],\"requestedColumns\":[]," +
         "\"clarificationRequired\":false,\"clarificationMessage\":null}";
 
+    // Feature 204 phase 4: added to the prompt only when ChatScreener:ExpressionsEnabled is on (AC-1: off = unchanged).
+    private const string ExpressionSchemaNote =
+        "\n\nWith market-data conditions, also return \"marketExpression\":{\"expression\":\"close > max(high, 20) and value > 5e9\"," +
+        "\"universe\":null,\"asOf\":null,\"priceBasis\":null} (or \"marketExpression\":null).\n" +
+        "Example: 'سهم‌هایی که سقف ۲۰ روزه را شکسته‌اند و پی به ای زیر ۸' → conditions=[P/E LessThan 8], " +
+        "marketExpression.expression='close > max(high, 20)'.\n\n";
+
+    private const int MaxExpressionMessageLength = 400;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<FilterLanguageLimitsKey, string> PromptsByLimits = new();
+
+    private readonly record struct FilterLanguageLimitsKey(int MaxLength, int MaxNodes, int MaxWindow, int MaxLag, int MaxLookbackBars);
+
+    private string SystemPromptForRequest()
+    {
+        if (!_screener.ExpressionsEnabled)
+            return SystemPrompt;
+
+        var limits = _dataTools.Limits;
+        var key = new FilterLanguageLimitsKey(limits.MaxLength, limits.MaxNodes, limits.MaxWindow, limits.MaxLag, limits.MaxLookbackBars);
+        return PromptsByLimits.GetOrAdd(key, _ =>
+            SystemPrompt + ExpressionSchemaNote + MarketExpressionPromptGuide.Build(new DescribeFilterLanguageTool(_dataTools).Execute()));
+    }
+
     public async Task<ScannerParseResult> ParseAsync(
         ScannerParseRequest request,
         CancellationToken cancellationToken)
@@ -83,9 +113,95 @@ public sealed class LlmScannerQueryParser(
             return salesGrowthResult;
         }
 
-        var llmOutput = await InvokeLlmAsync(request, cancellationToken);
-        return BuildPlan(request, llmOutput, cancellationToken);
+        var llmOutput = await InvokeLlmAsync(request, [], cancellationToken);
+        var expression = await ResolveExpressionAsync(request, llmOutput, cancellationToken);
+        return BuildPlan(request, llmOutput, expression, cancellationToken);
     }
+
+    /// <summary>
+    /// Feature 204 phase 4 task 3: validates the proposed expression; on failure asks the model again (at most
+    /// <see cref="ChatScreenerOptions.RepairAttempts"/> times) with the error, then gives up with a clarification.
+    /// </summary>
+    private async Task<ScannerExpressionValidation?> ResolveExpressionAsync(
+        ScannerParseRequest request,
+        LlmScannerParseOutput output,
+        CancellationToken cancellationToken)
+    {
+        if (!_screener.ExpressionsEnabled || output.MarketExpression is not { } candidate ||
+            string.IsNullOrWhiteSpace(candidate.Expression))
+            return null;
+
+        var validation = Validate(candidate, request.AsOf);
+        for (var attempt = 0; !validation.Succeeded && attempt < _screener.RepairAttempts; attempt++)
+        {
+            var reason = validation.Clarification!.Reason;
+            var repair = await InvokeLlmAsync(
+                request,
+                [
+                    new AiConversationMessage(AiMessageRole.Assistant, Truncate(Serialize(candidate))),
+                    new AiConversationMessage(AiMessageRole.User,
+                        "The marketExpression above was rejected: " + Truncate(reason) +
+                        " Return the whole JSON again with a corrected marketExpression, using only the listed fields and functions.")
+                ],
+                cancellationToken);
+            if (repair.MarketExpression is not { } repaired || string.IsNullOrWhiteSpace(repaired.Expression))
+                break;
+            candidate = repaired;
+            validation = Validate(candidate, request.AsOf);
+        }
+
+        return validation;
+    }
+
+    private ScannerExpressionValidation Validate(LlmMarketExpressionCandidate candidate, DateOnly requestAsOf) =>
+        ScannerExpressionConditions.Validate(
+            new ScannerExpressionDraft(candidate.Expression, NullIfBlank(candidate.Universe), ResolveAsOfWord(candidate.AsOf, requestAsOf),
+                NullIfBlank(candidate.PriceBasis)),
+            _dataTools.Limits);
+
+    /// <summary>
+    /// Task 4: «امروز»/latest → no date (the latest stored trading day); «دیروز» → the calendar day before the request,
+    /// which the as-of resolver turns into the trading day on or before it; a written date is passed on as written.
+    /// </summary>
+    internal static string? ResolveAsOfWord(string? asOf, DateOnly requestAsOf)
+    {
+        var text = asOf?.Trim();
+        if (string.IsNullOrEmpty(text))
+            return null;
+        return text.ToLowerInvariant() switch
+        {
+            "today" or "latest" or "امروز" or "null" => null,
+            "yesterday" or "دیروز" => requestAsOf.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            _ => text
+        };
+    }
+
+    private static string? NullIfBlank(string? value)
+    {
+        var text = value?.Trim();
+        return string.IsNullOrEmpty(text) || text.Equals("null", StringComparison.OrdinalIgnoreCase) ? null : text;
+    }
+
+    private static string Serialize(LlmMarketExpressionCandidate candidate) =>
+        JsonSerializer.Serialize(new
+        {
+            marketExpression = new
+            {
+                expression = candidate.Expression,
+                universe = candidate.Universe,
+                asOf = candidate.AsOf,
+                priceBasis = candidate.PriceBasis
+            }
+        }, EchoJson);
+
+    // The model reads its own answer back: keep < > & and Persian letters as written.
+    private static readonly JsonSerializerOptions EchoJson = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    private static string Truncate(string text) =>
+        text.Length <= MaxExpressionMessageLength ? text : text[..MaxExpressionMessageLength];
 
     private bool TryBuildFeature116SalesGrowthPlan(
         ScannerParseRequest request,
@@ -133,6 +249,14 @@ public sealed class LlmScannerQueryParser(
         if (!hasGenericSalesGrowth && !hasAverage12MonthMultiple && !hasComparativeSalesMultiple)
         {
             return false;
+        }
+
+        // Change named-month-top-growth: a named Jalali month («در آبان») is the target month of the list; its words
+        // («پارسال», «۱۴۰۵») are taken out before the basis and threshold are read.
+        var requestedMonth = SalesGrowthRequestedMonth.Read(request.UserQuery, timeProvider.GetUtcNow());
+        if (requestedMonth is not null)
+        {
+            normalized = requestedMonth.RemoveFrom(normalized);
         }
 
         var baseline = ResolveFeature116Baseline(normalized, out var baselineOrigin);
@@ -199,7 +323,8 @@ public sealed class LlmScannerQueryParser(
                     : FilterOrigin.InferredDefault,
                 SalesGrowthPolicyVersions.V1,
                 baselineOrigin,
-                thresholdOrigin));
+                thresholdOrigin),
+            TargetCommonPeriod: requestedMonth?.Period.FirstDay);
 
         var language = normalized.Any(character => character is >= '\u0600' and <= '\u06ff')
             ? "fa"
@@ -320,6 +445,7 @@ public sealed class LlmScannerQueryParser(
 
     private async Task<LlmScannerParseOutput> InvokeLlmAsync(
         ScannerParseRequest request,
+        IReadOnlyList<AiConversationMessage> followUp,
         CancellationToken cancellationToken)
     {
         var selection = new AiModelSelectionRequest(
@@ -333,8 +459,9 @@ public sealed class LlmScannerQueryParser(
             request.TenantId,
             AiWorkloadKind.ScannerParsing,
             [
-                new AiConversationMessage(AiMessageRole.System, SystemPrompt),
-                new AiConversationMessage(AiMessageRole.User, request.UserQuery)
+                new AiConversationMessage(AiMessageRole.System, SystemPromptForRequest()),
+                new AiConversationMessage(AiMessageRole.User, request.UserQuery),
+                .. followUp
             ],
             StructuredOutput: ParseContract);
 
@@ -407,7 +534,8 @@ public sealed class LlmScannerQueryParser(
                 }
             }
 
-            return new LlmScannerParseOutput(language, conditions, requestedColumns, clarificationRequired, clarificationMessage);
+            return new LlmScannerParseOutput(language, conditions, requestedColumns, clarificationRequired, clarificationMessage,
+                ParseMarketExpression(root));
         }
         catch (JsonException)
         {
@@ -415,7 +543,27 @@ public sealed class LlmScannerQueryParser(
         }
     }
 
-    private ScannerParseResult BuildPlan(ScannerParseRequest request, LlmScannerParseOutput llmOutput, CancellationToken cancellationToken = default)
+    private static LlmMarketExpressionCandidate? ParseMarketExpression(JsonElement root)
+    {
+        if (!root.TryGetProperty("marketExpression", out var element))
+            return null;
+        // Tolerate a bare string as well as the object the prompt asks for.
+        if (element.ValueKind == JsonValueKind.String)
+            return new LlmMarketExpressionCandidate(element.GetString(), null, null, null);
+        if (element.ValueKind != JsonValueKind.Object)
+            return null;
+        return new LlmMarketExpressionCandidate(
+            GetString(element, "expression"),
+            GetString(element, "universe"),
+            GetString(element, "asOf"),
+            GetString(element, "priceBasis"));
+    }
+
+    private ScannerParseResult BuildPlan(
+        ScannerParseRequest request,
+        LlmScannerParseOutput llmOutput,
+        ScannerExpressionValidation? expression,
+        CancellationToken cancellationToken = default)
     {
         var conditions = new List<ScannerCondition>();
         var clarificationItems = new List<ScannerClarificationItem>();
@@ -485,7 +633,20 @@ public sealed class LlmScannerQueryParser(
         // the LLM must not block the query with a clarification. LLM-originated clarifications
         // for reasons unrelated to metric resolution (e.g. asking for market scope that was
         // never mentioned by the user) are suppressed here as a deterministic backstop.
-        if (clarificationRequired && clarificationItems.Count == 0 && conditions.Count > 0)
+        // Feature 204 phase 4: an expression that stayed invalid after the repair call becomes a clarification item.
+        var expressionConditions = new List<ScannerExpressionCondition>();
+        if (expression?.Condition is { } expressionCondition)
+        {
+            expressionConditions.Add(expressionCondition);
+        }
+        else if (expression?.Clarification is { } expressionClarification)
+        {
+            clarificationRequired = true;
+            clarificationItems.Add(expressionClarification);
+            clarificationMessage ??= expressionClarification.Reason;
+        }
+
+        if (clarificationRequired && clarificationItems.Count == 0 && (conditions.Count > 0 || expressionConditions.Count > 0))
         {
             clarificationRequired = false;
             clarificationMessage = null;
@@ -548,7 +709,8 @@ public sealed class LlmScannerQueryParser(
             clarificationItems,
             columnWarnings,
             timeProvider.GetUtcNow(),
-            PolicyVersion);
+            PolicyVersion,
+            ExpressionConditions: expressionConditions.Count > 0 ? expressionConditions : null);
 
         var validationError = validator.Validate(plan);
         if (validationError is not null)
@@ -695,7 +857,8 @@ public sealed class ScannerQueryPlanValidator : IScannerQueryPlanValidator
             return "Scanner plan must retain the original user query.";
         }
 
-        if (plan.Conditions.Count == 0 && plan.SalesGrowth is null && !plan.ClarificationRequired)
+        if (plan.Conditions.Count == 0 && plan.SalesGrowth is null && !plan.ClarificationRequired &&
+            (plan.ExpressionConditions?.Count ?? 0) == 0 && (plan.SignalConditions?.Count ?? 0) == 0)
         {
             return "Scanner plan must contain at least one condition or require clarification.";
         }

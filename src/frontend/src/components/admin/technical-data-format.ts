@@ -19,6 +19,7 @@ export const FACT_LABELS: Record<string, string> = {
   BelowBaseVolume: "زیر حجم مبنا",
   ZeroTradeDay: "بدون معامله",
   CloseOutsideDayRange: "پایانی بیرون از دامنهٔ معاملات روز",
+  DerivedAdjustment: "تعدیل از قیمت دیروز",
 };
 
 export const UNIVERSE_CLASS_LABELS: Record<string, string> = {

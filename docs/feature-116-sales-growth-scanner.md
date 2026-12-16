@@ -9,7 +9,7 @@ When the user asks for positive sales growth without naming a baseline, the back
 - baseline: `SameMonthPreviousYear`;
 - comparison: strict `GrowthPercent > 0`;
 - origin: `InferredDefault`;
-- target period: the newest common monthly period meeting the configured coverage policy;
+- target period: the newest common monthly period meeting the configured coverage policy, unless the question names a month (below);
 - sort: `GrowthPercent` descending, then symbol ascending.
 
 The three governed baselines are:
@@ -21,6 +21,14 @@ The three governed baselines are:
 | میانگین ۱۲ ماهه قبل | `AveragePrevious12Months` | Average Previous 12 Months Sales |
 
 The average window contains exactly the twelve periods before the target month; the target month itself is never included. Missing, invalid, non-positive, or incomplete baselines are unavailable and do not create rows or infinite growth.
+
+## Named month (change named-month-top-growth, 2026-12-15)
+
+A Jalali month name in the question («در آبان», «آبان ۱۴۰۴», «آبان پارسال», «آذر امسال», «آبان‌ماه») becomes the plan's `TargetCommonPeriod` (`SalesGrowthRequestedMonth`). Without a year it is the latest such month not after today's Tehran date (on 1405/09/24 «آبان» is 1405/08 and «دی» is 1404/10). «مهر», «تیر» and «دی» count as months only after «در/ماه/برج/طی» or before a year or «ماه». The month words are removed before the basis and threshold are read, so «پارسال» there names the year, not the basis.
+
+The named month is never swapped for another month. `ISalesGrowthCommonEvaluationPeriodSelector.Assess` reports its own coverage: Available at or above `MinimumCommonPeriodCoveragePercent`, Partial below it (rows of the companies that reported are kept), Unavailable when no company reported it. The table metadata carries `TargetPeriodRequested` and `NewestCompleteCommonPeriod`; the answer names the month and the basis month in words («رشد فروش آبان ۱۴۰۵ نسبت به آبان ۱۴۰۴») and suggests «… نسبت به ماه قبل» when the basis was inferred and the newest complete month when the named one is not fully reported.
+
+A sales-growth superlative with nothing left that could be a company («بیشترین/بالاترین رشد فروش در آبان») is the market list (`LooksLikeMarketWideSuperlative`); «بیشترین رشد فروش فولاد» stays on the single-symbol route.
 
 ## Governed aliases and parameters
 
@@ -41,6 +49,8 @@ Thresholds are represented as positive, percentage, or multiple semantics. A mul
 | `کدوما فروششون بهتر شده؟` | `screen_stocks` | Inferred same-month previous year, positive growth |
 | `sales growth بالای 30 درصد` | `screen_stocks` | Mixed-language percentage filter |
 | `سهام با رشد فروش حداقل ۱.۵ برابر میانگین ۱۲ ماهه` | `screen_stocks` | Average previous 12 months, `>=1.5x` |
+| `بیشترین رشد فروش در آبان` | `screen_stocks` | Aban (named month), inferred same-month previous year, positive growth, highest first |
+| `بیشترین رشد فروش آبان نسبت به ماه قبل` | `screen_stocks` | Aban vs Mehr |
 | `رشد فروش ماه قبل` | clarification | Baseline is named but no discovery scope or threshold is supplied |
 | `رشد فروش شغدیر` | `lookup_symbol_metrics` | Single-symbol lookup, not a discovery scan |
 | `روند فروش ماهانه کچاد` | Feature 077 trend route | Chart/trend request |

@@ -83,7 +83,7 @@ public sealed class IndustryRelativeValuationCapabilityExecutor(
     private static IReadOnlyList<Guid> ParseIds(string? value) => string.IsNullOrWhiteSpace(value) ? [] : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(ParseId).Where(x => x.HasValue).Select(x => x!.Value).Take(2).ToArray();
 }
 
-public sealed class StockScreeningCapabilityExecutor(
+public sealed partial class StockScreeningCapabilityExecutor(
     IScannerQueryParser parser,
     IScannerExecutionService executionService,
     IScannerCache scannerCache,
@@ -103,6 +103,9 @@ public sealed class StockScreeningCapabilityExecutor(
             asOf);
         var parsed = await scannerCache.GetPlanAsync(cacheScope, dataVersion, parseRequest, cancellationToken)
             ?? await parser.ParseAsync(parseRequest, cancellationToken);
+        if (parsed.Succeeded && parsed.Plan.ClarificationRequired && ExpressionClarificationText(parsed.Plan) is { } question)
+            return new CapabilityExecutionResult(frame.CapabilityCode, frame.RegistryVersion,
+                CapabilityExecutionStatus.ClarificationRequired, DialogueOutcomeReasonCodes.RequiredInputMissing, question);
         if (!parsed.Succeeded || parsed.Plan.ClarificationRequired)
             return Missing(frame, DialogueOutcomeReasonCodes.RequiredInputMissing);
         await scannerCache.SetPlanAsync(cacheScope, dataVersion, parseRequest, parsed, cancellationToken);
@@ -131,6 +134,31 @@ public sealed class StockScreeningCapabilityExecutor(
                 issue.Message);
         var payload = new SemanticScannerPayload(parsed.Plan, table);
         return table.Rows.Count == 0 ? NoData(frame, payload) : Success(frame, payload);
+    }
+}
+
+public sealed partial class StockScreeningCapabilityExecutor
+{
+    /// <summary>
+    /// Feature 204 phase 4 (AC-4): an expression that stayed invalid after the repair call is asked about in Persian,
+    /// with its reason and choices. Only expression items are Persian (metric items keep their English reason and the
+    /// generic reply), so with the switch off nothing changes.
+    /// </summary>
+    internal static string? ExpressionClarificationText(ScannerQueryPlan plan)
+    {
+        var items = plan.ClarificationItems.Where(item => item.Reason.Any(character => character is >= '\u0600' and <= '\u06ff')).ToList();
+        if (items.Count == 0)
+            return null;
+        var text = new System.Text.StringBuilder("برای اجرای این فیلتر بازار یک نکته روشن نیست:");
+        foreach (var item in items)
+        {
+            text.Append("\n• ").Append(item.Reason);
+            if (item.Candidates.Count > 0)
+                text.Append(' ').Append(string.Join("، ", item.Candidates));
+        }
+
+        text.Append("\nلطفاً پرسش را با این توضیح دوباره بنویسید.");
+        return text.ToString();
     }
 }
 

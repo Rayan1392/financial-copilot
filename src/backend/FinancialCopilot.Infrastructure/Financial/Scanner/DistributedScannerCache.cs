@@ -26,8 +26,12 @@ public sealed class ScannerCacheOptions
 
 public sealed class DistributedScannerCache(
     IDistributedCache cache,
-    IOptions<ScannerCacheOptions> options) : IScannerCache
+    IOptions<ScannerCacheOptions> options,
+    ChatScreenerOptions? chatScreener = null) : IScannerCache
 {
+    // Feature 204 phase 4 task 5: plans parsed with expressions on (and their language version) get their own keys.
+    private readonly string _planTag = (chatScreener ?? new ChatScreenerOptions()).PlanCacheTag;
+
     private const string VersionKey = "scanner:data-version";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly ScannerCacheOptions _options = options.Value;
@@ -123,11 +127,11 @@ public sealed class DistributedScannerCache(
             cancellationToken);
     }
 
-    private static string PlanKey(
+    private string PlanKey(
         ScannerCacheScope scope,
         string dataVersion,
         ScannerParseRequest request) =>
-        $"scanner:plan:{ScopeKey(scope)}:{dataVersion}:{Hash(new
+        $"scanner:plan:{ScopeKey(scope)}:{dataVersion}:{_planTag}:{Hash(new
         {
             request.UserQuery,
             request.Language,

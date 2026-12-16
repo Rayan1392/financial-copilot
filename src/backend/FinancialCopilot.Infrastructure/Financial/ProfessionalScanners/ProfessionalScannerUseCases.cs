@@ -74,6 +74,8 @@ public sealed class ProfessionalScannerUseCases(
                     await ExecuteMetricAsync(definition, parameters, command, scope, fromDate, toDate, accessMode, timeout.Token),
                 ProfessionalFilterExecutionKind.TechnicalSnapshot =>
                     await ExecuteTechnicalAsync(definition, parameters, command, scope, fromDate, toDate, accessMode, timeout.Token),
+                ProfessionalFilterExecutionKind.MarketExpression =>
+                    await ExecuteMarketExpressionAsync(definition, parameters, command, scope, fromDate, toDate, accessMode, timeout.Token),
                 _ => await ExecuteEventsAsync(definition, parameters, command, scope, fromDate, toDate, accessMode, timeout.Token)
             };
             stopwatch.Stop();
@@ -259,6 +261,48 @@ public sealed class ProfessionalScannerUseCases(
         var status = rows.Length == 0 && screen.Total == 0 ? ProfessionalExecutionStatus.Empty
             : stale ? ProfessionalExecutionStatus.Stale : ProfessionalExecutionStatus.Complete;
         return Build(definition, parameters, scope, asOf, asOf, rows, screen.Total, Math.Max(1, command.Page), pageSize, pages,
+            status, accessMode, messages, command.CorrelationId);
+    }
+
+    /// <summary>
+    /// Feature 204 phase 4 task 10: a ready filter written as a Market Filter Expression, run by the scanner's expression
+    /// conditions on the newest stored trading day on or before the end of the range. Each row carries the values behind it.
+    /// </summary>
+    private async Task<ProfessionalScannerExecutionResult> ExecuteMarketExpressionAsync(
+        ProfessionalFilterDefinition definition, IReadOnlyDictionary<string, string> parameters,
+        ProfessionalExecuteCommand command, ProfessionalScannerScope scope, DateOnly fromDate, DateOnly toDate,
+        ProfessionalAccessMode accessMode, CancellationToken cancellationToken)
+    {
+        var condition = MarketExpressionReadyFilters.Condition(definition.Code) with { AsOf = toDate };
+        var plan = new ScannerQueryPlan(Guid.NewGuid(), definition.Code, "fa-IR", [], [], false, null, [], [],
+            timeProvider.GetUtcNow(), $"ready-filter:{definition.Code}:{definition.Version}", ExpressionConditions: [condition]);
+        var table = await scanner.ExecuteAsync(new ScannerExecutionRequest(plan, toDate, command.Page,
+            command.PageSize, command.Actor.ActorId.ToString("N"), definition.Code,
+            new ScannerUniverseScope(scope.IndustryCode, scope.InstrumentClass)), cancellationToken);
+        var rows = table.Rows.Select((row, index) =>
+        {
+            var explanations = row.ExpressionExplanations ?? [];
+            var day = explanations.Select(item => (DateOnly?)item.AsOf).FirstOrDefault() ?? toDate;
+            var freshness = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            var period = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var values = explanations.SelectMany(item => item.Values)
+                .Where(pair => pair.Value is { } value && double.IsFinite(value))
+                .Select(pair => new ProfessionalMatchedValue(pair.Key, (decimal)pair.Value!.Value, "value", period, freshness))
+                .ToArray();
+            var reasons = explanations.Select(item => new ProfessionalMatchReason(definition.Code, "Matches", null, null, "expression",
+                $"{item.Expression} ({item.PriceBasis}, {period})")).ToArray();
+            return new ProfessionalScannerResultRow(row.ExternalCompanyId ?? row.SymbolCode, row.SymbolCode, row.CompanyName,
+                (table.ExecutionFacts.Page - 1) * table.ExecutionFacts.PageSize + index + 1, values, reasons, (decimal)row.Score,
+                freshness, $"market-expression:{definition.Code}:{definition.Version}:{row.ExternalCompanyId ?? row.SymbolCode}:{period}");
+        }).ToArray();
+        var messages = new List<string>(table.MissingDataWarnings);
+        var excluded = table.ExecutionFacts.ExcludedByReason?.Where(pair => pair.Value > 0).ToArray() ?? [];
+        if (excluded.Length > 0)
+            messages.Add("Not judged: " + string.Join(", ", excluded.Select(pair => $"{pair.Key} {pair.Value.ToString(CultureInfo.InvariantCulture)}")) + ".");
+        var status = rows.Length == 0 ? ProfessionalExecutionStatus.Empty
+            : table.MissingDataWarnings.Count > 0 ? ProfessionalExecutionStatus.Partial : ProfessionalExecutionStatus.Complete;
+        return Build(definition, parameters, scope, fromDate, toDate, rows, table.ExecutionFacts.MatchingSymbolCount,
+            table.ExecutionFacts.Page, table.ExecutionFacts.PageSize, table.ExecutionFacts.TotalPages,
             status, accessMode, messages, command.CorrelationId);
     }
 

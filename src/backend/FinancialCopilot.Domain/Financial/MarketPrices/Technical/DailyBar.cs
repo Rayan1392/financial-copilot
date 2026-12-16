@@ -82,7 +82,13 @@ public enum BarFactFlags
     /// rule moves the close toward yesterday's on low volume, so it is the market's published price, not bad data
     /// (owner 2026-12-14, coverage report: 13% of IRO1 and 23% of IRO7 bars, e.g. single-price days of فولاد).
     /// </summary>
-    CloseOutsideDayRange = 1 << 5
+    CloseOutsideDayRange = 1 << 5,
+
+    /// <summary>
+    /// BUG-158: a corporate action (capital increase, unit split, dividend) starts on this day, read from the exchange's
+    /// base price («قیمت دیروز» below the previous close) and applied to earlier bars. A fact, not a defect.
+    /// </summary>
+    DerivedAdjustment = 1 << 6
 }
 
 /// <summary>Missing or suspect data. Each consumer decides from its own data requirement whether it is affected.</summary>

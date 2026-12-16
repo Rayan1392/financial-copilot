@@ -6,7 +6,7 @@ using FinancialCopilot.Domain.Financial.ProfessionalScanners;
 namespace FinancialCopilot.Application.FinancialData.ProfessionalScanners;
 
 public enum ProfessionalFilterCategory { Technical, Flow, Volume, Queue, LargeTrade, Fundamental, Industry, Composite }
-public enum ProfessionalFilterExecutionKind { MetricScanner, InsightEvents, TechnicalSnapshot }
+public enum ProfessionalFilterExecutionKind { MetricScanner, InsightEvents, TechnicalSnapshot, MarketExpression }
 public enum ProfessionalFilterState { Active, Deprecated }
 public enum ProfessionalParameterType { Decimal, Integer, Text }
 public enum ProfessionalSessionPolicy { LatestCompleteObservation, TodayOrHistorical }

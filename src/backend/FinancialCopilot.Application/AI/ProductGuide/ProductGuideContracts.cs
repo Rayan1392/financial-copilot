@@ -71,7 +71,10 @@ public enum ProductGuideSectionGate
     Bale,
 
     /// <summary>Feature 202: listed only while Bale Mini App sign-in is switched on.</summary>
-    BaleMiniApp
+    BaleMiniApp,
+
+    /// <summary>Feature 204 phase 4: listed only while <c>ChatScreener:ExpressionsEnabled</c> is on.</summary>
+    MarketScreen
 }
 
 /// <summary>A page or a place in the product, with its route.</summary>

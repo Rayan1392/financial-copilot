@@ -167,6 +167,50 @@ describe("TechnicalDataPage (Feature 199 C2)", () => {
     expect(getTechnicalCoverage).toHaveBeenCalledWith(true);
   });
 
+  it("shows the base-price adjustment dry run (BUG-158) in its own tab", async () => {
+    const status = coverage();
+    status.report!.derivedAdjustments = {
+      instruments: 700,
+      instrumentsChanged: 120,
+      failed: 0,
+      groups: [
+        {
+          universeClass: "Share",
+          marketCode: "NO",
+          instruments: 700,
+          instrumentsChanged: 120,
+          derivedBoundaries: 340,
+          confirmedBoundaries: 900,
+          publishedBoundaries: 12,
+          provisionalBoundaries: 3,
+          unsupportedPublished: 41,
+          bars: 1_500_000,
+          barsWithoutYesterday: 2000,
+        },
+      ],
+      largestChanges: [
+        {
+          insCode: 3839324986781871,
+          symbol: "تپسی",
+          universeClass: "Share",
+          changedBars: 23,
+          largestChangePercent: 567.48,
+          largestChangeDate: "2026-11-08",
+          baseGapBoundaries: 4,
+          unsupported: 0,
+        },
+      ],
+    };
+    getTechnicalCoverage.mockResolvedValue(status);
+    render(<TechnicalDataPage />);
+
+    const tab = await screen.findByRole("tab", { name: "تعدیل از قیمت دیروز" });
+    fireEvent.mouseDown(tab);
+    fireEvent.click(tab);
+    expect(await screen.findByText("تپسی")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "بیشترین تغییر" })).toBeInTheDocument();
+  });
+
   it("offers to build the report when none exists", async () => {
     getTechnicalCoverage.mockResolvedValueOnce(null).mockResolvedValue(coverage());
     startTechnicalCoverage.mockResolvedValue({});

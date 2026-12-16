@@ -35,7 +35,13 @@ public enum FundCategoryView
     List = 0,
 
     /// <summary>Feature 209: the sum of the funds' total assets and each fund's share.</summary>
-    Assets
+    Assets,
+
+    /// <summary>Feature 211: the titles of the fund types, grouped.</summary>
+    Types,
+
+    /// <summary>Feature 211: the Feature 209 sum of every type (or of the named types), side by side.</summary>
+    Comparison
 }
 
 /// <summary>
@@ -69,11 +75,16 @@ public sealed record FundCategoryListCard(
     int PageSize,
     string GuideUrl)
 {
-    /// <summary>2 since Feature 209 (view, assets summary and row totals); version 1 cards still parse.</summary>
-    public const int CurrentSchemaVersion = 2;
+    /// <summary>
+    /// 2 since Feature 209 (view, assets summary and row totals); 3 since Feature 211 (types and comparison views).
+    /// Older cards still parse.
+    /// </summary>
+    public const int CurrentSchemaVersion = 3;
 
     public const string ListView = "list";
     public const string AssetsView = "assets";
+    public const string TypesView = "types";
+    public const string ComparisonView = "comparison";
 
     /// <summary>«list» or «assets» (Feature 209).</summary>
     public string View { get; init; } = ListView;
@@ -81,9 +92,20 @@ public sealed record FundCategoryListCard(
     /// <summary>Feature 209: the sum; set in the assets view when at least one fund has a report.</summary>
     public FundCategoryAssetsSummary? Assets { get; init; }
 
+    /// <summary>Feature 211: the type titles (types view).</summary>
+    public IReadOnlyList<FundTypeGroupTitles>? Types { get; init; }
+
+    /// <summary>Feature 211: the sums of the types (comparison view).</summary>
+    public FundTypesComparison? Comparison { get; init; }
+
     public bool IsAssetsView => View == AssetsView;
 
-    public bool HasRows() => Rows.Count > 0;
+    public bool IsTypesView => View == TypesView;
+
+    public bool IsComparisonView => View == ComparisonView;
+
+    /// <summary>The card has something to show: funds, type titles or compared types.</summary>
+    public bool HasRows() => Rows.Count > 0 || Types is { Count: > 0 } || Comparison is { Rows.Count: > 0 };
 }
 
 /// <summary>Builds the card from the catalog; no I/O.</summary>
@@ -176,6 +198,8 @@ public static class FundCategoryListTextComposer
 
     public static string Compose(FundCategoryListCard card)
     {
+        if (card.IsTypesView) return FundTypesTextComposer.ComposeTypes(card);
+        if (card.IsComparisonView && card.Comparison is { } comparison) return FundTypesTextComposer.ComposeComparison(comparison);
         if (card.IsAssetsView && card.Assets is { } assets) return ComposeAssets(card, assets);
         var builder = new StringBuilder();
         builder.Append("صندوق‌های ").Append(card.CategoryLabel).Append(" — ").Append(Integer(card.Total)).Append(" صندوق").Append('\n');
@@ -246,7 +270,7 @@ public static class FundCategoryListTextComposer
         return oldest == newest ? newest : $"{oldest} تا {newest}";
     }
 
-    private static string Share(decimal share)
+    internal static string Share(decimal share)
     {
         var percent = Math.Round(share * 100m, 1, MidpointRounding.AwayFromZero);
         return Digits(percent.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', '٫')) + "٪";
@@ -266,9 +290,9 @@ public static class FundCategoryListTextComposer
         return rounded > 0 ? "+" + text : rounded < 0 ? "−" + text : text;
     }
 
-    private static string Integer(int value) => Digits(value.ToString("#,##0", CultureInfo.InvariantCulture).Replace(',', '٬'));
+    internal static string Integer(int value) => Digits(value.ToString("#,##0", CultureInfo.InvariantCulture).Replace(',', '٬'));
 
-    private static string Digits(string text) =>
+    internal static string Digits(string text) =>
         string.Concat(text.Select(character => character is >= '0' and <= '9' ? (char)('۰' + character - '0') : character));
 }
 
@@ -280,6 +304,14 @@ public interface IGetFundCategoryListCardUseCase
     /// <summary>Feature 209: the list or the assets view.</summary>
     Task<FundCategoryListResult> ExecuteAsync(FundCategory category, FundCategoryView view, CancellationToken cancellationToken) =>
         ExecuteAsync(category, cancellationToken);
+
+    /// <summary>Feature 211: the type titles (one group or all).</summary>
+    Task<FundCategoryListResult> ExecuteTypesAsync(FundTypeGroup? group, CancellationToken cancellationToken) =>
+        Task.FromResult(new FundCategoryListResult(null, CatalogEmpty: false));
+
+    /// <summary>Feature 211: the sums of the given types; an empty list compares every type.</summary>
+    Task<FundCategoryListResult> ExecuteComparisonAsync(IReadOnlyList<FundCategory> categories, CancellationToken cancellationToken) =>
+        Task.FromResult(new FundCategoryListResult(null, CatalogEmpty: false));
 }
 
 public sealed record FundCategoryListResult(FundCategoryListCard? Card, bool CatalogEmpty);
@@ -295,5 +327,22 @@ public sealed class GetFundCategoryListCardUseCase(IFundCategoryCatalogReader re
         if (members.Count == 0) return new FundCategoryListResult(null, CatalogEmpty: true);
         var card = FundCategoryListCardBuilder.Build(category, members, view);
         return new FundCategoryListResult(card.HasRows() ? card : null, CatalogEmpty: false);
+    }
+
+    public async Task<FundCategoryListResult> ExecuteTypesAsync(FundTypeGroup? group, CancellationToken cancellationToken)
+    {
+        var members = await reader.ReadAsync(cancellationToken);
+        if (members.Count == 0) return new FundCategoryListResult(null, CatalogEmpty: true);
+        var card = FundTypesCardBuilder.BuildTypes(members, group);
+        return new FundCategoryListResult(card.HasRows() ? card : null, CatalogEmpty: false);
+    }
+
+    public async Task<FundCategoryListResult> ExecuteComparisonAsync(IReadOnlyList<FundCategory> categories, CancellationToken cancellationToken)
+    {
+        var members = await reader.ReadAsync(cancellationToken);
+        if (members.Count == 0) return new FundCategoryListResult(null, CatalogEmpty: true);
+        var card = FundTypesCardBuilder.BuildComparison(members, categories);
+        // A comparison with no type that has a report still answers: the card names the types without reports.
+        return new FundCategoryListResult(card.Comparison is null ? null : card, CatalogEmpty: false);
     }
 }

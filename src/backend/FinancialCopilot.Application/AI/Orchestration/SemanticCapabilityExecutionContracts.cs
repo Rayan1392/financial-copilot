@@ -360,7 +360,11 @@ public static class SemanticBillingCompletionStatus
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard greenCard } when greenCard.HasRows()
             => GreenValueBuyersBillingPolicy.AnsweredStatusFor(greenCard.BuyerKind),
-        // Feature 187 (OQ-394): a category list with a fund settles at one credit.
+        // Feature 211 (OQ-562): the fund types list is answered and free.
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
+            Payload: FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard { IsTypesView: true } }
+            => InformationalReply,
+        // Feature 187 (OQ-394): a category list with a fund settles at one credit (Feature 211: a comparison too).
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard categoryCard } when categoryCard.HasRows()
             => FundCategoryListBillingPolicy.AnsweredStatus,

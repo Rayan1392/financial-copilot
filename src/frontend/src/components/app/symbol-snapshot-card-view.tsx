@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import type { SymbolSnapshotResult } from "@/lib/chat.functions";
+import type { SymbolSnapshotRatio, SymbolSnapshotResult } from "@/lib/chat.functions";
 import { GaugeDial, LABEL_INDEX, SECTOR_COLORS } from "@/components/app/technical-overview-card";
 import { LABEL_FA, type TechnicalGauge } from "@/lib/chat/technical-overview";
 import { marketValueBillionToman } from "@/lib/chat/symbol-snapshot";
+import {
+  availableValuation,
+  distanceToAverage,
+  equilibriumLine,
+  ratioText,
+} from "@/lib/chat/symbol-valuation";
 import { formatNumber, formatPercent, toPersianDigits } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
 
@@ -156,14 +162,39 @@ function TechnicalSection({
   );
 }
 
+/** Change «card-v2»: «P/E ۵٫۹ · ۱۸٪ زیر میانگین»; nothing without the ratio. */
+function RatioLine({ label, ratio }: { label: string; ratio?: SymbolSnapshotRatio | null }) {
+  const value = ratioText(ratio);
+  if (value === null) return null;
+  const distance = distanceToAverage(ratio);
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5" data-testid={`symbol-snapshot-${label === "P/E" ? "pe" : "ps"}`}>
+      <span className="w-9 text-xs text-muted-foreground" dir="ltr">{label}</span>
+      <span className="text-sm font-semibold tabular-nums font-fanum">
+        <bdi dir="ltr">{value}</bdi>
+      </span>
+      {distance && (
+        <span
+          className={cn(
+            "text-[11px]",
+            distance.below ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400",
+          )}
+        >
+          {distance.text}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function auditLabel(isAudited?: boolean | null): string | null {
   if (isAudited === undefined || isAudited === null) return null;
   return isAudited ? "حسابرسی‌شده" : "حسابرسی‌نشده";
 }
 
 /**
- * The default answer to a message that is only a ticker: latest price, technical gauges (change «symbol-card-enrich»),
- * monthly sales and quarterly report.
+ * The default answer to a message that is only a ticker: latest price with the equilibrium range, P/E and P/S (change
+ * «card-v2»), technical gauges (change «symbol-card-enrich»), monthly sales and quarterly report.
  */
 export function SymbolSnapshotCardView({
   data,
@@ -181,6 +212,9 @@ export function SymbolSnapshotCardView({
 }) {
   const { price, monthlySales: monthly, quarterlyReport: quarterly } = data;
   const marketValue = marketValueBillionToman(price);
+  const valuation = availableValuation(data);
+  const equilibrium = equilibriumLine(data);
+  const hasRatios = ratioText(valuation?.pe) !== null || ratioText(valuation?.ps) !== null;
   const details = [data.marketName, data.groupName].filter(Boolean).join(" · ");
   const audit = auditLabel(quarterly.isAudited);
   const quarterPeriod =
@@ -215,6 +249,18 @@ export function SymbolSnapshotCardView({
             </span>
             <Change label="تغییر روزانه" value={price.dailyChangePercent} />
           </div>
+          {equilibrium && (
+            <p className="text-xs leading-5" data-testid="symbol-snapshot-equilibrium">
+              <span className="text-muted-foreground">قیمت تعادلی: </span>
+              <span className="font-semibold tabular-nums font-fanum">{equilibrium.range}</span>{" "}
+              <span className="text-[11px] text-muted-foreground">
+                ریال (میانه <bdi className="tabular-nums font-fanum">{equilibrium.midpoint}</bdi>)
+              </span>
+              {equilibrium.position && (
+                <span className="text-[11px] text-muted-foreground"> — {equilibrium.position}</span>
+              )}
+            </p>
+          )}
           {price.tradingDateJalali && (
             <p className="text-[11px] leading-5 text-muted-foreground">
               تاریخ معامله: <bdi>{toPersianDigits(price.tradingDateJalali)}</bdi>
@@ -228,6 +274,15 @@ export function SymbolSnapshotCardView({
             </p>
           )}
         </Section>
+
+        {hasRatios && (
+          <Section title="ارزش‌گذاری">
+            <div className="space-y-1" data-testid="symbol-snapshot-valuation">
+              <RatioLine label="P/E" ratio={valuation?.pe} />
+              <RatioLine label="P/S" ratio={valuation?.ps} />
+            </div>
+          </Section>
+        )}
 
         {data.technical && (
           <TechnicalSection

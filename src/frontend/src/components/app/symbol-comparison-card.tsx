@@ -9,6 +9,12 @@ import {
   type SymbolComparisonColumn,
 } from "@/lib/chat/symbol-comparison";
 import { marketValueBillionToman } from "@/lib/chat/symbol-snapshot";
+import {
+  availableValuation,
+  distanceToAverage,
+  equilibriumLine,
+  ratioText,
+} from "@/lib/chat/symbol-valuation";
 import { formatNumber, formatPercent, toPersianDigits } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
 
@@ -122,26 +128,59 @@ function TechnicalCell({ column, narrow }: { column: SymbolComparisonColumn; nar
   );
 }
 
-function PeCell({ column }: { column: SymbolComparisonColumn }) {
-  const pe = column.pe;
-  const current = pe.current ? Number(pe.current) : Number.NaN;
-  if (pe.status === "Unavailable") return <Missing>فعلاً در دسترس نیست</Missing>;
-  if (pe.status !== "Available" || !Number.isFinite(current)) return <Missing>دادهٔ P/E ثبت نشده</Missing>;
-  const distance = pe.distanceToAveragePercent ? Number(pe.distanceToAveragePercent) : Number.NaN;
+/** The P/E (stored on the column) or, since change «card-v2», the P/S from the card's valuation section. */
+function RatioCell({ column, kind }: { column: SymbolComparisonColumn; kind: "pe" | "ps" }) {
+  const ratio =
+    kind === "pe"
+      ? column.pe.status === "Available" && column.pe.current
+        ? { current: column.pe.current, distanceToAveragePercent: column.pe.distanceToAveragePercent }
+        : null
+      : (availableValuation(column.snapshot)?.ps ?? null);
+  const status = kind === "pe" ? column.pe.status : column.snapshot.valuation?.status;
+  const value = ratioText(ratio);
+  if (value === null)
+    return status === "Unavailable" ? (
+      <Missing>فعلاً در دسترس نیست</Missing>
+    ) : (
+      <Missing>{kind === "pe" ? "دادهٔ P/E ثبت نشده" : "دادهٔ P/S ثبت نشده"}</Missing>
+    );
+  const distance = distanceToAverage(ratio);
   return (
     <>
-      <Big value={formatNumber(current, { maximumFractionDigits: 2 })} />
-      {Number.isFinite(distance) && distance !== 0 && (
+      <Big value={value} />
+      {distance && (
         <span
           className={cn(
             "block text-[11px]",
-            distance < 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400",
+            distance.below ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400",
           )}
         >
-          {toPersianDigits(Math.abs(distance).toFixed(1).replace(/\.0$/, "")).replace(".", "٫")}٪{" "}
-          {distance < 0 ? "زیر میانگین" : "بالای میانگین"}
+          {distance.text}
         </span>
       )}
+    </>
+  );
+}
+
+function EquilibriumCell({ column }: { column: SymbolComparisonColumn }) {
+  const line = equilibriumLine(column.snapshot);
+  if (!line)
+    return column.snapshot.valuation?.status === "Unavailable" ? (
+      <Missing>فعلاً در دسترس نیست</Missing>
+    ) : (
+      <Missing>قیمت تعادلی ثبت نشده</Missing>
+    );
+  return (
+    <>
+      {/* Right to left, so a narrow column wraps it as «۴٬۱۰۰ تا» over «۵٬۴۰۰ ریال» in reading order. */}
+      <span className="block text-sm font-semibold tabular-nums font-fanum break-words @[560px]:text-base">
+        {line.range}
+        <span className="text-[10px] font-normal text-muted-foreground"> ریال</span>
+      </span>
+      <span className="block text-[11px] text-muted-foreground">
+        میانه <bdi className="tabular-nums font-fanum">{line.midpoint}</bdi>
+      </span>
+      {line.position && <span className="block text-[11px] text-muted-foreground">{line.position}</span>}
     </>
   );
 }
@@ -187,8 +226,9 @@ function QuarterlyCell({ column }: { column: SymbolComparisonColumn }) {
 }
 
 /**
- * Feature 212: two or three symbols side by side (price, daily technical summary, P/E, monthly sales, quarterly net
- * profit). A row no column has data for is left out.
+ * Feature 212: two or three symbols side by side (price, equilibrium range, market value, daily technical summary, P/E,
+ * P/S, monthly sales, quarterly net profit). A row no column has data for is left out. Change «card-v2» added the
+ * equilibrium row under the price and the P/S row under the P/E.
  */
 export function SymbolComparisonCard({
   data,
@@ -254,6 +294,16 @@ export function SymbolComparisonCard({
           ))}
         </Row>
 
+        {has((column) => equilibriumLine(column.snapshot) !== null) && (
+          <Row title="قیمت تعادلی" count={count} testId="comparison-equilibrium">
+            {columns.map((column) => (
+              <Cell key={column.snapshot.symbol}>
+                <EquilibriumCell column={column} />
+              </Cell>
+            ))}
+          </Row>
+        )}
+
         {has((column) => marketValueBillionToman(column.snapshot.price) !== null) && (
           <Row title="ارزش بازار" count={count} testId="comparison-market-value">
             {columns.map((column) => {
@@ -285,7 +335,17 @@ export function SymbolComparisonCard({
           <Row title="P/E" count={count} testId="comparison-pe">
             {columns.map((column) => (
               <Cell key={column.snapshot.symbol}>
-                <PeCell column={column} />
+                <RatioCell column={column} kind="pe" />
+              </Cell>
+            ))}
+          </Row>
+        )}
+
+        {has((column) => ratioText(availableValuation(column.snapshot)?.ps) !== null) && (
+          <Row title="P/S" count={count} testId="comparison-ps">
+            {columns.map((column) => (
+              <Cell key={column.snapshot.symbol}>
+                <RatioCell column={column} kind="ps" />
               </Cell>
             ))}
           </Row>

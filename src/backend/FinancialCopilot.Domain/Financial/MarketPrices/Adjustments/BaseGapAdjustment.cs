@@ -64,11 +64,15 @@ public sealed record BaseGapAdjustmentResult(
 /// (a halted share's dividend and capital increase move the base price while it does not trade), and it does not
 /// depend on the AdjPrice feed, which lacks most capital increases and every fund unit split.
 /// <list type="bullet">
+/// <item>Only plausible base prices count (<see cref="HasPlausibleBase"/>): TSETMC keeps placeholder base prices.</item>
 /// <item>Gap below 1 − <see cref="GapThreshold"/>: a boundary. A published event on that day with the same factor
 /// (within <see cref="AdjustmentBoundaryRule"/>'s tolerance) confirms it and its factor is used.</item>
-/// <item>A published event whose ex-date has a stored base price and no matching gap is not applied (reported).</item>
+/// <item>A published event the base price of its ex-date confirms is kept even below the gap threshold (small
+/// dividends); one the base price contradicts is not applied (reported).</item>
 /// <item>A published event whose ex-date has no stored base price is applied as published.</item>
-/// <item>Ratios above 1 are never applied from the chain (OQ-204).</item>
+/// <item>A raised base price (ratio above 1 + <see cref="GapThreshold"/>, at most
+/// <see cref="PriceAdjustmentEventRules.MaximumFactor"/>) is applied too (owner card 2026-12-16): it is the exchange
+/// correcting an earlier base price.</item>
 /// <item>Gaps on the newest <see cref="ProvisionalNewestDays"/> stored days are provisional.</item>
 /// </list>
 /// Raw data is never changed; this only computes.
@@ -84,6 +88,26 @@ public static class BaseGapAdjustment
 
     /// <summary>OQ-557: a factor at or below this (capital increase or unit split) also adjusts volume.</summary>
     public const decimal ShareCountFactorThreshold = 0.8m;
+
+    /// <summary>
+    /// A base price is trusted only when the day's own close and the next stored close lie within this factor of it.
+    /// TSETMC keeps placeholder base prices (1 rial on a relisting day) that no real trade is near.
+    /// </summary>
+    public const decimal PlausibleBaseSpread = 10m;
+
+    /// <summary>
+    /// The day has a base price that its own close and the next stored close are consistent with (within
+    /// <see cref="PlausibleBaseSpread"/>), so it is the exchange's real base price and not a placeholder.
+    /// </summary>
+    public static bool HasPlausibleBase(IReadOnlyList<DailyPricePoint> days, int position)
+    {
+        ArgumentNullException.ThrowIfNull(days);
+        if (days[position].PriceYesterday is not { } basePrice || basePrice <= 0)
+            return false;
+        bool Near(decimal close) => close / basePrice <= PlausibleBaseSpread && basePrice / close <= PlausibleBaseSpread;
+        return Near(days[position].ClosingPrice) &&
+               (position + 1 >= days.Count || Near(days[position + 1].ClosingPrice));
+    }
 
     public static BaseGapAdjustmentResult Resolve(
         IReadOnlyCollection<DailyPricePoint> raw,
@@ -121,11 +145,15 @@ public static class BaseGapAdjustment
         for (var position = 1; position < days.Length; position++)
         {
             var day = days[position];
-            if (day.PriceYesterday is not > 0)
+            if (!HasPlausibleBase(days, position))
                 continue;
             var previousClose = days[position - 1].ClosingPrice;
-            var ratio = day.PriceYesterday.Value / previousClose;
-            if (ratio >= 1 - GapThreshold || ratio < MinimumFactor)
+            var ratio = day.PriceYesterday!.Value / previousClose;
+            // A raised base price (owner card 2026-12-16) is the exchange correcting an earlier base price, e.g. غپینو
+            // 2026-05-20 970 then 2026-05-21 3,066; ignoring it would leave the older bars a third of their size.
+            var lowered = ratio < 1 - GapThreshold && ratio >= MinimumFactor;
+            var raised = ratio > 1 + GapThreshold && ratio <= PriceAdjustmentEventRules.MaximumFactor;
+            if (!lowered && !raised)
                 continue;
 
             var factor = PriceAdjustmentSourceRow.RoundToSignificantDigits(ratio, PriceAdjustmentSourceRow.FactorSignificantDigits);
@@ -157,18 +185,28 @@ public static class BaseGapAdjustment
             var exDay = days.FirstOrDefault(day => day.TradingDate >= item.ExDate);
             if (exDay is null)
                 continue;
-            if (exDay.PriceYesterday is > 0 && index[exDay.TradingDate] > 0)
+            var position = index[exDay.TradingDate];
+            if (position == 0 || !HasPlausibleBase(days, position))
             {
-                var previousClose = days[index[exDay.TradingDate] - 1].ClosingPrice;
-                var gap = boundaries.FirstOrDefault(boundary => boundary.ExDate == exDay.TradingDate);
-                unsupported.Add(new UnsupportedPriceAdjustment(item, gap is null
-                    ? $"Base price {exDay.PriceYesterday.Value:0.####} on {exDay.TradingDate:yyyy-MM-dd} vs previous close {previousClose:0.####}: no gap for factor {item.Factor:0.######}."
-                    : $"Base price on {exDay.TradingDate:yyyy-MM-dd} gives factor {gap.Factor:0.######}, published {item.Factor:0.######}; the base price is used."));
+                // No usable base price on that day: the chain cannot check the event, so it applies as published.
+                boundaries.Add(new AdjustmentBoundary(item.ExDate, item.Factor, AdjustmentBoundarySource.Published, null, null,
+                    item.Factor <= ShareCountFactorThreshold));
                 continue;
             }
 
-            boundaries.Add(new AdjustmentBoundary(item.ExDate, item.Factor, AdjustmentBoundarySource.Published, null, null,
-                item.Factor <= ShareCountFactorThreshold));
+            var previousClose = days[position - 1].ClosingPrice;
+            var onDay = boundaries.FirstOrDefault(boundary => boundary.ExDate == exDay.TradingDate);
+            if (onDay is null && AdjustmentBoundaryRule.Matches(previousClose * item.Factor, exDay.PriceYesterday!.Value))
+            {
+                // A gap below the derivation threshold (a small dividend) that the base price confirms exactly.
+                boundaries.Add(new AdjustmentBoundary(exDay.TradingDate, item.Factor, AdjustmentBoundarySource.Confirmed,
+                    previousClose, exDay.PriceYesterday, item.Factor <= ShareCountFactorThreshold));
+                continue;
+            }
+
+            unsupported.Add(new UnsupportedPriceAdjustment(item, onDay is null
+                ? $"Base price {exDay.PriceYesterday!.Value:0.####} on {exDay.TradingDate:yyyy-MM-dd} vs previous close {previousClose:0.####}: no gap for factor {item.Factor:0.######}."
+                : $"Base price on {exDay.TradingDate:yyyy-MM-dd} gives factor {onDay.Factor:0.######}, published {item.Factor:0.######}; the base price is used."));
         }
 
         return new BaseGapAdjustmentResult(

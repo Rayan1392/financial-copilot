@@ -42,7 +42,9 @@ OQ-491 legal check → switches. CHANGELOG lines are added in the release after 
   zero-trade days included. Base price (`PriceYesterday`) below the previous close by more than 0.5% → factor = base ÷
   previous close (fact `DerivedAdjustment` on the ex-date bar). A published event the gap confirms keeps its own factor; a
   published event the stored base price contradicts is not applied; one on a day without a stored base price is applied
-  as published. Gaps on the 2 newest days stay provisional (defect). Factors ≤ 0.8 (capital increase, unit split) also
+  as published; a published event the base price confirms is kept even below 0.5% (small dividends). A base price
+  counts only when the day's close and the next stored close are within 10× of it (TSETMC placeholders). A raised base
+  price (exchange correction) is applied too (OQ-558). Gaps on the 2 newest days stay provisional (defect). Factors ≤ 0.8 (capital increase, unit split) also
   adjust volume (OQ-557). Index bars are never adjusted.
 - Dry run, whatever the switch: coverage report sub-tab «تعدیل از قیمت دیروز» (instruments that would change, events
   by source, published events without support, days without a base price, the 100 largest changes) and

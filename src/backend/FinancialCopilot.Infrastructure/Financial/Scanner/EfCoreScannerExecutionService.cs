@@ -1,4 +1,6 @@
 using System.Text.Json;
+using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.FinancialData.GreenValueBuyers;
 using FinancialCopilot.Application.FinancialData.Providers;
 using FinancialCopilot.Application.FinancialData.Technical.Screen;
 using FinancialCopilot.Application.Scanner;
@@ -23,7 +25,8 @@ public sealed class EfCoreScannerExecutionService(
     ISalesGrowthCommonEvaluationPeriodSelector? commonPeriodSelector = null,
     TechnicalMetricSource? technicalMetrics = null,
     ScannerExpressionEvaluator? expressionEvaluator = null,
-    ScannerSignalEvaluator? signalEvaluator = null) : IScannerExecutionService
+    ScannerSignalEvaluator? signalEvaluator = null,
+    IGreenValuationSourceReader? valuationGauges = null) : IScannerExecutionService
 {
     public async Task<ScannerTableResult> ExecuteAsync(
         ScannerExecutionRequest request,
@@ -136,6 +139,8 @@ public sealed class EfCoreScannerExecutionService(
         derivedRows = LegacyCyclicalWavesDerivedMetricFilter.Apply(derivedRows);
         // Feature 199 F4: TA_* metrics come from the newest technical snapshots, never from DerivedMetrics.
         derivedRows.AddRange(await TechnicalMetricRowsAsync(allRequiredCodes, companyRows, cancellationToken));
+        // Change scanner-pe-from-gauges: P/E and P/S come from the stored valuation gauges, as in the technical screen.
+        derivedRows = await WithGaugeRatiosAsync(derivedRows, allRequiredCodes, companyRows, cancellationToken);
 
         // Latest row per (ExternalCompanyId, MetricCode) — highest PeriodEnd wins
         var latestByCompanyMetric = derivedRows
@@ -418,6 +423,7 @@ public sealed class EfCoreScannerExecutionService(
                 .ToListAsync(cancellationToken);
         // Feature 148 C1/C1-M: drop legacy and mixed CyclicalWaves-derived rows before any latest-row selection.
         derivedRows = LegacyCyclicalWavesDerivedMetricFilter.Apply(derivedRows);
+        derivedRows = await WithGaugeRatiosAsync(derivedRows, requiredOtherCodes, companyRows.ToList(), cancellationToken);
         var latestOtherMetrics = derivedRows
             .GroupBy(row => (row.ExternalCompanyId, row.MetricCode), ExternalCompanyMetricKeyComparer.Instance)
             .ToDictionary(
@@ -774,6 +780,67 @@ public sealed class EfCoreScannerExecutionService(
                 LastSynchronizedAt = now
             })
             .DistinctBy(row => (row.ExternalCompanyId, row.MetricCode))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Change scanner-pe-from-gauges (2026-12-16): the derived metrics hold no P/E rows in production, so a P/E or P/S
+    /// condition matched nothing («P/E زیر ۸ و حجم دو برابر میانگین ۲۰ روز» came back empty). When the plan needs one of
+    /// these ratios and a gauge reader is wired, the ratio rows are replaced by today's gauge value of the company's share
+    /// (matched by ISIN). A non-positive ratio (loss-making share) has no meaningful P/E and is left out, as in the
+    /// technical screen.
+    /// </summary>
+    private async Task<List<DerivedMetricRow>> WithGaugeRatiosAsync(
+        List<DerivedMetricRow> derivedRows,
+        IReadOnlyCollection<string> requiredCodes,
+        IReadOnlyList<NormalizedCompanyRow> companyRows,
+        CancellationToken cancellationToken)
+    {
+        var codes = requiredCodes.Where(code => TechnicalScreenCapabilityExecutor.GaugeRatios.ContainsKey(code)).ToList();
+        if (valuationGauges is null || codes.Count == 0 || companyRows.Count == 0)
+            return derivedRows;
+
+        var gauges = (await valuationGauges.ReadAsync(cancellationToken)).Rows
+            .Where(row => !string.IsNullOrWhiteSpace(row.Isin))
+            .GroupBy(row => row.Isin.Trim().ToUpperInvariant(), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        var companyIds = companyRows.Select(company => company.Id).ToList();
+        var externalById = companyRows.ToDictionary(company => company.Id, company => company.ExternalCompanyId);
+        var links = (await dbContext.TradingInstruments.AsNoTracking()
+                .Where(instrument => instrument.NormalizedCompanyId != null && companyIds.Contains(instrument.NormalizedCompanyId.Value))
+                .Select(instrument => new { instrument.InstrumentIsin, instrument.InstrumentCode, CompanyId = instrument.NormalizedCompanyId!.Value })
+                .ToListAsync(cancellationToken))
+            .Where(link => !string.IsNullOrWhiteSpace(link.InstrumentIsin) && gauges.ContainsKey(link.InstrumentIsin.Trim().ToUpperInvariant()))
+            .GroupBy(link => externalById[link.CompanyId], StringComparer.OrdinalIgnoreCase)
+            .Select(group => (ExternalCompanyId: group.Key,
+                Gauge: gauges[group.OrderBy(link => link.InstrumentCode).First().InstrumentIsin.Trim().ToUpperInvariant()]))
+            .ToList();
+
+        var now = timeProvider.GetUtcNow();
+        var gaugeRows = from link in links
+            from code in codes
+            let value = TechnicalScreenCapabilityExecutor.GaugeRatios[code](link.Gauge)
+            where value is > 0m
+            let observed = link.Gauge.GaugesFetchedAtUtc ?? now
+            select new DerivedMetricRow
+            {
+                Id = Guid.Empty,
+                ExternalCompanyId = link.ExternalCompanyId,
+                MetricCode = code,
+                MetricVersion = "v1",
+                CalculationPolicyVersion = "valuation-gauge",
+                PeriodType = nameof(FiscalPeriodType.LatestTradingDay),
+                PeriodStart = DateOnly.FromDateTime(observed.UtcDateTime),
+                PeriodEnd = DateOnly.FromDateTime(observed.UtcDateTime),
+                Value = value,
+                Unit = "Ratio",
+                ObservedAt = observed,
+                LastSynchronizedAt = now
+            };
+
+        return derivedRows
+            .Where(row => !TechnicalScreenCapabilityExecutor.GaugeRatios.ContainsKey(row.MetricCode))
+            .Concat(gaugeRows)
             .ToList();
     }
 

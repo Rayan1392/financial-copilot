@@ -9,7 +9,6 @@ import { InstallCard } from "@/components/mobile/install-card";
 import { QuestionHeadline } from "@/components/mobile/question-headline";
 import { QuestionCatalogSheet } from "@/components/mobile/question-catalog-sheet";
 import { SignedChange } from "@/components/mobile/signed-change";
-import { ReleaseVersionLink } from "@/components/release-notes/release-version-link";
 import { pickerWatchlistSymbols } from "@/lib/chat/question-catalog";
 import { useQuestionCatalog } from "@/lib/chat/use-question-catalog";
 import { useComposerSeed } from "@/lib/chat/use-composer-seed";
@@ -138,9 +137,6 @@ function MobileNewChat() {
             </section>
           )}
           <InstallCard />
-          <div className="mt-6 flex justify-center">
-            <ReleaseVersionLink className="text-m-cap" />
-          </div>
         </div>
       )}
       <QuestionCatalogSheet

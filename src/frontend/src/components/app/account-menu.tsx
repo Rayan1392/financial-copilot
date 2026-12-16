@@ -46,6 +46,8 @@ import {
   type HelpHubIcon,
 } from "@/lib/help-hub/entries";
 import { MESSENGERS_TITLE } from "@/lib/messengers/wording";
+import { CURRENT_RELEASE } from "@/lib/release-notes/release-history";
+import { ReleaseVersionText } from "@/components/release-notes/release-version-link";
 import { officialDisplayName } from "@/lib/profile-display-name";
 import { OWN_PROFILE_QUERY_KEY } from "@/lib/workspace/query-keys";
 import { HelpAssistantDesktopSheet } from "./help-assistant/help-assistant-entry";
@@ -297,6 +299,17 @@ export function AccountMenu({
             <LogOut className="size-4" aria-hidden="true" />
             خروج از حساب
           </DropdownMenuItem>
+          {CURRENT_RELEASE && (
+            // Feature 213: the version moved here from under the home composer, where it meant nothing to most users.
+            <DropdownMenuItem
+              asChild
+              className="mt-1 flex cursor-pointer justify-center rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground focus:bg-emerald-soft/50 focus:text-foreground"
+            >
+              <Link to="/releases" data-testid="account-menu-release">
+                <ReleaseVersionText version={CURRENT_RELEASE.version} />
+              </Link>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <HelpAssistantDesktopSheet open={assistantOpen} onOpenChange={setAssistantOpen} />

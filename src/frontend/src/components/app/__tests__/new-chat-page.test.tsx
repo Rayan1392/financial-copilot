@@ -49,9 +49,6 @@ vi.mock("@/components/app/message-list", () => ({
 }));
 vi.mock("@/components/app/chat-error-notice", () => ({ ChatErrorNotice: () => null }));
 vi.mock("@/components/app/assisted-query-dialog", () => ({ AssistedQueryDialog: () => null }));
-vi.mock("@/components/release-notes/release-version-link", () => ({
-  ReleaseVersionLink: () => <span>نسخه</span>,
-}));
 
 const { Route } = await import("@/routes/_app.chat");
 const RoutePage = (Route as unknown as { component: ComponentType }).component;
@@ -95,7 +92,8 @@ describe("the /chat page", () => {
     expect(screen.getByRole("textbox")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "موضوع‌ها" })).toBeInTheDocument();
     expect(screen.getByText(/توصیه سرمایه‌گذاری نیستند/)).toBeInTheDocument();
-    expect(screen.getByText("نسخه")).toBeInTheDocument();
+    // Feature 213: the release version moved to the account menu.
+    expect(screen.queryByText(/تاریخچهٔ نسخه‌ها/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("starter-card-grid")).not.toBeInTheDocument();
     expect(screen.queryByText("دستیار هوشمند بازار سرمایه")).not.toBeInTheDocument();
   });

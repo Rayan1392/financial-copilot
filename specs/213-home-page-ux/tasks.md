@@ -1,6 +1,6 @@
 # Tasks: Home page UI/UX pass
 
-Status: Gate A: Approved by Kamran on 2026-12-16 (OQ-576–579 as recommended) — plan proposed, Gate B not approved
+Status: Gate A: Approved by Kamran on 2026-12-16 (OQ-576–579 as recommended). Gate B: Approved by Kamran on 2026-12-16 15:24 UTC (card «تأیید پلن، شروع از بخش A»).
 
 ## Feature Folder
 
@@ -8,9 +8,9 @@ Status: Gate A: Approved by Kamran on 2026-12-16 (OQ-576–579 as recommended) �
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] This file's `Status:` line records Gate B approval by the owner.
 - [x] Depends On: none.
-- [ ] Read `user-story.md`, `design-proposal.md` and the referenced code.
+- [x] Read `user-story.md`, `design-proposal.md` and the referenced code.
 - [x] No open question blocks this spec (OQ-576–579 answered).
 
 One PR per slice to `develop`, in the order A → C → D → B (OQ-579). No release tag.
@@ -19,14 +19,14 @@ One PR per slice to `develop`, in the order A → C → D → B (OQ-579). No rel
 
 ### Slice A — frontend quick wins (PR 1)
 
-- [ ] A1 `TOPIC_ICONS`: add `technical: CandlestickChart`; test that every topic id in the catalog fixture has an icon.
-- [ ] A2 `prompt-input.tsx`: auto-grow textarea (1–6 rows), send button states, desktop hint line; keep Enter/Shift+Enter.
-- [ ] A3 Rotating placeholder hook (`use-rotating-example.ts`): catalog examples × watchlist symbols, 8 s, pause on focus/text, reduced motion off; unit tests with fake timers.
-- [ ] A4 Move `ReleaseVersionLink` from the home footer into `account-menu.tsx` (desktop + phone); remove `showVersion`.
-- [ ] A5 `context-panel.tsx`: watchlist cap 5 rows, «دیده‌بان (N)», «همهٔ N نماد ←»; title «بازار»; index type sizes.
-- [ ] A6 `credit-progress.ts` thresholds 20/10; sidebar card and `components/mobile/credit-summary.tsx` new layout with «افزایش».
-- [ ] A7 `styles.css` market tokens (light/dark) + Tailwind colors; switch `SignedChange`, `ChangePill`, breadth bars; contrast check script output in the PR.
-- [ ] A8 Screenshots light/dark 1440/1024 + phone 390; CHANGELOG Changed line.
+- [x] A1 `TOPIC_ICONS`: add `technical: CandlestickChart`; test that every topic id in the catalog fixture has an icon.
+- [x] A2 `prompt-input.tsx`: auto-grow textarea (1–6 rows), send button states, desktop hint line; keep Enter/Shift+Enter.
+- [x] A3 Rotating placeholder hook (`use-rotating-example.ts`): catalog examples × watchlist symbols, 8 s, pause on focus/text, reduced motion off; unit tests with fake timers.
+- [x] A4 Move `ReleaseVersionLink` from the home footer into `account-menu.tsx` (desktop + phone); remove `showVersion`.
+- [x] A5 `context-panel.tsx`: watchlist cap 5 rows, «دیده‌بان (N)», «همهٔ N نماد ←»; title «بازار»; index type sizes.
+- [x] A6 `credit-progress.ts` thresholds 20/10; sidebar card and `components/mobile/credit-summary.tsx` new layout with «افزایش».
+- [x] A7 `styles.css` market tokens (light/dark) + Tailwind colors; switch `SignedChange`, `ChangePill`, breadth bars; contrast check script output in the PR.
+- [x] A8 Screenshots light/dark 1440/1024 (`screens/slice-a-*.png`, rendered from the real components; phone credit card covered by tests); CHANGELOG Changed line.
 
 ### Slice C — market summary (PR 2)
 

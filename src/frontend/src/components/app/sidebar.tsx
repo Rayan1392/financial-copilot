@@ -32,8 +32,9 @@ import {
   subscribeToAuthChanges,
 } from "@/integrations/financial-copilot/auth";
 import { canAccessAdmin } from "@/integrations/financial-copilot/admin-permissions";
-import { formatNumber, relativeTime } from "@/lib/format/persian";
+import { formatNumber, formatPersianDate, relativeTime } from "@/lib/format/persian";
 import { computeCreditProgress, creditQuotaLabel, type CreditTone } from "@/lib/credit-progress";
+import { TahlilAppTopUpButton } from "@/components/app/tahlilapp-plans-link";
 
 /** Recent conversations shown in the collapsed rail's history card. */
 const RAIL_RECENT_THREADS = 5;
@@ -445,8 +446,9 @@ export function ConversationSidebar({
         {usageLoading && <p className="text-xs text-muted-foreground">در حال بارگذاری اعتبار...</p>}
         {usageError && <p className="text-xs text-rose">اعتبار در دسترس نیست.</p>}
         {usage && (
-          <div className="p-3 rounded-xl bg-background/50 ring-1 ring-hairline">
-            <div className="flex items-center justify-between gap-2 mb-2">
+          // Feature 213: the remaining credit leads; the plan allowance is context, and the bar only warns when low.
+          <div className="rounded-xl bg-background/50 p-3 ring-1 ring-hairline">
+            <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 اعتبار هوش مصنوعی
                 <button
@@ -462,32 +464,55 @@ export function ConversationSidebar({
                   />
                 </button>
               </span>
-              <span className="shrink-0 whitespace-nowrap text-[11px] text-foreground">
-                {creditSummary}
-              </span>
+              <TahlilAppTopUpButton className="shrink-0 rounded-lg border border-emerald/40 px-2.5 py-0.5 text-xs font-semibold text-emerald transition hover:bg-emerald-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40" />
             </div>
             {usage.creditQuotaMode === "Unlimited" ? (
-              usage.subscriptionExpiresAtUtc && (
-                <div className="text-[11px] text-muted-foreground">
-                  تا {new Date(usage.subscriptionExpiresAtUtc).toLocaleDateString("fa-IR")}
-                </div>
-              )
-            ) : (
-              <div
-                className="h-1 w-full bg-muted rounded-full overflow-hidden"
-                role="progressbar"
-                aria-label="اعتبار باقی‌مانده هوش مصنوعی"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={
-                  credit?.percentage != null ? Math.round(credit.percentage) : undefined
-                }
-              >
-                <div
-                  className={`h-full transition-all ${credit?.tone ? CREDIT_TONE_CLASS[credit.tone] : "bg-muted"}`}
-                  style={{ width: `${credit?.percentage ?? 0}%` }}
-                />
+              <div className="mt-1 flex items-baseline justify-between gap-2">
+                <span className="text-base font-bold">نامحدود</span>
+                {usage.subscriptionExpiresAtUtc && (
+                  <span className="text-[11px] text-muted-foreground">
+                    تا {formatPersianDate(usage.subscriptionExpiresAtUtc)}
+                  </span>
+                )}
               </div>
+            ) : (
+              <>
+                <div className="mt-1 flex items-baseline justify-between gap-2">
+                  <span className="whitespace-nowrap">
+                    <span className="text-lg font-bold tabular-nums font-fanum">
+                      {formatNumber(credit?.remaining ?? 0)}
+                    </span>{" "}
+                    <span className="text-[11px]">اعتبار مانده</span>
+                  </span>
+                  {(credit?.limit != null || usage.subscriptionExpiresAtUtc) && (
+                    <span className="truncate text-[11px] text-muted-foreground tabular-nums font-fanum">
+                      {[
+                        credit?.limit != null ? `از ${formatNumber(credit.limit)}` : null,
+                        usage.subscriptionExpiresAtUtc
+                          ? `تا ${formatPersianDate(usage.subscriptionExpiresAtUtc)}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  )}
+                </div>
+                {credit?.percentage != null && (
+                  <div
+                    className="mt-2 h-1 w-full overflow-hidden rounded-full bg-muted"
+                    role="progressbar"
+                    aria-label="اعتبار باقی‌مانده هوش مصنوعی"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(credit.percentage)}
+                  >
+                    <div
+                      className={`h-full transition-all ${credit.tone ? CREDIT_TONE_CLASS[credit.tone] : "bg-muted"}`}
+                      style={{ width: `${credit.percentage}%` }}
+                    />
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}

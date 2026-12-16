@@ -17,3 +17,23 @@ export function TahlilAppPlansLink({ className }: { className: string }) {
     </a>
   );
 }
+
+/**
+ * Feature 213: the short «افزایش» button beside the remaining credit. It opens the same TahlilApp plans page and is
+ * left out inside a messenger Mini App, where Sapio sells nothing.
+ */
+export function TahlilAppTopUpButton({ className }: { className: string }) {
+  const inMiniApp = useIsMessengerMiniApp();
+  if (inMiniApp) return null;
+  return (
+    <a
+      href={TAHLILAPP_PLANS_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={className}
+      aria-label={`افزایش اعتبار: ${TAHLILAPP_PLANS_LABEL}`}
+    >
+      افزایش
+    </a>
+  );
+}

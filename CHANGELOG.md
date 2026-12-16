@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.121.0] - 2026-12-16
+
 ### Added
 
 - اگر فقط نام دو یا سه نماد را بفرستید (مثل «بجهرم و بپیوند»)، کارت مقایسه آن‌ها را کنار هم نشان می‌دهد: قیمت، تحلیل تکنیکال روزانه، P/E نسبت به میانگین خودش، فروش ماهانه و سود خالص و EPS آخرین فصل. هر نمادِ دارای داده ۳ اعتبار مصرف می‌کند. برای بیش از سه نماد، پاسخ رایگان با پیشنهاد مقایسهٔ سه نماد اول می‌آید.
@@ -1615,7 +1617,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.120.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.121.0...develop
+[1.121.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.120.0...v1.121.0
 [1.120.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.119.0...v1.120.0
 [1.119.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.118.0...v1.119.0
 [1.118.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.117.0...v1.118.0

@@ -67,6 +67,23 @@ public sealed class ConversationRepository(ConversationDbContext dbContext) : IC
         return rows.Select(MapSummary).ToList();
     }
 
+    public async Task<IReadOnlyCollection<ConversationSummary>> ListVisibleByActorAsync(
+        Guid tenantId,
+        Guid actorId,
+        int limit,
+        Guid? includeId,
+        CancellationToken cancellationToken)
+    {
+        var rows = await dbContext.Conversations
+            .AsNoTracking()
+            .Where(c => c.TenantId == tenantId && c.ActorId == actorId && (c.IsSubstantive || c.Id == includeId))
+            .OrderByDescending(c => c.UpdatedAt)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(MapSummary).ToList();
+    }
+
     public async Task TouchAsync(
         Guid conversationId,
         DateTimeOffset updatedAt,
@@ -120,7 +137,9 @@ public sealed class ConversationRepository(ConversationDbContext dbContext) : IC
                 StartedAt = exchange.CreatedAt,
                 UpdatedAt = exchange.CreatedAt,
                 MessageCount = 0,
-                Title = exchange.Title
+                Title = exchange.Title,
+                Kind = exchange.Kind?.ToString(),
+                IsSubstantive = exchange.IsSubstantive
             };
             dbContext.Conversations.Add(row);
         }
@@ -137,6 +156,15 @@ public sealed class ConversationRepository(ConversationDbContext dbContext) : IC
                 string.Equals(row.Title, DefaultTitle, StringComparison.Ordinal))
             {
                 row.Title = exchange.Title;
+                row.Kind = exchange.Kind?.ToString();
+                row.IsSubstantive = exchange.IsSubstantive;
+            }
+            else if (!row.IsSubstantive && exchange.IsSubstantive)
+            {
+                // Feature 213: after greetings, the first real question titles the conversation and lists it.
+                row.Title = exchange.Title;
+                row.Kind = exchange.Kind?.ToString();
+                row.IsSubstantive = true;
             }
         }
 
@@ -174,7 +202,8 @@ public sealed class ConversationRepository(ConversationDbContext dbContext) : IC
             row.StartedAt,
             row.UpdatedAt,
             row.MessageCount,
-            string.IsNullOrWhiteSpace(row.Title) ? DefaultTitle : row.Title);
+            string.IsNullOrWhiteSpace(row.Title) ? DefaultTitle : row.Title,
+            Enum.TryParse<ConversationKind>(row.Kind, out var kind) ? kind : null);
 }
 
 public sealed class MessageRepository(ConversationDbContext dbContext) : IMessageRepository

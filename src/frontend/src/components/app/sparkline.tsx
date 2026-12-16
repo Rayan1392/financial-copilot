@@ -20,14 +20,14 @@ export function Sparkline({
   const min = Math.min(...points);
   const max = Math.max(...points);
   const span = max - min || 1;
-  const pad = 2;
-  const step = (width - pad * 2) / (points.length - 1);
-  // Oldest on the left like every price chart, also in RTL.
-  const coordinates = points.map((value, index) => {
-    const x = pad + index * step;
-    const y = pad + (1 - (value - min) / span) * (height - pad * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
+  // As in the approved mockup: the line spans the full width, with a soft area under it and a dot on today.
+  const inset = 3;
+  const xs = points.map((_, index) => (index / (points.length - 1)) * width);
+  const ys = points.map((value) => height - inset - ((value - min) / span) * (height - inset * 2));
+  const line = xs
+    .map((x, index) => `${index === 0 ? "M" : "L"}${x.toFixed(1)},${ys[index].toFixed(1)}`)
+    .join(" ");
+  const area = `${line} L${width},${height} L0,${height} Z`;
   const rising = points[points.length - 1] >= points[0];
   return (
     <svg
@@ -40,20 +40,21 @@ export function Sparkline({
       style={{ direction: "ltr" }}
       className={cn("shrink-0", rising ? "text-market-up" : "text-market-down", className)}
     >
-      <polyline
-        points={coordinates.join(" ")}
+      <path
+        data-part="area"
+        d={area}
+        className={rising ? "fill-market-up-soft" : "fill-market-down-soft"}
+      />
+      <path
+        data-part="line"
+        d={line}
         fill="none"
         stroke="currentColor"
-        strokeWidth={1.5}
+        strokeWidth={1.6}
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-      <circle
-        cx={coordinates[coordinates.length - 1].split(",")[0]}
-        cy={coordinates[coordinates.length - 1].split(",")[1]}
-        r={2}
-        fill="currentColor"
-      />
+      <circle cx={xs[xs.length - 1]} cy={ys[ys.length - 1]} r={2.5} fill="currentColor" />
     </svg>
   );
 }

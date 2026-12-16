@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   Trash2,
@@ -10,7 +10,12 @@ import {
   Wallet,
   ChevronLeft,
   ChevronRight,
+  Search,
+  X,
 } from "lucide-react";
+import { conversationKindIcon } from "@/lib/chat/conversation-kind-icons";
+import { matchesPersianSearch } from "@/lib/format/persian-search";
+import { groupConversationsByRecency } from "@/lib/workspace/conversation-groups";
 import { SapioMark } from "@/components/app/sapio-mark";
 import { RailHoverCard } from "@/components/app/rail-hover-card";
 import { AccountMenu } from "@/components/app/account-menu";
@@ -38,6 +43,8 @@ import { TahlilAppTopUpButton } from "@/components/app/tahlilapp-plans-link";
 
 /** Recent conversations shown in the collapsed rail's history card. */
 const RAIL_RECENT_THREADS = 5;
+/** Conversations loaded for the desktop list (Feature 213); search filters these. */
+const SIDEBAR_THREADS = 50;
 
 const CREDIT_TONE_CLASS: Record<CreditTone, string> = {
   healthy: "bg-emerald",
@@ -57,7 +64,30 @@ export function ConversationSidebar({
   const params = useParams({ strict: false });
   const activeId = (params as { threadId?: string }).threadId;
   const create = useServerFn(createThread);
-  const { data: threads = [] } = useConversations();
+  // Greeting-only conversations are hidden by the API, except the one that is open (Feature 213).
+  const { data: threads = [] } = useConversations({ limit: SIDEBAR_THREADS, includeId: activeId });
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const groups = useMemo(
+    () =>
+      groupConversationsByRecency(
+        threads.filter((thread) => matchesPersianSearch(thread.title, query)),
+        new Date(),
+      ),
+    [threads, query],
+  );
+  // Ctrl K / ⌘K focuses the conversation search while the list is open.
+  useEffect(() => {
+    if (collapsed) return;
+    function onKey(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [collapsed]);
   const {
     data: usage,
     isLoading: usageLoading,
@@ -364,41 +394,101 @@ export function ConversationSidebar({
           <Plus className="size-4" />
         </button>
         <div className="flex min-h-0 flex-1 flex-col">
-          <p className="text-[10px] font-semibold text-muted-foreground px-2 mb-3">گفتگوهای اخیر</p>
-          <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 scrollbar-thin">
+          <div className="mb-3 flex items-center gap-2 rounded-lg bg-background/60 px-2.5 ring-1 ring-hairline focus-within:ring-2 focus-within:ring-emerald/40">
+            <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setQuery("");
+              }}
+              placeholder="جست‌وجو در گفتگوها"
+              aria-label="جست‌وجو در گفتگوها"
+              aria-keyshortcuts="Control+K"
+              className="h-8 min-w-0 flex-1 bg-transparent text-xs placeholder:text-muted-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40"
+                aria-label="پاک کردن جست‌وجو"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : (
+              <kbd
+                aria-hidden="true"
+                className="shrink-0 rounded border border-hairline px-1 text-[10px] leading-4 text-muted-foreground"
+                dir="ltr"
+              >
+                Ctrl K
+              </kbd>
+            )}
+          </div>
+          <nav
+            aria-label="گفتگوهای اخیر"
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1 scrollbar-thin"
+          >
             {threads.length === 0 && (
               <p className="text-xs text-muted-foreground px-3 py-2">گفتگویی نیست.</p>
             )}
-            {threads.map((thread) => (
-              <div key={thread.id} className="group relative">
-                <Link
-                  to="/c/$threadId"
-                  params={{ threadId: thread.id }}
-                  className={`flex items-center gap-3 px-3 py-2 rounded-md transition ${
-                    activeId === thread.id
-                      ? "bg-white/5 text-foreground"
-                      : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
-                  }`}
+            {threads.length > 0 && groups.length === 0 && (
+              <p role="status" className="text-xs text-muted-foreground px-3 py-2">
+                گفتگویی با این عنوان پیدا نشد.
+              </p>
+            )}
+            {groups.map(({ group, label, threads: items }) => (
+              <section key={group} aria-labelledby={`sidebar-group-${group}`}>
+                <h3
+                  id={`sidebar-group-${group}`}
+                  className="mb-1 px-2 text-[10px] font-semibold text-muted-foreground"
                 >
-                  <div
-                    className={`size-1.5 rounded-full ${activeId === thread.id ? "bg-emerald" : "bg-muted-foreground/40"}`}
-                  />
-                  <span className="text-sm truncate flex-1">{thread.title}</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    removeChat.reset();
-                    setConfirmDelete(thread);
-                  }}
-                  className="absolute left-1.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 hover:text-destructive"
-                  aria-label={`حذف گفتگو: ${thread.title}`}
-                  title="حذف گفتگو"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </div>
+                  {label}
+                </h3>
+                <div className="space-y-0.5">
+                  {items.map((thread) => {
+                    const KindIcon = conversationKindIcon(thread.kind);
+                    const active = activeId === thread.id;
+                    return (
+                      <div key={thread.id} className="group relative">
+                        <Link
+                          to="/c/$threadId"
+                          params={{ threadId: thread.id }}
+                          aria-current={active ? "page" : undefined}
+                          className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 transition ${
+                            active
+                              ? "bg-white/5 text-foreground"
+                              : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
+                          }`}
+                        >
+                          <KindIcon
+                            data-testid="conversation-kind-icon"
+                            aria-hidden="true"
+                            className={`size-3.5 shrink-0 ${active ? "text-emerald" : "text-muted-foreground/70"}`}
+                          />
+                          <span className="flex-1 truncate text-sm">{thread.title}</span>
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.preventDefault();
+                            removeChat.reset();
+                            setConfirmDelete(thread);
+                          }}
+                          className="absolute left-1.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 hover:text-destructive"
+                          aria-label={`حذف گفتگو: ${thread.title}`}
+                          title="حذف گفتگو"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
             ))}
           </nav>
         </div>
@@ -493,7 +583,7 @@ export function ConversationSidebar({
                           : null,
                       ]
                         .filter(Boolean)
-                        .join(" · ")}
+                        .join("، ")}
                     </span>
                   )}
                 </div>

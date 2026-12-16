@@ -436,7 +436,9 @@ export function ContextPanel({
                   <div
                     className={`mt-1 font-semibold text-foreground tabular-nums font-fanum ${position === 0 ? "text-lg" : "text-base"}`}
                   >
-                    {index.value == null ? "-" : formatNumber(index.value)}
+                    {index.value == null
+                      ? "-"
+                      : formatNumber(index.value, { maximumFractionDigits: 0 })}
                   </div>
                   <IndexChangeLine index={index} className="mt-0.5 text-xs" />
                 </div>

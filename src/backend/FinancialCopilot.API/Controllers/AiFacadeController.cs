@@ -315,6 +315,7 @@ public sealed class AiFacadeController(
     [HttpGet("conversations")]
     public async Task<ActionResult<IReadOnlyCollection<ConversationSummaryResponse>>> Conversations(
         [FromQuery] int limit = 20,
+        [FromQuery] Guid? includeId = null,
         CancellationToken cancellationToken = default)
     {
         if (limit is < 1 or > 100)
@@ -324,10 +325,12 @@ public sealed class AiFacadeController(
         }
 
         var actor = actorContext.Actor;
-        var conversations = await conversationRepository.ListByActorAsync(
+        // Feature 213: greeting-only conversations are hidden, except the open one named by includeId.
+        var conversations = await conversationRepository.ListVisibleByActorAsync(
             actor.TenantId,
             actor.ActorId,
             limit,
+            includeId,
             cancellationToken);
 
         return Ok(conversations.Select(MapConversationSummary).ToList());

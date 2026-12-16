@@ -65,9 +65,11 @@ Slice D notes (deviations, recorded at implementation):
 
 ### Slice B — headline and «تازه» (PR 4)
 
-- [ ] B1 `AskableQuestionCatalog.IsNew`: 14 days, max 2 topics by newest question; unit tests with fixed dates; update F183 docs/OQ-349 note.
-- [ ] B2 `QUESTION_HEADLINE` → new text; «همهٔ پرسش‌ها» link opens the catalog (focus/Escape tests kept); summary «۱۴ روز اخیر»; phone headline text.
-- [ ] B3 Check Telegram/Bale question menus still render with the new flag; screenshots; CHANGELOG line.
+- [x] B1 `AskableQuestionCatalog.IsNew`: 14 days, max 2 topics by newest question; unit tests with fixed dates; update F183 docs/OQ-349 note.
+- [x] B2 `QUESTION_HEADLINE` → new text; «همهٔ پرسش‌ها» link opens the catalog (focus/Escape tests kept); summary «۱۴ روز اخیر»; phone headline text.
+- [x] B3 Check Telegram/Bale question menus still render with the new flag; screenshots; CHANGELOG line.
+
+Slice B notes: the old headline wording stays in the F121 capability phrases, so typing it still answers with the question list. Telegram/Bale menus read the same catalog view (their tests pass with the new flag).
 
 ## Tests
 

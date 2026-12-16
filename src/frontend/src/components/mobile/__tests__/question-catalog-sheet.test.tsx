@@ -102,7 +102,7 @@ describe("the catalog sheet on the phone", () => {
 
     expect(screen.getByRole("dialog", { name: TITLE })).toBeInTheDocument();
     expect(screen.getByTestId("sheet-description")).toHaveTextContent(
-      "۷ پرسش در ۴ موضوع، ۲ پرسش تازه در ۳۰ روز اخیر",
+      "۷ پرسش در ۴ موضوع، ۲ پرسش تازه در ۱۴ روز اخیر",
     );
     expect(
       within(screen.getByRole("navigation", { name: "پرش به موضوع" }))
@@ -210,10 +210,10 @@ describe("the headline block of the phone home page", () => {
     render(<QuestionHeadline catalog={catalogFixture} onOpen={onOpen} />);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "الان به چه پرسش‌هایی پاسخ می‌دهم؟" }),
+      screen.getByRole("heading", { level: 1, name: "دربارهٔ هر سهم، صندوق یا کل بازار بپرس" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("question-catalog-summary")).toHaveTextContent(
-      "۷ پرسش در ۴ موضوع۲ پرسش تازه در ۳۰ روز اخیر",
+      "۷ پرسش در ۴ موضوع۲ پرسش تازه در ۱۴ روز اخیر",
     );
     fireEvent.click(screen.getByRole("button", { name: "دیدن پرسش‌ها" }));
     expect(onOpen).toHaveBeenCalledTimes(1);

@@ -64,7 +64,8 @@ function Page() {
   );
 }
 
-const HEADLINE = "الان به چه پرسش‌هایی پاسخ می‌دهم؟";
+// Feature 213: «همهٔ پرسش‌ها» under the headline opens the catalog.
+const HEADLINE = "همهٔ پرسش‌ها";
 
 beforeAll(() => {
   // cmdk measures its list and scrolls the highlighted row into view; jsdom has neither.

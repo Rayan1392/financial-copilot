@@ -113,13 +113,16 @@ internal sealed class MessagePersistenceFunction(
                 EntityCandidates: request.SemanticFrame?.EntityCandidates?.ToArray(),
                 TypedEntityMention: request.SemanticFrame?.TypedEntityMention));
 
+        var label = ConversationTitle.For(
+            request.OriginalUserMessage ?? request.Message, intent, outcomeReasonCode, guidanceSubject.Symbol);
+
         var persisted = await repository.PersistExchangeAsync(
             new ConversationExchange(
                 conversationId,
                 request.TenantId,
                 request.ActorId,
                 timeProvider.GetUtcNow(),
-                BuildConversationTitle(request.OriginalUserMessage ?? request.Message),
+                label.Title,
                 request.OriginalUserMessage ?? request.Message,
                 assistantContent,
                 planJson,
@@ -184,19 +187,12 @@ internal sealed class MessagePersistenceFunction(
                     ImeProductPriceCard: imeProductPriceCard,
                     TechnicalOverviewCard: technicalOverviewCard,
                     TechnicalScreenCard: technicalScreenCard,
-                    TechnicalRadarCard: technicalRadarCard)),
+                    TechnicalRadarCard: technicalRadarCard),
+                Kind: label.Kind,
+                IsSubstantive: label.IsSubstantive),
             createConversation,
             cancellationToken);
         return persisted with { SuggestedActions = suggestions };
-    }
-
-    private static string BuildConversationTitle(string message)
-    {
-        const int maxLength = 80;
-        var normalized = string.Join(' ', message.Split(
-            [' ', '\t', '\r', '\n'],
-            StringSplitOptions.RemoveEmptyEntries));
-        return normalized.Length <= maxLength ? normalized : normalized[..maxLength];
     }
 
     private string BuildAssistantContent(

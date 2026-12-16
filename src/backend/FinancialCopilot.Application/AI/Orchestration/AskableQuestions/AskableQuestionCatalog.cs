@@ -72,13 +72,16 @@ public sealed class AskableQuestionCatalog : IAskableQuestionCatalog
     public AskableQuestionCatalogView Read()
     {
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().ToOffset(TehranOffset).DateTime);
+        var newTopics = NewTopics(today);
         var listed = topics
             .Select(topic => new AskableTopicView(
                 topic,
                 false,
                 questions
                     .Where(question => question.TopicId == topic.Id && IsListed(question))
-                    .Select(question => new AskableQuestionView(question, IsNew(question, today)))
+                    .Select(question => new AskableQuestionView(
+                        question,
+                        newTopics.Contains(topic.Id) && IsNew(question, today)))
                     .ToArray()))
             .Where(topic => topic.Questions.Count > 0)
             .Select(topic => topic with { IsNew = topic.Questions.Any(question => question.IsNew) })
@@ -88,6 +91,25 @@ public sealed class AskableQuestionCatalog : IAskableQuestionCatalog
             .ToArray();
         return new AskableQuestionCatalogView(listed);
     }
+
+    /// <summary>
+    /// Feature 213 FR-10: the topics marked «تازه», at most <see cref="AskableQuestionRules.MaxNewTopics"/>, by their
+    /// newest listed question (ties by catalog order). Questions of the other topics are not new either.
+    /// </summary>
+    private HashSet<string> NewTopics(DateOnly today) =>
+        topics
+            .Select(topic => (
+                Topic: topic,
+                Newest: questions
+                    .Where(question => question.TopicId == topic.Id && IsNew(question, today) && IsListed(question))
+                    .Select(question => question.AddedOn)
+                    .Max()))
+            .Where(item => item.Newest is not null)
+            .OrderByDescending(item => item.Newest)
+            .ThenBy(item => item.Topic.Order)
+            .Take(AskableQuestionRules.MaxNewTopics)
+            .Select(item => item.Topic.Id)
+            .ToHashSet(StringComparer.Ordinal);
 
     private bool IsListed(AskableQuestion question)
     {

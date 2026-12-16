@@ -2,6 +2,7 @@ using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.FinancialData.MarketViews;
 using FinancialCopilot.Application.FinancialData.Providers;
 using FinancialCopilot.Billing.Contracts;
+using FinancialCopilot.Domain.Financial.MarketCalendar;
 using FinancialCopilot.Domain.Financial.ValueObjects;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Providers.StockMarketDb;
@@ -234,6 +235,7 @@ public sealed class MarketSummaryService(
                 instrument.ExternalInstrumentId,
                 instrument.InstrumentCode,
                 instrument.Symbol,
+                snapshot.TradingDate,
                 snapshot.Value,
                 snapshot.ChangePercent,
                 snapshot.ObservedAt,
@@ -259,13 +261,24 @@ public sealed class MarketSummaryService(
                         .FirstOrDefault()
                     : null;
             if (snapshot is null) continue;
+            // Feature 213: the last sessions for the sparkline, one value per session (its newest observation).
+            var history = latestIndexSnapshots
+                .Where(row => row.ExternalInstrumentId == snapshot.ExternalInstrumentId && row.Value is not null)
+                .GroupBy(row => row.TradingDate)
+                .OrderByDescending(group => group.Key)
+                .Take(IndexHistorySessions)
+                .Select(group => group.OrderByDescending(row => row.ObservedAt).First().Value!.Value)
+                .Reverse()
+                .ToArray();
             indices.Add(new MarketIndexObservation(
                 snapshot.Symbol,
                 named.PersianName,
                 snapshot.Value,
                 snapshot.ChangePercent,
                 snapshot.ObservedAt,
-                snapshot.SourceKind));
+                snapshot.SourceKind,
+                ChangeValue: PointsSincePreviousSession(snapshot.Value, snapshot.ChangePercent),
+                History: history.Length >= 2 ? history : null));
         }
         // Top gainers and losers come only from listed operating companies (the NoavaranEligibleCompanies
         // universe), never from options, futures, funds, bonds or other instruments in the quote feed.
@@ -299,6 +312,13 @@ public sealed class MarketSummaryService(
         var tradedBeforeSession = await InstrumentsTradedBeforeLatestSessionAsync(latestQuotes
             .Select(row => (row.quote.TradingInstrumentId, row.quote.TradingDate))
             .ToArray(), cancellationToken);
+        var latestSession = latestQuotes.Length == 0 ? (DateOnly?)null : latestQuotes.Max(row => row.quote.TradingDate);
+        var sessionQuotes = latestQuotes.Where(row => row.quote.TradingDate == latestSession).ToArray();
+        var (tradeValues, activity) = await TradeActivityAsync(
+            latestSession,
+            latestQuotes.Select(row => row.quote.TradingInstrumentId).Distinct().ToList(),
+            sessionQuotes.Select(row => row.quote.PriceChangePercentage).ToArray(),
+            cancellationToken);
         var candidates = latestQuotes
             .Select(row => new MarketMoverCandidate(
                 new MarketMover(
@@ -308,7 +328,11 @@ public sealed class MarketSummaryService(
                     row.quote.PriceChangePercentage,
                     row.quote.AsOf,
                     row.quote.AsOf < staleBefore,
-                    row.quote.TradingDate == default ? null : row.quote.TradingDate),
+                    row.quote.TradingDate == default ? null : row.quote.TradingDate,
+                    row.quote.TradingDate == latestSession &&
+                    tradeValues.TryGetValue(row.quote.TradingInstrumentId, out var tradeValue)
+                        ? tradeValue
+                        : null),
                 row.quote.TradingDate,
                 tradedBeforeSession.Contains(row.quote.TradingInstrumentId)))
             .ToArray();
@@ -323,9 +347,114 @@ public sealed class MarketSummaryService(
             timestamps.Length == 0 ? null : timestamps.Max(),
             RealMoneyFlow: null,
             TrendingIndustries: null,
-            Insight: null);
+            Insight: null)
+        {
+            Session = ResolveSession(
+                latestQuotes.Length == 0 ? null : latestQuotes.Max(row => row.quote.AsOf),
+                latestSession,
+                staleBefore),
+            Activity = activity,
+            TopByValue = movers.ByValue,
+            GainersAtLimit = movers.GainersAtLimit,
+            LosersAtLimit = movers.LosersAtLimit,
+        };
         await cache.SetSummaryAsync(summary, cancellationToken);
         return summary;
+    }
+
+    /// <summary>Sessions in an index sparkline (Feature 213).</summary>
+    private const int IndexHistorySessions = 20;
+
+    /// <summary>Earlier sessions averaged for the value-traded comparison (Feature 213).</summary>
+    private const int TradeValueAverageSessions = 20;
+
+    /// <summary>Calendar days read for 20 earlier sessions (about 5 trading days a week, plus holidays).</summary>
+    private const int TradeValueLookbackDays = 45;
+
+    /// <summary>
+    /// A feed that has not delivered the first quote of the day this long after the open is behind, not a holiday
+    /// (Feature 213); after it, a trading day without any quote of the day is a holiday the clock does not know.
+    /// </summary>
+    private static readonly TimeSpan OpeningGrace = TimeSpan.FromMinutes(60);
+
+    /// <summary>The index points since the previous session, from the value and its percent change.</summary>
+    internal static decimal? PointsSincePreviousSession(decimal? value, decimal? changePercent) =>
+        value is { } current && changePercent is { } percent && percent != -100m
+            ? Math.Round(current * percent / (100m + percent), 1)
+            : null;
+
+    internal MarketSummarySession ResolveSession(
+        DateTimeOffset? lastDataAt,
+        DateOnly? lastTradingDate,
+        DateTimeOffset staleBefore)
+    {
+        var now = timeProvider.GetUtcNow();
+        var today = TehranMarketHours.TehranDate(now);
+        var phase = TehranMarketSession.PhaseAt(now);
+        var tradedToday = lastTradingDate == today;
+        var lagging = false;
+        if (!tradedToday && phase is not (MarketSessionPhase.PreOpen or MarketSessionPhase.Holiday))
+        {
+            var opensAt = TehranMarketHours.On(today).Open.ToTimeSpan();
+            var sinceOpen = TehranMarketHours.TehranTime(now).ToTimeSpan() - opensAt;
+            if (phase == MarketSessionPhase.Open && sinceOpen < OpeningGrace)
+                lagging = true;
+            else
+                phase = TehranMarketSession.WithoutTradesToday(phase);
+        }
+
+        if (phase == MarketSessionPhase.Open && lastDataAt is { } at && at < staleBefore)
+            lagging = true;
+
+        return new MarketSummarySession(
+            phase switch
+            {
+                MarketSessionPhase.PreOpen => MarketSummarySessionState.PreOpen,
+                MarketSessionPhase.Open => MarketSummarySessionState.Open,
+                MarketSessionPhase.AfterClose => MarketSummarySessionState.AfterClose,
+                MarketSessionPhase.Closed => MarketSummarySessionState.Closed,
+                _ => MarketSummarySessionState.Holiday,
+            },
+            lastDataAt,
+            lastTradingDate,
+            lagging);
+    }
+
+    /// <summary>
+    /// Feature 213: value traded per company in the latest session, and the universe's value traded with breadth. The
+    /// session is the latest one that has stored daily trades, so a feed that stores trades only after the close still
+    /// shows the last complete session with its date. One query on the (TradingInstrumentId, TradingDate) index; a day
+    /// stored by two providers counts once (its larger value), so the sums do not double.
+    /// </summary>
+    private async Task<(IReadOnlyDictionary<Guid, decimal> PerInstrument, MarketSummaryActivity? Activity)>
+        TradeActivityAsync(
+            DateOnly? latestSession,
+            List<Guid> instrumentIds,
+            IReadOnlyCollection<decimal> sessionChanges,
+            CancellationToken cancellationToken)
+    {
+        if (latestSession is not { } session || instrumentIds.Count == 0)
+            return (new Dictionary<Guid, decimal>(), null);
+
+        var from = session.AddDays(-TradeValueLookbackDays);
+        var days = await dbContext.DailyInstrumentTrades.AsNoTracking()
+            .Where(trade => instrumentIds.Contains(trade.TradingInstrumentId) &&
+                trade.TradingDate >= from &&
+                trade.TradingDate <= session &&
+                trade.TotalCapital > 0)
+            .GroupBy(trade => new { trade.TradingInstrumentId, trade.TradingDate })
+            .Select(group => new
+            {
+                group.Key.TradingInstrumentId,
+                group.Key.TradingDate,
+                Value = group.Max(trade => trade.TotalCapital)
+            })
+            .ToListAsync(cancellationToken);
+        return MarketTradeActivity.From(
+            session,
+            days.Select(day => new MarketTradeDay(day.TradingInstrumentId, day.TradingDate, day.Value)).ToArray(),
+            sessionChanges,
+            TradeValueAverageSessions);
     }
 
     /// <summary>

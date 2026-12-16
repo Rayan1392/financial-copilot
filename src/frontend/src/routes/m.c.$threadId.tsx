@@ -48,7 +48,7 @@ function ConversationScreen({ threadId }: { threadId: string }) {
   const router = useRouter();
   const online = useOnlineStatus();
   const thread = useChatThread(threadId, { reconcileOnFailure: true });
-  const conversations = useConversations({ limit: 100, freshness: true });
+  const conversations = useConversations({ limit: 100, includeId: threadId, freshness: true });
   const title = conversations.data?.find((item) => item.id === threadId)?.title || "گفتگو";
   const mainRef = useRef<HTMLElement>(null);
   const [draft, setDraft] = useState("");

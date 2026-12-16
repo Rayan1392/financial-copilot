@@ -26,10 +26,10 @@ const followed = (symbol: string, followedAtUtc: string) => ({ symbol, followedA
 
 // Feature 183: the catalog comes from the API; the frontend only fills and describes its questions.
 describe("catalog summary", () => {
-  it("names the size in Persian digits and the new questions of the last 30 days", () => {
+  it("names the size in Persian digits and the new questions of the last 14 days", () => {
     expect(catalogSummary(catalogFixture)).toEqual({
       size: "۷ پرسش در ۴ موضوع",
-      fresh: "۲ پرسش تازه در ۳۰ روز اخیر",
+      fresh: "۲ پرسش تازه در ۱۴ روز اخیر",
     });
   });
 

@@ -5,8 +5,6 @@ namespace FinancialCopilot.Infrastructure.Financial.MarketViews;
 
 internal static class MarketPulseCalculator
 {
-    private static readonly TimeSpan IranOffset = TimeSpan.FromHours(3.5);
-
     internal sealed record Session(
         DateOnly TradingDate,
         MarketPulseSessionState State,
@@ -26,29 +24,23 @@ internal static class MarketPulseCalculator
 
     internal static Session ResolveSession(DateTimeOffset utcNow, int cadenceMinutes)
     {
-        var iranNow = utcNow.ToOffset(IranOffset);
-        var date = DateOnly.FromDateTime(iranNow.DateTime);
-        var time = TimeOnly.FromDateTime(iranNow.DateTime);
-        var day = iranNow.DayOfWeek;
-        if (day is DayOfWeek.Thursday or DayOfWeek.Friday)
-            return new Session(date, MarketPulseSessionState.Holiday, "holiday");
-
-        // Feature 207: the close is 12:30 until 1405/10/07 and 13:00 from 1405/10/08.
-        var hours = TehranMarketHours.On(date);
-        if (time < hours.Open)
-            return new Session(date, MarketPulseSessionState.PreOpen, "pre-open");
-
-        if (time <= hours.Close)
+        // Feature 213: the phase comes from the shared TehranMarketSession; only the cadence slot is Pulse's own.
+        var date = TehranMarketHours.TehranDate(utcNow);
+        return TehranMarketSession.PhaseAt(utcNow) switch
         {
-            var minutes = Math.Max(0, (int)(time.ToTimeSpan() - hours.Open.ToTimeSpan()).TotalMinutes);
-            var slot = minutes / Math.Max(1, cadenceMinutes);
-            return new Session(date, MarketPulseSessionState.Open, $"open-{slot:D3}");
-        }
+            MarketSessionPhase.Holiday => new Session(date, MarketPulseSessionState.Holiday, "holiday"),
+            MarketSessionPhase.PreOpen => new Session(date, MarketPulseSessionState.PreOpen, "pre-open"),
+            MarketSessionPhase.Open => new Session(date, MarketPulseSessionState.Open, OpenSlot(utcNow, date, cadenceMinutes)),
+            MarketSessionPhase.AfterClose => new Session(date, MarketPulseSessionState.Intermission, "post-close-settlement"),
+            _ => new Session(date, MarketPulseSessionState.Closed, "final"),
+        };
+    }
 
-        var finalCutoff = day == DayOfWeek.Wednesday ? new TimeOnly(20, 0) : new TimeOnly(17, 0);
-        return time < finalCutoff
-            ? new Session(date, MarketPulseSessionState.Intermission, "post-close-settlement")
-            : new Session(date, MarketPulseSessionState.Closed, "final");
+    private static string OpenSlot(DateTimeOffset utcNow, DateOnly date, int cadenceMinutes)
+    {
+        var time = TehranMarketHours.TehranTime(utcNow);
+        var minutes = Math.Max(0, (int)(time.ToTimeSpan() - TehranMarketHours.On(date).Open.ToTimeSpan()).TotalMinutes);
+        return $"open-{minutes / Math.Max(1, cadenceMinutes):D3}";
     }
 
     internal static MarketPulseBreadth CalculateBreadth(

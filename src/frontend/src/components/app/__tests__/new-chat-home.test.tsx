@@ -11,7 +11,8 @@ import {
 } from "@/lib/chat/__tests__/question-catalog-fixture";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
 
-const HEADLINE = "الان به چه پرسش‌هایی پاسخ می‌دهم؟";
+const HEADLINE = "دربارهٔ هر سهم، صندوق یا کل بازار بپرس";
+const OPEN_CATALOG = "همهٔ پرسش‌ها";
 const TITLE = "پرسش‌هایی که الان پاسخ می‌دهم";
 
 function Composer() {
@@ -45,7 +46,8 @@ function renderHome(
   return { onSelect, onRetry };
 }
 
-const headline = () => screen.getByRole("button", { name: HEADLINE });
+// Feature 213: the headline is text; «همهٔ پرسش‌ها» under it opens the catalog.
+const headline = () => screen.getByRole("button", { name: OPEN_CATALOG });
 const rows = () =>
   screen
     .queryAllByTestId("question-topic")
@@ -56,9 +58,10 @@ describe("the empty new-chat page", () => {
   it("shows the headline, the size of the catalog, the composer and one chip per topic", () => {
     renderHome();
 
+    expect(screen.getByRole("heading", { level: 1, name: HEADLINE })).toBeInTheDocument();
     expect(headline()).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByTestId("question-catalog-summary")).toHaveTextContent(
-      "۷ پرسش در ۴ موضوع۲ پرسش تازه در ۳۰ روز اخیر",
+      "۷ پرسش در ۴ موضوع۲ پرسش تازه در ۱۴ روز اخیر",
     );
     expect(screen.getByRole("textbox", { name: "پرسش شما" })).toBeInTheDocument();
     const chips = within(screen.getByRole("navigation", { name: "موضوع‌ها" })).getAllByRole(

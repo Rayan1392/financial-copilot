@@ -41,8 +41,13 @@ export interface QuestionCatalog {
   topics: CatalogTopic[];
 }
 
-/** The headline of the new-chat pages, and the title of the opened catalog. */
-export const QUESTION_HEADLINE = "الان به چه پرسش‌هایی پاسخ می‌دهم؟";
+/**
+ * The headline of the new-chat pages (Feature 213, OQ-576): an invitation that names what can be asked about, rather
+ * than a question about Sapio itself. The catalog opens from «همهٔ پرسش‌ها» under it.
+ */
+export const QUESTION_HEADLINE = "دربارهٔ هر سهم، صندوق یا کل بازار بپرس";
+/** The control under the headline that opens the catalog. */
+export const ALL_QUESTIONS_LABEL = "همهٔ پرسش‌ها";
 export const QUESTION_CATALOG_TITLE = "پرسش‌هایی که الان پاسخ می‌دهم";
 
 /** The word shown in a row's slot. */
@@ -59,13 +64,13 @@ function persianCount(value: number): string {
   return String(value).replace(/\d/g, (digit) => PERSIAN_DIGITS[Number(digit)]);
 }
 
-/** «۱۸ پرسش در ۵ موضوع», and «۴ پرسش تازه در ۳۰ روز اخیر» while something is new (OQ-349). */
+/** «۱۸ پرسش در ۵ موضوع», and «۴ پرسش تازه در ۱۴ روز اخیر» while something is new (Feature 213, OQ-577). */
 export function catalogSummary(catalog: QuestionCatalog): { size: string; fresh: string | null } {
   return {
     size: `${persianCount(catalog.questionCount)} پرسش در ${persianCount(catalog.topicCount)} موضوع`,
     fresh:
       catalog.newQuestionCount > 0
-        ? `${persianCount(catalog.newQuestionCount)} پرسش تازه در ۳۰ روز اخیر`
+        ? `${persianCount(catalog.newQuestionCount)} پرسش تازه در ۱۴ روز اخیر`
         : null,
   };
 }
@@ -142,6 +147,7 @@ const TOPIC_TONES: Record<string, QuestionTopicTone> = {
   "production-sales": "emerald",
   options: "valuation",
   hedge: "gold",
+  technical: "valuation",
 };
 
 /** A topic the frontend does not know yet (added on the server later) gets the neutral tone. */

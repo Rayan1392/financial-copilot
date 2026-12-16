@@ -13,9 +13,17 @@ export function ReleaseVersionLink({ className }: { className?: string }) {
         className,
       )}
     >
-      {/* Real spaces, not flex gaps, so screen readers hear «نسخهٔ 1.0.0 تاریخچهٔ نسخه‌ها». */}
-      نسخهٔ <bdi dir="ltr">{CURRENT_RELEASE.version}</bdi> <span aria-hidden="true">·</span>{" "}
-      تاریخچهٔ نسخه‌ها
+      <ReleaseVersionText version={CURRENT_RELEASE.version} />
     </Link>
+  );
+}
+
+/** The link text alone, for places that wrap it in their own link (the desktop account menu, Feature 213). */
+export function ReleaseVersionText({ version }: { version: string }) {
+  return (
+    <>
+      {/* Real spaces, not flex gaps, so screen readers hear «نسخهٔ 1.0.0 تاریخچهٔ نسخه‌ها». */}
+      نسخهٔ <bdi dir="ltr">{version}</bdi> <span aria-hidden="true">·</span> تاریخچهٔ نسخه‌ها
+    </>
   );
 }

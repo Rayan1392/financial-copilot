@@ -15,6 +15,12 @@ public sealed class ConversationRow
     public int MessageCount { get; set; }
 
     public string Title { get; set; } = string.Empty;
+
+    /// <summary>Feature 213: <c>ConversationKind</c> name; null for conversations stored before it.</summary>
+    public string? Kind { get; set; }
+
+    /// <summary>Feature 213: false while every exchange is a greeting or capability question; hidden from the list.</summary>
+    public bool IsSubstantive { get; set; } = true;
 }
 
 public sealed class MessageRow

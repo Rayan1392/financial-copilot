@@ -108,7 +108,7 @@ product growing.
    uses today. The option questions also follow `OptionAnswers:StarterCardEnabled` (see Assumption A3). The cash flow
    question also follows the Feature 161 routing scope, as the help reply does today.
 5. A topic with no listed question is not listed.
-6. A question is «تازه» for 30 days from the date it was added (Tehran date). A topic is «تازه» when one of its
+6. (Revised by Feature 213, OQ-577: 14 days, at most 2 topics marked by their newest question.) A question is «تازه» for 30 days from the date it was added (Tehran date). A topic is «تازه» when one of its
    questions is.
 7. Topics that are «تازه» come first; otherwise topics keep their defined order. Questions keep their defined order.
 8. The catalog view reports the number of listed questions, listed topics and «تازه» questions. No number is written
@@ -304,7 +304,7 @@ RTL throughout; Latin terms (`P/E`, `P/S`, `/ask`) are isolated with `bdi`. Them
 - A1 (OQ-348): the first content of the catalog is the table in requirement 9. The option screen answer (Feature 172)
   is left out until a wording is given. On 2026-12-04, after the implementation report, the owner added the topic
   «سهامداران» with «سهامداران عمده ‹نماد›» (Feature 182, `MajorShareholdersAnswers:Enabled`): 19 questions in 6 topics.
-- A2 (OQ-349): «تازه» lasts 30 days from the release date, and the summary line says «K پرسش تازه در ۳۰ روز اخیر»
+- A2 (OQ-349, revised by OQ-577 to 14 days and at most 2 topics): «تازه» lasts 30 days from the release date, and the summary line says «K پرسش تازه در ۳۰ روز اخیر»
   instead of naming a month.
 - A3 (OQ-350): all four option questions follow `OptionAnswers:StarterCardEnabled`, so one switch hides options from
   discovery while typed option questions keep working.

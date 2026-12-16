@@ -1,18 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import {
-  ArrowLeft,
-  ChevronDown,
-  ChevronUp,
-  CircleHelp,
-  FileText,
-  Gauge,
-  Landmark,
-  Layers,
-  ShieldCheck,
-  TrendingUp,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, CircleHelp } from "lucide-react";
 import {
   QuestionDetail,
   QuestionExampleMark,
@@ -22,6 +9,7 @@ import {
 } from "@/components/app/question-phrase";
 import {
   QUESTION_CATALOG_TITLE,
+  ALL_QUESTIONS_LABEL,
   QUESTION_HEADLINE,
   catalogSummary,
   questionTopicTone,
@@ -30,18 +18,8 @@ import {
   type QuestionCatalog,
   type QuestionTopicTone,
 } from "@/lib/chat/question-catalog";
+import { TOPIC_ICONS } from "@/lib/chat/topic-icons";
 import { cn } from "@/lib/utils";
-
-/** Desktop icon per topic; a topic the frontend does not know yet gets the question mark. */
-const TOPIC_ICONS: Record<string, LucideIcon> = {
-  funds: Landmark,
-  shareholders: Users,
-  valuation: Gauge,
-  statements: FileText,
-  "production-sales": TrendingUp,
-  options: Layers,
-  hedge: ShieldCheck,
-};
 
 /** Theme-aware classes per tone; literal strings so Tailwind keeps them. */
 const TONE_TILES: Record<QuestionTopicTone, string> = {
@@ -184,6 +162,16 @@ export function NewChatHome({
             ساپیو · دستیار هوشمند بازار سرمایه
           </p>
           <h1 className="text-3xl font-extrabold leading-[1.45] text-foreground text-balance @2xl:text-[2.5rem]">
+            {QUESTION_HEADLINE}
+          </h1>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5">
+            <SummaryLine summary={summary} className="justify-center" />
+            {summary && (
+              <span aria-hidden="true" className="text-muted-foreground/60">
+                ·
+              </span>
+            )}
+            {/* Feature 213: the catalog opens from here; the headline itself is plain text now. */}
             <button
               ref={headlineRef}
               type="button"
@@ -191,20 +179,17 @@ export function NewChatHome({
               aria-expanded="false"
               aria-controls={panelId}
               className={cn(
-                "group inline-flex cursor-pointer flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl px-3 py-1 text-balance",
+                "group inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-2 text-sm font-semibold emerald-ink-text transition-colors hover:bg-emerald-soft",
                 FOCUS_RING,
               )}
             >
-              {QUESTION_HEADLINE}
-              <span
+              {ALL_QUESTIONS_LABEL}
+              <ChevronDown
                 aria-hidden="true"
-                className="flex size-11 shrink-0 items-center justify-center rounded-full bg-emerald-soft emerald-ink-text transition-transform duration-200 group-hover:translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
-              >
-                <ChevronDown className="size-5" />
-              </span>
+                className="size-4 transition-transform duration-200 group-hover:translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
+              />
             </button>
-          </h1>
-          <SummaryLine summary={summary} className="mt-3 justify-center" />
+          </div>
         </header>
       )}
 

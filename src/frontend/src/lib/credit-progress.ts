@@ -10,8 +10,12 @@ export interface CreditProgress {
   tone: CreditTone | null;
 }
 
-export const WARNING_THRESHOLD_PERCENT = 50;
-export const DANGER_THRESHOLD_PERCENT = 20;
+/**
+ * Feature 213: the bar warns only when the credit is really running out. Above 20% it stays in the calm healthy
+ * color; a gold bar at half the plan read as an alarm to users with plenty left.
+ */
+export const WARNING_THRESHOLD_PERCENT = 20;
+export const DANGER_THRESHOLD_PERCENT = 10;
 
 export function creditQuotaLabel(mode: string | null | undefined, finiteLabel: string): string {
   return mode === "Unlimited" ? "نامحدود" : finiteLabel;

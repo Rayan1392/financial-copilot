@@ -11,6 +11,8 @@ public sealed class ConversationRowConfiguration : IEntityTypeConfiguration<Conv
         builder.HasKey(row => row.Id);
         builder.HasIndex(row => new { row.TenantId, row.ActorId, row.UpdatedAt });
         builder.Property(row => row.Title).HasMaxLength(160);
+        builder.Property(row => row.Kind).HasMaxLength(24);
+        builder.Property(row => row.IsSubstantive).HasDefaultValue(true);
     }
 }
 

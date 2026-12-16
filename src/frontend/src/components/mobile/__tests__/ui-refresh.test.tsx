@@ -56,7 +56,7 @@ describe("SignedChange badge", () => {
     const badge = container.firstElementChild!;
     expect(badge).toHaveTextContent("▼");
     expect(badge).toHaveTextContent("کاهش");
-    expect(badge).toHaveClass("rounded-full", "mobile-danger-text", "text-m-sub");
+    expect(badge).toHaveClass("rounded-full", "text-market-down", "text-m-sub");
   });
 });
 

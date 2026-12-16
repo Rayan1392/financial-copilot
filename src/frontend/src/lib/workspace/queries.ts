@@ -30,15 +30,25 @@ function readOptions({ freshness = false }: ReadOptions = {}) {
 
 export { OWN_PROFILE_QUERY_KEY };
 
-export function conversationsQueryKey(limit?: number) {
-  return limit === undefined ? (["threads"] as const) : (["threads", { limit }] as const);
+export function conversationsQueryKey(limit?: number, includeId?: string) {
+  if (limit === undefined && includeId === undefined) return ["threads"] as const;
+  return includeId === undefined
+    ? (["threads", { limit }] as const)
+    : (["threads", { limit, includeId }] as const);
 }
 
-export function useConversations({ limit, ...options }: ReadOptions & { limit?: number } = {}) {
+export function useConversations({
+  limit,
+  includeId,
+  ...options
+}: ReadOptions & { limit?: number; includeId?: string } = {}) {
   const fetchThreads = useServerFn(listThreads);
   return useQuery({
-    queryKey: conversationsQueryKey(limit),
-    queryFn: () => (limit === undefined ? fetchThreads() : fetchThreads({ data: { limit } })),
+    queryKey: conversationsQueryKey(limit, includeId),
+    queryFn: () =>
+      limit === undefined && includeId === undefined
+        ? fetchThreads()
+        : fetchThreads({ data: { limit, includeId } }),
     ...readOptions(options),
   });
 }

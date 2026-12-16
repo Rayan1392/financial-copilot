@@ -69,3 +69,16 @@ export function relativeTime(iso: string): string {
   if (diff < 86400) return toPersianDigits(Math.floor(diff / 3600)) + " ساعت پیش";
   return toPersianDigits(Math.floor(diff / 86400)) + " روز پیش";
 }
+
+const dayMonthFormat = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+  timeZone: "Asia/Tehran",
+  day: "numeric",
+  month: "long",
+});
+
+/** «۲۸ دی» (Tehran, Persian calendar) for an ISO timestamp; «–» for a missing or invalid one. */
+export function formatPersianDate(iso: string | null | undefined): string {
+  if (!iso) return "–";
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "–" : dayMonthFormat.format(date);
+}

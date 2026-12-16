@@ -98,7 +98,7 @@ V2 `assistant_help` gate route only. No model, no tools.
 
 - Web/PWA/Mini App: in `message-list.tsx`, an action of kind `OpenQuestionCatalog` calls a new optional
   `onOpenQuestionCatalog` prop; hidden when the page gives no handler. Mobile thread route opens its existing
-  `QuestionCatalogSheet`; desktop thread/chat routes mount the same sheet (checked for desktop layout during build).
+  `QuestionCatalogSheet`; the desktop thread route opens the new-chat page with its catalog open.
 - Telegram/Bale: plain text list + numbered example suggestions as today.
 
 ## Non-Functional Requirements
@@ -107,20 +107,20 @@ No outbound call, no allocation beyond the catalog read. Grammar matching is O(t
 
 ## Acceptance Criteria
 
-- [ ] AC-1 Each of ≥60 positive wordings (incl. «چی بپرسم»، «چه بپرسم؟»، «چی بلدی»، «به چه پرسش‌هایی پاسخ میدی»،
+- [x] AC-1 Each of ≥60 positive wordings (incl. «چی بپرسم»، «چه بپرسم؟»، «چی بلدی»، «به چه پرسش‌هایی پاسخ میدی»،
   «به چه سوالایی جواب میدی»، «چه سوالاتی میتونم بپرسم»، «ازت چی بپرسم؟»، «سلام، چه بپرسم؟»، «الان به چه پرسش‌هایی پاسخ می‌دهم؟»،
   «چه امکاناتی داری») classifies as CapabilityQuestion.
-- [ ] AC-2 Each of ≥40 negative wordings (incl. «چه سهمی بخرم»، «کدوم صندوق جواب میده»، «چی بپرسم درباره فولاد»،
+- [x] AC-2 Each of ≥40 negative wordings (incl. «چه سهمی بخرم»، «کدوم صندوق جواب میده»، «چی بپرسم درباره فولاد»،
   «اختیار معامله کجاست؟»، «فولاد چطوره»، «چه سهمی سه‌سبز است»، real questions from the 2026-12-10 answer-gaps list)
   classifies as None.
-- [ ] AC-3 Every phrase that matched before still matches (greetings and introductions keep their kind except the
+- [x] AC-3 Every phrase that matched before still matches (greetings and introductions keep their kind except the
   "what can you do" group, which becomes CapabilityQuestion).
-- [ ] AC-4 «سلام» and «کی هستی» get today's reply, unchanged.
-- [ ] AC-5 «چه بپرسم؟» through the chat endpoint returns the grouped list of all visible topics/questions, one chip per
+- [x] AC-4 «سلام» and «کی هستی» get today's reply, unchanged.
+- [x] AC-5 «چه بپرسم؟» through the chat endpoint returns the grouped list of all visible topics/questions, one chip per
   topic and one `OpenQuestionCatalog` action, 0 credits, no model call.
-- [ ] AC-6 A topic whose switch is off (e.g. technical) does not appear; an experimental topic shows «(آزمایشی)».
-- [ ] AC-7 Telegram rendering has the list, the example suggestions, no «همهٔ پرسش‌ها» line, and fits one message.
-- [ ] AC-8 Web: the «همهٔ پرسش‌ها» chip opens the catalog sheet (mobile and desktop) and sends nothing.
+- [x] AC-6 A topic whose switch is off (e.g. technical) does not appear; an experimental topic shows «(آزمایشی)».
+- [x] AC-7 Telegram rendering has the list, the example suggestions, no «همهٔ پرسش‌ها» line, and fits one message.
+- [x] AC-8 Web: the «همهٔ پرسش‌ها» chip opens the catalog (phone: the sheet; desktop: the new-chat page with the catalog open) and sends nothing. Owner checks on a real device after release.
 
 ## Assumptions
 

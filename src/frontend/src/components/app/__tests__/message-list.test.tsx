@@ -188,6 +188,67 @@ describe("MessageList", () => {
     expect(onSuggested).toHaveBeenCalledWith("چارت روند فروش فولاد", "fill:monthly_activity_trend");
   });
 
+  describe("«همهٔ پرسش‌ها» under a help answer (change capability-questions)", () => {
+    const helpBlock: AssistantChatBlock = {
+      message: "الان به ۲ پرسش در ۱ موضوع پاسخ می‌دهم:",
+      intent: "Unknown",
+      replyLanguage: "fa",
+      creditsUsed: 0,
+      suggestedQuestions: [],
+      suggestedActions: [
+        {
+          id: "assistant_help:open-catalog",
+          kind: "OpenQuestionCatalog",
+          label: "همهٔ پرسش‌ها",
+          message: "همهٔ پرسش‌ها",
+          capabilityCode: "assistant_help",
+          relevanceReason: "assistant_help",
+          registryVersion: 1,
+        },
+        {
+          id: "assistant_help:quarterly-report",
+          kind: "ShowCapabilityHelp",
+          label: "عملکرد مالی فصلی فولاد",
+          message: "عملکرد مالی فصلی فولاد را بررسی کن",
+          capabilityCode: "financial_statement_table",
+          relevanceReason: "assistant_help",
+          registryVersion: 1,
+        },
+      ],
+      filters: [],
+      citations: [],
+    };
+    const messages: ChatMessage[] = [
+      { id: "help", role: "assistant", content: helpBlock, created_at: "2026-12-16T00:00:00Z" },
+    ];
+
+    it("opens the catalog and sends nothing", () => {
+      const onSuggested = vi.fn();
+      const onOpenQuestionCatalog = vi.fn();
+      renderMessageList(<MessageList
+        messages={messages}
+        loading={false}
+        streaming={false}
+        onSuggested={onSuggested}
+        onOpenQuestionCatalog={onOpenQuestionCatalog}
+      />);
+
+      fireEvent.click(screen.getByRole("button", { name: "همهٔ پرسش‌ها" }));
+      expect(onOpenQuestionCatalog).toHaveBeenCalledTimes(1);
+      expect(onSuggested).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "عملکرد مالی فصلی فولاد" }));
+      expect(onSuggested).toHaveBeenCalledWith("عملکرد مالی فصلی فولاد را بررسی کن", "assistant_help:quarterly-report");
+    });
+
+    it("is hidden where the page cannot open the catalog", () => {
+      renderMessageList(<MessageList messages={messages} loading={false} streaming={false} onSuggested={vi.fn()} />);
+
+      expect(screen.queryByRole("button", { name: "همهٔ پرسش‌ها" })).toBeNull();
+      expect(screen.getByRole("button", { name: "عملکرد مالی فصلی فولاد" })).not.toBeNull();
+    });
+  });
+
   it("renders monthly-sales unit as localized table metadata for آخرین فروش کچاد چقدر بوده؟", () => {
     const table = {
       columns: [

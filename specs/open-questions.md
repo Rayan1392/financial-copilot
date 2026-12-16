@@ -523,3 +523,10 @@ Decisions that belong to the owner. Agents must not decide these silently. When 
 | OQ-564 | Feature 211: types list shape | Titles only, grouped under سهامی / درآمد ثابت و مختلط / کالایی / سایر; no counts or amounts. [user story](211-fund-types-assets-comparison/user-story.md) | Feature 211 | **Answered 2026-12-16 11:26 UTC by the owner (Gate A+B card, as proposed).** |
 | OQ-565 | Feature 211: subset comparison | Two or more named types with a compare or assets word compare only those types. [user story](211-fund-types-assets-comparison/user-story.md) | Feature 211 | **Answered 2026-12-16 11:26 UTC by the owner (Gate A+B card, as proposed).** |
 | OQ-566 | Feature 211: Telegram | Comparison as the card picture with a caption (text when no picture); types list as text. [user story](211-fund-types-assets-comparison/user-story.md) | Feature 211 | **Answered 2026-12-16 11:26 UTC by the owner (Gate A+B card, as proposed).** |
+
+## Feature 212 symbol comparison card (2026-12-16, Gate A pending)
+
+- OQ-570 More than three bare symbols: free reply with chips (recommended) or every symbol's card in a row?
+- OQ-571 «مقایسهٔ X و Y» also to the comparison card? Recommended: no, keep the industry comparison.
+- OQ-572 Telegram/Bale text version in the same release? Recommended: yes.
+- OQ-573 Card rows: price, technical summary, P/E, monthly sales, quarterly net profit + EPS — confirm.

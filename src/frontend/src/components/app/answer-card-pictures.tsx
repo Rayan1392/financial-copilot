@@ -10,7 +10,7 @@ import { ImeProductPriceCard } from "@/components/app/ime-product-price-card";
 import { ImeSalesPreviewCard } from "@/components/app/ime-sales-preview-card";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
-import { SymbolSnapshotCard } from "@/components/app/symbol-snapshot-card";
+import { SymbolSnapshotCardView } from "@/components/app/symbol-snapshot-card-view";
 import { TechnicalOverviewCard } from "@/components/app/technical-overview-card";
 import type { SymbolSnapshotResult } from "@/lib/chat.functions";
 import {
@@ -144,7 +144,7 @@ export function technicalOverviewPicture(card: TechnicalOverviewData): AnswerIma
 /** Change «symbol-card-enrich» (owner, 2026-12-16): the symbol-only card without its intro, follow button or links. */
 export function symbolSnapshotPicture(card: SymbolSnapshotResult): AnswerImageSource {
   return {
-    content: <SymbolSnapshotCard data={card} picture showFollow={false} />,
+    content: <SymbolSnapshotCardView data={card} picture />,
     width: CARD_PICTURE_WIDTH,
     fileName: symbolSnapshotImageFileName(card.symbol, card.price.tradingDateJalali),
   };

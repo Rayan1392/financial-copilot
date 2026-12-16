@@ -101,13 +101,13 @@ Telegram and Bale: buttons one per row under the answer post; no numbered list; 
 
 ## Acceptance Criteria
 
-- [ ] An answer with suggestions shows one button per suggestion on the post (photo or last text part) and no numbered list.
-- [ ] Pressing a button answers that suggestion's question as if typed (same answer type and credit), also after an API restart.
-- [ ] Paging and analysis-offer buttons still appear together with the suggestion buttons.
-- [ ] Replying «2» / «۲» within 24 h of an answer with ≥ 2 suggestions answers the 2nd suggestion; after 24 h or with fewer suggestions it is a normal question.
-- [ ] Button data of another actor or tenant never answers.
-- [ ] Callback data ≤ 64 bytes for every suggestion.
-- [ ] The answer from a button or number starts with «❓ {question}».
+- [x] An answer with suggestions shows one button per suggestion on the post (photo or last text part) and no numbered list.
+- [x] Pressing a button answers that suggestion's question as if typed (same answer type and credit), also after an API restart.
+- [x] Paging and analysis-offer buttons still appear together with the suggestion buttons.
+- [x] Replying «2» / «۲» within 24 h of an answer with ≥ 2 suggestions answers the 2nd suggestion; after 24 h or with fewer suggestions it is a normal question.
+- [x] Button data of another actor or tenant never answers.
+- [x] Callback data ≤ 64 bytes for every suggestion.
+- [x] The answer from a button or number starts with «❓ {question}».
 
 ## Assumptions
 

@@ -241,7 +241,7 @@ public sealed class TelegramAssistantResponseRenderer089Tests
     }
 
     [Fact]
-    public void Suggested_actions_are_rendered_as_bounded_numbered_fallback_text()
+    public void Suggested_actions_are_rendered_as_buttons_not_a_numbered_list()
     {
         var action = new SuggestedAction(
             "fill:monthly_activity_trend",
@@ -262,10 +262,15 @@ public sealed class TelegramAssistantResponseRenderer089Tests
 
         var message = Assert.Single(CreateRenderer().Render(response, "fa-IR"));
 
-        Assert.Contains("پیشنهادها", message.Text);
-        Assert.Contains("تکمیل درخواست", message.Text);
-        Assert.Contains("چارت روند فروش فولاد", message.Text);
-        Assert.Equal(1, message.Text.Split("تکمیل درخواست", StringSplitOptions.None).Length - 1);
+        // Change «messenger-suggestion-buttons» (OQ-600): a button per suggestion, no numbered list.
+        Assert.DoesNotContain("پیشنهادها", message.Text);
+        Assert.DoesNotContain("چارت روند فروش فولاد", message.Text);
+        var button = Assert.Single(message.Actions!);
+        Assert.Equal("تکمیل درخواست", button.Text);
+        Assert.True(SuggestionCallbacks.TryParse(button.CallbackData, out var conversationId, out var messageId, out var index));
+        Assert.Equal(response.ConversationId, conversationId);
+        Assert.Equal(response.AssistantMessageId, messageId);
+        Assert.Equal(0, index);
     }
 
     // Feature 162 change «report-interpretation-suggestion» (owner, 2026-11-16): up to five suggestions; Feature 208
@@ -281,10 +286,11 @@ public sealed class TelegramAssistantResponseRenderer089Tests
             null, null, null, null, null, null, true, "پاسخ", null,
             Outcome: DialogueOutcome.Answered, ReplyLanguage: "fa", SuggestedActions: actions);
 
-        var text = string.Join("\n", CreateRenderer().Render(response, "fa-IR").Select(message => message.Text)).Replace("\\", string.Empty);
+        var buttons = CreateRenderer().Render(response, "fa-IR")[^1].Actions!.Select(action => action.Text).ToArray();
 
-        Assert.Contains("message8", text);
-        Assert.DoesNotContain("message9", text);
+        Assert.Equal(8, buttons.Length);
+        Assert.Contains("label8", buttons);
+        Assert.DoesNotContain("label9", buttons);
     }
 
     private static TelegramAssistantResponseRenderer CreateRenderer() =>

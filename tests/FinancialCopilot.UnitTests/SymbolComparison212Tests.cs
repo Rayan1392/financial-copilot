@@ -57,6 +57,15 @@ public sealed class SymbolComparison212Tests
     [InlineData("فولاد، فملی و بجهرم", "فولاد|فملی|بجهرم")]
     [InlineData("وب ملت و فولاد", "وبملت|فولاد")]
     [InlineData("بجهرم و بپیوند؟", "بجهرم|بپیوند")]
+    // Change «comparison-wording»: the comparison wording around the list (owner, prod v2.1.0, 2026-12-16).
+    [InlineData("مقایسه بجهرم و بپیوند", "بجهرم|بپیوند")]
+    [InlineData("مقایسه بجهرم و بپیوند و بکهنوج", "بجهرم|بپیوند|بکهنوج")]
+    [InlineData("مقایسه بجهرم و بپیوند؟", "بجهرم|بپیوند")]
+    [InlineData("مقایسهٔ بجهرم با بپیوند", "بجهرم|بپیوند")]
+    [InlineData("مقایسه‌ی بین بجهرم و بپیوند", "بجهرم|بپیوند")]
+    [InlineData("مقایسه نمادهای بجهرم و بپیوند", "بجهرم|بپیوند")]
+    [InlineData("بجهرم و بپیوند را مقایسه کن", "بجهرم|بپیوند")]
+    [InlineData("بجهرم با بپیوند مقایسه کن", "بجهرم|بپیوند")]
     public async Task Gate_RoutesABareListToTheComparison(string message, string expected)
     {
         var (result, calls) = await PrepareAsync(message);
@@ -76,7 +85,10 @@ public sealed class SymbolComparison212Tests
     }
 
     [Theory]
-    [InlineData("مقایسه بجهرم و بپیوند")]
+    [InlineData("مقایسه بجهرم")]
+    [InlineData("مقایسه بجهرم با صنعتش")]
+    [InlineData("بجهرم مقایسه بپیوند")]
+    [InlineData("مقایسه بجهرم و بپیوند را مقایسه کن")]
     [InlineData("بجهرم بهتره یا بپیوند")]
     [InlineData("بجهرم و سود")]
     [InlineData("بجهرم و")]

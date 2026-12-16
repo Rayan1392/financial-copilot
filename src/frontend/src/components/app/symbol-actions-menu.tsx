@@ -17,17 +17,25 @@ import { useSymbolAnswerScope } from "@/lib/chat/use-symbol-answer-scope";
 /**
  * Desktop counterpart of the mobile symbol sheet: the same analysis prompts (one owner, `symbol-prompts.ts`) and a
  * free question, each starting a new conversation on `/chat`. `trigger` must be a single focusable element.
+ * Inside a chat answer (Feature 212 comparison card) `onAsk` sends the prompt in the same conversation instead, and the
+ * menu starts with the symbol's own card.
  */
 export function SymbolActionsMenu({
   symbol,
   companyName,
   trigger,
+  onAsk,
+  side = "right",
 }: {
   symbol: string;
   companyName?: string | null;
   trigger: ReactNode;
+  onAsk?: (question: string) => void;
+  side?: "right" | "bottom";
 }) {
-  const { ask, askAbout } = useOpenNewChat("/chat");
+  const newChat = useOpenNewChat("/chat");
+  const ask = onAsk ?? newChat.ask;
+  const { askAbout } = newChat;
   const {
     valuationGaugeCards,
     productionSalesTrend,
@@ -41,7 +49,7 @@ export function SymbolActionsMenu({
   return (
     <DropdownMenu dir="rtl">
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="start" className="w-64">
+      <DropdownMenuContent side={side} align="start" className="w-64">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
           <bdi className="text-sm">{symbol}</bdi>
           {companyName && (
@@ -51,6 +59,12 @@ export function SymbolActionsMenu({
           )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {onAsk && (
+          <DropdownMenuItem onSelect={() => onAsk(symbol)}>
+            <Sparkles className="size-3.5 text-emerald" aria-hidden="true" />
+            کارت خلاصهٔ <bdi>{symbol}</bdi>
+          </DropdownMenuItem>
+        )}
         {symbolAnalysisPrompts(symbol, {
           valuationGauges: valuationGaugeCards,
           technicalOverview,

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MessageList } from "../message-list";
 import { SymbolComparisonCard } from "../symbol-comparison-card";
+import { SymbolActionsMenu } from "../symbol-actions-menu";
 import type { AssistantChatBlock, SymbolSnapshotResult } from "@/lib/chat.functions";
 import {
   parseSymbolComparisonCard,
@@ -23,6 +24,14 @@ const gauge = (label: string) => ({
   neutral: 3,
   positive: 5,
 });
+
+
+vi.mock("@/lib/chat/new-chat-intent", () => ({ useOpenNewChat: () => ({ ask: vi.fn(), askAbout: vi.fn() }) }));
+vi.mock("@/lib/chat/use-capability-availability", () => ({
+  useChatCapabilityAvailability: () => ({ technicalOverview: true, valuationGaugeCards: true }),
+}));
+vi.mock("@/lib/chat/use-option-underlyings", () => ({ useListedOptions: () => ({ any: false, puts: false }) }));
+vi.mock("@/lib/chat/use-symbol-answer-scope", () => ({ useSymbolAnswerScope: () => undefined }));
 
 function snapshot(symbol: string, company: string, empty = false): SymbolSnapshotResult {
   if (empty)
@@ -111,6 +120,44 @@ describe("SymbolComparisonCard", () => {
 
     expect(screen.queryByTestId("comparison-pe")).not.toBeInTheDocument();
     expect(screen.getByText("قیمتی ثبت نشده")).toBeInTheDocument();
+  });
+
+  it("says a price that could not be read in time is unavailable, not missing", () => {
+    const unavailable: ComparisonData = {
+      ...two,
+      columns: [
+        {
+          ...two.columns[0],
+          snapshot: { ...two.columns[0].snapshot, price: { status: "Unavailable", noticeFa: "x" } },
+        },
+        two.columns[1],
+      ],
+    };
+
+    render(<SymbolComparisonCard data={unavailable} />);
+
+    expect(screen.getByText("فعلاً در دسترس نیست")).toBeInTheDocument();
+    expect(screen.queryByText("قیمتی ثبت نشده")).not.toBeInTheDocument();
+  });
+
+  it("opens the symbol menu from a symbol name and asks in the same chat", async () => {
+    const onAsk = vi.fn();
+    render(
+      <SymbolComparisonCard
+        data={two}
+        symbolMenu={(symbol, companyName, trigger) => (
+          <SymbolActionsMenu symbol={symbol} companyName={companyName} trigger={trigger} onAsk={onAsk} />
+        )}
+      />,
+    );
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "گزینه‌های بجهرم" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /کارت خلاصهٔ/ }));
+    expect(onAsk).toHaveBeenCalledWith("بجهرم");
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "گزینه‌های بپیوند" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /تحلیل تکنیکال بپیوند/ }));
+    expect(onAsk).toHaveBeenLastCalledWith("تحلیل تکنیکال بپیوند");
   });
 
   it("draws nothing without two to three columns", () => {

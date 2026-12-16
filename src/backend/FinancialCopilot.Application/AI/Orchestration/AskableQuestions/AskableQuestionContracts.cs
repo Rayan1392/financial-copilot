@@ -154,7 +154,11 @@ public static class AskableQuestionRules
 
     public const int MaxIdLength = 40;
 
-    public const int NewForDays = 30;
+    /// <summary>Feature 213 (OQ-577): «تازه» lasts 14 days (was 30, OQ-349).</summary>
+    public const int NewForDays = 14;
+
+    /// <summary>Feature 213 (OQ-577): at most this many topics carry «تازه», so the mark still singles something out.</summary>
+    public const int MaxNewTopics = 2;
 
     public static bool IsValidId(string? id) =>
         !string.IsNullOrEmpty(id) &&

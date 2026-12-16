@@ -123,7 +123,7 @@ describe("the /m home", () => {
     const { container } = render(<Home />);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "الان به چه پرسش‌هایی پاسخ می‌دهم؟" }),
+      screen.getByRole("heading", { level: 1, name: "دربارهٔ هر سهم، صندوق یا کل بازار بپرس" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("question-catalog-summary")).toHaveTextContent("۷ پرسش در ۴ موضوع");
     expect(screen.getByRole("heading", { name: "دیده‌بان من" })).toBeInTheDocument();

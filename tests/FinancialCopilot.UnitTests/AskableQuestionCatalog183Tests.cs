@@ -68,7 +68,7 @@ public sealed class AskableQuestionCatalog183Tests
     // ---- Change hedge-beta-launch: the hedge as a new, experimental topic ----
 
     [Fact]
-    public void Read_HedgeQuestion_FollowsTheHedgeSwitchOnly_AndIsNewForThirtyDays()
+    public void Read_HedgeQuestion_FollowsTheHedgeSwitchOnly_AndIsNew()
     {
         var hiddenStarter = new OptionAnswersOptions { Enabled = true, StarterCardEnabled = false };
         var on = Catalog(EverythingOn(), optionAnswers: hiddenStarter, now: DateTimeOffset.Parse("2026-12-08T08:00:00Z")).Read();
@@ -257,10 +257,10 @@ public sealed class AskableQuestionCatalog183Tests
 
     [Theory]
     [InlineData(0, true)]
-    [InlineData(30, true)]
-    [InlineData(31, false)]
+    [InlineData(14, true)]
+    [InlineData(15, false)]
     [InlineData(-1, false)]
-    public void Question_IsNewForThirtyDaysFromItsReleaseDate(int daysAfterRelease, bool expected)
+    public void Question_IsNewForFourteenDaysFromItsReleaseDate(int daysAfterRelease, bool expected)
     {
         var addedOn = new DateOnly(2026, 11, 1);
         // 12:00 in Tehran on the day in question.
@@ -276,6 +276,27 @@ public sealed class AskableQuestionCatalog183Tests
         Assert.Equal(expected, view.Topics[0].Questions[0].IsNew);
         Assert.Equal(expected, view.Topics[0].IsNew);
         Assert.Equal(expected ? 1 : 0, view.NewQuestionCount);
+    }
+
+    [Fact]
+    public void AtMostTwoTopicsAreNew_ChosenByTheirNewestQuestion()
+    {
+        // Feature 213 (OQ-577): three topics have new questions; the two with the newest ones keep «تازه».
+        var view = new AskableQuestionCatalog(
+            [new AskableTopic("a", "الف", 1), new AskableTopic("b", "ب", 2), new AskableTopic("c", "پ", 3)],
+            [
+                new AskableQuestion("a1", "a", "monthly_activity_trend", "یک", addedOn: new DateOnly(2026, 11, 25)),
+                new AskableQuestion("b1", "b", "monthly_activity_trend", "دو", addedOn: new DateOnly(2026, 12, 1)),
+                new AskableQuestion("c1", "c", "monthly_activity_trend", "سه", addedOn: new DateOnly(2026, 11, 30)),
+                new AskableQuestion("c2", "c", "monthly_activity_trend", "چهار", addedOn: new DateOnly(2026, 11, 22)),
+            ],
+            Registry,
+            timeProvider: new FixedTimeProvider(Today)).Read();
+
+        Assert.Equal(["b", "c", "a"], view.Topics.Select(topic => topic.Topic.Id));
+        Assert.Equal([true, true, false], view.Topics.Select(topic => topic.IsNew));
+        Assert.False(view.Topics.Single(topic => topic.Topic.Id == "a").Questions[0].IsNew);
+        Assert.Equal(3, view.NewQuestionCount);
     }
 
     [Fact]

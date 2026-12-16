@@ -12,6 +12,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { describe, expect, it, vi } from "vitest";
 
 const asOf = new Date().toISOString();
+const watch = vi.hoisted(() => ({ extra: [] as Array<Record<string, unknown>> }));
 
 vi.mock("@/lib/workspace/queries", () => ({
   useMarketSummary: () => ({
@@ -54,6 +55,7 @@ vi.mock("@/lib/workspace/queries", () => ({
           externalCompanyId: "c-1",
           companyName: "ایران خودرو",
         },
+        ...watch.extra,
       ],
       unmatchedSymbols: [],
       ambiguousSymbols: [],
@@ -172,5 +174,32 @@ describe("ContextPanel (expanded desktop market column)", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/chat"));
     expect(screen.getByTestId("chat-intent")).toHaveTextContent("|فولاد");
+  });
+
+  it("shows at most five watchlist rows without an inner scroll box, then a link to the whole list (Feature 213)", async () => {
+    watch.extra = ["شگل", "اخابر", "فاذر", "فولاد", "فملی", "شپنا"].map((symbol) => ({
+      symbol,
+      latestPrice: 1_000,
+      changePercent: 1,
+      asOf,
+      isStale: false,
+      externalCompanyId: symbol,
+      companyName: symbol,
+    }));
+    try {
+      renderPanel();
+      await screen.findByTestId("router-ready");
+      const heading = screen
+        .getAllByRole("heading")
+        .find((h) => h.textContent?.startsWith("دیده‌بان"));
+      expect(heading?.textContent?.replace(/\s+/g, " ")).toBe("دیده‌بان (۷)");
+      expect(screen.queryByText("فملی")).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /همهٔ ۷ نماد/ })).toHaveAttribute(
+        "href",
+        "/followed-symbols",
+      );
+    } finally {
+      watch.extra = [];
+    }
   });
 });

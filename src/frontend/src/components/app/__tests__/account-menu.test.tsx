@@ -73,6 +73,11 @@ describe("AccountMenu", () => {
     expect(screen.queryByRole("menuitem", { name: "پشتیبانی و ارتباط با ما" })).toBeNull();
     expect(screen.getByRole("menuitem", { name: "راهنما و پشتیبانی" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "پنل مدیریت" })).not.toBeInTheDocument();
+    // Feature 213: the release version moved here from under the home composer.
+    expect(screen.getByTestId("account-menu-release")).toHaveAttribute("href", "/releases");
+    expect(screen.getByTestId("account-menu-release")).toHaveTextContent(
+      /^نسخهٔ \d+\.\d+\.\d+ · تاریخچهٔ نسخه‌ها$/,
+    );
     expect(screen.getByText("۶۶۴ از ۲٬۶۰۰")).toBeInTheDocument();
     // The credit row leads to the account page (plan, expiry, purchases, top-up guidance).
     expect(screen.getByRole("menuitem", { name: /اعتبار هوش مصنوعی/ })).toHaveAttribute(

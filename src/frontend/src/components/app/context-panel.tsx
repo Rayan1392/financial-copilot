@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Plus, Activity, Eye, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Activity, ArrowLeft, Eye, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatNumber, formatPercent, relativeTime } from "@/lib/format/persian";
 import { useMarketSummary, useWatchlistWithNames } from "@/lib/workspace/queries";
 import type { MarketMover } from "@/lib/market-view.functions";
@@ -11,6 +11,11 @@ import { SignedChange } from "@/components/mobile/signed-change";
 
 /** Rows shown per mover list; the column also has to leave room for the watchlist below it. */
 const MOVERS_SHOWN = 3;
+/**
+ * Watchlist rows shown in the column (Feature 213). The rest are one click away on the watchlist page: a scroll box
+ * inside a narrow scrolling column was hard to use.
+ */
+const WATCHLIST_SHOWN = 5;
 
 const SECTION_TITLE = "text-xs font-semibold text-muted-foreground";
 
@@ -102,8 +107,8 @@ export function ContextPanel({
     leadChange == null
       ? null
       : leadChange >= 0
-        ? { label: "بازار مثبت", className: "bg-emerald-soft/70 text-emerald" }
-        : { label: "بازار منفی", className: "bg-rose/10 text-rose" };
+        ? { label: "بازار مثبت", className: "bg-market-up-soft text-market-up" }
+        : { label: "بازار منفی", className: "bg-market-down-soft text-market-down" };
   const topGainer = data?.topGainers?.[0];
   const topLoser = data?.topLosers?.[0];
   const symbolCount = symbols.length;
@@ -283,7 +288,7 @@ export function ContextPanel({
                   aria-label={`${formatNumber(breadth.up)} نماد مثبت، ${formatNumber(breadth.down)} نماد منفی، ${formatNumber(breadth.flat)} نماد بدون تغییر`}
                 >
                   <span
-                    className="h-full bg-emerald"
+                    className="h-full bg-market-up"
                     style={{ width: `${(breadth.up / symbolCount) * 100}%` }}
                   />
                   <span
@@ -291,13 +296,13 @@ export function ContextPanel({
                     style={{ width: `${(breadth.flat / symbolCount) * 100}%` }}
                   />
                   <span
-                    className="h-full bg-rose"
+                    className="h-full bg-market-down"
                     style={{ width: `${(breadth.down / symbolCount) * 100}%` }}
                   />
                 </div>
                 <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>
-                    <span className="font-semibold text-emerald tabular-nums font-fanum">
+                    <span className="font-semibold text-market-up tabular-nums font-fanum">
                       {formatNumber(breadth.up)}
                     </span>{" "}
                     مثبت
@@ -309,7 +314,7 @@ export function ContextPanel({
                     بدون تغییر
                   </span>
                   <span>
-                    <span className="font-semibold text-rose tabular-nums font-fanum">
+                    <span className="font-semibold text-market-down tabular-nums font-fanum">
                       {formatNumber(breadth.down)}
                     </span>{" "}
                     منفی
@@ -359,10 +364,10 @@ export function ContextPanel({
 
   return (
     <aside className="hidden h-screen w-80 flex-shrink-0 flex-col border-r border-hairline bg-surface/50 transition-[width] duration-200 lg:flex">
-      <div className="flex h-full min-h-0 flex-col space-y-6 overflow-hidden p-6">
+      <div className="flex h-full min-h-0 flex-col space-y-6 overflow-y-auto p-6 scrollbar-thin">
         <section className="shrink-0">
           <div className="mb-4 flex items-center justify-between gap-2">
-            <h3 className={SECTION_TITLE}>وضعیت کلی بازار</h3>
+            <h3 className={SECTION_TITLE}>بازار</h3>
             <button
               type="button"
               onClick={onToggle}
@@ -379,13 +384,15 @@ export function ContextPanel({
             <p className="text-xs text-muted-foreground">داده شاخص در دسترس نیست.</p>
           )}
           <div className="space-y-4">
-            {indices.map((index) => (
+            {indices.map((index, position) => (
               <div key={index.symbol} className="flex justify-between items-end">
                 <div>
                   <div className="text-[11px] text-muted-foreground">
                     {index.name || index.symbol}
                   </div>
-                  <div className="text-lg mt-1 text-foreground tabular-nums font-fanum">
+                  <div
+                    className={`mt-1 font-semibold text-foreground tabular-nums font-fanum ${position === 0 ? "text-lg" : "text-base"}`}
+                  >
                     {index.value == null ? "-" : formatNumber(index.value)}
                   </div>
                 </div>
@@ -442,9 +449,17 @@ export function ContextPanel({
             </p>
           )}
         </section>
-        <section className="flex min-h-0 flex-1 flex-col">
+        <section className="flex flex-1 flex-col">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className={SECTION_TITLE}>دیده‌بان</h3>
+            <h3 className={SECTION_TITLE}>
+              دیده‌بان
+              {symbolCount > 0 && (
+                <span className="font-normal tabular-nums font-fanum">
+                  {" "}
+                  ({formatNumber(symbolCount)})
+                </span>
+              )}
+            </h3>
             <Link
               to="/followed-symbols"
               hash="symbol-search"
@@ -466,8 +481,8 @@ export function ContextPanel({
               </p>
             </div>
           )}
-          <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1 scrollbar-thin">
-            {symbols.map((quote) => (
+          <div className="space-y-0.5">
+            {symbols.slice(0, WATCHLIST_SHOWN).map((quote) => (
               <SymbolQuoteRow
                 key={quote.symbol}
                 symbol={quote.symbol}
@@ -478,6 +493,15 @@ export function ContextPanel({
               />
             ))}
           </div>
+          {symbolCount > WATCHLIST_SHOWN && (
+            <Link
+              to="/followed-symbols"
+              className="mt-1 flex items-center justify-center gap-1 border-t border-hairline py-2 text-xs font-semibold text-emerald transition hover:bg-emerald-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40"
+            >
+              همهٔ {formatNumber(symbolCount)} نماد
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+            </Link>
+          )}
           {watchlist.asOf && (
             <p className="mt-2 text-[10px] text-muted-foreground">
               به‌روزرسانی {relativeTime(watchlist.asOf)}

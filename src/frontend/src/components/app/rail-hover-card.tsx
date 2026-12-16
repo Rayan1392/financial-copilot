@@ -84,8 +84,8 @@ export function ChangePill({ value, label }: { value?: number | null; label: str
     value == null || value === 0
       ? "bg-muted text-muted-foreground"
       : value > 0
-        ? "bg-emerald-soft/70 text-emerald"
-        : "bg-rose/10 text-rose";
+        ? "bg-market-up-soft text-market-up"
+        : "bg-market-down-soft text-market-down";
   return (
     <span
       dir="ltr"

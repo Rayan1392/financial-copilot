@@ -142,6 +142,7 @@ const TOPIC_TONES: Record<string, QuestionTopicTone> = {
   "production-sales": "emerald",
   options: "valuation",
   hedge: "gold",
+  technical: "valuation",
 };
 
 /** A topic the frontend does not know yet (added on the server later) gets the neutral tone. */

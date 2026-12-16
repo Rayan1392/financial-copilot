@@ -55,10 +55,12 @@ describe("computeCreditProgress", () => {
 describe("toneForPercentage", () => {
   it.each([
     [100, "healthy"],
-    [50.1, "healthy"],
-    [50, "warning"],
+    [50, "healthy"],
+    [31.7, "healthy"],
+    [20.1, "healthy"],
     [20, "warning"],
-    [19.9, "danger"],
+    [10, "warning"],
+    [9.9, "danger"],
     [0, "danger"],
   ])("%d%% => %s", (percentage, tone) => {
     expect(toneForPercentage(percentage)).toBe(tone);

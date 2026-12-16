@@ -4,6 +4,7 @@ import { MessageList } from "@/components/app/message-list";
 import { NewChatHome } from "@/components/app/new-chat-home";
 import { QuestionSymbolPickerDialog } from "@/components/app/question-symbol-picker-dialog";
 import { useCallback, useMemo, useState } from "react";
+import { composerExamples } from "@/lib/chat/composer-examples";
 import { useNewChatIntent } from "@/lib/chat/new-chat-intent";
 import { pickerWatchlistSymbols, type ComposerSeed } from "@/lib/chat/question-catalog";
 import { useQuestionCatalog } from "@/lib/chat/use-question-catalog";
@@ -55,6 +56,11 @@ function NewChatPage() {
     () => pickerWatchlistSymbols(followed.data?.symbols ?? []),
     [followed.data],
   );
+  // Feature 213: the composer's example rotates through catalog questions filled with the user's own symbols.
+  const examples = useMemo(
+    () => composerExamples(catalog.data, watchlistSymbols),
+    [catalog.data, watchlistSymbols],
+  );
   const slotToken = catalog.data?.slotToken ?? "";
   const selection = useQuestionSelection({ slotToken, submit, prefill });
 
@@ -90,10 +96,12 @@ function NewChatPage() {
                   onSubmit={submit}
                   loading={startChat.isPending}
                   showAssistedQuery
+                  examples={examples.texts}
+                  hint={{ examplesNote: examples.fromWatchlist ? "نمونه از دیده‌بان شما" : null }}
                 />
               }
             />
-            <ComposerFinePrint showReleaseVersion className="mt-auto shrink-0 py-4" />
+            <ComposerFinePrint className="mt-auto shrink-0 py-4" />
           </>
         )}
       </div>
@@ -109,12 +117,7 @@ function NewChatPage() {
       />
       <ChatErrorNotice failure={startChat.failure} />
       {pendingMessage && (
-        <PromptInput
-          onSubmit={submit}
-          loading={startChat.isPending}
-          showAssistedQuery
-          showReleaseVersion
-        />
+        <PromptInput onSubmit={submit} loading={startChat.isPending} showAssistedQuery />
       )}
     </>
   );

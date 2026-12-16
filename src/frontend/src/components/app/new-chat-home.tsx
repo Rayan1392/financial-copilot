@@ -1,18 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import {
-  ArrowLeft,
-  ChevronDown,
-  ChevronUp,
-  CircleHelp,
-  FileText,
-  Gauge,
-  Landmark,
-  Layers,
-  ShieldCheck,
-  TrendingUp,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, CircleHelp } from "lucide-react";
 import {
   QuestionDetail,
   QuestionExampleMark,
@@ -30,18 +17,8 @@ import {
   type QuestionCatalog,
   type QuestionTopicTone,
 } from "@/lib/chat/question-catalog";
+import { TOPIC_ICONS } from "@/lib/chat/topic-icons";
 import { cn } from "@/lib/utils";
-
-/** Desktop icon per topic; a topic the frontend does not know yet gets the question mark. */
-const TOPIC_ICONS: Record<string, LucideIcon> = {
-  funds: Landmark,
-  shareholders: Users,
-  valuation: Gauge,
-  statements: FileText,
-  "production-sales": TrendingUp,
-  options: Layers,
-  hedge: ShieldCheck,
-};
 
 /** Theme-aware classes per tone; literal strings so Tailwind keeps them. */
 const TONE_TILES: Record<QuestionTopicTone, string> = {

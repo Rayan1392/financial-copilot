@@ -31,8 +31,9 @@ export function SignedChange({
     );
   }
   const tone =
-    value > 0 ? "text-emerald" : value < 0 ? "mobile-danger-text" : "text-muted-foreground";
-  const surface = value > 0 ? "bg-emerald-soft" : value < 0 ? "bg-rose/12" : "bg-surface-2";
+    value > 0 ? "text-market-up" : value < 0 ? "text-market-down" : "text-muted-foreground";
+  const surface =
+    value > 0 ? "bg-market-up-soft" : value < 0 ? "bg-market-down-soft" : "bg-surface-2";
   const glyph = value > 0 ? "▲" : value < 0 ? "▼" : "";
   const direction = value > 0 ? "افزایش" : value < 0 ? "کاهش" : "بدون تغییر";
   return (

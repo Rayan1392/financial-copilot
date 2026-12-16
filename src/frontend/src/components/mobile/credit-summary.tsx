@@ -1,3 +1,4 @@
+import { TahlilAppTopUpButton } from "@/components/app/tahlilapp-plans-link";
 import { RefreshButton } from "@/components/mobile/refresh-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { computeCreditProgress, creditQuotaLabel, type CreditTone } from "@/lib/credit-progress";
@@ -62,17 +63,30 @@ export function CreditSummary() {
         </div>
       ) : (
         <>
+          {/* Feature 213: the remaining credit leads, the plan allowance follows it, «افزایش» sits beside them. */}
           <div className="mt-2 flex items-center justify-between gap-2 text-m-title">
             <span className="text-muted-foreground">اعتبار هوش مصنوعی</span>
-            <span className="font-semibold tabular-nums font-fanum text-foreground">
-              {creditQuotaLabel(
-                data.creditQuotaMode,
-                credit?.limit != null
-                  ? `${formatNumber(credit.remaining)} از ${formatNumber(credit.limit)}`
-                  : formatNumber(credit?.remaining ?? 0),
-              )}
-            </span>
+            <TahlilAppTopUpButton className="shrink-0 rounded-lg border border-emerald/40 px-3 py-1 text-m-sub font-semibold text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40" />
           </div>
+          <p className="mt-1 flex items-baseline justify-between gap-2">
+            {data.creditQuotaMode === "Unlimited" ? (
+              <span className="text-m-title font-bold">
+                {creditQuotaLabel(data.creditQuotaMode, "")}
+              </span>
+            ) : (
+              <span>
+                <span className="text-xl font-bold tabular-nums font-fanum text-foreground">
+                  {formatNumber(credit?.remaining ?? 0)}
+                </span>{" "}
+                <span className="text-m-sub">اعتبار مانده</span>
+              </span>
+            )}
+            {credit?.limit != null && (
+              <span className="text-m-sub text-muted-foreground tabular-nums font-fanum">
+                از {formatNumber(credit.limit)}
+              </span>
+            )}
+          </p>
           {data.creditQuotaMode === "Unlimited" ? (
             data.subscriptionExpiresAtUtc && (
               <p className="mt-1 text-m-sub text-muted-foreground">

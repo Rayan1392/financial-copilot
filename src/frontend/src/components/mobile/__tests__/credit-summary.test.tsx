@@ -36,10 +36,12 @@ const usage = (overrides: Partial<UsageSummary>): UsageSummary => ({
 });
 
 describe("CreditSummary (AC-07, AC-19, D-Q6)", () => {
-  it("shows finite credit with a progress bar and text-only purchase guidance", async () => {
+  it("shows the remaining credit first, a progress bar, the top-up link and the purchase guidance (Feature 213)", async () => {
     getUsage.mockResolvedValue(usage({}));
-    const { container } = renderSummary();
-    expect(await screen.findByText("۱٬۲۰۰ از ۲٬۶۰۰")).toBeInTheDocument();
+    renderSummary();
+    expect(await screen.findByText("۱٬۲۰۰")).toBeInTheDocument();
+    expect(screen.getByText("اعتبار مانده")).toBeInTheDocument();
+    expect(screen.getByText("از ۲٬۶۰۰")).toBeInTheDocument();
     expect(
       screen.getByRole("progressbar", { name: "اعتبار باقی‌مانده هوش مصنوعی" }),
     ).toHaveAttribute("aria-valuenow", "46");
@@ -47,8 +49,11 @@ describe("CreditSummary (AC-07, AC-19, D-Q6)", () => {
     expect(PURCHASE_GUIDANCE_TEXT).toBe(
       "برای خرید یا تمدید اعتبار، از طریق حساب کاربری خود در تحلیل‌اپ اقدام کنید.",
     );
-    expect(container.querySelector("a")).toBeNull();
-    expect(container.innerHTML).not.toContain("tahlilapp.com");
+    // The purchase destination was confirmed on 2026-12-14 (BUG-153), which D-Q6 was waiting for.
+    expect(screen.getByRole("link", { name: /^افزایش اعتبار/ })).toHaveAttribute(
+      "href",
+      "https://tahlilapp.com/sapio#pricing",
+    );
   });
 
   it("shows the subscription end for finite plans too", async () => {

@@ -455,6 +455,13 @@ export interface ScannerTable {
     companyName?: string;
     score: number;
     salesGrowthMetadata?: SalesGrowthRowMetadata;
+    // Feature 204 phase 4: values behind each market filter expression for this row.
+    expressionExplanations?: Array<{
+      expression: string;
+      asOf: string;
+      priceBasis: string;
+      values: Record<string, number | null>;
+    }>;
     cells: Record<
       string,
       { formattedValue?: string; value?: number; freshnessStatus: string; sourceTimestamp?: string }

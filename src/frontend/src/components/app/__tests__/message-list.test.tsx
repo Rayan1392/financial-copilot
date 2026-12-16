@@ -412,4 +412,58 @@ describe("MessageList", () => {
     expect(screen.getByRole("status")).toHaveTextContent("baseline unavailable");
     expect(screen.getByRole("table")).toBeInTheDocument();
   });
+
+  it("shows the values behind a market filter expression under the symbol (Feature 204 phase 4)", () => {
+    const assistantBlock: AssistantChatBlock = {
+      message: "۱ نماد پیدا شد.",
+      intent: "Scanner",
+      creditsUsed: 2,
+      suggestedQuestions: [],
+      suggestedActions: [],
+      filters: [],
+      citations: [],
+      table: {
+        columns: [
+          { identifier: "SYMBOL", displayName: "نماد" },
+          { identifier: "COMPANY", displayName: "شرکت" },
+        ],
+        rows: [
+          {
+            symbolCode: "فولاد",
+            companyName: "فولاد مبارکه اصفهان",
+            score: 0,
+            cells: {
+              SYMBOL: { formattedValue: "فولاد", freshnessStatus: "Persisted" },
+              COMPANY: { formattedValue: "فولاد مبارکه اصفهان", freshnessStatus: "Persisted" },
+            },
+            expressionExplanations: [
+              {
+                expression: "volume > 2 * avg(volume, 20)",
+                asOf: "2026-12-15",
+                priceBasis: "adjusted",
+                values: { volume: 250_000_000, "avg(volume, 20)": 90_000_000, close_pct: 1.25, missing: null },
+              },
+            ],
+          },
+        ],
+        executionFacts: { matchingSymbolCount: 1, totalSymbolsEvaluated: 1, fromCache: false, page: 1, pageSize: 20, totalPages: 1 },
+        missingDataWarnings: [],
+      },
+    } as AssistantChatBlock;
+
+    renderMessageList(
+      <MessageList
+        messages={[{ id: "expression", role: "assistant", content: assistantBlock, created_at: "2026-12-15T12:00:00Z" }]}
+        loading={false}
+        streaming={false}
+        onSuggested={vi.fn()}
+      />,
+    );
+
+    const values = screen.getByTestId("expression-values");
+    expect(values).toHaveTextContent("volume = ۲۵۰ میلیون");
+    expect(values).toHaveTextContent("avg(volume, 20) = ۹۰ میلیون");
+    expect(values).toHaveTextContent("close_pct = ۱٫۲۵");
+    expect(values).not.toHaveTextContent("missing");
+  });
 });

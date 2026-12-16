@@ -35,3 +35,16 @@ Reading: only the words «سهام», «فیلتر», «شرط» send a question
   day on or before it); a written Jalali or Gregorian date as written. Universe codes shares/etfs/all_traded; raw basis
   only when asked.
 - Plan cache key carries `PlanCacheTag` (`base` or `expr-v{FilterLanguage.Version}`).
+
+## Slice B (PR 2: tasks 7–9)
+
+- Routing: `MarketScreenPhrasing` (list word + market-data term, without option/fund-trade/holder/sales words) adds
+  `stock_screening` 0.96 in `DeterministicCapabilityInterpreter`, only with the switch on. F199 fixed technical rules run
+  earlier and keep their phrasings. The six offline-probe phrasings that missed now reach the screener. The semantic
+  (model) router is unchanged; the live check waits for the switch to be on.
+- Answer: the screener's count sentence gets `MarketScreenTextComposer.Interpretation` lines (expression, day, price
+  basis, universe, fundamental conditions, not-judged counts by reason); it never lists symbols. A still-invalid
+  expression is asked in Persian with its reason and choices. API: `scannerPlan.expressions`, row
+  `expressionExplanations`; web shows the values under each symbol.
+- Credits (OQ-513): `MarketScreenAnswered` 2, `MarketScreenCombinedAnswered` 3, empty list and clarification free;
+  the hold is raised before the parse for a question routed by its market wording.

@@ -168,8 +168,6 @@ const EXPRESSION_LABELS: Record<string, string> = {
   close_pct: "تغییر قیمت",
   last_pct: "تغییر آخرین قیمت",
   rsi: "RSI",
-  "avg(volume, 20)": "میانگین حجم ۲۰ روزه",
-  "avg(volume,20)": "میانگین حجم ۲۰ روزه",
 };
 
 function columnLabel(column: ScannerTable["columns"][number]): string {
@@ -210,8 +208,70 @@ function genericValue(
 
 const EXPRESSION_KEY_PREFIX = "expr:";
 
-function expressionLabel(name: string) {
-  return EXPRESSION_LABELS[name] ?? EXPRESSION_LABELS[name.replace(/\s+/g, "")] ?? name;
+const EXPRESSION_FIELDS: Record<string, string> = {
+  volume: "حجم",
+  value: "ارزش معاملات",
+  close: "قیمت پایانی",
+  last: "آخرین قیمت",
+  open: "قیمت اولیه",
+  high: "بیشترین قیمت",
+  low: "کمترین قیمت",
+  count: "تعداد معاملات",
+  close_pct: "تغییر قیمت",
+  last_pct: "تغییر آخرین قیمت",
+  rsi: "RSI",
+};
+
+const EXPRESSION_FUNCTIONS: Record<string, string> = {
+  avg: "میانگین",
+  max: "بیشترین",
+  min: "کمترین",
+  sum: "جمع",
+  std: "انحراف معیار",
+  median: "میانه",
+  count: "تعداد روزهای",
+};
+
+/** One term of an expression in Persian: «avg(volume, 20)» → «میانگین حجم ۲۰ روزه», «close[1]» → «قیمت پایانی ۱ روز قبل». */
+function persianTerm(term: string): string | undefined {
+  const text = term.trim();
+  const field = EXPRESSION_FIELDS[text];
+  if (field) return field;
+  const windowed = /^([a-z_]+)\(\s*([a-z_.]+)\s*,\s*(\d+)\s*\)$/i.exec(text);
+  if (windowed) {
+    const days = toPersianDigits(windowed[3]);
+    const pair = `${windowed[1]}(${windowed[2]})`.toLowerCase();
+    if (pair === "max(high)" || pair === "max(close)") return `سقف ${days} روزه`;
+    if (pair === "min(low)" || pair === "min(close)") return `کف ${days} روزه`;
+    const fn = EXPRESSION_FUNCTIONS[windowed[1].toLowerCase()];
+    const inner = EXPRESSION_FIELDS[windowed[2].toLowerCase()];
+    if (fn && inner) return `${fn} ${inner} ${toPersianDigits(windowed[3])} روزه`;
+  }
+  const lagged = /^([a-z_]+)\[(\d+)\]$/i.exec(text);
+  if (lagged && EXPRESSION_FIELDS[lagged[1].toLowerCase()])
+    return `${EXPRESSION_FIELDS[lagged[1].toLowerCase()]} ${toPersianDigits(lagged[2])} روز قبل`;
+  const number = /^\d+(?:\.\d+)?$/.exec(text);
+  if (number) return toPersianDigits(text.replace(".", "٫"));
+  return undefined;
+}
+
+/**
+ * Column header of an expression value in Persian (owner 2026-12-16: «2 * avg(volume, 20)» rendered broken in RTL).
+ * Products like «2 * avg(volume, 20)» become «۲ × میانگین حجم ۲۰ روزه»; anything not understood stays as written,
+ * isolated left-to-right so the browser does not reorder it.
+ */
+export function expressionLabel(name: string) {
+  const known = EXPRESSION_LABELS[name] ?? EXPRESSION_LABELS[name.replace(/\s+/g, "")];
+  if (known) return known;
+  const whole = persianTerm(name);
+  if (whole) return whole;
+  const product = name.split("*");
+  if (product.length === 2) {
+    const left = persianTerm(product[0]);
+    const right = persianTerm(product[1]);
+    if (left && right) return `${left} × ${right}`;
+  }
+  return `\u2066${name}\u2069`;
 }
 
 function expressionValueNames(table: ScannerTable): string[] {

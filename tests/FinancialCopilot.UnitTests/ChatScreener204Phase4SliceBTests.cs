@@ -51,8 +51,16 @@ public sealed class ChatScreener204Phase4SliceBTests
     [InlineData("حجم معاملات فولاد")]
     [InlineData("سهام با P/E زیر ۵")]
     [InlineData("سهامداران عمده سهم‌هایی با حجم بالا")]
+    [InlineData("حجم فولاد امروز بیش از میانگین است؟")]
+    [InlineData("فروش فولاد بیش از ۲ برابر میانگین ۱۲ ماهه است؟")]
     public void OtherAnswersKeepTheirQuestions(string question) =>
         Assert.False(MarketScreenPhrasing.Matches(question));
+
+    [Theory]
+    [InlineData("حجم بیش از دو برابر میانگین ۲۰ روزه، دیروز بیش از ۱٪ رشد، امروز مثبت، ارزش بالای ۵ میلیارد ریال")]
+    [InlineData("حجم بالای ۳ برابر میانگین ۱۰ روزه")]
+    public void BareConditionLists_GoToTheScreener(string question) =>
+        Assert.True(MarketScreenPhrasing.Matches(question));
 
     // --- task 8 / AC-9 ---
 

@@ -112,9 +112,9 @@ public sealed class ChatScreener204Phase4EvalTests
     [Fact]
     public void EvalSet_ListPhrasings_ReachTheScreenerOrTheTechnicalRules()
     {
-        // q07 has no list word; q37/q39 belong to other answers (monthly sales, order queues); q40 «قیمت» alone is
-        // ambiguous; q41 is a P/E-only list. These are left to the model router.
-        string[] modelRouted = ["q07", "q37", "q39", "q40", "q41"];
+        // q37/q39 belong to other answers (monthly sales, order queues); q40 «قیمت» alone is ambiguous; q41 is a
+        // P/E-only list. These are left to the model router. q07 (no list word) now matches as a bare condition list.
+        string[] modelRouted = ["q37", "q39", "q40", "q41"];
         var routes = EvalSet.Load().Questions.ToDictionary(item => item.Id, item => ChatScreenerEvaluation.RouteOf(item.Question));
 
         Assert.All(routes.Where(pair => !modelRouted.Contains(pair.Key)),
@@ -125,6 +125,7 @@ public sealed class ChatScreener204Phase4EvalTests
     [InlineData("سهم‌هایی که RSI از زیر ۳۰ برگشته", "technical-rules")]
     [InlineData("نمادهایی که سقف ۲۰ روزه را شکسته‌اند", "market-screen")]
     [InlineData("فولاد امروز چند بسته شد؟", "model-router")]
+    [InlineData("حجم بیش از دو برابر میانگین ۲۰ روزه، دیروز بیش از ۱٪ رشد، امروز مثبت، ارزش بالای ۵ میلیارد ریال", "market-screen")]
     public void Route_FollowsTheChatOrder(string question, string route) =>
         Assert.Equal(route, ChatScreenerEvaluation.RouteOf(question));
 

@@ -61,7 +61,8 @@ public static class MarketScreenTextComposer
         FilterUnknownReasons.PriceAdjustmentInWindow => "افزایش سرمایه یا سود نقدی در بازه",
         FilterUnknownReasons.DivisionByZero => "تقسیم بر صفر",
         FilterUnknownReasons.NoAdjustedBars => "بدون قیمت تعدیل‌شده",
-        _ => reason
+        FilterUnknownReasons.NoTradesInWindow => "بدون معامله در بازه",
+        _ => "دلایل دیگر"
     };
 
     private static string Digits(string text) => string.Concat(text.Select(character => character switch

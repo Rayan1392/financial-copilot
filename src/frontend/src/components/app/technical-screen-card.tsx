@@ -37,6 +37,9 @@ export function TechnicalScreenCard({
           {data.rows.length === 0 && (
             <p className="text-sm text-muted-foreground">هیچ نمادی همهٔ شرط‌ها را ندارد.</p>
           )}
+          {data.rows.length === 0 && data.emptyHint && (
+            <p className="text-sm text-muted-foreground font-fanum">{data.emptyHint}</p>
+          )}
           {screenPage ? (
             <ScreenPager paging={paging} />
           ) : (

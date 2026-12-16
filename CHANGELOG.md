@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [1.118.0] - 2026-12-16
+
 ### Changed
 
 - جدول جواب فیلترها (بیشترین رشد فروش، P/E و P/S، فیلترهای بازار و فیلتر تکنیکال) طراحی تازه دارد: عنوان با نام ماه و مبنای مقایسه، شرط‌ها و پوشش گزارش‌ها بالای جدول، فروش به میلیارد تومان، رشد با رنگ و علامت، و دکمهٔ کوچک دنبال‌کردن. جدول در هیچ اندازهٔ صفحه‌ای به پهلو اسکرول نمی‌خورد و در گوشی به فهرست تبدیل می‌شود.
@@ -1562,7 +1564,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.117.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.118.0...develop
+[1.118.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.117.0...v1.118.0
 [1.117.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.116.0...v1.117.0
 [1.116.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.115.0...v1.116.0
 [1.115.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.114.0...v1.115.0

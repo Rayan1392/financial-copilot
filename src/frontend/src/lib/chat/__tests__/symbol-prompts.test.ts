@@ -22,6 +22,22 @@ describe("symbol prompts (D-Q1: one shared module)", () => {
     });
   });
 
+  it("adds «تحلیل تکنیکال X» after the valuation gauges only when the API offers it", () => {
+    expect(symbolAnalysisPrompts("شاراک").map((prompt) => prompt.id)).not.toContain(
+      "technical-overview",
+    );
+    const ids = symbolAnalysisPrompts(" شاراک ", {
+      valuationGauges: true,
+      technicalOverview: true,
+    }).map((prompt) => prompt.id);
+    expect(ids.indexOf("technical-overview")).toBe(ids.indexOf("valuation-gauges") + 1);
+    expect(
+      symbolAnalysisPrompts("شاراک", { technicalOverview: true }).find(
+        (prompt) => prompt.id === "technical-overview",
+      )?.text,
+    ).toBe("تحلیل تکنیکال شاراک");
+  });
+
   it("adds the major shareholders shortcut only when the API makes it available", () => {
     expect(symbolAnalysisPrompts("فولاد").map((prompt) => prompt.id)).not.toContain(
       "major-shareholders",

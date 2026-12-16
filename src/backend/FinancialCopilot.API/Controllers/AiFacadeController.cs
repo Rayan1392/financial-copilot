@@ -45,7 +45,9 @@ public sealed class AiFacadeController(
     // Feature 183: the questions the assistant answers now.
     IAskableQuestionCatalog? askableQuestions = null,
     // Feature 210: filter answers in pages of ten from the stored answer.
-    ScreenResultPaging? screenPaging = null) : ControllerBase
+    ScreenResultPaging? screenPaging = null,
+    // Owner 2026-12-16: one credit per web answer picture.
+    FinancialCopilot.Application.AI.Orchestration.AnswerPictures.AnswerPictureCharging? answerPictures = null) : ControllerBase
 {
     [HttpGet("capabilities/guidance")]
     public ActionResult<IReadOnlyCollection<CapabilityStarterPromptHttpResponse>> GetCapabilityGuidance(
@@ -81,7 +83,8 @@ public sealed class AiFacadeController(
             FundPortfolio: IsOffered(CapabilityExecutionRoutes.FundPortfolio, FundPortfolioCapability.Code),
             MajorShareholders: IsOffered(CapabilityExecutionRoutes.MajorShareholders, MajorShareholdersCapability.Code),
             OptionUnderlyings: IsOffered(CapabilityExecutionRoutes.OptionUnderlyings, OptionAnalyticsCapability.UnderlyingsCode),
-            OptionHedge: IsOffered(CapabilityExecutionRoutes.OptionHedge, OptionAnalyticsCapability.HedgeCode)));
+            OptionHedge: IsOffered(CapabilityExecutionRoutes.OptionHedge, OptionAnalyticsCapability.HedgeCode),
+            TechnicalOverview: IsOffered(CapabilityExecutionRoutes.TechnicalOverview, TechnicalOverviewCapability.Code)));
     }
 
     /// <summary>
@@ -192,6 +195,34 @@ public sealed class AiFacadeController(
                 result.AssistantMessageId);
             return Ok(MapQueryResponse(ScreenResultPaging.FirstPageOnly(result)));
         }
+    }
+
+    /// <summary>
+    /// Owner 2026-12-16: charges one credit before the web makes an answer picture (copy, share or chart download). The
+    /// web sends one key per tap, so a retry of the tap is charged once; a short balance returns the insufficient-credit
+    /// problem (402).
+    /// </summary>
+    [HttpPost("answer-pictures")]
+    public async Task<ActionResult<AnswerPictureChargeHttpResponse>> ChargeAnswerPicture(
+        [FromBody] AnswerPictureChargeHttpRequest httpRequest,
+        CancellationToken cancellationToken)
+    {
+        if (!FinancialCopilot.Application.AI.Orchestration.AnswerPictures.AnswerPictureBillingPolicy.IsValidKey(httpRequest.PictureKey))
+        {
+            ModelState.AddModelError(nameof(httpRequest.PictureKey), "PictureKey must be 1 to 200 printable characters.");
+            return ValidationProblem(ModelState);
+        }
+
+        if (answerPictures is null)
+            return NotFound();
+        var actor = actorContext.Actor;
+        await answerPictures.ChargeAsync(
+            new FinancialCopilot.Application.AI.Orchestration.AnswerPictures.AnswerPictureCaller(
+                actor.TenantId, actor.ActorId, actor.UserId, actor.ApiClientId, HttpContext.TraceIdentifier),
+            httpRequest.PictureKey,
+            cancellationToken);
+        return Ok(new AnswerPictureChargeHttpResponse(
+            FinancialCopilot.Application.AI.Orchestration.AnswerPictures.AnswerPictureBillingPolicy.CreditsPerPicture));
     }
 
     /// <summary>

@@ -15,27 +15,61 @@ function renderMessageList(ui: ReactElement) {
 
 describe("MessageList", () => {
   it("uses typed General financial rows for a fresh answer and its saved replay", () => {
-    const period = { fiscalYear: 1405, quarter: 1, start: "2026-03-21", end: "2026-06-21", label: "1405 Q1" };
+    const period = {
+      fiscalYear: 1405,
+      quarter: 1,
+      start: "2026-03-21",
+      end: "2026-06-21",
+      label: "1405 Q1",
+    };
     const row = (rowId: string, sourceItemId: number | null, value: number) => ({
-      rowId, sourceItemId, order: 1, labelFa: rowId, policy: "CumulativeFlow", unit: "million_rial",
-      cells: { [period.label]: { value, state: "Available", unit: "million_rial", renderZeroAsDash: false } },
+      rowId,
+      sourceItemId,
+      order: 1,
+      labelFa: rowId,
+      policy: "CumulativeFlow",
+      unit: "million_rial",
+      cells: {
+        [period.label]: {
+          value,
+          state: "Available",
+          unit: "million_rial",
+          renderZeroAsDash: false,
+        },
+      },
     });
     const quarterlyResult = {
-      templateId: "GeneralIncomeStatement", companySymbol: "TEST", status: "Available",
-      periodsNewestFirst: [period], comparisons: [],
-      rows: [row("source_15", 15, 100), row("source_139", 139, 40),
-        row("source_143", 143, 20), row("gross_margin", null, 40)],
+      templateId: "GeneralIncomeStatement",
+      companySymbol: "TEST",
+      status: "Available",
+      periodsNewestFirst: [period],
+      comparisons: [],
+      rows: [
+        row("source_15", 15, 100),
+        row("source_139", 139, 40),
+        row("source_143", 143, 20),
+        row("gross_margin", null, 40),
+      ],
     };
     const block: AssistantChatBlock = {
       message: "Saved formatted table that lacks chart row metadata",
-      intent: "FinancialStatementTable", creditsUsed: 0, suggestedQuestions: [], suggestedActions: [],
-      filters: [], citations: [], financialStatementTableResult: { quarterlyResult },
+      intent: "FinancialStatementTable",
+      creditsUsed: 0,
+      suggestedQuestions: [],
+      suggestedActions: [],
+      filters: [],
+      citations: [],
+      financialStatementTableResult: { quarterlyResult },
     };
     const messages: ChatMessage[] = ["fresh", "replayed"].map((id) => ({
-      id, role: "assistant", content: block, created_at: "2026-10-24T00:00:00Z",
+      id,
+      role: "assistant",
+      content: block,
+      created_at: "2026-10-24T00:00:00Z",
     }));
-    const { container } = renderMessageList(<MessageList messages={messages} loading={false}
-      streaming={false} onSuggested={vi.fn()} />);
+    const { container } = renderMessageList(
+      <MessageList messages={messages} loading={false} streaming={false} onSuggested={vi.fn()} />,
+    );
     expect(container).not.toHaveTextContent(block.message);
     expect(container.querySelectorAll("section > table")).toHaveLength(2);
     expect(container).toHaveTextContent(new Intl.NumberFormat("fa-IR-u-nu-arabext").format(100));
@@ -60,9 +94,28 @@ describe("MessageList", () => {
         salesChange: index === 0 ? -20 : 0,
         driver: "Mixed",
         warnings: [],
-      })).concat([{ title: "zero-sales-product", unit: "ton", lifecycle: "Continuing", currentSales: 0, comparisonSales: 0, salesChange: 0, driver: "Unclassified", warnings: [] }]),
+      })).concat([
+        {
+          title: "zero-sales-product",
+          unit: "ton",
+          lifecycle: "Continuing",
+          currentSales: 0,
+          comparisonSales: 0,
+          salesChange: 0,
+          driver: "Unclassified",
+          warnings: [],
+        },
+      ]),
       warnings: ["UnitChanged"],
-      evidence: [{ reportId: "r1", rowId: "l1", providerName: "test", externalReportId: "e1", period: "1403/02" }],
+      evidence: [
+        {
+          reportId: "r1",
+          rowId: "l1",
+          providerName: "test",
+          externalReportId: "e1",
+          period: "1403/02",
+        },
+      ],
     } satisfies NonNullable<AssistantChatBlock["monthlyProductComparisonResult"]>;
 
     const block: AssistantChatBlock = {
@@ -77,12 +130,21 @@ describe("MessageList", () => {
       monthlyProductComparisonResult: comparison,
     };
 
-    const { container } = renderMessageList(<MessageList
-      messages={[{ id: "comparison", role: "assistant", content: block, created_at: "2026-08-31T00:00:00Z" }]}
-      loading={false}
-      streaming={false}
-      onSuggested={vi.fn()}
-    />);
+    const { container } = renderMessageList(
+      <MessageList
+        messages={[
+          {
+            id: "comparison",
+            role: "assistant",
+            content: block,
+            created_at: "2026-08-31T00:00:00Z",
+          },
+        ]}
+        loading={false}
+        streaming={false}
+        onSuggested={vi.fn()}
+      />,
+    );
 
     expect(container.querySelector("[dir='rtl']")).not.toBeNull();
     expect(container).toHaveTextContent("شغدیر");
@@ -102,7 +164,8 @@ describe("MessageList", () => {
 
   it("keeps the signed month-over-month percent left-to-right in a Persian trend summary", () => {
     const block: AssistantChatBlock = {
-      message: "### روند فروش ماهانه - معدنی و صنعتی گهر زمین (کگهر)\n" +
+      message:
+        "### روند فروش ماهانه - معدنی و صنعتی گهر زمین (کگهر)\n" +
         "**خلاصه آخرین ماه:** فروش 9,216.639 میلیارد تومان\n" +
         "**تغییر نسبت به ماه قبل:** -40.2٪\n" +
         "**مقایسه با ماه مشابه سال قبل:** 8,980.082 میلیارد تومان (+2.6٪)",
@@ -115,12 +178,16 @@ describe("MessageList", () => {
       citations: [],
     };
 
-    const { container } = renderMessageList(<MessageList
-      messages={[{ id: "trend", role: "assistant", content: block, created_at: "2026-11-06T00:00:00Z" }]}
-      loading={false}
-      streaming={false}
-      onSuggested={vi.fn()}
-    />);
+    const { container } = renderMessageList(
+      <MessageList
+        messages={[
+          { id: "trend", role: "assistant", content: block, created_at: "2026-11-06T00:00:00Z" },
+        ]}
+        loading={false}
+        streaming={false}
+        onSuggested={vi.fn()}
+      />,
+    );
 
     expect(container.textContent).toContain("\u2066-۴۰٫۲٪\u2069");
     expect(container.textContent).toContain("(\u2066+۲٫۶٪\u2069)");
@@ -139,12 +206,21 @@ describe("MessageList", () => {
       citations: [],
     };
 
-    const { container } = renderMessageList(<MessageList
-      messages={[{ id: "assistant-rtl", role: "assistant", content: assistantBlock, created_at: "2026-08-08T00:00:00Z" }]}
-      loading={false}
-      streaming={false}
-      onSuggested={vi.fn()}
-    />);
+    const { container } = renderMessageList(
+      <MessageList
+        messages={[
+          {
+            id: "assistant-rtl",
+            role: "assistant",
+            content: assistantBlock,
+            created_at: "2026-08-08T00:00:00Z",
+          },
+        ]}
+        loading={false}
+        streaming={false}
+        onSuggested={vi.fn()}
+      />,
+    );
 
     const content = screen.getByText("تحلیل بنیادی فولاژ").closest("[dir='rtl']");
     expect(content).not.toBeNull();
@@ -163,25 +239,36 @@ describe("MessageList", () => {
       replyLanguage: "fa",
       creditsUsed: 0,
       suggestedQuestions: [],
-      suggestedActions: [{
-        id: "fill:monthly_activity_trend",
-        kind: "FillSlot",
-        label: "تکمیل درخواست",
-        message: "چارت روند فروش فولاد",
-        capabilityCode: "monthly_activity_trend",
-        relevanceReason: "required_input_missing",
-        registryVersion: 1,
-      }],
+      suggestedActions: [
+        {
+          id: "fill:monthly_activity_trend",
+          kind: "FillSlot",
+          label: "تکمیل درخواست",
+          message: "چارت روند فروش فولاد",
+          capabilityCode: "monthly_activity_trend",
+          relevanceReason: "required_input_missing",
+          registryVersion: 1,
+        },
+      ],
       filters: [],
       citations: [],
     };
 
-    renderMessageList(<MessageList
-      messages={[{ id: "assistant-action", role: "assistant", content: assistantBlock, created_at: "2026-08-07T00:00:00Z" }]}
-      loading={false}
-      streaming={false}
-      onSuggested={onSuggested}
-    />);
+    renderMessageList(
+      <MessageList
+        messages={[
+          {
+            id: "assistant-action",
+            role: "assistant",
+            content: assistantBlock,
+            created_at: "2026-08-07T00:00:00Z",
+          },
+        ]}
+        loading={false}
+        streaming={false}
+        onSuggested={onSuggested}
+      />,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "تکمیل درخواست" }));
     expect(onSuggested).toHaveBeenCalledTimes(1);
@@ -225,24 +312,31 @@ describe("MessageList", () => {
     it("opens the catalog and sends nothing", () => {
       const onSuggested = vi.fn();
       const onOpenQuestionCatalog = vi.fn();
-      renderMessageList(<MessageList
-        messages={messages}
-        loading={false}
-        streaming={false}
-        onSuggested={onSuggested}
-        onOpenQuestionCatalog={onOpenQuestionCatalog}
-      />);
+      renderMessageList(
+        <MessageList
+          messages={messages}
+          loading={false}
+          streaming={false}
+          onSuggested={onSuggested}
+          onOpenQuestionCatalog={onOpenQuestionCatalog}
+        />,
+      );
 
       fireEvent.click(screen.getByRole("button", { name: "همهٔ پرسش‌ها" }));
       expect(onOpenQuestionCatalog).toHaveBeenCalledTimes(1);
       expect(onSuggested).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole("button", { name: "عملکرد مالی فصلی فولاد" }));
-      expect(onSuggested).toHaveBeenCalledWith("عملکرد مالی فصلی فولاد را بررسی کن", "assistant_help:quarterly-report");
+      expect(onSuggested).toHaveBeenCalledWith(
+        "عملکرد مالی فصلی فولاد را بررسی کن",
+        "assistant_help:quarterly-report",
+      );
     });
 
     it("is hidden where the page cannot open the catalog", () => {
-      renderMessageList(<MessageList messages={messages} loading={false} streaming={false} onSuggested={vi.fn()} />);
+      renderMessageList(
+        <MessageList messages={messages} loading={false} streaming={false} onSuggested={vi.fn()} />,
+      );
 
       expect(screen.queryByRole("button", { name: "همهٔ پرسش‌ها" })).toBeNull();
       expect(screen.getByRole("button", { name: "عملکرد مالی فصلی فولاد" })).not.toBeNull();
@@ -266,9 +360,21 @@ describe("MessageList", () => {
           cells: {
             SYMBOL: { formattedValue: "کچاد", freshnessStatus: "Persisted" },
             COMPANY: { formattedValue: "معدنی و صنعتی چادرملو", freshnessStatus: "Persisted" },
-            MONTHLY_SALES: { formattedValue: "90,879,722", value: 90_879_722_000_000, freshnessStatus: "Persisted" },
-            AVG_12M_MONTHLY_SALES: { formattedValue: "82,500,000", value: 82_500_000_000_000, freshnessStatus: "Persisted" },
-            MONTHLY_SALES_YTD: { formattedValue: "787,016,400", value: 787_016_400_000_000, freshnessStatus: "Persisted" },
+            MONTHLY_SALES: {
+              formattedValue: "90,879,722",
+              value: 90_879_722_000_000,
+              freshnessStatus: "Persisted",
+            },
+            AVG_12M_MONTHLY_SALES: {
+              formattedValue: "82,500,000",
+              value: 82_500_000_000_000,
+              freshnessStatus: "Persisted",
+            },
+            MONTHLY_SALES_YTD: {
+              formattedValue: "787,016,400",
+              value: 787_016_400_000_000,
+              freshnessStatus: "Persisted",
+            },
           },
         },
       ],
@@ -348,12 +454,7 @@ describe("MessageList", () => {
     ];
 
     renderMessageList(
-      <MessageList
-        messages={messages}
-        loading={false}
-        streaming={false}
-        onSuggested={vi.fn()}
-      />,
+      <MessageList messages={messages} loading={false} streaming={false} onSuggested={vi.fn()} />,
     );
 
     expect(screen.queryByText(/اطمینان/)).not.toBeInTheDocument();
@@ -416,27 +517,35 @@ describe("MessageList", () => {
       table: {
         columns: [
           { identifier: "SYMBOL", displayName: "SYMBOL" },
-          { identifier: "MONTHLY_SALES_BASELINE_PREVIOUS_MONTH", displayName: "MONTHLY_SALES_BASELINE_PREVIOUS_MONTH" },
-          { identifier: "MONTHLY_SALES_GROWTH_PERCENT", displayName: "MONTHLY_SALES_GROWTH_PERCENT" },
+          {
+            identifier: "MONTHLY_SALES_BASELINE_PREVIOUS_MONTH",
+            displayName: "MONTHLY_SALES_BASELINE_PREVIOUS_MONTH",
+          },
+          {
+            identifier: "MONTHLY_SALES_GROWTH_PERCENT",
+            displayName: "MONTHLY_SALES_GROWTH_PERCENT",
+          },
         ],
-        rows: [{
-          symbolCode: "TEST",
-          companyName: "Test company",
-          score: 1,
-          cells: {
-            SYMBOL: { formattedValue: "TEST", freshnessStatus: "Persisted" },
-            MONTHLY_SALES_BASELINE_PREVIOUS_MONTH: { value: 10, freshnessStatus: "Persisted" },
-            MONTHLY_SALES_GROWTH_PERCENT: { value: 25.5, freshnessStatus: "Persisted" },
+        rows: [
+          {
+            symbolCode: "TEST",
+            companyName: "Test company",
+            score: 1,
+            cells: {
+              SYMBOL: { formattedValue: "TEST", freshnessStatus: "Persisted" },
+              MONTHLY_SALES_BASELINE_PREVIOUS_MONTH: { value: 10, freshnessStatus: "Persisted" },
+              MONTHLY_SALES_GROWTH_PERCENT: { value: 25.5, freshnessStatus: "Persisted" },
+            },
+            salesGrowthMetadata: {
+              currentPeriod: "2026-06-01",
+              baselinePeriod: "2026-05-01",
+              unit: "Rial",
+              scale: "Raw",
+              freshnessSource: "Official filing",
+              latestObservedAtUtc: "2026-07-01T00:00:00Z",
+            },
           },
-          salesGrowthMetadata: {
-            currentPeriod: "2026-06-01",
-            baselinePeriod: "2026-05-01",
-            unit: "Rial",
-            scale: "Raw",
-            freshnessSource: "Official filing",
-            latestObservedAtUtc: "2026-07-01T00:00:00Z",
-          },
-        }],
+        ],
         executionFacts: {
           matchingSymbolCount: 1,
           totalSymbolsEvaluated: 1,
@@ -461,7 +570,14 @@ describe("MessageList", () => {
 
     renderMessageList(
       <MessageList
-        messages={[{ id: "sales-growth", role: "assistant", content: assistantBlock, created_at: "2026-07-01T12:00:00Z" }]}
+        messages={[
+          {
+            id: "sales-growth",
+            role: "assistant",
+            content: assistantBlock,
+            created_at: "2026-07-01T12:00:00Z",
+          },
+        ]}
         loading={false}
         streaming={false}
         onSuggested={vi.fn()}
@@ -507,19 +623,38 @@ describe("MessageList", () => {
                 expression: "volume > 2 * avg(volume, 20)",
                 asOf: "2026-12-15",
                 priceBasis: "adjusted",
-                values: { volume: 250_000_000, "avg(volume, 20)": 90_000_000, close_pct: 1.25, missing: null },
+                values: {
+                  volume: 250_000_000,
+                  "avg(volume, 20)": 90_000_000,
+                  close_pct: 1.25,
+                  missing: null,
+                },
               },
             ],
           },
         ],
-        executionFacts: { matchingSymbolCount: 1, totalSymbolsEvaluated: 1, fromCache: false, page: 1, pageSize: 20, totalPages: 1 },
+        executionFacts: {
+          matchingSymbolCount: 1,
+          totalSymbolsEvaluated: 1,
+          fromCache: false,
+          page: 1,
+          pageSize: 20,
+          totalPages: 1,
+        },
         missingDataWarnings: [],
       },
     } as AssistantChatBlock;
 
     renderMessageList(
       <MessageList
-        messages={[{ id: "expression", role: "assistant", content: assistantBlock, created_at: "2026-12-15T12:00:00Z" }]}
+        messages={[
+          {
+            id: "expression",
+            role: "assistant",
+            content: assistantBlock,
+            created_at: "2026-12-15T12:00:00Z",
+          },
+        ]}
         loading={false}
         streaming={false}
         onSuggested={vi.fn()}

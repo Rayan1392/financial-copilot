@@ -125,13 +125,19 @@ public enum TechnicalOverviewStatus
 public sealed record TechnicalOverviewResult(
     TechnicalOverviewStatus Status, TechnicalOverviewCard? Card, string Symbol, IReadOnlyList<string>? Candidates = null);
 
+/// <summary>Change «symbol-card-enrich»: the daily gauges of one symbol for the symbol-only summary card.</summary>
+public interface ITechnicalDailyGaugesReader
+{
+    Task<TechnicalOverviewTimeframe?> GetDailyAsync(string symbol, CancellationToken cancellationToken);
+}
+
 /// <summary>Feature 199 phase 1 D1 use case: reads stored rows only (user-story rule 4); never computes indicators.</summary>
 public sealed class TechnicalOverviewQuery(
     ITechnicalInstrumentLookup instruments,
     ITechnicalSnapshotStore snapshots,
     IAdjustedBarStore bars,
     TimeProvider timeProvider,
-    IMarketQuoteResolver? quotes = null)
+    IMarketQuoteResolver? quotes = null) : ITechnicalDailyGaugesReader
 {
     /// <summary>Time limit of the live quote read; past it the card is shown without the live line.</summary>
     public static readonly TimeSpan LiveQuoteTimeout = TimeSpan.FromSeconds(2);
@@ -148,6 +154,20 @@ public sealed class TechnicalOverviewQuery(
         if (instrument is null)
             return new(TechnicalOverviewStatus.UnknownSymbol, null, symbol);
         return await ForInstrumentAsync(instrument, cancellationToken);
+    }
+
+    /// <summary>
+    /// Change «symbol-card-enrich»: only the daily timeframe of the newest snapshot (gauges and votes), for the symbol-only
+    /// summary card. Same rows and parser as <see cref="GetAsync"/>, without bars, crossings or the live quote. Null for an
+    /// unknown symbol, an index or a symbol without a daily snapshot.
+    /// </summary>
+    public async Task<TechnicalOverviewTimeframe?> GetDailyAsync(string symbol, CancellationToken cancellationToken)
+    {
+        var instrument = await instruments.FindAsync(symbol, cancellationToken);
+        if (instrument is null || instrument.IsIndex)
+            return null;
+        var rows = await snapshots.ListCurrentAsync(instrument.InsCode, 10, cancellationToken);
+        return Newest(rows, TechnicalTimeframe.Daily) is { } daily ? Timeframe(daily.Row, daily.Payload) : null;
     }
 
     /// <summary>Change "index gauges": the card of a named index; several matches ask which, none is unknown.</summary>

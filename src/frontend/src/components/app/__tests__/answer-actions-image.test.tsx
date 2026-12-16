@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AssistantChatBlock } from "@/lib/chat.functions";
+import { chargeAnswerPicture, type AssistantChatBlock } from "@/lib/chat.functions";
 import { renderNodeToPngBlob } from "@/lib/chat/answer-image";
 import { AnswerActions } from "../answer-actions";
 import { MessageList, ReadOnlyAssistantAnswer } from "../message-list";
@@ -12,6 +12,10 @@ vi.mock("@/lib/chat/answer-image", async (importOriginal) => ({
   renderNodeToPngBlob: vi.fn(),
 }));
 vi.mock("@/components/app/follow-symbol-button", () => ({ FollowSymbolButton: () => null }));
+vi.mock("@/lib/chat.functions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat.functions")>()),
+  chargeAnswerPicture: vi.fn(async () => ({ ok: true, insufficientCredit: false })),
+}));
 
 const draw = vi.mocked(renderNodeToPngBlob);
 const png = new Blob(["png"], { type: "image/png" });
@@ -66,6 +70,45 @@ afterEach(() => {
   for (const key of ["share", "canShare", "clipboard"] as const) {
     delete (navigator as unknown as Record<string, unknown>)[key];
   }
+});
+
+const charge = vi.mocked(chargeAnswerPicture);
+
+describe("answer pictures cost one credit per tap (owner 2026-12-16)", () => {
+  afterEach(() => charge.mockClear());
+
+  it("charges every copy, also a repeat of the same picture, each with its own key", async () => {
+    stubClipboard();
+    render(<AnswerActions text="گیج P/E فجر" image={image} pictureKey="answer:m1" />);
+
+    await click("کپی تصویر");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "تصویر کپی شد" })).toBeInTheDocument(),
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "تصویر کپی شد" }));
+    });
+    await waitFor(() => expect(charge).toHaveBeenCalledTimes(2));
+
+    const keys = charge.mock.calls.map(([call]) => call.data.pictureKey);
+    expect(keys[0]).toMatch(/^answer:m1/);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("does not copy the picture when the credit is not enough", async () => {
+    const write = stubClipboard();
+    charge.mockResolvedValueOnce({ ok: false, insufficientCredit: true });
+    render(<AnswerActions text="گیج P/E فجر" image={image} pictureKey="answer:m1" />);
+
+    await click("کپی تصویر");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "اعتبار کافی برای ساخت تصویر نیست" }),
+      ).toBeInTheDocument(),
+    );
+    const item = write.mock.calls[0][0][0];
+    await expect(item.items["image/png"]).rejects.toThrow();
+  });
 });
 
 describe("answer actions with a picture", () => {

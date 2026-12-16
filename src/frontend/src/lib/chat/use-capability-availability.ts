@@ -29,6 +29,8 @@ export function useChatCapabilityAvailability(): {
   majorShareholders: boolean;
   /** Feature 188 part B: the symbol menu offers «پوشش ریسک X» (with listed puts). */
   optionHedge: boolean;
+  /** Change «symbol-card-enrich»: the symbol menu offers «تحلیل تکنیکال X». */
+  technicalOverview: boolean;
 } {
   const { data } = useQuery({
     queryKey: CHAT_CAPABILITY_AVAILABILITY_QUERY_KEY,
@@ -55,5 +57,6 @@ export function useChatCapabilityAvailability(): {
     fundPortfolio: data?.fundPortfolio === true,
     majorShareholders: data?.majorShareholders === true,
     optionHedge: data?.optionHedge === true,
+    technicalOverview: data?.technicalOverview === true,
   };
 }

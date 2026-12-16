@@ -314,6 +314,16 @@ public static class SemanticBillingCompletionStatus
             Payload: FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult gauges }
             when ValuationGaugeBillingPolicy.ChargedCards(gauges) > 0
             => ValuationGaugeBillingPolicy.AnsweredStatus(ValuationGaugeBillingPolicy.ChargedCards(gauges)),
+        // Feature 212: three credits per column with data; the more-than-three reply is free (OQ-572).
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial, Payload: SymbolComparisonCard { IsOverflow: true } }
+            => InformationalReply,
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial, Payload: SymbolComparisonCard comparison }
+            when comparison.HasData()
+            => SymbolComparisonBillingPolicy.AnsweredStatus(comparison.ChargedColumns()),
+        // Change «symbol-card-enrich»: a symbol-only card with data settles at three credits.
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial, Payload: SymbolSnapshotResult snapshot }
+            when snapshot.HasData()
+            => SymbolSnapshotBillingPolicy.AnsweredStatus,
         // Feature 168 (OQ-173): an option comparison that shows rows settles at one credit.
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.Options.OptionComparison options } when options.HasRows()
@@ -548,6 +558,7 @@ public static class SemanticRouteMapping
         DetectedIntent.FinancialStatementValueSearch => "financial_statement_value_search",
         DetectedIntent.Clarification => "clarification",
         DetectedIntent.SymbolSnapshot => SymbolSnapshotCapability.Code,
+        DetectedIntent.SymbolComparison => SymbolComparisonCapability.Code,
         DetectedIntent.ValuationGauges => ValuationGaugeCapability.Code,
         DetectedIntent.OptionComparison => OptionComparisonCapability.Code,
         DetectedIntent.ProductionSalesTrend => ProductionSalesTrendCapability.Code,

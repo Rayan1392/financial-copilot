@@ -32,6 +32,11 @@ public sealed record ScreenPageHttpResponse(
 /// <summary>Feature 210: the body of a request for the next ten rows; the key makes a retry charge once.</summary>
 public sealed record ScreenPageHttpRequest(Guid IdempotencyKey);
 
+/// <summary>Owner 2026-12-16: the picture the web is about to make; the same key is charged once per person.</summary>
+public sealed record AnswerPictureChargeHttpRequest(string PictureKey);
+
+public sealed record AnswerPictureChargeHttpResponse(decimal CreditsPerPicture);
+
 /// <summary>Feature 210: the next rows of one filter answer (one of the two tables is set) and its new paging state.</summary>
 public sealed record ScreenPageRowsHttpResponse(
     Guid AssistantMessageId,
@@ -99,7 +104,9 @@ public sealed record ChatCapabilityAvailabilityHttpResponse(
     // Feature 188 part A: the underlyings list, behind OptionAnswers:UnderlyingsListEnabled.
     bool OptionUnderlyings = false,
     // Feature 188 part B: the hedge optimizer, behind OptionAnalytics:HedgeEnabled.
-    bool OptionHedge = false);
+    bool OptionHedge = false,
+    // Change «symbol-card-enrich»: the symbol menu offers «تحلیل تکنیکال X», behind TechnicalAnalysis:OverviewEnabled.
+    bool TechnicalOverview = false);
 
 /// <summary>
 /// Change 168 «option-answer-refresh»: the option payload of a message computed from the data stored now; the member
@@ -193,6 +200,7 @@ public sealed record AiQueryHttpResponse(
     // Feature 187: the funds of one category; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
     FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null,
+    FinancialCopilot.Application.AI.Orchestration.SymbolComparisonCard? SymbolComparisonCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard? ImeProductPriceCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null,
@@ -532,6 +540,7 @@ public sealed record AssistantMessageContentResponse(
     // Feature 187: the funds of one category; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
     FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null,
+    FinancialCopilot.Application.AI.Orchestration.SymbolComparisonCard? SymbolComparisonCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard? ImeProductPriceCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null,

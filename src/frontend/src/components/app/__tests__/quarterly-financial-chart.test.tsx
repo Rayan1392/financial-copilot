@@ -1,16 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, waitFor } from "@testing-library/react";
-import { parseQuarterlyFinancialTable, QuarterlyFinancialTable, quarterlyFinancialTableModelFromTypedResult } from "../quarterly-financial-table";
-import { BANKING_CHART_SERIES, QUARTERLY_CHART_SERIES, quarterlyChartPoints, quarterlyChartPointsChronologically } from "../quarterly-financial-chart-data";
+import {
+  parseQuarterlyFinancialTable,
+  QuarterlyFinancialTable,
+  quarterlyFinancialTableModelFromTypedResult,
+} from "../quarterly-financial-table";
+import {
+  BANKING_CHART_SERIES,
+  QUARTERLY_CHART_SERIES,
+  quarterlyChartPoints,
+  quarterlyChartPointsChronologically,
+} from "../quarterly-financial-chart-data";
 import type { QuarterlyFinancialReportTableResult } from "@/lib/chat.functions";
 
 const body = [
-  "فروش", "بهای تمام‌شده کالای فروش‌رفته", "سود (زیان) ناخالص", "مارجین ناخالص",
-  "هزینه‌های عمومی، اداری و تشکیلاتی", "خالص سایر درآمدها (هزینه‌ها)ی عملیاتی",
-  "سود (زیان) عملیاتی", "هزینه‌های مالی", "خالص سایر درآمدها و هزینه‌های غیرعملیاتی",
-  "سود (زیان) عملیات در حال تداوم قبل از مالیات", "مالیات",
+  "فروش",
+  "بهای تمام‌شده کالای فروش‌رفته",
+  "سود (زیان) ناخالص",
+  "مارجین ناخالص",
+  "هزینه‌های عمومی، اداری و تشکیلاتی",
+  "خالص سایر درآمدها (هزینه‌ها)ی عملیاتی",
+  "سود (زیان) عملیاتی",
+  "هزینه‌های مالی",
+  "خالص سایر درآمدها و هزینه‌های غیرعملیاتی",
+  "سود (زیان) عملیات در حال تداوم قبل از مالیات",
+  "مالیات",
   "سود (زیان) عملیات متوقف‌شده پس از اثر مالیاتی",
-  "سود (زیان) خالص", "سود هر سهم پس از کسر مالیات", "تعداد سهام شرکت (هزار سهم)",
+  "سود (زیان) خالص",
+  "سود هر سهم پس از کسر مالیات",
+  "تعداد سهام شرکت (هزار سهم)",
 ];
 
 function model() {
@@ -23,19 +41,26 @@ function model() {
     };
     return `| ${label} | ${(values[index] ?? ["1", "1", "1", "1", "1"]).join(" | ")} | - |`;
   });
-  return parseQuarterlyFinancialTable([
-    "### جدول گزارش فصلی شغدیر",
-    "| شرح | سال مالی 1405، فصل 1 | سال مالی 1404، فصل 4 | سال مالی 1404، فصل 3 | سال مالی 1404، فصل 2 | سال مالی 1404، فصل 1 | تغییر فصل‌به‌فصل |",
-    "|---|---:|---:|---:|---:|---:|---:|",
-    ...rows,
-  ].join("\n"))!.model;
+  return parseQuarterlyFinancialTable(
+    [
+      "### جدول گزارش فصلی شغدیر",
+      "| شرح | سال مالی 1405، فصل 1 | سال مالی 1404، فصل 4 | سال مالی 1404، فصل 3 | سال مالی 1404، فصل 2 | سال مالی 1404، فصل 1 | تغییر فصل‌به‌فصل |",
+      "|---|---:|---:|---:|---:|---:|---:|",
+      ...rows,
+    ].join("\n"),
+  )!.model;
 }
 
-beforeEach(() => vi.stubGlobal("ResizeObserver", class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}));
+beforeEach(() =>
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  ),
+);
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Feature 144 comparison chart", () => {
@@ -45,18 +70,31 @@ describe("Feature 144 comparison chart", () => {
       { fiscalYear: 1404, quarter: 4, start: "2025-12-22", end: "2026-03-20", label: "1404 Q4" },
     ];
     const cell = (value: number | null) => ({
-      value, state: value == null ? "MissingObservation" : "Available",
-      unit: "million_rial", renderZeroAsDash: value === 0,
+      value,
+      state: value == null ? "MissingObservation" : "Available",
+      unit: "million_rial",
+      renderZeroAsDash: value === 0,
     });
-    const makeRow = (rowId: string, sourceItemId: number | null, values: [number | null, number | null]) => ({
-      rowId, order: 1, labelFa: rowId, sourceItemId,
+    const makeRow = (
+      rowId: string,
+      sourceItemId: number | null,
+      values: [number | null, number | null],
+    ) => ({
+      rowId,
+      order: 1,
+      labelFa: rowId,
+      sourceItemId,
       policy: rowId === "gross_margin" ? "DerivedGrossMargin" : "CumulativeFlow",
       unit: rowId === "gross_margin" ? "percent" : "million_rial",
       cells: { "1405 Q1": cell(values[0]), "1404 Q4": cell(values[1]) },
     });
     const result: QuarterlyFinancialReportTableResult = {
-      templateId: "GeneralIncomeStatement", companySymbol: "TEST", companyName: "Test Company",
-      status: "Available", periodsNewestFirst, comparisons: [],
+      templateId: "GeneralIncomeStatement",
+      companySymbol: "TEST",
+      companyName: "Test Company",
+      status: "Available",
+      periodsNewestFirst,
+      comparisons: [],
       rows: [
         makeRow("source_15", 15, [4166493, 4801738]),
         makeRow("source_139", 139, [1325755, 1269855]),
@@ -66,24 +104,48 @@ describe("Feature 144 comparison chart", () => {
     };
     const model = quarterlyFinancialTableModelFromTypedResult(result);
     const points = quarterlyChartPoints(model);
-    expect(points.map(({ sales, grossProfit, netProfit, grossMargin }) =>
-      [sales, grossProfit, netProfit, grossMargin])).toEqual([
+    expect(
+      points.map(({ sales, grossProfit, netProfit, grossMargin }) => [
+        sales,
+        grossProfit,
+        netProfit,
+        grossMargin,
+      ]),
+    ).toEqual([
       [4801738, 1269855, null, 0],
       [4166493, 1325755, 406843, 31.82],
     ]);
-    expect(QUARTERLY_CHART_SERIES.map((series) => series.key))
-      .toEqual(["sales", "grossProfit", "netProfit", "grossMargin"]);
-    expect(QUARTERLY_CHART_SERIES.every((series) => points.every((point) => series.key in point))).toBe(true);
-    expect(points.every((point) => [point.interestIncome, point.netInterestIncome,
-      point.bankingGrossMargin, point.feeProfitMargin].every((value) => value === null))).toBe(true);
-    expect(model.rows.find((row) => row.rowId === "source_15")?.values.slice(0, 2))
-      .toEqual([new Intl.NumberFormat("fa-IR-u-nu-arabext", { maximumFractionDigits: 2 }).format(4801738),
-        new Intl.NumberFormat("fa-IR-u-nu-arabext", { maximumFractionDigits: 2 }).format(4166493)]);
+    expect(QUARTERLY_CHART_SERIES.map((series) => series.key)).toEqual([
+      "sales",
+      "grossProfit",
+      "netProfit",
+      "grossMargin",
+    ]);
+    expect(
+      QUARTERLY_CHART_SERIES.every((series) => points.every((point) => series.key in point)),
+    ).toBe(true);
+    expect(
+      points.every((point) =>
+        [
+          point.interestIncome,
+          point.netInterestIncome,
+          point.bankingGrossMargin,
+          point.feeProfitMargin,
+        ].every((value) => value === null),
+      ),
+    ).toBe(true);
+    expect(model.rows.find((row) => row.rowId === "source_15")?.values.slice(0, 2)).toEqual([
+      new Intl.NumberFormat("fa-IR-u-nu-arabext", { maximumFractionDigits: 2 }).format(4801738),
+      new Intl.NumberFormat("fa-IR-u-nu-arabext", { maximumFractionDigits: 2 }).format(4166493),
+    ]);
   });
 
   it("accepts the configured 1–12 quarter range", () => {
     for (const count of [1, 12]) {
-      const headers = Array.from({ length: count }, (_, index) => `سال مالی ${1403 + Math.floor(index / 4)}، فصل ${(index % 4) + 1}`);
+      const headers = Array.from(
+        { length: count },
+        (_, index) => `سال مالی ${1403 + Math.floor(index / 4)}، فصل ${(index % 4) + 1}`,
+      );
       const markdown = [
         "### جدول گزارش فصلی شغدیر",
         `| شرح | ${headers.join(" | ")} | تغییر فصل‌به‌فصل |`,
@@ -113,7 +175,8 @@ describe("Feature 144 comparison chart", () => {
     expect(BANKING_CHART_SERIES.filter((item) => item.type === "bar")).toHaveLength(3);
     expect(BANKING_CHART_SERIES.filter((item) => item.type === "line")).toHaveLength(2);
     const bankModel = {
-      ...model(), templateId: "BankingIncomeStatement",
+      ...model(),
+      templateId: "BankingIncomeStatement",
       rows: [
         { rowId: "source_304", chartValues: [10, 20, 30, 40, 50] },
         { rowId: "source_305", chartValues: [-2, -3, -4, -5, -6] },
@@ -133,12 +196,24 @@ describe("Feature 144 comparison chart", () => {
   });
 
   it("shows the chart only when the API effective setting is true", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ quarterlyFinancialTable: { showChart: true } }) }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ quarterlyFinancialTable: { showChart: true } }),
+      }),
+    );
     const enabled = render(<QuarterlyFinancialTable model={model()} />);
     await waitFor(() => expect(enabled.getByRole("img", { name: /نمودار فروش/ })).toBeTruthy());
     enabled.unmount();
 
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ quarterlyFinancialTable: { showChart: false } }) }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ quarterlyFinancialTable: { showChart: false } }),
+      }),
+    );
     const disabled = render(<QuarterlyFinancialTable model={model()} />);
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(disabled.queryByRole("img", { name: /نمودار فروش/ })).toBeNull();

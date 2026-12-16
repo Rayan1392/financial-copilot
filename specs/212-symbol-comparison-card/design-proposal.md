@@ -1,6 +1,6 @@
 # Design Proposal: Symbol comparison card (2–3 bare symbols)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Approved — Gate A and Gate B approved together by the owner 2026-12-16 14:20 UTC (card «تأیید طرح و برنامه», OQs as recommended)
 
 ## Feature Folder   `212-symbol-comparison-card`
 ## Layers / Area    backend | frontend | telegram-gateway · AI | Conversations | Billing | Telegram
@@ -42,7 +42,7 @@ that cell only. No "winner" marking: the card shows numbers, not advice.
 - Space-only lists («بجهرم بپیوند») are taken only when the whole compact text is **not** itself a ticker,
   so multi-word tickers keep today's single card.
 - Messages with any other word (e.g. «مقایسه», «بهتره», «کدوم») keep today's routes; in particular
-  «شگل و شوینده را مقایسه کن» stays on `symbol_pair_within_industry` (OQ-571).
+  «شگل و شوینده را مقایسه کن» stays on `symbol_pair_within_industry` (OQ-573).
 - A pending clarification keeps the message for itself, as for the single card.
 
 ### Credits (owner decision 2026-12-16)
@@ -53,7 +53,7 @@ Pattern of `ValuationGaugeBillingPolicy`: hold `3 × n` before execution, settle
 has data. The per-symbol price is one config value shared with the symbol card (`SymbolSnapshot:CreditsPerCard`),
 so both stay equal when the price changes.
 
-### More than three symbols (OQ-570)
+### More than three symbols (OQ-572)
 
 Recommended: a free short reply «کارت مقایسه حداکثر سه نماد را کنار هم نشان می‌دهد» with chips: one chip
 «مقایسهٔ X، Y و Z» (the first three) and one chip per symbol (its own card). Alternative: show every
@@ -66,7 +66,7 @@ symbol's card one after another (n × 3 credits at once, long answer).
 - No horizontal scroll at 320–1000 px (checked in the mockups at 360 and 760, light and dark).
 - Under the card: «n×3 اعتبار مصرف شد», chips: each symbol (opens its card), «تحلیل تکنیکال X» per symbol.
 - Telegram/Bale: text, one block per symbol (price, technical summary, P/E, monthly sales, quarterly profit),
-  same chips (OQ-572).
+  same chips (OQ-574).
 
 ### Speed
 
@@ -87,8 +87,8 @@ section timeout and one turn budget (proposed 5 s). Expected ~1–2 s instead of
 
 ## Open questions
 
-- OQ-570 More than three symbols: chips reply (recommended) or all cards one after another?
-- OQ-571 Should «مقایسهٔ X و Y» (with the word مقایسه) also get this card instead of the industry comparison?
+- OQ-572 More than three symbols: chips reply (recommended) or all cards one after another?
+- OQ-573 Should «مقایسهٔ X و Y» (with the word مقایسه) also get this card instead of the industry comparison?
   Recommended: no, keep it unchanged in this feature.
-- OQ-572 Telegram/Bale in the same release as text (recommended) or later?
-- OQ-573 Rows: price, technical summary, P/E, monthly sales, quarterly net profit + EPS. Add or remove any?
+- OQ-574 Telegram/Bale in the same release as text (recommended) or later?
+- OQ-575 Rows: price, technical summary, P/E, monthly sales, quarterly net profit + EPS. Add or remove any?

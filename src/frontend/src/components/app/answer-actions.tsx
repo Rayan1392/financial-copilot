@@ -3,6 +3,13 @@ import { Check, Copy, Image as ImageIcon, RefreshCw, Share2 } from "lucide-react
 import { canCopyImage, canShareFile, canSharePngFiles } from "@/lib/chat/answer-image";
 import { answerPlainText, answerTextWithSource } from "@/lib/chat/answer-text";
 import {
+  PICTURE_CREDIT_HINT,
+  PICTURE_NO_CREDIT_FA,
+  PictureChargeError,
+  paidPicture,
+  pictureTapKey,
+} from "@/lib/chat/answer-picture-charge";
+import {
   useAnswerImage,
   type AnswerImageFormat,
   type AnswerImageSource,
@@ -12,14 +19,18 @@ const CONFIRMATION_MS = 2000;
 const SHARE_TITLE = "پاسخ ساپیو";
 
 type CopyState = "idle" | "copied" | "failed";
-type ImageCopyState = CopyState | "working";
+type ImageCopyState = CopyState | "working" | "no-credit";
 
 const IMAGE_COPY_LABEL: Record<ImageCopyState, string> = {
   idle: "کپی تصویر",
   working: "در حال ساخت…",
   copied: "تصویر کپی شد",
   failed: "تصویر کپی نشد",
+  "no-credit": PICTURE_NO_CREDIT_FA,
 };
+
+/** Owner 2026-12-16: the picture actions say their price. */
+const PICTURE_PRICE_TITLE = `هر بار ساخت تصویر ${PICTURE_CREDIT_HINT} مصرف می‌کند`;
 
 /**
  * The picture action of an answer that offers several pictures: the button opens the list of formats, and choosing one
@@ -116,6 +127,7 @@ export function AnswerActions({
   disabled = false,
   image,
   imageFormats,
+  pictureKey,
 }: {
   /** The answer's markdown; copied and shared as plain text. */
   text: string;
@@ -129,7 +141,14 @@ export function AnswerActions({
    * the choice is kept for the answer.
    */
   imageFormats?: AnswerImageFormat[];
+  /**
+   * Owner 2026-12-16: the answer's identity in the one-credit picture charge (for example `answer:<message id>`), for
+   * the billing record; each tap is charged.
+   */
+  pictureKey?: string;
 }) {
+  // The key of a share the browser refused for taking too long: the second tap sends the same, already paid picture.
+  const pendingShareKey = useRef<string | null>(null);
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const [imageCopyState, setImageCopyState] = useState<ImageCopyState>("idle");
   // True after the browser refused a share because the picture took too long: the next tap sends the kept picture.
@@ -163,7 +182,7 @@ export function AnswerActions({
     resetTimer.current = window.setTimeout(() => setCopyState("idle"), CONFIRMATION_MS);
   }
 
-  function showImageCopyState(state: CopyState) {
+  function showImageCopyState(state: ImageCopyState) {
     setImageCopyState(state);
     window.clearTimeout(imageResetTimer.current);
     imageResetTimer.current = window.setTimeout(() => setImageCopyState("idle"), CONFIRMATION_MS);
@@ -178,11 +197,18 @@ export function AnswerActions({
     }
   }
 
-  /** The picture of a format chosen in this tap: the frame draws it on the render this state change causes. */
-  function blobOf(format?: AnswerImageFormat) {
-    if (!format) return getBlob();
+  /**
+   * The picture of a format chosen in this tap, released only once its credit is paid: the frame draws it on the render
+   * this state change causes while the charge runs.
+   */
+  function blobOf(format?: AnswerImageFormat, tapKey?: string) {
+    const variant = format
+      ? `${format.id}:${format.source.variant ?? ""}`
+      : (picture?.variant ?? "");
+    const key = tapKey ?? pictureTapKey(`${pictureKey ?? "answer"}:${variant}`);
+    if (!format) return paidPicture(key, getBlob());
     setFormatId(format.id);
-    return getBlob(`${format.id}:${format.source.variant ?? ""}`);
+    return paidPicture(key, getBlob(variant));
   }
 
   function copyImage(format?: AnswerImageFormat) {
@@ -195,7 +221,16 @@ export function AnswerActions({
     try {
       navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(
         () => showImageCopyState("copied"),
-        () => showImageCopyState("failed"),
+        () =>
+          blob.then(
+            () => showImageCopyState("failed"),
+            (error: unknown) =>
+              showImageCopyState(
+                error instanceof PictureChargeError && error.insufficientCredit
+                  ? "no-credit"
+                  : "failed",
+              ),
+          ),
       );
     } catch {
       showImageCopyState("failed");
@@ -214,9 +249,20 @@ export function AnswerActions({
     const source = format?.source ?? picture;
     if (!source || !sharesImage) return shareText();
     let file: File;
+    const variant = format
+      ? `${format.id}:${format.source.variant ?? ""}`
+      : (picture?.variant ?? "");
+    const tapKey =
+      (imageReadyToShare && pendingShareKey.current) ||
+      pictureTapKey(`${pictureKey ?? "answer"}:${variant}`);
     try {
-      file = new File([await blobOf(format)], source.fileName, { type: "image/png" });
-    } catch {
+      file = new File([await blobOf(format, tapKey)], source.fileName, { type: "image/png" });
+    } catch (error) {
+      // An unpaid picture is not sent; the text share is not a picture, so it stays free.
+      if (error instanceof PictureChargeError) {
+        showImageCopyState(error.insufficientCredit ? "no-credit" : "failed");
+        return;
+      }
       return shareText();
     }
     if (!canShareFile(file)) return shareText();
@@ -227,10 +273,13 @@ export function AnswerActions({
         text: answerTextWithSource(text),
       });
       setImageReadyToShare(false);
+      pendingShareKey.current = null;
     } catch (error) {
-      // NotAllowedError: the tap is too old for the browser. The picture is kept, so one more tap sends it.
+      // NotAllowedError: the tap is too old for the browser. The picture is kept (and paid), so one more tap sends it.
       // Anything else is the person closing the sheet.
-      setImageReadyToShare(error instanceof Error && error.name === "NotAllowedError");
+      const refused = error instanceof Error && error.name === "NotAllowedError";
+      pendingShareKey.current = refused ? tapKey : null;
+      setImageReadyToShare(refused);
     }
   }
 
@@ -274,6 +323,7 @@ export function AnswerActions({
           onClick={() => copyImage()}
           disabled={imageCopyState === "working"}
           className={buttonClass}
+          title={PICTURE_PRICE_TITLE}
           {...warmUpHandlers}
         >
           {imageCopyState === "copied" ? (
@@ -296,6 +346,7 @@ export function AnswerActions({
           type="button"
           onClick={() => share()}
           className={buttonClass}
+          title={sharesImage ? PICTURE_PRICE_TITLE : undefined}
           {...(sharesImage ? warmUpHandlers : {})}
         >
           <Share2 className="size-3.5" aria-hidden="true" />
@@ -313,6 +364,11 @@ export function AnswerActions({
           <RefreshCw className="size-3.5" aria-hidden="true" />
           پاسخ دوباره
         </button>
+      )}
+      {imageCopyState === "no-credit" && !copiesImage && (
+        <span role="status" className="px-2 text-[11px] text-rose-600 dark:text-rose-400">
+          {PICTURE_NO_CREDIT_FA}
+        </span>
       )}
       {frame}
     </div>

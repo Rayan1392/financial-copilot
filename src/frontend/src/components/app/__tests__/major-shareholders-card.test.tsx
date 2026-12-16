@@ -24,6 +24,10 @@ vi.mock("@/lib/chat/answer-image", async (importOriginal) => ({
   renderNodeToPngBlob: vi.fn(),
 }));
 vi.mock("@/components/app/follow-symbol-button", () => ({ FollowSymbolButton: () => null }));
+vi.mock("@/lib/chat.functions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat.functions")>()),
+  chargeAnswerPicture: vi.fn(async () => ({ ok: true, insufficientCredit: false })),
+}));
 
 const draw = vi.mocked(renderNodeToPngBlob);
 const png = new Blob(["png"], { type: "image/png" });

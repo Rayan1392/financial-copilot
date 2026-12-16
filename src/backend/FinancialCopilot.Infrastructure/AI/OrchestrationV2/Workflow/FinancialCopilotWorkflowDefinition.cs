@@ -137,6 +137,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
     private static readonly HashSet<string> CapabilitiesWithoutFeature141Fallback = new(StringComparer.Ordinal)
     {
         SymbolSnapshotCapability.Code,
+        SymbolComparisonCapability.Code,
         ValuationGaugeCapability.Code,
         OptionComparisonCapability.Code,
         ProductionSalesTrendCapability.Code,
@@ -698,6 +699,22 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
                     semanticReservation, requiredMarketScreenCredits, ct);
             }
+            // Change «symbol-card-enrich»: the symbol-only card holds its three credits before the read.
+            if (semanticReservation is not null
+                && SymbolSnapshotBillingPolicy.RequiredCredits(semanticFrame) is { } requiredSnapshotCredits
+                && semanticReservation.ReservedCredits < requiredSnapshotCredits)
+            {
+                semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
+                    semanticReservation, requiredSnapshotCredits, ct);
+            }
+            // Feature 212: the comparison holds three credits per listed symbol before the read.
+            if (semanticReservation is not null
+                && SymbolComparisonBillingPolicy.RequiredCredits(semanticFrame) is { } requiredComparisonCredits
+                && semanticReservation.ReservedCredits < requiredComparisonCredits)
+            {
+                semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
+                    semanticReservation, requiredComparisonCredits, ct);
+            }
             // Feature 210 (OQ-558): a plain scanner list (sales growth, P/E-P/S) holds its two credits before the read.
             if (semanticReservation is not null
                 && FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenPagingPolicy.RequiredListCredits(semanticFrame) is { } requiredListCredits
@@ -769,6 +786,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 stepActivity?.SetTag("workflow.intent", "ValuationGauges");
             if (semantic.Execution.Payload is SymbolSnapshotResult)
                 stepActivity?.SetTag("workflow.intent", "SymbolSnapshot");
+            if (semantic.Execution.Payload is SymbolComparisonCard)
+                stepActivity?.SetTag("workflow.intent", "SymbolComparison");
             // A snapshot with no data is a complete answer, so the registered financial source never replaces it.
             // Feature 159: a capability answered by another provider has no cross-provider fallback.
             // Feature 178 (OQ-303): a mistyped symbol with close candidates is answered at once with "did you mean";
@@ -855,6 +874,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 PsVisualizationResult gauge => BuildPsGaugeContent(gauge.CompanySymbol, gauge),
                 IndustryRelativeValuationPayload relative => relative.PresentationText,
                 SymbolSnapshotResult snapshot => SymbolSnapshotTextComposer.Compose(snapshot),
+                SymbolComparisonCard comparison => SymbolComparisonTextComposer.Compose(comparison),
                 ValuationGaugeCardsResult gauges => ValuationGaugeTextComposer.Compose(gauges),
                 FinancialCopilot.Application.FinancialData.Options.OptionComparison optionComparison => OptionComparisonTextComposer.Compose(optionComparison),
                 OptionComparisonUnavailable optionUnavailable => OptionGuideLine.Append(OptionComparisonTextComposer.Unavailable(optionUnavailable), OptionGuideUrl),
@@ -971,6 +991,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 GreenValueBuyersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard,
                 FundCategoryListCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard,
                 GreenValuationRankingCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard,
+                SymbolComparisonCard: semantic.Execution.Payload as FinancialCopilot.Application.AI.Orchestration.SymbolComparisonCard,
                 ImeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard,
                 ImeProductPriceCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard,
                 TechnicalOverviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard,
@@ -1894,7 +1915,8 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             msg.FinancialStatementTableResult,
             msg.FinancialStatementAnalysisResult,
             msg.IndustryComparison,
-            msg.ProductionSalesTrendResult), ct);
+            msg.ProductionSalesTrendResult,
+            msg.SymbolComparisonCard), ct);
         var deterministicActions = followUps.Actions;
         var deterministicApplied = followUps.Applied;
 
@@ -1937,6 +1959,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             GreenValueBuyersCard: msg.GreenValueBuyersCard,
             FundCategoryListCard: msg.FundCategoryListCard,
             GreenValuationRankingCard: msg.GreenValuationRankingCard,
+            SymbolComparisonCard: msg.SymbolComparisonCard,
             ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
             ImeProductPriceCard: msg.ImeProductPriceCard,
             TechnicalOverviewCard: msg.TechnicalOverviewCard,
@@ -2565,6 +2588,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              greenValueBuyersCard: msg.GreenValueBuyersCard,
              fundCategoryListCard: msg.FundCategoryListCard,
              greenValuationRankingCard: msg.GreenValuationRankingCard,
+             symbolComparisonCard: msg.SymbolComparisonCard,
              imeSalesPreviewCard: msg.ImeSalesPreviewCard,
              imeProductPriceCard: msg.ImeProductPriceCard,
              technicalOverviewCard: msg.TechnicalOverviewCard,
@@ -2622,6 +2646,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              GreenValueBuyersCard: msg.GreenValueBuyersCard,
              FundCategoryListCard: msg.FundCategoryListCard,
              GreenValuationRankingCard: msg.GreenValuationRankingCard,
+             SymbolComparisonCard: msg.SymbolComparisonCard,
              ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
              ImeProductPriceCard: msg.ImeProductPriceCard,
              TechnicalOverviewCard: msg.TechnicalOverviewCard,
@@ -2699,6 +2724,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             GreenValueBuyersCard: msg.GreenValueBuyersCard,
             FundCategoryListCard: msg.FundCategoryListCard,
             GreenValuationRankingCard: msg.GreenValuationRankingCard,
+            SymbolComparisonCard: msg.SymbolComparisonCard,
             ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
             ImeProductPriceCard: msg.ImeProductPriceCard,
             TechnicalOverviewCard: msg.TechnicalOverviewCard,
@@ -2960,6 +2986,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
         "personalized_insight_explanation" => DetectedIntent.PersonalizedInsightExplanation,
         "financial_statement_value_search" => DetectedIntent.FinancialStatementValueSearch,
         SymbolSnapshotCapability.Code => DetectedIntent.SymbolSnapshot,
+        SymbolComparisonCapability.Code => DetectedIntent.SymbolComparison,
         ValuationGaugeCapability.Code => DetectedIntent.ValuationGauges,
         OptionComparisonCapability.Code => DetectedIntent.OptionComparison,
         ProductionSalesTrendCapability.Code => DetectedIntent.ProductionSalesTrend,

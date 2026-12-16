@@ -13,6 +13,7 @@ import { showError } from "@/components/admin/admin-errors";
 import { AdminConversationStatusBadge } from "@/components/admin/ai-conversation-log-labels";
 import {
   channelLabels,
+  formatStageTimings,
   formatTehranDateTime,
   unresolvedActorLabel,
 } from "@/components/admin/ai-conversation-log-format";
@@ -205,6 +206,7 @@ function AnswerSection({
           <UsageItem label="اعتبار" value={toPersianDigits(usage.creditsCharged)} />
           <UsageItem label="وضعیت اجرا" value={usage.completionStatus} ltr />
           <UsageItem label="مسیر" value={usage.executionRoute} ltr />
+          <UsageItem label="زمان" value={formatStageTimings(usage.stageTimings)} />
         </dl>
       )}
       <div className="max-w-full overflow-x-auto rounded-xl border border-slate-200 p-3">

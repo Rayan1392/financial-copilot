@@ -471,6 +471,23 @@ public sealed class TechnicalScreen199Tests
     }
 
     [Fact]
+    public async Task Valuation_list_times_its_market_reads_for_the_admin_log()
+    {
+        // Change «first-answer-speed»: the stages a slow first answer is made of.
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, summary: 0.9);
+        var timer = new FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTimer();
+        var executor = new TechnicalScreenCapabilityExecutor(new TechnicalScreenQuery(reader, timer), new NoFollowed(),
+            valuationRatios: new FakeGauges(Gauge("الف", pe: 7.5m)), stageTimer: timer);
+
+        await executor.ExecuteAsync(Frame("سهم‌های با P/E زیر ۸"), Context(), CancellationToken.None);
+
+        Assert.Equal(
+            ["valuation_read", "snapshots_read", "screen_match", "names_read", "total"],
+            timer.Snapshot().Select(timing => timing.Stage));
+    }
+
+    [Fact]
     public void Combined_screen_holds_three_credits()
     {
         Assert.Equal(3m, TechnicalScreenBillingPolicy.RequiredCredits(Frame("سهم‌های با P/E زیر ۱۰ و RSI زیر ۳۰")));

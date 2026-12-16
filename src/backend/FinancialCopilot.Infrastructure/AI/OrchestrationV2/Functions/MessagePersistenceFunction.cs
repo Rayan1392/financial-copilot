@@ -13,7 +13,9 @@ internal sealed class MessagePersistenceFunction(
     IConversationRepository repository,
     TimeProvider timeProvider,
     ISymbolLookupProseBuilder symbolLookupProseBuilder,
-    ICapabilityGuidanceService guidanceService)
+    ICapabilityGuidanceService guidanceService,
+    // Change «first-answer-speed»: the stage timings stored with the answer for the admin log.
+    FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTimer? stageTimer = null)
 {
     internal async Task<PersistedConversationExchange> PersistAsync(
         Guid conversationId,
@@ -76,6 +78,8 @@ internal sealed class MessagePersistenceFunction(
         FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? technicalScreenCard = null,
         FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? technicalRadarCard = null)
     {
+        if (usage is not null && stageTimer is not null)
+            usage = usage with { StageTimings = stageTimer.Snapshot() };
         var planJson = scannerPlan is not null ? JsonSerializer.Serialize(scannerPlan) : null;
         var assistantContent = agentResponseText is { Length: > 0 }
             ? agentResponseText

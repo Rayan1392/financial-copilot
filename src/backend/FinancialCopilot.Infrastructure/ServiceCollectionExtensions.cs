@@ -1304,6 +1304,7 @@ public static class ServiceCollectionExtensions
                 .GetRequiredService<Microsoft.Extensions.Options.IOptions<FinancialCopilot.Application.AI.Orchestration.FinancialStatementPeriodAnalysisOptions>>().Value);
             services.AddScoped<BillingFunctions>();
             services.AddScoped<MessagePersistenceFunction>();
+            services.AddScoped<FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTimer>();
             services.AddScoped<MissingAnswerFeedbackFunction>();
             services.AddSingleton<FinancialCopilotAgentFactory>(sp =>
                 new FinancialCopilotAgentFactory(sp.GetService<ILoggerFactory>()));

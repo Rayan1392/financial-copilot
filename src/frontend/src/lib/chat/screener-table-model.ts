@@ -78,8 +78,34 @@ const jalaliParts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
   timeZone: "Asia/Tehran",
 });
 
-/** «2026-10-23» (first day of a Jalali month) → «آبان ۱۴۰۵». Falls back to Persian digits of the input. */
+const JALALI_MONTHS = [
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند",
+];
+
+/** Years below this are Jalali already (BUG-160: F116 periods are «1405-08-01»); older answers carry Gregorian dates. */
+const FIRST_GREGORIAN_YEAR = 1700;
+
+/**
+ * A sales-growth period → «آبان ۱۴۰۵». Since BUG-160 the period is the Jalali month itself («1405-08-01»); answers
+ * stored before it carry the Gregorian first day of the Jalali month («2026-10-23»). Falls back to Persian digits.
+ */
 export function jalaliPeriod(value: string | undefined, withYear = true): string {
+  const jalali = value?.match(/^(\d{4})-(\d{2})/u);
+  if (jalali && Number(jalali[1]) < FIRST_GREGORIAN_YEAR) {
+    const month = JALALI_MONTHS[Number(jalali[2]) - 1];
+    if (month) return toPersianDigits(withYear ? `${month} ${jalali[1]}` : month);
+  }
   const date = parsePeriod(value);
   if (!date) return value ? toPersianDigits(value) : "";
   // Built from parts: engines disagree on the order of month and year in «fa-IR».

@@ -58,7 +58,9 @@ public sealed class TechnicalScreenCapabilityExecutor(
     IScannerQueryParser? scannerParser = null,
     IScannerExecutionService? scannerExecution = null,
     TimeProvider? timeProvider = null,
-    IGreenValuationSourceReader? valuationRatios = null) : IConversationalCapabilityExecutor
+    IGreenValuationSourceReader? valuationRatios = null,
+    // Change «first-answer-speed»: the admin log shows how long the valuation read took.
+    FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTimer? stageTimer = null) : IConversationalCapabilityExecutor
 {
     /// <summary>
     /// P/E and P/S come from the stored valuation gauges (Feature 148), not from the scanner's derived metrics, which hold
@@ -166,7 +168,7 @@ public sealed class TechnicalScreenCapabilityExecutor(
     {
         if (valuationRatios is null)
             return Text(frame, TechnicalScreenCapability.ValuationUnavailableReasonCode, ValuationUnavailableFa);
-        var set = await valuationRatios.ReadAsync(cancellationToken);
+        var set = await ReadValuationAsync(valuationRatios, cancellationToken);
         var notes = new Dictionary<string, string>(StringComparer.Ordinal);
         // Owner 2026-12-16: the list is ordered by its first ratio, smallest first for «زیر X», largest first for «بالای X».
         var order = new Dictionary<string, decimal>(StringComparer.Ordinal);
@@ -211,6 +213,12 @@ public sealed class TechnicalScreenCapabilityExecutor(
         };
     }
 
+    private async Task<GreenValuationSourceSet> ReadValuationAsync(IGreenValuationSourceReader reader, CancellationToken cancellationToken)
+    {
+        using (stageTimer?.Measure(FinancialCopilot.Application.AI.Orchestration.Timing.TurnStages.ValuationRead))
+            return await reader.ReadAsync(cancellationToken);
+    }
+
     private sealed record FundamentalPart(
         IReadOnlyList<string>? Conditions, IReadOnlySet<string>? Symbols, CapabilityExecutionResult? Failure);
 
@@ -250,7 +258,7 @@ public sealed class TechnicalScreenCapabilityExecutor(
         HashSet<string>? byRatio = null;
         if (ratioConditions.Count > 0)
         {
-            var set = await valuationRatios!.ReadAsync(cancellationToken);
+            var set = await ReadValuationAsync(valuationRatios!, cancellationToken);
             byRatio = set.Rows
                 .Where(row => ratioConditions.All(condition =>
                     GaugeRatios[condition.MetricReference.MetricCode.Value](row) is decimal value && value > 0m &&

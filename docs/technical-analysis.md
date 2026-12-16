@@ -82,6 +82,12 @@ OQ-491 legal check → switches. CHANGELOG lines are added in the release after 
   cannot resolve that are technical words are dropped, any other unknown term gets one free sentence. The scanner's
   matching symbols (up to 10 pages of 100) become the technical screen's symbol scope. The card shows «بنیادی:» and
   «تکنیکال:» condition chips; a combined list with symbols costs 3 credits (OQ-478), an empty one is free.
+- BUG-167 (2026-12-16): «RSI اشباع فروش/خرید» and «اشباع فروش» alone (optionally «روزانه/هفتگی») are a market screen
+  too. A message of indicator words only («rsi», «MACD») goes to the screen, never to symbol lookup. The rules never
+  drop a condition: a screen phrasing that also holds a market condition they do not read («رشد», «اصلاح», «حجم»,
+  «سقف», «درصد» …, see `TechnicalScreenIntentRules.UnreadMarketWord`) is left to the chat screener's expression parser
+  while `ChatScreener:ExpressionsEnabled` is on; off, the screen replies `technical_screen_unread_condition` naming the
+  unread word. An empty market-wide RSI-below list adds «پایین‌ترین RSI روزانه در این روز: X با Y» (free).
 - Not yet: the typed scanner contract (`SignalCondition`, `ta.*` in expressions, F1–F6 with F204 phase 3 tasks 4–8),
   industry or fund-type scopes, Semantic Intent Layer mapping.
 

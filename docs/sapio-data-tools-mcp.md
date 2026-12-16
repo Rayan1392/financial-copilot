@@ -72,6 +72,15 @@ Windows: `avg sum min max std median (x, n)`, `count(condition, n)`, `abs(x)`. O
 
 Owner's golden question: `volume > 2*avg(volume,20) and close_pct[1] > 1 and close_pct > 0 and value > 5e9`.
 
+Fixed readings in chat (BUG-167, OQ-592; one owner: `MarketExpressionReadings`): the parser prompt allows these as the
+only thresholds the user did not write, and the answer states each one it uses in plain Persian.
+
+| Words | Expression |
+|---|---|
+| «رشد شارپ/تند/شدید/قوی» | `max(close,20) > 1.3*min(close,40)[20]` (20-day high ≥ 30% above the low of days 21–60 back) |
+| «اصلاح/پولبک/ریزش بعد از رشد» | `close < 0.85*max(close,20)` (close ≥ 15% below the 20-day high) |
+| «اشباع فروش» / «اشباع خرید» | `ta.rsi14 < 30` / `ta.rsi14 > 70` |
+
 Unknown results are counted, never matched: `missing_data`, `insufficient_history`, `division_by_zero`, and
 `price_adjustment_in_window` (a price compared across days with an adjustment event in that span; same-day
 expressions are not affected and only carry the `adjustmentInWindow` flag).

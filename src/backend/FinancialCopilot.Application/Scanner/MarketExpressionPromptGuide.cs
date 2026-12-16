@@ -30,6 +30,10 @@ public static class MarketExpressionPromptGuide
                         "Leave marketExpression null when the question has no market-data condition.");
         text.AppendLine("- Never invent a threshold the user did not give; if a needed number is missing, set " +
                         "clarificationRequired=true and say which number is missing.");
+        text.AppendLine("- Fixed readings (the only exceptions to the rule above; use exactly these, joined with and, when the " +
+                        "user uses the words without numbers):");
+        foreach (var reading in MarketExpressionReadings.All)
+            text.Append("  ").Append(reading.Words).Append(" → ").AppendLine(reading.Expression);
         text.AppendLine("- Money is in rials: «۵ میلیارد تومان» = 5e10 rials, «۵ میلیارد ریال» = 5e9.");
         text.AppendLine("- asOf: null for today or the latest day; the date exactly as the user wrote it (1405/09/22 or " +
                         "2026-12-13); the word yesterday for «دیروز».");

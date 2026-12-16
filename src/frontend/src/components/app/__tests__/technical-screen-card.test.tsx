@@ -78,6 +78,15 @@ describe("technical screen card", () => {
     );
     expect(screen.getByText("هیچ نمادی همهٔ شرط‌ها را ندارد.")).toBeTruthy();
   });
+
+  it("names the lowest RSI under an empty oversold list (BUG-167)", () => {
+    const hint = "پایین‌ترین RSI روزانه در این روز: ولکار با ۴۲٫۳";
+    const empty = parseTechnicalScreenCard({ ...wire, rows: [], total: 0, ineligible: 0, emptyHint: hint })!;
+    expect(empty.emptyHint).toBe(hint);
+    expect(parseTechnicalScreenCard(wire)!.emptyHint).toBeNull();
+    render(<TechnicalScreenCard data={empty} />);
+    expect(screen.getByText(hint)).toBeTruthy();
+  });
 });
 
 describe("technical radar card", () => {

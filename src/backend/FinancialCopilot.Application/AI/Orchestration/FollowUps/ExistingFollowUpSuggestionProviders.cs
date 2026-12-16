@@ -12,7 +12,7 @@ public sealed class SymbolSnapshotFollowUpProvider(ISymbolSnapshotFollowUpSugges
     public int Order => 10;
     public bool CanHandle(FollowUpSuggestionContext context) => context.SymbolSnapshot is not null;
     public Task<IReadOnlyCollection<SuggestedAction>> BuildAsync(FollowUpSuggestionContext context, CancellationToken cancellationToken) =>
-        Task.FromResult(service.Build(context.SymbolSnapshot!));
+        service.BuildAsync(context.SymbolSnapshot!, cancellationToken);
 }
 
 /// <summary>Feature 121 change «assistant-greeting-and-help-reply».</summary>

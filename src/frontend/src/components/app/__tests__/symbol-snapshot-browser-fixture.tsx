@@ -52,8 +52,33 @@ const full: SymbolSnapshotResult = {
   },
 };
 
+const gauge = (value: number, label: "Positive" | "Neutral" | "StrongNegative" | "Negative") => ({
+  value,
+  label,
+  showNeedle: true,
+  present: 11,
+  applicable: 11,
+  negative: 3,
+  neutral: 2,
+  positive: 6,
+});
+
+// Change «symbol-card-enrich»: the card with its daily technical gauges.
+const technical: SymbolSnapshotResult = {
+  ...full,
+  technical: {
+    status: "Available",
+    tradingDateJalali: "1405/08/18",
+    summary: gauge(0.35, "Positive"),
+    oscillators: gauge(-0.05, "Neutral"),
+    movingAverages: gauge(-0.62, "StrongNegative"),
+  },
+};
+
 const fixtures: Record<string, SymbolSnapshotResult> = {
   full,
+  technical,
+  picture: technical,
   partial: {
     ...full,
     monthlySales: { status: "NoData", noticeFa: "گزارش ماهانه‌ای برای این نماد ثبت نشده است." },
@@ -83,10 +108,20 @@ const fixtures: Record<string, SymbolSnapshotResult> = {
   },
 };
 
-const data = fixtures[new URLSearchParams(location.search).get("fixture") ?? "full"];
+const params = new URLSearchParams(location.search);
+const fixture = params.get("fixture") ?? "full";
+const data = fixtures[fixture];
+if (params.get("theme") === "light") document.documentElement.classList.add("light");
+else document.documentElement.classList.add("dark");
 
 createRoot(document.getElementById("root")!).render(
-  <main className="mx-auto max-w-3xl p-2 sm:p-4">
-    <SymbolSnapshotCard data={data} />
-  </main>,
+  fixture === "picture" ? (
+    <main style={{ width: 560 }} className="bg-background">
+      <SymbolSnapshotCard data={data} picture showFollow={false} />
+    </main>
+  ) : (
+    <main className="mx-auto max-w-3xl p-2 sm:p-4">
+      <SymbolSnapshotCard data={data} onAskTechnical={() => {}} />
+    </main>
+  ),
 );

@@ -342,9 +342,7 @@ export function ConversationSidebar({
             aria-label="ساپیو"
           >
             <SapioMark className="size-9 shrink-0 object-contain" />
-            <span className="text-[17px] font-bold text-foreground leading-tight">
-              ساپیو
-            </span>
+            <span className="text-[17px] font-bold text-foreground leading-tight">ساپیو</span>
           </Link>
           <button
             type="button"
@@ -365,9 +363,7 @@ export function ConversationSidebar({
           <Plus className="size-4" />
         </button>
         <div className="flex min-h-0 flex-1 flex-col">
-          <p className="text-[10px] font-semibold text-muted-foreground px-2 mb-3">
-            گفتگوهای اخیر
-          </p>
+          <p className="text-[10px] font-semibold text-muted-foreground px-2 mb-3">گفتگوهای اخیر</p>
           <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 scrollbar-thin">
             {threads.length === 0 && (
               <p className="text-xs text-muted-foreground px-3 py-2">گفتگویی نیست.</p>

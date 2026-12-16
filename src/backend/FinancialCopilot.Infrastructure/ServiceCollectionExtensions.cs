@@ -978,7 +978,7 @@ public static class ServiceCollectionExtensions
         services.Configure<SymbolSnapshotOptions>(configuration.GetSection(SymbolSnapshotOptions.SectionName));
         services.AddSingleton<SymbolSnapshotOptions>(provider => provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<SymbolSnapshotOptions>>().Value);
         services.AddSingleton<ISymbolSnapshotSectionObserver, FinancialCopilot.Infrastructure.AI.OrchestrationV2.LoggingSymbolSnapshotSectionObserver>();
-        services.AddSingleton<ISymbolSnapshotFollowUpSuggestionService, SymbolSnapshotFollowUpSuggestionService>();
+        services.AddScoped<ISymbolSnapshotFollowUpSuggestionService, SymbolSnapshotFollowUpSuggestionService>();
         services.AddScoped<IEligibleSymbolResolver, FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.NoavaranEligibleSymbolResolver>();
         services.AddScoped<ISymbolSnapshotUseCase, SymbolSnapshotUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, SymbolSnapshotCapabilityExecutor>();
@@ -2347,6 +2347,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalInstrumentLookup,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalInstrumentLookup>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>();
+        // Change «symbol-card-enrich»: the symbol-only card reads the daily gauges through the same query.
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalDailyGaugesReader>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>());
         // Feature 199 phase 1 (F, G, H) — technical screen, ready filters and radar read stored snapshots and crossings.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.ITechnicalScreenReader,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalScreenReader>();

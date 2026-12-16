@@ -14,8 +14,10 @@ import {
   greenValueBuyersPicture,
   majorShareholdersPicture,
   shareholderHoldingsPicture,
+  symbolSnapshotPicture,
   technicalOverviewPicture,
 } from "@/components/app/answer-card-pictures";
+import { parseSymbolSnapshotResult } from "@/lib/chat/symbol-snapshot";
 import { renderNodeToPngBlob } from "@/lib/chat/answer-image";
 import { parseFundCategoryListCard } from "@/lib/chat/fund-category-list";
 import { parseFundHoldersCard } from "@/lib/chat/fund-holders";
@@ -37,7 +39,8 @@ export type AnswerCardKind =
   | "greenValueBuyers"
   | "greenValuationRanking"
   | "fundCategoryList"
-  | "technicalOverview";
+  | "technicalOverview"
+  | "symbolSnapshot";
 
 export type AnswerPictureRequest =
   | { kind: "valuationGauges"; data: ValuationGaugeCardsResult }
@@ -140,6 +143,10 @@ function cardSource(request: {
     case "technicalOverview": {
       const card = parseTechnicalOverviewCard(request.card);
       return card ? technicalOverviewPicture(card) : null;
+    }
+    case "symbolSnapshot": {
+      const card = parseSymbolSnapshotResult(request.card);
+      return card ? symbolSnapshotPicture(card) : null;
     }
     default:
       return undefined;

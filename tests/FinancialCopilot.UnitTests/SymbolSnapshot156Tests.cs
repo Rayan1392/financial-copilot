@@ -1,6 +1,9 @@
 using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.Conversations;
+using FinancialCopilot.Application.AI.Orchestration.AnswerPictures;
 using FinancialCopilot.Application.FinancialData.Ingestion;
+using FinancialCopilot.Application.FinancialData.Options.Analytics;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
 using FinancialCopilot.Application.FinancialData.Providers;
 using FinancialCopilot.Application.Scanner;
 using FinancialCopilot.Application.Telegram;
@@ -242,7 +245,8 @@ public sealed class SymbolSnapshot156Tests
         Assert.Equal(SymbolSnapshotSectionStatus.UnavailableForProvider, result!.MonthlySales.Status);
         Assert.True(result.IsComplete());
         Assert.DoesNotContain(
-            new SymbolSnapshotFollowUpSuggestionService(Registry, new DeterministicCapabilityInterpreter(Registry), availability).Build(result),
+            await new SymbolSnapshotFollowUpSuggestionService(Registry, new DeterministicCapabilityInterpreter(Registry), availability)
+                .BuildAsync(result, CancellationToken.None),
             action => action.CapabilityCode == "monthly_activity_trend");
     }
 
@@ -358,6 +362,241 @@ public sealed class SymbolSnapshot156Tests
 
     // ---- Helpers ----
 
+    // ---- Change «symbol-card-enrich» (owner 2026-12-16) ----
+
+    [Fact]
+    public async Task Enrich_UseCase_AddsTheDailyGaugesWhenTheOverviewIsOn()
+    {
+        var result = await RunEnrichedAsync(new FakeGauges(Daily()));
+
+        Assert.Equal(SymbolSnapshotSectionStatus.Available, result.Technical!.Status);
+        Assert.Equal("1405/09/25", result.Technical.TradingDateJalali);
+        Assert.Equal("Positive", result.Technical.Summary!.Label);
+        Assert.NotNull(result.Technical.Oscillators);
+        Assert.NotNull(result.Technical.MovingAverages);
+    }
+
+    [Fact]
+    public async Task Enrich_UseCase_ReportsNoDataForASymbolWithoutASnapshot()
+    {
+        var result = await RunEnrichedAsync(new FakeGauges(null));
+
+        Assert.Equal(SymbolSnapshotSectionStatus.NoData, result.Technical!.Status);
+        Assert.True(result.HasData());
+    }
+
+    [Fact]
+    public async Task Enrich_UseCase_LeavesTheSectionOutWhenTheOverviewIsOff()
+    {
+        var gauges = new FakeGauges(Daily());
+        var result = await RunEnrichedAsync(gauges, new OpenAvailability(CapabilityExecutionRoutes.TechnicalOverview));
+
+        Assert.Null(result.Technical);
+        Assert.Equal(0, gauges.Calls);
+    }
+
+    [Fact]
+    public async Task Enrich_UseCase_KeepsTheCardWhenTheGaugesFail()
+    {
+        var result = await RunEnrichedAsync(new FakeGauges(Daily(), fail: true));
+
+        Assert.NotEqual(SymbolSnapshotSectionStatus.Available, result.Technical!.Status);
+        Assert.Equal(SymbolSnapshotSectionStatus.Available, result.Price.Status);
+        Assert.True(result.IsComplete() || result.HasData());
+    }
+
+    [Fact]
+    public async Task Enrich_Suggestions_OfferTheWholeSymbolMenuInItsOrder()
+    {
+        var result = await RunEnrichedAsync(new FakeGauges(Daily()));
+        var service = new SymbolSnapshotFollowUpSuggestionService(
+            Registry, new DeterministicCapabilityInterpreter(Registry), new OpenAvailability(),
+            new FixedScope(Symbol), new FixedOptions(new OptionUnderlyingFacts(
+                Symbol, "IRO1MKBT0001", null, 3, 2, new DateOnly(2027, 1, 1), new DateOnly(2027, 3, 1), 100, 1)));
+
+        var actions = await service.BuildAsync(result, CancellationToken.None);
+        var messages = actions.Select(action => action.Message).ToArray();
+
+        Assert.True(actions.Count <= SymbolSnapshotFollowUpSuggestionService.MaxActions);
+        Assert.Contains($"تحلیل تکنیکال {Symbol}", messages);
+        Assert.Contains($"گیج‌های ارزش‌گذاری {Symbol}", messages);
+        Assert.Contains($"اختیار فروش {Symbol}", messages);
+        Assert.Contains($"سهامداران عمده {Symbol}", messages);
+        Assert.Equal(
+            Array.IndexOf(messages, $"گیج‌های ارزش‌گذاری {Symbol}") + 1,
+            Array.IndexOf(messages, $"تحلیل تکنیکال {Symbol}"));
+        Assert.Equal($"روند فروش ماهانه {Symbol} را نشان بده", messages[0]);
+    }
+
+    [Fact]
+    public async Task Enrich_Suggestions_HideTechnicalAndOptionsWithoutTheirFacts()
+    {
+        var result = await RunEnrichedAsync(new FakeGauges(null));
+        var service = new SymbolSnapshotFollowUpSuggestionService(
+            Registry, new DeterministicCapabilityInterpreter(Registry), new OpenAvailability(),
+            new FixedScope(), new FixedOptions());
+
+        var messages = (await service.BuildAsync(result, CancellationToken.None)).Select(action => action.Message).ToArray();
+
+        Assert.DoesNotContain($"تحلیل تکنیکال {Symbol}", messages);
+        Assert.DoesNotContain($"اختیار خرید {Symbol}", messages);
+        Assert.DoesNotContain($"{Symbol} را با صنعت خودش مقایسه کن", messages);
+    }
+
+    [Fact]
+    public async Task Enrich_TextAnswer_HasOneTechnicalLine()
+    {
+        var text = SymbolSnapshotTextComposer.Compose(await RunEnrichedAsync(new FakeGauges(Daily())));
+
+        Assert.Single(text.Split('\n'), line => line.StartsWith("تحلیل تکنیکال (روزانه)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Enrich_Billing_ACardWithDataCostsThreeCreditsAndAnEmptyOneIsFree()
+    {
+        var partial = await ExecuteAsync(new FakeSources { Failing = "monthly" });
+        var empty = await ExecuteAsync(new FakeSources { Empty = true });
+
+        Assert.Equal(SymbolSnapshotBillingPolicy.AnsweredStatus, SemanticBillingCompletionStatus.For(partial));
+        Assert.Equal(3m, SymbolSnapshotBillingPolicy.FixedCredits(SemanticBillingCompletionStatus.For(partial)));
+        Assert.Null(SymbolSnapshotBillingPolicy.FixedCredits(SemanticBillingCompletionStatus.For(empty)));
+    }
+
+    [Fact]
+    public async Task Enrich_TelegramPicture_IsTheSymbolCard()
+    {
+        var picture = AnswerPicture.Select(new AiQueryResponse(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DetectedIntent.SymbolLookup,
+            null, null, null, null, null, "text", false, null, null, SymbolSnapshotResult: await RunUseCaseAsync()));
+
+        Assert.Equal(AnswerPictureKind.SymbolSnapshot, picture!.Kind);
+        Assert.Contains(Symbol, TelegramAnswerPictureCaption.Compose(picture));
+    }
+
+    [Fact]
+    public void Enrich_PictureCharge_KeysAreValidatedAndTapsAreSeparate()
+    {
+        var actor = Guid.NewGuid();
+
+        Assert.False(AnswerPictureBillingPolicy.IsValidKey(""));
+        Assert.False(AnswerPictureBillingPolicy.IsValidKey(new string('a', 201)));
+        Assert.False(AnswerPictureBillingPolicy.IsValidKey("a\nb"));
+        Assert.True(AnswerPictureBillingPolicy.IsValidKey("answer:m1:tap1"));
+        Assert.Equal(AnswerPictureBillingPolicy.OperationId(actor, "answer:m1:tap1"), AnswerPictureBillingPolicy.OperationId(actor, "answer:m1:tap1"));
+        Assert.NotEqual(AnswerPictureBillingPolicy.OperationId(actor, "answer:m1:tap1"), AnswerPictureBillingPolicy.OperationId(actor, "answer:m1:tap2"));
+        Assert.NotEqual(AnswerPictureBillingPolicy.OperationId(actor, "answer:m1:tap1"), AnswerPictureBillingPolicy.OperationId(Guid.NewGuid(), "answer:m1:tap1"));
+        Assert.Equal(1m, AnswerPictureBillingPolicy.FixedCredits(AnswerPictureBillingPolicy.ChargedStatus));
+    }
+
+    [Fact]
+    public async Task Enrich_PictureCharge_HoldsOneCreditAndFinalizes()
+    {
+        var billing = new PictureBilling();
+        var caller = new AnswerPictureCaller(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, "correlation");
+
+        await new AnswerPictureCharging(billing).ChargeAsync(caller, "answer:m1:tap1", CancellationToken.None);
+
+        Assert.Equal(1m, billing.EnsuredCredits);
+        Assert.Equal(AnswerPictureBillingPolicy.ChargedStatus, billing.LastStatus);
+        Assert.Equal(AnswerPictureBillingPolicy.OperationId(caller.ActorId, "answer:m1:tap1"), billing.OperationId);
+    }
+
+    [Fact]
+    public async Task Enrich_PictureCharge_ReleasesTheHoldWhenTheCreditIsShort()
+    {
+        var billing = new PictureBilling { Short = true };
+        var caller = new AnswerPictureCaller(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, "correlation");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new AnswerPictureCharging(billing).ChargeAsync(caller, "answer:m1:tap1", CancellationToken.None));
+        Assert.Equal(1, billing.Released);
+        Assert.Null(billing.LastStatus);
+    }
+
+    private static TechnicalOverviewGauge Gauge(double value, string label) => new(value, label, true, 10, 10, 2, 3, 5);
+
+    private static TechnicalOverviewTimeframe Daily() => new(
+        "daily", new DateOnly(2026, 12, 16), Gauge(0.3, "Positive"), Gauge(0, "Neutral"), Gauge(-0.8, "StrongNegative"), [], [], null);
+
+    private static async Task<SymbolSnapshotResult> RunEnrichedAsync(FakeGauges gauges, IChatCapabilityAvailability? availability = null)
+    {
+        var sources = new FakeSources();
+        return (await new SymbolSnapshotUseCase(
+                new FakeEligible(), sources, sources, sources, new SymbolSnapshotOptions(), availability ?? new OpenAvailability(), null, gauges)
+            .ExecuteAsync(Symbol, "correlation", CancellationToken.None))!;
+    }
+
+    private sealed class FakeGauges(TechnicalOverviewTimeframe? daily, bool fail = false) : ITechnicalDailyGaugesReader
+    {
+        public int Calls { get; private set; }
+
+        public Task<TechnicalOverviewTimeframe?> GetDailyAsync(string symbol, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return fail ? throw new InvalidOperationException("snapshot read failed") : Task.FromResult(daily);
+        }
+    }
+
+    /// <summary>Every route available except <paramref name="off"/>.</summary>
+    private sealed class OpenAvailability(params string[] off) : IChatCapabilityAvailability
+    {
+        public FinancialDataChatProvider Provider => FinancialDataChatProvider.NoavaranAmin;
+
+        public FinancialDataChatProvider SourceFor(string executionRoute) => Provider;
+
+        public ChatCapabilityAvailabilityOutcome Evaluate(string executionRoute) => off.Contains(executionRoute)
+            ? new ChatCapabilityAvailabilityOutcome(ChatCapabilityAvailabilityStatus.UnavailableForProvider, "off", null, null)
+            : new ChatCapabilityAvailabilityOutcome(ChatCapabilityAvailabilityStatus.Available, null, null, null);
+    }
+
+    private sealed class FixedScope(params string[] comparable) : IGetSymbolAnswerScopeUseCase
+    {
+        public Task<SymbolAnswerScope> ExecuteAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new SymbolAnswerScope([], comparable, DateTimeOffset.UtcNow));
+    }
+
+    private sealed class FixedOptions(params OptionUnderlyingFacts[] facts) : IOptionUnderlyingFactsReader
+    {
+        public Task<OptionUnderlyingFactsList> ListUnderlyingFactsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new OptionUnderlyingFactsList(facts, null));
+    }
+
+    private sealed class PictureBilling : IBillingFacadeHook
+    {
+        public bool Short { get; init; }
+        public decimal EnsuredCredits { get; private set; }
+        public string? LastStatus { get; private set; }
+        public Guid? OperationId { get; private set; }
+        public int Released { get; private set; }
+
+        public Task<BillingReservationHandle?> TryReserveAsync(BillingReservationRequest request, CancellationToken cancellationToken)
+        {
+            OperationId = request.BillingOperationId;
+            return Task.FromResult<BillingReservationHandle?>(new BillingReservationHandle(
+                "r", request.CorrelationId, Guid.NewGuid(), request.TenantId, request.ActorId, request.ApiClientId, null,
+                request.OperationCode, BillingOperationId: request.BillingOperationId));
+        }
+
+        public Task<BillingReservationHandle> EnsureReservedCapacityAsync(
+            BillingReservationHandle handle, decimal requiredCredits, CancellationToken cancellationToken)
+        {
+            if (Short) throw new InvalidOperationException("insufficient credit");
+            EnsuredCredits = requiredCredits;
+            return Task.FromResult(handle with { ReservedCredits = requiredCredits });
+        }
+
+        public Task<UsageAccountingResult?> FinalizeAsync(BillingReservationHandle handle, BillingFinalizationRequest request, CancellationToken cancellationToken)
+        {
+            LastStatus = request.CompletionStatus;
+            return Task.FromResult<UsageAccountingResult?>(null);
+        }
+
+        public Task ReleaseAsync(BillingReservationHandle handle, CancellationToken cancellationToken)
+        {
+            Released++;
+            return Task.CompletedTask;
+        }
+    }
+
     private static FinancialIngestionDbContext NewDb() => new(
         new DbContextOptionsBuilder<FinancialIngestionDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
 
@@ -377,7 +616,8 @@ public sealed class SymbolSnapshot156Tests
     };
 
     private static IReadOnlyCollection<SuggestedAction> BuildSuggestions(SymbolSnapshotResult result) =>
-        new SymbolSnapshotFollowUpSuggestionService(Registry, new DeterministicCapabilityInterpreter(Registry)).Build(result);
+        new SymbolSnapshotFollowUpSuggestionService(Registry, new DeterministicCapabilityInterpreter(Registry))
+            .BuildAsync(result, CancellationToken.None).GetAwaiter().GetResult();
 
     private static Task<SymbolSnapshotResult> RunUseCaseAsync(
         string? failing = null,

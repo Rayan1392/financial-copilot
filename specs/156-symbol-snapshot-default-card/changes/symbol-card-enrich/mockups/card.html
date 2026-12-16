@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Samim;src:url(Samim-FD.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Samim;src:url(Samim-Bold-FD.woff2) format("woff2");font-weight:700}
+:root{--bg:#f6f7f9;--card:#eef0f3;--line:#d9dce2;--fg:#0f172a;--muted:#64748b;--em:#0f8a5f;--emsoft:#e3f2ec;--emring:#a9d8c5;--pos:#16a34a;--neg:#e11d48;--hover:#e6e9ee}
+.dark{--bg:#121316;--card:#1a1b1f;--line:#2a2c31;--fg:#e5e7eb;--muted:#94a3b8;--em:#34d399;--emsoft:#16302a;--emring:#22513f;--pos:#4ade80;--neg:#fb7185;--hover:#22242a}
+*{box-sizing:border-box}body{margin:0;font-family:Samim,sans-serif;background:var(--bg);color:var(--fg)}
+.frame{padding:16px;max-width:var(--w)}
+.intro{font-size:14px;line-height:28px;margin:0 0 10px}
+.card{border-radius:12px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.sec{padding:12px 16px;border-top:1px solid var(--line)}.sec:first-child{border-top:0}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.h2{font-size:14px;font-weight:700}.h2 span{font-weight:400;color:var(--muted)}
+.det{font-size:11px;color:var(--muted)}
+.follow{font-size:11px;color:var(--em);border:1px solid var(--emring);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.h3{font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.big{font-size:18px;font-weight:700}.u{font-size:11px;color:var(--muted);font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:12px;color:var(--muted)}
+.p{color:var(--pos);font-weight:700}.n{color:var(--neg);font-weight:700}
+.tech{display:block;cursor:pointer;text-decoration:none;color:inherit}
+.tech.hover{background:var(--hover)}
+.gs{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:6px;align-items:end;margin-top:6px}
+.g{text-align:center;min-width:0}.g h4{margin:0;font-size:11px;color:var(--muted);font-weight:400}
+.g.main h4{font-size:12px;color:var(--fg);font-weight:700}
+.g svg{display:block;margin:0 auto;max-width:100%}
+.lbl{font-size:13px;font-weight:700;margin-top:-4px}.main .lbl{font-size:14px}
+.go{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:11px;color:var(--muted)}
+.go b{color:var(--em);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{padding:6px 12px;border-radius:999px;border:1px solid var(--emring);background:var(--emsoft);color:var(--em);font-size:11px}
+.chip.new{outline:2px dashed #f59e0b;outline-offset:2px}
+.note{font-size:11px;color:var(--muted);margin-top:10px}
+.menu{width:256px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 0;font-size:13px}
+.menu .t{padding:4px 12px}.menu .t b{display:block;font-size:14px}.menu .t span{font-size:11px;color:var(--muted)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.mi{padding:6px 12px;display:flex;gap:8px;align-items:center}.mi i{color:var(--em);font-style:normal}
+.mi.new{background:rgba(245,158,11,.12)}
+</style></head><body>
+<div id="root"></div>
+<script>
+const P=new URLSearchParams(location.search);const view=P.get('view')||'card';
+if(P.get('theme')==='dark')document.documentElement.classList.add('dark');
+document.documentElement.style.setProperty('--w',(P.get('w')||'760')+'px');
+const COL=["#dc2626","#f87171","#94a3b8","#4ade80","#16a34a"];const LF=["منفی قوی","منفی","خنثی","مثبت","مثبت قوی"];
+function dial(v,size){const cx=100,cy=100,o=86,i=60;const pt=(a,r)=>{const t=Math.PI*(1-a/180);return [(cx+r*Math.cos(t)).toFixed(1),(cy-r*Math.sin(t)).toFixed(1)]};
+const b=[0,36,72,108,144,180];const act=Math.min(4,Math.floor((v+1)/0.4));let s='';
+for(let k=0;k<5;k++){const a1=b[k]+1,a2=b[k+1]-1;const [x1,y1]=pt(a1,o),[x2,y2]=pt(a2,o),[x3,y3]=pt(a2,i),[x4,y4]=pt(a1,i);
+s+=`<path d="M${x1} ${y1}A${o} ${o} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${i} ${i} 0 0 0 ${x4} ${y4}Z" fill="${COL[k]}" opacity="${k===act?1:.35}"/>`}
+const [nx,ny]=pt((v+1)*90,o-8);s+=`<g fill="currentColor" stroke="currentColor"><line x1="100" y1="100" x2="${nx}" y2="${ny}" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="5"/></g>`;
+return `<svg viewBox="-14 0 228 124" width="${size}" style="color:var(--fg)">${s}</svg>`;}
+function g(t,v,main,size){const a=Math.min(4,Math.floor((v+1)/0.4));return `<div class="g ${main?'main':''}"><h4>${t}</h4>${dial(v,size)}<div class="lbl" style="color:${COL[a]}">${LF[a]}</div></div>`}
+const narrow=+(P.get('w')||760)<480;
+const tech=`<a class="sec tech ${P.get('hover')?'hover':''}"><div class="h3"><span>تحلیل تکنیکال</span><span>روزانه · ۱۴۰۵/۰۹/۲۵</span></div>
+<div class="gs">${g('اسیلاتورها',0.1,false,narrow?92:150)}${g('خلاصه',0.45,true,narrow?112:180)}${g('میانگین‌های متحرک',0.73,false,narrow?92:150)}</div>
+<div class="go"><span>برای خلاصهٔ کامل تکنیکال بزنید</span><b>تحلیل تکنیکال بکهنوج ←</b></div></a>`;
+const card=`<p class="intro">خلاصهٔ آخرین داده‌های «بکهنوج». برای جزئیات یکی از گزینه‌های زیر را انتخاب کنید.</p>
+<div class="card">
+<div class="sec head"><div><div class="h2">بکهنوج <span>· تولید برق ماه تاب کهنوج</span></div><div class="det">پایه · تولید، انتقال و توزیع نیروی برق</div></div><span class="follow">دنبال کردن نماد</span></div>
+<div class="sec"><div class="h3">آخرین قیمت</div><div class="row"><span class="big">۲,۲۹۱ <span class="u">ریال</span></span><span>تغییر روزانه <span class="p">↑ ۲٫۹۷٪+</span></span></div><div class="det">تاریخ معامله: ۱۴۰۵/۰۹/۲۵</div></div>
+${tech}
+<div class="sec"><div class="h3">فروش ماهانه <span>آبان ۱۴۰۵</span></div><div class="big">۱۱۷٫۶۹۵ <span class="u">میلیارد تومان</span></div><div class="row"><span>نسبت به ماه قبل <span class="n">↓ ۶٫۴۴٪-</span></span><span>نسبت به ماه مشابه سال قبل <span class="p">↑ ۱۱۱٫۴۷٪+</span></span></div></div>
+<div class="sec"><div class="h3">گزارش فصلی <span>فصل سوم ۱۴۰۵ (حسابرسی‌نشده)</span></div><div class="row" style="justify-content:space-between"><span>فروش</span><span class="big" style="font-size:14px">۴,۴۶۸,۱۴۹ <span class="u">میلیون ریال</span> <span class="p" style="font-size:12px">↑ ۴۸٫۱۵٪+</span></span></div><div class="det">… (سطرهای دیگر بدون تغییر)</div></div>
+</div>
+<div class="det" style="margin-top:12px">۱ اعتبار مصرف شد</div>
+<div class="chips">${[['روند فروش ماهانه'],['روند تولید و فروش',1],['گزارش فصلی کامل'],['ترازنامه'],['مقایسه با صنعت',1],['گیج‌های ارزش‌گذاری',1],['تحلیل تکنیکال',1],['اختیار خرید',1],['اختیار فروش',1],['پوشش ریسک',1],['سهامداران عمده',1],['ترکیب فروش محصولات']].map(([t,n])=>`<span class="chip ${n&&P.get('mark')?'new':''}">${t}</span>`).join('')}</div>
+${P.get('mark')?'<div class="note">کادر نارنجی = پیشنهاد تازه. هر پیشنهاد فقط وقتی دیده می‌شود که برای این نماد پاسخ دارد (مثلاً اختیار خرید فقط برای نماد دارای اختیار).</div>':''}`;
+const menu=`<div class="menu"><div class="t"><b>خزامیا</b><span>زامیاد</span></div><hr>
+${['روند فروش ماهانه خزامیا را نشان بده','روند تولید و فروش خزامیا','گزارش فصلی خزامیا','ترازنامه خزامیا','خزامیا را با صنعت خودش مقایسه کن','گیج‌های ارزش‌گذاری خزامیا','تحلیل تکنیکال خزامیا','سهامداران عمده خزامیا'].map(t=>`<div class="mi ${t.startsWith('تحلیل')?'new':''}"><i>✦</i>${t}</div>`).join('')}
+<div class="mi"><i style="color:var(--muted)">＋</i>پرسش دیگری درباره خزامیا …</div></div>`;
+document.getElementById('root').innerHTML=`<div class="frame">${view==='menu'?menu:card}</div>`;
+</script></body></html>

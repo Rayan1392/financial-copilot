@@ -37,6 +37,7 @@ const PROMPT_ICONS: Record<SymbolPrompt["id"], MobileIcon> = {
   "balance-sheet": BalanceSheetIcon,
   "industry-comparison": IndustryComparisonIcon,
   "valuation-gauges": ValuationGaugesIcon,
+  "technical-overview": ValuationGaugesIcon,
   "option-calls": ValuationGaugesIcon,
   "option-puts": ValuationGaugesIcon,
   "option-hedge": ValuationGaugesIcon,
@@ -67,6 +68,7 @@ export function SymbolSheet({
     majorShareholders,
     optionHedge,
     fundPortfolio,
+    technicalOverview,
   } = useChatCapabilityAvailability();
   const symbol = subject?.symbol ?? "";
   const listedOptions = useListedOptions(symbol);
@@ -95,6 +97,7 @@ export function SymbolSheet({
           <div className="py-1">
             {symbolAnalysisPrompts(symbol, {
               valuationGauges: valuationGaugeCards,
+              technicalOverview,
               optionCalls: listedOptions.any,
               optionPuts: listedOptions.puts,
               optionHedge: optionHedge && listedOptions.puts,

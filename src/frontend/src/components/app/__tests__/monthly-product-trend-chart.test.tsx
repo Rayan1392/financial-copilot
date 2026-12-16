@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { MonthlyProductTrendChart, ProductTooltip } from "../monthly-product-trend-chart";
@@ -15,10 +15,19 @@ import {
   productTrendSeries,
 } from "../monthly-product-trend-chart-model";
 import { MessageList } from "../message-list";
-import type { AssistantChatBlock, MonthlyProductTrendResult } from "@/lib/chat.functions";
+import {
+  chargeAnswerPicture,
+  type AssistantChatBlock,
+  type MonthlyProductTrendResult,
+} from "@/lib/chat.functions";
+import { downloadMonthlyProductTrendChartImage } from "../monthly-product-trend-chart-image";
 
 vi.mock("../monthly-product-trend-chart-image", () => ({
   downloadMonthlyProductTrendChartImage: vi.fn(),
+}));
+vi.mock("@/lib/chat.functions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat.functions")>()),
+  chargeAnswerPicture: vi.fn(async () => ({ ok: true, insufficientCredit: false })),
 }));
 
 beforeAll(() => {
@@ -216,7 +225,14 @@ describe("MonthlyProductTrendChart", () => {
     };
     renderMessageList(
       <MessageList
-        messages={[{ id: "ambiguous-trend", role: "assistant", content: block, created_at: "2026-10-04T00:00:00Z" }]}
+        messages={[
+          {
+            id: "ambiguous-trend",
+            role: "assistant",
+            content: block,
+            created_at: "2026-10-04T00:00:00Z",
+          },
+        ]}
         loading={false}
         streaming={false}
         onSuggested={vi.fn()}
@@ -225,5 +241,28 @@ describe("MonthlyProductTrendChart", () => {
 
     expect(screen.getAllByText(message)).toHaveLength(1);
     expect(screen.queryByTestId("monthly-product-trend-chart")).not.toBeInTheDocument();
+  });
+
+  it("charges one credit for every «دانلود تصویر» tap and downloads only when paid", async () => {
+    const charge = vi.mocked(chargeAnswerPicture);
+    const download = vi.mocked(downloadMonthlyProductTrendChartImage);
+    charge.mockClear();
+    download.mockClear();
+    render(<MonthlyProductTrendChart data={productTrend} />);
+
+    for (let tap = 0; tap < 2; tap += 1) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "دانلود تصویر" }));
+      });
+      await waitFor(() => expect(download).toHaveBeenCalledTimes(tap + 1));
+    }
+    expect(charge).toHaveBeenCalledTimes(2);
+
+    charge.mockResolvedValueOnce({ ok: false, insufficientCredit: true });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "دانلود تصویر" }));
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("اعتبار کافی برای ساخت تصویر نیست");
+    expect(download).toHaveBeenCalledTimes(2);
   });
 });

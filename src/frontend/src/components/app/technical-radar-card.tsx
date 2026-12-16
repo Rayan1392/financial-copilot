@@ -90,8 +90,8 @@ function IndexLine({
 }) {
   const text = (
     <>
-      <span className="font-semibold">{line.nameFa}:</span> خلاصه {labelFa(line.summary)}، میانگین‌ها{" "}
-      {labelFa(line.movingAverages)}، نوسان‌نماها {labelFa(line.oscillators)}
+      <span className="font-semibold">{line.nameFa}:</span> خلاصه {labelFa(line.summary)}،
+      میانگین‌ها {labelFa(line.movingAverages)}، نوسان‌نماها {labelFa(line.oscillators)}
       {line.tradingDate !== asOf && ` (${shamsiDate(line.tradingDate)})`}
     </>
   );

@@ -71,6 +71,12 @@ public sealed class FollowUpSuggestionPipeline(
     /// </summary>
     public const int MaximumPresentedActionsWithImePrices = 8;
 
+    /// <summary>
+    /// Change «symbol-card-enrich» (owner, 2026-12-16): the symbol-only card offers everything the symbol menu offers,
+    /// plus the technical overview and the product mix, so its own cap is 12.
+    /// </summary>
+    public const int MaximumSymbolSnapshotActions = 12;
+
     private readonly IReadOnlyList<IFollowUpSuggestionProvider> _providers = providers.OrderBy(provider => provider.Order).ToArray();
 
     public IReadOnlyList<IFollowUpSuggestionProvider> Providers => _providers;

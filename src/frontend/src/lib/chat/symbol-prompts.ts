@@ -13,6 +13,7 @@ export interface SymbolPrompt {
     | "balance-sheet"
     | "industry-comparison"
     | "valuation-gauges"
+    | "technical-overview"
     | "option-calls"
     | "option-puts"
     | "option-hedge"
@@ -42,6 +43,8 @@ export interface SymbolPromptOptions {
    * unexpired listed put. The shortcut sends the same phrase a user can type; the holding is asked once, free.
    */
   optionHedge?: boolean;
+  /** Change «symbol-card-enrich»: «تحلیل تکنیکال X», offered only when the API says the technical overview is on. */
+  technicalOverview?: boolean;
   /** Change 077: offered only when the API says production and sales quantity answers are available. */
   productionSales?: boolean;
   /** Feature 182: offered only when the API says major shareholders answers are available. */
@@ -68,13 +71,15 @@ export function symbolAnalysisPrompts(
       ? [{ id: "production-sales" as const, text: `روند تولید و فروش ${ticker}` }]
       : []),
     { id: "quarterly-report", text: `گزارش فصلی ${ticker}` },
-    // Technical analysis is not answered yet, so the menu offers the balance sheet (Feature 154) instead.
     { id: "balance-sheet", text: `ترازنامه ${ticker}` },
     ...(industryComparison
       ? [{ id: "industry-comparison" as const, text: `${ticker} را با صنعت خودش مقایسه کن` }]
       : []),
     ...(options.valuationGauges
       ? [{ id: "valuation-gauges" as const, text: `گیج‌های ارزش‌گذاری ${ticker}` }]
+      : []),
+    ...(options.technicalOverview
+      ? [{ id: "technical-overview" as const, text: `تحلیل تکنیکال ${ticker}` }]
       : []),
     ...(options.optionCalls
       ? [{ id: "option-calls" as const, text: `اختیار خرید ${ticker}` }]

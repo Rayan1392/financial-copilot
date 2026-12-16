@@ -15,6 +15,10 @@ const evidenceDir = path.resolve(
   frontendRoot,
   "../../specs/156-symbol-snapshot-default-card/evidence/browser",
 );
+const enrichEvidenceDir = path.resolve(
+  frontendRoot,
+  "../../specs/156-symbol-snapshot-default-card/changes/symbol-card-enrich/evidence",
+);
 const fixtureDir = "src/components/app/__tests__";
 const executablePath = [
   process.env.CHROME_PATH,
@@ -28,6 +32,7 @@ const executablePath = [
 if (!executablePath) throw new Error("A local Chrome or Chromium executable is required.");
 
 await mkdir(evidenceDir, { recursive: true });
+await mkdir(enrichEvidenceDir, { recursive: true });
 const server = await createServer({
   configFile: false,
   root: frontendRoot,
@@ -51,12 +56,22 @@ try {
   const { port } = server.httpServer.address();
   browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
 
-  for (const fixture of ["full", "partial", "bank"]) {
-    for (const width of [1280, 390, 360, 320]) {
+  const runs = [
+    ...["full", "partial", "bank"].flatMap((fixture) =>
+      [1280, 390, 360, 320].map((width) => ({ fixture, width, theme: "dark" })),
+    ),
+    // Change «symbol-card-enrich»: the technical gauges in both themes, and the 560 px share picture.
+    ...["dark", "light"].flatMap((theme) =>
+      [1000, 360, 320].map((width) => ({ fixture: "technical", width, theme })),
+    ),
+    { fixture: "picture", width: 560, theme: "light" },
+  ];
+  for (const { fixture, width, theme } of runs) {
+    {
       const context = await browser.newContext({ viewport: { width, height: 900 } });
       const page = await context.newPage();
       await page.goto(
-        `http://127.0.0.1:${port}/${fixtureDir}/symbol-snapshot-browser-fixture.html?fixture=${fixture}`,
+        `http://127.0.0.1:${port}/${fixtureDir}/symbol-snapshot-browser-fixture.html?fixture=${fixture}&theme=${theme}`,
         {
           waitUntil: "domcontentloaded",
           timeout: 120000,
@@ -89,19 +104,40 @@ try {
       );
       assert.deepEqual(clipped, [], `${fixture} at ${width}px has clipped content`);
 
-      assert.equal(await page.locator("[data-testid='symbol-snapshot-card'] h3").count(), 3);
+      const technical = fixture === "technical" || fixture === "picture";
+      assert.equal(
+        await page.locator("[data-testid='symbol-snapshot-card'] h3").count(),
+        technical ? 4 : 3,
+      );
+      if (technical) {
+        const gauges = await page
+          .getByTestId("snapshot-gauge-label")
+          .evaluateAll((nodes) =>
+            nodes.map((node) => Math.round(node.getBoundingClientRect().top)),
+          );
+        assert.equal(gauges.length, 3);
+        assert.ok(
+          Math.max(...gauges) - Math.min(...gauges) <= 2,
+          `${fixture} at ${width}px: the three gauges are not in one row`,
+        );
+      }
       assert.equal(
         await card.getAttribute("aria-label"),
         `خلاصهٔ نماد ${fixture === "bank" ? "وبملت" : "اخابر"}`,
       );
 
-      if (width === 1280 || width === 360) {
+      if (technical) {
+        await page.screenshot({
+          path: path.join(enrichEvidenceDir, `${fixture}-${width}-${theme}.png`),
+          fullPage: true,
+        });
+      } else if (width === 1280 || width === 360) {
         await page.screenshot({
           path: path.join(evidenceDir, `${fixture}-${width}.png`),
           fullPage: true,
         });
       }
-      console.log(`ok - ${fixture} at ${width}px`);
+      console.log(`ok - ${fixture} at ${width}px (${theme})`);
       await context.close();
     }
   }

@@ -13,6 +13,12 @@ import { useState } from "react";
 import type { MonthlyProductTrendResult } from "@/lib/chat.functions";
 import { downloadMonthlyProductTrendChartImage } from "@/components/app/monthly-product-trend-chart-image";
 import {
+  PICTURE_NO_CREDIT_FA,
+  PictureChargeError,
+  payForPicture,
+  pictureTapKey,
+} from "@/lib/chat/answer-picture-charge";
+import {
   createMonthlyProductTrendChartData,
   formatProductTrendNumber,
   formatProductTrendRate,
@@ -123,6 +129,7 @@ function RatePointLabel({ x, y, value, index = 0 }: RatePointLabelProps) {
 /** Product-only chart: sales-value bars and the calculated product-rate line. */
 export function MonthlyProductTrendChart({ data }: { data: MonthlyProductTrendResult }) {
   const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   if (data.resolutionState !== "Resolved") {
     return (
       <div className="rounded-2xl ring-1 ring-hairline bg-surface/40 p-4 text-sm" dir="rtl">
@@ -143,8 +150,16 @@ export function MonthlyProductTrendChart({ data }: { data: MonthlyProductTrendRe
 
   async function downloadImage() {
     setIsDownloading(true);
+    setDownloadError(null);
     try {
+      await payForPicture(pictureTapKey(`chart:monthly-product:${data.companySymbol ?? ""}`));
       await downloadMonthlyProductTrendChartImage(data);
+    } catch (error) {
+      setDownloadError(
+        error instanceof PictureChargeError && error.insufficientCredit
+          ? PICTURE_NO_CREDIT_FA
+          : "دریافت تصویر نمودار با خطا مواجه شد. لطفاً دوباره تلاش کنید.",
+      );
     } finally {
       setIsDownloading(false);
     }
@@ -174,6 +189,11 @@ export function MonthlyProductTrendChart({ data }: { data: MonthlyProductTrendRe
           {isDownloading ? "در حال آماده‌سازی…" : "دانلود تصویر"}
         </button>
       </div>
+      {downloadError && (
+        <p role="alert" className="text-[11px] leading-4 text-destructive">
+          {downloadError}
+        </p>
+      )}
 
       <ul
         aria-label="راهنمای نمودار"

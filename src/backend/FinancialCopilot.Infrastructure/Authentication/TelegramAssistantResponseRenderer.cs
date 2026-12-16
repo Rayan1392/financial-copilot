@@ -803,7 +803,9 @@ public sealed class TelegramAssistantResponseRenderer(
         // Change «capability-questions»: opening the web question catalog is not a message, so Telegram and Bale skip it.
         var actions = (response.SuggestedActions ?? [])
             .Where(action => action.Kind != SuggestedActionKind.OpenQuestionCatalog)
-            .Take(FollowUpSuggestionPipeline.MaximumPresentedActionsWithImePrices)
+            .Take(response.SymbolSnapshotResult is not null
+                ? FollowUpSuggestionPipeline.MaximumSymbolSnapshotActions
+                : FollowUpSuggestionPipeline.MaximumPresentedActionsWithImePrices)
             .ToArray();
         if (actions.Length == 0) return;
         builder.AppendLine();

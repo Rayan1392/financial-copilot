@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using FinancialCopilot.Application.FinancialData.Ingestion;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
 using FinancialCopilot.Application.Scanner;
 using FinancialCopilot.Domain.Financial.ValueObjects;
 
@@ -16,7 +17,8 @@ public sealed class SymbolSnapshotUseCase(
     IQuarterlyFinancialReportsQueryUseCase quarterlyReports,
     SymbolSnapshotOptions options,
     IChatCapabilityAvailability? availability = null,
-    ISymbolSnapshotSectionObserver? observer = null) : ISymbolSnapshotUseCase
+    ISymbolSnapshotSectionObserver? observer = null,
+    ITechnicalDailyGaugesReader? technical = null) : ISymbolSnapshotUseCase
 {
     private const string NoPriceFa = "قیمتی برای این نماد ثبت نشده است.";
     private const string NoMonthlyFa = "گزارش ماهانه‌ای برای این نماد ثبت نشده است.";
@@ -68,6 +70,15 @@ public sealed class SymbolSnapshotUseCase(
             result => result.Status,
             status => new SymbolSnapshotQuarterlyReport(status, UnavailableFa));
 
+        // Change «symbol-card-enrich»: an extra, never a reason to call the card partial; hidden unless Available.
+        var technicalSection = technical is not null && IsAvailable(CapabilityExecutionRoutes.TechnicalOverview)
+            ? await RunSectionAsync(
+                "technical", correlationId, turn.Token, cancellationToken,
+                token => ReadTechnicalAsync(company.Symbol, token),
+                result => result.Status,
+                status => new SymbolSnapshotTechnical(status))
+            : null;
+
         var hasData = price.Status == SymbolSnapshotSectionStatus.Available ||
                       monthly.Status == SymbolSnapshotSectionStatus.Available ||
                       quarterly.Status == SymbolSnapshotSectionStatus.Available;
@@ -75,7 +86,8 @@ public sealed class SymbolSnapshotUseCase(
             ? $"خلاصهٔ آخرین داده‌های «{company.Symbol}». برای جزئیات یکی از گزینه‌های زیر را انتخاب کنید."
             : $"برای «{company.Symbol}» فعلاً داده‌ای برای نمایش وجود ندارد.";
         return new SymbolSnapshotResult(
-            company.Symbol, company.CompanyName, company.MarketName, company.GroupName, intro, price, monthly, quarterly);
+            company.Symbol, company.CompanyName, company.MarketName, company.GroupName, intro, price, monthly, quarterly,
+            technicalSection);
     }
 
     private bool IsAvailable(string route) => availability?.Evaluate(route).IsAvailable ?? true;
@@ -127,6 +139,19 @@ public sealed class SymbolSnapshotUseCase(
             quote.LatestPrice,
             quote.PriceChangePercentage,
             FiscalCalendarPolicy.ToJalali(tradingDate));
+    }
+
+    private async Task<SymbolSnapshotTechnical> ReadTechnicalAsync(string symbol, CancellationToken cancellationToken)
+    {
+        var daily = await technical!.GetDailyAsync(symbol, cancellationToken);
+        return daily is null
+            ? new SymbolSnapshotTechnical(SymbolSnapshotSectionStatus.NoData)
+            : new SymbolSnapshotTechnical(
+                SymbolSnapshotSectionStatus.Available,
+                FiscalCalendarPolicy.ToJalali(daily.TradingDate),
+                daily.Summary,
+                daily.Oscillators,
+                daily.MovingAverages);
     }
 
     private async Task<SymbolSnapshotMonthlySales> ReadMonthlyAsync(string symbol, CancellationToken cancellationToken)

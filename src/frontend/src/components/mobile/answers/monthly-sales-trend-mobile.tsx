@@ -20,6 +20,12 @@ import {
 import { defaultSelectedMonth, sameMonthChangePercent } from "./monthly-sales-trend-mobile-model";
 import { columnIndexFromTap } from "./chart-tap";
 import { downloadMonthlyTrendChartImage } from "@/components/app/monthly-activity-trend-chart-image";
+import {
+  PICTURE_NO_CREDIT_FA,
+  PictureChargeError,
+  payForPicture,
+  pictureTapKey,
+} from "@/lib/chat/answer-picture-charge";
 import { PsGauge } from "@/components/app/ps-gauge";
 import { useInteractiveChartTheme } from "@/components/app/use-chart-theme";
 import { SignedChange } from "@/components/mobile/signed-change";
@@ -84,12 +90,17 @@ export function MonthlySalesTrendMobile({ data, psVisualization }: Props) {
     setIsDownloading(true);
     setDownloadError(null);
     try {
+      await payForPicture(pictureTapKey(`chart:monthly-sales:${data.companySymbol ?? ""}`));
       await downloadMonthlyTrendChartImage(
         createMonthlyTrendChartCardViewModel(data, theme),
         psVisualization,
       );
-    } catch {
-      setDownloadError("دریافت تصویر نمودار با خطا مواجه شد. لطفاً دوباره تلاش کنید.");
+    } catch (error) {
+      setDownloadError(
+        error instanceof PictureChargeError && error.insufficientCredit
+          ? PICTURE_NO_CREDIT_FA
+          : "دریافت تصویر نمودار با خطا مواجه شد. لطفاً دوباره تلاش کنید.",
+      );
     } finally {
       setIsDownloading(false);
     }

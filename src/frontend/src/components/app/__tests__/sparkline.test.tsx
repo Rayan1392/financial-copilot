@@ -8,9 +8,12 @@ describe("Sparkline (Feature 213)", () => {
     const svg = container.querySelector("svg")!;
     expect(svg).toHaveAttribute("aria-hidden", "true");
     expect(svg.getAttribute("class")).toContain("text-market-up");
-    const points = svg.querySelector("polyline")!.getAttribute("points")!.split(" ");
-    expect(points).toHaveLength(4);
-    expect(Number(points[0].split(",")[0])).toBeLessThan(Number(points[3].split(",")[0]));
+    const line = svg.querySelector('[data-part="line"]')!.getAttribute("d")!;
+    expect(line.match(/[ML]/g)).toHaveLength(4);
+    expect(line.startsWith("M0.0,")).toBe(true);
+    expect(svg.querySelector('[data-part="area"]')!.getAttribute("class")).toContain(
+      "fill-market-up-soft",
+    );
   });
 
   it("uses the market-down color when falling", () => {

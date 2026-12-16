@@ -721,19 +721,15 @@ public sealed class EfCoreScannerExecutionService(
             _ => false
         };
 
-    private static SalesGrowthEvaluationPeriod? ToEvaluationPeriod(CompanyMonthlyActivityTrendSnapshotRow snapshot)
-    {
-        var year = snapshot.CalendarYear is > 0
-            ? snapshot.CalendarYear.Value
-            : snapshot.ReportYear;
-        var month = snapshot.CalendarMonth is > 0
-            ? snapshot.CalendarMonth.Value
-            : snapshot.ReportMonth;
-
-        return year > 0 && month is >= 1 and <= 12
-            ? new SalesGrowthEvaluationPeriod(year, month)
+    /// <summary>
+    /// The Jalali month of a snapshot (ReportYear/ReportMonth). BUG-160: CalendarYear/CalendarMonth hold the Gregorian
+    /// date the Jalali month starts on (Aban 1405 → 2026/10), so reading them made every period Gregorian: a named
+    /// Jalali month never matched and «دی ۲۰۲۶» was shown for Aban 1405.
+    /// </summary>
+    private static SalesGrowthEvaluationPeriod? ToEvaluationPeriod(CompanyMonthlyActivityTrendSnapshotRow snapshot) =>
+        snapshot.ReportYear > 0 && snapshot.ReportMonth is >= 1 and <= 12
+            ? new SalesGrowthEvaluationPeriod(snapshot.ReportYear, snapshot.ReportMonth)
             : null;
-    }
 
     /// <summary>
     /// Feature 199 slice F4: technical metric values as metric rows of the scanned companies, so conditions, columns and

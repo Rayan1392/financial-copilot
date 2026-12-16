@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import {
+  type AdjustmentComparisonReport,
   type AppliedBandPeriod,
   type BackfillRun,
   type BandSamplingStatus,
@@ -126,7 +127,7 @@ function CoverageTab() {
   const [status, setStatus] = useState<TechnicalCoverageStatus | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const [view, setView] = useState<"groups" | "votes" | "instruments">("groups");
+  const [view, setView] = useState<"groups" | "votes" | "instruments" | "adjustments">("groups");
   const [query, setQuery] = useState("");
   const [onlyBelowRule, setOnlyBelowRule] = useState(false);
 
@@ -274,6 +275,11 @@ function CoverageTab() {
             <TabsTrigger value="instruments" className={opsTabsTrigger}>
               نمادها
             </TabsTrigger>
+            {report.derivedAdjustments && (
+              <TabsTrigger value="adjustments" className={opsTabsTrigger}>
+                تعدیل از قیمت دیروز
+              </TabsTrigger>
+            )}
           </TabsList>
           <TabsContent value="groups" className="mt-4">
             <SectionCard
@@ -464,8 +470,99 @@ function CoverageTab() {
               )}
             </SectionCard>
           </TabsContent>
+          {report.derivedAdjustments && (
+            <TabsContent value="adjustments" className="mt-4">
+              <AdjustmentComparisonSection comparison={report.derivedAdjustments} />
+            </TabsContent>
+          )}
         </Tabs>
       )}
+    </div>
+  );
+}
+
+/**
+ * BUG-158 dry run: how many instruments the base-price adjustment rule would change before its switch
+ * (TechnicalBars__DerivedAdjustments) is turned on.
+ */
+function AdjustmentComparisonSection({ comparison }: { comparison: AdjustmentComparisonReport }) {
+  return (
+    <div className="space-y-4">
+      <SectionCard
+        title="تعدیل از قیمت دیروز (پیش از روشن کردن)"
+        description="مقایسهٔ ضریب فعلی (رویدادهای سرویس تعدیل + ۱۰ روز اخیر) با ضریبی که از «قیمت دیروز» بورس در کل تاریخچه ساخته می‌شود."
+        flush
+      >
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <OpsHead>دسته / بازار</OpsHead>
+              <OpsHead numeric>نماد (تغییر می‌کند)</OpsHead>
+              <OpsHead numeric>از قیمت دیروز / تأییدشده / فقط سرویس / موقت</OpsHead>
+              <OpsHead numeric>رویداد سرویس بدون پشتوانه</OpsHead>
+              <OpsHead numeric>روز بدون قیمت دیروز</OpsHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {comparison.groups.map((group) => (
+              <TableRow key={`${group.universeClass}|${group.marketCode}`}>
+                <TableCell className={opsCell}>
+                  {UNIVERSE_CLASS_LABELS[group.universeClass] ?? group.universeClass} /{" "}
+                  <span className="font-mono" dir="ltr">
+                    {group.marketCode}
+                  </span>
+                </TableCell>
+                <TableCell className={opsNumericCell}>
+                  {faNumber(group.instruments)} ({faNumber(group.instrumentsChanged)})
+                </TableCell>
+                <TableCell className={opsNumericCell}>
+                  {faNumber(group.derivedBoundaries)} / {faNumber(group.confirmedBoundaries)} /{" "}
+                  {faNumber(group.publishedBoundaries)} / {faNumber(group.provisionalBoundaries)}
+                </TableCell>
+                <TableCell className={opsNumericCell}>
+                  {faNumber(group.unsupportedPublished)}
+                </TableCell>
+                <TableCell className={opsNumericCell}>
+                  {faNumber(group.barsWithoutYesterday)} از {faNumber(group.bars)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {comparison.failed > 0 && (
+          <p className="p-3 text-xs text-amber-700">
+            {faNumber(comparison.failed)} نماد خوانده نشد.
+          </p>
+        )}
+      </SectionCard>
+      <SectionCard title="بیشترین تغییر" flush>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <OpsHead>نماد</OpsHead>
+              <OpsHead numeric>کندل‌های تغییرکرده</OpsHead>
+              <OpsHead numeric>بیشترین تغییر</OpsHead>
+              <OpsHead>روز</OpsHead>
+              <OpsHead numeric>رویداد / بدون پشتوانه</OpsHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {comparison.largestChanges.map((item) => (
+              <TableRow key={item.insCode}>
+                <TableCell className={opsCell}>{item.symbol}</TableCell>
+                <TableCell className={opsNumericCell}>{faNumber(item.changedBars)}</TableCell>
+                <TableCell className={opsNumericCell}>
+                  {faPercent(item.largestChangePercent)}
+                </TableCell>
+                <TableCell className={opsCell}>{faDate(item.largestChangeDate)}</TableCell>
+                <TableCell className={opsNumericCell}>
+                  {faNumber(item.baseGapBoundaries)} / {faNumber(item.unsupported)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </SectionCard>
     </div>
   );
 }

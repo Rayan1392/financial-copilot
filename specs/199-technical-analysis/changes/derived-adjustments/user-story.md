@@ -73,7 +73,7 @@ adjusted basis and MCP `priceBasis: adjusted`.
 5. Ratios above 1 are never applied from the chain (OQ-204).
 6. Volume (OQ-557): a derived factor ≤ 0.8 (capital increase or unit split) also adjusts volume (volume ÷ factor);
    above 0.8 (dividend size) volume stays raw and is flagged `VolumeUnadjusted` for 20 days, as today.
-7. Switch `TechnicalBars__DerivedAdjustments` (env `TECHNICAL_BARS_DERIVED_ADJUSTMENTS`, default **false**). Off = today's
+7. Switch `TechnicalBars__DerivedAdjustments` (set directly in `.env`, like `TechnicalBars__Enabled`; default **false**). Off = today's
    behaviour exactly. On → the next nightly writes a new generation for every instrument whose factors change.
 8. Read-only `GET api/v1/admin/technical-data/adjusted-bars/{insCode}/adjustments`: derived events, AdjPrice events
    (used / confirmed / unsupported), and per event the factor before and after, computed whatever the switch.

@@ -29,6 +29,13 @@ public sealed class TechnicalBarsOptions
     public decimal BandTolerancePercent { get; init; } = 0.15m;
 
     /// <summary>
+    /// BUG-158: adjustment factors from the exchange's base price over the whole history (capital increases and fund
+    /// unit splits the AdjPrice feed lacks). Off: AdjPrice events plus the 10-day provisional rule, as before. Turning it
+    /// on changes the data version, so the next nightly writes a new generation for every instrument.
+    /// </summary>
+    public bool DerivedAdjustments { get; init; }
+
+    /// <summary>
     /// Band percent by period before stored bands exist, «yyyy-MM-dd..yyyy-MM-dd=5» (end optional). Empty: old bars get
     /// <c>limit-unknown</c> (design §4.2; the owner or an analyst supplies the history).
     /// </summary>
@@ -71,7 +78,7 @@ public sealed class TechnicalBarsOptions
     {
         if (!TryParsePeriods(BandPeriods, out var periods))
             throw new InvalidOperationException("TechnicalBars:BandPeriods is not valid.");
-        return new AdjustedBarSettings(periods, new BarFlagSettings(PostHaltMinimumMissedDays, BandTolerancePercent));
+        return new AdjustedBarSettings(periods, new BarFlagSettings(PostHaltMinimumMissedDays, BandTolerancePercent), DerivedAdjustments);
     }
 
     public static bool TryParsePeriods(IReadOnlyList<string> entries, out IReadOnlyList<PriceBandPeriod> periods)

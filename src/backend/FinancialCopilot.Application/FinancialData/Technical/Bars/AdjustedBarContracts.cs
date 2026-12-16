@@ -108,7 +108,8 @@ public enum AdjustedBarRefreshOutcome
 public sealed record AdjustedBarRefreshResult(long InsCode, AdjustedBarRefreshOutcome Outcome, int Generation, int BarsWritten, string? Reason);
 
 /// <summary>Band history and flag thresholds, from configuration.</summary>
-public sealed record AdjustedBarSettings(IReadOnlyList<PriceBandPeriod> BandPeriods, BarFlagSettings Flags)
+/// <param name="DerivedAdjustments">BUG-158: factors from the base-price chain (<c>TechnicalBars:DerivedAdjustments</c>, default off).</param>
+public sealed record AdjustedBarSettings(IReadOnlyList<PriceBandPeriod> BandPeriods, BarFlagSettings Flags, bool DerivedAdjustments = false)
 {
     public static readonly AdjustedBarSettings Default = new([], BarFlagSettings.Default);
 }

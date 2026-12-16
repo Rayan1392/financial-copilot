@@ -43,6 +43,7 @@ public sealed class AdminTechnicalDataController(
     IBookHistoryProbeRunner bookProbeRunner,
     IAdjustedBarStore adjustedBars,
     AdjustedBarRefresher adjustedBarRefresher,
+    IAdjustedBarInputs adjustedBarInputs,
     TimeProvider timeProvider,
     IHistoricalBackfillRuns backfillRuns,
     IInstrumentKindCensusSource instrumentCensus,
@@ -105,6 +106,23 @@ public sealed class AdminTechnicalDataController(
     {
         var bars = await adjustedBars.ReadCurrentAsync(insCode, days, cancellationToken);
         return bars.Count == 0 ? NotFound(new { error = "No adjusted bars stored for this instrument." }) : new JsonResult(bars, ResponseJson);
+    }
+
+    /// <summary>
+    /// BUG-158, read-only: one instrument's adjustment under today's rule (AdjPrice events + 10-day provisional) and under
+    /// the base-price chain, whatever <c>TechnicalBars:DerivedAdjustments</c> says, with the published events the
+    /// stored base prices contradict.
+    /// </summary>
+    [HttpGet("adjusted-bars/{insCode:long}/adjustments")]
+    public async Task<ActionResult> AdjustmentsOf(long insCode, CancellationToken cancellationToken = default)
+    {
+        var asOf = HistoricalBackfillPolicy.TehranDate(timeProvider.GetUtcNow());
+        var input = await adjustedBarInputs.LoadAsync(insCode, asOf, cancellationToken);
+        if (input.Bars.Count == 0)
+            return NotFound(new { error = "No stored daily trades for this instrument." });
+        if (input.Source is not null)
+            return BadRequest(new { error = "Index bars are built from index values and are never adjusted." });
+        return new JsonResult(AdjustmentComparison.Compare(input, asOf), ResponseJson);
     }
 
     /// <summary>

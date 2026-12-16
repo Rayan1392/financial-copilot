@@ -168,6 +168,8 @@ public sealed class TechnicalScreenCapabilityExecutor(
             return Text(frame, TechnicalScreenCapability.ValuationUnavailableReasonCode, ValuationUnavailableFa);
         var set = await valuationRatios.ReadAsync(cancellationToken);
         var notes = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Owner 2026-12-16: the list is ordered by its first ratio, smallest first for «زیر X», largest first for «بالای X».
+        var order = new Dictionary<string, decimal>(StringComparer.Ordinal);
         foreach (var row in set.Rows)
         {
             var values = new List<string>();
@@ -185,7 +187,13 @@ public sealed class TechnicalScreenCapabilityExecutor(
             }
 
             if (passes)
-                notes[TechnicalScreenTitles.PersianLetters(row.Ticker)] = string.Join(" · ", values);
+            {
+                var symbol = TechnicalScreenTitles.PersianLetters(row.Ticker);
+                notes[symbol] = string.Join(" · ", values);
+                var first = ask.Ratios![0];
+                var key = GaugeRatios[first.Metric](row)!.Value;
+                order[symbol] = first.Below ? key : -key;
+            }
         }
 
         var lines = ask.Ratios!.Select(ratio => ratio.TitleFa).ToList();
@@ -194,7 +202,7 @@ public sealed class TechnicalScreenCapabilityExecutor(
             : watchlist.Where(symbol => notes.ContainsKey(TechnicalScreenTitles.PersianLetters(symbol))).ToList();
         if (scope.Count == 0)
             scope = ["\u0000"]; // no share passed: an empty (free) list with its date and conditions
-        var result = await query.ExecuteAsync(new TechnicalScreenRequest([], scope, Take: take, SymbolNotes: notes), cancellationToken);
+        var result = await query.ExecuteAsync(new TechnicalScreenRequest([], scope, Take: take, SymbolNotes: notes, SymbolOrder: order), cancellationToken);
         return result.Status switch
         {
             TechnicalScreenStatus.Ready => Success(frame, TechnicalScreenCard.From(result, ask.Watchlist, lines)),

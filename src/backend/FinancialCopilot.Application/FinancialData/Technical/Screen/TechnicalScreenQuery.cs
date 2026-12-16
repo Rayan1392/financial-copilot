@@ -76,12 +76,17 @@ public interface ITechnicalScreenReader
 /// Optional first explanation line per symbol (Persian letters), e.g. «P/E ۶٫۲» from a valuation filter. With a scope
 /// and no condition, the list is the scope's eligible symbols (a P/E-only list, owner 2026-12-15).
 /// </param>
+/// <param name="SymbolOrder">
+/// Optional sort key per symbol (Persian letters), smallest first, applied before the declared tie-breakers; e.g. P/E for
+/// «سهم‌های با P/E زیر ۸» (owner 2026-12-16). Symbols without a key come last.
+/// </param>
 public sealed record TechnicalScreenRequest(
     IReadOnlyList<TechnicalScreenCondition> Conditions,
     IReadOnlyCollection<string>? Symbols = null,
     int Take = 30,
     int Skip = 0,
-    IReadOnlyDictionary<string, string>? SymbolNotes = null);
+    IReadOnlyDictionary<string, string>? SymbolNotes = null,
+    IReadOnlyDictionary<string, decimal>? SymbolOrder = null);
 
 public enum TechnicalScreenStatus
 {
@@ -184,8 +189,10 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
                     Age = item.Matches.Select(match => match.AgeMarketDays).Where(age => age is not null).DefaultIfEmpty(null).Min()
                 };
             })
-            // Declared tie-breakers (FR-5): youngest event, then the summary gauge, then the symbol.
-            .OrderBy(item => item.Age ?? int.MaxValue)
+            // The caller's own order first (a valuation list by its ratio), then the declared tie-breakers (FR-5):
+            // youngest event, then the summary gauge, then the symbol.
+            .OrderBy(item => OrderKey(request, item.Row.Symbol))
+            .ThenBy(item => item.Age ?? int.MaxValue)
             .ThenByDescending(item => item.Row.Summary ?? double.MinValue)
             .ThenBy(item => item.Row.Symbol, StringComparer.Ordinal)
             .ThenBy(item => item.Row.InsCode)
@@ -196,6 +203,11 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
             TechnicalScreenStatus.Ready, null, asOf, titles, rows.Skip(Math.Max(0, request.Skip)).Take(Math.Clamp(request.Take, 1, MaxTake)).ToList(), rows.Count,
             ineligible, Disclaimer);
     }
+
+    private static decimal OrderKey(TechnicalScreenRequest request, string symbol) =>
+        request.SymbolOrder is { } order && order.TryGetValue(TechnicalScreenTitles.PersianLetters(symbol), out var key)
+            ? key
+            : decimal.MaxValue;
 
     /// <summary>
     /// Every instrument that meets all <paramref name="conditions"/> on the stored snapshots and crossings, eligible or

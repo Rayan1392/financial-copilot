@@ -18,6 +18,7 @@ public static class TechnicalScreenCapability
     public const string NotUnderstoodReasonCode = "technical_screen_not_understood";
     public const string FundamentalNotUnderstoodReasonCode = "technical_screen_fundamental_not_understood";
     public const string OrNotSupportedReasonCode = "technical_screen_or_not_supported";
+    public const string UnreadConditionReasonCode = "technical_screen_unread_condition";
     public const string ValuationUnavailableReasonCode = "technical_screen_valuation_unavailable";
 
     /// <summary>
@@ -73,6 +74,11 @@ public sealed class TechnicalScreenCapabilityExecutor(
             ["PS_TTM"] = row => row.PsToday
         };
 
+    /// <summary>BUG-167: the reply when a condition the fixed rules do not read would otherwise be dropped silently.</summary>
+    public static string UnreadConditionFa(string word) =>
+        $"شرط «{word}…» این پرسش را نخواندم و فهرستی با شرط‌های ناقص نمی‌دهم. فیلتر تکنیکال RSI، میانگین‌های متحرک، " +
+        "تقاطع‌ها، MACD و گیج‌های تکنیکال را می‌خواند؛ نمونه: «سهم‌های با RSI زیر ۳۰» یا «نمادهایی که امروز تقاطع طلایی داشته‌اند».";
+
     public const string OrNotSupportedFa =
         "فیلتر ترکیبی فعلاً فقط شرط‌های «و» را می‌خواند، نه «یا». هر بخش را جدا بپرسید؛ مثلاً «سهم‌های با P/E زیر ۸ و RSI زیر ۳۰» و بعد «سهم‌های با رشد فروش ماهانه بالای میانگین ۲۰۰ روزه».";
 
@@ -97,7 +103,10 @@ public sealed class TechnicalScreenCapabilityExecutor(
         CancellationToken cancellationToken)
     {
         if (TechnicalScreenIntentRules.TryMatch(frame.Interpretation.OriginalText) is not { } ask)
-            return Text(frame, TechnicalScreenCapability.NotUnderstoodReasonCode, NotUnderstoodFa);
+            return TechnicalScreenIntentRules.UnreadMarketWord(frame.Interpretation.OriginalText) is { } unread &&
+                   TechnicalScreenIntentRules.TryMatchIgnoringUnread(frame.Interpretation.OriginalText) is not null
+                ? Text(frame, TechnicalScreenCapability.UnreadConditionReasonCode, UnreadConditionFa(unread))
+                : Text(frame, TechnicalScreenCapability.NotUnderstoodReasonCode, NotUnderstoodFa);
         if (TechnicalScreenIntentRules.HasOr(frame.Interpretation.OriginalText))
             return Text(frame, TechnicalScreenCapability.OrNotSupportedReasonCode, OrNotSupportedFa);
 
@@ -311,8 +320,21 @@ public sealed class TechnicalScreenCapabilityExecutor(
 /// <summary>Port-free check used by the gate: whether a message is a technical screen phrasing.</summary>
 public static class TechnicalScreenGate
 {
-    public static bool Matches(AiQueryRequest request) =>
-        request.Context?.InsightEventId is null && TechnicalScreenIntentRules.TryMatch(request.Message) is not null;
+    /// <param name="expressionsEnabled">
+    /// BUG-167: whether the chat screener reads Market Filter Expressions (<c>ChatScreener:ExpressionsEnabled</c>). On, a
+    /// technical phrasing with a condition the rules do not read is left to it; off, the screen takes it and names the
+    /// unread part. A message of indicator words only («rsi», «MACD») is always the screen's, never a symbol.
+    /// </param>
+    public static bool Matches(AiQueryRequest request, bool expressionsEnabled = false)
+    {
+        if (request.Context?.InsightEventId is not null)
+            return false;
+        if (TechnicalScreenIntentRules.TryMatch(request.Message) is not null || TechnicalScreenIntentRules.IsIndicatorOnly(request.Message))
+            return true;
+        return !expressionsEnabled &&
+               TechnicalScreenIntentRules.UnreadMarketWord(request.Message) is not null &&
+               TechnicalScreenIntentRules.TryMatchIgnoringUnread(request.Message) is not null;
+    }
 }
 
 /// <summary>Persian lines of the fundamental conditions of a combined screen («P/E کمتر از ۸»).</summary>

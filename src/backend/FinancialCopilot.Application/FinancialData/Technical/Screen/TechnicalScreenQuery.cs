@@ -114,11 +114,25 @@ public sealed record TechnicalScreenInstrumentMatch(
     TechnicalScreenSnapshot? Daily);
 
 /// <param name="AsOf">The daily screen date; null when no daily snapshots exist.</param>
-public sealed record TechnicalScreenMatches(DateOnly? AsOf, IReadOnlyList<TechnicalScreenInstrumentMatch> Matches);
+/// <param name="LowestRsi">
+/// BUG-167: with an RSI-below condition, the eligible instrument with the lowest RSI on that condition's timeframe and date
+/// (met or not), so an empty oversold list can say how close the market came.
+/// </param>
+public sealed record TechnicalScreenMatches(
+    DateOnly? AsOf,
+    IReadOnlyList<TechnicalScreenInstrumentMatch> Matches,
+    TechnicalScreenLowestRsi? LowestRsi = null);
+
+/// <summary>The lowest RSI 14 of the screen date among eligible instruments (BUG-167).</summary>
+public sealed record TechnicalScreenLowestRsi(long InsCode, TechnicalTimeframe Timeframe, double Value);
 
 /// <param name="AsOf">The daily screen date (newest market date with snapshots).</param>
 /// <param name="Conditions">Persian title of each condition, in the request's order.</param>
 /// <param name="Ineligible">Instruments that met every condition but are left out by B11 (low trading, halt).</param>
+/// <param name="EmptyHint">
+/// BUG-167: one Persian line for an empty market-wide list with an RSI-below condition, naming the lowest RSI of the day
+/// («پایین‌ترین RSI روزانه در این روز: ولکار با ۴۲٫۳»), so 0 does not look like a fault.
+/// </param>
 public sealed record TechnicalScreenResult(
     TechnicalScreenStatus Status,
     string? Error,
@@ -127,7 +141,8 @@ public sealed record TechnicalScreenResult(
     IReadOnlyList<TechnicalScreenRow> Rows,
     int Total,
     int Ineligible,
-    string Disclaimer);
+    string Disclaimer,
+    string? EmptyHint = null);
 
 /// <summary>
 /// Feature 199 phase 1 (slice F, own engine; scanner contract later): screens the eligible universe on stored daily and
@@ -207,9 +222,18 @@ public sealed class TechnicalScreenQuery(
             .Select(item => item.Row)
             .ToList();
 
+        string? emptyHint = null;
+        if (rows.Count == 0 && scope is null && found.LowestRsi is { } lowest)
+        {
+            var lowestNames = await reader.NamesAsync([lowest.InsCode], cancellationToken);
+            if (lowestNames.TryGetValue(lowest.InsCode, out var lowestName))
+                emptyHint = $"پایین‌ترین RSI {TechnicalFa.Timeframe(lowest.Timeframe.ToString())} در این روز: {lowestName.Symbol} با " +
+                            TechnicalFa.Number((decimal)Math.Round(lowest.Value, 1), 1);
+        }
+
         return new TechnicalScreenResult(
             TechnicalScreenStatus.Ready, null, asOf, titles, rows.Skip(Math.Max(0, request.Skip)).Take(Math.Clamp(request.Take, 1, MaxTake)).ToList(), rows.Count,
-            ineligible, Disclaimer);
+            ineligible, Disclaimer, emptyHint);
     }
 
     private static decimal OrderKey(TechnicalScreenRequest request, string symbol) =>
@@ -274,7 +298,27 @@ public sealed class TechnicalScreenQuery(
             }
         }
 
-        return new TechnicalScreenMatches(asOf, matched);
+        return new TechnicalScreenMatches(asOf, matched, LowestRsi(conditions, candidates));
+    }
+
+    private static TechnicalScreenLowestRsi? LowestRsi(
+        IReadOnlyList<TechnicalScreenCondition> conditions, IReadOnlyList<TechnicalScreenInstrument> candidates)
+    {
+        if (conditions.OfType<RsiCondition>().FirstOrDefault(condition => condition.Below) is not { } rsi)
+            return null;
+        TechnicalScreenLowestRsi? lowest = null;
+        foreach (var instrument in candidates)
+        {
+            if (instrument.Latest(rsi.Timeframe) is not { Eligible: true } snapshot)
+                continue;
+            var vote = snapshot.Payload.Rating.Votes.FirstOrDefault(item => item.Name == RsiCondition.VoteName);
+            if (vote is not { HasSignal: true, Value: { } value } || !double.IsFinite(value))
+                continue;
+            if (lowest is null || value < lowest.Value || (value == lowest.Value && instrument.InsCode < lowest.InsCode))
+                lowest = new TechnicalScreenLowestRsi(instrument.InsCode, rsi.Timeframe, value);
+        }
+
+        return lowest;
     }
 
     private static IReadOnlyList<string> Explanations(

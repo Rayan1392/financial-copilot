@@ -384,6 +384,44 @@ public sealed class TechnicalScreen199Tests
     }
 
     [Fact]
+    public async Task Bug167_empty_oversold_list_names_the_lowest_eligible_rsi_of_the_day()
+    {
+        var reader = new FakeReader();
+        reader.Add(1, "ولکار", D0, rsi: 42.29);
+        reader.Add(2, "فسوژ", D0, rsi: 43.5);
+        reader.Add(3, "کم", D0, rsi: 20, eligible: false);
+        reader.Add(4, "دیروز", D1, rsi: 10);
+        var query = new TechnicalScreenQuery(reader);
+        var oversold = new RsiCondition(TechnicalTimeframe.Daily, 30, Below: true);
+
+        var market = await query.ExecuteAsync(new TechnicalScreenRequest([oversold]), CancellationToken.None);
+        var watchlist = await query.ExecuteAsync(new TechnicalScreenRequest([oversold], ["فسوژ"]), CancellationToken.None);
+        var overbought = await query.ExecuteAsync(new TechnicalScreenRequest([new RsiCondition(TechnicalTimeframe.Daily, 70, Below: false)]), CancellationToken.None);
+
+        Assert.Equal(0, market.Total);
+        Assert.Equal(1, market.Ineligible);
+        Assert.Equal("پایین‌ترین RSI روزانه در این روز: ولکار با ۴۲٫۳", market.EmptyHint);
+        Assert.Equal(market.EmptyHint, TechnicalScreenCard.From(market, watchlist: false).EmptyHint);
+        Assert.Null(watchlist.EmptyHint);
+        Assert.Null(overbought.EmptyHint);
+    }
+
+    [Fact]
+    public async Task Bug167_unread_condition_is_named_instead_of_a_narrower_list()
+    {
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, rsi: 25);
+        var executor = new TechnicalScreenCapabilityExecutor(new TechnicalScreenQuery(reader), new NoFollowed());
+
+        var unread = await executor.ExecuteAsync(Frame("نمادهایی که بعد رشد شارپ، اصلاح کرده و rsi در اشباع فروش هستند"), Context(), CancellationToken.None);
+        var indicator = await executor.ExecuteAsync(Frame("rsi"), Context(), CancellationToken.None);
+
+        Assert.Equal(TechnicalScreenCapability.UnreadConditionReasonCode, unread.ReasonCode);
+        Assert.Contains("«رشد…»", Assert.IsType<string>(unread.Payload), StringComparison.Ordinal);
+        Assert.Equal(TechnicalScreenCapability.NotUnderstoodReasonCode, indicator.ReasonCode);
+    }
+
+    [Fact]
     public async Task Or_question_gets_one_free_sentence()
     {
         var reader = new FakeReader();

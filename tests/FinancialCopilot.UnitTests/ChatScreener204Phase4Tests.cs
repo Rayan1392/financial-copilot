@@ -243,7 +243,7 @@ public sealed class ChatScreener204Phase4Tests
 
         Assert.NotNull(await off.GetPlanAsync(scope, "v", request, CancellationToken.None));
         Assert.Null(await on.GetPlanAsync(scope, "v", request, CancellationToken.None));
-        Assert.Equal($"expr-v{FilterLanguage.Version}", On().PlanCacheTag);
+        Assert.Equal($"expr-v{FilterLanguage.Version}-r{ChatScreenerOptions.ReadingsVersion}", On().PlanCacheTag);
     }
 
     [Fact]

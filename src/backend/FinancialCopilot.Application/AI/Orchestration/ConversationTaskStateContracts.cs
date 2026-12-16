@@ -178,7 +178,8 @@ public sealed class ConversationDialogueGate(
     IFundCategoryMatcher? fundCategoryMatcher = null,
     FinancialCopilot.Application.AI.SemanticIntent.SemanticIntentCoordinator? semanticIntent = null,
     IImeSalesPreviewMatcher? imeSalesPreviewMatcher = null,
-    IImeProductPriceMatcher? imeProductPriceMatcher = null) : IConversationDialogueGate
+    IImeProductPriceMatcher? imeProductPriceMatcher = null,
+    FinancialCopilot.Application.Scanner.ChatScreenerOptions? chatScreener = null) : IConversationDialogueGate
 {
     private readonly Feature154RoutingScope _scope = feature154 ?? Feature154RoutingScope.V2;
     private bool _feature154 => _scope.IsActive;
@@ -1725,7 +1726,7 @@ public sealed class ConversationDialogueGate(
         CancellationToken cancellationToken)
     {
         if (!_scope.IsActive || capabilityRegistry is null || capabilityAvailability is null ||
-            !TechnicalScreenGate.Matches(request) ||
+            !TechnicalScreenGate.Matches(request, chatScreener?.ExpressionsEnabled == true) ||
             !capabilityAvailability.EvaluateForV2(CapabilityExecutionRoutes.TechnicalScreen, TechnicalScreenCapability.Code).IsAvailable)
             return null;
 

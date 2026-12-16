@@ -23,7 +23,11 @@ public sealed class ChatScreenerOptions
 
     /// <summary>
     /// Part of the plan cache key: a plan parsed with expressions on, or under another expression language version,
-    /// is never reused for a parse under different settings.
+    /// is never reused for a parse under different settings. The readings version changes with the prompt's fixed readings
+    /// (BUG-167), so a plan parsed before them is not reused.
     /// </summary>
-    public string PlanCacheTag => ExpressionsEnabled ? $"expr-v{FilterLanguage.Version}" : "base";
+    public string PlanCacheTag => ExpressionsEnabled ? $"expr-v{FilterLanguage.Version}-r{ReadingsVersion}" : "base";
+
+    /// <summary>Version of <see cref="MarketExpressionReadings"/> in the parser prompt.</summary>
+    public const int ReadingsVersion = 1;
 }

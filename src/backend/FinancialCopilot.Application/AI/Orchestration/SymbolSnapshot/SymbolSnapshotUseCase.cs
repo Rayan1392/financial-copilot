@@ -18,7 +18,8 @@ public sealed class SymbolSnapshotUseCase(
     SymbolSnapshotOptions options,
     IChatCapabilityAvailability? availability = null,
     ISymbolSnapshotSectionObserver? observer = null,
-    ITechnicalDailyGaugesReader? technical = null) : ISymbolSnapshotUseCase
+    ITechnicalDailyGaugesReader? technical = null,
+    ISymbolShareCountReader? shareCounts = null) : ISymbolSnapshotUseCase
 {
     private const string NoPriceFa = "قیمتی برای این نماد ثبت نشده است.";
     private const string NoMonthlyFa = "گزارش ماهانه‌ای برای این نماد ثبت نشده است.";
@@ -57,6 +58,7 @@ public sealed class SymbolSnapshotUseCase(
             token => ReadPriceAsync(company.Symbol, token),
             result => result.Status,
             status => new SymbolSnapshotPrice(status, UnavailableFa));
+        price = await WithMarketValueAsync(price, company, correlationId, turn.Token, cancellationToken);
         var monthly = IsAvailable(CapabilityExecutionRoutes.MonthlyActivityTrend)
             ? await RunSectionAsync(
                 "monthly", correlationId, turn.Token, cancellationToken,
@@ -139,6 +141,26 @@ public sealed class SymbolSnapshotUseCase(
             quote.LatestPrice,
             quote.PriceChangePercentage,
             FiscalCalendarPolicy.ToJalali(tradingDate));
+    }
+
+    /// <summary>
+    /// Change «market-value»: the card's own last price × the main instrument's share count. Read only when the price is
+    /// there; any failure or a missing count leaves the price as it is.
+    /// </summary>
+    private async Task<SymbolSnapshotPrice> WithMarketValueAsync(
+        SymbolSnapshotPrice price, EligibleSymbol company, string correlationId, CancellationToken turnToken,
+        CancellationToken callerToken)
+    {
+        if (shareCounts is null || company.CompanyId is not { } companyId ||
+            price is not { Status: SymbolSnapshotSectionStatus.Available, LatestPrice: > 0m })
+            return price;
+
+        var shares = await RunSectionAsync<decimal?>(
+            "market_value", correlationId, turnToken, callerToken,
+            token => shareCounts.FindAsync(companyId, token),
+            count => count is > 0m ? SymbolSnapshotSectionStatus.Available : SymbolSnapshotSectionStatus.NoData,
+            _ => null);
+        return shares is > 0m ? price with { MarketValueRials = price.LatestPrice!.Value * shares.Value } : price;
     }
 
     private async Task<SymbolSnapshotTechnical> ReadTechnicalAsync(string symbol, CancellationToken cancellationToken)

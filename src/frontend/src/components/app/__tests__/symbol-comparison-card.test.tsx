@@ -160,6 +160,34 @@ describe("SymbolComparisonCard", () => {
     expect(onAsk).toHaveBeenLastCalledWith("تحلیل تکنیکال بپیوند");
   });
 
+  it("shows each symbol's market value in billion toman (change «market-value»)", () => {
+    const withValue: ComparisonData = {
+      ...two,
+      columns: [
+        {
+          ...two.columns[0],
+          snapshot: {
+            ...two.columns[0].snapshot,
+            price: { ...two.columns[0].snapshot.price, marketValueRials: 89_500 * 1e10 },
+          },
+        },
+        two.columns[1],
+      ],
+    };
+
+    render(<SymbolComparisonCard data={withValue} />);
+
+    const row = screen.getByTestId("comparison-market-value");
+    expect(within(row).getByText("۸۹٬۵۰۰")).toBeInTheDocument();
+    expect(within(row).getByText("ارزش بازار ثبت نشده")).toBeInTheDocument();
+  });
+
+  it("leaves out the market value row when no symbol has one", () => {
+    render(<SymbolComparisonCard data={two} />);
+
+    expect(screen.queryByTestId("comparison-market-value")).not.toBeInTheDocument();
+  });
+
   it("draws nothing without two to three columns", () => {
     const { container } = render(<SymbolComparisonCard data={{ ...two, columns: two.columns.slice(0, 1) }} />);
 

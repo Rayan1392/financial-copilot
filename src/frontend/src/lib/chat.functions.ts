@@ -336,6 +336,8 @@ export interface SymbolSnapshotResult {
     latestPrice?: number | null;
     dailyChangePercent?: number | null;
     tradingDateJalali?: string | null;
+    /** Change «market-value»: last price × the main instrument's TSETMC share count, in rials. */
+    marketValueRials?: number | null;
   };
   monthlySales: {
     status: SymbolSnapshotSectionStatus;

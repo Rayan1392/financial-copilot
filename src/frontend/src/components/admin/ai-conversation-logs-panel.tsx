@@ -21,6 +21,7 @@ import { AiConversationLogDrawer } from "@/components/admin/ai-conversation-log-
 import { AdminConversationStatusBadge } from "@/components/admin/ai-conversation-log-labels";
 import {
   channelLabels,
+  formatDuration,
   conversationLogStatusLabels,
   formatTehranDateTime,
   shortActorId,
@@ -343,6 +344,7 @@ export function AiConversationLogsPanel({
                 <TableHead className="text-right">پاسخ</TableHead>
                 <TableHead className="text-right">وضعیت</TableHead>
                 <TableHead className="text-right">کانال</TableHead>
+                <TableHead className="text-right">زمان پاسخ</TableHead>
                 <TableHead className="text-right">
                   <span className="sr-only">جزئیات</span>
                 </TableHead>
@@ -376,6 +378,11 @@ export function AiConversationLogsPanel({
                   </TableCell>
                   <TableCell className="text-xs text-slate-600">
                     {channelLabels[item.channel]}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-slate-600">
+                    {item.answerMilliseconds == null
+                      ? "—"
+                      : formatDuration(item.answerMilliseconds)}
                   </TableCell>
                   <TableCell>
                     <Button

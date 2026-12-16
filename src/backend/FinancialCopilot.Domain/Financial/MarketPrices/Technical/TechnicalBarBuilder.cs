@@ -138,7 +138,8 @@ public static class TechnicalBarBuilder
         TechnicalBarContext context)
     {
         var resolved = BaseGapAdjustment.Resolve(
-            days.Select(bar => new DailyPricePoint(bar.TradingDate, bar.Close, bar.Yesterday)).ToArray(), events, asOf);
+            days.Select(bar => new DailyPricePoint(bar.TradingDate, bar.Close, bar.Yesterday)).ToArray(), events, asOf,
+            context.MissedMarketTradingDays);
         var dates = days.Select(bar => bar.TradingDate).ToArray();
         var factors = resolved.FactorsFor(dates);
         bool AdjustsVolume(AdjustmentBoundary boundary) =>

@@ -272,7 +272,9 @@ public sealed record UsageAccountingResult(
     decimal? EstimatedCost = null,
     string? ExecutionRoute = null,
     // Feature 185: the fair-use line under a fund answer (Enforced mode only); null on every other turn.
-    string? FundFairUseNote = null);
+    string? FundFairUseNote = null,
+    // Change «first-answer-speed»: how long each stage of the turn took; admin log only, never shown to users.
+    IReadOnlyList<FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTiming>? StageTimings = null);
 
 // Integration point for mandatory Billing reservation/finalization.
 // Story 007 defines this boundary; Story 010 provides the real implementation.

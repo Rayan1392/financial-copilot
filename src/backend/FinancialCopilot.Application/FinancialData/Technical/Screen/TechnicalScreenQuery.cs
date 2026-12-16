@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.AI.Orchestration.Timing;
 using FinancialCopilot.Application.FinancialData.Technical.Engine;
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
@@ -76,12 +77,17 @@ public interface ITechnicalScreenReader
 /// Optional first explanation line per symbol (Persian letters), e.g. «P/E ۶٫۲» from a valuation filter. With a scope
 /// and no condition, the list is the scope's eligible symbols (a P/E-only list, owner 2026-12-15).
 /// </param>
+/// <param name="SymbolOrder">
+/// Optional sort key per symbol (Persian letters), smallest first, applied before the declared tie-breakers; e.g. P/E for
+/// «سهم‌های با P/E زیر ۸» (owner 2026-12-16). Symbols without a key come last.
+/// </param>
 public sealed record TechnicalScreenRequest(
     IReadOnlyList<TechnicalScreenCondition> Conditions,
     IReadOnlyCollection<string>? Symbols = null,
     int Take = 30,
     int Skip = 0,
-    IReadOnlyDictionary<string, string>? SymbolNotes = null);
+    IReadOnlyDictionary<string, string>? SymbolNotes = null,
+    IReadOnlyDictionary<string, decimal>? SymbolOrder = null);
 
 public enum TechnicalScreenStatus
 {
@@ -129,7 +135,10 @@ public sealed record TechnicalScreenResult(
 /// simple multi-timeframe scope. Ineligible rows never enter the result (user-story rule 6). Deterministic order
 /// (rule 5): youngest event first, then the summary rating, then the symbol.
 /// </summary>
-public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
+public sealed class TechnicalScreenQuery(
+    ITechnicalScreenReader reader,
+    // Change «first-answer-speed»: the admin log shows how long the market-wide reads took.
+    TurnStageTimer? stageTimer = null)
 {
     public const int MaxConditions = 4;
     public const int MaxTake = 100;
@@ -153,12 +162,16 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
         if (Validate(request) is { } error)
             return new(TechnicalScreenStatus.Invalid, error, null, titles, [], 0, 0, Disclaimer);
 
-        var found = await MatchAsync(request.Conditions, cancellationToken);
+        TechnicalScreenMatches found;
+        using (stageTimer?.Measure(TurnStages.ScreenMatch))
+            found = await MatchAsync(request.Conditions, cancellationToken);
         if (found.AsOf is not { } asOf)
             return new(TechnicalScreenStatus.NoSnapshots, null, null, titles, [], 0, 0, Disclaimer);
         var matched = found.Matches;
 
-        var names = await reader.NamesAsync(matched.Select(item => item.InsCode).ToList(), cancellationToken);
+        IReadOnlyDictionary<long, TechnicalInstrumentRef> names;
+        using (stageTimer?.Measure(TurnStages.NamesRead))
+            names = await reader.NamesAsync(matched.Select(item => item.InsCode).ToList(), cancellationToken);
         var scope = request.Symbols is { Count: > 0 } symbols
             ? symbols.Select(TechnicalScreenTitles.PersianLetters).ToHashSet(StringComparer.Ordinal)
             : null;
@@ -184,8 +197,10 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
                     Age = item.Matches.Select(match => match.AgeMarketDays).Where(age => age is not null).DefaultIfEmpty(null).Min()
                 };
             })
-            // Declared tie-breakers (FR-5): youngest event, then the summary gauge, then the symbol.
-            .OrderBy(item => item.Age ?? int.MaxValue)
+            // The caller's own order first (a valuation list by its ratio), then the declared tie-breakers (FR-5):
+            // youngest event, then the summary gauge, then the symbol.
+            .OrderBy(item => OrderKey(request, item.Row.Symbol))
+            .ThenBy(item => item.Age ?? int.MaxValue)
             .ThenByDescending(item => item.Row.Summary ?? double.MinValue)
             .ThenBy(item => item.Row.Symbol, StringComparer.Ordinal)
             .ThenBy(item => item.Row.InsCode)
@@ -196,6 +211,11 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
             TechnicalScreenStatus.Ready, null, asOf, titles, rows.Skip(Math.Max(0, request.Skip)).Take(Math.Clamp(request.Take, 1, MaxTake)).ToList(), rows.Count,
             ineligible, Disclaimer);
     }
+
+    private static decimal OrderKey(TechnicalScreenRequest request, string symbol) =>
+        request.SymbolOrder is { } order && order.TryGetValue(TechnicalScreenTitles.PersianLetters(symbol), out var key)
+            ? key
+            : decimal.MaxValue;
 
     /// <summary>
     /// Every instrument that meets all <paramref name="conditions"/> on the stored snapshots and crossings, eligible or
@@ -218,7 +238,8 @@ public sealed class TechnicalScreenQuery(ITechnicalScreenReader reader)
             var snapshotDates = conditions.Any(condition => condition.Timeframe == timeframe && condition.SnapshotDepth > 1)
                 ? list
                 : [list[0]];
-            snapshots.AddRange(await reader.ListSnapshotsAsync(timeframe, snapshotDates, cancellationToken));
+            using (stageTimer?.Measure(TurnStages.SnapshotsRead))
+                snapshots.AddRange(await reader.ListSnapshotsAsync(timeframe, snapshotDates, cancellationToken));
         }
 
         var calendar = new TechnicalScreenCalendar(dates);

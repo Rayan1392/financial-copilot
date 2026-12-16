@@ -85,6 +85,25 @@ describe("screener table model (Feature 210)", () => {
     expect(jalaliPeriod("2026-09-23", false)).toBe("مهر");
   });
 
+  it("reads a Jalali period as is (BUG-160 periods are «1405-08-01», never «مرداد ۷۸۴»)", () => {
+    expect(jalaliPeriod("1405-08-01")).toBe("آبان ۱۴۰۵");
+    expect(jalaliPeriod("1405-07-01", false)).toBe("مهر");
+
+    const table = salesGrowthTable();
+    table.salesGrowthMetadata!.targetCommonPeriod = "1405-08-01";
+    table.rows = table.rows.map((row) => ({
+      ...row,
+      salesGrowthMetadata: {
+        ...row.salesGrowthMetadata!,
+        currentPeriod: "1405-08-01",
+        baselinePeriod: "1405-07-01",
+      },
+    }));
+    const model = buildScreenerTableModel(table);
+    expect(model.title).toBe("بیشترین رشد فروش آبان ۱۴۰۵ نسبت به مهر");
+    expect(model.columns.map((column) => column.label)).toEqual(["فروش آبان", "فروش مهر"]);
+  });
+
   it("shows million-rial sales in billion tomans with Persian digits", () => {
     expect(billionToman(8_818_637)).toBe("۸۸۱٫۹");
     expect(billionToman(14_845_199)).toBe("۱٬۴۸۵");

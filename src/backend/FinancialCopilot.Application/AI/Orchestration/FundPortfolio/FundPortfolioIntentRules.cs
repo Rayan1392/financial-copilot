@@ -113,6 +113,11 @@ public static class FundPortfolioIntentRules
         if (tokens.Count == 0) return null;
 
         var (match, fundsNamed) = FindFund(tokens, funds);
+        // BUG-159: an alias that starts with «صندوق» («صندوق اهرم», a stored alias in prod) swallowed the trigger word, so
+        // the words around it («جمع دارایی صندوق اهرم») were read as if no «صندوق» came before the name. The leading fund
+        // word is the trigger, and the name is the rest.
+        while (match is { Length: > 1 } named && FundWords.Contains(tokens[named.Start]))
+            match = named with { Start = named.Start + 1, Length = named.Length - 1 };
         if (match is { } found)
             return ReadWords(tokens, found.Start, found.Length, triggerRequired: false) is { } words
                 ? new FundPortfolioRequest(found.Fund.FundId, found.Fund.DisplayName, words.Month, words.Year)

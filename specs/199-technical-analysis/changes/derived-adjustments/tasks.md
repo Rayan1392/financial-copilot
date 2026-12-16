@@ -24,6 +24,9 @@ Status: **Gate B approved 2026-12-16 04:35 UTC (owner card «تأیید برنا
 - [x] 8. Dry-run fixes from the first prod report (2026-12-16, PR after 211): confirmed small dividends kept, placeholder
       base prices ignored, raised base prices applied (OQ-558, owner yes 2026-12-16 07:31 UTC). Tests in
       `DerivedAdjustments199Tests` (16).
+- [x] 9. Second prod dry run (v1.118.0, 2026-12-16 08:19 UTC): sparse instruments (نبورس 41 days in nine years, کبورس)
+      produced many small gaps and raises because the previous stored close was not the exchange's base. After missed
+      market days only a drop ≤ 0.8 is read; published events there apply as published. Test in `DerivedAdjustments199Tests`.
 
 ## After release (owner, with me reading results)
 

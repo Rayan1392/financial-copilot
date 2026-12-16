@@ -453,6 +453,41 @@ public sealed class TechnicalScreen199Tests
     }
 
     [Fact]
+    public async Task Valuation_list_is_ordered_by_its_ratio_not_by_the_technical_summary()
+    {
+        // Owner 2026-12-16: «P/E زیر X» lists the lowest P/E first; «بالای X» the highest first.
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, summary: 0.9);
+        reader.Add(2, "ب", D0, summary: -0.5);
+        reader.Add(3, "پ", D0, summary: 0.1);
+        var executor = new TechnicalScreenCapabilityExecutor(new TechnicalScreenQuery(reader), new NoFollowed(),
+            valuationRatios: new FakeGauges(Gauge("الف", pe: 7.5m), Gauge("ب", pe: 2.1m), Gauge("پ", pe: 4m)));
+
+        var below = await executor.ExecuteAsync(Frame("سهم‌های با P/E زیر ۸"), Context(), CancellationToken.None);
+        var above = await executor.ExecuteAsync(Frame("سهم‌های با P/E بالای ۳"), Context(), CancellationToken.None);
+
+        Assert.Equal(["ب", "پ", "الف"], Assert.IsType<TechnicalScreenCard>(below.Payload).Rows.Select(row => row.Symbol));
+        Assert.Equal(["الف", "پ"], Assert.IsType<TechnicalScreenCard>(above.Payload).Rows.Select(row => row.Symbol));
+    }
+
+    [Fact]
+    public async Task Valuation_list_times_its_market_reads_for_the_admin_log()
+    {
+        // Change «first-answer-speed»: the stages a slow first answer is made of.
+        var reader = new FakeReader();
+        reader.Add(1, "الف", D0, summary: 0.9);
+        var timer = new FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTimer();
+        var executor = new TechnicalScreenCapabilityExecutor(new TechnicalScreenQuery(reader, timer), new NoFollowed(),
+            valuationRatios: new FakeGauges(Gauge("الف", pe: 7.5m)), stageTimer: timer);
+
+        await executor.ExecuteAsync(Frame("سهم‌های با P/E زیر ۸"), Context(), CancellationToken.None);
+
+        Assert.Equal(
+            ["valuation_read", "snapshots_read", "screen_match", "names_read", "total"],
+            timer.Snapshot().Select(timing => timing.Stage));
+    }
+
+    [Fact]
     public void Combined_screen_holds_three_credits()
     {
         Assert.Equal(3m, TechnicalScreenBillingPolicy.RequiredCredits(Frame("سهم‌های با P/E زیر ۱۰ و RSI زیر ۳۰")));

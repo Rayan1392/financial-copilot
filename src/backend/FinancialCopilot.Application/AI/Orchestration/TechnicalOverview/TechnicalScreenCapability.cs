@@ -58,7 +58,9 @@ public sealed class TechnicalScreenCapabilityExecutor(
     IScannerQueryParser? scannerParser = null,
     IScannerExecutionService? scannerExecution = null,
     TimeProvider? timeProvider = null,
-    IGreenValuationSourceReader? valuationRatios = null) : IConversationalCapabilityExecutor
+    IGreenValuationSourceReader? valuationRatios = null,
+    // Change «first-answer-speed»: the admin log shows how long the valuation read took.
+    FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTimer? stageTimer = null) : IConversationalCapabilityExecutor
 {
     /// <summary>
     /// P/E and P/S come from the stored valuation gauges (Feature 148), not from the scanner's derived metrics, which hold
@@ -166,8 +168,10 @@ public sealed class TechnicalScreenCapabilityExecutor(
     {
         if (valuationRatios is null)
             return Text(frame, TechnicalScreenCapability.ValuationUnavailableReasonCode, ValuationUnavailableFa);
-        var set = await valuationRatios.ReadAsync(cancellationToken);
+        var set = await ReadValuationAsync(valuationRatios, cancellationToken);
         var notes = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Owner 2026-12-16: the list is ordered by its first ratio, smallest first for «زیر X», largest first for «بالای X».
+        var order = new Dictionary<string, decimal>(StringComparer.Ordinal);
         foreach (var row in set.Rows)
         {
             var values = new List<string>();
@@ -185,7 +189,13 @@ public sealed class TechnicalScreenCapabilityExecutor(
             }
 
             if (passes)
-                notes[TechnicalScreenTitles.PersianLetters(row.Ticker)] = string.Join(" · ", values);
+            {
+                var symbol = TechnicalScreenTitles.PersianLetters(row.Ticker);
+                notes[symbol] = string.Join(" · ", values);
+                var first = ask.Ratios![0];
+                var key = GaugeRatios[first.Metric](row)!.Value;
+                order[symbol] = first.Below ? key : -key;
+            }
         }
 
         var lines = ask.Ratios!.Select(ratio => ratio.TitleFa).ToList();
@@ -194,13 +204,19 @@ public sealed class TechnicalScreenCapabilityExecutor(
             : watchlist.Where(symbol => notes.ContainsKey(TechnicalScreenTitles.PersianLetters(symbol))).ToList();
         if (scope.Count == 0)
             scope = ["\u0000"]; // no share passed: an empty (free) list with its date and conditions
-        var result = await query.ExecuteAsync(new TechnicalScreenRequest([], scope, Take: take, SymbolNotes: notes), cancellationToken);
+        var result = await query.ExecuteAsync(new TechnicalScreenRequest([], scope, Take: take, SymbolNotes: notes, SymbolOrder: order), cancellationToken);
         return result.Status switch
         {
             TechnicalScreenStatus.Ready => Success(frame, TechnicalScreenCard.From(result, ask.Watchlist, lines)),
             TechnicalScreenStatus.NoSnapshots => Text(frame, TechnicalScreenCapability.NoSnapshotReasonCode, NoSnapshotFa),
             _ => Text(frame, TechnicalScreenCapability.NotUnderstoodReasonCode, NotUnderstoodFa)
         };
+    }
+
+    private async Task<GreenValuationSourceSet> ReadValuationAsync(IGreenValuationSourceReader reader, CancellationToken cancellationToken)
+    {
+        using (stageTimer?.Measure(FinancialCopilot.Application.AI.Orchestration.Timing.TurnStages.ValuationRead))
+            return await reader.ReadAsync(cancellationToken);
     }
 
     private sealed record FundamentalPart(
@@ -242,7 +258,7 @@ public sealed class TechnicalScreenCapabilityExecutor(
         HashSet<string>? byRatio = null;
         if (ratioConditions.Count > 0)
         {
-            var set = await valuationRatios!.ReadAsync(cancellationToken);
+            var set = await ReadValuationAsync(valuationRatios!, cancellationToken);
             byRatio = set.Rows
                 .Where(row => ratioConditions.All(condition =>
                     GaugeRatios[condition.MetricReference.MetricCode.Value](row) is decimal value && value > 0m &&

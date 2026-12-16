@@ -54,6 +54,8 @@ public sealed class AdminConversationLog164PostgreSqlTests(PostgreSqlIntegration
         Assert.Equal("Ali Rezaei", first.User.DisplayName);
         Assert.Equal("•••4567", first.User.MaskedMobile);
         Assert.Equal(AdminConversationLogChannel.Web, first.Channel);
+        // Change «first-answer-speed»: the stored «total» stage time.
+        Assert.Equal(4210, first.AnswerMilliseconds);
 
         var second = all.Single(item => item.TurnId == seed.SecondQuestionId);
         Assert.Equal("پاسخ دوم ناموفق", second.AnswerPreview);
@@ -68,6 +70,7 @@ public sealed class AdminConversationLog164PostgreSqlTests(PostgreSqlIntegration
         Assert.Null(unanswered.AnswerPreview);
         Assert.Null(unanswered.AnswerCreatedAtUtc);
         Assert.Equal(AdminConversationLogStatus.NoResponse, unanswered.Status);
+        Assert.Null(unanswered.AnswerMilliseconds);
 
         var malformed = all.Single(item => item.TurnId == seed.MalformedPayloadQuestionId);
         Assert.Equal(AdminConversationLogStatus.Answered, malformed.Status);
@@ -219,6 +222,9 @@ public sealed class AdminConversationLog164PostgreSqlTests(PostgreSqlIntegration
             Assert.Equal("provider_failed", answer.OutcomeReasonCode);
             Assert.Equal("gpt-test", answer.Usage?.ModelName);
             Assert.Equal(1234, answer.Usage?.TotalTokens);
+            Assert.Equal(
+                new FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTiming[] { new("gate", 310), new("total", 4210) },
+                answer.Usage?.StageTimings ?? []);
             Assert.NotNull(answer.Payload);
             Assert.Equal(DialogueOutcome.Failed, answer.Payload.Outcome);
 
@@ -424,7 +430,8 @@ public sealed class AdminConversationLog164PostgreSqlTests(PostgreSqlIntegration
                 OperationCode = "AiQuery.Standard", CompletionStatus = "Completed", CreditsCharged = 1m,
                 RemainingSpendingCapacity = 9m, PricingPolicyVersion = "v1", Cached = false,
                 ProviderName = "openai", ModelName = "gpt-test", PromptTokens = 1000, CompletionTokens = 234,
-                TotalTokens = 1234, EstimatedCost = 0.01m, ExecutionRoute = "agent"
+                TotalTokens = 1234, EstimatedCost = 0.01m, ExecutionRoute = "agent",
+                StageTimings = new[] { new { Stage = "gate", Milliseconds = 310 }, new { Stage = "total", Milliseconds = 4210 } }
             },
             Outcome = (int)outcome,
             OutcomeReasonCode = reasonCode

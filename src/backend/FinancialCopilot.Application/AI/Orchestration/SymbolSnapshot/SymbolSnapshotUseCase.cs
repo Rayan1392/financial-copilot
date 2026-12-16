@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using FinancialCopilot.Application.FinancialData.Ingestion;
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
+using FinancialCopilot.Application.FinancialData.ValuationGauges;
 using FinancialCopilot.Application.Scanner;
 using FinancialCopilot.Domain.Financial.ValueObjects;
 
@@ -19,7 +20,9 @@ public sealed class SymbolSnapshotUseCase(
     IChatCapabilityAvailability? availability = null,
     ISymbolSnapshotSectionObserver? observer = null,
     ITechnicalDailyGaugesReader? technical = null,
-    ISymbolShareCountReader? shareCounts = null) : ISymbolSnapshotUseCase
+    ISymbolShareCountReader? shareCounts = null,
+    IValuationGaugeCardsUseCase? gauges = null,
+    ICanonicalQueryEntityResolver? entities = null) : ISymbolSnapshotUseCase
 {
     private const string NoPriceFa = "قیمتی برای این نماد ثبت نشده است.";
     private const string NoMonthlyFa = "گزارش ماهانه‌ای برای این نماد ثبت نشده است.";
@@ -37,6 +40,13 @@ public sealed class SymbolSnapshotUseCase(
 
     // The same fiscal quarter of the previous year is the fifth column when no quarter is missing.
     private const int QuartersForYearOverYear = 5;
+
+    /// <summary>Change «card-v2»: quarterly amounts are stored in million rials; the card shows billion toman.</summary>
+    public const string BillionTomanLabelFa = "میلیارد تومان";
+    private const decimal MillionRialsPerBillionToman = 10_000m;
+
+    private static readonly IReadOnlyList<ValuationGaugeKind> ValuationKinds =
+        [ValuationGaugeKind.Pe, ValuationGaugeKind.Ps, ValuationGaugeKind.Equilibrium];
 
     private static readonly int[] GeneralRowItems = [SalesItem, GrossProfitItem, NetProfitItem, EpsItem];
     private static readonly int[] BankingRowItems = [NetInterestIncomeItem, NetFeeIncomeItem, NetProfitItem, EpsItem];
@@ -81,6 +91,15 @@ public sealed class SymbolSnapshotUseCase(
                 status => new SymbolSnapshotTechnical(status))
             : null;
 
+        // Change «card-v2»: own section timeout from the caller's token, so a slow price never cuts the valuation lines.
+        var valuation = gauges is not null && IsAvailable(CapabilityExecutionRoutes.ValuationGauges)
+            ? await RunSectionAsync(
+                "valuation", correlationId, cancellationToken, cancellationToken,
+                token => ReadValuationAsync(company, token),
+                result => result.Status,
+                status => new SymbolSnapshotValuation(status))
+            : null;
+
         var hasData = price.Status == SymbolSnapshotSectionStatus.Available ||
                       monthly.Status == SymbolSnapshotSectionStatus.Available ||
                       quarterly.Status == SymbolSnapshotSectionStatus.Available;
@@ -89,7 +108,7 @@ public sealed class SymbolSnapshotUseCase(
             : $"برای «{company.Symbol}» فعلاً داده‌ای برای نمایش وجود ندارد.";
         return new SymbolSnapshotResult(
             company.Symbol, company.CompanyName, company.MarketName, company.GroupName, intro, price, monthly, quarterly,
-            technicalSection);
+            technicalSection, valuation);
     }
 
     private bool IsAvailable(string route) => availability?.Evaluate(route).IsAvailable ?? true;
@@ -176,6 +195,43 @@ public sealed class SymbolSnapshotUseCase(
                 daily.MovingAverages);
     }
 
+    /// <summary>
+    /// Change «card-v2»: P/E, P/S and the equilibrium range in one read of the stored gauge snapshot, the same values the
+    /// gauge card shows. The company is found as the gauge answer finds it (canonical entity, else the card's own name).
+    /// </summary>
+    private async Task<SymbolSnapshotValuation> ReadValuationAsync(EligibleSymbol company, CancellationToken cancellationToken)
+    {
+        var entity = entities is null
+            ? null
+            : await entities.ResolveMentionAsync(company.Symbol, cancellationToken) is EntityResolutionResult.Resolved resolved
+                ? resolved.Entity
+                : null;
+        var security = new ValuationGaugeSecurity(
+            entity?.DisplaySymbol ?? company.Symbol,
+            entity?.CanonicalId is { } id && id != Guid.Empty ? id : null,
+            entity?.ExternalCompanyId,
+            entity?.CompanyName ?? company.CompanyName);
+        var result = await gauges!.ExecuteAsync(new ValuationGaugeCardsQuery(security, ValuationKinds), cancellationToken);
+
+        var pe = Ratio(result, ValuationGaugeKind.Pe);
+        var ps = Ratio(result, ValuationGaugeKind.Ps);
+        var equilibriumCard = result.Cards.FirstOrDefault(card => card.Kind == ValuationGaugeKind.Equilibrium);
+        var equilibrium = equilibriumCard is { Equilibrium: { } facts } && equilibriumCard.IsDisplayable()
+            ? new SymbolSnapshotEquilibrium(facts.Lower, facts.Midpoint, facts.Upper, facts.Position)
+            : null;
+        return pe is null && ps is null && equilibrium is null
+            ? new SymbolSnapshotValuation(SymbolSnapshotSectionStatus.NoData)
+            : new SymbolSnapshotValuation(SymbolSnapshotSectionStatus.Available, pe, ps, equilibrium);
+    }
+
+    private static SymbolSnapshotRatio? Ratio(ValuationGaugeCardsResult result, ValuationGaugeKind kind)
+    {
+        var card = result.Cards.FirstOrDefault(item => item.Kind == kind);
+        return card is { Ratio.Current: { } current } && card.IsDisplayable()
+            ? new SymbolSnapshotRatio(current, card.Insights?.DistanceToAveragePercent, card.Ratio.Position)
+            : null;
+    }
+
     private async Task<SymbolSnapshotMonthlySales> ReadMonthlyAsync(string symbol, CancellationToken cancellationToken)
     {
         var trend = await monthlyTrend.ExecuteAsync(
@@ -237,11 +293,24 @@ public sealed class SymbolSnapshotUseCase(
         var yearOverYear = current is not null && baseCell is not null
             ? QuarterlyFinancialReportsNormalizer.Compare(row.RowId, latest, sameQuarterLastYear!, current, baseCell, isBanking)
             : null;
+        var perShare = row.Unit == "rial_per_share";
         return new SymbolSnapshotQuarterlyRow(
             row.LabelFa,
-            row.Unit == "rial_per_share" ? "ریال" : "میلیون ریال",
-            value,
+            perShare ? "ریال" : BillionTomanLabelFa,
+            perShare || value is null ? value : ToBillionToman(value.Value),
             yearOverYear is { State: QuarterlyComparisonState.Available } ? yearOverYear.RelativeChangePercent : null,
             row.SourceItemId);
+    }
+
+    /// <summary>
+    /// Change «card-v2» (owner, 2026-12-16): million rials ÷ 10,000. Whole billions from ten upward, one decimal from one,
+    /// two below one, so a small amount does not show as zero.
+    /// </summary>
+    public static decimal ToBillionToman(decimal millionRials)
+    {
+        var billionToman = millionRials / MillionRialsPerBillionToman;
+        var magnitude = Math.Abs(billionToman);
+        var decimals = magnitude >= 10m ? 0 : magnitude >= 1m ? 1 : 2;
+        return Math.Round(billionToman, decimals, MidpointRounding.AwayFromZero);
     }
 }

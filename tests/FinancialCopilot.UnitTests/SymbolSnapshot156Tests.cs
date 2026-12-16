@@ -4,6 +4,7 @@ using FinancialCopilot.Application.AI.Orchestration.AnswerPictures;
 using FinancialCopilot.Application.FinancialData.Ingestion;
 using FinancialCopilot.Application.FinancialData.Options.Analytics;
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
+using FinancialCopilot.Application.FinancialData.ValuationGauges;
 using FinancialCopilot.Application.FinancialData.Providers;
 using FinancialCopilot.Application.Scanner;
 using FinancialCopilot.Application.Telegram;
@@ -205,7 +206,9 @@ public sealed class SymbolSnapshot156Tests
         Assert.Equal(31m, result.MonthlySales.YearOverYearPercent);
         Assert.Equal("فصل دوم 1405", result.QuarterlyReport.PeriodLabelFa);
         Assert.False(result.QuarterlyReport.IsAudited);
-        Assert.Equal([15m * 10, 139m * 10, 143m * 10, 160m * 10], result.QuarterlyReport.Rows!.Select(row => row.Value!.Value));
+        // Change «card-v2»: amounts in billion toman (million rials ÷ 10,000), EPS stays in rials.
+        Assert.Equal([0.02m, 0.14m, 0.14m, 160m * 10], result.QuarterlyReport.Rows!.Select(row => row.Value!.Value));
+        Assert.Equal(["میلیارد تومان", "میلیارد تومان", "میلیارد تومان", "ریال"], result.QuarterlyReport.Rows!.Select(row => row.UnitLabelFa));
     }
 
     [Fact]
@@ -513,13 +516,13 @@ public sealed class SymbolSnapshot156Tests
     }
 
     [Fact]
-    public async Task Enrich_Billing_ACardWithDataCostsThreeCreditsAndAnEmptyOneIsFree()
+    public async Task Enrich_Billing_ACardWithDataCostsFiveCreditsAndAnEmptyOneIsFree()
     {
         var partial = await ExecuteAsync(new FakeSources { Failing = "monthly" });
         var empty = await ExecuteAsync(new FakeSources { Empty = true });
 
         Assert.Equal(SymbolSnapshotBillingPolicy.AnsweredStatus, SemanticBillingCompletionStatus.For(partial));
-        Assert.Equal(3m, SymbolSnapshotBillingPolicy.FixedCredits(SemanticBillingCompletionStatus.For(partial)));
+        Assert.Equal(5m, SymbolSnapshotBillingPolicy.FixedCredits(SemanticBillingCompletionStatus.For(partial)));
         Assert.Null(SymbolSnapshotBillingPolicy.FixedCredits(SemanticBillingCompletionStatus.For(empty)));
     }
 
@@ -554,7 +557,7 @@ public sealed class SymbolSnapshot156Tests
         var billing = new PictureBilling();
         var caller = new AnswerPictureCaller(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, "correlation");
 
-        await new AnswerPictureCharging(billing).ChargeAsync(caller, "answer:m1:tap1", CancellationToken.None);
+        await new AnswerPictureCharging(billing).ChargeAsync(caller, "answer:m1:tap1", null, CancellationToken.None);
 
         Assert.Equal(1m, billing.EnsuredCredits);
         Assert.Equal(AnswerPictureBillingPolicy.ChargedStatus, billing.LastStatus);
@@ -568,9 +571,144 @@ public sealed class SymbolSnapshot156Tests
         var caller = new AnswerPictureCaller(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, "correlation");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new AnswerPictureCharging(billing).ChargeAsync(caller, "answer:m1:tap1", CancellationToken.None));
+            new AnswerPictureCharging(billing).ChargeAsync(caller, "answer:m1:tap1", null, CancellationToken.None));
         Assert.Equal(1, billing.Released);
         Assert.Null(billing.LastStatus);
+    }
+
+    // ---- Change «card-v2»: valuation section, billion toman, picture per symbol ----
+
+    [Theory]
+    [InlineData(1_430_000, 143)]
+    [InlineData(35_000, 3.5)]
+    [InlineData(1_234, 0.12)]
+    [InlineData(-52_000, -5.2)]
+    public void CardV2_QuarterlyAmountsAreBillionToman(decimal millionRials, decimal billionToman) =>
+        Assert.Equal(billionToman, SymbolSnapshotUseCase.ToBillionToman(millionRials));
+
+    [Fact]
+    public async Task CardV2_ReadsPePsAndEquilibriumInOneGaugeRead()
+    {
+        var gauges = new FakeValuation();
+        var result = await RunValuationAsync(gauges);
+
+        Assert.Equal(1, gauges.Calls);
+        Assert.Equal([ValuationGaugeKind.Pe, ValuationGaugeKind.Ps, ValuationGaugeKind.Equilibrium], gauges.Kinds);
+        Assert.Equal(SymbolSnapshotSectionStatus.Available, result.Valuation!.Status);
+        Assert.Equal("5.9", result.Valuation.Pe!.Current);
+        Assert.Equal("-18.0", result.Valuation.Pe.DistanceToAveragePercent);
+        Assert.Equal("1.3", result.Valuation.Ps!.Current);
+        Assert.Equal(("3200", "3550", "3900"), (result.Valuation.Equilibrium!.Lower, result.Valuation.Equilibrium.Midpoint, result.Valuation.Equilibrium.Upper));
+        Assert.Equal(ValuationEquilibriumPosition.UpperHalf, result.Valuation.Equilibrium.Position);
+        Assert.True(result.IsComplete());
+    }
+
+    [Fact]
+    public async Task CardV2_AFailedValuationReadHidesOnlyItsLines()
+    {
+        var result = await RunValuationAsync(new FakeValuation(fail: true));
+
+        Assert.Equal(SymbolSnapshotSectionStatus.Unavailable, result.Valuation!.Status);
+        Assert.True(result.IsComplete());
+        Assert.DoesNotContain("ارزش‌گذاری", SymbolSnapshotTextComposer.Compose(result), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CardV2_NoValuationWhenGaugesAreOff()
+    {
+        var result = await RunValuationAsync(new FakeValuation(), new OpenAvailability(CapabilityExecutionRoutes.ValuationGauges));
+
+        Assert.Null(result.Valuation);
+    }
+
+    [Fact]
+    public async Task CardV2_TextHasEquilibriumUnderPriceAndPsUnderPe()
+    {
+        var lines = SymbolSnapshotTextComposer.Compose(await RunValuationAsync(new FakeValuation())).Split('\n');
+
+        var price = Array.FindIndex(lines, line => line.EndsWith("ریال (+۲٫۱۰٪)", StringComparison.Ordinal));
+        Assert.Equal("قیمت تعادلی: ۳٬۲۰۰ تا ۳٬۹۰۰ ریال (میانه ۳٬۵۵۰) — در نیمهٔ بالای بازه", lines[price + 1]);
+        var pe = Array.IndexOf(lines, "P/E: ۵٫۹ (۱۸٪ زیر میانگین)");
+        Assert.True(pe > price);
+        Assert.Equal("ارزش‌گذاری", lines[pe - 1]);
+        Assert.Equal("P/S: ۱٫۳", lines[pe + 1]);
+    }
+
+    [Theory]
+    [InlineData(null, 1, "AnswerPictureCreated")]
+    [InlineData(1, 1, "AnswerPictureCreated")]
+    [InlineData(2, 2, "AnswerPictureCreated.2")]
+    [InlineData(3, 3, "AnswerPictureCreated.3")]
+    public async Task CardV2_PictureCostsOneCreditPerComparedSymbol(int? symbols, int credits, string status)
+    {
+        var billing = new PictureBilling();
+        var caller = new AnswerPictureCaller(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, "correlation");
+        var sources = new FakePictureSources(symbols);
+        var messageId = Guid.NewGuid();
+
+        var charged = await new AnswerPictureCharging(billing, sources).ChargeAsync(caller, "answer:m1:tap1", messageId, CancellationToken.None);
+
+        Assert.Equal(credits, charged);
+        Assert.Equal(credits, billing.EnsuredCredits);
+        Assert.Equal(status, billing.LastStatus);
+        Assert.Equal(credits, AnswerPictureBillingPolicy.FixedCredits(status));
+        Assert.Equal((caller.TenantId, caller.ActorId, messageId), sources.Asked);
+    }
+
+    [Fact]
+    public void CardV2_PictureStatusOutsideTwoToThreeIsNotPriced()
+    {
+        Assert.Null(AnswerPictureBillingPolicy.FixedCredits("AnswerPictureCreated.4"));
+        Assert.Null(AnswerPictureBillingPolicy.FixedCredits("AnswerPictureCreated.1"));
+        Assert.Null(AnswerPictureBillingPolicy.FixedCredits("AnswerPictureCreated.x"));
+    }
+
+    private static async Task<SymbolSnapshotResult> RunValuationAsync(FakeValuation gauges, IChatCapabilityAvailability? availability = null)
+    {
+        var sources = new FakeSources();
+        return (await new SymbolSnapshotUseCase(
+                new FakeEligible(), sources, sources, sources, new SymbolSnapshotOptions(), availability ?? new OpenAvailability(),
+                gauges: gauges)
+            .ExecuteAsync(Symbol, "correlation", CancellationToken.None))!;
+    }
+
+    private sealed class FakePictureSources(int? symbols) : IAnswerPictureSourceReader
+    {
+        public (Guid, Guid, Guid)? Asked { get; private set; }
+
+        public Task<int?> CountComparisonSymbolsAsync(Guid tenantId, Guid actorId, Guid messageId, CancellationToken cancellationToken)
+        {
+            Asked = (tenantId, actorId, messageId);
+            return Task.FromResult(symbols);
+        }
+    }
+
+    private sealed class FakeValuation(bool fail = false) : IValuationGaugeCardsUseCase
+    {
+        public int Calls { get; private set; }
+        public IReadOnlyList<ValuationGaugeKind> Kinds { get; private set; } = [];
+
+        public Task<ValuationGaugeCardsResult> ExecuteAsync(ValuationGaugeCardsQuery query, CancellationToken cancellationToken)
+        {
+            Calls++;
+            Kinds = query.Kinds;
+            if (fail) throw new InvalidOperationException("gauge store down");
+            ValuationGaugeCard[] cards =
+            [
+                RatioCard(ValuationGaugeKind.Pe, "5.9", "-18.0"),
+                RatioCard(ValuationGaugeKind.Ps, "1.3", null),
+                new(ValuationGaugeKind.Equilibrium, ValuationGaugeCardState.Available, "ok", "test", DateTimeOffset.UtcNow,
+                    Equilibrium: new ValuationEquilibriumFacts("3200", "3550", "3900", ValuationGaugeQuoteState.Available, null,
+                        ValuationEquilibriumPosition.UpperHalf))
+            ];
+            return Task.FromResult(new ValuationGaugeCardsResult(1, query.Security.DisplaySymbol, null, null, query.Kinds, cards, DateTimeOffset.UtcNow, 48));
+        }
+
+        private static ValuationGaugeCard RatioCard(ValuationGaugeKind kind, string current, string? distance) =>
+            new(kind, ValuationGaugeCardState.Available, "ok", "test", DateTimeOffset.UtcNow,
+                Ratio: new ValuationRatioGaugeFacts(current, "0", "3", "7.2", "12", "15", [1, 2, 3, 4, 5, 6], null, null,
+                    ValuationRatioPosition.MinToAverage, ValuationGaugeNeedleSide.Inside),
+                Insights: distance is null ? null : new ValuationGaugeInsights(DistanceToAveragePercent: distance));
     }
 
     private static TechnicalOverviewGauge Gauge(double value, string label) => new(value, label, true, 10, 10, 2, 3, 5);

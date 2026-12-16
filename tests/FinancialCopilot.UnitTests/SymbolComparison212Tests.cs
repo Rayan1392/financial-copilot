@@ -130,10 +130,10 @@ public sealed class SymbolComparison212Tests
     public void DetectedIntent_IsAppendedLast() =>
         Assert.Equal(DetectedIntent.SymbolComparison, Enum.GetValues<DetectedIntent>().Max());
 
-    // ---- Executor and billing (3 credits per column with data) ----
+    // ---- Executor and billing (5 credits per column with data since change «card-v2») ----
 
     [Fact]
-    public async Task Executor_TwoColumnsWithData_CostSixCredits()
+    public async Task Executor_TwoColumnsWithData_CostTenCredits()
     {
         var result = await ExecuteAsync("بجهرم|بپیوند", new FakeColumns());
         var card = Assert.IsType<SymbolComparisonCard>(result.Payload);
@@ -141,7 +141,7 @@ public sealed class SymbolComparison212Tests
         Assert.Equal(["بجهرم", "بپیوند"], card.Symbols);
         Assert.Equal(CapabilityExecutionStatus.Executed, result.Status);
         Assert.Equal("SymbolComparisonAnswered.2", SemanticBillingCompletionStatus.For(result));
-        Assert.Equal(6m, SymbolComparisonBillingPolicy.FixedCredits(SemanticBillingCompletionStatus.For(result)));
+        Assert.Equal(10m, SymbolComparisonBillingPolicy.FixedCredits(SemanticBillingCompletionStatus.For(result)));
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class SymbolComparison212Tests
         var result = await ExecuteAsync("بجهرم|بپیوند|بکهنوج", new FakeColumns(empty: "بکهنوج"));
 
         Assert.Equal(CapabilityExecutionStatus.Partial, result.Status);
-        Assert.Equal(6m, SymbolComparisonBillingPolicy.FixedCredits(SemanticBillingCompletionStatus.For(result)));
+        Assert.Equal(10m, SymbolComparisonBillingPolicy.FixedCredits(SemanticBillingCompletionStatus.For(result)));
     }
 
     [Fact]
@@ -176,9 +176,9 @@ public sealed class SymbolComparison212Tests
     }
 
     [Theory]
-    [InlineData("بجهرم|بپیوند", 6)]
-    [InlineData("بجهرم|بپیوند|بکهنوج", 9)]
-    public void Billing_HoldsThreeCreditsPerListedSymbol(string slot, decimal expected) =>
+    [InlineData("بجهرم|بپیوند", 10)]
+    [InlineData("بجهرم|بپیوند|بکهنوج", 15)]
+    public void Billing_HoldsFiveCreditsPerListedSymbol(string slot, decimal expected) =>
         Assert.Equal(expected, SymbolComparisonBillingPolicy.RequiredCredits(Frame(slot)));
 
     [Fact]
@@ -189,35 +189,30 @@ public sealed class SymbolComparison212Tests
         Assert.Null(SymbolComparisonBillingPolicy.FixedCredits("SymbolComparisonAnswered.4"));
     }
 
-    // ---- Column reader (P/E isolated) ----
+    // ---- Column reader (P/E from the card's valuation section, change «card-v2») ----
 
     [Fact]
-    public async Task Column_ReadsTheStoredPe()
+    public async Task Column_TakesThePeFromTheCardsValuation()
     {
-        var reader = new SymbolComparisonColumnReader(new FakeSnapshots(), new SymbolSnapshotOptions(), new FakeGaugeCards());
-
-        var column = await reader.ReadAsync("بجهرم", "c", CancellationToken.None);
+        var column = await new SymbolComparisonColumnReader(new FakeSnapshots()).ReadAsync("بجهرم", "c", CancellationToken.None);
 
         Assert.Equal(SymbolSnapshotSectionStatus.Available, column!.Pe.Status);
         Assert.Equal("5.9", column.Pe.Current);
         Assert.Equal("-18.0", column.Pe.DistanceToAveragePercent);
+        Assert.Equal(ValuationRatioPosition.MinToAverage, column.Pe.Position);
     }
 
-    [Fact]
-    public async Task Column_KeepsTheSnapshotWhenThePeReadFails()
-    {
-        var reader = new SymbolComparisonColumnReader(new FakeSnapshots(), new SymbolSnapshotOptions(), new FakeGaugeCards(fail: true));
-
-        var column = await reader.ReadAsync("بجهرم", "c", CancellationToken.None);
-
-        Assert.Equal(SymbolSnapshotSectionStatus.Unavailable, column!.Pe.Status);
-        Assert.True(column.HasData());
-    }
+    [Theory]
+    [InlineData(null, SymbolSnapshotSectionStatus.UnavailableForProvider)]
+    [InlineData(SymbolSnapshotSectionStatus.Unavailable, SymbolSnapshotSectionStatus.Unavailable)]
+    [InlineData(SymbolSnapshotSectionStatus.NoData, SymbolSnapshotSectionStatus.NoData)]
+    [InlineData(SymbolSnapshotSectionStatus.Available, SymbolSnapshotSectionStatus.NoData)]
+    public void Column_PeStatusFollowsTheValuationSection(SymbolSnapshotSectionStatus? valuation, SymbolSnapshotSectionStatus expected) =>
+        Assert.Equal(expected, SymbolComparisonColumnReader.PeOf(valuation is { } status ? new SymbolSnapshotValuation(status) : null).Status);
 
     [Fact]
     public async Task Column_IsNullForANoLongerEligibleSymbol() =>
-        Assert.Null(await new SymbolComparisonColumnReader(new FakeSnapshots(), new SymbolSnapshotOptions())
-            .ReadAsync("ناشناخته", "c", CancellationToken.None));
+        Assert.Null(await new SymbolComparisonColumnReader(new FakeSnapshots()).ReadAsync("ناشناخته", "c", CancellationToken.None));
 
     // ---- Text (Telegram, Bale) and follow-ups ----
 
@@ -232,8 +227,9 @@ public sealed class SymbolComparison212Tests
         Assert.Contains("■ بجهرم — نیروگاه جهرم", text, StringComparison.Ordinal);
         Assert.Contains("■ بپیوند — گسترش انرژی پاسارگاد", text, StringComparison.Ordinal);
         Assert.Contains("تکنیکال روزانه: مثبت", text, StringComparison.Ordinal);
-        Assert.Contains("P/E: ۵٫۹ (۱۸٪ زیر میانگین)", text, StringComparison.Ordinal);
-        Assert.Contains("سود خالص فصل دوم ۱۴۰۵: ۱٬۴۳۰ میلیون ریال", text, StringComparison.Ordinal);
+        Assert.Contains("P/E: ۵٫۹ (۱۸٪ زیر میانگین)\nP/S: ۱٫۳\n", text, StringComparison.Ordinal);
+        Assert.Contains("(+۱٫۲۴٪)\nقیمت تعادلی: ۳٬۲۰۰ تا ۳٬۹۰۰ ریال (میانه ۳٬۵۵۰) — در نیمهٔ بالای بازه\n", text, StringComparison.Ordinal);
+        Assert.Contains("سود خالص فصل دوم ۱۴۰۵: ۱۴۳ میلیارد تومان", text, StringComparison.Ordinal);
         Assert.Contains("EPS: ۱٬۶۰۰ ریال", text, StringComparison.Ordinal);
     }
 
@@ -286,11 +282,15 @@ public sealed class SymbolComparison212Tests
             new SymbolSnapshotMonthlySales(SymbolSnapshotSectionStatus.Available, null, "آبان 1405", "میلیارد تومان", 3412m, -4m, 62m),
             new SymbolSnapshotQuarterlyReport(SymbolSnapshotSectionStatus.Available, null, "فصل دوم 1405", false,
             [
-                new SymbolSnapshotQuarterlyRow("فروش", "میلیون ریال", 150m, 10m, 15),
-                new SymbolSnapshotQuarterlyRow("سود خالص", "میلیون ریال", 1430m, 41m, SymbolSnapshotUseCase.NetProfitItem),
+                new SymbolSnapshotQuarterlyRow("فروش", "میلیارد تومان", 150m, 10m, 15),
+                new SymbolSnapshotQuarterlyRow("سود خالص", "میلیارد تومان", 143m, 41m, SymbolSnapshotUseCase.NetProfitItem),
                 new SymbolSnapshotQuarterlyRow("سود هر سهم", "ریال", 1600m, null, SymbolSnapshotUseCase.EpsItem)
             ]),
-            new SymbolSnapshotTechnical(SymbolSnapshotSectionStatus.Available, "1405/09/25", gauge, gauge, gauge));
+            new SymbolSnapshotTechnical(SymbolSnapshotSectionStatus.Available, "1405/09/25", gauge, gauge, gauge),
+            new SymbolSnapshotValuation(SymbolSnapshotSectionStatus.Available,
+                new SymbolSnapshotRatio("5.9", "-18.0", ValuationRatioPosition.MinToAverage),
+                new SymbolSnapshotRatio("1.3"),
+                new SymbolSnapshotEquilibrium("3200", "3550", "3900", ValuationEquilibriumPosition.UpperHalf)));
     }
 
     private static async Task<(ConversationDialogueGateResult Result, CountingProposalProvider Calls)> PrepareAsync(
@@ -350,20 +350,6 @@ public sealed class SymbolComparison212Tests
     {
         public Task<SymbolSnapshotResult?> ExecuteAsync(string symbol, string correlationId, CancellationToken cancellationToken) =>
             Task.FromResult(Eligible.ContainsKey(symbol) ? Snapshot(symbol) : null);
-    }
-
-    private sealed class FakeGaugeCards(bool fail = false) : IValuationGaugeCardsUseCase
-    {
-        public Task<ValuationGaugeCardsResult> ExecuteAsync(ValuationGaugeCardsQuery query, CancellationToken cancellationToken)
-        {
-            if (fail) throw new InvalidOperationException("gauge store down");
-            Assert.Equal([ValuationGaugeKind.Pe], query.Kinds);
-            var card = new ValuationGaugeCard(ValuationGaugeKind.Pe, ValuationGaugeCardState.Available, "ok", "test", DateTimeOffset.UtcNow,
-                Ratio: new ValuationRatioGaugeFacts("5.9", "0", "3", "7.2", "12", "15", [1, 2, 3, 4, 5, 6], null, null,
-                    ValuationRatioPosition.MinToAverage, ValuationGaugeNeedleSide.Inside),
-                Insights: new ValuationGaugeInsights(DistanceToAveragePercent: "-18.0"));
-            return Task.FromResult(new ValuationGaugeCardsResult(1, query.Security.DisplaySymbol, null, null, query.Kinds, [card], DateTimeOffset.UtcNow, 48));
-        }
     }
 
     private sealed class OpenAvailability : IChatCapabilityAvailability

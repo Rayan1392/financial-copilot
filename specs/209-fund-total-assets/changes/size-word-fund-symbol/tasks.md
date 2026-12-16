@@ -20,6 +20,8 @@ Status: Gate A: Approved by Kamran on 2026-12-16 — Gate B: Approved by Kamran 
 - [x] `FundPortfolioIntentRules.FindFund`: a one-word alias match on a size word (`SizeOnlyWords` / `FundCategoryIntentRules.SizeWords`) does not count as a fund when another fund is named; the word is then read by `ReadWords` as a size word.
 - [x] Check the same message in `FundCategoryIntentRules.TryMatch` (category sum) so a category question with «ارزش» is not read as the fund «ارزش».
 
+- [x] Follow-up (prod retest 2026-12-16, v1.118.0): a matched alias that starts with «صندوق» («صندوق اهرم» in prod) gives up that word as the trigger, so `ReadWords` reads the size words around the name. Tests use prod's stored aliases.
+
 ### 2. Screen beats a pending company question (B)
 
 - [x] `TryInterpretTechnicalScreenAsync` and `TryInterpretTechnicalRadarAsync`: step aside only when the pending action expects a slot other than `CompanyOrSymbol`; a screen/radar question never names a company, so it cannot answer that question.

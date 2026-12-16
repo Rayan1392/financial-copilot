@@ -796,47 +796,10 @@ public sealed class EfCoreScannerExecutionService(
         IReadOnlyList<NormalizedCompanyRow> companyRows,
         CancellationToken cancellationToken)
     {
-        var codes = requiredCodes.Where(code => TechnicalScreenCapabilityExecutor.GaugeRatios.ContainsKey(code)).ToList();
-        if (valuationGauges is null || codes.Count == 0 || companyRows.Count == 0)
+        var gaugeRows = await ValuationGaugeRatioRows.ReadAsync(
+            dbContext, valuationGauges, requiredCodes, companyRows, timeProvider.GetUtcNow(), cancellationToken);
+        if (gaugeRows is null)
             return derivedRows;
-
-        var gauges = (await valuationGauges.ReadAsync(cancellationToken)).Rows
-            .Where(row => !string.IsNullOrWhiteSpace(row.Isin))
-            .GroupBy(row => row.Isin.Trim().ToUpperInvariant(), StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
-        var companyIds = companyRows.Select(company => company.Id).ToList();
-        var externalById = companyRows.ToDictionary(company => company.Id, company => company.ExternalCompanyId);
-        var links = (await dbContext.TradingInstruments.AsNoTracking()
-                .Where(instrument => instrument.NormalizedCompanyId != null && companyIds.Contains(instrument.NormalizedCompanyId.Value))
-                .Select(instrument => new { instrument.InstrumentIsin, instrument.InstrumentCode, CompanyId = instrument.NormalizedCompanyId!.Value })
-                .ToListAsync(cancellationToken))
-            .Where(link => !string.IsNullOrWhiteSpace(link.InstrumentIsin) && gauges.ContainsKey(link.InstrumentIsin.Trim().ToUpperInvariant()))
-            .GroupBy(link => externalById[link.CompanyId], StringComparer.OrdinalIgnoreCase)
-            .Select(group => (ExternalCompanyId: group.Key,
-                Gauge: gauges[group.OrderBy(link => link.InstrumentCode).First().InstrumentIsin.Trim().ToUpperInvariant()]))
-            .ToList();
-
-        var now = timeProvider.GetUtcNow();
-        var gaugeRows = from link in links
-            from code in codes
-            let value = TechnicalScreenCapabilityExecutor.GaugeRatios[code](link.Gauge)
-            where value is > 0m
-            let observed = link.Gauge.GaugesFetchedAtUtc ?? now
-            select new DerivedMetricRow
-            {
-                Id = Guid.Empty,
-                ExternalCompanyId = link.ExternalCompanyId,
-                MetricCode = code,
-                MetricVersion = "v1",
-                CalculationPolicyVersion = "valuation-gauge",
-                PeriodType = nameof(FiscalPeriodType.LatestTradingDay),
-                PeriodStart = DateOnly.FromDateTime(observed.UtcDateTime),
-                PeriodEnd = DateOnly.FromDateTime(observed.UtcDateTime),
-                Value = value,
-                Unit = "Ratio",
-                ObservedAt = observed,
-                LastSynchronizedAt = now
-            };
 
         return derivedRows
             .Where(row => !TechnicalScreenCapabilityExecutor.GaugeRatios.ContainsKey(row.MetricCode))

@@ -1339,7 +1339,8 @@ public static class ServiceCollectionExtensions
                 provider.GetRequiredService<IFinancialStatementTableQueryUseCase>(),
                 provider.GetRequiredService<IMonthlyActivityTrendQueryUseCase>(),
                 provider.GetRequiredService<GroundedAnalysisOptions>(),
-                configuration.GetValue<bool>($"{CashFlowReportOptions.SectionName}:Enabled")));
+                configuration.GetValue<bool>($"{CashFlowReportOptions.SectionName}:Enabled"),
+                provider.GetService<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalOverviewCardReader>()));
             services.AddScoped<FinancialCopilot.Application.AI.ReportDiscussion.ReportDiscussionHandler>();
             // Feature 163 Symbol-Grounded Fallback: V2 only, off unless SymbolGroundedFallback:Enabled is true.
             services.AddOptions<FinancialCopilot.Application.AI.SymbolGroundedFallback.SymbolGroundedFallbackOptions>()
@@ -2356,6 +2357,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>();
         // Change «symbol-card-enrich»: the symbol-only card reads the daily gauges through the same query.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalDailyGaugesReader>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>());
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalOverviewCardReader>(provider =>
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>());
         // Feature 199 phase 1 (F, G, H) — technical screen, ready filters and radar read stored snapshots and crossings.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Screen.ITechnicalScreenReader,

@@ -289,6 +289,39 @@ public static class GroundedAnalysis
     /// The analysis prompts were written for one <c>&lt;report&gt;</c>. With the data pack the data block is
     /// <c>&lt;company_data&gt;</c>, so every reference in an analysis prompt names it. The legacy prompt is not passed here.
     /// </summary>
+    /// <summary>
+    /// Change «technical-context» (FR-5, OQ-582, OQ-583): how the technical section of <c>&lt;company_data&gt;</c> is used.
+    /// Added to the analysis prompt only when the pack holds that section; the score rules are not changed.
+    /// </summary>
+    public const string TechnicalRules =
+        "Technical section: <company_data> may also hold <section kind=\"Technical\">, Sapio's own technical summary of " +
+        "the share for the newest closed trading session (adjusted prices; daily and weekly gauges, key indicators, monthly " +
+        "pivot reference levels and recent moving-average crossings), computed by fixed rules. Use it only when the question " +
+        "asks for an overall analysis, review or evaluation of the company or its share, or asks about the price or its " +
+        "trend; ignore it for a narrow question about specific report items. When you use it, add exactly one list item " +
+        "written as \"- **نمای تکنیکال:** …\" with at most two short sentences, placed after the items about the financial " +
+        "reports and before the last item: name the session date as written in its period label, the daily technical " +
+        "summary word as written in its label (for example «مثبت» or «منفی قوی»), and at most two facts of that section " +
+        "that matter most (for example RSI, the distance from the 200-day moving average or a recent crossing). If its " +
+        "scope line carries a note (a halt, low coverage or old data), say it in that item. You may relate it to the " +
+        "financial picture only as an interpretation (for example whether the price trend agrees with the reported " +
+        "results), never as a cause. Call pivot levels «سطوح مرجع», never targets; never predict the price or give a buy, " +
+        "sell or hold view. The technical section never affects reportScore or scoreReason. If the technical section is " +
+        "absent or listed in <not_available>, write no technical item and do not mention it.\n";
+
+    /// <summary>
+    /// The analysis prompt with <see cref="TechnicalRules"/> inserted before its JSON tail when the pack holds a technical
+    /// section; otherwise unchanged (AC-3).
+    /// </summary>
+    public static string WithTechnicalRules(string analysisPrompt, FinancialCopilot.Application.AI.GroundedAnalysis.CompanyDataPack pack)
+    {
+        if (!pack.Sections.Any(section => section.Kind == FinancialCopilot.Application.AI.GroundedAnalysis.CompanyDataSectionKind.Technical))
+            return analysisPrompt;
+        const string marker = "reportScore:";
+        var index = analysisPrompt.IndexOf(marker, StringComparison.Ordinal);
+        return index < 0 ? analysisPrompt + TechnicalRules : analysisPrompt.Insert(index, TechnicalRules);
+    }
+
     public static string ForCompanyData(string analysisPrompt) =>
         analysisPrompt.Replace("<report>", "<company_data>", StringComparison.Ordinal);
 

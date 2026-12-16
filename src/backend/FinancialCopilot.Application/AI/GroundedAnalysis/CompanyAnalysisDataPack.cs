@@ -2,6 +2,7 @@ using System.Diagnostics;
 using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.AI.ReportDiscussion;
 using FinancialCopilot.Application.FinancialData.Ingestion;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
 
 namespace FinancialCopilot.Application.AI.GroundedAnalysis;
 
@@ -16,7 +17,9 @@ public enum CompanyDataSectionKind
     IncomeStatement,
     BalanceSheet,
     CashFlow,
-    MonthlyActivity
+    MonthlyActivity,
+    /// <summary>Change «technical-context»: the Feature 199 technical overview of the closed session (supporting only).</summary>
+    Technical
 }
 
 /// <summary>Why a section is not in the pack (FR-2). Sent to the model and logged; never a value.</summary>
@@ -62,6 +65,7 @@ public sealed record CompanyDataPack(
         ReportFamily.BalanceSheet => CompanyDataSectionKind.BalanceSheet,
         ReportFamily.MonthlySales => CompanyDataSectionKind.MonthlyActivity,
         ReportFamily.CashFlowStatement => CompanyDataSectionKind.CashFlow,
+        ReportFamily.TechnicalOverview => CompanyDataSectionKind.Technical,
         _ => CompanyDataSectionKind.IncomeStatement
     };
 }
@@ -76,17 +80,49 @@ public sealed class CompanyAnalysisDataPackLoader(
     IFinancialStatementTableQueryUseCase statementTables,
     IMonthlyActivityTrendQueryUseCase monthlyTrends,
     GroundedAnalysisOptions options,
-    bool cashFlowEnabled)
+    bool cashFlowEnabled,
+    ITechnicalOverviewCardReader? technical = null)
 {
     private static readonly CompanyDataSectionKind[] ReadOrder =
     [
         CompanyDataSectionKind.IncomeStatement,
         CompanyDataSectionKind.BalanceSheet,
         CompanyDataSectionKind.CashFlow,
-        CompanyDataSectionKind.MonthlyActivity
+        CompanyDataSectionKind.MonthlyActivity,
+        CompanyDataSectionKind.Technical
     ];
 
+    /// <summary>
+    /// Change «technical-context» (FR-7): the technical section is read only with its switch on. With it off the section
+    /// is not listed at all, not even as a gap, so the prompt is the one before the change.
+    /// </summary>
+    public bool TechnicalEnabled => options.DataPack.TechnicalEnabled && technical is not null;
+
     public bool Enabled => options.DataPack.Enabled;
+
+    /// <summary>
+    /// Change «technical-context» (FR-6): the session date of the technical view the analysis would send, for the offer
+    /// text. Null with the switch off, without a usable snapshot, or on any failure or timeout (the offer never waits on it).
+    /// </summary>
+    public async Task<DateOnly?> TechnicalAsOfAsync(string symbol, CancellationToken cancellationToken)
+    {
+        if (!Enabled || !TechnicalEnabled) return null;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(options.DataPack.SectionTimeoutSeconds));
+        try
+        {
+            var card = await technical!.GetClosedSessionCardAsync(symbol.Trim(), limit.Token);
+            return TechnicalDataSetBuilder.Build(card) is not null && SameCompany(card!.Symbol, symbol.Trim()) ? card.TradingDate : null;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return null;
+        }
+    }
 
     /// <param name="primary">The report the question is about: the one the user saw (162) or the statement 163 just read; it is not read again (FR-4).</param>
     public async Task<CompanyDataPack> LoadAsync(ReportDataSet primary, CancellationToken cancellationToken)
@@ -104,6 +140,9 @@ public sealed class CompanyAnalysisDataPackLoader(
 
         foreach (var kind in ReadOrder.Where(kind => kind != primaryKind))
         {
+            if (kind == CompanyDataSectionKind.Technical && !TechnicalEnabled)
+                continue;
+
             if (kind == CompanyDataSectionKind.CashFlow && !cashFlowEnabled)
             {
                 gaps.Add(new(kind, CompanyDataGapReasons.Disabled));
@@ -170,6 +209,8 @@ public sealed class CompanyAnalysisDataPackLoader(
             case CompanyDataSectionKind.MonthlyActivity:
                 return ReportDataSetBuilder.BuildMonthly(await monthlyTrends.ExecuteAsync(
                     new MonthlyActivityTrendQuery(RelatedFollowUpTexts.MonthlySalesTrend(symbol), symbol), cancellationToken));
+            case CompanyDataSectionKind.Technical:
+                return TechnicalDataSetBuilder.Build(await technical!.GetClosedSessionCardAsync(symbol, cancellationToken));
             default:
                 return null;
         }

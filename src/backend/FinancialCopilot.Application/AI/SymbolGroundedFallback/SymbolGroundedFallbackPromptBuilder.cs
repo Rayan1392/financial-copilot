@@ -72,7 +72,7 @@ public sealed class SymbolGroundedFallbackPromptBuilder(SymbolGroundedFallbackOp
     public SymbolGroundedFallbackPrompt? BuildAnalysis(
         CompanyDataPack pack, string question, AnalysisChoice choice, int inputTokenTarget, int maxInputTokens)
     {
-        var systemPrompt = AnalysisSystemPromptFor(choice);
+        var systemPrompt = ReportDiscussion.GroundedAnalysis.WithTechnicalRules(AnalysisSystemPromptFor(choice), pack);
         var trimmedQuestion = question.Length > MaxQuestionChars ? question[..MaxQuestionChars] : question;
         var tail = RenderTail(pack.Primary.Data.CompanySymbol, trimmedQuestion);
         var fitted = CompanyDataPrompt.Fit(pack, (block, _) => block + tail, Estimate, Estimate(systemPrompt),
@@ -163,7 +163,11 @@ public static class SymbolGroundedFallbackMessages
         var prices = string.Join("، ", pricing.Prices.Select(price =>
             $"{FinancialCopilot.Application.AI.GroundedAnalysis.AnalysisLabels.Tier(price.Depth, price.WebSearch)} " +
             FinancialCopilot.Application.AI.GroundedAnalysis.AnalysisLabels.Credits(price.Credits)));
-        return $"می‌توانم این پرسش را با تحلیل صورت سود و زیان فصلی {offer.Symbol}{period} پاسخ دهم.\n\n" +
+        // Change «technical-context» (FR-6): the technical view is named only when the analysis will send it.
+        var technical = offer.TechnicalAsOf is { } asOf
+            ? $" و نمای تکنیکال روزانه (تا {FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalFa.Date(asOf)})"
+            : string.Empty;
+        return $"می‌توانم این پرسش را با تحلیل صورت سود و زیان فصلی {offer.Symbol}{period}{technical} پاسخ دهم.\n\n" +
                $"هزینه‌ی تحلیل: {prices} (پیش‌فرض: " +
                $"{FinancialCopilot.Application.AI.GroundedAnalysis.AnalysisLabels.Tier(defaults.Depth, defaults.WebSearch)}).\n\n" +
                "تا «تحلیل کن» را نزنید، تحلیلی انجام نمی‌شود و اعتباری کسر نمی‌شود.";

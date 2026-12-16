@@ -131,13 +131,23 @@ public interface ITechnicalDailyGaugesReader
     Task<TechnicalOverviewTimeframe?> GetDailyAsync(string symbol, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// Change «technical-context» (163/162): the closed-session overview card of one share or fund for the company analysis
+/// data pack. Stored rows only and no live quote; null for an unknown symbol, an index or a symbol without a daily
+/// snapshot.
+/// </summary>
+public interface ITechnicalOverviewCardReader
+{
+    Task<TechnicalOverviewCard?> GetClosedSessionCardAsync(string symbol, CancellationToken cancellationToken);
+}
+
 /// <summary>Feature 199 phase 1 D1 use case: reads stored rows only (user-story rule 4); never computes indicators.</summary>
 public sealed class TechnicalOverviewQuery(
     ITechnicalInstrumentLookup instruments,
     ITechnicalSnapshotStore snapshots,
     IAdjustedBarStore bars,
     TimeProvider timeProvider,
-    IMarketQuoteResolver? quotes = null) : ITechnicalDailyGaugesReader
+    IMarketQuoteResolver? quotes = null) : ITechnicalDailyGaugesReader, ITechnicalOverviewCardReader
 {
     /// <summary>Time limit of the live quote read; past it the card is shown without the live line.</summary>
     public static readonly TimeSpan LiveQuoteTimeout = TimeSpan.FromSeconds(2);
@@ -168,6 +178,20 @@ public sealed class TechnicalOverviewQuery(
             return null;
         var rows = await snapshots.ListCurrentAsync(instrument.InsCode, 10, cancellationToken);
         return Newest(rows, TechnicalTimeframe.Daily) is { } daily ? Timeframe(daily.Row, daily.Payload) : null;
+    }
+
+    /// <summary>Change «technical-context»: the card of <see cref="GetAsync"/> without the live quote; null for an index.</summary>
+    public async Task<TechnicalOverviewCard?> GetClosedSessionCardAsync(string symbol, CancellationToken cancellationToken)
+    {
+        var instrument = await instruments.FindAsync(symbol, cancellationToken);
+        if (instrument is null || instrument.IsIndex)
+            return null;
+        var rows = await snapshots.ListCurrentAsync(instrument.InsCode, 10, cancellationToken);
+        if (Newest(rows, TechnicalTimeframe.Daily) is not { } daily)
+            return null;
+        var lastBars = await bars.ReadCurrentAsync(instrument.InsCode, 2, cancellationToken);
+        var signals = await snapshots.ListSignalsAsync(instrument.InsCode, daily.Row.TradingDate.AddDays(-RecentCrossingDays), cancellationToken);
+        return Build(instrument, daily, Newest(rows, TechnicalTimeframe.Weekly), lastBars, signals, HistoricalToday());
     }
 
     /// <summary>Change "index gauges": the card of a named index; several matches ask which, none is unknown.</summary>

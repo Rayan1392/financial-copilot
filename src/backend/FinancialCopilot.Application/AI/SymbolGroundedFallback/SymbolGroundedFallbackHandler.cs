@@ -112,6 +112,8 @@ public sealed class SymbolGroundedFallbackHandler(
             return SymbolGroundedFallbackResult.UnchangedBecause("no_income_statement");
 
         var offer = NewOffer(company, symbol, statement.Data);
+        if (dataPack is { Enabled: true } pack && await pack.TechnicalAsOfAsync(symbol, cancellationToken) is { } technicalAsOf)
+            offer = offer with { TechnicalAsOf = technicalAsOf };
         return new SymbolGroundedFallbackResult(
             SymbolGroundedFallbackKind.OfferAnalysis,
             SymbolGroundedFallbackMessages.AnalysisOffer(offer, analysisPricing!, DefaultChoice),

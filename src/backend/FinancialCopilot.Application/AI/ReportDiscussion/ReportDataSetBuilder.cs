@@ -125,6 +125,11 @@ public static class ReportDataSetBuilder
         "rial_per_share" => "ریال به ازای هر سهم",
         "times" => "برابر",
         ReportDisplayUnits.Hemat => "همت",
+        // Change «technical-context»: units of the technical section (prices are not converted to همت).
+        TechnicalDataSetBuilder.PriceUnit => "ریال",
+        TechnicalDataSetBuilder.NumberUnit => "عدد",
+        TechnicalDataSetBuilder.VotesUnit => "رأی",
+        TechnicalDataSetBuilder.DaysUnit => "روز",
         ReportDisplayUnits.BillionToman => ReportDisplayUnits.BillionTomanLabelFa,
         _ => unit
     };
@@ -135,6 +140,7 @@ public static class ReportDataSetBuilder
         ReportFamily.BalanceSheet => "ترازنامه",
         ReportFamily.MonthlySales => "گزارش فروش ماهانه",
         ReportFamily.CashFlowStatement => "صورت جریان وجوه نقد",
+        ReportFamily.TechnicalOverview => "نمای تکنیکال",
         _ => "گزارش"
     };
 

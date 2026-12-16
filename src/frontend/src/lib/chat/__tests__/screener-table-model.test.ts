@@ -217,3 +217,54 @@ describe("expressionLabel", () => {
     expect(expressionLabel("foo(bar) + 1")).toBe("\u2066foo(bar) + 1\u2069");
   });
 });
+
+describe("BUG-166 missing cells", () => {
+  it("never prints «null» for a cell whose value and formatted value are null", () => {
+    const nullCell = {
+      value: null,
+      formattedValue: null,
+      freshnessStatus: "Missing",
+    } as unknown as {
+      freshnessStatus: string;
+    };
+    const table = {
+      columns: [
+        { identifier: "SYMBOL", displayName: "SYMBOL" },
+        { identifier: "COMPANY", displayName: "COMPANY" },
+        { identifier: "LATEST_PRICE", displayName: "آخرین قیمت" },
+        { identifier: "PE_TTM", displayName: "P/E" },
+        { identifier: "PS_TTM", displayName: "P/S" },
+        { identifier: "EPS", displayName: "EPS" },
+        { identifier: "MONTHLY_SALES", displayName: "فروش آخرین ماه" },
+      ],
+      rows: [
+        {
+          symbolCode: "شاراک",
+          companyName: "پتروشیمی شازند",
+          score: 1,
+          cells: {
+            LATEST_PRICE: { value: 58080, formattedValue: "58,080", freshnessStatus: "Persisted" },
+            PE_TTM: nullCell,
+            PS_TTM: nullCell,
+            EPS: nullCell,
+            MONTHLY_SALES: {
+              value: 147250829,
+              formattedValue: "147,250,829",
+              freshnessStatus: "Persisted",
+            },
+          },
+        },
+      ],
+      executionFacts: facts,
+      missingDataWarnings: ["P/E، P/S و EPS برای شاراک در دسترس نیست."],
+    } as unknown as ScannerTable;
+
+    const model = buildScreenerTableModel(table);
+    const row = model.rows[0];
+
+    expect(JSON.stringify(row)).not.toContain("null");
+    expect(row.extra ?? "").not.toContain("null");
+    expect(row.values.PE_TTM).toBeUndefined();
+    expect(model.notes).toEqual(["P/E، P/S و EPS برای شاراک در دسترس نیست."]);
+  });
+});

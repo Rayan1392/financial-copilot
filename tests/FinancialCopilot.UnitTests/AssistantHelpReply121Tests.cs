@@ -92,6 +92,10 @@ public sealed class AssistantHelpReply121Tests
     [InlineData("خودت رو کاملا معرفی کن و بگو چیکار میتونی بکنی؟")]
     [InlineData("خودت را کاملاً معرفی کن")]
     [InlineData("سلام، خودتو کامل معرفی کن")]
+    // Change «capability-questions».
+    [InlineData("چه بپرسم؟")]
+    [InlineData("به چه پرسش‌هایی پاسخ میدی؟")]
+    [InlineData("الان به چه پرسش‌هایی پاسخ می‌دهم؟")]
     public async Task Gate_HelpPhraseVariants_Match(string message)
     {
         var run = await PrepareAsync(message);
@@ -157,7 +161,10 @@ public sealed class AssistantHelpReply121Tests
         "کگل",
         "قیمت کگل",
         "خب",
-        "سلام" + new string('!', 80)
+        "سلام" + new string('!', 80),
+        // Change «capability-questions»: a market word or a symbol keeps today's route.
+        "چه سهمی بخرم؟",
+        "چی بپرسم درباره کگل"
     };
 
     [Theory]

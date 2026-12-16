@@ -14,5 +14,7 @@ public sealed class AssistantHelpCapabilityExecutor(IAssistantHelpReplyComposer 
             frame.RegistryVersion,
             CapabilityExecutionStatus.Executed,
             DialogueOutcomeReasonCodes.AssistantHelp,
-            composer.Compose(context.ReplyLanguage).Text));
+            composer.Compose(
+                context.ReplyLanguage,
+                AssistantHelpIntentRules.Classify(frame.Interpretation.OriginalText)).Text));
 }

@@ -32,7 +32,10 @@ function NewChatPage() {
   // A symbol row in the market column sends its question here: submit it, or seed the composer with it. A fund or
   // contract question of the catalog seeds the composer too, with its example selected.
   const [seed, setSeed] = useState<Seed>({ text: "", version: 0 });
-  useNewChatIntent("/chat", ({ submitQuestion, prefillQuestion }) => {
+  // Change «capability-questions»: «همهٔ پرسش‌ها» under a help answer opens the catalog here.
+  const [catalogRequest, setCatalogRequest] = useState(0);
+  useNewChatIntent("/chat", ({ submitQuestion, prefillQuestion, openQuestionCatalog }) => {
+    if (openQuestionCatalog) setCatalogRequest((current) => current + 1);
     if (prefillQuestion)
       setSeed((current) => ({ text: prefillQuestion, version: current.version + 1 }));
     if (submitQuestion) submit(submitQuestion);
@@ -77,6 +80,7 @@ function NewChatPage() {
               onRetry={() => void catalog.refetch()}
               disabled={startChat.isPending}
               onSelect={selection.select}
+              openRequest={catalogRequest}
               composer={
                 <PromptInput
                   key={seed.version}

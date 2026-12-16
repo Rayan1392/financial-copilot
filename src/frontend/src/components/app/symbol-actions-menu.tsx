@@ -34,6 +34,7 @@ export function SymbolActionsMenu({
     majorShareholders,
     optionHedge,
     fundPortfolio,
+    technicalOverview,
   } = useChatCapabilityAvailability();
   const listedOptions = useListedOptions(symbol);
   const scope = useSymbolAnswerScope(symbol);
@@ -52,6 +53,7 @@ export function SymbolActionsMenu({
         <DropdownMenuSeparator />
         {symbolAnalysisPrompts(symbol, {
           valuationGauges: valuationGaugeCards,
+          technicalOverview,
           optionCalls: listedOptions.any,
           optionPuts: listedOptions.puts,
           optionHedge: optionHedge && listedOptions.puts,

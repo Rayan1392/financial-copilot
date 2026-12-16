@@ -25,3 +25,20 @@ public sealed class SymbolSnapshotCapabilityExecutor(ISymbolSnapshotUseCase useC
         return result.IsComplete() ? answered : answered with { Status = CapabilityExecutionStatus.Partial };
     }
 }
+
+/// <summary>
+/// Change «symbol-card-enrich» (owner, 2026-12-16): a symbol-only card with data costs three credits (technical,
+/// fundamental and monthly sales parts). It is held before the read, so a short balance gets the insufficient-credit
+/// outcome and no card; a card with no data stays free.
+/// </summary>
+public static class SymbolSnapshotBillingPolicy
+{
+    public const decimal CreditsPerAnswer = 3m;
+    public const string AnsweredStatus = "SymbolSnapshotAnswered";
+
+    public static decimal? FixedCredits(string? completionStatus) =>
+        string.Equals(completionStatus, AnsweredStatus, StringComparison.OrdinalIgnoreCase) ? CreditsPerAnswer : null;
+
+    public static decimal? RequiredCredits(ValidatedQueryFrame frame) =>
+        frame.CapabilityCode == SymbolSnapshotCapability.Code ? CreditsPerAnswer : null;
+}

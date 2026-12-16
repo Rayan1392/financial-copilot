@@ -39,7 +39,7 @@ import type { FundCategoryListCard } from "@/lib/chat/fund-category-list";
 import type { GreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
 import type { ImeMonthlyPreviewRow, ImeSalesPreviewCard } from "@/lib/chat/ime-sales-preview";
 import type { ImeProductPriceCard } from "@/lib/chat/ime-product-price";
-import type { TechnicalOverviewCard } from "@/lib/chat/technical-overview";
+import type { TechnicalGauge, TechnicalOverviewCard } from "@/lib/chat/technical-overview";
 import type { TechnicalScreenCard } from "@/lib/chat/technical-screen";
 import type { TechnicalRadarCard } from "@/lib/chat/technical-radar";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
@@ -342,6 +342,14 @@ export interface SymbolSnapshotResult {
       yearOverYearPercent?: number | null;
     }> | null;
   };
+  /** Change «symbol-card-enrich»: the three daily technical gauges; absent on older answers or when unavailable. */
+  technical?: {
+    status: SymbolSnapshotSectionStatus;
+    tradingDateJalali?: string | null;
+    summary?: TechnicalGauge | null;
+    oscillators?: TechnicalGauge | null;
+    movingAverages?: TechnicalGauge | null;
+  } | null;
 }
 
 export interface MonthlyProductComparisonResult {
@@ -909,6 +917,8 @@ export interface ChatCapabilityAvailability {
   optionUnderlyings?: boolean;
   /** Feature 188 part B: the protective put hedge in chat and its «پوشش ریسک X» shortcut; absent on an older API. */
   optionHedge?: boolean;
+  /** Change «symbol-card-enrich»: «تحلیل تکنیکال X» in the symbol menu; absent on an older API. */
+  technicalOverview?: boolean;
 }
 
 export const getChatCapabilityAvailability = createServerFn({ method: "GET" })
@@ -1004,6 +1014,31 @@ export const openScreenPage = createServerFn({ method: "POST" })
       if (error instanceof FinancialCopilotApiError)
         return { ok: false, failure: screenPageFailure(error.status, error.message) };
       return { ok: false, failure: "failed" };
+    }
+  });
+
+/** Owner 2026-12-16: the outcome of charging one answer picture before it is made. */
+export type AnswerPictureCharge = { ok: true } | { ok: false; insufficientCredit: boolean };
+
+/**
+ * Owner 2026-12-16: every web answer picture (copy, share, chart download) costs one credit, charged before the picture
+ * is made. The same key is charged once per person, so copying and then sharing the same picture costs one credit.
+ */
+export const chargeAnswerPicture = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((d) => z.object({ pictureKey: z.string().min(1).max(200) }).parse(d))
+  .handler(async ({ context, data }): Promise<AnswerPictureCharge> => {
+    try {
+      await financialCopilotServerApi<{ creditsPerPicture: number }>(
+        context,
+        "/api/ai/v1/answer-pictures",
+        { method: "POST", body: JSON.stringify({ pictureKey: data.pictureKey }) },
+      );
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError)
+        return { ok: false, insufficientCredit: error.status === 402 };
+      return { ok: false, insufficientCredit: false };
     }
   });
 

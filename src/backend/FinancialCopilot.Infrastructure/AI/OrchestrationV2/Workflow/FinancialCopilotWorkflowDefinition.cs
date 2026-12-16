@@ -698,6 +698,14 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
                     semanticReservation, requiredMarketScreenCredits, ct);
             }
+            // Change «symbol-card-enrich»: the symbol-only card holds its three credits before the read.
+            if (semanticReservation is not null
+                && SymbolSnapshotBillingPolicy.RequiredCredits(semanticFrame) is { } requiredSnapshotCredits
+                && semanticReservation.ReservedCredits < requiredSnapshotCredits)
+            {
+                semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
+                    semanticReservation, requiredSnapshotCredits, ct);
+            }
             // Feature 210 (OQ-558): a plain scanner list (sales growth, P/E-P/S) holds its two credits before the read.
             if (semanticReservation is not null
                 && FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenPagingPolicy.RequiredListCredits(semanticFrame) is { } requiredListCredits

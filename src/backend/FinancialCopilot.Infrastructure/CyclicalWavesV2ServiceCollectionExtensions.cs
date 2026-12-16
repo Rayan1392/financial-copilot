@@ -152,6 +152,8 @@ public static class CyclicalWavesV2ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.AI.Orchestration.ScreenPaging.IScreenResultSnapshotStore,
             FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreScreenResultSnapshotStore>();
         services.AddScoped<FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenResultPaging>();
+        // Owner 2026-12-16: one credit per web answer picture.
+        services.AddScoped<FinancialCopilot.Application.AI.Orchestration.AnswerPictures.AnswerPictureCharging>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionSnapshotStore,
             FinancialCopilot.Infrastructure.Conversations.Persistence.EfCoreOptionSelectionSnapshotStore>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Options.Selection.IOptionSelectionUseCase,

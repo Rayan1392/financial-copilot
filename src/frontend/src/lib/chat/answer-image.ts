@@ -104,6 +104,15 @@ export function technicalOverviewImageFileName(symbol: string, tradingDateJalali
   return `تکنیکال-${symbol}-${tradingDateJalali.replaceAll("/", "-")}.png`;
 }
 
+/** Change «symbol-card-enrich»: «نماد-فولاد-۱۴۰۵-۰۹-۲۵.png» (the price's trading day when known). */
+export function symbolSnapshotImageFileName(
+  symbol: string,
+  tradingDateJalali?: string | null,
+): string {
+  const date = tradingDateJalali ? `-${tradingDateJalali.replaceAll("/", "-")}` : "";
+  return `نماد-${safeFileSymbol(symbol)}${date}.png`;
+}
+
 /** Feature 205 Slice C: «بورس‌کالا-فولاد-آذر-۱۴۰۵.png». */
 export function imeSalesPreviewImageFileName(symbol: string, monthLabelFa: string): string {
   return `بورس‌کالا-${safeFileSymbol(symbol)}-${monthLabelFa.replaceAll(" ", "-")}.png`;

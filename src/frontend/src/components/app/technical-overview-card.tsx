@@ -26,8 +26,8 @@ import { formatNumber, toPersianDigits } from "@/lib/format/persian";
  */
 
 const TITLE = "خلاصهٔ تکنیکال";
-const SECTOR_COLORS = ["#dc2626", "#f87171", "#94a3b8", "#4ade80", "#16a34a"] as const;
-const LABEL_INDEX: Record<TechnicalLabel, number> = {
+export const SECTOR_COLORS = ["#dc2626", "#f87171", "#94a3b8", "#4ade80", "#16a34a"] as const;
+export const LABEL_INDEX: Record<TechnicalLabel, number> = {
   StrongNegative: 0,
   Negative: 1,
   Neutral: 2,
@@ -35,7 +35,8 @@ const LABEL_INDEX: Record<TechnicalLabel, number> = {
   StrongPositive: 4,
 };
 
-function GaugeDial({ gauge, size }: { gauge: TechnicalGauge; size: number }) {
+/** The gauge dial; also drawn on the symbol-only summary card (change «symbol-card-enrich»). */
+export function GaugeDial({ gauge, size }: { gauge: TechnicalGauge; size: number }) {
   const cx = 100;
   const cy = 100;
   const outer = 86;

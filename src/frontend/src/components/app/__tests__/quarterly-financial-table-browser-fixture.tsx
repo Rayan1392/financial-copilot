@@ -1,5 +1,9 @@
 import { createRoot } from "react-dom/client";
-import { parseQuarterlyFinancialTable, QuarterlyFinancialTable, quarterlyFinancialTableModelFromTypedResult } from "../quarterly-financial-table";
+import {
+  parseQuarterlyFinancialTable,
+  QuarterlyFinancialTable,
+  quarterlyFinancialTableModelFromTypedResult,
+} from "../quarterly-financial-table";
 import "../../../styles.css";
 
 const quarters = [
@@ -72,17 +76,37 @@ const bankItems: Array<[string, number | null, string, number[]]> = [
   ["source_153", 153, "تعداد سهام شرکت (هزار سهم)", [3000, 3000, 3000, 3000, 3000]],
 ];
 const bankResult = {
-  templateId: "BankingIncomeStatement", companySymbol: "وبملت", companyName: "بانک ملت", status: "Available",
+  templateId: "BankingIncomeStatement",
+  companySymbol: "وبملت",
+  companyName: "بانک ملت",
+  status: "Available",
   periodsNewestFirst: bankPeriods,
   selectedReports: bankPeriods.map((period) => ({ periodEnd: period.end })),
   rows: bankItems.map(([rowId, sourceItemId, labelFa, values], index) => ({
-    rowId, sourceItemId, order: index + 1, labelFa,
-    policy: rowId.includes("margin") ? "DerivedBankingMargin" : rowId === "banking_operating_income" ? "DerivedBankingOperatingIncome" : "CumulativeFlow",
+    rowId,
+    sourceItemId,
+    order: index + 1,
+    labelFa,
+    policy: rowId.includes("margin")
+      ? "DerivedBankingMargin"
+      : rowId === "banking_operating_income"
+        ? "DerivedBankingOperatingIncome"
+        : "CumulativeFlow",
     unit: rowId.includes("margin") ? "percent" : "million_rial",
-    cells: Object.fromEntries(bankPeriods.map((period, i) => [period.label, {
-      value: values[4 - i], state: "Available", unit: rowId.includes("margin") ? "percent" : "million_rial",
-      renderZeroAsDash: values[4 - i] === 0, sourceReportIds: [], sourceLineItemIds: [], operandValues: [],
-    }])),
+    cells: Object.fromEntries(
+      bankPeriods.map((period, i) => [
+        period.label,
+        {
+          value: values[4 - i],
+          state: "Available",
+          unit: rowId.includes("margin") ? "percent" : "million_rial",
+          renderZeroAsDash: values[4 - i] === 0,
+          sourceReportIds: [],
+          sourceLineItemIds: [],
+          operandValues: [],
+        },
+      ]),
+    ),
   })),
   comparisons: [],
 };
@@ -101,30 +125,47 @@ const natrinValuesBySourceId: Record<number, Array<number | null>> = {
   139: [1325755, 1269855, 784162, 551368, 610729],
   143: [406843, 433252, 260705, 164827, 178470],
 };
-const natrinGrossMargin = [31.82, 26.45, 19.83, 23.10, 23.24];
+const natrinGrossMargin = [31.82, 26.45, 19.83, 23.1, 23.24];
 const generalResult = {
-  templateId: "GeneralIncomeStatement", companySymbol: "نطرین", companyName: "عطرین نخ قم", status: "Available",
-  periodsNewestFirst: natrinPeriods, selectedReports: natrinPeriods.map((period) => ({ periodEnd: period.end })),
+  templateId: "GeneralIncomeStatement",
+  companySymbol: "نطرین",
+  companyName: "عطرین نخ قم",
+  status: "Available",
+  periodsNewestFirst: natrinPeriods,
+  selectedReports: natrinPeriods.map((period) => ({ periodEnd: period.end })),
   rows: parsed.model.rows.map((row, index) => ({
     rowId: generalRowIds[index] == null ? "gross_margin" : `source_${generalRowIds[index]}`,
-    sourceItemId: generalRowIds[index], order: index + 1, labelFa: row.label,
+    sourceItemId: generalRowIds[index],
+    order: index + 1,
+    labelFa: row.label,
     policy: generalRowIds[index] == null ? "DerivedGrossMargin" : "CumulativeFlow",
     unit: generalRowIds[index] == null ? "percent" : "million_rial",
-    cells: Object.fromEntries(natrinPeriods.map((period, i) => {
-      const values = generalRowIds[index] === null
-        ? natrinGrossMargin
-        : natrinValuesBySourceId[generalRowIds[index] ?? -1] ?? row.chartValues ?? [];
-      const value = values[i] ?? null;
-      return [period.label, {
-      value,
-      state: value == null ? "MissingObservation" : "Available",
-      unit: generalRowIds[index] == null ? "percent" : "million_rial",
-      renderZeroAsDash: value === 0,
-    }];
-    })),
+    cells: Object.fromEntries(
+      natrinPeriods.map((period, i) => {
+        const values =
+          generalRowIds[index] === null
+            ? natrinGrossMargin
+            : (natrinValuesBySourceId[generalRowIds[index] ?? -1] ?? row.chartValues ?? []);
+        const value = values[i] ?? null;
+        return [
+          period.label,
+          {
+            value,
+            state: value == null ? "MissingObservation" : "Available",
+            unit: generalRowIds[index] == null ? "percent" : "million_rial",
+            renderZeroAsDash: value === 0,
+          },
+        ];
+      }),
+    ),
   })),
   comparisons: [],
 };
-const modelToRender = banking ? quarterlyFinancialTableModelFromTypedResult(bankResult)
-  : generalTyped ? quarterlyFinancialTableModelFromTypedResult(generalResult) : parsed.model;
-createRoot(document.getElementById("root")!).render(<QuarterlyFinancialTable model={modelToRender} />);
+const modelToRender = banking
+  ? quarterlyFinancialTableModelFromTypedResult(bankResult)
+  : generalTyped
+    ? quarterlyFinancialTableModelFromTypedResult(generalResult)
+    : parsed.model;
+createRoot(document.getElementById("root")!).render(
+  <QuarterlyFinancialTable model={modelToRender} />,
+);

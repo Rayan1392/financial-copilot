@@ -71,25 +71,36 @@ so that I can see the technical picture at a glance and go to any answer about t
 - R5 Chip order and sentences equal the menu's (`symbolAnalysisPrompts`); the snapshot's chips have their own cap of
   12, every other answer keeps the cap of 5 (8 with IME prices).
 - R6 No horizontal scroll at 320–1000 px, light and dark themes.
+- R7 (owner 2026-12-16 13:47 UTC) The card has a share picture like other answer cards: web «کپی تصویر» / «اشتراک»
+  draw the card at 560 px (no intro, no follow button); Telegram/Bale send the same picture with a short caption.
+- R8 (owner 2026-12-16 13:49 UTC, OQ-570) A card with data costs 3 credits (technical, fundamental, monthly sales),
+  held before the reads; a card with no data stays free. Pressing the gauges asks the full technical card (own price).
+- R9 (owner 2026-12-16 13:55 UTC card «هر بار ۱ اعتبار», OQ-571) Every web picture costs 1 credit per tap: copy or
+  share of any answer picture and every chart «دانلود تصویر», also a repeat of the same picture. A retry of one tap
+  (network retry, the second tap a browser asks for after a refused share) is charged once (operation id from the
+  tap key). Without enough credit no picture is made and «اعتبار کافی برای ساخت تصویر نیست» is shown. Telegram/Bale
+  answer pictures stay free.
 
 ## Acceptance Criteria
 
-- [ ] AC-1 «بکهنوج» (snapshot present) shows the technical section with three gauges whose labels equal those of
+- [x] AC-1 «بکهنوج» (snapshot present) shows the technical section with three gauges whose labels equal those of
   «تحلیل تکنیکال بکهنوج» on the same day; clicking the section sends «تحلیل تکنیکال بکهنوج».
-- [ ] AC-2 With the overview switch off, or no snapshot, or the technical read failing/timing out, the card shows
+- [x] AC-2 With the overview switch off, or no snapshot, or the technical read failing/timing out, the card shows
   the other three sections as today, no technical section and no technical chip.
-- [ ] AC-3 For a share with listed calls and puts, industry comparable, all switches on, the chips are, in order:
+- [x] AC-3 For a share with listed calls and puts, industry comparable, all switches on, the chips are, in order:
   روند فروش ماهانه، روند تولید و فروش، گزارش فصلی کامل، ترازنامه، مقایسه با صنعت، گیج‌های ارزش‌گذاری،
   تحلیل تکنیکال، اختیار خرید، اختیار فروش، پوشش ریسک، سهامداران عمده، ترکیب فروش محصولات.
-- [ ] AC-4 For a share without options and not industry comparable, the option, hedge and comparison chips are absent.
-- [ ] AC-5 Every chip's sentence routes to its capability (unit test over the full list).
-- [ ] AC-6 The desktop symbol menu and the phone sheet show «تحلیل تکنیکال X» after the valuation gauges when the
+- [x] AC-4 For a share without options and not industry comparable, the option, hedge and comparison chips are absent.
+- [x] AC-5 Every chip's sentence routes to its capability (unit test over the full list).
+- [x] AC-6 The desktop symbol menu and the phone sheet show «تحلیل تکنیکال X» after the valuation gauges when the
   API reports `technicalOverview: true`, and hide it otherwise.
-- [ ] AC-7 Telegram/Bale text has the line «تحلیل تکنیکال (روزانه): خلاصه … · اسیلاتورها … · میانگین‌ها …» and
+- [x] AC-7 Telegram/Bale text has the line «تحلیل تکنیکال (روزانه): خلاصه … · اسیلاتورها … · میانگین‌ها …» and
   the same suggestions.
-- [ ] AC-8 Other answers still show at most 5 chips (8 with IME prices).
-- [ ] AC-9 360 px light/dark: no horizontal scroll; the three gauges stay in one row.
-- [ ] AC-10 The answer still costs 1 credit.
+- [x] AC-8 Other answers still show at most 5 chips (8 with IME prices).
+- [x] AC-9 360 px light/dark: no horizontal scroll; the three gauges stay in one row.
+- [x] AC-10 ~~The answer still costs 1 credit.~~ Replaced by R8: a card with data costs 3 credits, an empty card 0.
+- [x] AC-11 «کپی تصویر» on the card copies a 560 px picture of it; Telegram sends the same picture with caption «خلاصهٔ نماد X».
+- [x] AC-12 Each copy/share/download tap charges 1 credit (two taps = 2 credits); with too little credit no picture is made and the notice is shown.
 
 ## Assumptions
 

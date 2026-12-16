@@ -314,6 +314,10 @@ public static class SemanticBillingCompletionStatus
             Payload: FinancialCopilot.Application.FinancialData.ValuationGauges.ValuationGaugeCardsResult gauges }
             when ValuationGaugeBillingPolicy.ChargedCards(gauges) > 0
             => ValuationGaugeBillingPolicy.AnsweredStatus(ValuationGaugeBillingPolicy.ChargedCards(gauges)),
+        // Change «symbol-card-enrich»: a symbol-only card with data settles at three credits.
+        { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial, Payload: SymbolSnapshotResult snapshot }
+            when snapshot.HasData()
+            => SymbolSnapshotBillingPolicy.AnsweredStatus,
         // Feature 168 (OQ-173): an option comparison that shows rows settles at one credit.
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,
             Payload: FinancialCopilot.Application.FinancialData.Options.OptionComparison options } when options.HasRows()

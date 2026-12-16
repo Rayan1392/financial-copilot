@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ChevronRight, ChevronLeft, ShieldCheck } from "lucide-react";
 import type {
   AssistantChatBlock,
@@ -53,6 +53,7 @@ import {
   greenValuationRankingPicture,
   imeProductPricePicture,
   imeSalesPreviewPicture,
+  symbolSnapshotPicture,
   technicalOverviewPicture,
   greenValueBuyersPicture,
   shareholderHoldingsPicture,
@@ -283,6 +284,7 @@ function AssistantBlock({
   readOnly?: boolean;
 }) {
   const compact = useAnswerDensity() === "compact";
+  const answerMessageId = useContext(OptionAnswerMessageContext);
   const suggestedActions = (block.suggestedActions ?? []).filter(
     (action) => action.kind !== OPEN_QUESTION_CATALOG_KIND || onOpenQuestionCatalog !== undefined,
   );
@@ -411,6 +413,10 @@ function AssistantBlock({
   const technicalOverviewImage = technicalOverview
     ? technicalOverviewPicture(technicalOverview)
     : undefined;
+  // Change «symbol-card-enrich» (owner 2026-12-16): the symbol-only card can leave the app as its picture.
+  const symbolSnapshotImage = block.symbolSnapshotResult
+    ? symbolSnapshotPicture(block.symbolSnapshotResult)
+    : undefined;
   // Feature 187: the fund category list replaces its text on screen; the picture shows the first page.
   const fundCategoryList = block.fundCategoryList ?? null;
   const fundCategoryImage = fundCategoryList
@@ -494,6 +500,7 @@ function AssistantBlock({
     greenRankingImage ??
     fundCategoryImage ??
     technicalOverviewImage ??
+    symbolSnapshotImage ??
     imeImage ??
     (markdownPicture
       ? {
@@ -574,6 +581,9 @@ function AssistantBlock({
                 data={symbolSnapshot}
                 followed={followedSymbols?.has(symbolSnapshot.symbol) ?? false}
                 showFollow={!readOnly}
+                onAskTechnical={
+                  readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
+                }
               />
             )}
             {valuationGauges && <ValuationGaugeCards data={valuationGauges} />}
@@ -800,6 +810,7 @@ function AssistantBlock({
             onRegenerate={onRegenerate}
             image={answerImage}
             imageFormats={shareholderFormats}
+            pictureKey={answerMessageId ? `answer:${answerMessageId}` : undefined}
             disabled={actionsDisabled}
           />
         )}

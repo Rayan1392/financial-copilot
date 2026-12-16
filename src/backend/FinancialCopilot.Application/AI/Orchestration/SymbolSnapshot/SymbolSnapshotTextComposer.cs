@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
 
 namespace FinancialCopilot.Application.AI.Orchestration;
 
@@ -14,6 +15,7 @@ public static class SymbolSnapshotTextComposer
         var builder = new StringBuilder();
         builder.AppendLine(result.IntroFa);
         AppendPrice(builder, result.Price);
+        AppendTechnical(builder, result.Technical);
         AppendMonthly(builder, result.MonthlySales);
         AppendQuarterly(builder, result.QuarterlyReport);
         return builder.ToString().TrimEnd();
@@ -34,6 +36,19 @@ public static class SymbolSnapshotTextComposer
         builder.AppendLine();
         builder.Append("تاریخ معامله: ").AppendLine(Digits(price.TradingDateJalali ?? string.Empty));
     }
+
+    /// <summary>Change «symbol-card-enrich» (OQ-569): one line with the three daily gauge labels; nothing when unavailable.</summary>
+    private static void AppendTechnical(StringBuilder builder, SymbolSnapshotTechnical? technical)
+    {
+        if (technical is not { Status: SymbolSnapshotSectionStatus.Available }) return;
+        builder.AppendLine();
+        builder.Append("تحلیل تکنیکال (روزانه): خلاصه ").Append(GaugeLabel(technical.Summary))
+            .Append(" · اسیلاتورها ").Append(GaugeLabel(technical.Oscillators))
+            .Append(" · میانگین‌ها ").AppendLine(GaugeLabel(technical.MovingAverages));
+    }
+
+    private static string GaugeLabel(TechnicalOverviewGauge? gauge) =>
+        gauge is { ShowNeedle: true, Label: { } label } ? TechnicalFa.Label(label) : "پوشش ناکافی";
 
     private static void AppendMonthly(StringBuilder builder, SymbolSnapshotMonthlySales monthly)
     {

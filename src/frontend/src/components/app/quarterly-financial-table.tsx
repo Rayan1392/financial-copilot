@@ -22,7 +22,15 @@ export interface QuarterlyFinancialTableRow {
   bankingMargin?: boolean;
   qoqChange?: number | null;
   chartValues?: Array<number | null>;
-  cellEvidence?: Array<{ state: string; reason?: string | null; unit?: string; sourceReportIds?: string[]; sourceLineItemIds?: string[]; normalizationPolicy?: string; operandValues?: Array<number | null> }>;
+  cellEvidence?: Array<{
+    state: string;
+    reason?: string | null;
+    unit?: string;
+    sourceReportIds?: string[];
+    sourceLineItemIds?: string[];
+    normalizationPolicy?: string;
+    operandValues?: Array<number | null>;
+  }>;
 }
 
 export interface QuarterlyFinancialTableModel {
@@ -80,62 +88,102 @@ export function quarterlyFinancialTableModelFromTypedResult(
   const quarters = periods.map((period, sourceIndex) => {
     const report = result.selectedReports?.find((item) => item.periodEnd === period.end);
     const date = report?.periodEnd
-      ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Tehran" }).format(new Date(`${report.periodEnd}T12:00:00`))
+      ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Tehran",
+        }).format(new Date(`${report.periodEnd}T12:00:00`))
       : `سال مالی ${period.fiscalYear}`;
     const names = ["", "اول", "دوم", "سوم", "چهارم"];
     const quarterName = `فصل ${names[period.quarter]}`;
-    return { label: `${quarterName}<br>منتهی به<br>${date}`, quarterName, dateLabel: date,
-      year: period.fiscalYear, quarter: period.quarter, sourceIndex };
+    return {
+      label: `${quarterName}<br>منتهی به<br>${date}`,
+      quarterName,
+      dateLabel: date,
+      year: period.fiscalYear,
+      quarter: period.quarter,
+      sourceIndex,
+    };
   });
   const latestLabel = periodsNewestFirst[0]?.label;
   const amountFormatter = new Intl.NumberFormat("fa-IR-u-nu-arabext", { maximumFractionDigits: 2 });
-  const percentFormatter = new Intl.NumberFormat("fa-IR-u-nu-arabext", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const rows = [...result.rows].sort((a, b) => a.order - b.order).map((row) => {
-    const bankingMargin = row.rowId === "banking_gross_margin" || row.rowId === "banking_fee_margin" ||
-      row.policy === "DerivedBankingMargin";
-    const cells = periods.map((period) => row.cells[period.label]);
-    const comparison = latestLabel
-      ? result.comparisons.find((item) => item.rowId === row.rowId && item.targetPeriod.label === latestLabel)
-      : undefined;
-    const qoqChange = bankingMargin
-      ? comparison?.percentagePointChange ?? null
-      : comparison?.relativeChangePercent ?? null;
-    const omitUnchangedShareCountChange = row.sourceItemId === 153 && qoqChange === 0;
-    const values = cells.map((cell) => {
-      if (!cell || !isQuarterlyCellAvailable(cell.state) || cell.value == null) return "—";
-      if (cell.value === 0 && cell.renderZeroAsDash) return "-";
-      const formatted = bankingMargin ? percentFormatter.format(cell.value) : amountFormatter.format(Math.abs(cell.value));
-      return cell.value < 0 && !bankingMargin ? `(${formatted})` : formatted;
-    });
-    const changeDisplay = qoqChange == null || omitUnchangedShareCountChange
-      ? "-"
-      : `${new Intl.NumberFormat("fa-IR-u-nu-arabext", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(qoqChange)}٪`;
-    values.push(changeDisplay);
-    return {
-      rowId: row.rowId,
-      label: row.labelFa,
-      sourceItemId: row.sourceItemId ?? null,
-      values,
-      chartValues: cells.map((cell) => isQuarterlyCellAvailable(cell?.state) ? cell?.value ?? null : null),
-      grossMargin: bankingMargin || row.rowId === "gross_margin" || row.policy === "DerivedGrossMargin",
-      bankingMargin,
-      qoqChange,
-      cellEvidence: cells.map((cell) => ({ state: quarterlyCellStateName(cell?.state), reason: cell?.reason,
-        unit: cell?.unit, sourceReportIds: cell?.sourceReportIds, sourceLineItemIds: cell?.sourceLineItemIds,
-        normalizationPolicy: cell?.normalizationPolicy, operandValues: cell?.operandValues,
-        comparableEvidence: cell?.comparableEvidence })),
-    };
+  const percentFormatter = new Intl.NumberFormat("fa-IR-u-nu-arabext", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
   });
-  const investmentSourceTitle = result.rows.find((row) => row.rowId === "source_61")?.sourceCatalogTitleFa;
+  const rows = [...result.rows]
+    .sort((a, b) => a.order - b.order)
+    .map((row) => {
+      const bankingMargin =
+        row.rowId === "banking_gross_margin" ||
+        row.rowId === "banking_fee_margin" ||
+        row.policy === "DerivedBankingMargin";
+      const cells = periods.map((period) => row.cells[period.label]);
+      const comparison = latestLabel
+        ? result.comparisons.find(
+            (item) => item.rowId === row.rowId && item.targetPeriod.label === latestLabel,
+          )
+        : undefined;
+      const qoqChange = bankingMargin
+        ? (comparison?.percentagePointChange ?? null)
+        : (comparison?.relativeChangePercent ?? null);
+      const omitUnchangedShareCountChange = row.sourceItemId === 153 && qoqChange === 0;
+      const values = cells.map((cell) => {
+        if (!cell || !isQuarterlyCellAvailable(cell.state) || cell.value == null) return "—";
+        if (cell.value === 0 && cell.renderZeroAsDash) return "-";
+        const formatted = bankingMargin
+          ? percentFormatter.format(cell.value)
+          : amountFormatter.format(Math.abs(cell.value));
+        return cell.value < 0 && !bankingMargin ? `(${formatted})` : formatted;
+      });
+      const changeDisplay =
+        qoqChange == null || omitUnchangedShareCountChange
+          ? "-"
+          : `${new Intl.NumberFormat("fa-IR-u-nu-arabext", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(qoqChange)}٪`;
+      values.push(changeDisplay);
+      return {
+        rowId: row.rowId,
+        label: row.labelFa,
+        sourceItemId: row.sourceItemId ?? null,
+        values,
+        chartValues: cells.map((cell) =>
+          isQuarterlyCellAvailable(cell?.state) ? (cell?.value ?? null) : null,
+        ),
+        grossMargin:
+          bankingMargin || row.rowId === "gross_margin" || row.policy === "DerivedGrossMargin",
+        bankingMargin,
+        qoqChange,
+        cellEvidence: cells.map((cell) => ({
+          state: quarterlyCellStateName(cell?.state),
+          reason: cell?.reason,
+          unit: cell?.unit,
+          sourceReportIds: cell?.sourceReportIds,
+          sourceLineItemIds: cell?.sourceLineItemIds,
+          normalizationPolicy: cell?.normalizationPolicy,
+          operandValues: cell?.operandValues,
+          comparableEvidence: cell?.comparableEvidence,
+        })),
+      };
+    });
+  const investmentSourceTitle = result.rows.find(
+    (row) => row.rowId === "source_61",
+  )?.sourceCatalogTitleFa;
   const epsRow = result.rows.find((row) => row.rowId === "source_160");
-  const epsNotes = result.templateId === "BankingIncomeStatement" ? periodsNewestFirst.flatMap((period) => {
-    const evidence = epsRow?.cells[period.label]?.comparableEvidence;
-    if (!evidence) return [];
-    const amount = (value: number | null | undefined) => value == null ? "ناموجود" : amountFormatter.format(value);
-    const quarterName = ["", "اول", "دوم", "سوم", "چهارم"][period.quarter] ?? "";
-    const periodName = `سال مالی ${amount(period.fiscalYear)}، فصل ${quarterName}`;
-    return [`سود هر سهم بر اساس آخرین سرمایه، ${periodName}: سود مستقل ${amount(evidence.standaloneAttributableProfitMillionRials)} میلیون ریال و تعداد سهام ${amount(evidence.shareBasisThousand)} هزار سهم.`];
-  }) : [];
+  const epsNotes =
+    result.templateId === "BankingIncomeStatement"
+      ? periodsNewestFirst.flatMap((period) => {
+          const evidence = epsRow?.cells[period.label]?.comparableEvidence;
+          if (!evidence) return [];
+          const amount = (value: number | null | undefined) =>
+            value == null ? "ناموجود" : amountFormatter.format(value);
+          const quarterName = ["", "اول", "دوم", "سوم", "چهارم"][period.quarter] ?? "";
+          const periodName = `سال مالی ${amount(period.fiscalYear)}، فصل ${quarterName}`;
+          return [
+            `سود هر سهم بر اساس آخرین سرمایه، ${periodName}: سود مستقل ${amount(evidence.standaloneAttributableProfitMillionRials)} میلیون ریال و تعداد سهام ${amount(evidence.shareBasisThousand)} هزار سهم.`,
+          ];
+        })
+      : [];
   return {
     templateId: result.templateId,
     title: `گزارش فصلی ${result.companyName ? `${result.companyName} (${result.companySymbol})` : result.companySymbol}`,
@@ -143,9 +191,13 @@ export function quarterlyFinancialTableModelFromTypedResult(
     summary: "مبالغ: میلیون ریال · درصدها از مقادیر مستقل فصلی محاسبه شده‌اند",
     quarters,
     rows,
-    provenanceNotes: result.templateId === "BankingIncomeStatement"
-      ? [...(investmentSourceTitle ? [`عنوان منبع سرمایه‌گذاری: ${investmentSourceTitle}`] : []), ...epsNotes]
-      : undefined,
+    provenanceNotes:
+      result.templateId === "BankingIncomeStatement"
+        ? [
+            ...(investmentSourceTitle ? [`عنوان منبع سرمایه‌گذاری: ${investmentSourceTitle}`] : []),
+            ...epsNotes,
+          ]
+        : undefined,
     shareBasisNote: result.shareBasisNoteFa ? toPersianDigits(result.shareBasisNoteFa) : undefined,
   };
 }
@@ -406,7 +458,10 @@ export function parseQuarterlyFinancialTable(
         line.startsWith("مبنای EPS مقایسه‌ای:") && !line.startsWith(SHARE_BASIS_NOTE_PREFIX),
     )
     .map((line) => line.trim());
-  const after = afterLines.filter((line) => !line.startsWith("مبنای EPS مقایسه‌ای:")).join("\n").trim();
+  const after = afterLines
+    .filter((line) => !line.startsWith("مبنای EPS مقایسه‌ای:"))
+    .join("\n")
+    .trim();
   const title = before.match(/^#{1,6}\s*(.+)$/m)?.[1]?.trim() || "گزارش مالی فصلی";
   const summaryRaw =
     before
@@ -417,11 +472,15 @@ export function parseQuarterlyFinancialTable(
   const summary = simplifiedSummary(summaryRaw);
   const symbolSuffix = /[\uff08(]([^()\uff08\uff09]+)[\uff09)]\s*$/;
   const parenthesizedSymbol = title.match(symbolSuffix)?.[1]?.trim() ?? "";
-  const titleName = title.replace(symbolSuffix, "").replace(/^جدول گزارش فصلی\s*/, "").trim();
+  const titleName = title
+    .replace(symbolSuffix, "")
+    .replace(/^جدول گزارش فصلی\s*/, "")
+    .trim();
   const symbol = parenthesizedSymbol || (/^جدول گزارش فصلی\s/.test(title) ? titleName : "");
-  const displayTitle = parenthesizedSymbol && titleName === parenthesizedSymbol
-    ? title.replace(/\s*[\uff08(][^()\uff08\uff09]+[\uff09)]\s*$/, "")
-    : title;
+  const displayTitle =
+    parenthesizedSymbol && titleName === parenthesizedSymbol
+      ? title.replace(/\s*[\uff08(][^()\uff08\uff09]+[\uff09)]\s*$/, "")
+      : title;
   return {
     before: before
       .replace(/^#{1,6}\s*.+(?:\n|$)/m, "")
@@ -451,21 +510,35 @@ function useQuarterlyReportActions(model: QuarterlyFinancialTableModel) {
   const [showChart, setShowChart] = useState<boolean | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(buildFinancialCopilotApiUrl("/api/ui/v1/config", import.meta.env.VITE_FINANCIAL_COPILOT_API_BASE_URL), {
-      signal: controller.signal,
-    })
+    void fetch(
+      buildFinancialCopilotApiUrl(
+        "/api/ui/v1/config",
+        import.meta.env.VITE_FINANCIAL_COPILOT_API_BASE_URL,
+      ),
+      {
+        signal: controller.signal,
+      },
+    )
       .then(async (response) => {
         if (!response.ok) throw new Error("UI configuration unavailable");
-        const config = await response.json() as { quarterlyFinancialTable?: { showChart?: boolean } };
-        if (!controller.signal.aborted) setShowChart(config.quarterlyFinancialTable?.showChart === true);
+        const config = (await response.json()) as {
+          quarterlyFinancialTable?: { showChart?: boolean };
+        };
+        if (!controller.signal.aborted)
+          setShowChart(config.quarterlyFinancialTable?.showChart === true);
       })
-      .catch(() => { if (!controller.signal.aborted) setShowChart(false); });
+      .catch(() => {
+        if (!controller.signal.aborted) setShowChart(false);
+      });
     return () => controller.abort();
   }, []);
   const download = async () => {
     setExporting(true);
     try {
-      await downloadQuarterlyFinancialTableImage(model, showChart === true || model.templateId === "BankingIncomeStatement");
+      await downloadQuarterlyFinancialTableImage(
+        model,
+        showChart === true || model.templateId === "BankingIncomeStatement",
+      );
     } finally {
       setExporting(false);
     }
@@ -522,7 +595,9 @@ function QuarterlyFinancialTableDesktop({
           </button>
         </div>
       </header>
-      {(showChart === true || model.templateId === "BankingIncomeStatement") && <QuarterlyFinancialChart model={model} />}
+      {(showChart === true || model.templateId === "BankingIncomeStatement") && (
+        <QuarterlyFinancialChart model={model} />
+      )}
       <table
         className="w-full table-fixed border-collapse text-[9px] leading-4 sm:text-[11px] sm:leading-5"
         dir="rtl"
@@ -562,7 +637,9 @@ function QuarterlyFinancialTableDesktop({
           {model.rows.map((row, rowIndex) => (
             <tr
               key={`${row.label}-${rowIndex}`}
-              className={row.grossMargin || row.bankingMargin ? "text-[11px] font-bold sm:text-[13px]" : ""}
+              className={
+                row.grossMargin || row.bankingMargin ? "text-[11px] font-bold sm:text-[13px]" : ""
+              }
             >
               <th
                 className={`border border-amber-200 px-1 py-1.5 text-right ${row.grossMargin || row.bankingMargin ? "bg-yellow-200 font-extrabold text-amber-950" : "bg-[#ffedd5] font-semibold text-slate-800"}`}
@@ -595,9 +672,15 @@ function QuarterlyFinancialTableDesktop({
       ) : null}
       {model.provenanceNotes?.length ? (
         <details className="border-t border-amber-200 px-2 py-2 text-[10px] leading-5 text-slate-700 sm:text-xs">
-          <summary className="cursor-pointer font-semibold text-teal-900">{model.templateId === "BankingIncomeStatement" ? "توضیحات گزارش و محاسبه" : "روش و مبنای EPS مقایسه‌ای"}</summary>
+          <summary className="cursor-pointer font-semibold text-teal-900">
+            {model.templateId === "BankingIncomeStatement"
+              ? "توضیحات گزارش و محاسبه"
+              : "روش و مبنای EPS مقایسه‌ای"}
+          </summary>
           <ul className="mt-1 list-disc space-y-1 pr-5">
-            {model.provenanceNotes.map((note, index) => <li key={index}>{note}</li>)}
+            {model.provenanceNotes.map((note, index) => (
+              <li key={index}>{note}</li>
+            ))}
           </ul>
         </details>
       ) : null}

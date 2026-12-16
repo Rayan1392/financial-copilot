@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-16
+
 ### Changed
 
 - «مقایسه شپاکسا و شگل و ساینا»، «مقایسهٔ X با Y؟» و «X و Y را مقایسه کن» هم کارت مقایسهٔ نمادها را می‌دهند (۳ اعتبار برای هر نماد دارای داده)، به‌جای پیام «این قابلیت غیرفعال شده است».
@@ -1652,7 +1654,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.1.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.2.0...develop
+[2.2.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.121.0...v2.0.0
 [1.121.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.120.0...v1.121.0

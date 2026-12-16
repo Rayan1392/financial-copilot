@@ -45,7 +45,7 @@ public static class ExactDecimalValueConverter
             high >= ChunkLimit || middle >= ChunkLimit || low >= ChunkLimit)
             throw new InvalidDataException("Exact decimal storage parts are outside the supported range.");
 
-        // BUG-162: rebuild the coefficient arithmetically. Padding each chunk to 60,000 digits and parsing the joined
+        // BUG-163: rebuild the coefficient arithmetically. Padding each chunk to 60,000 digits and parsing the joined
         // 120,000-digit text cost ~16 ms per value, even for «7.43», and ~80 s for one market-wide P/E list.
         var coefficient = low.Value;
         if (!middle.Value.IsZero || !high.Value.IsZero)

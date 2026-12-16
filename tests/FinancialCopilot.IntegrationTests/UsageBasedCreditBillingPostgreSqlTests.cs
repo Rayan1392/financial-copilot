@@ -401,7 +401,7 @@ public sealed class UsageBasedCreditBillingPostgreSqlTests(PostgreSqlIntegration
     }
 
     /// <summary>
-    /// BUG-162: one request raises its hold twice (a filter answer: 1 → 2 → 3 credits). Between the two raises another
+    /// BUG-163: one request raises its hold twice (a filter answer: 1 → 2 → 3 credits). Between the two raises another
     /// request of the same account changes the wallet. The second raise must read the wallet afresh, not the copy its
     /// DbContext tracked from the first raise, and must not report a full balance as «اعتبار کافی نیست».
     /// </summary>

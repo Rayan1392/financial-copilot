@@ -229,7 +229,7 @@ public sealed class UsageReservationAuthorizationService(
         await reservationLock.WaitAsync(cancellationToken);
         try
         {
-            // BUG-162: another request of this account (another app instance, or settlement, which takes no lock here)
+            // BUG-163: another request of this account (another app instance, or settlement, which takes no lock here)
             // may have moved the wallet since this request last saved it. One retry on a fresh read; only a real
             // shortfall is reported as insufficient credit.
             for (var attempt = 1; ; attempt++)
@@ -270,7 +270,7 @@ public sealed class UsageReservationAuthorizationService(
                 row => row.IdempotencyKey == normalizedKey,
                 cancellationToken) ??
                 throw new KeyNotFoundException("Usage reservation is not configured.");
-            // BUG-162: a tracking query returns the copy this scoped DbContext already holds (from an earlier raise in
+            // BUG-163: a tracking query returns the copy this scoped DbContext already holds (from an earlier raise in
             // the same request) without the newer values; read the row as it is now.
             await ReloadIfStaleAsync(reservationRow, cancellationToken);
             var reservation = MapReservation(reservationRow);

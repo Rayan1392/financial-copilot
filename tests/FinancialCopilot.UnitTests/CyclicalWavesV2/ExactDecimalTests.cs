@@ -51,7 +51,7 @@ public sealed class ExactDecimalTests
     }
 
     /// <summary>
-    /// BUG-162: a market-wide P/E list restores ~2,600 gauge values. Restoring a small value must not build and parse
+    /// BUG-163: a market-wide P/E list restores ~2,600 gauge values. Restoring a small value must not build and parse
     /// 120,000-digit text (it cost ~16 ms each, ~80 s per list on production).
     /// </summary>
     [Fact]

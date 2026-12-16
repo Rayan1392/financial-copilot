@@ -536,10 +536,14 @@ public sealed class AnswerConsistencyValidator(
         return values;
     }
 
-    private static string ScannerSafeSentence(ScannerTableResult table) =>
-        table.Rows.Any(r => ConsistencyText.ContainsPersian(r.SymbolCode))
-            ? $"اسکنر {table.Rows.Count} نماد منطبق پیدا کرد. مقادیر دقیق در جدول زیر آمده است."
-            : $"The scanner found {table.Rows.Count} matching symbol(s). The exact values are shown in the table below.";
+    private static string ScannerSafeSentence(ScannerTableResult table)
+    {
+        // 2026-12-16: the table holds one page (at most 100 rows); the sentence names every match, as the pager does.
+        var count = Math.Max(table.Rows.Count, table.ExecutionFacts.MatchingSymbolCount);
+        return table.Rows.Any(r => ConsistencyText.ContainsPersian(r.SymbolCode))
+            ? $"اسکنر {count} نماد منطبق پیدا کرد. مقادیر دقیق در جدول زیر آمده است."
+            : $"The scanner found {count} matching symbol(s). The exact values are shown in the table below.";
+    }
 }
 
 internal static class ConsistencyText

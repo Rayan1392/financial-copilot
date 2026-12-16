@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace FinancialCopilot.Application.AI.Orchestration;
 
 /// <summary>
@@ -36,14 +38,30 @@ public static class MarketScreenPhrasing
         "گزارش ماهانه", "option", "portfolio", "shareholder"
     ];
 
+    /// <summary>Comparison words of a bare condition list.</summary>
+    public static IReadOnlyList<string> ComparisonWords { get; } =
+        ["بیش از", "بیشتر از", "کمتر از", "بالای", "زیر", "بالاتر از", "پایین‌تر از", "برابر", "more than", "less than", "above", "below"];
+
+    private static readonly Regex Number = new(@"\d+", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+
     public static bool Matches(string? message)
     {
         var text = QueryNormalization.Normalize(message);
-        return text.Length > 0 &&
-               ContainsAny(text, ListWords) &&
-               ContainsAny(text, MarketTerms) &&
-               !ContainsAny(text, ExcludedTerms);
+        if (text.Length == 0 || ContainsAny(text, ExcludedTerms))
+            return false;
+        return ContainsAny(text, ListWords) && ContainsAny(text, MarketTerms) || IsBareConditionList(text);
     }
+
+    /// <summary>
+    /// 2026-12-16 live test: the owner's golden question «حجم بیش از دو برابر میانگین ۲۰ روزه، دیروز بیش از ۱٪ رشد، امروز
+    /// مثبت، ارزش بالای ۵ میلیارد ریال» has no list word and went to the general agent (66 s, no answer). A message made
+    /// only of conditions — at least two market terms, a comparison word and at least two numbers — is a screen too. A
+    /// question about one symbol rarely carries two numbers and two market terms («حجم معاملات فولاد» does not match).
+    /// </summary>
+    private static bool IsBareConditionList(string normalized) =>
+        MarketTerms.Count(term => normalized.Contains(QueryNormalization.Normalize(term), StringComparison.OrdinalIgnoreCase)) >= 2 &&
+        ContainsAny(normalized, ComparisonWords) &&
+        Number.Matches(normalized).Count >= 2;
 
     private static bool ContainsAny(string normalized, IEnumerable<string> words) =>
         words.Any(word => normalized.Contains(QueryNormalization.Normalize(word), StringComparison.OrdinalIgnoreCase));

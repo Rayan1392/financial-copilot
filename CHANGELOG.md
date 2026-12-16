@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+## [1.117.0] - 2026-12-16
+
+این نسخه تغییرهای نسخهٔ ۱٫۱۱۶٫۰ را همراه یک آماده‌سازی داخلی برای فیلتر بازار در چت منتشر می‌کند. برای کاربران تغییر تازه‌ای ندارد.
+
 ## [1.116.0] - 2026-12-16
 
 ### Added
@@ -1547,7 +1551,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.116.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.117.0...develop
+[1.117.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.116.0...v1.117.0
 [1.116.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.115.0...v1.116.0
 [1.115.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.114.0...v1.115.0
 [1.114.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.113.0...v1.114.0

@@ -42,7 +42,8 @@ public static class AdjustmentComparison
         var points = days.Select(bar => new DailyPricePoint(bar.TradingDate, bar.Close, bar.Yesterday)).ToArray();
 
         var current = BackwardAdjustment.Adjust(points, input.Events, asOf);
-        var resolved = BaseGapAdjustment.Resolve(points, input.Events, asOf);
+        var missed = AdjustedBarRefresher.MissedMarketDays(days.Select(bar => bar.TradingDate).ToArray(), input.MarketTradingDays);
+        var resolved = BaseGapAdjustment.Resolve(points, input.Events, asOf, date => missed.GetValueOrDefault(date));
         var derived = resolved.FactorsFor(days.Select(bar => bar.TradingDate));
 
         var changed = 0;

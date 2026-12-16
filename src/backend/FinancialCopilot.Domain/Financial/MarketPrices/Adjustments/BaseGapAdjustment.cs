@@ -109,10 +109,17 @@ public static class BaseGapAdjustment
                (position + 1 >= days.Count || Near(days[position + 1].ClosingPrice));
     }
 
+    /// <param name="missedMarketDays">
+    /// For a stored day, the market trading days since the instrument's previous stored day that have no row for it.
+    /// When some are missing, the previous stored close is not necessarily the close the exchange based the day on
+    /// (a sparse or partly back-filled instrument), so only a corporate-action-sized drop (at or below
+    /// <see cref="ShareCountFactorThreshold"/>) is read from that day; published events there apply as published.
+    /// </param>
     public static BaseGapAdjustmentResult Resolve(
         IReadOnlyCollection<DailyPricePoint> raw,
         IReadOnlyCollection<AppliedPriceAdjustment> events,
-        DateOnly asOf)
+        DateOnly asOf,
+        Func<DateOnly, int>? missedMarketDays = null)
     {
         ArgumentNullException.ThrowIfNull(raw);
         ArgumentNullException.ThrowIfNull(events);
@@ -136,6 +143,8 @@ public static class BaseGapAdjustment
             .ThenBy(item => item.SourceDate)
             .ToArray();
 
+        bool Missed(DateOnly date) => missedMarketDays is not null && missedMarketDays(date) > 0;
+
         var index = days.Select((day, position) => (day.TradingDate, position))
             .ToDictionary(item => item.TradingDate, item => item.position);
         var boundaries = new List<AdjustmentBoundary>();
@@ -154,6 +163,8 @@ public static class BaseGapAdjustment
             var lowered = ratio < 1 - GapThreshold && ratio >= MinimumFactor;
             var raised = ratio > 1 + GapThreshold && ratio <= PriceAdjustmentEventRules.MaximumFactor;
             if (!lowered && !raised)
+                continue;
+            if (Missed(day.TradingDate) && !(lowered && ratio <= ShareCountFactorThreshold))
                 continue;
 
             var factor = PriceAdjustmentSourceRow.RoundToSignificantDigits(ratio, PriceAdjustmentSourceRow.FactorSignificantDigits);
@@ -186,7 +197,9 @@ public static class BaseGapAdjustment
             if (exDay is null)
                 continue;
             var position = index[exDay.TradingDate];
-            if (position == 0 || !HasPlausibleBase(days, position))
+            var onMissedDay = Missed(exDay.TradingDate) &&
+                              boundaries.All(boundary => boundary.ExDate != exDay.TradingDate);
+            if (position == 0 || onMissedDay || !HasPlausibleBase(days, position))
             {
                 // No usable base price on that day: the chain cannot check the event, so it applies as published.
                 boundaries.Add(new AdjustmentBoundary(item.ExDate, item.Factor, AdjustmentBoundarySource.Published, null, null,

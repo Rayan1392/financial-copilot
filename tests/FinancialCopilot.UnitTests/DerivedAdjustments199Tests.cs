@@ -298,4 +298,32 @@ public sealed class DerivedAdjustments199Tests
         Assert.InRange(built[0].Factor, 0.5268m, 0.5270m);
         Assert.InRange(built[1].Factor, 3.0690m, 3.0692m);
     }
+
+    [Fact]
+    public void SparseInstrument_SmallGapsAfterMissingDays_AreNotEvents_ButACapitalIncreaseIs()
+    {
+        // نبورس: 41 stored days in nine years; the close before a gap is not the close the exchange based the day on.
+        var bars = new[]
+        {
+            Row(20180327, 4090, 4090, 5), Row(20180410, 3900, 3950, 5), Row(20180411, 3850, 3900, 5),
+            Row(20180601, 3800, 3850, 5), Row(20180618, 4100, 3900, 5), Row(20180701, 700, 720, 5),
+            Row(20180702, 720, 730, 5), Row(20180703, 730, 735, 5)
+        };
+        var published = new AppliedPriceAdjustment(new DateOnly(2018, 4, 8), new DateOnly(2018, 4, 10), 0.97m, PriceAdjustmentEventStatus.Verified);
+        var missedBefore = new HashSet<DateOnly> { new(2018, 4, 10), new(2018, 6, 1), new(2018, 6, 18), new(2018, 7, 1) };
+        var context = On() with { MissedMarketTradingDays = date => missedBefore.Contains(date) ? 5 : 0 };
+
+        var built = TechnicalBarBuilder.Build(bars, [published], AsOf, context);
+
+        // 2018-04-11 follows its previous day, so its small gap counts; the missed-day small gaps and the raise do not;
+        // the drop to 700 on 2018-07-01 (factor ≤ 0.8) does; the published event applies as published on 04-10.
+        var resolved = BaseGapAdjustment.Resolve(
+            bars.Select(bar => new DailyPricePoint(bar.TradingDate, bar.Close, bar.Yesterday)).ToArray(), [published], AsOf,
+            context.MissedMarketTradingDays);
+        Assert.Equal(
+            [(new DateOnly(2018, 4, 10), AdjustmentBoundarySource.Published), (new DateOnly(2018, 4, 11), AdjustmentBoundarySource.Derived),
+             (new DateOnly(2018, 7, 1), AdjustmentBoundarySource.Derived)],
+            resolved.Boundaries.Select(item => (item.ExDate, item.Source)).ToArray());
+        Assert.Equal(1m, built[^1].Factor);
+    }
 }

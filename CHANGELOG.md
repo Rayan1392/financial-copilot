@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.119.0] - 2026-12-16
+
+### Added
+
+- حالا می‌شود سهم‌ها را با شرط‌های دلخواه بازار هم فهرست کرد، مثل «سهم‌های با حجم بیش از دو برابر میانگین ۲۰ روزه» یا «سهم‌هایی که ارزش معاملاتشان بالای ۵۰ میلیارد تومان است». شرط‌های قیمت، حجم، ارزش معاملات، میانگین روزهای گذشته و اندیکاتورها را می‌شود تنها یا کنار شرط‌های بنیادی و «بیشترین رشد فروش» پرسید. فهرست ۲ اعتبار است، با شرط بنیادی ۳ اعتبار، و فهرست خالی رایگان.
+
 ### Changed
 
 - فهرست‌هایی مثل «سهم‌های با P/E زیر ۸» حالا از کمترین P/E شروع می‌شوند (و «بالای X» از بیشترین)، نه بر اساس خلاصهٔ تکنیکال. P/S هم همین‌طور است.
@@ -1573,7 +1579,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.118.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v1.119.0...develop
+[1.119.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.118.0...v1.119.0
 [1.118.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.117.0...v1.118.0
 [1.117.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.116.0...v1.117.0
 [1.116.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.115.0...v1.116.0

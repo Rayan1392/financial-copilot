@@ -93,3 +93,46 @@ await (await fetch("https://api.sapioai.ir/api/v1/admin/chat-screener/eval", { h
 
 If raw.githubusercontent.com is private or blocked from that browser, paste the JSON instead. Results go here, and
 the model outputs go into `recorded`.
+
+### Live eval on prod (v1.118.0, 2026-12-16 08:20 UTC, Browser 1)
+
+- Ran questions q01–q40 and finished 39 of them. The run stopped before q40 because each question can need 2 calls and the limit is 40.
+- 39 model calls in total; no repair was needed.
+- **Valid expression for 37 of 38 questions that expect one (97.4 %, AC-3 bar is 90 %).**
+- 29 expressions are textually identical to the gold. Every other valid one is equivalent:
+
+| Question | Model's expression |
+|---|---|
+| q16 | `count(close_pct > 2, 2) == 2` |
+| q17 | `high == close` |
+| q18 | `(high-low)/yclose*100 > 5` |
+| q20 | `close > close[20]*1.2` |
+| q24 | `ta.sma200_distance_pct > 0` |
+| q28 | `close > max(high,250)`; the window excludes today, so this means a new high |
+| q29 | `volume >= max(volume,60)` |
+| q31 | `abs(last-close)/close*100 > 5` |
+
+- Combined questions are correct:
+  - q35: PE_TTM plus the expression;
+  - q36: PE_TTM plus the expression;
+  - q37: monthly sales growth YoY plus `close_pct > 0` (change sales-growth-with-expression works);
+  - q38: PS_TTM plus the expression.
+- Universe: q06 «صندوق‌ها» became `etfs`; every other question became `shares`. Price basis was always adjusted.
+- Parse latency: p50 3.3 s, p95 5.5 s (one call each).
+
+Wrong or weak readings:
+- **q26** «انحراف معیار درصد تغییر ۲۰ روز». The model asked which «درصد تغییر» (close_pct or last_pct) is meant. That is acceptable, because the language marks the word as ambiguous.
+- **q39** «صف خرید». The model proposed no condition, and the parse failed with «Scanner plan must contain at least one condition or require clarification». Chat behaves the same way today with the switch off, so this is not a regression. It should still become a clear «not supported» answer.
+
+Routing:
+- 7 of the 39 phrasings do not match the deterministic market-screen rule and are left to the semantic router: q07 (the owner's golden; no list word), q10 «گپ», q21 «ریزش», q26, q33, q37 and q39.
+- 6 go to the F199 fixed technical rules first, by design: q13, q22, q23, q24, q36 and q38.
+
+Follow-up (routing PR):
+- `MarketScreenPhrasing` gains the list word «صندوق‌های» and the market terms «گپ», «ریزش», «روز منفی», «روز مثبت», «مثبت بسته», «منفی بسته», «درصد تغییر» and «انحراف معیار».
+- Every eval phrasing now reaches the screener or the F199 rules, except these:
+  - q07 has no list word;
+  - q37 is monthly sales and q39 is about order queues;
+  - q40 uses «قیمت» alone, which is ambiguous;
+  - q41 is a P/E-only list.
+- The live outputs are stored as `recorded` in the fixture.

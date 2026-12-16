@@ -109,6 +109,18 @@ public sealed class ChatScreener204Phase4EvalTests
         Assert.False(string.IsNullOrWhiteSpace(item.Note));
     }
 
+    [Fact]
+    public void EvalSet_ListPhrasings_ReachTheScreenerOrTheTechnicalRules()
+    {
+        // q07 has no list word; q37/q39 belong to other answers (monthly sales, order queues); q40 «قیمت» alone is
+        // ambiguous; q41 is a P/E-only list. These are left to the model router.
+        string[] modelRouted = ["q07", "q37", "q39", "q40", "q41"];
+        var routes = EvalSet.Load().Questions.ToDictionary(item => item.Id, item => ChatScreenerEvaluation.RouteOf(item.Question));
+
+        Assert.All(routes.Where(pair => !modelRouted.Contains(pair.Key)),
+            pair => Assert.True(pair.Value != "model-router", $"{pair.Key} is left to the model router"));
+    }
+
     [Theory]
     [InlineData("سهم‌هایی که RSI از زیر ۳۰ برگشته", "technical-rules")]
     [InlineData("نمادهایی که سقف ۲۰ روزه را شکسته‌اند", "market-screen")]

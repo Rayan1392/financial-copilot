@@ -48,3 +48,47 @@ Reading: only the words «سهام», «فیلتر», «شرط» send a question
   `expressionExplanations`; web shows the values under each symbol.
 - Credits (OQ-513): `MarketScreenAnswered` 2, `MarketScreenCombinedAnswered` 3, empty list and clarification free;
   the hold is raised before the parse for a question routed by its market wording.
+
+## Task 10: ready filters (PR 212)
+
+Five `MX_*` filters in the 094 catalog (execution kind `MarketExpression`), listed only with the switch on. The
+volume chip is titled «حجم بیش از دو برابر میانگین ۲۰ روز», because «حجم مشکوک» and «حجم غیرعادی» already belong
+to the insight filter VOLUME_ANOMALY.
+
+## Slice C (PR 3: tasks 11–12)
+
+### Eval set
+
+44 Persian questions in `tests/fixtures/chat-screener-eval/questions.json`:
+- 38 expect an expression: bar fields, windows, lags, count, abs, ta.*, rials and tomans, and funds;
+- 4 are combined with a fundamental metric (P/E, P/S, monthly sales growth);
+- 3 expect no expression: «صف خرید» (not in the language), an ambiguous «قیمت», and P/E only.
+
+### Offline replay (model answers = gold)
+
+Every gold expression validates. With the model scripted to return the gold, 40 of 41 expected expressions come back
+unchanged (97.6 %).
+
+Wrong reading that does not depend on the model:
+- **q37** «سهم‌هایی با رشد فروش ماهانه بالای ۵۰ درصد که امروز مثبت بسته‌اند». The Feature 116 sales-growth fast
+  path builds the plan without the model, so the market condition is dropped and the answer lists every share with
+  sales growth above 50 %.
+- Proposed fix (not done, needs the owner's OK): with the switch on, skip the fast path when `MarketScreenPhrasing`
+  also finds a market-data term.
+
+### Live eval (after release)
+
+Run from an admin browser session on `https://api.sapioai.ir`:
+
+```js
+const token = sessionStorage.getItem("financial_copilot_access_token");
+const set = await (await fetch("https://raw.githubusercontent.com/Rayan1392/financial-copilot/develop/tests/fixtures/chat-screener-eval/questions.json")).json();
+const questions = set.questions.slice(0, 40).map(q => ({ id: q.id, question: q.question, gold: q.gold }));
+await fetch("https://api.sapioai.ir/api/v1/admin/chat-screener/eval", { method: "POST",
+  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ questions }) });
+// then, until running is false:
+await (await fetch("https://api.sapioai.ir/api/v1/admin/chat-screener/eval", { headers: { Authorization: `Bearer ${token}` } })).json();
+```
+
+If raw.githubusercontent.com is private or blocked from that browser, paste the JSON instead. Results go here, and
+the model outputs go into `recorded`.

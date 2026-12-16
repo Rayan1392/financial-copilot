@@ -147,6 +147,31 @@ A plan may also carry `expressionConditions`: Market Filter Expressions (the `sc
   every non-literal compared operand).
 - Tests: `DataTools204Phase3AcceptanceTests` (AC-2..AC-7), `TechnicalExpressionFields199Tests`.
 
+## Market Filter Expressions in Chat (Feature 204 phase 4)
+
+Switch `ChatScreener:ExpressionsEnabled` (compose `CHAT_SCREENER_EXPRESSIONS_ENABLED`, default `false`). With it off the
+parser prompt, schema, plans and answers are unchanged (AC-1).
+
+- Parsing: `LlmScannerQueryParser` makes one call and may return an optional `marketExpression` beside its metric
+  conditions. The prompt guide is generated from `describe_filter_language` (`MarketExpressionPromptGuide`). An
+  invalid expression gets at most `RepairAttempts` (default 1) extra calls; after that the user gets a Persian
+  clarification, never an error. Default universe is `shares`; prices are `adjusted` unless the user asks for raw.
+  «امروز» means the newest stored day; «دیروز» means the day before.
+- Routing: `MarketScreenPhrasing` (a list word plus a market-data term, without option, holder, fund-trade or sales
+  words) sends a question to `stock_screening`. The F199 fixed technical rules run first and keep their phrasings.
+- Answer: the count sentence is followed by «برداشت من از پرسش»: the expression, as-of day (Jalali), price basis,
+  universe, fundamental conditions and how many symbols were not judged, by reason. Rows carry
+  `expressionExplanations`; the web shows those values under each symbol.
+- Credits: 2 per run, 3 with a fundamental metric (OQ-513). An empty list or a clarification costs nothing.
+- Ready filters: five `MX_*` filters in the 094 catalog (`MarketExpressionReadyFilters`, execution kind
+  `MarketExpression`), listed only while the switch is on.
+- Guide: section «فیلتر دلخواه بازار» (`market-screen`), listed only while the switch is on.
+- Eval (AC-3, AC-8): 44 questions in `tests/fixtures/chat-screener-eval/questions.json` with gold expressions. The
+  offline replay is in `ChatScreener204Phase4EvalTests`. The live run is
+  `POST/GET/DELETE api/v1/admin/chat-screener/eval` (DataAdmin). It works with the switch off, makes at most
+  `LiveEvalLimit` (default 40) model calls, reads no market data and bills no one. The report gives each question's
+  route, outcome, expression, gold match, model calls and latency, plus valid %, p50 and p95.
+
 ## Validation Rules
 
 Reject or clarify when:

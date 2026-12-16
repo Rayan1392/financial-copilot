@@ -110,12 +110,60 @@ public sealed class LlmScannerQueryParser(
     {
         if (TryBuildFeature116SalesGrowthPlan(request, out var salesGrowthResult))
         {
-            return salesGrowthResult;
+            return salesGrowthResult.Succeeded && NeedsMarketExpression(request.UserQuery)
+                ? await AddMarketExpressionAsync(request, salesGrowthResult, cancellationToken)
+                : salesGrowthResult;
         }
 
         var llmOutput = await InvokeLlmAsync(request, [], cancellationToken);
         var expression = await ResolveExpressionAsync(request, llmOutput, cancellationToken);
         return BuildPlan(request, llmOutput, expression, cancellationToken);
+    }
+
+    /// <summary>
+    /// Change sales-growth-with-expression: end-of-day market words that can sit beside a monthly sales-growth condition.
+    /// Words that also describe sales growth («رشد», «درصد رشد», «میانگین» for the 12-month basis) are left out on purpose.
+    /// </summary>
+    internal static IReadOnlyList<string> SalesGrowthMarketHints { get; } =
+    [
+        "حجم", "ارزش معاملات", "ارزش معامله", "تعداد معاملات", "سقف", "کف", "روزه", "روز پیاپی", "روز متوالی",
+        "مثبت", "منفی", "امروز", "دیروز", "قیمت", "بسته", "rsi", "آر اس آی", "volume", "traded value", "moving average"
+    ];
+
+    /// <summary>With expressions on, a sales-growth question that also names a market condition needs the model for it.</summary>
+    internal bool NeedsMarketExpression(string question)
+    {
+        if (!_screener.ExpressionsEnabled)
+            return false;
+        var text = FinancialCopilot.Application.AI.Orchestration.QueryNormalization.Normalize(question);
+        return SalesGrowthMarketHints.Any(hint => text.Contains(
+            FinancialCopilot.Application.AI.Orchestration.QueryNormalization.Normalize(hint), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// The Feature 116 plan stays as built; one model call proposes only the market expression, which is validated and
+    /// repaired like any other. No expression → the plan is unchanged; an expression that stays invalid → a clarification.
+    /// </summary>
+    private async Task<ScannerParseResult> AddMarketExpressionAsync(
+        ScannerParseRequest request, ScannerParseResult salesGrowth, CancellationToken cancellationToken)
+    {
+        var output = await InvokeLlmAsync(request, [], cancellationToken);
+        var expression = await ResolveExpressionAsync(request, output, cancellationToken);
+        if (expression is null)
+            return salesGrowth;
+        if (expression.Condition is { } condition)
+            return salesGrowth with { Plan = salesGrowth.Plan with { ExpressionConditions = [condition] } };
+
+        var item = expression.Clarification!;
+        return salesGrowth with
+        {
+            Plan = salesGrowth.Plan with
+            {
+                ClarificationRequired = true,
+                ClarificationMessage = item.Reason,
+                ClarificationItems = [item]
+            }
+        };
     }
 
     /// <summary>

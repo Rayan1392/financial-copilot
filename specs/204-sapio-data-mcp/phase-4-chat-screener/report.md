@@ -73,8 +73,9 @@ Wrong reading that does not depend on the model:
 - **q37** «سهم‌هایی با رشد فروش ماهانه بالای ۵۰ درصد که امروز مثبت بسته‌اند». The Feature 116 sales-growth fast
   path builds the plan without the model, so the market condition is dropped and the answer lists every share with
   sales growth above 50 %.
-- Proposed fix (not done, needs the owner's OK): with the switch on, skip the fast path when `MarketScreenPhrasing`
-  also finds a market-data term.
+- Fixed by change `sales-growth-with-expression` (owner chose the full combination, 2026-12-16): with the switch on
+  and a market word in the question, the fast path makes one model call for the market part and the sales-growth list
+  is filtered by it. q37 is no longer a known miss.
 
 ### Live eval (after release)
 

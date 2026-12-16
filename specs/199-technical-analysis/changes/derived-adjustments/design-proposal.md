@@ -1,6 +1,6 @@
 # BUG-158 — Adjusted bars miss capital increases and fund unit splits
 
-**Status: Proposed — not approved (Gate A pending).**
+**Status: Gate A approved 2026-12-16 04:19 UTC (owner card «تأیید طرح»), OQ-554..556 as proposed.**
 
 ## Feature Folder   `199-technical-analysis/changes/derived-adjustments`
 ## Layers / Area    backend|database · FinancialData|Scanner

@@ -50,6 +50,21 @@ public sealed class ExactDecimalTests
         Assert.Throws<InvalidDataException>(() => ExactDecimalValueConverter.Restore(parts.High, null, parts.Low, parts.Sign, parts.Scale));
     }
 
+    /// <summary>
+    /// BUG-162: a market-wide P/E list restores ~2,600 gauge values. Restoring a small value must not build and parse
+    /// 120,000-digit text (it cost ~16 ms each, ~80 s per list on production).
+    /// </summary>
+    [Fact]
+    public void Restoring_small_values_is_cheap()
+    {
+        var parts = ExactDecimalValueConverter.Split(ExactDecimal.Parse("7.4321"));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (var index = 0; index < 3_000; index++)
+            Assert.Equal(ExactDecimal.Parse("7.4321"),
+                ExactDecimalValueConverter.Restore(parts.High, parts.Middle, parts.Low, parts.Sign, parts.Scale));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"3,000 restores took {watch.Elapsed}.");
+    }
+
     [Fact]
     public void Parser_rejects_values_outside_postgres_numeric_limits_without_rounding()
     {

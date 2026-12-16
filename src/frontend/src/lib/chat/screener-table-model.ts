@@ -193,7 +193,7 @@ function genericValue(
       return { text: signedPercent(cell.value), tone: toneOf(cell.value), ltr: true };
     if (key === "PE_TTM" || key === "PS_TTM")
       return { text: formatNumber(cell.value, { maximumFractionDigits: 2 }) };
-    if (cell.formattedValue !== undefined) return { text: toPersianNumerals(cell.formattedValue) };
+    if (cell.formattedValue != null) return { text: toPersianNumerals(cell.formattedValue) };
     return {
       text:
         Math.abs(cell.value) >= 1e6
@@ -201,7 +201,8 @@ function genericValue(
           : formatNumber(cell.value, { maximumFractionDigits: 2 }),
     };
   }
-  if (cell.formattedValue !== undefined && cell.formattedValue !== "")
+  // BUG-165: the API sends `formattedValue: null` for a missing cell; it must not print «null».
+  if (cell.formattedValue != null && cell.formattedValue !== "")
     return { text: toPersianNumerals(cell.formattedValue) };
   return undefined;
 }

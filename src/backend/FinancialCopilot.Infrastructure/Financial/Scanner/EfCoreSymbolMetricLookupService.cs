@@ -21,7 +21,9 @@ public sealed class EfCoreSymbolMetricLookupService(
     IMarketQuoteResolver quoteResolver,
     IDirectMetricRoutingRegistry directMetricRoutingRegistry,
     TimeProvider timeProvider,
-    ILogger<EfCoreSymbolMetricLookupService> logger) : ISymbolMetricLookupService, ILegacySymbolMetricLookupService
+    ILogger<EfCoreSymbolMetricLookupService> logger,
+    FinancialCopilot.Application.FinancialData.GreenValueBuyers.IGreenValuationSourceReader? valuationGauges = null)
+    : ISymbolMetricLookupService, ILegacySymbolMetricLookupService
 {
     private const string MonthlySales = "MONTHLY_SALES";
     private const string Average12MonthMonthlySales = "AVG_12M_MONTHLY_SALES";
@@ -101,6 +103,11 @@ public sealed class EfCoreSymbolMetricLookupService(
         // Feature 148 C1/C1-M: drop legacy and mixed CyclicalWaves-derived rows before any latest-row selection.
         derivedRows = LegacyCyclicalWavesDerivedMetricFilter.Apply(derivedRows);
 
+        var companyRows = await dbContext.Companies.AsNoTracking()
+            .Where(c => externalCompanyIds.Contains(c.ExternalCompanyId))
+            .ToListAsync(cancellationToken);
+        derivedRows = await WithGaugeRatiosAsync(derivedRows, lookupMetricCodes, companyRows, cancellationToken);
+
         LogPeLookupQueryScope(
             request.QueryText,
             uniqueMetricCodes,
@@ -112,10 +119,6 @@ public sealed class EfCoreSymbolMetricLookupService(
             externalCompanyIds,
             lookupMetricCodes,
             requestedPairs);
-
-        var companyRows = await dbContext.Companies.AsNoTracking()
-            .Where(c => externalCompanyIds.Contains(c.ExternalCompanyId))
-            .ToListAsync(cancellationToken);
 
         var companyRowByExternalId = companyRows
             .ToDictionary(c => c.ExternalCompanyId, StringComparer.OrdinalIgnoreCase);
@@ -916,22 +919,64 @@ public sealed class EfCoreSymbolMetricLookupService(
     private static bool ContainsPeMetric(IReadOnlyCollection<string> metricCodes) =>
         metricCodes.Any(code => string.Equals(code, "PE_TTM", StringComparison.OrdinalIgnoreCase));
 
-    private static IReadOnlyCollection<string> BuildMissingDataWarnings(
+    /// <summary>
+    /// BUG-165: one Persian line per symbol naming every metric it has no value for («P/E، P/S و EPS برای شاراک در
+    /// دسترس نیست.»); the web notes and the Telegram reply show these lines as they are.
+    /// </summary>
+    internal static IReadOnlyCollection<string> BuildMissingDataWarnings(
         IReadOnlyCollection<ScannerTableRow> rows,
         IReadOnlyCollection<string> metricCodes)
     {
-        var warnings = new List<string>();
-        foreach (var metricCode in metricCodes.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            warnings.AddRange(rows
-                .Where(row =>
-                    row.Cells.TryGetValue(metricCode, out var cell) &&
-                    (cell.Value is null || cell.FreshnessStatus == CellFreshnessStatus.Missing))
-                .Select(row => $"{metricCode} is missing for symbol '{row.SymbolCode}'."));
-        }
+        var codes = metricCodes.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return rows
+            .Select(row => (row.SymbolCode, Missing: codes
+                .Where(code => row.Cells.TryGetValue(code, out var cell) &&
+                               (cell.Value is null || cell.FreshnessStatus == CellFreshnessStatus.Missing))
+                .Select(ShortMetricNameFa)
+                .Distinct(StringComparer.Ordinal)
+                .ToList()))
+            .Where(item => item.Missing.Count > 0)
+            .Select(item => $"{PersianList(item.Missing)} برای {item.SymbolCode} در دسترس نیست.")
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
 
-        return warnings
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+    /// <summary>BUG-165: «P/E»، «P/E و P/S»، «P/E، P/S و EPS».</summary>
+    internal static string PersianList(IReadOnlyList<string> items) => items.Count switch
+    {
+        0 => string.Empty,
+        1 => items[0],
+        _ => string.Join("، ", items.Take(items.Count - 1)) + " و " + items[^1]
+    };
+
+    private static string ShortMetricNameFa(string metricCode) => metricCode.ToUpperInvariant() switch
+    {
+        "PE_TTM" => "P/E",
+        "PS_TTM" => "P/S",
+        "EPS" or "TTM_EPS" => "EPS",
+        _ => FormatPersianMetricDisplayName(metricCode)
+    };
+
+    /// <summary>
+    /// BUG-165 (OQ-583): P/E and P/S of the symbol from the stored valuation gauges when the derived metrics have no
+    /// value for them (the derived metrics hold no P/E rows in production; same source as the scanner, BUG-162).
+    /// </summary>
+    private async Task<List<DerivedMetricRow>> WithGaugeRatiosAsync(
+        List<DerivedMetricRow> derivedRows,
+        IReadOnlyCollection<string> metricCodes,
+        IReadOnlyList<NormalizedCompanyRow> companyRows,
+        CancellationToken cancellationToken)
+    {
+        var gaugeRows = await ValuationGaugeRatioRows.ReadAsync(
+            dbContext, valuationGauges, metricCodes, companyRows, timeProvider.GetUtcNow(), cancellationToken);
+        if (gaugeRows is null || gaugeRows.Count == 0)
+            return derivedRows;
+        var present = derivedRows
+            .Where(row => row.Value is not null)
+            .Select(row => (row.ExternalCompanyId.ToUpperInvariant(), row.MetricCode.ToUpperInvariant()))
+            .ToHashSet();
+        return derivedRows
+            .Concat(gaugeRows.Where(row => !present.Contains((row.ExternalCompanyId.ToUpperInvariant(), row.MetricCode.ToUpperInvariant()))))
             .ToList();
     }
 

@@ -181,7 +181,8 @@ public static class AiFacadeHttpMapper
                 table.ExecutionFacts.EvaluatedSymbolCount,
                 table.ExecutionFacts.ExcludedByReason),
             table.MissingDataWarnings.Concat(
-                table.UnresolvedSymbols.Select(s => $"Symbol '{s}' could not be resolved.")).ToList());
+                // BUG-165: Persian, as shown on the web and in Telegram.
+                table.UnresolvedSymbols.Select(s => $"نماد «{s}» پیدا نشد.")).ToList());
     }
 
     internal static bool ShouldSuppressSymbolLookupConfidence(SymbolLookupTableResult? table) =>

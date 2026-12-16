@@ -28,8 +28,16 @@ public static class MarketScreenPhrasing
         "آخرین قیمت", "بیشترین قیمت", "کمترین قیمت", "دامنه نوسان", "نوسان روزانه", "rsi", "volume", "traded value",
         "moving average", "day high", "day low",
         // 2026-12-16 live eval: phrasings that missed the rule.
-        "گپ", "ریزش", "روز منفی", "روز مثبت", "مثبت بسته", "منفی بسته", "درصد تغییر", "انحراف معیار"
+        "گپ", "ریزش", "روز منفی", "روز مثبت", "مثبت بسته", "منفی بسته", "درصد تغییر", "انحراف معیار",
+        // BUG-167: «بعد رشد شارپ، اصلاح قیمتی کرده و rsi الان در اشباع فروش».
+        "اصلاح", "پولبک", "رشد شارپ", "رشد تند", "اشباع فروش", "اشباع خرید"
     ];
+
+    /// <summary>
+    /// BUG-167: technical phrases that contain an excluded word («فروش», «خرید») but are not about sales or buying; they
+    /// are left out before the exclusion check.
+    /// </summary>
+    private static readonly string[] TechnicalPhrases = ["اشباع فروش", "اشباع خرید"];
 
     /// <summary>Questions other answers own: options, fund portfolios and holders, monthly sales.</summary>
     public static IReadOnlyList<string> ExcludedTerms { get; } =
@@ -47,7 +55,9 @@ public static class MarketScreenPhrasing
     public static bool Matches(string? message)
     {
         var text = QueryNormalization.Normalize(message);
-        if (text.Length == 0 || ContainsAny(text, ExcludedTerms))
+        var withoutTechnical = TechnicalPhrases.Aggregate(text,
+            (current, phrase) => current.Replace(QueryNormalization.Normalize(phrase), " ", StringComparison.OrdinalIgnoreCase));
+        if (text.Length == 0 || ContainsAny(withoutTechnical, ExcludedTerms))
             return false;
         return ContainsAny(text, ListWords) && ContainsAny(text, MarketTerms) || IsBareConditionList(text);
     }

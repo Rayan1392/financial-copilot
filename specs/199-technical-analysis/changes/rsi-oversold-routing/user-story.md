@@ -35,14 +35,14 @@ Owner report 2026-12-16 (prod data 1405/09/25); causes and the read-only check t
 
 ## Acceptance Criteria
 
-- [ ] AC-1 «Rsi اشباع فروش», «RSI هفتگی اشباع خرید» and «اشباع فروش» match the technical screen with RSI < 30 / > 70 on the stated timeframe; billing unchanged (2 credits, empty free).
-- [ ] AC-2 «نمادهایی که بعد رشد شارپ ، اصلاح قیمتی کرده و rsi الان در اشباع فروش هست» does not match the F199 rules and is routed to `stock_screening` with expressions on.
-- [ ] AC-3 With the switch `ChatScreener:ExpressionsEnabled` off, the AC-2 message gets the technical screen's not-understood reply naming the unread part, not an RSI-only list.
-- [ ] AC-4 The parser prompt states the fixed reading; for the AC-2 message the expected expression is `max(close,20) > 1.3*min(close,40)[20] and close < 0.85*max(close,20) and ta.rsi14 < 30` (adjusted basis), recorded in the eval set.
-- [ ] AC-5 The answer to AC-2 lists the reading in plain Persian (rise ≥ ۳۰٪, now ≥ ۱۵٪ below the 20-day high, RSI below ۳۰).
-- [ ] AC-6 An empty technical list with an RSI-below condition shows «پایین‌ترین RSI روزانهٔ این روز: X با Y» on web and Telegram; no extra credit.
-- [ ] AC-7 «rsi» / «macd» alone or with «اشباع» never produce `entity_not_found`; existing phrasings («RSI زیر ۳۰», «سهم‌های بالای میانگین ۲۰۰ روزه», «RSI فولاد» if it already routes) are unchanged.
-- [ ] AC-8 Both owner messages are in `tests/fixtures/chat-screener-eval/questions.json`.
+- [x] AC-1 «Rsi اشباع فروش», «RSI هفتگی اشباع خرید» and «اشباع فروش» match the technical screen with RSI < 30 / > 70 on the stated timeframe; billing unchanged (2 credits, empty free).
+- [x] AC-2 «نمادهایی که بعد رشد شارپ ، اصلاح قیمتی کرده و rsi الان در اشباع فروش هست» does not match the F199 rules and is routed to `stock_screening` with expressions on.
+- [x] AC-3 With the switch `ChatScreener:ExpressionsEnabled` off, the AC-2 message gets the technical screen's not-understood reply naming the unread part, not an RSI-only list.
+- [~] AC-4 (prompt and eval gold done; live parse checked after release) The parser prompt states the fixed reading; for the AC-2 message the expected expression is `max(close,20) > 1.3*min(close,40)[20] and close < 0.85*max(close,20) and ta.rsi14 < 30` (adjusted basis), recorded in the eval set.
+- [x] AC-5 The answer to AC-2 lists the reading in plain Persian (rise ≥ ۳۰٪, now ≥ ۱۵٪ below the 20-day high, RSI below ۳۰).
+- [x] AC-6 An empty technical list with an RSI-below condition shows «پایین‌ترین RSI روزانه در این روز: X با Y» on web and Telegram; no extra credit.
+- [x] AC-7 «rsi» / «macd» alone or with «اشباع» never produce `entity_not_found`; existing phrasings («RSI زیر ۳۰», «سهم‌های بالای میانگین ۲۰۰ روزه», «RSI فولاد» if it already routes) are unchanged.
+- [x] AC-8 Both owner messages are in `tests/fixtures/chat-screener-eval/questions.json`.
 
 ## Assumptions
 

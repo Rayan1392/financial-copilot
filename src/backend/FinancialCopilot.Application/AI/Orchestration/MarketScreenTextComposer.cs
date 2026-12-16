@@ -24,7 +24,12 @@ public static class MarketScreenTextComposer
 
         text.AppendLine("برداشت من از پرسش:");
         foreach (var condition in expressions)
+        {
             text.Append("• عبارت بازار: `").Append(condition.Expression).AppendLine("`");
+            // BUG-167: a fixed reading of vague words is stated in plain Persian, so the user sees its numbers.
+            foreach (var reading in MarketExpressionReadings.FoundIn(condition.Expression))
+                text.Append("• ").AppendLine(reading.LineFa);
+        }
         foreach (var line in FundamentalConditionText.Lines(plan))
             text.Append("• ").AppendLine(line);
         var first = expressions.First();

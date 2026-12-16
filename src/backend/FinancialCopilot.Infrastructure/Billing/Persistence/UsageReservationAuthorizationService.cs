@@ -229,11 +229,50 @@ public sealed class UsageReservationAuthorizationService(
         await reservationLock.WaitAsync(cancellationToken);
         try
         {
+            // BUG-163: another request of this account (another app instance, or settlement, which takes no lock here)
+            // may have moved the wallet since this request last saved it. One retry on a fresh read; only a real
+            // shortfall is reported as insufficient credit.
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return await RaiseReservedCapacityAsync(account, reservationIdempotencyKey, requiredCredits, cancellationToken);
+                }
+                catch (WalletRevisionConflictException) when (attempt < MaximumUpgradeAttempts)
+                {
+                }
+                catch (WalletRevisionConflictException)
+                {
+                    throw new InvalidOperationException(
+                        "The wallet kept changing while the reservation hold was raised; the request can be retried.");
+                }
+            }
+        }
+        finally
+        {
+            reservationLock.Release();
+        }
+    }
+
+    private const int MaximumUpgradeAttempts = 3;
+
+    private sealed class WalletRevisionConflictException : Exception;
+
+    private async Task<UsageReservation> RaiseReservedCapacityAsync(
+        CustomerAccount account,
+        string reservationIdempotencyKey,
+        decimal requiredCredits,
+        CancellationToken cancellationToken)
+    {
+        {
             var normalizedKey = reservationIdempotencyKey.Trim();
             var reservationRow = await dbContext.UsageReservations.SingleOrDefaultAsync(
                 row => row.IdempotencyKey == normalizedKey,
                 cancellationToken) ??
                 throw new KeyNotFoundException("Usage reservation is not configured.");
+            // BUG-163: a tracking query returns the copy this scoped DbContext already holds (from an earlier raise in
+            // the same request) without the newer values; read the row as it is now.
+            await ReloadIfStaleAsync(reservationRow, cancellationToken);
             var reservation = MapReservation(reservationRow);
 
             if (reservation.CustomerAccountId != account.Id)
@@ -249,6 +288,7 @@ public sealed class UsageReservationAuthorizationService(
                 row => row.CustomerAccountId == account.Id,
                 cancellationToken) ??
                 throw new KeyNotFoundException("Wallet projection is not configured.");
+            await ReloadIfStaleAsync(walletRow, cancellationToken);
             var wallet = MapWallet(walletRow);
             var increase = requiredCredits - reservation.ReservedCredits;
             var now = timeProvider.GetUtcNow();
@@ -303,15 +343,20 @@ public sealed class UsageReservationAuthorizationService(
                     latest.ReservedCredits >= requiredCredits)
                     return MapReservation(latest);
 
-                throw new InsufficientCreditException();
+                // The wallet moved under us; that says nothing about the balance. The caller reads it again.
+                throw new WalletRevisionConflictException();
             }
 
             return MapReservation(reservationRow);
         }
-        finally
-        {
-            reservationLock.Release();
-        }
+    }
+
+    private async Task ReloadIfStaleAsync<TRow>(TRow row, CancellationToken cancellationToken)
+        where TRow : class
+    {
+        var entry = dbContext.Entry(row);
+        if (entry.State == EntityState.Unchanged)
+            await entry.ReloadAsync(cancellationToken);
     }
 
     public async Task<int> ExpireAbandonedAsync(

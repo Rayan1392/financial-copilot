@@ -400,6 +400,68 @@ public sealed class UsageBasedCreditBillingPostgreSqlTests(PostgreSqlIntegration
         Assert.Empty(await verify.UsageLedgerEntries.AsNoTracking().ToListAsync());
     }
 
+    /// <summary>
+    /// BUG-163: one request raises its hold twice (a filter answer: 1 → 2 → 3 credits). Between the two raises another
+    /// request of the same account changes the wallet. The second raise must read the wallet afresh, not the copy its
+    /// DbContext tracked from the first raise, and must not report a full balance as «اعتبار کافی نیست».
+    /// </summary>
+    [SkippableFact]
+    public async Task ReservationUpgrade_AfterAnotherRequestChangedTheWallet_StillRaisesTheHold()
+    {
+        await using var database = await fixture.CreateBillingDatabaseAsync("bug162_billing");
+        var accountId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        const string key = "bug162-first-turn:reservation";
+        const string otherKey = "bug162-second-turn:reservation";
+        await using (var seed = database.CreateBillingContext())
+        {
+            seed.CustomerAccounts.Add(new CustomerAccountRow
+            {
+                Id = accountId,
+                TenantId = tenantId,
+                AccountType = CustomerAccountType.Individual.ToString(),
+                BillingMode = BillingMode.Prepaid.ToString()
+            });
+            seed.WalletProjections.Add(new WalletProjectionRow
+            {
+                CustomerAccountId = accountId,
+                Balance = 872m,
+                ReservedAmount = 2m,
+                UpdatedAt = now,
+                Revision = 1
+            });
+            foreach (var reservationKey in new[] { key, otherKey })
+                seed.UsageReservations.Add(new UsageReservationRow
+                {
+                    Id = Guid.NewGuid(), CustomerAccountId = accountId, IdempotencyKey = reservationKey,
+                    OperationCode = "AiQuery.Scanner", ReservedCredits = 1m, CreatedAt = now,
+                    ExpiresAt = now.AddMinutes(5), Status = UsageReservationStatus.Reserved.ToString()
+                });
+            await seed.SaveChangesAsync();
+        }
+
+        var account = new CustomerAccount(accountId, tenantId, CustomerAccountType.Individual, BillingMode.Prepaid);
+        await using var firstTurn = database.CreateBillingContext();
+        var firstService = new UsageReservationAuthorizationService(firstTurn, new CreditLinePolicyService(), TimeProvider.System);
+        Assert.Equal(2m, (await firstService.EnsureReservedCapacityAsync(account, key, 2m, CancellationToken.None)).ReservedCredits);
+
+        await using (var secondTurn = database.CreateBillingContext())
+        {
+            var other = new UsageReservationAuthorizationService(secondTurn, new CreditLinePolicyService(), TimeProvider.System);
+            await other.EnsureReservedCapacityAsync(account, otherKey, 2m, CancellationToken.None);
+        }
+
+        var raised = await firstService.EnsureReservedCapacityAsync(account, key, 3m, CancellationToken.None);
+
+        Assert.Equal(3m, raised.ReservedCredits);
+        await using var verify = database.CreateBillingContext();
+        var wallet = await verify.WalletProjections.AsNoTracking().SingleAsync(row => row.CustomerAccountId == accountId);
+        Assert.Equal(872m, wallet.Balance);
+        Assert.Equal(5m, wallet.ReservedAmount);
+        Assert.Equal(4, wallet.Revision);
+    }
+
     [SkippableFact]
     public async Task FailedAnswer_ReleasesReservationWithoutChargingTheWallet()
     {

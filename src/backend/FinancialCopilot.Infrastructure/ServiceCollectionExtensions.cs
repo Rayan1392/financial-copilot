@@ -2471,7 +2471,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRadarEvaluationProcessor, RadarEvaluationProcessor>();
         // Feature 199 phase 1 G1: technical ready filters are listed only while TechnicalAnalysis:ScreenerEnabled is on.
         services.AddSingleton<IProfessionalFilterCatalog>(provider => new GovernedProfessionalFilterCatalog(
-            provider.GetRequiredService<IConfiguration>().GetValue<bool>("TechnicalAnalysis:ScreenerEnabled")));
+            provider.GetRequiredService<IConfiguration>().GetValue<bool>("TechnicalAnalysis:ScreenerEnabled"),
+            provider.GetRequiredService<ChatScreenerOptions>().ExpressionsEnabled));
         services.AddScoped<ISavedFilterRepository, SavedFilterRepository>();
         services.AddScoped<IProfessionalScannerEntitlementPolicy, ProfessionalScannerEntitlementPolicy>();
         services.AddScoped<IProfessionalScannerUseCases, ProfessionalScannerUseCases>();

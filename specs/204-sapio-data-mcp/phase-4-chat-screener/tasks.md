@@ -32,7 +32,14 @@ Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the 
 - [x] 7. `stock_screening` aliases/examples; order after F199 fixed rules; routing regression (AC-6).
 - [x] 8. Interpretation line + expression chip (web/PWA) and Telegram text; explain values per row; exclusion line (AC-9).
 - [x] 9. Credits: expression run 2, with fundamentals 3, clarification 0 (AC-7); billing tests.
-- [ ] 10. Ready filters (OQ-553) in the 094 catalog as chips. (Separate PR: needs a market-expression execution kind in the 094 runner.)
+- [x] 10. Ready filters (OQ-553) in the 094 catalog as chips. Execution kind `MarketExpression`
+  (`MarketExpressionReadyFilters`, version 1.0.0; listed only while `ChatScreener:ExpressionsEnabled` is on), run by
+  `ProfessionalScannerUseCases` through the scanner's expression conditions on the range's end date; rows keep the
+  values behind each match and "Not judged" counts go to the dataset messages. Codes: MX_SUSPICIOUS_VOLUME,
+  MX_TWO_GREEN_DAYS_HIGH_VALUE, MX_20D_HIGH_BREAKOUT, MX_RSI_BACK_ABOVE_30, MX_ABOVE_AVG_CLOSE_200. Deviation: the
+  suspicious-volume chip is titled «حجم بیش از دو برابر میانگین ۲۰ روز», because «حجم مشکوک»/«حجم غیرعادی» are already
+  aliases of the 094 insight filter VOLUME_ANOMALY and the catalog must not turn them ambiguous. Tests:
+  `ChatScreener204Phase4ReadyFilterTests`.
 
 ### Slice C — evaluation and docs (PR 3)
 

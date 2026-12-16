@@ -1,6 +1,6 @@
-# Design proposal: RSI oversold questions in chat (BUG-167, provisional number)
+# Design proposal: RSI oversold questions in chat (BUG-167)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-16 (card, 21:30 UTC; default reading 30% / 15%)
 
 ## Feature Folder   `199-technical-analysis/changes/rsi-oversold-routing`
 ## Layers / Area    backend · AI, Scanner
@@ -49,7 +49,7 @@ Status: Proposed — not approved (Gate A pending)
 - **F5 indicator names are never symbols.** Symbol resolution treats RSI/MACD/MFI/ATR/«اشباع» as technical words: a
   message with one of them and no real symbol is not answered with «نماد … را پیدا نکردم».
 
-## Open questions (provisional, to become OQ-592+)
+## Open questions (OQ-592..594, answered at Gate A)
 
 - OQ-A default reading of «رشد شارپ … اصلاح»: rise ≥ 30% (low of days 21–60 back → high of last 20 days) and close
   now ≥ 15% below that high. Recommended as written; alternatives: 20%/10%.

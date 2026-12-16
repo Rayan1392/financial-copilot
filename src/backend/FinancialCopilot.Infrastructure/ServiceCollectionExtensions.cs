@@ -982,6 +982,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEligibleSymbolResolver, FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.NoavaranEligibleSymbolResolver>();
         services.AddScoped<ISymbolSnapshotUseCase, SymbolSnapshotUseCase>();
         services.AddScoped<IConversationalCapabilityExecutor, SymbolSnapshotCapabilityExecutor>();
+        // Feature 212: each column is read in its own scope, so the two or three columns run in parallel.
+        services.AddScoped<SymbolComparisonColumnReader>();
+        services.AddScoped<ISymbolComparisonColumnReader, FinancialCopilot.Infrastructure.AI.OrchestrationV2.ScopedSymbolComparisonColumnReader>();
+        services.AddScoped<IConversationalCapabilityExecutor, SymbolComparisonCapabilityExecutor>();
         // Feature 183: the one list of askable questions; web, phone, Telegram and the help reply read it.
         services.AddSingleton<IAskableQuestionCatalog>(provider => new AskableQuestionCatalog(
             provider.GetRequiredService<IConversationalCapabilityRegistry>(),
@@ -1812,6 +1816,7 @@ public static class ServiceCollectionExtensions
         // The first eight providers are the former if/else chain (same order); the last two are new (Answered only).
         services.AddSingleton<RelatedFollowUpActionFactory>();
         services.AddScoped<IFollowUpSuggestionProvider, SymbolSnapshotFollowUpProvider>();
+        services.AddScoped<IFollowUpSuggestionProvider, SymbolComparisonFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, AssistantHelpFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, ProductRevenueMixFollowUpProvider>();
         services.AddScoped<IFollowUpSuggestionProvider, MonthlySalesProductFollowUpProvider>();

@@ -19,7 +19,8 @@ public sealed record FollowUpSuggestionContext(
     FinancialStatementTableResult? FinancialStatementTable = null,
     FinancialStatementAnalysisResponse? FinancialStatementAnalysis = null,
     IndustryRelativeValuationReadModel? IndustryComparison = null,
-    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrend = null)
+    FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult? ProductionSalesTrend = null,
+    SymbolComparisonCard? SymbolComparison = null)
 {
     public bool IsAnsweredOrPartial => Outcome is DialogueOutcome.Answered or DialogueOutcome.PartialAnswer;
 }
@@ -76,6 +77,12 @@ public sealed class FollowUpSuggestionPipeline(
     /// plus the technical overview and the product mix, so its own cap is 12.
     /// </summary>
     public const int MaximumSymbolSnapshotActions = 12;
+
+    /// <summary>
+    /// Feature 212: a comparison offers each symbol's card and its technical overview (6); the more-than-three reply
+    /// offers the first three plus each symbol's card (up to 7).
+    /// </summary>
+    public const int MaximumSymbolComparisonActions = 1 + SymbolComparisonCapability.MaxListedSymbols;
 
     private readonly IReadOnlyList<IFollowUpSuggestionProvider> _providers = providers.OrderBy(provider => provider.Order).ToArray();
 

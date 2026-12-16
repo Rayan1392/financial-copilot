@@ -11,6 +11,9 @@ public sealed class SymbolSnapshotOptions
     public bool Enabled { get; set; }
     public int SectionTimeoutMilliseconds { get; set; } = 2000;
     public int TurnBudgetMilliseconds { get; set; } = 4000;
+
+    /// <summary>Feature 212: two or three bare tickers get the comparison card. Needs <see cref="Enabled"/> too.</summary>
+    public bool ComparisonEnabled { get; set; } = true;
 }
 
 public static class SymbolSnapshotCapability
@@ -65,11 +68,16 @@ public sealed record SymbolSnapshotMonthlySales(
     decimal? MonthOverMonthPercent = null,
     decimal? YearOverYearPercent = null);
 
+/// <param name="ItemId">
+/// Feature 212: the statement item (143 net profit, 160 EPS, …), so the comparison card can pick rows by meaning.
+/// Null on rows stored before it.
+/// </param>
 public sealed record SymbolSnapshotQuarterlyRow(
     string LabelFa,
     string UnitLabelFa,
     decimal? Value,
-    decimal? YearOverYearPercent);
+    decimal? YearOverYearPercent,
+    int? ItemId = null);
 
 public sealed record SymbolSnapshotQuarterlyReport(
     SymbolSnapshotSectionStatus Status,

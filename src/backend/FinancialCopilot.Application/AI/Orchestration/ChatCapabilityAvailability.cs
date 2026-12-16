@@ -161,6 +161,8 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
         CapabilityExecutionRoutes.ComprehensiveAnalysis,
         CapabilityExecutionRoutes.Scanner,
         CapabilityExecutionRoutes.SymbolSnapshot,
+        // Feature 212: the comparison reads what the symbol-only card reads.
+        CapabilityExecutionRoutes.SymbolComparison,
         CapabilityExecutionRoutes.AssistantHelp
     };
 
@@ -372,6 +374,10 @@ public sealed class ChatCapabilityAvailability(FinancialDataChatProvider provide
 
         if (executionRoute == CapabilityExecutionRoutes.GreenValuationRanking)
             return greenValuationRankingEnabled ? ChatCapabilityAvailabilityOutcome.Available : GreenValuationRankingUnavailable;
+
+        // Feature 212: the comparison reads what the symbol-only card reads, so it is available exactly when the card is.
+        if (executionRoute == CapabilityExecutionRoutes.SymbolComparison)
+            return Evaluate(CapabilityExecutionRoutes.SymbolSnapshot);
 
         // Feature 187: the category list reads the stored classifications and quotes, whatever the chat provider; behind
         // FundCategories:ChatEnabled.

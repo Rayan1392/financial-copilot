@@ -127,6 +127,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 SemanticComprehensiveAnalysisPayload combined => ComprehensiveAnalysisToolResult.Success(combined.Analysis, AnalysesUrl).AgentSummary,
                 IndustryRelativeValuationPayload relative => relative.PresentationText,
                 SymbolSnapshotResult snapshot => SymbolSnapshotTextComposer.Compose(snapshot),
+                SymbolComparisonCard comparison => SymbolComparisonTextComposer.Compose(comparison),
                 _ => null
             };
             state.ScannerResult = scannerPayload is null ? null : ScannerToolResult.Success(scannerPayload.Plan, scannerPayload.Table, scannerPayload.Table.ExecutionFacts.FromCache);
@@ -174,7 +175,8 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                     semantic.Execution.Payload as FinancialStatementTableResult,
                     semantic.Execution.Payload as FinancialStatementAnalysisResponse,
                     (semantic.Execution.Payload as IndustryRelativeValuationPayload)?.ReadModel,
-                    semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult), cancellationToken);
+                    semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendResult,
+                    semantic.Execution.Payload as SymbolComparisonCard), cancellationToken);
             var persisted = await persistenceFunction.PersistAsync(
                 conversationId, request, SemanticIntent(semanticFrame.CapabilityCode), clarification,
                 semanticClarificationMessage, semanticText, scannerPayload?.Plan, scannerPayload?.Table,
@@ -201,6 +203,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 greenValueBuyersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard,
                 fundCategoryListCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard,
                 greenValuationRankingCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard,
+                symbolComparisonCard: semantic.Execution.Payload as FinancialCopilot.Application.AI.Orchestration.SymbolComparisonCard,
                 imeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard,
                 imeProductPriceCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard,
                 technicalOverviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard,
@@ -234,6 +237,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 GreenValueBuyersCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard,
                 FundCategoryListCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard,
                 GreenValuationRankingCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard,
+                SymbolComparisonCard: semantic.Execution.Payload as FinancialCopilot.Application.AI.Orchestration.SymbolComparisonCard,
                 ImeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard,
                 ImeProductPriceCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard,
                 TechnicalOverviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard,
@@ -568,6 +572,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
         "monthly_activity_trend" => DetectedIntent.MonthlyActivityTrend,
         "product_revenue_mix" => DetectedIntent.ProductRevenueMix,
         SymbolSnapshotCapability.Code => DetectedIntent.SymbolSnapshot,
+        SymbolComparisonCapability.Code => DetectedIntent.SymbolComparison,
         ProductionSalesTrendCapability.Code => DetectedIntent.ProductionSalesTrend,
         FundPortfolioCapability.Code => DetectedIntent.FundPortfolio,
         FundHoldersCapability.Code => DetectedIntent.FundHolders,

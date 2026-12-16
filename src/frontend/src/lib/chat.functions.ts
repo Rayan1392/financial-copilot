@@ -37,6 +37,7 @@ import type { ShareholderHoldingsCard } from "@/lib/chat/shareholder-holdings";
 import type { GreenValueBuyersCard } from "@/lib/chat/green-value-buyers";
 import type { FundCategoryListCard } from "@/lib/chat/fund-category-list";
 import type { GreenValuationRankingCard } from "@/lib/chat/green-valuation-ranking";
+import type { SymbolComparisonCard } from "@/lib/chat/symbol-comparison";
 import type { ImeMonthlyPreviewRow, ImeSalesPreviewCard } from "@/lib/chat/ime-sales-preview";
 import type { ImeProductPriceCard } from "@/lib/chat/ime-product-price";
 import type { TechnicalGauge, TechnicalOverviewCard } from "@/lib/chat/technical-overview";
@@ -118,6 +119,8 @@ export interface AssistantChatBlock {
   fundCategoryList?: FundCategoryListCard | null;
   /** Feature 190: today's all-green shares in an order («سه سهم سه‌سبز اول»). */
   greenValuationRanking?: GreenValuationRankingCard | null;
+  /** Feature 212: two or three symbols side by side; null on an unknown shape. */
+  symbolComparison?: SymbolComparisonCard | null;
   /** Feature 205 Slice C: a company's month on the commodity exchange; null on an unknown shape. */
   imeSalesPreview?: ImeSalesPreviewCard | null;
   /** Feature 208 Slice B: a product price trend or product list on the commodity exchange; null on an unknown shape. */
@@ -340,6 +343,8 @@ export interface SymbolSnapshotResult {
       unitLabelFa: string;
       value?: number | null;
       yearOverYearPercent?: number | null;
+      /** Feature 212: the statement item (143 net profit, 160 EPS); absent on older answers. */
+      itemId?: number | null;
     }> | null;
   };
   /** Change «symbol-card-enrich»: the three daily technical gauges; absent on older answers or when unavailable. */
@@ -592,6 +597,8 @@ export interface AssistantContentResponse {
   fundCategoryListCard?: unknown;
   /** Feature 190: parsed by `parseGreenValuationRankingCard`; an unknown shape shows the text answer. */
   greenValuationRankingCard?: unknown;
+  /** Feature 212: parsed by `parseSymbolComparisonCard`; an unknown shape shows the text answer. */
+  symbolComparisonCard?: unknown;
   /** Feature 205 Slice C: parsed by `parseImeSalesPreviewCard`; an unknown shape shows the text answer. */
   imeSalesPreviewCard?: unknown;
   /** Feature 208 Slice B: parsed by `parseImeProductPriceCard`; an unknown shape shows the text answer. */

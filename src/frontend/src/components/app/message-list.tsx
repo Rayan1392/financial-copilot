@@ -70,6 +70,7 @@ import { MajorShareholdersCard } from "@/components/app/major-shareholders-card"
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
 import { GreenValueBuyersCard } from "@/components/app/green-value-buyers-card";
 import { GreenValuationRankingCard } from "@/components/app/green-valuation-ranking-card";
+import { SymbolComparisonCard } from "@/components/app/symbol-comparison-card";
 import {
   ImeMonthlyPreviewLine,
   ImeSalesPreviewCard,
@@ -395,6 +396,9 @@ function AssistantBlock({
   const greenValueImage = greenValueBuyers ? greenValueBuyersPicture(greenValueBuyers) : undefined;
   // Feature 190: the all-green ranking replaces its text on screen; the picture shows the page without buttons.
   const greenRanking = block.greenValuationRanking ?? null;
+  // Feature 212: two or three symbols side by side; the more-than-three reply has no columns and shows its text.
+  const symbolComparison =
+    block.symbolComparison && block.symbolComparison.columns.length >= 2 ? block.symbolComparison : null;
   const greenRankingImage = greenRanking ? greenValuationRankingPicture(greenRanking) : undefined;
   // Feature 205 Slice C: the commodity-exchange card replaces its text on screen; the shared text stays the answer.
   const imeSalesPreview = block.imeSalesPreview ?? null;
@@ -469,6 +473,7 @@ function AssistantBlock({
     !shareholderHoldings &&
     !greenValueBuyers &&
     !greenRanking &&
+    !symbolComparison &&
     !imeSalesPreview &&
     !imeProductPrice &&
     !technicalOverview &&
@@ -563,6 +568,7 @@ function AssistantBlock({
           shareholderHoldings ||
           greenValueBuyers ||
           greenRanking ||
+          symbolComparison ||
           imeSalesPreview ||
           imeProductPrice ||
           technicalOverview ||
@@ -628,6 +634,7 @@ function AssistantBlock({
                 }
               />
             )}
+            {symbolComparison && <SymbolComparisonCard data={symbolComparison} />}
             {greenRanking && (
               <GreenValuationRankingCard
                 data={greenRanking}

@@ -805,6 +805,8 @@ public sealed class TelegramAssistantResponseRenderer(
             .Where(action => action.Kind != SuggestedActionKind.OpenQuestionCatalog)
             .Take(response.SymbolSnapshotResult is not null
                 ? FollowUpSuggestionPipeline.MaximumSymbolSnapshotActions
+                : response.SymbolComparisonCard is not null
+                ? FollowUpSuggestionPipeline.MaximumSymbolComparisonActions
                 : FollowUpSuggestionPipeline.MaximumPresentedActionsWithImePrices)
             .ToArray();
         if (actions.Length == 0) return;

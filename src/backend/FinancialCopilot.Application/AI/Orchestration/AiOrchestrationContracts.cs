@@ -70,7 +70,9 @@ public enum DetectedIntent
     ImeProductPrice,
     TechnicalOverview,
     TechnicalScreen,
-    TechnicalRadar
+    TechnicalRadar,
+    // Feature 212: two or three bare tickers side by side (V2).
+    SymbolComparison
 }
 
 public sealed record IntentDetectionInput(
@@ -250,6 +252,8 @@ public sealed record AiQueryResponse(
     FinancialCopilot.Application.FinancialData.GreenValueBuyers.GreenValueBuyersCard? GreenValueBuyersCard = null,
     FinancialCopilot.Application.FinancialData.FundCatalog.FundCategoryListCard? FundCategoryListCard = null,
     FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard? GreenValuationRankingCard = null,
+    // Feature 212: the comparison card; null on every other turn and on old payloads.
+    SymbolComparisonCard? SymbolComparisonCard = null,
     // Feature 205 Slice C: the commodity exchange preview card; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard? ImeProductPriceCard = null,

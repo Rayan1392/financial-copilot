@@ -469,6 +469,7 @@ public sealed class AiFacadeBillingHook(
             ?? TechnicalScreenBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? MarketScreenBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? SymbolSnapshotBillingPolicy.FixedCredits(request.CompletionStatus)
+            ?? SymbolComparisonBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? FinancialCopilot.Application.AI.Orchestration.AnswerPictures.AnswerPictureBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenPagingPolicy.FixedCredits(request.CompletionStatus);
         string? fundFairUseNote = null;

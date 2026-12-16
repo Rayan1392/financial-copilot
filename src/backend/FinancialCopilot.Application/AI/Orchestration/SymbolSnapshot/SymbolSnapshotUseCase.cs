@@ -28,8 +28,8 @@ public sealed class SymbolSnapshotUseCase(
 
     private const int SalesItem = 15;
     private const int GrossProfitItem = 139;
-    private const int NetProfitItem = 143;
-    private const int EpsItem = 160;
+    public const int NetProfitItem = 143;
+    public const int EpsItem = 160;
     private const int NetInterestIncomeItem = 306;
     private const int NetFeeIncomeItem = 307;
     private const string BankingTemplate = "BankingIncomeStatement";
@@ -219,6 +219,7 @@ public sealed class SymbolSnapshotUseCase(
             row.LabelFa,
             row.Unit == "rial_per_share" ? "ریال" : "میلیون ریال",
             value,
-            yearOverYear is { State: QuarterlyComparisonState.Available } ? yearOverYear.RelativeChangePercent : null);
+            yearOverYear is { State: QuarterlyComparisonState.Available } ? yearOverYear.RelativeChangePercent : null,
+            row.SourceItemId);
     }
 }

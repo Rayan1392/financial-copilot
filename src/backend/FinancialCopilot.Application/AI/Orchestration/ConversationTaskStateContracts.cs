@@ -295,6 +295,7 @@ public sealed class ConversationDialogueGate(
         // c9103364: an explicit sales-report request is interpreted without the model, so its company mentions are
         // the interpreter's own (UserExplicit) spans rather than model-proposed ones.
         QueryInterpretation? salesReportInterpretation = null;
+        string? symbolComparisonRequest = null;
         var earlyInterpretation = (!greenValueBuyers || capabilityRegistry is null
                 ? null
                 : GreenValueBuyersIntentRules.BuildInterpretation(request.Message, greenValueBuyersCode!, capabilityRegistry.Version))
@@ -333,6 +334,10 @@ public sealed class ConversationDialogueGate(
                 ? salesReportInterpretation = interpreter.Interpret(request.Message, grounding)
                 : null)
             ?? await TryInterpretSymbolSnapshotAsync(request, scope, cancellationToken)
+            ?? ((symbolComparisonRequest = await TryMatchSymbolComparisonAsync(request, scope, cancellationToken)) is null ||
+                capabilityRegistry is null
+                ? null
+                : SymbolComparisonIntentRules.BuildInterpretation(request.Message, capabilityRegistry.Version))
             ?? await TryInterpretTechnicalAnalysisAsync(request, scope, cancellationToken);
         if (requiredTargets is not null &&
             (earlyInterpretation?.CapabilityCandidates.FirstOrDefault()?.CapabilityCode is not { } routedCode ||
@@ -561,6 +566,18 @@ public sealed class ConversationDialogueGate(
                 interpretation,
                 validatedFrameSlots,
                 timeProvider.GetUtcNow()).ToArray();
+        // Feature 212: the listed tickers travel in metricSet (the card has no single company slot).
+        if (symbolComparisonRequest is not null && capability == SymbolComparisonCapability.Code)
+            validatedFrameSlots = validatedFrameSlots
+                .Where(slot => slot.Type != QuerySlotType.MetricSet)
+                .Append(new ResolvedQuerySlot(
+                    QuerySlotType.MetricSet,
+                    symbolComparisonRequest,
+                    QueryValueProvenance.UserExplicit,
+                    1m,
+                    QuerySlotValidationState.Valid,
+                    capability))
+                .ToArray();
         // Standalone valuation gauges: the requested kinds travel in the task state, so a clarified symbol keeps them.
         if (gaugeRequest is not null && capability == ValuationGaugeCapability.Code)
             validatedFrameSlots = validatedFrameSlots
@@ -1366,6 +1383,38 @@ public sealed class ConversationDialogueGate(
             ConfidenceBand = InterpretationConfidenceBand.High,
             Evidence = [.. interpretation.Evidence, evidence]
         };
+    }
+
+    /// <summary>
+    /// Feature 212: a message that is only two to six eligible tickers (after an optional «نماد»/«سهم»), unless it
+    /// answers a pending question. Returns the metricSet value (tickers in typed order) or null. No model call.
+    /// </summary>
+    private async Task<string?> TryMatchSymbolComparisonAsync(
+        AiQueryRequest request,
+        ConversationTaskStateScope scope,
+        CancellationToken cancellationToken)
+    {
+        if (symbolSnapshotOptions is not { Enabled: true, ComparisonEnabled: true } || eligibleSymbolResolver is null ||
+            capabilityRegistry is null || request.Context?.InsightEventId is not null ||
+            capabilityRegistry.Find(SymbolComparisonCapability.Code) is not { Enabled: true } ||
+            capabilityAvailability?.Evaluate(CapabilityExecutionRoutes.SymbolComparison).IsAvailable == false)
+            return null;
+
+        if (SymbolComparisonIntentRules.Words(request.Message) is not { } words)
+            return null;
+
+        var symbols = await SymbolComparisonIntentRules.SplitAsync(
+            words,
+            (key, token) => eligibleSymbolResolver.ResolveAsync(key, token),
+            symbol => SymbolSnapshotIntentRules.CompactKey(symbol.Symbol),
+            cancellationToken);
+        if (symbols is not { Count: >= 2 })
+            return null;
+
+        var active = await stateService.GetActiveAsync(scope, cancellationToken);
+        return active?.PendingAction is not null
+            ? null
+            : SymbolComparisonIntentRules.SlotValue(symbols.Select(symbol => symbol.Symbol));
     }
 
     /// <summary>Feature 156: a message that is only an eligible ticker, unless it answers a pending question.</summary>

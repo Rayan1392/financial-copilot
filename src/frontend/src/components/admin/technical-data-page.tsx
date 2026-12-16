@@ -499,6 +499,8 @@ function AdjustmentComparisonSection({ comparison }: { comparison: AdjustmentCom
               <OpsHead>دسته / بازار</OpsHead>
               <OpsHead numeric>نماد (تغییر می‌کند)</OpsHead>
               <OpsHead numeric>از قیمت دیروز / تأییدشده / فقط سرویس / موقت</OpsHead>
+              <OpsHead numeric>افزایش قیمت مبنا</OpsHead>
+              <OpsHead numeric>افزایش قیمت مبنا</OpsHead>
               <OpsHead numeric>رویداد سرویس بدون پشتوانه</OpsHead>
               <OpsHead numeric>روز بدون قیمت دیروز</OpsHead>
             </TableRow>
@@ -518,6 +520,9 @@ function AdjustmentComparisonSection({ comparison }: { comparison: AdjustmentCom
                 <TableCell className={opsNumericCell}>
                   {faNumber(group.derivedBoundaries)} / {faNumber(group.confirmedBoundaries)} /{" "}
                   {faNumber(group.publishedBoundaries)} / {faNumber(group.provisionalBoundaries)}
+                </TableCell>
+                <TableCell className={opsNumericCell}>
+                  {faNumber(group.raisedBoundaries ?? 0)}
                 </TableCell>
                 <TableCell className={opsNumericCell}>
                   {faNumber(group.unsupportedPublished)}

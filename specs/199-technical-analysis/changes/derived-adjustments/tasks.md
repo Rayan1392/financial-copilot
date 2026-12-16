@@ -21,6 +21,10 @@ Status: **Gate B approved 2026-12-16 04:35 UTC (owner card «تأیید برنا
       Fixed line is held in the PR body until the owner turns the switch on (project rule: no line while off).
 - [ ] 7. Build and tests green outside `specs/test-baseline.md`; PR; merge into develop.
 
+- [x] 8. Dry-run fixes from the first prod report (2026-12-16, PR after 211): confirmed small dividends kept, placeholder
+      base prices ignored, raised base prices applied (OQ-558, recommended; reverted if the owner says no). Tests in
+      `DerivedAdjustments199Tests` (16).
+
 ## After release (owner, with me reading results)
 
 1. «ساخت گزارش پوشش» → I read the new section and list the changes for the owner.

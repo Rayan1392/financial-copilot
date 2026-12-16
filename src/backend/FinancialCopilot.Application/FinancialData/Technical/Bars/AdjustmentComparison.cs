@@ -91,6 +91,7 @@ public sealed record AdjustmentComparisonGroup(
     int ConfirmedBoundaries,
     int PublishedBoundaries,
     int ProvisionalBoundaries,
+    int RaisedBoundaries,
     int UnsupportedPublished,
     long Bars,
     long BarsWithoutYesterday);
@@ -120,7 +121,7 @@ public sealed class AdjustmentComparisonBuilder
 
     private sealed class Totals
     {
-        public int Instruments, Changed, Derived, Confirmed, Published, Provisional, Unsupported;
+        public int Instruments, Changed, Derived, Confirmed, Published, Provisional, Raised, Unsupported;
         public long Bars, WithoutYesterday;
     }
 
@@ -139,6 +140,8 @@ public sealed class AdjustmentComparisonBuilder
         totals.Unsupported += comparison.Unsupported.Count;
         foreach (var boundary in comparison.BaseGapBoundaries)
         {
+            if (boundary.Factor > 1)
+                totals.Raised++;
             switch (boundary.Source)
             {
                 case nameof(AdjustmentBoundarySource.Derived): totals.Derived++; break;
@@ -168,7 +171,7 @@ public sealed class AdjustmentComparisonBuilder
                 .ThenBy(item => item.Key.Market, StringComparer.Ordinal)
                 .Select(item => new AdjustmentComparisonGroup(
                     item.Key.Class, item.Key.Market, item.Value.Instruments, item.Value.Changed, item.Value.Derived,
-                    item.Value.Confirmed, item.Value.Published, item.Value.Provisional, item.Value.Unsupported,
+                    item.Value.Confirmed, item.Value.Published, item.Value.Provisional, item.Value.Raised, item.Value.Unsupported,
                     item.Value.Bars, item.Value.WithoutYesterday))
                 .ToArray(),
             _instruments

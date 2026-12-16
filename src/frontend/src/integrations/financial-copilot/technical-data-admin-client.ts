@@ -62,6 +62,36 @@ export type InstrumentCoverage = {
   weeklyMissingVotes: string[];
 };
 
+/** BUG-158 dry run: what the base-price adjustment switch would change, per class and market. */
+export type AdjustmentComparisonReport = {
+  instruments: number;
+  instrumentsChanged: number;
+  failed: number;
+  groups: {
+    universeClass: string;
+    marketCode: string;
+    instruments: number;
+    instrumentsChanged: number;
+    derivedBoundaries: number;
+    confirmedBoundaries: number;
+    publishedBoundaries: number;
+    provisionalBoundaries: number;
+    unsupportedPublished: number;
+    bars: number;
+    barsWithoutYesterday: number;
+  }[];
+  largestChanges: {
+    insCode: number;
+    symbol: string;
+    universeClass: string;
+    changedBars: number;
+    largestChangePercent: number;
+    largestChangeDate: string | null;
+    baseGapBoundaries: number;
+    unsupported: number;
+  }[];
+};
+
 export type TechnicalCoverageReport = {
   generatedAt: string;
   instrumentsBuilt: number;
@@ -69,6 +99,7 @@ export type TechnicalCoverageReport = {
   groups: CoverageGroup[];
   voteAvailability: VoteAvailability[];
   adjustmentEvents: Record<string, number>;
+  derivedAdjustments?: AdjustmentComparisonReport | null;
   calendar: {
     weekdaysRead: number;
     tradingDays: number;

@@ -1,3 +1,4 @@
+using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.Backfill;
 using FinancialCopilot.Application.FinancialData.Technical.Universe;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
@@ -164,7 +165,8 @@ public sealed record TechnicalCoverageReport(
     CalendarCoverage Calendar,
     IReadOnlyDictionary<string, int> InsCodeLinks,
     IReadOnlyList<HistoricalBackfillRunView> RecentBackfillRuns,
-    IReadOnlyList<InstrumentCoverage> Instruments);
+    IReadOnlyList<InstrumentCoverage> Instruments,
+    AdjustmentComparisonReport? DerivedAdjustments = null);
 
 /// <summary>Accumulates instruments one batch at a time, so the whole bar table is never in memory.</summary>
 public sealed class TechnicalCoverageBuilder
@@ -252,7 +254,8 @@ public sealed class TechnicalCoverageBuilder
         CalendarCoverage calendar,
         IReadOnlyDictionary<string, int> insCodeLinks,
         IReadOnlyList<HistoricalBackfillRunView> recentRuns,
-        bool includeInstruments)
+        bool includeInstruments,
+        AdjustmentComparisonReport? derivedAdjustments = null)
     {
         var groups = _groups.Values
             .Select(entry =>
@@ -282,7 +285,8 @@ public sealed class TechnicalCoverageBuilder
         return new TechnicalCoverageReport(
             generatedAt, _instruments.Count, TechnicalRatingVotes.All.Count, groups, votes, adjustmentEvents, calendar,
             insCodeLinks, recentRuns,
-            includeInstruments ? _instruments.OrderBy(item => item.Symbol, StringComparer.Ordinal).ToList() : []);
+            includeInstruments ? _instruments.OrderBy(item => item.Symbol, StringComparer.Ordinal).ToList() : [],
+            derivedAdjustments);
     }
 
     /// <summary>True when every vote group has at least <see cref="GaugeRuleShare"/> of its votes.</summary>
@@ -319,7 +323,12 @@ public sealed class TechnicalCoverageBuilder
 }
 
 /// <param name="AnalysedOnly">Skip instruments outside the B11 universe (odd-lot boards, rights, bonds, options…).</param>
-public sealed record TechnicalCoverageRequest(bool IncludeInstruments = true, int BatchSize = 200, bool AnalysedOnly = true)
+/// <param name="CompareAdjustments">BUG-158 dry run: compare today's adjustment rule with the base-price chain per instrument.</param>
+public sealed record TechnicalCoverageRequest(
+    bool IncludeInstruments = true,
+    int BatchSize = 200,
+    bool AnalysedOnly = true,
+    bool CompareAdjustments = true)
 {
     public string? Validate() => BatchSize is < 10 or > 2000 ? "batchSize must be between 10 and 2000." : null;
 }
@@ -334,7 +343,8 @@ public sealed class TechnicalCoverageReporter(
     ITechnicalCoverageSource source,
     IHistoricalBackfillRuns backfillRuns,
     TimeProvider timeProvider,
-    TechnicalUniverseService? universe = null)
+    TechnicalUniverseService? universe = null,
+    IAdjustedBarInputs? barInputs = null)
 {
     public async Task<TechnicalCoverageReport> RunAsync(
         TechnicalCoverageRequest request,
@@ -356,6 +366,8 @@ public sealed class TechnicalCoverageReporter(
         }
 
         var builder = new TechnicalCoverageBuilder();
+        var comparisons = request.CompareAdjustments && barInputs is not null ? new AdjustmentComparisonBuilder() : null;
+        var asOf = HistoricalBackfillPolicy.TehranDate(timeProvider.GetUtcNow());
         var done = 0;
         foreach (var batch in instruments.Chunk(request.BatchSize))
         {
@@ -363,6 +375,8 @@ public sealed class TechnicalCoverageReporter(
             var bars = await source.ReadBarsAsync(batch.Select(item => item.InsCode).ToArray(), cancellationToken);
             foreach (var info in batch)
                 builder.Add(info, bars.GetValueOrDefault(info.InsCode) ?? []);
+            if (comparisons is not null)
+                await CompareAsync(comparisons, batch, asOf, cancellationToken);
             done += batch.Length;
             progress?.Invoke(new TechnicalCoverageProgress(done, instruments.Count));
         }
@@ -373,7 +387,31 @@ public sealed class TechnicalCoverageReporter(
             await source.CalendarAsync(cancellationToken),
             await source.InsCodeLinkStatusCountsAsync(cancellationToken),
             await backfillRuns.ListAsync(5, cancellationToken),
-            request.IncludeInstruments);
+            request.IncludeInstruments,
+            comparisons?.Build());
+    }
+
+    private async Task CompareAsync(
+        AdjustmentComparisonBuilder comparisons,
+        IEnumerable<CoverageInstrumentInfo> batch,
+        DateOnly asOf,
+        CancellationToken cancellationToken)
+    {
+        foreach (var info in batch.Where(item => item.UniverseClass != TechnicalUniverseClass.Index))
+        {
+            try
+            {
+                var input = await barInputs!.LoadAsync(info.InsCode, asOf, cancellationToken);
+                if (input.Bars.Count == 0 || input.Source is not null)
+                    continue;
+                comparisons.Add(info.UniverseClass.ToString(), info.MarketCode, info.Symbol, AdjustmentComparison.Compare(input, asOf));
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // One instrument's bad data must not stop the report; the count is shown.
+                comparisons.Fail();
+            }
+        }
     }
 }
 

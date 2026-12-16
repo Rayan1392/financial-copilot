@@ -32,7 +32,8 @@ public sealed class AdjustedBarRefresher(
             return new AdjustedBarRefreshResult(insCode, AdjustedBarRefreshOutcome.NoBars, 0, 0, null);
 
         var built = Build(input, asOf, settings);
-        var version = DataVersion(built, input.BaseVolume, input.MarketBandPeriods, input.Source);
+        var version = DataVersion(built, input.BaseVolume, input.MarketBandPeriods, input.Source,
+            settings.DerivedAdjustments && input.Source is null);
         var current = await store.GetCurrentAsync(insCode, cancellationToken);
 
         var (append, reason) = force ? (null, "forced") : Plan(current, version, built);
@@ -58,7 +59,8 @@ public sealed class AdjustedBarRefresher(
             date => BandOnDay.From(date, input.StoredBands.GetValueOrDefault(date), periods),
             date => missed.GetValueOrDefault(date),
             settings.Flags,
-            input.BaseVolume);
+            input.BaseVolume,
+            settings.DerivedAdjustments && input.Source is null);
         return TechnicalBarBuilder.Build(input.Bars, input.Events, asOf, context);
     }
 
@@ -103,11 +105,12 @@ public sealed class AdjustedBarRefresher(
     /// periods re-evaluates the limit flags once). Raw bars are compared separately.
     /// </summary>
     public static string DataVersion(IReadOnlyList<AdjustedDailyBar> bars, decimal? baseVolume = null,
-        IReadOnlyList<PriceBandPeriod>? marketBandPeriods = null, string? source = null)
+        IReadOnlyList<PriceBandPeriod>? marketBandPeriods = null, string? source = null, bool derivedAdjustments = false)
     {
         // Newest first from factor 1, so days added before the first stored one (with the same factor) change nothing.
         // v2 (2026-12-14): close outside the day's range became a fact flag, so every instrument is re-flagged once.
-        var text = new StringBuilder("v2");
+        // v3 (BUG-158): factors from the base-price chain and the derived-adjustment fact flag (switch on only).
+        var text = new StringBuilder(derivedAdjustments ? "v3" : "v2");
         var previousFactor = 1m;
         var previousVolumeFactor = 1m;
         foreach (var bar in bars.Reverse())

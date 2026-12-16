@@ -30,7 +30,8 @@ public sealed record TechnicalBarContext(
     Func<DateOnly, BandOnDay> Band,
     Func<DateOnly, int> MissedMarketTradingDays,
     BarFlagSettings Settings,
-    decimal? BaseVolume = null)
+    decimal? BaseVolume = null,
+    bool DerivedAdjustments = false)
 {
     public static TechnicalBarContext Without(BarFlagSettings? settings = null) =>
         new(new HashSet<DateOnly>(), _ => BandOnDay.Unknown, _ => 0, settings ?? BarFlagSettings.Default);
@@ -62,6 +63,8 @@ public static class TechnicalBarBuilder
             throw new ArgumentException("One bar per trading date is expected.", nameof(bars));
         if (days.Length == 0)
             return [];
+        if (context.DerivedAdjustments)
+            return BuildFromBaseGaps(days, events, asOf, context);
 
         var series = BackwardAdjustment.Adjust(
             days.Select(bar => new DailyPricePoint(bar.TradingDate, bar.Close, bar.Yesterday)).ToArray(), events, asOf);
@@ -101,6 +104,76 @@ public static class TechnicalBarBuilder
             var volume = (long)Math.Round(bar.Volume / volumeFactor, MidpointRounding.AwayFromZero);
             // Owner 2026-12-14 (OQ-486): the latest base volume is the yardstick for every day; compared with the
             // volume in today's share terms. A fact, never a defect.
+            if (context.BaseVolume is > 0 && !facts.HasFlag(BarFactFlags.ZeroTradeDay) && volume < context.BaseVolume)
+                facts |= BarFactFlags.BelowBaseVolume;
+
+            result[index] = new AdjustedDailyBar(
+                bar,
+                factor,
+                Scale(bar.Open, factor),
+                Scale(bar.High, factor),
+                Scale(bar.Low, factor),
+                Scale(bar.Close, factor),
+                Scale(bar.Last, factor),
+                volumeFactor,
+                volume,
+                facts,
+                defects);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// BUG-158 (switch <c>TechnicalBars:DerivedAdjustments</c>): factors from <see cref="BaseGapAdjustment"/> over the whole
+    /// history. A capital increase or unit split (factor at or below the share-count threshold, OQ-557) or a known
+    /// share-count change adjusts volume; other boundaries leave volume as published and flag the next
+    /// <see cref="VolumeUnadjustedTradingDays"/> bars. A derived or confirmed boundary marks its ex-date bar with the
+    /// fact <see cref="BarFactFlags.DerivedAdjustment"/>; only provisional ones (newest days) are a defect.
+    /// </summary>
+    private static IReadOnlyList<AdjustedDailyBar> BuildFromBaseGaps(
+        RawDailyBar[] days,
+        IReadOnlyCollection<AppliedPriceAdjustment> events,
+        DateOnly asOf,
+        TechnicalBarContext context)
+    {
+        var resolved = BaseGapAdjustment.Resolve(
+            days.Select(bar => new DailyPricePoint(bar.TradingDate, bar.Close, bar.Yesterday)).ToArray(), events, asOf);
+        var dates = days.Select(bar => bar.TradingDate).ToArray();
+        var factors = resolved.FactorsFor(dates);
+        bool AdjustsVolume(AdjustmentBoundary boundary) =>
+            boundary.ChangesShareCount || context.ShareCountChangedExDates.Contains(boundary.ExDate);
+        var volumeFactors = resolved.FactorsFor(dates, AdjustsVolume);
+
+        var volumeUnadjusted = new HashSet<DateOnly>();
+        foreach (var boundary in resolved.Boundaries.Where(boundary => !AdjustsVolume(boundary)))
+        {
+            foreach (var bar in days.Where(bar => bar.TradingDate >= boundary.ExDate).Take(VolumeUnadjustedTradingDays))
+                volumeUnadjusted.Add(bar.TradingDate);
+        }
+
+        var derivedDays = resolved.Boundaries
+            .Where(boundary => boundary.Source is AdjustmentBoundarySource.Derived or AdjustmentBoundarySource.Confirmed)
+            .Select(boundary => boundary.ExDate)
+            .ToHashSet();
+        var provisional = resolved.Boundaries.Where(boundary => boundary.Source == AdjustmentBoundarySource.Provisional).ToArray();
+        DateOnly? newestProvisional = provisional.Length == 0 ? null : provisional.Max(boundary => boundary.ExDate);
+
+        var result = new AdjustedDailyBar[days.Length];
+        for (var index = 0; index < days.Length; index++)
+        {
+            var bar = days[index];
+            var factor = factors[bar.TradingDate];
+            var volumeFactor = volumeFactors[bar.TradingDate];
+            var (facts, defects) = BarFlagRules.Evaluate(
+                bar, context.Band(bar.TradingDate), context.MissedMarketTradingDays(bar.TradingDate), context.Settings);
+            if (derivedDays.Contains(bar.TradingDate))
+                facts |= BarFactFlags.DerivedAdjustment;
+            if (volumeUnadjusted.Contains(bar.TradingDate))
+                defects |= BarDefectFlags.VolumeUnadjusted;
+            if (newestProvisional is { } newest && bar.TradingDate < newest)
+                defects |= BarDefectFlags.ProvisionalAdjustment;
+            var volume = (long)Math.Round(bar.Volume / volumeFactor, MidpointRounding.AwayFromZero);
             if (context.BaseVolume is > 0 && !facts.HasFlag(BarFactFlags.ZeroTradeDay) && volume < context.BaseVolume)
                 facts |= BarFactFlags.BelowBaseVolume;
 

@@ -33,6 +33,23 @@ Order before turning them on: `TechnicalBars__Enabled=true` → `TechnicalSnapsh
 «اجرای اسنپ‌شات» on the admin sub-tab) → «اجرا با ۶۰ روز گذشته» once → check a few cards against TradingView (A7) →
 OQ-491 legal check → switches. CHANGELOG lines are added in the release after a switch goes on.
 
+## Adjustment factors (BUG-158, change `changes/derived-adjustments`)
+
+- Today's rule (switch off): factors only from the TSETMC AdjPrice feed (`PriceAdjustmentEvents`, Feature 169) plus a
+  provisional factor from the base price on the last 10 trading days. The feed lacks most capital increases and every
+  fund unit split, so the factor went back to 1 after 10 days (fake 85–99% falls, wrong RSI/crossings).
+- `TechnicalBars__DerivedAdjustments=true` (`.env`, default false): `BaseGapAdjustment` reads the whole stored history,
+  zero-trade days included. Base price (`PriceYesterday`) below the previous close by more than 0.5% → factor = base ÷
+  previous close (fact `DerivedAdjustment` on the ex-date bar). A published event the gap confirms keeps its own factor; a
+  published event the stored base price contradicts is not applied; one on a day without a stored base price is applied
+  as published. Gaps on the 2 newest days stay provisional (defect). Factors ≤ 0.8 (capital increase, unit split) also
+  adjust volume (OQ-557). Index bars are never adjusted.
+- Dry run, whatever the switch: coverage report sub-tab «تعدیل از قیمت دیروز» (instruments that would change, events
+  by source, published events without support, days without a base price, the 100 largest changes) and
+  `GET technical-data/adjusted-bars/{insCode}/adjustments` for one instrument.
+- Turning it on: «ساخت گزارش» → review → set the switch, `docker compose up -d api worker` → «تازه‌سازی کامل» (or the
+  nightly; DataVersion v3 makes a new generation for every changed instrument) → «اجرا با ۶۰ روز گذشته».
+
 ## Market indices (change `changes/index-gauges`)
 
 - Bars: an index has no trade rows, so `EfCoreAdjustedBarInputs` builds its bars from `DailyIndexSnapshots` (one row

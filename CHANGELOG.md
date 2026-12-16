@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-16
+
+این نسخه همهٔ تغییرهای ۲٫۰٫۰ را هم دارد.
+
 ### Changed
 
 - صفحهٔ اول خلوت‌تر و خواناتر شد: کادر نوشتن پرسش یک‌خطی است، دکمهٔ ارسال همیشه دیده می‌شود و نمونهٔ پرسش با نمادهای دیده‌بان خودتان عوض می‌شود. دیده‌بان کنار بازار پنج نماد اول را بی‌اسکرول نشان می‌دهد و «همهٔ نمادها» به صفحهٔ دیده‌بان می‌رود. کارت اعتبار، اعتبار مانده را درشت نشان می‌دهد و دکمهٔ «افزایش» دارد و رنگ هشدار فقط زیر ۲۰٪ می‌آید. سبز و قرمز تغییر قیمت از سبز برند جدا شد، آیکن «تحلیل تکنیکال» نمودار شمعی شد و شمارهٔ نسخه به منوی حساب رفت.
@@ -1637,7 +1641,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.0.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.1.0...develop
+[2.1.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.121.0...v2.0.0
 [1.121.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.120.0...v1.121.0
 [1.120.0]: https://github.com/Rayan1392/financial-copilot/compare/v1.119.0...v1.120.0

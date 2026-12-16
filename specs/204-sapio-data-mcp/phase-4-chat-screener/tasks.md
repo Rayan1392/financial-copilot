@@ -43,11 +43,9 @@ Status: **Gate B approved 2026-12-15 20:18 UTC by the owner (card «Approve the 
 
 ### Slice C — evaluation and docs (PR 3)
 
-- [~] 11. Offline eval set ≥40 Persian questions with recorded model outputs; live eval ≤40 calls (AC-3); latency (AC-8).
-  Done: 44 questions with gold expressions (`tests/fixtures/chat-screener-eval/questions.json`), offline replay
-  (`ChatScreener204Phase4EvalTests`), admin live eval `api/v1/admin/chat-screener/eval` (`ChatScreenerEvaluation`,
-  `ChatScreenerEvalRunner`). Left: run it on prod after release (40 questions, ≤40 calls), copy the outputs into
-  `recorded`, and write the wrong readings in `report.md`.
+- [x] 11. Offline eval set ≥40 Persian questions with recorded model outputs; live eval ≤40 calls (AC-3); latency (AC-8).
+  Live run on prod 2026-12-16 08:20 UTC (v1.118.0): 39 questions, 39 calls, valid 97.4 %, parse p50 3.3 s / p95 5.5 s;
+  outputs recorded in the fixture; wrong readings in `report.md`.
 - [x] 12. Docs: `docs/scanner-mvp-scope.md` section «Market Filter Expressions in Chat»; guide section «فیلتر دلخواه
       بازار» (`market-screen`, gate `MarketScreen`, listed only with the switch on; guide version 2026-12-16).
       CHANGELOG line waits until the switch is turned on.

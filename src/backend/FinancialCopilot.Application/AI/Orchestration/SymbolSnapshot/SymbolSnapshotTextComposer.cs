@@ -35,6 +35,14 @@ public static class SymbolSnapshotTextComposer
             builder.Append(" (").Append(Percent(change)).Append(')');
         builder.AppendLine();
         builder.Append("تاریخ معامله: ").AppendLine(Digits(price.TradingDateJalali ?? string.Empty));
+        AppendMarketValue(builder, price);
+    }
+
+    /// <summary>Change «market-value»: «ارزش بازار: ۸۹٬۵۰۰ میلیارد تومان»; nothing without a value.</summary>
+    internal static void AppendMarketValue(StringBuilder builder, SymbolSnapshotPrice price)
+    {
+        if (price.MarketValueBillionToman is { } value)
+            builder.Append("ارزش بازار: ").Append(Number(value)).AppendLine(" میلیارد تومان");
     }
 
     /// <summary>Change «symbol-card-enrich» (OQ-569): one line with the three daily gauge labels; nothing when unavailable.</summary>

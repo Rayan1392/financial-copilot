@@ -67,7 +67,8 @@ public sealed class NoavaranEligibleSymbolResolver(
                 {
                     var company = group.Single().Company;
                     var symbol = string.IsNullOrWhiteSpace(company.CompanySymbol) ? company.TseSymbol! : company.CompanySymbol;
-                    return new EligibleSymbol(symbol.Trim(), company.Name, company.MarketName, company.GroupName);
+                    return new EligibleSymbol(
+                        symbol.Trim(), company.Name, company.MarketName, company.GroupName, company.Id);
                 },
                 StringComparer.Ordinal);
     }

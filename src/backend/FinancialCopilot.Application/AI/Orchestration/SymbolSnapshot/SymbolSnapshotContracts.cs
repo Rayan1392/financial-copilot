@@ -21,7 +21,17 @@ public static class SymbolSnapshotCapability
     public const string Code = "symbol_snapshot";
 }
 
-public sealed record EligibleSymbol(string Symbol, string CompanyName, string? MarketName, string? GroupName);
+public sealed record EligibleSymbol(
+    string Symbol, string CompanyName, string? MarketName, string? GroupName, Guid? CompanyId = null);
+
+/// <summary>
+/// Change «market-value»: the share count of the company's main instrument (TSETMC market watch, Feature 177), or null
+/// when there is no single positive count. Never throws for missing data; a failed read returns null.
+/// </summary>
+public interface ISymbolShareCountReader
+{
+    Task<decimal?> FindAsync(Guid companyId, CancellationToken cancellationToken);
+}
 
 public interface IEligibleSymbolResolver
 {
@@ -57,7 +67,14 @@ public sealed record SymbolSnapshotPrice(
     string? NoticeFa,
     decimal? LatestPrice = null,
     decimal? DailyChangePercent = null,
-    string? TradingDateJalali = null);
+    string? TradingDateJalali = null,
+    decimal? MarketValueRials = null)
+{
+    /// <summary>Change «market-value»: rial ÷ 10 (toman) ÷ 10⁹, rounded to whole billions.</summary>
+    [JsonIgnore]
+    public decimal? MarketValueBillionToman =>
+        MarketValueRials is { } rials ? Math.Round(rials / 10_000_000_000m, 0, MidpointRounding.AwayFromZero) : null;
+}
 
 public sealed record SymbolSnapshotMonthlySales(
     SymbolSnapshotSectionStatus Status,

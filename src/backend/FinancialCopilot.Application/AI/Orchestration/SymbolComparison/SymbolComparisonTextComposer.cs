@@ -51,6 +51,7 @@ public static class SymbolComparisonTextComposer
             if (price.DailyChangePercent is { } change)
                 builder.Append(" (").Append(SymbolSnapshotTextComposer.Percent(change)).Append(')');
             builder.AppendLine();
+            SymbolSnapshotTextComposer.AppendMarketValue(builder, price);
         }
 
         if (snapshot.Technical is { Status: SymbolSnapshotSectionStatus.Available } technical)

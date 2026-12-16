@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import type { SymbolSnapshotResult } from "@/lib/chat.functions";
 import { GaugeDial, LABEL_INDEX, SECTOR_COLORS } from "@/components/app/technical-overview-card";
 import { LABEL_FA, type TechnicalGauge } from "@/lib/chat/technical-overview";
+import { marketValueBillionToman } from "@/lib/chat/symbol-snapshot";
 import { formatNumber, formatPercent, toPersianDigits } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
 
@@ -179,6 +180,7 @@ export function SymbolSnapshotCardView({
   picture?: boolean;
 }) {
   const { price, monthlySales: monthly, quarterlyReport: quarterly } = data;
+  const marketValue = marketValueBillionToman(price);
   const details = [data.marketName, data.groupName].filter(Boolean).join(" · ");
   const audit = auditLabel(quarterly.isAudited);
   const quarterPeriod =
@@ -216,6 +218,13 @@ export function SymbolSnapshotCardView({
           {price.tradingDateJalali && (
             <p className="text-[11px] leading-5 text-muted-foreground">
               تاریخ معامله: <bdi>{toPersianDigits(price.tradingDateJalali)}</bdi>
+            </p>
+          )}
+          {marketValue !== null && (
+            <p className="text-xs leading-5" data-testid="symbol-snapshot-market-value">
+              <span className="text-muted-foreground">ارزش بازار: </span>
+              <span className="font-semibold tabular-nums font-fanum">{formatNumber(marketValue)}</span>{" "}
+              <span className="text-[11px] text-muted-foreground">میلیارد تومان</span>
             </p>
           )}
         </Section>

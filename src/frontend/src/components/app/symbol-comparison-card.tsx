@@ -8,6 +8,7 @@ import {
   type SymbolComparisonCard as SymbolComparisonData,
   type SymbolComparisonColumn,
 } from "@/lib/chat/symbol-comparison";
+import { marketValueBillionToman } from "@/lib/chat/symbol-snapshot";
 import { formatNumber, formatPercent, toPersianDigits } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
 
@@ -252,6 +253,23 @@ export function SymbolComparisonCard({
             </Cell>
           ))}
         </Row>
+
+        {has((column) => marketValueBillionToman(column.snapshot.price) !== null) && (
+          <Row title="ارزش بازار" count={count} testId="comparison-market-value">
+            {columns.map((column) => {
+              const value = marketValueBillionToman(column.snapshot.price);
+              return (
+                <Cell key={column.snapshot.symbol}>
+                  {value === null ? (
+                    <Missing>ارزش بازار ثبت نشده</Missing>
+                  ) : (
+                    <Big value={formatNumber(value)} unit="میلیارد تومان" />
+                  )}
+                </Cell>
+              );
+            })}
+          </Row>
+        )}
 
         {has((column) => column.snapshot.technical?.status === "Available") && (
           <Row title="تحلیل تکنیکال روزانه" count={count} testId="comparison-technical">

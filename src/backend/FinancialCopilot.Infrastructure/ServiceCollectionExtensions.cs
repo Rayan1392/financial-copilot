@@ -981,6 +981,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISymbolSnapshotFollowUpSuggestionService, SymbolSnapshotFollowUpSuggestionService>();
         services.AddScoped<IEligibleSymbolResolver, FinancialCopilot.Infrastructure.AI.OrchestrationV2.Adapters.NoavaranEligibleSymbolResolver>();
         services.AddScoped<ISymbolSnapshotUseCase, SymbolSnapshotUseCase>();
+        // Change «market-value»: last price × the TSETMC market-watch share count of the main instrument.
+        services.AddScoped<ISymbolShareCountReader, FinancialCopilot.Infrastructure.Financial.Ingestion.IssuedShareCountSymbolReader>();
         services.AddScoped<IConversationalCapabilityExecutor, SymbolSnapshotCapabilityExecutor>();
         // Feature 212: each column is read in its own scope, so the two or three columns run in parallel.
         services.AddScoped<SymbolComparisonColumnReader>();

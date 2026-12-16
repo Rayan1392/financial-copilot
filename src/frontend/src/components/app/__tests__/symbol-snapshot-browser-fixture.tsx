@@ -13,6 +13,7 @@ const full: SymbolSnapshotResult = {
   price: {
     status: "Available",
     latestPrice: 3450,
+    marketValueRials: 3450 * 2.6e10,
     dailyChangePercent: -2.1,
     tradingDateJalali: "1405/08/18",
   },

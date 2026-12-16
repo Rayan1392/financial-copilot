@@ -23,7 +23,9 @@ public sealed class AssistantHelpFollowUpProvider(IAssistantHelpReplyComposer co
         context.Request.SemanticFrame?.CapabilityCode == AssistantHelpCapability.Code &&
         context.Outcome == DialogueOutcome.Answered;
     public Task<IReadOnlyCollection<SuggestedAction>> BuildAsync(FollowUpSuggestionContext context, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyCollection<SuggestedAction>>(composer.Compose(context.ReplyLanguage).Actions);
+        Task.FromResult<IReadOnlyCollection<SuggestedAction>>(composer.Compose(
+            context.ReplyLanguage,
+            AssistantHelpIntentRules.Classify(context.Request.OriginalUserMessage ?? context.Request.Message)).Actions);
 }
 
 /// <summary>Feature 075 extension: the typed product revenue mix owns its follow-ups, including empty.</summary>

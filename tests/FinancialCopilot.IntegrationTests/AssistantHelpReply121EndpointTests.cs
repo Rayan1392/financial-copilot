@@ -67,6 +67,41 @@ public sealed class AssistantHelpReply121EndpointTests : IClassFixture<Assistant
         Assert.Equal("assistant_help", payload.RootElement.GetProperty("SemanticCapabilityCode").GetString());
     }
 
+    // ---- Change «capability-questions» ----
+
+    [Fact]
+    public async Task AiQuery_WhatCanIAsk_ReturnsTheWholeCatalogFreeWithTheCatalogAction()
+    {
+        using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", AuthenticationApiFactory.ApiKey);
+        var callsBefore = AssistantHelpReply121ProposalProvider.Calls;
+
+        using var response = await client.PostAsJsonAsync("/api/ai/v1/query", new { message = "چه بپرسم؟" });
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{response.StatusCode}: {body}");
+        using var document = JsonDocument.Parse(body);
+        var root = document.RootElement;
+
+        Assert.Equal("Answered", root.GetProperty("outcome").GetString());
+        Assert.Equal("assistant_help", root.GetProperty("outcomeReasonCode").GetString());
+        Assert.Equal(0m, root.GetProperty("usage").GetProperty("creditsCharged").GetDecimal());
+        Assert.Equal(callsBefore, AssistantHelpReply121ProposalProvider.Calls);
+
+        var catalog = await CatalogAsync(client);
+        var text = root.GetProperty("textAnswer").GetString()!;
+        Assert.StartsWith(
+            $"الان به {Persian(catalog.GetProperty("questionCount").GetInt32())} پرسش در {Persian(catalog.GetProperty("topicCount").GetInt32())} موضوع پاسخ می‌دهم:",
+            text);
+        foreach (var topic in catalog.GetProperty("topics").EnumerateArray())
+            Assert.Contains(topic.GetProperty("title").GetString()!, text);
+        Assert.Equal(catalog.GetProperty("questionCount").GetInt32(), text.Split('\n').Count(line => line.StartsWith("• ", StringComparison.Ordinal)));
+
+        var actions = root.GetProperty("suggestedActions").EnumerateArray().ToArray();
+        Assert.Equal("assistant_help:open-catalog", actions[0].GetProperty("id").GetString());
+        Assert.Equal("OpenQuestionCatalog", actions[0].GetProperty("kind").GetString());
+        Assert.Equal(catalog.GetProperty("topicCount").GetInt32() + 1, actions.Length);
+    }
+
     // ---- Feature 183, AC-05: the catalog endpoint ----
 
     [Fact]

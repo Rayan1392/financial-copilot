@@ -800,11 +800,16 @@ public sealed class TelegramAssistantResponseRenderer(
 
     private static void AppendSuggestedActions(StringBuilder builder, AiQueryResponse response)
     {
-        if (response.SuggestedActions is not { Count: > 0 }) return;
+        // Change «capability-questions»: opening the web question catalog is not a message, so Telegram and Bale skip it.
+        var actions = (response.SuggestedActions ?? [])
+            .Where(action => action.Kind != SuggestedActionKind.OpenQuestionCatalog)
+            .Take(FollowUpSuggestionPipeline.MaximumPresentedActionsWithImePrices)
+            .ToArray();
+        if (actions.Length == 0) return;
         builder.AppendLine();
         builder.AppendLine(response.ReplyLanguage == "fa" ? "پیشنهادها:" : "Suggestions:");
         var index = 1;
-        foreach (var action in response.SuggestedActions.Take(FollowUpSuggestionPipeline.MaximumPresentedActionsWithImePrices))
+        foreach (var action in actions)
             builder.AppendLine($"{index++}. {action.LocalizedLabel} — {action.Message}");
     }
 

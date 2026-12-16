@@ -65,6 +65,8 @@ interface NewChatHomeProps {
   onSelect: (question: CatalogQuestion) => void;
   /** The composer; it keeps its place and its text while the catalog opens and closes. */
   composer: ReactNode;
+  /** Change «capability-questions»: each increase opens the catalog (from «همهٔ پرسش‌ها» under a help answer). */
+  openRequest?: number;
 }
 
 /**
@@ -79,6 +81,7 @@ export function NewChatHome({
   disabled,
   onSelect,
   composer,
+  openRequest = 0,
 }: NewChatHomeProps) {
   const [open, setOpen] = useState(false);
   // The topic a chip asked for; it gets the focus and is scrolled into view once the catalog is open.
@@ -95,6 +98,11 @@ export function NewChatHome({
     setOpen(true);
     setTarget((current) => ({ topicId, version: (current?.version ?? 0) + 1 }));
   }
+
+  useEffect(() => {
+    // Opens once per request; `openAt` only sets state.
+    if (openRequest > 0) openAt(null);
+  }, [openRequest]);
 
   function close() {
     closed.current = true;
@@ -392,7 +400,9 @@ function TopicSection({
               type="button"
               onClick={() => onSelect(question)}
               disabled={disabled}
-              aria-haspopup={question.slot === "symbol" || question.slot === "hedge" ? "dialog" : undefined}
+              aria-haspopup={
+                question.slot === "symbol" || question.slot === "hedge" ? "dialog" : undefined
+              }
               className="group flex min-h-12 w-full cursor-pointer items-center gap-3 border-t border-hairline px-1 py-2 text-right transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald/45 disabled:pointer-events-none disabled:opacity-50"
             >
               <span className="min-w-0 flex-1">

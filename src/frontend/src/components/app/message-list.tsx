@@ -120,7 +120,15 @@ interface Props {
    * server for its answer with the data stored now; without it the card shows no «به‌روزرسانی».
    */
   threadId?: string;
+  /**
+   * Change «capability-questions»: opens the askable question catalog. An «همهٔ پرسش‌ها» action shows only when the
+   * page gives this.
+   */
+  onOpenQuestionCatalog?: () => void;
 }
+
+/** The suggested action that opens the question catalog instead of sending a message. */
+export const OPEN_QUESTION_CATALOG_KIND = "OpenQuestionCatalog";
 
 export interface MessageListAnalysis {
   hint: GroundedAnalysisHint | null;
@@ -145,6 +153,7 @@ export function MessageList({
   density = "default",
   analysis,
   threadId,
+  onOpenQuestionCatalog,
 }: Props) {
   if (loading) return <div className="p-8 text-sm text-muted-foreground">در حال بارگذاری...</div>;
   const compact = density === "compact";
@@ -189,6 +198,7 @@ export function MessageList({
                     onRegenerate={canRegenerate ? () => onSuggested(originalQuestion!) : undefined}
                     showDiagnostics={showDiagnostics}
                     followedSymbols={followedSymbols}
+                    onOpenQuestionCatalog={onOpenQuestionCatalog}
                     analysis={
                       analysis?.hint?.offer && analysis.messageId === message.id
                         ? analysis
@@ -254,6 +264,7 @@ function AssistantBlock({
   showDiagnostics,
   followedSymbols,
   analysis,
+  onOpenQuestionCatalog,
   readOnly = false,
 }: {
   block: AssistantChatBlock;
@@ -267,10 +278,14 @@ function AssistantBlock({
   followedSymbols?: ReadonlySet<string>;
   /** Set only on the answer that carries a live 163 offer. */
   analysis?: MessageListAnalysis;
+  onOpenQuestionCatalog?: () => void;
   /** Feature 164: render the answer without any control that acts (see {@link ReadOnlyAssistantAnswer}). */
   readOnly?: boolean;
 }) {
   const compact = useAnswerDensity() === "compact";
+  const suggestedActions = (block.suggestedActions ?? []).filter(
+    (action) => action.kind !== OPEN_QUESTION_CATALOG_KIND || onOpenQuestionCatalog !== undefined,
+  );
   const isSuccessfulProductTrend = block.monthlyProductTrendResult?.resolutionState === "Resolved";
   const tableMetadataLabel = block.tableMetadataLabel ?? getMonthlySalesMetadataLabel(block);
   // Feature 210: the screener shell shows the filters as chips in its own header.
@@ -793,7 +808,7 @@ function AssistantBlock({
           <OrchestrationDiagnosticsPanel orchestration={block.orchestration} />
         )}
 
-        {!readOnly && (block.suggestedActions ?? []).length > 0 && (
+        {!readOnly && suggestedActions.length > 0 && (
           <div
             className="flex flex-wrap gap-2 pt-1"
             role="group"
@@ -801,12 +816,16 @@ function AssistantBlock({
               block.replyLanguage === "fa" ? "پیشنهادهای ادامه گفتگو" : "Suggested next actions"
             }
           >
-            {(block.suggestedActions ?? []).map((action) => (
+            {suggestedActions.map((action) => (
               <button
                 key={action.id}
                 type="button"
                 disabled={actionsDisabled}
-                onClick={() => !actionsDisabled && onSuggested(action.message, action.id)}
+                onClick={() => {
+                  if (actionsDisabled) return;
+                  if (action.kind === OPEN_QUESTION_CATALOG_KIND) onOpenQuestionCatalog?.();
+                  else onSuggested(action.message, action.id);
+                }}
                 className="px-3 py-1.5 rounded-full ring-1 ring-emerald/30 bg-emerald-soft text-[11px] text-emerald hover:bg-emerald/15 focus-visible:outline-none focus-visible:ring-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {action.label}

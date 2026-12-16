@@ -177,6 +177,7 @@ function ConversationScreen({ threadId }: { threadId: string }) {
           streaming={false}
           density="compact"
           onSuggested={thread.submit}
+          onOpenQuestionCatalog={() => setQuestionsOpen(true)}
           onPageChange={thread.changeScannerPage}
           onDisclosurePageChange={thread.changeDisclosurePage}
           showDiagnostics={false}

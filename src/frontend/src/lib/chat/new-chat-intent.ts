@@ -15,6 +15,8 @@ declare module "@tanstack/react-router" {
     prefillQuestion?: string;
     /** «گفتگوی جدید»: start from an empty composer. */
     newChat?: boolean;
+    /** Change «capability-questions»: open the askable question catalog on arrival (desktop). */
+    openQuestionCatalog?: boolean;
   }
 }
 
@@ -25,6 +27,7 @@ export interface NewChatIntent {
   submitQuestion?: string;
   prefillQuestion?: string;
   newChat?: boolean;
+  openQuestionCatalog?: boolean;
 }
 
 export function useOpenNewChat(screen: NewChatScreen = "/m") {
@@ -55,10 +58,10 @@ export function useNewChatIntent(screen: NewChatScreen, handle: (intent: NewChat
   useEffect(() => {
     if (consumedEntry.current === entryKey) return;
     consumedEntry.current = entryKey;
-    const { submitQuestion, prefillQuestion, newChat } = location.state;
-    if (!submitQuestion && !prefillQuestion && !newChat) return;
+    const { submitQuestion, prefillQuestion, newChat, openQuestionCatalog } = location.state;
+    if (!submitQuestion && !prefillQuestion && !newChat && !openQuestionCatalog) return;
     void router.navigate({ to: screen, replace: true, state: {} });
-    handle({ submitQuestion, prefillQuestion, newChat });
+    handle({ submitQuestion, prefillQuestion, newChat, openQuestionCatalog });
     // Runs per history entry by design; `handle` is the one from the render that saw the new entry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entryKey]);

@@ -89,6 +89,25 @@ describe("the empty new-chat page", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  // Change capability-questions: «همهٔ پرسش‌ها» under a help answer opens the catalog on this page.
+  it("opens the catalog when asked from a help answer", () => {
+    const props = {
+      catalog: catalogFixture,
+      failed: false,
+      onRetry: vi.fn(),
+      disabled: false,
+      onSelect: vi.fn(),
+      composer: <Composer />,
+    };
+    const { rerender } = render(<NewChatHome {...props} openRequest={0} />);
+    expect(rows()).toHaveLength(0);
+
+    rerender(<NewChatHome {...props} openRequest={1} />);
+
+    expect(screen.getByRole("heading", { level: 1, name: TITLE })).toHaveFocus();
+    expect(rows()).toHaveLength(7);
+  });
+
   // Change funds-experimental-mark.
   it("marks an experimental topic «آزمایشی» on its chip and its section, with the reason under the title", () => {
     renderHome();

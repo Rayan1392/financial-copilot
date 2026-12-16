@@ -1,6 +1,6 @@
 # Tasks: 163 change «technical-context» + BUG-166
 
-Status: **Gate B approved** by Kamran 2026-12-16 18:50 UTC (card «تأیید، شروع کن»); in progress
+Status: **Gate B approved** by Kamran 2026-12-16 18:50 UTC (card «تأیید، شروع کن»); implemented in PR 241
 
 ## Backend — technical section
 - [x] T1 `ReportFamily.TechnicalOverview` (supporting only; `ActiveReportResolver` never returns it), `CompanyDataSectionKind.Technical`, `FamilyLabel` «نمای تکنیکال», units («عدد», «درصد», «ریال», «روز»).
@@ -21,8 +21,8 @@ Status: **Gate B approved** by Kamran 2026-12-16 18:50 UTC (card «تأیید، 
 - [x] T14 `specs/bugs.md` BUG-166 row; OQ-582..585 rows answered.
 
 ## Close
-- [ ] T15 Build, unit + architecture tests, frontend vitest/typecheck/lint; no failure outside `specs/test-baseline.md`.
-- [ ] T16 CHANGELOG [Unreleased]: Fixed line for BUG-166 now; Added line for the technical view held until the owner turns the switch on.
+- [x] T15 Build, unit + architecture tests, frontend vitest/typecheck/lint; no failure outside `specs/test-baseline.md`.
+- [x] T16 CHANGELOG [Unreleased]: Fixed line for BUG-166 now; Added line for the technical view held until the owner turns the switch on.
 - [ ] T17 PR to develop (no tag). After release: owner sets `GROUNDED_ANALYSIS_TECHNICAL_ENABLED=true`, I check one شاراک analysis end to end.
 
 ## Definition of done

@@ -30,13 +30,21 @@ One PR per slice to `develop`, in the order A → C → D → B (OQ-579). No rel
 
 ### Slice C — market summary (PR 2)
 
-- [ ] C1 Move session resolution to Domain (`TehranMarketSession.Resolve(now, hours)`) used by `MarketPulseCalculator` and the summary; unit tests for each state incl. F207 13:00 close.
-- [ ] C2 `MarketSummary` contract: `Session`, index `ChangeValue` + `History`, `TradeValue`, `TradeValueAverage20`, `Breadth`, `TopByValue`, `GainersAtLimit`, `LosersAtLimit` (all optional).
-- [ ] C3 `MarketSummaryService`: previous value + 20-session history per named index (one query); latest-session `TotalCapital` sums and 20-session average over the mover universe; breadth from latest quotes; holiday downgrade when no quote is from today.
-- [ ] C4 `MarketMoverRanking`: value list, tie-break by trade value, limit counts (price band from F199 band periods, else session max change).
-- [ ] C5 Timing check on the local prod restore (< 500 ms cache fill), SQL cross-check of trade value and breadth for one session.
-- [ ] C6 Frontend types + `context-panel.tsx`: session badge, abs change, sparkline component, two tiles, three tabs, limit line; rail tooltip text; `/m/market` reads new fields where it shows the same items.
-- [ ] C7 Tests (xUnit ranking/session/summary with SQLite or in-memory fixtures as existing tests do; Vitest for badge text and sparkline); screenshots; CHANGELOG line.
+- [x] C1 Move session resolution to Domain (`TehranMarketSession.Resolve(now, hours)`) used by `MarketPulseCalculator` and the summary; unit tests for each state incl. F207 13:00 close.
+- [x] C2 `MarketSummary` contract: `Session`, index `ChangeValue` + `History`, `TradeValue`, `TradeValueAverage20`, `Breadth`, `TopByValue`, `GainersAtLimit`, `LosersAtLimit` (all optional).
+- [x] C3 `MarketSummaryService`: previous value + 20-session history per named index (one query); latest-session `TotalCapital` sums and 20-session average over the mover universe; breadth from latest quotes; holiday downgrade when no quote is from today.
+- [x] C4 `MarketMoverRanking`: value list, tie-break by trade value, limit counts (price band from F199 band periods, else session max change).
+- [~] C5 Timing check on the local prod restore (< 500 ms cache fill), SQL cross-check of trade value and breadth for one session.
+- [x] C6 Frontend types + `context-panel.tsx`: session badge, abs change, sparkline component, two tiles, three tabs, limit line; rail tooltip text; `/m/market` reads new fields where it shows the same items.
+- [x] C7 Tests (xUnit ranking/session/summary with SQLite or in-memory fixtures as existing tests do; Vitest for badge text and sparkline); screenshots; CHANGELOG line.
+
+Slice C notes (deviations, recorded at implementation):
+- C1: the resolver is `TehranMarketSession.PhaseAt(moment)` + `WithoutTradesToday(phase)`; the states are PreOpen, Open, AfterClose (to 17:00, Wednesday 20:00), Closed, Holiday. A trading day with no quote of the day counts as a holiday only 60 minutes after the open; before that the feed is shown as lagging.
+- C2: trade value and breadth travel in one `Activity` object (`TradingDate`, `TradeValue`, `TradeValueAverage`, `Advancing`, `Declining`, `Unchanged`); limit counts are `GainersAtLimit` / `LosersAtLimit`.
+- C3: a session stored by two providers counts once (the larger value), so sums do not double. While the session runs the tile says «تا این لحظه» instead of comparing a part day with full-day averages.
+- C4: no F199 price-band lookup; the limit count is the number of companies within 0.01 percentage points of the top (or bottom) change of the session, the spec's fallback.
+- C5 not done here: the cloud session has no prod restore. Timing and the SQL cross-check are to be run on the local restore (SQL in the PR).
+- UI: the badge joins its parts with «،», not «·», which reads as a Persian zero next to digits.
 
 ### Slice D — conversation list (PR 3)
 

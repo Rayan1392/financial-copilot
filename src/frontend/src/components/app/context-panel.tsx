@@ -8,6 +8,22 @@ import { isLaggingQuote, marketSessionStatus } from "@/lib/market/market-session
 import { ChangePill, RailHoverCard } from "@/components/app/rail-hover-card";
 import { SymbolActionsMenu } from "@/components/app/symbol-actions-menu";
 import { SignedChange } from "@/components/mobile/signed-change";
+import {
+  IndexChangeLine,
+  MarketActivityTiles,
+  SessionBadgeChip,
+} from "@/components/app/market-summary-blocks";
+import { Sparkline } from "@/components/app/sparkline";
+import { limitLine, sessionBadge } from "@/lib/market/market-summary-view";
+
+type MoverTab = "value" | "gainers" | "losers";
+
+/** Feature 213: value traded first, because with a ±3% range many companies tie at the limit. */
+const MOVER_TABS: ReadonlyArray<readonly [MoverTab, string]> = [
+  ["value", "پرارزش‌ترین"],
+  ["gainers", "بیشترین رشد"],
+  ["losers", "بیشترین افت"],
+];
 
 /** Rows shown per mover list; the column also has to leave room for the watchlist below it. */
 const MOVERS_SHOWN = 3;
@@ -92,13 +108,30 @@ export function ContextPanel({
   const watchlistLoading = watchlist.isLoading;
   const watchlistError = watchlist.isError && !watchlist.join;
   const symbols = watchlist.join?.rows ?? [];
-  const [moverTab, setMoverTab] = useState<"gainers" | "losers">("gainers");
+  const [moverTab, setMoverTab] = useState<MoverTab>("value");
   // Mark only quotes that are really behind; a day without trading gets one line instead of a star on every row.
   const session = marketSessionStatus(symbols);
   const hasLagging = symbols.some((quote) => isLaggingQuote(quote, session));
-  const allMovers: MarketMover[] = [...(data?.topGainers ?? []), ...(data?.topLosers ?? [])];
+  const topByValue = data?.topByValue ?? [];
+  const allMovers: MarketMover[] = [
+    ...(data?.topGainers ?? []),
+    ...(data?.topLosers ?? []),
+    ...topByValue,
+  ];
   const moverSession = marketSessionStatus(allMovers);
-  const movers = (moverTab === "gainers" ? data?.topGainers : data?.topLosers) ?? [];
+  const movers =
+    (moverTab === "value"
+      ? topByValue
+      : moverTab === "gainers"
+        ? data?.topGainers
+        : data?.topLosers) ?? [];
+  const moversLimit =
+    moverTab === "gainers"
+      ? limitLine(data?.gainersAtLimit, "gainers", MOVERS_SHOWN)
+      : moverTab === "losers"
+        ? limitLine(data?.losersAtLimit, "losers", MOVERS_SHOWN)
+        : null;
+  const badge = sessionBadge(data?.session);
   const shownMovers = movers.slice(0, MOVERS_SHOWN);
   const moversLagging = shownMovers.some((mover) => isLaggingQuote(mover, moverSession));
   const indices = data?.indices.slice(0, 2) ?? [];
@@ -165,9 +198,11 @@ export function ContextPanel({
               </button>
             }
             footer={
-              data?.asOf
-                ? `به‌روزرسانی ${relativeTime(data.asOf)} · برای جزئیات کلیک کنید`
-                : "برای جزئیات کلیک کنید"
+              badge
+                ? `${badge.text} · برای جزئیات کلیک کنید`
+                : data?.asOf
+                  ? `به‌روزرسانی ${relativeTime(data.asOf)} · برای جزئیات کلیک کنید`
+                  : "برای جزئیات کلیک کنید"
             }
           >
             {isLoading && (
@@ -208,6 +243,11 @@ export function ContextPanel({
                 ))}
               </div>
             )}
+            <MarketActivityTiles
+              activity={data?.activity}
+              session={data?.session}
+              className="mt-2"
+            />
             {(topGainer || topLoser) && (
               <div className="mt-2 space-y-1.5 rounded-xl border border-hairline px-3 py-2.5">
                 {topGainer && (
@@ -367,7 +407,10 @@ export function ContextPanel({
       <div className="flex h-full min-h-0 flex-col space-y-6 overflow-y-auto p-6 scrollbar-thin">
         <section className="shrink-0">
           <div className="mb-4 flex items-center justify-between gap-2">
-            <h3 className={SECTION_TITLE}>بازار</h3>
+            <div className="flex min-w-0 items-center gap-2">
+              <h3 className={SECTION_TITLE}>بازار</h3>
+              <SessionBadgeChip session={data?.session} />
+            </div>
             <button
               type="button"
               onClick={onToggle}
@@ -385,9 +428,9 @@ export function ContextPanel({
           )}
           <div className="space-y-4">
             {indices.map((index, position) => (
-              <div key={index.symbol} className="flex justify-between items-end">
-                <div>
-                  <div className="text-[11px] text-muted-foreground">
+              <div key={index.symbol} className="flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate text-[11px] text-muted-foreground">
                     {index.name || index.symbol}
                   </div>
                   <div
@@ -395,30 +438,27 @@ export function ContextPanel({
                   >
                     {index.value == null ? "-" : formatNumber(index.value)}
                   </div>
+                  <IndexChangeLine index={index} className="mt-0.5 text-xs" />
                 </div>
-                <SignedChange value={index.changePercent} className="text-sm" />
+                <Sparkline values={index.history} className="mb-0.5" />
               </div>
             ))}
           </div>
-          {(data?.topGainers.length ?? 0) + (data?.topLosers.length ?? 0) > 0 && (
+          <MarketActivityTiles activity={data?.activity} session={data?.session} className="mt-4" />
+          {allMovers.length > 0 && (
             <div className="mt-4">
               <div
                 role="group"
                 aria-label="فهرست نمادهای پرتغییر"
-                className="mb-1.5 grid grid-cols-2 gap-1 rounded-lg bg-background/60 p-0.5 text-[11px] font-medium"
+                className="mb-1.5 grid grid-cols-3 gap-1 rounded-lg bg-background/60 p-0.5 text-[11px] font-medium"
               >
-                {(
-                  [
-                    ["gainers", "بیشترین رشد"],
-                    ["losers", "بیشترین افت"],
-                  ] as const
-                ).map(([tab, label]) => (
+                {MOVER_TABS.map(([tab, label]) => (
                   <button
                     key={tab}
                     type="button"
                     aria-pressed={moverTab === tab}
                     onClick={() => setMoverTab(tab)}
-                    className={`rounded-md px-2 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40 ${moverTab === tab ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`truncate rounded-md px-1.5 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40 ${moverTab === tab ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                   >
                     {label}
                   </button>
@@ -440,10 +480,19 @@ export function ContextPanel({
                   ))}
                 </div>
               )}
+              {moversLimit && (
+                <p
+                  data-testid="movers-limit-line"
+                  className="mt-1 px-2 text-[10px] text-muted-foreground"
+                >
+                  {moversLimit}
+                </p>
+              )}
               {moversLagging && <p className="mt-1 text-[10px] text-gold">* داده قدیمی</p>}
             </div>
           )}
-          {data?.asOf && (
+          {/* The session badge replaces this line; it stays only for an API without the session (FR-12). */}
+          {!badge && data?.asOf && (
             <p className="mt-3 text-[10px] text-muted-foreground">
               به‌روزرسانی {relativeTime(data.asOf)}
             </p>
@@ -507,7 +556,7 @@ export function ContextPanel({
               به‌روزرسانی {relativeTime(watchlist.asOf)}
             </p>
           )}
-          {session.label && (
+          {!badge && session.label && (
             <p className="mt-2 text-[10px] text-muted-foreground">{session.label}</p>
           )}
           {hasLagging && <p className="text-[10px] text-gold mt-2">* داده قدیمی</p>}

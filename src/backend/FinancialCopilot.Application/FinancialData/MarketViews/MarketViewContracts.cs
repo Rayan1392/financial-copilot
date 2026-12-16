@@ -24,7 +24,10 @@ public sealed record MarketIndexObservation(
     decimal? Value,
     decimal? ChangePercent,
     DateTimeOffset AsOf,
-    string SourceKind);
+    string SourceKind,
+    // Feature 213: points of the index since the previous session, and the last session values, oldest first.
+    decimal? ChangeValue = null,
+    IReadOnlyList<decimal>? History = null);
 
 public sealed record MarketMover(
     string Symbol,
@@ -34,7 +37,9 @@ public sealed record MarketMover(
     DateTimeOffset AsOf,
     bool IsStale,
     // Exchange session of the price; see WatchlistQuote.TradingDate.
-    DateOnly? TradingDate = null);
+    DateOnly? TradingDate = null,
+    // Feature 213: value traded in the session, in rials, when the daily trade is stored.
+    decimal? TradeValue = null);
 
 public sealed record MarketIndustryTrend(string Name, decimal ChangePercent);
 
@@ -45,7 +50,52 @@ public sealed record MarketSummary(
     DateTimeOffset? AsOf,
     decimal? RealMoneyFlow,
     IReadOnlyCollection<MarketIndustryTrend>? TrendingIndustries,
-    string? Insight);
+    string? Insight)
+{
+    /// <summary>Feature 213: where the market is in its day and how fresh the data is.</summary>
+    public MarketSummarySession? Session { get; init; }
+
+    /// <summary>Feature 213: value traded and breadth of the listed-company universe in the latest session.</summary>
+    public MarketSummaryActivity? Activity { get; init; }
+
+    /// <summary>Feature 213: the latest session's companies with the highest value traded.</summary>
+    public IReadOnlyCollection<MarketMover> TopByValue { get; init; } = [];
+
+    /// <summary>Feature 213: how many companies share the top gain (or the deepest loss), e.g. all at the daily limit.</summary>
+    public int GainersAtLimit { get; init; }
+
+    public int LosersAtLimit { get; init; }
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<MarketSummarySessionState>))]
+public enum MarketSummarySessionState
+{
+    PreOpen,
+    Open,
+    AfterClose,
+    Closed,
+    Holiday
+}
+
+/// <param name="LastDataAtUtc">When the newest quote of the universe was observed.</param>
+/// <param name="LastTradingDate">The newest session any quote belongs to.</param>
+/// <param name="IsLagging">Open, but the newest quote is older than the stale threshold.</param>
+public sealed record MarketSummarySession(
+    MarketSummarySessionState State,
+    DateTimeOffset? LastDataAtUtc,
+    DateOnly? LastTradingDate,
+    bool IsLagging);
+
+/// <param name="TradingDate">The session the value traded belongs to.</param>
+/// <param name="TradeValue">Sum of value traded, in rials.</param>
+/// <param name="TradeValueAverage">Average of the same sum over up to 20 earlier sessions; null without history.</param>
+public sealed record MarketSummaryActivity(
+    DateOnly TradingDate,
+    decimal TradeValue,
+    decimal? TradeValueAverage,
+    int Advancing,
+    int Declining,
+    int Unchanged);
 
 public interface IWatchlistService
 {

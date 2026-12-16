@@ -81,7 +81,7 @@ export function isLaggingQuote(quote: SessionQuote, status: MarketSessionStatus)
 }
 
 /** «چهارشنبه» for a session within the last week, otherwise «۱۲ آبان», so the name is never ambiguous. */
-function sessionName(sessionDate: string, now: Date): string {
+export function sessionName(sessionDate: string, now: Date): string {
   const noonTehran = new Date(`${sessionDate}T12:00:00+03:30`);
   const ageDays = (now.getTime() - noonTehran.getTime()) / 86_400_000;
   return ageDays < 6 ? weekdayFormat.format(noonTehran) : dayMonthFormat.format(noonTehran);

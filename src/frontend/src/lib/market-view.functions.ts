@@ -49,6 +49,10 @@ export interface MarketIndexObservation {
   changePercent?: number;
   asOf: string;
   sourceKind: string;
+  /** Feature 213: index points since the previous session. */
+  changeValue?: number | null;
+  /** Feature 213: the last session values, oldest first; absent without stored history. */
+  history?: number[] | null;
 }
 
 export interface MarketMover {
@@ -60,6 +64,33 @@ export interface MarketMover {
   isStale: boolean;
   /** Exchange session (YYYY-MM-DD) of the price; see WatchlistQuote.tradingDate. */
   tradingDate?: string | null;
+  /** Feature 213: value traded in the session, in rials. */
+  tradeValue?: number | null;
+}
+
+/** Feature 213: where the market is in its day, by the Tehran clock and the quotes of the day. */
+export type MarketSessionState = "PreOpen" | "Open" | "AfterClose" | "Closed" | "Holiday";
+
+export interface MarketSummarySession {
+  state: MarketSessionState;
+  /** When the newest quote was observed. */
+  lastDataAtUtc?: string | null;
+  /** The newest session any quote belongs to (YYYY-MM-DD). */
+  lastTradingDate?: string | null;
+  /** Open, but the newest quote is older than the stale threshold. */
+  isLagging: boolean;
+}
+
+export interface MarketSummaryActivity {
+  /** The session the value traded belongs to (YYYY-MM-DD). */
+  tradingDate: string;
+  /** Rials. */
+  tradeValue: number;
+  /** Average of up to 20 earlier sessions, in rials. */
+  tradeValueAverage?: number | null;
+  advancing: number;
+  declining: number;
+  unchanged: number;
 }
 
 export interface MarketSummary {
@@ -70,6 +101,12 @@ export interface MarketSummary {
   realMoneyFlow?: number;
   trendingIndustries?: Array<{ name: string; changePercent: number }>;
   insight?: string;
+  session?: MarketSummarySession | null;
+  activity?: MarketSummaryActivity | null;
+  topByValue?: MarketMover[];
+  /** Companies sharing the top gain of the session (at the daily limit when it is the limit). */
+  gainersAtLimit?: number;
+  losersAtLimit?: number;
 }
 
 export const getUsage = createServerFn({ method: "GET" })

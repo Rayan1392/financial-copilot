@@ -22,7 +22,7 @@ Status: **Gate B approved 2026-12-16 04:35 UTC (owner card «تأیید برنا
 - [ ] 7. Build and tests green outside `specs/test-baseline.md`; PR; merge into develop.
 
 - [x] 8. Dry-run fixes from the first prod report (2026-12-16, PR after 211): confirmed small dividends kept, placeholder
-      base prices ignored, raised base prices applied (OQ-558, recommended; reverted if the owner says no). Tests in
+      base prices ignored, raised base prices applied (OQ-558, owner yes 2026-12-16 07:31 UTC). Tests in
       `DerivedAdjustments199Tests` (16).
 
 ## After release (owner, with me reading results)

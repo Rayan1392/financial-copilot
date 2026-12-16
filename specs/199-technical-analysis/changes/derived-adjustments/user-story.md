@@ -71,7 +71,7 @@ adjusted basis and MCP `priceBasis: adjusted`.
 4. A gap on one of the 2 newest stored days stays provisional (defect `ProvisionalAdjustment`, as today); older ones
    are facts (`BarFactFlags.DerivedAdjustment`) and do not make indicators unreliable.
 5. ~~Ratios above 1 are never applied from the chain (OQ-204).~~ Changed after the prod dry run (2026-12-16, OQ-558,
-   owner card pending, recommended): a raised base price (ratio above 1.005, at most 20) is applied too — it is the
+   answered by the owner 07:31 UTC: yes): a raised base price (ratio above 1.005, at most 20) is applied too — it is the
    exchange correcting an earlier base price (غپینو 2026-05-20 970 → 2026-05-21 3,066).
 5a. Dry-run fixes (2026-12-16): a published event that the base price of its ex-date confirms is kept even below the
    0.5% threshold (small dividends); a base price counts only when the day's close and the next stored close are within

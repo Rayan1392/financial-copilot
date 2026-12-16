@@ -252,7 +252,7 @@ function SymbolName({
   return (
     <div className={inline ? "flex min-w-0 items-baseline gap-1.5" : "min-w-0"}>
       {name}
-      {/* BUG-165: copied text reads «شاراک — پتروشیمی شازند»; the separator is not shown. */}
+      {/* BUG-166: copied text reads «شاراک — پتروشیمی شازند»; the separator is not shown. */}
       {company && <span className="sr-only"> — </span>}
       {company && (
         <span

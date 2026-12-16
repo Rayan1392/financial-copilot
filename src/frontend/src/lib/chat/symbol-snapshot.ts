@@ -26,3 +26,12 @@ export function parseSymbolSnapshotResult(value: unknown): SymbolSnapshotResult 
     technical: technical as SymbolSnapshotResult["technical"],
   };
 }
+
+/**
+ * Change «market-value»: the market value in billion toman (rial ÷ 10 ÷ 10⁹, whole billions), or null without a
+ * positive value. The same rounding as the backend text.
+ */
+export function marketValueBillionToman(price: SymbolSnapshotResult["price"]): number | null {
+  const rials = price.status === "Available" ? price.marketValueRials : null;
+  return typeof rials === "number" && Number.isFinite(rials) && rials > 0 ? Math.round(rials / 1e10) : null;
+}

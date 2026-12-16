@@ -290,7 +290,7 @@ public static class GroundedAnalysis
     /// <c>&lt;company_data&gt;</c>, so every reference in an analysis prompt names it. The legacy prompt is not passed here.
     /// </summary>
     /// <summary>
-    /// Change «technical-context» (FR-5, OQ-580, OQ-581): how the technical section of <c>&lt;company_data&gt;</c> is used.
+    /// Change «technical-context» (FR-5, OQ-582, OQ-583): how the technical section of <c>&lt;company_data&gt;</c> is used.
     /// Added to the analysis prompt only when the pack holds that section; the score rules are not changed.
     /// </summary>
     public const string TechnicalRules =

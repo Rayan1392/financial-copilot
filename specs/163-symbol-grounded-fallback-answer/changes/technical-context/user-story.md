@@ -1,4 +1,4 @@
-# User Story: Technical data in the company analysis (163/162 change «technical-context») + BUG-165
+# User Story: Technical data in the company analysis (163/162 change «technical-context») + BUG-166
 
 ## Feature Folder
 
@@ -29,7 +29,7 @@ M
 - `src/backend/FinancialCopilot.Application/AI/SymbolGroundedFallback/SymbolGroundedFallbackPromptBuilder.cs` (offer text)
 - `src/backend/FinancialCopilot.Infrastructure/Financial/Scanner/EfCoreSymbolMetricLookupService.cs`, `SnapshotMonthlyActivitySymbolMetricLookupService.cs`, `FinancialCopilot.API/Controllers/AiFacadeHttpMapper.cs`, `Infrastructure/Financial/GreenValueBuyers/EfCoreGreenValuationSourceReader.cs` (`IGreenValuationSourceReader`, used by BUG-162)
 - `src/frontend/src/lib/chat/screener-table-model.ts`, `src/frontend/src/components/app/screener-table.tsx`, `message-list.tsx`
-- `docs/technical-analysis.md` (switches), `specs/bugs.md` BUG-165
+- `docs/technical-analysis.md` (switches), `specs/bugs.md` BUG-166
 
 ## Standards Source Of Truth
 
@@ -52,11 +52,11 @@ analysis more complete at almost no cost. The same reply showed raw English warn
 - Technical section in the company data pack (162 and 163), behind a switch.
 - One «نمای تکنیکال» list item in overall-analysis answers; score unchanged.
 - Offer text names the technical view when a snapshot exists.
-- BUG-165 (a)–(d): «null», English warnings, empty P/E/P/S/EPS in the single-symbol lookup, glued copied text.
+- BUG-166 (a)–(d): «null», English warnings, empty P/E/P/S/EPS in the single-symbol lookup, glued copied text.
 
 ## Out Of Scope
 
-- Changing credits (OQ-582: unchanged), the score rubric (OQ-581), web search, the technical card itself.
+- Changing credits (OQ-584: unchanged), the score rubric (OQ-583), web search, the technical card itself.
 - Intraday data, order-book «صف», patterns.
 - Index analyses (an index has no statements, so no 163 offer).
 
@@ -86,12 +86,12 @@ analysis more complete at almost no cost. The same reply showed raw English warn
 7. Switch `GroundedAnalysis:DataPack:TechnicalEnabled` (default false, env
    `GROUNDED_ANALYSIS_TECHNICAL_ENABLED` in compose/.env.example); off = today's behaviour byte for byte.
 8. `GroundedAnalysisRun.SectionsUsed` and the section-read log include `Technical`.
-9. BUG-165 (a): `genericValue` treats `null` like `undefined`; no cell prints «null».
-10. BUG-165 (b): missing-data warnings are Persian, one line per symbol: «P/E، P/S و EPS برای {symbol} در دسترس نیست.»;
+9. BUG-166 (a): `genericValue` treats `null` like `undefined`; no cell prints «null».
+10. BUG-166 (b): missing-data warnings are Persian, one line per symbol: «P/E، P/S و EPS برای {symbol} در دسترس نیست.»;
     unresolved: «نماد «{s}» پیدا نشد.». Same text on web and Telegram.
-11. BUG-165 (c): `EfCoreSymbolMetricLookupService` fills PE_TTM, PS_TTM and EPS from `IGreenValuationSourceReader`
+11. BUG-166 (c): `EfCoreSymbolMetricLookupService` fills PE_TTM, PS_TTM and EPS from `IGreenValuationSourceReader`
     when DerivedMetrics has no value (same source as BUG-162), with the gauge's as-of date as the cell timestamp.
-12. BUG-165 (d): symbol and company, and the confidence and credits spans, carry a separator in the DOM so copied text
+12. BUG-166 (d): symbol and company, and the confidence and credits spans, carry a separator in the DOM so copied text
     reads «شاراک — پتروشیمی شازند» and «اطمینان ۵۸٪ · ۰ اعتبار مصرف شد»; the look does not change.
 
 ## Data / Schema
@@ -134,5 +134,5 @@ No new UI. Answer text gets one list item. Copy text fix only (FR-12).
 
 ## Assumptions
 
-- OQ-580..583 answered as recommended (Gate A 2026-12-16 17:40 UTC).
+- OQ-582..585 answered as recommended (Gate A 2026-12-16 17:40 UTC).
 - Section is sent for every analysis; the prompt decides when to use it (cheaper than a second routing step).

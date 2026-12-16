@@ -201,7 +201,7 @@ function genericValue(
           : formatNumber(cell.value, { maximumFractionDigits: 2 }),
     };
   }
-  // BUG-165: the API sends `formattedValue: null` for a missing cell; it must not print «null».
+  // BUG-166: the API sends `formattedValue: null` for a missing cell; it must not print «null».
   if (cell.formattedValue != null && cell.formattedValue !== "")
     return { text: toPersianNumerals(cell.formattedValue) };
   return undefined;

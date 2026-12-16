@@ -1,6 +1,6 @@
 # Change «technical-context» — technical data in the company analysis, plus fixes on the same reply
 
-Status: **Approved at Gate A** by Kamran 2026-12-16 17:40 UTC (card «تأیید با پیشنهادها»: OQ-580..583 as recommended)
+Status: **Approved at Gate A** by Kamran 2026-12-16 17:40 UTC (card «تأیید با پیشنهادها»: OQ-582..585 (renumbered from 580..583, taken by another thread) as recommended)
 Feature: 163 symbol-grounded fallback answer (and 162 report discussion, which shares the data pack)
 Layers / Area: backend, frontend · AI, FinancialData, Scanner
 Asked by: Kamran, 2026-12-16 («آیا امکان ارسال اطلاعات مربوط به تحلیل تکنیکال {نماد} هم هست؟»)
@@ -73,10 +73,10 @@ Asked by: Kamran, 2026-12-16 («آیا امکان ارسال اطلاعات مر
 | d | «شاراکپتروشیمی شازند», «اطمینان ۵۸٪·۰ اعتبار» glued | on screen they are separate elements (flex gap); only text selection/copy glues them | add a real space/separator in the DOM so copied text reads «شاراک — پتروشیمی شازند» and «اطمینان ۵۸٪ · ۰ اعتبار» |
 
 ## 4. Open questions (provisional numbers)
-- OQ-580: technical section always for overall analysis (recommended) or only when the user asks («با تحلیل تکنیکال»)?
-- OQ-581: score stays fundamental only (recommended) or a separate technical label next to it?
-- OQ-582: credits unchanged (recommended) or +1 per tier?
-- OQ-583: bug (c) fill P/E/P/S/EPS from valuation gauges in the symbol lookup (recommended) or only hide the columns?
+- OQ-582: technical section always for overall analysis (recommended) or only when the user asks («با تحلیل تکنیکال»)?
+- OQ-583: score stays fundamental only (recommended) or a separate technical label next to it?
+- OQ-584: credits unchanged (recommended) or +1 per tier?
+- OQ-585: bug (c) fill P/E/P/S/EPS from valuation gauges in the symbol lookup (recommended) or only hide the columns?
 
 ## 5. Risks
 - Mixing technical and fundamental may read as advice → one bullet, as-of date, interpretation wording, disclaimer kept.

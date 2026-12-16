@@ -920,7 +920,7 @@ public sealed class EfCoreSymbolMetricLookupService(
         metricCodes.Any(code => string.Equals(code, "PE_TTM", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// BUG-165: one Persian line per symbol naming every metric it has no value for («P/E، P/S و EPS برای شاراک در
+    /// BUG-166: one Persian line per symbol naming every metric it has no value for («P/E، P/S و EPS برای شاراک در
     /// دسترس نیست.»); the web notes and the Telegram reply show these lines as they are.
     /// </summary>
     internal static IReadOnlyCollection<string> BuildMissingDataWarnings(
@@ -941,7 +941,7 @@ public sealed class EfCoreSymbolMetricLookupService(
             .ToList();
     }
 
-    /// <summary>BUG-165: «P/E»، «P/E و P/S»، «P/E، P/S و EPS».</summary>
+    /// <summary>BUG-166: «P/E»، «P/E و P/S»، «P/E، P/S و EPS».</summary>
     internal static string PersianList(IReadOnlyList<string> items) => items.Count switch
     {
         0 => string.Empty,
@@ -958,7 +958,7 @@ public sealed class EfCoreSymbolMetricLookupService(
     };
 
     /// <summary>
-    /// BUG-165 (OQ-583): P/E and P/S of the symbol from the stored valuation gauges when the derived metrics have no
+    /// BUG-166 (OQ-585): P/E and P/S of the symbol from the stored valuation gauges when the derived metrics have no
     /// value for them (the derived metrics hold no P/E rows in production; same source as the scanner, BUG-162).
     /// </summary>
     private async Task<List<DerivedMetricRow>> WithGaugeRatiosAsync(

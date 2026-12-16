@@ -218,7 +218,7 @@ describe("expressionLabel", () => {
   });
 });
 
-describe("BUG-165 missing cells", () => {
+describe("BUG-166 missing cells", () => {
   it("never prints «null» for a cell whose value and formatted value are null", () => {
     const nullCell = {
       value: null,

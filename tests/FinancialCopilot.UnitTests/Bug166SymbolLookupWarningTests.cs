@@ -3,8 +3,8 @@ using FinancialCopilot.Infrastructure.Financial.Scanner;
 
 namespace FinancialCopilot.UnitTests;
 
-/// <summary>BUG-165 (b): missing-data lines of the single-symbol lookup are Persian, one line per symbol.</summary>
-public sealed class Bug165SymbolLookupWarningTests
+/// <summary>BUG-166 (b): missing-data lines of the single-symbol lookup are Persian, one line per symbol.</summary>
+public sealed class Bug166SymbolLookupWarningTests
 {
     private static ScannerTableCell Missing() => new(null, null, CellFreshnessStatus.Missing, null);
     private static ScannerTableCell Value(decimal value) => new(value, value.ToString(), CellFreshnessStatus.Persisted, null);

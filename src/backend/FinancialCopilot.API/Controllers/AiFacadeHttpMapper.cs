@@ -181,7 +181,7 @@ public static class AiFacadeHttpMapper
                 table.ExecutionFacts.EvaluatedSymbolCount,
                 table.ExecutionFacts.ExcludedByReason),
             table.MissingDataWarnings.Concat(
-                // BUG-165: Persian, as shown on the web and in Telegram.
+                // BUG-166: Persian, as shown on the web and in Telegram.
                 table.UnresolvedSymbols.Select(s => $"نماد «{s}» پیدا نشد.")).ToList());
     }
 

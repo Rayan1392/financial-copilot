@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FinancialCopilot.Infrastructure.Financial.Scanner;
 
 /// <summary>
-/// Change scanner-pe-from-gauges (BUG-162) and BUG-165: today's P/E and P/S of each company's share from the stored
+/// Change scanner-pe-from-gauges (BUG-162) and BUG-166: today's P/E and P/S of each company's share from the stored
 /// valuation gauges (matched by ISIN), as derived-metric rows. The derived metrics hold no P/E rows in production, so
 /// the scanner and the single-symbol lookup both read the ratios here. A non-positive ratio (loss-making share) has no
 /// meaningful P/E and is left out.

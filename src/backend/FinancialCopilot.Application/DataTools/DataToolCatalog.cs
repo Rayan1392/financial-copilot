@@ -23,6 +23,7 @@ public static class DataToolCatalog
     public const string ListDisclosures = "list_disclosures";
     public const string GetImeMonthlySales = "get_ime_monthly_sales";
     public const string GetImeProductPrices = "get_ime_product_prices";
+    public const string GetImeCompanyProducts = "get_ime_company_products";
 
     public static IReadOnlyList<DataToolDescriptor> Phase1 { get; } =
     [
@@ -112,6 +113,14 @@ public static class DataToolCatalog
             "price, demand ÷ supply and sold quantity, in separate cash (نقدی), credit (نسیه), forward (سلف) and export " +
             "lines (export in its own currency). Grades of one product are grouped by head word. Without product, the " +
             "company's product list. Default window: last 12 months; from/to are Jalali dates (1405/01/01).",
+            DataSourceClass.PublicMarket),
+        // Feature 214 A7.
+        new(GetImeCompanyProducts, "Commodity exchange products of a company",
+            "Every product one company sold or offered on the Iran Mercantile Exchange in the last n days (default 90): " +
+            "value (thousand rials and billion toman) and share, sold and offered quantity, last cash price (toman per ton " +
+            "for rial lines), last month's price change, competition % above the base price and demand ÷ supply, with " +
+            "grades, per segment (All, Cash, Credit, Forward, Export); totals with sold ÷ offered and the change against " +
+            "the previous window of equal length. Same numbers as the chat card «محصولات X در بورس کالا».",
             DataSourceClass.PublicMarket)
     ];
 

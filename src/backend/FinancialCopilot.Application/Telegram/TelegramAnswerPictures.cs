@@ -5,6 +5,7 @@ using FinancialCopilot.Application.FinancialData.FundPortfolio.Holders;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Application.FinancialData.GreenValuationRanking;
 using FinancialCopilot.Application.FinancialData.GreenValueBuyers;
+using FinancialCopilot.Application.FinancialData.Ime;
 using FinancialCopilot.Application.FinancialData.Shareholders.Answers;
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
 using FinancialCopilot.Application.FinancialData.ValuationGauges;
@@ -26,7 +27,8 @@ public enum AnswerPictureKind
     GreenValuationRanking,
     FundCategoryList,
     TechnicalOverview,
-    SymbolSnapshot
+    SymbolSnapshot,
+    ImeCompanyProducts
 }
 
 /// <summary>One answer card to draw: its kind, the typed card as the API sends it to the web, and a name for the file.</summary>
@@ -62,6 +64,9 @@ public sealed record AnswerPicture(AnswerPictureKind Kind, object Card, string N
         // Feature 199 phase 1 D3: the daily overview card.
         if (response.TechnicalOverviewCard is { } technical)
             return new(AnswerPictureKind.TechnicalOverview, technical, technical.Symbol);
+        // Feature 214 (AC-9): the company products card goes as its picture; the 208 trend and list stay text.
+        if (response.ImeProductPriceCard is { Mode: ImeProductPriceCardMode.CompanyProducts } imeProducts)
+            return imeProducts.HasRows() ? new(AnswerPictureKind.ImeCompanyProducts, imeProducts, imeProducts.Symbol) : null;
         // Change «symbol-card-enrich» (owner, 2026-12-16): the symbol-only card goes as its picture, like the web share.
         if (response.SymbolSnapshotResult is { } snapshot)
             return snapshot.HasData() ? new(AnswerPictureKind.SymbolSnapshot, snapshot, snapshot.Symbol) : null;
@@ -112,6 +117,8 @@ public static class TelegramAnswerPictureCaption
                 "پس از معاملات " + TechnicalFa.Date(technical.TradingDate) + "\n" + technical.Disclaimer),
             SymbolSnapshotResult snapshot => ($"خلاصهٔ نماد {snapshot.Symbol}",
                 Line("تاریخ معامله", snapshot.Price.TradingDateJalali)),
+            ImeProductPriceCard { CompanyProducts: { } products } ime => ($"محصولات {ime.Symbol} در بورس کالا",
+                $"{ime.FromLabelFa} تا {ime.ToLabelFa}\n" + ImeCompanyProductsCardBuilder.PictureCaptionLine(products)),
             _ => throw new ArgumentException($"No caption for {picture.Kind}.", nameof(picture))
         };
         var builder = new StringBuilder("📊 ").Append(title);

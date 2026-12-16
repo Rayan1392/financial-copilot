@@ -88,6 +88,7 @@ public sealed class TelegramFinancialStatementImageRenderer(IOptions<TelegramSta
         AnswerPictureKind.GreenValuationRanking => "green-ranking",
         AnswerPictureKind.TechnicalOverview => "technical-overview",
         AnswerPictureKind.SymbolSnapshot => "symbol-summary",
+        AnswerPictureKind.ImeCompanyProducts => "ime-products",
         _ => "fund-category"
     };
 

@@ -13,8 +13,8 @@ public sealed class DataTools204CodalTests
     [Fact]
     public void Catalog_ListsCodalToolsAsLicensed_AndProfilesAllowThem()
     {
-        // 14 since Feature 205 FR-13 added get_ime_monthly_sales (public IME statistics, not licensed); 15 with Feature 208 get_ime_product_prices.
-        Assert.Equal(15, DataToolCatalog.All.Count);
+        // 14 since Feature 205 FR-13 added get_ime_monthly_sales (public IME statistics, not licensed); 15 with Feature 208 get_ime_product_prices; 16 with Feature 214 get_ime_company_products.
+        Assert.Equal(16, DataToolCatalog.All.Count);
         Assert.All(DataToolCatalog.CommodityExchange, tool => Assert.Equal(DataSourceClass.PublicMarket, tool.DataSource));
         Assert.All(DataToolCatalog.Phase2Codal, tool => Assert.Equal(DataSourceClass.LicensedNoavaran, tool.DataSource));
         Assert.Equal(DataToolCatalog.All.Count, DataToolCatalog.All.Select(tool => tool.Name).Distinct().Count());

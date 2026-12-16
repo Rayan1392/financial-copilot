@@ -55,6 +55,7 @@ public static class DataToolsServiceCollectionExtensions
         // Feature 205 FR-13: the commodity exchange preview (API: AddImeTrades; MCP host: AddSapioCodalReaders).
         services.TryAddScoped<FinancialCopilot.Application.DataTools.Ime.GetImeMonthlySalesTool>();
         services.TryAddScoped<FinancialCopilot.Application.DataTools.Ime.GetImeProductPricesTool>();
+        services.TryAddScoped<FinancialCopilot.Application.DataTools.Ime.GetImeCompanyProductsTool>();
         return services;
     }
 
@@ -189,6 +190,7 @@ public static class DataToolsServiceCollectionExtensions
         services.TryAddScoped<FinancialCopilot.Application.FinancialData.Ime.IImeProductPriceReader,
             FinancialCopilot.Infrastructure.Financial.Ime.EfCoreImeProductPriceReader>();
         services.TryAddScoped<FinancialCopilot.Application.FinancialData.Ime.GetImeProductPriceTrendUseCase>();
+        services.TryAddScoped<FinancialCopilot.Application.FinancialData.Ime.GetImeCompanyProductsUseCase>();
         return services;
     }
 

@@ -462,6 +462,7 @@ public sealed class AiFacadeBillingHook(
             ?? FundPortfolioBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? FundHoldersBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? MajorShareholdersBillingPolicy.FixedCredits(request.CompletionStatus)
+            ?? ImeCompanyProductsBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? ShareholderHoldingsBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? GreenValueBuyersBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? FundCategoryListBillingPolicy.FixedCredits(request.CompletionStatus)

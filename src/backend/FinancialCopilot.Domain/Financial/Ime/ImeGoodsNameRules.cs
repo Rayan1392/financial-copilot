@@ -10,14 +10,23 @@ public sealed record ImeGoodsGroup(string Key, string Label, IReadOnlyList<strin
 /// </summary>
 public static class ImeGoodsNameRules
 {
+    /// <summary>
+    /// Feature 214: generic first words that name no product alone («پلی اتیلن» and «پلی پروپیلن» are two products, so are
+    /// «اسید سولفوریک» and «اسید نیتریک»); their head word is the first two words.
+    /// </summary>
+    private static readonly HashSet<string> PrefixWords = new(StringComparer.Ordinal) { "پلی", "اسید", "کود", "مواد", "گاز" };
+
     public static string KeyOf(string goodsName)
     {
-        var normalized = ImeNameNormalizer.Normalize(goodsName);
-        var space = normalized.IndexOf(' ');
-        return space < 0 ? normalized : normalized[..space];
+        var words = ImeNameNormalizer.Normalize(goodsName).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return string.Empty;
+        return words.Length > 1 && PrefixWords.Contains(words[0]) ? $"{words[0]} {words[1]}" : words[0];
     }
 
-    /// <summary>The company's goods names grouped by head word; the label is the shortest name of the group.</summary>
+    /// <summary>
+    /// The company's goods names grouped by head word; a group of one name is labelled by that name, a larger group by the
+    /// words all its names share («پلی اتیلن سنگین CRP100B», «پلی اتیلن سنگین BL3» → «پلی اتیلن سنگین»).
+    /// </summary>
     public static IReadOnlyList<ImeGoodsGroup> Groups(IEnumerable<string> goodsNames) => goodsNames
         .Where(name => !string.IsNullOrWhiteSpace(name))
         .Distinct(StringComparer.Ordinal)
@@ -26,7 +35,7 @@ public static class ImeGoodsNameRules
         .Select(group =>
         {
             var names = group.OrderBy(name => name.Length).ThenBy(name => name, StringComparer.Ordinal).ToList();
-            return new ImeGoodsGroup(group.Key, group.Count() == 1 ? names[0] : group.Key, names);
+            return new ImeGoodsGroup(group.Key, names.Count == 1 ? names[0] : SharedWords(group.Key, names), names);
         })
         .OrderBy(group => group.Key, StringComparer.Ordinal)
         .ToList();
@@ -66,6 +75,15 @@ public static class ImeGoodsNameRules
         if (scored.Count == 0) return [];
         var best = scored.Max(item => item.Score);
         return Sorted(scored.Where(item => item.Score == best).Select(item => item.Name));
+    }
+
+    private static string SharedWords(string key, IReadOnlyList<string> names)
+    {
+        var split = names.Select(name => ImeNameNormalizer.Normalize(name).Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList();
+        var shared = 0;
+        while (split.All(words => words.Length > shared) && split.All(words => words[shared] == split[0][shared])) shared++;
+        var label = string.Join(' ', split[0].Take(shared));
+        return label.Length >= key.Length ? label : key;
     }
 
     private static IReadOnlyList<string> Sorted(IEnumerable<string> names) =>

@@ -14,6 +14,9 @@ public static class ExactDecimalValueConverter
 {
     public const int ChunkDigits = 60_000;
 
+    /// <summary>10^<see cref="ChunkDigits"/>: one chunk is below it. Computed once.</summary>
+    private static readonly BigInteger ChunkLimit = BigInteger.Pow(10, ChunkDigits);
+
     public readonly record struct Parts(short Sign, BigInteger High, BigInteger Middle, BigInteger Low, short Scale);
 
     public static Parts Split(ExactDecimal value)
@@ -39,15 +42,14 @@ public static class ExactDecimalValueConverter
         if (high is null || middle is null || low is null || sign is null || scale is null)
             throw new InvalidDataException("Exact decimal storage parts must be all null or all present.");
         if (sign is < -1 or > 1 || high < 0 || middle < 0 || low < 0 ||
-            high >= BigInteger.Pow(10, ChunkDigits) || middle >= BigInteger.Pow(10, ChunkDigits) || low >= BigInteger.Pow(10, ChunkDigits))
+            high >= ChunkLimit || middle >= ChunkLimit || low >= ChunkLimit)
             throw new InvalidDataException("Exact decimal storage parts are outside the supported range.");
 
-        var digits = string.Concat(
-            high.Value.IsZero ? string.Empty : high.Value.ToString(CultureInfo.InvariantCulture),
-            middle.Value.ToString($"D{ChunkDigits}", CultureInfo.InvariantCulture),
-            low.Value.ToString($"D{ChunkDigits}", CultureInfo.InvariantCulture));
-        if (!BigInteger.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var coefficient))
-            throw new InvalidDataException("Exact decimal coefficient could not be restored.");
+        // BUG-163: rebuild the coefficient arithmetically. Padding each chunk to 60,000 digits and parsing the joined
+        // 120,000-digit text cost ~16 ms per value, even for «7.43», and ~80 s for one market-wide P/E list.
+        var coefficient = low.Value;
+        if (!middle.Value.IsZero || !high.Value.IsZero)
+            coefficient += middle.Value * ChunkLimit + high.Value * ChunkLimit * ChunkLimit;
         if (sign == -1) coefficient = BigInteger.Negate(coefficient);
         if (sign == 0 && !coefficient.IsZero || sign != 0 && coefficient.IsZero)
             throw new InvalidDataException("Exact decimal sign does not match its coefficient.");

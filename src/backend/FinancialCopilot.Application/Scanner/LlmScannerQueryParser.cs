@@ -702,8 +702,8 @@ public sealed class LlmScannerQueryParser(
 
         if (clarificationRequired && clarificationItems.Count > 0 && clarificationMessage is null)
         {
-            var unresolved = string.Join(", ", clarificationItems.Select(i => $"'{i.UserTerminology}'"));
-            clarificationMessage = $"The following metric terms could not be uniquely resolved: {unresolved}.";
+            // BUG-159: this text can reach the user; a Persian question gets a Persian sentence.
+            clarificationMessage = MetricClarificationText.NotResolved(clarificationItems.Select(i => i.UserTerminology), request.UserQuery);
         }
 
         // Build requested column list. Standard columns and condition metrics are added

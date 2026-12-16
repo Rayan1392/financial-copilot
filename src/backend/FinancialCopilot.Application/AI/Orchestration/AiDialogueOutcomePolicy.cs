@@ -254,9 +254,15 @@ public static class AiDialogueOutcomePolicy
             >= '\u0750' and <= '\u077f' or
             >= '\u08a0' and <= '\u08ff');
 
-        return string.Equals(language, "fa", StringComparison.OrdinalIgnoreCase)
-            ? containsPersian
-            : !containsPersian;
+        if (!string.Equals(language, "fa", StringComparison.OrdinalIgnoreCase))
+            return !containsPersian;
+
+        // BUG-159: an English sentence that quotes one Persian word («Metric term 'ارزش' is not recognized…») is not
+        // Persian. Text counts as Persian only when its Latin letters do not outnumber its Persian letters.
+        var persianLetters = value.Count(character => char.IsLetter(character) &&
+            (character is >= '\u0600' and <= '\u06ff' or >= '\u0750' and <= '\u077f' or >= '\u08a0' and <= '\u08ff'));
+        var latinLetters = value.Count(char.IsAsciiLetter);
+        return containsPersian && latinLetters <= persianLetters;
     }
 
     private static string ComposePersian(DialogueOutcomeResult outcome, string? detail) =>

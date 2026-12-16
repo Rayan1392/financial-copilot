@@ -297,12 +297,12 @@ public sealed class DataTools204Phase3AcceptanceTests
     private static ScreenMarketTool Screen(FakeReader reader) =>
         new(reader, Resolver(reader), new DataToolsOptions());
 
-    private static ScannerExpressionEvaluator Evaluator(FakeReader reader) =>
+    internal static ScannerExpressionEvaluator Evaluator(FakeReader reader) =>
         new(reader, Resolver(reader), new DataToolsOptions());
 
     private static MarketAsOfResolver Resolver(IMarketDataReader reader) => new(reader, new FixedTime(Now));
 
-    private static List<DateOnly> TradingDays(int count)
+    internal static List<DateOnly> TradingDays(int count)
     {
         var days = new List<DateOnly>();
         for (var day = AsOf; days.Count < count; day = day.AddDays(-1))
@@ -311,7 +311,7 @@ public sealed class DataTools204Phase3AcceptanceTests
         return days;
     }
 
-    private static MarketInstrument Share(long code, string symbol) =>
+    internal static MarketInstrument Share(long code, string symbol) =>
         new(Guid.NewGuid(), code, $"IRO1{code:D4}0001", symbol, symbol + " نام", "TSE", "A", true, false);
 
     /// <summary>Bars for the golden: 20 quiet days, yesterday up 2%, today with the given close and volume.</summary>
@@ -356,13 +356,13 @@ public sealed class DataTools204Phase3AcceptanceTests
         });
     }
 
-    private sealed class NoQuotes : IMarketQuoteResolver
+    internal sealed class NoQuotes : IMarketQuoteResolver
     {
         public Task<BatchMarketQuoteResult> ResolveAsync(IReadOnlyCollection<SymbolCode> symbols, CancellationToken cancellationToken) =>
             Task.FromResult(new BatchMarketQuoteResult([], symbols));
     }
 
-    private sealed class NoFeedback : IMissingAnswerFeedbackCollector
+    internal sealed class NoFeedback : IMissingAnswerFeedbackCollector
     {
         public Task CollectAsync(MissingAnswerFeedbackRequest request, CancellationToken cancellationToken) => Task.CompletedTask;
     }
@@ -403,7 +403,7 @@ public sealed class DataTools204Phase3AcceptanceTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private sealed class FakeReader(IReadOnlyList<DateOnly> days) : IMarketDataReader
+    internal sealed class FakeReader(IReadOnlyList<DateOnly> days) : IMarketDataReader
     {
         private readonly DateOnly[] calendar = days.Order().ToArray();
 

@@ -992,7 +992,8 @@ public static class ServiceCollectionExtensions
                 provider.GetService<FinancialCopilot.Application.OptionPractice.OptionPracticeOptions>(),
                 provider.GetService<TelegramMiniAppPolicy>(),
                 provider.GetService<MessengerAvailability>(),
-                provider.GetKeyedService<TelegramMiniAppPolicy>(MessengerPlatform.Bale)));
+                provider.GetKeyedService<TelegramMiniAppPolicy>(MessengerPlatform.Bale),
+                provider.GetService<ChatScreenerOptions>()));
         services.AddOptions<FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions>()
             .BindConfiguration(FinancialCopilot.Application.AI.ProductGuide.ProductGuideOptions.SectionName)
             .Validate(options => { options.Validate(); return true; })
@@ -1244,6 +1245,16 @@ public static class ServiceCollectionExtensions
             .ValidateOnStart();
         services.AddSingleton(provider => provider.GetRequiredService<IOptions<ChatScreenerOptions>>().Value);
         services.AddScoped<IScannerQueryParser, LlmScannerQueryParser>();
+        // Feature 204 phase 4 task 11: admin live eval of the parser with expressions on (no market data, no billing).
+        services.AddScoped(provider => new FinancialCopilot.Application.Scanner.Evaluation.ChatScreenerEvaluation(
+            provider.GetRequiredService<IAiModelExecutionService>(),
+            provider.GetRequiredService<IMetricAliasResolver>(),
+            provider.GetRequiredService<IScannerQueryPlanValidator>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ChatScreenerOptions>(),
+            provider.GetService<FinancialCopilot.Application.DataTools.DataToolsOptions>() ?? new FinancialCopilot.Application.DataTools.DataToolsOptions()));
+        services.AddSingleton<FinancialCopilot.Application.Scanner.Evaluation.IChatScreenerEvalRunner,
+            FinancialCopilot.Infrastructure.Financial.Scanner.ChatScreenerEvalRunner>();
         services.AddScoped<IScannerQueryPlanValidator, ScannerQueryPlanValidator>();
         services.AddScoped<IScannerResultColumnPolicy, ScannerResultColumnPolicy>();
         services.AddScoped<IScannerResultRanker, ScannerResultRanker>();

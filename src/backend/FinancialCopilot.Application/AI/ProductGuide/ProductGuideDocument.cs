@@ -3,6 +3,7 @@ using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.Authentication.TelegramMiniApp;
 using FinancialCopilot.Application.OptionPractice;
+using FinancialCopilot.Application.Scanner;
 
 namespace FinancialCopilot.Application.AI.ProductGuide;
 
@@ -19,14 +20,16 @@ public sealed class ProductGuideDocument : IProductGuideDocument
     private readonly TelegramMiniAppPolicy? telegramMiniApp;
     private readonly MessengerAvailability? messengers;
     private readonly TelegramMiniAppPolicy? baleMiniApp;
+    private readonly ChatScreenerOptions? chatScreener;
 
     public ProductGuideDocument(
         IAskableQuestionCatalog catalog,
         OptionPracticeOptions? optionPractice = null,
         TelegramMiniAppPolicy? telegramMiniApp = null,
         MessengerAvailability? messengers = null,
-        TelegramMiniAppPolicy? baleMiniApp = null)
-        : this(ProductGuideContent.Sections, catalog, optionPractice, telegramMiniApp, messengers, baleMiniApp)
+        TelegramMiniAppPolicy? baleMiniApp = null,
+        ChatScreenerOptions? chatScreener = null)
+        : this(ProductGuideContent.Sections, catalog, optionPractice, telegramMiniApp, messengers, baleMiniApp, chatScreener)
     {
     }
 
@@ -37,7 +40,8 @@ public sealed class ProductGuideDocument : IProductGuideDocument
         OptionPracticeOptions? optionPractice = null,
         TelegramMiniAppPolicy? telegramMiniApp = null,
         MessengerAvailability? messengers = null,
-        TelegramMiniAppPolicy? baleMiniApp = null)
+        TelegramMiniAppPolicy? baleMiniApp = null,
+        ChatScreenerOptions? chatScreener = null)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var section in sections)
@@ -52,6 +56,7 @@ public sealed class ProductGuideDocument : IProductGuideDocument
         this.telegramMiniApp = telegramMiniApp;
         this.messengers = messengers;
         this.baleMiniApp = baleMiniApp;
+        this.chatScreener = chatScreener;
     }
 
     public ProductGuideView Read()
@@ -71,6 +76,7 @@ public sealed class ProductGuideDocument : IProductGuideDocument
         ProductGuideSectionGate.TelegramMiniApp => telegramMiniApp?.Enabled == true,
         ProductGuideSectionGate.Bale => messengers?.BaleEnabled == true,
         ProductGuideSectionGate.BaleMiniApp => baleMiniApp?.Enabled == true,
+        ProductGuideSectionGate.MarketScreen => chatScreener?.ExpressionsEnabled == true,
         _ => true
     };
 

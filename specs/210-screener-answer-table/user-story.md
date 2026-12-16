@@ -82,28 +82,40 @@ so that I can scan the best candidates quickly on phone or desktop and pay only 
 
 ## Data / Schema
 
-- New table `ScreenResultSnapshots` in `ConversationDbContext` (same pattern as `OptionSelectionSnapshots`): `Id`,
-  `TenantId`, `ActorId`, `ConversationId`, `AssistantMessageId`, `CreatedAt`, `ExpiresAt`, `RowCount`, `PagesOpened`,
-  `PayloadVersion`, `Payload` (compressed JSON of the ranked rows). Indexes: `ExpiresAt`, `(TenantId, ActorId)`,
-  unique `AssistantMessageId`. Migration `Feature210ScreenResultSnapshots`. Expired rows removed by the existing
-  conversation cleanup or a small bounded job (≤ 1,000 rows per run).
-- Opened pages are stored on the snapshot (`PagesOpened`) so a reload re-renders them without charging.
+- New table `ScreenResultSnapshots` in `ConversationDbContext`: `Id`, `TenantId`, `ActorId`, `ConversationId`,
+  `AssistantMessageId` (unique), `Kind`, `StoredRows`, `TotalMatches`, `PagesOpened`, `CreatedAt`, `ExpiresAt`,
+  `LastPageOperationId`; index `(TenantId, ActorId)`. Migration `Feature210ScreenResultSnapshots`.
+- The rows themselves stay in the assistant message's stored payload (the answer runs once with up to 100 rows); the
+  snapshot row only says how many pages the owner opened, so a reload re-renders them without charging.
+
+## Implementation Notes (deviations from the plan, 2026-12-16)
+
+- Rows are kept in the stored assistant message, not in a compressed snapshot payload: the message already stores the
+  answer's table, so a second copy would duplicate it. The snapshot table holds the paging state only.
+- Row cap 100 (ten pages), not 500: every scanner and screen executor caps a page at 100. The footer says when more
+  matches exist than are kept. Raising it is OQ-561.
+- Endpoint under the chat API prefix: `POST /api/ai/v1/conversations/{conversationId}/messages/{messageId}/screen-pages`.
+- Button text «X نماد بعدی (۲ اعتبار)»: a «·» beside a Persian digit reads as «۰».
+- No expired-row cleanup job: a snapshot row is the paging state of its message and is as small as a message row;
+  deleting it would let a reload show every stored row. An expired answer shows «منقضی شده؛ دوباره بپرسید» (no re-ask
+  button; the user asks again in the composer).
+- Partner API clients (`ApiClientId`) and Telegram keep their own paging; only the web chat sends `screenPaging`.
 
 ## Acceptance Criteria
 
-- [ ] AC-1: Sales-growth, P/E and expression answers render in the new shell in light and dark, matching the mockups.
-- [ ] AC-2: An automated browser test finds no horizontal overflow in the card or chat column for each answer type at
+- [x] AC-1: Sales-growth, P/E and expression answers render in the new shell in light and dark, matching the mockups.
+- [x] AC-2: An automated browser test finds no horizontal overflow in the card or chat column for each answer type at
       every width from 300 to 1000 px (step 10).
-- [ ] AC-3: No Persian text in these tables uses the mono font; company equal to symbol is not repeated.
-- [ ] AC-4: Sales values show in billion toman with Persian digits; growth shows a signed, coloured percentage; periods show
+- [x] AC-3: No Persian text in these tables uses the mono font; company equal to symbol is not repeated.
+- [x] AC-4: Sales values show in billion toman with Persian digits; growth shows a signed, coloured percentage; periods show
       Jalali month names.
-- [ ] AC-5: The first answer lists 10 rows; «بعدی» appends 10 more in the same card, charges 2 credits, adds no message and
+- [x] AC-5: The first answer lists 10 rows; «بعدی» appends 10 more in the same card, charges 2 credits, adds no message and
       no model call; total and order match the first answer.
-- [ ] AC-6: Reloading the conversation shows every opened page without new charges.
-- [ ] AC-7: Insufficient credit, expired snapshot and read failure each show their own state and append nothing; only a
+- [x] AC-6: Reloading the conversation shows every opened page without new charges.
+- [x] AC-7: Insufficient credit, expired snapshot and read failure each show their own state and append nothing; only a
       successful page is charged.
-- [ ] AC-8: The technical screen card shows 10 rows and the same «بعدی» paging.
-- [ ] AC-9: The F116 answer text is one sentence plus any warnings; Telegram text keeps the coverage line.
+- [x] AC-8: The technical screen card shows 10 rows and the same «بعدی» paging.
+- [x] AC-9: The F116 answer text is one sentence plus any warnings; Telegram text keeps the coverage line.
 
 ## Assumptions
 

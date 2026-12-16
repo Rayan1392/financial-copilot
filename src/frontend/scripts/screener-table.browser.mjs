@@ -49,7 +49,7 @@ try {
   browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
   const context = await browser.newContext({ viewport: { width: 1000, height: 900 } });
   const page = await context.newPage();
-  for (const kind of ["sales", "pe", "expression"]) {
+  for (const kind of ["sales", "pe", "expression", "technical"]) {
     for (const theme of ["light", "dark"]) {
       await page.setViewportSize({ width: 1000, height: 900 });
       await page.goto(

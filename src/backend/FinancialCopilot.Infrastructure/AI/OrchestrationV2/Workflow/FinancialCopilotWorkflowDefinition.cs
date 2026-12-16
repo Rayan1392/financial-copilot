@@ -675,6 +675,14 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
                     semanticReservation, requiredMarketScreenCredits, ct);
             }
+            // Feature 210 (OQ-558): a plain scanner list (sales growth, P/E-P/S) holds its two credits before the read.
+            if (semanticReservation is not null
+                && FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenPagingPolicy.RequiredListCredits(semanticFrame) is { } requiredListCredits
+                && semanticReservation.ReservedCredits < requiredListCredits)
+            {
+                semanticReservation = await billingFunctions.EnsureReservedCapacityAsync(
+                    semanticReservation, requiredListCredits, ct);
+            }
             // Feature 185: a fund turn past the day's fair-use limit holds the multiplied price before any read, so a short
             // balance gets the insufficient-credit outcome and no card. Below the limit the hold is unchanged.
             if (semanticReservation is not null && FundFairUsePolicy.CapabilityCodes.Contains(semanticFrame.CapabilityCode))

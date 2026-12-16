@@ -116,7 +116,7 @@ public sealed class ChatScreener204Phase4SliceBTests
         Assert.Equal(3m, MarketScreenBillingPolicy.FixedCredits(Status(combined)));
         Assert.Equal(SemanticBillingCompletionStatus.NoData, SemanticBillingCompletionStatus.For(
             new CapabilityExecutionResult("stock_screening", 1, CapabilityExecutionStatus.NoData, "no_rows", empty)));
-        Assert.Equal("Completed", Status(metricOnly));
+        Assert.Equal(FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenPagingPolicy.ListAnsweredStatus, Status(metricOnly)); // Feature 210 (OQ-558): two credits
         Assert.Null(MarketScreenBillingPolicy.FixedCredits("Completed"));
         Assert.Null(MarketScreenBillingPolicy.FixedCredits("ClarificationRequired"));
     }

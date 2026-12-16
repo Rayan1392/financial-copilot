@@ -1,3 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using FinancialCopilot.Application.AI.Orchestration.ScreenPaging;
 using FinancialCopilot.API.Contracts;
 using FinancialCopilot.API.Middleware;
 using FinancialCopilot.API.Security;
@@ -40,7 +43,9 @@ public sealed class AiFacadeController(
     // Feature 174: whether the entry points of the practice page are shown.
     FinancialCopilot.Application.OptionPractice.OptionPracticeOptions? optionPractice = null,
     // Feature 183: the questions the assistant answers now.
-    IAskableQuestionCatalog? askableQuestions = null) : ControllerBase
+    IAskableQuestionCatalog? askableQuestions = null,
+    // Feature 210: filter answers in pages of ten from the stored answer.
+    ScreenResultPaging? screenPaging = null) : ControllerBase
 {
     [HttpGet("capabilities/guidance")]
     public ActionResult<IReadOnlyCollection<CapabilityStarterPromptHttpResponse>> GetCapabilityGuidance(
@@ -128,6 +133,9 @@ public sealed class AiFacadeController(
             message = $"{alertContext}\n\nUser question:\n{httpRequest.Message}";
         }
 
+        // Feature 210: a first-party chat that pages filter answers asks once for every row it may open (up to
+        // ScreenPagingPolicy.MaxRows) and shows ten; partner API clients keep their own paging.
+        var pagesScreens = httpRequest.ScreenPaging && screenPaging is not null && actor.ApiClientId is null;
         AiQueryResponse result;
         try
         {
@@ -140,8 +148,8 @@ public sealed class AiFacadeController(
                     httpRequest.ConversationId,
                     actor.UserId,
                     actor.ApiClientId,
-                    ScannerPage: Math.Max(1, httpRequest.ScannerPage),
-                    ScannerPageSize: Math.Clamp(httpRequest.ScannerPageSize, 1, 100),
+                    ScannerPage: pagesScreens ? 1 : Math.Max(1, httpRequest.ScannerPage),
+                    ScannerPageSize: pagesScreens ? ScreenPagingPolicy.MaxRows : Math.Clamp(httpRequest.ScannerPageSize, 1, 100),
                     DisclosurePage: Math.Max(1, httpRequest.DisclosurePage),
                     ActorType: actor.ActorType,
                     AuthenticationMode: actor.AuthenticationMode,
@@ -168,7 +176,87 @@ public sealed class AiFacadeController(
             return NotFound();
         }
 
-        return Ok(MapQueryResponse(result));
+        if (!pagesScreens)
+            return Ok(MapQueryResponse(result));
+        try
+        {
+            var (firstPage, page) = await screenPaging!.CaptureAsync(result, actor.TenantId, actor.ActorId, cancellationToken);
+            return Ok(MapQueryResponse(firstPage) with { ScreenPage = MapScreenPage(page) });
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The answer is already stored and charged: show its first page without further pages rather than fail it.
+            HttpContext.RequestServices.GetService<ILogger<AiFacadeController>>()?.LogWarning(
+                exception,
+                "Feature 210: paging state of message {AssistantMessageId} was not saved; the answer shows one page.",
+                result.AssistantMessageId);
+            return Ok(MapQueryResponse(ScreenResultPaging.FirstPageOnly(result)));
+        }
+    }
+
+    /// <summary>
+    /// Feature 210: opens the next ten rows of one filter answer, read from the stored answer (no new run, no message, no
+    /// model call) and charged <see cref="ScreenPagingPolicy.CreditsPerPage"/> credits. The idempotency key makes a retry
+    /// or a double tap return the same rows with one charge.
+    /// </summary>
+    [HttpPost("conversations/{conversationId:guid}/messages/{messageId:guid}/screen-pages")]
+    public async Task<ActionResult<ScreenPageRowsHttpResponse>> OpenScreenPage(
+        Guid conversationId,
+        Guid messageId,
+        [FromBody] ScreenPageHttpRequest httpRequest,
+        CancellationToken cancellationToken)
+    {
+        if (httpRequest.IdempotencyKey == Guid.Empty)
+        {
+            ModelState.AddModelError(nameof(httpRequest.IdempotencyKey), "IdempotencyKey must be a non-empty GUID.");
+            return ValidationProblem(ModelState);
+        }
+
+        if (screenPaging is null)
+            return NotFound();
+        var actor = actorContext.Actor;
+        ScreenPageResult page;
+        try
+        {
+            page = await screenPaging.OpenNextPageAsync(
+                new ScreenPageCaller(actor.TenantId, actor.ActorId, actor.UserId, actor.ApiClientId, HttpContext.TraceIdentifier),
+                conversationId,
+                messageId,
+                httpRequest.IdempotencyKey,
+                cancellationToken);
+        }
+        catch (ScreenPageConflictException)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Page already opened",
+                Detail = "Another request opened the next page of this answer first; reload the conversation."
+            });
+        }
+
+        return page.Outcome switch
+        {
+            ScreenPageOutcome.Opened => Ok(new ScreenPageRowsHttpResponse(
+                messageId,
+                page.RankFrom,
+                MapScreenPage(page.State)!,
+                MapScannerTable(page.ScannerTable),
+                page.TechnicalScreenCard)),
+            ScreenPageOutcome.Expired => StatusCode(StatusCodes.Status410Gone, new ProblemDetails
+            {
+                Status = StatusCodes.Status410Gone,
+                Title = "Screen result expired",
+                Detail = "The saved rows of this answer have expired; ask the question again."
+            }),
+            ScreenPageOutcome.NoMoreRows => Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "No more rows",
+                Detail = "Every saved row of this answer is already shown."
+            }),
+            _ => NotFound()
+        };
     }
 
     [HttpPost("conversations")]
@@ -256,7 +344,20 @@ public sealed class AiFacadeController(
             cancellationToken);
 
         var records = messages.ToList();
+        // Feature 210: a paged filter answer shows the rows its owner opened, with its paging state.
+        var pages = screenPaging is null
+            ? null
+            : await screenPaging.ApplyToStoredAsync(actor.TenantId, actor.ActorId, records, cancellationToken);
         var mapped = records.Select(MapMessage).ToList();
+        if (pages is { Count: > 0 })
+        {
+            for (var index = 0; index < records.Count; index++)
+            {
+                if (pages.TryGetValue(records[index].MessageId, out var state) && mapped[index].AssistantContent is { } content)
+                    mapped[index] = mapped[index] with { AssistantContent = content with { ScreenPage = MapScreenPage(state) } };
+            }
+        }
+
         await AttachLatestAnalysisHintAsync(actor, conversationId, records, mapped, cancellationToken);
 
         return Ok(new ConversationDetailResponse(

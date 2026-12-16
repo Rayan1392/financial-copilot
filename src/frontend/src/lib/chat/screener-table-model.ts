@@ -59,6 +59,8 @@ export type ScreenerTableModel = {
   notes: string[];
   isSalesGrowth: boolean;
   total: number;
+  /** The second line under a symbol wraps instead of truncating (technical explain-why lines). */
+  wrapExtra?: boolean;
 };
 
 const SYMBOL_KEYS = new Set(["SYMBOL"]);

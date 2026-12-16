@@ -2,9 +2,15 @@ import { createRoot } from "react-dom/client";
 import type { ScannerTable } from "@/lib/chat.functions";
 import { buildScreenerTableModel } from "@/lib/chat/screener-table-model";
 import { ScreenerTable } from "../screener-table";
+import { ScreenPager } from "../screen-pager";
+import { ScreenPageContext } from "../screen-page-context";
+import { OptionAnswerMessageContext } from "../option-answer-refresh-context";
+import { TechnicalScreenCard } from "../technical-screen-card";
+import type { ScreenPage } from "@/lib/chat/screen-paging";
+import type { TechnicalScreenCard as TechnicalCard } from "@/lib/chat/technical-screen";
 import "../../../styles.css";
 
-// Feature 210 browser fixture: ?kind=sales|pe|expression&theme=light|dark. Illustrative numbers.
+// Feature 210 browser fixture: ?kind=sales|pe|expression|technical&theme=light|dark. Illustrative numbers.
 const params = new URLSearchParams(location.search);
 document.documentElement.classList.add(params.get("theme") === "dark" ? "dark" : "light");
 const facts = {
@@ -138,23 +144,76 @@ function expression(): ScannerTable {
   };
 }
 
+const screenPage: ScreenPage = {
+  rowsShown: 10,
+  storedRows: 100,
+  totalMatches: 347,
+  hasMore: true,
+  expired: false,
+  creditsPerPage: 2,
+  pageSize: 10,
+};
+
+function technical(): TechnicalCard {
+  return {
+    titleFa: "فیلتر ترکیبی بنیادی و تکنیکال بازار",
+    asOf: "2026-12-15",
+    scope: "Market",
+    conditions: ["RSI روزانه زیر ۳۰", "قیمت بالای میانگین ۲۰۰ روزه"],
+    fundamentalConditions: ["P/E کمتر از ۸"],
+    rows: names.map(([symbol, name], index) => ({
+      symbol,
+      name,
+      tradingDate: "2026-12-15",
+      summaryLabel: index % 2 ? "Negative" : "StrongPositive",
+      explanations: [
+        "RSI روزانه ۲۴٫۶ (زیر ۳۰)",
+        "قیمت ۱۲٬۴۵۰ ریال، ۴٫۲٪ بالای میانگین ۲۰۰ روزه ۱۱٬۹۵۰ ریال",
+        "P/E ۶٫۲",
+      ],
+    })),
+    total: 347,
+    ineligible: 23,
+    disclaimer: "فقط برای آگاهی است؛ توصیهٔ خرید یا فروش نیست.",
+  };
+}
+
 const kind = params.get("kind");
 const table = kind === "pe" ? pe() : kind === "expression" ? expression() : sales();
 const filters =
   kind === "expression"
     ? [{ label: "شرط", value: "حجم > ۲ × میانگین ۲۰ روزه و قیمت مثبت" }]
     : [{ label: "رشد فروش", value: "> 30" }];
+const pager = (
+  <ScreenPager
+    paging={{
+      appended: [],
+      page: screenPage,
+      pending: false,
+      failure: "insufficient_credit",
+      openNext: () => undefined,
+    }}
+  />
+);
 
 createRoot(document.getElementById("root")!).render(
   <div className="bg-background p-2 text-foreground">
-    <ScreenerTable
-      model={buildScreenerTableModel(table, {
-        filters,
-        unitNote: kind === "pe" ? "واحد: میلیون ریال" : undefined,
-      })}
-      followedSymbols={new Set(["فاراک"])}
-      onAskSymbol={() => undefined}
-      footer={<span>۴۷ نتیجه · صفحه ۱ از ۵</span>}
-    />
+    {kind === "technical" ? (
+      <ScreenPageContext.Provider value={() => new Promise(() => undefined)}>
+        <OptionAnswerMessageContext.Provider value="fixture">
+          <TechnicalScreenCard data={technical()} screenPage={screenPage} onAsk={() => undefined} />
+        </OptionAnswerMessageContext.Provider>
+      </ScreenPageContext.Provider>
+    ) : (
+      <ScreenerTable
+        model={buildScreenerTableModel(table, {
+          filters,
+          unitNote: kind === "pe" ? "واحد: میلیون ریال" : undefined,
+        })}
+        followedSymbols={new Set(["فاراک"])}
+        onAskSymbol={() => undefined}
+        footer={pager}
+      />
+    )}
   </div>,
 );

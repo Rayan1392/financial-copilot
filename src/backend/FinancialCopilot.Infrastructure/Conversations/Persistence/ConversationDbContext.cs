@@ -20,6 +20,9 @@ public sealed class ConversationDbContext(DbContextOptions<ConversationDbContext
     /// <summary>Feature 197: hand-over state of the Telegram support chats.</summary>
     public DbSet<TelegramSupportConversationRow> TelegramSupportConversations => Set<TelegramSupportConversationRow>();
 
+    /// <summary>Feature 210: how many pages of each filter answer its owner opened.</summary>
+    public DbSet<ScreenResultSnapshotRow> ScreenResultSnapshots => Set<ScreenResultSnapshotRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(ConversationDbContext).Assembly,

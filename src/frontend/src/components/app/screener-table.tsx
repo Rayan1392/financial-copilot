@@ -134,7 +134,7 @@ export function ScreenerTable({
                   </td>
                   <td className="min-w-0 py-2">
                     <SymbolName symbol={row.symbol} company={row.company} onAsk={onAskSymbol} />
-                    {row.extra && <Extra text={row.extra} />}
+                    {row.extra && <Extra text={row.extra} wrap={model.wrapExtra} />}
                   </td>
                   {model.columns.map((column) => (
                     <td
@@ -179,7 +179,7 @@ export function ScreenerTable({
                     inline
                   />
                   <PhoneDetail model={model} values={row.values} />
-                  {row.extra && <Extra text={row.extra} />}
+                  {row.extra && <Extra text={row.extra} wrap={model.wrapExtra} />}
                 </div>
                 {model.headlineLabel && (
                   <div className="shrink-0">
@@ -264,10 +264,10 @@ function SymbolName({
   );
 }
 
-function Extra({ text }: { text: string }) {
+function Extra({ text, wrap }: { text: string; wrap?: boolean }) {
   return (
     <span
-      className="mt-0.5 block truncate text-[11px] text-muted-foreground"
+      className={`mt-0.5 block text-[11px] text-muted-foreground ${wrap ? "break-words" : "truncate"}`}
       data-testid="expression-values"
       title={text}
     >

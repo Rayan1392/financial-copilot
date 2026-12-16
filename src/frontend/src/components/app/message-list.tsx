@@ -41,6 +41,7 @@ import { parseIndustryComparison } from "@/components/app/industry-comparison/in
 import { AnalysisProgress, AssistantAvatar } from "@/components/app/analysis-progress";
 import { PsGauge } from "@/components/app/ps-gauge";
 import { ScreenerTable } from "@/components/app/screener-table";
+import type { ScreenPage } from "@/lib/chat/screen-paging";
 import { buildScreenerTableModel } from "@/lib/chat/screener-table-model";
 import { SymbolSnapshotCard } from "@/components/app/symbol-snapshot-card";
 import { ValuationGaugeCards } from "@/components/app/valuation-gauge-cards";
@@ -59,6 +60,9 @@ import {
 import { OptionComparisonCard } from "@/components/app/option-comparison-card";
 import { OptionAnswerMessageContext } from "@/components/app/option-answer-refresh-context";
 import { OptionAnswerRefreshScopeProvider } from "@/components/app/option-answer-refresh-scope";
+import { ScreenPageScopeProvider } from "@/components/app/screen-page-scope";
+import { ScreenPager } from "@/components/app/screen-pager";
+import { useScreenPaging } from "@/components/app/use-screen-paging";
 import { ProductionSalesTrendCard } from "@/components/app/production-sales-trend-card";
 import { FundHoldersCard } from "@/components/app/fund-holders-card";
 import { MajorShareholdersCard } from "@/components/app/major-shareholders-card";
@@ -203,7 +207,9 @@ export function MessageList({
   // Change 168 «option-answer-refresh»: only a conversation of the viewer gives its option cards a refresh.
   return threadId ? (
     <OptionAnswerRefreshScopeProvider threadId={threadId}>
-      <FundPortfolioMonthScopeProvider>{list}</FundPortfolioMonthScopeProvider>
+      <ScreenPageScopeProvider threadId={threadId}>
+        <FundPortfolioMonthScopeProvider>{list}</FundPortfolioMonthScopeProvider>
+      </ScreenPageScopeProvider>
     </OptionAnswerRefreshScopeProvider>
   ) : (
     list
@@ -626,6 +632,7 @@ function AssistantBlock({
             {technicalScreen && (
               <TechnicalScreenCard
                 data={technicalScreen}
+                screenPage={block.screenPage ?? undefined}
                 onAsk={
                   readOnly || actionsDisabled ? undefined : (question) => onSuggested(question)
                 }
@@ -689,6 +696,7 @@ function AssistantBlock({
             onPageChange={onPageChange}
             followedSymbols={followedSymbols}
             showFollow={!readOnly}
+            screenPage={block.screenPage ?? undefined}
           />
         )}
 
@@ -1102,6 +1110,7 @@ function ScannerResultTable({
   followedSymbols,
   showFollow = true,
   onAskSymbol,
+  screenPage,
 }: {
   table: ScannerTable;
   metadataLabel?: string;
@@ -1111,46 +1120,55 @@ function ScannerResultTable({
   followedSymbols?: ReadonlySet<string>;
   showFollow?: boolean;
   onAskSymbol?: (symbol: string) => void;
+  /** Feature 210: the answer shows ten saved rows and opens more on request; no re-sent question. */
+  screenPage?: ScreenPage;
 }) {
+  const paging = useScreenPaging(screenPage, (result) => result.table?.rows ?? []);
   const { page, pageSize, totalPages, matchingSymbolCount } = table.executionFacts;
-  const model = buildScreenerTableModel(table, { filters, unitNote: metadataLabel });
+  const shown =
+    paging.appended.length > 0 ? { ...table, rows: [...table.rows, ...paging.appended] } : table;
+  const model = buildScreenerTableModel(shown, { filters, unitNote: metadataLabel });
   const rankFrom = (Math.max(1, page) - 1) * Math.max(1, pageSize) + 1;
 
   return (
     <ScreenerTable
       model={model}
-      rankFrom={rankFrom}
+      rankFrom={screenPage ? 1 : rankFrom}
       followedSymbols={followedSymbols}
       showFollow={showFollow}
       onAskSymbol={onAskSymbol}
       footer={
-        totalPages > 1 && (
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-fanum">
-              {toPersianDigits(matchingSymbolCount)} نتیجه · صفحه {toPersianDigits(page)} از{" "}
-              {toPersianDigits(totalPages)}
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={page <= 1 || !onPageChange}
-                onClick={() => onPageChange?.(page - 1, originalQuery, pageSize)}
-                className="grid size-7 place-items-center rounded-md transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-30"
-                aria-label="صفحه قبل"
-              >
-                <ChevronRight className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={page >= totalPages || !onPageChange}
-                onClick={() => onPageChange?.(page + 1, originalQuery, pageSize)}
-                className="grid size-7 place-items-center rounded-md transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-30"
-                aria-label="صفحه بعد"
-              >
-                <ChevronLeft className="size-3.5" />
-              </button>
+        screenPage ? (
+          <ScreenPager paging={paging} />
+        ) : (
+          totalPages > 1 && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-fanum">
+                {toPersianDigits(matchingSymbolCount)} نتیجه · صفحه {toPersianDigits(page)} از{" "}
+                {toPersianDigits(totalPages)}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={page <= 1 || !onPageChange}
+                  onClick={() => onPageChange?.(page - 1, originalQuery, pageSize)}
+                  className="grid size-7 place-items-center rounded-md transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-30"
+                  aria-label="صفحه قبل"
+                >
+                  <ChevronRight className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages || !onPageChange}
+                  onClick={() => onPageChange?.(page + 1, originalQuery, pageSize)}
+                  className="grid size-7 place-items-center rounded-md transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-30"
+                  aria-label="صفحه بعد"
+                >
+                  <ChevronLeft className="size-3.5" />
+                </button>
+              </div>
             </div>
-          </div>
+          )
         )
       }
     />

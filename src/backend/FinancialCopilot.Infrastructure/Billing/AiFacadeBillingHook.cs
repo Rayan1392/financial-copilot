@@ -433,7 +433,8 @@ public sealed class AiFacadeBillingHook(
             ?? FundCategoryListBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? GreenValuationRankingBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? TechnicalScreenBillingPolicy.FixedCredits(request.CompletionStatus)
-            ?? MarketScreenBillingPolicy.FixedCredits(request.CompletionStatus);
+            ?? MarketScreenBillingPolicy.FixedCredits(request.CompletionStatus)
+            ?? FinancialCopilot.Application.AI.Orchestration.ScreenPaging.ScreenPagingPolicy.FixedCredits(request.CompletionStatus);
         string? fundFairUseNote = null;
         string? auditDescription = null;
         if (fixedCredits is { } tierCredits)

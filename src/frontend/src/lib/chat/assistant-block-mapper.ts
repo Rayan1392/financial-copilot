@@ -9,6 +9,7 @@ import { parseImeMonthlyPreviewRow, parseImeSalesPreviewCard } from "@/lib/chat/
 import { parseImeProductPriceCard } from "@/lib/chat/ime-product-price";
 import { parseTechnicalOverviewCard } from "@/lib/chat/technical-overview";
 import { parseTechnicalScreenCard } from "@/lib/chat/technical-screen";
+import { parseScreenPage } from "@/lib/chat/screen-paging";
 import { parseTechnicalRadarCard } from "@/lib/chat/technical-radar";
 import { parseProductionSalesTrend } from "@/lib/chat/production-sales-trend";
 import type {
@@ -83,6 +84,7 @@ export function mapAssistantBlock(
     imeProductPrice: parseImeProductPriceCard(content?.imeProductPriceCard) ?? undefined,
     technicalOverview: parseTechnicalOverviewCard(content?.technicalOverviewCard) ?? undefined,
     technicalScreen: parseTechnicalScreenCard(content?.technicalScreenCard) ?? undefined,
+    screenPage: parseScreenPage(content?.screenPage) ?? undefined,
     technicalRadar: parseTechnicalRadarCard(content?.technicalRadarCard) ?? undefined,
     imeMonthlyPreview:
       parseImeMonthlyPreviewRow(content?.monthlyActivityTrendResult?.imePreview) ?? undefined,

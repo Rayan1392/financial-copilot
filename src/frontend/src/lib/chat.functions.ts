@@ -43,6 +43,9 @@ import type { TechnicalOverviewCard } from "@/lib/chat/technical-overview";
 import type { TechnicalScreenCard } from "@/lib/chat/technical-screen";
 import type { TechnicalRadarCard } from "@/lib/chat/technical-radar";
 import type { QuestionCatalog } from "@/lib/chat/question-catalog";
+import { parseScreenPage, screenPageFailure, type ScreenPage } from "@/lib/chat/screen-paging";
+import { parseTechnicalScreenCard } from "@/lib/chat/technical-screen";
+import type { ScreenPageResult } from "@/components/app/screen-page-context";
 
 export interface ChatThread {
   id: string;
@@ -123,6 +126,8 @@ export interface AssistantChatBlock {
   technicalOverview?: TechnicalOverviewCard | null;
   /** Feature 199 phase 1 G2: the technical screen list; null on an unknown shape. */
   technicalScreen?: TechnicalScreenCard | null;
+  /** Feature 210: how far a filter answer is opened; absent when it shows every row. */
+  screenPage?: ScreenPage | null;
   /** Feature 199 phase 1 H: «رادار تکنیکال بازار»; null on an unknown shape. */
   technicalRadar?: TechnicalRadarCard | null;
   /** Feature 205 FR-10: the commodity-exchange row under the monthly sales chart. */
@@ -589,6 +594,8 @@ export interface AssistantContentResponse {
   technicalScreenCard?: unknown;
   /** Feature 199 phase 1 H: parsed by `parseTechnicalRadarCard`. */
   technicalRadarCard?: unknown;
+  /** Feature 210: parsed by `parseScreenPage`; present when a filter answer has more rows than it shows. */
+  screenPage?: unknown;
   disclosureListingResult?: DisclosureListingResult;
   psVisualizationResult?: PsVisualizationResult;
   financialStatementAnalysisResult?: FinancialStatementAnalysisResult;
@@ -776,6 +783,8 @@ const sendChatMessageInput = z.object({
   disclosurePage: z.number().int().min(1).default(1),
   suggestedActionId: z.string().max(160).optional(),
   idempotencyKey: z.string().uuid().optional(),
+  // Feature 210: filter answers come back ten rows at a time; «X نماد بعدی» opens more (openScreenPage).
+  screenPaging: z.boolean().default(true),
   // Change «sol-deep-analysis-web-search»: depth and web choice only, never an amount.
   analysisOptions: z
     .object({
@@ -841,6 +850,7 @@ async function runChatQuery(
       suggestedActionId: data.suggestedActionId,
       idempotencyKey,
       analysisOptions: data.analysisOptions,
+      screenPaging: data.screenPaging,
     }),
   });
   const createdAt = new Date().toISOString();
@@ -951,6 +961,52 @@ export const getOptionUnderlyingsDetail = createServerFn({ method: "GET" })
  * Change 168 «option-answer-refresh»: the option payload of one saved answer computed from the data stored now. Not
  * charged and not a turn. A refusal the card can name comes back as a code; anything else is «failed».
  */
+interface ScreenPageRowsResponse {
+  assistantMessageId: string;
+  rankFrom: number;
+  screenPage: unknown;
+  scannerTable?: ScannerTable;
+  technicalScreenCard?: unknown;
+}
+
+/**
+ * Feature 210: the next ten rows of a filter answer, read from its saved rows and charged two credits. Not a turn. It
+ * never rejects: a refusal comes back as a failure code the card can name.
+ */
+export const openScreenPage = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        threadId: z.string().uuid(),
+        messageId: z.string().uuid(),
+        idempotencyKey: z.string().uuid(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }): Promise<ScreenPageResult> => {
+    try {
+      const payload = await financialCopilotServerApi<ScreenPageRowsResponse>(
+        context,
+        `/api/ai/v1/conversations/${data.threadId}/messages/${data.messageId}/screen-pages`,
+        { method: "POST", body: JSON.stringify({ idempotencyKey: data.idempotencyKey }) },
+      );
+      const screenPage = parseScreenPage(payload.screenPage);
+      if (!screenPage) return { ok: false, failure: "failed" };
+      return {
+        ok: true,
+        rankFrom: payload.rankFrom,
+        screenPage,
+        table: payload.scannerTable,
+        technicalScreen: parseTechnicalScreenCard(payload.technicalScreenCard) ?? undefined,
+      };
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError)
+        return { ok: false, failure: screenPageFailure(error.status, error.message) };
+      return { ok: false, failure: "failed" };
+    }
+  });
+
 export const refreshOptionAnswer = createServerFn({ method: "POST" })
   .middleware([requireFinancialCopilotAuth])
   .inputValidator((d) =>

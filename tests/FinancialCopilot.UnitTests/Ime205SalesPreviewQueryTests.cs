@@ -52,20 +52,20 @@ public sealed class Ime205SalesPreviewQueryTests
         new(Company, yearMonth, group, value, 0, 1, "تن", value, 20, 5, 1, null, null);
 
     [Fact]
-    public async Task Spot_plus_export_feeds_the_estimate_and_forward_stays_apart()
+    public async Task Spot_export_and_forward_all_feed_the_estimate()
     {
         var reader = new FakeReader();
         foreach (var month in new[] { 140503, 140504, 140505, 140506, 140507, 140508 })
         {
             reader.Months.Add(Month(month, ImeSalesGroup.Spot, 50));
             reader.Months.Add(Month(month, ImeSalesGroup.Export, 10));
-            reader.Months.Add(Month(month, ImeSalesGroup.Forward, 500));
+            reader.Months.Add(Month(month, ImeSalesGroup.Forward, 40)); // BUG-168: سلف counts (OQ-604)
             reader.Codal[month] = 100;
         }
 
         reader.Months.Add(Month(140509, ImeSalesGroup.Spot, 25));
         reader.Months.Add(Month(140509, ImeSalesGroup.Export, 5));
-        reader.Months.Add(Month(140509, ImeSalesGroup.Forward, 999));
+        reader.Months.Add(Month(140509, ImeSalesGroup.Forward, 20));
         reader.MarketDays[140509] = 10;
         reader.MarketDays[140508] = 20;
 
@@ -77,9 +77,10 @@ public sealed class Ime205SalesPreviewQueryTests
         var row = Assert.Single(page.Rows);
         Assert.Equal(25m, row.SpotValue);
         Assert.Equal(5m, row.ExportValue);
-        Assert.Equal(999m, row.ForwardValue);
-        Assert.Equal(60m, row.Preview.ProjectedValue); // 30 × 20 ÷ 10
-        Assert.Equal(0.6m, row.Preview.MedianShare);
+        Assert.Equal(20m, row.ForwardValue);
+        Assert.Equal(50m, row.SalesValue);
+        Assert.Equal(100m, row.Preview.ProjectedValue); // 50 × 20 ÷ 10
+        Assert.Equal(1.0m, row.Preview.MedianShare);
         Assert.Equal(100m, row.Preview.Estimate!.Mid);
         Assert.Null(row.CodalSales);
 
@@ -137,9 +138,38 @@ public sealed class Ime205SalesPreviewQueryTests
 
         var text = ImeSalesPreviewTextComposer.Compose(card);
         Assert.Contains("فروش شاراک در بورس کالا — آذر ۱۴۰۵ (تا امروز، ۱۰ روز معاملاتی)", text);
-        Assert.Contains("• فروش داخلی: ۲٫۵ میلیارد تومان (۱٬۰۰۰ تن)", text);
+        Assert.Contains("• فروش در بورس کالا: ۳ میلیارد تومان (۱٬۰۰۰ تن)", text);
+        Assert.Contains("نقدی و نسیه ۲٫۵ · صادراتی ۰٫۵", text);
         Assert.Contains("تخمین فروش گزارش ماهانهٔ آذر ۱۴۰۵: حدود ۱۰ میلیارد تومان", text);
         Assert.Contains(ImeSalesPreviewCardBuilder.DisclaimerFa, text);
+    }
+
+    [Fact]
+    public async Task A_forward_only_seller_gets_its_sales_and_an_estimate()
+    {
+        // BUG-168: فولاد sells only by سلف; the preview used to show 0 and «no sales this month».
+        var reader = new FakeReader();
+        foreach (var month in new[] { 140503, 140504, 140505, 140506, 140507, 140508 })
+        {
+            reader.Months.Add(new ImeCompanyMonth(Company, month, ImeSalesGroup.Forward, 70_000_000, 0, 2_000, "تن", 35_000, 20, 10, 1, null, null));
+            reader.Codal[month] = 100_000_000;
+        }
+
+        reader.Months.Add(new ImeCompanyMonth(Company, 140509, ImeSalesGroup.Forward, 35_000_000, 0, 1_000, "تن", 35_000, 10, 5, 1, null, null));
+        reader.MarketDays[140509] = 10;
+        reader.MarketDays[140508] = 20;
+
+        var card = Assert.IsType<ImeSalesPreviewCard>((await UseCase(reader).ExecuteAsync("شاراک", null, CancellationToken.None)).Card);
+
+        Assert.Equal(0m, card.SpotValue);
+        Assert.Equal(35_000_000m, card.SalesValue);
+        Assert.Equal(1_000m, card.SpotQuantity); // quantity of the main channel, سلف here
+        Assert.Equal(100_000_000m, card.Estimate!.Mid); // 35 × 20 ÷ 10 ÷ 0.7
+        Assert.Equal(70m, card.CoverageSharePercent);
+        Assert.All(card.History, point => Assert.Equal(70_000_000m, point.ImeValue));
+        var text = ImeSalesPreviewTextComposer.Compose(card);
+        Assert.Contains("• فروش در بورس کالا: ۳٫۵ میلیارد تومان (۱٬۰۰۰ تن)", text);
+        Assert.DoesNotContain("در برآورد نیست", text);
     }
 
     [Fact]

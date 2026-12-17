@@ -37,7 +37,11 @@ public sealed record ImeSalesPreviewRow(
     int CompanyTradingDays,
     ImeSalesPreview Preview,
     decimal? CodalSales,
-    decimal? EstimateErrorPercent);
+    decimal? EstimateErrorPercent)
+{
+    /// <summary>BUG-168 (OQ-604): the IME sales of the month, every market and contract type, سلف included.</summary>
+    public decimal SalesValue => SpotValue + ExportValue + ForwardValue;
+}
 
 public sealed record ImeSalesPreviewPage(
     int YearMonth,
@@ -56,14 +60,15 @@ public sealed record ImeSalesPreviewDetail(
 
 /// <summary>
 /// Feature 205 B3: the preview of a month for every mapped company (admin list) or one company (detail). The IME value
-/// that feeds the estimate is spot plus export (forward contracts are delivered later and kept apart). Read-only.
+/// that feeds the estimate is spot plus export plus forward (BUG-168, OQ-604: many companies, such as فولاد, sell only by
+/// سلف; each company is calibrated on its own Codal history). Read-only.
 /// </summary>
 public sealed class ImeSalesPreviewQuery(IImeSalesPreviewReader reader, ImeSalesPreviewThresholds thresholds, TimeProvider timeProvider)
 {
     public async Task<ImeSalesPreviewPage> ListAsync(int yearMonth, CancellationToken cancellationToken)
     {
         var (month, rows) = await BuildAsync(null, yearMonth, cancellationToken);
-        return month with { Rows = rows.OrderByDescending(row => row.SpotValue + row.ExportValue).ToList() };
+        return month with { Rows = rows.OrderByDescending(row => row.SalesValue).ToList() };
     }
 
     public async Task<ImeSalesPreviewDetail?> GetAsync(Guid companyId, int yearMonth, CancellationToken cancellationToken)
@@ -76,7 +81,7 @@ public sealed class ImeSalesPreviewQuery(IImeSalesPreviewReader reader, ImeSales
         var targetDays = await reader.MarketDaysAsync(monthRange, cancellationToken);
         var previous = ImeShamsiDate.PreviousMonth(yearMonth);
         var lastYear = ImeSalesPreviewCalculator.AddMonths(yearMonth, -12);
-        var value = row.SpotValue + row.ExportValue;
+        var value = row.SalesValue;
         var versusPrevious = await CompareAsync(companyId, value, targetDays.Count, previous, cancellationToken);
         var versusLastYear = await CompareAsync(companyId, value, targetDays.Count, lastYear, cancellationToken);
 
@@ -126,7 +131,8 @@ public sealed class ImeSalesPreviewQuery(IImeSalesPreviewReader reader, ImeSales
             var codalByMonth = codal.TryGetValue(id, out var found) ? found : new Dictionary<int, decimal>();
             decimal Value(int month, ImeSalesGroup group) =>
                 own.Where(row => row.YearMonth == month && row.Group == group).Sum(row => row.ValueThousandRial);
-            decimal SalesValue(int month) => Value(month, ImeSalesGroup.Spot) + Value(month, ImeSalesGroup.Export);
+            decimal SalesValue(int month) =>
+                Value(month, ImeSalesGroup.Spot) + Value(month, ImeSalesGroup.Export) + Value(month, ImeSalesGroup.Forward);
 
             var target = own.Where(row => row.YearMonth == yearMonth).ToList();
             var candidates = own.Select(row => row.YearMonth).Distinct()
@@ -144,8 +150,8 @@ public sealed class ImeSalesPreviewQuery(IImeSalesPreviewReader reader, ImeSales
                 Value(yearMonth, ImeSalesGroup.Spot),
                 Value(yearMonth, ImeSalesGroup.Export),
                 Value(yearMonth, ImeSalesGroup.Forward),
-                target.Where(row => row.Group is ImeSalesGroup.Spot or ImeSalesGroup.Export).Sum(row => row.MatchingValueThousandRial),
-                target.Where(row => row.Group is ImeSalesGroup.Spot or ImeSalesGroup.Export).Select(row => row.TradingDays).DefaultIfEmpty(0).Max(),
+                target.Where(row => row.Group is ImeSalesGroup.Spot or ImeSalesGroup.Export or ImeSalesGroup.Forward).Sum(row => row.MatchingValueThousandRial),
+                target.Where(row => row.Group is ImeSalesGroup.Spot or ImeSalesGroup.Export or ImeSalesGroup.Forward).Select(row => row.TradingDays).DefaultIfEmpty(0).Max(),
                 preview,
                 codalSales,
                 error));

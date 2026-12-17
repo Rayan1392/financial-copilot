@@ -99,6 +99,26 @@ describe("ImeSalesPreviewCard", () => {
     expect(screen.getByTestId("ime-disclaimer")).toHaveTextContent("تخمین است، نه گزارش رسمی");
   });
 
+  it("counts سلف in the sales and splits the markets (BUG-168)", () => {
+    const data = parseImeSalesPreviewCard(
+      cardJson({ spotValue: 0, exportValue: 0, forwardValue: 620_110_000_000 }),
+    )!;
+    render(<ImeSalesPreviewCard data={data} />);
+    expect(screen.getByTestId("ime-sales-value")).toHaveTextContent("۶۲٬۰۱۱ میلیارد تومان");
+    expect(screen.queryByTestId("ime-sales-parts")).toBeNull();
+    expect(screen.queryByText(/در برآورد نیست/)).toBeNull();
+  });
+
+  it("lists each market when there are several", () => {
+    render(
+      <ImeSalesPreviewCard
+        data={parseImeSalesPreviewCard(cardJson({ forwardValue: 100_000_000_000 }))!}
+      />,
+    );
+    expect(screen.getByTestId("ime-sales-value")).toHaveTextContent("۴۲٬۰۰۰ میلیارد تومان");
+    expect(screen.getByTestId("ime-sales-parts")).toHaveTextContent("سلف ۱۰٬۰۰۰");
+  });
+
   it("says why the estimate is withheld", () => {
     const data = parseImeSalesPreviewCard(
       cardJson({ estimate: null, estimateBlockFa: "کمتر از ۵ روز معاملاتی گذشته است." }),

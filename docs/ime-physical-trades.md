@@ -155,7 +155,10 @@ the import. Values are `ValueThousandRial`; matching rows («مچینگ») count
 
 The estimate (`ImeSalesPreviewCalculator`, options section `ImeSalesPreview`):
 
-- Share of a past month = (spot + export) ÷ Codal sales of that month. The last 6 months with both, within 12 months
+- Share of a past month = (spot + export + forward) ÷ Codal sales of that month. سلف counts in the month it is traded
+  (BUG-168, OQ-604, 2026-12-17): فولاد and 17 other mapped companies sell mostly or only by سلف, so leaving it out gave
+  them «0» and no estimate. Each company's own share absorbs a later delivery. The chat card, the row under the monthly
+  chart and `get_ime_monthly_sales` show the same total (`SalesValue`) with a split «نقدی و نسیه · سلف · صادراتی». The last 6 months with both, within 12 months
   before the target, are used; at least 3 are needed and the largest share ÷ smallest must be ≤ 1.6.
 - During the month the value is projected: month-to-date × previous month's market trading days ÷ elapsed trading days,
   only after 5 trading days. A closed month uses its value as it is.

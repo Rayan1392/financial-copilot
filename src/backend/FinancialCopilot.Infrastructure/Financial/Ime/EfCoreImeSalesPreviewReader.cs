@@ -46,7 +46,7 @@ public sealed class EfCoreImeSalesPreviewReader(FinancialIngestionDbContext db) 
             .Select(trade => new { trade.TradeDate, trade.Market, trade.ContractType, Quantity = trade.Quantity ?? 0, Value = trade.ValueThousandRial ?? 0 })
             .ToListAsync(cancellationToken);
         return rows
-            .Where(row => ImeMonthlySalesAggregator.GroupOf(Enum.Parse<ImeMarket>(row.Market), row.ContractType) is ImeSalesGroup.Spot or ImeSalesGroup.Export)
+            .Where(row => ImeMonthlySalesAggregator.GroupOf(Enum.Parse<ImeMarket>(row.Market), row.ContractType) is ImeSalesGroup.Spot or ImeSalesGroup.Export or ImeSalesGroup.Forward)
             .GroupBy(row => row.TradeDate)
             .OrderBy(day => day.Key)
             .Select(day => new ImeDailyValue(day.Key, day.Sum(row => row.Value), day.Sum(row => row.Quantity)))

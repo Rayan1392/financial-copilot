@@ -30,7 +30,8 @@ public sealed class HedgeCostAndWording188Tests
         Assert.Equal(0.73m, Math.Round(assessment.StressReduction, 2));
         Assert.Equal(HedgeVerdict.Effective, assessment.Verdict);
         Assert.Empty(assessment.Shortfalls);
-        Assert.Equal(HedgeCostLevel.High, assessment.CostLevel);
+        // Change «hedge-profiles-and-explainability» (OQ-619): 70% a year is above 60%; the tier is unchanged.
+        Assert.Equal(HedgeCostLevel.VeryHigh, assessment.CostLevel);
         Assert.True(assessment.PriceLocked);
         Assert.Equal(1, HedgePresentation.TierOf(assessment));
     }

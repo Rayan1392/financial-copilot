@@ -1,6 +1,6 @@
 # Tasks: Automatic DPS from Codal
 
-Status: Gate A: Approved by Kamran on 2026-12-17. Gate B (phases 1–3): Approved by Kamran on 2026-12-17 17:58 UTC (card «تأیید فازهای ۱ تا ۳»). Phase 1 implemented. Phase 4 gets its own plan after OQ-614.
+Status: Gate A: Approved by Kamran on 2026-12-17. Gate B (phases 1–3): Approved by Kamran on 2026-12-17 17:58 UTC (card «تأیید فازهای ۱ تا ۳»). Phase 1 implemented. Phase 4 gets its own plan after OQ-629.
 
 ## Feature Folder
 
@@ -11,7 +11,7 @@ Status: Gate A: Approved by Kamran on 2026-12-17. Gate B (phases 1–3): Approve
 - [x] This file's `Status:` line records Gate B approval by the owner.
 - [ ] The features in `Depends On` are done.
 - [ ] Read `user-story.md`, `design-proposal.md` and the references.
-- [ ] OQ-607 fixtures are in `tests/FinancialCopilot.UnitTests/Fixtures/Codal/Dividends/` (blocks tasks 1.4–1.6 tests only).
+- [x] OQ-622 fixtures are in `tests/FinancialCopilot.UnitTests/Fixtures/Codal/Dividends/` (blocks tasks 1.4–1.6 tests only).
 
 ## Implementation Tasks
 

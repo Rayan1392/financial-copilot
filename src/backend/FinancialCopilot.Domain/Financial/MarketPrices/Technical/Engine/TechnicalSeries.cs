@@ -10,7 +10,10 @@ public enum PriceBasis
 public enum TechnicalTimeframe
 {
     Daily,
-    Weekly
+    Weekly,
+
+    /// <summary>Feature 215 (chart): Shamsi calendar months. Not used by the rating or snapshots.</summary>
+    Monthly
 }
 
 /// <summary>
@@ -104,13 +107,30 @@ public sealed class TechnicalSeries
     }
 
     /// <summary>Saturday–Friday weeks from this daily series; a week's flags are the union of its days' flags.</summary>
-    public TechnicalSeries ToWeekly()
+    public TechnicalSeries ToWeekly() => Group(TechnicalTimeframe.Weekly, date => TechnicalRatingVotes.WeekStart(date).DayNumber);
+
+    /// <summary>
+    /// Feature 215: Shamsi months from this daily series (same rules as <see cref="ToWeekly"/>: first day's open, last day's
+    /// close, high/low/volume over the month, flags united). A month's date is its last trading day.
+    /// </summary>
+    public TechnicalSeries ToMonthly() => Group(TechnicalTimeframe.Monthly, ShamsiMonthKey);
+
+    /// <summary>yyyyMM of the Shamsi month that holds <paramref name="date"/>.</summary>
+    public static int ShamsiMonthKey(DateOnly date)
+    {
+        var day = date.ToDateTime(TimeOnly.MinValue);
+        return Shamsi.GetYear(day) * 100 + Shamsi.GetMonth(day);
+    }
+
+    private static readonly System.Globalization.PersianCalendar Shamsi = new();
+
+    private TechnicalSeries Group(TechnicalTimeframe timeframe, Func<DateOnly, int> periodKey)
     {
         if (Timeframe != TechnicalTimeframe.Daily)
-            throw new InvalidOperationException("Only a daily series can be grouped into weeks.");
+            throw new InvalidOperationException("Only a daily series can be grouped into weeks or months.");
 
-        var weeks = Enumerable.Range(0, Count).GroupBy(index => TechnicalRatingVotes.WeekStart(Dates[index])).OrderBy(group => group.Key).ToList();
-        var count = weeks.Count;
+        var periods = Enumerable.Range(0, Count).GroupBy(index => periodKey(Dates[index])).OrderBy(group => group.Key).ToList();
+        var count = periods.Count;
         var dates = new DateOnly[count];
         var open = new double[count];
         var high = new double[count];
@@ -119,20 +139,20 @@ public sealed class TechnicalSeries
         var volume = new double[count];
         var defects = new BarDefectFlags[count];
         var facts = new BarFactFlags[count];
-        for (var week = 0; week < count; week++)
+        for (var period = 0; period < count; period++)
         {
-            var days = weeks[week].OrderBy(index => index).ToList();
-            dates[week] = Dates[days[^1]];
-            open[week] = Open[days[0]];
-            high[week] = days.Max(index => High[index]);
-            low[week] = days.Min(index => Low[index]);
-            close[week] = Close[days[^1]];
-            volume[week] = days.Sum(index => Volume[index]);
-            defects[week] = days.Aggregate(BarDefectFlags.None, (flags, index) => flags | Defects[index]);
-            facts[week] = days.Aggregate(BarFactFlags.None, (flags, index) => flags | Facts[index]);
+            var days = periods[period].OrderBy(index => index).ToList();
+            dates[period] = Dates[days[^1]];
+            open[period] = Open[days[0]];
+            high[period] = days.Max(index => High[index]);
+            low[period] = days.Min(index => Low[index]);
+            close[period] = Close[days[^1]];
+            volume[period] = days.Sum(index => Volume[index]);
+            defects[period] = days.Aggregate(BarDefectFlags.None, (flags, index) => flags | Defects[index]);
+            facts[period] = days.Aggregate(BarFactFlags.None, (flags, index) => flags | Facts[index]);
         }
 
-        return new TechnicalSeries(TechnicalTimeframe.Weekly, Basis, dates, open, high, low, close, volume, defects, facts, HasVolume);
+        return new TechnicalSeries(timeframe, Basis, dates, open, high, low, close, volume, defects, facts, HasVolume);
     }
 
     /// <summary>Test and golden-file entry point: plain arrays, oldest first.</summary>

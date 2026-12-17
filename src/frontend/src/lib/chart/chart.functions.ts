@@ -1,0 +1,70 @@
+/**
+ * Feature 215 C1: server functions for the Sapio chart. They read `GET /api/v1/charts/status` and
+ * `GET /api/v1/charts/bars` with the signed-in user's token. The chart is free (no credit).
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import {
+  FinancialCopilotApiError,
+  financialCopilotServerApi,
+  requireFinancialCopilotAuth,
+} from "@/integrations/financial-copilot/api-client.server";
+import type { ChartBarsOutcome, ChartBarsPage } from "./types";
+
+export const getChartStatus = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .handler(async ({ context }) => {
+    try {
+      return await financialCopilotServerApi<{ enabled: boolean }>(
+        context,
+        "/api/v1/charts/status",
+      );
+    } catch {
+      // An older API without the endpoint, or a failure: the chart stays hidden rather than breaking the page.
+      return { enabled: false };
+    }
+  });
+
+const barsInput = z.object({
+  symbol: z.string().trim().min(1).max(40).optional(),
+  insCode: z.number().int().positive().optional(),
+  tf: z.enum(["D", "W", "M"]).default("D"),
+  basis: z.enum(["adjusted", "raw"]).default("adjusted"),
+  before: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  limit: z.number().int().min(1).max(1500).optional(),
+});
+
+export type ChartBarsInput = z.input<typeof barsInput>;
+
+export const getChartBars = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((data: ChartBarsInput) => barsInput.parse(data))
+  .handler(async ({ context, data }): Promise<ChartBarsOutcome> => {
+    const params = new URLSearchParams({ tf: data.tf, basis: data.basis });
+    if (data.insCode) params.set("insCode", String(data.insCode));
+    else if (data.symbol) params.set("symbol", data.symbol);
+    if (data.before) params.set("before", data.before);
+    if (data.limit) params.set("limit", String(data.limit));
+    try {
+      const page = await financialCopilotServerApi<ChartBarsPage>(
+        context,
+        `/api/v1/charts/bars?${params}`,
+      );
+      return { kind: "ok", page };
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError && error.status === 404)
+        return {
+          kind: "notFound",
+          reason:
+            error.problemCode === "UnknownSymbol"
+              ? "unknownSymbol"
+              : error.problemCode === "NoBars"
+                ? "noBars"
+                : "closed",
+        };
+      throw error;
+    }
+  });

@@ -289,7 +289,7 @@ Each phase is behind `CodalDividends:Enabled` (and `BackfillEnabled`); turning i
 The migration is additive; rolling back the app leaves unused tables. Phase 1's gateway refactor is the only change to
 existing behaviour; it is guarded by the existing fund/catch-up tests and can be reverted on its own.
 
-### Open questions (OQ-607…OQ-614; Q2–Q7 answered 2026-12-17 by the owner: as proposed)
+### Open questions (OQ-622…OQ-629; Q2–Q7 answered 2026-12-17 by the owner: as proposed)
 1. **Q1 Measurements and fixtures.** Codal blocked my browser test today. Can you (a) read `Total` for `LetterType=20`
    for 1404/01/01–1404/12/29 and for 1405/01/01–1405/09/26 (and the same with `Childs=false`), and (b) save the page
    HTML (Ctrl+S) of: شپدیس 1405/06/31, one «اصلاحیه», one letter from ~1398 and one from ~1395? Alternative: a small

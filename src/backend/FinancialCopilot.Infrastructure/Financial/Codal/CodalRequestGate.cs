@@ -15,7 +15,7 @@ public enum CodalRequestPriority
 /// the configured pause apart, one slot at a time, and a <see cref="CodalRequestPriority.Low"/> request never takes a slot
 /// while a <see cref="CodalRequestPriority.High"/> request is waiting. Before Feature 216 this was a static gate inside
 /// the fund portfolio client (BUG-104: 1 s drew Codal's verification page after about 70 requests; 2 s by default).
-/// It is process-wide only: the API process has its own gate for its rare admin one-off requests (OQ-610).
+/// It is process-wide only: the API process has its own gate for its rare admin one-off requests (OQ-625).
 /// </summary>
 public sealed class CodalRequestGate(TimeProvider clock)
 {

@@ -55,13 +55,13 @@ publishes it in the «تصمیمات مجمع عمومی عادی سالیانه
 - Phase 2: storage (letters with correction history, company dividends), daily job, sanity check, review states.
 - Phase 3: admin page `/admin/data/dividends` (tabs: status, backfill, review queue, stored dividends, coverage),
   resumable backfill, manual edit, symbol aliases.
-- Phase 4: symbol card section, chat answer, data tool (separate Gate B after OQ-614).
+- Phase 4: symbol card section, chat answer, data tool (separate Gate B after OQ-629).
 
 ## Out Of Scope
 
 - Payment schedule (ن-۱۳), non-annual meetings, DPS adjustment for capital increases.
-- Codal's paid web service (OQ-609: not now).
-- A cross-process (API + Worker) Codal pace (OQ-610: per-process gate accepted).
+- Codal's paid web service (OQ-624: not now).
+- A cross-process (API + Worker) Codal pace (OQ-625: per-process gate accepted).
 
 ## Functional Requirements
 
@@ -77,7 +77,7 @@ publishes it in the «تصمیمات مجمع عمومی عادی سالیانه
    dashes (empty) are read correctly.
 7. DPS and EPS are stored in rials; capital and total dividend in million rials; every record carries the Codal link
    and tracing number.
-8. Sanity check at par 1,000 rials: `DPS × capital ÷ 1000 ≈ total dividend` within 0.5% or 1 million rials (OQ-611);
+8. Sanity check at par 1,000 rials: `DPS × capital ÷ 1000 ≈ total dividend` within 0.5% or 1 million rials (OQ-626);
    a mismatch is stored and opens a review item.
 9. A subsidiary's letter published under the parent's symbol is never stored as the parent's DPS.
 10. Symbols are matched with `PersianSymbolNormalizer` (ي/ك) and the ambiguity-aware resolver; renamed or Codal-specific
@@ -88,13 +88,13 @@ publishes it in the «تصمیمات مجمع عمومی عادی سالیانه
     daily job stops writing until an admin resumes it.
 13. Daily run at 20:00 Tehran over the last 7 days; in configured assembly-season months twice (14:00, 20:00) over the
     last 14 days.
-14. Backfill over five fiscal years by default (OQ-613), one window per Jalali month, resumable after a stop or crash.
+14. Backfill over five fiscal years by default (OQ-628), one window per Jalali month, resumable after a stop or crash.
 
 ## Data / Schema
 
 Migration `Feature216CodalDividends` in `FinancialIngestionDbContext` (additive): `CodalDividendLetters`,
 `CompanyDividends`, `CodalDividendRuns`, `CodalDividendRunWindows`, `CodalSymbolAliases`. Columns and keys: design
-proposal §2.5 and §3. Raw letter body kept for review rows, others for 90 days (OQ-612).
+proposal §2.5 and §3. Raw letter body kept for review rows, others for 90 days (OQ-627).
 
 ## API (if any)
 
@@ -158,7 +158,7 @@ Phase 3
 ## Assumptions
 
 - `Total`/`Page` from Codal are reliable enough to size runs; the backfill estimate is replaced with the measured
-  `Total` (OQ-607).
+  `Total` (OQ-622).
 - The current ن-۵۲ form carries `DividendPerShare` in a row and the value in an element whose id ends with `_Span1`
-  (owner's browser check, 2026-12-17). Older layouts are confirmed only from fixtures (OQ-607).
-- `Childs=true` stays in the list query (OQ-608); the company-name check guards against subsidiary letters.
+  (owner's browser check, 2026-12-17). Older layouts are confirmed only from fixtures (OQ-622).
+- `Childs=true` stays in the list query (OQ-623); the company-name check guards against subsidiary letters.

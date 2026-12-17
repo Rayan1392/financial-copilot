@@ -80,6 +80,7 @@ import {
 import { ImeProductPriceCard } from "@/components/app/ime-product-price-card";
 import { withoutImeMonthlyLines } from "@/lib/chat/ime-sales-preview";
 import { TechnicalOverviewCard } from "@/components/app/technical-overview-card";
+import { ChartLink } from "@/components/chart/chart-link";
 import { TechnicalScreenCard } from "@/components/app/technical-screen-card";
 import { TechnicalRadarCard } from "@/components/app/technical-radar-card";
 import { FundCategoryListCard } from "@/components/app/fund-category-list-card";
@@ -426,7 +427,9 @@ function AssistantBlock({
     ? symbolSnapshotPicture(block.symbolSnapshotResult)
     : undefined;
   // Change «card-v2» (owner 2026-12-16): the comparison card's picture, one credit per symbol in it.
-  const symbolComparisonImage = symbolComparison ? symbolComparisonPicture(symbolComparison) : undefined;
+  const symbolComparisonImage = symbolComparison
+    ? symbolComparisonPicture(symbolComparison)
+    : undefined;
   // Feature 187: the fund category list replaces its text on screen; the picture shows the first page.
   const fundCategoryList = block.fundCategoryList ?? null;
   const fundCategoryImage = fundCategoryList
@@ -676,7 +679,12 @@ function AssistantBlock({
                 }
               />
             )}
-            {technicalOverview && <TechnicalOverviewCard data={technicalOverview} />}
+            {technicalOverview && (
+              <TechnicalOverviewCard
+                data={technicalOverview}
+                chartLink={<ChartLink symbol={technicalOverview.symbol} label="نمودار تعاملی" />}
+              />
+            )}
             {technicalRadar && (
               <TechnicalRadarCard
                 data={technicalRadar}

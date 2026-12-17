@@ -91,6 +91,22 @@ OQ-491 legal check → switches. CHANGELOG lines are added in the release after 
 - Not yet: the typed scanner contract (`SignalCondition`, `ta.*` in expressions, F1–F6 with F204 phase 3 tasks 4–8),
   industry or fund-type scopes, Semantic Intent Layer mapping.
 
+## Sapio chart (Feature 215 «نمودار ساپیو», phase C1)
+
+- Switch: `TechnicalChart__Audience` (`.env` `TECHNICAL_CHART_AUDIENCE`): `Off` (default; every entry point hidden and
+  `GET api/v1/charts/bars` answers 404), `Admins` (DataAdmin policy only), `All`. Restart `api` after a change.
+- API: `GET api/v1/charts/status` → `{ enabled }`; `GET api/v1/charts/bars?symbol=|insCode=&tf=D|W|M&basis=adjusted|raw&before=yyyy-MM-dd&limit=`.
+  Pages go backward from the newest bar (`hasMore`); weekly = Saturday weeks, monthly = Shamsi months, both grouped from
+  the adjusted daily bars; `raw` swaps in the stored raw prices. Free (no credit). ETag + `Cache-Control: private, max-age=60`.
+- Cache: in-memory per instrument and basis (`TechnicalChart__CacheInstruments`, default 300; `CacheMinutes` 5). The
+  version in the ETag changes with the newest bar, the first factor and the confirmed InsCode joins.
+- Symbols without adjusted bars (outside the universe, or before the nightly build) answer 404 `NoBars`; indices have
+  no adjusted bars yet (OQ-493), so they show «برای این نماد هنوز دادهٔ نمودار نداریم».
+- Frontend: `/chart/$symbol` (web), `/m/chart/$symbol` (phone, PWA, Telegram/Bale Mini Apps). KLineChart 10.1.1 is
+  loaded lazily (`lib/chart/kline-adapter.ts`, own chunk); the indicators are Sapio's TypeScript port held to
+  `tests/fixtures/technical-engine/golden.json` (Vitest + C#). Indicator choices: `localStorage`
+  `sapio.chart.indicators.v1`. The page refreshes the newest bar every 60 s while visible.
+
 ## Troubleshooting
 
 - «فیلتر تکنیکال هنوز داده‌ای ندارد»: no snapshot rows; check the «اسنپ‌شات‌ها» runs and `TechnicalSnapshots__Enabled`.

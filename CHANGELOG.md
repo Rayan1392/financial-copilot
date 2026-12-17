@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-18
+
+### Fixed
+
+- پرسش‌هایی که کلمهٔ «گیج» دارند، مثل «سهمی رو نشون بده که سه گیجش در منطقه سبز باشه»، دیگر به پاسخ «این قابلیت به‌دلیل توقف منبع دادهٔ قبلی غیرفعال شده است» نمی‌رسند. گیج P/S قدیمی دیگر به‌عنوان پاسخ انتخاب نمی‌شود و پرسش «سهمی/سهم‌هایی … که سه گیجش سبز است نشون بده/معرفی کن» مثل «کدام سهم‌ها سه‌سبزند؟» خوانده می‌شود.
+
 ## [2.5.0] - 2026-12-17
 
 ### Changed
@@ -1692,7 +1698,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.5.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.6.0...develop
+[2.6.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.2.0...v2.3.0

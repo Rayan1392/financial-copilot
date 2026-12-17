@@ -218,6 +218,11 @@ public sealed class GreenValuationRanking190Tests
     [InlineData("سهم‌های سه سبز را بر اساس قیمت تعادلی مرتب کن", ValuationDiscountOrder.Equilibrium)]
     [InlineData("کدام سهم‌ها هر سه عقربه‌شان سبز است؟", ValuationDiscountOrder.Average)]
     [InlineData("which stocks are all green", ValuationDiscountOrder.Average)]
+    // BUG-170: a request to show or introduce shares, singular «سهمی» included.
+    [InlineData("سهمی رو نشون بده که سه گیجش در منطقه سبز باشه", ValuationDiscountOrder.Average)]
+    [InlineData("سهم‌هایی که هر سه گیجشان سبز است را معرفی کن", ValuationDiscountOrder.Average)]
+    [InlineData("سهامی با سه عقربهٔ سبز بیار", ValuationDiscountOrder.Average)]
+    [InlineData("یه سهم سه‌سبز پیدا کن", ValuationDiscountOrder.Average)]
     public void TheQuestion_IsMatched_WithItsOrder(string message, ValuationDiscountOrder order) =>
         Assert.Equal(order, GreenValuationRankingIntentRules.TryMatch(message)?.Order);
 
@@ -233,6 +238,7 @@ public sealed class GreenValuationRanking190Tests
     [Theory]
     [InlineData("سه سهم سه‌سبز اول رو بگو")]
     [InlineData("کدام سهم‌ها سه‌سبزند؟")]
+    [InlineData("سهمی رو نشون بده که سه گیجش در منطقه سبز باشه")]
     public async Task TheQuestion_IsRoutedHere_OnlyWithItsSwitchOn(string message)
     {
         var on = await GreenValueBuyers184Tests.RunGateForRankingAsync(message, rankingEnabled: true);

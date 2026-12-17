@@ -103,8 +103,15 @@ public sealed class SemanticCapabilityDispatcher(
 
     private CapabilityExecutionResult? Validate(ValidatedQueryFrame frame, bool isAgentWorkflowV2)
     {
-        if (registry.Find(frame.CapabilityCode) is not { Enabled: true } definition || definition.Version != frame.RegistryVersion)
+        if (registry.Find(frame.CapabilityCode) is not { } definition || definition.Version != frame.RegistryVersion)
             return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.Unsupported, DialogueOutcomeReasonCodes.CapabilityNotRecognized);
+        // BUG-170: a retired capability is disabled in the registry, yet a frame that still names it (an old turn) keeps
+        // its capability_retired answer; any other disabled capability is not recognized.
+        if (!definition.Enabled)
+            return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.Unsupported,
+                ChatCapabilityAvailability.RetiredRoutes.Contains(definition.ExecutionRoute)
+                    ? ChatCapabilityAvailability.RetiredReasonCode
+                    : DialogueOutcomeReasonCodes.CapabilityNotRecognized);
         // Feature 148: the provider policy decides before any executor (and so any data read) runs.
         var policy = isAgentWorkflowV2
             ? availability?.EvaluateForV2(definition.ExecutionRoute, definition.Code)

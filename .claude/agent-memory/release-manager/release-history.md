@@ -758,3 +758,4 @@ remains the source of truth for what each version contains.
 | 1.1.0 | 2026-11-07 | 0cdcd4c | success, run 42289387091 | monthly-sales summary cards, answer actions, analysis stages, market-column symbol menu, Persian number style, /releases page |
 | 1.0.0 | 2026-11-06 | 9cf098c | success (as v1.3.6) | first stable; renumbered from v1.3.6 |
 | 2.5.0 | 2026-12-17 | (see prod merge "Merge develop into prod for v2.5.0") | owner pushes tag | PR 256 (F188 hedge profiles, Changed line) + PR 255 (F215 Sapio chart C1, switch TechnicalChart__Audience Off, no line yet) + PR 257 (handoff docs). No migration. |
+| 2.6.0 | 2026-12-18 | (see prod merge "Merge develop into prod for v2.6.0") | owner pushes tag | PR 259 (BUG-170 three green gauges) + PR 258 (F216 DPS phase 1 parsers, nothing runs yet, no line). No migration. |

@@ -82,7 +82,6 @@ public sealed class ConversationalCapabilityRegistryTests
     [InlineData("chart monthly sales for فولاد", "monthly_activity_trend", PresentationKind.Chart)]
     [InlineData("چارت روند فروش فولاد", "monthly_activity_trend", PresentationKind.Chart)]
     [InlineData("P/E فولاد چقدر است؟", "symbol_metric_lookup", null)]
-    [InlineData("show the P/S gauge for فولاد", "ps_gauge_visualization", PresentationKind.Gauge)]
     public void Interpreter_ProducesGovernedCandidatesAndSeparatesPresentation(
         string query,
         string expectedCapability,
@@ -96,6 +95,32 @@ public sealed class ConversationalCapabilityRegistryTests
         Assert.DoesNotContain(interpretation.EntityMentions, entity => QueryNormalization.IsPresentationWord(entity.Text));
         Assert.Equal(expectedPresentation, interpretation.Presentation?.Kind);
         Assert.All(interpretation.CapabilityCandidates, candidate => Assert.NotNull(registry.Find(candidate.CapabilityCode)));
+    }
+
+    // BUG-170: the retired P/S gauge is never offered to an interpreter, a rewrite or guidance; Find still knows it.
+    [Fact]
+    public void RetiredPsGauge_IsNotOffered()
+    {
+        const string code = "ps_gauge_visualization";
+        var registry = new ConversationalCapabilityRegistry(InitialConversationalCapabilityCatalog.Create());
+
+        Assert.Contains(registry.Find(code)!.ExecutionRoute, ChatCapabilityAvailability.RetiredRoutes);
+        Assert.False(registry.Find(code)!.Enabled);
+        Assert.DoesNotContain(registry.GetEnabled(), definition => definition.Code == code);
+        Assert.DoesNotContain(registry.GetRewriteTargets(), definition => definition.Code == code);
+        Assert.DoesNotContain(code, LlmQueryInterpretationProposalProvider.SystemPromptV2(registry));
+    }
+
+    [Theory]
+    [InlineData("show the P/S gauge for فولاد")]
+    [InlineData("گیج P/S فولاد")]
+    [InlineData("سهمی رو نشون بده که سه گیجش در منطقه سبز باشه")]
+    public void GaugeWords_NeverPickARetiredCapability(string query)
+    {
+        var registry = new ConversationalCapabilityRegistry(InitialConversationalCapabilityCatalog.Create());
+        var interpretation = new DeterministicCapabilityInterpreter(registry).Interpret(query);
+
+        Assert.DoesNotContain(interpretation.CapabilityCandidates, candidate => candidate.CapabilityCode == "ps_gauge_visualization");
     }
 
     [Fact]
@@ -120,7 +145,6 @@ public sealed class ConversationalCapabilityRegistryTests
     [InlineData("P/E فولاد چقدر است؟", "symbol_metric_lookup")]
     [InlineData("chart monthly sales for فولاد", "monthly_activity_trend")]
     [InlineData("analyze فولاد", "comprehensive_analysis")]
-    [InlineData("show the P/S gauge for فولاد", "ps_gauge_visualization")]
     [InlineData("ترکیب فروش محصولات فولاد", "product_revenue_mix")]
     [InlineData("جدول صورت سود و زیان فولاد", "financial_statement_table")]
     [InlineData("تحلیل صورت مالی فولاد", "financial_statement_period_analysis")]

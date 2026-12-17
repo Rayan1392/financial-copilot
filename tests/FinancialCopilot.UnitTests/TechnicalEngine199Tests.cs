@@ -52,6 +52,8 @@ public sealed class TechnicalEngine199Tests
             AssertClose(check.Values["OBV"]!.Value, set.Obv.Value!.Value, $"OBV at {check.Index}");
             AssertClose(check.Values["BB20Middle"]!.Value, set.BollingerMiddle.Value!.Value, $"BB middle at {check.Index}");
             AssertClose(check.Values["BB20Upper"]!.Value, set.BollingerUpper.Value!.Value, $"BB upper at {check.Index}");
+            AssertClose(check.Values["BB20Lower"]!.Value, set.BollingerLower.Value!.Value, $"BB lower at {check.Index}");
+            AssertClose(check.Values["Supertrend10-3"]!.Value, set.Supertrend.Value!.Value, $"Supertrend at {check.Index}");
         }
     }
 

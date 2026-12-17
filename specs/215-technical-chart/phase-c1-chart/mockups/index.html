@@ -1,0 +1,90 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:D;src:url(dastkhat-fanum-variable.woff2)}
+:root{--bg:#f6f7f9;--card:#fff;--fg:#2a2d33;--mut:#7b808a;--bd:#e6e8ec;--pri:#13906a;--pri2:#e3f4ee;--up:#13906a;--dn:#d9474f}
+.dark{--bg:#16181c;--card:#1d2025;--fg:#e8e9ec;--mut:#8f949c;--bd:#2a2e34;--pri:#35c08f;--pri2:#1c3a30;--up:#35c08f;--dn:#ef5a62}
+*{box-sizing:border-box}body{margin:0;font-family:D,sans-serif;background:var(--bg);color:var(--fg);font-size:13px}
+.top{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--bd)}
+.sym{display:flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid var(--bd);border-radius:8px;min-width:150px}
+.sym b{font-size:15px}.chip{padding:5px 9px;border-radius:7px;border:1px solid transparent;color:var(--mut);cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--pri2);color:var(--pri);font-weight:600}.sep{width:1px;height:22px;background:var(--bd);margin:0 4px}
+.btn{display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;border:1px solid var(--bd);white-space:nowrap}
+.btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+.price{margin-inline-start:auto;display:flex;gap:10px;align-items:baseline}.price b{font-size:17px}.pct{color:var(--up)}
+.main{display:flex;height:calc(100vh - 47px)}.chartwrap{flex:1;position:relative;direction:ltr}#c{position:absolute;inset:0}
+.side{width:300px;background:var(--card);border-inline-start:1px solid var(--bd);display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid var(--bd)}.tab{flex:1;text-align:center;padding:10px 2px;color:var(--mut);border-bottom:2px solid transparent;font-size:12px}
+.tab.on{color:var(--pri);border-color:var(--pri);font-weight:600}
+.body{padding:10px;overflow:auto;flex:1}.search{border:1px solid var(--bd);border-radius:8px;padding:7px 10px;color:var(--mut);margin-bottom:10px}
+.grp{color:var(--mut);font-size:11px;margin:12px 2px 6px}.row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px}
+.row:hover{background:var(--bg)}.row .n{flex:1}.row .p{color:var(--mut);font-size:11px;direction:ltr}.dot{width:9px;height:9px;border-radius:50%}
+.tog{width:30px;height:17px;border-radius:9px;background:var(--bd);position:relative}.tog.on{background:var(--pri)}
+.tog::after{content:"";position:absolute;top:2px;right:2px;width:13px;height:13px;border-radius:50%;background:#fff}.tog.on::after{right:15px}
+.note{font-size:11px;color:var(--mut);border-top:1px solid var(--bd);padding:8px 10px}
+.legend{position:absolute;top:8px;left:62px;direction:rtl;display:flex;gap:6px;flex-wrap:wrap;z-index:5}
+.lg{background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:2px 7px;font-size:11px;opacity:.95}
+.badge{position:absolute;top:34px;left:62px;font-size:10px;color:var(--mut);z-index:5}
+/* phone */
+.phone .side,.phone .wide{display:none}.phone .top{padding:6px 8px;gap:4px}.phone .sym{min-width:0;padding:4px 8px}
+.phone .main{height:calc(100vh - 43px - 56px - var(--tg,0px))}
+.bbar{display:none}.phone .bbar{display:flex;height:56px;background:var(--card);border-top:1px solid var(--bd)}
+.bb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;color:var(--mut)}
+.bb.on{color:var(--pri);font-weight:600}.bb i{font-style:normal;font-size:17px}
+.sheet{display:none}.phone.sheeton .sheet{display:block;position:absolute;left:0;right:0;bottom:56px;background:var(--card);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px #0003;z-index:20;max-height:52%;overflow:auto}
+.grab{width:38px;height:4px;border-radius:2px;background:var(--bd);margin:8px auto}
+.tg{display:none}.miniapp .tg{display:flex;height:44px;align-items:center;justify-content:space-between;padding:0 12px;background:#2b5278;color:#fff;font-size:14px}
+.miniapp{--tg:44px}
+</style></head><body>
+<div class="tg"><span>✕ بستن</span><b>ساپیو</b><span>⋮</span></div>
+<div class="top">
+ <div class="sym"><b>فولاد</b><span style="color:var(--mut)" class="wide">فولاد مبارکه اصفهان</span></div>
+ <span class="chip on">روزانه</span><span class="chip">هفتگی</span><span class="chip">ماهانه</span>
+ <span class="sep wide"></span><span class="chip wide on">تعدیل‌شده</span><span class="chip wide">بدون تعدیل</span>
+ <span class="sep wide"></span><span class="btn wide">ƒ اندیکاتورها</span><span class="btn wide">✎ ترسیم</span><span class="btn wide">▣ چارت‌های من</span>
+ <span class="btn pri wide">✦ تحلیل ساپیو</span>
+ <span class="price"><b id="last"></b><span class="pct" id="pct"></span></span>
+</div>
+<div class="main">
+ <div class="chartwrap"><div id="c"></div><div class="legend" id="lg"></div><div class="badge">ماکاپ فاز C1 · دادهٔ واقعی ۲۵۰ روز فولاد (قیمت پایانی بدون تعدیل در این ماکاپ)</div></div>
+ <div class="side">
+  <div class="tabs"><div class="tab on">اندیکاتورها</div><div class="tab">ترسیم‌ها</div><div class="tab">تحلیل ساپیو</div><div class="tab">چارت‌های من</div></div>
+  <div class="body" id="ind"></div>
+  <div class="note">عددها همان عددهای کارت تحلیل تکنیکال است (یک موتور، آزمون مشترک).</div>
+ </div>
+ <div class="sheet"><div class="grab"></div><div class="tabs"><div class="tab on">اندیکاتورها</div><div class="tab">ترسیم‌ها</div><div class="tab">تحلیل ساپیو</div><div class="tab">چارت‌ها</div></div><div class="body" id="ind2"></div></div>
+</div>
+<div class="bbar"><div class="bb on"><i>ƒ</i>اندیکاتور</div><div class="bb"><i>✎</i>ترسیم</div><div class="bb"><i>✦</i>تحلیل ساپیو</div><div class="bb"><i>▣</i>چارت‌ها</div><div class="bb"><i>⤢</i>تمام‌صفحه</div></div>
+<script src="klinecharts.min.js"></script>
+<script>
+const q=new URLSearchParams(location.search),dark=q.get('theme')==='dark',lay=q.get('layout')||'web';
+if(dark)document.documentElement.classList.add('dark');
+if(lay!=='web')document.body.classList.add('phone');if(lay==='miniapp')document.body.classList.add('miniapp');if(q.get('sheet'))document.body.classList.add('sheeton');
+const fa=s=>String(s).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const css=getComputedStyle(document.documentElement),v=n=>css.getPropertyValue(n).trim();
+const ind=[['میانگین‌ها','',[['MA 20 / 50 / 200','#e0a030','close',1],['EMA','#7b61ff','close',0],['باند بولینگر','#3a8dde','20, 2',1],['ایچیموکو','#999','9, 26, 52',0],['سوپرترند','#13906a','10, 3',0]]],
+['نوسان‌نما (پنل جدا)','',[['RSI','#a05cd6','14',1],['MACD','#3a8dde','12, 26, 9',1],['استوکاستیک','#e07a30','14, 3, 3',0],['StochRSI','#e07a30','14',0],['CCI','#888','20',0],['ADX / DMI','#888','14',0],['MFI','#888','14',0],['ویلیامز %R','#888','14',0]]],
+['حجم','',[['حجم','#999','',1],['OBV','#999','',0],['حجم نسبی (RVOL)','#999','20',0]]],
+['سطوح','',[['پیوت ماهانه (کلاسیک)','#999','',0]]]];
+const html=ind.map(([g,_,rs])=>`<div class="grp">${g}</div>`+rs.map(([n,c,p,on])=>`<div class="row"><span class="dot" style="background:${c}"></span><span class="n">${n}</span><span class="p">${fa(p)}</span><span class="tog ${on?'on':''}"></span></div>`).join('')).join('');
+document.getElementById('ind').innerHTML='<div class="search">جست‌وجوی اندیکاتور…</div>'+html;document.getElementById('ind2').innerHTML=html;
+fetch('bars.json').then(r=>r.json()).then(bars=>{
+ bars.forEach(b=>b.timestamp=Date.parse(b.date+'T09:00:00Z'));
+ const L=bars.at(-1),P=bars.at(-2);document.getElementById('last').textContent=fa(L.close.toLocaleString('en'));
+ const pc=(L.close/P.close-1)*100;const pe=document.getElementById('pct');pe.textContent=fa((pc>=0?'+':'')+pc.toFixed(2))+'٪';pe.style.color=pc>=0?v('--up'):v('--dn');
+ const jal={};bars.forEach(b=>jal[b.timestamp]=b.j);
+ const ch=klinecharts.init('c',{styles:{grid:{horizontal:{color:v('--bd')},vertical:{show:false}},
+  candle:{bar:{upColor:v('--up'),downColor:v('--dn'),upBorderColor:v('--up'),downBorderColor:v('--dn'),upWickColor:v('--up'),downWickColor:v('--dn')},
+   priceMark:{last:{upColor:v('--up'),downColor:v('--dn')}},tooltip:{showRule:'none'}},
+  indicator:{tooltip:{showRule:'none'}},
+  xAxis:{axisLine:{color:v('--bd')},tickText:{color:v('--mut'),family:'D'}},yAxis:{axisLine:{color:v('--bd')},tickText:{color:v('--mut'),family:'D'}},
+  separator:{color:v('--bd')},crosshair:{show:false}}});
+ ch.setFormatter({formatDate:({timestamp})=>fa((jal[timestamp]||'').slice(2))});
+ ch.setSymbol({ticker:'فولاد',pricePrecision:0,volumePrecision:0});ch.setPeriod({span:1,type:'day'});
+ ch.setBarSpace(lay==='web'?6:5);ch.setDataLoader({getBars:({callback})=>callback(bars,false)});
+ ch.createIndicator({name:'MA',calcParams:[20,50,200],paneId:'candle_pane'},true);
+ ch.createIndicator({name:'BOLL',paneId:'candle_pane'},true);
+ if(lay==='web'){ch.createIndicator('VOL');ch.createIndicator({name:'RSI',calcParams:[14]});ch.createIndicator('MACD');}else{ch.createIndicator('VOL');ch.createIndicator({name:'RSI',calcParams:[14]});}
+ const lg=document.getElementById('lg');lg.innerHTML=['MA ۲۰ ۵۰ ۲۰۰','بولینگر ۲۰،۲',lay==='web'?'RSI ۱۴ · MACD':'RSI ۱۴'].map(t=>`<span class="lg">${t}</span>`).join('');
+ document.title='ready';
+});
+</script></body></html>

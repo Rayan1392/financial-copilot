@@ -1,0 +1,251 @@
+using FinancialCopilot.Application.FinancialData.Providers;
+using FinancialCopilot.Application.FinancialData.Technical.Bars;
+using FinancialCopilot.Application.FinancialData.Technical.Chart;
+using FinancialCopilot.Application.FinancialData.Technical.Engine;
+using FinancialCopilot.Application.FinancialData.Technical.Identity;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
+using FinancialCopilot.Application.Scanner;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
+using FinancialCopilot.Domain.Financial.ValueObjects;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
+
+namespace FinancialCopilot.UnitTests;
+
+/// <summary>Feature 215 phase C1 task 2: chart bars (monthly grouping, basis, paging, live line, query statuses).</summary>
+public sealed class ChartBars215Tests
+{
+    private static readonly TechnicalInstrumentRef Share = new(1, "فولاد", "فولاد مبارکه", false);
+    private static readonly TechnicalInstrumentRef Index = new(2, "شاخص کل", "شاخص کل", true);
+
+    [Fact]
+    public void Monthly_bars_follow_shamsi_months()
+    {
+        // 1405/01/30 = 2026-04-19 (Farvardin, 31 days), 1405/02/01 = 2026-04-21 is Ordibehesht.
+        var bars = new[]
+        {
+            Bar(new DateOnly(2026, 4, 18), 100, 110, 95, 105, 1000),
+            Bar(new DateOnly(2026, 4, 19), 105, 120, 100, 118, 2000),
+            Bar(new DateOnly(2026, 4, 21), 118, 119, 90, 92, 3000),
+            Bar(new DateOnly(2026, 4, 22), 92, 99, 91, 97, 500)
+        };
+
+        var monthly = TechnicalSeries.Daily(bars, PriceBasis.Close).ToMonthly();
+
+        Assert.Equal(TechnicalTimeframe.Monthly, monthly.Timeframe);
+        Assert.Equal(2, monthly.Count);
+        Assert.Equal(new DateOnly(2026, 4, 19), monthly.Dates[0]);
+        Assert.Equal([100d, 118d], monthly.Open);
+        Assert.Equal([120d, 119d], monthly.High);
+        Assert.Equal([95d, 90d], monthly.Low);
+        Assert.Equal([118d, 97d], monthly.Close);
+        Assert.Equal([3000d, 3500d], monthly.Volume);
+        Assert.Equal(140501, TechnicalSeries.ShamsiMonthKey(new DateOnly(2026, 4, 20)));
+        Assert.Equal(140502, TechnicalSeries.ShamsiMonthKey(new DateOnly(2026, 4, 21)));
+    }
+
+    [Fact]
+    public void Weekly_and_daily_series_cannot_be_grouped_again()
+    {
+        var weekly = TechnicalSeries.Daily([Bar(new DateOnly(2026, 4, 18), 1, 1, 1, 1, 1)], PriceBasis.Close).ToWeekly();
+        Assert.Throws<InvalidOperationException>(() => weekly.ToMonthly());
+    }
+
+    [Fact]
+    public void Raw_basis_keeps_exchange_prices_and_adjusted_uses_the_factor()
+    {
+        var raw = new RawDailyBar(new DateOnly(2026, 4, 18), 200, 220, 190, 210, 211, 200, 1000);
+        var adjusted = new AdjustedDailyBar(raw, 0.5m, 100, 110, 95, 105, 105.5m, 0.5m, 2000, BarFactFlags.DerivedAdjustment, BarDefectFlags.None);
+
+        var adjustedSeries = ChartBarsQuery.Series([adjusted], ChartPriceBasis.Adjusted, hasVolume: true);
+        var rawSeries = ChartBarsQuery.Series([adjusted], ChartPriceBasis.Raw, hasVolume: true);
+
+        Assert.Equal(105d, adjustedSeries.Close[0]);
+        Assert.Equal(2000d, adjustedSeries.Volume[0]);
+        Assert.Equal(210d, rawSeries.Close[0]);
+        Assert.Equal(220d, rawSeries.High[0]);
+        Assert.Equal(1000d, rawSeries.Volume[0]);
+    }
+
+    [Fact]
+    public void Pages_go_backwards_from_the_newest_bar()
+    {
+        var input = Input(Share.InsCode, Days(new DateOnly(2026, 1, 3), 10));
+
+        var newest = ChartBarsQuery.Page(Share, input, Request(limit: 4), defaultLimit: 500);
+        Assert.Equal(4, newest.Bars.Count);
+        Assert.True(newest.HasMore);
+        Assert.Equal(input.Bars[^1].TradingDate, newest.Bars[^1].Date);
+        Assert.Equal(input.Bars[^1].TradingDate, newest.NewestDate);
+
+        var older = ChartBarsQuery.Page(Share, input, Request(before: newest.Bars[0].Date, limit: 4), 500);
+        Assert.Equal(4, older.Bars.Count);
+        Assert.True(older.Bars[^1].Date < newest.Bars[0].Date);
+
+        var oldest = ChartBarsQuery.Page(Share, input, Request(before: older.Bars[0].Date, limit: 4), 500);
+        Assert.Equal(2, oldest.Bars.Count);
+        Assert.False(oldest.HasMore);
+        Assert.Equal(newest.Version, oldest.Version);
+    }
+
+    [Fact]
+    public void Bars_carry_shamsi_dates_flags_and_no_volume_for_an_index()
+    {
+        var flagged = Bar(new DateOnly(2026, 4, 21), 10, 10, 10, 10, 0) with
+        {
+            Facts = BarFactFlags.LimitClose | BarFactFlags.PostHalt,
+            Defects = BarDefectFlags.MissingOhlc
+        };
+        var input = Input(Index.InsCode, [flagged]);
+
+        var page = ChartBarsQuery.Page(Index, input, Request(), 500);
+
+        var bar = Assert.Single(page.Bars);
+        Assert.Equal("1405/02/01", bar.ShamsiDate);
+        Assert.Null(bar.Volume);
+        Assert.Equal(["LimitClose", "PostHalt", "MissingOhlc"], bar.Flags);
+        Assert.True(page.Instrument.IsIndex);
+    }
+
+    [Fact]
+    public void Version_changes_with_a_new_day_or_a_new_adjustment()
+    {
+        var bars = Days(new DateOnly(2026, 1, 3), 5);
+        var version = ChartBarsQuery.Version(Input(1, bars), ChartPriceBasis.Adjusted);
+
+        Assert.NotEqual(version, ChartBarsQuery.Version(Input(1, Days(new DateOnly(2026, 1, 3), 6)), ChartPriceBasis.Adjusted));
+        Assert.NotEqual(version, ChartBarsQuery.Version(Input(1, [bars[0] with { Factor = 0.7m }, .. bars.Skip(1)]), ChartPriceBasis.Adjusted));
+        Assert.NotEqual(version, ChartBarsQuery.Version(Input(1, bars), ChartPriceBasis.Raw));
+        Assert.Equal(version, ChartBarsQuery.Version(Input(1, bars), ChartPriceBasis.Adjusted));
+    }
+
+    [Fact]
+    public void Live_line_only_for_a_newer_day_or_a_moved_price()
+    {
+        var newest = new DateOnly(2026, 12, 16);
+        Assert.Null(ChartBarsQuery.LiveFrom(Quote(6000, newest), newest, 6000));
+        Assert.NotNull(ChartBarsQuery.LiveFrom(Quote(6050, newest), newest, 6000));
+        Assert.Null(ChartBarsQuery.LiveFrom(Quote(6050, newest.AddDays(-1)), newest, 6000));
+        var live = ChartBarsQuery.LiveFrom(Quote(6100, newest.AddDays(1)), newest, 6000);
+        Assert.Equal(6100, live!.Price);
+        Assert.True(live.Live);
+    }
+
+    [Fact]
+    public async Task Query_reports_unknown_symbols_bad_limits_and_missing_bars()
+    {
+        var settings = new ChartSettings(ChartAudience.All, MaxBars: 1500);
+        var query = Query(new Lookup(Share), new Store([]), settings);
+
+        Assert.Equal(ChartBarsStatus.InvalidRequest, (await query.GetAsync(Request(limit: 5000), default)).Status);
+        Assert.Equal(ChartBarsStatus.InvalidRequest, (await query.GetAsync(Request() with { Symbol = null }, default)).Status);
+        Assert.Equal(ChartBarsStatus.UnknownSymbol, (await query.GetAsync(Request() with { Symbol = "نامعلوم" }, default)).Status);
+        Assert.Equal(ChartBarsStatus.NoBars, (await query.GetAsync(Request(), default)).Status);
+    }
+
+    [Fact]
+    public async Task Query_returns_weekly_bars_by_code_and_caches_the_series()
+    {
+        var days = Days(new DateOnly(2026, 1, 3), 15);
+        var store = new Store(days);
+        var cache = new CountingCache();
+        var query = new ChartBarsQuery(new Lookup(Share), Reader(store), cache, new ChartSettings(ChartAudience.All));
+
+        var first = await query.GetAsync(Request() with { Symbol = null, InsCode = Share.InsCode, Timeframe = TechnicalTimeframe.Weekly }, default);
+        var second = await query.GetAsync(Request(), default);
+
+        Assert.Equal(ChartBarsStatus.Ready, first.Status);
+        Assert.Equal(TechnicalTimeframe.Weekly, first.Page!.Timeframe);
+        Assert.True(first.Page.Bars.Count is >= 3 and <= 4);
+        Assert.Equal(15, second.Page!.Bars.Count);
+        Assert.Equal(1, cache.Loads);
+    }
+
+    [Fact]
+    public void Settings_bound_the_page_size()
+    {
+        Assert.True(new ChartSettings().IsValid);
+        Assert.False(new ChartSettings(MaxBars: 100).IsValid);
+        Assert.False(new ChartSettings(CacheMinutes: 120).IsValid);
+        Assert.Equal(260, new ChartSettings().DefaultLimit(TechnicalTimeframe.Weekly));
+        Assert.Equal(120, new ChartSettings().DefaultLimit(TechnicalTimeframe.Monthly));
+    }
+
+    private static ChartBarsRequest Request(DateOnly? before = null, int? limit = null) =>
+        new("فولاد", null, TechnicalTimeframe.Daily, ChartPriceBasis.Adjusted, before, limit);
+
+    private static AdjustedDailyBar Bar(DateOnly date, decimal open, decimal high, decimal low, decimal close, long volume) =>
+        new(new RawDailyBar(date, open, high, low, close, close, null, volume), 1m, open, high, low, close, close, 1m, volume,
+            BarFactFlags.None, BarDefectFlags.None);
+
+    /// <summary>Saturday–Wednesday trading days from <paramref name="start"/>.</summary>
+    private static List<AdjustedDailyBar> Days(DateOnly start, int count)
+    {
+        var bars = new List<AdjustedDailyBar>();
+        for (var date = start; bars.Count < count; date = date.AddDays(1))
+        {
+            if (date.DayOfWeek is DayOfWeek.Thursday or DayOfWeek.Friday)
+                continue;
+            var price = 100 + bars.Count;
+            bars.Add(Bar(date, price, price + 2, price - 2, price + 1, 1000 + bars.Count));
+        }
+
+        return bars;
+    }
+
+    private static TechnicalInput Input(long insCode, IReadOnlyList<AdjustedDailyBar> bars) => new(insCode, bars, [], []);
+
+    private static MarketQuoteObservation Quote(decimal price, DateOnly date) =>
+        new(new SymbolCode("فولاد"), price, 1.5m, new DateTimeOffset(date.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero),
+            MarketQuoteSource.LiveQuote, null!, date);
+
+    private static ChartBarsQuery Query(ITechnicalInstrumentLookup lookup, Store store, ChartSettings settings) =>
+        new(lookup, Reader(store), new CountingCache(), settings);
+
+    private static TechnicalInputReader Reader(Store store) => new(store, new NoLinks(), new TechnicalInputSettings());
+
+    private sealed class Lookup(TechnicalInstrumentRef instrument) : ITechnicalInstrumentLookup
+    {
+        public Task<TechnicalInstrumentRef?> FindAsync(string symbol, CancellationToken cancellationToken) =>
+            Task.FromResult(symbol == instrument.Symbol ? instrument : null);
+
+        public Task<TechnicalInstrumentRef?> FindByCodeAsync(long insCode, CancellationToken cancellationToken) =>
+            Task.FromResult(insCode == instrument.InsCode ? instrument : null);
+    }
+
+    private sealed class CountingCache : IChartSeriesCache
+    {
+        private readonly Dictionary<long, TechnicalInput?> _items = [];
+        public int Loads { get; private set; }
+
+        public async Task<TechnicalInput?> GetOrLoadAsync(long insCode, Func<CancellationToken, Task<TechnicalInput?>> load, CancellationToken cancellationToken)
+        {
+            if (_items.TryGetValue(insCode, out var cached))
+                return cached;
+            Loads++;
+            return _items[insCode] = await load(cancellationToken);
+        }
+    }
+
+    private sealed class NoLinks : IInsCodeLinkStore
+    {
+        public Task<IReadOnlyList<InsCodeLink>> ListAsync(InsCodeLinkStatus? status, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<InsCodeLink>>([]);
+        public Task<InsCodeLinkDetail?> GetAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<InsCodeLinkScanSave> SaveScanAsync(IReadOnlyList<InsCodeLinkProposal> proposals, DateTimeOffset scannedAt, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task SaveDecisionAsync(Guid id, InsCodeLinkDecision decision, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    /// <summary>Only <see cref="IAdjustedBarStore.ReadCurrentAsync"/> is used by the reader.</summary>
+    private sealed class Store(IReadOnlyList<AdjustedDailyBar> bars) : IAdjustedBarStore
+    {
+        public Task<IReadOnlyList<AdjustedDailyBarView>> ReadCurrentAsync(long insCode, int days, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<AdjustedDailyBarView>>(bars.TakeLast(days).Select(bar => new AdjustedDailyBarView(
+                bar.TradingDate, 1, bar.Open, bar.High, bar.Low, bar.Close, bar.Last, bar.Volume, bar.Factor, bar.Raw.Open,
+                bar.Raw.High, bar.Raw.Low, bar.Raw.Close, bar.Raw.Last, bar.Raw.Volume, bar.Facts.ToString(), bar.Defects.ToString())).ToList());
+
+        public Task<StoredBarGeneration?> GetCurrentAsync(long insCode, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task AppendAsync(long insCode, int generation, DateOnly asOf, IReadOnlyList<AdjustedDailyBar> bars, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<int> SaveGenerationAsync(long insCode, string dataVersion, DateOnly asOf, string? reason, IReadOnlyList<AdjustedDailyBar> bars, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<AdjustedBarStoreSummary> SummaryAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+}

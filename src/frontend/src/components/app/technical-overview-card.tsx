@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Activity } from "lucide-react";
 import {
   CROSSING_STATE_FA,
@@ -170,9 +170,12 @@ function CrossingList({ crossings }: { crossings: TechnicalCrossing[] }) {
 export function TechnicalOverviewCard({
   data,
   picture = false,
+  chartLink,
 }: {
   data: CardData;
   picture?: boolean;
+  /** Feature 215: the «نمودار» link, passed in so this view (also drawn by the picture bundle) imports no server function. */
+  chartLink?: ReactNode;
 }) {
   const [timeframeIndex, setTimeframeIndex] = useState(0);
   const frame = data.timeframes[Math.min(timeframeIndex, data.timeframes.length - 1)];
@@ -207,6 +210,7 @@ export function TechnicalOverviewCard({
           <p className="text-[11px] leading-5 text-muted-foreground" data-testid="technical-asof">
             پس از معاملات {shamsiDate(data.tradingDate)} · مبنای پایانی، تعدیل‌شده
           </p>
+          {!picture && chartLink && <div className="mt-1.5">{chartLink}</div>}
         </div>
         {data.livePrice ? (
           <div className="text-end" data-testid="technical-live">

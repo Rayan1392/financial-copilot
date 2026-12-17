@@ -105,6 +105,10 @@ public interface ITechnicalInstrumentLookup
 {
     Task<TechnicalInstrumentRef?> FindAsync(string symbol, CancellationToken cancellationToken);
 
+    /// <summary>Feature 215 (chart): the instrument of a catalogue code, an index included; null when unknown.</summary>
+    Task<TechnicalInstrumentRef?> FindByCodeAsync(long insCode, CancellationToken cancellationToken) =>
+        Task.FromResult<TechnicalInstrumentRef?>(null);
+
     /// <summary>
     /// Change "index gauges": the index codes an index name matches; one for a total index or an exact industry name,
     /// several when the industry words match more than one index (the caller asks which), none when unknown.

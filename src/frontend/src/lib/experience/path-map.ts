@@ -27,6 +27,9 @@ function autoMobilePathname(pathname: string): string | null {
   if (pathname === "/messages" || /^\/messages\/[^/]+$/.test(pathname))
     return `/m/account${pathname}`;
   if (pathname === "/alerts") return "/m/account/alerts";
+  // Feature 215: the Sapio chart.
+  const chart = pathname.match(/^\/chart\/([^/]+)$/);
+  if (chart) return `/m/chart/${chart[1]}`;
   const thread = pathname.match(/^\/c\/(.+)$/);
   if (thread && THREAD_ID.test(thread[1])) return `/m/c/${thread[1]}`;
   return null;
@@ -66,6 +69,8 @@ export function toDesktopPath(href: string): string {
   if (pathname === "/m/account/messages" || /^\/m\/account\/messages\/[^/]+$/.test(pathname))
     return pathname.slice("/m/account".length) + suffix;
   if (pathname === "/m/account/alerts") return `/alerts${suffix}`;
+  const chart = pathname.match(/^\/m\/chart\/([^/]+)$/);
+  if (chart) return `/chart/${chart[1]}${suffix}`;
   if (pathname === "/m/account" || pathname === "/m/account/profile") return "/profile";
   return "/chat";
 }

@@ -39,6 +39,22 @@ public sealed class EfCoreTechnicalInstrumentLookup(FinancialIngestionDbContext 
         return new TechnicalInstrumentRef(best.InstrumentCode, PersianLetters(best.Symbol), PersianLetters(best.Name));
     }
 
+    public async Task<TechnicalInstrumentRef?> FindByCodeAsync(long insCode, CancellationToken cancellationToken)
+    {
+        var row = await dbContext.TradingInstruments.AsNoTracking()
+            .Where(item => item.InstrumentCode == insCode)
+            .OrderByDescending(item => item.IsActive)
+            .ThenByDescending(item => item.LastSynchronizedAt)
+            .Select(item => new { item.InstrumentCode, item.Symbol, item.Name, item.MarketCode, item.InstrumentIsin })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (row is null)
+            return null;
+        var isIndex = row.MarketCode == IndexMarketCode || row.InstrumentIsin.StartsWith("IRX", StringComparison.Ordinal);
+        return isIndex
+            ? new TechnicalInstrumentRef(row.InstrumentCode, IndexDisplay(row.Symbol), IndexDisplay(row.Symbol), IsIndex: true)
+            : new TechnicalInstrumentRef(row.InstrumentCode, PersianLetters(row.Symbol), PersianLetters(row.Name));
+    }
+
     /// <summary>
     /// Change "index gauges". Index codes are TSETMC market "ID" (ISIN prefix IRX); their symbols carry a trailing «6»
     /// («شاخص كل6», «34-خودرو6»). A total index is taken by ISIN in the name's order, preferring a code with a current

@@ -40,6 +40,7 @@ import { Route as MWatchlistRouteImport } from './routes/m.watchlist'
 import { Route as MOptionPracticeRouteImport } from './routes/m.option-practice'
 import { Route as MMarketRouteImport } from './routes/m.market'
 import { Route as MHistoryRouteImport } from './routes/m.history'
+import { Route as ChartSymbolRouteImport } from './routes/chart.$symbol'
 import { Route as AdminGetCompanyIdRouteImport } from './routes/admin_.getCompanyId'
 import { Route as AppTopUpRouteImport } from './routes/_app.top-up'
 import { Route as AppTelegramLinkRouteImport } from './routes/_app.telegram-link'
@@ -56,6 +57,7 @@ import { Route as MAccountIndexRouteImport } from './routes/m.account.index'
 import { Route as AdminFundPortfolioIndexRouteImport } from './routes/admin_.fund-portfolio.index'
 import { Route as AdminDataIndexRouteImport } from './routes/admin_.data.index'
 import { Route as TelegramLinkConfirmRouteImport } from './routes/telegram.link.confirm'
+import { Route as MChartSymbolRouteImport } from './routes/m.chart.$symbol'
 import { Route as MCThreadIdRouteImport } from './routes/m.c.$threadId'
 import { Route as MAccountProfileRouteImport } from './routes/m.account.profile'
 import { Route as MAccountMessagesRouteImport } from './routes/m.account.messages'
@@ -232,6 +234,11 @@ const MHistoryRoute = MHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => MRoute,
 } as any)
+const ChartSymbolRoute = ChartSymbolRouteImport.update({
+  id: '/chart/$symbol',
+  path: '/chart/$symbol',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminGetCompanyIdRoute = AdminGetCompanyIdRouteImport.update({
   id: '/admin_/getCompanyId',
   path: '/admin/getCompanyId',
@@ -311,6 +318,11 @@ const TelegramLinkConfirmRoute = TelegramLinkConfirmRouteImport.update({
   id: '/telegram/link/confirm',
   path: '/telegram/link/confirm',
   getParentRoute: () => rootRouteImport,
+} as any)
+const MChartSymbolRoute = MChartSymbolRouteImport.update({
+  id: '/chart/$symbol',
+  path: '/chart/$symbol',
+  getParentRoute: () => MRoute,
 } as any)
 const MCThreadIdRoute = MCThreadIdRouteImport.update({
   id: '/c/$threadId',
@@ -461,6 +473,7 @@ export interface FileRoutesByFullPath {
   '/telegram-link': typeof AppTelegramLinkRoute
   '/top-up': typeof AppTopUpRoute
   '/admin/getCompanyId': typeof AdminGetCompanyIdRoute
+  '/chart/$symbol': typeof ChartSymbolRoute
   '/m/history': typeof MHistoryRoute
   '/m/market': typeof MMarketRoute
   '/m/option-practice': typeof MOptionPracticeRoute
@@ -486,6 +499,7 @@ export interface FileRoutesByFullPath {
   '/m/account/messages': typeof MAccountMessagesRoute
   '/m/account/profile': typeof MAccountProfileRoute
   '/m/c/$threadId': typeof MCThreadIdRoute
+  '/m/chart/$symbol': typeof MChartSymbolRoute
   '/telegram/link/confirm': typeof TelegramLinkConfirmRoute
   '/admin/data/': typeof AdminDataIndexRoute
   '/admin/fund-portfolio/': typeof AdminFundPortfolioIndexRoute
@@ -529,6 +543,7 @@ export interface FileRoutesByTo {
   '/telegram-link': typeof AppTelegramLinkRoute
   '/top-up': typeof AppTopUpRoute
   '/admin/getCompanyId': typeof AdminGetCompanyIdRoute
+  '/chart/$symbol': typeof ChartSymbolRoute
   '/m/history': typeof MHistoryRoute
   '/m/market': typeof MMarketRoute
   '/m/option-practice': typeof MOptionPracticeRoute
@@ -554,6 +569,7 @@ export interface FileRoutesByTo {
   '/m/account/messages': typeof MAccountMessagesRoute
   '/m/account/profile': typeof MAccountProfileRoute
   '/m/c/$threadId': typeof MCThreadIdRoute
+  '/m/chart/$symbol': typeof MChartSymbolRoute
   '/telegram/link/confirm': typeof TelegramLinkConfirmRoute
   '/admin/data': typeof AdminDataIndexRoute
   '/admin/fund-portfolio': typeof AdminFundPortfolioIndexRoute
@@ -600,6 +616,7 @@ export interface FileRoutesById {
   '/_app/telegram-link': typeof AppTelegramLinkRoute
   '/_app/top-up': typeof AppTopUpRoute
   '/admin_/getCompanyId': typeof AdminGetCompanyIdRoute
+  '/chart/$symbol': typeof ChartSymbolRoute
   '/m/history': typeof MHistoryRoute
   '/m/market': typeof MMarketRoute
   '/m/option-practice': typeof MOptionPracticeRoute
@@ -625,6 +642,7 @@ export interface FileRoutesById {
   '/m/account/messages': typeof MAccountMessagesRoute
   '/m/account/profile': typeof MAccountProfileRoute
   '/m/c/$threadId': typeof MCThreadIdRoute
+  '/m/chart/$symbol': typeof MChartSymbolRoute
   '/telegram/link/confirm': typeof TelegramLinkConfirmRoute
   '/admin_/data/': typeof AdminDataIndexRoute
   '/admin_/fund-portfolio/': typeof AdminFundPortfolioIndexRoute
@@ -671,6 +689,7 @@ export interface FileRouteTypes {
     | '/telegram-link'
     | '/top-up'
     | '/admin/getCompanyId'
+    | '/chart/$symbol'
     | '/m/history'
     | '/m/market'
     | '/m/option-practice'
@@ -696,6 +715,7 @@ export interface FileRouteTypes {
     | '/m/account/messages'
     | '/m/account/profile'
     | '/m/c/$threadId'
+    | '/m/chart/$symbol'
     | '/telegram/link/confirm'
     | '/admin/data/'
     | '/admin/fund-portfolio/'
@@ -739,6 +759,7 @@ export interface FileRouteTypes {
     | '/telegram-link'
     | '/top-up'
     | '/admin/getCompanyId'
+    | '/chart/$symbol'
     | '/m/history'
     | '/m/market'
     | '/m/option-practice'
@@ -764,6 +785,7 @@ export interface FileRouteTypes {
     | '/m/account/messages'
     | '/m/account/profile'
     | '/m/c/$threadId'
+    | '/m/chart/$symbol'
     | '/telegram/link/confirm'
     | '/admin/data'
     | '/admin/fund-portfolio'
@@ -809,6 +831,7 @@ export interface FileRouteTypes {
     | '/_app/telegram-link'
     | '/_app/top-up'
     | '/admin_/getCompanyId'
+    | '/chart/$symbol'
     | '/m/history'
     | '/m/market'
     | '/m/option-practice'
@@ -834,6 +857,7 @@ export interface FileRouteTypes {
     | '/m/account/messages'
     | '/m/account/profile'
     | '/m/c/$threadId'
+    | '/m/chart/$symbol'
     | '/telegram/link/confirm'
     | '/admin_/data/'
     | '/admin_/fund-portfolio/'
@@ -869,6 +893,7 @@ export interface RootRouteChildren {
   VerifyEmailRoute: typeof VerifyEmailRoute
   VerifyEnrollmentRoute: typeof VerifyEnrollmentRoute
   AdminGetCompanyIdRoute: typeof AdminGetCompanyIdRoute
+  ChartSymbolRoute: typeof ChartSymbolRoute
   AdminDataManagementFundReportsRoute: typeof AdminDataManagementFundReportsRoute
   AdminDataArchiveRoute: typeof AdminDataArchiveRoute
   AdminDataCyclicalwavesV2Route: typeof AdminDataCyclicalwavesV2Route
@@ -1106,6 +1131,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MHistoryRouteImport
       parentRoute: typeof MRoute
     }
+    '/chart/$symbol': {
+      id: '/chart/$symbol'
+      path: '/chart/$symbol'
+      fullPath: '/chart/$symbol'
+      preLoaderRoute: typeof ChartSymbolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/getCompanyId': {
       id: '/admin_/getCompanyId'
       path: '/admin/getCompanyId'
@@ -1217,6 +1249,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/telegram/link/confirm'
       preLoaderRoute: typeof TelegramLinkConfirmRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/m/chart/$symbol': {
+      id: '/m/chart/$symbol'
+      path: '/chart/$symbol'
+      fullPath: '/m/chart/$symbol'
+      preLoaderRoute: typeof MChartSymbolRouteImport
+      parentRoute: typeof MRoute
     }
     '/m/c/$threadId': {
       id: '/m/c/$threadId'
@@ -1413,6 +1452,7 @@ interface MRouteChildren {
   MAccountMessagesRoute: typeof MAccountMessagesRoute
   MAccountProfileRoute: typeof MAccountProfileRoute
   MCThreadIdRoute: typeof MCThreadIdRoute
+  MChartSymbolRoute: typeof MChartSymbolRoute
   MAccountIndexRoute: typeof MAccountIndexRoute
   MAccountMessagesConversationIdRoute: typeof MAccountMessagesConversationIdRoute
 }
@@ -1428,6 +1468,7 @@ const MRouteChildren: MRouteChildren = {
   MAccountMessagesRoute: MAccountMessagesRoute,
   MAccountProfileRoute: MAccountProfileRoute,
   MCThreadIdRoute: MCThreadIdRoute,
+  MChartSymbolRoute: MChartSymbolRoute,
   MAccountIndexRoute: MAccountIndexRoute,
   MAccountMessagesConversationIdRoute: MAccountMessagesConversationIdRoute,
 }
@@ -1462,6 +1503,7 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyEmailRoute: VerifyEmailRoute,
   VerifyEnrollmentRoute: VerifyEnrollmentRoute,
   AdminGetCompanyIdRoute: AdminGetCompanyIdRoute,
+  ChartSymbolRoute: ChartSymbolRoute,
   AdminDataManagementFundReportsRoute: AdminDataManagementFundReportsRoute,
   AdminDataArchiveRoute: AdminDataArchiveRoute,
   AdminDataCyclicalwavesV2Route: AdminDataCyclicalwavesV2Route,

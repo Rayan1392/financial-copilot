@@ -50,10 +50,11 @@ the live layout, so the tightly-fitted `{count} صندوق` span and the hint li
 A. **One "latest" rule for every fund holders answer: each fund's own newest report.**
    - A report month is *full* when its report count is at least half of the largest month count among the last six
      months (threshold a named constant). Azar 19/588 is *partial*; Aban 588 is full.
-   - The window is the N newest **full** months, plus any newer partial month. The holders question (N=1) therefore
+   - The window ends at the newest **full** month and covers N report months back from it, plus any newer partial
+     month. The holders question (N=1) therefore
      reads Aban + Azar and judges each fund by its newest report: 16 holders for شگل; the 19 Azar filers count with
      their Azar report.
-   - Movement questions keep N=3 with the same rule (Shahrivar–Aban full-month anchoring, Azar added as partial).
+   - Movement questions keep N=3 with the same rule: Shahrivar–Aban (Shahrivar/Mehr are thin, see B), Azar added as partial.
 B. **Say what the answer is based on.** Text and card footer name the basis, e.g.
    «بر اساس آخرین گزارش هر صندوق: ۵۸۸ صندوق تا آبان ۱۴۰۵ و ۱۹ صندوق آذر ۱۴۰۵ (آذر هنوز کامل نیست)».
    The no-holder sentence uses the same counts (no more «۱۹ صندوق ثبت‌شده» when 599 are on file).

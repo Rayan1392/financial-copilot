@@ -1,6 +1,6 @@
 # Tasks: Feature 215 Phase C1 — Sapio chart with indicators
 
-Status: Gate A: Approved by Kamran on 2026-12-17 — plan proposed, Gate B not approved
+Status: **Gate B approved by Kamran on 2026-12-17 15:22 UTC** (card «تأیید طبق پیشنهادها»: hide ترسیم/چارت‌های من until C2; default daily adjusted ~2 years with MA 20/50/200 + volume + RSI; admins first, then all).
 
 ## Feature Folder
 
@@ -8,7 +8,7 @@ Status: Gate A: Approved by Kamran on 2026-12-17 — plan proposed, Gate B not a
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] This file's `Status:` line records Gate B approval by the owner (2026-12-17).
 - [x] Depends On done: F199 phase 0 and phase 1 released.
 - [ ] Read `user-story.md`, the design proposal and F199 §4–§5.
 - [x] No open question blocks this phase (OQ-607 … OQ-616 answered at Gate A).

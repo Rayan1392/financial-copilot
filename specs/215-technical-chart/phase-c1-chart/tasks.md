@@ -22,11 +22,11 @@ Status: **Gate B approved by Kamran on 2026-12-17 15:22 UTC** (card «تأیید
 
 ### 2. Backend: chart bars
 
-- [ ] 2.1 Domain: `TechnicalSeries.ToMonthly()` (Shamsi months, same rules as weekly) + tests.
-- [ ] 2.2 Application `FinancialData/Technical/Chart/ChartBarsQuery`: basis, timeframe, paging (`before`, `limit` bounds), InsCode history join, index series, outside-universe raw-only, today's provisional bar from live price, flags → chart flag list; contracts as plain records.
-- [ ] 2.3 `IAdjustedBarStore.ReadCurrentBeforeAsync(insCode, before, limit)` + EF implementation and index check (query plan on the 2M-row table).
-- [ ] 2.4 API `ChartsController` `GET api/v1/charts/{insCode}/bars` (signed-in policy, rate limit, ETag, 2-minute cache during session / until nightly after close, timeout, structured logs); symbol → InsCode lookup endpoint reused from search.
-- [ ] 2.5 Switch `TechnicalChart__Enabled` (`TECHNICAL_CHART_ENABLED` in .env template), 404 when off; capability flag for the frontend.
+- [x] 2.1 Domain: `TechnicalSeries.ToMonthly()` (Shamsi months, same rules as weekly) + tests. (`TechnicalTimeframe.Monthly`; weekly and monthly share one grouping method.)
+- [x] 2.2 Application `FinancialData/Technical/Chart/ChartBarsQuery`: basis, timeframe, paging (`before`, `limit` bounds), InsCode history join, index series, outside-universe raw-only, today's provisional bar from live price, flags → chart flag list; contracts as plain records.
+- [x] 2.3 ~~`IAdjustedBarStore.ReadCurrentBeforeAsync`~~ not needed: the query reads the joined series once through `TechnicalInputReader` (≤ 3,000 bars, the engine's own read) and keeps it in a bounded memory cache (`MemoryChartSeriesCache`, 300 instruments, 5 minutes), then pages in memory. Same numbers as the engine by construction.
+- [x] 2.4 API `ChartsController` `GET api/v1/charts/{insCode}/bars` (signed-in policy, rate limit, ETag, 2-minute cache during session / until nightly after close, timeout, structured logs); symbol → InsCode lookup endpoint reused from search.
+- [x] 2.5 Switch `TechnicalChart__Audience` = Off | Admins | All (`TECHNICAL_CHART_AUDIENCE`, default Off; matches the Gate B rollout «admins first, then all»), 404 when the caller is outside it; `GET api/v1/charts/status` for the frontend.
 
 ### 3. Frontend: indicators module
 
@@ -54,6 +54,13 @@ Status: **Gate B approved by Kamran on 2026-12-17 15:22 UTC** (card «تأیید
 - [ ] 6.1 Verify AC-1 … AC-7 on prod data with the switch on for admins only (owner), then for all.
 - [ ] 6.2 CHANGELOG Added line (Persian) when the owner turns the switch on.
 - [ ] 6.3 `docs/technical-analysis.md` runbook: switch, API, cache, limits.
+
+## Deviations from the plan (implementation)
+
+- Today's price is sent as a live price line (`live`), not as a provisional candle: the live quote has no open/high/low (FR-3).
+- Symbols without adjusted bars answer `NoBars` (404) instead of a raw-only chart (FR-4): every instrument in the technical universe has adjusted bars; others are not charted in C1.
+- Switch is `TechnicalChart:Audience` (Off/Admins/All) instead of a boolean, for the admins-first rollout.
+- All C1 groups ship in one branch/PR (`claude/project-thread-6gvr4a`, PR 255) instead of one PR per group: this session can push only that branch.
 
 ## Decisions Asked At Gate B (recommendation in brackets)
 

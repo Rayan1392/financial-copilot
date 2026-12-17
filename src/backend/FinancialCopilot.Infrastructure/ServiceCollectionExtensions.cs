@@ -2355,6 +2355,23 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalInstrumentLookup,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalInstrumentLookup>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>();
+        // Feature 215 phase C1 — chart bars from the same joined adjusted series; TechnicalChart:Audience Off by default.
+        services
+            .AddOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalChartOptions>()
+            .BindConfiguration(FinancialCopilot.Infrastructure.Financial.Technical.TechnicalChartOptions.SectionName)
+            .Validate(options => options.IsValid, "TechnicalChart settings are out of range.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+            FinancialCopilot.Infrastructure.Financial.Technical.TechnicalChartOptions>>().Value.ToSettings());
+        services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Chart.IChartSeriesCache>(provider =>
+            new FinancialCopilot.Infrastructure.Financial.Technical.MemoryChartSeriesCache(provider.GetRequiredService<
+                Microsoft.Extensions.Options.IOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalChartOptions>>().Value));
+        services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Chart.ChartBarsQuery(
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalInstrumentLookup>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Engine.TechnicalInputReader>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Chart.IChartSeriesCache>(),
+            provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Chart.ChartSettings>(),
+            provider.GetService<FinancialCopilot.Application.Scanner.IMarketQuoteResolver>()));
         // Change «symbol-card-enrich»: the symbol-only card reads the daily gauges through the same query.
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalDailyGaugesReader>(provider =>
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewQuery>());

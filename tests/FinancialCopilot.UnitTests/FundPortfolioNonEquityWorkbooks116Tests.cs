@@ -260,9 +260,12 @@ public sealed class FundPortfolioNonEquityWorkbooks116Tests
     public async Task CodalDownload_AcceptsAnOldXls_AndNamesItByItsContent()
     {
         var content = Fixture("codal-1405-08/hoorsan.xls");
-        var client = new CodalFundDisclosureClient(new HttpClient(new BytesHandler(content)),
-            Microsoft.Extensions.Options.Options.Create(new CodalFundPortfolioOptions { DelayBetweenRequestsMilliseconds = 0, ThrottleCooldownSeconds = 0 }),
-            TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<CodalFundDisclosureClient>.Instance);
+        var options = Microsoft.Extensions.Options.Options.Create(new CodalFundPortfolioOptions { DelayBetweenRequestsMilliseconds = 0, ThrottleCooldownSeconds = 0 });
+        var client = new CodalFundDisclosureClient(
+            new FinancialCopilot.Infrastructure.Financial.Codal.CodalGateway(new HttpClient(new BytesHandler(content)),
+                new FinancialCopilot.Infrastructure.Financial.Codal.CodalRequestGate(TimeProvider.System), options, TimeProvider.System,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<FinancialCopilot.Infrastructure.Financial.Codal.CodalGateway>.Instance),
+            options);
 
         var file = await client.DownloadAsync(new CodalAttachment("abcd", "x", true), CancellationToken.None);
 

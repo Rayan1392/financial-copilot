@@ -2670,9 +2670,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(provider => provider
             .GetRequiredService<Microsoft.Extensions.Options.IOptions<
                 FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundPortfolioOptions>>().Value.ToSettings());
+        // Feature 216: one Codal HTTP channel and one pace for every Codal job in this process (fund portfolio fetch,
+        // BUG-133 catch-up, dividend letters); the port adapters below are thin and share it.
+        services.AddSingleton<FinancialCopilot.Infrastructure.Financial.Codal.CodalRequestGate>();
         services
-            .AddHttpClient<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.ICodalFundDisclosureSource,
-                FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundDisclosureClient>((provider, client) =>
+            .AddHttpClient<FinancialCopilot.Infrastructure.Financial.Codal.CodalGateway>((provider, client) =>
             {
                 var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
                     FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundPortfolioOptions>>().Value;
@@ -2687,24 +2689,14 @@ public static class ServiceCollectionExtensions
                 AllowAutoRedirect = false,
                 PooledConnectionLifetime = TimeSpan.FromMinutes(5)
             });
-        // BUG-133: Codal-driven catch-up of monthly production/sales reports; off by default. The letter list goes
-        // through the same Codal client (shared pacing, timeouts and block handling).
-        services
-            .AddHttpClient<FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.IMonthlyActivityLetterSource,
-                FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundDisclosureClient>((provider, client) =>
-            {
-                var opts = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
-                    FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundPortfolioOptions>>().Value;
-                client.Timeout = TimeSpan.FromSeconds(opts.RequestTimeoutSeconds + 5);
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; market-data-client)");
-            })
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-            {
-                AutomaticDecompression = System.Net.DecompressionMethods.All,
-                UseCookies = false,
-                AllowAutoRedirect = false,
-                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
-            });
+        services.AddTransient<FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundDisclosureClient>();
+        services.AddTransient<FinancialCopilot.Application.FinancialData.FundPortfolio.CodalFetch.ICodalFundDisclosureSource>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundDisclosureClient>());
+        // BUG-133: Codal-driven catch-up of monthly production/sales reports; off by default. Same client, same pace.
+        services.AddTransient<FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.IMonthlyActivityLetterSource>(provider =>
+            provider.GetRequiredService<FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal.CodalFundDisclosureClient>());
+        services.AddTransient<FinancialCopilot.Application.FinancialData.Dividends.ICodalDividendLetterSource,
+            FinancialCopilot.Infrastructure.Financial.Dividends.CodalDividendLetterClient>();
         services.AddOptions<FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.MonthlyReportCatchUpOptions>()
             .BindConfiguration(FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp.MonthlyReportCatchUpOptions.SectionName)
             .Validate(options => options.IsValid(),

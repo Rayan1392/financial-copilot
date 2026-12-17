@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-17
+
 ### Fixed
 
 - «کدام صندوق‌ها شگل دارند؟» و «کدام صندوق‌ها وارد شگل شدند؟» دیگر جواب متناقض نمی‌دهند. وقتی گزارش‌های ماه تازه هنوز کامل نیست (مثلاً فقط ۱۹ صندوق گزارش آذر را داده‌اند)، هر صندوق با آخرین گزارش خودش سنجیده می‌شود و پاسخ می‌گوید چند صندوق تا کدام ماه گزارش داده‌اند. ماهی که گزارش‌هایش ناقص است در کارت با «ناقص» مشخص می‌شود. پاسخ «صندوق‌هایی که سهم سه‌سبز خریدند» هم آخرین ماه کامل را می‌خواند. در تصویر کارت، کلمهٔ «صندوق» دیگر زیر عدد نمی‌افتد و روی خط بعدی نمی‌رود.
@@ -1684,7 +1686,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.3.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.4.0...develop
+[2.4.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.0.0...v2.1.0

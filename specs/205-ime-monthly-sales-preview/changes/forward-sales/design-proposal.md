@@ -1,6 +1,6 @@
 # Design proposal: count سلف (forward) trades in the monthly sales preview (BUG-168)
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A approved by Kamran 2026-12-17 04:50 UTC (card «برای همه شرکت‌ها», OQ-604)
 
 ## Layers / Area
 

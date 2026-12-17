@@ -33,7 +33,35 @@ public sealed class TelegramAssistantResponseRenderer(
     public IReadOnlyList<TelegramAssistantRenderedMessage> Render(
         AiQueryResponse response,
         string locale) =>
-        WithGroundedAnalysis(WithEntityCorrection(RenderCore(response, locale), response), response.GroundedAnalysis);
+        WithSuggestionButtons(
+            WithGroundedAnalysis(WithEntityCorrection(RenderCore(response, locale), response), response.GroundedAnalysis),
+            response);
+
+    /// <summary>
+    /// Change «messenger-suggestion-buttons» (owner, 2026-12-16): the answer's suggestions are buttons on its last part
+    /// (the picture or the last text part), after the buttons that part already has; pressing one asks that question.
+    /// The numbered list is no longer written (OQ-600).
+    /// </summary>
+    private static IReadOnlyList<TelegramAssistantRenderedMessage> WithSuggestionButtons(
+        IReadOnlyList<TelegramAssistantRenderedMessage> messages,
+        AiQueryResponse response)
+    {
+        if (messages.Count == 0 || response.ConversationId == Guid.Empty || response.AssistantMessageId == Guid.Empty)
+            return messages;
+        var suggestions = MessengerSuggestions.Presented(response);
+        if (suggestions.Count == 0) return messages;
+
+        var buttons = suggestions
+            .Select((action, index) => new TelegramAssistantAction(
+                ButtonText(action),
+                SuggestionCallbacks.For(response.ConversationId, response.AssistantMessageId, index)))
+            .ToArray();
+        var last = messages[^1];
+        return [.. messages.Take(messages.Count - 1), last with { Actions = [.. last.Actions ?? [], .. buttons] }];
+    }
+
+    private static string ButtonText(SuggestedAction action) =>
+        string.IsNullOrWhiteSpace(action.LocalizedLabel) ? action.Message.Trim() : action.LocalizedLabel.Trim();
 
     /// <summary>Feature 178 slices 1 and 2: the correction line first, then how the question was understood.</summary>
     private static string? UnderstandingNotice(AiQueryResponse response)
@@ -116,7 +144,6 @@ public sealed class TelegramAssistantResponseRenderer(
             var optionText = new StringBuilder(OptionGuideLine.Append(
                 OptionComparisonTextComposer.Compose(optionComparison), OptionGuideUrl, OptionGuideLine.ComparisonAnchor)).AppendLine();
             AppendUsage(optionText, response);
-            AppendSuggestedActions(optionText, response);
             return Split(EscapeMarkdownV2(optionText.ToString().Trim()));
         }
 
@@ -129,7 +156,6 @@ public sealed class TelegramAssistantResponseRenderer(
                 ? OptionGuideLine.AppendHedge(analyticsBody, OptionGuideUrl)
                 : OptionGuideLine.Append(analyticsBody, OptionGuideUrl, OptionGuideLine.AnchorFor(optionAnalytics.Kind))).AppendLine();
             AppendUsage(analyticsText, response);
-            AppendSuggestedActions(analyticsText, response);
             return Split(EscapeMarkdownV2(analyticsText.ToString().Trim()));
         }
 
@@ -141,7 +167,6 @@ public sealed class TelegramAssistantResponseRenderer(
         {
             var caption = new StringBuilder(TelegramAnswerPictureCaption.Compose(answerPicture)).AppendLine();
             AppendUsage(caption, response);
-            AppendSuggestedActions(caption, response);
             var captionParts = SplitText(EscapeMarkdownV2(caption.ToString().Trim()), TelegramPhotoCaptionLimit);
             return captionParts
                 .Select((part, index) => new TelegramAssistantRenderedMessage(
@@ -154,7 +179,6 @@ public sealed class TelegramAssistantResponseRenderer(
         {
             var gaugeText = new StringBuilder(ValuationGaugeTextComposer.Compose(valuationGauges)).AppendLine();
             AppendUsage(gaugeText, response);
-            AppendSuggestedActions(gaugeText, response);
             return Split(EscapeMarkdownV2(gaugeText.ToString().Trim()));
         }
 
@@ -227,24 +251,6 @@ public sealed class TelegramAssistantResponseRenderer(
                 {
                     var imageCaption = string.Join(Environment.NewLine,
                         comparison.Split(Environment.NewLine).Take(2));
-                    var captionWithActions = new StringBuilder(imageCaption);
-                    AppendSuggestedActions(captionWithActions, response);
-                    var escapedCaption = EscapeMarkdownV2(captionWithActions.ToString().Trim());
-                    if (escapedCaption.Length <= TelegramPhotoCaptionLimit)
-                        return [new TelegramAssistantRenderedMessage(1, 1, escapedCaption, Media: media)];
-
-                    if (response.SuggestedActions is { Count: > 0 })
-                    {
-                        var actions = new StringBuilder();
-                        AppendSuggestedActions(actions, response);
-                        var parts = Split(EscapeMarkdownV2(actions.ToString().Trim()));
-                        var totalParts = parts.Count + 1;
-                        return [
-                            new TelegramAssistantRenderedMessage(1, totalParts, EscapeMarkdownV2(imageCaption.Trim()), Media: media),
-                            .. parts.Select((part, index) => part with { PartNumber = index + 2, TotalParts = totalParts })
-                        ];
-                    }
-
                     return [new TelegramAssistantRenderedMessage(
                         1, 1, EscapeMarkdownV2(imageCaption.Trim()), Media: media)];
 
@@ -303,7 +309,6 @@ public sealed class TelegramAssistantResponseRenderer(
         AppendConfidence(builder, response);
         AppendUsage(builder, response);
         AppendCitations(builder, response);
-        AppendSuggestedActions(builder, response);
 
         var text = builder.ToString().Trim();
         if (string.IsNullOrWhiteSpace(text))
@@ -615,7 +620,6 @@ public sealed class TelegramAssistantResponseRenderer(
             ? TelegramFinancialStatementText.PlainText(response.TextAnswer ?? result.RenderedAnswer)
             : TelegramFinancialStatementText.Caption(result, kind)).AppendLine();
         AppendUsage(builder, response);
-        AppendSuggestedActions(builder, response);
 
         var parts = SplitText(EscapeMarkdownV2(builder.ToString().Trim()),
             media is null ? TelegramMessageLimit : TelegramPhotoCaptionLimit);
@@ -633,7 +637,6 @@ public sealed class TelegramAssistantResponseRenderer(
         var builder = new StringBuilder(FinancialCopilot.Application.FinancialData.ProductionSales.ProductionSalesTrendTextComposer.Compose(result))
             .AppendLine();
         AppendUsage(builder, response);
-        AppendSuggestedActions(builder, response);
 
         TelegramAssistantMediaAttachment? media = null;
         try
@@ -796,25 +799,6 @@ public sealed class TelegramAssistantResponseRenderer(
         {
             builder.AppendLine($"صفحه {table.ExecutionFacts.Page} از {table.ExecutionFacts.TotalPages}؛ برای ادامه، نتیجه کامل را در وب مشاهده کنید.");
         }
-    }
-
-    private static void AppendSuggestedActions(StringBuilder builder, AiQueryResponse response)
-    {
-        // Change «capability-questions»: opening the web question catalog is not a message, so Telegram and Bale skip it.
-        var actions = (response.SuggestedActions ?? [])
-            .Where(action => action.Kind != SuggestedActionKind.OpenQuestionCatalog)
-            .Take(response.SymbolSnapshotResult is not null
-                ? FollowUpSuggestionPipeline.MaximumSymbolSnapshotActions
-                : response.SymbolComparisonCard is not null
-                ? FollowUpSuggestionPipeline.MaximumSymbolComparisonActions
-                : FollowUpSuggestionPipeline.MaximumPresentedActionsWithImePrices)
-            .ToArray();
-        if (actions.Length == 0) return;
-        builder.AppendLine();
-        builder.AppendLine(response.ReplyLanguage == "fa" ? "پیشنهادها:" : "Suggestions:");
-        var index = 1;
-        foreach (var action in actions)
-            builder.AppendLine($"{index++}. {action.LocalizedLabel} — {action.Message}");
     }
 
     private static IReadOnlyList<TelegramAssistantRenderedMessage> RenderSalesGrowthScanner(

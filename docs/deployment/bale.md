@@ -24,6 +24,20 @@ Differences from Telegram:
   `@SapioBot` must be an **admin** of it, or membership checks fail.
 - A session from the Bale Mini App has `amr = bale-mini-app` and only the `User` role, also after refresh.
 
+## Answer suggestions (Telegram and Bale)
+
+Change `messenger-suggestion-buttons` (spec `specs/121-capability-guidance-and-suggested-actions/changes/messenger-suggestion-buttons/`):
+
+- The suggestions under an answer are inline buttons on its last part (the picture or the last text part), one per
+  row, after the part's other buttons. There is no numbered «پیشنهادها» list any more.
+- Button data is `sg1:{conversation}:{assistant message}:{index}` (ids base64url, ≤ 52 bytes). The API reads the
+  question from the stored answer of the user's own conversation, so a button works after a restart and days later.
+  Pressing it answers that question exactly as if it was typed (same credits), and the answer starts with «❓ question».
+- A message that is only a number 1–9 (Latin, Persian or Arabic digits) answers that suggestion of the latest answer
+  in the chat's conversation when that answer is at most 24 hours old; otherwise it is an ordinary question.
+- The gateway acknowledges `sg1:` buttons before the API call, so a release with this change needs the Linode Telegram
+  gateway image rebuilt; `bale-gateway` is rebuilt by the normal prod deploy.
+
 ## Production `.env` (Iran host, `/opt/sapio/financial-copilot`)
 
 | Key | Value |

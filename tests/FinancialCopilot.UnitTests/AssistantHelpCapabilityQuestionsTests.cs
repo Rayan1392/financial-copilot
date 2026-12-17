@@ -194,7 +194,10 @@ public sealed class AssistantHelpCapabilityQuestionsTests
 
         var message = Assert.Single(messages);
         Assert.DoesNotContain("همهٔ پرسش‌ها", message.Text);
-        Assert.Contains("پیشنهادها", message.Text);
+        // Change «messenger-suggestion-buttons»: suggestions are buttons; the catalog action is not one of them.
+        Assert.DoesNotContain("پیشنهادها", message.Text);
+        Assert.NotEmpty(message.Actions!);
+        Assert.DoesNotContain(message.Actions!, action => action.Text.Contains("همهٔ پرسش‌ها"));
         Assert.True(message.Text.Length <= 4096);
     }
 

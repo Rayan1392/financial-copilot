@@ -21,13 +21,20 @@ public static class FundHoldersTextComposer
     public static string Compose(FundHoldersCard card)
     {
         var builder = new StringBuilder();
-        var months = card.Months.Count;
+        var months = card.FullWindowMonths();
         builder.Append("صندوق‌ها و ").Append(card.Symbol).Append(" — ").Append(WindowLabel(card.Months)).Append('\n');
-        builder.Append("بر اساس گزارش ").Append(Integer(card.FundsOnFile)).Append(" صندوق");
-        if (card.Months.Count > 0)
-            builder.Append("؛ ").Append(Integer(card.FundsInLatestMonth)).Append(" صندوق گزارش ")
-                .Append(FundPortfolioTextComposer.MonthLabel(card.Months[^1].PeriodEndJalali)).Append(" را دارند");
-        builder.Append('.').Append('\n');
+        if (HasPartialMonth(card))
+        {
+            builder.Append(BasisLine(card)).Append('\n');
+        }
+        else
+        {
+            builder.Append("بر اساس گزارش ").Append(Integer(card.FundsOnFile)).Append(" صندوق");
+            if (card.LatestFullMonth() is { } latest)
+                builder.Append("؛ ").Append(Integer(card.FundsInLatestMonth)).Append(" صندوق گزارش ")
+                    .Append(FundPortfolioTextComposer.MonthLabel(latest.PeriodEndJalali)).Append(" را دارند");
+            builder.Append('.').Append('\n');
+        }
         if (card.Capped)
             builder.Append("پاسخ برای ").Append(CountWord(months)).Append(" ماه اخیر است؛ بیش از شش ماه پاسخ داده نمی‌شود.").Append('\n');
         builder.Append('\n');
@@ -64,15 +71,62 @@ public static class FundHoldersTextComposer
         return builder.ToString();
     }
 
-    /// <summary>«در گزارش‌های ۴۲ صندوق ثبت‌شده، در سه ماه اخیر هیچ صندوقی فولاد نداشت.»</summary>
-    public static string NoFundHolds(string symbol, int fundsOnFile, int monthsRead) =>
-        $"در گزارش‌های {Integer(fundsOnFile)} صندوق ثبت‌شده، {(monthsRead <= 1 ? "در آخرین ماه ثبت‌شده" : $"در {CountWord(monthsRead)} ماه اخیر")} هیچ صندوقی {symbol} نداشت و معامله نکرد.";
+    /// <summary>
+    /// «در گزارش‌های ۴۲ صندوق ثبت‌شده، در سه ماه اخیر هیچ صندوقی فولاد نداشت.» With a newer partial month (BUG-169):
+    /// «… در آخرین گزارش هر صندوق (تا آبان ۱۴۰۵ و گزارش‌های آذر ۱۴۰۵) …».
+    /// </summary>
+    public static string NoFundHolds(string symbol, int fundsOnFile, int monthsRead, IReadOnlyList<FundHoldersMonth>? monthsOldestFirst = null)
+    {
+        var newer = monthsOldestFirst is null ? [] : FundHoldersWindowMonths.NewerPartial(monthsOldestFirst);
+        var span = newer.Count > 0 && FundHoldersWindowMonths.LatestFull(monthsOldestFirst!) is { } latest
+            ? $"در آخرین گزارش هر صندوق (تا {FundPortfolioTextComposer.MonthLabel(latest.PeriodEndJalali)} و {PartialLabel(newer)})"
+            : monthsRead <= 1 ? "در آخرین ماه ثبت‌شده" : $"در {CountWord(monthsRead)} ماه اخیر";
+        return $"در گزارش‌های {Integer(fundsOnFile)} صندوق ثبت‌شده، {span} هیچ صندوقی {symbol} نداشت و معامله نکرد.";
+    }
+
+    /// <summary>
+    /// BUG-169: «بر اساس آخرین گزارش هر صندوق (۵۹۹ صندوق): ۵۸۰ صندوق آبان ۱۴۰۵، ۱۹ صندوق آذر ۱۴۰۵. گزارش‌های آذر ۱۴۰۵ هنوز
+    /// کامل نیست. گزارش مهر ۱۴۰۵ فقط برای ۲۷ صندوق ثبت شده است.»
+    /// </summary>
+    public static string BasisLine(FundHoldersCard card)
+    {
+        var builder = new StringBuilder("بر اساس آخرین گزارش هر صندوق (").Append(Integer(card.FundsOnFile)).Append(" صندوق)");
+        var basis = (card.Basis ?? []).Where(month => month.Funds > 0).ToArray();
+        if (basis.Length > 0)
+            builder.Append(": ").Append(string.Join("، ", basis.Select(month =>
+                $"{Integer(month.Funds)} صندوق {FundPortfolioTextComposer.MonthLabel(month.PeriodEndJalali)}")));
+        builder.Append('.');
+        var newer = FundHoldersWindowMonths.NewerPartial(card.Months);
+        if (newer.Count > 0)
+            builder.Append(' ').Append(PartialLabel(newer)).Append(" هنوز کامل نیست.");
+        var latest = card.LatestFullMonth();
+        foreach (var thin in card.PerMonth.Where(month => month.IsPartial && latest is not null && month.PeriodEndDate < latest.PeriodEndDate))
+            builder.Append(" گزارش ").Append(FundPortfolioTextComposer.MonthLabel(thin.PeriodEndJalali)).Append(" فقط برای ")
+                .Append(Integer(thin.Funds)).Append(" صندوق ثبت شده است.");
+        return builder.ToString();
+    }
+
+    private static bool HasPartialMonth(FundHoldersCard card) => card.Months.Any(month => month.IsPartial);
+
+    /// <summary>«گزارش‌های آذر ۱۴۰۵».</summary>
+    private static string PartialLabel(IReadOnlyList<FundHoldersMonth> newerPartial) =>
+        "گزارش‌های " + string.Join(" و ", newerPartial.Select(month => FundPortfolioTextComposer.MonthLabel(month.PeriodEndJalali)));
 
     public static string FundName(FundHoldersFund fund) =>
         FundPortfolioTextComposer.FundName(fund.Symbol, fund.OfficialName, fund.FundName);
 
-    /// <summary>«آبان ۱۴۰۵» or «سه ماه اخیر (شهریور ۱۴۰۵ تا آبان ۱۴۰۵)».</summary>
-    private static string WindowLabel(IReadOnlyList<FundHoldersMonth> monthsOldestFirst) =>
+    /// <summary>
+    /// «آبان ۱۴۰۵» or «سه ماه اخیر (شهریور ۱۴۰۵ تا آبان ۱۴۰۵)»; a newer partial month is added after the full window:
+    /// «آبان ۱۴۰۵ و گزارش‌های آذر ۱۴۰۵» (BUG-169).
+    /// </summary>
+    private static string WindowLabel(IReadOnlyList<FundHoldersMonth> monthsOldestFirst)
+    {
+        var newer = FundHoldersWindowMonths.NewerPartial(monthsOldestFirst);
+        var full = FullLabel(FundHoldersWindowMonths.UpToLatestFull(monthsOldestFirst));
+        return newer.Count > 0 ? $"{full} و {PartialLabel(newer)}" : full;
+    }
+
+    private static string FullLabel(IReadOnlyList<FundHoldersMonth> monthsOldestFirst) =>
         monthsOldestFirst.Count switch
         {
             0 => "—",

@@ -54,7 +54,7 @@ public sealed class FundHoldersCapabilityExecutor(
         {
             FundHoldersFailure.NoReports => NoDataText(frame, NoReportsReasonCode, FundHoldersTextComposer.NoReportsText),
             FundHoldersFailure.NoFundHolds => NoDataText(frame, NoFundHoldsReasonCode,
-                FundHoldersTextComposer.NoFundHolds(symbol, result.FundsOnFile, result.MonthsRead)),
+                FundHoldersTextComposer.NoFundHolds(symbol, result.FundsOnFile, result.MonthsRead, result.Months)),
             _ => NoDataText(frame, NotAListedShareReasonCode, FundHoldersTextComposer.NotAListedShareText)
         };
     }

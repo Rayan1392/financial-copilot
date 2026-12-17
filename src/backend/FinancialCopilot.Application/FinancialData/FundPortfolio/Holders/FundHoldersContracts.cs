@@ -155,8 +155,11 @@ public interface IFundShareInstruments
     Task<FundShareRef?> FindAsync(Guid? companyId, string symbol, CancellationToken cancellationToken);
 }
 
-/// <summary>One report month (Jalali month of the report's period end).</summary>
-public sealed record FundHoldersMonth(DateOnly PeriodEndDate, string? PeriodEndJalali);
+/// <summary>
+/// One report month (Jalali month of the report's period end). <see cref="IsPartial"/>: fewer than half of the largest
+/// month's funds filed it (BUG-169, <see cref="FundReportMonthCoverage"/>).
+/// </summary>
+public sealed record FundHoldersMonth(DateOnly PeriodEndDate, string? PeriodEndJalali, bool IsPartial = false);
 
 /// <summary>
 /// The lines of the asked share in one active report, added together (IRO1, IRO3 and mapped lines). Weight is a fraction
@@ -182,7 +185,10 @@ public sealed record FundHoldersFundRef(Guid FundId, string FundName, string? Sy
 /// Everything the card is computed from (requirement 6). A report month is a Jalali month; the period end date of every
 /// line and report is the date of its month in <see cref="Months"/>, so one month has one date.
 /// </summary>
-/// <param name="Months">The report months in the window, newest first.</param>
+/// <param name="Months">
+/// The report months in the window, newest first: the asked months back from the newest full month, plus any newer
+/// partial month (BUG-169).
+/// </param>
 /// <param name="ReportsByFund">The report months each fund filed in the window.</param>
 /// <param name="UnresolvedNotCounted">Share lines in the window without a symbol or mapping: not counted for any share.</param>
 public sealed record FundHoldersSource(
@@ -191,6 +197,22 @@ public sealed record FundHoldersSource(
     IReadOnlyDictionary<Guid, IReadOnlyList<DateOnly>> ReportsByFund,
     IReadOnlyList<FundHoldersLine> Lines,
     int UnresolvedNotCounted);
+
+/// <summary>BUG-169: the newest full month of a window and the months up to it; months oldest first.</summary>
+public static class FundHoldersWindowMonths
+{
+    public static FundHoldersMonth? LatestFull(IReadOnlyList<FundHoldersMonth> oldestFirst) =>
+        oldestFirst.Where(month => !month.IsPartial).MaxBy(month => month.PeriodEndDate) ?? oldestFirst.MaxBy(month => month.PeriodEndDate);
+
+    public static IReadOnlyList<FundHoldersMonth> UpToLatestFull(IReadOnlyList<FundHoldersMonth> oldestFirst) =>
+        LatestFull(oldestFirst) is { } latest ? oldestFirst.Where(month => month.PeriodEndDate <= latest.PeriodEndDate).ToArray() : [];
+
+    /// <summary>The partial months newer than the newest full month, oldest first.</summary>
+    public static IReadOnlyList<FundHoldersMonth> NewerPartial(IReadOnlyList<FundHoldersMonth> oldestFirst) =>
+        LatestFull(oldestFirst) is { } latest
+            ? oldestFirst.Where(month => month.IsPartial && month.PeriodEndDate > latest.PeriodEndDate).ToArray()
+            : [];
+}
 
 /// <summary>Feature 180: the read of the imported monthly reports for one share (FinancialProviderDbContext).</summary>
 public interface IFundHoldersQuery
@@ -236,7 +258,11 @@ public sealed record FundHoldersFund(
     decimal SaleAmount,
     IReadOnlyList<FundHoldersFundMonth> History);
 
-public sealed record FundHoldersMonthCount(DateOnly PeriodEndDate, string? PeriodEndJalali, int Funds, int Holders, decimal NetPurchase);
+public sealed record FundHoldersMonthCount(
+    DateOnly PeriodEndDate, string? PeriodEndJalali, int Funds, int Holders, decimal NetPurchase, bool IsPartial = false);
+
+/// <summary>BUG-169: a month and the funds whose newest report in the window is that month (the basis of the answer).</summary>
+public sealed record FundHoldersBasisMonth(DateOnly PeriodEndDate, string? PeriodEndJalali, bool IsPartial, int Funds);
 
 /// <summary>Holders now and at the start of the window, entries, exits and net purchase − sale over the window.</summary>
 public sealed record FundHoldersTiles(int HoldersNow, int HoldersAtStart, int Entries, int Exits, decimal NetPurchase);
@@ -262,8 +288,15 @@ public sealed record FundHoldersCard(
     IReadOnlyList<FundHoldersFund> Entries,
     IReadOnlyList<FundHoldersFund> Exits,
     IReadOnlyList<FundHoldersFund> Buyers,
-    IReadOnlyList<FundHoldersFund> Sellers)
+    IReadOnlyList<FundHoldersFund> Sellers,
+    IReadOnlyList<FundHoldersBasisMonth>? Basis = null)
 {
+    /// <summary>The newest full month of the window (the newest month when none is marked full). A method, not in the JSON.</summary>
+    public FundHoldersMonth? LatestFullMonth() => FundHoldersWindowMonths.LatestFull(Months);
+
+    /// <summary>The window's months up to the newest full month: what «N ماه اخیر» counts.</summary>
+    public int FullWindowMonths() => FundHoldersWindowMonths.UpToLatestFull(Months).Count;
+
     /// <summary>A card is charged when it lists at least one fund (requirement 11).</summary>
     public bool HasRows() => Counts.Holders + Counts.Entries + Counts.Exits + Counts.Buyers + Counts.Sellers > 0;
 }
@@ -278,13 +311,15 @@ public enum FundHoldersFailure
 
 /// <param name="Window">The window answered (for the no-data sentence).</param>
 /// <param name="FundsOnFile">Funds with a report in the window (for the no-data sentence).</param>
-/// <param name="MonthsRead">Report months read: the window, or fewer when fewer are on file.</param>
+/// <param name="MonthsRead">Report months read up to the newest full month: the window, or fewer when fewer are on file.</param>
+/// <param name="Months">The months read, oldest first (BUG-169: names a newer partial month in the no-data sentence).</param>
 public sealed record FundHoldersResult(
     FundHoldersCard? Card,
     FundHoldersFailure Failure,
     FundHoldersWindow Window,
     int FundsOnFile = 0,
-    int MonthsRead = 0);
+    int MonthsRead = 0,
+    IReadOnlyList<FundHoldersMonth>? Months = null);
 
 /// <summary>Feature 180: which funds hold, entered, left, bought or sold one share. Computed on read; free of charge itself.</summary>
 public interface IGetFundHoldersCardUseCase

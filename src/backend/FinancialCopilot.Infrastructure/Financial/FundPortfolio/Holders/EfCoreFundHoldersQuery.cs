@@ -9,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders;
 
 /// <summary>
-/// Feature 180: the lines of one share in the active monthly reports of the newest report months (at most six). Bounded
+/// Feature 180: the lines of one share in the active monthly reports of the window (BUG-169: the asked months back from
+/// the newest full month, plus any newer partial month; see <see cref="FundReportMonthCoverage"/>). Bounded
 /// reads: the month list, the reports of the window, the share's activities and snapshots by instrument id (index
 /// <c>TradingInstrumentId, PeriodEndDate</c>) or by a mapped name, the funds, and the count of unresolved names.
 /// </summary>
@@ -25,12 +26,35 @@ public sealed class EfCoreFundHoldersQuery(FinancialProviderDbContext db) : IFun
         // Report months: the Jalali month of the period end; one date stands for each month.
         var periods = await reports.Select(row => new { PeriodEndDate = row.PeriodEndDate!.Value, row.PeriodEndJalali })
             .Distinct().ToListAsync(cancellationToken);
-        var window = periods
+        var monthsOnFile = periods
             .GroupBy(period => MonthKey(period.PeriodEndDate, period.PeriodEndJalali))
             .Select(group => group.OrderByDescending(period => period.PeriodEndDate).First())
             .OrderByDescending(period => period.PeriodEndDate)
-            .Take(Math.Clamp(months, 1, FundHoldersWindow.MaximumMonths))
-            .Select(period => new FundHoldersMonth(period.PeriodEndDate, period.PeriodEndJalali))
+            .ToArray();
+
+        // BUG-169: funds per month over the newest report months, so a thin newest month (still being filed) is marked
+        // partial and the window reaches back to the newest full month.
+        var counted = monthsOnFile.Take(FundHoldersWindow.MaximumMonths * 2).ToArray();
+        var fundsPerMonth = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (counted.Length > 0)
+        {
+            var countedKeys = counted.Select(period => MonthKey(period.PeriodEndDate, period.PeriodEndJalali)).ToHashSet(StringComparer.Ordinal);
+            var countedSince = periods.Where(period => countedKeys.Contains(MonthKey(period.PeriodEndDate, period.PeriodEndJalali)))
+                .Min(period => period.PeriodEndDate);
+            var filings = await reports.Where(row => row.PeriodEndDate >= countedSince)
+                .Select(row => new { row.FundId, PeriodEndDate = row.PeriodEndDate!.Value, row.PeriodEndJalali })
+                .Distinct().ToListAsync(cancellationToken);
+            fundsPerMonth = filings
+                .GroupBy(row => MonthKey(row.PeriodEndDate, row.PeriodEndJalali), StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.Select(row => row.FundId).Distinct().Count(), StringComparer.Ordinal);
+        }
+
+        var window = FundReportMonthCoverage.Window(
+                counted.Select(period => new FundReportMonthCoverage.MonthFunds<FundHoldersMonth>(
+                    new FundHoldersMonth(period.PeriodEndDate, period.PeriodEndJalali),
+                    fundsPerMonth.GetValueOrDefault(MonthKey(period.PeriodEndDate, period.PeriodEndJalali)))).ToArray(),
+                months)
+            .Select(item => item.Month with { IsPartial = item.IsPartial })
             .ToArray();
         if (window.Length == 0) return new FundHoldersSource([], [], new Dictionary<Guid, IReadOnlyList<DateOnly>>(), [], 0);
 

@@ -248,6 +248,104 @@ public sealed class FundHolders180Tests
             throw new InvalidOperationException("must not be called");
     }
 
+    // ---- BUG-169: a thin newest month does not stand for "the latest month" ----
+
+    private static readonly FundHoldersMonth Azar = new(new DateOnly(2026, 12, 12), "1405/09/21");
+
+    [Fact]
+    public void TheMonthCoverage_MarksThinMonthsPartial_AndReachesBackToTheNewestFullMonth()
+    {
+        FundReportMonthCoverage.MonthFunds<string> Month(string name, int funds) => new(name, funds);
+        var onFile = new[] { Month("آذر", 19), Month("آبان", 588), Month("مهر", 27), Month("شهریور", 300) };
+
+        var one = FundReportMonthCoverage.Window(onFile, 1);
+        var three = FundReportMonthCoverage.Window(onFile, 3);
+
+        Assert.Equal([("آذر", true), ("آبان", false)], one.Select(item => (item.Month, item.IsPartial)));
+        Assert.Equal([("آذر", true), ("آبان", false), ("مهر", true), ("شهریور", false)], three.Select(item => (item.Month, item.IsPartial)));
+        // Exactly half of the largest month is full (AC-4).
+        Assert.False(FundReportMonthCoverage.IsPartial(294, 588));
+        Assert.True(FundReportMonthCoverage.IsPartial(293, 588));
+        Assert.Equal(["آبان"], FundReportMonthCoverage.Window([Month("آبان", 588), Month("مهر", 580)], 1).Select(item => item.Month));
+        Assert.Empty(FundReportMonthCoverage.Window(Array.Empty<FundReportMonthCoverage.MonthFunds<string>>(), 1));
+    }
+
+    [Fact]
+    public void AThinNewestMonth_HoldersAndEntriesAgree()
+    {
+        // AC-1, AC-2: Azar is partial (only D filed it). A and C hold in Aban and did not file Azar; D sold out in Azar.
+        var source = ThinAzarSource();
+
+        var holders = FundHoldersCardBuilder.Build(Foolad, new FundHoldersRequest(FundHoldersMeasure.Holders, null), source);
+        var entries = FundHoldersCardBuilder.Build(Foolad, new FundHoldersRequest(FundHoldersMeasure.Entries, null), source);
+
+        Assert.Equal([FundA, FundC], holders.Holders.Select(row => row.FundId).Order());
+        Assert.Equal(holders.Holders.Select(row => row.FundId).Order(), entries.Holders.Select(row => row.FundId).Order());
+        Assert.Equal(Aban.PeriodEndDate, holders.LatestFullMonth()!.PeriodEndDate);
+        Assert.Equal(1, holders.FullWindowMonths());
+        Assert.Equal(3, holders.FundsInLatestMonth);
+        Assert.Equal([FundD], holders.Exits.Select(row => row.FundId));
+        Assert.Equal(Azar.PeriodEndDate, holders.Exits[0].EventPeriodEnd);
+        Assert.True(holders.Exits[0].FiledLatestMonth);
+        Assert.Equal([(Aban.PeriodEndDate, 2), (Azar.PeriodEndDate, 1)],
+            holders.Basis!.Select(month => (month.PeriodEndDate, month.Funds)));
+    }
+
+    [Fact]
+    public void AThinNewestMonth_TheTextNamesTheBasis()
+    {
+        // AC-5.
+        var card = FundHoldersCardBuilder.Build(Foolad, new FundHoldersRequest(FundHoldersMeasure.Holders, null), ThinAzarSource());
+
+        var text = FundHoldersTextComposer.Compose(card);
+
+        Assert.StartsWith("صندوق‌ها و فولاد — آبان ۱۴۰۵ و گزارش‌های آذر ۱۴۰۵", text);
+        Assert.Contains("بر اساس آخرین گزارش هر صندوق (۳ صندوق): ۲ صندوق آبان ۱۴۰۵، ۱ صندوق آذر ۱۴۰۵. گزارش‌های آذر ۱۴۰۵ هنوز کامل نیست.", text);
+        Assert.Contains("• ۲ صندوق فولاد دارند", text);
+        Assert.Contains("• در این ماه ", text);
+    }
+
+    [Fact]
+    public void AThinOlderMonth_IsNamedWithItsCount()
+    {
+        var thinMehr = Mehr with { IsPartial = true };
+        var source = Source() with { Months = [Aban, thinMehr, Shahrivar] };
+
+        var text = FundHoldersTextComposer.Compose(FundHoldersCardBuilder.Build(Foolad, new FundHoldersRequest(FundHoldersMeasure.Overview, 3), source));
+
+        Assert.StartsWith("صندوق‌ها و فولاد — سه ماه اخیر (شهریور ۱۴۰۵ تا آبان ۱۴۰۵)", text);
+        Assert.Contains("گزارش مهر ۱۴۰۵ فقط برای ۳ صندوق ثبت شده است.", text);
+    }
+
+    [Fact]
+    public async Task AThinNewestMonth_TheNoHolderSentence_CountsTheWholeWindow()
+    {
+        var empty = new FundHoldersSource([Azar with { IsPartial = true }, Aban], [Fund(FundD, "دلتا"), Fund(FundA, "آلفا")],
+            new Dictionary<Guid, IReadOnlyList<DateOnly>> { [FundD] = [Azar.PeriodEndDate], [FundA] = [Aban.PeriodEndDate] }, [], 0);
+        var executor = Executor(new Instruments(Foolad), new Query(empty));
+
+        var result = await executor.ExecuteAsync(Frame(new FundHoldersRequest(FundHoldersMeasure.Holders, null)), Context(), default);
+
+        Assert.Equal("در گزارش‌های ۲ صندوق ثبت‌شده، در آخرین گزارش هر صندوق (تا آبان ۱۴۰۵ و گزارش‌های آذر ۱۴۰۵) هیچ صندوقی فولاد نداشت و معامله نکرد.", result.Payload);
+    }
+
+    private static FundHoldersSource ThinAzarSource() => new(
+        [Azar with { IsPartial = true }, Aban],
+        [Fund(FundA, "آلفا"), Fund(FundC, "گاما"), Fund(FundD, "دلتا")],
+        new Dictionary<Guid, IReadOnlyList<DateOnly>>
+        {
+            [FundA] = [Aban.PeriodEndDate],
+            [FundC] = [Aban.PeriodEndDate],
+            [FundD] = [Aban.PeriodEndDate, Azar.PeriodEndDate]
+        },
+        [
+            Line(FundA, Aban, 100, 100, 0.02m, 2000),
+            Line(FundC, Aban, 50, 60, 0.01m, 600, purchase: 10),
+            Line(FundD, Aban, 30, 30, 0.01m, 300),
+            Line(FundD, Azar, 30, 0, null, null, sale: 35)
+        ],
+        0);
+
     // ---- Requirement 10: answers without data ----
 
     [Fact]
@@ -570,7 +668,7 @@ public sealed class FundHolders180Tests
         public Task<FundHoldersSource> ReadAsync(IReadOnlyCollection<Guid> instrumentIds, int months, CancellationToken cancellationToken)
         {
             (LastIds, LastMonths) = (instrumentIds, months);
-            var kept = source.Months.Take(months).ToArray();
+            var kept = source.Months.Take(source.Months.TakeWhile(month => month.IsPartial).Count() + months).ToArray();
             return Task.FromResult(source with
             {
                 Months = kept,

@@ -5,6 +5,7 @@ import { FundHoldersCard } from "@/components/app/fund-holders-card";
 import { mapAssistantBlock } from "@/lib/chat/assistant-block-mapper";
 import { fundHoldersImageFileName } from "@/lib/chat/answer-image";
 import {
+  fundHoldersBasisLine,
   fundHoldersWindowLabel,
   fundPortfolioQuestion,
   listOrder,
@@ -237,6 +238,78 @@ describe("FundHoldersCard", () => {
     expect(root.getByText("خروجی")).toBeInTheDocument();
     expect(root.queryByText("صندوق0")).toBeNull();
     expect(root.queryByTestId("fund-holders-details")).toBeNull();
+  });
+});
+
+describe("BUG-169: a thin newest month", () => {
+  const AZAR = { periodEndDate: "2026-12-12", periodEndJalali: "1405/09/21", isPartial: true };
+  const thin = () =>
+    card({
+      measure: "holders",
+      months: [ABAN, AZAR],
+      fundsOnFile: 599,
+      fundsInLatestMonth: 588,
+      perMonth: [
+        { ...ABAN, funds: 588, holders: 16, netPurchase: -3.7e10 },
+        { ...AZAR, funds: 19, holders: 0, netPurchase: 0 },
+      ],
+      basis: [
+        { ...ABAN, funds: 580 },
+        { ...AZAR, funds: 19 },
+      ],
+    });
+
+  it("names the newest full month and the partial month, and states the basis", () => {
+    render(<FundHoldersCard data={thin()} />);
+
+    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent(
+      "صندوق‌ها و فولاد — آبان ۱۴۰۵ و گزارش‌های آذر ۱۴۰۵",
+    );
+    expect(screen.getByTestId("fund-holders-basis")).toHaveTextContent(
+      "بر اساس آخرین گزارش هر صندوق (۵۹۹ صندوق): ۵۸۰ صندوق آبان ۱۴۰۵، ۱۹ صندوق آذر ۱۴۰۵. گزارش‌های آذر ۱۴۰۵ هنوز کامل نیست.",
+    );
+    expect(
+      within(screen.getByTestId("fund-holders-per-month")).getByText("ناقص"),
+    ).toBeInTheDocument();
+    // One full month: no «ابتدای دوره» note.
+    expect(screen.queryByText(/ابتدای دوره/)).toBeNull();
+  });
+
+  it("names a thin older month with its count", () => {
+    const MEHR_THIN = { ...MEHR, isPartial: true };
+    const line = fundHoldersBasisLine(
+      card({
+        months: [SHAHRIVAR, MEHR_THIN, ABAN],
+        perMonth: [
+          { ...SHAHRIVAR, funds: 300, holders: 1, netPurchase: 0 },
+          { ...MEHR_THIN, funds: 27, holders: 1, netPurchase: 0 },
+          { ...ABAN, funds: 588, holders: 16, netPurchase: 0 },
+        ],
+      }),
+    );
+    expect(line).toContain("گزارش مهر ۱۴۰۵ فقط برای ۲۷ صندوق ثبت شده است.");
+    expect(fundHoldersBasisLine(card())).toBeNull();
+  });
+
+  it("keeps the list count and hint on one line in the picture, and hides the hint of an empty list", () => {
+    const picture = render(
+      <AnswerPictureContext.Provider value={true}>
+        <FundHoldersCard data={thin()} />
+      </AnswerPictureContext.Provider>,
+    );
+    const asked = within(picture.container).getByTestId("fund-holders-list-holders");
+    expect(within(asked).getByText(/^۱۲ صندوق$/)).toHaveClass("whitespace-nowrap");
+    expect(within(asked).getByText("وزن در دارایی صندوق")).toHaveClass("whitespace-nowrap");
+
+    const empty = render(<FundHoldersCard data={card({ measure: "entries", entries: [] })} />);
+    expect(within(empty.container).queryByText("ماه ورود · وزن")).toBeNull();
+  });
+
+  it("parses old cards without the new fields, and rejects a bad basis", () => {
+    expect(parseFundHoldersCard(card())).not.toBeNull();
+    expect(parseFundHoldersCard(thin())).not.toBeNull();
+    expect(parseFundHoldersCard({ ...thin(), basis: [{ periodEndDate: 1 }] })).toBeNull();
+    expect(parseFundHoldersCard({ ...card(), months: [{ ...ABAN, isPartial: "yes" }] })).toBeNull();
   });
 });
 

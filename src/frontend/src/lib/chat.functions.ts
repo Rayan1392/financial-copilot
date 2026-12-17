@@ -370,6 +370,24 @@ export interface SymbolSnapshotResult {
     oscillators?: TechnicalGauge | null;
     movingAverages?: TechnicalGauge | null;
   } | null;
+  /**
+   * Change «card-v2»: P/E, P/S and the equilibrium range (invariant number strings); absent on older answers or when
+   * the valuation gauges are off. A missing part is null and its line is hidden.
+   */
+  valuation?: SymbolSnapshotValuation | null;
+}
+
+export interface SymbolSnapshotRatio {
+  current: string;
+  distanceToAveragePercent?: string | null;
+  position?: string | null;
+}
+
+export interface SymbolSnapshotValuation {
+  status: SymbolSnapshotSectionStatus;
+  pe?: SymbolSnapshotRatio | null;
+  ps?: SymbolSnapshotRatio | null;
+  equilibrium?: { lower: string; midpoint: string; upper: string; position?: string | null } | null;
 }
 
 export interface MonthlyProductComparisonResult {
@@ -1050,7 +1068,9 @@ export const openScreenPage = createServerFn({ method: "POST" })
   });
 
 /** Owner 2026-12-16: the outcome of charging one answer picture before it is made. */
-export type AnswerPictureCharge = { ok: true } | { ok: false; insufficientCredit: boolean };
+export type AnswerPictureCharge =
+  | { ok: true; credits?: number }
+  | { ok: false; insufficientCredit: boolean };
 
 /**
  * Owner 2026-12-16: every web answer picture (copy, share, chart download) costs one credit, charged before the picture
@@ -1058,15 +1078,23 @@ export type AnswerPictureCharge = { ok: true } | { ok: false; insufficientCredit
  */
 export const chargeAnswerPicture = createServerFn({ method: "POST" })
   .middleware([requireFinancialCopilotAuth])
-  .inputValidator((d) => z.object({ pictureKey: z.string().min(1).max(200) }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({ pictureKey: z.string().min(1).max(200), messageId: z.string().uuid().optional() })
+      .parse(d),
+  )
   .handler(async ({ context, data }): Promise<AnswerPictureCharge> => {
     try {
-      await financialCopilotServerApi<{ creditsPerPicture: number }>(
+      // Change «card-v2»: with the message id the server prices a comparison card's picture per symbol.
+      const charged = await financialCopilotServerApi<{ creditsPerPicture: number; credits?: number }>(
         context,
         "/api/ai/v1/answer-pictures",
-        { method: "POST", body: JSON.stringify({ pictureKey: data.pictureKey }) },
+        {
+          method: "POST",
+          body: JSON.stringify({ pictureKey: data.pictureKey, messageId: data.messageId }),
+        },
       );
-      return { ok: true };
+      return { ok: true, credits: charged?.credits };
     } catch (error) {
       if (error instanceof FinancialCopilotApiError)
         return { ok: false, insufficientCredit: error.status === 402 };

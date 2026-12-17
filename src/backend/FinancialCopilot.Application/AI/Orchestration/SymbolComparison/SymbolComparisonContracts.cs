@@ -57,7 +57,8 @@ public sealed record SymbolComparisonCard(
 }
 
 /// <summary>
-/// Feature 212 (owner, 2026-12-16): three credits per column with data, the price of one symbol-only card. The hold is
+/// Feature 212 (owner, 2026-12-16): per column with data, the price of one symbol-only card (five since change
+/// «card-v2», so two symbols cost ten and three fifteen). The hold is
 /// raised to the listed symbols before the read; the more-than-three reply is free.
 /// </summary>
 public static class SymbolComparisonBillingPolicy

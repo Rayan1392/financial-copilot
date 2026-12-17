@@ -27,13 +27,13 @@ public sealed class SymbolSnapshotCapabilityExecutor(ISymbolSnapshotUseCase useC
 }
 
 /// <summary>
-/// Change «symbol-card-enrich» (owner, 2026-12-16): a symbol-only card with data costs three credits (technical,
-/// fundamental and monthly sales parts). It is held before the read, so a short balance gets the insufficient-credit
+/// Change «symbol-card-enrich» (owner, 2026-12-16): a symbol-only card with data costs credits (technical, fundamental,
+/// valuation and monthly sales parts); change «card-v2» (owner, 2026-12-16 21:34 UTC) raised it from three to five. It is held before the read, so a short balance gets the insufficient-credit
 /// outcome and no card; a card with no data stays free.
 /// </summary>
 public static class SymbolSnapshotBillingPolicy
 {
-    public const decimal CreditsPerAnswer = 3m;
+    public const decimal CreditsPerAnswer = 5m;
     public const string AnsweredStatus = "SymbolSnapshotAnswered";
 
     public static decimal? FixedCredits(string? completionStatus) =>

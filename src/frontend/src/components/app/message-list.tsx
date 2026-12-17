@@ -53,6 +53,7 @@ import {
   greenValuationRankingPicture,
   imeProductPricePicture,
   imeSalesPreviewPicture,
+  symbolComparisonPicture,
   symbolSnapshotPicture,
   technicalOverviewPicture,
   greenValueBuyersPicture,
@@ -424,6 +425,8 @@ function AssistantBlock({
   const symbolSnapshotImage = block.symbolSnapshotResult
     ? symbolSnapshotPicture(block.symbolSnapshotResult)
     : undefined;
+  // Change «card-v2» (owner 2026-12-16): the comparison card's picture, one credit per symbol in it.
+  const symbolComparisonImage = symbolComparison ? symbolComparisonPicture(symbolComparison) : undefined;
   // Feature 187: the fund category list replaces its text on screen; the picture shows the first page.
   const fundCategoryList = block.fundCategoryList ?? null;
   const fundCategoryImage = fundCategoryList
@@ -509,6 +512,7 @@ function AssistantBlock({
     fundCategoryImage ??
     technicalOverviewImage ??
     symbolSnapshotImage ??
+    symbolComparisonImage ??
     imeImage ??
     (markdownPicture
       ? {
@@ -841,6 +845,8 @@ function AssistantBlock({
             image={answerImage}
             imageFormats={shareholderFormats}
             pictureKey={answerMessageId ? `answer:${answerMessageId}` : undefined}
+            pictureMessageId={answerMessageId ?? undefined}
+            pictureCredits={symbolComparisonImage ? symbolComparison?.columns.length : undefined}
             disabled={actionsDisabled}
           />
         )}

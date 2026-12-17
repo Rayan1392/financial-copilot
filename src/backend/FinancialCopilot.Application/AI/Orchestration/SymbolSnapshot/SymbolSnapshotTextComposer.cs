@@ -14,14 +14,15 @@ public static class SymbolSnapshotTextComposer
 
         var builder = new StringBuilder();
         builder.AppendLine(result.IntroFa);
-        AppendPrice(builder, result.Price);
+        AppendPrice(builder, result.Price, result.Valuation);
+        AppendValuation(builder, result.Valuation);
         AppendTechnical(builder, result.Technical);
         AppendMonthly(builder, result.MonthlySales);
         AppendQuarterly(builder, result.QuarterlyReport);
         return builder.ToString().TrimEnd();
     }
 
-    private static void AppendPrice(StringBuilder builder, SymbolSnapshotPrice price)
+    private static void AppendPrice(StringBuilder builder, SymbolSnapshotPrice price, SymbolSnapshotValuation? valuation)
     {
         builder.AppendLine().AppendLine("آخرین قیمت");
         if (price.Status != SymbolSnapshotSectionStatus.Available)
@@ -34,6 +35,7 @@ public static class SymbolSnapshotTextComposer
         if (price.DailyChangePercent is { } change)
             builder.Append(" (").Append(Percent(change)).Append(')');
         builder.AppendLine();
+        AppendEquilibrium(builder, valuation);
         builder.Append("تاریخ معامله: ").AppendLine(Digits(price.TradingDateJalali ?? string.Empty));
         AppendMarketValue(builder, price);
     }
@@ -44,6 +46,51 @@ public static class SymbolSnapshotTextComposer
         if (price.MarketValueBillionToman is { } value)
             builder.Append("ارزش بازار: ").Append(Number(value)).AppendLine(" میلیارد تومان");
     }
+
+    /// <summary>
+    /// Change «card-v2»: «قیمت تعادلی: ۳٬۲۰۰ تا ۳٬۹۰۰ ریال (میانه ۳٬۵۵۰) — در نیمهٔ بالای بازه»; nothing without a range.
+    /// </summary>
+    internal static void AppendEquilibrium(StringBuilder builder, SymbolSnapshotValuation? valuation)
+    {
+        if (valuation is not { Status: SymbolSnapshotSectionStatus.Available, Equilibrium: { } range }) return;
+        builder.Append("قیمت تعادلی: ").Append(Rial(range.Lower)).Append(" تا ").Append(Rial(range.Upper))
+            .Append(" ریال (میانه ").Append(Rial(range.Midpoint)).Append(')');
+        if (range.Position is { } position)
+            builder.Append(" — ").Append(ValuationGaugeTextComposer.EquilibriumPositionText(position));
+        builder.AppendLine();
+    }
+
+    /// <summary>Change «card-v2»: «P/E: ۵٫۲ (۱۲٪ زیر میانگین)»; nothing without the ratio.</summary>
+    internal static void AppendRatio(StringBuilder builder, string label, SymbolSnapshotRatio? ratio)
+    {
+        if (ratio is null) return;
+        builder.Append(label).Append(": ").Append(RatioValue(ratio.Current));
+        if (Decimal(ratio.DistanceToAveragePercent) is { } distance && distance != 0)
+            builder.Append(" (").Append(Digits(Math.Abs(distance).ToString("0.#", CultureInfo.InvariantCulture)).Replace('.', '٫'))
+                .Append(distance < 0 ? "٪ زیر میانگین)" : "٪ بالای میانگین)");
+        builder.AppendLine();
+    }
+
+    /// <summary>Change «card-v2»: the «ارزش‌گذاری» block with P/E then P/S; nothing when neither is there.</summary>
+    private static void AppendValuation(StringBuilder builder, SymbolSnapshotValuation? valuation)
+    {
+        if (valuation is not { Status: SymbolSnapshotSectionStatus.Available } || (valuation.Pe is null && valuation.Ps is null))
+            return;
+        builder.AppendLine().AppendLine("ارزش‌گذاری");
+        AppendRatio(builder, "P/E", valuation.Pe);
+        AppendRatio(builder, "P/S", valuation.Ps);
+    }
+
+    internal static decimal? Decimal(string? value) =>
+        decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) ? number : null;
+
+    internal static string RatioValue(string value) =>
+        Decimal(value) is { } number
+            ? Digits(Math.Round(number, 2).ToString("0.##", CultureInfo.InvariantCulture)).Replace('.', '٫')
+            : value;
+
+    private static string Rial(string value) =>
+        Decimal(value) is { } number ? Number(Math.Round(number, 0, MidpointRounding.AwayFromZero)) : value;
 
     /// <summary>Change «symbol-card-enrich» (OQ-569): one line with the three daily gauge labels; nothing when unavailable.</summary>
     private static void AppendTechnical(StringBuilder builder, SymbolSnapshotTechnical? technical)

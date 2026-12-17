@@ -10,6 +10,7 @@ import { ImeProductPriceCard } from "@/components/app/ime-product-price-card";
 import { ImeSalesPreviewCard } from "@/components/app/ime-sales-preview-card";
 import { majorShareholdersPictures } from "@/components/app/major-shareholders-pictures";
 import { ShareholderHoldingsCard } from "@/components/app/shareholder-holdings-card";
+import { SymbolComparisonCard } from "@/components/app/symbol-comparison-card";
 import { SymbolSnapshotCardView } from "@/components/app/symbol-snapshot-card-view";
 import { TechnicalOverviewCard } from "@/components/app/technical-overview-card";
 import type { SymbolSnapshotResult } from "@/lib/chat.functions";
@@ -22,6 +23,7 @@ import {
   imeProductPriceImageFileName,
   imeSalesPreviewImageFileName,
   shareholderHoldingsImageFileName,
+  symbolComparisonImageFileName,
   symbolSnapshotImageFileName,
   technicalOverviewImageFileName,
 } from "@/lib/chat/answer-image";
@@ -45,6 +47,7 @@ import type {
 import type { ShareholderHoldingsCard as ShareholderHoldingsData } from "@/lib/chat/shareholder-holdings";
 import type { ImeProductPriceCard as ImeProductPriceData } from "@/lib/chat/ime-product-price";
 import type { ImeSalesPreviewCard as ImeSalesPreviewData } from "@/lib/chat/ime-sales-preview";
+import type { SymbolComparisonCard as SymbolComparisonData } from "@/lib/chat/symbol-comparison";
 import type { AnswerImageSource } from "@/lib/chat/use-answer-image";
 
 /** The phone layout every card picture uses. */
@@ -147,6 +150,23 @@ export function symbolSnapshotPicture(card: SymbolSnapshotResult): AnswerImageSo
     content: <SymbolSnapshotCardView data={card} picture />,
     width: CARD_PICTURE_WIDTH,
     fileName: symbolSnapshotImageFileName(card.symbol, card.price.tradingDateJalali),
+  };
+}
+
+/**
+ * Change «card-v2» (owner 2026-12-16): the comparison card without its intro or symbol menus. Its picture costs one
+ * credit per symbol (the server counts them from the stored answer).
+ */
+export function symbolComparisonPicture(card: SymbolComparisonData): AnswerImageSource {
+  const date = card.columns.find((column) => column.snapshot.price.tradingDateJalali)?.snapshot.price
+    .tradingDateJalali;
+  return {
+    content: <SymbolComparisonCard data={card} picture />,
+    width: CARD_PICTURE_WIDTH,
+    fileName: symbolComparisonImageFileName(
+      card.columns.map((column) => column.snapshot.symbol),
+      date,
+    ),
   };
 }
 

@@ -33,9 +33,11 @@ public sealed record ScreenPageHttpResponse(
 public sealed record ScreenPageHttpRequest(Guid IdempotencyKey);
 
 /// <summary>Owner 2026-12-16: the picture the web is about to make; the same key is charged once per person.</summary>
-public sealed record AnswerPictureChargeHttpRequest(string PictureKey);
+/// <param name="MessageId">Change «card-v2»: the stored answer the picture is made from; a comparison card costs one credit per symbol.</param>
+public sealed record AnswerPictureChargeHttpRequest(string PictureKey, Guid? MessageId = null);
 
-public sealed record AnswerPictureChargeHttpResponse(decimal CreditsPerPicture);
+/// <param name="Credits">Change «card-v2»: what this picture cost (one per symbol of a comparison card).</param>
+public sealed record AnswerPictureChargeHttpResponse(decimal CreditsPerPicture, decimal Credits);
 
 /// <summary>Feature 210: the next rows of one filter answer (one of the two tables is set) and its new paging state.</summary>
 public sealed record ScreenPageRowsHttpResponse(

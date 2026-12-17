@@ -188,6 +188,58 @@ describe("SymbolComparisonCard", () => {
     expect(screen.queryByTestId("comparison-market-value")).not.toBeInTheDocument();
   });
 
+  it("shows the equilibrium range under the price and P/S under P/E (change «card-v2»)", () => {
+    const valued = (symbol: string, company: string, ps: string | null): SymbolSnapshotResult => ({
+      ...snapshot(symbol, company),
+      valuation: {
+        status: "Available",
+        pe: { current: "5.9", distanceToAveragePercent: "-18.0" },
+        ps: ps ? { current: ps, distanceToAveragePercent: "4.0" } : null,
+        equilibrium: { lower: "3200", midpoint: "3550", upper: "3900", position: "UpperHalf" },
+      },
+    });
+    render(
+      <SymbolComparisonCard
+        data={{
+          ...two,
+          columns: [
+            { snapshot: valued("بجهرم", "نیروگاه جهرم", "1.3"), pe: two.columns[0].pe },
+            { snapshot: valued("بپیوند", "گسترش انرژی پاسارگاد", null), pe: two.columns[1].pe },
+          ],
+        }}
+      />,
+    );
+
+    const order = Array.from(
+      screen.getByTestId("symbol-comparison-card").querySelectorAll("[data-testid^='comparison-']"),
+    )
+      .map((row) => row.getAttribute("data-testid"))
+      .filter((id) => id !== "comparison-technical-label");
+    expect(order).toEqual([
+      "comparison-price",
+      "comparison-equilibrium",
+      "comparison-technical",
+      "comparison-pe",
+      "comparison-ps",
+      "comparison-monthly",
+      "comparison-quarterly",
+    ]);
+    const equilibrium = within(screen.getByTestId("comparison-equilibrium"));
+    expect(equilibrium.getAllByText("۳٬۲۰۰ تا ۳٬۹۰۰")).toHaveLength(2);
+    expect(equilibrium.getAllByText("در نیمهٔ بالای بازه")).toHaveLength(2);
+    const ps = within(screen.getByTestId("comparison-ps"));
+    expect(ps.getByText("۱٫۳")).toBeInTheDocument();
+    expect(ps.getByText("۴٪ بالای میانگین")).toBeInTheDocument();
+    expect(ps.getByText("دادهٔ P/S ثبت نشده")).toBeInTheDocument();
+  });
+
+  it("has no equilibrium or P/S row on an answer stored before them", () => {
+    render(<SymbolComparisonCard data={two} />);
+
+    expect(screen.queryByTestId("comparison-equilibrium")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("comparison-ps")).not.toBeInTheDocument();
+  });
+
   it("draws nothing without two to three columns", () => {
     const { container } = render(<SymbolComparisonCard data={{ ...two, columns: two.columns.slice(0, 1) }} />);
 

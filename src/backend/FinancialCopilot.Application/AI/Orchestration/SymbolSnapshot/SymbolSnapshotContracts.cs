@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
+using FinancialCopilot.Application.FinancialData.ValuationGauges;
 
 namespace FinancialCopilot.Application.AI.Orchestration;
 
@@ -115,6 +116,32 @@ public sealed record SymbolSnapshotTechnical(
     TechnicalOverviewGauge? Oscillators = null,
     TechnicalOverviewGauge? MovingAverages = null);
 
+/// <summary>
+/// Change «card-v2»: one ratio of the valuation section (P/E or P/S): today's value and its distance to the company's
+/// own historical average, from the same stored gauge snapshot the gauge card reads. Values are invariant strings.
+/// </summary>
+public sealed record SymbolSnapshotRatio(
+    string Current,
+    string? DistanceToAveragePercent = null,
+    ValuationRatioPosition? Position = null);
+
+/// <summary>Change «card-v2»: the equilibrium price range in rials and where the market price sits in it.</summary>
+public sealed record SymbolSnapshotEquilibrium(
+    string Lower,
+    string Midpoint,
+    string Upper,
+    ValuationEquilibriumPosition? Position = null);
+
+/// <summary>
+/// Change «card-v2» (owner, 2026-12-16): P/E, P/S and the equilibrium range, read in one gauge read. Available when at
+/// least one of them is there; a missing one is null and its line is hidden. Not part of HasData/IsComplete.
+/// </summary>
+public sealed record SymbolSnapshotValuation(
+    SymbolSnapshotSectionStatus Status,
+    SymbolSnapshotRatio? Pe = null,
+    SymbolSnapshotRatio? Ps = null,
+    SymbolSnapshotEquilibrium? Equilibrium = null);
+
 public sealed record SymbolSnapshotResult(
     string Symbol,
     string CompanyName,
@@ -125,7 +152,9 @@ public sealed record SymbolSnapshotResult(
     SymbolSnapshotMonthlySales MonthlySales,
     SymbolSnapshotQuarterlyReport QuarterlyReport,
     // Change «symbol-card-enrich»: optional, so answers stored before it still read; not part of HasData/IsComplete.
-    SymbolSnapshotTechnical? Technical = null)
+    SymbolSnapshotTechnical? Technical = null,
+    // Change «card-v2»: optional for the same reason.
+    SymbolSnapshotValuation? Valuation = null)
 {
     public bool HasData() =>
         Price.Status == SymbolSnapshotSectionStatus.Available ||

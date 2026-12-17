@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { FollowSymbolButton } from "@/components/app/follow-symbol-button";
 import { SymbolSnapshotCardView } from "@/components/app/symbol-snapshot-card-view";
+import { ChartLink } from "@/components/chart/chart-link";
 
 /**
  * The chat's symbol-only card with its follow button. The share/Telegram picture uses {@link SymbolSnapshotCardView}
@@ -20,7 +21,11 @@ export function SymbolSnapshotCard({
       {...props}
       follow={
         showFollow ? (
-          <FollowSymbolButton symbol={props.data.symbol} compact followed={followed} />
+          <div className="flex shrink-0 items-center gap-1.5">
+            {/* Feature 215: «نمودار X» opens the Sapio chart. */}
+            <ChartLink symbol={props.data.symbol} label="نمودار" />
+            <FollowSymbolButton symbol={props.data.symbol} compact followed={followed} />
+          </div>
         ) : undefined
       }
     />

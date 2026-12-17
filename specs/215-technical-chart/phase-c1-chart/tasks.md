@@ -45,9 +45,9 @@ Status: **Gate B approved by Kamran on 2026-12-17 15:22 UTC** (card «تأیید
 
 ### 5. Entry points
 
-- [ ] 5.1 Symbol card chip «نمودار X» (snapshot chips + symbol menu `symbol-prompts.ts`) opening the chart route (no chat message, no credit).
-- [ ] 5.2 Technical overview card link «نمودار»; watchlist row action (web + mobile).
-- [ ] 5.3 Guide: one short section in `/technical-guide` and the product guide topic.
+- [x] 5.1 Symbol card chip «نمودار X» (snapshot chips + symbol menu `symbol-prompts.ts`) opening the chart route (no chat message, no credit). Done as a link, not a backend chip (a chip sends a chat message): «نمودار» on the symbol card header (`ChartLink` slot, picture view untouched), «نمودار X» first in the desktop symbol menu and the mobile symbol sheet; all hidden unless `GET charts/status` says enabled.
+- [x] 5.2 Technical overview card link «نمودار»; watchlist row action (web + mobile). Done: «نمودار تعاملی» on the technical overview card; watchlist rows open the symbol sheet, which carries the chart row.
+- [~] 5.3 Guide: one short section in `/technical-guide` and the product guide topic. Deferred to launch (6.x): the guides are public, so the section ships with the switch going to All.
 
 ### 6. Launch
 

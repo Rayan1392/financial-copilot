@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { MessageSquarePlus, Sparkles } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { CandlestickChart, MessageSquarePlus, Sparkles } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +14,7 @@ import { useOpenNewChat } from "@/lib/chat/new-chat-intent";
 import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
 import { useListedOptions } from "@/lib/chat/use-option-underlyings";
 import { useSymbolAnswerScope } from "@/lib/chat/use-symbol-answer-scope";
+import { useChartAvailable } from "@/lib/chart/use-chart-availability";
 
 /**
  * Desktop counterpart of the mobile symbol sheet: the same analysis prompts (one owner, `symbol-prompts.ts`) and a
@@ -46,6 +48,7 @@ export function SymbolActionsMenu({
   } = useChatCapabilityAvailability();
   const listedOptions = useListedOptions(symbol);
   const scope = useSymbolAnswerScope(symbol);
+  const chart = useChartAvailable();
   return (
     <DropdownMenu dir="rtl">
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
@@ -63,6 +66,15 @@ export function SymbolActionsMenu({
           <DropdownMenuItem onSelect={() => onAsk(symbol)}>
             <Sparkles className="size-3.5 text-emerald" aria-hidden="true" />
             کارت خلاصهٔ <bdi>{symbol}</bdi>
+          </DropdownMenuItem>
+        )}
+        {chart && (
+          // Feature 215: opens the Sapio chart; no chat message, no credit.
+          <DropdownMenuItem asChild>
+            <Link to="/chart/$symbol" params={{ symbol: symbol.trim() }}>
+              <CandlestickChart className="size-3.5 text-emerald" aria-hidden="true" />
+              نمودار <bdi>{symbol}</bdi>
+            </Link>
           </DropdownMenuItem>
         )}
         {symbolAnalysisPrompts(symbol, {

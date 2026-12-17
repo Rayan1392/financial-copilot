@@ -74,6 +74,7 @@ export { WifiSlash as OfflineIcon } from "@phosphor-icons/react/dist/csr/WifiSla
 export { WarningCircle as ErrorIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 
 // Feature 215: the Sapio chart.
+export { ChartLine as ChartCandlesIcon } from "@phosphor-icons/react/dist/csr/ChartLine";
 export { Faders as ChartIndicatorsIcon } from "@phosphor-icons/react/dist/csr/Faders";
 export { CornersOut as FullScreenIcon } from "@phosphor-icons/react/dist/csr/CornersOut";
 export { CornersIn as ExitFullScreenIcon } from "@phosphor-icons/react/dist/csr/CornersIn";

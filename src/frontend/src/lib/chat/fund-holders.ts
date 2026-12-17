@@ -1,5 +1,5 @@
 import { toPersianNumerals } from "@/lib/format/persian";
-import { jalaliMonthLabel } from "@/lib/format/fund-portfolio";
+import { jalaliMonthLabel, persianCount } from "@/lib/format/fund-portfolio";
 import type { FundHoldingChange } from "@/lib/chat/fund-portfolio";
 
 /*
@@ -22,6 +22,13 @@ export type FundHoldersListId = "holders" | "entries" | "exits" | "buyers" | "se
 export interface FundHoldersMonth {
   periodEndDate: string;
   periodEndJalali: string | null;
+  /** BUG-169: fewer than half of the largest month's funds filed it. Absent in cards stored before the fix. */
+  isPartial?: boolean;
+}
+
+/** BUG-169: a month and the funds whose newest report in the window is that month. */
+export interface FundHoldersBasisMonth extends FundHoldersMonth {
+  funds: number;
 }
 
 export interface FundHoldersFundMonth extends FundHoldersMonth {
@@ -86,6 +93,8 @@ export interface FundHoldersCard {
   exits: FundHoldersFund[];
   buyers: FundHoldersFund[];
   sellers: FundHoldersFund[];
+  /** BUG-169; absent in cards stored before the fix. Oldest first. */
+  basis?: FundHoldersBasisMonth[] | null;
 }
 
 const MEASURES: ReadonlySet<string> = new Set([
@@ -126,7 +135,11 @@ const isNullableString = (value: unknown): value is string | null =>
 const isMonthRecord = (value: unknown): value is Record<string, unknown> =>
   isRecord(value) &&
   typeof value.periodEndDate === "string" &&
-  isNullableString(value.periodEndJalali);
+  isNullableString(value.periodEndJalali) &&
+  (value.isPartial === undefined || typeof value.isPartial === "boolean");
+
+const isBasisMonth = (value: unknown): value is FundHoldersBasisMonth =>
+  isMonthRecord(value) && isNumber(value.funds);
 
 const isMonth = (value: unknown): value is FundHoldersMonth => isMonthRecord(value);
 
@@ -195,7 +208,10 @@ export function parseFundHoldersCard(value: unknown): FundHoldersCard | null {
     FUND_HOLDERS_LISTS.every((key) => isNumber(counts[key])) &&
     FUND_HOLDERS_LISTS.every(
       (key) => Array.isArray(value[key]) && (value[key] as unknown[]).every(isFund),
-    );
+    ) &&
+    (value.basis === undefined ||
+      value.basis === null ||
+      (Array.isArray(value.basis) && value.basis.every(isBasisMonth)));
   return valid ? (value as unknown as FundHoldersCard) : null;
 }
 
@@ -229,12 +245,68 @@ export function fundPortfolioQuestion(fund: FundHoldersFund): string {
 
 const COUNT_WORDS = ["", "یک", "دو", "سه", "چهار", "پنج", "شش"];
 
-/** «آبان ۱۴۰۵» or «سه ماه اخیر (شهریور ۱۴۰۵ تا آبان ۱۴۰۵)». */
+/** BUG-169: the newest full month of the window (the newest month when none is marked full). */
+export function latestFullMonth(card: Pick<FundHoldersCard, "months">): FundHoldersMonth {
+  const full = card.months.filter((month) => !month.isPartial);
+  const from = full.length > 0 ? full : card.months;
+  return from.reduce((latest, month) =>
+    month.periodEndDate > latest.periodEndDate ? month : latest,
+  );
+}
+
+/** BUG-169: the months up to the newest full month, oldest first: what «N ماه اخیر» counts. */
+export function fullWindowMonths(card: Pick<FundHoldersCard, "months">): FundHoldersMonth[] {
+  const latest = latestFullMonth(card);
+  return card.months.filter((month) => month.periodEndDate <= latest.periodEndDate);
+}
+
+/** BUG-169: the partial months newer than the newest full month, oldest first. */
+export function newerPartialMonths(card: Pick<FundHoldersCard, "months">): FundHoldersMonth[] {
+  const latest = latestFullMonth(card);
+  return card.months.filter(
+    (month) => month.isPartial === true && month.periodEndDate > latest.periodEndDate,
+  );
+}
+
+const partialLabel = (months: FundHoldersMonth[]) =>
+  `گزارش‌های ${months.map((month) => jalaliMonthLabel(month.periodEndJalali)).join(" و ")}`;
+
+/**
+ * «آبان ۱۴۰۵» or «سه ماه اخیر (شهریور ۱۴۰۵ تا آبان ۱۴۰۵)»; a newer partial month follows: «آبان ۱۴۰۵ و گزارش‌های آذر ۱۴۰۵».
+ * The server's `FundHoldersTextComposer.WindowLabel` words the same window.
+ */
 export function fundHoldersWindowLabel(card: Pick<FundHoldersCard, "months">): string {
-  const months = card.months;
-  if (months.length === 1) return jalaliMonthLabel(months[0].periodEndJalali);
-  const count = COUNT_WORDS[months.length] ?? toPersianNumerals(months.length);
-  return `${count} ماه اخیر (${jalaliMonthLabel(months[0].periodEndJalali)} تا ${jalaliMonthLabel(months[months.length - 1].periodEndJalali)})`;
+  const months = fullWindowMonths(card);
+  const full =
+    months.length === 1
+      ? jalaliMonthLabel(months[0].periodEndJalali)
+      : `${COUNT_WORDS[months.length] ?? toPersianNumerals(months.length)} ماه اخیر (${jalaliMonthLabel(months[0].periodEndJalali)} تا ${jalaliMonthLabel(months[months.length - 1].periodEndJalali)})`;
+  const newer = newerPartialMonths(card);
+  return newer.length > 0 ? `${full} و ${partialLabel(newer)}` : full;
+}
+
+/**
+ * BUG-169: the basis line when the window has a partial month, as the server's `FundHoldersTextComposer.BasisLine`:
+ * «بر اساس آخرین گزارش هر صندوق (۵۹۹ صندوق): ۵۸۰ صندوق آبان ۱۴۰۵، ۱۹ صندوق آذر ۱۴۰۵. گزارش‌های آذر ۱۴۰۵ هنوز کامل نیست.»
+ * Null when no month is partial (the card keeps its older line).
+ */
+export function fundHoldersBasisLine(
+  card: Pick<FundHoldersCard, "months" | "fundsOnFile" | "basis" | "perMonth">,
+): string | null {
+  if (!card.months.some((month) => month.isPartial)) return null;
+  const parts = (card.basis ?? []).filter((month) => month.funds > 0);
+  let line = `بر اساس آخرین گزارش هر صندوق (${persianCount(card.fundsOnFile)} صندوق)`;
+  if (parts.length > 0)
+    line += `: ${parts.map((month) => `${persianCount(month.funds)} صندوق ${jalaliMonthLabel(month.periodEndJalali)}`).join("، ")}`;
+  line += ".";
+  const newer = newerPartialMonths(card);
+  if (newer.length > 0) line += ` ${partialLabel(newer)} هنوز کامل نیست.`;
+  const latest = latestFullMonth(card);
+  for (const thin of card.perMonth.filter(
+    (month) => month.isPartial === true && month.periodEndDate < latest.periodEndDate,
+  ))
+    line += ` گزارش ${jalaliMonthLabel(thin.periodEndJalali)} فقط برای ${persianCount(thin.funds)} صندوق ثبت شده است.`;
+  return line;
 }
 
 /** «۳ ماه اخیر» for the capped note. */

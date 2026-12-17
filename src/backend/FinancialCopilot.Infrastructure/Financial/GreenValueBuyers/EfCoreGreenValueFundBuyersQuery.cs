@@ -20,11 +20,11 @@ public sealed class EfCoreGreenValueFundBuyersQuery(EfCoreFundShareInstruments i
             foreach (var id in ids)
                 isinOf.TryAdd(id, isin);
 
-        // One report month: the newest any active fund filed (Feature 180 month rule).
+        // One report month: the newest full month (BUG-169: a thin newer month, still being filed, does not stand for it).
         var source = await holders.ReadAsync(isinOf.Keys.ToArray(), 1, cancellationToken);
         if (source.Months.Count == 0) return new GreenFundBuyersSource(null, [], [], 0);
 
-        var month = source.Months[0];
+        var month = source.Months.FirstOrDefault(item => !item.IsPartial) ?? source.Months[0];
         var filed = source.ReportsByFund.Where(pair => pair.Value.Contains(month.PeriodEndDate)).Select(pair => pair.Key).ToHashSet();
         var lines = source.Lines
             .Where(line => filed.Contains(line.FundId) && line.InstrumentId is { } id && isinOf.ContainsKey(id))

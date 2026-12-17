@@ -3,6 +3,7 @@ using FinancialCopilot.Application.FinancialData.FundPortfolio.Holders;
 using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Domain.Financial.FundPortfolio;
 using FinancialCopilot.Infrastructure.Financial.FundPortfolio.Holders;
+using FinancialCopilot.Infrastructure.Financial.GreenValueBuyers;
 using FinancialCopilot.Infrastructure.Financial.FundPortfolio.MonthlyDisclosure;
 using FinancialCopilot.Infrastructure.Financial.Ingestion.Persistence;
 using FinancialCopilot.Infrastructure.Financial.Providers.Persistence;
@@ -100,6 +101,44 @@ public sealed class FundHolders180PostgreSqlTests(FundPortfolioImport179PostgreS
 
         Assert.Equal(FundHoldersFailure.NoFundHolds, result.Failure);
         Assert.Equal((2, 1), (result.FundsOnFile, result.MonthsRead));
+    }
+
+    [SkippableFact]
+    public async Task BUG169_AThinNewestMonth_IsPartial_AndEachFundIsJudgedByItsNewestReport()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using var catalog = database.CreateContext();
+        await using var db = database.CreateProviderContext();
+        await SeedAsync(catalog, db);
+
+        // Two more funds file Aban (4 in Aban); only Delta files the newer Azar, an off-cycle report (1 of 4: partial).
+        // Alpha holds فولاد in Aban and has not filed Azar.
+        var azar = (new DateOnly(2026, 12, 12), "1405/09/21");
+        var gamma = Guid.NewGuid();
+        var delta = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        db.InvestmentFunds.AddRange(Fund(gamma, "گاما", now), Fund(delta, "دلتا", now));
+        Lines(db, Report(db, gamma, Aban, active: true), gamma, Aban, 1, Other, null, 0, 5, 0.5m, 50m, purchase: 50m);
+        Lines(db, Report(db, delta, Aban, active: true), delta, Aban, 1, Other, null, 0, 5, 0.5m, 50m, purchase: 50m);
+        Lines(db, Report(db, delta, azar, active: true), delta, azar, 1, Other, null, 5, 5, 0.5m, 50m);
+        await db.SaveChangesAsync();
+        var useCase = new GetFundHoldersCardUseCase(new EfCoreFundShareInstruments(catalog), new EfCoreFundHoldersQuery(db));
+
+        var holders = await useCase.ExecuteAsync(CompanyId, "فولاد", new FundHoldersRequest(FundHoldersMeasure.Holders, null), CancellationToken.None);
+        var entries = await useCase.ExecuteAsync(CompanyId, "فولاد", new FundHoldersRequest(FundHoldersMeasure.Entries, null), CancellationToken.None);
+
+        var card = Assert.IsType<FundHoldersCard>(holders.Card);
+        Assert.Equal([("1405/08/30", false), ("1405/09/21", true)], card.Months.Select(month => (month.PeriodEndJalali, month.IsPartial)));
+        Assert.Equal([Alpha], card.Holders.Select(row => row.FundId));
+        Assert.Equal((4, 4, 1), (card.FundsOnFile, card.FundsInLatestMonth, holders.MonthsRead));
+        var movement = Assert.IsType<FundHoldersCard>(entries.Card);
+        Assert.Equal(card.Holders.Select(row => row.FundId), movement.Holders.Select(row => row.FundId));
+        Assert.Equal(["1405/06/31", "1405/07/30", "1405/08/30", "1405/09/21"], movement.Months.Select(month => month.PeriodEndJalali));
+
+        // Feature 184 reads the newest full month, not the partial Azar (AC-7).
+        var green = await new EfCoreGreenValueFundBuyersQuery(new EfCoreFundShareInstruments(catalog), new EfCoreFundHoldersQuery(db))
+            .ReadAsync(["IRO1FOLD0001"], CancellationToken.None);
+        Assert.Equal(Aban.Date, green.Month!.PeriodEndDate);
     }
 
     [SkippableFact]

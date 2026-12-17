@@ -5,7 +5,8 @@ namespace FinancialCopilot.Application.FinancialData.FundPortfolio.Holders;
 /// <summary>
 /// Feature 180 requirements 6–8: the one computation of the fund holders card from the lines of one share. Each fund and
 /// month is classified by <see cref="FundHoldingChange.Classify"/>; a month the fund filed without a line of the share
-/// counts as not held. A fund that did not file the latest month is judged by its own latest month in the window.
+/// counts as not held. Every fund is judged by its own newest report in the window (BUG-169): a fund that did not file
+/// the newest month counts with its older report, and a fund that filed a newer partial month counts with that report.
 /// </summary>
 public static class FundHoldersCardBuilder
 {
@@ -18,8 +19,9 @@ public static class FundHoldersCardBuilder
         FundHoldersSource source)
     {
         var window = request.Window;
-        var latestMonth = source.Months.Count > 0 ? source.Months[0].PeriodEndDate : (DateOnly?)null;
         var monthsOldestFirst = source.Months.Reverse().ToArray();
+        // BUG-169: "the latest month" is the newest full month; a newer partial month does not stand for it.
+        var latestMonth = FundHoldersWindowMonths.LatestFull(monthsOldestFirst)?.PeriodEndDate;
         var lineByFundMonth = source.Lines
             .GroupBy(line => (line.FundId, line.PeriodEndDate))
             .ToDictionary(group => group.Key, group => Sum(group.ToArray()));
@@ -36,7 +38,7 @@ public static class FundHoldersCardBuilder
             var latest = history[^1];
             return new FundHoldersFund(
                 fund.FundId, fund.FundName, fund.Symbol, fund.OfficialName,
-                latest.PeriodEndDate, latest.PeriodEndJalali, latest.PeriodEndDate == latestMonth,
+                latest.PeriodEndDate, latest.PeriodEndJalali, latest.PeriodEndDate >= latestMonth,
                 latest.EndingQuantity, latest.EndingWeight, latest.EndingValue, latest.Change,
                 @event?.PeriodEndDate, @event?.PeriodEndJalali, @event?.EndingWeight,
                 history.Sum(month => month.PurchaseAmount), history.Sum(month => month.SaleAmount),
@@ -83,8 +85,19 @@ public static class FundHoldersCardBuilder
             var lines = source.Lines.Where(line => line.PeriodEndDate == month.PeriodEndDate).ToArray();
             var held = lines.GroupBy(line => line.FundId).Count(group => group.Sum(line => line.EndingQuantity) > 0);
             return new FundHoldersMonthCount(month.PeriodEndDate, month.PeriodEndJalali, filed, held,
-                lines.Sum(line => line.PurchaseAmount) - lines.Sum(line => line.SaleAmount));
+                lines.Sum(line => line.PurchaseAmount) - lines.Sum(line => line.SaleAmount), month.IsPartial);
         }).ToArray();
+
+        // BUG-169: the basis of the answer, each fund counted once in the month of its newest report in the window.
+        var newestReport = source.ReportsByFund.Values
+            .Select(dates => dates.Where(date => monthsOldestFirst.Any(month => month.PeriodEndDate == date)).DefaultIfEmpty().Max())
+            .Where(date => date != default)
+            .GroupBy(date => date)
+            .ToDictionary(group => group.Key, group => group.Count());
+        var basis = monthsOldestFirst
+            .Select(month => new FundHoldersBasisMonth(month.PeriodEndDate, month.PeriodEndJalali, month.IsPartial,
+                newestReport.GetValueOrDefault(month.PeriodEndDate)))
+            .ToArray();
 
         var holdersAtStart = histories.Count(item => item.History[0].BeginningQuantity > 0);
         return new FundHoldersCard(
@@ -106,7 +119,8 @@ public static class FundHoldersCardBuilder
             entries.Take(ListLimit).ToArray(),
             exits.Take(ListLimit).ToArray(),
             buyers.Take(ListLimit).ToArray(),
-            sellers.Take(ListLimit).ToArray());
+            sellers.Take(ListLimit).ToArray(),
+            basis);
     }
 
     /// <summary>The months the fund filed in the window, oldest first, each with the share's lines added together.</summary>
@@ -173,8 +187,10 @@ public sealed class GetFundHoldersCardUseCase(
         if (source.Months.Count == 0) return new(null, FundHoldersFailure.NoReports, window);
 
         var card = FundHoldersCardBuilder.Build(share, request, source);
+        var months = card.Months;
+        var monthsRead = card.FullWindowMonths();
         return card.HasRows()
-            ? new(card, FundHoldersFailure.None, window, source.Funds.Count, source.Months.Count)
-            : new(null, FundHoldersFailure.NoFundHolds, window, source.Funds.Count, source.Months.Count);
+            ? new(card, FundHoldersFailure.None, window, source.Funds.Count, monthsRead, months)
+            : new(null, FundHoldersFailure.NoFundHolds, window, source.Funds.Count, monthsRead, months);
     }
 }

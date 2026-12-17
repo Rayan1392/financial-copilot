@@ -20,7 +20,10 @@ import {
 import {
   FUND_HOLDERS_SOURCE_LINE,
   fundHoldersMonthsWord,
+  fundHoldersBasisLine,
   fundHoldersWindowLabel,
+  fullWindowMonths,
+  latestFullMonth,
   fundPortfolioQuestion,
   holderFundName,
   listOrder,
@@ -168,7 +171,8 @@ export function FundHoldersCard({
       else next.add(list);
       return next;
     });
-  const latest = data.months[data.months.length - 1];
+  const latest = latestFullMonth(data);
+  const basisLine = fundHoldersBasisLine(data);
 
   return (
     <section
@@ -185,8 +189,8 @@ export function FundHoldersCard({
         )}
         {data.capped && (
           <p className="text-[11px] leading-5 text-muted-foreground">
-            پاسخ برای {fundHoldersMonthsWord(data.months.length)} ماه اخیر است؛ بیش از شش ماه پاسخ
-            داده نمی‌شود.
+            پاسخ برای {fundHoldersMonthsWord(fullWindowMonths(data).length)} ماه اخیر است؛ بیش از شش
+            ماه پاسخ داده نمی‌شود.
           </p>
         )}
       </header>
@@ -211,11 +215,15 @@ export function FundHoldersCard({
 
       <footer className="space-y-1 text-[11px] leading-5 text-muted-foreground">
         <p>{FUND_HOLDERS_SOURCE_LINE}</p>
-        <p>
-          بر اساس گزارش {persianCount(data.fundsOnFile)} صندوق؛{" "}
-          {persianCount(data.fundsInLatestMonth)} صندوق گزارش {fundMonth(latest.periodEndJalali)} را
-          دارند.
-        </p>
+        {basisLine ? (
+          <p data-testid="fund-holders-basis">{basisLine}</p>
+        ) : (
+          <p>
+            بر اساس گزارش {persianCount(data.fundsOnFile)} صندوق؛{" "}
+            {persianCount(data.fundsInLatestMonth)} صندوق گزارش {fundMonth(latest.periodEndJalali)}{" "}
+            را دارند.
+          </p>
+        )}
         {data.unresolvedNotCounted > 0 && (
           <p>
             {persianCount(data.unresolvedNotCounted)} نام سهم در گزارش‌های این دوره هنوز نماد ندارد
@@ -229,7 +237,7 @@ export function FundHoldersCard({
 
 function Tiles({ data }: { data: FundHoldersCardData }) {
   const { tiles } = data;
-  const several = data.months.length > 1;
+  const several = fullWindowMonths(data).length > 1;
   const net = tiles.netPurchase;
   return (
     <dl className="grid grid-cols-2 gap-2">
@@ -308,6 +316,7 @@ function HoldersPerMonth({ data }: { data: FundHoldersCardData }) {
           >
             <span className="truncate text-muted-foreground">
               {fundMonth(month.periodEndJalali)}
+              {month.isPartial && <span className="block text-[10px]">ناقص</span>}
             </span>
             <span className="h-2.5 overflow-hidden rounded bg-muted" aria-hidden>
               <span
@@ -358,7 +367,13 @@ function FundList({
     <>
       <Icon className={cn("size-4 shrink-0 rtl:-scale-x-100", style.text)} aria-hidden />
       <span className={cn("text-xs font-bold", style.text)}>{meta.title}</span>
-      <span className="text-[11px] tabular-nums font-fanum text-muted-foreground">
+      {/* BUG-169: the picture capture measures text a little wider; a tight count must not wrap under the row. */}
+      <span
+        className={cn(
+          "text-[11px] tabular-nums font-fanum text-muted-foreground",
+          picture && "whitespace-nowrap",
+        )}
+      >
         {persianCount(count)} صندوق
       </span>
     </>
@@ -376,7 +391,9 @@ function FundList({
       }}
     >
       {picture ? (
-        <p className="flex min-h-8 items-center gap-1.5 px-1">{heading}</p>
+        <p className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap px-1 py-1.5">
+          {heading}
+        </p>
       ) : (
         <button
           type="button"
@@ -397,7 +414,16 @@ function FundList({
       )}
       {open && (
         <div id={listId} className="space-y-1">
-          <p className="px-1 text-[10px] text-muted-foreground">{meta.hint(data)}</p>
+          {items.length > 0 && (
+            <p
+              className={cn(
+                "px-1 text-[10px] text-muted-foreground",
+                picture && "whitespace-nowrap",
+              )}
+            >
+              {meta.hint(data)}
+            </p>
+          )}
           {items.length === 0 ? (
             <p className="px-1 py-1 text-[11px] leading-5 text-muted-foreground">{meta.empty}</p>
           ) : (

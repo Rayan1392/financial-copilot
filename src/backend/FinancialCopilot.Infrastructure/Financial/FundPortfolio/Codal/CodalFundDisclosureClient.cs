@@ -8,7 +8,7 @@ using FinancialCopilot.Application.FinancialData.FundPortfolio.MonthlyImport;
 using FinancialCopilot.Application.FinancialData.MonthlyReportCatchUp;
 using FinancialCopilot.Domain.Financial.FundPortfolio;
 using FinancialCopilot.Domain.Financial.MonthlyReportCatchUp;
-using Microsoft.Extensions.Logging;
+using FinancialCopilot.Infrastructure.Financial.Codal;
 using Microsoft.Extensions.Options;
 
 namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal;
@@ -16,21 +16,13 @@ namespace FinancialCopilot.Infrastructure.Financial.FundPortfolio.Codal;
 /// <summary>
 /// Change 179 «codal-fetch»: the Codal adapter (anticorruption layer). Three verified calls: the JSON letter search
 /// (<c>search.codal.ir/api/search/v2/q</c>), the attachments page (HTML, <c>Reports/Attachment.aspx</c>) and the
-/// download (<c>Reports/DownloadFile.aspx</c>). Every request is paced, has its own timeout and is retried only after a
-/// timeout or a 5xx; «IsAttacker», 403 and 429 stop the run (<see cref="CodalSourceFailure.Blocked"/>). BUG-104: when Codal
-/// throttles a burst it answers the attachments page (and the download) with HTTP 200 and a «تأیید کاربر» page; the
-/// client then cools down and asks again a bounded number of times, and only then reports a block. It never solves the page.
+/// download (<c>Reports/DownloadFile.aspx</c>). Feature 216: the transport (pacing, timeouts, retries, block handling,
+/// BUG-104 cool-down) lives in the shared <see cref="CodalGateway"/>; these requests are high priority.
 /// </summary>
 public sealed class CodalFundDisclosureClient(
-    HttpClient http,
-    IOptions<CodalFundPortfolioOptions> options,
-    TimeProvider clock,
-    ILogger<CodalFundDisclosureClient> logger) : ICodalFundDisclosureSource, IMonthlyActivityLetterSource
+    CodalGateway gateway,
+    IOptions<CodalFundPortfolioOptions> options) : ICodalFundDisclosureSource, IMonthlyActivityLetterSource
 {
-    private static readonly SemaphoreSlim Gate = new(1, 1);
-    private static DateTimeOffset _lastRequestAt = DateTimeOffset.MinValue;
-
-
     private CodalFundPortfolioOptions Settings => options.Value;
 
     public async Task<IReadOnlyList<CodalPortfolioLetter>> FindPortfolioLettersAsync(string codalSymbol, int publishedFromJalaliMonth, CancellationToken cancellationToken)
@@ -38,9 +30,8 @@ public sealed class CodalFundDisclosureClient(
         var letters = new Dictionary<long, CodalPortfolioLetter>();
         for (var page = 1; page <= Settings.MaxSearchPages; page++)
         {
-            var url = new Uri(new Uri(Settings.SearchBaseUrl),
-                $"api/search/v2/q?Symbol={Uri.EscapeDataString(codalSymbol)}&LetterType=-1&PageNumber={page}");
-            var body = await SendAsync(url, "application/json", cancellationToken);
+            var url = gateway.SearchUrl($"api/search/v2/q?Symbol={Uri.EscapeDataString(codalSymbol)}&LetterType=-1&PageNumber={page}");
+            var body = await gateway.GetAsync(url, "application/json", CodalRequestPriority.High, cancellationToken);
             var result = CodalSearchParser.Parse(Encoding.UTF8.GetString(body));
             var olderThanRange = false;
             foreach (var letter in result.Letters)
@@ -52,7 +43,7 @@ public sealed class CodalFundDisclosureClient(
                 if (letter.TracingNo <= 0) throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, "letter without TracingNo");
                 letters[letter.TracingNo] = new CodalPortfolioLetter(letter.TracingNo, letter.Symbol?.Trim() ?? codalSymbol, letter.CompanyName?.Trim() ?? string.Empty,
                     letter.Title!.Trim(), periodEnd, correction, letter.PublishDateTime!.Trim(),
-                    NullIfBlank(letter.AttachmentUrl), Absolute(letter.Url));
+                    NullIfBlank(letter.AttachmentUrl), gateway.Absolute(letter.Url));
             }
 
             // Newest first: once a page reaches letters older than the range, later pages are older still.
@@ -69,10 +60,8 @@ public sealed class CodalFundDisclosureClient(
     public async Task<CodalLetterPage> ListPortfolioLettersAsync(int page, CancellationToken cancellationToken)
     {
         if (page < 1) throw new ArgumentOutOfRangeException(nameof(page));
-        var url = new Uri(new Uri(Settings.SearchBaseUrl),
-            $"api/search/v2/q?Audited=true&AuditorRef=-1&Category=-1&Childs=true&CompanyState=-1&CompanyType=-1&Consolidatable=true" +
-            $"&IsNotAudited=false&LetterType=8&Mains=true&NotAudited=true&NotConsolidatable=true&PageNumber={page}&Publisher=false&ReportingType=-1");
-        var body = await SendAsync(url, "application/json", cancellationToken);
+        var url = gateway.SearchUrl(new CodalListQuery(8, page).ToRelativeUrl());
+        var body = await gateway.GetAsync(url, "application/json", CodalRequestPriority.High, cancellationToken);
         var result = CodalSearchParser.Parse(Encoding.UTF8.GetString(body));
         var letters = new List<CodalPortfolioLetter>(result.Letters.Count);
         foreach (var letter in result.Letters)
@@ -83,7 +72,7 @@ public sealed class CodalFundDisclosureClient(
                 throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, $"publish date «{letter.PublishDateTime}» is not a Jalali date");
             if (string.IsNullOrWhiteSpace(letter.Symbol)) continue;
             letters.Add(new CodalPortfolioLetter(letter.TracingNo, letter.Symbol.Trim(), letter.CompanyName?.Trim() ?? string.Empty,
-                letter.Title!.Trim(), periodEnd, correction, letter.PublishDateTime!.Trim(), NullIfBlank(letter.AttachmentUrl), Absolute(letter.Url)));
+                letter.Title!.Trim(), periodEnd, correction, letter.PublishDateTime!.Trim(), NullIfBlank(letter.AttachmentUrl), gateway.Absolute(letter.Url)));
         }
 
         return new CodalLetterPage(letters, result.PageCount);
@@ -91,16 +80,14 @@ public sealed class CodalFundDisclosureClient(
 
     /// <summary>
     /// BUG-133: one page of Codal's list of monthly activity letters («LetterType=58», verified 2026-12-08: «گزارش فعالیت
-    /// ماهانه دوره ۱ ماهه منتهی به …» of every publisher, 20 a page, newest first, same DTO). Shares this client's pacing,
-    /// timeouts and block handling, so the fund fetch and the catch-up never burst Codal together.
+    /// ماهانه دوره ۱ ماهه منتهی به …» of every publisher, 20 a page, newest first, same DTO). Goes through the shared
+    /// <see cref="CodalGateway"/>, so the fund fetch, the catch-up and the dividend letters never burst Codal together.
     /// </summary>
     public async Task<MonthlyActivityLetterPage> ListMonthlyActivityLettersAsync(int page, CancellationToken cancellationToken)
     {
         if (page < 1) throw new ArgumentOutOfRangeException(nameof(page));
-        var url = new Uri(new Uri(Settings.SearchBaseUrl),
-            $"api/search/v2/q?Audited=true&AuditorRef=-1&Category=-1&Childs=true&CompanyState=-1&CompanyType=-1&Consolidatable=true" +
-            $"&IsNotAudited=false&LetterType=58&Mains=true&NotAudited=true&NotConsolidatable=true&PageNumber={page}&Publisher=false&ReportingType=-1");
-        var body = await SendAsync(url, "application/json", cancellationToken);
+        var url = gateway.SearchUrl(new CodalListQuery(58, page).ToRelativeUrl());
+        var body = await gateway.GetAsync(url, "application/json", CodalRequestPriority.High, cancellationToken);
         var result = CodalSearchParser.Parse(Encoding.UTF8.GetString(body));
         var letters = new List<MonthlyActivityLetter>(result.Letters.Count);
         var skipped = 0;
@@ -127,17 +114,19 @@ public sealed class CodalFundDisclosureClient(
     {
         if (letter.AttachmentPageUrl is null) return [];
         var page = new Uri(new Uri(Settings.SiteBaseUrl), letter.AttachmentPageUrl.TrimStart('/'));
-        if (!IsCodalHost(page)) throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, $"attachment page outside codal.ir: {page.Host}");
-        return await WithThrottleCooldownAsync(page, async () =>
-            CodalAttachmentPageParser.Parse(Encoding.UTF8.GetString(await SendAsync(page, "text/html", cancellationToken))), cancellationToken);
+        if (!CodalGateway.IsCodalHost(page)) throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, $"attachment page outside codal.ir: {page.Host}");
+        return await gateway.WithThrottleCooldownAsync(page, async () =>
+            CodalAttachmentPageParser.Parse(Encoding.UTF8.GetString(
+                await gateway.GetAsync(page, "text/html", CodalRequestPriority.High, cancellationToken))), cancellationToken);
     }
 
     public async Task<CodalDownloadedFile> DownloadAsync(CodalAttachment attachment, CancellationToken cancellationToken)
     {
         var url = new Uri(new Uri(Settings.SiteBaseUrl), $"Reports/DownloadFile.aspx?id={attachment.AttachmentId}");
-        return await WithThrottleCooldownAsync(url, async () =>
+        return await gateway.WithThrottleCooldownAsync(url, async () =>
         {
-            var (body, contentType, disposition) = await SendWithHeadersAsync(url, "*/*", FundMonthlyDisclosureProfile.MaxFileBytes, cancellationToken);
+            var (body, contentType, disposition) = await gateway.GetWithHeadersAsync(
+                url, "*/*", FundMonthlyDisclosureProfile.MaxFileBytes, CodalRequestPriority.High, cancellationToken);
             // BUG-116: an old .xls is read too; the content decides, not the name Codal gives.
             if (FundWorkbookFormat.Extension(body) is not { } extension)
             {
@@ -150,120 +139,7 @@ public sealed class CodalFundDisclosureClient(
         }, cancellationToken);
     }
 
-    /// <summary>
-    /// BUG-104: Codal's «تأیید کاربر» page clears after a pause. Wait <see cref="CodalFundPortfolioOptions.ThrottleCooldownSeconds"/>
-    /// (jittered, doubling) and ask again, at most <see cref="CodalFundPortfolioOptions.MaxThrottleRetries"/> times; then it is a block.
-    /// </summary>
-    private async Task<T> WithThrottleCooldownAsync<T>(Uri url, Func<Task<T>> request, CancellationToken cancellationToken)
-    {
-        for (var attempt = 0; ; attempt++)
-        {
-            try
-            {
-                return await request();
-            }
-            catch (CodalSourceException exception) when (exception.Failure is CodalSourceFailure.Throttled)
-            {
-                if (attempt >= Settings.MaxThrottleRetries)
-                    throw new CodalSourceException(CodalSourceFailure.Blocked,
-                        $"verification page from {url.Host}{url.AbsolutePath} after {attempt} cool-downs", exception);
-                var delay = Settings.ThrottleCooldownSeconds * 1000d * Math.Pow(2, attempt);
-                delay += Random.Shared.NextDouble() * delay / 4;
-                logger.LogWarning("Codal answered {Host}{Path} with its verification page (throttled); cool-down {Attempt} of {Max}, {Delay} ms.",
-                    url.Host, url.AbsolutePath, attempt + 1, Settings.MaxThrottleRetries, (int)delay);
-                await Task.Delay(TimeSpan.FromMilliseconds(delay), clock, cancellationToken);
-            }
-        }
-    }
-
-    private async Task<byte[]> SendAsync(Uri url, string accept, CancellationToken cancellationToken) =>
-        (await SendWithHeadersAsync(url, accept, Settings.MaxResponseBytes, cancellationToken)).Body;
-
-    private async Task<(byte[] Body, string? ContentType, string? Disposition)> SendWithHeadersAsync(Uri url, string accept, long maxBytes, CancellationToken cancellationToken)
-    {
-        for (var attempt = 0; ; attempt++)
-        {
-            await PaceAsync(cancellationToken);
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(Settings.RequestTimeoutSeconds));
-            try
-            {
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.Accept.ParseAdd(accept);
-                using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-                if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
-                    throw new CodalSourceException(CodalSourceFailure.Blocked, $"HTTP {(int)response.StatusCode} from {url.Host}");
-                if ((int)response.StatusCode >= 500)
-                    throw new HttpRequestException($"HTTP {(int)response.StatusCode}", null, response.StatusCode);
-                if (!response.IsSuccessStatusCode)
-                    throw new CodalSourceException(CodalSourceFailure.UnexpectedResponse, $"HTTP {(int)response.StatusCode} from {url.Host}{url.AbsolutePath}");
-                if (response.Content.Headers.ContentLength > maxBytes)
-                    throw new CodalSourceException(CodalSourceFailure.InvalidFile, $"پاسخ بزرگ‌تر از {maxBytes / 1024 / 1024} مگابایت است.");
-
-                await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
-                using var buffer = new MemoryStream();
-                var chunk = new byte[81920];
-                int read;
-                while ((read = await stream.ReadAsync(chunk, timeout.Token)) > 0)
-                {
-                    if (buffer.Length + read > maxBytes)
-                        throw new CodalSourceException(CodalSourceFailure.InvalidFile, $"پاسخ بزرگ‌تر از {maxBytes / 1024 / 1024} مگابایت است.");
-                    buffer.Write(chunk, 0, read);
-                }
-
-                return (buffer.ToArray(), response.Content.Headers.ContentType?.MediaType,
-                    response.Content.Headers.ContentDisposition?.ToString() ??
-                    (response.Content.Headers.TryGetValues("Content-Disposition", out var raw) ? string.Join(';', raw) : null));
-            }
-            catch (Exception exception) when (IsTransient(exception, cancellationToken))
-            {
-                if (attempt >= Settings.MaxRetries)
-                    throw new CodalSourceException(CodalSourceFailure.Unavailable, $"{url.Host}: {exception.GetType().Name} after {attempt + 1} attempts", exception);
-                var delay = Settings.RetryDelayMilliseconds * Math.Pow(2, attempt);
-                delay += Random.Shared.NextDouble() * delay / 2;
-                logger.LogWarning("Codal request to {Host}{Path} failed ({Error}); retry {Attempt} in {Delay} ms.",
-                    url.Host, url.AbsolutePath, exception.GetType().Name, attempt + 1, (int)delay);
-                await Task.Delay(TimeSpan.FromMilliseconds(delay), clock, cancellationToken);
-            }
-        }
-    }
-
-    private static bool IsTransient(Exception exception, CancellationToken cancellationToken) => exception switch
-    {
-        CodalSourceException => false,
-        HttpRequestException => true,
-        OperationCanceledException => !cancellationToken.IsCancellationRequested,
-        IOException => true,
-        _ => false
-    };
-
-    /// <summary>One request at a time toward Codal, at least the configured pause apart (process-wide).</summary>
-    private async Task PaceAsync(CancellationToken cancellationToken)
-    {
-        await Gate.WaitAsync(cancellationToken);
-        try
-        {
-            var wait = _lastRequestAt + TimeSpan.FromMilliseconds(Settings.DelayBetweenRequestsMilliseconds) - clock.GetUtcNow();
-            if (wait > TimeSpan.Zero) await Task.Delay(wait, clock, cancellationToken);
-            _lastRequestAt = clock.GetUtcNow();
-        }
-        finally
-        {
-            Gate.Release();
-        }
-    }
-
-    private string? Absolute(string? relative)
-    {
-        if (string.IsNullOrWhiteSpace(relative)) return null;
-        return Uri.TryCreate(new Uri(Settings.SiteBaseUrl), relative.TrimStart('/'), out var uri) ? uri.ToString() : null;
-    }
-
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static bool IsCodalHost(Uri uri) =>
-        uri.Scheme == Uri.UriSchemeHttps && (uri.Host.Equals("codal.ir", StringComparison.OrdinalIgnoreCase) ||
-                                             uri.Host.EndsWith(".codal.ir", StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>The JSON letter search; only the fields this feature reads.</summary>

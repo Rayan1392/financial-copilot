@@ -1,6 +1,6 @@
 # Tasks: Automatic DPS from Codal
 
-Status: Gate A: Approved by Kamran on 2026-12-17 — plan for phases 1–3 proposed, Gate B not approved. Phase 4 gets its own plan after OQ-614.
+Status: Gate A: Approved by Kamran on 2026-12-17. Gate B (phases 1–3): Approved by Kamran on 2026-12-17 17:58 UTC (card «تأیید فازهای ۱ تا ۳»). Phase 1 implemented. Phase 4 gets its own plan after OQ-614.
 
 ## Feature Folder
 
@@ -8,7 +8,7 @@ Status: Gate A: Approved by Kamran on 2026-12-17 — plan for phases 1–3 propo
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner.
+- [x] This file's `Status:` line records Gate B approval by the owner.
 - [ ] The features in `Depends On` are done.
 - [ ] Read `user-story.md`, `design-proposal.md` and the references.
 - [ ] OQ-607 fixtures are in `tests/FinancialCopilot.UnitTests/Fixtures/Codal/Dividends/` (blocks tasks 1.4–1.6 tests only).
@@ -17,20 +17,20 @@ Status: Gate A: Approved by Kamran on 2026-12-17 — plan for phases 1–3 propo
 
 ### 1. Phase 1 — shared Codal gateway, parser (PR 1)
 
-- [ ] 1.1 Extract `CodalGateway` (Infrastructure/Financial/Codal/) from `CodalFundDisclosureClient`: `HttpClient`, pace,
+- [x] 1.1 Extract `CodalGateway` (Infrastructure/Financial/Codal/) from `CodalFundDisclosureClient`: `HttpClient`, pace,
       retry, verification-page cool-down, failure mapping, host check. Add `CodalRequestPriority { High, Low }` to the
       gate (Low waits while any High waits). One `AddHttpClient<CodalGateway>` registration; the port adapters become
       plain scoped classes using it.
-- [ ] 1.2 `CodalListQuery`: one builder for the search query (LetterType, optional FromDate/ToDate, Symbol, page) with
+- [x] 1.2 `CodalListQuery`: one builder for the search query (LetterType, optional FromDate/ToDate, Symbol, page) with
       the owner's verified parameter set; fund (8) and catch-up (58) lists use it; their URLs stay byte-identical
       except the documented additions (test).
-- [ ] 1.3 The gateway reads the existing `CodalFundPortfolio` URLs and limits (no config rename, no `.env` change).
-- [ ] 1.4 `CodalAssemblyTitle.TryParse` (Application): fiscal year end + «اصلاحیه» from ن-۵۲ titles.
-- [ ] 1.5 `CodalNumber.TryParse` (Domain value parsing, pure): digits, separators, decimal, parentheses, dashes.
-- [ ] 1.6 `CodalAssemblyDecisionParser` (Infrastructure, HtmlAgilityPack): DPS, EPS, capital, total dividend by row
+- [x] 1.3 The gateway reads the existing `CodalFundPortfolio` URLs and limits (no config rename, no `.env` change).
+- [x] 1.4 `CodalAssemblyTitle.TryParse` (Application): fiscal year end + «اصلاحیه» from ن-۵۲ titles.
+- [x] 1.5 `DisclosedNumber.Parse` (Domain value parsing, pure; named for the disclosed value, not the source): digits, separators, decimal, parentheses, dashes.
+- [x] 1.6 `CodalAssemblyDecisionParser` (Infrastructure, HtmlAgilityPack): DPS, EPS, capital, total dividend by row
       label + `_Span1` id suffix; `FormSignature` per known layout; statuses `Parsed / DpsRowMissing /
       ValueUnreadable / FormUnrecognized`; verification page → throttled (BUG-104 path).
-- [ ] 1.7 `ICodalDividendLetterSource` port (Application) + adapter: `ListAsync(window, page)`, `ReadLetterAsync(url)`
+- [x] 1.7 `ICodalDividendLetterSource` port (Application) + adapter: `ListAsync(window, page)`, `ReadLetterAsync(url)`
       at Low priority; letter host must be codal.ir.
 
 ### 2. Phase 2 — storage and daily job (PR 2)
@@ -62,7 +62,7 @@ Status: Gate A: Approved by Kamran on 2026-12-17 — plan for phases 1–3 propo
 
 ## Tests
 
-- [ ] Phase 1: gateway priority + pace (fake time), list query URLs, title parser, number table,
+- [x] Phase 1: gateway priority + pace (fake time), list query URLs, title parser, number table,
       decision parser on real fixtures (AC-3…AC-6), existing fund/catch-up tests unchanged.
 - [ ] Phase 2: aggregate rules (AC-7…AC-10), matcher cases (ي/ك, alias, ambiguous, subsidiary), runner with fake
       source (skip, breakage threshold, block pause), PostgreSQL integration test for unique keys, architecture tests.

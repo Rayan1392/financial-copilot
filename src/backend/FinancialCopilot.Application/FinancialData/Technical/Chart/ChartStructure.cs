@@ -1,0 +1,97 @@
+using System.Security.Cryptography;
+using System.Text;
+using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.Authentication;
+using FinancialCopilot.Application.FinancialData.Technical.Backfill;
+using FinancialCopilot.Application.FinancialData.Technical.Engine;
+using FinancialCopilot.Application.FinancialData.Technical.Overview;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Structure;
+
+namespace FinancialCopilot.Application.FinancialData.Technical.Chart;
+
+public sealed record StructureAccess(ChartAudience Audience);
+public sealed record ChartStructureRequest(string Symbol, string Version);
+public sealed record ChartOverlay(Shape Geometry, bool? Resistance, double? DistancePercent,
+    double? Strength, int? Rejections);
+public sealed record ChartStructureData(StructureRevision Revision, string Trend, IReadOnlyList<ChartOverlay> Layers);
+public enum StructureStatus { Ready, Unavailable, Processing, Stale, Empty }
+public sealed record StructureResponse(StructureStatus Status, ChartStructureData? Data = null);
+
+public interface IChartStructureReader
+{
+    Task<ChartStructureData?> ReadAsync(StructureRevision revision, CancellationToken cancellationToken);
+}
+
+public sealed class ChartStructureQuery(ITechnicalInstrumentLookup instruments, TechnicalInputReader inputs,
+    IChartStructureReader reader, ChartStructureBilling billing)
+{
+    public async Task<StructureResponse> OpenAsync(ChartStructureRequest request, CurrentActor actor,
+        string correlationId, CancellationToken token)
+    {
+        var instrument = await instruments.FindAsync(request.Symbol.Trim(), token);
+        if (instrument is null) return new(StructureStatus.Unavailable);
+        var input = await inputs.ReadAsync(instrument.InsCode, token);
+        if (input is null || input.Bars.Count == 0) return new(StructureStatus.Unavailable);
+        if (ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted) != request.Version)
+            return new(StructureStatus.Stale);
+
+        var key = new StructureRevision(input.InsCode, input.Bars[^1].TradingDate, StructureEngine.Version,
+            TechnicalSnapshotBuilder.DataVersion(input));
+        var result = await reader.ReadAsync(key, token);
+        if (result is null) return new(StructureStatus.Processing);
+        // Bill only when the chart has at least one active, displayable layer.
+        var active = result.Layers.Where(x => x.Geometry.Kind == ShapeKind.Zone
+            ? x.DistancePercent.HasValue
+            : x.Geometry.Events.Count == 0).ToArray();
+        if (active.Length == 0) return new(StructureStatus.Empty);
+        await billing.ChargeAsync(actor, input.InsCode, correlationId, token);
+        return new(StructureStatus.Ready, result with { Layers = active });
+    }
+}
+
+public sealed class ChartStructureBilling(IBillingFacadeHook billing, TimeProvider clock)
+{
+    public const decimal Price = 1m;
+    public const string Completion = "ChartStructureOpened";
+    public static decimal? FixedCredits(string? status) => status == Completion ? Price : null;
+
+    public static Guid OperationId(CurrentActor actor, long insCode, DateOnly day, int attempt)
+    {
+        var key = FormattableString.Invariant(
+            $"chart-structure:{actor.TenantId:N}:{actor.UserId ?? actor.ActorId:N}:{insCode}:{day:yyyyMMdd}:{attempt}");
+        return new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0, 16));
+    }
+
+    public async Task ChargeAsync(CurrentActor actor, long insCode, string correlationId, CancellationToken token)
+    {
+        var day = HistoricalBackfillPolicy.TehranDate(clock.GetUtcNow());
+        // A released or expired hold cannot be reused. All devices follow the same chain of terminal attempts.
+        for (var attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            var id = OperationId(actor, insCode, day, attempt);
+            var status = await billing.FindReservationStatusAsync(id, token);
+            if (status == "Committed") return;
+            if (status is "Released" or "Expired") continue;
+
+            var hold = await billing.TryReserveAsync(new BillingReservationRequest(correlationId,
+                actor.TenantId, actor.ActorId, "AiQuery.Scanner", actor.UserId, actor.ApiClientId,
+                BillingOperationId: id, RequestFingerprint: $"chart-structure:{id:N}"), token);
+            if (hold is null) return;
+            try
+            {
+                hold = await billing.EnsureReservedCapacityAsync(hold, Price, CancellationToken.None);
+                await billing.FinalizeAsync(hold, new BillingFinalizationRequest(Completion,
+                    ExecutionRoute: "chart_structure"), CancellationToken.None);
+                return;
+            }
+            catch
+            {
+                var finalStatus = await billing.FindReservationStatusAsync(id, CancellationToken.None);
+                if (finalStatus == "Committed") return;
+                if (finalStatus == "Reserved") await billing.ReleaseAsync(hold, CancellationToken.None);
+                throw;
+            }
+        }
+    }
+}

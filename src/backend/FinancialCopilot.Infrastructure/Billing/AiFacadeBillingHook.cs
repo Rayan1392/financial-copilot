@@ -468,6 +468,7 @@ public sealed class AiFacadeBillingHook(
             ?? FundCategoryListBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? GreenValuationRankingBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? TechnicalScreenBillingPolicy.FixedCredits(request.CompletionStatus)
+            ?? FinancialCopilot.Application.FinancialData.Technical.Chart.ChartStructureBilling.FixedCredits(request.CompletionStatus)
             ?? MarketScreenBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? SymbolSnapshotBillingPolicy.FixedCredits(request.CompletionStatus)
             ?? SymbolComparisonBillingPolicy.FixedCredits(request.CompletionStatus)

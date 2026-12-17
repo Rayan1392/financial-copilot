@@ -1,3 +1,4 @@
+import { StructurePanel, useStructure } from "@/components/chart/structure-panel";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen } from "lucide-react";
@@ -37,7 +38,11 @@ function ChartPage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const timeframe = search.tf ?? "D";
   const basis = search.basis ?? "adjusted";
-  const { series, indicators, setIndicators } = useChartPage(symbol, timeframe, basis);
+  const { series, indicators, setIndicators, showLimits, setShowLimits } = useChartPage(
+    symbol,
+    timeframe,
+    basis,
+  );
   const [panelOpen, setPanelOpen] = useState(true);
   const [fullScreen, setFullScreen] = useState(false);
   const [query, setQuery] = useState(symbol);
@@ -56,6 +61,7 @@ function ChartPage() {
       void navigate({ to: "/chart/$symbol", params: { symbol: next }, search });
   };
   const page = series.state.status === "ready" ? series.state.page : null;
+  const structure = useStructure(page);
 
   return (
     <div dir="rtl" className="flex h-screen flex-col bg-background text-foreground">
@@ -132,7 +138,10 @@ function ChartPage() {
             <h2 className="border-b border-hairline px-3 py-2.5 text-sm font-bold text-primary">
               اندیکاتورها
             </h2>
+            <StructurePanel model={structure} />
             <IndicatorPanel
+              showLimits={showLimits}
+              setShowLimits={setShowLimits}
               className="min-h-0 flex-1"
               indicators={indicators}
               onChange={setIndicators}
@@ -164,6 +173,8 @@ function ChartPage() {
           )}
           {page && (
             <ChartCanvas
+              layers={structure.layers}
+              showLimits={showLimits}
               className="absolute inset-0"
               page={page}
               timeframe={timeframe}

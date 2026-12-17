@@ -204,7 +204,8 @@ public sealed class TechnicalSnapshotService(
     TechnicalInputReader inputs,
     ITechnicalSnapshotStore store,
     TechnicalSnapshotSettings settings,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    TechnicalStructurePublisher? structure = null)
 {
     /// <param name="historyDays">Also (re)build the daily snapshots of this many trading days before the newest bar (C2 history).</param>
     public async Task<(SnapshotWriteOutcome? Outcome, int Signals)> RunOneAsync(
@@ -225,6 +226,8 @@ public sealed class TechnicalSnapshotService(
                      input, historyDays, instrument.IsEligible, instrument.LongestHaltMarketDays, settings,
                      hasVolume: instrument.Class != TechnicalUniverseClass.Index))
             await store.SaveAsync(past, now, cancellationToken);
+        if (structure is not null && instrument.IsEligible)
+            await structure.PublishAsync(input, snapshots[0].DataVersion, now, cancellationToken);
         return (outcome, written);
     }
 }

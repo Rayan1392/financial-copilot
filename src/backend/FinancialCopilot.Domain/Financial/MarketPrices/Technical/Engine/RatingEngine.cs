@@ -223,7 +223,7 @@ public static class RatingEngine
         /// <summary>ADX 14 (DI 14, smoothing 14): positive when +DI > −DI, ADX > 20 and rising; negative when +DI &lt; −DI, ADX > 20 and falling.</summary>
         public VoteResult Adx()
         {
-            var (plus, minus, adx) = Dmi(14, 14);
+            var (plus, minus, adx) = Ta.Dmi(series, 14, 14);
             const string name = "ADX14";
             var state = State(IndicatorFamily.HighLowClose, 28, adx[at] is not null && at > 0 && adx[at - 1] is not null, 0);
             if (!HasValue(state))
@@ -340,29 +340,6 @@ public static class RatingEngine
         }
 
         /// <summary>+DI, −DI and ADX (Pine <c>ta.dmi</c>).</summary>
-        public (double?[] Plus, double?[] Minus, double?[] Adx) Dmi(int diLength, int adxSmoothing)
-        {
-            var count = series.Count;
-            var plusDm = new double?[count];
-            var minusDm = new double?[count];
-            for (var i = 1; i < count; i++)
-            {
-                var up = series.High[i] - series.High[i - 1];
-                var down = series.Low[i - 1] - series.Low[i];
-                plusDm[i] = up > down && up > 0 ? up : 0;
-                minusDm[i] = down > up && down > 0 ? down : 0;
-            }
-
-            var trueRange = Ta.TrueRange(series.High, series.Low, series.Close);
-            trueRange[0] = null; // Pine's ta.dmi starts its smoothing from the second bar, like the directional moves.
-            var atr = Ta.Rma(trueRange, diLength);
-            var plus = Ta.Combine(Ta.Rma(plusDm, diLength), atr, (dm, range) => range == 0 ? 0 : 100 * dm / range);
-            var minus = Ta.Combine(Ta.Rma(minusDm, diLength), atr, (dm, range) => range == 0 ? 0 : 100 * dm / range);
-            var dx = Ta.Combine(plus, minus, (p, m) => p + m == 0 ? 0 : Math.Abs(p - m) / (p + m));
-            var adx = Ta.Map(Ta.Rma(dx, adxSmoothing), value => 100 * value);
-            return (plus, minus, adx);
-        }
-
         private VoteResult KdVote(string name, double?[] k, double?[] d, int window, IndicatorFamily family, double?[]? trend)
         {
             var state = State(family, window, d[at] is not null && (trend is null || trend[at] is not null), 0);

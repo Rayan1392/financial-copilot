@@ -68,3 +68,34 @@ export const getChartBars = createServerFn({ method: "GET" })
       throw error;
     }
   });
+
+export const getStructureStatus = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .handler(async ({ context }) =>
+    financialCopilotServerApi<{ enabled: boolean; creditsPerSymbolPerDay: number }>(
+      context,
+      "/api/v1/charts/structure/status",
+    ),
+  );
+
+const structureInput = z.object({
+  symbol: z.string().trim().min(1).max(40),
+  version: z.string().length(16),
+});
+
+export const openStructure = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((data: z.input<typeof structureInput>) => structureInput.parse(data))
+  .handler(async ({ context, data }) => {
+    try {
+      return await financialCopilotServerApi<import("./structure").StructureResult>(
+        context,
+        "/api/v1/charts/structure",
+        { method: "POST", body: JSON.stringify(data) },
+      );
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError && error.status === 402)
+        return { status: "Insufficient" as const, data: null };
+      throw error;
+    }
+  });

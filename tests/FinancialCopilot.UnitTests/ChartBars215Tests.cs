@@ -1,3 +1,5 @@
+using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.FinancialData.Providers;
 using FinancialCopilot.Application.FinancialData.Technical.Bars;
 using FinancialCopilot.Application.FinancialData.Technical.Chart;
@@ -168,6 +170,86 @@ public sealed class ChartBars215Tests
         Assert.False(new ChartSettings(CacheMinutes: 120).IsValid);
         Assert.Equal(260, new ChartSettings().DefaultLimit(TechnicalTimeframe.Weekly));
         Assert.Equal(120, new ChartSettings().DefaultLimit(TechnicalTimeframe.Monthly));
+    }
+
+    [Fact]
+    public async Task Structure_only_charges_for_available_matching_layers()
+    {
+        var bars = Days(new DateOnly(2026, 1, 1), 50);
+        var input = Input(Share.InsCode, bars);
+        var request = new ChartStructureRequest(Share.Symbol, ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted));
+        var ledger = new ChartLedger();
+        var actor = new CurrentActor(ActorType.User, Guid.NewGuid(), Guid.NewGuid(), AuthenticationMode.WebAppUser, Guid.NewGuid());
+        var reader = new LayersReader();
+        var query = new ChartStructureQuery(new Lookup(Share), Reader(new Store(bars)), reader,
+            new ChartStructureBilling(ledger, TimeProvider.System));
+        async Task<StructureStatus> Open() => (await query.OpenAsync(request, actor, "test", default)).Status;
+        Assert.Equal(StructureStatus.Processing, await Open());
+        reader.Layers = [];
+        Assert.Equal(StructureStatus.Empty, await Open());
+        var previous = bars[20];
+        bars[20] = previous with { High = previous.High + 1 };
+        Assert.Equal(StructureStatus.Stale, await Open());
+        Assert.Empty(ledger.Keys);
+        bars[20] = previous;
+        reader.Layers = [new ChartOverlay(new(FinancialCopilot.Domain.Financial.MarketPrices.Technical.Structure.ShapeKind.Zone,
+            true, 0, 100, 101, 0, bars[10].TradingDate, [], []), true, 2, 1, 1)];
+        var visible = reader.Layers[0];
+        reader.Layers = [visible with { DistancePercent = null }];
+        Assert.Equal(StructureStatus.Empty, await Open());
+        Assert.Empty(ledger.Keys);
+        reader.Layers = [visible];
+        Assert.Equal(StructureStatus.Ready, await Open());
+        Assert.Equal(StructureStatus.Ready, await Open());
+        Assert.Single(ledger.Keys);
+    }
+
+    [Fact]
+    public async Task Daily_charge_reuses_identity_and_rolls_over_at_Tehran_midnight()
+    {
+        var actor = new CurrentActor(ActorType.User, Guid.NewGuid(), Guid.NewGuid(), AuthenticationMode.WebAppUser, Guid.NewGuid());
+        var ledger = new ChartLedger();
+        var clock = new ChartClock { Now = new DateTimeOffset(2026, 12, 17, 20, 29, 59, TimeSpan.Zero) };
+        var service = new ChartStructureBilling(ledger, clock);
+        await service.ChargeAsync(actor, 10, "a", default);
+        await service.ChargeAsync(actor with { ActorId = Guid.NewGuid() }, 10, "b", default);
+        Assert.Single(ledger.Keys);
+        clock.Now = clock.Now.AddSeconds(1);
+        await service.ChargeAsync(actor, 10, "c", default);
+        await service.ChargeAsync(actor, 11, "d", default);
+        await service.ChargeAsync(actor with { UserId = Guid.NewGuid() }, 11, "e", default);
+        Assert.Equal(4, ledger.Keys.Count);
+    }
+
+    private sealed class ChartClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; }
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class LayersReader : IChartStructureReader
+    {
+        public IReadOnlyList<ChartOverlay>? Layers { get; set; }
+        public Task<ChartStructureData?> ReadAsync(StructureRevision revision, CancellationToken token) =>
+            Task.FromResult(Layers is null ? null : new ChartStructureData(revision, "Range", Layers));
+    }
+
+    private sealed class ChartLedger : IBillingFacadeHook
+    {
+        public HashSet<Guid> Keys { get; } = [];
+        public Task<string?> FindReservationStatusAsync(Guid id, CancellationToken token) =>
+            Task.FromResult(Keys.Contains(id) ? "Committed" : null);
+        public Task<BillingReservationHandle?> TryReserveAsync(BillingReservationRequest r, CancellationToken token) =>
+            Task.FromResult<BillingReservationHandle?>(new BillingReservationHandle("r", r.CorrelationId, Guid.NewGuid(),
+                r.TenantId, r.ActorId, null, null, r.OperationCode, BillingOperationId: r.BillingOperationId));
+        public Task<UsageAccountingResult?> FinalizeAsync(BillingReservationHandle handle, BillingFinalizationRequest request,
+            CancellationToken token)
+        {
+            Assert.Equal(1m, ChartStructureBilling.FixedCredits(request.CompletionStatus));
+            Assert.True(Keys.Add(handle.BillingOperationId!.Value));
+            return Task.FromResult<UsageAccountingResult?>(null);
+        }
+        public Task ReleaseAsync(BillingReservationHandle handle, CancellationToken token) => Task.CompletedTask;
     }
 
     private static ChartBarsRequest Request(DateOnly? before = null, int? limit = null) =>

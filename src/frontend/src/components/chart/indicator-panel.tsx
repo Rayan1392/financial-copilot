@@ -13,6 +13,8 @@ import { toPersianDigits } from "@/lib/format/persian";
 import { cn } from "@/lib/utils";
 
 interface IndicatorPanelProps {
+  showLimits: boolean;
+  setShowLimits: (visible: boolean) => void;
   indicators: ActiveIndicator[];
   onChange: (next: ActiveIndicator[]) => void;
   hasVolume: boolean;
@@ -43,6 +45,8 @@ const paramText = (item: ActiveIndicator) => toPersianDigits(Object.values(item.
  * grouped, with search. Moving averages can be added more than once; others once.
  */
 export function IndicatorPanel({
+  showLimits,
+  setShowLimits,
   indicators,
   onChange,
   hasVolume,
@@ -79,6 +83,16 @@ export function IndicatorPanel({
   return (
     <div dir="rtl" className={cn("flex min-h-0 flex-col text-sm", className)}>
       <div className="p-3 pb-2">
+        <label className="mb-2 flex min-h-10 cursor-pointer items-center justify-between gap-2">
+          نمایش نشانگر حد نوسان
+          <input
+            type="checkbox"
+            role="switch"
+            className="size-4 accent-emerald"
+            checked={showLimits}
+            onChange={(event) => setShowLimits(event.currentTarget.checked)}
+          />
+        </label>
         <input
           type="search"
           value={query}

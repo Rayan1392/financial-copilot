@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FinancialCopilot.API.Security;
+using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.FinancialData.Technical.Chart;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
 using Microsoft.AspNetCore.Authorization;
@@ -11,7 +12,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace FinancialCopilot.API.Controllers;
 
 /// <summary>
-/// Feature 215 phase C1: the interactive chart's data. Signed-in users only (OQ-616), no credit (OQ-611), behind
+/// Feature 215 phase C1: the interactive chart's data. Signed-in users only (OQ-616), free bars and explicit paid structure activation (OQ-611), behind
 /// <c>TechnicalChart:Audience</c>: when the caller is not in the audience every action answers 404, so the chart does
 /// not exist for them.
 /// </summary>
@@ -81,6 +82,36 @@ public sealed class ChartsController(
             return StatusCode(StatusCodes.Status304NotModified);
         return new JsonResult(page, ResponseJson);
     }
+
+    [HttpGet("structure/status")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> StructureStatus([FromServices] StructureAccess access)
+    {
+        var enabled = await CanReadStructureAsync(access);
+        return Ok(new { enabled, creditsPerSymbolPerDay = ChartStructureBilling.Price });
+    }
+
+    [HttpPost("structure")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> OpenStructure(
+        [FromBody] ChartStructureRequest request,
+        [FromServices] StructureAccess access,
+        [FromServices] ICurrentActorContext actor,
+        [FromServices] ChartStructureQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (!await CanReadStructureAsync(access)) return NotFound();
+        if (string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
+            request.Version is not { Length: 16 } || !request.Version.All(Uri.IsHexDigit))
+            return BadRequest();
+        var result = await query.OpenAsync(request, actor.Actor, HttpContext.TraceIdentifier, cancellationToken);
+        return new JsonResult(result, ResponseJson);
+    }
+
+    private async Task<bool> CanReadStructureAsync(StructureAccess access) =>
+        await IsOpenAsync() && (access.Audience == ChartAudience.All ||
+            access.Audience == ChartAudience.Admins &&
+            (await authorization.AuthorizeAsync(User, AuthorizationPolicies.DataAdmin)).Succeeded);
 
     private async Task<bool> IsOpenAsync() =>
         settings.Audience switch

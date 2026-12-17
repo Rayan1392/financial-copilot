@@ -757,3 +757,4 @@ remains the source of truth for what each version contains.
 | 1.2.0 | 2026-11-07 | 4f34a2b | run 42397525865 success | balance sheet in symbol menu, Sapio name+link on copied/shared answers, lower server load (indexes), stock-screening null-threshold fix |
 | 1.1.0 | 2026-11-07 | 0cdcd4c | success, run 42289387091 | monthly-sales summary cards, answer actions, analysis stages, market-column symbol menu, Persian number style, /releases page |
 | 1.0.0 | 2026-11-06 | 9cf098c | success (as v1.3.6) | first stable; renumbered from v1.3.6 |
+| 2.5.0 | 2026-12-17 | (see prod merge "Merge develop into prod for v2.5.0") | owner pushes tag | PR 256 (F188 hedge profiles, Changed line) + PR 255 (F215 Sapio chart C1, switch TechnicalChart__Audience Off, no line yet) + PR 257 (handoff docs). No migration. |

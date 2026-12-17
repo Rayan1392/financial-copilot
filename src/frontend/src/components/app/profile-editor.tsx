@@ -14,6 +14,7 @@ import {
   type AccountSummary,
   type OwnProfile,
 } from "@/integrations/financial-copilot/auth";
+import { EMAIL_LINK_SENT_TEXT, emailRequestFailureText } from "@/lib/email-request-messages";
 
 type Notice = { tone: "success" | "error"; text: string };
 
@@ -82,10 +83,10 @@ export function ProfileEditor({
       await requestEmailChange(email.trim());
       setNotice({
         tone: "success",
-        text: "اگر نشانی قابل استفاده باشد، پیوند تأیید برای آن ارسال می‌شود. ایمیل فعلی تا زمان تأیید فعال می‌ماند.",
+        text: `${EMAIL_LINK_SENT_TEXT} ایمیل فعلی تا زمان تأیید فعال می‌ماند.`,
       });
     } catch (error) {
-      setNotice({ tone: "error", text: failureText(error) });
+      setNotice({ tone: "error", text: emailRequestFailureText(error) ?? failureText(error) });
     } finally {
       setBusy(null);
     }

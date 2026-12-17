@@ -32,9 +32,10 @@ public sealed record OwnedAccountSnapshot(
 public interface IOwnedIdentityService
 {
     /// <summary>
-    /// Starts native email enrollment for an existing user. Returns normally in every non-error outcome
-    /// (address owned by another account, already this user's, cooldown, or token issued) so the caller
-    /// cannot learn which applies. Throws 400 for malformed input and 503 when email delivery is disabled.
+    /// Starts native email enrollment for an existing (signed-in) user and returns only when the message was handed
+    /// to the mail server. Throws 400 for malformed input, 409 <c>email-already-registered</c> when any account owns
+    /// the address, 429 <c>email-request-throttled</c> inside the cooldown/hourly limit, and 503
+    /// (<c>email-delivery-unavailable</c> when disabled, <c>email-delivery-failed</c> when sending failed).
     /// </summary>
     Task EnrollEmailAsync(Guid userId, string email, CancellationToken cancellationToken);
     Task RequestEmailChangeAsync(Guid userId, string email, CancellationToken cancellationToken);

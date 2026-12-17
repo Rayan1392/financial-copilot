@@ -17,8 +17,8 @@ Status: **Gate B approved by Kamran on 2026-12-17 15:22 UTC** (card «تأیید
 
 ### 1. Spike (owner checkpoint)
 
-- [ ] 1.1 Throw-away branch: same screen with KLineChart 10 and Lightweight Charts 5 on real فولاد bars; test web, PWA, Telegram and Bale Mini Apps on a phone (pan, pinch, long-press, RTL page, Persian digits, 10 years of bars, 6 panes).
-- [ ] 1.2 Short report with screenshots/video and a recommendation; owner confirms the library (only if KLineChart loses does the plan change).
+- [x] 1.1 Throw-away branch: same screen with KLineChart 10 and Lightweight Charts 5 on real فولاد bars; test web, PWA, Telegram and Bale Mini Apps on a phone (pan, pinch, long-press, RTL page, Persian digits, 10 years of bars, 6 panes).
+- [x] 1.2 Short report with screenshots/video and a recommendation; owner confirms the library (only if KLineChart loses does the plan change). Done 2026-12-17: `spike-report.md`, KLineChart kept (it won; no plan change). Real messenger WebViews checked at launch (AC-4).
 
 ### 2. Backend: chart bars
 

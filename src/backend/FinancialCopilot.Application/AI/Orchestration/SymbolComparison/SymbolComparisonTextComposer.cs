@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace FinancialCopilot.Application.AI.Orchestration;
@@ -51,6 +50,7 @@ public static class SymbolComparisonTextComposer
             if (price.DailyChangePercent is { } change)
                 builder.Append(" (").Append(SymbolSnapshotTextComposer.Percent(change)).Append(')');
             builder.AppendLine();
+            SymbolSnapshotTextComposer.AppendEquilibrium(builder, snapshot.Valuation);
             SymbolSnapshotTextComposer.AppendMarketValue(builder, price);
         }
 
@@ -60,13 +60,9 @@ public static class SymbolComparisonTextComposer
                 .Append("، میانگین‌ها ").Append(SymbolSnapshotTextComposer.GaugeLabel(technical.MovingAverages)).AppendLine(")");
 
         if (column.Pe is { Status: SymbolSnapshotSectionStatus.Available, Current: { } pe })
-        {
-            builder.Append("P/E: ").Append(Ratio(pe));
-            if (Decimal(column.Pe.DistanceToAveragePercent) is { } distance && distance != 0)
-                builder.Append(" (").Append(SymbolSnapshotTextComposer.Digits(Math.Abs(distance).ToString("0.#", CultureInfo.InvariantCulture)).Replace('.', '٫'))
-                    .Append(distance < 0 ? "٪ زیر میانگین)" : "٪ بالای میانگین)");
-            builder.AppendLine();
-        }
+            SymbolSnapshotTextComposer.AppendRatio(builder, "P/E", new SymbolSnapshotRatio(pe, column.Pe.DistanceToAveragePercent));
+        if (snapshot.Valuation is { Status: SymbolSnapshotSectionStatus.Available, Ps: { } ps })
+            SymbolSnapshotTextComposer.AppendRatio(builder, "P/S", ps);
 
         if (snapshot.MonthlySales is { Status: SymbolSnapshotSectionStatus.Available } monthly)
         {
@@ -95,12 +91,4 @@ public static class SymbolComparisonTextComposer
                 builder.Append("EPS: ").Append(SymbolSnapshotTextComposer.Number(eps.Value)).Append(' ').AppendLine(eps.UnitLabelFa);
         }
     }
-
-    private static decimal? Decimal(string? value) =>
-        decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) ? number : null;
-
-    private static string Ratio(string value) =>
-        Decimal(value) is { } number
-            ? SymbolSnapshotTextComposer.Digits(Math.Round(number, 2).ToString("0.##", CultureInfo.InvariantCulture)).Replace('.', '٫')
-            : value;
 }

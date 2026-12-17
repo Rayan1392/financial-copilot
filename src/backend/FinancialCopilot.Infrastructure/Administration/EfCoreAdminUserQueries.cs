@@ -1072,24 +1072,71 @@ public sealed partial class EfCoreAdminUserQueries : IAdminUserQueries
                     period.Id, period.PlanCode, period.GrantedCredits, period.RemainingCredits,
                     period.StartsAtUtc, period.ExpiresAtUtc, period.Status))
                 .ToArrayAsync(cancellationToken);
+            var topUps = await ReadTopUpsAsync(account.Id, asOfUtc, cancellationToken);
+            var activeTopUps = topUps.Where(topUp => IsActiveTopUp(topUp)).ToArray();
             var expiredUnheld = await new SubscriptionCreditLifecycleService(billing)
                 .GetExpiredUnheldCreditsAsync(account.Id, asOfUtc, cancellationToken);
             var available = wallet.Balance + (account.CreditLineApprovedLimit ?? 0m) - wallet.ReservedAmount - expiredUnheld;
+            DateTimeOffset? nextExpiry = activePeriods.Select(period => (DateTimeOffset?)period.ExpiresAtUtc)
+                .Concat(activeTopUps.Select(topUp => (DateTimeOffset?)topUp.ExpiresAtUtc))
+                .Min();
             return Available(new AdminCustomerCreditView(
                 available,
                 wallet.ReservedAmount,
                 account.CreditLineApprovedLimit,
                 activePeriods.Sum(period => period.RemainingCredits),
-                activePeriods.FirstOrDefault()?.ExpiresAtUtc,
+                nextExpiry,
                 activePeriods,
-                "Billing wallet projection and subscription credit periods",
-                asOfUtc));
+                "Billing wallet projection, subscription credit periods and purchased top-ups",
+                asOfUtc,
+                activeTopUps.Sum(topUp => topUp.RemainingCredits),
+                topUps));
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning("Customer 360 credits section read failed. ExceptionType: {ExceptionType}", exception.GetType().Name);
             return Unavailable<AdminCustomerCreditView>("billing_read_failed");
         }
+    }
+
+    private const int MaxListedTopUps = 50;
+    /// <summary>Listed status of an active top-up whose credits are all spent; the stored row stays Active.</summary>
+    private const string UsedUpTopUpStatus = "UsedUp";
+
+    private static bool IsActiveTopUp(AdminCustomerTopUpView topUp) =>
+        topUp.Status == SubscriptionCreditLifecycleService.ActiveStatus && topUp.RemainingCredits > 0;
+
+    private static string ListedTopUpStatus(string status, decimal remaining, DateTimeOffset expiresAtUtc, DateTimeOffset asOfUtc) =>
+        status != SubscriptionCreditLifecycleService.ActiveStatus ? status
+        : expiresAtUtc <= asOfUtc ? SubscriptionCreditLifecycleService.ExpiredStatus
+        : remaining <= 0 ? UsedUpTopUpStatus
+        : status;
+
+    /// <summary>The account's purchased top-ups, newest first; a top-up past its expiry is listed as Expired and a spent one as UsedUp.</summary>
+    private async Task<AdminCustomerTopUpView[]> ReadTopUpsAsync(
+        Guid accountId,
+        DateTimeOffset asOfUtc,
+        CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from source in billing.TopUpCreditSources.AsNoTracking()
+                where source.CustomerAccountId == accountId
+                join purchase in billing.TahlilAppTopUpPurchases.AsNoTracking()
+                    on source.PurchaseId equals purchase.Id into purchases
+                from purchase in purchases.DefaultIfEmpty()
+                orderby source.CreatedAtUtc descending, source.Id
+                select new
+                {
+                    source.Id, source.GrantedCredits, source.RemainingCredits, source.CreatedAtUtc,
+                    source.ExpiresAtUtc, source.Status, InvoiceId = purchase == null ? null : purchase.InvoiceId,
+                })
+            .Take(MaxListedTopUps)
+            .ToArrayAsync(cancellationToken);
+        return rows.Select(row => new AdminCustomerTopUpView(
+                row.Id, row.GrantedCredits, row.RemainingCredits, row.CreatedAtUtc, row.ExpiresAtUtc,
+                string.IsNullOrWhiteSpace(row.InvoiceId) ? null : row.InvoiceId,
+                ListedTopUpStatus(row.Status, row.RemainingCredits, row.ExpiresAtUtc, asOfUtc)))
+            .ToArray();
     }
 
     private async Task<AdminOptionalSection<AdminCustomerPurchaseSummary>> ReadPurchaseSummaryAsync(

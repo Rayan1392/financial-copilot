@@ -160,7 +160,19 @@ public sealed record AdminCustomerCreditView(
     DateTimeOffset? NextExpiryUtc,
     IReadOnlyCollection<AdminCreditPeriodView> ActivePeriods,
     string SourceSystem,
-    DateTimeOffset AsOfUtc);
+    DateTimeOffset AsOfUtc,
+    decimal ActiveTopUpCredits = 0m,
+    IReadOnlyCollection<AdminCustomerTopUpView>? TopUps = null);
+
+/// <summary>A purchased credit top-up of the account. <see cref="Status"/> is <c>Active</c>, <c>UsedUp</c>, <c>Expired</c> or another stored status such as <c>Forfeited</c>.</summary>
+public sealed record AdminCustomerTopUpView(
+    Guid Id,
+    decimal GrantedCredits,
+    decimal RemainingCredits,
+    DateTimeOffset PurchasedAtUtc,
+    DateTimeOffset ExpiresAtUtc,
+    string? InvoiceId,
+    string Status);
 
 public sealed record AdminCreditPeriodView(
     Guid Id,

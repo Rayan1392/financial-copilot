@@ -487,6 +487,7 @@ public sealed class TelegramGateway130Tests
     [InlineData("rd.n1:3:b", false)]
     // Feature 183: an askable question button runs a full answer; a topic button only lists questions.
     [InlineData("ask.q.v1:monthly-sales", true)]
+    [InlineData("sg1:AAAAAAAAAAAAAAAAAAAAAQ:AAAAAAAAAAAAAAAAAAAAAQ:0", true)]
     [InlineData("ask.t.v1:funds", false)]
     public async Task Callback_is_answered_before_the_primary_call_only_for_buttons_that_run_an_answer(string data, bool first)
     {

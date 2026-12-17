@@ -66,16 +66,90 @@ public static class TechnicalScreenIntentRules
         @"^\s*(?:rsi|ار اس ای|اراسای)\s*(?:(?:روزانه|هفتگی|daily|weekly)\s*)?" + Level + @"(?:\s*و\s*" + Level + @")?\s*[?؟.!]*\s*$",
         RegexOptions.CultureInvariant, RegexTimeout);
 
+    /// <summary>
+    /// BUG-167: «RSI اشباع فروش», «اشباع خرید هفتگی»: an oversold/overbought ask with no list word and no number is a screen
+    /// of the market too (it was read as the symbol «rsi»).
+    /// </summary>
+    private static readonly Regex BareOversold = new(
+        @"^\s*(?:(?:rsi|ار اس ای|اراسای)\s*)?(?:(?:روزانه|هفتگی|daily|weekly)\s*)?(?:در\s*)?(?:ناحیه\s*)?اشباع\s*(?:فروش|خرید)" +
+        @"(?:\s*(?:روزانه|هفتگی|daily|weekly))?\s*[?؟.!]*\s*$",
+        RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>
+    /// BUG-167: market conditions these rules never read («بعد رشد شارپ، اصلاح کرده», «حجم دو برابر», «سقف ۲۰ روزه»). A
+    /// question that holds one is not answered by the fixed rules, which would drop it silently and answer a narrower
+    /// question; the chat screener's expression parser reads it instead (or the reply names the unread part).
+    /// </summary>
+    private static readonly Regex UnreadMarketPattern = new(
+        @"(?<![\p{L}])(?:رشد|اصلاح|پولبک|pullback|ریزش|افت|ریخته|سقف|کف|حجم|volume|ارزش معاملات|ارزش معامله|تعداد معاملات|درصد|روز پیاپی|روز متوالی|" +
+        @"مثبت بسته|منفی بسته|گپ|صعود|بالا رفته|پایین امده|قیمت پایانی|اخرین قیمت)(?![\p{L}])",
+        RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex WindowPattern = new(@"(\d{1,2})\s*(?:روز|جلسه|هفته)(?!ه)", RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex PercentPattern = new(@"(\d{1,2}(?:\.\d+)?)\s*(?:درصد|%)", RegexOptions.CultureInvariant, RegexTimeout);
 
-    public static TechnicalScreenAsk? TryMatch(string? message)
+    /// <summary>The ask, or null when the message is not a technical screen or holds a condition the rules do not read.</summary>
+    public static TechnicalScreenAsk? TryMatch(string? message) =>
+        UnreadMarketWord(message) is null ? Read(message) : null;
+
+    /// <summary>
+    /// BUG-167: the ask the rules would read if the unread market condition were left out. Only for the reply that names
+    /// the unread part when the chat screener's expressions are off; never answer with it.
+    /// </summary>
+    public static TechnicalScreenAsk? TryMatchIgnoringUnread(string? message) => Read(message);
+
+    /// <summary>
+    /// BUG-167: the first market-condition word the rules do not read («رشد», «اصلاح», «حجم» …), after the fundamental
+    /// part (read by the scanner in a combined screen) is left out; null when there is none.
+    /// </summary>
+    public static string? UnreadMarketWord(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength)
+            return null;
+        var folded = Fold(message);
+        var fundamental = FundamentalPattern.IsMatch(folded);
+        var text = FundamentalPattern.Replace(folded, " ");
+        foreach (Match match in UnreadMarketPattern.Matches(text))
+        {
+            // «نزدیک میانگین ۵۰ (۳ درصد)»: the near-average rule reads the percent; «رشد فروش بالای ۵۰ درصد»: the scanner
+            // reads the percent of the fundamental part.
+            if (match.Value == "درصد" && (text.Contains("نزدیک") || fundamental))
+                continue;
+            return match.Value;
+        }
+
+        return null;
+    }
+
+    private static readonly HashSet<string> IndicatorOnlyWords = new(StringComparer.Ordinal)
+    {
+        "rsi", "macd", "mfi", "atr", "ار", "اس", "ای", "اراسای", "مکدی", "اشباع", "فروش", "خرید", "روزانه", "هفتگی",
+        "daily", "weekly", "در", "ناحیه", "و"
+    };
+
+    private static readonly string[] IndicatorWords = ["rsi", "macd", "mfi", "atr", "اراسای", "مکدی", "اشباع"];
+
+    /// <summary>
+    /// BUG-167 F5: a message made only of indicator words («rsi», «MACD», «RSI اشباع») names no symbol, so it is never read
+    /// as one («نماد «rsi» را پیدا نکردم»); the technical screen answers it, or explains what it can read.
+    /// </summary>
+    public static bool IsIndicatorOnly(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength)
+            return false;
+        var text = Fold(message);
+        var words = text.Split([' ', '?', '؟', '.', '!', '،', ','], StringSplitOptions.RemoveEmptyEntries);
+        return words.Length > 0 && words.All(IndicatorOnlyWords.Contains) &&
+            (words.Any(IndicatorWords.Contains) || text.Contains("ار اس ای", StringComparison.Ordinal));
+    }
+
+    private static TechnicalScreenAsk? Read(string? message)
     {
         if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength)
             return null;
         var text = Fold(message);
-        if (!ListWords.Any(text.Contains) && !BareRsi.IsMatch(text))
+        if (!ListWords.Any(text.Contains) && !BareRsi.IsMatch(text) && !BareOversold.IsMatch(text))
             return null;
 
         var timeframes = Timeframes(text);

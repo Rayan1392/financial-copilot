@@ -15,9 +15,10 @@ const evidenceDir = path.resolve(
   frontendRoot,
   "../../specs/156-symbol-snapshot-default-card/evidence/browser",
 );
-const enrichEvidenceDir = path.resolve(
+// Change «card-v2»: the fixtures now carry the equilibrium line and the «ارزش‌گذاری» section; new pictures go here.
+const cardV2EvidenceDir = path.resolve(
   frontendRoot,
-  "../../specs/156-symbol-snapshot-default-card/changes/symbol-card-enrich/evidence",
+  "../../specs/156-symbol-snapshot-default-card/changes/card-v2/evidence",
 );
 const fixtureDir = "src/components/app/__tests__";
 const executablePath = [
@@ -32,7 +33,7 @@ const executablePath = [
 if (!executablePath) throw new Error("A local Chrome or Chromium executable is required.");
 
 await mkdir(evidenceDir, { recursive: true });
-await mkdir(enrichEvidenceDir, { recursive: true });
+await mkdir(cardV2EvidenceDir, { recursive: true });
 const server = await createServer({
   configFile: false,
   root: frontendRoot,
@@ -107,8 +108,11 @@ try {
       const technical = fixture === "technical" || fixture === "picture";
       assert.equal(
         await page.locator("[data-testid='symbol-snapshot-card'] h3").count(),
-        technical ? 4 : 3,
+        // Change «card-v2»: every fixture has the valuation section.
+        technical ? 5 : 4,
       );
+      // Without a price the price section shows its notice only, so the range under it is hidden too.
+      assert.equal(await page.getByTestId("symbol-snapshot-equilibrium").count(), fixture === "partial" ? 0 : 1);
       if (technical) {
         const gauges = await page
           .getByTestId("snapshot-gauge-label")
@@ -126,14 +130,9 @@ try {
         `خلاصهٔ نماد ${fixture === "bank" ? "وبملت" : "اخابر"}`,
       );
 
-      if (technical) {
+      if (technical || fixture === "full") {
         await page.screenshot({
-          path: path.join(enrichEvidenceDir, `${fixture}-${width}-${theme}.png`),
-          fullPage: true,
-        });
-      } else if (width === 1280 || width === 360) {
-        await page.screenshot({
-          path: path.join(evidenceDir, `${fixture}-${width}.png`),
+          path: path.join(cardV2EvidenceDir, `${fixture}-${width}-${theme}.png`),
           fullPage: true,
         });
       }

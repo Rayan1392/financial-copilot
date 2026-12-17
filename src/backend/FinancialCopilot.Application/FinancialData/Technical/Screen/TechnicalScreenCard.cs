@@ -22,7 +22,8 @@ public sealed record TechnicalScreenCard(
     int Total,
     int Ineligible,
     string Disclaimer,
-    IReadOnlyList<string>? FundamentalConditions = null)
+    IReadOnlyList<string>? FundamentalConditions = null,
+    string? EmptyHint = null)
 {
     [JsonIgnore]
     public bool IsCombined => FundamentalConditions is { Count: > 0 } && Conditions.Count > 0;
@@ -48,7 +49,7 @@ public sealed record TechnicalScreenCard(
         };
         return new TechnicalScreenCard(
             title, result.AsOf ?? default, watchlist ? "Watchlist" : "Market", result.Conditions, result.Rows, result.Total,
-            result.Ineligible, result.Disclaimer, combined ? fundamentalConditions : null);
+            result.Ineligible, result.Disclaimer, combined ? fundamentalConditions : null, result.EmptyHint);
     }
 }
 
@@ -73,6 +74,8 @@ public static class TechnicalScreenTextComposer
         if (card.Total == 0)
         {
             text.AppendLine().AppendLine("هیچ نمادی همهٔ شرط‌ها را ندارد.");
+            if (card.EmptyHint is { } hint)
+                text.AppendLine(hint);
         }
         else
         {

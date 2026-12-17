@@ -113,6 +113,15 @@ export function symbolSnapshotImageFileName(
   return `نماد-${safeFileSymbol(symbol)}${date}.png`;
 }
 
+/** Change «card-v2»: «مقایسه-فولاد-فملی-۱۴۰۵-۰۹-۲۵.png». */
+export function symbolComparisonImageFileName(
+  symbols: string[],
+  tradingDateJalali?: string | null,
+): string {
+  const date = tradingDateJalali ? `-${tradingDateJalali.replaceAll("/", "-")}` : "";
+  return `مقایسه-${symbols.map(safeFileSymbol).join("-")}${date}.png`;
+}
+
 /** Feature 205 Slice C: «بورس‌کالا-فولاد-آذر-۱۴۰۵.png». */
 export function imeSalesPreviewImageFileName(symbol: string, monthLabelFa: string): string {
   return `بورس‌کالا-${safeFileSymbol(symbol)}-${monthLabelFa.replaceAll(" ", "-")}.png`;

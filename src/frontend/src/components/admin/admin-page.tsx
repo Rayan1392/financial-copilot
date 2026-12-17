@@ -47,6 +47,7 @@ import {
 } from "@/components/admin/admin-sidebar";
 import { sidebarItemClass } from "@/components/admin/admin-sidebar-styles";
 import { AdminCustomerChatHistory } from "@/components/admin/admin-customer-chat-history";
+import { CustomerTopUpRows } from "@/components/admin/customer-credit-top-ups";
 import { AdminMessageComposer, AdminMessageQueue } from "@/components/admin/admin-in-app-messages";
 import { Loading, Message, Panel } from "@/components/admin/admin-ui";
 import { showError } from "@/components/admin/admin-errors";
@@ -1615,6 +1616,7 @@ function Customer360Dialog({
   const creditHistoryPagination = useAdminPagination(creditHistoryRows);
   const purchaseHistoryPagination = useAdminPagination(purchaseHistoryRows);
   const creditPeriodsPagination = useAdminPagination(customer?.credits.data?.activePeriods ?? []);
+  const creditTopUpsPagination = useAdminPagination(customer?.credits.data?.topUps ?? []);
   const providerLinksPagination = useAdminPagination(customer?.linkedProviders ?? []);
   const canManage = hasPermission(user, adminPermissions.usersManage);
   const canManageRoles = hasPermission(user, adminPermissions.rolesManage);
@@ -2021,6 +2023,10 @@ function Customer360Dialog({
                               "مانده دوره‌های اشتراک",
                               data.activeSubscriptionCredits.toLocaleString("fa-IR"),
                             ],
+                            [
+                              "مانده شارژ خریداری‌شده",
+                              (data.activeTopUpCredits ?? 0).toLocaleString("fa-IR"),
+                            ],
                             ["نزدیک‌ترین انقضا", dateLabel(data.nextExpiryUtc)],
                           ]}
                         />
@@ -2037,6 +2043,16 @@ function Customer360Dialog({
                           <AdminPagination
                             {...creditPeriodsPagination}
                             onPageChange={creditPeriodsPagination.setPageIndex}
+                          />
+                        )}
+                        <CustomerTopUpRows
+                          topUps={creditTopUpsPagination.pageItems}
+                          dateLabel={dateLabel}
+                        />
+                        {(data.topUps?.length ?? 0) > 0 && (
+                          <AdminPagination
+                            {...creditTopUpsPagination}
+                            onPageChange={creditTopUpsPagination.setPageIndex}
                           />
                         )}
                         <p className="text-xs text-muted-foreground">منبع: {data.sourceSystem}</p>

@@ -95,6 +95,29 @@ describe("answer pictures cost one credit per tap (owner 2026-12-16)", () => {
     expect(new Set(keys).size).toBe(2);
   });
 
+  it("sends the answer's message id and shows the per-symbol price of a comparison picture (change «card-v2»)", async () => {
+    stubClipboard();
+    const messageId = "6f9a3c1e-2b7d-4c55-9a10-3e2f1d4b5a66";
+    render(
+      <AnswerActions
+        text="مقایسهٔ فولاد و فملی و شستا"
+        image={image}
+        pictureKey={`answer:${messageId}`}
+        pictureMessageId={messageId}
+        pictureCredits={3}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "کپی تصویر" })).toHaveAttribute(
+      "title",
+      "هر بار ساخت تصویر ۳ اعتبار مصرف می‌کند",
+    );
+    await click("کپی تصویر");
+    await waitFor(() => expect(charge).toHaveBeenCalledTimes(1));
+    const [call] = charge.mock.calls[0] as unknown as [{ data: { messageId?: string } }];
+    expect(call.data.messageId).toBe(messageId);
+  });
+
   it("does not copy the picture when the credit is not enough", async () => {
     const write = stubClipboard();
     charge.mockResolvedValueOnce({ ok: false, insufficientCredit: true });

@@ -3,7 +3,7 @@ import { Check, Copy, Image as ImageIcon, RefreshCw, Share2 } from "lucide-react
 import { canCopyImage, canShareFile, canSharePngFiles } from "@/lib/chat/answer-image";
 import { answerPlainText, answerTextWithSource } from "@/lib/chat/answer-text";
 import {
-  PICTURE_CREDIT_HINT,
+  pictureCreditHint,
   PICTURE_NO_CREDIT_FA,
   PictureChargeError,
   paidPicture,
@@ -30,7 +30,7 @@ const IMAGE_COPY_LABEL: Record<ImageCopyState, string> = {
 };
 
 /** Owner 2026-12-16: the picture actions say their price. */
-const PICTURE_PRICE_TITLE = `هر بار ساخت تصویر ${PICTURE_CREDIT_HINT} مصرف می‌کند`;
+const picturePriceTitle = (credits?: number) => `هر بار ساخت تصویر ${pictureCreditHint(credits)} مصرف می‌کند`;
 
 /**
  * The picture action of an answer that offers several pictures: the button opens the list of formats, and choosing one
@@ -128,6 +128,8 @@ export function AnswerActions({
   image,
   imageFormats,
   pictureKey,
+  pictureMessageId,
+  pictureCredits,
 }: {
   /** The answer's markdown; copied and shared as plain text. */
   text: string;
@@ -146,7 +148,12 @@ export function AnswerActions({
    * the billing record; each tap is charged.
    */
   pictureKey?: string;
+  /** Change «card-v2»: the stored answer, so the server can price a comparison card's picture per symbol. */
+  pictureMessageId?: string;
+  /** Change «card-v2»: the price the hint shows (one per compared symbol); the server decides the charge. */
+  pictureCredits?: number;
 }) {
+  const pictureTitle = picturePriceTitle(pictureCredits);
   // The key of a share the browser refused for taking too long: the second tap sends the same, already paid picture.
   const pendingShareKey = useRef<string | null>(null);
   const [copyState, setCopyState] = useState<CopyState>("idle");
@@ -206,9 +213,9 @@ export function AnswerActions({
       ? `${format.id}:${format.source.variant ?? ""}`
       : (picture?.variant ?? "");
     const key = tapKey ?? pictureTapKey(`${pictureKey ?? "answer"}:${variant}`);
-    if (!format) return paidPicture(key, getBlob());
+    if (!format) return paidPicture(key, getBlob(), undefined, pictureMessageId);
     setFormatId(format.id);
-    return paidPicture(key, getBlob(variant));
+    return paidPicture(key, getBlob(variant), undefined, pictureMessageId);
   }
 
   function copyImage(format?: AnswerImageFormat) {
@@ -323,7 +330,7 @@ export function AnswerActions({
           onClick={() => copyImage()}
           disabled={imageCopyState === "working"}
           className={buttonClass}
-          title={PICTURE_PRICE_TITLE}
+          title={pictureTitle}
           {...warmUpHandlers}
         >
           {imageCopyState === "copied" ? (
@@ -346,7 +353,7 @@ export function AnswerActions({
           type="button"
           onClick={() => share()}
           className={buttonClass}
-          title={sharesImage ? PICTURE_PRICE_TITLE : undefined}
+          title={sharesImage ? pictureTitle : undefined}
           {...(sharesImage ? warmUpHandlers : {})}
         >
           <Share2 className="size-3.5" aria-hidden="true" />

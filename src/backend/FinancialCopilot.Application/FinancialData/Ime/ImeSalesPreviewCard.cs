@@ -5,7 +5,7 @@ using FinancialCopilot.Domain.Financial.Ime;
 
 namespace FinancialCopilot.Application.FinancialData.Ime;
 
-/// <summary>One month of the card's history: IME value (spot + export) and Codal sales, thousand rial.</summary>
+/// <summary>One month of the card's history: IME value (spot + export + forward) and Codal sales, thousand rial.</summary>
 public sealed record ImeSalesPreviewHistoryPoint(int YearMonth, string MonthLabelFa, decimal ImeValue, decimal? CodalSales, decimal? SharePercent);
 
 /// <summary>
@@ -42,10 +42,11 @@ public sealed record ImeSalesPreviewCard(
     string DisclaimerFa,
     string? CoverageLineFa)
 {
-    public decimal SalesValue => SpotValue + ExportValue;
+    /// <summary>BUG-168: every market and contract type, سلف included (as <see cref="ImeSalesPreviewRow.SalesValue"/>).</summary>
+    public decimal SalesValue => SpotValue + ExportValue + ForwardValue;
 
     /// <summary>A card that shows an IME sale; anything else is a one-sentence, free reply.</summary>
-    public bool HasRows() => SpotValue + ExportValue + ForwardValue > 0m;
+    public bool HasRows() => SalesValue > 0m;
 }
 
 /// <summary>
@@ -100,11 +101,11 @@ public sealed class GetImeSalesPreviewCardUseCase(
         var month = yearMonth is { } named && ImeShamsiDate.IsValidYearMonth(named) && named <= current ? named : current;
         var detail = await query.GetAsync(id, month, cancellationToken);
         // Early in a month the company may not have sold yet: the latest month with a sale answers instead.
-        if (yearMonth is null && detail is { Row: var row } && row.SpotValue + row.ExportValue + row.ForwardValue == 0m)
+        if (yearMonth is null && detail is { Row: var row } && row.SalesValue == 0m)
         {
             var previous = ImeShamsiDate.PreviousMonth(month);
             var earlier = await query.GetAsync(id, previous, cancellationToken);
-            if (earlier is { Row: var earlierRow } && earlierRow.SpotValue + earlierRow.ExportValue + earlierRow.ForwardValue > 0m)
+            if (earlier is { Row: var earlierRow } && earlierRow.SalesValue > 0m)
                 detail = earlier;
         }
 
@@ -125,7 +126,7 @@ public sealed class GetImeSalesPreviewCardUseCase(
 
         var detail = await query.GetAsync(id, target, cancellationToken);
         // AC-8: only while the month has IME trades and no Codal report yet.
-        if (detail is null || detail.Row.SpotValue + detail.Row.ExportValue <= 0m || detail.Row.CodalSales is not null) return null;
+        if (detail is null || detail.Row.SalesValue <= 0m || detail.Row.CodalSales is not null) return null;
         return ImeSalesPreviewCardBuilder.Row(ImeSalesPreviewCardBuilder.Build(detail, symbol));
     }
 }
@@ -135,16 +136,19 @@ public static class ImeSalesPreviewCardBuilder
 {
     /// <summary>FR-11, adjusted after Slice A2: export trades on the exchange are counted too.</summary>
     public const string DisclaimerFa =
-        "فقط فروش داخلی و صادراتی از طریق بورس کالا؛ فروش مستقیم و خارج از بورس در این عدد نیست. تخمین است، نه گزارش رسمی.";
+        "فقط فروش از طریق بورس کالا (نقدی، نسیه، سلف و صادراتی)؛ سلف در ماهِ معامله شمرده می‌شود و فروش مستقیم و خارج از بورس در این عدد نیست. تخمین است، نه گزارش رسمی.";
 
     public static ImeSalesPreviewCard Build(ImeSalesPreviewDetail detail, string requestedSymbol, int historyMonths = 6)
     {
         var row = detail.Row;
         var preview = row.Preview;
         var month = detail.Month;
-        var spot = detail.History.FirstOrDefault(item => item.YearMonth == month.YearMonth && item.Group == ImeSalesGroup.Spot);
+        // Quantity and average price come from the company's main domestic channel this month: spot, or سلف when that is
+        // larger (BUG-168: فولاد sells only by سلف).
+        var mainGroup = row.ForwardValue > row.SpotValue ? ImeSalesGroup.Forward : ImeSalesGroup.Spot;
+        var spot = detail.History.FirstOrDefault(item => item.YearMonth == month.YearMonth && item.Group == mainGroup);
         var previousMonth = ImeShamsiDate.PreviousMonth(month.YearMonth);
-        var previousSpot = detail.History.FirstOrDefault(item => item.YearMonth == previousMonth && item.Group == ImeSalesGroup.Spot);
+        var previousSpot = detail.History.FirstOrDefault(item => item.YearMonth == previousMonth && item.Group == mainGroup);
         // The average price is compared only in the same unit.
         var previousPrice = previousSpot is not null && string.Equals(previousSpot.Unit, spot?.Unit, StringComparison.Ordinal)
             ? previousSpot.AveragePriceThousandRial
@@ -152,7 +156,7 @@ public static class ImeSalesPreviewCardBuilder
         var coverage = preview.MedianShare is { } median ? Math.Round(median * 100m, 1, MidpointRounding.AwayFromZero) : (decimal?)null;
 
         var history = detail.History
-            .Where(item => item.Group is ImeSalesGroup.Spot or ImeSalesGroup.Export && item.YearMonth < month.YearMonth)
+            .Where(item => item.Group is ImeSalesGroup.Spot or ImeSalesGroup.Export or ImeSalesGroup.Forward && item.YearMonth < month.YearMonth)
             .GroupBy(item => item.YearMonth)
             .OrderByDescending(group => group.Key)
             .Take(historyMonths)
@@ -236,13 +240,14 @@ public static class ImeSalesPreviewTextComposer
         text.Append("فروش ").Append(card.Symbol).Append(" در بورس کالا — ").Append(card.MonthLabelFa);
         text.Append(card.MonthClosed ? "\n" : $" (تا امروز، {ImeFa.Integer(card.ElapsedTradingDays)} روز معاملاتی)\n");
 
-        text.Append("\n• فروش داخلی: ").Append(ImeFa.BillionToman(card.SpotValue)).Append(" میلیارد تومان");
+        text.Append("\n• فروش در بورس کالا: ").Append(ImeFa.BillionToman(card.SalesValue)).Append(" میلیارد تومان");
         if (card.SpotQuantity > 0m && card.Unit is { } unit)
             text.Append(" (").Append(ProductionSalesTrendTextComposer.Quantity(card.SpotQuantity)).Append(' ').Append(unit).Append(')');
-        if (card.ExportValue > 0m)
-            text.Append("\n• صادراتی: ").Append(ImeFa.BillionToman(card.ExportValue)).Append(" میلیارد تومان");
-        if (card.ForwardValue > 0m)
-            text.Append("\n• سلف (در برآورد نیست): ").Append(ImeFa.BillionToman(card.ForwardValue)).Append(" میلیارد تومان");
+        var parts = new List<string>(3);
+        if (card.SpotValue > 0m) parts.Add("نقدی و نسیه " + ImeFa.BillionToman(card.SpotValue));
+        if (card.ForwardValue > 0m) parts.Add("سلف " + ImeFa.BillionToman(card.ForwardValue));
+        if (card.ExportValue > 0m) parts.Add("صادراتی " + ImeFa.BillionToman(card.ExportValue));
+        if (parts.Count > 1) text.Append("\n  ").Append(string.Join(" · ", parts));
 
         AppendComparison(text, card.VersusPreviousMonth, card.PreviousMonthLabelFa);
         AppendComparison(text, card.VersusSameMonthLastYear, card.SameMonthLastYearLabelFa);

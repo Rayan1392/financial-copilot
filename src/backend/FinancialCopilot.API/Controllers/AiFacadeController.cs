@@ -198,7 +198,8 @@ public sealed class AiFacadeController(
     }
 
     /// <summary>
-    /// Owner 2026-12-16: charges one credit before the web makes an answer picture (copy, share or chart download). The
+    /// Owner 2026-12-16: charges one credit before the web makes an answer picture (copy, share or chart download); a
+    /// comparison card's picture costs one per symbol (change «card-v2», read from the stored answer). The
     /// web sends one key per tap, so a retry of the tap is charged once; a short balance returns the insufficient-credit
     /// problem (402).
     /// </summary>
@@ -216,13 +217,14 @@ public sealed class AiFacadeController(
         if (answerPictures is null)
             return NotFound();
         var actor = actorContext.Actor;
-        await answerPictures.ChargeAsync(
+        var credits = await answerPictures.ChargeAsync(
             new FinancialCopilot.Application.AI.Orchestration.AnswerPictures.AnswerPictureCaller(
                 actor.TenantId, actor.ActorId, actor.UserId, actor.ApiClientId, HttpContext.TraceIdentifier),
             httpRequest.PictureKey,
+            httpRequest.MessageId,
             cancellationToken);
         return Ok(new AnswerPictureChargeHttpResponse(
-            FinancialCopilot.Application.AI.Orchestration.AnswerPictures.AnswerPictureBillingPolicy.CreditsPerPicture));
+            FinancialCopilot.Application.AI.Orchestration.AnswerPictures.AnswerPictureBillingPolicy.CreditsPerPicture, credits));
     }
 
     /// <summary>

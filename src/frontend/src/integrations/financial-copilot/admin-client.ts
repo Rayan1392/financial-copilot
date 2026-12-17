@@ -267,6 +267,20 @@ export type AdminCustomerCredits = {
   }[];
   sourceSystem: string;
   asOfUtc: string;
+  /** Remaining credits of active, unexpired purchased top-ups (part of spendable credits). */
+  activeTopUpCredits?: number;
+  /** Purchased top-ups, newest first (at most 50). */
+  topUps?: AdminCustomerTopUp[] | null;
+};
+export type AdminCustomerTopUp = {
+  id: string;
+  grantedCredits: number;
+  remainingCredits: number;
+  purchasedAtUtc: string;
+  expiresAtUtc: string;
+  invoiceId: string | null;
+  /** Active, UsedUp, Expired, or another stored status such as Forfeited. */
+  status: string;
 };
 export type AdminPurchaseHistoryItem = {
   checkoutIntentId: string;

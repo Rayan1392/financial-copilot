@@ -25,6 +25,8 @@ export interface TechnicalScreenCard {
   disclaimer: string;
   /** A combined screen: the fundamental conditions the general scanner applied first (empty otherwise). */
   fundamentalConditions: string[];
+  /** BUG-167: an empty market-wide RSI-below list names the lowest RSI of the day (null otherwise). */
+  emptyHint?: string | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -70,5 +72,6 @@ export function parseTechnicalScreenCard(value: unknown): TechnicalScreenCard | 
     ineligible: typeof value.ineligible === "number" ? value.ineligible : 0,
     disclaimer: value.disclaimer,
     fundamentalConditions: strings(value.fundamentalConditions),
+    emptyHint: isString(value.emptyHint) && value.emptyHint.trim() !== "" ? value.emptyHint : null,
   };
 }

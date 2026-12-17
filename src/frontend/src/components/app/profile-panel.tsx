@@ -22,6 +22,12 @@ import {
 } from "@/integrations/financial-copilot/auth";
 import { MISSING_PROFILE_VALUE, profileDisplayName } from "@/lib/profile-display-name";
 import { ProfileEditor } from "./profile-editor";
+import {
+  EMAIL_DELIVERY_UNAVAILABLE_TEXT,
+  EMAIL_INVALID_TEXT,
+  EMAIL_LINK_SENT_TEXT,
+  emailRequestFailureText,
+} from "@/lib/email-request-messages";
 import { useTelegramMiniAppEnabled } from "@/lib/telegram-mini-app/telegram-mini-app";
 
 const ACCOUNT_STATE_LABELS: Record<AccountAuthState, string> = {
@@ -328,11 +334,8 @@ function EmailEnrollmentCard() {
     setNotice(null);
     try {
       await requestEmailEnrollment(email.trim());
-      // Generic on purpose: the response never reveals whether the address is already registered.
-      setNotice({
-        tone: "success",
-        text: "در صورت امکان استفاده از این نشانی، پیام تأیید ارسال شد. پوشه‌های ناخواسته را نیز بررسی کنید.",
-      });
+      // 202 now means the message was handed to the mail server; every "nothing sent" outcome is an error.
+      setNotice({ tone: "success", text: EMAIL_LINK_SENT_TEXT });
     } catch (error) {
       setNotice({ tone: "error", ...enrollmentFailure(error) });
     } finally {
@@ -527,11 +530,13 @@ function StatusMessage({ notice }: { notice: Notice | null }) {
 }
 
 function enrollmentFailure(error: unknown): { text: string; signIn?: boolean } {
+  const known = emailRequestFailureText(error);
+  if (known) return { text: known };
   switch (statusOf(error)) {
     case 503:
-      return { text: "ارسال ایمیل در حال حاضر در دسترس نیست." };
+      return { text: EMAIL_DELIVERY_UNAVAILABLE_TEXT };
     case 400:
-      return { text: "نشانی ایمیل معتبر نیست." };
+      return { text: EMAIL_INVALID_TEXT };
     case 401:
       return { text: SESSION_EXPIRED_TEXT, signIn: true };
     default:

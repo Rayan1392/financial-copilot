@@ -29,27 +29,19 @@ const full: SymbolSnapshotResult = {
     status: "Available",
     periodLabelFa: "فصل دوم 1405",
     isAudited: false,
+    // Change «card-v2»: amounts in billion toman, EPS in rials.
     rows: [
-      { labelFa: "فروش", unitLabelFa: "میلیون ریال", value: 987654321, yearOverYearPercent: 120.4 },
-      {
-        labelFa: "سود (زیان) ناخالص",
-        unitLabelFa: "میلیون ریال",
-        value: 123456789,
-        yearOverYearPercent: -12.75,
-      },
-      {
-        labelFa: "سود (زیان) خالص",
-        unitLabelFa: "میلیون ریال",
-        value: -98765432,
-        yearOverYearPercent: null,
-      },
-      {
-        labelFa: "سود هر سهم پس از کسر مالیات",
-        unitLabelFa: "ریال",
-        value: 1234,
-        yearOverYearPercent: 8,
-      },
+      { labelFa: "فروش", unitLabelFa: "میلیارد تومان", value: 98765, yearOverYearPercent: 120.4 },
+      { labelFa: "سود (زیان) ناخالص", unitLabelFa: "میلیارد تومان", value: 12346, yearOverYearPercent: -12.75 },
+      { labelFa: "سود (زیان) خالص", unitLabelFa: "میلیارد تومان", value: -9877, yearOverYearPercent: null },
+      { labelFa: "سود هر سهم پس از کسر مالیات", unitLabelFa: "ریال", value: 1234, yearOverYearPercent: 8 },
     ],
+  },
+  valuation: {
+    status: "Available",
+    pe: { current: "7.84", distanceToAveragePercent: "-12.4" },
+    ps: { current: "1.9", distanceToAveragePercent: "3.0" },
+    equilibrium: { lower: "3200", midpoint: "3550", upper: "3900", position: "UpperHalf" },
   },
 };
 
@@ -94,14 +86,14 @@ const fixtures: Record<string, SymbolSnapshotResult> = {
       rows: [
         {
           labelFa: "خالص درآمد تسهیلات و سپرده‌گذاری",
-          unitLabelFa: "میلیون ریال",
-          value: 123456789012,
+          unitLabelFa: "میلیارد تومان",
+          value: 12345679,
           yearOverYearPercent: 45.2,
         },
         {
           labelFa: "خالص درآمد کارمزد",
-          unitLabelFa: "میلیون ریال",
-          value: 9876543210,
+          unitLabelFa: "میلیارد تومان",
+          value: 987654,
           yearOverYearPercent: -3.4,
         },
       ],

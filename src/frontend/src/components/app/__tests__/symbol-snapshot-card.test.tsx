@@ -68,6 +68,40 @@ describe("SymbolSnapshotCard", () => {
     expect(line).toHaveTextContent("ارزش بازار: ۸٬۹۷۰ میلیارد تومان");
   });
 
+  it("shows the equilibrium range under the price and a valuation section with P/E then P/S (change «card-v2»)", () => {
+    render(
+      <SymbolSnapshotCard
+        data={{
+          ...snapshot,
+          valuation: {
+            status: "Available",
+            pe: { current: "5.9", distanceToAveragePercent: "-18.0" },
+            ps: { current: "1.25" },
+            equilibrium: { lower: "3200", midpoint: "3550", upper: "3900", position: "LowerHalf" },
+          },
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId("symbol-snapshot-equilibrium")).toHaveTextContent(
+      "قیمت تعادلی: ۳٬۲۰۰ تا ۳٬۹۰۰ ریال (میانه ۳٬۵۵۰) — در نیمهٔ پایین بازه",
+    );
+    const valuation = screen.getByTestId("symbol-snapshot-valuation");
+    expect(within(valuation).getByTestId("symbol-snapshot-pe")).toHaveTextContent("P/E۵٫۹۱۸٪ زیر میانگین");
+    expect(within(valuation).getByTestId("symbol-snapshot-ps")).toHaveTextContent("P/S۱٫۲۵");
+    const ids = Array.from(card().querySelectorAll("[data-testid]")).map((node) => node.getAttribute("data-testid"));
+    expect(ids.indexOf("symbol-snapshot-equilibrium")).toBeLessThan(ids.indexOf("symbol-snapshot-valuation"));
+    expect(ids.indexOf("symbol-snapshot-pe")).toBeLessThan(ids.indexOf("symbol-snapshot-ps"));
+    expect(within(card()).getByRole("heading", { name: "ارزش‌گذاری" })).toBeInTheDocument();
+  });
+
+  it("has no valuation lines on an answer stored before them or when the read failed", () => {
+    render(<SymbolSnapshotCard data={{ ...snapshot, valuation: { status: "Unavailable" } }} />);
+
+    expect(screen.queryByTestId("symbol-snapshot-equilibrium")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("symbol-snapshot-valuation")).not.toBeInTheDocument();
+  });
+
   it("has no market value line without a value", () => {
     render(<SymbolSnapshotCard data={snapshot} />);
 

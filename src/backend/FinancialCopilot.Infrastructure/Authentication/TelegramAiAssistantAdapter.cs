@@ -53,7 +53,9 @@ public sealed class TelegramAiAssistantAdapter(
     FinancialCopilot.Application.Authentication.TelegramMiniApp.TelegramMiniAppPolicy? telegramMiniApp = null,
     // Feature 202: the messenger this instance answers. Bale's instance keeps its own links, conversations and
     // replay keys, and turns the Telegram MarkdownV2 replies into Bale's Markdown.
-    FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform platform = FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram) : ITelegramAiAssistantAdapter
+    FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform platform = FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram,
+    // Change «messenger-suggestion-buttons»: suggestion buttons and number replies read the stored answer's suggestions.
+    IMessageRepository? messageRepository = null) : ITelegramAiAssistantAdapter
 {
     private readonly string platformValue = FinancialCopilot.Domain.Identity.Telegram.MessengerPlatforms.ToStorage(platform);
     private readonly string platformKey = FinancialCopilot.Domain.Identity.Telegram.MessengerPlatforms.Key(platform);
@@ -63,6 +65,9 @@ public sealed class TelegramAiAssistantAdapter(
 
     private const int TelegramMessageLimit = 3900;
     private static readonly ActivitySource DisclosurePaginationActivitySource = new("FinancialCopilot.Disclosures.Telegram", "1.0");
+    private static readonly ActivitySource SuggestionActivitySource = new("FinancialCopilot.Telegram.Suggestions", "1.0");
+    private const int TelegramPhotoCaptionLimit = 1024;
+    internal const string SuggestionUnavailableText = "این پیشنهاد دیگر در دسترس نیست؛ لطفاً پرسش را بنویسید.";
     private const int ProcessedUpdateRetentionDays = 7;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -168,6 +173,13 @@ public sealed class TelegramAiAssistantAdapter(
             return await HandleCommandAsync(text, update, actor, cancellationToken);
         }
 
+        // Change «messenger-suggestion-buttons» (OQ-603): «2» answers the 2nd suggestion of the latest answer.
+        if (MessengerSuggestions.TryParseNumberReply(text, out var number) &&
+            await FindNumberReplySuggestionAsync(number, update, actor, cancellationToken) is { } numbered)
+        {
+            return await AnswerQuestionAsync(numbered.Message, update, actor, cancellationToken, numbered);
+        }
+
         return await AnswerQuestionAsync(text, update, actor, cancellationToken);
     }
 
@@ -179,7 +191,8 @@ public sealed class TelegramAiAssistantAdapter(
         string text,
         TelegramAssistantUpdate update,
         CurrentActor actor,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SuggestedAction? suggestion = null)
     {
         var conversationId = await GetOrCreateConversationBindingAsync(update, actor, cancellationToken);
         var response = await aiQueryOrchestrationService.ExecuteAsync(
@@ -196,16 +209,18 @@ public sealed class TelegramAiAssistantAdapter(
                 ActorType: actor.ActorType,
                 AuthenticationMode: actor.AuthenticationMode,
                 OriginalUserMessage: text,
-                BillingOperationId: BuildBillingOperationId(update)),
+                BillingOperationId: BuildBillingOperationId(update),
+                SuggestedActionId: suggestion?.Id),
             cancellationToken);
 
         await TouchConversationBindingAsync(update, actor, response.ConversationId, cancellationToken);
+        var rendered = RenderResponse(response, update, actor, text);
         return new TelegramAssistantResult(
             TelegramAssistantResultStatus.Accepted,
             actor.ActorId,
             actor.TenantId,
             response.ConversationId,
-            RenderResponse(response, update, actor, text),
+            suggestion is null ? rendered : WithQuestionLine(rendered, text),
             update.CorrelationId,
             response,
             responseRenderer.Version);
@@ -1485,7 +1500,8 @@ public sealed class TelegramAiAssistantAdapter(
         if (hasNext)
             actions.Add(new TelegramAssistantAction("بعدی", $"{prefix}:{token}:{page + 1}"));
 
-        var first = messages[0] with { Actions = actions };
+        // Change «messenger-suggestion-buttons»: the paging buttons come first; buttons the part already has stay.
+        var first = messages[0] with { Actions = [.. actions, .. messages[0].Actions ?? []] };
         return [first, .. messages.Skip(1)];
     }
 
@@ -1549,6 +1565,11 @@ public sealed class TelegramAiAssistantAdapter(
         CancellationToken cancellationToken)
     {
         var data = update.CallbackData?.Trim();
+        if (SuggestionCallbacks.IsSuggestionAction(data))
+        {
+            return await HandleSuggestionCallbackAsync(data!, update, actor, cancellationToken);
+        }
+
         if (AskableQuestionCallbacks.TryParse(data, out var askableKind, out var askableId))
         {
             return await HandleAskableQuestionCallbackAsync(askableKind, askableId, update, actor, cancellationToken);
@@ -1748,6 +1769,114 @@ public sealed class TelegramAiAssistantAdapter(
             update.CorrelationId,
             response,
             responseRenderer.Version);
+    }
+
+    /// <summary>
+    /// Change «messenger-suggestion-buttons»: a suggestion button asks the suggestion's question exactly as if typed.
+    /// The question is read back from the stored answer of the actor's own conversation.
+    /// </summary>
+    private async Task<TelegramAssistantResult> HandleSuggestionCallbackAsync(
+        string data,
+        TelegramAssistantUpdate update,
+        CurrentActor actor,
+        CancellationToken cancellationToken)
+    {
+        using var activity = SuggestionActivitySource.StartActivity("SuggestionCallback");
+        activity?.SetTag("correlation_id", update.CorrelationId);
+        if (!SuggestionCallbacks.TryParse(data, out var conversationId, out var messageId, out var index))
+            return SuggestionUnavailable(update, actor, activity, "malformed");
+        if (await conversations.FindAsync(conversationId, actor.TenantId, actor.ActorId, cancellationToken) is null)
+            return SuggestionUnavailable(update, actor, activity, "conversation_not_found_or_foreign");
+        var message = messageRepository is null
+            ? null
+            : await messageRepository.FindAsync(conversationId, messageId, cancellationToken);
+        var presented = message is { Role: MessageRole.Assistant, AssistantPayload: { } payload }
+            ? MessengerSuggestions.Presented(payload.SuggestedActions, payload.SymbolSnapshotResult is not null, payload.SymbolComparisonCard is not null)
+            : [];
+        if (index >= presented.Count)
+            return SuggestionUnavailable(update, actor, activity, message is null ? "message_not_found" : "index_out_of_range");
+
+        activity?.SetTag("suggestion.callback.outcome", "selected");
+        return await AnswerQuestionAsync(presented[index].Message.Trim(), update, actor, cancellationToken, presented[index]);
+    }
+
+    private TelegramAssistantResult SuggestionUnavailable(
+        TelegramAssistantUpdate update,
+        CurrentActor actor,
+        Activity? activity,
+        string outcome)
+    {
+        activity?.SetTag("suggestion.callback.outcome", outcome);
+        logger.LogInformation("Telegram suggestion button {Outcome} for correlation {CorrelationId}.", outcome, update.CorrelationId);
+        return BuildResult(TelegramAssistantResultStatus.ValidationError, actor.ActorId, actor.TenantId, null,
+            update.CorrelationId, SuggestionUnavailableText);
+    }
+
+    /// <summary>
+    /// Change «messenger-suggestion-buttons» (OQ-603): the n-th suggestion of the latest answer in this chat's
+    /// conversation, when that answer is at most 24 hours old; otherwise null and the number is an ordinary question.
+    /// </summary>
+    private async Task<SuggestedAction?> FindNumberReplySuggestionAsync(
+        int number,
+        TelegramAssistantUpdate update,
+        CurrentActor actor,
+        CancellationToken cancellationToken)
+    {
+        if (messageRepository is null) return null;
+        var messageThreadKey = MessageThreadKey(update);
+        var conversationId = await authDbContext.TelegramConversationBindings
+            .Where(row => row.Platform == platformValue &&
+                          row.ActorId == actor.ActorId &&
+                          row.TenantId == actor.TenantId &&
+                          row.TelegramChatId == update.TelegramChatId &&
+                          row.MessageThreadKey == messageThreadKey &&
+                          row.RevokedAtUtc == null)
+            .Select(row => (Guid?)row.ConversationId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (conversationId is not { } id ||
+            await conversations.FindAsync(id, actor.TenantId, actor.ActorId, cancellationToken) is null)
+            return null;
+
+        var latest = (await messageRepository.ListByConversationAsync(id, cancellationToken))
+            .Where(message => message.Role == MessageRole.Assistant)
+            .OrderByDescending(message => message.CreatedAt)
+            .FirstOrDefault();
+        using var activity = SuggestionActivitySource.StartActivity("SuggestionNumberReply");
+        if (latest?.AssistantPayload is not { } payload ||
+            timeProvider.GetUtcNow() - latest.CreatedAt > MessengerSuggestions.NumberReplyWindow)
+        {
+            activity?.SetTag("suggestion.number.outcome", "no_recent_suggestions");
+            return null;
+        }
+
+        var presented = MessengerSuggestions.Presented(
+            payload.SuggestedActions, payload.SymbolSnapshotResult is not null, payload.SymbolComparisonCard is not null);
+        activity?.SetTag("suggestion.number.outcome", number <= presented.Count ? "selected" : "out_of_range");
+        return number <= presented.Count ? presented[number - 1] : null;
+    }
+
+    /// <summary>
+    /// Change «messenger-suggestion-buttons» (OQ-601): a pressed button leaves no user message in the chat, so the
+    /// answer begins with the question. A first part with no room for the line is preceded by one more part.
+    /// </summary>
+    private static IReadOnlyList<TelegramAssistantRenderedMessage> WithQuestionLine(
+        IReadOnlyList<TelegramAssistantRenderedMessage> messages,
+        string question)
+    {
+        var line = EscapeMarkdownV2(MessengerSuggestions.QuestionLine(question));
+        if (messages.Count == 0) return [new TelegramAssistantRenderedMessage(1, 1, line)];
+
+        var first = messages[0];
+        var limit = first.Media is null ? TelegramMessageLimit + 150 : TelegramPhotoCaptionLimit;
+        if (line.Length + 2 + first.Text.Length <= limit)
+            return [first with { Text = $"{line}\n\n{first.Text}" }, .. messages.Skip(1)];
+
+        var total = messages.Count + 1;
+        return
+        [
+            new TelegramAssistantRenderedMessage(1, total, line),
+            .. messages.Select(message => message with { PartNumber = message.PartNumber + 1, TotalParts = total })
+        ];
     }
 
     private async Task<Guid> GetOrCreateConversationBindingAsync(

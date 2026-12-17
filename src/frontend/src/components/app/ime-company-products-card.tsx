@@ -151,8 +151,9 @@ export function ImeCompanyProductsCard({
         />
         <Tile
           className="hidden sm:block"
-          label="صادراتی / سلف"
-          value={`${percent(view.exportSharePercent ?? 0)} / ${percent(view.forwardSharePercent ?? 0)}`}
+          label="سهم سلف"
+          value={percent(view.forwardSharePercent ?? 0)}
+          hint={`صادراتی ${percent(view.exportSharePercent ?? 0)}`}
         />
       </dl>
 

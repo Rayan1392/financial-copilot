@@ -11,7 +11,8 @@ import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
 const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const evidenceDir = path.resolve(frontendRoot, "../../specs/212-symbol-comparison-card/evidence");
+// Change «card-v2»: the fixture has the equilibrium and P/S rows; new pictures go to the change's folder.
+const evidenceDir = path.resolve(frontendRoot, "../../specs/212-symbol-comparison-card/changes/card-v2/evidence");
 const fixtureDir = "src/components/app/__tests__";
 const executablePath = [
   process.env.CHROME_PATH,
@@ -41,7 +42,7 @@ try {
   const { port } = server.httpServer.address();
   browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
   const runs = [2, 3].flatMap((columns) =>
-    ["light", "dark"].flatMap((theme) => [1000, 760, 360, 320].map((width) => ({ columns, theme, width }))),
+    ["light", "dark"].flatMap((theme) => [1000, 760, 560, 360, 320].map((width) => ({ columns, theme, width }))),
   );
   for (const { columns, theme, width } of runs) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 2 });
@@ -74,8 +75,14 @@ try {
     );
     assert.equal(headings.length, columns);
     assert.ok(Math.max(...headings) - Math.min(...headings) <= 2, `${width}px: the symbols are not in one row`);
+    // Change «card-v2»: the equilibrium row right under the price, the P/S row right under the P/E.
+    const rows = await card.locator(":scope > div[data-testid]").evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("data-testid")),
+    );
+    assert.equal(rows[rows.indexOf("comparison-price") + 1], "comparison-equilibrium", rows.join());
+    assert.equal(rows[rows.indexOf("comparison-pe") + 1], "comparison-ps", rows.join());
 
-    if (width === 1000 || width === 360)
+    if (width === 1000 || width === 560 || width === 360)
       await page.screenshot({ path: path.join(evidenceDir, `${columns}-${width}-${theme}.png`), fullPage: true });
     console.log(`ok - ${columns} columns at ${width}px (${theme})`);
     await context.close();

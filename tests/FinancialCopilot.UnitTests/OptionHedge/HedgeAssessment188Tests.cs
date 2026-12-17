@@ -65,7 +65,8 @@ public sealed class HedgeAssessment188Tests
         Assert.Equal(0.6m, assessment.StressReduction);
         Assert.Equal(HedgeVerdict.Effective, assessment.Verdict);
         Assert.Empty(assessment.Shortfalls);
-        Assert.Equal(HedgeCostLevel.High, assessment.CostLevel);
+        // Change «hedge-profiles-and-explainability» (OQ-619): 8% for 30 days ≈ 97% a year reads «بسیار بالا», same tier.
+        Assert.Equal(HedgeCostLevel.VeryHigh, assessment.CostLevel);
         Assert.Equal(1, HedgePresentation.TierOf(assessment));
     }
 

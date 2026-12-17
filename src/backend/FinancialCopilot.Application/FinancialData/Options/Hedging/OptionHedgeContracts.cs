@@ -89,8 +89,21 @@ public sealed class OptionHedgeEffectivenessOptions
     /// <summary>Change «hedge-cost-and-wording» D3 (OQ-541): effective floor ÷ today's price from which the price counts as locked.</summary>
     public decimal LockedFloorRatio { get; init; } = HedgeEffectivenessPolicy.DefaultLockedFloorRatio;
 
+    /// <summary>Change «hedge-profiles-and-explainability» OQ-619: annual cost above which the cost reads «بسیار بالا».</summary>
+    public decimal VeryHighAnnualCost { get; init; } = HedgeEffectivenessPolicy.DefaultVeryHighAnnualCost;
+
+    /// <summary>OQ-618: share of the maximum stress reduction the balanced profile keeps.</summary>
+    public decimal BalancedProtectionShare { get; init; } = HedgeEffectivenessPolicy.DefaultBalancedProtectionShare;
+
+    /// <summary>OQ-620: a later expiry is named with at least this many times the days …</summary>
+    public decimal LongerExpiryDaysFactor { get; init; } = HedgeEffectivenessPolicy.DefaultLongerExpiryDaysFactor;
+
+    /// <summary>… and at most this many times the cost if unchanged.</summary>
+    public decimal LongerExpiryCostFactor { get; init; } = HedgeEffectivenessPolicy.DefaultLongerExpiryCostFactor;
+
     public HedgeEffectivenessPolicy ToPolicy() => new(
-        MinimumCoverage, MinimumFloorRatio, MaximumAnnualCost, MinimumStressReduction, LimitedStressReduction, StressDrop, Drops, LockedFloorRatio);
+        MinimumCoverage, MinimumFloorRatio, MaximumAnnualCost, MinimumStressReduction, LimitedStressReduction, StressDrop, Drops, LockedFloorRatio,
+        VeryHighAnnualCost, BalancedProtectionShare, LongerExpiryDaysFactor, LongerExpiryCostFactor);
 
     public IReadOnlyList<string> Validate()
     {
@@ -315,7 +328,28 @@ public sealed record OptionHedgeInsight(
     IReadOnlyList<OptionHedgeExpiryInsight> Expiries,
     string? DisplayReason = null,
     int? MinimumDisplayDays = null,
-    OptionHedgeTargetsView? Targets = null);
+    OptionHedgeTargetsView? Targets = null,
+    OptionHedgeLongerExpiryView? LongerExpiry = null);
+
+/// <summary>
+/// Change «hedge-profiles-and-explainability» (OQ-620): a later expiry whose main plan gives many more days for about the
+/// same cost if unchanged as the shown one. A fact beside the shown expiry, never a rank. Null in older answers.
+/// </summary>
+public sealed record OptionHedgeLongerExpiryView(DateOnly Expiry, int DaysToExpiry, decimal CostIfUnchangedRial, decimal CostIfUnchangedRatio, decimal CashRial);
+
+/// <summary>
+/// Change «hedge-profiles-and-explainability» (OQ-618): one distinct plan of an expiry with every profile it stands for:
+/// <c>maximum_protection</c>, <c>balanced</c>, <c>cost_efficient</c> (in that order).
+/// </summary>
+public sealed record OptionHedgeProfileView(IReadOnlyList<string> Profiles, OptionHedgePlanView Plan);
+
+/// <summary>Profile codes of <see cref="OptionHedgeProfileView"/>.</summary>
+public static class OptionHedgeProfiles
+{
+    public const string MaximumProtection = "maximum_protection";
+    public const string Balanced = "balanced";
+    public const string CostEfficient = "cost_efficient";
+}
 
 /// <summary>
 /// Change «hedge-targets» (BUG-131): the user's budget and maximum-loss target as read, with the baseline the loss is
@@ -375,7 +409,9 @@ public sealed record OptionHedgePolicyView(
     decimal MinimumStressReduction,
     decimal LimitedStressReduction,
     decimal StressDrop,
-    decimal WideSpread);
+    decimal WideSpread,
+    decimal? VeryHighAnnualCost = null,
+    decimal? BalancedProtectionShare = null);
 
 /// <summary>
 /// One expiry: its verdict with reasons, the main plan (null when not effective), the strongest result, at most two
@@ -391,7 +427,8 @@ public sealed record OptionHedgeExpiryInsight(
     IReadOnlyList<OptionHedgePlanView> Alternatives,
     IReadOnlyList<OptionHedgePlanView> ParetoPoints,
     OptionHedgeEntryInsight? Entry,
-    OptionHedgeTargetView? Target = null);
+    OptionHedgeTargetView? Target = null,
+    IReadOnlyList<OptionHedgeProfileView>? Profiles = null);
 
 /// <summary>A failed gate with the figure that failed it. <see cref="Code"/>: <c>illiquid</c>, <c>far_strike</c>, <c>expensive</c>, <c>weak_effect</c>.</summary>
 public sealed record OptionHedgeShortfallView(string Code, decimal Value, decimal Threshold);
@@ -436,7 +473,10 @@ public sealed record OptionHedgePlanView(
     decimal? HistoricalVolatility = null,
     decimal? UpsideBreakevenRial = null,
     decimal? UpsideBreakevenRise = null,
-    bool? PriceLocked = null);
+    bool? PriceLocked = null,
+    decimal? ExerciseFloorRial = null,
+    decimal? TimeValueRial = null,
+    decimal? ImpliedVolatility = null);
 
 /// <summary>At expiry after a drop: P&amp;L in rial without and with the hedge, and the share of the loss removed.</summary>
 public sealed record OptionHedgeDropView(decimal Drop, decimal PriceRial, decimal UnhedgedProfitLossRial, decimal HedgedProfitLossRial, decimal Reduction);
@@ -472,6 +512,9 @@ public static class OptionHedgeInsightCodes
     /// <summary>Change «hedge-cost-and-wording» D1: <see cref="OptionHedgePlanView.CostLevel"/> codes.</summary>
     public const string CostReasonable = "reasonable";
     public const string CostHigh = "high";
+
+    /// <summary>Change «hedge-profiles-and-explainability» OQ-619.</summary>
+    public const string CostVeryHigh = "very_high";
 
     public const string Effective = "effective";
     public const string Limited = "limited";

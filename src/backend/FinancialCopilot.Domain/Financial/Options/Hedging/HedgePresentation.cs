@@ -48,7 +48,28 @@ public sealed record ExpiryPresentation(
     IReadOnlyList<HedgeShortfall> Shortfalls,
     IReadOnlyList<HedgeCandidate> Alternatives,
     IReadOnlyList<HedgeCandidate> ParetoPoints,
-    HedgeTargetResult? Target = null);
+    HedgeTargetResult? Target = null,
+    HedgeProfiles? Profiles = null);
+
+/// <summary>
+/// Change «hedge-profiles-and-explainability» (OQ-618): three objective-labelled plans of one expiry, chosen among its
+/// non-dominated candidates (cost if unchanged ↓, stress reduction ↑) that are not «مؤثر نیست». They may coincide.
+/// </summary>
+/// <param name="MaximumProtection">The largest stress reduction (ties: lower cost).</param>
+/// <param name="Balanced">The cheapest with at least the policy share of the maximum stress reduction.</param>
+/// <param name="CostEfficient">The cheapest effective one; the cheapest limited one when none is effective.</param>
+public sealed record HedgeProfiles(HedgeCandidate MaximumProtection, HedgeCandidate Balanced, HedgeCandidate CostEfficient)
+{
+    /// <summary>The distinct plans in the order maximum protection, balanced, cost-efficient.</summary>
+    public IReadOnlyList<HedgeCandidate> Distinct =>
+        new[] { MaximumProtection, Balanced, CostEfficient }.Distinct<HedgeCandidate>(ReferenceEqualityComparer.Instance).ToList();
+}
+
+/// <summary>
+/// Change «hedge-profiles-and-explainability» (OQ-620): a later expiry whose main plan gives at least the policy factor
+/// more days for at most the policy factor more cost if unchanged than the shown expiry's main plan. A fact, not a rank.
+/// </summary>
+public sealed record HedgeLongerExpiry(DateOnly Expiry, int DaysToExpiry, HedgeCandidate Plan);
 
 /// <summary>Change «hedge-targets» (BUG-131) D4: how the user's maximum-loss target fares at one expiry.</summary>
 public enum HedgeTargetStatus
@@ -100,7 +121,7 @@ public enum HedgeDisplayReason
 }
 
 /// <summary>The whole presentation: every expiry in date order and the default one (D4, OQ-429) with its reason.</summary>
-public sealed record HedgePresentationResult(IReadOnlyList<ExpiryPresentation> Expiries, DateOnly? DisplayExpiry)
+public sealed record HedgePresentationResult(IReadOnlyList<ExpiryPresentation> Expiries, DateOnly? DisplayExpiry, HedgeLongerExpiry? LongerExpiry = null)
 {
     public HedgeDisplayReason DisplayReason => HedgePresentation.DisplayReasonOf(Expiries, DisplayExpiry);
 }
@@ -137,8 +158,71 @@ public static class HedgePresentation
             .OrderBy(expiry => expiry.Expiry)
             .Select(expiry => PresentExpiry(plan.Request, expiry, costs, policy, market))
             .ToList();
-        return new HedgePresentationResult(expiries, DisplayExpiryOf(expiries));
+        var display = DisplayExpiryOf(expiries);
+        return new HedgePresentationResult(expiries, display, LongerExpiryOf(expiries, display, policy));
     }
+
+    /// <summary>
+    /// OQ-620: the nearest later expiry whose main plan has ≥ days factor × the shown expiry's days and a cost if unchanged
+    /// ≤ cost factor × the shown main plan's (a non-positive shown cost needs a non-positive later one). Null otherwise.
+    /// </summary>
+    public static HedgeLongerExpiry? LongerExpiryOf(IReadOnlyList<ExpiryPresentation> expiries, DateOnly? display, HedgeEffectivenessPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(expiries);
+        ArgumentNullException.ThrowIfNull(policy);
+        var shown = expiries.FirstOrDefault(expiry => expiry.Expiry == display);
+        if (shown?.MainPlan is not { } main || shown.DaysToExpiry < 1)
+        {
+            return null;
+        }
+
+        var cost = main.Assessment.CostIfUnchangedRial;
+        var later = expiries
+            .Where(expiry => expiry.Expiry > shown.Expiry && expiry.MainPlan is not null)
+            .OrderBy(expiry => expiry.Expiry)
+            .FirstOrDefault(expiry =>
+                expiry.DaysToExpiry >= shown.DaysToExpiry * policy.LongerExpiryDaysFactor &&
+                expiry.MainPlan!.Assessment.CostIfUnchangedRial <= (cost > 0 ? cost * policy.LongerExpiryCostFactor : cost));
+        return later is null ? null : new HedgeLongerExpiry(later.Expiry, later.DaysToExpiry, later.MainPlan!);
+    }
+
+    /// <summary>
+    /// OQ-618: the profiles of one expiry; null when no candidate is effective or limited. Dominance is on (cost if
+    /// unchanged, stress reduction); a dominated candidate is never a profile.
+    /// </summary>
+    public static HedgeProfiles? ProfilesOf(IReadOnlyList<HedgeCandidate> candidates, HedgeEffectivenessPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        ArgumentNullException.ThrowIfNull(policy);
+        var useful = candidates.Where(candidate => candidate.Assessment.Verdict != HedgeVerdict.NotEffective).ToList();
+        var front = useful
+            .Where(candidate => !useful.Any(other => !ReferenceEquals(other, candidate) && Dominates(other.Assessment, candidate.Assessment)))
+            .OrderBy(candidate => candidate.Assessment.CostIfUnchangedRial)
+            .ThenBy(StrongestFirst)
+            .ThenBy(candidate => IndexIn(candidates, candidate))
+            .ToList();
+        if (front.Count == 0)
+        {
+            return null;
+        }
+
+        var maximum = front.OrderBy(StrongestFirst).ThenBy(candidate => IndexIn(candidates, candidate)).First();
+        var floor = maximum.Assessment.StressReduction * policy.BalancedProtectionShare;
+        var balanced = front.First(candidate => candidate.Assessment.StressReduction >= floor);
+        var costEfficient = front.FirstOrDefault(candidate => candidate.Assessment.Verdict == HedgeVerdict.Effective) ?? front[0];
+        // A limited balanced plan may be cheaper than every effective one; the lowest-cost name never goes to a costlier plan.
+        if (costEfficient.Assessment.CostIfUnchangedRial > balanced.Assessment.CostIfUnchangedRial)
+        {
+            costEfficient = balanced;
+        }
+
+        return new HedgeProfiles(maximum, balanced, costEfficient);
+    }
+
+    /// <summary>a is no costlier and protects no less than b, and is strictly better in one of them.</summary>
+    private static bool Dominates(HedgeAssessment a, HedgeAssessment b) =>
+        a.CostIfUnchangedRial <= b.CostIfUnchangedRial && a.StressReduction >= b.StressReduction &&
+        (a.CostIfUnchangedRial < b.CostIfUnchangedRial || a.StressReduction > b.StressReduction);
 
     /// <summary>
     /// D4: the nearest expiry (≥ 14 days when any has them) whose verdict is effective, else limited, else none.
@@ -250,7 +334,8 @@ public static class HedgePresentation
             shortfalls,
             AlternativesOf(candidates, main, strongest),
             ParetoPointsOf(candidates),
-            target);
+            target,
+            ProfilesOf(candidates, policy));
     }
 
     /// <summary>Change «hedge-targets» D4: the budget and target outcome of one expiry; null when neither was given.</summary>

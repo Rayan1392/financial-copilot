@@ -331,10 +331,13 @@ public static class InitialConversationalCapabilityCatalog
             [Example("en", "rank monthly sales quality"), Example("fa", "رتبه‌بندی کیفیت فروش ماهانه")],
             [], [Slot("industry", "industry", false), Slot("period", "period", false),
                 Slot("sort", "ranking-direction", false), Slot("limit", "integer", false)]),
+        // BUG-170: retired in every mode and provider (Feature 148), so it is disabled here and no interpreter, rewrite or
+        // guidance offers it; «گیج» alone picked it. Find still returns it; an old frame naming it gets capability_retired.
+        // The relative-valuation route stays enabled: its peer comparison is available under CyclicalWaves v2.
         Definition("ps_gauge_visualization", CapabilityExecutionRoutes.PsGaugeVisualization, "gauge", "valuation",
             [Alias("en", "P/S gauge"), Alias("fa", "گیج P/S")],
             [Example("en", "show the P/S gauge for فولاد"), Example("fa", "گیج P/S فولاد")],
-            [Slot("symbol", "symbol", true)], [Slot("presentation", "presentation", false)], false),
+            [Slot("symbol", "symbol", true)], [Slot("presentation", "presentation", false)], false) with { Enabled = false },
         Definition("personalized_insight_explanation", CapabilityExecutionRoutes.PersonalizedInsightExplanation, "summary", "insight",
             [Alias("en", "explain this alert"), Alias("fa", "این هشدار را توضیح بده")],
             [Example("en", "explain this alert"), Example("fa", "این هشدار را توضیح بده")],

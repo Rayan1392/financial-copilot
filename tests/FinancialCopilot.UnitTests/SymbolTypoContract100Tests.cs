@@ -58,7 +58,6 @@ public sealed class SymbolTypoContract100Tests
         // Not «… را پیدا کن»: «پیدا» is read as a company name (specs/backlog.md row 12).
         new("registered_financial_source", Router.Model, "قلم ثبت‌شده صورت مالی فولاذ", "فولاذ", "فولاد"),
         new("disclosure_listing", Router.Model, "آخرین اطلاعیه‌های فولاذ", "فولاذ", "فولاد"),
-        new("ps_gauge_visualization", Router.Model, "گیج P/S فولاذ", "فولاذ", "فولاد"),
         new("symbol_vs_industry_relative_valuation", Router.Model, "نماد شکل را با صنعت خودش مقایسه کن", "شکل", "شگل"),
         new(SymbolSnapshotCapability.Code, Router.FixedRules, "ثبهسار", "ثبهسار", "ثبهساز"),
         new(ValuationGaugeCapability.Code, Router.FixedRules, "گیج‌های ارزش‌گذاری فولاذ", "فولاذ", "فولاد", FinancialDataChatProvider.CyclicalWaves),
@@ -112,7 +111,8 @@ public sealed class SymbolTypoContract100Tests
     {
         var covered = Examples.Select(example => example.Code).ToHashSet(StringComparer.Ordinal);
         var missing = Registry.GetAll()
-            .Where(definition => NamesASymbolCompanyOrFund(definition) &&
+            // BUG-170: a disabled (retired) capability is never routed to, so it needs no typo example.
+            .Where(definition => definition.Enabled && NamesASymbolCompanyOrFund(definition) &&
                                  !covered.Contains(definition.Code) && !Exemptions.ContainsKey(definition.Code))
             .Select(definition => $"add a typo example for {definition.Code} — see {WorkflowRule}")
             .ToArray();

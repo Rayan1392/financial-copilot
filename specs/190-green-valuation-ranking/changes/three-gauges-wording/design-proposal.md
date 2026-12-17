@@ -32,4 +32,5 @@ Owner chose this reading at Gate A.
 - F190 rules also accept a request to show or introduce shares: «سهمی/سهم‌هایی/سهامی» or «نشون بده/نشان بده/معرفی کن/
   بیار/پیدا کن», with the green phrase and no buyer/fund/holder word. A one-share yes/no question («اخابر سه‌سبز است؟»)
   still stays with the valuation gauges answer.
-- With `GreenValuationRanking__Enabled` off the answer is the honest «فهرست سهام سه‌سبز در حال حاضر فعال نیست».
+- With `GreenValuationRanking__Enabled` off the F190 gate passes the message on (no "not enabled" text); it no longer
+  reaches the retired answer. Implementation note: the relative-valuation route was left enabled (see tasks.md).

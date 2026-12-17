@@ -658,6 +658,136 @@ public sealed class TelegramAiAssistant089Tests
 
     // ── Change «sol-deep-analysis-web-search» T13: 163 offer buttons ─────────────────────
 
+    // ---- Change «messenger-suggestion-buttons» ----
+
+    private static SuggestedAction Suggestion(int index, string message) =>
+        new($"quarterly-report:{new string('a', 64)}{index}", SuggestedActionKind.RunRelatedCapability, $"label{index}", message,
+            "financial_statement_table", new Dictionary<string, string>(), "test", 1);
+
+    private static MessageRecord AssistantMessage(Guid conversationId, DateTimeOffset createdAt, params SuggestedAction[] actions) =>
+        new(Guid.NewGuid(), conversationId, MessageRole.Assistant, "پاسخ", null, createdAt,
+            new AssistantMessagePayload(1, DetectedIntent.SymbolLookup, false, null, "پاسخ", null, null, null, null, null, null, null,
+                SuggestedActions: actions));
+
+    /// <summary>Asks one question so the chat has its bound conversation; returns that conversation.</summary>
+    private static async Task<Guid> BindConversationAsync(TelegramAiAssistantAdapter adapter, FakeAiQueryOrchestrationService ai)
+    {
+        await adapter.HandleAsync(Update("سلام", telegramUserId: 1001, updateId: 700), CancellationToken.None);
+        return ai.LastRequest!.ConversationId!.Value;
+    }
+
+    [Fact]
+    public async Task Suggestion_button_asks_the_stored_question_like_a_typed_message()
+    {
+        await using var db = CreateDb();
+        var actor = await SeedLinkedActorAsync(db);
+        var ai = new FakeAiQueryOrchestrationService();
+        var conversations = new FakeConversationRepository();
+        var messages = new FakeMessageRepository();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), conversations, ai, messages: messages);
+        var conversationId = await BindConversationAsync(adapter, ai);
+        var stored = messages.Add(AssistantMessage(conversationId, DateTimeOffset.UtcNow,
+            Suggestion(1, "جریان وجوه نقد ساینا"), Suggestion(2, "گزارش فصلی ساینا")));
+
+        var result = await adapter.HandleAsync(
+            Callback(SuggestionCallbacks.For(conversationId, stored.MessageId, 1), updateId: 701), CancellationToken.None);
+
+        Assert.Equal(TelegramAssistantResultStatus.Accepted, result.Status);
+        Assert.Equal(2, ai.CallCount);
+        Assert.Equal("گزارش فصلی ساینا", ai.LastRequest!.Message);
+        Assert.Equal("گزارش فصلی ساینا", ai.LastRequest.OriginalUserMessage);
+        Assert.Equal(stored.AssistantPayload!.SuggestedActions!.ElementAt(1).Id, ai.LastRequest.SuggestedActionId);
+        Assert.Equal(conversationId, ai.LastRequest.ConversationId);
+        Assert.StartsWith("❓ گزارش فصلی ساینا", result.Messages[0].Text);
+    }
+
+    [Fact]
+    public async Task Suggestion_button_of_another_actor_or_a_missing_answer_is_not_answered()
+    {
+        await using var db = CreateDb();
+        var actor = await SeedLinkedActorAsync(db);
+        var ai = new FakeAiQueryOrchestrationService();
+        var conversations = new FakeConversationRepository();
+        var messages = new FakeMessageRepository();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), conversations, ai, messages: messages);
+        var conversationId = await BindConversationAsync(adapter, ai);
+        var foreignConversation = await conversations.CreateEmptyAsync(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, CancellationToken.None);
+        var foreign = messages.Add(AssistantMessage(foreignConversation, DateTimeOffset.UtcNow, Suggestion(1, "ترازنامه ساینا")));
+
+        var results = new[]
+        {
+            await adapter.HandleAsync(Callback(SuggestionCallbacks.For(foreignConversation, foreign.MessageId, 0), 702), CancellationToken.None),
+            await adapter.HandleAsync(Callback(SuggestionCallbacks.For(conversationId, Guid.NewGuid(), 0), 703), CancellationToken.None),
+            await adapter.HandleAsync(Callback("sg1:not-valid", 704), CancellationToken.None)
+        };
+
+        Assert.Equal(1, ai.CallCount);
+        Assert.All(results, result => Assert.Contains("دیگر در دسترس نیست", Assert.Single(result.Messages).Text.Replace("\\", string.Empty)));
+    }
+
+    [Theory]
+    [InlineData("2", "گزارش فصلی ساینا")]
+    [InlineData("۲", "گزارش فصلی ساینا")]
+    [InlineData("1.", "جریان وجوه نقد ساینا")]
+    public async Task Number_reply_asks_that_suggestion_of_the_latest_answer(string reply, string expected)
+    {
+        await using var db = CreateDb();
+        var actor = await SeedLinkedActorAsync(db);
+        var ai = new FakeAiQueryOrchestrationService();
+        var messages = new FakeMessageRepository();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), new FakeConversationRepository(), ai, messages: messages);
+        var conversationId = await BindConversationAsync(adapter, ai);
+        messages.Add(AssistantMessage(conversationId, DateTimeOffset.UtcNow.AddHours(-2), Suggestion(9, "قدیمی")));
+        messages.Add(AssistantMessage(conversationId, DateTimeOffset.UtcNow.AddMinutes(-1),
+            Suggestion(1, "جریان وجوه نقد ساینا"), Suggestion(2, "گزارش فصلی ساینا")));
+
+        var result = await adapter.HandleAsync(Update(reply, telegramUserId: 1001, updateId: 705), CancellationToken.None);
+
+        Assert.Equal(expected, ai.LastRequest!.Message);
+        Assert.NotNull(ai.LastRequest.SuggestedActionId);
+        Assert.StartsWith($"❓ {expected}", result.Messages[0].Text);
+    }
+
+    [Theory]
+    [InlineData("3", 0)]    // more than the answer offered
+    [InlineData("2", 25)]   // the answer is older than 24 hours
+    [InlineData("12", 0)]   // not a single digit
+    public async Task Number_reply_without_a_matching_recent_suggestion_is_an_ordinary_question(string reply, int hoursAgo)
+    {
+        await using var db = CreateDb();
+        var actor = await SeedLinkedActorAsync(db);
+        var ai = new FakeAiQueryOrchestrationService();
+        var messages = new FakeMessageRepository();
+        var adapter = CreateAdapter(db, new FakeTelegramIdentityLinkReader(actor), new FakeConversationRepository(), ai, messages: messages);
+        var conversationId = await BindConversationAsync(adapter, ai);
+        messages.Add(AssistantMessage(conversationId, DateTimeOffset.UtcNow.AddHours(-hoursAgo).AddMinutes(-1),
+            Suggestion(1, "جریان وجوه نقد ساینا"), Suggestion(2, "گزارش فصلی ساینا")));
+
+        var result = await adapter.HandleAsync(Update(reply, telegramUserId: 1001, updateId: 706), CancellationToken.None);
+
+        Assert.Equal(reply, ai.LastRequest!.Message);
+        Assert.Null(ai.LastRequest.SuggestedActionId);
+        Assert.DoesNotContain("❓", result.Messages[0].Text);
+    }
+
+    private sealed class FakeMessageRepository : IMessageRepository
+    {
+        private readonly List<MessageRecord> records = [];
+
+        public MessageRecord Add(MessageRecord record)
+        {
+            records.Add(record);
+            return record;
+        }
+
+        public Task<Guid> AppendAsync(Guid conversationId, MessageRole role, string content, string? scannerQueryPlanJson,
+            DateTimeOffset createdAt, CancellationToken cancellationToken) =>
+            Task.FromResult(Guid.NewGuid());
+
+        public Task<IReadOnlyCollection<MessageRecord>> ListByConversationAsync(Guid conversationId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MessageRecord>>(records.Where(record => record.ConversationId == conversationId).ToArray());
+    }
+
     private static TelegramAssistantUpdate Callback(string data, long updateId = 950) =>
         new(updateId, TelegramAssistantUpdateKind.CallbackQuery, 1001, 1001, null, 10, $"callback-{updateId}", data, null,
             "fa-IR", DateTimeOffset.UtcNow, $"corr-{updateId}");
@@ -815,7 +945,8 @@ public sealed class TelegramAiAssistant089Tests
         ITelegramAssistantResponseRenderer? responseRenderer = null,
         ITelegramDisclosurePaginationStateStore? disclosurePaginationStates = null,
         IAskableQuestionCatalog? askableQuestions = null,
-        FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform platform = FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram) =>
+        FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform platform = FinancialCopilot.Domain.Identity.Telegram.MessengerPlatform.Telegram,
+        IMessageRepository? messages = null) =>
         new(
             db,
             linkReader ?? new FakeTelegramIdentityLinkReader(),
@@ -837,7 +968,8 @@ public sealed class TelegramAiAssistant089Tests
             TimeProvider.System,
             NullLogger<TelegramAiAssistantAdapter>.Instance,
             askableQuestions,
-            platform: platform);
+            platform: platform,
+            messageRepository: messages);
 
     private static AuthDbContext CreateDb()
     {

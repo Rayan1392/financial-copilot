@@ -288,7 +288,9 @@ public sealed class TelegramGatewayPollingWorker(
             // is answered before the primary call and the button stops spinning at once. Other callbacks are unchanged.
             // Feature 183: an askable question button runs a full answer, so it is answered first too.
             var answeredFirst = FinancialCopilot.Application.AI.GroundedAnalysis.GroundedAnalysisOfferActions
-                .IsOfferAction(callback.Data) || AskableQuestionCallbacks.IsQuestionAction(callback.Data);
+                .IsOfferAction(callback.Data) || AskableQuestionCallbacks.IsQuestionAction(callback.Data) ||
+                // Change «messenger-suggestion-buttons»: a suggestion button runs a full answer too.
+                SuggestionCallbacks.IsSuggestionAction(callback.Data);
             if (answeredFirst)
                 await telegram.AnswerCallbackQueryAsync(callback.Id, cancellationToken);
             await telegram.SendChatActionAsync(callbackChat.Id, "typing", cancellationToken);

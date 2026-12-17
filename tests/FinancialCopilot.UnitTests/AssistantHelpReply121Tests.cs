@@ -246,8 +246,9 @@ public sealed class AssistantHelpReply121Tests
         var rendered = string.Join("\n", messages.Select(message => message.Text));
 
         Assert.Contains("برای نمونه بپرسید", rendered);
-        Assert.Contains("پیشنهادها", rendered);
-        Assert.Contains("گزارش فصلی", rendered);
+        // Change «messenger-suggestion-buttons»: the suggestion is a button.
+        Assert.DoesNotContain("پیشنهادها", rendered);
+        Assert.Equal("گزارش فصلی", Assert.Single(messages[^1].Actions!).Text);
     }
 
     // ---- 2.3 and 2.4: reply text, actions, availability, routing of the samples ----

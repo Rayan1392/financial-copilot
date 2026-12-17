@@ -346,8 +346,10 @@ public sealed class SymbolSnapshot156Tests
 
         Assert.Contains("آخرین قیمت", text);
         Assert.Contains("فروش ماهانه", text);
-        Assert.Contains("گزارش فصلی", text);
-        Assert.Contains("روند فروش ماهانه", text);
+        // Change «messenger-suggestion-buttons»: the suggestions are buttons on the last part.
+        var buttons = messages[^1].Actions!.Select(action => action.Text).ToArray();
+        Assert.Contains(buttons, label => label.Contains("گزارش فصلی"));
+        Assert.Contains(buttons, label => label.Contains("روند فروش ماهانه"));
     }
 
     [Fact]

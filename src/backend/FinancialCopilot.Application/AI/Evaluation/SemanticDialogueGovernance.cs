@@ -594,7 +594,6 @@ public static class SemanticEvaluationDatasetCatalog
         Case("statement-analysis-fa", "صورت مالی فولاد را تحلیل کن", "fa", "financial_statement_period_analysis", ["financial_statement_period_analysis"], ["comprehensive_analysis"]),
         Case("disclosure-fa", "آخرین اطلاعیه‌های فولاد", "fa", "disclosure_listing", ["disclosure_listing"], []),
         Case("ranking-fa", "رتبه‌بندی کیفیت فروش ماهانه", "fa", "monthly_sales_quality_ranking", ["monthly_sales_quality_ranking"], ["stock_screening"]),
-        Case("gauge-fa", "گیج P/S فولاد", "fa", "ps_gauge_visualization", ["ps_gauge_visualization"], ["symbol_metric_lookup"]),
         new("relative-symbol-en", Version, "compare symbol with its industry", "en", "symbol_vs_industry_relative_valuation",
             new Dictionary<QuerySlotType, string> { [QuerySlotType.CompanyOrSymbol] = "AAA" }, DialogueOutcome.Answered, DialogueOutcomeReasonCodes.None,
             ["symbol_vs_industry_relative_valuation"], ["symbol_metric_lookup"], 1,

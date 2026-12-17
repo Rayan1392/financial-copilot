@@ -16,7 +16,7 @@ public static class GreenValuationRankingCapability
 /// <list type="bullet">
 /// <item>the Feature 184 green phrase (<see cref="GreenValueBuyersIntentRules.IsGreenPhrase"/>, shared),</item>
 /// <item>no buyer, fund or major-shareholder word (those belong to the buyer answers), and</item>
-/// <item>a list word («کدام», «فهرست», «رتبه», «اول», «سهم‌ها» …), a count («سه سهم», «۵ تا») or a row range
+/// <item>a list word («کدام», «فهرست», «رتبه», «اول», «سهم‌ها», «سهمی … نشون بده», «معرفی کن» …), a count («سه سهم», «۵ تا») or a row range
 /// («ردیف ۶ تا ۱۰», change «paged-paid-list»).</item>
 /// </list>
 /// The list word keeps a one-share question («اخابر سه‌سبز است؟») with the valuation gauges answer.
@@ -26,7 +26,9 @@ public static class GreenValuationRankingIntentRules
     private static readonly string[] ListWords =
     [
         "کدام", "کدوم", "چهسهم", "چهسهام", "فهرست", "لیست", "رتبه", "مرتب", "اول", "برتر", "بهترین", "ارزانترین",
-        "سهمها", "سهمهای", "سهامسه", "نمادها", "which", "list", "rank", "top", "sort"
+        "سهمها", "سهمهای", "سهامسه", "نمادها", "which", "list", "rank", "top", "sort",
+        // BUG-170: «سهمی رو نشون بده که سه گیجش سبز باشه», «سهم‌هایی … را معرفی کن», «سهامی با سه عقربهٔ سبز بیار».
+        "سهمی", "سهامی", "نشونبده", "نشانبده", "نشونم", "نشانم", "معرفیکن", "بیار", "پیداکن"
     ];
 
     private static readonly string[] WeakestWords = ["ضعیفترین", "کمترینفاصله", "weakest"];

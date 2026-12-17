@@ -1,0 +1,109 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using FinancialCopilot.API.Security;
+using FinancialCopilot.Application.FinancialData.Technical.Chart;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace FinancialCopilot.API.Controllers;
+
+/// <summary>
+/// Feature 215 phase C1: the interactive chart's data. Signed-in users only (OQ-616), no credit (OQ-611), behind
+/// <c>TechnicalChart:Audience</c>: when the caller is not in the audience every action answers 404, so the chart does
+/// not exist for them.
+/// </summary>
+[ApiController]
+[Route("api/v1/charts")]
+[Authorize(Policy = AuthorizationPolicies.MarketSummaryRead)]
+[EnableRateLimiting(RateLimitPolicies.AuthenticatedActor)]
+public sealed class ChartsController(
+    ChartSettings settings,
+    IAuthorizationService authorization,
+    ILogger<ChartsController> logger) : ControllerBase
+{
+    private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    /// <summary>Whether the chart is shown to the caller (the frontend hides every entry point otherwise).</summary>
+    [HttpGet("status")]
+    public async Task<ActionResult<ChartStatusResponse>> GetStatus(CancellationToken cancellationToken) =>
+        Ok(new ChartStatusResponse(await IsOpenAsync()));
+
+    /// <param name="tf">D (daily, default), W (Saturday–Wednesday weeks) or M (Shamsi months).</param>
+    /// <param name="basis">adjusted (default) or raw.</param>
+    /// <param name="before">yyyy-MM-dd: bars strictly before this date (older page).</param>
+    [HttpGet("bars")]
+    public async Task<IActionResult> GetBars(
+        [FromServices] ChartBarsQuery query,
+        [FromQuery] string? symbol,
+        [FromQuery] long? insCode,
+        [FromQuery] string? tf,
+        [FromQuery] string? basis,
+        [FromQuery] DateOnly? before,
+        [FromQuery] int? limit,
+        CancellationToken cancellationToken)
+    {
+        if (!await IsOpenAsync())
+            return NotFound();
+        if (ParseTimeframe(tf) is not { } timeframe)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "tf must be D, W or M");
+        if (ParseBasis(basis) is not { } priceBasis)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "basis must be adjusted or raw");
+
+        var started = Stopwatch.GetTimestamp();
+        var result = await query.GetAsync(new ChartBarsRequest(symbol, insCode, timeframe, priceBasis, before, limit), cancellationToken);
+        logger.LogInformation(
+            "Chart bars {Symbol} {InsCode} {Timeframe} {Basis} before {Before}: {Status}, {Bars} bars in {ElapsedMs} ms",
+            symbol, insCode, timeframe, priceBasis, before, result.Status, result.Page?.Bars.Count ?? 0,
+            (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+
+        switch (result.Status)
+        {
+            case ChartBarsStatus.InvalidRequest:
+                return Problem(statusCode: StatusCodes.Status400BadRequest, detail: result.Error);
+            case ChartBarsStatus.UnknownSymbol:
+                return Problem(statusCode: StatusCodes.Status404NotFound, detail: "unknown symbol", title: "UnknownSymbol");
+            case ChartBarsStatus.NoBars:
+                return Problem(statusCode: StatusCodes.Status404NotFound, detail: "no chart data for this symbol", title: "NoBars");
+        }
+
+        var page = result.Page!;
+        // The live line changes during the session, so it is part of the tag; a page without it changes only with the series.
+        var etag = $"\"{page.Version}-{page.Bars.Count}-{page.Bars.FirstOrDefault()?.Date:yyyyMMdd}-{page.Live?.Price}-{page.Live?.AsOf.ToUnixTimeSeconds()}\"";
+        Response.Headers.CacheControl = "private, max-age=60";
+        Response.Headers.ETag = etag;
+        if (Request.Headers.IfNoneMatch.Contains(etag))
+            return StatusCode(StatusCodes.Status304NotModified);
+        return new JsonResult(page, ResponseJson);
+    }
+
+    private async Task<bool> IsOpenAsync() =>
+        settings.Audience switch
+        {
+            ChartAudience.All => true,
+            ChartAudience.Admins => (await authorization.AuthorizeAsync(User, AuthorizationPolicies.DataAdmin)).Succeeded,
+            _ => false
+        };
+
+    internal static TechnicalTimeframe? ParseTimeframe(string? value) => (value ?? "D").Trim().ToUpperInvariant() switch
+    {
+        "D" or "DAILY" => TechnicalTimeframe.Daily,
+        "W" or "WEEKLY" => TechnicalTimeframe.Weekly,
+        "M" or "MONTHLY" => TechnicalTimeframe.Monthly,
+        _ => null
+    };
+
+    internal static ChartPriceBasis? ParseBasis(string? value) => (value ?? "adjusted").Trim().ToLowerInvariant() switch
+    {
+        "adjusted" => ChartPriceBasis.Adjusted,
+        "raw" => ChartPriceBasis.Raw,
+        _ => null
+    };
+}
+
+public sealed record ChartStatusResponse(bool Enabled);

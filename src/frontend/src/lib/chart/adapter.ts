@@ -1,0 +1,47 @@
+/**
+ * Feature 215 C1: the boundary between Sapio's chart and the charting library (design §4: the library is a detail).
+ * Pages talk to `ChartAdapter`; `kline-adapter.ts` implements it with KLineChart and is loaded lazily, so the library
+ * stays out of the main bundle and the Telegram picture bundles (bundle guard test).
+ */
+import type { IndicatorId, Params } from "./indicators/catalog";
+import type { ChartTheme } from "./theme";
+import type { ChartBar, ChartTimeframe } from "./types";
+
+export interface ActiveIndicator {
+  /** Stable per added indicator, so two SMAs can live side by side. */
+  uid: string;
+  id: IndicatorId;
+  params: Params;
+  visible: boolean;
+}
+
+export interface ChartSeriesSource {
+  symbol: string;
+  timeframe: ChartTimeframe;
+  hasVolume: boolean;
+  bars: ChartBar[];
+  hasMore: boolean;
+  /** Older bars before `beforeDate` (yyyy-MM-dd); called when the user pans past the oldest bar. */
+  loadOlder: (beforeDate: string) => Promise<{ bars: ChartBar[]; hasMore: boolean }>;
+}
+
+export interface ChartAdapter {
+  /** Replaces the series (new symbol, timeframe or basis). */
+  load(source: ChartSeriesSource): void;
+  /** Replaces or appends the newest bar (today's refresh). */
+  upsertBar(bar: ChartBar): void;
+  /** The live price line during the session; null hides it. */
+  setLivePrice(price: number | null): void;
+  setIndicators(indicators: ActiveIndicator[]): void;
+  setTheme(theme: ChartTheme): void;
+  resize(): void;
+  destroy(): void;
+}
+
+export async function createChartAdapter(
+  container: HTMLElement,
+  theme: ChartTheme,
+): Promise<ChartAdapter> {
+  const { createKLineAdapter } = await import("./kline-adapter");
+  return createKLineAdapter(container, theme);
+}

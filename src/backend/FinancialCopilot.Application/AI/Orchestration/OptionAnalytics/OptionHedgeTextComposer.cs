@@ -23,6 +23,10 @@ public static class OptionHedgeWording
     public const string VerdictLimited = "◐ قدرت پوشش: محدود، تا سررسید {0} ({1} روز).";
     public const string CostHigh = "هزینهٔ پوشش: بالا (معادل سالانه {0}، آستانه {1}).";
     public const string CostReasonable = "هزینهٔ پوشش: معقول (معادل سالانه {0}، آستانه {1}).";
+    // Change «hedge-profiles-and-explainability» (OQ-619).
+    public const string CostVeryHigh = "هزینهٔ پوشش: بسیار بالا (معادل سالانه {0}، بیش از {1}).";
+    // The implied volatility of the asks beside the 90-day volatility of the fair-price sentence (reference only).
+    public const string FairImplied = "نوسان ضمنی قیمت عرضهٔ آن‌ها {0} است.";
 
     // D2 (OQ-540): reference value only, never a price to trade at.
     public const string FairAbove = "قیمت این اختیارها حدود {0} بالاتر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.";
@@ -31,6 +35,21 @@ public static class OptionHedgeWording
 
     // D3 (OQ-541): the floor is at or above today's price, so the upside is given up until expiry.
     public const string PriceLocked = "کف این ترکیب نزدیک یا بالای قیمت امروز است: تا سررسید زیان شما در هیچ ریزشی از {0} بیشتر نمی‌شود و سود فقط بالای قیمت {1} ({2}) شروع می‌شود؛ عملاً قیمت را تا {3} قفل کرده‌اید.";
+    // Change «hedge-profiles-and-explainability»: names the exercise floor (not the effective floor) and the uncapped upside.
+    public const string ExerciseFloorLocked = "کف اعمال این ترکیب {0} ({1} نسبت به امروز) است: تا {2} نتیجهٔ [US] تحت پوشش در هر قیمتی زیر آن ثابت است و زیان شما از {3} بیشتر نمی‌شود؛ سود از قیمت {4} ({5}) شروع می‌شود و سقفی ندارد.";
+    // OQ-618: the three profiles of the shown expiry, from the engine's own plans.
+    public const string ProfilesSame = "این ترکیب در این سررسید هم‌زمان {0} است.";
+    public const string ProfilesMain = "این ترکیب «{0}» این سررسید است؛ حالت‌های دیگر:";
+    public const string ProfileLine = "{0}: {1} · پول لازم امروز {2} · زیان اگر قیمت ثابت بماند {3} ({4}) · حداکثر زیان {5}";
+    // OQ-620: a later expiry with many more days for about the same cost; a fact, not a rank.
+    public const string LongerExpiry = "سررسید {0} ({1} روز): {2} روز پوشش بیشتر با زیان اگر قیمت ثابت بماند {3} ({4})؛ پول لازم امروز {5}.";
+    public static readonly IReadOnlyDictionary<string, string> ProfileNames = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [OptionHedgeProfiles.MaximumProtection] = "حداکثر محافظت",
+        [OptionHedgeProfiles.Balanced] = "متعادل",
+        [OptionHedgeProfiles.CostEfficient] = "کم‌هزینه"
+    };
+
     public const string VerdictNone = "✕ در شرایط فعلی پوشش مؤثری برای {0} نیست.";
     public const string Reasons = "دلیل: {0}.";
 
@@ -163,6 +182,7 @@ public static class OptionHedgeWording
         {
             Title, Today, HoldingMarketValue, HoldingAcquisitionCost, BookTime, VerdictEffective, VerdictLimited, VerdictNone, Reasons,
             CostHigh, CostReasonable, FairAbove, FairBelow, FairNear, PriceLocked,
+            CostVeryHigh, FairImplied, ExerciseFloorLocked, ProfilesSame, ProfilesMain, ProfileLine, LongerExpiry,
             Plan, Leg, Floor, Cash, MaxLossPartial, CostIfUnchanged, NoMaxLoss, DropsTitle, Drop, Reduction, Increase, NoChange,
             DisplayReasonTarget, DisplayReasonTargetNearest, TargetTitle, TargetBudget, BudgetTitle, BaselineEntry, BaselineCurrent,
             TargetMet, TargetMetAboveBudget, TargetUnreachable, TargetUndetermined, TargetNoBudgetPlan, BudgetPlanLine, TargetNowhere,
@@ -172,7 +192,7 @@ public static class OptionHedgeWording
             ProfitTitle, ProfitFull, ProfitFullNoFigure, ProfitFullNotPossible, ProfitFullNotDetermined, NoProfit, OtherExpiries,
             Footer, NotAdvice, NoPuts, InvalidInput, NoExpiryInHorizon
         }
-        .Concat(Verdicts.Values).Concat(ShortfallReasons.Values).Concat(ShortfallTags.Values).Concat(Emptiness.Values)
+        .Concat(Verdicts.Values).Concat(ProfileNames.Values).Concat(ShortfallReasons.Values).Concat(ShortfallTags.Values).Concat(Emptiness.Values)
         .Concat(Questions.Values);
 }
 
@@ -220,6 +240,7 @@ public static class OptionHedgeTextComposer
             AppendTargets(builder, insight, shown);
             AppendDisplayReason(builder, insight, shown);
             AppendPlan(builder, a, main, shown.Expiry);
+            AppendProfiles(builder, main, shown);
             if (shown.Entry is { } entry && a.Holding.EntryPriceRial is { } entryPrice)
                 AppendEntry(builder, a, entry, entryPrice);
         }
@@ -287,8 +308,13 @@ public static class OptionHedgeTextComposer
     {
         if (plan.CostLevel is null) return;
         // One line with the fair-price sentence, so the text answer keeps its length.
-        var line = Format(plan.CostLevel == OptionHedgeInsightCodes.CostHigh ? OptionHedgeWording.CostHigh : OptionHedgeWording.CostReasonable,
-            Percent(plan.AnnualCostRatio), Percent(policy.MaximumAnnualCost));
+        var line = plan.CostLevel switch
+        {
+            OptionHedgeInsightCodes.CostVeryHigh => Format(OptionHedgeWording.CostVeryHigh, Percent(plan.AnnualCostRatio),
+                Percent(policy.VeryHighAnnualCost ?? policy.MaximumAnnualCost)),
+            OptionHedgeInsightCodes.CostHigh => Format(OptionHedgeWording.CostHigh, Percent(plan.AnnualCostRatio), Percent(policy.MaximumAnnualCost)),
+            _ => Format(OptionHedgeWording.CostReasonable, Percent(plan.AnnualCostRatio), Percent(policy.MaximumAnnualCost))
+        };
         builder.AppendLine(FairLine(plan) is { } fair ? line + " " + fair : line);
     }
 
@@ -297,9 +323,10 @@ public static class OptionHedgeTextComposer
     {
         if (plan.FairPremiumRatio is not { } ratio || plan.HistoricalVolatility is not { } volatility) return null;
         var gap = ratio - 1;
-        return Math.Abs(gap) <= FairBand
+        var fair = Math.Abs(gap) <= FairBand
             ? Format(OptionHedgeWording.FairNear, Percent(volatility))
             : Format(gap > 0 ? OptionHedgeWording.FairAbove : OptionHedgeWording.FairBelow, Percent(Math.Abs(gap)), Percent(volatility));
+        return plan.ImpliedVolatility is { } implied ? fair + " " + Format(OptionHedgeWording.FairImplied, Percent(implied)) : fair;
     }
 
     /// <summary>D2: within this distance from the reference value the price reads «نزدیک».</summary>
@@ -322,6 +349,12 @@ public static class OptionHedgeTextComposer
         };
         if (reason is null) return;
         builder.AppendLine(reason);
+        if (insight.LongerExpiry is { } longer && shown.MainPlan is { } shownPlan)
+        {
+            builder.AppendLine(Format(OptionHedgeWording.LongerExpiry, LongDate(longer.Expiry), Number(longer.DaysToExpiry),
+                Number(longer.DaysToExpiry - shown.DaysToExpiry), Toman(longer.CostIfUnchangedRial), Percent(longer.CostIfUnchangedRatio), Toman(longer.CashRial)));
+        }
+
         foreach (var shorter in insight.Expiries.Where(expiry => expiry.Expiry < shown.Expiry && expiry.MainPlan is not null))
         {
             var plan = shorter.MainPlan!;
@@ -431,10 +464,49 @@ public static class OptionHedgeTextComposer
         }
 
         if (plan.PriceLocked == true && plan.UpsideBreakevenRial is { } up && plan.UpsideBreakevenRise is { } rise && MaxLossRial(plan) > 0)
-            builder.AppendLine(Format(OptionHedgeWording.PriceLocked, MaxLoss(plan), Rial(up), SignedPercent(rise), LongDate(expiry)));
+            builder.AppendLine(plan.ExerciseFloorRial is { } exerciseFloor && a.UnderlyingPrice > 0
+                ? Format(Units(OptionHedgeWording.ExerciseFloorLocked, a.UnderlyingClass), Rial(exerciseFloor),
+                    SignedPercent((exerciseFloor / a.UnderlyingPrice) - 1), LongDate(expiry), MaxLoss(plan), Rial(up), SignedPercent(rise))
+                : Format(OptionHedgeWording.PriceLocked, MaxLoss(plan), Rial(up), SignedPercent(rise), LongDate(expiry)));
         else if (plan.BreakevenDrop is { } breakeven)
             builder.AppendLine(Format(OptionHedgeWording.Breakeven, Percent(breakeven)));
     }
+
+    /// <summary>
+    /// Change «hedge-profiles-and-explainability» (OQ-618): which profile the main plan is, and one line per other distinct
+    /// profile plan (at most three lines). Saved answers without profiles show nothing.
+    /// </summary>
+    private static void AppendProfiles(StringBuilder builder, OptionHedgePlanView main, OptionHedgeExpiryInsight shown)
+    {
+        if (shown.Profiles is not { Count: > 0 } profiles) return;
+        string Names(OptionHedgeProfileView profile) =>
+            string.Join("، ", profile.Profiles.Select(code => "«" + OptionHedgeWording.ProfileNames.GetValueOrDefault(code, code) + "»"));
+        var own = profiles.FirstOrDefault(profile => SamePlan(profile.Plan, main));
+        var others = profiles.Where(profile => !ReferenceEquals(profile, own)).ToList();
+        if (others.Count == 0 && own is not null)
+        {
+            builder.AppendLine(Format(OptionHedgeWording.ProfilesSame, Names(own)));
+            return;
+        }
+
+        // At most three lines: a header only when the main plan is a profile (then at most two others).
+        if (own is not null)
+            builder.AppendLine(Format(OptionHedgeWording.ProfilesMain, string.Join("، ", own.Profiles.Select(code => OptionHedgeWording.ProfileNames.GetValueOrDefault(code, code)))));
+        foreach (var profile in others.Take(3))
+        {
+            var plan = profile.Plan;
+            var legs = string.Join(" + ", plan.Legs.GroupBy(leg => leg.ContractSymbol)
+                .Select(group => Number(group.Sum(leg => leg.Contracts)) + " قرارداد " + group.Key));
+            builder.AppendLine(Format(OptionHedgeWording.ProfileLine, Names(profile), legs, Toman(plan.CashRial), Toman(plan.CostIfUnchangedRial),
+                Percent(plan.CostIfUnchangedRatio), MaxLoss(plan)));
+        }
+    }
+
+    /// <summary>The same contracts at the same book levels.</summary>
+    public static bool SamePlan(OptionHedgePlanView a, OptionHedgePlanView b) =>
+        a.Legs.Count == b.Legs.Count &&
+        a.Legs.Zip(b.Legs).All(pair => pair.First.ContractSymbol == pair.Second.ContractSymbol && pair.First.Level == pair.Second.Level &&
+                                       pair.First.Contracts == pair.Second.Contracts);
 
     private static void AppendEntry(StringBuilder builder, OptionHedgeAnalysis a, OptionHedgeEntryInsight entry, long entryPrice)
     {
@@ -472,7 +544,8 @@ public static class OptionHedgeTextComposer
     private static string ExpiryTag(OptionHedgeExpiryInsight expiry)
     {
         var tag = ShortDate(expiry.Expiry) + " " + OptionHedgeWording.Verdicts.GetValueOrDefault(expiry.Verdict, expiry.Verdict);
-        if (expiry.Verdict == OptionHedgeInsightCodes.Effective && expiry.MainPlan?.CostLevel == OptionHedgeInsightCodes.CostHigh)
+        if (expiry.Verdict == OptionHedgeInsightCodes.Effective &&
+            expiry.MainPlan?.CostLevel is OptionHedgeInsightCodes.CostHigh or OptionHedgeInsightCodes.CostVeryHigh)
             return tag + " (" + Format(OptionHedgeWording.ShortfallTags["expensive"], Percent(expiry.MainPlan.AnnualCostRatio)) + ")";
         if (expiry.Verdict == OptionHedgeInsightCodes.Effective || expiry.Shortfalls.Count == 0) return tag;
         var shortfall = expiry.Shortfalls[0];

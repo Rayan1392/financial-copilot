@@ -5,7 +5,7 @@ you what the product is, where things live, how work and releases flow, what is 
 cannot do. It links to the authoritative documents instead of repeating them; when this file and a linked document
 disagree, the linked document wins and this file should be fixed.
 
-- Snapshot date of sections 4 and 5: **2026-12-08**. Treat them as working notes: re-check `CHANGELOG.md`,
+- Snapshot date of sections 4 and 5: **2026-12-17 18:00 UTC**. Treat them as working notes: re-check `CHANGELOG.md`,
   `specs/bugs.md`, `specs/open-questions.md` and `git log` before acting on them.
 - No secrets live here. Section 6 says where they are.
 - Keep this file short. Update sections 4–5 when you finish something they list; put detail in specs, not here.
@@ -180,29 +180,78 @@ Watch for:
 
 ---
 
-## 4. Current state (2026-12-08 ~15:00 UTC)
+## 4. Current state (2026-12-17 ~18:00 UTC)
 
-- **Production runs v1.81.0.** v1.82.0 is on `prod` at `7d0c65ce91bfb037a6e64523c406039f8bef03bc`, waiting for the
-  owner's tag. Tags never pushed and superseded: v1.71.0, v1.76.0, v1.80.0 (their code shipped with later tags).
-- `prod` tip `66472145` is an **untagged v1.83.0** (Bing file) that the owner does not want. `develop` (`f4ec1fca`,
-  PR 84) removed it. **Reuse 1.83.0 for the next real release**; resolve its CHANGELOG/release-history conflicts to
-  develop's version. `[Unreleased]` is empty; no open PRs.
-- Owner actions pending after recent releases (do not do these for him; remind when relevant):
-  - BUG-127 (v1.77.0): run Codal fetch «همهٔ صندوق‌ها» + «ماه آخر» (AC-09).
-  - BUG-126 (v1.73.0): `POST /api/v1/admin/tsetmc/shareholders/repair-sessions` for sessions 2026-12-05..07 with
-    `dryRun: true`, owner reviews, then `dryRun: false`.
-  - F193 (v1.81.0): Google Search Console (DNS TXT in Cloudflare) and Bing Webmaster import.
-  - F184 AC-11, F190 AC-10, F185 Shadow week, F187 dry run → switches (section 2).
-  - BUG-119: data repair of leaked credit holds (dry run was done 2026-12-07); verify whether it ran.
-- Waiting for Gate A: late monthly reports / alerts (provisional BUG-131): Codal letter-type-58 reconciler, publication
-  time on monthly reports, "late report" rule in Feature 175. Proposal is in the project's shared files
-  (`late-monthly-reports/design-proposal.md`), not yet in the repo.
-- Proposed, not approved: later options phases (collar, conversion "personal fixed income", fund hedging) — owner
-  decides when.
-- F204 Sapio Data Tools + private MCP (Noavaran pilot): phase 1 built on branch `claude/project-thread-ic3s18` (PR 134),
-  switch off; runbook `docs/sapio-data-tools-mcp.md`. Phase 2 (8 Codal / Noavaran tools, Gate B 2026-12-12) = PR 144
-  + PR 2; after its release the owner re-runs the phase-2 GRANT list. Phases 3–4 need their own Gate B.
-- Open defects without a decision: BUG-125 (cash-flow picture date line under the title bar). See `specs/bugs.md`.
+### 4.1 Releases (done)
+
+- **Production: v2.4.0** on `prod` `9e0d23ff38394de8161204edebc8a7d8a42e9c01` (PR 254, BUG-169 fund holders judged by
+  each fund's newest report). Before it, **v2.3.0** on `1ef33069da042105eb38cec59a3c7fe4d33b8afc` (PR 246–253). Both tags
+  are on origin (owner pushed them). The Telegram gateway image on Linode was rebuilt for 2.3.0.
+- The next release is **v2.5.0** (MINOR). Check `git ls-remote --tags origin` before numbering.
+
+### 4.2 On `develop`, not released
+
+- **PR 256** (F188 hedge answer: three profiles «حداکثر محافظت / متعادل / کم‌هزینه», time value, implied volatility,
+  «بسیار بالا» above 60 % yearly cost, longer-expiry hint; OQ-617..621). CHANGELOG `### Changed` line is already under
+  `[Unreleased]`. No migration, payload stays v2 (fields added). Advisor review docs: project files
+  `options-hedging/advisor-review-2026-12-17/`.
+  - **Remaining:** phase 0, exact replay of the اهرم case. Waits on the owner sending either the stored answer payload or
+    book-probe / `export-snapshot.sql` output for 1405/09/25 (2026-12-16). Only طهرم۱۰۴۵ figures in the current test are
+    real. Thread: "Review hedging engine advisor proposal".
+
+### 4.3 Open pull requests
+
+- **PR 255** `claude/project-thread-6gvr4a`: F215 Sapio chart phase C1 (KLineChart, Sapio's own TS indicators with golden
+  parity test, routes `/chart/$symbol` and `/m/chart/$symbol`, API `charts/status` + `charts/bars`). Switch
+  `TechnicalChart__Audience` (env `TECHNICAL_CHART_AUDIENCE`) defaults **Off**; no migration. Gates A and B (C1) approved.
+  Spec: `specs/215-technical-chart/` (phase plan in `phase-c1-chart/`).
+  - **Remaining:** owner review + merge (conflicts were fixed), release, set audience **Admins**, check acceptance in web
+    and in the real Telegram and Bale Mini Apps, then **All** + CHANGELOG Added line + guide section (task 5.3).
+  - Later phases, each needs its own Gate B: **C2** drawings + saved chart layouts (own `ChartLayout` JSON, not library
+    state), **C3** support/resistance and channels, **C4** patterns. Only D/W/M bars (no intraday data stored).
+
+### 4.4 In progress
+
+- **F216 DPS from Codal** (`specs/216-codal-dividend-per-share/`, branch `claude/project-thread-4gf1g8`, Codal ن-۵۲
+  letters): Gate A approved 15:56 UTC; **Gate B approved for phases 1–3 at 17:58 UTC**; implementation was just starting.
+  Phase 4 (chat/credits, OQ-614) needs its own plan and Gate B.
+  - Needs from the owner (OQ-607): Codal `Total` counts for 1404/1405 with `Childs=true/false`, and sample letter HTML
+    (شپدیس 1405/06/31, an amendment, one ~1398, one ~1395). Codal returned 429 + CAPTCHA to the owner's built-in browser
+    on 2026-12-17; do not retry from there. Reference golden: شپدیس 1405/06/31 DPS 1400, EPS 1468.
+  - Use `CompanyResolverService.ResolveAsync`, not `ResolveBySymbolAsync` (falls back to name match). The Codal client's
+    pace gate is static per process.
+  - Thread: "Plan automatic DPS fetch from Codal".
+
+### 4.5 Waiting on the owner (do not do these for him; remind when relevant)
+
+| Thread | Waiting for |
+|---|---|
+| Fix email verification not arriving | PR 253 shipped in 2.3.0. Owner: remove duplicate Gmail SMTP keys in prod `.env`; send the other user's screenshot / device for the «disabled email field» report. |
+| Plan wider use of IME data (F205) | Owner confirms the Slice A product card numbers; then Slice B starts. PR 252 (سلف fix) shipped in 2.3.0. |
+| افزودن تحلیل تکنیکال به «X را تحلیل کن» | PR 241 shipped in 2.2.0. Owner sets `GROUNDED_ANALYSIS_TECHNICAL_ENABLED=true`; then check one شاراک analysis end to end and add the CHANGELOG Added line. |
+| Redesign sales growth screener table | PR 224 (timings in admin log, «مرداد ۷۸۴» fix) shipped in v1.119.0. Owner asks «سهم‌های با P/E زیر ۸» a few times; with the real timings, design the daily cache and get its own approval. |
+| Hedge phase 0 / chart C1 / DPS | See 4.2–4.4. |
+
+- Older owner actions from the 2026-12-08 snapshot (BUG-126 repair run, BUG-127 Codal fetch, F193 Search Console,
+  F184/F185/F187/F190 switch checks, BUG-119 credit-hold repair) were not re-verified; ask before assuming either way.
+- Not approved, owner decides when: later options phases (collar, conversion, fund hedging); late monthly reports
+  reconciler (proposal in project files `late-monthly-reports/`); F204 MCP phases 3–4 (planned together with F199
+  phase 1).
+- `specs/open-questions.md` holds the open decisions; never decide them silently. `specs/bugs.md` holds open defects.
+
+### 4.6 How releases are done here (summary of section 3)
+
+1. Gate A (design) → Gate B (plan) → implement. One gate never approves the next.
+2. Each user-visible change on `develop` adds a Persian, user-facing line under `[Unreleased]` (held back while its
+   switch is off).
+3. A normal release from `develop` bumps **MINOR** even if it holds only fixes; PATCH only for hotfixes cut from `prod`.
+4. Release commit `chore(release): vX.Y.Z` on develop: CHANGELOG section + both compare links at the end
+   (`[Unreleased]: …compare/vX.Y.Z...develop`, `[X.Y.Z]: …compare/vPREV...vX.Y.Z`); run
+   `bash ops/release/check-release-version.sh vX.Y.Z CHANGELOG.md`. Then merge develop into `prod`.
+5. Give the owner the tag commands with the **full prod commit sha**, never `origin/prod`:
+   `git tag -a vX.Y.Z <sha> -m "vX.Y.Z"` and `git push origin vX.Y.Z`. He pushes it; the tag deploys production.
+6. If a PR merges right after another thread's release commit, check its CHANGELOG line did not land under the released
+   version.
 
 ---
 
@@ -211,8 +260,8 @@ Watch for:
 - **No DB backup before deploy**; migrations run on API start and are not rolled back.
 - **Production container logs are lost when a container is recreated** (every deploy, every `up -d`). Capture logs
   or correlation ids before recreating; prefer database evidence for incidents.
-- Telegram gateway is outside the tag deploy; it can drift from `prod`. Last deployed gateway image: `db7935a9`
-  (v1.66.1). Any `TelegramGateway` change needs the manual Linode deploy before its CHANGELOG line ships.
+- Telegram gateway is outside the tag deploy; it can drift from `prod`. Last deployed gateway image: v2.3.0
+  (2026-12-17). Any `TelegramGateway` change needs the manual Linode deploy before its CHANGELOG line ships.
 - Monthly reports: no market-wide catch-up; `MonthlyReports.PublishedAt` is null everywhere, so alerts cannot tell a
   late report from a new one (see section 4).
 - Major shareholders: history backfill fills only days before the oldest list, not a missing day in between.
@@ -222,9 +271,10 @@ Watch for:
   (off unless `AI_MODEL_ROUTE_FALLBACK_ENABLED=true`); Arvan serves both models with Claude-Haiku-5.5 over
   `/chat/completions` (change claude-chat-fallback); web-search analysis never leaves OpenAI.
 - Hedge solver: a few deep option books (e.g. اهرم, فزر) hit the 2 s cap; accepted by the owner.
-- Test baseline: 2 `Feature141DeveloperUatAuthorizationTests` fail; in cloud containers about 37 integration tests,
+- Test baseline (2026-12-17: about 4 unit failures on clean `develop`): 2 `Feature141DeveloperUatAuthorizationTests` fail; in cloud containers about 37 integration tests,
   `TelegramAssistantResponseRenderer089Tests` (2) fail on clean `develop` and `FundPortfolioAdminEndpointTests` flap;
-  frontend has 37 known type errors and two known vitest failures (`markdown-message`, `monthly-product-trend-chart`).
+  frontend has 37 known type errors and known vitest failures (`markdown-message`, `monthly-product-trend-chart`,
+  `fa-terminology`). Frontend `npm run lint` hangs if `dist-telegram-image` exists; delete it or lint changed files.
   Compare against a clean worktree of your base commit before calling a failure new.
 - Old `docker-compose.yml.bak*` files and stray files in the repo root; V1 AI path frozen but still present.
 - `prod` and `develop` differ by release bookkeeping; always diff before merging.

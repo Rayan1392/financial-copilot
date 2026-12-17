@@ -40,11 +40,21 @@ internal sealed class OptionHedgeInsightMapper(
                 policy.MinimumStressReduction,
                 policy.LimitedStressReduction,
                 policy.StressDrop,
-                options.WideSpread),
+                options.WideSpread,
+                policy.VeryHighAnnualCost,
+                policy.BalancedProtectionShare),
             expiries,
             ReasonCode(presentation.DisplayReason),
             HedgePresentation.MinimumDisplayDays,
-            Targets());
+            Targets(),
+            presentation.LongerExpiry is { } longer
+                ? new OptionHedgeLongerExpiryView(
+                    longer.Expiry,
+                    longer.DaysToExpiry,
+                    Money(longer.Plan.Assessment.CostIfUnchangedRial),
+                    Ratio(longer.Plan.Assessment.CostIfUnchangedRatio),
+                    Money(longer.Plan.Assessment.CashRial))
+                : null);
 
         OptionHedgeExpiryInsight Expiry(ExpiryPresentation view)
         {
@@ -65,7 +75,28 @@ internal sealed class OptionHedgeInsightMapper(
                         Full(target.TargetPlan),
                         Full(target.BudgetPlan),
                         Full(target.LowestLossPlan))
-                    : null);
+                    : null,
+                Profiles(view));
+        }
+
+        // Change «hedge-profiles-and-explainability» (OQ-618): each distinct plan once, with all the profiles it stands for.
+        IReadOnlyList<OptionHedgeProfileView>? Profiles(ExpiryPresentation view)
+        {
+            if (view.Profiles is not { } profiles)
+            {
+                return null;
+            }
+
+            return profiles.Distinct
+                .Select(candidate => new OptionHedgeProfileView(
+                    new[]
+                    {
+                        (profiles.MaximumProtection, OptionHedgeProfiles.MaximumProtection),
+                        (profiles.Balanced, OptionHedgeProfiles.Balanced),
+                        (profiles.CostEfficient, OptionHedgeProfiles.CostEfficient)
+                    }.Where(pair => ReferenceEquals(pair.Item1, candidate)).Select(pair => pair.Item2).ToList(),
+                    Plan(view, candidate, detailed: true, payoff: false)))
+                .ToList();
         }
     }
 
@@ -148,7 +179,7 @@ internal sealed class OptionHedgeInsightMapper(
                 _ => new OptionHedgeShortfallView(Code(shortfall), Ratio(assessment.StressReduction), policy.MinimumStressReduction)
             }).ToList();
 
-    private OptionHedgePlanView Plan(ExpiryPresentation view, HedgeCandidate candidate, bool detailed)
+    private OptionHedgePlanView Plan(ExpiryPresentation view, HedgeCandidate candidate, bool detailed, bool payoff = true)
     {
         var a = candidate.Assessment;
         var expiryPlan = plan.Expiries.First(expiry => expiry.Expiry == view.Expiry);
@@ -184,21 +215,29 @@ internal sealed class OptionHedgeInsightMapper(
             detailed
                 ? a.Scenarios.Select(s => new OptionHedgeDropView(s.Drop, Money(s.PriceRial), Money(s.UnhedgedProfitLossRial), Money(s.HedgedProfitLossRial), Ratio(s.Reduction))).ToList()
                 : null,
-            detailed ? Payoff(view.Expiry, candidate) : null,
+            detailed && payoff ? Payoff(view.Expiry, candidate) : null,
             Shortfalls(a, options.ToPolicy()),
             new OptionHedgeCashBreakdownView(
                 Money(a.IfUnchanged.PremiumRial),
                 Money(a.IfUnchanged.TradeFeeRial),
                 Money(a.IfUnchanged.ExerciseValueRial),
                 Money(a.IfUnchanged.ExerciseCostsRial)),
-            a.CostLevel == HedgeCostLevel.High ? OptionHedgeInsightCodes.CostHigh : OptionHedgeInsightCodes.CostReasonable,
+            a.CostLevel switch
+            {
+                HedgeCostLevel.VeryHigh => OptionHedgeInsightCodes.CostVeryHigh,
+                HedgeCostLevel.High => OptionHedgeInsightCodes.CostHigh,
+                _ => OptionHedgeInsightCodes.CostReasonable
+            },
             a.FairPremiumRatio is { } fair ? Ratio(fair) : null,
             a.FairPremiumRatio is not null && market is not null ? Ratio(market.Volatility) : null,
             a.UpsideBreakevenPriceRial is { } up ? Math.Round(up, 2, MidpointRounding.AwayFromZero) : null,
             a.UpsideBreakevenPriceRial is { } rise && plan.Request.CurrentPriceRial > 0
                 ? Ratio((rise / plan.Request.CurrentPriceRial) - 1)
                 : null,
-            a.PriceLocked);
+            a.PriceLocked,
+            Math.Round(a.ExerciseFloorRial, 2, MidpointRounding.AwayFromZero),
+            Money(a.TimeValueRial),
+            a.ImpliedVolatility is { } iv ? Ratio(iv) : null);
     }
 
     private IReadOnlyList<OptionHedgePayoffPoint> Payoff(DateOnly expiry, HedgeCandidate candidate)

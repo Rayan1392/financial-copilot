@@ -1,6 +1,7 @@
 import {
   AddIcon,
   BalanceSheetIcon,
+  ChartCandlesIcon,
   ChevronIcon,
   DeleteIcon,
   IndustryComparisonIcon,
@@ -18,6 +19,8 @@ import { useFollowActions } from "@/lib/workspace/follow-actions";
 import { useChatCapabilityAvailability } from "@/lib/chat/use-capability-availability";
 import { useListedOptions } from "@/lib/chat/use-option-underlyings";
 import { useSymbolAnswerScope } from "@/lib/chat/use-symbol-answer-scope";
+import { useNavigate } from "@tanstack/react-router";
+import { useChartAvailable } from "@/lib/chart/use-chart-availability";
 
 export interface SymbolSheetSubject {
   symbol: string;
@@ -73,6 +76,8 @@ export function SymbolSheet({
   const symbol = subject?.symbol ?? "";
   const listedOptions = useListedOptions(symbol);
   const scope = useSymbolAnswerScope(symbol);
+  const chart = useChartAvailable();
+  const navigate = useNavigate();
   const title = subject?.companyName ? `${symbol} · ${subject.companyName}` : symbol;
   const close = () => onOpenChange(false);
 
@@ -91,6 +96,22 @@ export function SymbolSheet({
               <span className="text-m-sub text-muted-foreground">{relativeTime(subject.asOf)}</span>
             )}
           </p>
+          {chart && (
+            // Feature 215: opens the Sapio chart; no chat message, no credit.
+            <div className="pb-1">
+              <SheetAction
+                icon={ChartCandlesIcon}
+                iconTone="emerald"
+                onClick={() => {
+                  close();
+                  void navigate({ to: "/m/chart/$symbol", params: { symbol: symbol.trim() } });
+                }}
+                trailing={chevron}
+              >
+                نمودار {symbol}
+              </SheetAction>
+            </div>
+          )}
           <h3 className="px-3 pt-1 text-m-title font-bold text-muted-foreground">
             تحلیل با دستیار
           </h3>

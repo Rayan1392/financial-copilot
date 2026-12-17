@@ -61,6 +61,9 @@ try {
     // Change «hedge-targets» (BUG-131): budget and maximum-loss target, target above budget.
     cases.push({ theme, width: 1280, kind: "targets", picture: false });
     cases.push({ theme, width: 390, kind: "targets", picture: false });
+    // Change «hedge-profiles-and-explainability»: three profile columns, a very high cost, a longer expiry.
+    for (const width of [1280, 390, 320])
+      cases.push({ theme, width, kind: "profiles", picture: false });
   }
 
   for (const { theme, width, kind, picture } of cases) {
@@ -145,6 +148,28 @@ try {
       );
       await card.screenshot({
         path: path.join(evidenceDir, `answer-${kind}-cheaper-${theme}-${width}.png`),
+      });
+    }
+    if (kind === "profiles") {
+      const table = page.getByTestId("hedge-profiles");
+      await table.scrollIntoViewIfNeeded();
+      const box = await table.boundingBox();
+      const shownCard = await card.boundingBox();
+      assert.ok(
+        box.x >= shownCard.x - 1 && box.x + box.width <= shownCard.x + shownCard.width + 1,
+        `${label}: the profiles table stays inside the card`,
+      );
+      const wide = await page.getByTestId("hedge-profile-column").first().isVisible();
+      const stacked = await page.getByTestId("hedge-profiles-stacked").isVisible();
+      assert.ok(wide !== stacked, `${label}: one layout of the profiles`);
+      assert.equal(await page.getByTestId("hedge-profile-column").count(), 3, `${label}: columns`);
+      assert.equal(
+        await page.getByTestId("hedge-longer-expiry").count(),
+        1,
+        `${label}: longer expiry`,
+      );
+      await table.screenshot({
+        path: path.join(evidenceDir, `answer-profiles-table-${theme}-${width}.png`),
       });
     }
     if (kind === "targets") {

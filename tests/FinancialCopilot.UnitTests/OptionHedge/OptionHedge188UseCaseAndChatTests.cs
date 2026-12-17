@@ -516,7 +516,7 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.StartsWith("قیمت امروز ۱۰٬۰۰۰ ریال · ارزش ۱۰۰ میلیون تومان", lines[1]);
         // Change hedge-cost-and-wording D1–D2: protection verdict, then the cost level, then the fair-price reference.
         Assert.StartsWith("✓ قدرت پوشش: مؤثر، تا سررسید ۲۱ بهمن ۱۴۰۵ (۷۳ روز).", lines[3]);
-        Assert.Equal("هزینهٔ پوشش: معقول (معادل سالانه ۲۷٪، آستانه ۳۰٪). قیمت این اختیارها حدود ۱۶۲٪ بالاتر از ارزش نظری با نوسان ۹۰روزهٔ ۳۳٪ است.", lines[4]);
+        Assert.Equal("هزینهٔ پوشش: معقول (معادل سالانه ۲۷٪، آستانه ۳۰٪). قیمت این اختیارها حدود ۱۶۲٪ بالاتر از ارزش نظری با نوسان ۹۰روزهٔ ۳۳٪ است. نوسان ضمنی قیمت عرضهٔ آن‌ها ۵۸٪ است.", lines[4]);
         // Change hedge-answer-clarity D1: the reason of the default expiry follows the verdict.
         Assert.Equal("این سررسید نشان داده شده چون نزدیک‌ترین سررسید با دست‌کم ۱۴ روز مانده است که پوشش آن مؤثر و هزینه‌اش معقول است.", lines[5]);
         Assert.StartsWith("خرید: ۶۰ قرارداد طمخا1002 (اعمال ۱۰٬۰۰۰ ریال، ۷۰۰ تا ۷۶۰ ریال) + ۴۰ قرارداد طمخا1001", lines[6]);
@@ -535,7 +535,10 @@ public sealed class OptionHedge188UseCaseAndChatTests
         Assert.DoesNotContain("صفر", text);
         Assert.DoesNotContain("بهینه", text);
         Assert.All(BannedWords, word => Assert.DoesNotContain(word, text));
-        Assert.True(lines.Length <= 20, text);
+        // Change «hedge-profiles-and-explainability» (AC-8): the profiles add at most three lines to the earlier 20.
+        Assert.Contains("«حداکثر محافظت»: ۳۰ قرارداد طمخا1003 + ۷۰ قرارداد طمخا1002 · پول لازم امروز ۹٫۲۳ میلیون تومان", text);
+        Assert.Contains("«کم‌هزینه»: ۲۷ قرارداد طمخا1002 + ۷۳ قرارداد طمخا1001", text);
+        Assert.True(lines.Length <= 23, text);
     }
 
     [Fact]
@@ -1181,7 +1184,10 @@ public sealed class OptionHedge188UseCaseAndChatTests
     {
         var main = await MainPlanAsync();
 
-        Assert.Equal(expected, OptionHedgeTextComposer.FairLine(main with { FairPremiumRatio = (decimal)ratio, HistoricalVolatility = 0.6m }));
+        Assert.Equal(expected, OptionHedgeTextComposer.FairLine(main with { FairPremiumRatio = (decimal)ratio, HistoricalVolatility = 0.6m, ImpliedVolatility = null }));
+        // Change «hedge-profiles-and-explainability» (AC-5): the asks' implied volatility follows when it was solved.
+        Assert.Equal(expected + " نوسان ضمنی قیمت عرضهٔ آن‌ها ۱۰۵٪ است.",
+            OptionHedgeTextComposer.FairLine(main with { FairPremiumRatio = (decimal)ratio, HistoricalVolatility = 0.6m, ImpliedVolatility = 1.05m }));
         Assert.Null(OptionHedgeTextComposer.FairLine(main with { FairPremiumRatio = null, HistoricalVolatility = null }));
     }
 
@@ -1191,14 +1197,75 @@ public sealed class OptionHedge188UseCaseAndChatTests
         var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
         var insight = a.Insight!;
         var shown = insight.Expiries.Single(expiry => expiry.Expiry == insight.DisplayExpiry);
-        var locked = shown with { MainPlan = shown.MainPlan! with { PriceLocked = true, UpsideBreakevenRial = 10_600m, UpsideBreakevenRise = 0.06m } };
+        string Text(decimal? exerciseFloor)
+        {
+            var locked = shown with
+            {
+                MainPlan = shown.MainPlan! with { PriceLocked = true, UpsideBreakevenRial = 10_600m, UpsideBreakevenRise = 0.06m, ExerciseFloorRial = exerciseFloor }
+            };
+            return OptionHedgeTextComposer.Compose(a with
+            {
+                Insight = insight with { Expiries = insight.Expiries.Select(expiry => expiry.Expiry == shown.Expiry ? locked : expiry).ToList() }
+            });
+        }
+
+        // Change «hedge-profiles-and-explainability» (AC-4): the exercise floor is named, and the upside has no cap.
+        var text = Text(10_400m);
+        Assert.Contains("کف اعمال این ترکیب ۱۰٬۴۰۰ ریال (+۴٪ نسبت به امروز) است: تا ۲۱ بهمن ۱۴۰۵ نتیجهٔ سهام تحت پوشش در هر قیمتی زیر آن ثابت است و زیان شما از ۹٫۹۹ میلیون تومان بیشتر نمی‌شود؛ سود از قیمت ۱۰٬۶۰۰ ریال (+۶٪) شروع می‌شود و سقفی ندارد.", text);
+        Assert.DoesNotContain("قفل", text);
+        Assert.DoesNotContain("کف این ترکیب نزدیک یا بالای قیمت امروز", text);
+        Assert.DoesNotContain("زیان شما با پوشش کمتر از حالت بدون پوشش است", text);
+
+        // A saved answer without the exercise floor keeps its sentence (AC-8).
+        Assert.Contains("کف این ترکیب نزدیک یا بالای قیمت امروز است: تا سررسید زیان شما در هیچ ریزشی از ۹٫۹۹ میلیون تومان بیشتر نمی‌شود و سود فقط بالای قیمت ۱۰٬۶۰۰ ریال (+۶٪) شروع می‌شود؛ عملاً قیمت را تا ۲۱ بهمن ۱۴۰۵ قفل کرده‌اید.", Text(null));
+    }
+
+    // ── Change hedge-profiles-and-explainability (AC-3, AC-6, AC-7, AC-8) ─────────────
+
+    [Fact]
+    public async Task TheLongerExpiryFact_FollowsTheReason_AndTheProfilesMergeIntoOneLine()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+        var insight = a.Insight!;
+        var shown = insight.Expiries.Single(expiry => expiry.Expiry == insight.DisplayExpiry);
+        var main = shown.MainPlan!;
+        var later = shown.Expiry.AddDays(70);
+        var oneProfile = shown with
+        {
+            Profiles = [new OptionHedgeProfileView([OptionHedgeProfiles.MaximumProtection, OptionHedgeProfiles.Balanced, OptionHedgeProfiles.CostEfficient], main)]
+        };
+
         var text = OptionHedgeTextComposer.Compose(a with
         {
-            Insight = insight with { Expiries = insight.Expiries.Select(expiry => expiry.Expiry == shown.Expiry ? locked : expiry).ToList() }
+            Insight = insight with
+            {
+                Expiries = insight.Expiries.Select(expiry => expiry.Expiry == shown.Expiry ? oneProfile : expiry).ToList(),
+                LongerExpiry = new OptionHedgeLongerExpiryView(later, shown.DaysToExpiry + 70, 5_800_000m, 0.058m, 7_000_000m)
+            }
+        });
+        var lines = text.Split('\n');
+        var reason = Array.FindIndex(lines, line => line.StartsWith("این سررسید نشان داده شده", StringComparison.Ordinal));
+
+        Assert.StartsWith("سررسید ", lines[reason + 1]);
+        Assert.Contains("(۱۴۳ روز): ۷۰ روز پوشش بیشتر با زیان اگر قیمت ثابت بماند ۵۸۰ هزار تومان (۵٫۸٪)؛ پول لازم امروز ۷۰۰ هزار تومان.", lines[reason + 1]);
+        Assert.Contains("این ترکیب در این سررسید هم‌زمان «حداکثر محافظت»، «متعادل»، «کم‌هزینه» است.", text);
+        Assert.DoesNotContain("حالت‌های دیگر", text);
+    }
+
+    [Fact]
+    public async Task AVeryHighCost_ReadsBisyarBala_AgainstItsOwnThreshold()
+    {
+        var a = (await UseCase().ExecuteAsync(new OptionHedgeQuery("اخابر", new OptionHedgeHolding(100_000)), default)).Analysis!;
+        var insight = a.Insight!;
+        var shown = insight.Expiries.Single(expiry => expiry.Expiry == insight.DisplayExpiry);
+        var costly = shown with { MainPlan = shown.MainPlan! with { CostLevel = OptionHedgeInsightCodes.CostVeryHigh, AnnualCostRatio = 0.73m } };
+
+        var text = OptionHedgeTextComposer.Compose(a with
+        {
+            Insight = insight with { Expiries = insight.Expiries.Select(expiry => expiry.Expiry == shown.Expiry ? costly : expiry).ToList() }
         });
 
-        Assert.Contains("کف این ترکیب نزدیک یا بالای قیمت امروز است: تا سررسید زیان شما در هیچ ریزشی از ۹٫۹۹ میلیون تومان بیشتر نمی‌شود و سود فقط بالای قیمت ۱۰٬۶۰۰ ریال (+۶٪) شروع می‌شود؛ عملاً قیمت را تا ۲۱ بهمن ۱۴۰۵ قفل کرده‌اید.", text);
-        Assert.DoesNotContain("زیان شما با پوشش کمتر از حالت بدون پوشش است", text);
+        Assert.Contains("هزینهٔ پوشش: بسیار بالا (معادل سالانه ۷۳٪، بیش از ۶۰٪).", text);
     }
 
     [Fact]

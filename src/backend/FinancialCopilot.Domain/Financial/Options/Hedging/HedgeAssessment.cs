@@ -30,7 +30,10 @@ public enum HedgeCostLevel
 {
     Reasonable,
 
-    High
+    High,
+
+    /// <summary>Change «hedge-profiles-and-explainability» (OQ-619): above <see cref="HedgeEffectivenessPolicy.VeryHighAnnualCost"/>; ordered like <see cref="High"/>.</summary>
+    VeryHigh
 }
 
 /// <summary>
@@ -91,7 +94,11 @@ public sealed record HedgeEffectivenessPolicy
         decimal limitedStressReduction,
         decimal stressDrop,
         IReadOnlyList<decimal> drops,
-        decimal lockedFloorRatio = DefaultLockedFloorRatio)
+        decimal lockedFloorRatio = DefaultLockedFloorRatio,
+        decimal veryHighAnnualCost = DefaultVeryHighAnnualCost,
+        decimal balancedProtectionShare = DefaultBalancedProtectionShare,
+        decimal longerExpiryDaysFactor = DefaultLongerExpiryDaysFactor,
+        decimal longerExpiryCostFactor = DefaultLongerExpiryCostFactor)
     {
         ArgumentNullException.ThrowIfNull(drops);
         RequireFraction(minimumCoverage, nameof(minimumCoverage), allowZero: true);
@@ -124,6 +131,26 @@ public sealed record HedgeEffectivenessPolicy
             throw new ArgumentOutOfRangeException(nameof(lockedFloorRatio), "The locked-floor ratio must be in (0, 1.2].");
         }
 
+        if (veryHighAnnualCost <= 0 || veryHighAnnualCost > 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(veryHighAnnualCost), "The very-high annual cost must be in (0, 10].");
+        }
+
+        if (balancedProtectionShare <= 0 || balancedProtectionShare > 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(balancedProtectionShare), "The balanced share must be in (0, 1].");
+        }
+
+        if (longerExpiryDaysFactor <= 1 || longerExpiryDaysFactor > 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(longerExpiryDaysFactor), "The longer-expiry days factor must be in (1, 10].");
+        }
+
+        if (longerExpiryCostFactor < 1 || longerExpiryCostFactor > 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(longerExpiryCostFactor), "The longer-expiry cost factor must be in [1, 10].");
+        }
+
         MinimumCoverage = minimumCoverage;
         MinimumFloorRatio = minimumFloorRatio;
         MaximumAnnualCost = maximumAnnualCost;
@@ -132,7 +159,36 @@ public sealed record HedgeEffectivenessPolicy
         StressDrop = stressDrop;
         Drops = drops.Distinct().Order().ToArray();
         LockedFloorRatio = lockedFloorRatio;
+        // Never below the «high» threshold, so a configured higher threshold keeps the levels in order.
+        VeryHighAnnualCost = Math.Max(veryHighAnnualCost, maximumAnnualCost);
+        BalancedProtectionShare = balancedProtectionShare;
+        LongerExpiryDaysFactor = longerExpiryDaysFactor;
+        LongerExpiryCostFactor = longerExpiryCostFactor;
     }
+
+    /// <summary>Change «hedge-profiles-and-explainability» OQ-619: annual equivalent above 60% reads «بسیار بالا».</summary>
+    public const decimal DefaultVeryHighAnnualCost = 0.60m;
+
+    /// <summary>OQ-618: the balanced profile keeps at least 90% of the maximum stress reduction.</summary>
+    public const decimal DefaultBalancedProtectionShare = 0.90m;
+
+    /// <summary>OQ-620: a later expiry is named when it gives at least 50% more days …</summary>
+    public const decimal DefaultLongerExpiryDaysFactor = 1.5m;
+
+    /// <summary>… for at most 10% more cost if the price does not move.</summary>
+    public const decimal DefaultLongerExpiryCostFactor = 1.10m;
+
+    /// <summary>OQ-619: annual cost above which the cost level is <see cref="HedgeCostLevel.VeryHigh"/>.</summary>
+    public decimal VeryHighAnnualCost { get; }
+
+    /// <summary>OQ-618: share of the maximum stress reduction the balanced profile keeps.</summary>
+    public decimal BalancedProtectionShare { get; }
+
+    /// <summary>OQ-620: days of a later expiry ÷ days of the shown one, at least.</summary>
+    public decimal LongerExpiryDaysFactor { get; }
+
+    /// <summary>OQ-620: cost if unchanged of a later expiry ÷ the shown one's, at most.</summary>
+    public decimal LongerExpiryCostFactor { get; }
 
     /// <summary>Change «hedge-cost-and-wording» D3 (OQ-541): floor ≥ 97% of today's price counts as a locked price.</summary>
     public const decimal DefaultLockedFloorRatio = 0.97m;
@@ -231,7 +287,10 @@ public sealed record HedgeAssessment(
     HedgeCostLevel CostLevel = HedgeCostLevel.Reasonable,
     decimal? UpsideBreakevenPriceRial = null,
     bool PriceLocked = false,
-    decimal? FairPremiumRatio = null);
+    decimal? FairPremiumRatio = null,
+    decimal ExerciseFloorRial = 0,
+    decimal TimeValueRial = 0,
+    decimal? ImpliedVolatility = null);
 
 /// <summary>Assesses hedges at expiry, exactly, with the Feature 171/188 exercise rules and fees.</summary>
 public static class HedgeAssessor
@@ -316,7 +375,9 @@ public static class HedgeAssessor
         if (coverage < policy.MinimumCoverage) shortfalls.Add(HedgeShortfall.Illiquid);
         if (spot == 0 || floor / spot < policy.MinimumFloorRatio) shortfalls.Add(HedgeShortfall.FarStrike);
         if (stress < policy.MinimumStressReduction) shortfalls.Add(HedgeShortfall.WeakEffect);
-        var costLevel = annual > policy.MaximumAnnualCost ? HedgeCostLevel.High : HedgeCostLevel.Reasonable;
+        var costLevel = annual > policy.VeryHighAnnualCost ? HedgeCostLevel.VeryHigh
+            : annual > policy.MaximumAnnualCost ? HedgeCostLevel.High
+            : HedgeCostLevel.Reasonable;
         var verdict = shortfalls.Count == 0
             ? HedgeVerdict.Effective
             : !shortfalls.Contains(HedgeShortfall.Illiquid) && stress >= policy.LimitedStressReduction
@@ -341,7 +402,52 @@ public static class HedgeAssessor
             costLevel,
             UpsideBreakevenPrice(q, spot, legs, costs),
             spot > 0 && covered > 0 && ExerciseFloor(legs, costs) / spot >= policy.LockedFloorRatio,
-            market is null ? null : FairPremiumRatio(spot, daysToExpiry, legs, market));
+            market is null ? null : FairPremiumRatio(spot, daysToExpiry, legs, market),
+            ExerciseFloor(legs, costs),
+            TimeValue(spot, legs),
+            market is null ? null : ImpliedVolatility(spot, daysToExpiry, legs, market));
+    }
+
+    /// <summary>
+    /// Change «hedge-profiles-and-explainability»: Σ max(0, ask − max(0, strike − spot)) × shares, the part of the premium
+    /// above the intrinsic value at today's price. A European put may trade below its intrinsic value; that leg adds 0.
+    /// </summary>
+    public static decimal TimeValue(decimal spot, IReadOnlyList<HedgeAssessedLeg> legs)
+    {
+        ArgumentNullException.ThrowIfNull(legs);
+        return legs.Sum(leg => Math.Max(0, leg.AskRial - Math.Max(0, leg.StrikeRial - spot)) * leg.ContractSize * leg.Contracts);
+    }
+
+    /// <summary>
+    /// The implied volatility of the plan's asks: premium-weighted over the legs, with the rate convention of
+    /// <see cref="FairPremiumRatio"/>; null when any leg has no solution (ask outside the no-arbitrage bounds, &lt; 1 day).
+    /// </summary>
+    public static decimal? ImpliedVolatility(decimal spot, int daysToExpiry, IReadOnlyList<HedgeAssessedLeg> legs, HedgeMarketReference market)
+    {
+        ArgumentNullException.ThrowIfNull(legs);
+        ArgumentNullException.ThrowIfNull(market);
+        if (spot <= 0 || daysToExpiry < 1 || legs.Count == 0)
+        {
+            return null;
+        }
+
+        var years = PricingConventions.YearsFromCalendarDays(daysToExpiry);
+        var rate = PricingConventions.ContinuousRateFromAnnualEffective((double)market.RiskFreeAnnualRate);
+        decimal weighted = 0, weights = 0;
+        foreach (var leg in legs)
+        {
+            var result = ImpliedVolatilitySolver.Solve(OptionRight.Put, leg.AskRial, (double)spot, leg.StrikeRial, years, rate);
+            if (result.Volatility is not { } volatility || !double.IsFinite(volatility))
+            {
+                return null;
+            }
+
+            var premium = (decimal)leg.AskRial * leg.ContractSize * leg.Contracts;
+            weighted += (decimal)volatility * premium;
+            weights += premium;
+        }
+
+        return weights <= 0 ? null : weighted / weights;
     }
 
     /// <summary>

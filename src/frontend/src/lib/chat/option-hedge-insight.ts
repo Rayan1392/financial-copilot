@@ -22,6 +22,10 @@ export interface OptionHedgePolicyView {
   limitedStressReduction: number;
   stressDrop: number;
   wideSpread: number;
+  /** Change «hedge-profiles-and-explainability» (OQ-619): above it the cost reads «بسیار بالا». */
+  veryHighAnnualCost?: number | null;
+  /** OQ-618: share of the maximum stress reduction the «متعادل» profile keeps. */
+  balancedProtectionShare?: number | null;
 }
 
 export interface OptionHedgeShortfallView {
@@ -75,12 +79,36 @@ export interface OptionHedgePlanView {
    * (G3); the puts' asks ÷ their reference value at the 90-day volatility; the upward breakeven of shares + puts at
    * expiry; and whether the exercise floor locks the price until expiry.
    */
-  costLevel?: "reasonable" | "high" | string | null;
+  costLevel?: "reasonable" | "high" | "very_high" | string | null;
   fairPremiumRatio?: number | null;
   historicalVolatility?: number | null;
   upsideBreakevenRial?: number | null;
   upsideBreakevenRise?: number | null;
   priceLocked?: boolean | null;
+  /**
+   * Change «hedge-profiles-and-explainability» (absent in older answers): the covered-share weighted exercise floor
+   * K·(1 − fees) before the premium, the premium above intrinsic value, and the implied volatility of the asks.
+   */
+  exerciseFloorRial?: number | null;
+  timeValueRial?: number | null;
+  impliedVolatility?: number | null;
+}
+
+/** Change «hedge-profiles-and-explainability» (OQ-618): one distinct plan with every profile it stands for. */
+export type OptionHedgeProfileCode = "maximum_protection" | "balanced" | "cost_efficient";
+
+export interface OptionHedgeProfileView {
+  profiles: (OptionHedgeProfileCode | string)[];
+  plan: OptionHedgePlanView;
+}
+
+/** OQ-620: a later expiry with many more days for about the same cost if unchanged; a fact, not a rank. */
+export interface OptionHedgeLongerExpiryView {
+  expiry: string;
+  daysToExpiry: number;
+  costIfUnchangedRial: number;
+  costIfUnchangedRatio: number;
+  cashRial: number;
 }
 
 export interface OptionHedgeCashBreakdownView {
@@ -121,6 +149,8 @@ export interface OptionHedgeExpiryInsight {
   entry?: OptionHedgeEntryInsight | null;
   /** Change «hedge-targets» (BUG-131) D4: the user's budget and loss target at this expiry. */
   target?: OptionHedgeTargetView | null;
+  /** Change «hedge-profiles-and-explainability»: the distinct profile plans (absent in older answers). */
+  profiles?: OptionHedgeProfileView[] | null;
 }
 
 /** Change «hedge-targets»: the budget and maximum-loss target as the engine used them (rial; percent as written). */
@@ -156,6 +186,8 @@ export interface OptionHedgeInsight {
     | null;
   minimumDisplayDays?: number | null;
   targets?: OptionHedgeTargetsView | null;
+  /** Change «hedge-profiles-and-explainability» (OQ-620). */
+  longerExpiry?: OptionHedgeLongerExpiryView | null;
 }
 
 export const HEDGE_INSIGHT = {
@@ -172,6 +204,32 @@ export const HEDGE_INSIGHT = {
   verdictLimitedSaved: "پوشش محدود است، تا سررسید {0} ({1} روز)",
   costHigh: "هزینهٔ پوشش: بالا (معادل سالانه {0}، آستانه {1}).",
   costReasonable: "هزینهٔ پوشش: معقول (معادل سالانه {0}، آستانه {1}).",
+  // Change «hedge-profiles-and-explainability» (OQ-619).
+  costVeryHigh: "هزینهٔ پوشش: بسیار بالا (معادل سالانه {0}، بیش از {1}).",
+  fairImplied: "نوسان ضمنی قیمت عرضهٔ آن‌ها {0} است.",
+  // The exercise floor (before the premium), not the effective floor, and the uncapped upside.
+  exerciseFloorLocked:
+    "کف اعمال این ترکیب {0} ({1} نسبت به امروز) است: تا {2} نتیجهٔ سهام تحت پوشش در هر قیمتی زیر آن ثابت است و زیان شما از {3} بیشتر نمی‌شود؛ سود از قیمت {4} ({5}) شروع می‌شود و سقفی ندارد.",
+  // OQ-618: three objective-labelled plans of this expiry, from the engine's own results.
+  profilesTitle: "حالت‌های این سررسید",
+  profilesNote:
+    "هر حالت یکی از ترکیب‌های همین سررسید است: «حداکثر محافظت» بیشترین کاهش زیان در ریزش {0}، «متعادل» کم‌هزینه‌ترین ترکیبی که دست‌کم {1} آن را نگه می‌دارد، و «کم‌هزینه» کم‌هزینه‌ترین ترکیب مؤثر.",
+  profilesSame: "این ترکیب در این سررسید هم‌زمان {0} است.",
+  profileCriterion: "معیار",
+  profileShown: "(همین پوشش)",
+  profileLegs: "ترکیب",
+  profileUpside: "سود از قیمت",
+  profileProtection: "قدرت پوشش",
+  profileCost: "هزینهٔ پوشش",
+  profileDrop: "ریزش {0}",
+  profileShow: "نمایش",
+  costLevelReasonable: "معقول",
+  costLevelHigh: "بالا",
+  costLevelVeryHigh: "بسیار بالا",
+  // OQ-620.
+  longerExpiry:
+    "سررسید {0} ({1} روز): {2} روز پوشش بیشتر با زیان اگر قیمت ثابت بماند {3} ({4})؛ پول لازم امروز {5}.",
+  breakdownTimeValue: "ارزش زمانی اختیارها (بالاتر از ارزش اعمال امروز)",
   // D2 (OQ-540): reference value only, never a price to trade at.
   fairAbove: "قیمت این اختیارها حدود {0} بالاتر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.",
   fairBelow: "قیمت این اختیارها حدود {0} پایین‌تر از ارزش نظری با نوسان ۹۰روزهٔ {1} است.",
@@ -310,6 +368,12 @@ export const HEDGE_INSIGHT = {
   gain: "سود {0}",
   noLoss: "بدون زیان",
 } as const;
+
+export const HEDGE_PROFILE: Record<string, string> = {
+  maximum_protection: "حداکثر محافظت",
+  balanced: "متعادل",
+  cost_efficient: "کم‌هزینه",
+};
 
 export const HEDGE_VERDICT: Record<string, string> = {
   effective: "مؤثر",
@@ -703,6 +767,7 @@ export function targetLines(
 export const HEDGE_INSIGHT_ALL_TEXT: readonly string[] = [
   ...Object.values(HEDGE_INSIGHT),
   ...Object.values(HEDGE_VERDICT),
+  ...Object.values(HEDGE_PROFILE),
   ...Object.values(HEDGE_SHORTFALL),
   ...Object.values(HEDGE_SHORTFALL_TAG),
 ];
@@ -716,6 +781,13 @@ export function costLineText(
   policy: OptionHedgePolicyView,
 ): string | null {
   if (!plan.costLevel) return null;
+  if (plan.costLevel === "very_high") {
+    return fillWording(
+      HEDGE_INSIGHT.costVeryHigh,
+      formatPercentShort(plan.annualCostRatio),
+      formatPercentShort(policy.veryHighAnnualCost ?? policy.maximumAnnualCost),
+    );
+  }
   return fillWording(
     plan.costLevel === "high" ? HEDGE_INSIGHT.costHigh : HEDGE_INSIGHT.costReasonable,
     formatPercentShort(plan.annualCostRatio),
@@ -729,12 +801,48 @@ export function fairLineText(plan: OptionHedgePlanView): string | null {
   const volatility = plan.historicalVolatility;
   if (ratio == null || volatility == null) return null;
   const gap = ratio - 1;
-  if (Math.abs(gap) <= HEDGE_FAIR_BAND + 1e-9) {
-    return fillWording(HEDGE_INSIGHT.fairNear, formatPercentShort(volatility));
+  const fair =
+    Math.abs(gap) <= HEDGE_FAIR_BAND + 1e-9
+      ? fillWording(HEDGE_INSIGHT.fairNear, formatPercentShort(volatility))
+      : fillWording(
+          gap > 0 ? HEDGE_INSIGHT.fairAbove : HEDGE_INSIGHT.fairBelow,
+          formatPercentShort(Math.abs(gap)),
+          formatPercentShort(volatility),
+        );
+  // Change «hedge-profiles-and-explainability» (AC-5): the asks' implied volatility, when solved.
+  return plan.impliedVolatility != null
+    ? `${fair} ${fillWording(HEDGE_INSIGHT.fairImplied, formatPercentShort(plan.impliedVolatility))}`
+    : fair;
+}
+
+/** Change «hedge-profiles-and-explainability»: the cost level word of a plan, or null in older answers. */
+export function costLevelWord(plan: OptionHedgePlanView): string | null {
+  switch (plan.costLevel) {
+    case "very_high":
+      return HEDGE_INSIGHT.costLevelVeryHigh;
+    case "high":
+      return HEDGE_INSIGHT.costLevelHigh;
+    case "reasonable":
+      return HEDGE_INSIGHT.costLevelReasonable;
+    default:
+      return null;
   }
-  return fillWording(
-    gap > 0 ? HEDGE_INSIGHT.fairAbove : HEDGE_INSIGHT.fairBelow,
-    formatPercentShort(Math.abs(gap)),
-    formatPercentShort(volatility),
+}
+
+/** The same contracts at the same book levels (as the server's text answer). */
+export function samePlan(a: OptionHedgePlanView, b: OptionHedgePlanView): boolean {
+  return (
+    a.legs.length === b.legs.length &&
+    a.legs.every(
+      (leg, index) =>
+        leg.contractSymbol === b.legs[index].contractSymbol &&
+        leg.level === b.legs[index].level &&
+        leg.contracts === b.legs[index].contracts,
+    )
   );
+}
+
+/** The profile names of one column, «حداکثر محافظت، متعادل». */
+export function profileNames(profile: OptionHedgeProfileView): string {
+  return profile.profiles.map((code) => HEDGE_PROFILE[code] ?? code).join("، ");
 }

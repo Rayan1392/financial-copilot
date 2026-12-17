@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Status** | **Proposed — not approved** (Gate A pending) |
+| **Status** | **Gate A: Approved by Kamran on 2026-12-17** (decision card 15:18 UTC, «تأیید طبق پیشنهادها»: every OQ answered as recommended). Gate B is per phase; phase C1 plan in `phase-c1-chart/`. |
 | Feature folder | `specs/215-technical-chart/` (provisional number; renumber at merge if taken) |
 | Layers / Area | frontend, backend, database, telegram-gateway (pictures only) · FinancialData (Technical), Conversations |
 | Priority / Complexity | P1 · XL (delivered in phases, §10) |
 | Depends on | 199 (adjusted bars, universe, engine, snapshots, live price, index bars; phases 2 and 4 of its design are built *inside* this feature, §6), 033 (followed symbols / watchlists), 156 (symbol card chips), 191 (headless-Chromium pictures), 200/202 (Telegram and Bale Mini Apps) |
 | Base | `develop` at `a29de0f` (v2.4.0), read 2026-12-17 |
-| Open questions | OQ-CH-01 … OQ-CH-10 (provisional; renumbered into `specs/open-questions.md` at Gate A) |
+| Open questions | OQ-CH-01 … OQ-CH-10 = OQ-607 … OQ-616 in `specs/open-questions.md` (answered at Gate A as recommended) |
 | Requested by | Kamran, 2026-12-17: «برای پیاده سازی چارت تریدینگ ویو در ساپیو پلن کن…» — all indicators, save/load chart, Sapio analyses on the chart (patterns, support/resistance, channels) |
 
 ## 1. What the owner asked for
@@ -151,20 +151,20 @@ C1 and C2 are independent of the analysis engine and can ship first; C3 is the h
 5. «تحلیل ساپیو» on فولاد draws S/R zones, trend lines and a channel that an analyst marks as reasonable on the labelled sample (precision target set at C3 Gate B).
 6. «نمودار فولاد» in Telegram returns a picture with the Sapio layers and a button that opens the Mini App.
 
-## 14. Open questions (owner decides)
+## 14. Open questions (answered at Gate A, 2026-12-17, as recommended)
 
 | ID | Question | Recommendation |
 |---|---|---|
-| OQ-CH-01 | Charting library | KLineChart v10 after a 2-day spike against Lightweight Charts; Advanced Charts not pursued |
-| OQ-CH-02 | Where chart indicators are computed | Browser (TS port) with golden parity tests against the C# engine |
-| OQ-CH-03 | Indicator list | Rating + engine indicators in C1; ~30 most-used in C2; more on request |
-| OQ-CH-04 | Intraday charts | Later feature (needs new data collection); D/W/M now |
-| OQ-CH-05 | Credits and layout limits | Chart free; Sapio analysis 1 credit/symbol/day; layouts Free 3 / paid 20–50; Telegram picture free |
-| OQ-CH-06 | Divergences in C3 or C4 | C4, with patterns (same validation step) |
-| OQ-CH-07 | Phase order | C1 → C2 → C3 → C4; C3 may start in parallel with C2 |
-| OQ-CH-08 | Sharing layouts / publishing ideas | Later |
-| OQ-CH-09 | Product name in UI | «نمودار ساپیو» (no «تریدینگ‌ویو» wording) |
-| OQ-CH-10 | Who may open the chart | Signed-in users only (bars API authenticated); public SEO chart page later if wanted |
+| OQ-CH-01 (OQ-607) | Charting library | KLineChart v10 after a 2-day spike against Lightweight Charts; Advanced Charts not pursued |
+| OQ-CH-02 (OQ-608) | Where chart indicators are computed | Browser (TS port) with golden parity tests against the C# engine |
+| OQ-CH-03 (OQ-609) | Indicator list | Rating + engine indicators in C1; ~30 most-used in C2; more on request |
+| OQ-CH-04 (OQ-610) | Intraday charts | Later feature (needs new data collection); D/W/M now |
+| OQ-CH-05 (OQ-611) | Credits and layout limits | Chart free; Sapio analysis 1 credit/symbol/day; layouts Free 3 / paid 20–50; Telegram picture free |
+| OQ-CH-06 (OQ-612) | Divergences in C3 or C4 | C4, with patterns (same validation step) |
+| OQ-CH-07 (OQ-613) | Phase order | C1 → C2 → C3 → C4; C3 may start in parallel with C2 |
+| OQ-CH-08 (OQ-614) | Sharing layouts / publishing ideas | Later |
+| OQ-CH-09 (OQ-615) | Product name in UI | «نمودار ساپیو» (no «تریدینگ‌ویو» wording) |
+| OQ-CH-10 (OQ-616) | Who may open the chart | Signed-in users only (bars API authenticated); public SEO chart page later if wanted |
 
 ## Sources (read 2026-12-17)
 

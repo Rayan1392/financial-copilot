@@ -18,7 +18,13 @@ import { formatNumber, toPersianNumerals } from "@/lib/format/persian";
 const TITLE = "فروش در بورس کالا";
 
 export function ImeSalesPreviewCard({ data }: { data: ImeCardData }) {
-  const salesValue = data.spotValue + data.exportValue;
+  // BUG-168: every market and contract type, سلف included (the server's SalesValue).
+  const salesValue = data.spotValue + data.exportValue + data.forwardValue;
+  const parts = [
+    data.spotValue > 0 && `نقدی و نسیه ${billionTomanText(data.spotValue)}`,
+    data.forwardValue > 0 && `سلف ${billionTomanText(data.forwardValue)}`,
+    data.exportValue > 0 && `صادراتی ${billionTomanText(data.exportValue)}`,
+  ].filter((part): part is string => Boolean(part));
   const comparisons = [
     data.versusPreviousMonth && comparisonText(data.versusPreviousMonth, data.previousMonthLabelFa),
     data.versusSameMonthLastYear &&
@@ -48,18 +54,16 @@ export function ImeSalesPreviewCard({ data }: { data: ImeCardData }) {
 
       <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="rounded-lg bg-background/60 p-2 ring-1 ring-hairline">
-          <dt className="text-[11px] text-muted-foreground">فروش داخلی و صادراتی</dt>
+          <dt className="text-[11px] text-muted-foreground">فروش در بورس کالا</dt>
           <dd className="text-base font-semibold text-foreground" data-testid="ime-sales-value">
             {billionTomanText(salesValue)}
           </dd>
-          {data.exportValue > 0 && (
-            <dd className="text-[11px] leading-5 text-muted-foreground">
-              صادراتی: {billionTomanText(data.exportValue)}
-            </dd>
-          )}
-          {data.forwardValue > 0 && (
-            <dd className="text-[11px] leading-5 text-muted-foreground">
-              سلف (در برآورد نیست): {billionTomanText(data.forwardValue)}
+          {parts.length > 1 && (
+            <dd
+              className="text-[11px] leading-5 text-muted-foreground"
+              data-testid="ime-sales-parts"
+            >
+              {parts.join(" · ")}
             </dd>
           )}
           {data.spotQuantity > 0 && (

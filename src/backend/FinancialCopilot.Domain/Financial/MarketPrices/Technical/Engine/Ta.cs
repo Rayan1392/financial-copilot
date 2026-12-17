@@ -259,4 +259,28 @@ public static class Ta
         if (length < 1)
             throw new ArgumentOutOfRangeException(nameof(length), length, "Length must be at least 1.");
     }
+
+    /// <summary>+DI, -DI and ADX (Pine <c>ta.dmi</c>).</summary>
+    public static (double?[] Plus, double?[] Minus, double?[] Adx) Dmi(TechnicalSeries series, int diLength, int adxSmoothing)
+    {
+        var count = series.Count;
+        var plusDm = new double?[count];
+        var minusDm = new double?[count];
+        for (var i = 1; i < count; i++)
+        {
+            var up = series.High[i] - series.High[i - 1];
+            var down = series.Low[i - 1] - series.Low[i];
+            plusDm[i] = up > down && up > 0 ? up : 0;
+            minusDm[i] = down > up && down > 0 ? down : 0;
+        }
+
+        var trueRange = Ta.TrueRange(series.High, series.Low, series.Close);
+        trueRange[0] = null; // Pine's ta.dmi starts its smoothing from the second bar, like the directional moves.
+        var atr = Ta.Rma(trueRange, diLength);
+        var plus = Ta.Combine(Ta.Rma(plusDm, diLength), atr, (dm, range) => range == 0 ? 0 : 100 * dm / range);
+        var minus = Ta.Combine(Ta.Rma(minusDm, diLength), atr, (dm, range) => range == 0 ? 0 : 100 * dm / range);
+        var dx = Ta.Combine(plus, minus, (p, m) => p + m == 0 ? 0 : Math.Abs(p - m) / (p + m));
+        var adx = Ta.Map(Ta.Rma(dx, adxSmoothing), value => 100 * value);
+        return (plus, minus, adx);
+    }
 }

@@ -1,3 +1,4 @@
+import type { StructureLayer } from "@/lib/chart/structure";
 /**
  * Feature 215 C1: the boundary between Sapio's chart and the charting library (design §4: the library is a detail).
  * Pages talk to `ChartAdapter`; `kline-adapter.ts` implements it with KLineChart and is loaded lazily, so the library
@@ -30,8 +31,8 @@ export interface ChartAdapter {
   load(source: ChartSeriesSource): void;
   /** Replaces or appends the newest bar (today's refresh). */
   upsertBar(bar: ChartBar): void;
-  /** The live price line during the session; null hides it. */
-  setLivePrice(price: number | null): void;
+  /** Refresh the marker layer without resetting the viewport. */
+  setMarkers(price: number | null, showLimits: boolean, layers: StructureLayer[]): void;
   setIndicators(indicators: ActiveIndicator[]): void;
   setTheme(theme: ChartTheme): void;
   resize(): void;

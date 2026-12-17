@@ -1,3 +1,4 @@
+import type { StructureLayer } from "@/lib/chart/structure";
 import { useEffect, useRef, useState } from "react";
 import { createChartAdapter, type ActiveIndicator, type ChartAdapter } from "@/lib/chart/adapter";
 import { readChartTheme, watchTheme } from "@/lib/chart/theme";
@@ -10,6 +11,8 @@ interface ChartCanvasProps {
   indicators: ActiveIndicator[];
   latestBar: ChartBar | null;
   livePrice: number | null;
+  showLimits: boolean;
+  layers: StructureLayer[];
   className?: string;
 }
 
@@ -24,6 +27,8 @@ export function ChartCanvas({
   indicators,
   latestBar,
   livePrice,
+  showLimits,
+  layers,
   className,
 }: ChartCanvasProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -80,8 +85,8 @@ export function ChartCanvas({
   }, [adapter, latestBar]);
 
   useEffect(() => {
-    adapter?.setLivePrice(livePrice);
-  }, [adapter, livePrice, page]);
+    adapter?.setMarkers(livePrice, showLimits, layers);
+  }, [adapter, livePrice, showLimits, layers, page]);
 
   return (
     <div className={className} dir="ltr">

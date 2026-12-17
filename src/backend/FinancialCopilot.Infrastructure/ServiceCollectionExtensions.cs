@@ -2343,12 +2343,17 @@ public static class ServiceCollectionExtensions
                 FinancialCopilot.Infrastructure.Financial.Technical.TechnicalSnapshotsOptions>>().Value.ToInputSettings()));
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Engine.ITechnicalSnapshotStore,
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalSnapshotStore>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Engine.ITechnicalStructureStore,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreTechnicalStructureStore>();
+        if (configuration.GetValue<bool>("TechnicalAnalysis:StructureEnabled"))
+            services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Engine.TechnicalStructurePublisher>();
         services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Engine.TechnicalSnapshotService(
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Engine.TechnicalInputReader>(),
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Engine.ITechnicalSnapshotStore>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<
                 FinancialCopilot.Infrastructure.Financial.Technical.TechnicalSnapshotsOptions>>().Value.ToSettings(),
-            provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetService<FinancialCopilot.Application.FinancialData.Technical.Engine.TechnicalStructurePublisher>()));
         services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Engine.ITechnicalSnapshotRunner,
             FinancialCopilot.Infrastructure.Financial.Technical.TechnicalSnapshotRunner>();
         // Feature 199 phase 1 (D1) — the overview card reads stored snapshots, crossings and the newest bars only.
@@ -2366,6 +2371,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<FinancialCopilot.Application.FinancialData.Technical.Chart.IChartSeriesCache>(provider =>
             new FinancialCopilot.Infrastructure.Financial.Technical.MemoryChartSeriesCache(provider.GetRequiredService<
                 Microsoft.Extensions.Options.IOptions<FinancialCopilot.Infrastructure.Financial.Technical.TechnicalChartOptions>>().Value));
+        var structureAudience = configuration.GetValue<bool>("TechnicalAnalysis:StructureEnabled")
+            ? configuration.GetValue("TechnicalAnalysis:StructureAudience", FinancialCopilot.Application.FinancialData.Technical.Chart.ChartAudience.Admins)
+            : FinancialCopilot.Application.FinancialData.Technical.Chart.ChartAudience.Off;
+        services.AddSingleton(new FinancialCopilot.Application.FinancialData.Technical.Chart.StructureAccess(structureAudience));
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Chart.IChartStructureReader,
+            FinancialCopilot.Infrastructure.Financial.Technical.EfCoreChartStructureReader>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Chart.ChartStructureBilling>();
+        services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Chart.ChartStructureQuery>();
         services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Chart.ChartBarsQuery(
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalInstrumentLookup>(),
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Engine.TechnicalInputReader>(),

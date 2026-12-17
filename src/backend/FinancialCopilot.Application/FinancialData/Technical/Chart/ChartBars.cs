@@ -203,7 +203,7 @@ public sealed class ChartBarsQuery(
         var first = input.Bars[0];
         var last = input.Bars[^1];
         var text = string.Create(CultureInfo.InvariantCulture,
-            $"{input.InsCode}|{basis}|{input.Bars.Count}|{first.TradingDate:yyyyMMdd}|{first.Factor}|{last.TradingDate:yyyyMMdd}|{last.Close}|{string.Join(',', input.Joined.Select(join => join.OldInsCode))}");
+            $"{input.InsCode}|{basis}|{TechnicalSnapshotBuilder.DataVersion(input)}|{input.Bars.Count}|{first.TradingDate:yyyyMMdd}|{first.Factor}|{last.TradingDate:yyyyMMdd}|{last.Close}|{string.Join(',', input.Joined.Select(join => join.OldInsCode))}");
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16].ToLowerInvariant();
     }
 

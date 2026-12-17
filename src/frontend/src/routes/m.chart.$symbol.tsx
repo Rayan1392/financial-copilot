@@ -1,3 +1,4 @@
+import { StructurePanel, useStructure } from "@/components/chart/structure-panel";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { ChartCanvas } from "@/components/chart/chart-canvas";
@@ -37,10 +38,15 @@ function MobileChart() {
   const router = useRouter();
   const timeframe = search.tf ?? "D";
   const basis = search.basis ?? "adjusted";
-  const { series, indicators, setIndicators } = useChartPage(symbol, timeframe, basis);
+  const { series, indicators, setIndicators, showLimits, setShowLimits } = useChartPage(
+    symbol,
+    timeframe,
+    basis,
+  );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const page = series.state.status === "ready" ? series.state.page : null;
+  const structure = useStructure(page);
 
   const openSheet = useCallback(() => {
     window.history.pushState({ ...window.history.state, chartSheet: true }, "");
@@ -134,6 +140,8 @@ function MobileChart() {
         )}
         {page && (
           <ChartCanvas
+            layers={structure.layers}
+            showLimits={showLimits}
             className="absolute inset-0"
             page={page}
             timeframe={timeframe}
@@ -172,7 +180,10 @@ function MobileChart() {
         title="اندیکاتورها"
         fullHeight
       >
+        <StructurePanel model={structure} />
         <IndicatorPanel
+          showLimits={showLimits}
+          setShowLimits={setShowLimits}
           className="min-h-0 flex-1"
           indicators={indicators}
           onChange={setIndicators}

@@ -114,3 +114,19 @@ OQ-491 legal check → switches. CHANGELOG lines are added in the release after 
   market date (halted).
 - MACD-cross lists empty right after launch: run «اجرا با ۶۰ روز گذشته» (the cross needs yesterday's snapshot).
 - Cards a day behind (a session missing from DailyInstrumentTrades): press «تازه‌سازی کامل (داده، کندل، اسنپ‌شات)» on the «اسنپ‌شات‌ها» sub-tab (`POST snapshots/run?refresh=true`): re-reads the TSETMC daily trades, then rebuilds each analysed symbol's adjusted bars right before its snapshots. The nightly bar build also re-reads the daily trades first since 2026-12-15 (session 2026-12-14 was missed by the 17:00 end-of-day read).
+
+## Feature 215 C3 daily structure publication
+
+Migration `20261217204328_Feature215TechnicalStructure` creates TechnicalStructureRevisions, TechnicalStructureObjects and TechnicalStructureEvents. Apply the ingestion migration before enabling publication. The command-line switch in Compose is `TECHNICAL_STRUCTURE_ENABLED` (default false). It maps to `TechnicalAnalysis__StructureEnabled` for the API and worker. Recreate both services after a change.
+
+The existing adjusted-bar and technical snapshot jobs must be enabled for scheduled processing. Each eligible instrument in a snapshot run uses the same adjusted daily close input as its F199 snapshot. Manual runs use the same path. A history run publishes the newest structure revision only. The worker isolates failures per instrument and counts them in TechnicalSnapshotRuns. Re-run the snapshot job after resolving a failed instrument. Identical inputs skip structure calculation even when a run is retried.
+
+Match a revision by InsCode, TradingDate, the F199 daily Close DataVersion and the structure algorithm version. Load objects and events by RevisionId. The current daily snapshot may precede the structure transaction on a failed or ongoing run. Treat a missing matching revision as unavailable. A published revision with zero objects is a valid empty result. Earlier revisions remain available for replay after late adjustments.
+
+To pause publication set `TECHNICAL_STRUCTURE_ENABLED=false` and recreate api and worker. This retains the revision history. The migration's Down operation drops all three tables and their history.
+
+### C3 chart access and billing
+
+Keep TECHNICAL_STRUCTURE_ENABLED=false until the migration and nightly inputs are ready. When enabled the analysis audience defaults to Admins. TECHNICAL_STRUCTURE_AUDIENCE accepts Off, Admins or All and is intersected with TECHNICAL_CHART_AUDIENCE. Automatic messenger sign-in only has user privileges. Use an isolated test audience for messenger acceptance.
+
+GET /api/v1/charts/structure/status returns enabled and creditsPerSymbolPerDay. POST /api/v1/charts/structure takes symbol and the adjusted daily chart version. The browser requests it only on an explicit tap. A stale input requires a reload. Unavailable, processing, empty and stale results bypass charging. The scanner billing operation settles ChartStructureOpened at one credit, with a deterministic reservation ID per tenant, user, instrument and Tehran day. The normal billing middleware handles insufficient balance. A failed request after settlement can be replayed with the same identity.

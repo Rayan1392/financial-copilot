@@ -230,6 +230,8 @@ services:
         # Feature 214: «محصولات X در بورس کالا» as the full products card (1 credit; off: the free 208 list); off by default.
         ImeCompanyProducts__Enabled: ${IME_COMPANY_PRODUCTS_ENABLED:-false}
         # Feature 199 phase 1: the technical overview card «تحلیل تکنیکال X» (1 credit); off by default.
+        TechnicalAnalysis__StructureAudience: ${TECHNICAL_STRUCTURE_AUDIENCE:-Admins}
+        TechnicalAnalysis__StructureEnabled: ${TECHNICAL_STRUCTURE_ENABLED:-false}
         TechnicalAnalysis__OverviewEnabled: ${TECHNICAL_OVERVIEW_ENABLED:-false}
         # Feature 199 change "index gauges": the overview card for market indices; needs OverviewEnabled; off by default.
         TechnicalAnalysis__IndexOverviewEnabled: ${TECHNICAL_INDEX_OVERVIEW_ENABLED:-false}

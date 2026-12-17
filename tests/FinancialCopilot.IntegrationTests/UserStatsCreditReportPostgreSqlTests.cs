@@ -239,6 +239,97 @@ public sealed class UserStatsCreditReportPostgreSqlTests(PostgreSqlIntegrationFi
         Assert.False(freeExport.IsTruncated);
     }
 
+    /// <summary>Change customer-credit-top-ups: the user page credit card lists purchased top-ups.</summary>
+    [SkippableFact]
+    public async Task Customer360_credit_card_lists_purchased_top_ups_with_invoice_status_and_next_expiry()
+    {
+        await using var database = await fixture.CreateBillingDatabaseAsync("credit_top_ups");
+        await using (var migrationContext = database.CreateAuthContext())
+            await migrationContext.Database.MigrateAsync();
+
+        var tenantId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var user = NewUser("plus-top-up@example.test");
+        await using (var auth = database.CreateAuthContext())
+        {
+            auth.Tenants.Add(new TenantRow { Id = tenantId, Name = "Top-up tenant" });
+            auth.Users.Add(user);
+            auth.UserTenants.Add(new UserTenantRow { TenantId = tenantId, UserId = user.Id });
+            await auth.SaveChangesAsync();
+        }
+
+        Guid activeId, usedUpId, expiredId;
+        await using (var billing = database.CreateBillingContext())
+        {
+            var account = Account(tenantId, user.Id, null, external: true);
+            billing.CustomerAccounts.Add(account);
+            var window = Window(account.Id, "Plus", now.AddDays(-5), now.AddDays(85));
+            billing.ExternalPlanSubscriptions.Add(window);
+            // Plan credits spent; spendable credit comes from the active top-up only.
+            billing.WalletProjections.Add(Wallet(account.Id, balance: 397m, reserved: 0m));
+            billing.SubscriptionCreditPeriods.Add(Period(account.Id, "Plus", 1, now.AddDays(-5), now.AddDays(25), remaining: 0m));
+            var purchaseId = Guid.NewGuid();
+            billing.TahlilAppTopUpPurchases.Add(new TahlilAppTopUpPurchaseRow
+            {
+                Id = purchaseId,
+                InvoiceId = "TA-TEST-1",
+                RequestFingerprint = new string('a', 64),
+                CustomerAccountId = account.Id,
+                ExternalUserId = "ext-top-up",
+                ExternalPlanSubscriptionId = window.Id,
+                CreditsPurchased = 500,
+                PaidAtUtc = now.AddHours(-1),
+                Status = "Granted",
+                ReceivedAtUtc = now.AddHours(-1)
+            });
+            TopUpCreditSourceRow Source(Guid purchase, decimal granted, decimal remaining, DateTimeOffset createdAt, DateTimeOffset expiresAt) => new()
+            {
+                Id = Guid.NewGuid(),
+                CustomerAccountId = account.Id,
+                ExternalPlanSubscriptionId = window.Id,
+                PurchaseId = purchase,
+                GrantLedgerEntryId = Guid.NewGuid(),
+                GrantedCredits = granted,
+                RemainingCredits = remaining,
+                ExpiresAtUtc = expiresAt,
+                Status = SubscriptionCreditLifecycleService.ActiveStatus,
+                CreatedAtUtc = createdAt
+            };
+            var active = Source(purchaseId, 500m, 397m, now.AddHours(-1), now.AddDays(10));
+            var usedUp = Source(Guid.NewGuid(), 100m, 0m, now.AddDays(-3), now.AddDays(40));
+            // Past its expiry but not yet swept by the lifecycle job: listed as Expired, not counted.
+            var expired = Source(Guid.NewGuid(), 50m, 20m, now.AddDays(-60), now.AddDays(-1));
+            (activeId, usedUpId, expiredId) = (active.Id, usedUp.Id, expired.Id);
+            billing.TopUpCreditSources.AddRange(active, usedUp, expired);
+            await billing.SaveChangesAsync();
+        }
+
+        await using var queryAuth = database.CreateAuthContext();
+        await using var queryBilling = database.CreateBillingContext();
+        var queries = new EfCoreAdminUserQueries(
+            queryAuth, queryBilling, TimeProvider.System, new EphemeralDataProtectionProvider(),
+            NullLogger<EfCoreAdminUserQueries>.Instance);
+
+        var view = await queries.GetCustomer360Async(
+            tenantId, user.Id, new AdminCustomer360Permissions(false, true, false), CancellationToken.None);
+        var credits = view.Credits.Data!;
+
+        Assert.Equal(397m, credits.ActiveTopUpCredits);
+        Assert.Equal(0m, credits.ActiveSubscriptionCredits);
+        Assert.Equal(new[] { activeId, usedUpId, expiredId }, credits.TopUps!.Select(topUp => topUp.Id));
+        var activeView = credits.TopUps!.First();
+        Assert.Equal("TA-TEST-1", activeView.InvoiceId);
+        Assert.Equal(500m, activeView.GrantedCredits);
+        Assert.Equal("Active", activeView.Status);
+        Assert.Equal("UsedUp", credits.TopUps!.Single(topUp => topUp.Id == usedUpId).Status);
+        Assert.Null(credits.TopUps!.Single(topUp => topUp.Id == usedUpId).InvoiceId);
+        Assert.Equal(SubscriptionCreditLifecycleService.ExpiredStatus, credits.TopUps!.Single(topUp => topUp.Id == expiredId).Status);
+        // The top-up expires before the plan period (the spent period is not an active period).
+        Assert.True(Math.Abs((credits.NextExpiryUtc!.Value - now.AddDays(10)).TotalSeconds) < 1);
+        // Spendable credit is still the wallet rule, minus the expired top-up's unheld remainder.
+        Assert.Equal(377m, credits.SpendableCredits);
+    }
+
     private static FinancialCopilotUser NewUser(string email) => new()
     {
         Id = Guid.NewGuid(),

@@ -86,11 +86,11 @@ One extra set-based query per page load (no N+1), bounded to 50 rows; failure fa
 
 ## Acceptance Criteria
 
-- [ ] For an account with an active top-up, customer-360 returns `activeTopUpCredits` equal to its remaining credits and the top-up in `topUps` with its invoice id.
-- [ ] A used-up and an expired top-up are listed with statuses that the UI shows as «تمام‌شده» and «منقضی», and are not in `activeTopUpCredits`.
-- [ ] `nextExpiryUtc` is the top-up expiry when it is earlier than every active period's expiry.
-- [ ] The credit card shows «مانده شارژ خریداری‌شده» and one row per top-up; with no top-ups it shows the field as ۰ and no rows.
-- [ ] «ظرفیت قابل‌مصرف» value is unchanged by this change.
+- [x] For an account with an active top-up, customer-360 returns `activeTopUpCredits` equal to its remaining credits and the top-up in `topUps` with its invoice id.
+- [x] A used-up and an expired top-up are listed with statuses that the UI shows as «تمام‌شده» and «منقضی», and are not in `activeTopUpCredits`.
+- [x] `nextExpiryUtc` is the top-up expiry when it is earlier than every active period's expiry.
+- [x] The credit card shows «مانده شارژ خریداری‌شده» and one row per top-up; with no top-ups it shows the field as ۰ and no rows.
+- [x] «ظرفیت قابل‌مصرف» value is unchanged by this change.
 
 ## Assumptions
 

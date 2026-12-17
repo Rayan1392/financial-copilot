@@ -1,6 +1,6 @@
 # Change: «برداشت من از پرسش» lines each start on their own line on the web (BUG-168)
 
-Status: Proposed — Gates A+B requested together (bug fix of a shipped feature, owner report 2026-12-17). No material design change.
+Status: Implemented 2026-12-17 — Gates A+B approved together by the owner 2026-12-17 (decision card). No material design change.
 
 ## Feature Folder   `204-sapio-data-mcp` (phase 4 chat screener, AC-9)
 ## Layers / Area    frontend · Scanner

@@ -1,6 +1,6 @@
 # Design proposal — fund holders answers read a thin newest month as "the latest month"
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A approved by Kamran on 2026-12-17 09:29 UTC (card «آخرین گزارش هر صندوق + ماه کامل», as recommended; OQ-605 and OQ-606 as recommended)
 
 ## Feature Folder   `180-fund-holders-answers/changes/latest-month-coverage`
 ## Layers / Area    backend|frontend · FinancialData (fund portfolio)
@@ -78,5 +78,5 @@ the same fix.
 
 ## Open questions (for the owner)
 
-- OQ-A: Half of the largest month as the "full month" threshold — OK? (recommended)
-- OQ-B: Keep counting a newer partial month's reports (recommended) or ignore partial months until they are full?
+- OQ-605: Half of the largest month as the "full month" threshold — OK? (recommended)
+- OQ-606: Keep counting a newer partial month's reports (recommended) or ignore partial months until they are full?

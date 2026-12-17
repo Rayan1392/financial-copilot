@@ -193,7 +193,34 @@ def compute(dates, o, h, l, c, v):
     for i in range(19, n):
         sd[i] = math.sqrt(sum((c[j] - mid[i]) ** 2 for j in range(i - 19, i + 1)) / 20)
     res["BB20Middle"], res["_sd"] = mid, sd
+    res["Supertrend10-3"] = supertrend(h, l, c, tr0, 10, 3.0)
     return res
+
+
+def supertrend(h, l, c, tr0, period, factor):
+    """Pine ta.supertrend: the line only (lower band in an uptrend, upper band in a downtrend)."""
+    atr = rma(tr0, period)
+    out = [None] * len(c)
+    prev_upper = prev_lower = prev_line = None
+    for i in range(len(c)):
+        if atr[i] is None:
+            continue
+        mid = (h[i] + l[i]) / 2
+        upper, lower = mid + factor * atr[i], mid - factor * atr[i]
+        pc = c[i - 1] if i > 0 else c[i]
+        if prev_lower is not None and not (lower > prev_lower or pc < prev_lower):
+            lower = prev_lower
+        if prev_upper is not None and not (upper < prev_upper or pc > prev_upper):
+            upper = prev_upper
+        if prev_line is None:
+            down = True
+        elif prev_line == prev_upper:
+            down = not c[i] > upper
+        else:
+            down = c[i] < lower
+        out[i] = upper if down else lower
+        prev_upper, prev_lower, prev_line = upper, lower, out[i]
+    return out
 
 
 def vote(name, res, c, i):
@@ -285,6 +312,12 @@ def main():
             entry["values"][name] = res[name][i]
         mid, sd = res["BB20Middle"][i], res["_sd"][i]
         entry["values"]["BB20Upper"] = None if mid is None else mid + 2 * sd
+        # Feature 215 chart lines (the browser port compares these too; the C# engine checks Supertrend).
+        entry["values"]["BB20Lower"] = None if mid is None else mid - 2 * sd
+        entry["values"]["Supertrend10-3"] = res["Supertrend10-3"][i]
+        for key, name in (("_conv", "IchimokuConversion9"), ("_spanB", "IchimokuSpanB52"), ("_macdSignal", "MACDSignal9"),
+                          ("_stochD", "StochasticD3"), ("_stochRsiD", "StochRSID3"), ("_plus", "PlusDI14"), ("_minus", "MinusDI14")):
+            entry["values"][name] = res[key][i]
         checks.append(entry)
     print(json.dumps({"dates": dates, "open": o, "high": h, "low": l, "close": c, "volume": v, "checks": checks}, ensure_ascii=False))
 

@@ -30,9 +30,9 @@ Status: **Gate B approved by Kamran on 2026-12-17 15:22 UTC** (card «تأیید
 
 ### 3. Frontend: indicators module
 
-- [ ] 3.1 `src/frontend/src/lib/chart/indicators/` TypeScript port of `Ta` primitives and the C1 indicator set (pure functions, no library types).
-- [ ] 3.2 Golden parity test (Vitest) reading `tests/fixtures/technical-engine/golden.json`; extend `reference.py`/golden with indicators the card does not use yet (HMA, VWMA, Supertrend, ATR, Ichimoku lines) and the same cases in the C# tests.
-- [ ] 3.3 Indicator catalog (name fa/en, params with bounds, default colours, pane or overlay, minimum bars).
+- [x] 3.1 `src/frontend/src/lib/chart/indicators/` TypeScript port of `Ta` primitives and the C1 indicator set (pure functions, no library types). `ta.ts`, `indicators.ts`; Ichimoku cloud drawn displaced by displacement − 1 as on TradingView (engine values stay undisplaced), projection past the newest bar not drawn in C1.
+- [x] 3.2 Golden parity test (Vitest) reading `tests/fixtures/technical-engine/golden.json`; extend `reference.py`/golden with indicators the card does not use yet (HMA, VWMA, Supertrend, ATR, Ichimoku lines) and the same cases in the C# tests. Golden gained BB20Lower, Supertrend10-3, Ichimoku conversion/span B, MACD signal, Stochastic/StochRSI %D, ±DI (existing values unchanged); C# now also checks BB lower and Supertrend; Vitest `__tests__/golden-parity.test.ts` compares 34 golden values at 1e-6.
+- [x] 3.3 Indicator catalog (name fa/en, params with bounds, default colours, pane or overlay, minimum bars).
 
 ### 4. Frontend: chart
 

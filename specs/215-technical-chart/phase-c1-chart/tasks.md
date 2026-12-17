@@ -53,7 +53,7 @@ Status: **Gate B approved by Kamran on 2026-12-17 15:22 UTC** (card «تأیید
 
 - [ ] 6.1 Verify AC-1 … AC-7 on prod data with the switch on for admins only (owner), then for all.
 - [ ] 6.2 CHANGELOG Added line (Persian) when the owner turns the switch on.
-- [ ] 6.3 `docs/technical-analysis.md` runbook: switch, API, cache, limits.
+- [x] 6.3 `docs/technical-analysis.md` runbook: switch, API, cache, limits. Section «Sapio chart» in `docs/technical-analysis.md`.
 
 ## Deviations from the plan (implementation)
 

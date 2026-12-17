@@ -8,7 +8,9 @@ import { formatOptionDate } from "@/lib/chat/option-comparison";
 import type { OptionHedgeAnalysis } from "@/lib/chat/option-hedge";
 import {
   HEDGE_INSIGHT,
+  HEDGE_PROFILE,
   HEDGE_VERDICT,
+  costLevelWord,
   costLineText,
   displayReasonText,
   fairLineText,
@@ -24,7 +26,9 @@ import {
   planLinePrice,
   planLines,
   planReasons,
+  profileNames,
   reductionCell,
+  samePlan,
   shorterExpiries,
   shortfallTag,
   shortfallText,
@@ -32,6 +36,7 @@ import {
   type OptionHedgeExpiryInsight,
   type OptionHedgeInsight,
   type OptionHedgePlanView,
+  type OptionHedgeProfileView,
   type OptionHedgeShortfallView,
 } from "@/lib/chat/option-hedge-insight";
 import { cn } from "@/lib/utils";
@@ -65,6 +70,8 @@ export function OptionHedgeInsightAnswer({
   const reasonLine = displayReasonText(insight, expiry.expiry);
   const targets = targetLines(insight, expiry);
   const shorter = shorterExpiries(insight, expiry.expiry);
+  // Change «hedge-profiles-and-explainability» (OQ-620): shown beside the default expiry only.
+  const longer = expiry.expiry === insight.displayExpiry ? (insight.longerExpiry ?? null) : null;
   const pickExpiry = (key: string) => {
     setExpiryKey(key);
     setPlanIndex(0);
@@ -99,9 +106,9 @@ export function OptionHedgeInsightAnswer({
           </div>
         )}
 
-        {reasonLine && (
+        {(reasonLine || longer) && (
           <div className="space-y-1.5 text-xs leading-6" data-testid="hedge-expiry-reason">
-            <p className="text-foreground">{reasonLine}</p>
+            {reasonLine && <p className="text-foreground">{reasonLine}</p>}
             {shorter.map((item) => (
               <div
                 key={item.expiry}
@@ -131,6 +138,33 @@ export function OptionHedgeInsightAnswer({
                 )}
               </div>
             ))}
+            {longer && (
+              <div
+                className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 px-2 py-1"
+                data-testid="hedge-longer-expiry"
+              >
+                <span>
+                  {fillWording(
+                    HEDGE_INSIGHT.longerExpiry,
+                    formatOptionDate(longer.expiry),
+                    formatCount(longer.daysToExpiry),
+                    formatCount(longer.daysToExpiry - expiry.daysToExpiry),
+                    formatTomanShort(longer.costIfUnchangedRial),
+                    formatPercentShort(longer.costIfUnchangedRatio),
+                    formatTomanShort(longer.cashRial),
+                  )}
+                </span>
+                {!picture && insight.expiries.some((item) => item.expiry === longer.expiry) && (
+                  <button
+                    type="button"
+                    onClick={() => pickExpiry(longer.expiry)}
+                    className="min-h-8 rounded-full border border-border px-2.5 text-[11px] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {HEDGE_INSIGHT.shorterShow}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -174,7 +208,7 @@ export function OptionHedgeInsightAnswer({
               </p>
             )}
             {plan.scenarios && plan.scenarios.length > 0 && (
-              <Drops plan={plan} expiry={expiry.expiry} />
+              <Drops plan={plan} expiry={expiry.expiry} todayPriceRial={analysis.underlyingPrice} />
             )}
             {plan.payoff && plan.payoff.length > 1 && (
               <OptionHedgePayoffChart
@@ -185,6 +219,16 @@ export function OptionHedgeInsightAnswer({
               />
             )}
           </section>
+        )}
+
+        {expiry.mainPlan && expiry.profiles && expiry.profiles.length > 0 && (
+          <Profiles
+            profiles={expiry.profiles}
+            shown={plan}
+            stressDrop={insight.policy.stressDrop}
+            balancedShare={insight.policy.balancedProtectionShare ?? 0.9}
+            todayPriceRial={analysis.underlyingPrice}
+          />
         )}
 
         {expiry.mainPlan && expiry.entry && analysis.holding.entryPriceRial != null && (
@@ -419,6 +463,9 @@ function CashBreakdown({ plan }: { plan: OptionHedgePlanView }) {
     [HEDGE_INSIGHT.breakdownNet, formatTomanShort(net)],
     [HEDGE_INSIGHT.breakdownLoss, formatTomanShort(cash - net)],
   ];
+  if (plan.timeValueRial != null) {
+    rows.push([HEDGE_INSIGHT.breakdownTimeValue, formatTomanShort(plan.timeValueRial)]);
+  }
   return (
     <details
       className="mt-2 rounded-lg bg-muted/40 p-2 text-xs leading-6"
@@ -462,7 +509,16 @@ function Fact({
   );
 }
 
-function Drops({ plan, expiry }: { plan: OptionHedgePlanView; expiry: string }) {
+function Drops({
+  plan,
+  expiry,
+  todayPriceRial,
+}: {
+  plan: OptionHedgePlanView;
+  expiry: string;
+  todayPriceRial: number;
+}) {
+  const unit = useUnitText();
   const scenarios = plan.scenarios ?? [];
   return (
     <div className="mt-3" data-testid="hedge-drops">
@@ -507,13 +563,26 @@ function Drops({ plan, expiry }: { plan: OptionHedgePlanView; expiry: string }) 
           className="mt-1 text-xs leading-6 font-medium text-foreground"
           data-testid="hedge-price-locked"
         >
-          {fillWording(
-            HEDGE_INSIGHT.priceLocked,
-            maxLossText(plan),
-            formatRialPrice(plan.upsideBreakevenRial),
-            signedPercent(plan.upsideBreakevenRise),
-            formatOptionDate(expiry),
-          )}
+          {/* Change «hedge-profiles-and-explainability» (AC-4): the exercise floor and the uncapped upside. */}
+          {plan.exerciseFloorRial != null && todayPriceRial > 0
+            ? unit(
+                fillWording(
+                  HEDGE_INSIGHT.exerciseFloorLocked,
+                  formatRialPrice(plan.exerciseFloorRial),
+                  signedPercent(plan.exerciseFloorRial / todayPriceRial - 1),
+                  formatOptionDate(expiry),
+                  maxLossText(plan),
+                  formatRialPrice(plan.upsideBreakevenRial),
+                  signedPercent(plan.upsideBreakevenRise),
+                ),
+              )
+            : fillWording(
+                HEDGE_INSIGHT.priceLocked,
+                maxLossText(plan),
+                formatRialPrice(plan.upsideBreakevenRial),
+                signedPercent(plan.upsideBreakevenRise),
+                formatOptionDate(expiry),
+              )}
         </p>
       ) : (
         <p
@@ -608,6 +677,154 @@ function EntryAnswers({
           </>
         ) : (
           HEDGE_INSIGHT.noProfit
+        )}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Change «hedge-profiles-and-explainability» (OQ-618): the expiry's profile plans side by side, one column per distinct
+ * plan (merged names), the criteria as rows. A single plan standing for all three is one sentence, not a table.
+ */
+function Profiles({
+  profiles,
+  shown,
+  stressDrop,
+  balancedShare,
+  todayPriceRial,
+}: {
+  profiles: OptionHedgeProfileView[];
+  shown: OptionHedgePlanView | null;
+  stressDrop: number;
+  balancedShare: number;
+  todayPriceRial: number;
+}) {
+  const unit = useUnitText();
+  if (profiles.length === 1) {
+    return (
+      <p className="text-xs leading-6 text-muted-foreground" data-testid="hedge-profiles-same">
+        {fillWording(
+          HEDGE_INSIGHT.profilesSame,
+          profiles[0].profiles.map((code) => `«${HEDGE_PROFILE[code] ?? code}»`).join("، "),
+        )}
+      </p>
+    );
+  }
+
+  const drops = profiles[0].plan.scenarios?.map((row) => row.drop) ?? [];
+  const rows: [string, (plan: OptionHedgePlanView) => string][] = [
+    [
+      HEDGE_INSIGHT.profileLegs,
+      (plan) =>
+        planLines(plan)
+          .map((line) =>
+            fillWording(HEDGE_INSIGHT.leg, formatCount(line.contracts), line.contractSymbol),
+          )
+          .join(" + "),
+    ],
+    [HEDGE_INSIGHT.cash, (plan) => formatTomanShort(plan.cashRial)],
+    [
+      HEDGE_INSIGHT.costIfUnchanged,
+      (plan) =>
+        `${formatTomanShort(plan.costIfUnchangedRial)} (${formatPercentShort(plan.costIfUnchangedRatio)})`,
+    ],
+    [HEDGE_INSIGHT.maxLoss, (plan) => maxLossText(plan)],
+    [
+      HEDGE_INSIGHT.floor,
+      (plan) =>
+        `${formatRialPrice(plan.floorPerShareRial)} (${signedPercent(plan.floorRatio - 1)})`,
+    ],
+    [
+      HEDGE_INSIGHT.profileUpside,
+      (plan) =>
+        plan.upsideBreakevenRial != null && todayPriceRial > 0
+          ? `${formatRialPrice(plan.upsideBreakevenRial)} (${signedPercent(plan.upsideBreakevenRial / todayPriceRial - 1)})`
+          : "—",
+    ],
+    ...drops.map(
+      (drop) =>
+        [
+          fillWording(HEDGE_INSIGHT.profileDrop, formatPercentShort(drop)),
+          (plan: OptionHedgePlanView) => {
+            const row = plan.scenarios?.find((item) => Math.abs(item.drop - drop) < 1e-9);
+            return row ? lossOrGainCell(row.hedgedProfitLossRial) : "—";
+          },
+        ] as [string, (plan: OptionHedgePlanView) => string],
+    ),
+    [HEDGE_INSIGHT.profileProtection, (plan) => HEDGE_VERDICT[plan.verdict] ?? plan.verdict],
+    [HEDGE_INSIGHT.profileCost, (plan) => costLevelWord(plan) ?? "—"],
+  ];
+
+  return (
+    <section className="rounded-xl border border-border p-3" data-testid="hedge-profiles">
+      <h4 className="text-xs font-medium text-foreground">{HEDGE_INSIGHT.profilesTitle}</h4>
+      {/* Narrow cards: one block per profile, criteria as label–value pairs. */}
+      <div className="mt-2 space-y-2 @lg:hidden" data-testid="hedge-profiles-stacked">
+        {profiles.map((profile, index) => (
+          <div key={index} className="rounded-lg bg-muted/40 p-2">
+            <p className="text-xs font-medium text-foreground">
+              {profileNames(profile)}
+              {shown && samePlan(profile.plan, shown) && (
+                <span className="ms-1 font-normal text-emerald">{HEDGE_INSIGHT.profileShown}</span>
+              )}
+            </p>
+            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px] leading-5">
+              {rows.map(([label, cell]) => (
+                <div key={label} className="contents">
+                  <dt className="text-muted-foreground">{unit(label)}</dt>
+                  <dd className="tabular-nums">{cell(profile.plan)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 hidden overflow-x-auto @lg:block">
+        <table className="w-full min-w-[22rem] text-[11px] leading-5 tabular-nums">
+          <thead>
+            <tr className="text-muted-foreground">
+              <th className="sticky right-0 bg-background py-1 pe-2 text-start font-normal">
+                {HEDGE_INSIGHT.profileCriterion}
+              </th>
+              {profiles.map((profile, index) => (
+                <th
+                  key={index}
+                  className="py-1 px-1.5 text-start font-medium text-foreground"
+                  data-testid="hedge-profile-column"
+                  data-profiles={profile.profiles.join(" ")}
+                >
+                  {profileNames(profile)}
+                  {shown && samePlan(profile.plan, shown) && (
+                    <span className="block font-normal text-emerald">
+                      {HEDGE_INSIGHT.profileShown}
+                    </span>
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, cell]) => (
+              <tr key={label} className="border-t border-border/60">
+                <th className="sticky right-0 bg-background py-1 pe-2 text-start font-normal text-muted-foreground">
+                  {unit(label)}
+                </th>
+                {profiles.map((profile, index) => (
+                  <td key={index} className="py-1 px-1.5 align-top">
+                    {cell(profile.plan)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">
+        {fillWording(
+          HEDGE_INSIGHT.profilesNote,
+          formatPercentShort(stressDrop),
+          formatPercentShort(balancedShare),
         )}
       </p>
     </section>

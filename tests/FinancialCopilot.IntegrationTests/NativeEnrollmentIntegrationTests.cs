@@ -175,7 +175,7 @@ public sealed class NativeEnrollmentIntegrationTests(NativeEnrollmentApiFactory 
     }
 
     [Fact]
-    public async Task Enrollment_ForAnotherAccountsAddress_ReturnsGenericAcceptance_AndStoresAndSendsNothing()
+    public async Task Enrollment_ForAnotherAccountsAddress_Returns409_AndStoresAndSendsNothing()
     {
         var owner = NewEmail();
         using (var anonymous = factory.CreateClient())
@@ -191,7 +191,8 @@ public sealed class NativeEnrollmentIntegrationTests(NativeEnrollmentApiFactory 
         using var client = ClientFor(factory, launched.AccessToken);
         using var response = await EnrollAsync(client, owner);
 
-        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("https://financialcopilot/errors/email-already-registered", await ProblemTypeAsync(response));
         Assert.Equal(sentBefore, factory.EmailSender.Count);
         Assert.Equal(tokensBefore, await CountEnrollmentTokensAsync(factory, owner));
         var ownerAfter = await ReadUserAsync(factory, owner);
@@ -203,7 +204,7 @@ public sealed class NativeEnrollmentIntegrationTests(NativeEnrollmentApiFactory 
     }
 
     [Fact]
-    public async Task Enrollment_RepeatedInsideCooldown_SendsNoSecondMessage()
+    public async Task Enrollment_RepeatedInsideCooldown_Returns429_AndSendsNoSecondMessage()
     {
         var launched = await LaunchUserAsync(factory);
         var email = NewEmail();
@@ -211,11 +212,89 @@ public sealed class NativeEnrollmentIntegrationTests(NativeEnrollmentApiFactory 
 
         using (var first = await EnrollAsync(client, email)) Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
         var sentAfterFirst = factory.EmailSender.Count;
-        using (var second = await EnrollAsync(client, email)) Assert.Equal(HttpStatusCode.Accepted, second.StatusCode);
+        using (var second = await EnrollAsync(client, email))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+            Assert.Equal("https://financialcopilot/errors/email-request-throttled", await ProblemTypeAsync(second));
+        }
 
         Assert.Equal(sentAfterFirst, factory.EmailSender.Count);
         Assert.Equal(1, await CountEnrollmentTokensAsync(factory, email));
     }
+
+    [Fact]
+    public async Task Enrollment_WhenDeliveryFails_Returns503_EmailDeliveryFailed()
+    {
+        var launched = await LaunchUserAsync(factory);
+        var email = NewEmail();
+        using var client = ClientFor(factory, launched.AccessToken);
+
+        factory.EmailSender.ShouldFail = true;
+        try
+        {
+            using var response = await EnrollAsync(client, email);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Equal("https://financialcopilot/errors/email-delivery-failed", await ProblemTypeAsync(response));
+        }
+        finally
+        {
+            factory.EmailSender.ShouldFail = false;
+        }
+
+        // The stored token keeps the cooldown, so an immediate retry is told to wait instead of sending twice.
+        using var retry = await EnrollAsync(client, email);
+        Assert.Equal(HttpStatusCode.TooManyRequests, retry.StatusCode);
+    }
+
+    [Fact]
+    public async Task EmailChange_ToAnotherAccountsAddress_Returns409_AndInsideCooldown_Returns429()
+    {
+        var launched = await LaunchUserAsync(factory);
+        using var client = ClientFor(factory, launched.AccessToken);
+        await CompleteEnrollmentAsync(client, NewEmail());
+        var taken = NewEmail();
+        using (var anonymous = factory.CreateClient())
+        using (var registered = await anonymous.PostAsJsonAsync("/api/auth/v1/register", new { email = taken, password = Password }))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, registered.StatusCode);
+        }
+        var sentBefore = factory.EmailSender.Count;
+
+        using (var conflict = await ChangeEmailAsync(client, taken))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+            Assert.Equal("https://financialcopilot/errors/email-already-registered", await ProblemTypeAsync(conflict));
+        }
+        Assert.Equal(sentBefore, factory.EmailSender.Count);
+
+        var fresh = NewEmail();
+        using (var first = await ChangeEmailAsync(client, fresh)) Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
+        using (var second = await ChangeEmailAsync(client, fresh))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+            Assert.Equal("https://financialcopilot/errors/email-request-throttled", await ProblemTypeAsync(second));
+        }
+        Assert.Equal(sentBefore + 1, factory.EmailSender.Count);
+    }
+
+    [Fact]
+    public async Task ForgotPassword_RepeatedInsideCooldown_StaysGeneric()
+    {
+        var email = NewEmail();
+        using var anonymous = factory.CreateClient();
+        using (var first = await anonymous.PostAsJsonAsync("/api/auth/v1/register", new { email, password = Password }))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
+        }
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var reset = await anonymous.PostAsJsonAsync("/api/auth/v1/password/forgot", new { email });
+            Assert.Equal(HttpStatusCode.Accepted, reset.StatusCode);
+        }
+    }
+
+    private static Task<HttpResponseMessage> ChangeEmailAsync(HttpClient client, string email) =>
+        client.PostAsJsonAsync("/api/auth/v1/credentials/email/change", new { email });
 
     [Fact]
     public async Task Confirm_WhenAddressWasClaimedElsewhereSinceEnrollment_Returns409_AndLeavesEmailUnchanged()

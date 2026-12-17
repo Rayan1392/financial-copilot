@@ -486,14 +486,18 @@ public sealed class OwnedIdentityService(
             throw AccountUnavailable();
         }
 
-        // Owned by any account, including this one: answered generically, with nothing stored, sent or merged.
-        if (await users.FindByEmailAsync(normalizedEmail) is not null)
+        // Owned by another account: nothing is stored, sent or merged. The caller is signed in and rate-limited, so
+        // the reason is told (owner decision 2026-12-17); the public flows (register, resend, forgot password) stay
+        // generic. This account's own unconfirmed address gets a fresh link (the card shows only while unconfirmed).
+        var owner = await users.FindByEmailAsync(normalizedEmail);
+        if (owner is not null && owner.Id == user.Id && user.EmailConfirmed) return;
+        if (owner is not null && owner.Id != user.Id)
         {
             logger.LogInformation("Email enrollment request was not eligible. UserId: {UserId}", user.Id);
-            return;
+            throw EmailAlreadyRegistered();
         }
 
-        await IssueEmailTokenAndSendAsync(user, EnrollmentPurpose, cancellationToken, pendingEmail: normalizedEmail);
+        ThrowUnlessSent(await IssueEmailTokenAndSendAsync(user, EnrollmentPurpose, cancellationToken, pendingEmail: normalizedEmail));
     }
 
     public Task ConfirmEmailEnrollmentAsync(Guid userId, string token, CancellationToken cancellationToken) =>
@@ -515,10 +519,10 @@ public sealed class OwnedIdentityService(
         if (owner is not null && owner.Id != userId)
         {
             logger.LogInformation("Email change request was not eligible. UserId: {UserId}", userId);
-            return;
+            throw EmailAlreadyRegistered();
         }
 
-        await IssueEmailTokenAndSendAsync(user, EmailChangePurpose, cancellationToken, pendingEmail: normalizedEmail);
+        ThrowUnlessSent(await IssueEmailTokenAndSendAsync(user, EmailChangePurpose, cancellationToken, pendingEmail: normalizedEmail));
     }
 
     public async Task ConfirmEmailChangeAsync(string token, CancellationToken cancellationToken)
@@ -671,7 +675,28 @@ public sealed class OwnedIdentityService(
             ComputeAccountAuthState(hasTahlilAppIdentity, user.EmailConfirmed, hasPassword));
     }
 
-    private async Task IssueEmailTokenAndSendAsync(
+    private enum EmailSendOutcome
+    {
+        Sent,
+        Skipped,
+        Throttled,
+        DeliveryFailed
+    }
+
+    private static void ThrowUnlessSent(EmailSendOutcome outcome)
+    {
+        switch (outcome)
+        {
+            case EmailSendOutcome.Throttled:
+                throw new OwnedIdentityException("email-request-throttled", "Wait before requesting another email.", 429);
+            case EmailSendOutcome.DeliveryFailed:
+                throw new OwnedIdentityException("email-delivery-failed", "The email could not be sent.", 503);
+            case EmailSendOutcome.Skipped:
+                throw new OwnedIdentityException("email-delivery-unavailable", "Email delivery is currently unavailable.", 503);
+        }
+    }
+
+    private async Task<EmailSendOutcome> IssueEmailTokenAndSendAsync(
         FinancialCopilotUser? user,
         string purpose,
         CancellationToken cancellationToken,
@@ -679,12 +704,12 @@ public sealed class OwnedIdentityService(
         string? pendingEmail = null)
     {
         var email = pendingEmail ?? user?.Email ?? submittedEmail ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(email)) return;
+        if (string.IsNullOrWhiteSpace(email)) return EmailSendOutcome.Skipped;
         var settings = emailOptions.Value;
         if (!settings.Enabled)
         {
             logger.LogWarning("Authentication email delivery is disabled. Purpose: {Purpose}; UserId: {UserId}", purpose, user?.Id);
-            return;
+            return EmailSendOutcome.Skipped;
         }
         var now = timeProvider.GetUtcNow().UtcDateTime;
         if (dbContext.Database.IsRelational())
@@ -709,7 +734,7 @@ public sealed class OwnedIdentityService(
         if (recent.Length >= settings.EmailMaximumRequestsPerHour ||
             recent.FirstOrDefault() is { } last && last.CreatedAtUtc > now.AddSeconds(-settings.EmailCooldownSeconds))
         {
-            return;
+            return EmailSendOutcome.Throttled;
         }
 
         var rawToken = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
@@ -751,7 +776,7 @@ public sealed class OwnedIdentityService(
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         }
 
-        if (user is null) return;
+        if (user is null) return EmailSendOutcome.Skipped;
         var link = BuildEmailLink(purpose, rawToken);
         var verification = verificationLike;
         var subject = verification ? "تأیید نشانی ایمیل" : "بازیابی گذرواژه";
@@ -764,11 +789,13 @@ public sealed class OwnedIdentityService(
         {
             // The recipient is the pending address for enrollment; otherwise it is the account address (same value as before).
             await emailSender.SendAsync(new EmailMessage(email, subject, html, plain), cancellationToken);
+            return EmailSendOutcome.Sent;
         }
         catch (EmailDeliveryException)
         {
             // The generic public response and persisted resend cooldown avoid enumeration and duplicate sends.
             logger.LogWarning("Authentication email delivery was unavailable. Purpose: {Purpose}; UserId: {UserId}", purpose, user.Id);
+            return EmailSendOutcome.DeliveryFailed;
         }
     }
 

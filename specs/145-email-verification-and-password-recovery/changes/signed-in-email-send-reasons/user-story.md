@@ -88,12 +88,12 @@ None. No migration, no configuration change.
 
 ## Acceptance Criteria
 
-- [ ] AC-1 Signed-in enrollment of an address owned by another account → 409 `email-already-registered`, nothing stored or sent; the card shows the Persian text of FR-4.
-- [ ] AC-2 Second enrollment of the same address inside 60 s → 429 `email-request-throttled`, no second message; Persian text shown.
-- [ ] AC-3 SMTP failure → 503 `email-delivery-failed`; Persian text shown; the warning log stays.
-- [ ] AC-4 Same three cases on «تغییر ایمیل».
-- [ ] AC-5 Register, resend-verification and forgot-password responses are unchanged for all three cases.
-- [ ] AC-6 Successful send still returns 202 and shows the new success text.
+- [x] AC-1 Signed-in enrollment of an address owned by another account → 409 `email-already-registered`, nothing stored or sent; the card shows the Persian text of FR-4.
+- [x] AC-2 Second enrollment of the same address inside 60 s → 429 `email-request-throttled`, no second message; Persian text shown.
+- [x] AC-3 SMTP failure → 503 `email-delivery-failed`; Persian text shown; the warning log stays.
+- [x] AC-4 Same three cases on «تغییر ایمیل».
+- [x] AC-5 Register, resend-verification and forgot-password responses are unchanged for all three cases.
+- [x] AC-6 Successful send still returns 202 and shows the new success text.
 
 ## Assumptions
 

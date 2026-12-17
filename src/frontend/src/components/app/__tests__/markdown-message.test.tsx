@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { MarkdownMessage } from "../markdown-message";
+import { breakBulletLines } from "../bullet-lines";
 
 describe("MarkdownMessage", () => {
   // The own-industry comparison table is covered in industry-comparison/__tests__/industry-comparison.test.tsx.
@@ -325,5 +326,36 @@ describe("MarkdownMessage", () => {
     expect(link).not.toBeNull();
     expect(link?.getAttribute("target")).toBe("_blank");
     expect(link?.getAttribute("rel")).toContain("noopener");
+  });
+
+  // BUG-168: the screener's «برداشت من از پرسش» items each start on their own line.
+  describe("bullet lines", () => {
+    const block = [
+      "اسکنر ۳۵۸ نماد منطبق پیدا کرد.",
+      "",
+      "برداشت من از پرسش:",
+      "• عبارت بازار: `count(close_pct > 0, 3) == 3`",
+      "• روز مبنا: ۱۴۰۵/۰۹/۲۵",
+      "• قیمت‌ها: تعدیل‌شده",
+      "• دامنه: سهام بورس و فرابورس",
+      "۱۲۹ نماد بررسی نشد: دادهٔ ناقص ۲۸",
+    ].join("\n");
+
+    it("puts the heading, every item and the closing line on separate lines", () => {
+      const { container } = render(<MarkdownMessage content={block} direction="rtl" />);
+      const paragraphs = container.querySelectorAll("p");
+      expect(paragraphs).toHaveLength(2);
+      expect(paragraphs[1].querySelectorAll("br")).toHaveLength(5);
+      expect(paragraphs[1].querySelector("code")?.textContent).toBe("count(close_pct > 0, 3) == 3");
+    });
+
+    it("leaves lines without a bullet, tables and code fences alone", () => {
+      const plain = "خط اول\nخط دوم";
+      expect(breakBulletLines(plain)).toBe(plain);
+      const table = "| a |\n|---|\n| • b |";
+      expect(breakBulletLines(table)).toBe(table);
+      const fence = "```\n• x\n• y\n```";
+      expect(breakBulletLines(fence)).toBe(fence);
+    });
   });
 });

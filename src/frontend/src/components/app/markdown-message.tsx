@@ -1,5 +1,6 @@
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { breakBulletLines } from "./bullet-lines";
 import rehypeSanitize from "rehype-sanitize";
 import type { Components } from "react-markdown";
 import { Fragment, useState } from "react";
@@ -376,7 +377,8 @@ interface Props {
   direction?: "rtl" | "ltr" | "auto";
 }
 
-export function MarkdownMessage({ content, direction = "auto" }: Props) {
+export function MarkdownMessage({ content: source, direction = "auto" }: Props) {
+  const content = breakBulletLines(source);
   const isMonthlySalesQualityRankingTable = isMonthlySalesQualityRankingMarkdown(content);
   const rankingTable = isMonthlySalesQualityRankingTable
     ? parseMonthlySalesQualityTable(content)

@@ -36,12 +36,12 @@ Status: **Gate B approved by Kamran on 2026-12-17 15:22 UTC** (card «تأیید
 
 ### 4. Frontend: chart
 
-- [ ] 4.1 `ChartAdapter` interface + implementation for the chosen library (lazy import), theme from CSS variables (light/dark), Persian digits, Shamsi axis labels, flags as markers, gap markers on halts.
-- [ ] 4.2 Data loader with backward paging and today's bar refresh (poll the bars endpoint each 60 s in session only, stop when hidden).
-- [ ] 4.3 Web route `/chart/$symbol`: top bar (symbol search, D/W/M, basis, indicators, full screen), side panel tabs (اندیکاتورها active; ترسیم‌ها/چارت‌های من shown as «به‌زودی» — or hidden, owner's call at Gate B), compact per owner UI rule.
-- [ ] 4.4 Mobile route `/m/chart/$symbol`: bottom bar + bottom sheet tabs, landscape, panes ≤ 5; Mini App back button closes the sheet first.
-- [ ] 4.5 Device-local memory of indicator choices per user (localStorage, versioned key).
-- [ ] 4.6 Bundle guard test: library not imported by the main entry or the telegram-image bundles (extend `telegram-image/__tests__/bundle-imports.test.ts`).
+- [x] 4.1 `ChartAdapter` interface + implementation for the chosen library (lazy import), theme from CSS variables (light/dark), Persian digits, Shamsi axis labels, flags as markers, gap markers on halts. Done: `lib/chart/adapter.ts` (interface, dynamic import) + `kline-adapter.ts` (KLineChart 10.1.1 custom indicators whose calc runs the golden-checked TS module; Persian digits, Shamsi axis/tooltip, «توقف» gap marker on PostHalt bars, triangles on LimitClose, live price line, Ichimoku cloud fill); theme from CSS variables resolved to rgb for old WebViews (`theme.ts`).
+- [x] 4.2 Data loader with backward paging and today's bar refresh (poll the bars endpoint each 60 s in session only, stop when hidden). Done: `use-chart-series.ts` (server fns `chart.functions.ts`; 60 s refresh of the newest bar with limit 1, only while visible).
+- [x] 4.3 Web route `/chart/$symbol`: top bar (symbol search, D/W/M, basis, indicators, full screen), side panel tabs (اندیکاتورها active; ترسیم‌ها/چارت‌های من shown as «به‌زودی» — or hidden, owner's call at Gate B), compact per owner UI rule. Done: standalone `routes/chart.$symbol.tsx` (no app sidebar, full width); side panel shows only «اندیکاتورها» (other tabs hidden per Gate B).
+- [x] 4.4 Mobile route `/m/chart/$symbol`: bottom bar + bottom sheet tabs, landscape, panes ≤ 5; Mini App back button closes the sheet first. Done: `routes/m.chart.$symbol.tsx`; the sheet pushes a history entry so the Mini App/system back button closes it first; `/chart/X` ↔ `/m/chart/X` in `experience/path-map.ts`.
+- [x] 4.5 Device-local memory of indicator choices per user (localStorage, versioned key). Done: `indicator-memory.ts`, key `sapio.chart.indicators.v1`; device-local, not per user (deviation: a shared device keeps one set; C2 saved charts are per user).
+- [x] 4.6 Bundle guard test: library not imported by the main entry or the telegram-image bundles (extend `telegram-image/__tests__/bundle-imports.test.ts`). Done: `lib/chart/__tests__/bundle-guard.test.ts` (only kline-adapter imports klinecharts; adapter only by dynamic import). Build: library in its own chunk, 66 KB gzip.
 
 ### 5. Entry points
 

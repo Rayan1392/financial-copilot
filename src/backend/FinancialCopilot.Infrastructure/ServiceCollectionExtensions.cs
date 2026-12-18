@@ -1278,9 +1278,15 @@ public static class ServiceCollectionExtensions
         {
             var registry = provider.GetRequiredService<IConversationalCapabilityRegistry>();
             var dataTools = provider.GetService<FinancialCopilot.Application.DataTools.DataToolsOptions>() ?? new FinancialCopilot.Application.DataTools.DataToolsOptions();
+            // Report Discussion is offered while its own switch is on (the unbound default is off).
+            var reportDiscussion = provider
+                .GetRequiredService<IOptions<FinancialCopilot.Application.AI.ReportDiscussion.ReportDiscussionOptions>>().Value;
+            var conversationRoutes = reportDiscussion.Enabled
+                ? new HashSet<string>(StringComparer.Ordinal) { FinancialCopilot.Application.AI.ReportDiscussion.ReportDiscussionExecutionRoute.Code }
+                : new HashSet<string>(StringComparer.Ordinal);
             return new FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorPromptSource(() =>
                 FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorPrompt.Build(
-                    FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorIntentCatalog.Default.Offered(registry),
+                    FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorIntentCatalog.Default.Offered(registry, conversationRoutes),
                     FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorMetricCatalog.Default,
                     new FinancialCopilot.Application.DataTools.DescribeFilterLanguageTool(dataTools).Execute()));
         });

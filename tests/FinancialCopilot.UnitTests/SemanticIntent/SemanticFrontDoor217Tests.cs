@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using FinancialCopilot.Application.AI.ModelProviders;
 using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.AI.ReportDiscussion;
 using FinancialCopilot.Application.AI.SemanticIntent;
 using FinancialCopilot.Application.AI.SemanticIntent.FrontDoor;
 using FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.Evaluation;
@@ -28,6 +29,22 @@ public sealed class SemanticFrontDoor217Tests
         var registry = Registry(SemanticIntentMode.Canary);
         Assert.Empty(FrontDoorIntentCatalog.Default.UncoveredCapabilities(registry));
         Assert.Empty(FrontDoorIntentCatalog.Default.UnknownCapabilities(registry));
+        Assert.Empty(FrontDoorIntentCatalog.Default.UncoveredConversationRoutes());
+    }
+
+    [Fact]
+    public void Catalog_OffersReportDiscussion_OnlyWhileItsSwitchIsOn()
+    {
+        var registry = Registry(SemanticIntentMode.Canary);
+        var route = ReportDiscussionExecutionRoute.Code;
+
+        Assert.Contains(route, FrontDoorIntentCatalog.ConversationRoutes);
+        Assert.DoesNotContain(FrontDoorIntentCatalog.Default.Offered(registry), intent => intent.Definition.Code == "report.discuss");
+
+        var offered = Assert.Single(
+            FrontDoorIntentCatalog.Default.Offered(registry, new HashSet<string>(StringComparer.Ordinal) { route }),
+            intent => intent.Definition.Code == "report.discuss");
+        Assert.True(offered.Executable);
     }
 
     [Fact]
@@ -607,7 +624,7 @@ public sealed class SemanticFrontDoor217Tests
     private static FilterLanguageReference FilterLanguage() => new DescribeFilterLanguageTool(new DataToolsOptions()).Execute();
 
     private static FrontDoorPromptSet Prompt() =>
-        FrontDoorPrompt.Build(FrontDoorIntentCatalog.Default.Offered(Registry()), FrontDoorMetricCatalog.Default, FilterLanguage());
+        FrontDoorPrompt.Build(FrontDoorIntentCatalog.Default.Offered(Registry(), FrontDoorIntentCatalog.ConversationRoutes), FrontDoorMetricCatalog.Default, FilterLanguage());
 
     private static FrontDoorValidator Validator() =>
         new(new SymbolCatalogEntityLookup(new FixedCatalog(Catalog("فولاد", "فملی", "اخابر", "شپنا", "شستا"))), FrontDoorMetricCatalog.Default);

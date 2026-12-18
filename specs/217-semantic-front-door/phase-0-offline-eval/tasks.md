@@ -118,7 +118,9 @@ Status: Gate B: Approved by Kamran on 2026-12-18 («Feature 217 — Phase 0: Fin
 Software for groups 1–3 and 6 is implemented on `claude/217-semantic-front-door-phase0`; groups 4–5 (corpus, live
 runs) wait for the owner. Deviations and decisions within the approved scope:
 
-- Catalog v1 has 38 intents (`capability-inventory.md`). Two parameter types beyond FR-2's list: `name` (industry,
+- Catalog v2 has 39 intents (`capability-inventory.md`); v1 (38) missed Feature 162 Report Discussion, which is not a
+  registry capability (BUG-173, found in the owner's label check on 2026-12-19): v2 adds `report.discuss`, offered while
+  `ReportDiscussion:Enabled` is on, and the coverage test now checks such conversation routes. No run used v1. Two parameter types beyond FR-2's list: `name` (industry,
   product, fund category, topic; evidence-checked only in phase 0) and `condition` (one fundamental threshold «METRIC
   op» + number, for `market.screen`). Fund and holder names are evidence-checked but not resolved in phase 0
   (`EntityResolution.NotChecked`); the scorer compares them as written.

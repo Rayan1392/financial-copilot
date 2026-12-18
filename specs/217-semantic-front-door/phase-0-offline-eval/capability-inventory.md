@@ -8,7 +8,8 @@ this file is a reading aid and is not regenerated automatically.
 
 Reading notes:
 
-- 47 catalog definitions + `options_domain` = 48 rows. `unavailable_topic` and `options_domain` are routing devices,
+- 47 catalog definitions + `options_domain` = 48 registry rows; row 49 is Feature 162 Report Discussion, a conversation
+  route outside the registry (added 2026-12-19, catalog v2). `unavailable_topic` and `options_domain` are routing devices,
   not user intents. `ps_gauge_visualization` is disabled, so no intent offers it (FR-1a: disabled capabilities never
   appear in the prompt).
 - The runtime registry may disable more capabilities by configuration (for example the relative-valuation ones of
@@ -70,8 +71,9 @@ Reading notes:
 | 46 | `technical_screen` | yes | yes | technical_screen | list | `market.screen` | yes | سهم‌های با RSI زیر ۳۰ |
 | 47 | `unavailable_topic` | yes | yes | unavailable_topic | summary | — (not an intent) | no | تکنیکال فولاد |
 | 48 | `valuation_gauges` | yes | yes | valuation_gauges | summary | `valuation.gauges` | yes | گیج‌های ارزش‌گذاری شاراک |
+| 49 | `report_discussion` (conversation route, not in the registry) | `ReportDiscussion:Enabled` | no | report_discussion | summary | `report.discuss` | while its switch is on | روند فروش ماهانه فولاد را تفسیر کن |
 
-## Intents (catalog v1)
+## Intents (catalog v2)
 
 `*` = required parameter. Types: symbol, fund, holder, name, period, metric, number, condition, expression, enum.
 
@@ -94,6 +96,7 @@ Reading notes:
 | `company.monthly_activity` | Executable | `monthly_activity_trend`, `production_sales_trend` | symbol:symbol*, measure:enum, period:period |
 | `company.product_sales` | Executable | `product_sales_value`, `product_sales_trend`, `monthly_product_comparison`, `product_revenue_mix` | symbol:symbol*, product:name, view:enum, period:period |
 | `company.statement` | Executable | `financial_statement_table`, `financial_statement_period_analysis`, `registered_financial_source` | symbol:symbol*, statement:enum, view:enum, metrics:metric, period:period |
+| `report.discuss` | Executable | `report_discussion` | symbol:symbol*, report:enum |
 | `company.find_by_value` | Executable | `financial_statement_value_search` | numbers:number*, metrics:metric |
 | `company.ime_sales` | Executable | `ime_monthly_sales_preview` | symbol:symbol* |
 | `company.ime_price` | Executable | `ime_product_price_trend` | symbol:symbol*, product:name |
@@ -130,6 +133,11 @@ Reading notes:
 - `market.value` (trading value, volume, averages of named symbols) has no capability today: it is `Planned`. The
   second and third broken prod examples belong to it; the eval measures whether it is read correctly, and phase 2
   decides its execution (BUG-172).
+- `report.discuss` (catalog v2, 2026-12-19) is the follow-up «… را تفسیر کن» shown under a quarterly income
+  statement, balance sheet or monthly sales trend, and any question about the report just shown. Report Discussion
+  sends that report to the model; it is not a registry capability, so v1 missed it. `company.statement` with
+  `view=analysis` stays the statement's own period analysis. The coverage test checks conversation routes too
+  (`UncoveredConversationRoutes`).
 - `advice.personal` is `NotPlanned`: read so that it is answered with the existing refusal, never executed.
 - Bare symbols («فولاد») read as `symbol.snapshot` (OQ-G); their latency is measured separately.
 

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.AI.ReportDiscussion;
 using FinancialCopilot.Application.AI.SemanticIntent.Packs.Options;
 
 namespace FinancialCopilot.Application.AI.SemanticIntent.FrontDoor;
@@ -89,7 +90,8 @@ public sealed record FrontDoorOfferedIntent(FrontDoorIntentDefinition Definition
 /// </summary>
 public sealed class FrontDoorIntentCatalog
 {
-    public const int Version = 1;
+    /// <summary>2: <c>report.discuss</c> added (2026-12-19), before any live run of version 1.</summary>
+    public const int Version = 2;
 
     private static readonly Regex CodePattern = new("^[a-z]+\\.[a-z][a-z_]*$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
@@ -101,6 +103,16 @@ public sealed class FrontDoorIntentCatalog
     {
         UnavailableTopicCapability.Code,
         OptionsDomainHandover.Code
+    };
+
+    /// <summary>
+    /// Routes that answer a user message without a registry capability: Feature 162 Report Discussion (the follow-up
+    /// «… را تفسیر کن» and questions about a report already shown). The registry knows nothing of them, so their
+    /// coverage and switches are checked here (<see cref="UncoveredConversationRoutes"/>, <see cref="Offered"/>).
+    /// </summary>
+    public static IReadOnlySet<string> ConversationRoutes { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        ReportDiscussionExecutionRoute.Code
     };
 
     private readonly Dictionary<string, FrontDoorIntentDefinition> _byCode;
@@ -122,8 +134,11 @@ public sealed class FrontDoorIntentCatalog
     /// <summary>
     /// The intents the reader is offered (S3): an executable intent is offered while one of its capabilities is enabled;
     /// a planned or not-planned intent is always offered and never executable, whatever the registry says.
+    /// <paramref name="enabledConversationRoutes"/> names the <see cref="ConversationRoutes"/> switched on (none by default).
     /// </summary>
-    public IReadOnlyList<FrontDoorOfferedIntent> Offered(IConversationalCapabilityRegistry registry)
+    public IReadOnlyList<FrontDoorOfferedIntent> Offered(
+        IConversationalCapabilityRegistry registry,
+        IReadOnlySet<string>? enabledConversationRoutes = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         var offered = new List<FrontDoorOfferedIntent>();
@@ -135,7 +150,8 @@ public sealed class FrontDoorIntentCatalog
                 continue;
             }
 
-            if (intent.CapabilityCodes.Any(code => registry.Find(code)?.Enabled == true))
+            if (intent.CapabilityCodes.Any(code => registry.Find(code)?.Enabled == true ||
+                                                   (ConversationRoutes.Contains(code) && enabledConversationRoutes?.Contains(code) == true)))
                 offered.Add(new FrontDoorOfferedIntent(intent, true));
         }
 
@@ -155,8 +171,15 @@ public sealed class FrontDoorIntentCatalog
     public IReadOnlyList<string> UnknownCapabilities(IConversationalCapabilityRegistry registry) =>
         Intents.SelectMany(intent => intent.CapabilityCodes)
             .Distinct(StringComparer.Ordinal)
-            .Where(code => registry.Find(code) is null)
+            .Where(code => registry.Find(code) is null && !ConversationRoutes.Contains(code))
             .OrderBy(code => code, StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary><see cref="ConversationRoutes"/> no intent reaches; empty when the catalog covers them.</summary>
+    public IReadOnlyList<string> UncoveredConversationRoutes() =>
+        ConversationRoutes
+            .Where(route => !Intents.Any(intent => intent.CapabilityCodes.Contains(route, StringComparer.Ordinal)))
+            .OrderBy(route => route, StringComparer.Ordinal)
             .ToArray();
 
     public static void Validate(IReadOnlyList<FrontDoorIntentDefinition> intents)

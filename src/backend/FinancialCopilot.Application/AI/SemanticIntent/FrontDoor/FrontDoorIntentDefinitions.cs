@@ -1,4 +1,5 @@
 using FinancialCopilot.Application.AI.Orchestration;
+using FinancialCopilot.Application.AI.ReportDiscussion;
 using static FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorParameterType;
 
 namespace FinancialCopilot.Application.AI.SemanticIntent.FrontDoor;
@@ -9,7 +10,7 @@ namespace FinancialCopilot.Application.AI.SemanticIntent.FrontDoor;
 /// </summary>
 internal static class FrontDoorIntentDefinitions
 {
-    private static FrontDoorParameterDefinition Symbol(bool required = true, string description = "the share or instrument symbol as written") =>
+    private static FrontDoorParameterDefinition Symbol(bool required = true, string description = "the symbol as written") =>
         new("symbol", FrontDoorParameterType.Symbol, description, required, Critical: true);
 
     private static FrontDoorParameterDefinition Symbols(bool required = true) =>
@@ -107,6 +108,11 @@ internal static class FrontDoorIntentDefinitions
              Choice("view", "table or written analysis", "table", "analysis"), Metrics(), Period()],
             ["صورت سود و زیان فولاد", "ترازنامه سال ۱۴۰۳ شپنا را تحلیل کن"],
             ["financial_statement_table", "financial_statement_period_analysis", "registered_financial_source"]),
+        // Feature 162 Report Discussion: answered from the report shown in the conversation, not from the registry.
+        new("report.discuss", "Interpret a report shown in the chat, or answer a question about it.",
+            [Symbol(), Choice("report", "which report", "income_statement", "balance_sheet", "monthly_sales")],
+            ["این گزارش را تفسیر کن", "هزینه مالی این فصل بخاطر چیه؟"],
+            [ReportDiscussionExecutionRoute.Code]),
         new("company.find_by_value", "Find the company whose financial statement has a given value.",
             [new("numbers", Number, "the values as written", Required: true, Critical: true, Multiple: true), Metrics()],
             ["کدام شرکت درآمدش ۳۳۰۰۵۰۸ بوده؟", "نمادی با سود خالص ۱۲۵۰ میلیارد"],

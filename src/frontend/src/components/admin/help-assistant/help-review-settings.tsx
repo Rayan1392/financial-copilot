@@ -1,6 +1,9 @@
-import type { HelpReviewStatus } from "@/integrations/financial-copilot/help-assistant-review-client";
+import type {
+  HelpReviewEgress,
+  HelpReviewStatus,
+} from "@/integrations/financial-copilot/help-assistant-review-client";
 import { formatNumber, toPersianDigits } from "@/lib/format/persian";
-import { formatCount } from "./help-review-format";
+import { formatCount, formatSeconds } from "./help-review-format";
 
 /** Read-only view of the server settings; they change in the server .env, not here. */
 export function HelpReviewSettings({ status }: { status: HelpReviewStatus }) {
@@ -97,8 +100,50 @@ export function HelpReviewSettings({ status }: { status: HelpReviewStatus }) {
               )}
             </dd>
           </div>
+          {status.egress && <EgressRow egress={status.egress} />}
         </dl>
       </section>
+    </div>
+  );
+}
+
+const egressChips: Record<HelpReviewEgress["state"], [string, string]> = {
+  direct: ["مستقیم (بدون تونل)", "bg-slate-100 text-slate-700 ring-slate-200"],
+  reachable: ["برقرار", "bg-emerald-50 text-emerald-800 ring-emerald-200"],
+  unreachable: ["قطع یا گیر کرده", "bg-rose-50 text-rose-800 ring-rose-200"],
+  unknown: ["هنوز بررسی نشده", "bg-slate-100 text-slate-700 ring-slate-200"],
+};
+
+/** BUG-171: whether the tunnel to the foreign AI service really carries a connection (last probe). */
+function EgressRow({ egress }: { egress: HelpReviewEgress }) {
+  const [label, classes] = egressChips[egress.state];
+  const checked = egress.checkedAtUtc
+    ? new Date(egress.checkedAtUtc).toLocaleTimeString("fa-IR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Tehran",
+      })
+    : null;
+  return (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <dt className="text-slate-500">مسیر خروجی هوش مصنوعی</dt>
+      <dd className="min-w-0 text-left">
+        <span className={`rounded-full px-2 py-0.5 text-xs ring-1 ${classes}`}>{label}</span>
+        {(egress.reason || checked) && (
+          <span className="mt-1 block text-xs text-slate-500">
+            {egress.reason && (
+              <span dir="ltr" className="font-mono">
+                {egress.reason}
+              </span>
+            )}
+            {egress.reason && checked && " · "}
+            {checked && `بررسی ${checked}`}
+            {egress.state === "reachable" &&
+              egress.latencyMilliseconds != null &&
+              ` · ${formatSeconds(egress.latencyMilliseconds)}`}
+          </span>
+        )}
+      </dd>
     </div>
   );
 }

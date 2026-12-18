@@ -72,15 +72,15 @@ retry a timeout, has no fallback, and the egress probe only opens a TCP connecti
 
 ## Acceptance Criteria
 
-- [ ] AC-01 A streamed reply whose first event arrives after 10 s and ends at 30 s is answered (fake SSE server).
-- [ ] AC-02 No event in 15 s → one retry; the second also silent → outcome `timeout`, reason `timeout_first_byte`, attempts 2, the timeout text, allowance refunded.
-- [ ] AC-03 Events stop for 15 s mid-answer → `timeout_idle`, no retry.
-- [ ] AC-04 `response.incomplete` with `max_output_tokens` → `output_truncated`; `error` event / HTTP 403 region refusal behave as today (BUG-136 retries kept).
-- [ ] AC-05 Usage (input, cached, output tokens) and model name are stored from `response.completed` as today.
-- [ ] AC-06 With a SOCKS proxy that accepts TCP but refuses or stalls CONNECT, `/health/ai-egress` is Degraded with `socks_connect`; with a working path it is Healthy; one log line per state change.
-- [ ] AC-07 Admin status tab shows the egress state and last probe time.
-- [ ] AC-08 Gemini/Arvan chat-completions tests and the F186 help-engine tests still pass.
-- [ ] AC-09 Options validation: FirstByte/Idle 2–60 s, total 5–90 s and ≥ first byte; compose passes `HELP_ASSISTANT_FIRST_BYTE_TIMEOUT_SECONDS` / `HELP_ASSISTANT_IDLE_TIMEOUT_SECONDS`; total default 45.
+- [x] AC-01 A streamed reply whose first event arrives after 10 s and ends at 30 s is answered (fake SSE server).
+- [x] AC-02 No event in 15 s → one retry; the second also silent → outcome `timeout`, reason `timeout_first_byte`, attempts 2, the timeout text, allowance refunded.
+- [x] AC-03 Events stop for 15 s mid-answer → `timeout_idle`, no retry.
+- [x] AC-04 `response.incomplete` with `max_output_tokens` → `output_truncated`; `error` event / HTTP 403 region refusal behave as today (BUG-136 retries kept).
+- [x] AC-05 Usage (input, cached, output tokens) and model name are stored from `response.completed` as today.
+- [x] AC-06 With a SOCKS proxy that accepts TCP but refuses or stalls CONNECT, `/health/ai-egress` is Degraded with `socks_connect`; with a working path it is Healthy; one log line per state change.
+- [x] AC-07 Admin status tab shows the egress state and last probe time.
+- [x] AC-08 Gemini/Arvan chat-completions tests and the F186 help-engine tests still pass.
+- [x] AC-09 Options validation: FirstByte/Idle 2–60 s, total 5–90 s and ≥ first byte; compose passes `HELP_ASSISTANT_FIRST_BYTE_TIMEOUT_SECONDS` / `HELP_ASSISTANT_IDLE_TIMEOUT_SECONDS`; total default 45.
 - [ ] AC-10 On prod after release: a helper question is answered, `/health/ai-egress` Healthy, admin log shows the new reasons only on failures.
 
 ## Assumptions

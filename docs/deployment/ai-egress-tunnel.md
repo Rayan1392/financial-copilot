@@ -17,7 +17,7 @@ api / worker ──socks5──▶ ai-egress (compose, :1080, internal) ══ss
 | Key + `known_hosts` | Iran server `${AI_EGRESS_SECRETS_DIR:-/opt/sapio/secrets/ai-egress}` (`id_ed25519`, `known_hosts`) | mounted read-only; dir 700, files 600 |
 | Login | foreign host user `ai-tunnel`, no shell | key line limited to the two AI hosts (below) |
 | App setting | `.env` `AI_EGRESS_PROXY_URL` → `AiEgress:ProxyUrl` | empty = direct; `AI_EGRESS_HOSTS`, `AI_EGRESS_CONNECT_TIMEOUT_SECONDS` (5) |
-| Health | `GET /health/ai-egress` (API) | `Healthy` / `Degraded`; `/health` (deploy gate) never includes it |
+| Health | `GET /health/ai-egress` (API) | `Healthy` / `Degraded`; `/health` (deploy gate) never includes it. Since BUG-171 the probe (every 60 s, 10 s limit) walks the real path: port 1080 → SOCKS CONNECT to the first `AI_EGRESS_HOSTS` entry on 443 → TLS handshake; no HTTP request, no key. A failure names its step (`proxy_connect`, `socks_connect`, `tls`); the admin help-assistant status tab shows it too |
 
 ## One-time setup (owner's OK for each server step)
 

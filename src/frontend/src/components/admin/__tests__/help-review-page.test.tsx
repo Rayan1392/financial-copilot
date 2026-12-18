@@ -56,6 +56,12 @@ const status: HelpReviewStatus = {
   questionsToday: 190,
   modelCallsToday: 182,
   usersAtDailyLimitToday: 2,
+  egress: {
+    state: "unreachable",
+    reason: "socks_connect: timed out",
+    checkedAtUtc: "2026-12-18T15:10:00Z",
+    latencyMilliseconds: 10000,
+  },
 };
 
 const summary: HelpReviewSummary = {
@@ -267,6 +273,9 @@ describe("help assistant review page (F194 admin-review)", () => {
     expect(await screen.findByText("پیکربندی فعلی")).toBeInTheDocument();
     expect(screen.getByText("با همین موتور")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "6");
+    // BUG-171: a stuck tunnel is visible with the failing step.
+    expect(screen.getByText("قطع یا گیر کرده")).toBeInTheDocument();
+    expect(screen.getByText("socks_connect: timed out")).toBeInTheDocument();
   });
 });
 

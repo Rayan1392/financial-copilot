@@ -284,7 +284,10 @@ services:
         HelpAssistant__Fallback__Model: ${HELP_ASSISTANT_FALLBACK_MODEL:-}
         HelpAssistant__MaxOutputTokens: ${HELP_ASSISTANT_MAX_OUTPUT_TOKENS:-1500}
         HelpAssistant__QuickRefusalRetries: ${HELP_ASSISTANT_QUICK_REFUSAL_RETRIES:-4}
-        HelpAssistant__TimeoutSeconds: ${HELP_ASSISTANT_TIMEOUT_SECONDS:-20}
+        HelpAssistant__TimeoutSeconds: ${HELP_ASSISTANT_TIMEOUT_SECONDS:-45}
+        # BUG-171: streamed OpenAI calls: no event in FIRST_BYTE s = stuck path (asked once more), IDLE s = longest silence.
+        HelpAssistant__FirstByteTimeoutSeconds: ${HELP_ASSISTANT_FIRST_BYTE_TIMEOUT_SECONDS:-15}
+        HelpAssistant__IdleTimeoutSeconds: ${HELP_ASSISTANT_IDLE_TIMEOUT_SECONDS:-15}
         HelpAssistant__DailyLimitPerUser: ${HELP_ASSISTANT_DAILY_LIMIT_PER_USER:-30}
         HelpAssistant__GlobalDailyLimit: ${HELP_ASSISTANT_GLOBAL_DAILY_LIMIT:-3000}
         HelpAssistant__UserKeySalt: ${HELP_ASSISTANT_USER_KEY_SALT:-}

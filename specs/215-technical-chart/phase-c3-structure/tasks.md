@@ -2,6 +2,10 @@
 
 Status: Gate A approved by Kamran on 2026-12-17. Gate B approved by Kamran on 2026-12-17.
 
+## Validation follow-up (2026-12-18)
+
+[Evidence by criterion](validation-report.md). The replay and access tests passed. AC-09 is open pending a frozen analyst holdout. Synthetic tests do not establish precision or recall.
+
 ## Increment 2 verification (2026-12-18)
 
 - Based on prod v2.6.0. Both gates reconfirmed by Kamran on 2026-12-18. No C2 implementation was found on develop at 4abd077f.

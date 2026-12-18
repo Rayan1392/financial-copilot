@@ -57,7 +57,11 @@ public sealed record ChartBarsRequest(
     DateOnly? Before,
     int? Limit);
 
-public sealed record ChartInstrument(long InsCode, string Symbol, string Name, bool IsIndex);
+public sealed record ChartInstrument(long InsCode, string Symbol, string Name, bool IsIndex)
+{
+    // Keep the numeric field for existing clients. JS cannot round-trip every Int64.
+    public string InsCodeKey => InsCode.ToString(CultureInfo.InvariantCulture);
+}
 
 /// <summary>
 /// One bar of the chart. Prices are on the requested basis; <see cref="Volume"/> is null for an index. Flags are the

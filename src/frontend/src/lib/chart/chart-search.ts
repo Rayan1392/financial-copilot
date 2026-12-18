@@ -8,8 +8,8 @@ export interface ChartSearch {
 
 export function validateChartSearch(search: Record<string, unknown>): ChartSearch {
   const result: ChartSearch = {};
-  if (search.tf === "W" || search.tf === "M") result.tf = search.tf;
-  if (search.basis === "raw") result.basis = "raw";
+  if (search.tf === "D" || search.tf === "W" || search.tf === "M") result.tf = search.tf;
+  if (search.basis === "raw" || search.basis === "adjusted") result.basis = search.basis;
   return result;
 }
 

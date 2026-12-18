@@ -1,3 +1,11 @@
+import {
+  advancedTools,
+  isAdvanced,
+  validAdvanced,
+  validNote,
+  storeMagnet,
+  readMagnet,
+} from "./advanced-drawings";
 import type { ChartBar, ChartBarsPage } from "./types";
 
 export const tools = {
@@ -7,6 +15,7 @@ export const tools = {
   verticalStraightLine: ["خط عمودی", 1],
   parallelStraightLine: ["کانال موازی", 3],
   fibonacciLine: ["فیبوناچی اصلاحی", 2],
+  ...advancedTools,
 } as const;
 export type Tool = keyof typeof tools;
 export type Anchor = { date: string; price: number };
@@ -18,6 +27,8 @@ export type Drawing = {
   width: number;
   dashed: boolean;
   locked: boolean;
+  text?: string;
+  opacity?: number;
 };
 export const levels = [0, 23.6, 38.2, 50, 61.8, 78.6, 100];
 export const retracement = (start: number, end: number, percent: number) =>
@@ -30,6 +41,7 @@ export function validDrawing(tool: Tool, points: Anchor[], index: (date: string)
     points.some((p) => !Number.isFinite(p.price) || index(p.date) < 0)
   )
     return false;
+  if (isAdvanced(tool)) return validAdvanced(tool, points);
   const [a, b, c] = points;
   if (!b) return true;
   const dx = index(b.date) - index(a.date),
@@ -62,6 +74,28 @@ const empty = (): State => ({ items: [], hidden: false, step: 1 });
 let serial = 0;
 export class DrawingSession {
   private state = empty();
+  advanced = false;
+  magnet = false;
+  configure(enabled: boolean) {
+    this.advanced = enabled;
+    this.magnet = enabled && readMagnet();
+    this.update({});
+  }
+  toggleMagnet() {
+    if (!this.advanced) return;
+    this.magnet = !this.magnet;
+    storeMagnet(this.magnet);
+    this.update({});
+  }
+  saveNote(id: string, value: string) {
+    const text = value.trim();
+    if (!validNote(text)) return;
+    const pending = this.state.pending;
+    if (pending?.id === id && pending.tool === "note")
+      this.commit([...this.state.items, { ...pending, text }], id);
+    else if (this.state.items.some((x) => x.id === id && x.tool === "note"))
+      this.edit(id, { text });
+  }
   onCorrection?: () => void;
   restore(items: Drawing[], hidden: boolean) {
     this.past = [];
@@ -121,6 +155,7 @@ export class DrawingSession {
     return false;
   }
   begin(tool: Tool) {
+    if (isAdvanced(tool) && !this.advanced) return;
     if (this.state.items.length >= 200) {
       this.update({ notice: "حداکثر ۲۰۰ ترسیم مجاز است. ابتدا یک ترسیم را حذف کنید." });
       return;
@@ -133,6 +168,7 @@ export class DrawingSession {
       draft: {
         id: "manual_" + (globalThis.crypto?.randomUUID?.() ?? ++serial),
         tool,
+        ...(tool === "rectangle" ? { opacity: 0.18 } : {}),
         points: [],
         color: "#2785e8",
         width: 2,
@@ -162,17 +198,20 @@ export class DrawingSession {
     const d = this.state.draft;
     if (d?.id !== id) return;
     const item = { ...d, points };
-    if (touch) this.update({ draft: undefined, pending: item, notice: undefined });
+    if (touch || item.tool === "note")
+      this.update({ draft: undefined, pending: item, notice: undefined });
     else this.commit([...this.state.items, item], id);
   }
   finish() {
     const d = this.state.pending;
-    if (d) this.commit([...this.state.items, { ...d }], d.id);
+    if (d && d.tool !== "note") this.commit([...this.state.items, { ...d }], d.id);
   }
   edit(id: string, change: Partial<Omit<Drawing, "id" | "tool">>) {
     const old = this.state.items.find((d) => d.id === id);
     if (!old || (old.locked && change.locked !== false)) return;
+    if (!this.advanced && isAdvanced(old.tool)) return;
     const next = { ...old, ...change };
+    if (next.tool === "note" && !validNote(next.text ?? "")) return;
     if (JSON.stringify(old) === JSON.stringify(next)) return;
     this.commit(
       this.state.items.map((d) => (d === old ? next : d)),
@@ -181,7 +220,8 @@ export class DrawingSession {
   }
   remove() {
     const d = this.state.items.find((x) => x.id === this.state.selected);
-    if (d && !d.locked) this.commit(this.state.items.filter((x) => x !== d));
+    if (d && !d.locked && (this.advanced || !isAdvanced(d.tool)))
+      this.commit(this.state.items.filter((x) => x !== d));
   }
   toggle() {
     this.cancel();

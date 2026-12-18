@@ -55,6 +55,35 @@ public sealed class ChartLayout215Tests(PostgreSqlIntegrationFixture fixture)
         Assert.False((doc with { Items = [lines[0] with { Points = [] }] }).Valid(false));
     }
 
+    [Fact]
+    public void Advanced_documents_validate_payloads_and_positions()
+    {
+        var entry = new LayoutPoint(new(2026,1,1),100);
+        var stop = new LayoutPoint(new(2026,1,2),95);
+        var target = new LayoutPoint(new(2026,1,3),115);
+        var item = new LayoutDrawing("manual_1","longPosition",[entry,stop,target],"#123abc",2,false,false);
+        bool Valid(LayoutDrawing drawing,int version=2) =>
+            new ChartDocument(version,[],[drawing],false).Valid(false);
+        Assert.True(Valid(item));
+        Assert.False(Valid(item,1));
+        Assert.False(Valid(item with { Points=[entry,entry,target] }));
+        Assert.True(Valid(item with { Tool="shortPosition", Points=[entry,target,stop] }));
+        Assert.False(Valid(item with { Points=[target,stop,target with { Price=120 }] }));
+        Assert.False(Valid(item with { Text="unrelated" }));
+        var note=item with { Tool="note", Points=[entry], Text="نیم‌فاصله <b>متن</b>" };
+        Assert.True(Valid(note));
+        Assert.True(Valid(note with { Text=string.Concat(Enumerable.Repeat("😀",200)) }));
+        Assert.False(Valid(note with { Text=new string('a',201) }));
+        Assert.False(Valid(note with { Text="a\nb\nc\nd\ne" }));
+        var box=item with { Tool="rectangle", Points=[entry,stop], Opacity=.25m };
+        Assert.True(Valid(box));
+        Assert.False(Valid(box with { Opacity=1.1m }));
+        Assert.False(Valid(box with { Points=[entry,entry with { Price=99 }] }));
+        Assert.True(Valid(item with { Tool="priceRange", Points=[entry,entry with { Price=99 }] }));
+        Assert.True(Valid(item with { Tool="dateRange", Points=[entry,stop] }));
+        Assert.True(Valid(item with { Tool="fibExtension", Points=[target,entry] }));
+    }
+
     [SkippableFact]
     public async Task Isolate_owners_serialize_last_slot_and_reject_stale_writes()
     {
@@ -63,12 +92,12 @@ public sealed class ChartLayout215Tests(PostgreSqlIntegrationFixture fixture)
             await setup.Database.MigrateAsync();
         var user = new CurrentActor(ActorType.User, Guid.NewGuid(), Guid.NewGuid(), AuthenticationMode.WebAppUser, Guid.NewGuid());
         var plan = new Entitlement();
-        async Task<int> Call(LayoutRequest command, CurrentActor? who = null)
+        async Task<int> Call(LayoutRequest command, CurrentActor? who = null, bool advanced=false)
         {
             await using var db = database.CreateConversationContext();
             var service = new ChartLayoutService(db, plan, plan, new LayoutAnchors(null!));
             var actor = who ?? user;
-            var result = await service.ExecuteAsync(actor, command with { Owner = $"{actor.TenantId:N}/{actor.UserId:N}" }, default);
+            var result = await service.ExecuteAsync(actor, command with { Owner = $"{actor.TenantId:N}/{actor.UserId:N}" }, default, advanced);
             return result.Status;
         }
         var doc = JsonSerializer.SerializeToElement(new {version=1, indicators=Array.Empty<object>()});
@@ -88,6 +117,14 @@ public sealed class ChartLayout215Tests(PostgreSqlIntegrationFixture fixture)
         var slot=chart with { Action="autosave", Id=Guid.NewGuid(), Mutation=Guid.NewGuid() };
         Assert.Equal(200,await Call(slot));
         Assert.Equal(409,await Call(slot with {Mutation=Guid.NewGuid()}));
+        var upgraded=slot with { ClientVersion=2, Revision=1, Mutation=Guid.NewGuid(),
+            Document=JsonSerializer.SerializeToElement(new {version=2, indicators=Array.Empty<object>(), items=Array.Empty<object>(), hidden=false}) };
+        Assert.Equal(426,await Call(upgraded));
+        Assert.Equal(200,await Call(upgraded,advanced:true));
+        Assert.Equal(426,await Call(slot with {Action="slot"}));
+        Assert.Equal(426,await Call(slot with {Revision=2,Mutation=Guid.NewGuid()},advanced:true));
+        Assert.Equal(200,await Call(upgraded with {Action="slot"}));
+        Assert.Equal(426,await Call(upgraded with {Revision=2,Mutation=Guid.NewGuid()}));
         plan.Code="Free";
         Assert.Equal(403,await Call(slot with {Revision=1, Mutation=Guid.NewGuid()}));
         Assert.Equal(200,await Call(new("delete",template.Id,1,Guid.NewGuid())));

@@ -28,6 +28,8 @@ public sealed class LayoutAnchors(TechnicalInputReader reader)
         var prior = saved is null ? null : JsonSerializer.Deserialize<Dictionary<DateOnly, AnchorProof>>(saved);
         var proof = new Dictionary<DateOnly, AnchorProof>();
         var dates = drawings.SelectMany(d => d.Points).Select(p => p.Date).ToHashSet();
+        var priceDates = drawings.Where(d => d.Tool != "dateRange")
+            .SelectMany(d => d.Points).Select(p => p.Date).ToHashSet();
         var groups = input.Bars.GroupBy(b => parts[1] switch
         {
             "Weekly" => TechnicalRatingVotes.WeekStart(b.TradingDate).DayNumber,
@@ -41,7 +43,7 @@ public sealed class LayoutAnchors(TechnicalInputReader reader)
             var date = group.Last().TradingDate;
             if (!dates.Contains(date)) continue;
             indices[date] = n;
-            if (parts[2] == "Raw") { proof[date] = new(1, "raw"); continue; }
+            if (parts[2] == "Raw" || !priceDates.Contains(date)) { proof[date] = new(1, "raw"); continue; }
             var factor = group.First().Factor;
             if (factor <= 0 || group.Any(b => b.Factor != factor || b.Raw.Close <= 0))
             {
@@ -56,6 +58,7 @@ public sealed class LayoutAnchors(TechnicalInputReader reader)
         if (proof.Count != dates.Count) return (doc, "{}", true);
         foreach (var drawing in drawings)
         {
+            if (drawing.Tool == "dateRange") continue;
             var points = drawing.Points;
             for (int j = 0; j < points.Length && prior is not null; j++)
             {
@@ -64,7 +67,8 @@ public sealed class LayoutAnchors(TechnicalInputReader reader)
                     Reprice(point.Price, old, proof[point.Date]) is not decimal price) return (doc, "{}", true);
                 points[j] = point with { Price = price };
             }
-            if (points.Length == 3)
+            if (!doc.ValidDrawing(drawing)) return (doc, "{}", true);
+            if (drawing.Tool == "parallelStraightLine")
             {
                 var (a,b,c) = (points[0],points[1],points[2]);
                 if ((indices[b.Date]-indices[a.Date])*(c.Price-a.Price) ==

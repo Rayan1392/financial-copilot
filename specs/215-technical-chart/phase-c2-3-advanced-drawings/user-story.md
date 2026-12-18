@@ -2,7 +2,7 @@
 
 ## Feature Folder
 
-`215-technical-chart/phase-c2-3-advanced-drawings`. Gate A approved by Kamran on 2026-12-18 for proposal 7459340b. Gate B pending.
+`215-technical-chart/phase-c2-3-advanced-drawings`. Gate A approved by Kamran on 2026-12-18 for proposal 7459340b. Gate B approved by Kamran on 2026-12-18.
 
 ## Layers / Area
 

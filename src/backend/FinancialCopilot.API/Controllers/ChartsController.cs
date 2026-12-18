@@ -24,7 +24,7 @@ namespace FinancialCopilot.API.Controllers;
 public sealed class ChartsController(
     ChartSettings settings,
     IAuthorizationService authorization,
-    ILogger<ChartsController> logger) : ControllerBase
+    ILogger<ChartsController> logger, IConfiguration? configuration = null) : ControllerBase
 {
     private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web)
     {
@@ -34,7 +34,10 @@ public sealed class ChartsController(
     /// <summary>Whether the chart is shown to the caller (the frontend hides every entry point otherwise).</summary>
     [HttpGet("status")]
     public async Task<ActionResult<ChartStatusResponse>> GetStatus(CancellationToken cancellationToken) =>
-        Ok(new ChartStatusResponse(await IsOpenAsync()));
+        Ok(new ChartStatusResponse(await IsOpenAsync())
+        {
+            AdvancedDrawings = configuration?.GetValue<bool>("TechnicalChart:AdvancedDrawingsEnabled") == true
+        });
 
     /// <param name="tf">D (daily, default), W (Saturday–Wednesday weeks) or M (Shamsi months).</param>
     /// <param name="basis">adjusted (default) or raw.</param>
@@ -130,7 +133,8 @@ public sealed class ChartsController(
             var code = long.Parse(request.Context!.Split('/')[0]);
             if (await instruments.FindByCodeAsync(code, ct) is null) return BadRequest();
         }
-        var result = await layouts.ExecuteAsync(actor.Actor, request, ct);
+        var result = await layouts.ExecuteAsync(actor.Actor, request, ct,
+            config.GetValue<bool>("TechnicalChart:AdvancedDrawingsEnabled"));
         return StatusCode(result.Status, result.Value);
     }
 
@@ -158,4 +162,7 @@ public sealed class ChartsController(
     };
 }
 
-public sealed record ChartStatusResponse(bool Enabled);
+public sealed record ChartStatusResponse(bool Enabled)
+{
+    public bool AdvancedDrawings { get; init; }
+}

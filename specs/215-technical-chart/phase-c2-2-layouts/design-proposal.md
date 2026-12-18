@@ -1,6 +1,6 @@
 # Feature 215 C2.2 — Private saved charts
 
-Draft for Gate A | 2026-12-18 | Owner: Kamran | Base: ebfb4062
+Gate A approved by Kamran on 2026-12-18 after quota revision 9c13bc38. Gate B pending | 2026-12-18 | Owner: Kamran | Base: ebfb4062
 
 ## User outcome
 

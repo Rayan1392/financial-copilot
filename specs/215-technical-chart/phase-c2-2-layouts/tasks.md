@@ -1,0 +1,49 @@
+# Tasks: Private saved charts
+
+## Feature Folder
+
+`215-technical-chart/phase-c2-2-layouts` — Gate B pending. [Story and criteria](user-story.md) · [Approved design](design-proposal.md)
+
+## Before Starting
+
+- [x] Record Kamran's Gate A after quota revision 9c13bc38. Inspect C2.1, chart access, adjusted inputs and subscription resolution.
+- [ ] Obtain explicit Gate B before any implementation. Recheck branch, baseline and active migration work.
+
+## Implementation Tasks
+
+### 1. Contracts and access (AC01–03, AC07–08)
+
+- [ ] Define shared v1 fixtures, typed document variants, catalog bounds, size checks and compatibility errors. Reject unrecognized fields in templates.
+- [ ] Reuse ChartsController access and ICurrentActorContext. Resolve the linked user separately from the billing account. Use ISubscriptionPlanRepository.FindForCustomerAsync through an application port for external and native accounts. Map effective Free/Plus/Pro/Max to 1 template only/10/20/50. Deny paid writes on unknown plan. Treat lookup failures as retryable, never destructive. Recheck before each mutation.
+
+### 2. Storage and endpoints (AC02–08)
+
+- [ ] Add owner-scoped repository, ConversationDbContext configuration, migration, snapshot and cleanup. Index list queries, unique slots and creation keys. Serialize quota-changing writes per owner inside PostgreSQL transactions. Keep revisions conditional even for deletes.
+- [ ] Implement story endpoints, per-owner template selection on downgrade, server capabilities, typed errors, conditional revisions and idempotent retry handling. Protect every endpoint with the feature switch, chart audience and user identity.
+
+### 3. Historical anchors (AC09)
+
+- [ ] Resolve per-date Factor and RawClose from adjusted daily inputs used by ChartBars before raw conversion. Verify adjusted/raw convention against price fixtures. Batch by instrument, use ToWeekly/ToMonthly boundaries and preserve bucket membership. Do not infer individual factors from the page ETag.
+- [ ] Reproject from original evidence only when the ratio is trustworthy. Defer absent pages, flag vanished dates, mixed factors and unrelated corrections. Never overwrite ambiguous originals or let DrawingSession correction handling silently save an empty slot. Reset incompatible undo history.
+
+### 4. Synchronization (AC03–06, AC09)
+
+- [ ] Add chart-scoped client and hydration guard in use-chart-page. Separate local indicator defaults, templates, snapshots and working copies. Serialize per-slot saves, debounce committed edits, retry with original revision and ignore stale responses. Flush on navigation and best effort on hide. Revalidate on focus and clear caches on identity change.
+- [ ] Resolve conflicts by reload with confirmation, copy within quota or explicit replacement against reviewed revision. Stop queued saves on lost entitlement. Avoid hidden activation of paid layers.
+
+### 5. User interface and rollout (AC01, AC05–07, AC10)
+
+- [ ] Share Persian actions, quota and status across desktop and phone routes. Test entry from symbol, watchlist and chat where available. Confirm destructive actions and expose unsaved state to assistive technology.
+- [ ] Wire default-off configuration, migration-first rollout, admin verification using existing access controls and disable-without-delete rollback. Update runbook, specs index and Persian Unreleased notes.
+
+## Tests
+
+- [ ] Unit and contract fixtures for all tiers, expiry, schema bounds, ratio direction, mixed periods and raw prices.
+- [ ] PostgreSQL/API tests for isolation, quota races, retries, stale deletes, downgrade selection, account cleanup, migration and disabled mode.
+- [ ] Vitest with fake timers for six slots, one-second debounce, navigation, interrupted saves, conflicts, failed reads, cross-account isolation and zero billing calls.
+- [ ] Compare Release solution tests and frontend lint, test, typecheck, web and messenger builds against the same base. Verify lazy loading and no pending model changes.
+- [ ] Last, run browser and real PWA, Telegram and Bale checks with linked accounts, both themes, gestures and forced closure. Distinguish emulation from device evidence.
+
+## Definition Of Done
+
+- [ ] Attach AC01–10 evidence and list unverified environments, baseline differences and rollback results. No public activation or release implied by Gate B.

@@ -1,6 +1,6 @@
 # Feature 215 C4.1 — Divergences on the Sapio chart
 
-Status: Proposed for Gate A, 2026-12-18. Owner agreed to the interaction concept. No implementation or rollout approved.
+Status: Gate A approved by Kamran on 2026-12-18 against 2776dc0d. Gate B and production activation pending.
 
 ## Outcome and boundaries
 

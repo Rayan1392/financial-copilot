@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-18
+
 ### Added
 
 - در نمودار ساپیو می‌توانید خط روند، نیم‌خط، خط افقی و عمودی، کانال موازی و فیبوناچی اصلاحی رسم کنید. ویرایش و مخفی‌کردن ترسیم‌ها رایگان است. با بستن یا بارگذاری دوبارهٔ صفحه، ترسیم‌ها پاک می‌شوند.
@@ -1717,7 +1719,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.7.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.8.0...develop
+[2.8.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.4.0...v2.5.0

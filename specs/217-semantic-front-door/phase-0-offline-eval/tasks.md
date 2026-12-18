@@ -36,40 +36,40 @@ Status: Gate B: Approved by Kamran on 2026-12-18 («Feature 217 — Phase 0: Fin
 
 ### 1. Inventory, catalog and parameters (Application)
 
-- [ ] 1.1 Inventory of the 47 registry definitions → `capability-inventory.md`: proposed intent, purpose, parameters,
+- [x] 1.1 Inventory of the 47 registry definitions → `capability-inventory.md`: proposed intent, purpose, parameters,
   capability, executor, executable today, dependencies, overlaps/ambiguities, routing `*IntentRules` file and its
   example phrasings.
-- [ ] 1.2 `FrontDoorIntentCatalog` (FR-1): intent definitions, naming rules, `Version`, capability map,
+- [x] 1.2 `FrontDoorIntentCatalog` (FR-1): intent definitions, naming rules, `Version`, capability map,
   executability; `market.value` as `Planned`. Coverage contract test (AC-1).
-- [ ] 1.3 Parameter types and validators (FR-2): one-parameter contract; entity resolution with the F178 typo path;
+- [x] 1.3 Parameter types and validators (FR-2): one-parameter contract; entity resolution with the F178 typo path;
   `FilterExpressionParser`; Jalali periods against `asOf`. Test that no validator takes the message (AC-3).
-- [ ] 1.4 Number semantics (FR-2a): kind/value/unit/scale/evidence; rials normalization; evidence re-parse with
+- [x] 1.4 Number semantics (FR-2a): kind/value/unit/scale/evidence; rials normalization; evidence re-parse with
   `IntentValueParsers`; add «همت» to its scale words (F196 tests stay green).
-- [ ] 1.5 Metric catalog with kind/unit and executability (FR-3).
+- [x] 1.5 Metric catalog with kind/unit and executability (FR-3).
 
 ### 2. Envelope, snapshot, prompt and reader (Application)
 
-- [ ] 2.1 `FrontDoorEnvelope` v1 and its schema builder (FR-4); F196 types untouched.
-- [ ] 2.2 `ConversationStateSnapshot` record (FR-5) and its prompt rendering.
-- [ ] 2.3 Prompt builder: catalog + filter language + snapshot + `asOf`; stable prefix; size budget; SHA-256 hash
+- [x] 2.1 `FrontDoorEnvelope` v1 and its schema builder (FR-4); F196 types untouched.
+- [x] 2.2 `ConversationStateSnapshot` record (FR-5) and its prompt rendering.
+- [x] 2.3 Prompt builder: catalog + filter language + snapshot + `asOf`; stable prefix; size budget; SHA-256 hash
   (AC-2).
-- [ ] 2.4 `FrontDoorReader` (FR-6): own `SemanticIntentCircuit` instance, per-call 8 s / per-reading 20 s, ≤ 1
+- [x] 2.4 `FrontDoorReader` (FR-6): own `SemanticIntentCircuit` instance, per-call 8 s / per-reading 20 s, ≤ 1
   repair, usage of every attempt, reading dimensions. Options `SemanticFrontDoor` validated at start (AC-4).
-- [ ] 2.5 Compatibility: snapshot tests of the options pack schema and prompt (AC-5).
-- [ ] 2.6 Architecture tests: no chat path references the reader; the reader references no executor, billing or
+- [x] 2.5 Compatibility: snapshot tests of the options pack schema and prompt (AC-5).
+- [x] 2.6 Architecture tests: no chat path references the reader; the reader references no executor, billing or
   conversation write (AC-7).
 
 ### 3. Replay runner and scorer (Infrastructure + API)
 
-- [ ] 3.1 `FrontDoorEvalRunner` (FR-9): run id, states, progress, partial report; one run per process; one call at a
+- [x] 3.1 `FrontDoorEvalRunner` (FR-9): run id, states, progress, partial report; one run per process; one call at a
   time with delay; caps (calls, cost, duration); cancel; logs ids/counts/codes only (not the screener runner's item
   log).
-- [ ] 3.2 Scorer (FR-10, §Metrics): per dataset, per domain, Wilson intervals, legacy vs front door, regressions,
+- [x] 3.2 Scorer (FR-10, §Metrics): per dataset, per domain, Wilson intervals, legacy vs front door, regressions,
   latency, tokens and cost, repair/failure, bare-symbol latency, consistency.
-- [ ] 3.3 `AdminFrontDoorEvalController` `POST/GET/DELETE api/v1/admin/front-door/eval` (AC-6).
-- [ ] 3.4 `.env.example` + `docker-compose.yml`: `FRONT_DOOR_EVAL_ENABLED` → `SemanticFrontDoor__EvalEnabled`,
+- [x] 3.3 `AdminFrontDoorEvalController` `POST/GET/DELETE api/v1/admin/front-door/eval` (AC-6).
+- [x] 3.4 `.env.example` + `docker-compose.yml`: `FRONT_DOOR_EVAL_ENABLED` → `SemanticFrontDoor__EvalEnabled`,
   default `false`; caps as options.
-- [ ] 3.5 Report header fields (FR-10).
+- [x] 3.5 Report header fields (FR-10).
 
 ### 4. Corpus, datasets and gold (agent; owner's browser session)
 
@@ -94,24 +94,46 @@ Status: Gate B: Approved by Kamran on 2026-12-18 («Feature 217 — Phase 0: Fin
 
 ### 6. Docs
 
-- [ ] 6.1 `docs/ai-semantic-intent-layer.md`: front door section (catalog, parameters, envelope, snapshot, reader,
+- [x] 6.1 `docs/ai-semantic-intent-layer.md`: front door section (catalog, parameters, envelope, snapshot, reader,
   eval endpoint, isolation).
-- [ ] 6.2 `specs/README.md` entry; `docs/handoff.md` switch table row; `specs/backlog.md` rows (F204 unit check,
+- [x] 6.2 `specs/README.md` entry; `docs/handoff.md` switch table row; `specs/backlog.md` rows (F204 unit check,
   technology spike).
 
 ## Tests
 
-- [ ] Unit: catalog coverage (AC-1), prompt budget and hash (AC-2), validators and number semantics (AC-3), reader
+- [x] Unit: catalog coverage (AC-1), prompt budget and hash (AC-2), validators and number semantics (AC-3), reader
   with fake extractor (AC-4), scorer on a synthetic corpus, F196 snapshots (AC-5).
-- [ ] API: endpoint switch, role, conflict, caps, cancel, no question text in logs (AC-6).
-- [ ] Architecture: AC-7 and existing layer rules.
-- [ ] No test calls a live model.
+- [x] API: endpoint switch, role, conflict, caps, cancel, no question text in logs (AC-6).
+- [x] Architecture: AC-7 and existing layer rules.
+- [x] No test calls a live model.
+
+## Implementation Notes (2026-12-18)
+
+Software for groups 1–3 and 6 is implemented on `claude/217-semantic-front-door-phase0`; groups 4–5 (corpus, live
+runs) wait for the owner. Deviations and decisions within the approved scope:
+
+- Catalog v1 has 38 intents (`capability-inventory.md`). Two parameter types beyond FR-2's list: `name` (industry,
+  product, fund category, topic; evidence-checked only in phase 0) and `condition` (one fundamental threshold «METRIC
+  op» + number, for `market.screen`). Fund and holder names are evidence-checked but not resolved in phase 0
+  (`EntityResolution.NotChecked`); the scorer compares them as written.
+- Numbers travel as flat nullable fields (`number_kind`, `number_value`, `unit`, `scale`) so strict providers accept
+  the schema; the scorer treats multiplier m and percent growth (m − 1) × 100 as equal.
+- The reader prices a call from the provider's USD cost when reported, else from `SemanticFrontDoor` token prices; a
+  call answered by the fallback provider also pays one estimated extra input; a failed call counts as
+  `AiProviderFallback.MaxProviderAttempts` provider calls (S5). Before each item the run checks that the item's worst
+  case still fits the call cap.
+- `IntentCallUsage` gained an optional `AttemptNumber` (additive; `LlmIntentExtractor` fills it). The options pack's
+  prompt, schema and user message are pinned by hash (`SemanticIntentCompatibility217Tests`).
+- «همت» was added to the shared scale and toman words; it never starts a bare number. Existing F196 and options
+  tests pass unchanged (S4).
+- The run report is in memory only and is never logged; the runner logs run id, state, counts, cost, prompt hash and
+  aggregate rates (architecture test `EvalRunner_LogsNoQuestionOrReading`).
 
 ## Definition Of Done
 
 - [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`.
 - [ ] Acceptance criteria in `user-story.md` all checked (AC-8 and AC-9 by the owner).
-- [ ] Reference docs updated (task 6).
-- [ ] No CHANGELOG line (admin-only, switch off).
-- [ ] No real question, label or per-item report in the repository.
+- [x] Reference docs updated (task 6).
+- [x] No CHANGELOG line (admin-only, switch off).
+- [x] No real question, label or per-item report in the repository.
 - [ ] New questions → `specs/open-questions.md`; deferred work → `specs/backlog.md`; defects → `specs/bugs.md`.

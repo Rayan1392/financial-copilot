@@ -52,6 +52,37 @@ Roll back: set the mode to `Off` (and the selection switch to `false`), then `do
 - «تاریخچه پرسش و پاسخ کاربران» has a filter «درک پرسش اختیار» (`semanticIntent=any|fast_path|llm|fallback|shadow`): a
   record belongs to the question stored right after it in the same conversation (exchanges are stored after the answer).
 
+## Semantic front door, phase 0 (Feature 217)
+
+Feature 217 reads every question once with one structured model call and returns what the user asked: up to six typed
+intents with parameters, dependencies, a clarification or unsupported parts. Phase 0 is offline only: production chat
+never calls it (architecture test `SemanticFrontDoor217ArchitectureTests`). Specs:
+`specs/217-semantic-front-door/` (design, phase 0 user story, tasks, capability inventory).
+
+- Code: `src/backend/FinancialCopilot.Application/AI/SemanticIntent/FrontDoor/` (sub-folder; the generic-layer rule
+  of this layer covers only the top folder). It reuses the F196 primitives (`IIntentExtractor`, `IntentFieldStatus`,
+  `IntentEvidence`, `IntentValueParsers`) and leaves the options pack's prompt and schema unchanged (pinned by
+  `SemanticIntentCompatibility217Tests`).
+- Intent catalog (`FrontDoorIntentCatalog`, version 1): `domain.action` codes, typed parameters, 2–3 Persian examples,
+  capability codes, executability (`Executable`, `Planned`, `NotPlanned`). The prompt and the strict JSON schema
+  are generated from it, filtered by the runtime capability registry; planned intents are always offered and never
+  executable. Coverage contract: every enabled capability is reachable from an intent.
+- Parameters: symbol, fund, holder, name, period, metric, number, condition, expression, enum. A validator sees one
+  value; evidence must be written in the question or the earlier turns given to the reader (S2). Symbols use the
+  F178 catalog with typo candidates; metrics the canonical metric catalog; expressions the F204 parser; numbers are
+  re-read from their evidence (amounts in rials; «همت» = 10^12 toman). Dependency references are checked (unknown,
+  self, circular).
+- Reader (`FrontDoorReader`): own circuit instance (never the chat circuit), 8 s per call, 20 s per reading, at most
+  one repair call with the error text. It counts every provider call, including Feature 195 fallbacks and failed
+  calls (S5). It reads only: no executor, billing, conversation write or logging.
+- Eval: `POST/GET/DELETE /api/v1/admin/front-door/eval` (`DataAdmin`), answers 404 unless
+  `SemanticFrontDoor:EvalEnabled` (`FRONT_DOOR_EVAL_ENABLED`, default `false`). One run at a time, at most 600
+  items, 2 s between items, caps on provider calls, cost ($3) and duration (90 min). Items carry the question and a
+  snapshot of earlier turns for the reader, and gold labels plus the logged legacy outcome for the scorer only (S1).
+  The report (header with prompt hash, catalog and schema version; metrics with Wilson intervals; per-item readings)
+  lives in memory only: save it before turning the switch off or restarting the API (S7). Logs carry the run id,
+  counts and metrics, never a question, label or reading.
+
 ## Adding a domain pack
 
 A new pack (P1–P4 in design §19.4) needs its own Gate A. It implements `IIntentDomainPack` (detector, schema catalog,

@@ -198,23 +198,23 @@ None in phase 0. The owner starts each run with a prepared request.
 
 ## Acceptance Criteria
 
-- [ ] AC-1 Coverage contract of FR-1a holds (test).
-- [ ] AC-2 Prompt and schema are generated from the catalog; static prompt within the size budget; prompt hash stable
+- [x] AC-1 Coverage contract of FR-1a holds (test).
+- [x] AC-2 Prompt and schema are generated from the catalog; static prompt within the size budget; prompt hash stable
   for an unchanged catalog (tests).
-- [ ] AC-3 Validators: valid values pass and invalid ones return named errors, including «دو برابر» → multiplier 2,
+- [x] AC-3 Validators: valid values pass and invalid ones return named errors, including «دو برابر» → multiplier 2,
   «۱۰ میلیارد تومان» → 100 billion rials, «۵۰ درصد» → percent 50, «۱ همت», a mistyped symbol, an unknown metric, a bad
   expression, a relative period resolved against `asOf`; no validator accepts the whole message (tests).
-- [ ] AC-4 Reader: one call, ≤ 1 repair, per-call and per-reading timeouts, own circuit, usage of every attempt
+- [x] AC-4 Reader: one call, ≤ 1 repair, per-call and per-reading timeouts, own circuit, usage of every attempt
   recorded, dependent intents and over-limit parts kept (tests with a fake extractor).
-- [ ] AC-5 F196 compatibility: options pack schema and prompt snapshots unchanged; existing F196 tests green.
-- [ ] AC-6 Endpoint: 404 when off, 403 for non-admin, 409 while running, caps and cancel honoured, no question text
+- [x] AC-5 F196 compatibility: options pack schema and prompt snapshots unchanged; existing F196 tests green.
+- [x] AC-6 Endpoint: 404 when off, 403 for non-admin, 409 while running, caps and cancel honoured, no question text
   in logs (tests).
-- [ ] AC-7 Chat behaviour unchanged: no chat path references the reader (architecture test).
+- [x] AC-7 Chat behaviour unchanged: no chat path references the reader (architecture test).
 - [ ] AC-8 Datasets collected, scrubbed, split and frozen in the private folder; owner checked 50 items before the
   freeze (owner).
-- [ ] AC-10 Leakage (S1): the reader's input type has no gold, legacy-route or outcome field; a test with marker
+- [x] AC-10 Leakage (S1): the reader's input type has no gold, legacy-route or outcome field; a test with marker
   strings in gold and in the current turn's route proves none reaches the prompt.
-- [ ] AC-11 Evidence (S2) and dependencies (S3): absent evidence, unknown/self/circular/unresolved references are
+- [x] AC-11 Evidence (S2) and dependencies (S3): absent evidence, unknown/self/circular/unresolved references are
   validation errors (tests).
 - [ ] AC-9 Owner ran Dev, Holdout and Regression; `report.md` (aggregates only) shows FR-10 with the header; the
   phase 0 exit thresholds of OQ-646 are met on Holdout or the owner decides otherwise with the numbers (owner).

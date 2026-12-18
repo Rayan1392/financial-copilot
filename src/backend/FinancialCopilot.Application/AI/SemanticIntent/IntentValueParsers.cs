@@ -91,10 +91,14 @@ public static class IntentValueParsers
     {
         ["هزار"] = 1_000m, ["میلیون"] = 1_000_000m, ["ملیون"] = 1_000_000m, ["میلیارد"] = 1_000_000_000m,
         ["ملیارد"] = 1_000_000_000m, ["thousand"] = 1_000m, ["k"] = 1_000m, ["million"] = 1_000_000m, ["m"] = 1_000_000m,
-        ["billion"] = 1_000_000_000m, ["b"] = 1_000_000_000m
+        ["billion"] = 1_000_000_000m, ["b"] = 1_000_000_000m,
+        // Feature 217 (FR-2a): «همت» = هزار میلیارد تومان; it also names its unit (TomanWords) and never starts a bare number.
+        [Hemmat] = 1_000_000_000_000m
     };
 
-    private static readonly HashSet<string> TomanWords = new(StringComparer.Ordinal) { "تومان", "تومن", "تومانی", "تومنی", "toman", "tomans" };
+    private const string Hemmat = "همت";
+
+    private static readonly HashSet<string> TomanWords = new(StringComparer.Ordinal) { "تومان", "تومن", "تومانی", "تومنی", "toman", "tomans", Hemmat };
     private static readonly HashSet<string> RialWords = new(StringComparer.Ordinal) { "ریال", "ریالی", "rial", "rials", "irr" };
     private static readonly HashSet<string> PercentWords = new(StringComparer.Ordinal) { "درصد", "درصدی", "percent", "%" };
 
@@ -306,7 +310,7 @@ public static class IntentValueParsers
     /// number, so the scale is not read as one.
     /// </summary>
     private static bool IsBareScaleStart(IReadOnlyList<string> tokens, int index) =>
-        Scales.ContainsKey(tokens[index]) && (index == 0 || !VagueQuantities.Contains(tokens[index - 1]));
+        Scales.ContainsKey(tokens[index]) && tokens[index] != Hemmat && (index == 0 || !VagueQuantities.Contains(tokens[index - 1]));
 
     private static readonly HashSet<string> VagueQuantities = new(StringComparer.Ordinal)
     {

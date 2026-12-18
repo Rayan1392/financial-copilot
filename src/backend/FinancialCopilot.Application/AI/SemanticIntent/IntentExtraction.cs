@@ -14,7 +14,10 @@ public sealed record IntentExtractionRequest(
     int MaxOutputTokens,
     string? ReasoningEffort);
 
-/// <summary>Usage of one model call, for telemetry (C5, C7). Never contains the question.</summary>
+/// <summary>
+/// Usage of one model call, for telemetry (C5, C7). Never contains the question. <see cref="AttemptNumber"/> is the provider
+/// attempt that answered (2 when the Feature 195 fallback was used; Feature 217 counts every provider call, S5).
+/// </summary>
 public sealed record IntentCallUsage(
     string? ProviderKey,
     string? ModelKey,
@@ -24,7 +27,8 @@ public sealed record IntentCallUsage(
     TimeSpan Latency,
     decimal? ProviderReportedCost = null,
     string? ProviderReportedCurrency = null,
-    string? FailureCode = null);
+    string? FailureCode = null,
+    int? AttemptNumber = null);
 
 public sealed record IntentExtractionResult(string? Json, IntentCallUsage Usage);
 

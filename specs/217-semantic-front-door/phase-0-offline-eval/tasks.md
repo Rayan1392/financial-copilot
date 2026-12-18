@@ -73,15 +73,21 @@ Status: Gate B: Approved by Kamran on 2026-12-18 («Feature 217 — Phase 0: Fin
 
 ### 4. Corpus, datasets and gold (agent; owner's browser session)
 
-- [ ] 4.1 Owner creates the private folder (OQ-642) and opens `sapioai.ir/admin` in Claude in Chrome («Browser 1»).
-- [ ] 4.2 Collect 30 days of turns (≤ 60 GET/min), exclude owner/admin/bot accounts, minimize and scrub questions and
-  earlier assistant answers alike (S6), fetch earlier turns of selected conversations, build snapshots, flag
-  `incompleteContext`.
-- [ ] 4.3 Split Dev ~150 / Holdout ~350 by hashed user key, stratified; Regression set; near-duplicate check across
-  sets and against catalog examples; document any oversampling.
-- [ ] 4.4 Label gold (FR-8a) without model output; map legacy routes through the capability map.
-- [ ] 4.5 Owner checks 50 random Dev+Holdout labels; corrections; freeze (SHA-256) (AC-8).
-- [ ] 4.6 Build one request file per dataset.
+- [x] 4.1 Private folder created outside the repository; the owner signed in to `sapioai.ir/admin` in the desktop
+  app's built-in browser (deviation: not Claude in Chrome).
+- [~] 4.2 Collected turns from 2026-11-18 (≤ 60 GET/min, read-only), user rows only, questions and earlier assistant
+  answers scrubbed in the page before leaving the browser (S6), last 3 earlier turns per item, `incompleteContext`
+  flagged. Open: owner confirms whether the three heaviest accounts are staff or test accounts.
+- [x] 4.3 Dev 142 / Holdout 340 by hashed turn order with Holdout users disjoint from Dev users, at most 10 turns a
+  user; Regression 88 (screener fixtures, the owner's examples, hand-written phrasings); near-duplicates dropped
+  across sets and against catalog examples (16). Not-Answered turns oversampled to about half of the new Holdout;
+  population weights recorded privately.
+- [x] 4.4 Gold labeled by the agent from the question and earlier turns only (no model output); legacy routes mapped
+  through the capability map. Labeling and legacy-class rules are in the private folder's README.
+- [ ] 4.5 Owner checks 50 random Dev+Holdout labels; corrections; freeze (SHA-256) (AC-8). Hashes are already in the
+  private manifest; any correction changes them.
+- [x] 4.6 One request file per dataset (dev, holdout, regression, consistency 50 × 3), checked against the catalog
+  and the request limits. Holdout at default prices may reach the $3 cost cap: raise `MaxCostUsdPerRun` for that run.
 
 ### 5. Runs and report (owner starts live calls, OQ-641)
 
@@ -131,7 +137,10 @@ runs) wait for the owner. Deviations and decisions within the approved scope:
 
 ## Definition Of Done
 
-- [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`.
+- [~] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`.
+  2026-12-19: architecture 68/68; no new failure against `develop` 287cf401 run the same way (two branch-only
+  integration failures pass alone: flaky). Not ticked: `develop` itself has unit and integration failures that are
+  not in `specs/test-baseline.md`, plus one CP-SAT oracle timing failure.
 - [ ] Acceptance criteria in `user-story.md` all checked (AC-8 and AC-9 by the owner).
 - [x] Reference docs updated (task 6).
 - [x] No CHANGELOG line (admin-only, switch off).

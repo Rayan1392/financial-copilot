@@ -3,7 +3,8 @@
 ## Feature Folder
 
 `217-semantic-front-door` — phase 0 plan in `phase-0-offline-eval/` (each phase of the approved design is its own
-Gate B plan, design §5).
+Gate B plan, design §5). Gate B approved by Kamran on 2026-12-18 with safeguards S1–S8 (`tasks.md`). Revised after the architecture review of 2026-12-18
+([response](architecture-review-response.md)).
 
 ## Layers / Area
 
@@ -16,7 +17,7 @@ P0
 
 ## Complexity
 
-L
+XL
 
 ## Depends On
 
@@ -26,17 +27,20 @@ language), 164 (admin AI conversation logs, corpus source).
 ## References
 
 - `specs/217-semantic-front-door/design-proposal.md` (approved at Gate A on 2026-12-18; §3, §5 phase 0, §6, §11)
+- `specs/217-semantic-front-door/phase-0-offline-eval/architecture-review-response.md` (R1–R19, decisions OQ-642…649)
 - `docs/ai-semantic-intent-layer.md` (F196 layer), `docs/domain-glossary.md` (symbol, fund, holder, period, metric)
 - Code: `src/backend/FinancialCopilot.Application/AI/Orchestration/ConversationalCapabilityContracts.cs`
   (`CapabilityDefinition`, 47 registry definitions, `GateRoutedOnly`, `GetEnabled()`),
-  `src/backend/FinancialCopilot.Application/AI/SemanticIntent/*` (`IntentEnvelope`, `IntentSchemaBuilder`,
-  `IntentValidator`, `IIntentExtractor`, `SemanticIntentCircuit`, `SemanticIntentOptions`),
+  `src/backend/FinancialCopilot.Application/AI/SemanticIntent/*` (`IntentEnvelope`, `IntentField`,
+  `IntentSchemaBuilder`, `IntentValueParsers`, `IIntentExtractor`, `SemanticIntentCircuit`, `SemanticIntentOptions`),
+  `src/backend/FinancialCopilot.Infrastructure/AI/SemanticIntent/LlmIntentExtractor.cs`,
   `src/backend/FinancialCopilot.Domain/Financial/MarketFilters/FilterExpressionParser.cs`,
   `src/backend/FinancialCopilot.Infrastructure/Financial/Scanner/ChatScreenerEvalRunner.cs` and
-  `src/backend/FinancialCopilot.API/Controllers/AdminChatScreenerController.cs` (pattern for the replay runner),
-  `src/backend/FinancialCopilot.API/Controllers/AdminAiConversationLogsController.cs` (corpus source)
+  `src/backend/FinancialCopilot.API/Controllers/AdminChatScreenerController.cs` (runner pattern; do not copy its
+  item logging), `src/backend/FinancialCopilot.API/Controllers/AdminAiConversationLogsController.cs` (corpus source),
+  `ConversationTaskStates` (latest state only, keyed by `ConversationId`)
 - Eval fixture: `tests/fixtures/chat-screener-eval/questions.json` (46 screener questions)
-- `specs/open-questions.md` OQ-634…OQ-643; `specs/bugs.md` BUG-172
+- `specs/open-questions.md` OQ-634…OQ-649; `specs/bugs.md` BUG-172
 
 ## Standards Source Of Truth
 
@@ -45,136 +49,180 @@ Obey `.claude/rules/*`. Do not copy rule text into this spec.
 ## User Story
 
 As the product owner,
-I want every capability described as typed intents and a front door that reads real questions into those intents,
-measured offline against today's pipeline,
-so that I can decide with numbers, before any user sees it, whether one model reading can replace the routing rules.
+I want the questions users ask described as typed intents and a front door that reads real questions into those
+intents, measured offline against today's routing on a frozen, held-out set,
+so that I can decide with trustworthy numbers, before any user sees it, whether one model reading can replace the
+routing rules.
 
 ## Business Context
 
 31% of real turns are not fully answered and 36% of new users' first questions fail (answer-gaps analysis,
-2026-12-10), because routing is decided by fixed rules before any model reads the question (design §1). Phase 0
-builds the reading and measures it; it changes nothing that a user sees.
+2026-12-10). Part of that is routing (design §1); part is missing data, provider errors and executor defects.
+Phase 0 measures only the reading and today's routing on the same questions; it changes nothing a user sees.
+Answer quality is measured in later phases.
 
 ## Scope
 
-- Intent catalog: every enabled capability declares one or more intent types with a description, typed parameters
-  and 2–3 examples, owned by the capability registry. Disabled and retired capabilities are left out; nothing is
-  hidden (no `GateRoutedOnly` filter for the front door).
-- Closed parameter types with code validators: `symbol`, `fund`, `holder`, `period`, `metric` (code from the
-  executable metric catalog), `number`, `expression` (F204), `enum`.
-- `IntentEnvelope` v2 (design §3.2) and its JSON schema; prompt built from the catalog, the filter language and the
-  conversation state (active task, pending question).
-- `FrontDoorReader` in **Offline** mode: one structured call through the existing `IIntentExtractor` port, code
-  validation of every parameter, at most one repair call. It reads; it does not execute and is not wired to chat.
-- Corpus: ~500 real prod questions (30 days, owner, admins and bots excluded) with today's route and outcome, plus
-  the 46 screener questions, the owner's examples (design §1) and the example phrasings of every `*IntentRules`
-  file. Gold intents labelled by the agent; the owner checks 50 random questions plus every disagreement (OQ-637).
-- Replay runner: admin endpoint that reads a corpus with the front door and scores it against gold and against
-  today's outcome; switch off by default (OQ-643).
-- Report: reach, wrong route, regression, latency p50/p95, cost per turn, repair rate, failure rate, per domain and
-  for bare-symbol messages (OQ-640).
+- Intent Catalog (own registry, intents → capabilities n:m, executability per intent; D-2 / OQ-645).
+- Closed parameter types with validators; financial number semantics (kind, unit, scale, evidence).
+- `FrontDoorEnvelope` v1, new and versioned, reusing F196 primitives; F196 types unchanged (D-1 / OQ-644).
+- Conversation State Snapshot built from logs, with the question's `asOf`.
+- `FrontDoorReader` in Offline mode with its own circuit, time limits and cost recording.
+- Corpus: Dev (~150) and Holdout (~350) real questions split by user, plus a Regression set; gold labels frozen
+  before any run.
+- Replay runner (admin endpoint, switch off by default) with run states, caps and isolation.
+- Scorer and report: per dataset, per domain, with intervals; legacy routing and front door scored separately.
 
 ## Out Of Scope
 
 - Shadow on prod chat turns and the admin tab «درک پرسش» (phase 1).
 - Executing any intent, the new `market.value` answer and its credits (phase 2; OQ-636).
+- An execution planner or workflow engine for dependent intents.
+- Unit/dimension checks inside the F204 filter language (phase 2, F204 domain; backlog).
 - Deleting gate branches, `*IntentRules`, rewrite or detectors (phase 3).
-- The two-step reading (domain, then intents): designed only if the phase 0 numbers require it (design §3.6).
-- Any change to answers, cards, prices or billing.
+- The two-step reading (design §3.6), unless phase 0 numbers require it.
+- A Python / LangChain / LangGraph service or spike (backlog; OQ-649).
+- Any change to answers, cards, prices, billing, conversation storage or the F196 options pack.
 
 ## Functional Requirements
 
-1. FR-1 Intent catalog. `CapabilityDefinition` gains `FrontDoorIntents` (intent type code, Persian and English
-   description, typed parameters with required/optional, 2–3 Persian examples). `IConversationalCapabilityRegistry`
-   gains `GetFrontDoorIntents()`: every `Enabled` capability's intents, including gate-routed ones. A contract test
-   fails when an enabled capability has no intent or an intent has no example. The catalog is the only owner of the
-   intent list; the prompt and the JSON schema are generated from it.
-2. FR-2 Parameter types. A closed set of parameter types, each with a validator in code that returns a typed value or
-   a named error: `symbol` (existing entity resolution with the Feature 178 typo path), `fund`, `holder`, `period`
-   (Jalali month/quarter/year and relative words, checked against data), `metric` (code exists in the executable
-   metric catalog), `number` (the model gives the normalized value and the evidence span; code checks range),
-   `expression` (`FilterExpressionParser`), `enum` (closed values of the intent). Validators never choose the
-   intent.
-3. FR-3 Executable metric catalog. One list of metric codes that some executor can answer today (statement,
-   valuation, monthly activity and F204 market metrics such as trade value and average volume), each with a
-   description for the prompt. Codes only; the user's words are never matched in code.
-4. FR-4 Envelope v2. Extends F196's `IntentEnvelope` with: `intents[]` (type, typed params, evidence span),
-   `subjects[]`, `isFollowUp` + `followUpChanges`, `unsupportedParts`, `clarification` (null or one named missing
-   item with its question), `language`. Up to 3 intents per turn (F196 OQ-462).
-5. FR-5 Prompt. Built from the catalog, the filter language and the context; a stable prefix (prompt cache) and a
-   size budget test (≤ 8,000 tokens estimated for the static part; output ≤ 1,200 tokens).
-6. FR-6 Reader. `FrontDoorReader.ReadAsync(message, conversationState)` → reading (envelope, validation results,
-   repair used, usage, latency, failure code). One call; on a fixable validation error one repair call with the
-   error text; timeout from options (default 8 s); `SemanticIntentCircuit` guards failures. No executor is called.
-7. FR-7 Corpus collection (agent, owner's browser session). Read-only GETs on
-   `api/v1/admin/ai-conversation-logs` at most 60/minute (OQ-639). For each turn: question, previous question of
-   the same conversation (follow-up context), today's capability/route, status, outcome reason, answer kind.
-   Stored only outside the repository (OQ-642).
-8. FR-8 Gold labels. For each corpus item: expected intent(s) with parameters, or `clarification` with the named
-   missing item, or `unsupported`; and today's outcome class: answered right / wrong route / generic clarification /
-   "not recognised" / error.
-9. FR-9 Replay runner. `POST api/v1/admin/front-door/eval` with `{items:[{id, question, previous?, gold, today}]}`
-   (at most 600 items, question ≤ 500 characters, unique ids); `GET` returns the running or last report;
-   `DELETE` cancels. One run at a time, paced, cancellable, report in memory. Returns 404 when
-   `SemanticFrontDoor:EvalEnabled` is false. Admin role only. Logs carry ids and counts, never question text.
-10. FR-10 Scoring and report. Per item: intent type match, parameter match per type, clarification correctness.
-    Totals and per domain: front door reach, wrong route, regressions (today right, front door wrong), today's
-    reach on the same items, latency p50/p95, tokens and cost per turn, repair rate, failure rate, bare-symbol
-    latency. The committed `report.md` holds aggregates and synthetic or owner examples only.
+1. FR-1 Intent Catalog. An Application registry of `FrontDoorIntentDefinition`: code `domain.action` (lower
+   snake, unique, never reused, immutable once shipped), semantic purpose (fa/en), typed parameters
+   (required/optional, critical flag), 2–3 hand-written Persian examples, capability codes that execute it, and
+   executability (`Executable` / `Planned` / `NotPlanned`). Catalog `Version` integer bumps on any change. The prompt
+   and the JSON schema are generated only from it, filtered by enabled capabilities.
+2. FR-1a Coverage contract. Every enabled registry capability is reachable from at least one intent; every intent
+   references only existing capability codes or is `Planned`/`NotPlanned`; disabled and retired capabilities never
+   appear in the prompt. `GateRoutedOnly` is not a filter for the front door.
+3. FR-2 Parameter types and validator contract. Types: `symbol`, `fund`, `holder`, `period`, `metric`, `number`,
+   `expression`, `enum`. A validator receives one parameter (model value + evidence span + `asOf`), never the whole
+   message, and returns a typed value or a named error; it never chooses or changes the intent. Symbols use the
+   existing entity resolution with the Feature 178 typo path; expressions use `FilterExpressionParser`.
+4. FR-2a Number semantics. A `number` is `{kind: amount | percent | multiplier | ratio | count | quantity |
+   dimensionless, value, unit, scale, evidence}`. Amounts are normalized to rials (10 billion tomans = 100 billion
+   rials); percent stays in percent units (F204 `*_pct` convention); «دو برابر» is multiplier 2. The validator
+   re-parses the evidence with `IntentValueParsers` and rejects a mismatch (→ repair). Evidence must occur in the
+   question or the permitted earlier-turn context (S2). «همت» is added to the scale
+   words. Periods are Jalali and relative words resolve against `asOf`.
+5. FR-3 Metric catalog. Metric codes with description, kind/unit and executability (an executor answers it today,
+   or `Planned`). Codes only; the user's words are never matched in code.
+6. FR-4 `FrontDoorEnvelope` v1. `schemaVersion`; `intents[]` (id, type, typed params, evidence, `dependsOn[]`,
+   parameter references to an earlier intent's result, per-intent missing items); `subjects[]`; `isFollowUp` +
+   `followUpChanges`; `unsupportedParts[]` (with reason, including `limit`); `clarification` (null or one named
+   missing item with its question); `language`. Up to 6 intents are read; nothing is dropped silently. F196
+   `IntentEnvelope` and `IntentSchemaBuilder` output are unchanged.
+7. FR-5 Conversation State Snapshot. Active task (last route and subjects), up to 5 earlier turns (question, route,
+   compact answer), pending clarification, `asOf` (the turn's date). In phase 0 it is reconstructed from logs; the
+   same record will be filled from `ConversationTaskStates` in phase 1.
+8. FR-6 Reader. `FrontDoorReader.ReadAsync(message, snapshot)` → reading with dimensions recognized / validated /
+   executable / clarification / unsupported / unrecognized, repair used, every attempt's usage (tokens, provider,
+   cost, fallback), latency, failure code. Per call 8 s, per reading 20 s, at most 1 repair. Its own circuit
+   instance. No executor, billing or conversation write is reachable from it.
+9. FR-7 Corpus collection. Owner's admin session in Claude in Chrome («Browser 1»), read-only GETs on
+   `api/v1/admin/ai-conversation-logs`, ≤ 60 requests/minute. 30 days; owner, admin and bot accounts excluded;
+   minimized and scrubbed (OQ-642); earlier turns of each selected conversation fetched for the snapshot; items with
+   missing earlier turns flagged `incompleteContext`.
+10. FR-8 Datasets. Dev ~150 and Holdout ~350, split by hashed user key, stratified by domain and today's outcome;
+    Regression set = 46 screener questions, owner's examples (design §1), example phrasings of every `*IntentRules`
+    file, known failures (BUG-172). Near-duplicate check (normalized text, character 3-gram Jaccard ≥ 0.8) across
+    sets and against catalog examples. Oversampling, if any, is documented with weights. Holdout is never used to
+    write or tune the prompt or examples.
+11. FR-8a Gold labels. Per item: acceptable reading(s) (intents + critical parameters), or clarification with the
+    named item, or unsupported; legacy routing class (mapped from logged `ExecutionRoute` through the catalog's
+    capability map); production outcome class and non-routing failure cause. Process: label without model output →
+    owner checks 50 random Dev+Holdout items → freeze (SHA-256) → run → disagreement review → corrections logged
+    with reason → recompute.
+12. FR-9 Replay runner. `POST/GET/DELETE api/v1/admin/front-door/eval`; request `{dataset, items:[{id, question,
+    snapshot, gold}]}` (≤ 600 items, question ≤ 500 characters, unique ids). Run id; states Running / Completed /
+    Failed / Cancelled; progress; partial report on cancel. One run at a time per process; one call at a time with a
+    delay (default 2 s); caps: calls, cost (default $3), duration (90 min). 404 when `SemanticFrontDoor:EvalEnabled`
+    is false; admin only. One run per dataset; no cross-batch aggregation.
+13. FR-10 Scorer and report. Metrics of §Metrics per dataset (Dev, Holdout, Regression, `incompleteContext`
+    separately), per domain with 95% Wilson intervals (n < 30 → "insufficient"); legacy routing vs front door on the
+    same items; production outcomes and non-routing causes; potential executable coverage; regressions listed by id;
+    latency p50/p95, tokens and cost per reading including failed and fallback calls; repair and failure rates;
+    bare-symbol latency (OQ-640); consistency (50 Dev items × 3). Header: commit SHA, catalog version, envelope
+    schema version, prompt SHA-256, dataset and gold SHA-256, model key, provider per call, settings, time, config,
+    market-data `asOf`.
+
+## Metrics (denominators)
+
+| Metric | Numerator / denominator |
+|---|---|
+| Intent accuracy | predicted intent-type set equals an acceptable gold set / items whose gold has intents |
+| Exact semantic match | intents + all critical parameters + clarification/unsupported correct / all items |
+| Critical parameter accuracy | correct critical parameters / critical parameters in gold; entity, metric, amount, period reported separately |
+| Wrong entity rate | items with a resolved entity different from gold / items whose gold names an entity |
+| Correct clarification | clarification naming the gold missing item / items whose gold is a clarification |
+| False clarification | clarification predicted / items whose gold is answerable |
+| Unsupported detection | unsupported predicted / items whose gold is unsupported |
+| Regression | legacy-correct and front-door-wrong / legacy-correct items |
+| Repair rate | readings with a repair call / items |
+| Technical failure | no valid reading (timeout, provider, invalid output after repair) / items |
+| Semantic reach | correct reading, correct clarification or correct unsupported / all items; improvement = front door − legacy |
 
 ## Data / Schema
 
-None. No migration. The eval report lives in memory, like the chat screener eval.
+None. No migration. Run reports live in memory; the owner saves them to the private folder.
 
 ## API (if any)
 
 | Method | Route | Request | Response | Notes |
 |---|---|---|---|---|
-| POST | `api/v1/admin/front-door/eval` | `{items:[{id, question, previous?, gold, today}]}` | 202 started / 409 running / 400 invalid / 404 switch off | Admin only; live model calls, started by the owner (OQ-641) |
-| GET | `api/v1/admin/front-door/eval` | — | running or last report (items + aggregates) | 404 when none since start |
-| DELETE | `api/v1/admin/front-door/eval` | — | 202 cancelling / 404 | |
+| POST | `api/v1/admin/front-door/eval` | `{dataset, items:[{id, question, snapshot, gold}]}` | 202 `{runId}` / 409 running / 400 invalid / 404 switch off | Admin only; live model calls, started by the owner (OQ-641) |
+| GET | `api/v1/admin/front-door/eval` | — | state, progress, report (items + aggregates) | 404 when none since start |
+| DELETE | `api/v1/admin/front-door/eval` | — | 202 cancelling / 404 | partial report kept |
 
 ## AI Query Path (if any)
 
-V2 path, semantic intent layer (`specs/POLICY-V1-FREEZE.md`). Model: the interpretation route (`gpt-6-luna`), with
-the configured provider fallback (F195). In phase 0 the reader is reached only from the eval endpoint; chat turns
-are untouched.
+V2 path, semantic intent layer (`specs/POLICY-V1-FREEZE.md`). Model: interpretation route (`gpt-6-luna`) through
+`LlmIntentExtractor` and the F195 route with its configured fallback. In phase 0 the reader is reachable only from
+the eval endpoint.
 
 ## UI (if any)
 
-None in phase 0 (the admin tab is phase 1). The owner starts the run with a prepared request (OQ-641).
+None in phase 0. The owner starts each run with a prepared request.
 
 ## Non-Functional Requirements
 
-- Clean Architecture: catalog, parameter types, envelope, reader and scorer in Application; extractor adapter
-  already in Infrastructure; endpoint in API. Architecture tests stay green.
+- Clean Architecture: catalog, parameter types, envelope, snapshot, reader and scorer in Application; runner in
+  Infrastructure; endpoint in API. Architecture tests: no chat path references the reader; the reader does not
+  reference executors, billing or conversation writes.
+- Compatibility: F196 contracts, options pack schema and prompt unchanged (snapshot tests); DI registrations added
+  only.
+- Isolation: own circuit instance; one call at a time with delay; caps; cancel by `DELETE`, app stop or switch.
+  Assumes one API instance (`docker-compose.yml` has one `api` service); revisit if scaled out.
+- Privacy: no question text, user id or token in logs (ids, counts, codes only); no HTTP body logging; corpus and
+  per-item reports only in the private folder; corpus text treated as untrusted data; retention as OQ-642.
 - No live model call in any test (fake `IIntentExtractor`).
-- Timeout per call 8 s; run pacing so that a 600-item run cannot starve chat traffic (sequential, configurable
-  delay); cancellation honoured.
-- No question text, user id or token in logs; the corpus and per-item report never enter the public repository.
 
 ## Acceptance Criteria
 
-- [ ] AC-1 Every enabled registry capability has at least one front-door intent with examples; disabled and retired
-  ones have none in the prompt (contract test).
-- [ ] AC-2 The prompt and the JSON schema are generated from the catalog; the static prompt is within the size
-  budget (test).
-- [ ] AC-3 Each parameter type validator accepts valid values and returns a named error for invalid ones (unit tests,
-  including «دو برابر» as number 2 with its evidence, a mistyped symbol, an unknown metric code, a bad expression).
-- [ ] AC-4 The reader makes one call, at most one repair call, and returns a failure code on timeout or invalid
-  output (unit tests with a fake extractor).
-- [ ] AC-5 With the switch off the eval endpoint returns 404; with it on, a non-admin gets 403; one run at a time
-  (endpoint tests).
-- [ ] AC-6 Chat behaviour is unchanged: no chat path references the front door (architecture or unit test).
-- [ ] AC-7 Corpus of ~500 real questions plus the fixed sets is collected and labelled, stored outside the repo;
-  the owner checked 50 random items and all disagreements (owner).
-- [ ] AC-8 The owner ran the replay on prod; `report.md` shows the metrics of FR-10 for the front door and for
-  today's pipeline, per domain, including the three owner examples of design §1 (owner reviews the report: phase 0
-  exit criterion).
+- [ ] AC-1 Coverage contract of FR-1a holds (test).
+- [ ] AC-2 Prompt and schema are generated from the catalog; static prompt within the size budget; prompt hash stable
+  for an unchanged catalog (tests).
+- [ ] AC-3 Validators: valid values pass and invalid ones return named errors, including «دو برابر» → multiplier 2,
+  «۱۰ میلیارد تومان» → 100 billion rials, «۵۰ درصد» → percent 50, «۱ همت», a mistyped symbol, an unknown metric, a bad
+  expression, a relative period resolved against `asOf`; no validator accepts the whole message (tests).
+- [ ] AC-4 Reader: one call, ≤ 1 repair, per-call and per-reading timeouts, own circuit, usage of every attempt
+  recorded, dependent intents and over-limit parts kept (tests with a fake extractor).
+- [ ] AC-5 F196 compatibility: options pack schema and prompt snapshots unchanged; existing F196 tests green.
+- [ ] AC-6 Endpoint: 404 when off, 403 for non-admin, 409 while running, caps and cancel honoured, no question text
+  in logs (tests).
+- [ ] AC-7 Chat behaviour unchanged: no chat path references the reader (architecture test).
+- [ ] AC-8 Datasets collected, scrubbed, split and frozen in the private folder; owner checked 50 items before the
+  freeze (owner).
+- [ ] AC-10 Leakage (S1): the reader's input type has no gold, legacy-route or outcome field; a test with marker
+  strings in gold and in the current turn's route proves none reaches the prompt.
+- [ ] AC-11 Evidence (S2) and dependencies (S3): absent evidence, unknown/self/circular/unresolved references are
+  validation errors (tests).
+- [ ] AC-9 Owner ran Dev, Holdout and Regression; `report.md` (aggregates only) shows FR-10 with the header; the
+  phase 0 exit thresholds of OQ-646 are met on Holdout or the owner decides otherwise with the numbers (owner).
 
 ## Assumptions
 
 - Phase 0 code ships to prod in a normal release with the switch off and no CHANGELOG line (admin only); the owner
-  turns `SemanticFrontDoor:EvalEnabled` on only for the run.
-- "Today's outcome" is taken from the logged turn (what the user actually got), not re-run.
-- About 500 questions × ~8K input tokens costs about $0.5–1 per run on the interpretation route.
+  turns `SemanticFrontDoor:EvalEnabled` on only for the runs, outside peak hours.
+- Historical structured task state is not stored (latest only); reconstruction from logs is the best available
+  context and its gaps are reported.
+- Cost per run is estimated at $0.5–1 and capped at $3; the real figure comes from the run.

@@ -1,6 +1,6 @@
 # Tasks: Semantic front door, phase 0: intent catalog, offline reading and measured replay
 
-Status: Gate A: Approved by Kamran on 2026-12-18 — plan proposed, Gate B not approved
+Status: Gate B: Approved by Kamran on 2026-12-18 («Feature 217 — Phase 0: Final Architecture Approval», verdict GATE_B_APPROVED; OQ-642…649 approved, D-1/D-2 approved, final safeguards S1–S8 added below)
 
 ## Feature Folder
 
@@ -8,86 +8,109 @@ Status: Gate A: Approved by Kamran on 2026-12-18 — plan proposed, Gate B not a
 
 ## Before Starting
 
-- [ ] This file's `Status:` line records Gate B approval by the owner (see `specs/FEATURE_DEVELOPMENT_WORKFLOW.md`, "Recording Approval").
+- [x] This file's `Status:` line records Gate B approval by the owner (see `specs/FEATURE_DEVELOPMENT_WORKFLOW.md`, "Recording Approval").
+- [x] D-1 and D-2 (OQ-644, OQ-645) approved and the design proposal's §3.1/§3.2 wording updated.
+- [x] OQ-642, OQ-643, OQ-646…OQ-649 answered.
 - [ ] The features in `Depends On` are done: 196 layer on `develop`, 204 parser, 164 admin logs.
-- [ ] Read `user-story.md`, the design proposal and `docs/ai-semantic-intent-layer.md`.
-- [ ] OQ-642 (corpus location) and OQ-643 (where the replay runs) answered by the owner.
+- [ ] Read `user-story.md`, `architecture-review-response.md`, the design proposal and `docs/ai-semantic-intent-layer.md`.
+
+## Final safeguards (Gate B conditions, 2026-12-18)
+
+- S1 Leakage: gold labels, expected parameters, the current turn's legacy route and production outcome reach only the
+  scorer. The reader gets the question and the snapshot of **earlier** turns only (task 3.1, AC-10).
+- S2 Evidence: every parameter's evidence must occur in the question or in the permitted earlier-turn context
+  (normalized text); a parsable but absent evidence is a validation error (task 1.3, AC-3).
+- S3 Catalog consistency: `Planned`/`NotPlanned` intents stay readable and are never reported as executable; filtering
+  disabled capabilities never removes them. Dependency references: unknown, self, circular or unresolved references
+  are validation errors; nothing is executed (tasks 1.2, 2.4, AC-1, AC-4).
+- S4 «همت» in the shared parser: F196 and options tests stay green; an explicit regression test pins existing parses
+  (task 1.4, AC-5).
+- S5 Budget: every provider call (first, repair, fallback) counts towards the cost cap and pacing (task 3.1, AC-6).
+- S6 Earlier assistant answers in the corpus get the same scrubbing and retention as questions (task 4.2).
+- S7 The owner saves each report (GET) to the private folder before turning the switch off or restarting the API
+  (task 5).
+- S8 Final evaluation on the frozen Holdout with a frozen prompt; if Holdout findings are later used to tune the prompt
+  or catalog, that Holdout is marked contaminated and a new independent set is built for the next measurement (task 5).
 
 ## Implementation Tasks
 
-### 1. Inventory and intent catalog (Application)
+### 1. Inventory, catalog and parameters (Application)
 
-- [ ] 1.1 Inventory of the 47 registry definitions: enabled/retired, gate-routed, slots, what its executor needs as
-  input, which `*IntentRules` file routes it today and that file's example phrasings. Output:
-  `phase-0-offline-eval/capability-inventory.md`.
-- [ ] 1.2 Parameter types (`symbol`, `fund`, `holder`, `period`, `metric`, `number`, `expression`, `enum`) as
-  records with validators that return a typed value or a named error; reuse existing resolution (Feature 178 typo
-  path, `FilterExpressionParser`, period data checks).
-- [ ] 1.3 Executable metric catalog: metric codes some executor answers today, each with a short description.
-- [ ] 1.4 `FrontDoorIntentDefinition` on `CapabilityDefinition`; intents for every enabled capability, including
-  `market.value` (read only in phase 0); `IConversationalCapabilityRegistry.GetFrontDoorIntents()`.
-- [ ] 1.5 Contract test: every enabled capability has ≥ 1 intent with 2–3 examples; disabled/retired have none
-  (AC-1).
+- [ ] 1.1 Inventory of the 47 registry definitions → `capability-inventory.md`: proposed intent, purpose, parameters,
+  capability, executor, executable today, dependencies, overlaps/ambiguities, routing `*IntentRules` file and its
+  example phrasings.
+- [ ] 1.2 `FrontDoorIntentCatalog` (FR-1): intent definitions, naming rules, `Version`, capability map,
+  executability; `market.value` as `Planned`. Coverage contract test (AC-1).
+- [ ] 1.3 Parameter types and validators (FR-2): one-parameter contract; entity resolution with the F178 typo path;
+  `FilterExpressionParser`; Jalali periods against `asOf`. Test that no validator takes the message (AC-3).
+- [ ] 1.4 Number semantics (FR-2a): kind/value/unit/scale/evidence; rials normalization; evidence re-parse with
+  `IntentValueParsers`; add «همت» to its scale words (F196 tests stay green).
+- [ ] 1.5 Metric catalog with kind/unit and executability (FR-3).
 
-### 2. Envelope, prompt and reader (Application)
+### 2. Envelope, snapshot, prompt and reader (Application)
 
-- [ ] 2.1 `IntentEnvelope` v2 fields (FR-4) and schema generation from the catalog (extend `IntentSchemaBuilder`).
-- [ ] 2.2 Prompt builder: catalog + filter language + conversation state; stable prefix; size budget test (AC-2).
-- [ ] 2.3 `FrontDoorReader` (Offline): one `IIntentExtractor` call, validation per parameter, ≤ 1 repair call,
-  timeout, circuit, usage and latency (AC-4). Options section `SemanticFrontDoor` (`EvalEnabled=false`,
-  `TimeoutMilliseconds=8000`, `MaxOutputTokens=1200`, `ModelKey`), validated at start.
-- [ ] 2.4 Architecture/unit test: no chat path (dialogue gate, orchestrator) references the reader (AC-6).
+- [ ] 2.1 `FrontDoorEnvelope` v1 and its schema builder (FR-4); F196 types untouched.
+- [ ] 2.2 `ConversationStateSnapshot` record (FR-5) and its prompt rendering.
+- [ ] 2.3 Prompt builder: catalog + filter language + snapshot + `asOf`; stable prefix; size budget; SHA-256 hash
+  (AC-2).
+- [ ] 2.4 `FrontDoorReader` (FR-6): own `SemanticIntentCircuit` instance, per-call 8 s / per-reading 20 s, ≤ 1
+  repair, usage of every attempt, reading dimensions. Options `SemanticFrontDoor` validated at start (AC-4).
+- [ ] 2.5 Compatibility: snapshot tests of the options pack schema and prompt (AC-5).
+- [ ] 2.6 Architecture tests: no chat path references the reader; the reader references no executor, billing or
+  conversation write (AC-7).
 
-### 3. Replay runner (Infrastructure + API)
+### 3. Replay runner and scorer (Infrastructure + API)
 
-- [ ] 3.1 `FrontDoorEvalRunner` on the `ChatScreenerEvalRunner` pattern: one run at a time, sequential with a
-  configurable delay, cancellable, report in memory; logs ids and counts only.
-- [ ] 3.2 Scorer: intent type match, parameter match per type, clarification correctness; totals and per domain
-  for the front door and for today's outcome; regressions; latency p50/p95; tokens and cost; repair and failure
-  rates; bare-symbol latency (FR-10).
-- [ ] 3.3 `AdminFrontDoorEvalController` `POST/GET/DELETE api/v1/admin/front-door/eval`, admin only, 404 when off,
-  request limits of FR-9 (AC-5).
+- [ ] 3.1 `FrontDoorEvalRunner` (FR-9): run id, states, progress, partial report; one run per process; one call at a
+  time with delay; caps (calls, cost, duration); cancel; logs ids/counts/codes only (not the screener runner's item
+  log).
+- [ ] 3.2 Scorer (FR-10, §Metrics): per dataset, per domain, Wilson intervals, legacy vs front door, regressions,
+  latency, tokens and cost, repair/failure, bare-symbol latency, consistency.
+- [ ] 3.3 `AdminFrontDoorEvalController` `POST/GET/DELETE api/v1/admin/front-door/eval` (AC-6).
 - [ ] 3.4 `.env.example` + `docker-compose.yml`: `FRONT_DOOR_EVAL_ENABLED` → `SemanticFrontDoor__EvalEnabled`,
-  default `false`.
+  default `false`; caps as options.
+- [ ] 3.5 Report header fields (FR-10).
 
-### 4. Corpus and labels (agent; owner's browser session)
+### 4. Corpus, datasets and gold (agent; owner's browser session)
 
-- [ ] 4.1 Owner creates the private folder of OQ-642 and opens `sapioai.ir/admin` in Claude in Chrome («Browser 1»).
-- [ ] 4.2 Collect 30 days of turns through `GET api/v1/admin/ai-conversation-logs` (and turn details), ≤ 60
-  requests/minute; exclude owner, admin and bot accounts; dedupe; keep ~500 spread over domains and outcomes, with
-  the previous question of each conversation.
-- [ ] 4.3 Add the 46 screener questions, the owner's examples (design §1) and the `*IntentRules` example phrasings
-  from 1.1.
-- [ ] 4.4 Label gold intents and today's outcome class (FR-8).
-- [ ] 4.5 Build the run request file(s) (≤ 600 items each) in the private folder.
+- [ ] 4.1 Owner creates the private folder (OQ-642) and opens `sapioai.ir/admin` in Claude in Chrome («Browser 1»).
+- [ ] 4.2 Collect 30 days of turns (≤ 60 GET/min), exclude owner/admin/bot accounts, minimize and scrub questions and
+  earlier assistant answers alike (S6), fetch earlier turns of selected conversations, build snapshots, flag
+  `incompleteContext`.
+- [ ] 4.3 Split Dev ~150 / Holdout ~350 by hashed user key, stratified; Regression set; near-duplicate check across
+  sets and against catalog examples; document any oversampling.
+- [ ] 4.4 Label gold (FR-8a) without model output; map legacy routes through the capability map.
+- [ ] 4.5 Owner checks 50 random Dev+Holdout labels; corrections; freeze (SHA-256) (AC-8).
+- [ ] 4.6 Build one request file per dataset.
 
-### 5. Run and report (owner starts the live calls, OQ-641)
+### 5. Runs and report (owner starts live calls, OQ-641)
 
-- [ ] 5.1 Release with the switch off (normal release, no CHANGELOG line, no migration); the owner sets
-  `FRONT_DOOR_EVAL_ENABLED=true` + `docker compose up -d api`, starts the run with the prepared request, and turns
-  the switch off afterwards.
-- [ ] 5.2 Owner checks 50 random items and every disagreement; labels corrected; scores recomputed (AC-7).
-- [ ] 5.3 `phase-0-offline-eval/report.md`: aggregates only, the three owner examples, recommendation on one-call vs
-  two-step reading and on bare-symbol latency (AC-8). Owner reviews: phase 0 exit.
+- [ ] 5.1 Release with the switch off (normal release, no CHANGELOG line, no migration).
+- [ ] 5.2 Owner turns the switch on, runs Dev; prompt and examples may be tuned on Dev only.
+- [ ] 5.3 Owner runs Holdout and Regression once with the frozen prompt (S8); then the consistency subset; saves every report to the private folder (S7); switch off.
+- [ ] 5.4 Disagreement review; logged label corrections; recompute.
+- [ ] 5.5 `report.md`: aggregates only, header, the three owner examples, recommendation on one-call vs two-step
+  and on bare-symbol latency; owner reviews against OQ-646 (AC-9).
 
 ### 6. Docs
 
-- [ ] 6.1 `docs/ai-semantic-intent-layer.md`: front door section (catalog, parameter types, envelope v2, reader,
-  eval endpoint).
-- [ ] 6.2 `specs/README.md` entry for 217; `docs/handoff.md` switch table row.
+- [ ] 6.1 `docs/ai-semantic-intent-layer.md`: front door section (catalog, parameters, envelope, snapshot, reader,
+  eval endpoint, isolation).
+- [ ] 6.2 `specs/README.md` entry; `docs/handoff.md` switch table row; `specs/backlog.md` rows (F204 unit check,
+  technology spike).
 
 ## Tests
 
-- [ ] Unit: parameter validators (AC-3), catalog contract (AC-1), prompt budget (AC-2), reader with fake extractor
-  (AC-4), scorer on a small synthetic corpus.
-- [ ] API: eval endpoint switch, role and limits (AC-5).
-- [ ] Architecture: Application does not reference Infrastructure; no chat path references the reader (AC-6).
+- [ ] Unit: catalog coverage (AC-1), prompt budget and hash (AC-2), validators and number semantics (AC-3), reader
+  with fake extractor (AC-4), scorer on a synthetic corpus, F196 snapshots (AC-5).
+- [ ] API: endpoint switch, role, conflict, caps, cancel, no question text in logs (AC-6).
+- [ ] Architecture: AC-7 and existing layer rules.
 - [ ] No test calls a live model.
 
 ## Definition Of Done
 
 - [ ] `dotnet test src/backend/FinancialCopilot.sln --configuration Release` green: no failure outside `specs/test-baseline.md`.
-- [ ] Acceptance criteria in `user-story.md` all checked (AC-7 and AC-8 by the owner).
+- [ ] Acceptance criteria in `user-story.md` all checked (AC-8 and AC-9 by the owner).
 - [ ] Reference docs updated (task 6).
 - [ ] No CHANGELOG line (admin-only, switch off).
 - [ ] No real question, label or per-item report in the repository.

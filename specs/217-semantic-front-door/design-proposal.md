@@ -1,6 +1,6 @@
 # Design Proposal: Semantic front door: one LLM reading decides what every question means
 
-Status: Gate A: Approved by Kamran on 2026-12-18 (card «تأیید Gate A»: design with the proposed answers to OQ-A…OQ-H, §11)
+Status: Gate A: Approved by Kamran on 2026-12-18 (card «تأیید Gate A»: design with the proposed answers to OQ-A…OQ-H, §11); amendments D-1 (§3.2) and D-2 (§3.1) approved by Kamran on 2026-12-18 with phase 0 Gate B
 
 | Field | Value |
 |---|---|
@@ -63,23 +63,30 @@ message (+ conversation state)
   → answer (unchanged cards) · or one precise question · or an honest "not supported, closest is …"
 ```
 
-### 3.1 Intent catalog: one owner, derived from the capability registry
+### 3.1 Intent catalog: one owner, its own registry (amended by D-2, OQ-645, 2026-12-18)
 
-Each enabled capability declares one or more **intent types** with a short description, typed parameters and two or
-three examples. Example: `market.screen`, `market.value`, `company.monthly_sales`, `company.statement`,
-`funds.holders`, `shareholders.major`, `options.select`, `help.guide`. The prompt's intent list is generated from
-the registry: disabled or retired capabilities are left out, and nothing is hidden. `GateRoutedOnly` disappears.
+The **Intent Catalog** is its own registry in Application. An intent is what the user wants, not the class that
+answers it. Each intent has a code `domain.action` (lower snake, unique, never reused, immutable once shipped), a
+short description, typed parameters, two or three examples, the capability codes that execute it (**many-to-many**)
+and its executability (`Executable`, `Planned`, `NotPlanned`). Example: `market.screen`, `market.value`,
+`company.monthly_sales`, `company.statement`, `funds.holders`, `shareholders.major`, `options.select`, `help.guide`.
+The prompt's intent list and the schema are generated from the catalog: intents whose capabilities are disabled or
+retired are left out unless they are `Planned`/`NotPlanned` (then they are read and reported as not executable),
+and nothing is hidden. `GateRoutedOnly` disappears.
 
 Parameter types are closed and validated in code: `symbol` (as written; resolved later), `fund`, `holder`,
 `period` (Jalali month/quarter/year, relative words), `metric` (a code from the **executable metric catalog**, not the
 user's words), `number` (the model reads «دو برابر», «نیم درصد», «۵ میلیارد تومان»), `expression` (F204 Market
 Filter Expression), `enum` values.
 
-### 3.2 IntentEnvelope v2
+### 3.2 FrontDoorEnvelope (amended by D-1, OQ-644, 2026-12-18)
 
-F196's envelope is kept and extended: `intents[]` (type + typed params + evidence span), `subjects[]`,
-`isFollowUp` + `followUpChanges`, `unsupportedParts`, `clarification` (null, or **one named missing item** with
-its own question), `language`. Multi-intent per turn stays (execution limit 3, F196 OQ-462).
+A new, independently versioned `FrontDoorEnvelope` reuses F196's primitives (`IntentField`, `IntentFieldStatus`);
+F196's `IntentEnvelope`, its schema builder and the options pack stay unchanged. Fields: `schemaVersion`,
+`intents[]` (id, type, typed params with evidence, `dependsOn[]`, references to an earlier intent's result, missing
+items per intent), `subjects[]`, `isFollowUp` + `followUpChanges`, `unsupportedParts` (nothing is dropped
+silently), `clarification` (null, or **one named missing item** with its own question), `language`. Multi-intent
+per turn stays (execution limit 3, F196 OQ-462); the reading keeps up to 6 intents.
 
 ### 3.3 Conversation state
 

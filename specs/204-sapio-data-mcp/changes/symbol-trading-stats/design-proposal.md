@@ -1,4 +1,4 @@
-# Design Proposal: Trading figures of one symbol in chat (BUG-171)
+# Design Proposal: Trading figures of one symbol in chat (BUG-172)
 
 Status: Approved at Gate A by Kamran on 2026-12-18 (decision card, 15:42 UTC): option «پاسخ تک‌نماد با موتور فیلتر، ۱ اعتبار».
 

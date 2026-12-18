@@ -139,7 +139,9 @@ public sealed class AskHelpAssistant(
         if (attempt.Reply is null)
         {
             allowance.Refund(ticket);
-            return await FinishAsync(request, channel, userKey, question, history, view, HelpAssistantTexts.Unavailable, null,
+            // BUG-171: a timeout is a slow path, not a broken helper: say so and invite a retry.
+            var failureText = attempt.Outcome == HelpOutcomes.Timeout ? HelpAssistantTexts.Slow : HelpAssistantTexts.Unavailable;
+            return await FinishAsync(request, channel, userKey, question, history, view, failureText, null,
                 [GuidePath], attempt.Outcome, null, attempt.Provider, attempt.Model, attempt.UsedFallback, Zero, started,
                 attempt.Reason, counter.Calls, cancellationToken);
         }
@@ -191,7 +193,7 @@ public sealed class AskHelpAssistant(
         {
             try
             {
-                var reply = await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Primary, messages, options.QuickRefusalRetries, cancellationToken, counter);
+                var reply = await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Primary, messages, options.CallLimits, cancellationToken, counter);
                 breaker.Success();
                 return new Attempt(reply, HelpOutcomes.Answered, null, false, reply.Provider, reply.Model);
             }
@@ -213,7 +215,7 @@ public sealed class AskHelpAssistant(
 
         try
         {
-            var reply = await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Fallback, messages, options.QuickRefusalRetries, cancellationToken, counter);
+            var reply = await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Fallback, messages, options.CallLimits, cancellationToken, counter);
             return new Attempt(reply, HelpOutcomes.Answered, null, true, reply.Provider, reply.Model);
         }
         catch (HelpModelException exception)
@@ -223,7 +225,7 @@ public sealed class AskHelpAssistant(
     }
 
     private static Attempt Failed(HelpModelException exception, bool usedFallback, HelpAssistantModelOptions target) =>
-        new(null, exception.Reason == "timeout" ? HelpOutcomes.Timeout : HelpOutcomes.ModelFailed, exception.Reason, usedFallback,
+        new(null, HelpTimeoutReasons.IsTimeout(exception.Reason) ? HelpOutcomes.Timeout : HelpOutcomes.ModelFailed, exception.Reason, usedFallback,
             target.Provider, target.Model);
 
     private static readonly HelpModelUsage Zero = new(0, 0, 0);

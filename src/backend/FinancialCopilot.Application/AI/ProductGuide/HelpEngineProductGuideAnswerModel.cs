@@ -43,6 +43,10 @@ public sealed class HelpEngineProductGuideAnswerModel(
         {
             throw new ProductGuideModelUnavailableException("timeout", exception);
         }
+        catch (HelpModelException exception) when (HelpTimeoutReasons.IsTimeout(exception.Reason))
+        {
+            throw new ProductGuideModelUnavailableException("timeout", exception);
+        }
         catch (HelpModelException exception)
         {
             throw new ProductGuideModelUnavailableException($"help_engine:{exception.Reason}", exception);
@@ -55,11 +59,11 @@ public sealed class HelpEngineProductGuideAnswerModel(
     {
         try
         {
-            return await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Primary, messages, helpOptions.QuickRefusalRetries, cancellationToken);
+            return await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Primary, messages, helpOptions.CallLimits, cancellationToken);
         }
         catch (HelpModelException exception) when (exception.Retryable && helpOptions.HasFallback)
         {
-            return await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Fallback, messages, helpOptions.QuickRefusalRetries, cancellationToken);
+            return await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Fallback, messages, helpOptions.CallLimits, cancellationToken);
         }
     }
 }

@@ -136,4 +136,11 @@ public sealed record AdminHelpReviewStatusHttpResponse(
     int CorpusCharacters,
     int QuestionsToday,
     int ModelCallsToday,
-    int UsersAtDailyLimitToday);
+    int UsersAtDailyLimitToday,
+    AdminHelpReviewEgressHttpResponse Egress);
+
+/// <summary>
+/// BUG-171: the AI egress path. <c>State</c> is <c>direct</c> (no tunnel), <c>reachable</c>, <c>unreachable</c> or
+/// <c>unknown</c> (not probed yet); <c>Reason</c> starts with the failing step (proxy_connect, socks_connect, tls).
+/// </summary>
+public sealed record AdminHelpReviewEgressHttpResponse(string State, string? Reason, DateTimeOffset? CheckedAtUtc, int? LatencyMilliseconds);

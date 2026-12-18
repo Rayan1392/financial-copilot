@@ -106,7 +106,7 @@ public sealed class HelpAssistantReview194Tests
         var counter = new HelpCallCounter();
         var model = new RefusingModel(refusals: 2);
 
-        await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Primary, [], 4, CancellationToken.None, counter);
+        await HelpModelCalls.CompleteAsync(model, HelpModelTarget.Primary, [], new HelpCallLimits(TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(15), 4, 1), CancellationToken.None, counter);
 
         Assert.Equal(3, counter.Calls);
     }

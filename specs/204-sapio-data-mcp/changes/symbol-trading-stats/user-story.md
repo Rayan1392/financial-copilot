@@ -1,4 +1,4 @@
-# User Story: Trading figures of one symbol in chat (BUG-171)
+# User Story: Trading figures of one symbol in chat (BUG-172)
 
 ## Feature Folder
 

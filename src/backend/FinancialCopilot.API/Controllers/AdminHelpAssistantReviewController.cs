@@ -5,9 +5,11 @@ using FinancialCopilot.Application.AI.HelpAssistant;
 using FinancialCopilot.Application.AI.ProductGuide;
 using FinancialCopilot.Application.Administration;
 using FinancialCopilot.Application.Authentication;
+using FinancialCopilot.Infrastructure.AI.Egress;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace FinancialCopilot.API.Controllers;
 
@@ -21,7 +23,9 @@ public sealed class AdminHelpAssistantReviewController(
     IAdminHelpAssistantReviewQueries queries,
     HelpAssistantOptions options,
     HelpAssistantBreaker breaker,
-    IHelpCorpus corpus) : ControllerBase
+    IHelpCorpus corpus,
+    IOptions<AiEgressOptions> egressOptions,
+    AiEgressState egressState) : ControllerBase
 {
     [HttpGet("interactions")]
     public async Task<ActionResult<AdminHelpReviewPageHttpResponse>> GetPage(
@@ -151,7 +155,19 @@ public sealed class AdminHelpAssistantReviewController(
             view.Text.Length,
             usage.QuestionsToday,
             usage.ModelCallsToday,
-            usage.UsersAtDailyLimitToday));
+            usage.UsersAtDailyLimitToday,
+            Egress()));
+    }
+
+    /// <summary>BUG-171: the AI egress path probe, so a stuck tunnel is visible next to the helper's failures.</summary>
+    private AdminHelpReviewEgressHttpResponse Egress()
+    {
+        if (!egressOptions.Value.ProxyEnabled)
+            return new AdminHelpReviewEgressHttpResponse("direct", null, null, null);
+        var snapshot = egressState.Current;
+        var stateCode = snapshot.Reachable switch { true => "reachable", false => "unreachable", null => "unknown" };
+        return new AdminHelpReviewEgressHttpResponse(
+            stateCode, snapshot.Error, snapshot.CheckedAt, snapshot.Latency is { } latency ? (int)latency.TotalMilliseconds : null);
     }
 
     private ActionResult? RangeErrors(DateTimeOffset fromUtc, DateTimeOffset toUtc)

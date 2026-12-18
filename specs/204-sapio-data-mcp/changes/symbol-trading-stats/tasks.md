@@ -1,4 +1,4 @@
-# Tasks: Trading figures of one symbol in chat (BUG-171)
+# Tasks: Trading figures of one symbol in chat (BUG-172)
 
 Status: Gate A: Approved by Kamran on 2026-12-18 — plan proposed, Gate B not approved
 
@@ -45,7 +45,7 @@ Status: Gate A: Approved by Kamran on 2026-12-18 — plan proposed, Gate B not a
 
 - [ ] `AiQueryBillingOperationSelector`: 1 credit; free when no data.
 - [ ] Askable question «میانگین حجم معاملات ۳۰ روز {نماد}» in the technical topic; guide bullet.
-- [ ] `specs/bugs.md` BUG-171 row, `specs/open-questions.md` OQ-630..633, `specs/README.md`, CHANGELOG `[Unreleased]`
+- [ ] `specs/bugs.md` BUG-172 row, `specs/open-questions.md` OQ-630..633, `specs/README.md`, CHANGELOG `[Unreleased]`
       Fixed line.
 
 ## Tests

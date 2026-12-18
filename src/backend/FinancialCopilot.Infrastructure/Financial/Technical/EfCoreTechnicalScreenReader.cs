@@ -1,3 +1,5 @@
+using System.Text.Json;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Structure;
 using FinancialCopilot.Application.FinancialData.Technical.Engine;
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
 using FinancialCopilot.Application.FinancialData.Technical.Screen;
@@ -70,6 +72,34 @@ public sealed class EfCoreTechnicalScreenReader(FinancialIngestionDbContext dbCo
         }
 
         return result;
+    }
+
+    public async Task<ILookup<long, ScreenZone>> ZonesAsync(DateOnly date, CancellationToken token)
+    {
+        var current = from s in dbContext.TechnicalDailySnapshots.AsNoTracking()
+                      join r in dbContext.Set<StructureRevisionRow>() on
+                          new { s.InsCode, s.TradingDate, s.DataVersion } equals
+                          new { r.InsCode, r.TradingDate, r.DataVersion }
+                      where s.TradingDate == date && s.SupersededAt == null && s.Basis == Basis &&
+                          s.Timeframe == nameof(TechnicalTimeframe.Daily) && r.AlgorithmVersion == StructureEngine.Version
+                      join z in dbContext.Set<StructureObjectRow>() on r.Id equals z.RevisionId
+                      where z.Kind == nameof(ShapeKind.Zone)
+                      select new { r.InsCode, z.RevisionId, z.Ordinal, z.GeometryJson, z.Resistance, z.DistancePercent };
+        var rows = await current.ToListAsync(token);
+        var events = await (from z in current
+                            join e in dbContext.Set<StructureEventRow>() on
+                                new { z.RevisionId, z.Ordinal } equals new { e.RevisionId, e.Ordinal }
+                            where e.OccurredOn <= date
+                            select e).AsNoTracking().ToListAsync(token);
+        var lookup = events.ToLookup(e => (e.RevisionId, e.Ordinal),
+            e => new StructureEvent(e.OccurredOn, Enum.Parse<EventKind>(e.Kind)));
+        return rows.ToLookup(z => z.InsCode, z =>
+        {
+            var shape = JsonSerializer.Deserialize<Shape>(z.GeometryJson, EfCoreTechnicalSnapshotStore.PayloadJson)
+                ?? throw new InvalidDataException("Missing zone geometry.");
+            return new ScreenZone(z.InsCode, shape with { Events = lookup[(z.RevisionId, z.Ordinal)].ToArray() },
+                z.Resistance, z.DistancePercent);
+        });
     }
 
     public async Task<IReadOnlyList<TechnicalSignal>> ListSignalsAsync(

@@ -7,6 +7,8 @@ using FinancialCopilot.Application.FinancialData.Technical.Screen;
 using FinancialCopilot.Application.Scanner;
 using static FinancialCopilot.Application.AI.Orchestration.SemanticExecutionResultFactory;
 
+using FinancialCopilot.Application.FinancialData.Technical.Chart;
+
 namespace FinancialCopilot.Application.AI.Orchestration;
 
 public static class TechnicalScreenCapability
@@ -61,7 +63,8 @@ public sealed class TechnicalScreenCapabilityExecutor(
     TimeProvider? timeProvider = null,
     IGreenValuationSourceReader? valuationRatios = null,
     // Change «first-answer-speed»: the admin log shows how long the valuation read took.
-    FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTimer? stageTimer = null) : IConversationalCapabilityExecutor
+    FinancialCopilot.Application.AI.Orchestration.Timing.TurnStageTimer? stageTimer = null,
+    StructureAccess? structure = null, ChartSettings? charts = null) : IConversationalCapabilityExecutor
 {
     /// <summary>
     /// P/E and P/S come from the stored valuation gauges (Feature 148), not from the scanner's derived metrics, which hold
@@ -107,6 +110,10 @@ public sealed class TechnicalScreenCapabilityExecutor(
                    TechnicalScreenIntentRules.TryMatchIgnoringUnread(frame.Interpretation.OriginalText) is not null
                 ? Text(frame, TechnicalScreenCapability.UnreadConditionReasonCode, UnreadConditionFa(unread))
                 : Text(frame, TechnicalScreenCapability.NotUnderstoodReasonCode, NotUnderstoodFa);
+        // A messenger chat does not provide the dashboard DataAdmin authorization policy.
+        if (ask.Conditions.Any(c => c is ZoneCondition) &&
+            (structure?.Audience != ChartAudience.All || charts?.Audience != ChartAudience.All))
+            return Text(frame, TechnicalScreenCapability.NotUnderstoodReasonCode, "غربال ساختار قیمت برای این گفتگو فعال نیست.");
         if (TechnicalScreenIntentRules.HasOr(frame.Interpretation.OriginalText))
             return Text(frame, TechnicalScreenCapability.OrNotSupportedReasonCode, OrNotSupportedFa);
 

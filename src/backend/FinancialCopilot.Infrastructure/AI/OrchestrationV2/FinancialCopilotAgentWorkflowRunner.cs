@@ -240,6 +240,7 @@ internal sealed class FinancialCopilotAgentWorkflowRunner(
                 SymbolComparisonCard: semantic.Execution.Payload as FinancialCopilot.Application.AI.Orchestration.SymbolComparisonCard,
                 ImeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard,
                 ImeProductPriceCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard,
+                BaseChartAnswer: semantic.Execution.Payload as FinancialCopilot.Application.AI.Orchestration.BaseChartAnswer,
                 TechnicalOverviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard,
                 TechnicalScreenCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard,
                 TechnicalRadarCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard,

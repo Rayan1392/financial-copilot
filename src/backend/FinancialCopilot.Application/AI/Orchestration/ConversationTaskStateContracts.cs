@@ -1767,7 +1767,8 @@ public sealed class ConversationDialogueGate(
     {
         if (!_scope.IsActive || capabilityRegistry is null || capabilityAvailability is null ||
             request.Context?.InsightEventId is not null ||
-            UnavailableTopicCatalog.Match(request.Message)?.ReasonCode != UnavailableTopicCatalog.TechnicalAnalysisReasonCode ||
+            (BaseChartIntent.Parse(request.Message) is null &&
+             UnavailableTopicCatalog.Match(request.Message)?.ReasonCode != UnavailableTopicCatalog.TechnicalAnalysisReasonCode) ||
             !capabilityAvailability.EvaluateForV2(CapabilityExecutionRoutes.TechnicalOverview, TechnicalOverviewCapability.Code).IsAvailable)
             return null;
 
@@ -1778,7 +1779,9 @@ public sealed class ConversationDialogueGate(
         EntityResolutionResult entity;
         try
         {
-            entity = await ResolveTopicCompanyAsync(request.Message, cancellationToken);
+            entity = BaseChartIntent.Parse(request.Message) is { } chart
+                ? await entityResolver.ResolveMentionAsync(chart.Symbol, cancellationToken)
+                : await ResolveTopicCompanyAsync(request.Message, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

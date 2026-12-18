@@ -37,6 +37,27 @@ public sealed class TechnicalStructure215PostgreSqlTests(PostgreSqlIntegrationFi
         var original = await reader.Set<StructureRevisionRow>().SingleAsync();
         var count = await reader.Set<StructureObjectRow>().CountAsync();
         Assert.True(count > 0);
+        var snapshot = new TechnicalDailySnapshotRow
+        {
+            Id = Guid.NewGuid(), InsCode = original.InsCode, TradingDate = original.TradingDate,
+            Timeframe = "Daily", Basis = "Close", DataVersion = original.DataVersion,
+            AlgorithmVersion = "screen-test", CreatedAt = DateTimeOffset.UtcNow, Eligible = true
+        };
+        reader.Add(snapshot);
+        await reader.SaveChangesAsync();
+        var screen = new EfCoreTechnicalScreenReader(reader);
+        var zones = await screen.ZonesAsync(original.TradingDate, CancellationToken.None);
+        var chart = await new EfCoreChartStructureReader(reader).ReadAsync(
+            new(original.InsCode, original.TradingDate, original.AlgorithmVersion, original.DataVersion),
+            CancellationToken.None);
+        var expected = chart!.Layers.Where(x => x.Geometry.Kind == ShapeKind.Zone).ToList();
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected.Select(x => x.DistancePercent).Order(),
+            zones[original.InsCode].Select(x => x.Distance).Order());
+        snapshot.DataVersion = "not-published";
+        await reader.SaveChangesAsync();
+        Assert.Empty(await screen.ZonesAsync(original.TradingDate, CancellationToken.None));
+
         bars[^1] = bars[^1] with { Close = 130, High = 131 };
         await Publish();
         await Publish();

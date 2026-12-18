@@ -29,6 +29,14 @@ import type { ChartTheme } from "./theme";
 import type { ChartBar, ChartTimeframe } from "./types";
 
 const CANDLE_PANE = "candle_pane";
+// KLineChart recursively merges arrays in extendData. Replace the accessor atomically
+// so a shorter or empty selection cannot retain old layers or their touch points.
+interface MarkerState {
+  livePrice: number | null;
+  showLimits: boolean;
+  getLayers: () => StructureLayer[];
+}
+
 const MARKS = "sapio_marks";
 
 /** The theme the registered figure callbacks read (registration is global; one theme per page). */
@@ -210,7 +218,7 @@ function registerOnce() {
 
   // Markers on the price pane: halts (a gap marker before the first bar after a halt), closes at the band limit, and
   // the live price line. Drawn by hand; the indicator has no figures of its own.
-  registerIndicator<unknown, number, { livePrice: number | null; showLimits: boolean; layers: StructureLayer[] }>({
+  registerIndicator<unknown, number, MarkerState>({
     name: MARKS,
     shortName: "",
     series: "price",
@@ -223,8 +231,14 @@ function registerOnce() {
       const data = chart.getDataList() as SapioBar[];
       const { from, to } = chart.getVisibleRange();
       ctx.save();
-      drawStructure(ctx, data, indicator.extendData?.layers ?? [],
-        i => xAxis.convertToPixel(i), price => yAxis.convertToPixel(price), theme);
+      drawStructure(
+        ctx,
+        data,
+        indicator.extendData?.getLayers() ?? [],
+        (i) => xAxis.convertToPixel(i),
+        (price) => yAxis.convertToPixel(price),
+        theme,
+      );
       ctx.font = `11px ${theme.fontFamily}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -416,10 +430,10 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
   let source: ChartSeriesSource | null = null;
   const applied = new Map<string, { key: string; indicatorId: string }>();
   let marksId: string | null = null;
-  let markers: { livePrice: number | null; showLimits: boolean; layers: StructureLayer[] } = {
+  let markers: MarkerState = {
     livePrice: null,
     showLimits: true,
-    layers: [],
+    getLayers: () => [],
   };
   /** KLineChart's subscribe callback: replaces the newest bar when the timestamp matches, appends a newer one. */
   let pushBar: ((bar: KLineData) => void) | null = null;
@@ -497,7 +511,7 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       pushBar?.(kline);
     },
     setMarkers(livePrice, showLimits, layers) {
-      markers = { livePrice, showLimits, layers };
+      markers = { livePrice, showLimits, getLayers: () => layers };
       if (marksId) chart.overrideIndicator({ id: marksId, name: MARKS, extendData: markers });
     },
     setIndicators(list: ActiveIndicator[]) {

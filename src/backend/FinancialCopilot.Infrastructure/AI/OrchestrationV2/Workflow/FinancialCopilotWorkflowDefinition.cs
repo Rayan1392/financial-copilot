@@ -901,6 +901,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                     FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceTextComposer.Compose(imePriceCard),
                 FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard imeCard =>
                     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewTextComposer.Compose(imeCard),
+                FinancialCopilot.Application.AI.Orchestration.BaseChartAnswer chartAnswer => chartAnswer.Caption,
                 FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard technicalCard =>
                     FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewTextComposer.Compose(technicalCard),
                 FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard screenCard =>
@@ -994,6 +995,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
                 SymbolComparisonCard: semantic.Execution.Payload as FinancialCopilot.Application.AI.Orchestration.SymbolComparisonCard,
                 ImeSalesPreviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard,
                 ImeProductPriceCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard,
+                BaseChartAnswer: semantic.Execution.Payload as FinancialCopilot.Application.AI.Orchestration.BaseChartAnswer,
                 TechnicalOverviewCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard,
                 TechnicalScreenCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard,
                 TechnicalRadarCard: semantic.Execution.Payload as FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard);
@@ -1962,6 +1964,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             SymbolComparisonCard: msg.SymbolComparisonCard,
             ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
             ImeProductPriceCard: msg.ImeProductPriceCard,
+            BaseChartAnswer: msg.BaseChartAnswer,
             TechnicalOverviewCard: msg.TechnicalOverviewCard,
             TechnicalScreenCard: msg.TechnicalScreenCard,
             TechnicalRadarCard: msg.TechnicalRadarCard);
@@ -2649,6 +2652,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
              SymbolComparisonCard: msg.SymbolComparisonCard,
              ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
              ImeProductPriceCard: msg.ImeProductPriceCard,
+             BaseChartAnswer: msg.BaseChartAnswer,
              TechnicalOverviewCard: msg.TechnicalOverviewCard,
              TechnicalScreenCard: msg.TechnicalScreenCard,
              TechnicalRadarCard: msg.TechnicalRadarCard,
@@ -2727,6 +2731,7 @@ internal sealed class FinancialCopilotWorkflowDefinition(
             SymbolComparisonCard: msg.SymbolComparisonCard,
             ImeSalesPreviewCard: msg.ImeSalesPreviewCard,
             ImeProductPriceCard: msg.ImeProductPriceCard,
+            BaseChartAnswer: msg.BaseChartAnswer,
             TechnicalOverviewCard: msg.TechnicalOverviewCard,
             TechnicalScreenCard: msg.TechnicalScreenCard,
             TechnicalRadarCard: msg.TechnicalRadarCard,

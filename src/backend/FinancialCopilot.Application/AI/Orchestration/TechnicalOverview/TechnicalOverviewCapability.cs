@@ -1,6 +1,8 @@
 using FinancialCopilot.Application.FinancialData.Technical.Overview;
 using static FinancialCopilot.Application.AI.Orchestration.SemanticExecutionResultFactory;
 
+using FinancialCopilot.Application.FinancialData.Technical.Chart;
+
 namespace FinancialCopilot.Application.AI.Orchestration;
 
 public static class TechnicalOverviewCapability
@@ -45,7 +47,8 @@ public static class TechnicalOverviewCapability
 /// </summary>
 public sealed class TechnicalOverviewCapabilityExecutor(
     TechnicalOverviewQuery query,
-    ICanonicalQueryEntityResolver entityResolver) : IConversationalCapabilityExecutor
+    ICanonicalQueryEntityResolver entityResolver,
+    ChartSettings? settings = null, ChartBarsQuery? bars = null) : IConversationalCapabilityExecutor
 {
     public const string NoSnapshotFa =
         "برای این نماد هنوز خلاصهٔ تکنیکال ساخته نشده است؛ خلاصه فقط برای سهام و صندوق‌های بازار عادی با سابقهٔ کافی ساخته می‌شود.";
@@ -70,6 +73,18 @@ public sealed class TechnicalOverviewCapabilityExecutor(
         if (entity is null && await entityResolver.ResolveMentionAsync(symbolText, cancellationToken) is EntityResolutionResult.Resolved resolved)
             entity = resolved.Entity;
         var symbol = entity?.DisplaySymbol ?? symbolText;
+
+        if (BaseChartIntent.Parse(frame.Interpretation.OriginalText) is { } chart)
+        {
+            if (settings?.Audience != ChartAudience.All || bars is null)
+                return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData,
+                    "chart_unavailable", "نمایش نمودار در گفتگو فعال نیست.");
+            var response = await bars.GetAsync(new(symbol, null, chart.Frame, ChartPriceBasis.Adjusted, null, 90), cancellationToken);
+            if (response.Page is not { Bars.Count: > 0 } page)
+                return new(frame.CapabilityCode, frame.RegistryVersion, CapabilityExecutionStatus.NoData,
+                    "chart_empty", "برای این نماد دادهٔ نمودار در دسترس نیست.");
+            return Success(frame, new BaseChartAnswer(page));
+        }
 
         var result = await query.GetAsync(symbol, cancellationToken);
         if (result.Card is { } card) return Success(frame, card);

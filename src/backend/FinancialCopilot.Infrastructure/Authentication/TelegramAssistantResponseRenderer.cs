@@ -133,6 +133,19 @@ public sealed class TelegramAssistantResponseRenderer(
         AiQueryResponse response,
         string locale)
     {
+        if (response.BaseChartAnswer is { } chart)
+        {
+            var caption = EscapeMarkdownV2(chart.Caption);
+            try
+            {
+                return [new TelegramAssistantRenderedMessage(1, 1, caption, Media: BaseChartPng.Render(chart))];
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Base chart render failed for {InsCode}", chart.Page.Instrument.InsCode);
+                return [new TelegramAssistantRenderedMessage(1, 1, caption)];
+            }
+        }
         if (response.DisclosureListingResult is not null)
         {
             return RenderDisclosureListing(response, response.DisclosureListingResult);

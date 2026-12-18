@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-18
+
 ### Added
 
 - در گفت‌وگو می‌توانید نمودار قیمت تعدیل‌شدهٔ یک نماد را در بازهٔ روزانه، هفتگی یا ماهانه بخواهید. تصویر پایهٔ نمودار در تلگرام و بله بدون لایه‌های پولی تحلیل ساپیو ساخته می‌شود.
@@ -1711,7 +1713,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.6.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.7.0...develop
+[2.7.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.3.0...v2.4.0

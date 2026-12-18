@@ -1,6 +1,6 @@
 # Feature 215 C2.3 — Advanced manual chart tools
 
-Draft for Gate A · 2026-12-18 · Owner Kamran · Base develop 5eeb86d9
+Gate A approved by Kamran on 2026-12-18 (7459340b). Gate B pending · 2026-12-18 · Owner Kamran · Base develop 5eeb86d9
 
 ## Outcome and boundaries
 
@@ -41,6 +41,6 @@ Use the existing chart adapter for overlays, with deterministic math outside the
 
 Propose a separate default-off advanced tools switch. Allow session use when cloud layouts are off. When advanced creation is disabled, retain compatible viewing and protect existing documents. Enabling or disabling tools must not change the audience or activate paid analysis.
 
-## Decisions requested
+## Owner decision
 
-Approve the seven drawings and magnet scope, two-point extension levels, reward-to-risk convention, date counting, and unchanged plan limits. Detailed specifications and implementation planning follow Gate A. No implementation before Gate B.
+Approved the seven drawings and magnet scope, two-point extension levels, reward-to-risk convention, date counting, and unchanged plan limits. Detailed specifications and implementation planning follow Gate A. No implementation before Gate B.
